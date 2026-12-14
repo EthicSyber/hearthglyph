@@ -1,0 +1,141 @@
+"""Render the screenshots in docs/images/ (real frames from the real code, exported as SVG).
+
+    python scripts/make_screenshots.py
+
+Each shot drives a scene headlessly with a few key presses, then saves
+``app.screenshot()``. Randomness is seeded so the images only change when the
+code does.
+"""
+from __future__ import annotations
+
+import importlib.util
+import random
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+OUT = ROOT / "docs" / "images"
+
+from hearthglyph.term import App, Rect, Scene, Surface, current_theme  # noqa: E402
+from hearthglyph.term.buffer import Buffer  # noqa: E402
+from hearthglyph.term.export import to_svg  # noqa: E402
+
+
+def example(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "examples" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return mod
+
+
+def shoot(name: str, scene: Scene, size: tuple[int, int], keys=(), frames: int = 3, dt: float = 0.1,
+          title: str | None = None) -> None:
+    random.seed(7)
+    app = App(scene, headless=size)
+    for k in keys:
+        if isinstance(k, tuple) and k[0] == "frames":
+            app.step(dt=dt, frames=k[1])
+            continue
+        app.feed(k)
+        app.step(dt=dt)
+    app.step(dt=dt, frames=frames)
+    (OUT / f"{name}.svg").write_text(app.screenshot(title=title or name))
+    print(f"docs/images/{name}.svg")
+
+
+def type_text(text: str) -> list[str]:
+    return [("space" if ch == " " else ch) for ch in text]
+
+
+def inline_tools_shot() -> None:
+    """The set-up wizard's final output, painted the way the inline tools print it."""
+    from hearthglyph.term.widgets import Column, ProgressBar, Table
+    th = current_theme()
+    buf = Buffer(80, 20)
+    s = Surface(buf)
+    s.text(0, 0, "─" * 32 + " project setup " + "─" * 33, th.border)
+    answers = [("Project name", "my-app"), ("Port", "3000"), ("Template", "web service"),
+               ("Extras", "tests, docker, ci"), ("Create my-app?", "Yes")]
+    for i, (q, a) in enumerate(answers, start=1):
+        x = s.text(0, i, "?", th.accent)
+        x = s.markup(x + 1, i, f"[bold]{q}[/]", th.text)
+        s.text(x + 1, i, a, th.accent)
+    s.text(0, 6, "✔", th.good)
+    s.text(2, 6, "Fetching templates…", th.text)
+    bar = ProgressBar(40, "Writing files", show_eta=False)
+    bar.update(40)
+    bar.draw(s.sub(0, 7, 79, 1))
+    rows = [dict(setting="name", value="my-app"), dict(setting="port", value="3000"),
+            dict(setting="template", value="web service"), dict(setting="extras", value="tests, docker, ci")]
+    table = Table([Column("setting", width=10), Column("value", width=18)], rows)
+    inner = s.box(Rect(0, 8, 31, 7), "rounded", th.border, title="Summary", title_style=th.title)
+    table.draw(s.sub(inner))
+    inner = s.box(Rect(0, 15, 43, 3), "rounded", th.border, title="Done", title_style=th.title)
+    s.markup(inner.x + 1, inner.y, "[bold]my-app[/] is ready. Run [#ffb36b]make dev[/] to start.", th.text)
+    (OUT / "inline-tools.svg").write_text(to_svg(buf, title="python examples/t05_wizard.py"))
+    print("docs/images/inline-tools.svg")
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    from hearthglyph.cards.game import REGISTRY
+    from hearthglyph.cards.ui import TableScene
+    from hearthglyph.games.showcase import ShowcaseScene
+    from hearthglyph.realm.bestiary import roll_encounter
+    from hearthglyph.realm.ui import Adventure, BattleScene, ExploreScene
+
+    # --- toolkit
+    from hearthglyph.games.title import TitleScene
+    random.seed(3)
+    shoot("title", TitleScene(), (84, 26), [("frames", 8)], title="hearthglyph")
+    random.seed(7)
+    shoot("showcase-data", ShowcaseScene(), (112, 32), ["alt+2", ("frames", 30), "tab", "tab", "right"],
+          title="hearthglyph showcase")
+    random.seed(7)
+    form_keys = type_text("Ash") + ["tab"] + type_text("ash@example") + ["tab"] + type_text("hunter2") + ["ctrl+s"]
+    shoot("showcase-form", ShowcaseScene(), (112, 32), form_keys, title="hearthglyph showcase")
+    inline_tools_shot()
+
+    # --- tutorials
+    shoot("t01-counter", example("t01_counter").make_scene(), (60, 11), ["+", "+", "+"], title="t01_counter.py")
+    shoot("t02-tasks", example("t02_tasks").make_scene(), (92, 22),
+          ["down", "space", "a"] + type_text("Write the docs") + ["enter"], title="t02_tasks.py")
+    shoot("t03-signup", example("t03_signup").make_scene(), (100, 26),
+          type_text("ash") + ["tab"] + type_text("ash@example.com") + ["ctrl+s"], title="t03_signup.py")
+    shoot("t04-explorer", example("t04_explorer").make_scene(ROOT), (110, 28),
+          ["down", "down", "enter", "tab", "tab"], title="t04_explorer.py")
+    shoot("t09-crawler", example("t09_crawler").make_scene(), (100, 26), ["right", "right", "down", "down"],
+          title="t09_crawler.py")
+    whist = example("t08_whist").whist
+    shoot("t08-whist", TableScene(whist, seed=2), (104, 32), frames=12, dt=0.3, title="t08_whist.py")
+
+    # --- card games
+    shoot("cards-holdem", TableScene(REGISTRY["holdem"], seed=5), (150, 42), frames=40, dt=0.3,
+          title="hearthglyph holdem")
+    shoot("cards-klondike", TableScene(REGISTRY["klondike"], seed=2), (150, 46), title="hearthglyph klondike")
+    shoot("cards-blackjack", TableScene(REGISTRY["blackjack"], seed=4), (110, 30), ["enter"],
+          title="hearthglyph blackjack")
+    shoot("cards-hearts", TableScene(REGISTRY["hearts"], REGISTRY["hearts"].make_players("You", 3), seed=4),
+          (120, 36), ["enter", "down", "enter", "down", "enter", "p"], frames=14, dt=0.3, title="hearthglyph hearts")
+
+    # --- realm
+    adv = Adventure(7)
+    shoot("realm-explore", ExploreScene(adv), (82, 24), ["left", "left", "up", "up", "up"],
+          title="hearthglyph realm")
+    adv = Adventure(7)
+    ex = ExploreScene(adv)
+    app_scene = BattleScene(adv, roll_encounter("forest", random.Random(3)))
+    random.seed(7)
+    app = App(ex, headless=(96, 28))
+    app.step()
+    app.push(app_scene)
+    app.step(dt=0.1, frames=45)
+    app.feed("enter")
+    app.step(dt=0.1, frames=3)
+    (OUT / "realm-battle.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    print("docs/images/realm-battle.svg")
+
+
+if __name__ == "__main__":
+    main()

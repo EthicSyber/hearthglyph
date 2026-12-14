@@ -1,0 +1,504 @@
+"""The terminal card table: plays *any* CardGame, plus the rules pager and launcher."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ..term import App, Dialog, Key, LogView, Menu, MenuItem, Mouse, Pager, Rect, Scene, Surface, current_theme as theme
+from ..term import confirm, key_hints, panel
+from ..term.markup import length as mlen
+from .card import Card
+from .game import REGISTRY, Action, CardGame, GameState, Player, TableView, Zone
+from .render import CASCADE_DOWN, CASCADE_UP, SIZES, SMALL, CardSize, badge, draw_card, draw_slot, mini
+
+AREAS = ("top", "middle", "bottom")
+MIN_FAN_STEP = 3
+
+
+@dataclass
+class _Placed:
+    zone: Zone
+    x: int
+    y: int
+    w: int
+    h: int
+    step: int
+
+
+def _cascade_rows(cards: list[tuple[Card, bool]], size: CardSize) -> list[int]:
+    return [size.h if i == len(cards) - 1 else (CASCADE_UP if up else CASCADE_DOWN)
+            for i, (_, up) in enumerate(cards)]
+
+
+def measure(z: Zone, max_w: int, size: CardSize = SMALL) -> tuple[int, int, int]:
+    """(width, height, step) of a zone at a card size, including title and marks rows."""
+    n = max(len(z.cards), z.slots)
+    cw, ch = size.w, size.h
+    title_w = mlen(z.title) + (mlen(z.note) + 3 if z.note else 0) + (2 if z.active else 0) + 1
+    marks = 1 if z.marks else 0
+    step = cw + 1
+    if z.layout == "mini":
+        w = sum(len(c.label) + 1 for c, _ in z.cards) if n else 3
+        return max(w, title_w), 2, 0
+    if z.layout == "cascade":
+        h = sum(_cascade_rows(z.cards, size)) if n else ch
+        return cw, 1 + h + marks, 0
+    if z.layout in ("stack", "hidden"):
+        w = cw
+    elif z.layout == "spread":
+        step = max(3, size.fan_step - 1)
+        w = cw + step * max(0, n - 1)
+    else:  # row / fan
+        natural = cw + 1 if z.layout == "row" else size.fan_step
+        step = natural
+        if n > 1 and cw + step * (n - 1) > max_w:
+            step = max(2, (max_w - cw) // (n - 1))
+        w = cw + step * max(0, n - 1)
+    lift = 1 if (z.area == "bottom" and z.layout in ("row", "fan")) else 0  # room to raise a selected card
+    return max(w, min(title_w, max_w)), 1 + lift + ch + marks, step
+
+
+def natural_width(z: Zone, size: CardSize) -> int:
+    return measure(z, 10 ** 6, size)[0]
+
+
+def min_width(z: Zone, size: CardSize) -> int:
+    n = len(z.cards)
+    if z.layout in ("row", "fan") and n > 1:
+        return size.w + MIN_FAN_STEP * (n - 1)
+    return natural_width(z, size)
+
+
+def plan(view: TableView, size: CardSize, width: int):
+    """Lay zones out in bands (top/middle/bottom), wrapping rows that don't fit.
+    Returns ``(bands, heights)``; used both to draw and to choose a card size."""
+    bands: dict[str, list[list[_Placed]]] = {}
+    heights: dict[str, int] = {}
+    for area in AREAS:
+        zones = sorted((z for z in view.zones if z.area == area), key=lambda z: z.order)
+        rows: list[list[_Placed]] = [[]]
+        x = 0
+        widths = sum(measure(z, width, size)[0] for z in zones)
+        gaps = max(1, len(zones) - 1)
+        gap = 2 if widths + 2 * gaps <= width else (1 if widths + gaps <= width else 0)
+        for z in zones:
+            w, h, step = measure(z, width, size)
+            if rows[-1] and x + w > width:
+                rows.append([])
+                x = 0
+            rows[-1].append(_Placed(z, x, 0, w, h, step))
+            x += w + gap
+        rows = [r for r in rows if r]
+        bands[area] = rows
+        heights[area] = sum(max(p.h for p in r) + 1 for r in rows)
+    return bands, heights
+
+
+def fits(view: TableView, size: CardSize, width: int, height: int) -> bool:
+    bands, heights = plan(view, size, width)
+    if sum(heights.values()) > height:
+        return False
+    for rows in bands.values():
+        for row in rows:
+            for p in row:
+                n = len(p.zone.cards)
+                if p.zone.layout in ("row", "fan") and n > 1 and p.step < MIN_FAN_STEP:
+                    return False
+                if p.w > width:
+                    return False
+    return True
+
+
+def layout_need(view: TableView, size: CardSize) -> tuple[int, int, int]:
+    """(natural width, minimum width, height) a view needs at a card size."""
+    nat = mn = height = 0
+    for area in AREAS:
+        zs = [z for z in view.zones if z.area == area]
+        if not zs:
+            continue
+        nat = max(nat, sum(natural_width(z, size) for z in zs) + 2 * (len(zs) - 1))
+        mn = max(mn, sum(min_width(z, size) for z in zs))
+        height += max(measure(z, 10 ** 6, size)[1] for z in zs) + 1
+    return nat, mn, height
+
+
+class TableScene(Scene):
+    """Generic table for any :class:`CardGame`."""
+    animated = True
+
+    def __init__(self, game: CardGame, players: list[Player] | None = None, seed: int | None = None):
+        self.game = game
+        self._players_cfg = players
+        self.seed = seed
+        self.menu = Menu(on_select=self._choose, on_change=lambda _i: None, show_hints=True)
+        self.log = LogView()
+        self.size_choice: CardSize | None = None   # None = fit the terminal automatically
+        self.size: CardSize = SMALL
+        self._new_game()
+
+    # ----------------------------------------------------------------- state
+    def _new_game(self) -> None:
+        players = [Player(p.name, p.is_human) for p in self._players_cfg] if self._players_cfg else None
+        self.state: GameState = self.game.new_game(players, self.seed)
+        self.viewer = next((i for i, p in enumerate(self.state.players) if p.is_human), 0)
+        self.log.clear()
+        self._log_i = 0
+        self._ai_t = 0.0
+        self._ended = False
+        self.hitboxes: list[tuple[Rect, Zone, int]] = []
+        self._refresh()
+
+    @property
+    def human_turn(self) -> bool:
+        return not self.state.over and self.state.current.is_human
+
+    def _refresh(self) -> None:
+        st = self.state
+        for line in st.log[self._log_i:]:
+            self.log.add(line)
+        self._log_i = len(st.log)
+        if st.over:
+            self.menu.set_items([MenuItem("Game over", None, enabled=False)])
+            if not self._ended:
+                self._ended = True
+                if hasattr(self, "app"):
+                    self._show_result()
+            return
+        if self.human_turn:
+            items = [MenuItem(a.label, a, hint=a.hint, hotkey=a.hotkey) for a in self.game.actions(st)]
+            cur = self.menu.current
+            prev_key = (cur.value.kind, cur.value.cards, cur.value.value) if cur and isinstance(cur.value, Action) else None
+            prev_index = self.menu.index
+            self.menu.set_items(items)
+            keys = [(it.value.kind, it.value.cards, it.value.value) for it in items]
+            if prev_key in keys:
+                self.menu.index = keys.index(prev_key)
+            elif items:
+                self.menu.index = min(prev_index, len(items) - 1)
+        else:
+            self.menu.set_items([MenuItem(f"{st.current.name} is thinking…", None, enabled=False)])
+
+    def on_enter(self) -> None:
+        if self.state.over and self._ended:
+            self._show_result()
+
+    def _show_result(self) -> None:
+        text = self.game.result_text(self.state)
+        if self.state.message and self.state.message not in text:
+            text += "\n" + self.state.message
+        self.app.push(Dialog("Game over", text, ("Play again", "Back to games"), self._after_result))
+
+    def _after_result(self, choice: str) -> None:
+        if choice == "Play again":
+            self._new_game()
+        else:
+            self.app.pop(self)
+
+    def _choose(self, item: MenuItem) -> None:
+        if isinstance(item.value, Action) and self.human_turn:
+            self.game.play(self.state, item.value)
+            self._refresh()
+
+    # ----------------------------------------------------------------- loop
+    def update(self, dt: float) -> None:
+        if self.state.over or self.human_turn:
+            return
+        self._ai_t += dt
+        if self._ai_t >= self.game.ai_delay:
+            self._ai_t = 0.0
+            self.game.apply(self.state, self.game.ai(self.state))
+            self._refresh()
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key):
+            if ev in ("?", "f1"):
+                self.app.push(RulesScene(self.game))
+                return True
+            if ev == "escape":
+                self._confirm_leave()
+                return True
+            if ev in ("+", "=", "-", "_"):
+                self._resize_cards(1 if ev in ("+", "=") else -1)
+                return True
+        if isinstance(ev, Mouse) and ev.action == "press" and ev.button == "left" and self._click_card(ev):
+            return True
+        if self.menu.handle(ev) or self.log.handle(ev):
+            return True
+        if isinstance(ev, Key) and ev == "q":
+            self._confirm_leave()
+            return True
+        return False
+
+    def _resize_cards(self, step: int) -> None:
+        """+ / - step through auto → small → medium → large."""
+        order: list[CardSize | None] = [None, *SIZES]
+        i = order.index(self.size_choice)
+        self.size_choice = order[max(0, min(len(order) - 1, i + step))]
+        label = self.size_choice.name if self.size_choice else "auto (fit terminal)"
+        self.app.toast(f"Card size: {label}", "info", 1.5)
+
+    def pick_size(self, view: TableView, W: int, H: int) -> tuple[CardSize, int]:
+        """Largest card size whose layout fits, and the side-panel width to use."""
+        if W < 64:
+            return self.size_choice or SMALL, 0
+        candidates = [self.size_choice] if self.size_choice else list(reversed(SIZES))
+        for size in candidates:
+            nat, _, _ = layout_need(view, size)
+            side = max(24, min(38, W - nat - 2))
+            if self.size_choice or fits(view, size, W - side - 2, H - 2):
+                return size, side
+        nat, _, _ = layout_need(view, SMALL)
+        return SMALL, max(24, min(38, W - nat - 2))
+
+    def _confirm_leave(self) -> None:
+        if self.state.over:
+            self.app.pop(self)
+        else:
+            confirm(self.app, "Leave table", "Abandon this game and return to the game list?",
+                    lambda: self.app.pop(self))
+
+    def _click_card(self, ev: Mouse) -> bool:
+        for rect, zone, idx in reversed(self.hitboxes):
+            if rect.contains(ev.x, ev.y):
+                card = zone.cards[idx][0]
+                matches = [n for n, it in enumerate(self.menu.items)
+                           if isinstance(it.value, Action) and card in it.value.cards
+                           and (it.value.source in (None, zone.name) or zone.name.startswith("hand"))]
+                if not matches:
+                    return True
+                if self.menu.index in matches:
+                    self.menu.select()  # second click plays it
+                else:
+                    self.menu.index = matches[0]
+                return True
+        return False
+
+    # ----------------------------------------------------------------- draw
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        st = self.state
+        view = self.game.view(st, self.viewer)
+        W, H = s.width, s.height
+        # header / footer
+        s.fill(" ", th.panel, Rect(0, 0, W, 1))
+        x = s.text(1, 0, "♠♥♦♣ ", th.accent)
+        x = s.text(x, 0, view.title, th.title)
+        msg = st.message
+        if msg:
+            s.text(x, 0, "  ·  ", th.muted)
+            s.markup(x + 5, 0, msg[: max(0, W - x - 6)], th.text)
+        # card size and side-panel width adapt to the terminal
+        self.size, side = self.pick_size(view, W, H)
+        key_hints(s, H - 1, [("↑↓", "choose"), ("enter", "play"), ("?", "rules"), ("+/-", f"cards: {self.size.name}"
+                                                                             + ("" if self.size_choice else " (auto)")),
+                               ("esc", "leave")], 1)
+        table = Rect(1, 1, W - side - 2, H - 2)
+        if side:
+            self._draw_side(s, Rect(W - side, 1, side, H - 2), view)
+        else:
+            table = Rect(1, 1, W - 2, H - 13)
+            self._draw_side(s, Rect(0, H - 12, W, 11), view)
+        self._draw_table(s.sub(table), view)
+
+    def _selected_action(self) -> Action | None:
+        it = self.menu.current
+        return it.value if it and isinstance(it.value, Action) else None
+
+    def _draw_side(self, s: Surface, r: Rect, view: TableView) -> None:
+        th = theme()
+        status_h = len(view.status) + 2 if view.status else 0
+        menu_h = len(self.menu.items) + 2
+        log_min = 5
+        if status_h + menu_h + log_min > r.h:
+            status_h = max(3 if status_h else 0, r.h - menu_h - log_min)
+        if status_h + menu_h + log_min > r.h:
+            menu_h = max(3, r.h - status_h - log_min)
+        rows = r.split_rows(status_h, menu_h, None)
+        if status_h:
+            inner = panel(s, rows[0], "Table")
+            for i, line in enumerate(view.status):
+                inner.markup(1, i, line, th.text)
+        whose = "Your move" if self.human_turn else ("Waiting" if not self.state.over else "Finished")
+        inner = panel(s, rows[1], whose, focus=self.human_turn)
+        self.menu.draw(inner)
+        inner = panel(s, rows[2], "Log")
+        self.log.draw(inner.sub(1, 0, inner.width - 1, inner.height))
+
+    def _draw_table(self, s: Surface, view: TableView) -> None:
+        self.hitboxes = []
+        act = self._selected_action()
+        bands, heights = plan(view, self.size, s.width)
+        top_h, mid_h, bot_h = heights["top"], heights["middle"], heights["bottom"]
+        y_top = 0
+        y_bot = max(top_h + mid_h, s.height - bot_h)
+        y_mid = max(top_h, (top_h + y_bot - mid_h) // 2) if mid_h else top_h
+        for area, y0 in (("top", y_top), ("middle", y_mid), ("bottom", y_bot)):
+            y = y0
+            for row in bands[area]:
+                row_w = max(p.x + p.w for p in row)
+                off = max(0, (s.width - row_w) // 2)
+                for p in row:
+                    self._draw_zone(s, p.zone, off + p.x, y, p.w, p.step, act)
+                y += max(p.h for p in row) + 1
+
+    def _draw_zone(self, s: Surface, z: Zone, x: int, y: int, w: int, step: int, act: Action | None) -> None:
+        th = theme()
+        involved = act is not None and z.name in (act.source, act.target)
+        tstyle = th.accent if (z.active or involved) else th.muted
+        title = ("▶ " if z.active else "") + z.title
+        tx = s.text(x, y, title[:max(0, w)], tstyle)
+        if z.note and tx < x + w + 12:
+            s.text(tx, y, f" · {z.note}", th.text if z.active else th.muted)
+        y += 1
+        sel_cards = set(act.cards) if act and (act.source in (None, z.name) or z.name.startswith("hand")) else set()
+        size = self.size
+        cw, ch = size.w, size.h
+        n = len(z.cards)
+        if z.layout == "mini":
+            cx = x
+            for c, up in z.cards:
+                cx = s.markup(cx, y, mini(c, up)) + 1
+            return
+        if n == 0 and not z.slots:
+            draw_slot(s, x, y, "K" if z.layout == "cascade" else (z.title if len(z.title) == 1 else ""),
+                      selected=involved, size=size)
+            return
+        if z.layout in ("stack", "hidden"):
+            c, up = z.cards[-1]
+            draw_card(s, x, y, c, up, size=size, selected=involved or c in sel_cards)
+            self._hit(s, x, y, cw, ch, z, n - 1)
+            if z.layout == "hidden" or n > 1:
+                badge(s, x, y, f"×{n}", size, up)
+            return
+        if z.layout == "cascade":
+            cy = y
+            for i, ((c, up), r) in enumerate(zip(z.cards, _cascade_rows(z.cards, size))):
+                draw_card(s, x, cy, c, up, size=size, rows=r, selected=c in sel_cards and up)
+                self._hit(s, x, cy, cw, r, z, i)
+                cy += r
+            return
+        raise_sel = z.area == "bottom" and z.layout in ("fan", "row")
+        if raise_sel:
+            y += 1
+        for i in range(n, z.slots):  # reserved but still empty positions (e.g. turn and river)
+            draw_slot(s, x + i * step, y, size=size)
+        for i, (c, up) in enumerate(z.cards):
+            cx = x + i * step
+            last = i == len(z.cards) - 1
+            visible_w = cw if last or z.layout == "row" and step > cw else min(cw, step)
+            sel = up and c in sel_cards
+            dy = -1 if (sel and raise_sel) else 0
+            draw_card(s, cx, y + dy, c, up, size=size, selected=sel, dim=z.dim)
+            self._hit(s, cx, y + dy, visible_w, ch, z, i)
+            if i in z.marks:
+                label = z.marks[i]
+                s.text(cx + (min(cw, visible_w if not last else cw) - len(label)) // 2, y + ch, label, th.accent)
+
+    def _hit(self, s: Surface, x: int, y: int, w: int, h: int, z: Zone, idx: int) -> None:
+        ax, ay = s.to_abs(x, y)
+        self.hitboxes.append((Rect(ax, ay, w, h), z, idx))
+
+
+class RulesScene(Scene):
+    """Full-screen rules pager for a game."""
+
+    def __init__(self, game: CardGame):
+        self.game = game
+        self.pager = Pager(game.rulebook.to_markup())
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "q", "?", "enter", "backspace"):
+            self.app.pop(self)
+            return True
+        return self.pager.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        r = Rect(0, 0, s.width, s.height).centered(min(84, s.width), s.height)
+        inner = panel(s, r.inset(1, 0) if r.w > 4 else r, f"Rules · {self.game.name}", focus=True,
+                      footer="↑↓ / space scroll · esc close")
+        self.pager.draw(inner.sub(1, 0, inner.width - 1, inner.height))
+
+
+class CardsLauncher(Scene):
+    """Lists every registered game (built-in and custom) with its summary."""
+
+    def __init__(self):
+        self.menu = Menu(on_select=self._open, on_change=lambda _i: self._preview(), numbered=True)
+        self.pager = Pager("")
+        self._load()
+
+    def _load(self) -> None:
+        items = [MenuItem(g.name, g, hint=("solo" if g.max_players == 1 else f"{g.min_players}p" if g.min_players == g.max_players
+                             else f"{g.min_players}-{g.max_players}p"))
+                 for g in REGISTRY.values()]
+        self.menu.set_items(items, keep=True)
+        self._preview()
+
+    def on_resume(self) -> None:
+        self._load()
+
+    def _preview(self) -> None:
+        it = self.menu.current
+        if it:
+            rb = it.value.rulebook
+            self.pager.set_text(f"# {rb.title}\n{rb.summary}\n\n[dim]Players:[/] {rb.players}\n\n"
+                                + "\n".join(f"- {h}" for h, _ in rb.sections)
+                                + "\n\n[dim]enter: play   r: read the full rules[/]")
+
+    def _open(self, item: MenuItem) -> None:
+        game: CardGame = item.value
+        if game.max_players > 1 and game.min_players != game.max_players:
+            opts = [MenuItem(f"{n} opponent{'s' if n > 1 else ''}", n)
+                    for n in range(max(1, game.min_players - 1), game.max_players)]
+
+            def start(choice: MenuItem) -> None:
+                self.app.pop()
+                self.app.push(TableScene(game, game.make_players("You", choice.value)))
+            self.app.push(_Picker(f"{game.name}: opponents", opts, start))
+        else:
+            self.app.push(TableScene(game))
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("r", "?") and self.menu.current:
+            self.app.push(RulesScene(self.menu.current.value))
+            return True
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            self.app.pop(self)
+            return True
+        return self.menu.handle(ev) or self.pager.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        W, H = s.width, s.height
+        s.aligned(0, "[bold #ffb36b]♠ ♥  The Card Table  ♦ ♣[/]", markup=True)
+        cols = Rect(1, 2, W - 2, H - 4).split_cols(34, None, gap=1)
+        self.menu.draw(panel(s, cols[0], "Games", focus=True).sub(1, 0))
+        self.pager.draw(panel(s, cols[1], "About").sub(1, 0))
+        key_hints(s, H - 1, [("enter", "play"), ("r", "rules"), ("esc", "back")], 1)
+
+
+class _Picker(Scene):
+    opaque = False
+
+    def __init__(self, title: str, items: list[MenuItem], on_pick):
+        self.title = title
+        self.menu = Menu(items, on_select=on_pick)
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            self.app.pop(self)
+            return True
+        return self.menu.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        s.recolor("dim")
+        r = Rect(0, 0, s.width, s.height).centered(max(34, mlen(self.title) + 8), len(self.menu.items) + 2)
+        self.menu.draw(panel(s, r, self.title, focus=True).sub(1, 0))
+
+
+def run(game: CardGame | str | None = None, **kw) -> None:
+    """Open the card table (or a specific game) in the terminal."""
+    if game is None:
+        App(CardsLauncher(), title="hearthglyph · cards", **kw).run()
+        return
+    if isinstance(game, str):
+        game = REGISTRY[game]
+    App(TableScene(game), title=f"hearthglyph · {game.name}", **kw).run()

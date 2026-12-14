@@ -1,0 +1,435 @@
+# Cookbook
+
+Short answers to "how do I…?". Each recipe stands on its own. For the reasons behind them, see
+the [reference](REFERENCE.md).
+
+**Apps:** [quit on escape](#quit-on-escape) · [open a second screen](#open-a-second-screen) ·
+[ask before quitting](#ask-before-quitting) · [animate](#animate-something) ·
+[run something every few seconds](#run-something-every-few-seconds) · [notifications](#show-a-notification) ·
+[change the theme](#change-the-theme) · [keep running after an error](#keep-running-after-an-error) ·
+[debug overlay](#see-what-is-going-on)
+**Drawing:** [centre a box](#centre-a-box) · [sidebar layout](#sidebar-and-main-area) ·
+[styled text](#style-text) · [user text in markup](#put-user-text-in-markup) ·
+[long text](#fit-long-text) · [pixel art](#draw-pixel-art) · [gauges and sparklines](#draw-a-gauge-or-sparkline) ·
+[footer key hints](#show-key-hints)
+**Widgets:** [tabs](#tabs) · [scrolling](#scroll-a-long-area) · [dropdowns](#dropdowns-over-other-widgets) ·
+[global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
+[text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget)
+**Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
+[handle escape in prompts](#handle-escape-in-prompts)
+**Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
+[convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
+**Games:** [launch one card game](#launch-one-card-game) · [new card game](#a-new-card-game-in-a-few-lines) ·
+[deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon)
+**Testing:** [snapshot test](#snapshot-test-an-app) · [save a screenshot](#save-a-screenshot)
+
+---
+
+## Apps
+
+### Quit on escape
+
+```python
+def handle(self, ev):
+    if isinstance(ev, Key) and ev in ("q", "escape"):
+        self.app.quit()
+        return True
+    return False
+```
+
+### Open a second screen
+
+```python
+self.app.push(SettingsScene())     # open it over this one
+self.app.pop()                     # from SettingsScene: go back
+self.app.replace(GameScene())      # swap this one for another
+```
+
+The scene underneath gets `on_resume()` when it's shown again.
+
+### Ask before quitting
+
+```python
+from hearthglyph.term import confirm
+
+if ev == "q":
+    confirm(self.app, "Quit", "Unsaved changes will be lost.", self.app.quit, yes="Quit", no="Stay")
+```
+
+### Animate something
+
+```python
+class Clock(Scene):
+    animated = True                  # redraw every tick, even without input
+
+    def __init__(self):
+        self.t = 0.0
+
+    def update(self, dt):
+        self.t += dt
+
+    def draw(self, s):
+        s.aligned(s.height // 2, f"{self.t:5.1f}s")
+```
+
+`App(..., fps=60)` makes it smoother (1–240).
+
+### Run something every few seconds
+
+```python
+def update(self, dt):
+    self.elapsed += dt
+    if self.elapsed >= 5:
+        self.elapsed = 0
+        self.refresh_data()
+```
+
+`update` runs at a fixed rate even when `animated` is `False`. Set `animated = True` only if
+something has to be redrawn on every tick.
+
+### Show a notification
+
+```python
+self.app.toast("Saved")                       # info
+self.app.toast("Disk nearly full", "warn", ttl=5)
+self.app.toast("Upload failed", "bad")
+```
+
+### Change the theme
+
+```python
+App(scene, theme="frost")          # ember (default), frost, mono
+
+from hearthglyph.term import set_theme
+set_theme("mono")                  # at any time
+```
+
+### Keep running after an error
+
+```python
+App(scene, on_error="dialog")                      # show it and carry on
+App(scene, on_error="log", log_file="app.log")     # write it down and carry on
+```
+
+### See what is going on
+
+```python
+App(scene, debug=True)       # F12: frame time, bytes written, colour depth, the scene stack, the last event, errors
+```
+
+---
+
+## Drawing
+
+### Centre a box
+
+```python
+box = panel(s, s.bounds.centered(40, 10), "Title")
+```
+
+### Sidebar and main area
+
+```python
+side, main = s.bounds.split_cols(24, None, gap=1)
+top, rest = main.split_rows(3, None)
+panel(s, side, "Files")
+```
+
+### Style text
+
+```python
+s.text(0, 0, "plain")
+s.text(0, 1, "styled", "bold #ff8c42 on #1d1815")
+s.markup(0, 2, "[green]ok[/] [dim]·[/] [bold red]2 failed[/]")
+s.text(0, 3, "themed", current_theme().accent)
+```
+
+### Put user text in markup
+
+```python
+from hearthglyph.term import escape_markup
+
+log.add(f"[bold]{escape_markup(username)}[/] joined")
+```
+
+Without it, a name like `[admin]` would be read as a style.
+
+### Fit long text
+
+```python
+from hearthglyph.term import truncate, wrap
+
+s.text(0, 0, truncate(path, s.width))               # "…" at the end, never splits a wide character
+for i, line in enumerate(wrap(paragraph, s.width)):
+    s.text(0, 1 + i, line)
+```
+
+### Draw pixel art
+
+```python
+from hearthglyph.term import draw_pixels
+
+HEART = [
+    ".RR.RR.",
+    "RRRRRRR",
+    ".RRRRR.",
+    "..RRR..",
+    "...R...",
+]
+draw_pixels(s, 2, 0, HEART, {"R": "#ff5a4a"})   # x in cells, y in *pixels* (two per cell)
+```
+
+Each cell shows two pixels with `▀`, so moving `y` by one is a half-cell step. Kindle on the
+title screen (`hearthglyph/games/kindle.py`) is drawn this way, animated by changing the
+frame and palette over time.
+
+### Draw a gauge or sparkline
+
+```python
+from hearthglyph.term import gauge, sparkline
+
+gauge(s, 0, 0, 20, hp, max_hp, fill="green", label=f"{hp}/{max_hp}")
+s.text(0, 1, sparkline(history, width=30), "#6fb8ff")
+```
+
+### Show key hints
+
+```python
+from hearthglyph.term import key_hints
+
+key_hints(s, s.height - 1, [("↑↓", "move"), ("enter", "open"), ("q", "quit")])
+```
+
+---
+
+## Widgets
+
+### Tabs
+
+```python
+tabs = Tabs(["Overview", "Logs", "Settings"])
+
+def draw(self, s):
+    body = self.tabs.draw(s)          # draws the tab row, returns the area below it
+    [self.draw_overview, self.draw_logs, self.draw_settings][self.tabs.index](body)
+```
+
+`ctrl+pagedown`/`ctrl+pageup` switch tabs, and so does clicking a title.
+
+### Scroll a long area
+
+```python
+view = ScrollView()
+
+def draw(self, s):
+    self.view.draw(s, height=200, paint=lambda c: self.paint_everything(c))
+```
+
+`paint` draws into a surface 200 rows tall, and only the visible part is shown. The view scrolls
+with the wheel, the arrows and page up/down. `view.scroll_to(y)` brings a row into view.
+
+### Dropdowns over other widgets
+
+Draw the `Select` normally, then call its overlay **last** so the open list covers everything:
+
+```python
+self.size.draw(row)
+...
+self.size.draw_overlay(s)        # or form.draw_overlays(s) for a whole form
+```
+
+### A shortcut that works anywhere
+
+Handle it in your scene **before** passing the event to the focus group:
+
+```python
+def handle(self, ev):
+    if ev == "ctrl+s":
+        self.save()
+        return True
+    return self.focus.handle(ev)
+```
+
+### Progress inside an app
+
+```python
+bar = ProgressBar(total=len(files), label="Copying", unit="files")
+bar.advance()                          # one more done
+bar.draw(row)                          # shows the bar, percentage, rate and time left
+```
+
+### A text editor
+
+```python
+editor = TextArea(open("notes.txt").read(), line_numbers=True)
+```
+
+It supports arrows, home/end, page up/down, ctrl+arrow word jumps, the mouse, paste and undo
+(`ctrl+z`). `editor.value` is the text.
+
+### Write your own widget
+
+```python
+from hearthglyph.term import Key, Widget
+
+
+class Stars(Widget):
+    can_focus = True
+
+    def __init__(self, value=3):
+        super().__init__()
+        self.value = value
+
+    def handle(self, ev):
+        if isinstance(ev, Key) and ev in ("left", "right"):
+            self.value = max(0, min(5, self.value + (1 if ev == "right" else -1)))
+            return True
+        return False
+
+    def draw(self, s):
+        super().draw(s)                  # remembers where it was drawn, for mouse hit-testing
+        style = current_theme().accent if self.focused else None
+        s.text(0, 0, "★" * self.value + "☆" * (5 - self.value), style)
+```
+
+It works in a `FocusGroup`, and it works as a form field because it has a `.value`.
+
+---
+
+## Scripts
+
+### A live status line
+
+```python
+from hearthglyph.term.tools import Live
+
+with Live() as live:
+    for i, job in enumerate(jobs):
+        live.update(lambda s: s.markup(0, 0, f"[bold]{i}/{len(jobs)}[/] {job.name}"))
+        job.run()
+```
+
+### Require a terminal
+
+```python
+from hearthglyph.term import Terminal
+
+Terminal().require_tty()     # raises NotATerminalError with a helpful hint when piped
+```
+
+### Handle escape in prompts
+
+```python
+from hearthglyph.errors import CancelledError
+
+try:
+    name = prompt("Name")
+except CancelledError:
+    print("Cancelled.")
+    raise SystemExit(1)
+```
+
+---
+
+## Errors
+
+### Catch everything hearthglyph raises
+
+```python
+from hearthglyph.errors import HearthglyphException
+
+try:
+    App(scene).run()
+except HearthglyphException as err:
+    print(err.describe())
+```
+
+### Convert errors at a boundary
+
+```python
+from hearthglyph.errors import converting
+
+with converting("couldn't load the save file", path=path):
+    data = json.loads(Path(path).read_text())
+```
+
+A `FileNotFoundError` comes out as a `HearthOSError` and a `JSONDecodeError` as a
+`HearthValueError`, each with the original as `.cause`.
+
+### Validate several things at once
+
+```python
+from hearthglyph.errors import ErrorCollector
+
+with ErrorCollector("config is invalid") as errors:
+    for key in ("host", "port", "user"):
+        with errors.check(key):
+            validate(key, config.get(key))
+# raises one HearthErrorGroup listing every bad key
+```
+
+---
+
+## Games
+
+### Launch one card game
+
+```sh
+hearthglyph cards holdem
+```
+
+```python
+from hearthglyph.cards import ui
+ui.run("klondike")
+```
+
+### A new card game in a few lines
+
+See [tutorial 7](tutorials/07-card-game.md). In short:
+
+```python
+g = GameBuilder("Snap", key="snap").players(2).hands("all").pile("table")
+# ... @g.move(...) and @effect, @g.end_when ...
+register(g.build())
+```
+
+### Deterministic deals
+
+```python
+st = game.new_game(game.make_players("You", 3), seed=42)
+```
+
+The same seed always gives the same deal, and the same play from there gives the same game.
+
+### Generate a dungeon
+
+```python
+import random
+from hearthglyph.realm import bsp_dungeon, cave
+
+d = bsp_dungeon(80, 40, random.Random(7))      # rooms joined by corridors
+c = cave(60, 30, random.Random(7))             # organic caves
+print(len(d.rooms), d.start, d.exit)
+```
+
+---
+
+## Testing
+
+### Snapshot test an app
+
+```python
+def test_title():
+    app = App(TitleScene(), headless=(80, 24))
+    assert "hearthglyph" in app.step()
+```
+
+### Save a screenshot
+
+```python
+Path("shot.svg").write_text(app.screenshot(title="My app"))
+Path("shot.html").write_text(app.screenshot("html"))
+```
+
+The SVG includes a window frame and draws borders and block characters as shapes, so it looks the
+same whatever fonts the viewer has.

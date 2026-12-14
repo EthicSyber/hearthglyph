@@ -1,0 +1,444 @@
+"""Scene-stack application loop.
+
+A :class:`Scene` handles events, updates on a fixed tick and draws a frame. The
+:class:`App` owns the terminal session, the screen and a stack of scenes; push a
+scene to open it, pop to go back. Non-opaque scenes (dialogs) draw on top of the
+scene below them.
+
+Apps also run *headless* (no terminal at all) for tests and tooling::
+
+    app = App(MyScene(), headless=(80, 24))
+    app.feed("down", "down", "enter")
+    app.step()
+    print(app.snapshot())
+"""
+from __future__ import annotations
+
+import io
+import time
+import traceback
+from typing import Callable
+
+from ..errors import HearthTypeError, HearthValueError, RenderError, SceneError, StateError
+
+from .theme import current as _current_theme, set_theme as _set_theme
+from .buffer import Screen, Surface
+from .keys import Event, Key, Mouse, Resize
+from .layout import Rect
+from .markup import length as mlen
+from .terminal import Terminal
+from .widgets import Menu, MenuItem, Toast, panel
+from .widgets.basic import wrap_plain
+
+
+class Scene:
+    """One screen of an app: handles events, updates on a fixed tick and draws a frame.
+
+    Subclass it and override what you need. Set ``opaque = False`` for dialogs that
+    draw over the scene below, and ``animated = True`` to redraw every tick."""
+    opaque = True      # False: the scene below is drawn first (dialogs, overlays)
+    animated = False   # True: redraw every tick even without input
+    app: "App"
+
+    def on_enter(self) -> None:
+        """Called when the scene is pushed onto the stack."""
+
+    def on_exit(self) -> None:
+        """Called when the scene is popped or replaced."""
+
+    def on_resume(self) -> None:
+        """Called when a scene above this one was popped."""
+
+    def handle(self, event: Event) -> bool | None:
+        """Handle an input event. Return True if it was used."""
+        return False
+
+    def update(self, dt: float) -> None:
+        """Advance time by ``dt`` seconds (called every tick)."""
+
+    def draw(self, s: Surface) -> None:
+        """Draw the scene onto the full-screen surface ``s``."""
+
+
+ERROR_POLICIES = ("raise", "dialog", "log")
+
+
+class App:
+    """Owns the terminal session, the screen and the scene stack.
+
+    :param root: first scene
+    :param fps: update/redraw rate for animated scenes (1-240)
+    :param mouse: ``True``/``"click"``, ``"drag"``, ``"all"`` or ``False``
+    :param headless: ``(width, height)`` to run without a terminal (tests, tooling)
+    :param on_error: what to do when a scene raises -
+
+        * ``"raise"`` (default): restore the terminal, then raise :class:`SceneError`
+          wrapping the original
+        * ``"dialog"``: show the error in a dialog and keep running (the failing
+          scene is closed if it failed while drawing)
+        * ``"log"``: write it to the log file and keep running
+    :param log_file: path for a debug log (stdout belongs to the screen)
+    :param debug: enable the F12 debug overlay
+    """
+
+    def __init__(self, root: Scene | None = None, *, term: Terminal | None = None, fps: int = 30,
+                 mouse: "bool | str" = True, title: str | None = None,
+                 headless: tuple[int, int] | None = None, theme: str | None = None,
+                 on_error: str = "raise", log_file: str | None = None, debug: bool = False):
+        if not isinstance(fps, int) or isinstance(fps, bool) or not 1 <= fps <= 240:
+            raise HearthValueError(f"fps must be an int from 1 to 240, got {fps!r}", value=fps)
+        if on_error not in ERROR_POLICIES:
+            raise HearthValueError(f"on_error must be one of {ERROR_POLICIES}, got {on_error!r}", value=on_error)
+        if mouse not in (True, False, None, "click", "drag", "all"):
+            raise HearthValueError(f"bad mouse mode {mouse!r}", hint="True, False, 'click', 'drag' or 'all'")
+        if headless is not None and (len(headless) != 2 or min(headless) < 1):
+            raise HearthValueError(f"headless size must be (width, height) >= 1, got {headless!r}")
+        if theme:
+            _set_theme(theme)
+        self.headless = headless is not None
+        if self.headless:
+            term = Terminal(stream=io.StringIO(), infile=io.StringIO(), size=headless, depth=1 << 24)
+        self.term = term or Terminal()
+        self.fps = fps
+        self.mouse = mouse
+        self.title = title
+        self.on_error = on_error
+        self.debug = debug
+        self.show_debug = False
+        self.stack: list[Scene] = []
+        self.running = headless is not None   # headless apps "run" from the start; quit() clears it
+        self.dirty = True
+        self.screen: Screen | None = Screen(self.term) if self.headless else None
+        self.toasts: list[Toast] = []
+        self.time = 0.0
+        self.errors: list[SceneError] = []
+        self.global_keys: dict[str, Callable[[], None]] = {}
+        self._last_event: Event | None = None
+        self._frame_ms = 0.0
+        self._logger = _make_logger(log_file)
+        if root is not None:
+            self.push(root)
+
+    # ---------------------------------------------------------------- stack
+    @property
+    def scene(self) -> Scene | None:
+        """The scene on top of the stack (or None)."""
+        return self.stack[-1] if self.stack else None
+
+    def push(self, scene: Scene) -> Scene:
+        """Open a scene on top of the stack and return it."""
+        if not isinstance(scene, Scene):
+            raise HearthTypeError(f"push() needs a Scene, got {type(scene).__name__}", value=scene)
+        scene.app = self
+        self.stack.append(scene)
+        self._guard(scene, "on_enter", scene.on_enter)
+        self.dirty = True
+        return scene
+
+    def pop(self, scene: Scene | None = None) -> None:
+        """Close the top scene (or ``scene`` and everything above it). Popping twice is harmless."""
+        if not self.stack:
+            return
+        if scene is not None and scene not in self.stack:
+            return  # already closed: popping twice is harmless
+        if scene is not None:
+            while self.stack and self.stack[-1] is not scene:
+                top = self.stack.pop()
+                self._guard(top, "on_exit", top.on_exit)
+        if self.stack:
+            top = self.stack.pop()
+            self._guard(top, "on_exit", top.on_exit)
+        if self.stack:
+            self._guard(self.stack[-1], "on_resume", self.stack[-1].on_resume)
+        else:
+            self.running = False
+        self.dirty = True
+
+    def replace(self, scene: Scene) -> Scene:
+        """Swap the top scene for ``scene``."""
+        if self.stack:
+            top = self.stack.pop()
+            self._guard(top, "on_exit", top.on_exit)
+        return self.push(scene)
+
+    def quit(self) -> None:
+        """Stop the run loop after the current tick."""
+        self.running = False
+
+    def toast(self, text: str, style: str = "info", ttl: float = 2.5) -> None:
+        """Show a short notification in the top-right corner. ``style`` is a theme slot name."""
+        self.toasts.append(Toast(str(text), max(0.1, float(ttl)), style))
+        self.dirty = True
+
+    def log(self, message: str, level: str = "info") -> None:
+        """Write to the debug log (if ``log_file`` was given)."""
+        if self._logger:
+            getattr(self._logger, level, self._logger.info)(message)
+
+    # --------------------------------------------------------------- errors
+    def _guard(self, scene: Scene, phase: str, fn: Callable, *args) -> object:
+        """Run a scene callback, applying the error policy."""
+        try:
+            return fn(*args)
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except Exception as exc:  # noqa: BLE001 - every scene error goes through the policy
+            err = exc if isinstance(exc, SceneError) else SceneError(
+                f"{type(scene).__name__}.{phase} raised {type(exc).__name__}: {exc}", cause=exc,
+                scene=type(scene).__name__, phase=phase)
+            self.errors.append(err)
+            self.log("".join(traceback.format_exception(exc)), "error")
+            if self.on_error == "raise":
+                raise err from exc
+            if self.on_error == "dialog":
+                if phase == "draw" and scene in self.stack:
+                    self.stack.remove(scene)  # a scene that can't draw would fail every frame
+                if not any(isinstance(sc, ErrorDialog) for sc in self.stack) and self.stack:
+                    self.push(ErrorDialog(err))
+            self.dirty = True
+            return None
+
+    # ----------------------------------------------------------------- loop
+    def dispatch(self, ev: Event) -> None:
+        """Route one event: resize, ctrl+c, global keys, then the top scene."""
+        self.dirty = True
+        self._last_event = ev
+        if isinstance(ev, Resize):
+            if self.screen:
+                self.screen.resize(max(1, ev.width), max(1, ev.height))
+            return
+        if isinstance(ev, Key):
+            if ev == "ctrl+c":
+                self.quit()
+                return
+            if self.debug and ev == "f12":
+                self.show_debug = not self.show_debug
+                return
+            fn = self.global_keys.get(str(ev))
+            if fn:
+                fn()
+                return
+        if self.scene is not None:
+            self._guard(self.scene, "handle", self.scene.handle, ev)
+
+    def update(self, dt: float) -> None:
+        """Advance the top scene and toasts by ``dt`` seconds."""
+        self.time += dt
+        if self.scene is not None:
+            self._guard(self.scene, "update", self.scene.update, dt)
+        if self.toasts:
+            for t in self.toasts:
+                t.age += dt
+            before = len(self.toasts)
+            self.toasts = [t for t in self.toasts if t.age < t.ttl]
+            self.dirty = self.dirty or len(self.toasts) != before
+
+    def draw(self) -> None:
+        """Draw every visible scene and render the frame."""
+        if self.screen is None:
+            raise StateError("draw() called before the screen exists", hint="call run() or use headless=...")
+        t0 = time.perf_counter()
+        th = _current_theme()
+        s = self.screen.begin(th.base)
+        start = len(self.stack) - 1
+        while start > 0 and not self.stack[start].opaque:
+            start -= 1
+        for scene in list(self.stack[max(0, start):]):
+            self._guard(scene, "draw", scene.draw, s)
+        self._draw_toasts(s)
+        if self.show_debug:
+            self._draw_debug(s)
+        try:
+            self.screen.render()
+        except OSError as e:
+            raise RenderError("could not write to the terminal", cause=e) from e
+        self._frame_ms = (time.perf_counter() - t0) * 1000
+        self.dirty = False
+
+    def _draw_toasts(self, s: Surface) -> None:
+        th = _current_theme()
+        y = 1
+        for t in self.toasts[-4:]:
+            w = min(s.width - 4, mlen(t.text) + 4)
+            x = s.width - w - 2
+            st = getattr(th, t.style, th.info)
+            s.fill(" ", th.panel, Rect(x, y, w, 1))
+            s.text(x, y, "▌", st)
+            s.markup(x + 2, y, t.text, th.text)
+            y += 1
+
+    def _draw_debug(self, s: Surface) -> None:
+        th = _current_theme()
+        sc = self.screen
+        lines = [
+            f"frame {self._frame_ms:5.1f} ms · {sc.frames if sc else 0} frames · {(sc.bytes_written if sc else 0) // 1024} KiB",
+            f"size {s.width}×{s.height} · depth {self.term.depth} · fps {self.fps}",
+            "stack: " + " › ".join(type(x).__name__ for x in self.stack),
+            f"last event: {self._last_event!r}"[:60],
+            f"errors: {len(self.errors)}" + (f" · last: {self.errors[-1].message[:40]}" if self.errors else ""),
+        ]
+        w = min(s.width - 2, max(len(l) for l in lines) + 2)
+        r = Rect(s.width - w - 1, s.height - len(lines) - 2, w, len(lines))
+        s.fill(" ", "on #000000", r)
+        for i, line in enumerate(lines):
+            s.text(r.x + 1, r.y + i, line[: w - 2], th.good)
+
+    def run(self) -> None:
+        """Run until the stack is empty or :meth:`quit` is called.
+
+        Raises :class:`NotATerminalError` without a terminal (use ``headless=``),
+        and :class:`SceneError` (with ``on_error="raise"``) after restoring the terminal."""
+        if self.headless:
+            raise StateError("a headless App is driven with feed()/step(), not run()")
+        if not self.stack:
+            raise StateError("nothing to run: push a scene first")
+        self.term.require_tty()
+        self.running = True
+        tick = 1.0 / self.fps
+        with self.term.session(mouse=self.mouse, title=self.title):
+            self.screen = Screen(self.term)
+            self.term.on_resume = self.screen.invalidate
+            last = time.monotonic()
+            next_tick = last + tick
+            try:
+                while self.running and self.stack:
+                    if self.dirty or (self.scene and self.scene.animated) or self.show_debug:
+                        self.draw()
+                    timeout = max(0.0, next_tick - time.monotonic())
+                    ev = self.term.inkey(timeout)
+                    while ev is not None and self.running:
+                        self.dispatch(ev)
+                        ev = self.term.inkey(0)
+                    now = time.monotonic()
+                    if now >= next_tick:
+                        self.update(min(0.25, now - last))
+                        last = now
+                        next_tick = max(next_tick + tick, now)
+            except KeyboardInterrupt:
+                pass
+
+    # ------------------------------------------------------------- headless
+    def feed(self, *events: "Event | str") -> None:
+        """Queue events; strings are key specs (``"enter"``, ``"ctrl+s"``, ``"q"``)."""
+        for ev in events:
+            self.term.push_event(ev)
+
+    def step(self, dt: float | None = None, frames: int = 1) -> str:
+        """Headless: process queued events, advance time, draw. Returns the snapshot."""
+        dt = 1.0 / self.fps if dt is None else dt
+        if dt < 0:
+            raise HearthValueError(f"dt can't be negative ({dt})")
+        for _ in range(frames):
+            while (ev := self.term.inkey(0)) is not None:
+                self.dispatch(ev)
+                if not self.stack:
+                    break
+            if not self.stack:
+                break
+            self.update(dt)
+            self.draw()
+        return self.snapshot()
+
+    def screenshot(self, fmt: str = "svg", title: str | None = None) -> str:
+        """The current screen as an SVG image (``fmt="svg"``) or HTML page (``fmt="html"``)."""
+        from .export import to_html, to_svg
+        if self.screen is None:
+            raise StateError("no screen yet")
+        if fmt == "svg":
+            return to_svg(self.screen.front, title=title or self.title)
+        if fmt == "html":
+            return to_html(self.screen.front, title=title or self.title or "hearthglyph")
+        raise HearthValueError(f"unknown screenshot format {fmt!r}", hint="svg or html")
+
+    def snapshot(self) -> str:
+        """The current screen as plain text (headless testing)."""
+        if self.screen is None:
+            raise StateError("no screen yet")
+        return self.screen.front.text()
+
+
+def _make_logger(path: str | None):
+    if not path:
+        return None
+    import logging
+    logger = logging.getLogger(f"hearthglyph.app.{id(path)}")
+    logger.setLevel(logging.DEBUG)
+    handler = logging.FileHandler(path, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(handler)
+    logger.propagate = False
+    return logger
+
+
+# --------------------------------------------------------------- dialogs
+class Dialog(Scene):
+    """Modal message box with buttons. ``on_close(value)`` receives the choice."""
+    opaque = False
+
+    def __init__(self, title: str, body: str, buttons=("OK",), on_close: Callable | None = None,
+                 width: int = 52, style: str = "accent"):
+        self.title = title
+        self.body = body
+        self.on_close = on_close
+        self.width = width
+        self.style = style
+        self.menu = Menu([MenuItem(b, b) for b in buttons], on_select=self._choose, marker="› ")
+
+    def _choose(self, item: MenuItem) -> None:
+        self.app.pop(self)
+        if self.on_close:
+            self.on_close(item.value)
+
+    def handle(self, ev) -> bool:
+        """Buttons are chosen with arrows, enter or the mouse; escape closes a one-button dialog."""
+        if isinstance(ev, Key) and ev in ("escape", "q") and len(self.menu.items) == 1:
+            self._choose(self.menu.items[0])
+            return True
+        if isinstance(ev, Key) and ev in ("left", "a", "h"):
+            self.menu.move(-1)
+            return True
+        if isinstance(ev, Key) and ev in ("right", "d", "l"):
+            self.menu.move(1)
+            return True
+        return self.menu.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        """Dim the scene below and draw the dialog centred."""
+        th = _current_theme()
+        w = min(self.width, s.width - 4)
+        lines = []
+        for para in self.body.split("\n"):
+            lines.extend(wrap_plain(para, w - 4) if mlen(para) > w - 4 else [para])
+        h = len(lines) + len(self.menu.items) + 4
+        r = Rect(0, 0, s.width, s.height).centered(w, h)
+        s.recolor("dim")
+        inner = panel(s, r, title=self.title, focus=True)
+        for i, line in enumerate(lines):
+            inner.markup(1, i, line, th.text)
+        self.menu.draw(inner.sub(1, len(lines) + 1, inner.width - 2, len(self.menu.items)))
+
+
+class ErrorDialog(Dialog):
+    """Shows a SceneError (used by ``on_error="dialog"``)."""
+
+    def __init__(self, err: SceneError):
+        cause = err.cause
+        body = f"{type(cause).__name__ if cause else 'Error'}: {cause if cause else err.message}"
+        where = f"in {err.context.get('scene', '?')}.{err.context.get('phase', '?')}"
+        super().__init__("Something went wrong", f"{body}\n\n[dim]{where}[/]", ("Continue",), width=64)
+        self.error = err
+
+
+def confirm(app: App, title: str, body: str, on_yes: Callable[[], None], yes: str = "Yes", no: str = "No") -> None:
+    """Ask a yes/no question in a dialog; ``on_yes()`` runs if the user agrees."""
+    app.push(Dialog(title, body, (yes, no), lambda v: on_yes() if v == yes else None))
+
+
+def alert(app: App, title: str, body: str, on_close: Callable | None = None) -> None:
+    """Show a one-button message dialog; ``on_close()`` runs when it is dismissed."""
+    app.push(Dialog(title, body, ("OK",), (lambda _v: on_close()) if on_close else None))
+
+
+def mouse_in(ev: Event, s: Surface) -> bool:
+    """True if ``ev`` is a mouse event inside surface ``s``."""
+    return isinstance(ev, Mouse) and s.hit(ev.x, ev.y)

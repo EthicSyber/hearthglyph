@@ -1,0 +1,1064 @@
+"""Terminal scenes for the realm: exploration, ATB battles, inventory, party, endings."""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+
+from ..term import (App, Key, LogView, Menu, MenuItem, Mouse, Pager, Rect, Scene, Style, Surface, alert,
+                    confirm, gauge, key_hints, panel, current_theme as theme)
+from ..term.buffer import Buffer
+from ..term.markup import length as mlen
+from .battle import Battle, BattleEvent, Command, apply_item, auto_command
+from .bestiary import roll_encounter
+from .geometry import KEY_DIRS, Vec
+from .rpg import ABILITIES, ELEMENT_COLOR, ITEMS, JOBS, STATUSES, Combatant, Party, default_party, exp_to_next
+from .tiles import TILES
+from .world import SH, SW, Area, Entity, World, ashen_deep
+
+PLAYER_STYLE = Style.parse("bold #ffffff")
+MEMORY_STYLE = Style.parse("#3d3631 on #0c0a09")
+SIDEBAR = 30
+
+
+# ======================================================================= model
+@dataclass
+class Adventure:
+    """Everything that persists across scenes for one play-through."""
+    seed: int = 7
+    world: World = field(init=False)
+    party: Party = field(default_factory=default_party)
+    rng: random.Random = field(init=False)
+    area_key: str = ""
+    pos: Vec = Vec(0, 0)
+    respawn: tuple[str, Vec] | None = None
+    battles: int = 0
+    steps: int = 0
+    won: bool = False
+    talked: set = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        self.world = ashen_deep(self.seed)
+        self.rng = random.Random(self.seed * 31 + 1)
+        self.area_key = self.world.start_area
+        self.pos = self.world.start_pos
+        self.respawn = (self.area_key, self.pos)
+
+    @property
+    def area(self) -> Area:
+        return self.world.areas[self.area_key]
+
+    @property
+    def light(self) -> int:
+        return 8 if self.party.has_key("lantern") else 3
+
+
+def _put(s: Surface, x: int, y: int, ch: str, st: Style) -> None:
+    """Fast single-cell write (map rendering hot path)."""
+    ax, ay = s.rect.x + x, s.rect.y + y
+    if s.clip.contains(ax, ay):
+        b: Buffer = s.buffer
+        b._set(ay * b.width + ax, ax, ch, st)
+
+
+def draw_area(s: Surface, area: Area, cam: Vec, visible: set | None, player: Vec | None,
+              blink: bool = False) -> None:
+    """Draw ``area`` with ``cam`` as the top-left map cell (may be negative to centre)."""
+    m = area.map
+    ents = {e.pos: e for e in area.entities}
+    for vy in range(s.height):
+        my = cam.y + vy
+        if my < 0 or my >= m.height:
+            continue
+        for vx in range(s.width):
+            mx = cam.x + vx
+            if mx < 0 or mx >= m.width:
+                continue
+            t = TILES[m.tiles[my * m.width + mx]]
+            if visible is not None and (mx, my) not in visible:
+                if m.explored[my * m.width + mx]:
+                    _put(s, vx, vy, t.glyph, MEMORY_STYLE)
+                continue
+            st = t.style
+            ch = t.glyph
+            e = ents.get((mx, my))
+            if e is not None:
+                ch = e.glyph
+                st = Style.parse(f"bold {e.color}") + Style(bg=st.bg)
+                if e.kind == "chest" and e.data.get("open"):
+                    ch, st = "□", Style.parse("#7a6040") + Style(bg=t.style.bg)
+                if e.stun > 0 and blink:
+                    st = st + Style.parse("dim")
+            if player is not None and (mx, my) == player:
+                ch, st = "@", PLAYER_STYLE + Style(bg=t.style.bg)
+            _put(s, vx, vy, ch, st)
+
+
+# ================================================================= explore
+class ExploreScene(Scene):
+    animated = True
+
+    def __init__(self, adv: Adventure | None = None):
+        self.adv = adv or Adventure()
+        self.log = LogView()
+        self.visible: set | None = None
+        self.trans: dict | None = None
+        self.invuln = 0.0
+        self.pending: Entity | None = None
+        self.flash = 0.0
+        self.clock = 0.0
+        self._bump_msg = ""
+        self._recompute()
+        self.say(f"[bold #ffb36b]{self.adv.area.name}[/]. Arrows/WASD to move, ? for help.")
+
+    # ------------------------------------------------------------ helpers
+    def say(self, text: str) -> None:
+        self.log.add(text)
+
+    def _recompute(self) -> None:
+        a = self.adv.area
+        if a.dark:
+            self.visible = a.map.fov(self.adv.pos.x, self.adv.pos.y, self.adv.light)
+            a.map.explore(self.visible)
+        else:
+            self.visible = None
+
+    def _enter_area(self, key: str, pos: Vec, slide: Vec | None = None) -> None:
+        old = self.adv.area
+        self.adv.area_key = key
+        self.adv.pos = pos
+        if slide is not None:
+            self.trans = dict(old=old, dir=slide, t=0.0)
+        else:
+            self.flash = 0.3
+        self._recompute()
+        a = self.adv.area
+        self.say(f"[bold #ffb36b]{a.name}[/]" + (" — it is pitch dark." if a.dark and not
+                                               self.adv.party.has_key("lantern") else ""))
+
+    # -------------------------------------------------------------- input
+    def handle(self, ev) -> bool:
+        if self.trans or self.pending:
+            return True
+        if isinstance(ev, Key):
+            d = KEY_DIRS.get(str(ev))
+            if d is not None:
+                self.try_move(d)
+                return True
+            if ev in ("i", "tab"):
+                self.app.push(InventoryScene(self.adv))
+            elif ev in ("p", "c"):
+                self.app.push(PartyScene(self.adv))
+            elif ev in ("?", "f1"):
+                self.app.push(HelpScene())
+            elif ev == "m":
+                self.app.push(MapScene(self.adv))
+            elif ev in ("escape", "q"):
+                confirm(self.app, "Leave", "Return to the title screen? (Progress is not saved.)",
+                        lambda: self.app.pop(self))
+            else:
+                return False
+            return True
+        if isinstance(ev, Mouse) and ev.action == "press" and getattr(self, "_map_surface", None):
+            s = self._map_surface
+            if s.hit(ev.x, ev.y):
+                lx, ly = s.to_local(ev.x, ev.y)
+                target = Vec(lx + self._cam.x, ly + self._cam.y)
+                path = self.adv.area.map.path(self.adv.pos, target, max_nodes=800)
+                if path:
+                    self.try_move(path[0] - self.adv.pos)
+                return True
+        return False
+
+    def try_move(self, d: Vec) -> None:
+        adv, a = self.adv, self.adv.area
+        new = adv.pos + d
+        m = a.map
+        if not m.in_bounds(*new):
+            if a.kind == "overworld" and a.screen is not None:
+                nx, ny = a.screen + d
+                nxt = adv.world.screen_at(nx, ny)
+                if nxt is not None:
+                    wrap = Vec(new.x % SW, new.y % SH)
+                    self._enter_area(nxt.key, wrap, slide=d)
+            return
+        ent = a.entity_at(new, blocking_only=True)
+        if ent is not None:
+            self._interact(ent)
+            return
+        t = m[new]
+        key = m.key(*new)
+        if key == "door":
+            m[new] = "door_open"
+        elif t.has("locked"):
+            if adv.party.use_key("small_key"):
+                m[new] = "stairs_down" if key == "sealed" else "door_open"
+                self.say("[#ffd24a]The key turns. The seal crumbles away.[/]")
+                self.app.toast("Used a Small Key", "warn")
+            else:
+                self._bump(t.description or "It's locked.")
+            return
+        elif t.has("sign"):
+            alert(self.app, "Sign", a.signs.get(new, "The words have worn away."))
+            return
+        elif not t.walkable:
+            self._bump({"water": "The water is too deep to wade.", "lava": "Molten rock. Absolutely not.",
+                        "tree": "", "pine": "", "wall": ""}.get(key, f"A {t.name} blocks the way."))
+            return
+        adv.pos = new
+        adv.steps += 1
+        self._bump_msg = ""
+        t = m[new]
+        if t.has("rest"):
+            adv.party.rest()
+            adv.respawn = (adv.area_key, new)
+            self.say("[#ff8c42]You rest by the fire. The party is fully restored.[/]")
+            self.app.toast("Party restored ♥", "good")
+        link = adv.world.links.get((adv.area_key, new))
+        if link and t.has("stairs"):
+            self._enter_area(link[0], link[1])
+            return
+        self._recompute()
+        self._check_contact()
+
+    def _bump(self, msg: str) -> None:
+        if msg and msg != self._bump_msg:
+            self.say(f"[dim]{msg}[/]")
+        self._bump_msg = msg
+
+    def _interact(self, e: Entity) -> None:
+        adv = self.adv
+        if e.hostile:
+            self._start_battle(e)
+        elif e.kind == "chest":
+            if e.data["open"]:
+                self._bump("The chest is empty.")
+                return
+            e.data["open"] = True
+            item = ITEMS[e.data["item"]]
+            msg = adv.party.add(item.key, e.data.get("n", 1))
+            self.say(f"[bold #ffd24a]You open the chest.[/] {msg}")
+            self.app.toast(f"{item.glyph} {item.name}", "warn")
+            if item.key == "lantern":
+                self._recompute()
+                alert(self.app, "Lantern", "You found Bram's old lantern!\n\nDark places will now be lit "
+                                           "much farther around you.")
+            elif item.key == "small_key":
+                self.say("[dim]Small keys open locked doors and seals.[/]")
+            elif item.key == "heart_vessel":
+                self.say("[#ff6b8a]Your party feels hardier: +20 max HP each.[/]")
+        elif e.kind == "npc":
+            lines = e.data["lines"]
+            gift = e.data.get("gift")
+            if e.name in adv.talked:
+                alert(self.app, e.name, "Bram: Rest by the fire. And mind the dark.")
+                return
+            adv.talked.add(e.name)
+
+            def give():
+                if gift:
+                    msg = adv.party.add(gift, 3)
+                    self.say(msg)
+                    self.app.toast(msg, "good")
+            alert(self.app, e.name, "\n\n".join(lines), give)
+
+    # ------------------------------------------------------------- battles
+    def _check_contact(self) -> None:
+        if self.invuln > 0:
+            return
+        for e in self.adv.area.entities:
+            if e.hostile and e.pos == self.adv.pos and e.stun <= 0:
+                self._start_battle(e)
+                return
+
+    def _start_battle(self, e: Entity) -> None:
+        if self.pending:
+            return
+        self.pending = e
+        self.flash = 0.45
+
+    def _launch_battle(self) -> None:
+        e = self.pending
+        assert e is not None
+        adv = self.adv
+        scale = 1.0
+        enemies = roll_encounter("boss" if e.kind == "boss" else e.tier, adv.rng, scale)
+        adv.battles += 1
+        self.app.push(BattleScene(adv, enemies, e))
+
+    def on_resume(self) -> None:
+        e = self.pending
+        self.pending = None
+        bs = getattr(self, "_last_battle", None)
+        if e is None or bs is None:
+            return
+        outcome = bs.outcome
+        self._last_battle = None
+        if outcome == "victory":
+            self.adv.area.remove(e)
+            if e.kind == "boss":
+                self.adv.won = True
+                self.app.push(VictoryScene(self.adv))
+        elif outcome == "fled":
+            e.stun = 3.0
+            self.invuln = 2.0
+            self.say("[dim]You slip away.[/]")
+        elif outcome == "defeat":
+            self.app.push(GameOverScene(self.adv, self))
+
+    def respawn(self) -> None:
+        adv = self.adv
+        adv.party.rest()
+        lost = adv.party.gold // 2
+        adv.party.gold -= lost
+        key, pos = adv.respawn or (adv.world.start_area, adv.world.start_pos)
+        adv.area_key, adv.pos = key, pos
+        self.invuln = 2.5
+        self._recompute()
+        self.say(f"[#ff8c42]You wake by the fire, aching. {lost} gold is gone.[/]")
+
+    # --------------------------------------------------------------- time
+    def update(self, dt: float) -> None:
+        self.clock += dt
+        if self.trans:
+            self.trans["t"] += dt / 0.35
+            if self.trans["t"] >= 1:
+                self.trans = None
+            return
+        if self.flash > 0:
+            self.flash -= dt
+            if self.flash <= 0 and self.pending:
+                self._launch_battle()
+            return
+        if self.pending:
+            return
+        self.invuln = max(0.0, self.invuln - dt)
+        a, adv = self.adv.area, self.adv
+        for e in list(a.entities):
+            if not e.hostile or e.brain is None:
+                continue
+            if e.stun > 0:
+                e.stun -= dt
+                continue
+            if a.dark and e.pos.manhattan(adv.pos) > 14:
+                continue
+            e.timer += dt
+            if e.timer < e.brain.interval:
+                continue
+            e.timer = 0.0
+            d = e.brain.step(e, a, adv.pos, adv.rng)
+            if not d:
+                continue
+            new = e.pos + d
+            if new == adv.pos:
+                if self.invuln <= 0:
+                    self._start_battle(e)
+                    return
+                continue
+            if a.map.in_bounds(*new) and a.monster_can_enter(new):
+                e.pos = new
+
+    # --------------------------------------------------------------- draw
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        W, H = s.width, s.height
+        side = SIDEBAR if W >= 70 else 0
+        log_h = 4
+        view = Rect(0, 0, W - side, H - log_h - 1)
+        self._draw_map(s.sub(view))
+        if side:
+            self._draw_sidebar(s.sub(W - side, 0, side, H - 1))
+        lr = Rect(0, H - log_h - 1, W - side, log_h)
+        s.fill(" ", th.panel, lr)
+        self.log.draw(s.sub(lr.inset(1, 0)))
+        key_hints(s, H - 1, [("move", "arrows"), ("i", "items"), ("p", "party"), ("m", "map"), ("?", "help"),
+                             ("esc", "quit")], 1)
+        if self.flash > 0 and self.pending:  # battle transition: shimmering bands
+            k = int((0.45 - self.flash) / 0.45 * view.h)
+            for y in range(0, view.h, 2):
+                if (y // 2) % 2 == (k % 2):
+                    s.recolor(Style.parse("reverse"), Rect(0, y, view.w, 1))
+        elif self.flash > 0:
+            s.recolor("dim", view)
+
+    def _camera(self, a: Area, vw: int, vh: int, pos: Vec) -> Vec:
+        m = a.map
+        cx = (m.width - vw) // 2 if m.width <= vw else max(0, min(m.width - vw, pos.x - vw // 2))
+        cy = (m.height - vh) // 2 if m.height <= vh else max(0, min(m.height - vh, pos.y - vh // 2))
+        return Vec(cx, cy)
+
+    def _draw_map(self, s: Surface) -> None:
+        a = self.adv.area
+        blink = int(self.clock * 6) % 2 == 0
+        self._map_surface = s
+        if self.trans:
+            old, d, t = self.trans["old"], self.trans["dir"], min(1.0, self.trans["t"])
+            t = 1 - (1 - t) ** 3  # ease out
+            ow, oh = old.map.width, old.map.height
+            shift = Vec(int(d.x * ow * t), int(d.y * oh * t))
+            cam_old = self._camera(old, s.width, s.height, self.adv.pos)
+            cam_new = self._camera(a, s.width, s.height, self.adv.pos)
+            draw_area(s, old, cam_old + shift, None, None)
+            draw_area(s, a, cam_new + shift - Vec(d.x * ow, d.y * oh), None, None)
+            self._cam = cam_new
+            return
+        self._cam = self._camera(a, s.width, s.height, self.adv.pos)
+        show_player = self.invuln <= 0 or blink
+        draw_area(s, a, self._cam, self.visible, self.adv.pos if show_player else None, blink)
+        if a.dark:
+            # warm glow ring at the edge of the light
+            pass
+
+    def _draw_sidebar(self, s: Surface) -> None:
+        th = theme()
+        adv = self.adv
+        inner = panel(s, None, adv.area.name, focus=True)
+        y = 0
+        for m in adv.party.members:
+            job = JOBS[m.job]
+            alive = m.alive
+            name_st = th.text if alive else th.bad
+            inner.markup(0, y, f"[#ffb36b]{job.glyph}[/] ", th.text)
+            inner.text(2, y, f"{m.name}", name_st + Style.parse("bold"))
+            inner.text(inner.width - 5, y, f"Lv{m.level:>2}", th.muted)
+            y += 1
+            hp_col = "#7ccf6b" if m.hp > m.max_hp * 0.5 else ("#e8c14c" if m.hp > m.max_hp * 0.2 else "#ff5a4a")
+            gauge(inner, 0, y, inner.width, m.hp, m.max_hp, fill=hp_col, label=f"HP {m.hp}/{m.max_hp}")
+            y += 1
+            st = " ".join(STATUSES[k][0][:3] for k in m.statuses if k != "defend")
+            inner.markup(0, y, f"[#6fb8ff]MP {m.mp}/{m.max_mp}[/] [dim]{st}[/]")
+            y += 2
+        inner.markup(0, y, f"[#ffd24a]● {adv.party.gold}[/] gold")
+        y += 1
+        keys = adv.party.key_items
+        line = "  ".join(f"{ITEMS[k].glyph} {ITEMS[k].name}" + (f"×{n}" if n > 1 else "")
+                         for k, n in keys.items() if n > 0 and k != "heart_vessel")
+        for chunk in _wrap_words(line, inner.width):
+            inner.markup(0, y, f"[#ffd27a]{chunk}[/]")
+            y += 1
+        y += 1
+        potions = adv.party.inventory.get("potion", 0)
+        inner.markup(0, y, f"[dim]Potions[/] {potions}   [dim]Battles[/] {adv.battles}")
+
+
+def _wrap_words(text: str, width: int) -> list[str]:
+    from ..term.width import wrap
+    return wrap(text, width) if text else []
+
+
+# =================================================================== battle
+@dataclass
+class Popup:
+    target: Combatant
+    text: str
+    style: str
+    age: float = 0.0
+
+
+class BattleScene(Scene):
+    animated = True
+
+    def __init__(self, adv: Adventure, enemies: list[Combatant], source: Entity | None = None,
+                 mode: str = "wait"):
+        self.adv = adv
+        self.source = source
+        self.battle = Battle(adv.party, enemies, adv.rng, mode=mode)
+        self.log = LogView(200)
+        self.popups: list[Popup] = []
+        self.flash: dict[int, float] = {}
+        self.auto = False
+        self.hero: Combatant | None = None
+        self.stage = "wait"   # wait | command | skill | item | target | result
+        self.menu = Menu(on_select=self._on_command, marker="▸ ")
+        self.sub = Menu(on_select=self._on_sub, marker="▸ ")
+        self.targets: list[list[Combatant]] = []
+        self.target_i = 0
+        self.pending: Command | None = None
+        self.end_t = 0.0
+        self.clock = 0.0
+        boss = any(e.boss for e in enemies)
+        names = ", ".join(e.name for e in enemies)
+        self.say(f"[bold #ff8c42]{'The Cinder Wyrm rises from the magma!' if boss else names + ' attack!'}[/]")
+
+    def say(self, text: str) -> None:
+        self.log.add(text)
+
+    # ----------------------------------------------------------- commands
+    def _open_command(self, hero: Combatant) -> None:
+        self.hero = hero
+        self.stage = "command"
+        b = self.battle
+        items = [MenuItem("Attack", "attack", hotkey="a"),
+                 MenuItem("Skills", "skill", enabled=bool(hero.known_abilities()), hotkey="s"),
+                 MenuItem("Items", "item", enabled=bool(b.usable_items()), hotkey="i"),
+                 MenuItem("Defend", "defend", hotkey="d"),
+                 MenuItem("Flee", "flee", enabled=b.can_flee, hotkey="f")]
+        self.menu.set_items(items)
+        self.battle.paused = False
+
+    def _on_command(self, item: MenuItem) -> None:
+        hero = self.hero
+        if hero is None:
+            return
+        v = item.value
+        if v == "attack":
+            self._choose_target(Command("attack", hero), "enemy")
+        elif v == "skill":
+            b = self.battle
+            self.sub.set_items([MenuItem(f"{a.name}", a.key, enabled=b.can_use(hero, a),
+                                         hint=f"{a.mp} MP" if a.mp else "") for a in hero.known_abilities()])
+            self.stage = "skill"
+            self.battle.paused = True
+        elif v == "item":
+            self.sub.set_items([MenuItem(it.name, it.key, hint=f"×{n}") for it, n in self.battle.usable_items()])
+            self.stage = "item"
+            self.battle.paused = True
+        elif v == "defend":
+            self._run(Command("defend", hero))
+        elif v == "flee":
+            self._run(Command("flee", hero))
+
+    def _on_sub(self, item: MenuItem) -> None:
+        hero = self.hero
+        if self.stage == "skill":
+            ab = ABILITIES[item.value]
+            self._choose_target(Command("ability", hero, ability=ab.key), ab.target)
+        elif self.stage == "item":
+            it = ITEMS[item.value]
+            self._choose_target(Command("item", hero, item=it.key), it.target)
+
+    def _choose_target(self, cmd: Command, target_type: str) -> None:
+        opts = self.battle.target_options(cmd.actor, target_type)
+        if not opts:
+            self.say("[dim]No valid target.[/]")
+            return
+        self.pending = cmd
+        self.targets = opts
+        # default: weakest foe / most hurt ally
+        if target_type == "enemy":
+            self.target_i = min(range(len(opts)), key=lambda i: opts[i][0].hp)
+        elif target_type == "ally":
+            self.target_i = min(range(len(opts)), key=lambda i: opts[i][0].hp / opts[i][0].max_hp)
+        else:
+            self.target_i = 0
+        self._prev_stage = self.stage
+        self.stage = "target"
+        self.battle.paused = True
+
+    def _run(self, cmd: Command) -> None:
+        self.stage = "wait"
+        self.pending = None
+        self.hero = None
+        self.battle.paused = False
+        self._events(self.battle.execute(cmd))
+
+    # --------------------------------------------------------------- events
+    def _events(self, events: list[BattleEvent]) -> None:
+        for e in events:
+            color = {"damage": "#ff6b5a", "heal": "#7ccf6b", "miss": "#8a8178", "status": "#b98cff",
+                     "cure": "#7ccf6b", "ko": "#ff5a4a", "revive": "#ffd27a", "steal": "#ffd24a",
+                     "victory": "#ffd24a", "defeat": "#ff5a4a", "fled": "#6fb8ff", "mp": "#6fb8ff"}.get(e.kind, "#e8e0d4")
+            if e.element != "none" and e.kind == "damage":
+                color = ELEMENT_COLOR.get(e.element, color)
+            self.say(f"[{color}]{e.text}[/]")
+            if e.target is not None and e.kind in ("damage", "heal", "miss", "revive", "mp"):
+                txt = {"damage": f"-{e.amount}", "heal": f"+{e.amount}", "miss": "miss", "revive": "UP!",
+                       "mp": f"+{e.amount} MP"}[e.kind]
+                self.popups.append(Popup(e.target, txt, f"bold {color}"))
+                if e.kind == "damage":
+                    self.flash[id(e.target)] = 0.25
+
+    def update(self, dt: float) -> None:
+        self.clock += dt
+        for p in self.popups:
+            p.age += dt
+        self.popups = [p for p in self.popups if p.age < 1.0]
+        for k in list(self.flash):
+            self.flash[k] -= dt
+            if self.flash[k] <= 0:
+                del self.flash[k]
+        b = self.battle
+        if b.over:
+            if self.stage != "result":
+                self.stage = "result"
+                self.end_t = 0.0
+                self._result_lines = self._result_text()
+            self.end_t += dt
+            return
+        self._events(b.tick(dt))
+        if b.over:
+            return
+        if self.stage == "wait":
+            hero = b.next_ready()
+            if hero:
+                if self.auto:
+                    self._run(auto_command(b, hero))
+                else:
+                    self._open_command(hero)
+        elif self.hero is not None and not self.hero.alive:
+            self.stage = "wait"
+            self.hero = None
+
+    def _result_text(self) -> list[str]:
+        b = self.battle
+        if b.outcome == "victory" and b.rewards:
+            r = b.rewards
+            lines = ["[bold #ffd24a]Victory![/]", "", f"EXP  {r.exp}", f"Gold {r.gold}"]
+            lines += [f"[#ffd27a]{m}[/]" for m in r.messages]
+            return lines
+        if b.outcome == "fled":
+            return ["[#6fb8ff]Escaped![/]"]
+        return ["[bold #ff5a4a]The party has fallen…[/]"]
+
+    # --------------------------------------------------------------- input
+    def handle(self, ev) -> bool:
+        b = self.battle
+        if self.stage == "result":
+            if isinstance(ev, Key) and ev in ("enter", "space", "escape") and self.end_t > 0.4:
+                self._finish()
+            return True
+        if isinstance(ev, Key) and ev == "tab":
+            self.auto = not self.auto
+            self.app.toast(f"Auto-battle {'on' if self.auto else 'off'}", "info", 1.2)
+            if self.auto and self.stage in ("command", "skill", "item", "target") and self.hero:
+                self._run(auto_command(b, self.hero))
+            return True
+        if isinstance(ev, Key) and ev == "?":
+            self.app.push(HelpScene("battle"))
+            return True
+        if self.stage == "command":
+            if isinstance(ev, Key) and ev in ("left", "right") and self.hero:
+                b.skip(self.hero)
+                nxt = b.next_ready()
+                if nxt and nxt is not self.hero:
+                    self._open_command(nxt)
+                return True
+            return self.menu.handle(ev)
+        if self.stage in ("skill", "item"):
+            if isinstance(ev, Key) and ev in ("escape", "backspace"):
+                self.stage = "command"
+                b.paused = False
+                return True
+            return self.sub.handle(ev)
+        if self.stage == "target":
+            if isinstance(ev, Key):
+                if ev in ("escape", "backspace"):
+                    self.stage = getattr(self, "_prev_stage", "command")
+                    b.paused = self.stage != "command"
+                    return True
+                if ev in ("left", "up", "a", "w", "k", "h"):
+                    self.target_i = (self.target_i - 1) % len(self.targets)
+                elif ev in ("right", "down", "d", "s", "j", "l"):
+                    self.target_i = (self.target_i + 1) % len(self.targets)
+                elif ev in ("enter", "space") and self.pending:
+                    self.pending.targets = self.targets[self.target_i]
+                    self._run(self.pending)
+                return True
+            if isinstance(ev, Mouse) and ev.action == "press":
+                for i, opt in enumerate(self.targets):
+                    r = self._hit.get(id(opt[0]))
+                    if r and r.contains(ev.x, ev.y):
+                        if i == self.target_i and self.pending:
+                            self.pending.targets = opt
+                            self._run(self.pending)
+                        else:
+                            self.target_i = i
+                        return True
+        return False
+
+    def _finish(self) -> None:
+        explore = next((s for s in reversed(self.app.stack) if isinstance(s, ExploreScene)), None)
+        if explore is not None:
+            explore._last_battle = self.battle
+            for line in self.log.lines:
+                pass
+            b = self.battle
+            if b.outcome == "victory" and b.rewards:
+                explore.say(f"[#ffd24a]Victory![/] +{b.rewards.exp} EXP, +{b.rewards.gold} gold.")
+                for m in b.rewards.messages:
+                    explore.say(f"[#ffd27a]{m}[/]")
+        self.app.pop(self)
+
+    # ---------------------------------------------------------------- draw
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        W, H = s.width, s.height
+        self._hit: dict[int, Rect] = {}
+        boss = any(e.boss for e in self.battle.enemies)
+        s.fill(" ", Style.parse("on #1a0f0c" if boss else "on #12100e"), Rect(0, 0, W, H))
+        bottom_h = 8
+        field_r = Rect(0, 2, W, H - bottom_h - 3)
+        # top log (last 2 lines)
+        lines = list(self.log.lines)[-2:]
+        for i, line in enumerate(lines):
+            s.markup(2, i, line, th.text if i == len(lines) - 1 else th.muted)
+        self._draw_enemies(s.sub(field_r))
+        # bottom panels
+        br = Rect(0, H - bottom_h - 1, W, bottom_h)
+        left, right = br.split_cols(24, None)
+        self._draw_commands(s, left)
+        self._draw_party(s, right)
+        hints = [("tab", "auto " + ("ON" if self.auto else "off")), ("?", "help")]
+        if self.stage == "target":
+            hints = [("←→", "target"), ("enter", "confirm"), ("esc", "back")] + hints
+        elif self.stage == "command":
+            hints = [("↑↓", "choose"), ("←→", "next hero")] + hints
+        key_hints(s, H - 1, hints, 1)
+        if self.stage == "result":
+            self._draw_result(s)
+
+    def _sprite_style(self, c: Combatant) -> Style:
+        st = Style.parse(f"bold {c.color}")
+        if id(c) in self.flash:
+            st = Style.parse("bold #ffffff on #a02000")
+        return st
+
+    def _draw_enemies(self, s: Surface) -> None:
+        th = theme()
+        enemies = self.battle.enemies
+        widths = [max(max((len(l) for l in e.art), default=3), mlen(e.name)) for e in enemies]
+        total = sum(widths) + 4 * (len(enemies) - 1)
+        x = max(0, (s.width - total) // 2)
+        targeted = set(id(c) for c in self.targets[self.target_i]) if self.stage == "target" else set()
+        for e, w in zip(enemies, widths):
+            h = len(e.art)
+            y = max(1, s.height - h - 3)
+            if e.alive:
+                st = self._sprite_style(e)
+                for i, line in enumerate(e.art):
+                    s.text(x + (w - len(line)) // 2, y + i, line, st)
+                name_st = th.accent if id(e) in targeted else th.text
+                s.text(x + (w - mlen(e.name)) // 2, y + h, e.name, name_st)
+                gauge(s, x + max(0, (w - 10) // 2), y + h + 1, min(10, w), e.hp, e.max_hp, fill="#c0392b")
+                if id(e) in targeted and int(self.clock * 4) % 2 == 0:
+                    s.text(x + w // 2, y - 1, "▼", th.accent)
+                ax, ay = s.to_abs(x, y)
+                self._hit[id(e)] = Rect(ax, ay, w, h + 2)
+                for p in self.popups:
+                    if p.target is e:
+                        py = y - 1 - int(p.age * 3)
+                        s.text(x + (w - len(p.text)) // 2, py, p.text, p.style)
+            x += w + 4
+
+    def _draw_commands(self, s: Surface, r: Rect) -> None:
+        th = theme()
+        if self.stage in ("command", "target") and self.hero or self.stage in ("skill", "item"):
+            title = self.hero.name if self.hero else "Command"
+            inner = panel(s, r, title, focus=True)
+            if self.stage in ("skill", "item"):
+                self.sub.draw(inner)
+                cur = self.sub.current
+                if cur:
+                    desc = ABILITIES[cur.value].description if self.stage == "skill" else ITEMS[cur.value].description
+                    s.text(r.x + 1, r.y - 1, desc[: s.width - 2], th.muted)
+            elif self.stage == "target":
+                opt = self.targets[self.target_i]
+                label = "All" if len(opt) > 1 else opt[0].name
+                inner.markup(0, 0, f"[dim]Target:[/] [bold]{label}[/]")
+                inner.text(0, 2, "←→ choose", th.muted)
+                inner.text(0, 3, "enter confirm", th.muted)
+            else:
+                self.menu.draw(inner)
+        else:
+            inner = panel(s, r, "Active Time")
+            msg = "Auto-battle" if self.auto else ("Waiting…" if self.battle.mode == "wait" else "")
+            inner.text(0, 0, msg, th.muted)
+
+    def _draw_party(self, s: Surface, r: Rect) -> None:
+        th = theme()
+        inner = panel(s, r, "Party")
+        targeted = set(id(c) for c in self.targets[self.target_i]) if self.stage == "target" else set()
+        w = inner.width
+        for i, m in enumerate(self.battle.heroes):
+            y = i * 2
+            active = m is self.hero
+            mark = "▶" if active else ("▸" if id(m) in targeted and int(self.clock * 4) % 2 == 0 else " ")
+            name_st = (th.accent if active else th.text) if m.alive else th.bad
+            if id(m) in self.flash:
+                name_st = Style.parse("bold #ffffff on #a02000")
+            inner.text(0, y, f"{mark}{m.name:<8}", name_st)
+            hp_w = max(8, (w - 30) // 2)
+            hp_col = "#7ccf6b" if m.hp > m.max_hp * 0.5 else ("#e8c14c" if m.hp > m.max_hp * 0.2 else "#ff5a4a")
+            gauge(inner, 10, y, hp_w, m.hp, m.max_hp, fill=hp_col, label=f"{m.hp}/{m.max_hp}")
+            inner.markup(11 + hp_w, y, f"[#6fb8ff]{m.mp:>3}[/][dim]MP[/]")
+            atb_x = 11 + hp_w + 7
+            full = m.atb >= 100
+            gauge(inner, atb_x, y, max(6, w - atb_x - 1), m.atb, 100,
+                  fill="#ffcf5a" if not full or int(self.clock * 4) % 2 else "#fff2b0")
+            sts = " ".join(STATUSES[k][0][:4] for k in m.statuses if k != "defend")
+            if "defend" in m.statuses:
+                sts = "Guard " + sts
+            if sts:
+                inner.markup(1, y + 1, f"[dim]{sts}[/]")
+            ax, ay = inner.to_abs(0, y)
+            self._hit[id(m)] = Rect(ax, ay, w, 1)
+            for p in self.popups:
+                if p.target is m:
+                    inner.text(w - len(p.text) - 1, y + 1, p.text, p.style)
+
+    def _draw_result(self, s: Surface) -> None:
+        lines = getattr(self, "_result_lines", [])
+        w = max(30, max((mlen(l) for l in lines), default=10) + 6)
+        r = Rect(0, 0, s.width, s.height).centered(w, len(lines) + 4)
+        inner = panel(s, r, "Battle over", focus=True, footer="enter")
+        for i, line in enumerate(lines):
+            inner.markup(2, i + 1, line)
+
+
+# ================================================================ inventory
+class InventoryScene(Scene):
+    def __init__(self, adv: Adventure):
+        self.adv = adv
+        self.menu = Menu(on_select=self._pick)
+        self.who = Menu(on_select=self._apply)
+        self.item = None
+        self._load()
+
+    def _load(self) -> None:
+        inv = self.adv.party.inventory
+        items = [MenuItem(ITEMS[k].name, k, hint=f"×{n}") for k, n in sorted(inv.items()) if n > 0
+                 and ITEMS[k].kind == "consumable" and ITEMS[k].target in ("ally", "allies", "ally_dead")]
+        self.menu.set_items(items or [MenuItem("(nothing usable)", None, enabled=False)], keep=True)
+
+    def _pick(self, it: MenuItem) -> None:
+        self.item = ITEMS[it.value]
+        if self.item.target == "allies":
+            self._use(self.adv.party.members)
+            return
+        need_dead = self.item.target == "ally_dead"
+        self.who.set_items([MenuItem(f"{m.name}  {m.hp}/{m.max_hp} HP", m, enabled=(not m.alive) == need_dead)
+                            for m in self.adv.party.members])
+
+    def _apply(self, it: MenuItem) -> None:
+        self._use([it.value])
+
+    def _use(self, targets) -> None:
+        inv = self.adv.party.inventory
+        inv[self.item.key] -= 1
+        if inv[self.item.key] <= 0:
+            del inv[self.item.key]
+        for ev in apply_item(self.item, targets):
+            self.app.toast(ev.text, "good")
+        self.item = None
+        self._load()
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "i", "q", "tab"):
+            if self.item:
+                self.item = None
+            else:
+                self.app.pop(self)
+            return True
+        return (self.who if self.item else self.menu).handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        r = Rect(0, 0, s.width, s.height).centered(min(76, s.width), min(22, s.height))
+        cols = r.split_cols(34, None, gap=1)
+        inner = panel(s, cols[0], "Items", focus=self.item is None)
+        self.menu.draw(inner.sub(0, 0, inner.width, inner.height - 3))
+        cur = self.menu.current
+        if cur and cur.value:
+            inner.text(0, inner.height - 2, ITEMS[cur.value].description[: inner.width], th.muted)
+        right = panel(s, cols[1], "Use on…" if self.item else "Key items & gear", focus=self.item is not None)
+        if self.item:
+            self.who.draw(right)
+            return
+        y = 0
+        for k, n in self.adv.party.key_items.items():
+            if n > 0:
+                it = ITEMS[k]
+                right.markup(0, y, f"[#ffd27a]{it.glyph} {it.name}[/]" + (f" ×{n}" if n > 1 else ""))
+                y += 1
+                right.text(2, y, it.description[: right.width - 2], th.muted)
+                y += 1
+        y += 1
+        for m in self.adv.party.members:
+            gear = ", ".join(ITEMS[v].name for v in m.equipment.values()) or "—"
+            right.markup(0, y, f"[bold]{m.name}[/]: {gear}")
+            y += 1
+
+
+class PartyScene(Scene):
+    def __init__(self, adv: Adventure):
+        self.adv = adv
+        self.i = 0
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key):
+            if ev in ("escape", "p", "q", "c"):
+                self.app.pop(self)
+            elif ev in ("left", "a", "h", "up", "w", "k"):
+                self.i = (self.i - 1) % len(self.adv.party.members)
+            elif ev in ("right", "d", "l", "down", "s", "j", "tab"):
+                self.i = (self.i + 1) % len(self.adv.party.members)
+            return True
+        return False
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        m = self.adv.party.members[self.i]
+        job = JOBS[m.job]
+        r = Rect(0, 0, s.width, s.height).centered(min(76, s.width), min(22, s.height))
+        inner = panel(s, r, f"{job.glyph} {m.name} · {job.name} · Lv {m.level}", focus=True,
+                      footer="←→ switch hero · esc close")
+        inner.text(0, 0, job.description, th.muted)
+        gauge(inner, 0, 2, 24, m.hp, m.max_hp, fill="#7ccf6b", label=f"HP {m.hp}/{m.max_hp}")
+        gauge(inner, 26, 2, 16, m.mp, m.max_mp, fill="#6fb8ff", label=f"MP {m.mp}/{m.max_mp}")
+        gauge(inner, 44, 2, max(6, inner.width - 44), m.exp, exp_to_next(m.level), fill="#ffcf5a",
+              label=f"EXP {m.exp}/{exp_to_next(m.level)}")
+        labels = [("ATK", "atk"), ("DEF", "defense"), ("MAG", "mag"), ("RES", "res"), ("SPD", "spd"), ("LCK", "luck")]
+        for i, (lab, key) in enumerate(labels):
+            base, total = getattr(m, key), m.stat(key)
+            bonus = f" [#7ccf6b]+{total - base}[/]" if total > base else ""
+            inner.markup((i % 3) * 16, 4 + i // 3, f"[dim]{lab}[/] {total:>3}{bonus}")
+        y = 7
+        inner.text(0, y, "Abilities", th.title)
+        y += 1
+        for a in m.known_abilities():
+            if y >= inner.height - 3:
+                break
+            inner.markup(0, y, f"[bold]{a.name:<13}[/][#6fb8ff]{(str(a.mp) + ' MP') if a.mp else '':>6}[/]  "
+                         f"[dim]{a.description}[/]")
+            y += 1
+        upcoming = [x for x in job.abilities if ABILITIES[x].level > m.level]
+        if upcoming and y < inner.height - 1:
+            nxt = ABILITIES[upcoming[0]]
+            inner.markup(0, inner.height - 1, f"[dim]Next: {nxt.name} at level {nxt.level}[/]")
+
+
+class MapScene(Scene):
+    """Overview of the overworld screens (visited ones are named)."""
+    opaque = False
+
+    def __init__(self, adv: Adventure):
+        self.adv = adv
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key):
+            self.app.pop(self)
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        s.recolor("dim")
+        gw, gh = self.adv.world.grid
+        cw, ch = 18, 3
+        r = Rect(0, 0, s.width, s.height).centered(gw * cw + 4, gh * ch + 4)
+        inner = panel(s, r, "World map", focus=True, footer="any key")
+        cur = self.adv.area.screen
+        for (key, a) in self.adv.world.areas.items():
+            if a.screen is None:
+                continue
+            x, y = a.screen.x * cw + 1, a.screen.y * ch
+            here = cur == a.screen
+            st = th.highlight if here else th.text
+            inner.text(x, y, f"{a.name[:cw - 2]:^{cw - 2}}", st)
+            inner.text(x, y + 1, ("@" if here else "·").center(cw - 2), th.accent if here else th.muted)
+        if cur is None:
+            inner.aligned(inner.height - 1, f"You are in {self.adv.area.name}", th.accent)
+
+
+HELP = """# How to play
+You lead a party of three into the Ashen Deep, where something is waking.
+
+# Exploring
+- Move with the arrow keys, WASD or hjkl. You can also click a tile to step towards it.
+- Walk off the edge of the overworld to travel to the next screen.
+- Walk into chests to open them and into people to talk.
+- Campfires fully restore the party and become your respawn point.
+- Monsters chase you on sight. Touch one (or let it touch you) to fight.
+- Dungeons are dark; you only see what your light reaches. A lantern helps a lot.
+- Locked doors and sealed stairs need a Small Key.
+
+# Battles (Active Time)
+- Each fighter has an ATB gauge that fills over time; faster fighters act more often.
+- When a hero's gauge is full, choose Attack, Skills, Items, Defend or Flee.
+- While you browse Skills, Items or pick a target, time stops (wait mode).
+- Exploit weaknesses: slimes hate ice, skeletons hate holy and fire, bats and ogres hate bolt.
+- Some foes absorb an element and are healed by it!
+- Statuses: Poison, Sleep, Blind and Slow hurt; Haste, Protect, Shell and Regen help.
+- Press Tab for auto-battle, and ←→ to let a different ready hero act first.
+
+# Keys
+- [bold]i[/] items · [bold]p[/] party · [bold]m[/] world map · [bold]?[/] help · [bold]esc[/] quit
+"""
+
+
+class HelpScene(Scene):
+    def __init__(self, topic: str = ""):
+        self.pager = Pager(HELP)
+        if topic == "battle":
+            self.pager.offset = 13
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "q", "?", "enter"):
+            self.app.pop(self)
+            return True
+        return self.pager.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        r = Rect(0, 0, s.width, s.height).centered(min(80, s.width), s.height)
+        self.pager.draw(panel(s, r, "Help", focus=True, footer="esc close").sub(1, 0))
+
+
+class GameOverScene(Scene):
+    def __init__(self, adv: Adventure, explore: ExploreScene):
+        self.adv = adv
+        self.explore = explore
+        self.menu = Menu([MenuItem("Rise again at the last campfire", "retry"),
+                          MenuItem("Return to title", "quit")], on_select=self._pick)
+
+    def _pick(self, it: MenuItem) -> None:
+        self.app.pop(self)
+        if it.value == "retry":
+            self.explore.respawn()
+        else:
+            self.app.pop(self.explore)
+
+    def handle(self, ev) -> bool:
+        return self.menu.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        s.fill(" ", "on #0a0606")
+        s.aligned(s.height // 2 - 4, "G A M E   O V E R", "bold #ff5a4a")
+        s.aligned(s.height // 2 - 2, "The embers gutter… but they are not out.", "#8a8178")
+        r = Rect(0, 0, s.width, s.height).centered(40, 4).move(0, 2)
+        self.menu.draw(s.sub(r.inset(1, 0)))
+
+
+class VictoryScene(Scene):
+    animated = True
+
+    def __init__(self, adv: Adventure):
+        self.adv = adv
+        self.t = 0.0
+        self.sparks = [(random.random(), random.random(), random.random()) for _ in range(60)]
+
+    def update(self, dt: float) -> None:
+        self.t += dt
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and self.t > 1.5:
+            explore = next((x for x in self.app.stack if isinstance(x, ExploreScene)), None)
+            self.app.pop(explore or self)
+        return True
+
+    def draw(self, s: Surface) -> None:
+        s.fill(" ", "on #120806")
+        for x0, y0, sp in self.sparks:
+            y = int((y0 - self.t * (0.05 + sp * 0.1)) % 1 * s.height)
+            x = int(x0 * s.width)
+            s.text(x, y, "·*✦"[int(sp * 3)], Style.parse("#ff8c42" if sp < 0.5 else "#ffd27a"))
+        mid = s.height // 2
+        s.aligned(mid - 5, "♛", "bold #ffd24a")
+        s.aligned(mid - 3, "THE EMBER CROWN IS YOURS", "bold #ffb36b")
+        s.aligned(mid - 1, "The Cinder Wyrm is ash. The Deep goes quiet, and warm.", "#e8e0d4")
+        p = self.adv.party
+        s.aligned(mid + 1, f"Battles: {self.adv.battles}   Steps: {self.adv.steps}   Gold: {p.gold}", "#8a8178")
+        s.aligned(mid + 2, "   ".join(f"{m.name} Lv{m.level}" for m in p.members), "#8a8178")
+        if self.t > 1.5:
+            s.aligned(mid + 5, "press any key", "dim")
+
+
+def run(seed: int = 7, **kw) -> None:
+    App(ExploreScene(Adventure(seed)), title="hearthglyph · Ashen Deep", **kw).run()

@@ -1,0 +1,109 @@
+"""Every tutorial example runs headless and does what its tutorial says."""
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+from hearthglyph.errors import HearthErrorGroup
+from hearthglyph.term import App
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+def load(name: str):
+    spec = importlib.util.spec_from_file_location(f"example_{name}", EXAMPLES / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_every_example_has_a_tutorial():
+    tutorials = "".join(p.read_text() for p in (EXAMPLES.parent / "docs" / "tutorials").glob("*.md"))
+    for ex in EXAMPLES.glob("t*.py"):
+        assert f"examples/{ex.name}" in tutorials, ex.name
+
+
+def test_t01_counter():
+    app = App(load("t01_counter").make_scene(), headless=(50, 12))
+    app.feed("+", "+", "+", "-")
+    assert "2" in app.step()
+    app.feed("r")
+    assert "Reset" in app.step()
+    app.feed("q")
+    app.step()
+    assert not app.running
+
+
+def test_t02_tasks():
+    app = App(load("t02_tasks").make_scene(), headless=(80, 20))
+    app.step()
+    app.feed("a", *"Ship it", "enter")
+    screen = app.step()
+    assert "Ship it" in screen and "Added" in screen
+    app.feed("d")
+    assert "Deleted" in app.step()
+
+
+def test_t03_signup_reports_every_problem():
+    mod = load("t03_signup")
+    scene = mod.make_scene()
+    form = scene.form
+    form.raise_errors = True
+    with pytest.raises(HearthErrorGroup) as info:
+        form.submit()
+    assert len(info.value) >= 3
+    assert {"user", "email"} <= set(info.value.by_field())
+
+
+def test_t04_explorer(tmp_path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "big.bin").write_bytes(b"x" * 5000)
+    (tmp_path / "small.txt").write_text("hi")
+    app = App(load("t04_explorer").make_scene(tmp_path), headless=(100, 24))
+    screen = app.step()
+    assert "big.bin" in screen and "small.txt" in screen and "sub" in screen
+
+
+def test_t05_wizard_without_a_terminal(monkeypatch, capsys):
+    answers = iter(["demo-app", "8080", "1", "1", "y"])
+    monkeypatch.setattr("builtins.input", lambda *a: next(answers, ""))
+    load("t05_wizard").main()
+    assert "demo-app" in capsys.readouterr().out
+
+
+def test_t06_errors_runs(capsys):
+    load("t06_errors").main()
+    out = capsys.readouterr().out
+    assert "did you mean 'blackjack'" in out and "3 problems" in out
+
+
+def test_t07_higher_always_finishes():
+    higher = load("t07_higher").higher
+    for seed in range(40):
+        st = higher.new_game(higher.make_players("A", 2), seed)
+        for p in st.players:
+            p.is_human = False
+        higher.play_out(st, max_steps=20_000)
+        assert st.over and st.winners
+
+
+def test_t08_whist_scores_partnerships():
+    whist = load("t08_whist").whist
+    st = whist.new_game(whist.make_players(), 1)
+    for p in st.players:
+        p.is_human = False
+    whist.play_out(st)
+    assert st.over
+    assert sorted(st.winners) in ([0, 2], [1, 3])
+    assert max(st.data["score"]) >= whist.target
+
+
+def test_t09_crawler():
+    app = App(load("t09_crawler").make_scene(seed=3), headless=(80, 30))
+    app.step()
+    for key in ["right"] * 6 + ["down"] * 6 + ["left"] * 6 + ["up"] * 6:
+        app.feed(key)
+        app.step(dt=0.05)
+    assert app.running

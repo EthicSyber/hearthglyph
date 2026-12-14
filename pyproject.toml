@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling>=1.24", "hatch-fancy-pypi-readme>=24.1"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hearthglyph"
+version = "0.1.0"
+description = "A from-scratch terminal toolkit for Python with zero dependencies: flicker-free rendering, modern input, widgets, forms and inline prompts, plus card-game and RPG libraries built on top."
+dynamic = ["readme"]
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "EthicSyber" }]
+keywords = ["terminal", "tui", "curses", "cli", "widgets", "ansi", "console", "card-games", "roguelike"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Software Development :: User Interfaces",
+    "Topic :: Terminals",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/EthicSyber/hearthglyph"
+Documentation = "https://github.com/EthicSyber/hearthglyph/tree/main/docs"
+Changelog = "https://github.com/EthicSyber/hearthglyph/blob/main/CHANGELOG.md"
+Issues = "https://github.com/EthicSyber/hearthglyph/issues"
+
+[project.scripts]
+hearthglyph = "hearthglyph.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["hearthglyph"]
+
+[tool.hatch.build.targets.sdist]
+include = ["hearthglyph", "docs", "examples", "scripts", "tests", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+# PyPI can't follow relative paths: point images and links at GitHub instead.
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '!\[([^\]]*)\]\((?!https?://)([^)]+)\)'
+replacement = '![\1](https://raw.githubusercontent.com/EthicSyber/hearthglyph/main/\2)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#)([^)]+)\)'
+replacement = '](https://github.com/EthicSyber/hearthglyph/blob/main/\1)'
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

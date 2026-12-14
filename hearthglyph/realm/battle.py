@@ -1,0 +1,484 @@
+"""Active-Time Battle engine (Final Fantasy style), UI-agnostic.
+
+Each combatant has an ATB gauge that fills with speed (Haste/Slow modify it).
+Enemies act the moment their gauge fills; heroes join the ``ready`` queue and
+wait for a :class:`Command`. In *wait* mode gauges pause while the player is in a
+sub-menu (``battle.paused = True``); in *active* mode time never stops.
+
+Every action returns :class:`BattleEvent` s describing what happened, which the
+UI turns into log lines, damage pop-ups and flashes.
+"""
+from __future__ import annotations
+
+import random
+from collections import deque
+from dataclasses import dataclass, field
+
+from .rpg import ABILITIES, ABSORB, ITEMS, STATUSES, Ability, Combatant, Item, Party, gain_exp
+
+ATB_FULL = 100.0
+
+
+@dataclass
+class BattleEvent:
+    kind: str                     # damage heal miss status cure ko revive info steal victory defeat fled mp
+    text: str
+    target: Combatant | None = None
+    amount: int = 0
+    element: str = "none"
+    actor: Combatant | None = None
+
+
+@dataclass
+class Command:
+    kind: str                     # attack | ability | item | defend | flee
+    actor: Combatant
+    targets: list[Combatant] = field(default_factory=list)
+    ability: str | None = None
+    item: str | None = None
+
+
+@dataclass
+class Rewards:
+    exp: int = 0
+    gold: int = 0
+    items: list[str] = field(default_factory=list)
+    messages: list[str] = field(default_factory=list)
+
+
+class Battle:
+    """One fight between the party and a group of enemies (see the module docs for the flow)."""
+    def __init__(self, party: Party, enemies: list[Combatant], rng: random.Random | None = None,
+                 mode: str = "wait", can_flee: bool = True, speed: float = 1.0):
+        self.party = party
+        self.heroes = party.members
+        self.enemies = enemies
+        self.rng = rng or random.Random()
+        self.mode = mode
+        self.can_flee = can_flee and not any(e.boss for e in enemies)
+        self.speed = speed
+        self.ready: deque[Combatant] = deque()
+        self.paused = False
+        self.outcome: str | None = None  # victory | defeat | fled
+        self.turns = 0
+        self.rewards: Rewards | None = None
+        self.stolen: set[int] = set()
+        for c in self.heroes + self.enemies:
+            # a head start proportional to speed, with some luck
+            c.atb = 0 if not c.alive else min(ATB_FULL * 0.9, c.stat("spd") * 2.5 + self.rng.uniform(0, 30))
+            c.statuses.pop("defend", None)
+
+    # ------------------------------------------------------------- queries
+    @property
+    def living_heroes(self) -> list[Combatant]:
+        """Heroes still standing."""
+        return [h for h in self.heroes if h.alive]
+
+    @property
+    def living_enemies(self) -> list[Combatant]:
+        """Enemies still standing."""
+        return [e for e in self.enemies if e.alive]
+
+    @property
+    def over(self) -> bool:
+        """True once there's an outcome."""
+        return self.outcome is not None
+
+    def allies_of(self, c: Combatant) -> list[Combatant]:
+        """The side ``c`` fights on."""
+        return self.heroes if c.is_hero else self.enemies
+
+    def foes_of(self, c: Combatant) -> list[Combatant]:
+        """The other side."""
+        return self.enemies if c.is_hero else self.heroes
+
+    def target_options(self, actor: Combatant, target_type: str) -> list[list[Combatant]]:
+        """Each option is a list of targets (one entry per choice the player can make)."""
+        foes = [f for f in self.foes_of(actor) if f.alive]
+        allies = self.allies_of(actor)
+        if target_type == "enemy":
+            return [[f] for f in foes]
+        if target_type == "enemies":
+            return [foes] if foes else []
+        if target_type == "ally":
+            return [[a] for a in allies if a.alive]
+        if target_type == "allies":
+            return [[a for a in allies if a.alive]]
+        if target_type == "ally_dead":
+            return [[a] for a in allies if not a.alive]
+        if target_type == "self":
+            return [[actor]]
+        return []
+
+    def can_use(self, actor: Combatant, ab: Ability) -> bool:
+        """True if ``actor`` has the MP and a valid target for ``ab``."""
+        return actor.mp >= ab.mp and bool(self.target_options(actor, ab.target))
+
+    def usable_items(self) -> list[tuple[Item, int]]:
+        """``(Item, count)`` for consumables in the inventory."""
+        return [(ITEMS[k], n) for k, n in sorted(self.party.inventory.items()) if n > 0
+                and ITEMS[k].kind == "consumable"]
+
+    # ---------------------------------------------------------------- time
+    def tick(self, dt: float) -> list[BattleEvent]:
+        """Advance time. Enemies whose gauge fills act immediately."""
+        if self.over or (self.paused and self.mode == "wait"):
+            return []
+        events: list[BattleEvent] = []
+        rate = 25.0 * self.speed  # gauge points per second at spd 10
+        for c in self.heroes + self.enemies:
+            if not c.alive or c.atb >= ATB_FULL:
+                continue
+            mult = 1.5 if c.has("haste") else (0.5 if c.has("slow") else 1.0)
+            c.atb = min(ATB_FULL, c.atb + dt * rate * (0.5 + c.stat("spd") / 20) * mult)
+            if c.atb >= ATB_FULL:
+                if c.has("sleep"):
+                    c.atb = 0
+                    events += self._end_turn_statuses(c)
+                    events.append(BattleEvent("info", f"{c.name} is fast asleep.", c))
+                elif c.is_hero:
+                    if c not in self.ready:
+                        self.ready.append(c)
+                else:
+                    events += self._enemy_turn(c)
+                if self.over:
+                    break
+        return events
+
+    def next_ready(self) -> Combatant | None:
+        """The next hero waiting for a command (or None)."""
+        while self.ready and (not self.ready[0].alive or self.ready[0].has("sleep")):
+            self.ready.popleft()
+        return self.ready[0] if self.ready else None
+
+    def skip(self, hero: Combatant) -> None:
+        """Rotate a ready hero to the back of the queue (pick another hero first)."""
+        if hero in self.ready and len(self.ready) > 1:
+            self.ready.remove(hero)
+            self.ready.append(hero)
+
+    # ------------------------------------------------------------- actions
+    def execute(self, cmd: Command) -> list[BattleEvent]:
+        """Carry out a command; returns the events."""
+        actor = cmd.actor
+        if self.over or not actor.alive:
+            return []
+        if actor in self.ready:
+            self.ready.remove(actor)
+        actor.atb = 0
+        actor.statuses.pop("defend", None)
+        self.turns += 1
+        ev: list[BattleEvent] = []
+        targets = [t for t in cmd.targets if t.alive or cmd.kind in ("item", "ability")]
+        if cmd.kind == "attack":
+            for t in targets[:1] or self._retarget(actor):
+                ev += self._physical(actor, t, ABILITIES["attack"])
+        elif cmd.kind == "ability":
+            ab = ABILITIES[cmd.ability]  # type: ignore[index]
+            if actor.mp < ab.mp:
+                ev.append(BattleEvent("info", f"{actor.name} doesn't have enough MP!", actor))
+            else:
+                actor.mp -= ab.mp
+                ev.append(BattleEvent("info", f"{actor.name} uses {ab.name}!", actor, actor=actor))
+                ev += self._ability(actor, ab, targets)
+        elif cmd.kind == "item":
+            ev += self._item(actor, ITEMS[cmd.item], targets)  # type: ignore[index]
+        elif cmd.kind == "defend":
+            actor.statuses["defend"] = 1
+            ev.append(BattleEvent("status", f"{actor.name} braces for impact.", actor))
+        elif cmd.kind == "flee":
+            ev += self._flee(actor)
+        if not self.over:
+            ev += self._end_turn_statuses(actor)
+        self._check_end(ev)
+        return ev
+
+    def _retarget(self, actor: Combatant) -> list[Combatant]:
+        foes = [f for f in self.foes_of(actor) if f.alive]
+        return [self.rng.choice(foes)] if foes else []
+
+    def _physical(self, actor: Combatant, target: Combatant, ab: Ability) -> list[BattleEvent]:
+        if not target.alive:
+            alt = self._retarget(actor)
+            if not alt:
+                return []
+            target = alt[0]
+        evade = 0.04 + max(0, target.stat("spd") - actor.stat("spd")) * 0.006
+        if actor.has("blind"):
+            evade += 0.5
+        if self.rng.random() < evade:
+            return [BattleEvent("miss", f"{actor.name} misses {target.name}.", target, actor=actor)]
+        base = actor.stat("atk") * 1.6 - target.stat("defense") * 0.7
+        base = max(1.0, base) * (1 + actor.level * 0.04) * ab.power * self.rng.uniform(0.9, 1.1)
+        crit = self.rng.random() < 0.03 + actor.stat("luck") * 0.004
+        if crit:
+            base *= 1.6
+        if target.has("protect"):
+            base *= 0.67
+        if target.has("defend"):
+            base *= 0.5
+        dmg = max(1, int(base))
+        events = self._apply_damage(actor, target, dmg, "none", crit=crit)
+        if ab.status and target.alive and self.rng.random() < ab.chance:
+            events += self._inflict(target, ab.status, ab.status_turns)
+        return events
+
+    def _magic_damage(self, actor: Combatant, target: Combatant, power: float, element: str) -> list[BattleEvent]:
+        base = power + actor.stat("mag") * 1.2 - target.stat("res") * 0.6
+        base = max(1.0, base) * (1 + actor.level * 0.05) * self.rng.uniform(0.92, 1.08)
+        if target.has("shell"):
+            base *= 0.67
+        if target.has("defend"):
+            base *= 0.5
+        return self._apply_damage(actor, target, max(1, int(base)), element)
+
+    def _apply_damage(self, actor, target: Combatant, dmg: int, element: str, crit: bool = False) -> list[BattleEvent]:
+        aff = target.affinity(element) if element != "none" else 1.0
+        if aff == ABSORB:
+            healed = target.heal(dmg)
+            return [BattleEvent("heal", f"{target.name} absorbs the {element} and recovers {healed} HP!",
+                                target, healed, element, actor)]
+        if aff == 0:
+            return [BattleEvent("miss", f"{target.name} is immune to {element}.", target, 0, element, actor)]
+        dmg = int(dmg * aff)
+        dealt = target.hurt(dmg)
+        note = " Critical!" if crit else (" It's super effective!" if aff > 1 else (" It resists." if aff < 1 else ""))
+        events = [BattleEvent("damage", f"{target.name} takes {dealt} damage.{note}", target, dealt, element, actor)]
+        if target.has("sleep") and target.alive:
+            target.statuses.pop("sleep")
+            events.append(BattleEvent("cure", f"{target.name} wakes up!", target))
+        if not target.alive:
+            events.append(BattleEvent("ko", f"{target.name} {'falls' if target.is_hero else 'is defeated'}!", target))
+            if target in self.ready:
+                self.ready.remove(target)
+        return events
+
+    def _inflict(self, target: Combatant, status: str, turns: int) -> list[BattleEvent]:
+        if status == "poison" and target.affinity("poison") == 0:
+            return [BattleEvent("miss", f"{target.name} is immune to poison.", target)]
+        if target.boss and status in ("sleep", "slow"):
+            return [BattleEvent("miss", f"{target.name} shrugs it off.", target)]
+        fresh = not target.has(status)
+        target.statuses[status] = max(turns, target.statuses.get(status, 0))
+        name = STATUSES[status][0]
+        verb = "is afflicted with" if status in ("poison", "blind", "slow", "sleep") else "gains"
+        return [BattleEvent("status", f"{target.name} {verb} {name}." if fresh else f"{target.name}'s {name} is renewed.",
+                            target)]
+
+    def _ability(self, actor: Combatant, ab: Ability, targets: list[Combatant]) -> list[BattleEvent]:
+        ev: list[BattleEvent] = []
+        if ab.target in ("enemies", "allies"):
+            targets = [t for t in self.target_options(actor, ab.target)[0]] if self.target_options(actor, ab.target) else []
+        for t in targets:
+            if ab.kind == "physical":
+                ev += self._physical(actor, t, ab)
+            elif ab.kind == "magic":
+                if t.alive:
+                    ev += self._magic_damage(actor, t, ab.power / (1.4 if len(targets) > 1 else 1), ab.element)
+            elif ab.kind == "heal":
+                if ab.power and t.alive:
+                    amt = int((ab.power + actor.stat("mag") * 1.2) * self.rng.uniform(0.95, 1.05))
+                    healed = t.heal(amt)
+                    ev.append(BattleEvent("heal", f"{t.name} recovers {healed} HP.", t, healed, actor=actor))
+                for s in ab.cures:
+                    if t.statuses.pop(s, None):
+                        ev.append(BattleEvent("cure", f"{t.name} is cured of {STATUSES[s][0]}.", t))
+            elif ab.kind == "revive":
+                if not t.alive:
+                    t.hp = max(1, int(t.max_hp * ab.power))
+                    t.atb = 0
+                    ev.append(BattleEvent("revive", f"{t.name} is rekindled!", t, t.hp, actor=actor))
+            elif ab.kind == "status":
+                if t.alive and (self.rng.random() < ab.chance or not (t.is_hero ^ actor.is_hero)):
+                    ev += self._inflict(t, ab.status, ab.status_turns)  # type: ignore[arg-type]
+                else:
+                    ev.append(BattleEvent("miss", f"{t.name} resists.", t))
+            elif ab.kind == "steal":
+                ev += self._steal(actor, t)
+        return ev
+
+    def _steal(self, actor: Combatant, t: Combatant) -> list[BattleEvent]:
+        if id(t) in self.stolen or not t.steal:
+            gold = self.rng.randint(1, 5) + t.gold_reward // 4
+            if id(t) in self.stolen:
+                return [BattleEvent("miss", f"{t.name} has nothing left to steal.", t)]
+            self.stolen.add(id(t))
+            self.party.gold += gold
+            return [BattleEvent("steal", f"{actor.name} lifts {gold} gold!", t, gold)]
+        if self.rng.random() < 0.45 + (actor.stat("luck") - t.stat("luck")) * 0.02:
+            self.stolen.add(id(t))
+            self.party.inventory[t.steal] += 1
+            return [BattleEvent("steal", f"{actor.name} steals a {ITEMS[t.steal].name}!", t)]
+        return [BattleEvent("miss", f"{actor.name} couldn't steal anything.", t)]
+
+    def _item(self, actor: Combatant, it: Item, targets: list[Combatant]) -> list[BattleEvent]:
+        if self.party.inventory[it.key] <= 0:
+            return [BattleEvent("info", f"No {it.name} left!", actor)]
+        self.party.inventory[it.key] -= 1
+        if self.party.inventory[it.key] <= 0:
+            del self.party.inventory[it.key]
+        ev = [BattleEvent("info", f"{actor.name} uses a {it.name}.", actor, actor=actor)]
+        if it.target in ("allies", "enemies"):
+            opts = self.target_options(actor, it.target)
+            targets = opts[0] if opts else []
+        ev += apply_item(it, targets)
+        if it.damage:
+            for t in targets:
+                if t.alive:
+                    ev += self._apply_damage(actor, t, it.damage, it.element)
+        return ev
+
+    def _flee(self, actor: Combatant) -> list[BattleEvent]:
+        if not self.can_flee:
+            return [BattleEvent("info", "There's no escape!", actor)]
+        party_spd = sum(h.stat("spd") for h in self.living_heroes) / max(1, len(self.living_heroes))
+        foe_spd = sum(e.stat("spd") for e in self.living_enemies) / max(1, len(self.living_enemies))
+        chance = max(0.25, min(0.9, 0.55 + (party_spd - foe_spd) * 0.04))
+        if self.rng.random() < chance:
+            self.outcome = "fled"
+            return [BattleEvent("fled", "The party escapes!")]
+        return [BattleEvent("miss", "Couldn't get away!", actor)]
+
+    def _end_turn_statuses(self, c: Combatant) -> list[BattleEvent]:
+        ev: list[BattleEvent] = []
+        if not c.alive:
+            return ev
+        if c.has("poison"):
+            dmg = max(1, c.max_hp // 12)
+            dealt = c.hurt(dmg)
+            ev.append(BattleEvent("damage", f"{c.name} takes {dealt} poison damage.", c, dealt, "poison"))
+            if not c.alive:
+                ev.append(BattleEvent("ko", f"{c.name} succumbs to poison!", c))
+        if c.has("regen") and c.alive:
+            healed = c.heal(max(1, c.max_hp // 12))
+            ev.append(BattleEvent("heal", f"{c.name} regenerates {healed} HP.", c, healed))
+        for s in list(c.statuses):
+            if s == "defend":
+                continue
+            c.statuses[s] -= 1
+            if c.statuses[s] <= 0:
+                del c.statuses[s]
+                if c.alive:
+                    ev.append(BattleEvent("cure", f"{c.name}'s {STATUSES[s][0]} wears off.", c))
+        return ev
+
+    # ------------------------------------------------------------- enemy AI
+    def _enemy_turn(self, e: Combatant) -> list[BattleEvent]:
+        heroes = self.living_heroes
+        if not heroes:
+            return []
+        abilities = [ABILITIES[a] for a in e.abilities]
+        allies = [x for x in self.enemies if x.alive]
+        if e.ai == "healer":
+            hurt = [a for a in allies if a.hp < a.max_hp * 0.5]
+            heal = next((a for a in abilities if a.kind == "heal"), None)
+            if hurt and heal and self.rng.random() < 0.45:
+                return self.execute(Command("ability", e, [min(hurt, key=lambda a: a.hp / a.max_hp)], heal.key))
+            abilities = [a for a in abilities if a.kind != "heal"]
+        if e.ai == "boss" and e.hp < e.max_hp * 0.4:
+            big = next((a for a in abilities if a.key == "cinder_storm"), None)
+            if big and self.rng.random() < 0.4:
+                return self.execute(Command("ability", e, heroes, big.key))
+        ab = self.rng.choice(abilities)
+        if ab.key == "attack" or ab.kind == "physical" and ab.target == "enemy":
+            # prefer weakened heroes sometimes - monsters are opportunists
+            target = min(heroes, key=lambda h: h.hp) if self.rng.random() < 0.3 else self.rng.choice(heroes)
+            if ab.key == "attack":
+                return self.execute(Command("attack", e, [target]))
+            return self.execute(Command("ability", e, [target], ab.key))
+        if ab.target in ("enemies", "allies"):
+            return self.execute(Command("ability", e, [], ab.key))
+        if ab.target == "ally":
+            return self.execute(Command("ability", e, [min(allies, key=lambda a: a.hp / a.max_hp)], ab.key))
+        return self.execute(Command("ability", e, [self.rng.choice(heroes)], ab.key))
+
+    # ---------------------------------------------------------------- end
+    def _check_end(self, ev: list[BattleEvent]) -> None:
+        if self.over:
+            return
+        if not self.living_enemies:
+            self.outcome = "victory"
+            self.rewards = self._rewards()
+            ev.append(BattleEvent("victory", "Victory!"))
+        elif not self.living_heroes:
+            self.outcome = "defeat"
+            ev.append(BattleEvent("defeat", "The party has fallen…"))
+
+    def _rewards(self) -> Rewards:
+        r = Rewards()
+        for e in self.enemies:
+            r.exp += e.exp_reward
+            r.gold += e.gold_reward
+            for key, chance in e.drops:
+                if self.rng.random() < chance:
+                    r.items.append(key)
+        self.party.gold += r.gold
+        share = max(1, r.exp // max(1, len(self.living_heroes)))
+        for h in self.living_heroes:
+            r.messages += gain_exp(h, share)
+        for k in r.items:
+            r.messages.append(self.party.add(k))
+        for h in self.heroes:
+            h.statuses.pop("defend", None)
+            for s in ("haste", "slow", "protect", "shell", "sleep", "regen"):
+                h.statuses.pop(s, None)
+        return r
+
+
+def apply_item(it: Item, targets: list[Combatant]) -> list[BattleEvent]:
+    """Effects of a consumable on targets (also usable outside battle)."""
+    ev: list[BattleEvent] = []
+    for t in targets:
+        if it.revive:
+            if not t.alive:
+                t.hp = max(1, int(t.max_hp * it.revive))
+                ev.append(BattleEvent("revive", f"{t.name} is revived!", t, t.hp))
+            continue
+        if not t.alive:
+            continue
+        if it.heal:
+            healed = t.heal(it.heal)
+            ev.append(BattleEvent("heal", f"{t.name} recovers {healed} HP.", t, healed))
+        if it.mp:
+            before = t.mp
+            t.mp = min(t.max_mp, t.mp + it.mp)
+            ev.append(BattleEvent("mp", f"{t.name} recovers {t.mp - before} MP.", t, t.mp - before))
+        for s in it.cures:
+            if t.statuses.pop(s, None):
+                ev.append(BattleEvent("cure", f"{t.name} is cured of {STATUSES[s][0]}.", t))
+    return ev
+
+
+def auto_command(battle: Battle, hero: Combatant) -> Command:
+    """A sensible AI for a hero (used by auto-battle and tests)."""
+    rng = battle.rng
+    allies = battle.living_heroes
+    dead = [h for h in battle.heroes if not h.alive]
+    abil = {a.key: a for a in hero.known_abilities() if battle.can_use(hero, a)}
+    if dead and "kindle" in abil:
+        return Command("ability", hero, [dead[0]], "kindle")
+    if dead and battle.party.inventory.get("phoenix_ash") and rng.random() < 0.5:
+        return Command("item", hero, [dead[0]], item="phoenix_ash")
+    low = [a for a in allies if a.hp < a.max_hp * 0.4]
+    if low:
+        if "mend_all" in abil and len(low) > 1:
+            return Command("ability", hero, allies, "mend_all")
+        if "mend" in abil:
+            return Command("ability", hero, [min(low, key=lambda a: a.hp)], "mend")
+        if battle.party.inventory.get("potion") and hero in low:
+            return Command("item", hero, [hero], item="potion")
+    foes = battle.living_enemies
+    target = min(foes, key=lambda f: f.hp)
+    best, best_val = None, 0.0
+    for a in abil.values():
+        if a.kind == "magic":
+            val = a.power * max(0.0, target.affinity(a.element)) * (1.5 if a.target == "enemies" and len(foes) > 1 else 1)
+            if val > best_val and hero.mp - a.mp >= hero.max_mp * 0.2:
+                best, best_val = a, val
+        elif a.kind == "physical" and a.key in ("power_strike", "flurry", "cleave") and hero.mp - a.mp >= hero.max_mp * 0.3:
+            val = 15 * a.power * (len(foes) if a.target == "enemies" else 1)
+            if val > best_val:
+                best, best_val = a, val
+    if best is not None:
+        return Command("ability", hero, foes if best.target == "enemies" else [target], best.key)
+    return Command("attack", hero, [target])

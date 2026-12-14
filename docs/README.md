@@ -1,0 +1,23 @@
+# hearthglyph documentation
+
+![Kindle, the hearthglyph mascot](images/brand/mascot-wide.jpg)
+
+| Start here | |
+|---|---|
+| [Getting started](QUICKSTART.md) | install, look around, write your first app and script (10 minutes) |
+| [Tutorials](tutorials/README.md) | ten guides, each building a complete program |
+| [Cookbook](COOKBOOK.md) | short answers to "how do I…?" |
+
+| Look things up | |
+|---|---|
+| [Reference](REFERENCE.md) | how it works and why: rendering, input, scenes, focus, errors, compatibility |
+| [API](API.md) | every public class and function *(generated)* |
+| [Command line](CLI.md) | the `hearthglyph` command *(generated)* |
+| [Card games](GAMES.md) | the full rules of every built-in game *(generated)* |
+
+| Working on hearthglyph | |
+|---|---|
+| [Testing](TESTING.md) | the test suite, generated docs and checks by hand |
+| [Releasing](RELEASING.md) | versioning and publishing to PyPI |
+| [Changelog](../CHANGELOG.md) | what changed in each version |
+| [Brand assets](images/brand/README.md) | Kindle the mascot, the wordmark and the banner |

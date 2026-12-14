@@ -1,0 +1,193 @@
+![hearthglyph](docs/images/brand/banner-wide.jpg)
+
+[![CI](https://github.com/EthicSyber/hearthglyph/actions/workflows/ci.yml/badge.svg)](https://github.com/EthicSyber/hearthglyph/actions/workflows/ci.yml)
+[![Python 3.10–3.13](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)](https://www.python.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-orange)](LICENSE)
+
+**A terminal toolkit for Python, written from scratch with zero dependencies.** It gives you
+flicker-free rendering, modern input, Unicode that stays aligned, widgets, forms and an app
+framework, plus inline prompts and progress bars for ordinary scripts. It doesn't wrap curses or
+blessed. Two larger libraries are built on top of it: a **card-game framework** and an
+**RPG and dungeon toolkit**.
+
+![The widget gallery](docs/images/showcase-data.svg)
+
+> A hearth is where people gather and tell stories; a glyph is a mark that carries meaning.
+> hearthglyph is about making the terminal a place you want to stay a while: every glyph
+> placed deliberately, every frame warm and steady. Kindle, the little ember on the banner,
+> keeps the fire going.
+
+## Install
+
+```sh
+pip install hearthglyph
+```
+
+Python 3.10 or newer, on macOS or Linux (on Windows, use WSL). There are no dependencies.
+
+![The launcher, with Kindle](docs/images/title.svg)
+
+```sh
+hearthglyph              # launcher
+hearthglyph showcase     # every widget, plus a live input inspector: start here on a new terminal
+hearthglyph cards        # eleven card games
+hearthglyph realm        # a short dungeon adventure with active-time battles
+```
+
+**New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes. After that, the
+[tutorials](docs/tutorials/README.md) build ten complete programs, from a counter to a roguelike.
+
+## A taste
+
+A full-screen app is a stack of **scenes**. Each scene handles events and draws:
+
+```python
+from hearthglyph.term import App, Key, Scene, panel
+
+
+class Counter(Scene):
+    def __init__(self):
+        self.count = 0
+
+    def handle(self, ev):
+        if isinstance(ev, Key) and ev in ("+", "-"):
+            self.count += 1 if ev == "+" else -1
+            return True
+        return False
+
+    def draw(self, s):
+        panel(s, s.bounds.centered(30, 5), "Counter", focus=True).aligned(1, str(self.count))
+
+
+App(Counter()).run()
+```
+
+Scripts that only need to ask a few questions or show progress don't need an app at all:
+
+```python
+from hearthglyph.term.tools import choose, confirm, print_table, prompt, track
+
+name = prompt("Project name", default="ember-app")
+kind = choose("Template", ["cli", "web service", "worker"])
+if confirm(f"Create {name}?"):
+    for f in track(files, label="Writing files"):
+        write(f)
+print_table(rows, title="Summary")
+```
+
+![Inline tools](docs/images/inline-tools.svg)
+
+Piped or redirected, the same calls fall back to plain `input()` and plain text, so they keep
+working in CI.
+
+## What it does well
+
+- **No flicker.** Each frame is compared with the last cell by cell, and only the changes are
+  sent, inside synchronized-output markers. An unchanged frame writes nothing at all.
+- **Unicode stays aligned.** Wide characters, emoji, ZWJ sequences, flags and combining marks
+  are measured as grapheme clusters. Overwriting half of a wide character repairs the other half.
+- **Modern input.** Pastes arrive as one event. You get SGR mouse with drag and wheel, the kitty
+  keyboard protocol, focus events and every modifier combination. Keys compare to strings:
+  `if ev == "ctrl+s"`.
+- **The terminal always comes back.** The terminal is restored on exit, on exceptions and across
+  ctrl+Z / `fg`. Resizes arrive as events.
+- **Colour that adapts.** Write any `#hex` colour, and it's converted to 256 or 16 colours, or
+  none, to suit the terminal. `NO_COLOR` is respected.
+- **Testable.** `App(scene, headless=(80, 24))` runs any interface without a terminal: feed it
+  keys, step it, and assert on the screen. `app.screenshot()` exports SVG, which is how every
+  image here was made.
+- **One error family.** Everything raised derives from `HearthglyphException`, through single
+  inheritance. Errors carry causes, hints and context, and forms report every problem at once.
+
+## Widgets
+
+| Group | Widgets |
+|---|---|
+| Input | `TextInput` (validation, masking, history, word motions, paste), `TextArea` (multi-line editor with undo) |
+| Controls | `Button`, `Checkbox`, `Switch`, `RadioGroup`, `Select`, `Slider` |
+| Data | `Table` (sort, filter, formatters), `Tree` (lazy loading), `Sparkline`, `BarChart`, `gauge` |
+| Layout | `Tabs`, `SplitPane` (drag the divider), `ScrollView`, `panel`, `Rect.split_rows/split_cols` |
+| Forms | `Form` and `Field` with validators; every problem reported at once |
+| Feedback | `ProgressBar`, `Spinner`, `LogView`, `Pager`, `Dialog`, toasts |
+| Focus | `FocusGroup`: tab between widgets, click to focus, shortcuts that work anywhere |
+
+Every widget works with the keyboard and the mouse, and draws into any surface, so layouts nest
+freely.
+
+![A form with every problem reported](docs/images/showcase-form.svg)
+
+## Card games
+
+Every game is a **rules object** that never touches the screen. It says what's legal, applies
+moves, and describes what each player can see. The card table, the computer players and the
+tests all use those rules, so a game written once works in all three. Press `?` in any game for
+its full rules, or read them all in [GAMES.md](docs/GAMES.md).
+
+| | |
+|---|---|
+| ![Texas Hold'em](docs/images/cards-holdem.svg) | ![Klondike](docs/images/cards-klondike.svg) |
+
+**Included:** Texas Hold'em, Blackjack, Jacks or Better video poker, Hearts, Spades, Crazy
+Eights, Go Fish, Klondike (draw 1 and draw 3), FreeCell and War. The AIs range from basic
+strategy to equity estimates. Cards come in three sizes, chosen to fit the window.
+
+**Make your own** with the `GameBuilder` in about forty lines ([tutorial 7](docs/tutorials/07-card-game.md)),
+or with the trick-taking engine ([tutorial 8](docs/tutorials/08-trick-taking.md)).
+
+## Realm: dungeons and battles
+
+Tile maps with shadowcasting field of view, A* and flood fill. BSP dungeons and caves where every
+room is reachable. Monsters with AI brains. A party with jobs, items and equipment. An
+active-time battle engine with elements, statuses and enemy AI, with no UI of its own, and
+balanced by simulation.
+
+| | |
+|---|---|
+| ![Exploring](docs/images/realm-explore.svg) | ![A battle](docs/images/realm-battle.svg) |
+
+*Ashen Deep* (`hearthglyph realm`) uses all of it: an overworld, a dark two-floor dungeon, keys,
+sealed stairs, campfires and a boss. [Tutorial 9](docs/tutorials/09-roguelike.md) builds a
+smaller crawler from the same pieces.
+
+## Documentation
+
+| | |
+|---|---|
+| [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
+| [Tutorials](docs/tutorials/README.md) | ten complete programs, step by step |
+| [Cookbook](docs/COOKBOOK.md) | short answers to "how do I…?" |
+| [Reference](docs/REFERENCE.md) | how it works: rendering, input, scenes, focus, errors, compatibility |
+| [API](docs/API.md) · [CLI](docs/CLI.md) · [Games](docs/GAMES.md) | generated references |
+| [Testing](docs/TESTING.md) · [Releasing](docs/RELEASING.md) · [Changelog](CHANGELOG.md) | for contributors |
+
+## Project layout
+
+```
+hearthglyph/
+  errors.py   the exception family
+  term/       terminal, input, rendering, markup, layout, apps, themes, inline tools, export
+    widgets/  basic, controls, data, containers, progress, textarea
+  cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
+    games/    the eleven built-in games
+  realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI
+  games/      launcher, showcase, Alien Chase
+docs/         guides, tutorials, reference and generated pages
+examples/     the finished tutorial programs (t01–t09)
+scripts/      make_reference.py (generated docs), make_screenshots.py
+tests/        the test suite (runs headless in seconds)
+```
+
+## Development
+
+```sh
+git clone https://github.com/EthicSyber/hearthglyph.git
+cd hearthglyph
+pip install -e . pytest pyflakes
+pytest -q
+```
+
+See [TESTING.md](docs/TESTING.md) for what the tests cover and what to check by hand.
+
+## Licence and credit
+
+MIT. See [LICENSE](LICENSE). Made by [EthicSyber](https://github.com/EthicSyber).

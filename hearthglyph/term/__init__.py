@@ -1,0 +1,45 @@
+"""hearthglyph.term - a from-scratch terminal engine (no curses, no blessed).
+
+Layers, lowest to highest:
+
+* :mod:`.width`    - Unicode cell widths and grapheme clusters
+* :mod:`.color`    - colors (16/256/truecolor with automatic downsampling) and styles
+* :mod:`.ansi`     - raw escape sequences
+* :mod:`.keys`     - keyboard / mouse / paste / focus event parser
+* :mod:`.terminal` - modes, input, size, blessed-style formatting
+* :mod:`.buffer`   - cell buffers, clipped surfaces, diffing renderer
+* :mod:`.markup`   - ``[bold red]inline[/]`` style markup
+* :mod:`.layout`   - rectangles and splits
+* :mod:`.widgets`  - menus, inputs, controls, tables, trees, tabs, split panes,
+                     forms, progress, charts, a text editor
+* :mod:`.app`      - scene stack, fixed-tick loop, dialogs, error policies, headless mode
+* :mod:`.tools`    - inline helpers for ordinary scripts: tables, trees, panels,
+                     progress, spinners, prompts and pickers
+
+All errors derive from :class:`hearthglyph.errors.HearthglyphException`.
+"""
+from .app import App, Dialog, Scene, alert, confirm, mouse_in
+from .buffer import Buffer, Screen, Surface, BORDERS
+from .color import Color, Style, style
+from .keys import Event, Focus, InputParser, Key, Mouse, Paste, Resize
+from .layout import Rect
+from .pixels import draw_pixels, pixel_size
+from .markup import escape as escape_markup, length as markup_length, parse as parse_markup
+from .terminal import Terminal
+from .theme import Theme, current as current_theme, set_theme
+from .widgets import (BarChart, Button, Checkbox, Column, Field, FocusGroup, Form, LogView, Menu, MenuItem, Pager,
+                      ProgressBar, RadioGroup, ScrollView, Select, Slider, Sparkline, Spinner, SplitPane, Switch,
+                      Table, Tabs, TextArea, TextInput, Tree, TreeNode, Widget, gauge, key_hints, panel, scrollbar,
+                      sparkline)
+from .width import display_width, graphemes, truncate, wrap
+
+__all__ = [
+    "App", "Dialog", "Scene", "alert", "confirm", "mouse_in", "Buffer", "Screen", "Surface", "BORDERS",
+    "Color", "Style", "style", "Event", "Focus", "InputParser", "Key", "Mouse", "Paste", "Resize", "Rect",
+    "escape_markup", "markup_length", "parse_markup", "Terminal", "Theme", "current_theme", "set_theme",
+    "LogView", "Menu", "MenuItem", "Pager", "TextInput", "gauge", "key_hints", "panel", "scrollbar",
+    "Widget", "BarChart", "Button", "Checkbox", "Column", "Field", "FocusGroup", "Form", "ProgressBar", "RadioGroup",
+    "ScrollView", "Select", "Slider", "Sparkline", "Spinner", "SplitPane", "Switch", "Table", "Tabs", "TextArea",
+    "Tree", "TreeNode", "sparkline",
+    "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size",
+]

@@ -1,0 +1,410 @@
+"""RPG data model: elements, statuses, abilities, items, jobs, combatants and the party.
+
+Everything here is plain data plus a few formulas, so it can be saved, tested,
+balanced in a script, or driven by a different UI.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..errors import Registry
+
+# ------------------------------------------------------------------ elements
+ELEMENTS = ("none", "fire", "ice", "bolt", "holy", "poison")
+ELEMENT_GLYPH = {"fire": "🜂", "ice": "❄", "bolt": "ϟ", "holy": "✦", "poison": "☠", "none": ""}
+ELEMENT_COLOR = {"fire": "#ff8c42", "ice": "#8fd8ff", "bolt": "#ffe14a", "holy": "#fff2b0",
+                 "poison": "#9be07a", "none": "#e8e0d4"}
+
+# affinity multipliers: weak 2x, resist 0.5x, immune 0, absorb heals
+WEAK, RESIST, IMMUNE, ABSORB = 2.0, 0.5, 0.0, -1.0
+
+# ------------------------------------------------------------------ statuses
+STATUSES = {
+    "poison": ("Poison", "#9be07a", "Loses 1/12 max HP each turn."),
+    "regen": ("Regen", "#7ccf6b", "Recovers 1/12 max HP each turn."),
+    "sleep": ("Sleep", "#b98cff", "Cannot act. Wakes when hit."),
+    "haste": ("Haste", "#ffe14a", "ATB fills 50% faster."),
+    "slow": ("Slow", "#8a8178", "ATB fills 50% slower."),
+    "protect": ("Protect", "#ffcf5a", "Physical damage taken -33%."),
+    "shell": ("Shell", "#6fb8ff", "Magic damage taken -33%."),
+    "blind": ("Blind", "#8a8178", "Physical attacks miss half the time."),
+    "defend": ("Guard", "#e8e0d4", "Halves damage until the next turn."),
+}
+
+
+@dataclass(frozen=True)
+class Ability:
+    key: str
+    name: str
+    kind: str            # physical | magic | heal | revive | status | steal | drain
+    target: str          # enemy | enemies | ally | allies | self | ally_dead
+    power: float = 0
+    mp: int = 0
+    element: str = "none"
+    status: str | None = None
+    status_turns: int = 3
+    chance: float = 1.0
+    cures: tuple[str, ...] = ()
+    description: str = ""
+    level: int = 1       # job level at which it is learned
+
+
+ABILITIES: Registry = Registry("ability")
+
+
+def ability(*args, **kw) -> Ability:
+    a = Ability(*args, **kw)
+    ABILITIES[a.key] = a
+    return a
+
+
+ability("attack", "Attack", "physical", "enemy", 1.0, description="A basic weapon strike.")
+# warrior
+ability("power_strike", "Power Strike", "physical", "enemy", 1.7, 4, description="A heavy blow: 170% damage.")
+ability("cleave", "Cleave", "physical", "enemies", 0.75, 6, level=3, description="Sweep every foe for 75% damage.")
+ability("rally", "Rally", "status", "allies", 0, 8, status="protect", status_turns=4, level=5,
+        description="Inspire the party: Protect on all allies.")
+# mage
+ability("ember", "Ember", "magic", "enemy", 14, 3, "fire", description="A lick of flame.")
+ability("frost", "Frost", "magic", "enemy", 14, 3, "ice", description="A shard of ice.")
+ability("spark", "Spark", "magic", "enemy", 14, 3, "bolt", description="A crack of lightning.")
+ability("drowse", "Drowse", "status", "enemy", 0, 4, status="sleep", status_turns=3, chance=0.7, level=2,
+        description="Lull one foe to sleep (70%).")
+ability("inferno", "Inferno", "magic", "enemies", 22, 10, "fire", level=4, description="Fire engulfs every foe.")
+ability("tempest", "Tempest", "magic", "enemies", 22, 10, "bolt", level=6, description="Lightning on every foe.")
+# cleric
+ability("mend", "Mend", "heal", "ally", 30, 4, description="Restore HP to one ally.")
+ability("purify", "Purify", "heal", "ally", 0, 3, cures=("poison", "blind", "sleep", "slow"), level=2,
+        description="Cure poison, blindness, sleep and slow.")
+ability("mend_all", "Mend All", "heal", "allies", 22, 9, level=4, description="Restore HP to the whole party.")
+ability("kindle", "Kindle", "revive", "ally_dead", 0.3, 12, level=3,
+        description="Rekindle a fallen ally with 30% HP.")
+ability("smite", "Smite", "magic", "enemy", 18, 5, "holy", level=2, description="Holy light. Undead hate it.")
+ability("aegis", "Aegis", "status", "ally", 0, 5, status="shell", status_turns=4, level=5,
+        description="Shell on one ally.")
+# rogue
+ability("swipe", "Swipe", "steal", "enemy", 0, 0, description="Try to steal an item or gold.")
+ability("venom_edge", "Venom Edge", "physical", "enemy", 0.9, 3, status="poison", status_turns=4, chance=0.8,
+        description="A poisoned cut.")
+ability("quickstep", "Quickstep", "status", "self", 0, 4, status="haste", status_turns=4, level=2,
+        description="Haste yourself.")
+ability("flurry", "Flurry", "physical", "enemy", 2.2, 8, level=4, description="A whirl of blades: 220% damage.")
+# monster-only
+ability("bite", "Bite", "physical", "enemy", 1.1)
+ability("spores", "Spores", "status", "enemies", 0, 0, status="poison", status_turns=4, chance=0.6)
+ability("screech", "Screech", "status", "enemy", 0, 0, status="blind", status_turns=3, chance=0.7)
+ability("ember_breath", "Ember Breath", "magic", "enemies", 20, 0, "fire")
+ability("cinder_storm", "Cinder Storm", "magic", "enemies", 30, 0, "fire")
+ability("tail_sweep", "Tail Sweep", "physical", "enemies", 0.8)
+ability("bone_rattle", "Bone Rattle", "status", "enemy", 0, 0, status="slow", status_turns=3, chance=0.6)
+ability("wisp_flare", "Will-o'-flare", "magic", "enemy", 16, 0, "bolt")
+ability("dark_mend", "Dark Mend", "heal", "ally", 25, 0)
+
+
+# --------------------------------------------------------------------- items
+@dataclass(frozen=True)
+class Item:
+    key: str
+    name: str
+    kind: str                # consumable | weapon | armor | accessory | key
+    description: str = ""
+    target: str = "ally"     # ally | allies | enemy | enemies | ally_dead
+    heal: int = 0
+    mp: int = 0
+    revive: float = 0.0
+    cures: tuple[str, ...] = ()
+    damage: int = 0
+    element: str = "none"
+    status: str | None = None
+    stats: dict[str, int] = field(default_factory=dict)
+    slot: str = ""
+    price: int = 0
+    glyph: str = "!"
+
+    def __hash__(self) -> int:
+        return hash(self.key)
+
+
+ITEMS: Registry = Registry("item")
+
+
+def item(*args, **kw) -> Item:
+    it = Item(*args, **kw)
+    ITEMS[it.key] = it
+    return it
+
+
+item("potion", "Potion", "consumable", "Restores 50 HP.", heal=50, price=30)
+item("hi_potion", "Hi-Potion", "consumable", "Restores 150 HP.", heal=150, price=90)
+item("ether", "Ether", "consumable", "Restores 25 MP.", mp=25, price=120)
+item("antidote", "Antidote", "consumable", "Cures poison.", cures=("poison",), price=15)
+item("eye_drops", "Eye Drops", "consumable", "Cures blindness.", cures=("blind",), price=15)
+item("phoenix_ash", "Phoenix Ash", "consumable", "Revives a fallen ally with 25% HP.", target="ally_dead",
+     revive=0.25, price=200)
+item("tonic", "Hearth Tonic", "consumable", "Restores 60 HP to the whole party.", target="allies", heal=60,
+     price=180)
+item("fire_flask", "Fire Flask", "consumable", "Hurls flame at one foe (40 fire damage).", target="enemy",
+     damage=40, element="fire", price=60)
+item("frost_flask", "Frost Flask", "consumable", "Shatters ice over all foes (30 ice damage).",
+     target="enemies", damage=30, element="ice", price=110)
+# equipment
+item("iron_sword", "Iron Sword", "weapon", "+5 ATK", stats={"atk": 5}, slot="weapon", glyph="/")
+item("flame_blade", "Flame Blade", "weapon", "+10 ATK", stats={"atk": 10}, slot="weapon", glyph="/")
+item("oak_staff", "Oak Staff", "weapon", "+5 MAG", stats={"mag": 5}, slot="weapon", glyph="/")
+item("chain_mail", "Chain Mail", "armor", "+6 DEF", stats={"defense": 6}, slot="armor", glyph="[")
+item("ember_charm", "Ember Charm", "accessory", "+4 SPD, +4 MAG", stats={"spd": 4, "mag": 4}, slot="accessory",
+     glyph="\"")
+# key items (overworld / dungeon progression)
+item("small_key", "Small Key", "key", "Opens one locked door or seal.", glyph="⚷")
+item("lantern", "Lantern", "key", "Lights the dungeon: you see much farther in the dark.", glyph="☼")
+item("heart_vessel", "Heart Vessel", "key", "Permanently raises every hero's max HP by 20.", glyph="♥")
+item("ember_crown", "Ember Crown", "key", "The relic of the Ashen Deep. You won!", glyph="♛")
+
+
+# ---------------------------------------------------------------------- jobs
+@dataclass(frozen=True)
+class Job:
+    key: str
+    name: str
+    glyph: str
+    base: dict[str, int]
+    growth: dict[str, float]
+    abilities: tuple[str, ...]
+    description: str = ""
+
+
+JOBS = Registry("job", {
+    "warrior": Job("warrior", "Warrior", "⚔", dict(hp=110, mp=12, atk=16, defense=12, mag=4, res=6, spd=9, luck=5),
+                   dict(hp=16, mp=2, atk=2.4, defense=1.8, mag=0.4, res=1.0, spd=0.8, luck=0.4),
+                   ("power_strike", "cleave", "rally"), "Front-line fighter. Big HP, big hits."),
+    "mage": Job("mage", "Mage", "✶", dict(hp=70, mp=40, atk=7, defense=6, mag=17, res=12, spd=10, luck=6),
+                dict(hp=9, mp=6, atk=0.6, defense=0.8, mag=2.6, res=1.6, spd=1.0, luck=0.5),
+                ("ember", "frost", "spark", "drowse", "inferno", "tempest"), "Elemental magic that exploits weaknesses."),
+    "cleric": Job("cleric", "Cleric", "✚", dict(hp=85, mp=34, atk=9, defense=9, mag=13, res=14, spd=9, luck=7),
+                  dict(hp=11, mp=5, atk=1.0, defense=1.2, mag=2.0, res=2.0, spd=0.8, luck=0.5),
+                  ("mend", "purify", "smite", "kindle", "mend_all", "aegis"), "Healing, revival and holy light."),
+    "rogue": Job("rogue", "Rogue", "✧", dict(hp=85, mp=20, atk=13, defense=8, mag=6, res=8, spd=15, luck=12),
+                 dict(hp=11, mp=3, atk=1.9, defense=1.0, mag=0.6, res=1.0, spd=1.6, luck=1.2),
+                 ("swipe", "venom_edge", "quickstep", "flurry"), "Fast. Steals, poisons and strikes twice."),
+})
+
+STAT_KEYS = ("hp", "mp", "atk", "defense", "mag", "res", "spd", "luck")
+
+
+def exp_to_next(level: int) -> int:
+    return int(24 * level ** 1.5)
+
+
+# ----------------------------------------------------------------- combatant
+@dataclass
+class Combatant:
+    name: str
+    level: int = 1
+    max_hp: int = 50
+    hp: int = 50
+    max_mp: int = 0
+    mp: int = 0
+    atk: int = 10
+    defense: int = 8
+    mag: int = 8
+    res: int = 8
+    spd: int = 10
+    luck: int = 5
+    affinities: dict[str, float] = field(default_factory=dict)
+    statuses: dict[str, int] = field(default_factory=dict)
+    abilities: list[str] = field(default_factory=lambda: ["attack"])
+    is_hero: bool = False
+    job: str | None = None
+    exp: int = 0
+    equipment: dict[str, str] = field(default_factory=dict)
+    # monsters
+    exp_reward: int = 0
+    gold_reward: int = 0
+    drops: list[tuple[str, float]] = field(default_factory=list)
+    steal: str | None = None
+    art: tuple[str, ...] = ()
+    color: str = "#e8e0d4"
+    ai: str = "basic"
+    boss: bool = False
+    # battle runtime
+    atb: float = 0.0
+    key: str = ""
+
+    @property
+    def alive(self) -> bool:
+        """True while HP > 0."""
+        return self.hp > 0
+
+    def stat(self, name: str) -> int:
+        """A stat including equipment bonuses."""
+        bonus = sum(ITEMS[k].stats.get(name, 0) for k in self.equipment.values() if k in ITEMS)
+        return getattr(self, name) + bonus
+
+    def affinity(self, element: str) -> float:
+        """Damage multiplier for an element (2 weak, 0.5 resist, 0 immune, -1 absorb)."""
+        return self.affinities.get(element, 1.0)
+
+    def has(self, status: str) -> bool:
+        """True if the status is active."""
+        return self.statuses.get(status, 0) > 0
+
+    def heal(self, amount: int) -> int:
+        """Restore HP (capped); returns the amount healed."""
+        before = self.hp
+        self.hp = min(self.max_hp, self.hp + max(0, amount))
+        return self.hp - before
+
+    def hurt(self, amount: int) -> int:
+        """Lose HP; returns the damage taken (statuses clear on KO)."""
+        before = self.hp
+        self.hp = max(0, self.hp - max(0, amount))
+        if self.hp == 0:
+            self.statuses.clear()
+            self.atb = 0
+        return before - self.hp
+
+    def known_abilities(self) -> list[Ability]:
+        """Abilities other than Attack."""
+        return [ABILITIES[a] for a in self.abilities if a != "attack" and a in ABILITIES]
+
+    def to_dict(self) -> dict[str, Any]:
+        """All fields as a dict (for saving)."""
+        from dataclasses import asdict
+        return asdict(self)
+
+
+def make_hero(name: str, job_key: str, level: int = 1) -> Combatant:
+    """Create a hero of a job at a level."""
+    job = JOBS[job_key]
+    c = Combatant(name=name, job=job_key, is_hero=True, level=1, **{k: 0 for k in ()})
+    for k in STAT_KEYS:
+        v = job.base[k]
+        if k == "hp":
+            c.max_hp = c.hp = v
+        elif k == "mp":
+            c.max_mp = c.mp = v
+        else:
+            setattr(c, k, v)
+    c.abilities = ["attack"] + [a for a in job.abilities if ABILITIES[a].level <= 1]
+    for _ in range(level - 1):
+        level_up(c)
+    c.hp, c.mp = c.max_hp, c.max_mp
+    return c
+
+
+def level_up(c: Combatant) -> list[str]:
+    """Raise a hero one level; returns messages (stat gains, new abilities)."""
+    job = JOBS[c.job] if c.job else None
+    c.level += 1
+    msgs = [f"{c.name} reached level {c.level}!"]
+    if not job:
+        return msgs
+    frac = (c.level * 0.37) % 1  # deterministic jitter so growth isn't perfectly flat
+    for k in STAT_KEYS:
+        g = job.growth[k]
+        gain = int(g + (1 if frac < g % 1 else 0))
+        if k == "hp":
+            c.max_hp += gain
+            c.hp += gain
+        elif k == "mp":
+            c.max_mp += gain
+            c.mp += gain
+        else:
+            setattr(c, k, getattr(c, k) + gain)
+    for a in job.abilities:
+        if ABILITIES[a].level == c.level and a not in c.abilities:
+            c.abilities.append(a)
+            msgs.append(f"{c.name} learned {ABILITIES[a].name}!")
+    return msgs
+
+
+def gain_exp(c: Combatant, amount: int) -> list[str]:
+    msgs = []
+    c.exp += amount
+    while c.exp >= exp_to_next(c.level):
+        c.exp -= exp_to_next(c.level)
+        msgs += level_up(c)
+    return msgs
+
+
+# --------------------------------------------------------------------- party
+@dataclass
+class Party:
+    members: list[Combatant]
+    inventory: Counter = field(default_factory=Counter)
+    gold: int = 0
+    key_items: Counter = field(default_factory=Counter)
+
+    @property
+    def alive(self) -> list[Combatant]:
+        """Members still standing."""
+        return [m for m in self.members if m.alive]
+
+    @property
+    def wiped(self) -> bool:
+        """True when nobody is standing."""
+        return not self.alive
+
+    def add(self, key: str, n: int = 1) -> str:
+        """Add an item (key items, auto-equipped gear, or inventory). Returns a message."""
+        it = ITEMS[key]
+        if it.kind == "key":
+            self.key_items[key] += n
+            if key == "heart_vessel":
+                for m in self.members:
+                    m.max_hp += 20
+                    m.hp += 20
+        elif it.kind in ("weapon", "armor", "accessory"):
+            return self.equip_best(key)
+        else:
+            self.inventory[key] += n
+        return f"Got {it.name}{f' ×{n}' if n > 1 else ''}."
+
+    def has_key(self, key: str) -> bool:
+        """True if the party holds the key item."""
+        return self.key_items[key] > 0
+
+    def use_key(self, key: str) -> bool:
+        """Spend one key item; False if there was none."""
+        if self.key_items[key] > 0:
+            self.key_items[key] -= 1
+            return True
+        return False
+
+    def equip_best(self, key: str) -> str:
+        """Give a piece of equipment to whoever benefits most."""
+        it = ITEMS[key]
+        stat = next(iter(it.stats))
+        prefer = {"atk": ("warrior", "rogue"), "mag": ("mage", "cleric"), "defense": ("warrior", "cleric", "rogue")}
+        order = sorted(self.members, key=lambda m: (m.job not in prefer.get(stat, ()), -m.stat(stat)))
+        for m in order:
+            cur = m.equipment.get(it.slot)
+            cur_val = ITEMS[cur].stats.get(stat, 0) if cur else 0
+            if it.stats[stat] > cur_val:
+                if cur:
+                    self.inventory[cur] += 1
+                m.equipment[it.slot] = key
+                return f"{m.name} equips the {it.name} ({it.description})."
+        self.inventory[key] += 1
+        return f"Got {it.name}."
+
+    def rest(self) -> None:
+        """Fully restore HP and MP and clear statuses."""
+        for m in self.members:
+            m.hp, m.mp = m.max_hp, m.max_mp
+            m.statuses.clear()
+
+    @property
+    def average_level(self) -> float:
+        """Mean level of the members."""
+        return sum(m.level for m in self.members) / len(self.members)
+
+
+def default_party() -> Party:
+    """The starting party: Warrior, Mage and Cleric with a few supplies."""
+    p = Party([make_hero("Aldric", "warrior"), make_hero("Wren", "mage"), make_hero("Sera", "cleric")])
+    p.inventory.update(potion=4, ether=1, antidote=2, phoenix_ash=1)
+    p.gold = 60
+    return p

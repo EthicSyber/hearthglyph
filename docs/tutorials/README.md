@@ -1,0 +1,21 @@
+# Tutorials
+
+Each tutorial builds one complete program that you'll find, finished, in
+[`examples/`](../../examples). They run in order, but any of them can be read on its own. Every
+example is exercised by the test suite, so the code you see here works.
+
+| # | Tutorial | You'll build | You'll learn |
+|---|---|---|---|
+| 1 | [Your first app](01-first-app.md) | a counter | scenes, the app loop, keys, drawing, markup, toasts |
+| 2 | [Layout and widgets](02-layout-and-widgets.md) | a task list | `Rect` splits, panels, `Menu`, `TextInput`, `LogView`, focus |
+| 3 | [Forms and validation](03-forms.md) | a sign-up form | `Form`, `Field`, validators, error groups, dialogs |
+| 4 | [Data widgets](04-data-widgets.md) | a file explorer | `Tree` with lazy loading, `Table`, `SplitPane`, charts, OS errors |
+| 5 | [Inline script tools](05-inline-tools.md) | a set-up wizard | `prompt`, `choose`, `confirm`, `track`, `spinner`, printers |
+| 6 | [Errors](06-errors.md) | a walk-through script | the exception hierarchy, causes, groups, converting, your own errors |
+| 7 | [Your own card game](07-card-game.md) | "Higher!" | `GameBuilder`, moves and effects, rulebooks, AI, simulation |
+| 8 | [A trick-taking game](08-trick-taking.md) | Whist | `TrickGame` hooks, trumps, scoring, partnerships |
+| 9 | [A tiny roguelike](09-roguelike.md) | a dungeon crawler | `bsp_dungeon`, field of view, AI brains, the battle engine |
+| 10 | [Testing your app](10-testing.md) | tests for all of the above | headless apps, snapshots, screenshots, simulations |
+
+Run any finished example with `python examples/<file>.py`. The ones that open a full screen
+quit with `q` (or `ctrl+c`).
