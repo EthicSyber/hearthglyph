@@ -1,40 +1,108 @@
-"""Alien Chase - a small turn-based grid game.
+"""Alien Chase - a small turn-based grid game, drawn in pixel art.
 
-Step onto an alien to catch it; if one steps onto you, you lose. Aliens chase
-with "grid sight" (and sometimes fake you out). Emoji are rendered two cells
-wide by the engine, so the board stays aligned.
+A UFO flies in and beams the aliens down one by one, then it's Kindle, a little living flame,
+against the aliens.
+Step onto an alien to catch it; if one steps onto you, you lose. Aliens chase with "grid
+sight" (and sometimes fake you out).
+
+Everything on the board is a pixel sprite (see :mod:`.chase_art`), drawn two pixels per cell,
+in one of two sizes depending on the window. All animation is driven by the scene clock, so
+it runs the same at any frame rate and can be tested headless.
 """
 from __future__ import annotations
 
+import math
 import random
 
 from ..realm.geometry import CARDINALS, KEY_DIRS, Vec
-from ..term import Key, Rect, Scene, Style, Surface, key_hints, panel, current_theme as theme
+from ..term import Key, Rect, Scene, Style, Surface, draw_pixels, key_hints, panel, current_theme as theme
+from .chase_art import ALIEN, ASH, HERO, PALETTE, ROCK, TILE, ufo_frame
 
-PLAYER, ALIEN, WALL = "😁", "👽", "🧱"
-GROUND = Style.parse("#3a4a2a on #141a10")
+BG = "#141a10"
+GROUND = Style.parse(f"#2c3a22 on {BG}")
+
+# intro timing (seconds)
+FLY_IN, MOVE, BEAM, FLY_OUT, VERSUS = 0.9, 0.3, 0.6, 0.7, 1.9
+SLIDE = 0.12        # how long a step takes to animate
+SPARKLE = 0.5       # how long a caught alien's sparkle lasts
+
+BEAM_COLOURS = {"e": "#d8ffc8", "E": "#7fe8c0", "f": "#b8f0ff"}
+SPARK_COLOURS = {"*": "#fff6c8", "+": "#ffd24a", "x": "#7ee06a"}
+LOST = dict(PALETTE, **ASH)
+
+
+def ease_out(k: float) -> float:
+    """Fast start, gentle stop (cubic)."""
+    k = min(1.0, max(0.0, k))
+    return 1 - (1 - k) ** 3
+
+
+def ease_in_out(k: float) -> float:
+    """Gentle start and stop."""
+    k = min(1.0, max(0.0, k))
+    return k * k * (3 - 2 * k)
+
+
+def lerp(a: float, b: float, k: float) -> float:
+    """``a`` at ``k = 0`` to ``b`` at ``k = 1``."""
+    return a + (b - a) * k
+
+
+def scale(rows: list[str], k: int) -> list[str]:
+    """Blow a sprite up ``k`` times (each pixel becomes a k×k block)."""
+    return [("".join(ch * k for ch in row)) for row in rows for _ in range(k)]
 
 
 class ChaseScene(Scene):
-    def __init__(self, width: int = 15, height: int = 10, aliens: int = 5, sight: int = 5,
-                 fakeout: float = 0.25, seed: int | None = None):
+    """The Alien Chase game.
+
+    :param width: board width in squares
+    :param height: board height in squares
+    :param aliens: how many aliens the UFO drops
+    :param sight: how far (in squares) aliens can see the hero
+    :param fakeout: chance an alien that sees you moves randomly anyway
+    :param seed: makes the board and the aliens' choices reproducible
+    :param intro: play the UFO and versus intro before each round
+    """
+    animated = True
+
+    def __init__(self, width: int = 15, height: int = 8, aliens: int = 5, sight: int = 5,
+                 fakeout: float = 0.25, seed: int | None = None, intro: bool = True):
         self.w, self.h, self.n, self.sight, self.fakeout = width, height, aliens, sight, fakeout
         self.rng = random.Random(seed)
+        self.intro = intro
+        self.t = 0.0
+        self.size = "small"
         self.reset()
 
+    # --- set-up -------------------------------------------------------------
     def reset(self) -> None:
+        """Start a new round (with the intro, if enabled)."""
         rng = self.rng
         self.walls = {Vec(rng.randrange(self.w), rng.randrange(2, self.h)) for _ in range(self.w * self.h // 12)}
         self.player = Vec(self.w // 2, 0)
         self.walls.discard(self.player)
-        free = [Vec(x, y) for x in range(self.w) for y in range(3, self.h)
-                if Vec(x, y) not in self.walls]
-        self.aliens = rng.sample(free, min(self.n, len(free)))  # distinct cells: no stacking
+        free = [Vec(x, y) for x in range(self.w) for y in range(3, self.h) if Vec(x, y) not in self.walls]
+        self.aliens = rng.sample(free, min(self.n, len(free)))   # distinct cells: no stacking
+        self.drop_order = sorted(range(len(self.aliens)), key=lambda i: self.aliens[i].x)
+        self.player_prev = self.player
+        self.aliens_prev = list(self.aliens)
+        self.moved_at = -1.0
+        self.sparkles: list[tuple[Vec, float]] = []
+        self.ended_at = 0.0
         self.turn = 1
         self.caught = 0
-        self.state = "play"  # play | won | lost
+        self.state = "play"          # play | won | lost
+        self.phase = "intro" if self.intro else "play"
+        self.phase_start = self.t
         self.message = "Catch every alien. Don't let them catch you!"
 
+    def skip_intro(self) -> None:
+        """Jump straight to play."""
+        self.phase = "play"
+        self.phase_start = self.t
+
+    # --- rules (unchanged from the emoji version) ----------------------------
     def _free(self, p: Vec) -> bool:
         return 0 <= p.x < self.w and 0 <= p.y < self.h and p not in self.walls
 
@@ -42,20 +110,50 @@ class ChaseScene(Scene):
         """Grid sight: chase when close, with an occasional random fakeout."""
         dx, dy = self.player.x - a.x, self.player.y - a.y
         if abs(dx) <= self.sight and abs(dy) <= self.sight and self.rng.random() >= self.fakeout:
-            if abs(dx) >= abs(dy):
-                d = Vec((dx > 0) - (dx < 0), 0)
-            else:
-                d = Vec(0, (dy > 0) - (dy < 0))
+            d = Vec((dx > 0) - (dx < 0), 0) if abs(dx) >= abs(dy) else Vec(0, (dy > 0) - (dy < 0))
         else:
             d = self.rng.choice(CARDINALS)
         new = a + d
         return new if self._free(new) and new not in others else a
 
+    def move(self, d: Vec) -> None:
+        """Move the hero one square, then let every alien take a step."""
+        new = self.player + d
+        if not self._free(new):
+            self.message = "Bump."
+            return
+        self.player_prev, self.aliens_prev = self.player, list(self.aliens)
+        self.moved_at = self.t
+        self.player = new
+        if new in self.aliens:
+            i = self.aliens.index(new)
+            del self.aliens[i], self.aliens_prev[i]
+            self.sparkles.append((new, self.t))
+            self.caught += 1
+            self.message = f"Caught one! {len(self.aliens)} left."
+            if not self.aliens:
+                self.state, self.ended_at = "won", self.t
+                self.message = f"You caught them all in {self.turn} turns!"
+                return
+        moved: list[Vec] = []
+        for a in self.aliens:
+            nxt = self._alien_step(a, set(moved) | set(self.aliens) - {a})
+            if nxt == self.player:
+                self.state, self.ended_at = "lost", self.t
+                self.message = f"An alien got you on turn {self.turn}."
+            moved.append(nxt)
+        self.aliens = moved
+        self.turn += 1
+
+    # --- input and time -------------------------------------------------------
     def handle(self, ev) -> bool:
         if not isinstance(ev, Key):
             return False
         if ev in ("escape", "q"):
             self.app.pop(self)
+            return True
+        if self.phase != "play":
+            self.skip_intro()
             return True
         if self.state != "play":
             if ev in ("y", "enter", "r"):
@@ -66,51 +164,183 @@ class ChaseScene(Scene):
         d = KEY_DIRS.get(str(ev))
         if d is None:
             self.message = "Move with WASD / arrows."
-            return True  # invalid keys no longer cost a turn
-        new = self.player + d
-        if not self._free(new):
-            self.message = "Bump."
-            return True
-        self.player = new
-        if new in self.aliens:
-            self.aliens.remove(new)
-            self.caught += 1
-            self.message = f"Caught one! {len(self.aliens)} left."
-            if not self.aliens:
-                self.state = "won"
-                self.message = f"You caught them all in {self.turn} turns!"
-                return True
-        moved: list[Vec] = []
-        for a in self.aliens:
-            nxt = self._alien_step(a, set(moved) | set(self.aliens) - {a})
-            if nxt == self.player:
-                self.state = "lost"
-                self.message = f"An alien got you on turn {self.turn}."
-            moved.append(nxt)
-        self.aliens = moved
-        self.turn += 1
+            return True   # invalid keys don't cost a turn
+        self.move(d)
         return True
 
+    def update(self, dt: float) -> None:
+        self.t += dt
+        if self.phase == "intro" and self._intro_state() is None:
+            self.phase, self.phase_start = "versus", self.t
+        elif self.phase == "versus" and self.t - self.phase_start >= VERSUS:
+            self.phase, self.phase_start = "play", self.t
+        self.sparkles = [(p, t0) for p, t0 in self.sparkles if self.t - t0 < SPARKLE]
+
+    # --- the intro ---------------------------------------------------------------
+    def _ufo_x(self, i: int) -> float:
+        """UFO left edge (cells) when hovering over the i-th dropped alien."""
+        tw, _ = TILE[self.size]
+        a = self.aliens[self.drop_order[i]]
+        return a.x * tw + tw / 2 - 8
+
+    def _intro_state(self):
+        """Where the intro is: ``(ufo_x, beaming_index, landed, k)`` or None when it's over.
+
+        ``landed`` is how many aliens are already down; ``k`` (0..1) is how far the current
+        beam has got.
+        """
+        t = self.t - self.phase_start
+        n = len(self.drop_order)
+        tw, _ = TILE[self.size]
+        start, end = -18.0, self.w * tw + 4.0
+        if n == 0:
+            return None
+        if t < FLY_IN:
+            return lerp(start, self._ufo_x(0), ease_out(t / FLY_IN)), None, 0, 0.0
+        t -= FLY_IN
+        prev = self._ufo_x(0)
+        for i in range(n):
+            target = self._ufo_x(i)
+            move = MOVE if i else 0.0
+            if t < move:
+                return lerp(prev, target, ease_in_out(t / move)), None, i, 0.0
+            t -= move
+            if t < BEAM:
+                return target, i, i, t / BEAM
+            t -= BEAM
+            prev = target
+        if t < FLY_OUT:
+            k = t / FLY_OUT
+            return lerp(prev, end, k * k), None, n, 0.0
+        return None
+
+    # --- drawing -------------------------------------------------------------------
+    def _pick_size(self, s: Surface) -> None:
+        tw, th = TILE["large"]
+        self.size = "large" if self.w * tw + 2 <= s.width and self.h * th + 6 <= s.height else "small"
+
+    def _tween(self, prev: Vec, cur: Vec) -> tuple[float, float]:
+        k = ease_out((self.t - self.moved_at) / SLIDE) if self.moved_at >= 0 else 1.0
+        return lerp(prev.x, cur.x, k), lerp(prev.y, cur.y, k)
+
+    def _put(self, inner: Surface, sprite: list[str], fx: float, fy: float, palette=PALETTE,
+             dy_px: int = 0) -> None:
+        tw, th = TILE[self.size]
+        draw_pixels(inner, round(fx * tw), round(fy * th * 2) + dy_px, sprite, palette, bg=BG)
+
     def draw(self, s: Surface) -> None:
-        th = theme()
-        bw, bh = self.w * 2 + 2, self.h + 2
+        th_ = theme()
+        self._pick_size(s)
+        tw, th = TILE[self.size]
+        bw, bh = self.w * tw + 2, self.h * th + 2
         r = Rect(0, 0, s.width, s.height).centered(bw, bh + 4)
         inner = panel(s, Rect(r.x, r.y, bw, bh), f"Alien Chase · turn {self.turn}", focus=True)
         inner.fill(" ", GROUND)
         for y in range(self.h):
             for x in range(self.w):
-                p = Vec(x, y)
-                if p in self.walls:
-                    inner.text(x * 2, y, WALL)
-                elif p == self.player:
-                    inner.text(x * 2, y, PLAYER)
-                elif p in self.aliens:
-                    inner.text(x * 2, y, ALIEN)
-                else:
-                    inner.text(x * 2, y, "· ", GROUND)
-        st = {"won": th.good, "lost": th.bad}.get(self.state, th.text)
-        s.aligned(r.y + bh, self.message, st)
-        s.aligned(r.y + bh + 1, f"caught {self.caught}   aliens left {len(self.aliens)}", th.muted)
-        if self.state != "play":
-            s.aligned(r.y + bh + 2, "Play again? [y/n]", th.accent)
+                inner.text(x * tw + tw // 2 - 1, y * th + th // 2, "·", GROUND)
+        for wpos in self.walls:
+            self._put(inner, ROCK[self.size], wpos.x, wpos.y)
+
+        intro = self._intro_state() if self.phase == "intro" else None
+        if self.phase == "intro" and intro is not None:
+            self._draw_intro(inner, intro)
+        elif self.phase == "versus":
+            inner.fill(" ", GROUND)
+            self._draw_versus(inner)
+        else:
+            self._draw_board(inner)
+
+        st = {"won": th_.good, "lost": th_.bad}.get(self.state, th_.text)
+        if self.phase == "play":
+            s.aligned(r.y + bh, self.message, st)
+            s.aligned(r.y + bh + 1, f"caught {self.caught}   aliens left {len(self.aliens)}", th_.muted)
+            if self.state != "play":
+                s.aligned(r.y + bh + 2, "Play again? [y/n]", th_.accent)
+        else:
+            s.aligned(r.y + bh, "Incoming…" if self.phase == "intro" else "Get ready!", th_.accent)
+            s.aligned(r.y + bh + 1, "any key to skip", th_.muted)
         key_hints(s, s.height - 1, [("wasd", "move"), ("esc", "back")], 1)
+
+    def _draw_board(self, inner: Surface) -> None:
+        frames = ALIEN[self.size]
+        for i, (prev, cur) in enumerate(zip(self.aliens_prev, self.aliens)):
+            fx, fy = self._tween(prev, cur)
+            self._put(inner, frames[int(self.t * 2.5 + i) % 2], fx, fy)
+        for pos, t0 in self.sparkles:
+            self._draw_sparkle(inner, pos, (self.t - t0) / SPARKLE)
+        fx, fy = self._tween(self.player_prev, self.player)
+        pal, dy, frame = PALETTE, 0, int(self.t * 5) % 2
+        if self.state == "lost":
+            # the flame sputters, then goes out
+            since = self.t - self.ended_at
+            pal = LOST if since > 0.6 or int(since * 10) % 2 == 0 else PALETTE
+            frame = 0
+        elif self.state == "won":
+            dy = -1 if int((self.t - self.ended_at) * 4) % 2 == 0 else 0
+        self._put(inner, HERO[self.size][frame], fx, fy, pal, dy)
+
+    def _draw_sparkle(self, inner: Surface, pos: Vec, k: float) -> None:
+        tw, th = TILE[self.size]
+        w, h = tw, th * 2
+        r = 0.5 + k * (w / 2 + 1)
+        cx, cy = (w - 1) / 2, (h - 1) / 2
+        rows = []
+        for y in range(-2, h + 2):
+            row = ""
+            for x in range(-2, w + 2):
+                d = math.hypot(x - cx, (y - cy) * 1.0)
+                on = abs(d - r) < 0.6 and (x + y + int(k * 8)) % 2 == 0
+                row += ("*" if k < 0.4 else "+" if k < 0.75 else "x") if on else "."
+            rows.append(row)
+        draw_pixels(inner, pos.x * tw - 2, pos.y * th * 2 - 2, rows, SPARK_COLOURS, bg=BG)
+
+    def _draw_intro(self, inner: Surface, state) -> None:
+        ufo_x, beaming, landed, k = state
+        tw, th = TILE[self.size]
+        frames = ALIEN[self.size]
+        for j in range(landed):
+            a = self.aliens[self.drop_order[j]]
+            self._put(inner, frames[int(self.t * 2.5 + j) % 2], a.x, a.y)
+        if beaming is not None:
+            a = self.aliens[self.drop_order[beaming]]
+            top, bottom = 6, a.y * th * 2 + th * 2          # beam from under the UFO to the tile's foot
+            reach = top + (bottom - top) * min(1.0, k / 0.45)
+            centre = a.x * tw + tw / 2
+            rows = []
+            for y in range(top, int(reach)):
+                f = (y - top) / max(1, bottom - top)
+                half = lerp(2.0, tw / 2 + 0.5, f)
+                left = int(round(centre - half))
+                width = max(1, int(round(centre + half)) - left)
+                ch = "efE"[int(y / 2 - self.t * 14) % 3]
+                rows.append((left, ch * width))
+            x0 = min((left for left, _ in rows), default=0)
+            draw_pixels(inner, x0, top, [" " * (left - x0) + body for left, body in rows], BEAM_COLOURS, bg=BG)
+            if k > 0.45:                                    # the alien materialises, top row first
+                sprite = frames[0]
+                shown = math.ceil(len(sprite) * min(1.0, (k - 0.45) / 0.45))
+                self._put(inner, sprite[:shown], a.x, a.y)
+        draw_pixels(inner, round(ufo_x), 0 + (1 if math.sin(self.t * 6) > 0 else 0), ufo_frame(self.t),
+                    PALETTE, bg=BG)
+
+    def _draw_versus(self, inner: Surface) -> None:
+        k = (self.t - self.phase_start) / VERSUS
+        card_w, card_h = 46, 10
+        cx = (inner.width - card_w) // 2
+        cy = max(0, (inner.height - card_h) // 2)
+        card = inner.sub(Rect(cx, cy, card_w, card_h))
+        card.fill(" ", f"on {BG}")
+        th_ = theme()
+        slide = ease_out(k / 0.35)
+        hero = scale(HERO["large"][int(self.t * 5) % 2], 2)   # 12×12 pixels: 12×6 cells
+        alien = scale(ALIEN["large"][int(self.t * 3) % 2], 2)
+        draw_pixels(card, round(lerp(-14, 2, slide)), 2, hero, PALETTE, bg=BG)
+        draw_pixels(card, round(lerp(card_w + 2, card_w - 14, slide)), 2, alien, PALETTE, bg=BG)
+        if k > 0.3:
+            pulse = "#ffd24a" if int(self.t * 8) % 2 else "#ff8c42"
+            card.aligned(3, "V S", Style.parse(f"bold {pulse} on {BG}"))
+        card.text(2, card_h - 2, "KINDLE".center(12), Style.parse(f"bold #ff8c42 on {BG}"))
+        card.text(card_w - 14, card_h - 2, "ALIENS".center(12), Style.parse(f"bold #7ee06a on {BG}"))
+        if k > 0.8:
+            card.aligned(card_h - 2, "GO!", th_.accent)

@@ -1,7 +1,8 @@
 ![hearthglyph](docs/images/brand/banner-wide.jpg)
 
+[![PyPI](https://img.shields.io/pypi/v/hearthglyph?color=ff8c42)](https://pypi.org/project/hearthglyph/)
+[![Python](https://img.shields.io/pypi/pyversions/hearthglyph)](https://pypi.org/project/hearthglyph/)
 [![CI](https://github.com/EthicSyber/hearthglyph/actions/workflows/ci.yml/badge.svg)](https://github.com/EthicSyber/hearthglyph/actions/workflows/ci.yml)
-[![Python 3.10–3.13](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)](https://www.python.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-orange)](LICENSE)
 
 **A terminal toolkit for Python, written from scratch with zero dependencies.** It gives you
@@ -32,6 +33,7 @@ hearthglyph              # launcher
 hearthglyph showcase     # every widget, plus a live input inspector: start here on a new terminal
 hearthglyph cards        # eleven card games
 hearthglyph realm        # a short dungeon adventure with active-time battles
+hearthglyph chase        # Alien Chase: a UFO drops the aliens, then it's Kindle against them
 ```
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes. After that, the
@@ -149,6 +151,18 @@ balanced by simulation.
 sealed stairs, campfires and a boss. [Tutorial 9](docs/tutorials/09-roguelike.md) builds a
 smaller crawler from the same pieces.
 
+## Alien Chase
+
+A small turn-based game, drawn entirely in pixel art. A UFO flies in and beams the aliens down
+one at a time; then Kindle, a little living flame, has to catch every alien before one catches
+it. The sprites switch between two sizes to fit the window, and everything animates on the app
+clock: the UFO's lights, the beam, Kindle's flicker, the aliens' idle bob, sparkles when you
+catch one, and the flame burning down to ash when you're caught.
+
+| | |
+|---|---|
+| ![The UFO beaming an alien down](docs/images/chase-intro.svg) | ![Kindle against the aliens](docs/images/chase-play.svg) |
+
 ## Documentation
 
 | | |
@@ -170,7 +184,7 @@ hearthglyph/
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the eleven built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI
-  games/      launcher, showcase, Alien Chase
+  games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t09)
 scripts/      make_reference.py (generated docs), make_screenshots.py

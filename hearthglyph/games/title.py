@@ -24,7 +24,7 @@ class TitleScene(Scene):
         self.menu = Menu([
             MenuItem("Ashen Deep", "realm", hint="dungeon · overworld · ATB battles"),
             MenuItem("Card Table", "cards", hint="blackjack · poker · solitaire · more"),
-            MenuItem("Alien Chase", "chase", hint="turn-based grid chase"),
+            MenuItem("Alien Chase", "chase", hint="UFO invasion · turn-based chase"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
             MenuItem("Quit", "quit"),
         ], on_select=self._go, numbered=True)

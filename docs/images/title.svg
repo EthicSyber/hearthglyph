@@ -189,7 +189,7 @@
 <rect x="644.0" y="280.6" width="76.0" height="18.6" fill="#0f0b09"/>
 <rect x="14.0" y="298.8" width="76.0" height="18.6" fill="#0f0b09"/>
 <rect x="89.6" y="298.8" width="17.2" height="18.6" fill="#1d1815"/>
-<rect x="240.8" y="298.8" width="210.4" height="18.6" fill="#1d1815"/>
+<rect x="240.8" y="298.8" width="126.4" height="18.6" fill="#1d1815"/>
 <rect x="627.2" y="298.8" width="17.2" height="18.6" fill="#1d1815"/>
 <rect x="644.0" y="298.8" width="76.0" height="18.6" fill="#0f0b09"/>
 <rect x="14.0" y="317.0" width="76.0" height="18.6" fill="#0f0b09"/>
@@ -259,7 +259,9 @@
 <text x="576.8" y="294.8" fill="#8a8178">·</text>
 <text x="593.6" y="294.8" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">more</text>
 <text x="123.2" y="313.0" fill="#e8e0d4" textLength="117.6" lengthAdjust="spacingAndGlyphs">3. Alien Chase</text>
-<text x="450.8" y="313.0" fill="#8a8178" textLength="176.4" lengthAdjust="spacingAndGlyphs">turn-based grid chase</text>
+<text x="366.8" y="313.0" fill="#8a8178" textLength="100.8" lengthAdjust="spacingAndGlyphs">UFO invasion</text>
+<text x="476.0" y="313.0" fill="#8a8178">·</text>
+<text x="492.8" y="313.0" fill="#8a8178" textLength="134.4" lengthAdjust="spacingAndGlyphs">turn-based chase</text>
 <text x="39.2" y="331.2" fill="#ffb36b">·</text>
 <text x="123.2" y="331.2" fill="#e8e0d4" textLength="168.0" lengthAdjust="spacingAndGlyphs">4. Terminal Showcase</text>
 <text x="484.4" y="331.2" fill="#8a8178" textLength="142.8" lengthAdjust="spacingAndGlyphs">engine test bench</text>

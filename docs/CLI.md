@@ -38,7 +38,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `showcase` | widget gallery, live input inspector, colour and Unicode checks |
 | `cards` | the card table: pick any registered game |
 | `realm` | Ashen Deep: overworld, dark dungeon, active-time battles |
-| `chase` | Alien Chase, a small turn-based grid game |
+| `chase` | Alien Chase: Kindle against the aliens a UFO beams down |
 
 ## Card games by key
 

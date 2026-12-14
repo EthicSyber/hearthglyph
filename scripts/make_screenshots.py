@@ -92,6 +92,11 @@ def main() -> None:
     random.seed(7)
     shoot("showcase-data", ShowcaseScene(), (112, 32), ["alt+2", ("frames", 30), "tab", "tab", "right"],
           title="hearthglyph showcase")
+    from hearthglyph.games.chase import ChaseScene
+    shoot("chase-intro", ChaseScene(seed=4), (80, 24), [("frames", 24)], dt=0.05, title="hearthglyph chase")
+    shoot("chase-versus", ChaseScene(seed=4), (80, 24), [("frames", 136)], dt=0.05, title="hearthglyph chase")
+    shoot("chase-play", ChaseScene(seed=4, intro=False), (100, 32), ["left", "left"], dt=0.05,
+          title="hearthglyph chase")
     random.seed(7)
     form_keys = type_text("Ash") + ["tab"] + type_text("ash@example") + ["tab"] + type_text("hunter2") + ["ctrl+s"]
     shoot("showcase-form", ShowcaseScene(), (112, 32), form_keys, title="hearthglyph showcase")

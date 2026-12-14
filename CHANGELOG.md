@@ -6,6 +6,14 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Alien Chase** is now drawn in pixel art instead of emoji, with an animated intro: a UFO flies
+  in and beams the aliens down one by one, then a "Kindle vs Aliens" card. The hero is Kindle,
+  a little flame that flickers, and burns down to ash if an alien catches it. Steps slide
+  smoothly, aliens idle-bob, and caught aliens burst into sparkles. Sprites come in two sizes
+  to fit the window; any key skips the intro.
+
 ## [0.1.0] - 2026-12-14
 
 The first release.
