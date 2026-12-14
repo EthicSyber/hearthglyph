@@ -8,6 +8,7 @@ The tests run ``--check`` so the generated reference can't drift from the code.
 from __future__ import annotations
 
 import argparse
+import enum
 import importlib
 import inspect
 import re
@@ -149,10 +150,15 @@ def _document(name: str, obj) -> list[str]:
     lines: list[str] = []
     if inspect.isclass(obj):
         bases = [b.__name__ for b in obj.__bases__ if b is not object]
-        kind = "exception" if issubclass(obj, BaseException) else "class"
-        sig = "" if issubclass(obj, BaseException) else _sig(obj, is_class=True)
+        is_enum = issubclass(obj, enum.Enum)
+        kind = "exception" if issubclass(obj, BaseException) else ("enum" if is_enum else "class")
+        # Exceptions and enums: no signature (an enum's differs between Python versions).
+        sig = "" if issubclass(obj, BaseException) or is_enum else _sig(obj, is_class=True)
         lines.append(f"### `{name}{sig}`\n")
         lines.append(f"*{kind}*" + (f" · extends `{', '.join(bases)}`" if bases else "") + "\n")
+        if is_enum:
+            names = [m.name for m in obj]
+            lines.append("Members: " + ", ".join(f"`{n}`" for n in names[:16]) + (" …" if len(names) > 16 else "") + "\n")
         doc = _clean_doc(inspect.getdoc(obj) or "")
         if doc:
             lines.append(doc + "\n")

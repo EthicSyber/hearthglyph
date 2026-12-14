@@ -1116,9 +1116,11 @@ Card(rank: 'Rank | None', suit: 'Suit | None', joker: 'str | None' = None)
 - `.parse(text: str) -> 'Card'` — `"As"`, `"10h"`, `"Td"`, `"Q♦"`, `"joker"`.
 - `.sort_key(ace_high: bool = True) -> tuple` — Key for sorting by rank then suit.
 
-### `Suit(*values)`
+### `Suit`
 
-*class* · extends `Enum`
+*enum* · extends `Enum`
+
+Members: `SPADES`, `HEARTS`, `DIAMONDS`, `CLUBS`
 
 The four suits, with symbol, name and colour.
 
@@ -1128,9 +1130,11 @@ The four suits, with symbol, name and colour.
 - `.is_red` — True for hearts and diamonds.
 - `.letter` — `S H D C`
 
-### `Rank(*values)`
+### `Rank`
 
-*class* · extends `IntEnum`
+*enum* · extends `IntEnum`
+
+Members: `ACE`, `TWO`, `THREE`, `FOUR`, `FIVE`, `SIX`, `SEVEN`, `EIGHT`, `NINE`, `TEN`, `JACK`, `QUEEN`, `KING`
 
 Ace (1) to King (13).
 
