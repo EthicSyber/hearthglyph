@@ -14,6 +14,7 @@ the [reference](REFERENCE.md).
 **Drawing:** [centre a box](#centre-a-box) · [sidebar layout](#sidebar-and-main-area) ·
 [styled text](#style-text) · [user text in markup](#put-user-text-in-markup) ·
 [long text](#fit-long-text) · [pixel art](#draw-pixel-art) · [compose sprites](#compose-a-scene-from-many-sprites) · [gauges and sparklines](#draw-a-gauge-or-sparkline) ·
+[a live line chart](#a-live-line-chart) · [a histogram](#a-histogram) ·
 [footer key hints](#show-key-hints)
 **Widgets:** [tabs](#tabs) · [scrolling](#scroll-a-long-area) · [dropdowns](#dropdowns-over-other-widgets) ·
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
@@ -30,6 +31,7 @@ the [reference](REFERENCE.md).
 [compare two texts](#compare-two-texts) · [compare two JSON values](#compare-two-json-values) ·
 [copy to the clipboard](#copy-to-the-clipboard)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
+[a form for a command-line tool](#a-form-for-a-command-line-tool) · [remember the layout](#remember-how-the-app-was-left) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
 [convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
@@ -317,6 +319,29 @@ from hearthglyph.term import gauge, sparkline
 
 gauge(s, 0, 0, 20, hp, max_hp, fill="green", label=f"{hp}/{max_hp}")
 s.text(0, 1, sparkline(history, width=30), "#6fb8ff")
+```
+
+### A live line chart
+
+```python
+from hearthglyph.term import LineChart
+
+self.cpu = LineChart(lo=0, hi=100, maxlen=600, title="CPU", unit="%")
+self.app.every(1.0, lambda: self.cpu.push(read_cpu()))      # newest on the right
+self.net = LineChart({"in": [], "out": []}, title="Network", unit=" kB/s")
+self.net.push({"in": 120, "out": 80})
+```
+
+Lines are drawn with braille dots, two across and four down in each cell, so they're much
+smoother than block characters. The scale fits what's on screen unless you fix `lo` and `hi`.
+
+### A histogram
+
+```python
+from hearthglyph.term import Histogram, histogram
+
+self.latency = Histogram(times_ms, title="Latency", unit="ms")   # .add(more) later
+histogram(times_ms, bins=10)            # [(start, end, count), ...] without the widget
 ```
 
 ### Show key hints
@@ -741,6 +766,41 @@ with Live() as live:
         live.update(lambda s: s.markup(0, 0, f"[bold]{i}/{len(jobs)}[/] {job.name}"))
         job.run()
 ```
+
+### A form for a command-line tool
+
+```python
+import argparse
+from hearthglyph.term import ask_args
+
+parser = argparse.ArgumentParser(prog="backup", description="Copy a folder somewhere safe.")
+parser.add_argument("source")
+parser.add_argument("--to", required=True)
+parser.add_argument("--dry-run", action="store_true")
+args = ask_args(parser)                  # with arguments: parsed as usual; with none: a form
+if args is None:
+    raise SystemExit("cancelled")
+```
+
+Flags become checkboxes, `choices` a dropdown and everything else a text box, filled in with
+the defaults and checked with each argument's own `type`. Arguments that take several values
+are typed with spaces between them. `form_for(parser, on_submit)` gives the form alone, to put
+in your own screen.
+
+### Remember how the app was left
+
+```python
+from hearthglyph.term import Layouts
+
+self.layouts = Layouts.for_app("my-tool").attach(self.app)     # saved when the app closes
+self.layouts.remember("main split", self.split)
+self.layouts.remember("results", self.table)
+self.layouts["last folder"] = str(folder)                       # small values of your own
+```
+
+Split sizes, the chosen tab, a table's sort and filter, a log's filter and level, a record
+view's filter and columns, and a diff's view options are all remembered. A widget of your own
+can join in by having `layout_state()` and `restore_layout(state)`.
 
 ### Require a terminal
 

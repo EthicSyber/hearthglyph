@@ -514,6 +514,18 @@ class LogViewer(Widget):
                                     on_reset=lambda why: self.add(f"--- {why} ---"))
         return self.follower
 
+    def layout_state(self) -> dict[str, Any]:
+        """What :class:`~hearthglyph.term.layouts.Layouts` remembers: wrapping, filter and level."""
+        return {"wrap": self.wrap, "filter": self.filter_text, "min_level": self.min_level}
+
+    def restore_layout(self, state: dict[str, Any]) -> None:
+        """Put back what :meth:`layout_state` gave (bad values are ignored)."""
+        self.wrap = bool(state.get("wrap", self.wrap))
+        level = state.get("min_level")
+        text = state.get("filter")
+        self.set_filter(text if isinstance(text, str) else self.filter_text,
+                        level if level in _RANK else None)
+
     def capture_logging(self, app=None, logger: "logging.Logger | str | None" = None,
                         level: "int | str" = logging.INFO, fmt: str | None = None) -> "LogHandler":
         """Show Python ``logging`` records here: from ``logger`` (a name or a Logger; the root

@@ -61,6 +61,14 @@ All notable changes are recorded here. The format follows
   `Keymap.for_app(name)` puts it in the app's config folder. Ctrl, Alt and function keys run
   their action before the scene; plain keys only when the scene doesn't use them. Dialogs keep
   app-wide keys out (`Scene.app_keys`).
+- Charts: `LineChart` for one or more live series, drawn with braille dots for smooth lines,
+  with a scale and a legend; `Histogram` (and `histogram()`) for how values are spread.
+- `Layouts` remembers how someone left an app: split sizes, the chosen tab, a table's sort and
+  filter, a log's filter, a record view's filter and columns, plus small values of your own.
+  Widgets join in with `layout_state()` and `restore_layout()`.
+- Forms from argparse: `ask_args(parser)` parses the command line as usual, but with no
+  arguments in a terminal it shows a form to fill in. Each argument becomes a checkbox, a
+  dropdown or a text box, checked with its own `type`; `form_for(parser)` gives the form alone.
 - `LogViewer.capture_logging(app, logger)` shows Python `logging` records, from any thread.
 - `app.copy(text)` puts text on the clipboard through the terminal (OSC 52), over SSH too.
 - `app.on_close(fn)` runs `fn` when the app closes, for stopping and closing things.

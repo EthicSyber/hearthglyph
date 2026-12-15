@@ -225,6 +225,40 @@ class RecordView(Widget):
             self.app.toast(f"saved {len(self.shown)} rows to {os.path.basename(path)}")
         pick_file(self.app, mode="save", patterns=["*.csv", "*.json", "*.jsonl"], name=f"{base}.csv", on_pick=done)
 
+    def layout_state(self) -> dict[str, Any]:
+        """What :class:`~hearthglyph.term.layouts.Layouts` remembers: the filter, the columns shown,
+        the sort and whether the summary is open."""
+        t = self.table
+        state: dict[str, Any] = {"query": self.query, "columns": [c.key for c in t.columns],
+                                 "summary": self.show_summary}
+        if t.sort_col is not None:
+            state["sort"], state["reverse"] = t.columns[t.sort_col].key, t.sort_reverse
+        return state
+
+    def restore_layout(self, state: dict[str, Any]) -> None:
+        """Put back what :meth:`layout_state` gave (unknown columns and bad filters are ignored)."""
+        t = self.table
+        cols = state.get("columns")
+        if isinstance(cols, list):
+            by_key = {c.key: c for c in self._all_columns}
+            keep = [by_key[k] for k in cols if isinstance(k, str) and k in by_key]
+            if keep:
+                t.columns[:] = keep
+                t.col = 0
+                self._fix_widths()
+        self.show_summary = bool(state.get("summary", self.show_summary))
+        key = state.get("sort")
+        found = next((i for i, c in enumerate(t.columns) if c.key == key), None)
+        if found is not None:
+            t.sort_col, t.sort_reverse = found, bool(state.get("reverse"))
+            t._refresh()
+        q = state.get("query")
+        if isinstance(q, str):
+            try:
+                self.set_query(q)
+            except QueryError:
+                pass
+
     # ------------------------------------------------------------ summary
     def summary(self, width: int = 32) -> list[str]:
         """The summary panel's lines for the current column (markup)."""
@@ -406,6 +440,18 @@ class DiffView(Widget):
         self._height = 1
         self._split = False
         self.hunks: list[Hunk] = []
+        self.recompute()
+
+    def layout_state(self) -> dict[str, Any]:
+        """What :class:`~hearthglyph.term.layouts.Layouts` remembers: the view options."""
+        return {"mode": self.mode, "show_all": self.show_all, "ignore_space": self.ignore_space}
+
+    def restore_layout(self, state: dict[str, Any]) -> None:
+        """Put back what :meth:`layout_state` gave."""
+        if state.get("mode") in ("auto", "split", "unified"):
+            self.mode = state["mode"]
+        self.show_all = bool(state.get("show_all", self.show_all))
+        self.ignore_space = bool(state.get("ignore_space", self.ignore_space))
         self.recompute()
 
     def recompute(self) -> None:

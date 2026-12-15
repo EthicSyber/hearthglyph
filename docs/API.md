@@ -24,6 +24,9 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: reading](#widgets-reading)
 - [Widgets: dates](#widgets-dates)
 - [Widgets: data viewers](#widgets-data-viewers)
+- [Widgets: charts](#widgets-charts)
+- [Remembered layouts](#remembered-layouts)
+- [Forms from argparse](#forms-from-argparse)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
@@ -1212,6 +1215,8 @@ last result, and rows added to a sorted table go straight to their place.
 - `.current` — The selected row (or None).
 - `.sort_by(key: Any, reverse: bool | None = None) -> None` — Sort by a column key (sorting by the same column again reverses it).
 - `.filter(text: str = '', fn: Callable[[Any], bool] | None = None) -> None` — Keep rows whose cell text contains `text` (case-insensitive) and/or pass `fn`.
+- `.layout_state() -> dict[str, Any]` — What `hearthglyph.term.layouts.Layouts` remembers: the sort and the filter text.
+- `.restore_layout(state: dict[str, Any]) -> None` — Put back what `layout_state` gave (a column that no longer exists is ignored).
 - `.move(n: int) -> None` — Move the selection by `n` rows.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
@@ -1304,6 +1309,8 @@ A tab bar. `draw()` returns the content surface below the bar.
 
 Keys (when focused): ←→; anywhere: `ctrl+pagedown`/`ctrl+pageup` or alt+1..9.
 
+- `.layout_state() -> dict[str, Any]` — What `hearthglyph.term.layouts.Layouts` remembers: the chosen tab (by title).
+- `.restore_layout(state: dict[str, Any]) -> None` — Put back what `layout_state` gave (a tab that no longer exists is ignored).
 - `.title` — Title of the selected tab.
 - `.select(i: int) -> None` — Select tab `i` and call `on_change`.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
@@ -1317,6 +1324,8 @@ Two panes with a draggable divider. `draw(s)` returns `(first, second)`.
 
 Drag the divider with the mouse, or use alt+arrows when focused.
 
+- `.layout_state() -> dict[str, Any]` — What `hearthglyph.term.layouts.Layouts` remembers: where the divider is.
+- `.restore_layout(state: dict[str, Any]) -> None` — Put back what `layout_state` gave (bad values are ignored).
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> tuple[Surface, Surface]` — Draw into `s` (and remember it for mouse hit-testing).
 
@@ -1572,6 +1581,8 @@ While following, new lines keep the view at the bottom; scrolling up stops follo
 - `.to_end() -> None` — Jump to the newest line and follow.
 - `.find(text: str, backwards: bool = False) -> bool` — Scroll to the next (or previous) shown line containing `text`, wrapping round.
 - `.follow(app, path: 'str | os.PathLike[str]', interval: float = 0.25, from_end: bool = True) -> 'FileFollower'` — Tail `path` into this viewer (stops any earlier one). See `follow_file`.
+- `.layout_state() -> dict[str, Any]` — What `hearthglyph.term.layouts.Layouts` remembers: wrapping, filter and level.
+- `.restore_layout(state: dict[str, Any]) -> None` — Put back what `layout_state` gave (bad values are ignored).
 - `.capture_logging(app=None, logger: 'logging.Logger | str | None' = None, level: 'int | str' = 20, fmt: str | None = None) -> 'LogHandler'` — Show Python `logging` records here: from `logger` (a name or a Logger; the root logger by default) at `level` and above. With `app`, records from any thread arrive on the app's thread, and the handler is removed when the app closes. Returns the handler (`logger.removeHandler(it)` to stop).
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
@@ -1629,6 +1640,145 @@ offset and `find` searches for bytes or text.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 - `.describe() -> str` — The byte under the cursor, in a few ways: `0x1f0  41 'A'  65  0b01000001`.
+
+## Widgets: charts
+
+`hearthglyph.term.widgets.charts`
+
+### `LineChart(series: 'Sequence[float] | Mapping[str, Sequence[float]] | None' = None, *, lo: float | None = None, hi: float | None = None, maxlen: int = 1000, title: str = '', unit: str = '', colours: Sequence[str] = ('#ff8c42', '#6fb8ff', '#7ccf6b', '#ffcf5a', '#b98cff', '#ff6fa8'))`
+
+*class* · extends `Widget`
+
+Lines over time: one series or several, with a scale on the left and a legend.
+
+    cpu = LineChart(maxlen=300, lo=0, hi=100, title="CPU %")
+    cpu.push(42.0)                            # every second, say
+    net = LineChart({"in": [], "out": []})
+    net.push({"in": 120, "out": 80})
+
+The newest values are on the right; when there are more than fit, the oldest scroll off.
+
+- `series` — values (one series) or `{name: values}`
+- `lo` — the bottom of the scale (worked out from the values if not given)
+- `hi` — the top of the scale
+- `maxlen` — how many values each series keeps
+- `title` — shown at the top left
+- `unit` — added to the scale labels (`"%"`, `" ms"`)
+
+- `.set(name: str, values: Iterable[float]) -> None` — Replace a series' values (adding the series if it's new).
+- `.push(value: 'float | Mapping[str, float]', series: str = 'value') -> None` — Add the newest value: a number (to `series`) or `{name: number}` for several.
+- `.clear() -> None` — Remove every value (the series stay).
+- `.scale(width: int | None = None) -> tuple[float, float]` — The `(bottom, top)` of the scale for what's shown.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `Histogram(values: Iterable[float] = (), *, bins: int | None = None, lo: float | None = None, hi: float | None = None, title: str = '', unit: str = '', colour: str = '#ff8c42', maxlen: int | None = None)`
+
+*class* · extends `Widget`
+
+How values are spread: upright bars, one per range, with the ranges underneath.
+
+- `values` — the values (`add` more later)
+- `bins` — how many ranges (`None`: as many as fit nicely, up to 40)
+- `lo` — the start of the first range (the smallest value if not given)
+- `hi` — the end of the last range
+- `maxlen` — keep only the newest this-many values (None: all)
+
+- `.add(values: 'float | Iterable[float]') -> None` — Add one value or several.
+- `.counts(bins: int | None = None) -> list[tuple[float, float, int]]` — The ranges and their counts (see `histogram`).
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `histogram(values: Iterable[float], bins: int = 10, lo: float | None = None, hi: float | None = None) -> list[tuple[float, float, int]]`
+
+*function*
+
+Count values into `bins` equal ranges: `[(start, end, count)]`. The last range includes
+its end; values outside `lo`..`hi` are left out.
+
+:raises HearthValueError: if `bins` is below 1
+
+### `BrailleCanvas(width: int, height: int)`
+
+*class*
+
+A grid of braille dots, `width × 2` by `height × 4`, each cell with one colour.
+
+- `.dot(x: int, y: int, colour: str | None = None) -> None` — Set one dot (`x` from the left, `y` from the top, in dots).
+- `.line(x0: int, y0: int, x1: int, y1: int, colour: str | None = None) -> None` — A straight line of dots.
+- `.draw(s: Surface, x: int = 0, y: int = 0, default: Any = None) -> None` — Paint it onto a surface.
+
+### `nice_number(v: float) -> str`
+
+*function*
+
+A short label for an axis: `1.5k`, `12`, `0.25`, `3.2M`.
+
+## Remembered layouts
+
+`hearthglyph.term.layouts`
+
+### `Layouts(path: 'str | os.PathLike[str] | None' = None)`
+
+*class*
+
+A small JSON file of widget layouts and values.
+
+- `path` — where it's kept (None: kept in memory only)
+
+A file that can't be read is set aside (noted in `problems`) and the app starts with its
+usual layout; one bad entry never stops the rest from being restored.
+
+- `.for_app(app_name: str, file: str = 'layout.json') -> 'Layouts'` — Layouts kept in the app's config folder.
+- `.attach(app: Any) -> 'Layouts'` — Save when `app` closes. Returns itself, for chaining.
+- `.remember(name: str, widget: Any) -> Any` — Restore `widget`'s saved layout (if there is one) and remember it from now on. Returns the widget.
+- `.forget(name: str) -> None` — Stop remembering a widget and drop what was saved for it.
+- `.get(key: str, default: Any = None) -> Any` — A value of your own, or `default`.
+- `.collect() -> dict[str, Any]` — Everything as it is now (what `save` writes).
+- `.save() -> None` — Write the file now.
+- `.save_quietly() -> bool` — `save`, noting a failure in `problems` instead of raising.
+
+## Forms from argparse
+
+`hearthglyph.term.argform`
+
+### `ask_args(parser: argparse.ArgumentParser, argv: Sequence[str] | None = None, *, submit_label: str = 'Run', force: bool = False) -> argparse.Namespace | None`
+
+*function*
+
+Parse the command line, or, when there are no arguments and this is a terminal, show a
+form to fill in instead. Returns the `Namespace`, or None if the form was cancelled.
+
+- `argv` — the arguments (`sys.argv[1:]` by default)
+- `force` — show the form even when arguments were given (they aren't used)
+
+### `form_for(parser: argparse.ArgumentParser, on_submit: Callable[[argparse.Namespace], Any] | None = None, *, submit_label: str = 'Run', skip: Sequence[str] = ()) -> ArgForm`
+
+*function*
+
+A form with a field for each of `parser`'s arguments (`on_submit` gets the parsed
+`Namespace`).
+
+- `skip` — `dest` names to leave out (they get their defaults)
+:raises HearthValueError: for a parser with subcommands, which a single form can't show
+
+### `ArgForm(parser: argparse.ArgumentParser, fields: list[Field], actions: list[argparse.Action], on_submit: Callable[[argparse.Namespace], Any] | None, submit_label: str)`
+
+*class* · extends `Form`
+
+A `Form` made by `form_for`; `argv` and `parse` turn what's
+filled in back into command-line arguments.
+
+- `.argv() -> list[str]` — The command-line arguments for what's filled in.
+- `.parse() -> argparse.Namespace` — Parse `argv` with the parser.
+
+### `ArgsScene(parser: argparse.ArgumentParser, on_done: Callable[['argparse.Namespace | None'], Any] | None = None, submit_label: str = 'Run')`
+
+*class* · extends `Scene`
+
+A screen with a parser's form: the tool's name and description on top, the form below.
+Esc leaves without running (`result` stays None).
+
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Keys and commands
 
@@ -2120,6 +2270,8 @@ Keys (besides the table's own: arrows, `s` to sort by the current column):
 - `.copy_row() -> str | None` — Copy the current row (shown columns, tab-separated) to the clipboard; returns the text.
 - `.export(path: 'str | os.PathLike[str]') -> None` — Write the shown rows and columns to `path` (`.csv`, `.json` or `.jsonl`).
 - `.ask_export() -> None` — Ask where to export to (needs `app`).
+- `.layout_state() -> dict[str, Any]` — What `hearthglyph.term.layouts.Layouts` remembers: the filter, the columns shown, the sort and whether the summary is open.
+- `.restore_layout(state: dict[str, Any]) -> None` — Put back what `layout_state` gave (unknown columns and bad filters are ignored).
 - `.summary(width: int = 32) -> list[str]` — The summary panel's lines for the current column (markup).
 - `.edit() -> None` — Start editing the filter.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
@@ -2140,6 +2292,8 @@ next/previous change, `s` side by side or not, `a` show all lines or only those 
 - `mode` — `"auto"` (side by side when at least 100 columns wide), `"split"` or `"unified"`
 - `context` — unchanged lines kept around each change
 
+- `.layout_state() -> dict[str, Any]` — What `hearthglyph.term.layouts.Layouts` remembers: the view options.
+- `.restore_layout(state: dict[str, Any]) -> None` — Put back what `layout_state` gave.
 - `.recompute() -> None` — Work the diff out again (after changing `old`, `new` or the options).
 - `.set_texts(old: Any, new: Any) -> None` — Compare two new texts.
 - `.counts` — `(lines removed, lines added)`.

@@ -122,6 +122,15 @@ class Tabs(Widget):
         self.on_change = on_change
         self._spots: list[Rect] = []
 
+    def layout_state(self) -> dict[str, Any]:
+        """What :class:`~hearthglyph.term.layouts.Layouts` remembers: the chosen tab (by title)."""
+        return {"tab": self.titles[self.index]}
+
+    def restore_layout(self, state: dict[str, Any]) -> None:
+        """Put back what :meth:`layout_state` gave (a tab that no longer exists is ignored)."""
+        if state.get("tab") in self.titles:
+            self.index = self.titles.index(state["tab"])
+
     @property
     def title(self) -> str:
         """Title of the selected tab."""
@@ -195,6 +204,16 @@ class SplitPane(Widget):
         self.min_first, self.min_second = min_first, min_second
         self._divider: Rect | None = None
         self._dragging = False
+
+    def layout_state(self) -> dict[str, Any]:
+        """What :class:`~hearthglyph.term.layouts.Layouts` remembers: where the divider is."""
+        return {"ratio": round(self.ratio, 4)}
+
+    def restore_layout(self, state: dict[str, Any]) -> None:
+        """Put back what :meth:`layout_state` gave (bad values are ignored)."""
+        r = state.get("ratio")
+        if isinstance(r, (int, float)) and not isinstance(r, bool) and 0.05 <= r <= 0.95:
+            self.ratio = float(r)
 
     def handle(self, ev) -> bool:
         if isinstance(ev, Mouse) and self._surface is not None:

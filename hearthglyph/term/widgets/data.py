@@ -229,6 +229,26 @@ class Table(Widget):
                 self.index = found
         self.index = max(0, min(self.index, len(rows) - 1))
 
+    def layout_state(self) -> dict[str, Any]:
+        """What :class:`~hearthglyph.term.layouts.Layouts` remembers: the sort and the filter text."""
+        state: dict[str, Any] = {"filter": self.filter_text}
+        if self.sort_col is not None:
+            key = self.columns[self.sort_col].key
+            if isinstance(key, (str, int)):
+                state["sort"] = key
+                state["reverse"] = self.sort_reverse
+        return state
+
+    def restore_layout(self, state: dict[str, Any]) -> None:
+        """Put back what :meth:`layout_state` gave (a column that no longer exists is ignored)."""
+        if isinstance(state.get("filter"), str):
+            self.filter_text = state["filter"]
+        key = state.get("sort")
+        found = next((i for i, c in enumerate(self.columns) if c.key == key), None) if key is not None else None
+        if found is not None:
+            self.sort_col, self.sort_reverse = found, bool(state.get("reverse"))
+        self._refresh()
+
     # ------------------------------------------------------------ input
     def move(self, n: int) -> None:
         """Move the selection by ``n`` rows."""

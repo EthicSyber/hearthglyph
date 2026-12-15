@@ -71,6 +71,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "level_of", "LogHandler", "follow_file", "FileFollower", "HexView"],
      "Large inputs are fine: tables draw only what's on screen, JSON opens a few hundred items at a time, "
      "logs keep a bounded number of lines and hex reads files a page at a time."),
+    ("Widgets: charts", "hearthglyph.term.widgets.charts",
+     ["LineChart", "Histogram", "histogram", "BrailleCanvas", "nice_number"], ""),
+    ("Remembered layouts", "hearthglyph.term.layouts", ["Layouts"], ""),
+    ("Forms from argparse", "hearthglyph.term.argform", ["ask_args", "form_for", "ArgForm", "ArgsScene"], ""),
     ("Keys and commands", "hearthglyph.term.keymap",
      ["Keymap", "Action", "is_early", "key_label", "keymaps_for", "all_commands", "show_keys", "KeyHelp"],
      "Named actions with keys, shared by the ? help and the command palette, changeable and remembered."),

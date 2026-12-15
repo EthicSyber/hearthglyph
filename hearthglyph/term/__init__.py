@@ -42,6 +42,9 @@ from .process import Jobs, JobsPanel, Process, ProcessPanel, run_command  # noqa
 from .logs import compile_query, parse_log, read_log  # noqa: E402
 from .diff import diff_json, diff_lines, unified  # noqa: E402
 from .keymap import Action, KeyHelp, Keymap, all_commands, show_keys  # noqa: E402
+from .layouts import Layouts  # noqa: E402
+from .argform import ArgsScene, ask_args, form_for  # noqa: E402
+from .widgets.charts import Histogram, LineChart, histogram  # noqa: E402
 
 __all__ = [
     "App", "Dialog", "Scene", "alert", "confirm", "mouse_in", "Buffer", "Screen", "Surface", "BORDERS",
@@ -59,5 +62,6 @@ __all__ = [
     "HexView", "JsonView", "LogViewer", "follow_file", "read_csv", "read_records", "table_for",
     "Jobs", "JobsPanel", "Process", "ProcessPanel", "run_command",
     "RecordView", "DiffView", "parse_log", "read_log", "compile_query", "diff_lines", "diff_json", "unified",
-    "Keymap", "Action", "KeyHelp", "show_keys", "all_commands",
+    "Keymap", "Action", "KeyHelp", "show_keys", "all_commands", "Layouts", "ask_args", "form_for", "ArgsScene",
+    "LineChart", "Histogram", "histogram",
 ]
