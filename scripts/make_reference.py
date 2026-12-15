@@ -71,6 +71,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Dialogs", "hearthglyph.term.dialogs",
      ["Command", "CommandPalette", "open_palette", "FilePicker", "pick_file", "TextPrompt", "ask_text"],
      "A fuzzy command palette and a file picker that open over the current scene."),
+    ("Background work", "hearthglyph.term.tasks", ["Task", "Timer", "Background"],
+     "Used through App.spawn, App.run_in_thread, App.call_soon, App.call_later and App.every."),
+    ("Networking", "hearthglyph.term.net",
+     ["listen", "connect", "Server", "Connection", "parse_address", "local_addresses"],
+     "JSON messages over TCP, with every callback on the app's thread."),
     ("Recording", "hearthglyph.term.record", ["Recorder", "record_script", "parse_script", "play", "to_cast"],
      "Record apps to asciicast (.cast) or GIF, live or from a script of keys, and play casts back."),
     ("Testing (pytest plugin)", "hearthglyph.testing", ["Pilot", "Snapshot", "keys"],
@@ -85,6 +90,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "A game is a rules object; the table, the AI and the tests all go through these."),
     ("Cards: building games", "hearthglyph.cards", ["GameBuilder", "Ctx"], ""),
     ("Cards: trick-taking engine", "hearthglyph.cards.tricks", ["TrickGame"], ""),
+    ("Cards: online play", "hearthglyph.cards.online",
+     ["HostLobby", "HostTable", "JoinScene", "ClientTable", "OnlineMenu", "view_to_data", "view_from_data"],
+     "Host a table and let others join; only each seat's own view ever leaves the host."),
     ("Cards: hand evaluation", "hearthglyph.cards",
      ["blackjack_total", "rank5", "best_hand", "jacks_or_better"], ""),
     ("Realm: maps and generation", "hearthglyph.realm",
@@ -200,9 +208,9 @@ def _document(name: str, obj) -> list[str]:
             for mname, m, mkind in members:
                 mdoc = _clean_doc(_first_para(inspect.getdoc(m) or ""))
                 if mkind == "property":
-                    lines.append(f"- `.{mname}` — {mdoc}")
+                    lines.append(f"- `.{mname}`" + (f" — {mdoc}" if mdoc else ""))
                 else:
-                    lines.append(f"- `.{mname}{_sig(m, drop_self=mkind != 'staticmethod')}` — {mdoc}")
+                    lines.append(f"- `.{mname}{_sig(m, drop_self=mkind != 'staticmethod')}`" + (f" — {mdoc}" if mdoc else ""))
             lines.append("")
     else:
         lines.append(f"### `{name}{_sig(obj)}`\n")
@@ -239,7 +247,17 @@ def make_cli() -> str:
     from hearthglyph.cards.game import REGISTRY
     ap = build_parser()
     ap.prog = "hearthglyph"
-    help_text = ap.format_help()
+    # argparse wraps help to the terminal's width; the docs must not depend on who runs this
+    import os
+    saved = os.environ.get("COLUMNS")
+    os.environ["COLUMNS"] = "80"
+    try:
+        help_text = ap.format_help()
+    finally:
+        if saved is None:
+            os.environ.pop("COLUMNS", None)
+        else:
+            os.environ["COLUMNS"] = saved
     help_text = re.sub(r"%\(prog\)s \S+", "hearthglyph VERSION", help_text)
     out = [HEADER, "# Command line\n",
            "Installing hearthglyph adds a `hearthglyph` command (the same as `python -m hearthglyph`).\n",

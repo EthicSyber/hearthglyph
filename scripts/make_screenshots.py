@@ -151,6 +151,45 @@ def main() -> None:
     shoot("cards-hearts", TableScene(REGISTRY["hearts"], REGISTRY["hearts"].make_players("You", 3), seed=4),
           (120, 36), ["enter", "down", "enter", "down", "enter", "p"], frames=14, dt=0.3, title="hearthglyph hearts")
 
+    # --- online play: a host and a guest in one process, over loopback
+    import time as _time
+    from hearthglyph.cards.online import ClientTable, HostLobby, JoinScene
+    host = App(Scene(), headless=(84, 22))
+    lobby = HostLobby(REGISTRY["hearts"], 4, "Kindle", port=0, host="127.0.0.1", seed=3)
+    host.push(lobby)
+    host.wait_until(lambda: lobby.server is not None and lobby.server.ready)
+    guest = App(Scene(), headless=(120, 34))
+    guest.push(JoinScene(f"127.0.0.1:{lobby.server.port}", "Wren"))
+
+    def both(pred, timeout=5.0):
+        end = _time.monotonic() + timeout
+        while _time.monotonic() < end and not pred():
+            host.step(dt=0.05)
+            guest.step(dt=0.05)
+            _time.sleep(0.005)
+    both(lambda: len(lobby.joined) == 1 and "Wren" in host.snapshot())
+    lobby.status = "Waiting for players"
+    host.step()
+    (OUT / "online-lobby.svg").write_text(host.screenshot(title="hearthglyph hearts --host"))
+    print("docs/images/online-lobby.svg")
+    lobby.start()
+    table = host.scene
+    both(lambda: isinstance(guest.scene, ClientTable))
+    for _ in range(40):                       # play until it's Wren's turn to pick cards to pass
+        if guest.scene.human_turn:
+            break
+        if table.human_turn:
+            table.game.play(table.state, table.game.ai(table.state))
+            table._refresh()
+        both(lambda: False, 0.1)
+    both(lambda: guest.scene.human_turn)
+    guest.scene.menu.index = min(2, len(guest.scene.menu.items) - 1)
+    guest.step()
+    (OUT / "online-table.svg").write_text(guest.screenshot(title="hearthglyph join 192.168.1.20"))
+    print("docs/images/online-table.svg")
+    host.close()
+    guest.close()
+
     # --- realm
     adv = Adventure(7)
     shoot("realm-explore", ExploreScene(adv), (82, 24), ["left", "left", "up", "up", "up"],

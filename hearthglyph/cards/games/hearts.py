@@ -95,6 +95,10 @@ class Hearts(TrickGame):
             sel.symmetric_difference_update({a.value})
             return
         d["passed"].add(st.turn)
+        waiting = [i for i, p in enumerate(st.players) if p.is_human and i not in d["passed"]]
+        if waiting:                       # other people still choosing (online play)
+            st.turn = waiting[0]
+            return
         for i in range(len(st.players)):  # computer players choose now
             if i not in d["passed"]:
                 d["selected"][i] = set(self._ai_pass(st, i))
@@ -112,9 +116,9 @@ class Hearts(TrickGame):
             st.hand(j).sort(key=lambda c: ({Suit.CLUBS: 0, Suit.DIAMONDS: 1, Suit.SPADES: 2, Suit.HEARTS: 3}[c.suit],
                                            c.rank.high))
             received[j] = cards
-        me = next((i for i, p in enumerate(st.players) if p.is_human), None)
-        if me is not None:
-            st.say(f"You received {', '.join(str(c) for c in received[me])}.")
+        for i, p in enumerate(st.players):
+            if p.is_human:
+                st.tell(i, f"You received {', '.join(str(c) for c in received[i])}.")
         self._start_play(st)
 
     def _ai_pass(self, st: GameState, i: int) -> list[Card]:

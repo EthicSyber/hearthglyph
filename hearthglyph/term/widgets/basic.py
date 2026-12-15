@@ -163,7 +163,7 @@ class Menu(Widget):
     @property
     def current(self) -> MenuItem | None:
         """The highlighted item (or None)."""
-        return self.items[self.index] if self.items else None
+        return self.items[self.index] if 0 <= self.index < len(self.items) else None
 
     def _skip_disabled(self, step: int) -> None:
         if not self.items or any(i.enabled for i in self.items) is False:

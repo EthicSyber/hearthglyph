@@ -12,6 +12,7 @@ TARGETS = {
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
     "chase": "Alien Chase: Kindle against the aliens a UFO beams down",
     "mapedit": "the Ashen Deep map editor: hearthglyph mapedit [FILE.json]",
+    "join": "join a card game someone is hosting: hearthglyph join ADDRESS[:PORT]",
     "play": "play back a .cast recording: hearthglyph play FILE.cast",
 }
 
@@ -37,6 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--fps", type=int, default=30, help="redraw rate for animated screens (1-240, default 30)")
     ap.add_argument("--debug", action="store_true", help="enable the F12 debug overlay")
     ap.add_argument("--log", metavar="FILE", default=None, help="write a debug log to FILE")
+    net = ap.add_argument_group("online card games")
+    net.add_argument("--host", action="store_true", help="host the card game for others to join (with a game key)")
+    net.add_argument("--players", type=int, default=None, help="seats at a hosted table (default: the game's usual)")
+    net.add_argument("--port", type=int, default=7341, help="port to host on (default 7341)")
+    net.add_argument("--name", default=None, help="your name at the table")
     rec = ap.add_argument_group("recording", "Record what happens on screen to a .cast (asciicast) or .gif file.")
     rec.add_argument("--record", metavar="FILE", default=None,
                      help="record to FILE (.cast, or .gif with Pillow installed); saved when the program ends")
@@ -117,11 +123,25 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         from .term.record import play
         play(args.args[0], speed=args.speed)
         return 0
+    if w == "join":
+        if len(args.args) != 1:
+            ap.error("join needs the host's address: hearthglyph join 192.168.1.20")
+        from .cards.online import JoinScene, _prefs
+        found = (JoinScene(args.args[0], args.name or _prefs().get("name", "Player")), "Card Table")
+    elif args.host:
+        from .cards.game import REGISTRY
+        if w not in REGISTRY:
+            ap.error("--host needs a card game key, e.g. hearthglyph hearts --host")
+        from .cards.online import HostLobby, _prefs
+        found = (HostLobby(REGISTRY[w], args.players, args.name or _prefs().get("name", "Host"), args.port,
+                           seed=args.seed), REGISTRY[w].name)
+    else:
+        found = None
     if args.headless and not args.record:
         ap.error("--headless only makes sense with --record FILE")
     if w.endswith(".py"):
         return _run_file(Path(w), args, ap)
-    found = _scene(w, args)
+    found = found or _scene(w, args)
     if found is None:
         ap.error(f"unknown target {w!r} (try: {', '.join(TARGETS)}, a card game key, or a .py file)")
     scene, title = found

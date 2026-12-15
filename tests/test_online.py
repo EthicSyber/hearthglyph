@@ -1,0 +1,306 @@
+"""Background tasks, networking, and card games over a real (loopback) connection."""
+import asyncio
+import json
+import socket
+
+import pytest
+
+from hearthglyph import errors as E
+from hearthglyph.cards import REGISTRY
+from hearthglyph.cards.card import Card
+from hearthglyph.cards.online import (ClientTable, HostLobby, HostTable, JoinScene, card_code, card_from, clean_name,
+                                      view_from_data, view_to_data)
+from hearthglyph.term import App, Scene
+from hearthglyph.term.net import connect, listen, parse_address
+
+
+class Blank(Scene):
+    def draw(self, s):
+        s.text(0, 0, "blank")
+
+
+@pytest.fixture
+def apps():
+    made = []
+
+    def make(scene=None, size=(100, 30), **kw):
+        app = App(scene or Blank(), headless=size, **kw)
+        app.step()
+        made.append(app)
+        return app
+    yield make
+    for a in made:
+        a.close()
+
+
+def pump(*apps, until, timeout=5.0):
+    """Step every app until ``until()`` is true."""
+    import time
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        for a in apps:
+            a.step(dt=0.05)
+        if until():
+            return True
+        time.sleep(0.005)
+    return until()
+
+
+# ----------------------------------------------------------------- tasks
+def test_spawn_threads_and_timers(apps):
+    app = apps()
+    got = []
+
+    async def slow():
+        await asyncio.sleep(0.02)
+        return "async"
+    task = app.spawn(slow, on_done=got.append)
+    app.run_in_thread(lambda x: x * 2, 21, on_done=got.append)
+    app.call_later(0.2, lambda: got.append("later"))
+    ticks = []
+    timer = app.every(0.1, lambda: ticks.append(1))
+    assert app.wait_until(lambda: len(got) == 3, 3)
+    assert sorted(map(str, got)) == ["42", "async", "later"] and task.done and task.result() == "async"
+    timer.cancel()
+    n = len(ticks)
+    app.step(dt=1.0, frames=3)
+    assert len(ticks) == n and n >= 1
+    with pytest.raises(E.HearthTypeError):
+        app.spawn(lambda: 1)
+    with pytest.raises(E.HearthValueError):
+        app.every(0, lambda: None)
+
+
+def test_background_errors_follow_the_policy(apps):
+    app = apps()
+    errs = []
+
+    async def boom():
+        raise ValueError("nope")
+    app.spawn(boom(), on_error=errs.append)
+    assert app.wait_until(lambda: errs, 3) and isinstance(errs[0], ValueError)
+    app.spawn(boom())                                    # no on_error: the app's policy (raise)
+    with pytest.raises(E.SceneError) as info:
+        app.wait_until(lambda: False, 2)
+    assert "task" in str(info.value)
+    logged = apps(on_error="log")
+    t = logged.spawn(boom())
+    logged.wait_until(lambda: t.done, 3)
+    assert logged.errors and isinstance(t.error, ValueError)
+    with pytest.raises(ValueError):
+        t.result()
+
+
+def test_cancel_and_close(apps):
+    app = apps()
+    got = []
+
+    async def forever():
+        await asyncio.sleep(60)
+    t = app.spawn(forever(), on_done=got.append)
+    t.cancel()
+    app.step()
+    assert t.cancelled and t.done and not got
+    app.close()
+    assert app._background is None
+
+
+# ------------------------------------------------------------------- net
+def test_messages_both_ways_and_bad_input(apps):
+    app = apps()
+    seen, closed = [], []
+    srv = listen(app, 0, "127.0.0.1", on_message=lambda c, m: (seen.append(m), c.send({"echo": m["n"]})),
+                 on_close=lambda c, r: closed.append(r))
+    assert app.wait_until(lambda: srv.ready, 3)
+    replies = []
+    c = connect(app, "127.0.0.1", srv.port, on_open=lambda c: [c.send({"n": i}) for i in range(5)],
+                on_message=lambda c, m: replies.append(m["echo"]))
+    assert app.wait_until(lambda: len(replies) == 5, 3) and replies == [0, 1, 2, 3, 4]
+    with pytest.raises(E.HearthTypeError):
+        c.send({"bad": {1, 2}})
+    with pytest.raises(E.HearthTypeError):
+        c.send(["not", "a", "dict"])
+    # a raw socket that speaks nonsense is hung up on, with a reason
+    raw = socket.create_connection(("127.0.0.1", srv.port))
+    raw.sendall(b"this is not json\n")
+    assert app.wait_until(lambda: any("isn't a message" in r for r in closed), 3)
+    raw.close()
+    big = socket.create_connection(("127.0.0.1", srv.port))
+    big.sendall(b'{"x":"' + b"a" * (300 * 1024) + b'"}\n')
+    assert app.wait_until(lambda: any("too big" in r for r in closed), 3)
+    big.close()
+    srv.close()
+
+
+def test_connect_failures_are_explained(apps):
+    app = apps()
+    reasons = []
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        free = s.getsockname()[1]
+    connect(app, "127.0.0.1", free, on_close=lambda c, r: reasons.append(r))
+    assert app.wait_until(lambda: reasons, 5) and "refused" in reasons[0]
+    with pytest.raises(E.HearthValueError):
+        connect(app, "127.0.0.1", 0)
+
+
+def test_parse_address():
+    assert parse_address("10.0.0.5") == ("10.0.0.5", 7341)
+    assert parse_address(" host:9000 ") == ("host", 9000)
+    assert parse_address("[::1]:8000") == ("::1", 8000)
+    for bad in ("", "host:abc", "host:70000", ":80"):
+        with pytest.raises(E.HearthValueError):
+            parse_address(bad)
+
+
+# --------------------------------------------------------- serialisation
+def test_hidden_cards_never_leave_the_host():
+    game = REGISTRY["hearts"]
+    st = game.new_game(game.make_players("You", 3), seed=4)
+    data = view_to_data(game.view(st, 0))
+    text = json.dumps(data, ensure_ascii=False)
+    my_hand = {card_code(c) for c in st.hand(0)}
+    their_hand = {card_code(c) for c in st.hand(1)} - my_hand
+    assert all(code in text for code in my_hand)
+    assert not any(f'"{code}"' in text for code in their_hand)
+    back = view_from_data(data)
+    assert [z.name for z in back.zones] == [z.name for z in game.view(st, 0).zones]
+    assert card_from(card_code(Card.make_joker("red"))).joker == "red"
+    assert clean_name("  K\u001bindle[bold]!!  ") == "Kindlebold" and clean_name("") == "Player"
+
+
+# ------------------------------------------------------- a whole game
+def _join(apps, port, name):
+    app = apps()
+    app.push(JoinScene(f"127.0.0.1:{port}", name))
+    return app
+
+
+def test_hosting_joining_playing_and_dropping_out(apps):
+    host = apps()
+    lobby = HostLobby(REGISTRY["hearts"], 4, "Hosty", port=0, host="127.0.0.1", seed=9)
+    host.push(lobby)
+    assert pump(host, until=lambda: lobby.server and lobby.server.ready)
+    port = lobby.server.port
+    a = _join(apps, port, "Alice")
+    b = _join(apps, port, "Alice")                       # same name: renamed, not refused
+    assert pump(host, a, b, until=lambda: len(lobby.joined) == 2)
+    assert [s["name"] for s in lobby.seats[:3]] == ["Hosty", "Alice", "Alice2"]
+    assert pump(host, a, b, until=lambda: "Alice2" in a.snapshot())   # lobby updates reach everyone
+    late = [None]
+
+    lobby.start()
+    table = host.scene
+    assert isinstance(table, HostTable)
+    assert pump(host, a, b, until=lambda: isinstance(a.scene, ClientTable) and isinstance(b.scene, ClientTable))
+    ca, cb = a.scene, b.scene
+    assert "Hearts" in a.snapshot()
+    # play until it's a remote seat's turn, then make that seat's move from its own app
+    moved = 0
+    for _ in range(200):
+        pump(host, a, b, until=lambda: True, timeout=0.05)
+        st = table.state
+        if st.over:
+            break
+        game = table.game
+        if st.turn == table.viewer and table.human_turn:
+            game.play(st, game.ai(st))                   # the host's own moves, chosen by the AI
+            table._refresh()
+        elif st.turn in (1, 2):
+            client = ca if st.turn == 1 else cb
+            if pump(host, a, b, until=lambda: client.human_turn, timeout=2):
+                want = game.actions(st).index(game.ai(st))   # a sensible move, made from the client
+                before = (st.turn, len(st.log), version := table.version)
+                client.menu.index = want
+                client.menu.select()
+                assert pump(host, a, b, until=lambda: table.version != version, timeout=2), before
+                moved += 1
+        if moved >= 6:
+            break
+    assert moved >= 6
+    # a client can't move out of turn or replay an old version
+    seat_b = 2
+    if table.state.turn != seat_b:
+        before = len(table.state.log)
+        cb.conn.send({"t": "act", "v": 1, "i": 0})
+        pump(host, a, b, until=lambda: False, timeout=0.3)
+        assert len(table.state.log) == before
+    # chat
+    cb.conn.send({"t": "chat", "text": "hello [bold]all[/]"})
+    assert pump(host, a, b, until=lambda: "hello" in a.snapshot())
+    # Alice drops out: the computer takes her seat; she rejoins and gets it back
+    ca.conn.close("network trouble")
+    assert pump(host, a, b, until=lambda: table.seats[1].get("dropped"))
+    a.pop()
+    again = JoinScene(f"127.0.0.1:{port}", "Alice")
+    a.push(again)
+    assert pump(host, a, b, until=lambda: isinstance(a.scene, ClientTable), timeout=5)
+    assert table.seats[1]["conn"] is not None and not table.seats[1].get("dropped")
+    stranger = _join(apps, port, "Mallory")
+    assert pump(host, stranger, until=lambda: "already started" in stranger.snapshot())
+    # the host leaving tells everyone
+    host.pop()
+    assert pump(host, a, b, until=lambda: "closed the table" in b.snapshot() or "Disconnected" in b.snapshot())
+    del late
+
+
+def test_join_problems_show_in_the_join_screen(apps):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        free = s.getsockname()[1]
+    app = _join(apps, free, "Bob")
+    assert pump(app, until=lambda: "refused" in app.snapshot())
+    host = apps()
+    lobby = HostLobby(REGISTRY["spades"], 4, "H", port=0, host="127.0.0.1")
+    host.push(lobby)
+    assert pump(host, until=lambda: lobby.server and lobby.server.ready)
+    joiners = [_join(apps, lobby.server.port, f"P{i}") for i in range(4)]
+    assert pump(host, *joiners, until=lambda: any("full" in j.snapshot() for j in joiners))
+    lobby.cancel()
+    assert pump(host, *joiners, until=lambda: any("cancelled" in j.snapshot() for j in joiners))
+    pump(host, *joiners, until=lambda: False, timeout=0.3)               # the hang-up that follows
+    assert any("cancelled" in j.snapshot() for j in joiners)          # doesn't hide the reason
+
+
+def test_cli_targets_for_online_play():
+    from hearthglyph.__main__ import build_parser
+    args = build_parser().parse_args(["hearts", "--host", "--players", "3", "--port", "0", "--name", "Me"])
+    assert args.host and args.players == 3
+
+
+def test_games_ask_every_person_and_keep_secrets():
+    from hearthglyph.cards.game import Player
+    game = REGISTRY["hearts"]
+    st = game.new_game([Player("A", True), Player("B", True), Player("C"), Player("D")], seed=2)
+    assert st.phase == "pass" and st.turn == 0
+    while st.turn == 0 and st.phase == "pass":
+        game.play(st, game.ai(st))
+    assert st.phase == "pass" and st.turn == 1             # B is asked too, not chosen for
+    while st.phase == "pass":
+        game.play(st, game.ai(st))
+    assert not any("received" in line for line in st.log)  # nothing secret in the public log
+    assert {who for who, line in st.private if "received" in line} == {0, 1}
+    eights = REGISTRY["crazy_eights"]
+    st = eights.new_game([Player("A", True), Player("B", True)], seed=5)
+    for _ in range(60):
+        if st.over:
+            break
+        acts = eights.actions(st)
+        draw = next((a for a in acts if "Draw" in a.label), None)
+        eights.play(st, draw or eights.ai(st))
+    drew = [line for line in st.log if "draw" in line.lower()]
+    assert drew and not any(c in line for line in drew for c in ("♠", "♥", "♦", "♣") if "drew" in line)
+    assert any("You drew" in line for _, line in st.private)
+
+
+def test_finding_this_machines_address_never_waits_on_name_lookups(monkeypatch):
+    import hearthglyph.term.net as net
+
+    def slow(*a, **k):
+        raise AssertionError("looked up a name: this can stall for seconds on macOS")
+    for name in ("getaddrinfo", "gethostbyname", "gethostbyname_ex", "gethostname"):
+        monkeypatch.setattr(net.socket, name, slow)
+    monkeypatch.setattr(net, "_ADDR_CACHE", (0.0, []))
+    addrs = net.local_addresses()
+    assert addrs[-1] == "127.0.0.1"
+    assert net.local_addresses() == addrs                  # cached

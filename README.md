@@ -115,6 +115,7 @@ working in CI.
 | Dialogs | `CommandPalette` (fuzzy ctrl+p), `FilePicker` (open, save as, choose folder), `DatePicker`, `ask_text` |
 | Editing | `GridEditor` (paint, rectangles, fill, pick up, drag, scroll, undo): the core of tile and level editors |
 | Saving | `Store` (versioned, atomic, self-repairing), `Settings`, `History` (undo/redo) |
+| Background | `app.spawn` (asyncio), `run_in_thread`, `call_later`, `every`; `listen`/`connect` for JSON messages over TCP |
 | Focus | `FocusGroup`: tab between widgets, click to focus, shortcuts that work anywhere |
 
 Every widget works with the keyboard and the mouse, and draws into any surface, so layouts nest
@@ -182,6 +183,25 @@ strategy to equity estimates. Cards come in three sizes, chosen to fit the windo
 
 **Make your own** with the `GameBuilder` in about forty lines ([tutorial 7](docs/tutorials/07-card-game.md)),
 or with the trick-taking engine ([tutorial 8](docs/tutorials/08-trick-taking.md)).
+
+### Play together
+
+Every multiplayer game can be played over your network. The host runs the game, and each player
+only ever receives their own cards:
+
+```sh
+hearthglyph hearts --host          # the lobby shows the address to share
+hearthglyph join 192.168.1.20      # everyone else
+```
+
+Empty seats are played by the computer, `/` chats, and a player who drops out can rejoin
+and take their seat back.
+
+| | |
+|---|---|
+| ![The host's lobby](docs/images/online-lobby.svg) | ![A guest's view of the table](docs/images/online-table.svg) |
+ The same building blocks (`app.spawn`, `listen`, `connect`) are in the
+toolkit for your own apps: see [tutorial 15](docs/tutorials/15-network.md).
 
 ## Realm: dungeons, quests and battles
 
@@ -253,7 +273,7 @@ hearthglyph/
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t13)
+examples/     the finished tutorial programs (t01–t15)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

@@ -8,6 +8,7 @@ the [reference](REFERENCE.md).
 [tween a value](#tween-a-value) · [particles](#sparks-embers-and-confetti) · [transitions](#change-scene-with-a-transition) ·
 [run something every few seconds](#run-something-every-few-seconds) · [notifications](#show-a-notification) ·
 [change the theme](#change-the-theme) · [save data](#save-data-safely) · [remember settings](#remember-settings) ·
+[do slow work without freezing](#do-slow-work-without-freezing) · [talk over the network](#talk-over-the-network) ·
 [undo and redo](#undo-and-redo) · [keep running after an error](#keep-running-after-an-error) ·
 [debug overlay](#see-what-is-going-on)
 **Drawing:** [centre a box](#centre-a-box) · [sidebar layout](#sidebar-and-main-area) ·
@@ -153,6 +154,29 @@ with history.group("paste"):                 # several changes, one undo
     ...
 title = "Doc" + (" *" if history.dirty else "")   # after history.mark_saved()
 ```
+
+### Do slow work without freezing
+
+```python
+self.app.run_in_thread(load_report, path, on_done=self.show, on_error=self.oops)   # blocking code
+self.app.spawn(fetch_scores(), on_done=self.show)                                   # async code
+self.timer = self.app.every(5.0, self.refresh)                                      # on the app's clock
+```
+
+Results arrive on the app's thread, so it's safe to update widgets in `on_done`.
+
+### Talk over the network
+
+```python
+from hearthglyph.term.net import connect, listen
+
+server = listen(app, 7341, on_message=lambda conn, msg: conn.send({"echo": msg}))
+conn = connect(app, "192.168.1.20", 7341, on_open=lambda c: c.send({"hello": 1}),
+               on_message=lambda c, msg: ..., on_close=lambda c, why: ...)
+```
+
+Dicts as JSON lines; failures arrive as `on_close` reasons, never exceptions. See
+[tutorial 15](tutorials/15-network.md).
 
 ### Run something every few seconds
 

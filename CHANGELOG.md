@@ -36,6 +36,16 @@ All notable changes are recorded here. The format follows
   `record_script()`), recording any Python file (`hearthglyph my_app.py --record x.gif`), and
   `hearthglyph play FILE.cast`. Casts need nothing; GIFs need the new `gif` extra
   (`pip install 'hearthglyph[gif]'`).
+- Background work: `app.spawn(coroutine)`, `app.run_in_thread(fn)`, `app.call_later`, `app.every`
+  and `app.call_soon`, with results and errors delivered on the app's thread.
+- Networking (`hearthglyph.term.net`): `listen` and `connect` for JSON messages over TCP, with
+  every failure reported as a reason rather than an exception, plus `parse_address` and
+  `local_addresses`.
+- Online card games: host any multiplayer game (`hearthglyph hearts --host`, or `o` in the card
+  table) and join from other machines (`hearthglyph join ADDRESS`). Each seat only receives what
+  it may see, moves are checked by the host, the computer fills empty or dropped seats, players
+  can rejoin, and `/` chats.
+- [Tutorial 15](docs/tutorials/15-network.md): background work and a LAN chat room.
 - `GridEditor`: an editable grid (paint, rectangles, flood fill, pick up, mouse drag, scrolling,
   undo/redo, overlays) for tile, level and pixel editors. `ask_text` for one-line questions.
 - Map files for the realm (`hearthglyph.realm.maps`): hand-made areas as JSON with a legend,
@@ -53,6 +63,10 @@ All notable changes are recorded here. The format follows
 
 - Text drawn without a background colour no longer clears the background underneath it.
 - Map monsters and named foes with any name now show their sprite on the pixel map.
+- Finding this machine's network address never waits on a name lookup (which can stall for
+  seconds on macOS), is cached, and happens once per lobby instead of on every frame.
+- `scripts/make_reference.py` formats the command-line help at 80 columns, so the docs check
+  passes in a terminal of any width.
 - Starting a scene transition while another is still running no longer leaves the first one
   stuck on the stack.
 - `atomic_write` gives new files normal permissions (it used to leave them readable only by you)

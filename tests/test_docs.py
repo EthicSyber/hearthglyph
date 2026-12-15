@@ -50,6 +50,14 @@ def test_generated_docs_are_current():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def test_generated_docs_dont_depend_on_terminal_width():
+    import os
+    for cols in ("40", "200"):
+        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "make_reference.py"), "--check"],
+                           capture_output=True, text=True, cwd=ROOT, env={**os.environ, "COLUMNS": cols})
+        assert r.returncode == 0, f"COLUMNS={cols}: " + r.stdout + r.stderr
+
+
 def test_relative_links_and_anchors_resolve():
     problems = []
     gifs_shipped = any((ROOT / "docs" / "images").glob("*.gif"))   # the sdist leaves them out

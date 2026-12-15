@@ -25,6 +25,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: dates](#widgets-dates)
 - [Widgets: grid editor](#widgets-grid-editor)
 - [Dialogs](#dialogs)
+- [Background work](#background-work)
+- [Networking](#networking)
 - [Recording](#recording)
 - [Testing (pytest plugin)](#testing-pytest-plugin)
 - [Fuzzy matching](#fuzzy-matching)
@@ -33,6 +35,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Cards: rules framework](#cards-rules-framework)
 - [Cards: building games](#cards-building-games)
 - [Cards: trick-taking engine](#cards-trick-taking-engine)
+- [Cards: online play](#cards-online-play)
 - [Cards: hand evaluation](#cards-hand-evaluation)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
@@ -920,6 +923,14 @@ Owns the terminal session, the screen and the scene stack.
 - `.quit() -> None` — Stop the run loop after the current tick.
 - `.toast(text: str, style: str = 'info', ttl: float = 2.5) -> None` — Show a short notification in the top-right corner. `style` is a theme slot name.
 - `.log(message: str, level: str = 'info') -> None` — Write to the debug log (if `log_file` was given).
+- `.background` — The app's `hearthglyph.term.tasks.Background` (async loop, callbacks, timers).
+- `.spawn(work, on_done: Callable | None = None, on_error: Callable | None = None, name: str | None = None)` — Run a coroutine in the background; `on_done(result)` / `on_error(exc)` run on the app's thread.
+- `.run_in_thread(fn: Callable, *args, on_done: Callable | None = None, on_error: Callable | None = None, name: str | None = None)` — Run a blocking function on a worker thread; results come back like `spawn`'s.
+- `.call_soon(fn: Callable, *args) -> None` — Run `fn(*args)` on the app's thread at the next chance. Safe from any thread.
+- `.call_later(delay: float, fn: Callable)` — Run `fn()` once, `delay` seconds from now on the app's clock. Returns a cancellable timer.
+- `.every(interval: float, fn: Callable, delay: float | None = None)` — Run `fn()` every `interval` seconds (first after `delay`, default `interval`).
+- `.wait_until(predicate: Callable[[], bool], timeout: float = 5.0, dt: float | None = None) -> bool` — Headless: keep stepping (in real time) until `predicate()` is true; False on timeout.
+- `.close() -> None` — Stop background work (done for you when `run` ends).
 - `.dispatch(ev: Event) -> None` — Route one event: resize, ctrl+c, global keys, then the top scene.
 - `.update(dt: float) -> None` — Advance the top scene and toasts by `dt` seconds.
 - `.draw() -> None` — Draw every visible scene and render the frame.
@@ -1569,6 +1580,99 @@ Ask for one line of text. enter submits, esc cancels.
 
 Open a `TextPrompt` over the current scene.
 
+## Background work
+
+`hearthglyph.term.tasks` — Used through App.spawn, App.run_in_thread, App.call_soon, App.call_later and App.every.
+
+### `Task(name: str)`
+
+*class*
+
+A handle on background work started with `App.spawn` or `App.run_in_thread`.
+
+- `.done` — True once it has finished, failed or been cancelled (as seen by the app's thread).
+- `.cancelled` — True if it was cancelled.
+- `.result() -> Any` — What it returned. Raises its error if it failed, or StateError if it isn't done.
+- `.cancel() -> None` — Stop it if it's still running (`on_done`/`on_error` won't be called).
+
+### `Timer(due: float, fn: Callable[[], Any], interval: float | None)`
+
+*class*
+
+A callback on the app's clock, from `App.call_later` or `App.every`.
+
+- `.cancel() -> None` — Stop it from running (again).
+
+### `Background(app: 'App')`
+
+*class*
+
+The app's background machinery: an asyncio loop on its own thread, a queue of callbacks
+for the app's thread, and timers. Created on first use.
+
+- `.loop` — The asyncio loop background tasks run on (started the first time it's needed).
+- `.call_soon(fn: Callable[..., Any], *args: Any) -> None` — Run `fn(*args)` on the app's thread soon. Safe to call from any thread.
+- `.spawn(work: 'Awaitable[Any] | Callable[[], Awaitable[Any]]', on_done=None, on_error=None, name: str | None = None) -> Task` — Run a coroutine on the background loop (see `App.spawn`).
+- `.run_in_thread(fn: Callable[..., Any], *args: Any, on_done=None, on_error=None, name: str | None = None) -> Task` — Run a blocking function on a worker thread (see `App.run_in_thread`).
+- `.add_timer(delay: float, fn: Callable[[], Any], interval: float | None) -> Timer` — A timer on the app's clock (see `App.call_later` and `App.every`).
+- `.drain() -> None` — Run queued callbacks and due timers (on the app's thread).
+- `.busy` — True while tasks are running or callbacks are waiting.
+- `.shutdown(timeout: float = 2.0) -> None` — Cancel running tasks and stop the loop thread.
+
+## Networking
+
+`hearthglyph.term.net` — JSON messages over TCP, with every callback on the app's thread.
+
+### `listen(app: 'App', port: int = 7341, host: str = '0.0.0.0', on_connect=None, on_message=None, on_close=None, on_ready=None, on_error=None, max_clients: int = 8, max_bytes: int = 262144) -> Server`
+
+*function*
+
+Start listening for connections. `on_ready(server)` runs once it's listening (`server.port`
+is then the real port); `on_error(exc)` if it can't (the port is taken, say).
+
+### `connect(app: 'App', host: str, port: int = 7341, on_message=None, on_open=None, on_close=None, timeout: float = 5.0, max_bytes: int = 262144) -> Connection`
+
+*function*
+
+Connect to a server. `on_open(conn)` once connected; if it can't connect, `on_close(conn,
+reason)` explains why ("connection refused", "timed out"...).
+
+### `Server(app: 'App', host: str, port: int, on_connect, on_message, on_close, max_clients: int, max_bytes: int)`
+
+*class*
+
+A listening socket, made by `listen`.
+
+- `.broadcast(msg: dict[str, Any], exclude: Connection | None = None) -> int` — Send to every open connection; returns how many.
+- `.close() -> None` — Stop listening and hang up on everyone.
+
+### `Connection(app: 'App', on_message=None, on_close=None, on_open=None, max_bytes: int = 262144)`
+
+*class*
+
+One end of a conversation. Send with `send`; incoming messages go to `on_message`.
+
+- `.send(msg: dict[str, Any]) -> bool` — Queue a message (from any thread). False if the connection is closed.
+- `.close(reason: str = 'closed') -> None` — Hang up (from any thread). `on_close` gets `reason`.
+
+### `parse_address(text: str, default_port: int = 7341) -> tuple[str, int]`
+
+*function*
+
+`"host"`, `"host:port"` or `"[ipv6]:port"` → `(host, port)`.
+
+:raises HearthValueError: for an empty host or a bad port
+
+### `local_addresses(max_age: float = 30.0) -> list[str]`
+
+*function*
+
+This machine's address that others on the network can use, then loopback.
+
+It never looks anything up by name: resolving the computer's own hostname can stall for
+seconds on macOS, so the address comes from the routing table alone (no packets are sent).
+The answer is cached for `max_age` seconds, so it's cheap to call while drawing.
+
 ## Recording
 
 `hearthglyph.term.record` — Record apps to asciicast (.cast) or GIF, live or from a script of keys, and play casts back.
@@ -1894,11 +1998,11 @@ A card game's rules: setup, legal actions, applying actions, views, AI and a rul
 - `.play(state: GameState, action: Action) -> None` — Checked version of `apply`: refuses actions that aren't legal right now.
 - `.play_out(state: GameState, max_steps: int = 100000) -> GameState` — Let the AI play every seat until the game ends (simulation, tests, balancing).
 
-### `GameState(players: list[Player], piles: dict[str, Pile] = <factory>, turn: int = 0, phase: str = 'play', rng: random.Random = <factory>, log: list[str] = <factory>, data: dict[str, Any] = <factory>, over: bool = False, winners: list[int] = <factory>, round: int = 1, message: str = '')`
+### `GameState(players: list[Player], piles: dict[str, Pile] = <factory>, turn: int = 0, phase: str = 'play', rng: random.Random = <factory>, log: list[str] = <factory>, data: dict[str, Any] = <factory>, over: bool = False, winners: list[int] = <factory>, round: int = 1, message: str = '', private: list[tuple[int, str]] = <factory>)`
 
 *class*
 
-GameState(players: 'list[Player]', piles: 'dict[str, Pile]' = <factory>, turn: 'int' = 0, phase: 'str' = 'play', rng: 'random.Random' = <factory>, log: 'list[str]' = <factory>, data: 'dict[str, Any]' = <factory>, over: 'bool' = False, winners: 'list[int]' = <factory>, round: 'int' = 1, message: 'str' = '')
+GameState(players: 'list[Player]', piles: 'dict[str, Pile]' = <factory>, turn: 'int' = 0, phase: 'str' = 'play', rng: 'random.Random' = <factory>, log: 'list[str]' = <factory>, data: 'dict[str, Any]' = <factory>, over: 'bool' = False, winners: 'list[int]' = <factory>, round: 'int' = 1, message: 'str' = '', private: 'list[tuple[int, str]]' = <factory>)
 
 - `.add_pile(pile: Pile) -> Pile` — Add a pile to the table.
 - `.pile(name: str) -> Pile` — A pile by name.
@@ -1906,6 +2010,7 @@ GameState(players: 'list[Player]', piles: 'dict[str, Pile]' = <factory>, turn: '
 - `.current` — The player to act.
 - `.next_turn(step: int = 1) -> int` — Advance the turn by `step` seats.
 - `.say(text: str) -> None` — Add a line to the log and make it the current message.
+- `.tell(player: int, text: str) -> None` — A log line only `player` sees (the cards they drew, what was passed to them).
 - `.finish(winners: Iterable[int], message: str | None = None) -> None` — End the game with winners and an optional message.
 
 ### `Action(kind: str, label: str, cards: tuple[Card, ...] = (), source: str | None = None, target: str | None = None, value: Any = None, hotkey: str | None = None, hint: str = '')`
@@ -2017,27 +2122,101 @@ Convenience view of the state handed to move generators and effects.
 
 A card game's rules: setup, legal actions, applying actions, views, AI and a rulebook.
 
-- `.trump(st: GameState) -> Suit | None` — 
-- `.first_leader(st: GameState) -> int` — 
-- `.legal_cards(st: GameState, player: int) -> list[Card]` — 
+- `.trump(st: GameState) -> Suit | None`
+- `.first_leader(st: GameState) -> int`
+- `.legal_cards(st: GameState, player: int) -> list[Card]`
 - `.score_hand(st: GameState) -> None` — Called after the last trick: update `player.score` and announce.
 - `.pre_play(st: GameState) -> None` — Start of a hand after the deal: set `st.phase` and say something.
-- `.pre_play_actions(st: GameState) -> list[Action]` — 
-- `.apply_pre_play(st: GameState, a: Action) -> None` — 
+- `.pre_play_actions(st: GameState) -> list[Action]`
+- `.apply_pre_play(st: GameState, a: Action) -> None`
 - `.is_game_over(st: GameState) -> list[int] | None` — Winners once the match is decided, else None.
-- `.choose_card(st: GameState, player: int, legal: list[Card]) -> Card` — 
-- `.card_note(st: GameState, player: int) -> str` — 
+- `.choose_card(st: GameState, player: int, legal: list[Card]) -> Card`
+- `.card_note(st: GameState, player: int) -> str`
 - `.setup(players: list[Player], rng: random.Random) -> GameState` — Create a new game state for these players.
-- `.deck_cards(n: int) -> list[Card]` — 
+- `.deck_cards(n: int) -> list[Card]`
 - `.actions(st: GameState) -> list[Action]` — Legal actions for `state.current`. Empty only when the game is over.
 - `.apply(st: GameState, a: Action) -> None` — Perform one action (no legality check; see `play`).
 - `.broken_suit() -> Suit | None` — A suit that can't be led until it has been played (hearts, spades).
-- `.trick_note(st: GameState, cards: list[Card]) -> str` — 
-- `.trick_winner(st: GameState) -> int` — 
+- `.trick_note(st: GameState, cards: list[Card]) -> str`
+- `.trick_winner(st: GameState) -> int`
 - `.ai(st: GameState) -> Action` — Choose an action for the player to act.
-- `.ai_pre_play(st: GameState, acts: list[Action]) -> Action` — 
-- `.current_winning(st: GameState, game: 'TrickGame') -> tuple[int, Card] | None` — 
+- `.ai_pre_play(st: GameState, acts: list[Action]) -> Action`
+- `.current_winning(st: GameState, game: 'TrickGame') -> tuple[int, Card] | None`
 - `.view(st: GameState, viewer: int) -> TableView` — What `viewer` can see: zones of cards plus status lines.
+
+## Cards: online play
+
+`hearthglyph.cards.online` — Host a table and let others join; only each seat's own view ever leaves the host.
+
+### `HostLobby(game: CardGame, players: int | None = None, name: str = 'You', port: int = 7341, host: str = '0.0.0.0', seed: int | None = None)`
+
+*class* · extends `Scene`
+
+Waiting for players: shows the address to share and who has joined.
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.joined` — The seats people have taken (not counting yours).
+- `.start() -> None` — Fill open seats with the computer and deal.
+- `.cancel() -> None` — Close the lobby, telling anyone who joined.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `HostTable(game: CardGame, seats: list[dict[str, Any]], server, seed: int | None = None)`
+
+*class* · extends `TableScene`
+
+The host's table: plays a seat locally and runs remote seats over the network.
+
+- `.human_turn` — True when it's the host's own move.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.say(text: str) -> None` — Send a chat line from the host.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+
+### `JoinScene(address: str, name: str = 'Player')`
+
+*class* · extends `Scene`
+
+Connecting to a host, then waiting in its lobby until the game starts.
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `ClientTable(conn: Connection, game_key: str, first: dict[str, Any])`
+
+*class* · extends `TableScene`
+
+A remote seat: draws what the host sends and sends back moves.
+
+- `.human_turn` — True when the host says it's this seat's move.
+- `.is_over` — True once the host says the game has ended.
+- `.table_view() -> TableView` — What this seat sees.
+- `.table_message() -> str` — The headline (the latest thing that happened).
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+
+### `OnlineMenu(game: CardGame | None = None)`
+
+*class* · extends `Scene`
+
+Host or join, with your name and the last address remembered.
+
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `view_to_data(view: TableView) -> dict[str, Any]`
+
+*function*
+
+A table view as JSON data. Face-down cards are sent as `None`: their identity never leaves the host.
+
+### `view_from_data(d: dict[str, Any]) -> TableView`
+
+*function*
+
+A table view received from the host.
 
 ## Cards: hand evaluation
 

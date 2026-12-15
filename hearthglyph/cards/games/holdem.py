@@ -321,16 +321,17 @@ class TexasHoldem(CardGame):
         self._end_hand(st)
 
     def _end_hand(self, st: GameState) -> None:
-        human = next((i for i, p in enumerate(st.players) if p.is_human), None)
+        humans = [i for i, p in enumerate(st.players) if p.is_human]
         alive = [i for i, p in enumerate(st.players) if p.chips > 0]
-        if human is not None and st.players[human].chips <= 0:
-            st.finish([], f"You're out of chips after {st.data['hand_no']} hands.")
+        if humans and all(st.players[i].chips <= 0 for i in humans):
+            who = "You're" if len(humans) == 1 else "Everyone's"
+            st.finish([], f"{who} out of chips after {st.data['hand_no']} hands.")
             return
         if len(alive) == 1:
             st.finish(alive, f"{st.players[alive[0]].name} won the tournament!")
             return
         st.phase = "hand_over"
-        st.turn = human if human is not None else alive[0]
+        st.turn = next((i for i in humans if st.players[i].chips > 0), alive[0])
 
     def _start_next(self, st: GameState) -> None:
         self._new_hand(st)

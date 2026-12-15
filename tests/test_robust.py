@@ -51,6 +51,8 @@ def _scenes():
         "saveload": lambda: SaveLoadScene(Adventure(2), random.choice(["save", "load"])),
         "palette": _palette_scene,
         "mapedit": _mapedit_scene,
+        "online-menu": lambda: _online_menu(),
+        "host-lobby": lambda: _host_lobby(),
         "filepicker": lambda: _picker_scene(),
     }
     import importlib.util
@@ -101,6 +103,19 @@ def _mapedit_scene():
     from hearthglyph.realm import maps
     from hearthglyph.realm.editor import MapEditor
     return MapEditor(maps.builtin_path("vault")) if random.random() < 0.5 else MapEditor()
+
+
+def _online_menu():
+    from hearthglyph.cards import REGISTRY
+    from hearthglyph.cards.online import OnlineMenu
+    return _Host(lambda: OnlineMenu(REGISTRY[random.choice(["hearts", "klondike", "spades"])]))
+
+
+def _host_lobby():
+    from hearthglyph.cards import REGISTRY
+    from hearthglyph.cards.online import HostLobby
+    return HostLobby(REGISTRY[random.choice(["hearts", "blackjack", "go_fish"])], None, "Fuzz", port=0,
+                     host="127.0.0.1")
 
 
 SCENES = _scenes()

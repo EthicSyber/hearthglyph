@@ -7,7 +7,8 @@ Installing hearthglyph adds a `hearthglyph` command (the same as `python -m hear
 
 ```text
 usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
-                   [--no-mouse] [--fps FPS] [--debug] [--log FILE]
+                   [--no-mouse] [--fps FPS] [--debug] [--log FILE] [--host]
+                   [--players PLAYERS] [--port PORT] [--name NAME]
                    [--record FILE] [--record-fps N] [--headless WxH]
                    [--keys SCRIPT] [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
@@ -16,7 +17,7 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
-                        mapedit, play, a card game key, or a Python file
+                        mapedit, join, play, a card game key, or a Python file
   ARG                   a file for play or mapedit, or arguments for a Python
                         file
 
@@ -30,6 +31,13 @@ options:
   --debug               enable the F12 debug overlay
   --log FILE            write a debug log to FILE
   --version             show program's version number and exit
+
+online card games:
+  --host                host the card game for others to join (with a game
+                        key)
+  --players PLAYERS     seats at a hosted table (default: the game's usual)
+  --port PORT           port to host on (default 7341)
+  --name NAME           your name at the table
 
 recording:
   Record what happens on screen to a .cast (asciicast) or .gif file.
@@ -56,6 +64,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `realm` | Ashen Deep: overworld, dark dungeon, active-time battles |
 | `chase` | Alien Chase: Kindle against the aliens a UFO beams down |
 | `mapedit` | the Ashen Deep map editor: hearthglyph mapedit [FILE.json] |
+| `join` | join a card game someone is hosting: hearthglyph join ADDRESS[:PORT] |
 | `play` | play back a .cast recording: hearthglyph play FILE.cast |
 
 ## Card games by key

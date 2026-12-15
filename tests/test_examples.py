@@ -195,3 +195,29 @@ def test_t13_notes(tmp_path):
     again.step()
     again.feed("ctrl+p", *"todo")                        # recent files are in the palette
     assert "Recent: todo.md" in again.step()
+
+
+def test_t15_chat():
+    import time
+    mod = load("t15_chat")
+    host = App(mod.make_scene("host", name="Ash", port=0, bind="127.0.0.1"), headless=(70, 14))
+    assert host.wait_until(lambda: host.scene.server.ready, 5)
+    port = host.scene.server.port
+    guest = App(mod.make_scene("join", f"127.0.0.1:{port}", "Bo"), headless=(70, 14))
+
+    def both(pred):
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            host.step(dt=0.05)
+            guest.step(dt=0.05)
+            if pred():
+                return True
+            time.sleep(0.005)
+        return False
+    assert both(lambda: "Bo joined" in host.snapshot())
+    guest.feed(*"hi [bold]there", "enter")
+    assert both(lambda: "hi [bold]there" in host.snapshot())          # markup in messages is shown, not obeyed
+    host.feed(*"welcome", "enter")
+    assert both(lambda: "Ash: welcome" in guest.snapshot())
+    guest.close()
+    host.close()

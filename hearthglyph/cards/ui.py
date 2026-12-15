@@ -142,6 +142,7 @@ class TableScene(Scene):
         self.viewer = next((i for i, p in enumerate(self.state.players) if p.is_human), 0)
         self.log.clear()
         self._log_i = 0
+        self._private_i = 0
         self._ai_t = 0.0
         self._ended = False
         self.hitboxes: list[tuple[Rect, Zone, int]] = []
@@ -151,11 +152,29 @@ class TableScene(Scene):
     def human_turn(self) -> bool:
         return not self.state.over and self.state.current.is_human
 
+    # What the table shows. Network tables override these three (see cards/online.py).
+    def table_view(self) -> TableView:
+        """What this seat sees."""
+        return self.game.view(self.state, self.viewer)
+
+    def table_message(self) -> str:
+        """The headline (the latest thing that happened)."""
+        return self.state.message
+
+    @property
+    def is_over(self) -> bool:
+        """True once the game has ended."""
+        return self.state.over
+
     def _refresh(self) -> None:
         st = self.state
         for line in st.log[self._log_i:]:
             self.log.add(line)
         self._log_i = len(st.log)
+        for who, line in st.private[self._private_i:]:
+            if who == self.viewer:
+                self.log.add(f"[dim]{line}[/]")
+        self._private_i = len(st.private)
         if st.over:
             self.menu.set_items([MenuItem("Game over", None, enabled=False)])
             if not self._ended:
@@ -250,7 +269,7 @@ class TableScene(Scene):
         return SMALL, max(24, min(38, W - nat - 2))
 
     def _confirm_leave(self) -> None:
-        if self.state.over:
+        if self.is_over:
             self.app.pop(self)
         else:
             confirm(self.app, "Leave table", "Abandon this game and return to the game list?",
@@ -275,14 +294,13 @@ class TableScene(Scene):
     # ----------------------------------------------------------------- draw
     def draw(self, s: Surface) -> None:
         th = theme()
-        st = self.state
-        view = self.game.view(st, self.viewer)
+        view = self.table_view()
         W, H = s.width, s.height
         # header / footer
         s.fill(" ", th.panel, Rect(0, 0, W, 1))
         x = s.text(1, 0, "♠♥♦♣ ", th.accent)
         x = s.text(x, 0, view.title, th.title)
-        msg = st.message
+        msg = self.table_message()
         if msg:
             s.text(x, 0, "  ·  ", th.muted)
             s.markup(x + 5, 0, msg[: max(0, W - x - 6)], th.text)
@@ -317,7 +335,7 @@ class TableScene(Scene):
             inner = panel(s, rows[0], "Table")
             for i, line in enumerate(view.status):
                 inner.markup(1, i, line, th.text)
-        whose = "Your move" if self.human_turn else ("Waiting" if not self.state.over else "Finished")
+        whose = "Your move" if self.human_turn else ("Waiting" if not self.is_over else "Finished")
         inner = panel(s, rows[1], whose, focus=self.human_turn)
         self.menu.draw(inner)
         inner = panel(s, rows[2], "Log")
@@ -461,6 +479,10 @@ class CardsLauncher(Scene):
         if isinstance(ev, Key) and ev in ("r", "?") and self.menu.current:
             self.app.push(RulesScene(self.menu.current.value))
             return True
+        if isinstance(ev, Key) and ev == "o":
+            from .online import OnlineMenu
+            self.app.push(OnlineMenu(self.menu.current.value if self.menu.current else None))
+            return True
         if isinstance(ev, Key) and ev in ("escape", "q"):
             self.app.pop(self)
             return True
@@ -472,7 +494,7 @@ class CardsLauncher(Scene):
         cols = Rect(1, 2, W - 2, H - 4).split_cols(34, None, gap=1)
         self.menu.draw(panel(s, cols[0], "Games", focus=True).sub(1, 0))
         self.pager.draw(panel(s, cols[1], "About").sub(1, 0))
-        key_hints(s, H - 1, [("enter", "play"), ("r", "rules"), ("esc", "back")], 1)
+        key_hints(s, H - 1, [("enter", "play"), ("o", "online"), ("r", "rules"), ("esc", "back")], 1)
 
 
 class _Picker(Scene):

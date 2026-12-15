@@ -103,6 +103,7 @@ class GameState:
     winners: list[int] = field(default_factory=list)
     round: int = 1
     message: str = ""
+    private: list[tuple[int, str]] = field(default_factory=list)   # (player, line) only they may see
 
     def add_pile(self, pile: Pile) -> Pile:
         """Add a pile to the table."""
@@ -135,6 +136,14 @@ class GameState:
         """Add a line to the log and make it the current message."""
         self.log.append(text)
         self.message = text
+
+    def tell(self, player: int, text: str) -> None:
+        """A log line only ``player`` sees (the cards they drew, what was passed to them).
+
+        Use this instead of :meth:`say` for anything secret: in online games, the public log goes
+        to everyone at the table.
+        """
+        self.private.append((player, text))
 
     def finish(self, winners: Iterable[int], message: str | None = None) -> None:
         """End the game with winners and an optional message."""

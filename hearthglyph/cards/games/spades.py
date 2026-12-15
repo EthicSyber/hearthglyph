@@ -206,8 +206,9 @@ class Spades(TrickGame):
                 z.note = (f"bid {'nil' if b == 0 else b} · " if b is not None else "") + z.note
         s = d.get("team_score", [0, 0])
         bags = d.get("bags", [0, 0])
-        v.status = [f"[bold]You + North[/] {s[0]:>4} [dim]bags {bags[0]}[/]",
-                    f"[bold]West + East[/] {s[1]:>4} [dim]bags {bags[1]}[/]",
+        p = st.players
+        v.status = [f"[bold]{p[0].name} + {p[2].name}[/] {s[0]:>4} [dim]bags {bags[0]}[/]",
+                    f"[bold]{p[1].name} + {p[3].name}[/] {s[1]:>4} [dim]bags {bags[1]}[/]",
                     f"[dim]Hand[/] {d['hand_no']} · [dim]game to[/] {self.target}",
                     f"[dim]Spades[/] {'broken' if d['broken'] else 'not broken'}"]
         return v

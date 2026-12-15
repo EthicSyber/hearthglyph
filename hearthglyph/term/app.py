@@ -119,6 +119,7 @@ class App:
         self._frame_ms = 0.0
         self._logger = _make_logger(log_file)
         self.recorder = None
+        self._background = None
         if not self.headless and os.environ.get(RECORD_ENV):
             self.record(os.environ[RECORD_ENV])           # set by ``hearthglyph --record`` for scripts
         if root is not None:
@@ -193,16 +194,16 @@ class App:
             getattr(self._logger, level, self._logger.info)(message)
 
     # --------------------------------------------------------------- errors
-    def _guard(self, scene: Scene, phase: str, fn: Callable, *args) -> object:
+    def _guard(self, scene: "Scene | str", phase: str, fn: Callable, *args) -> object:
         """Run a scene callback, applying the error policy."""
         try:
             return fn(*args)
         except (KeyboardInterrupt, SystemExit):
             raise
         except Exception as exc:  # noqa: BLE001 - every scene error goes through the policy
+            who = scene if isinstance(scene, str) else type(scene).__name__
             err = exc if isinstance(exc, SceneError) else SceneError(
-                f"{type(scene).__name__}.{phase} raised {type(exc).__name__}: {exc}", cause=exc,
-                scene=type(scene).__name__, phase=phase)
+                f"{who}.{phase} raised {type(exc).__name__}: {exc}", cause=exc, scene=who, phase=phase)
             self.errors.append(err)
             self.log("".join(traceback.format_exception(exc)), "error")
             if self.on_error == "raise":
@@ -214,6 +215,71 @@ class App:
                     self.push(ErrorDialog(err))
             self.dirty = True
             return None
+
+    def _guarded_call(self, fn: Callable, *args) -> object:
+        """Run a callback (timer, background result) under the error policy."""
+        return self._guard(getattr(fn, "__qualname__", "callback"), "callback", fn, *args)
+
+    def _background_error(self, task, exc: BaseException) -> None:
+        def fail():
+            raise exc
+        self._guard(f"task {task.name}", "background", fail)
+
+    # ------------------------------------------------------------ background
+    @property
+    def background(self):
+        """The app's :class:`~hearthglyph.term.tasks.Background` (async loop, callbacks, timers)."""
+        if self._background is None:
+            from .tasks import Background
+            self._background = Background(self)
+        return self._background
+
+    def spawn(self, work, on_done: Callable | None = None, on_error: Callable | None = None, name: str | None = None):
+        """Run a coroutine in the background; ``on_done(result)`` / ``on_error(exc)`` run on the app's thread.
+
+        Returns a :class:`~hearthglyph.term.tasks.Task` you can check or cancel.
+        """
+        return self.background.spawn(work, on_done, on_error, name)
+
+    def run_in_thread(self, fn: Callable, *args, on_done: Callable | None = None, on_error: Callable | None = None,
+                      name: str | None = None):
+        """Run a blocking function on a worker thread; results come back like :meth:`spawn`'s."""
+        return self.background.run_in_thread(fn, *args, on_done=on_done, on_error=on_error, name=name)
+
+    def call_soon(self, fn: Callable, *args) -> None:
+        """Run ``fn(*args)`` on the app's thread at the next chance. Safe from any thread."""
+        self.background.call_soon(fn, *args)
+
+    def call_later(self, delay: float, fn: Callable):
+        """Run ``fn()`` once, ``delay`` seconds from now on the app's clock. Returns a cancellable timer."""
+        return self.background.add_timer(delay, fn, None)
+
+    def every(self, interval: float, fn: Callable, delay: float | None = None):
+        """Run ``fn()`` every ``interval`` seconds (first after ``delay``, default ``interval``)."""
+        return self.background.add_timer(interval if delay is None else delay, fn, interval)
+
+    def _pump(self) -> None:
+        if self._background is not None and (self._background.calls or self._background.timers):
+            self._background.drain()
+
+    def wait_until(self, predicate: Callable[[], bool], timeout: float = 5.0, dt: float | None = None) -> bool:
+        """Headless: keep stepping (in real time) until ``predicate()`` is true; False on timeout.
+
+        For tests of apps that wait on background work, such as network connections.
+        """
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            self.step(dt)
+            if predicate():
+                return True
+            time.sleep(0.005)
+        return bool(predicate())
+
+    def close(self) -> None:
+        """Stop background work (done for you when :meth:`run` ends)."""
+        if self._background is not None:
+            self._background.shutdown()
+            self._background = None
 
     # ----------------------------------------------------------------- loop
     def dispatch(self, ev: Event) -> None:
@@ -321,6 +387,7 @@ class App:
             next_tick = last + tick
             try:
                 while self.running and self.stack:
+                    self._pump()
                     if self.dirty or (self.scene and self.scene.animated) or self.show_debug:
                         self.draw()
                     timeout = max(0.0, next_tick - time.monotonic())
@@ -337,6 +404,7 @@ class App:
                 pass
             finally:
                 self._finish_recording()
+                self.close()
 
     def _finish_recording(self) -> None:
         """Save a recording when a live app ends (after the terminal is restored, it's reported)."""
@@ -387,6 +455,9 @@ class App:
                 self.dispatch(ev)
                 if not self.stack:
                     break
+            if not self.stack:
+                break
+            self._pump()
             if not self.stack:
                 break
             self.update(dt)

@@ -82,7 +82,9 @@ def draw(ctx):
 def _draw(ctx, action):
     got = ctx.draw(1)
     ctx.data["draws"] += 1
-    ctx.say(f"{ctx.does('draw')}{' ' + str(got[0]) if got and ctx.me.is_human else ''}.")
+    ctx.say(f"{ctx.does('draw')}.")
+    if got:
+        ctx.state.tell(ctx.player, f"You drew {got[0]}.")
     ctx.stay()
 
 
