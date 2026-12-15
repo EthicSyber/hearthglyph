@@ -12,6 +12,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Colour, style and markup](#colour-style-and-markup)
 - [Text measurement](#text-measurement)
 - [Drawing](#drawing)
+- [Animation](#animation)
 - [Apps and scenes](#apps-and-scenes)
 - [Widgets: basics](#widgets-basics)
 - [Widgets: controls](#widgets-controls)
@@ -542,6 +543,200 @@ because the whole frame is composed first and turned into cells once::
 - `.blit(x: int, y: int, pixels: Sequence[str], palette: Mapping[str, str], tint=None) -> None` — Paint a sprite with its top-left at `(x, y)`. `tint` maps each colour (e.g. to dim it).
 - `.draw(s: Surface, x: int = 0, y: int = 0, bg: str | None = None) -> None` — Draw onto `s` with the canvas's top-left at cell `(x, y)`.
 
+## Animation
+
+`hearthglyph.term.anim` — Time-driven motion: easing curves (`EASINGS`), tweens, timelines, colour gradients, text effects, particles and scene transitions.
+
+### `ease(curve: 'str | Easing') -> Easing`
+
+*function*
+
+An easing function by name (`"out_cubic"`) or passed straight through if it's callable.
+
+:raises RegistryError: for an unknown name, suggesting close matches
+:raises HearthTypeError: for anything that's neither
+
+### `Tween(start: Any, end: Any, duration: float, ease: 'str | Easing' = 'out_cubic', delay: float = 0.0, repeat: int = 0, yoyo: bool = False, on_update: Callable[[Any], Any] | None = None, on_done: Callable[[], Any] | None = None)`
+
+*class*
+
+A value moving from `start` to `end` over `duration` seconds.
+
+Values can be numbers, colours (`"#ff8c42"`, `"red"`) or tuples/lists of those::
+
+    t = Tween(0, 40, 0.5, "out_back")
+    t.update(dt)     # each tick
+    t.value          # where it is now
+
+- `ease` — an easing name from :data:`EASINGS` or a function of 0..1
+- `delay` — seconds to wait before starting
+- `repeat` — extra runs after the first (`-1` repeats forever)
+- `yoyo` — run backwards on every other repeat
+- `on_update` — called with the value whenever it changes
+- `on_done` — called once when the tween finishes
+
+- `.total` — Total running time including the delay and repeats (`inf` when repeating forever).
+- `.done` — True once the tween (and all its repeats) has finished.
+- `.progress` — How far through the current run, 0..1 (before easing).
+- `.seek(t: float) -> Any` — Jump to time `t` (seconds since the start) and return the value there.
+- `.update(dt: float) -> Any` — Advance by `dt` seconds and return the value.
+- `.reset() -> 'Tween'` — Back to the start (callbacks fire again).
+- `.reverse() -> 'Tween'` — Swap start and end, and start over.
+
+### `Timeline(repeat: int = 0)`
+
+*class*
+
+Tweens and callbacks arranged in time.
+
+Items are added after everything so far by default, or alongside the previous item with
+`together=True`, or at an explicit time with `at`::
+
+    tl = (Timeline()
+          .add(Tween(0, 10, 0.4))                  # 0.0 - 0.4
+          .add(Tween("#000", "#ff8c42", 0.4), together=True)
+          .wait(0.2)
+          .call(lambda: app.toast("Ta-da!")))      # at 0.6
+
+- `repeat` — extra runs after the first (`-1` forever)
+
+- `.duration` — Length of one run.
+- `.total` — Total running time including repeats.
+- `.done` — True once everything has finished.
+- `.add(item: 'Tween | Timeline', together: bool = False, at: float | None = None) -> 'Timeline'` — Add a tween (or a nested timeline).
+- `.wait(seconds: float) -> 'Timeline'` — A pause before the next item.
+- `.call(fn: Callable[[], Any]) -> 'Timeline'` — Call `fn` at this point.
+- `.seek(t: float) -> None` — Jump to time `t`. Moving forward, every callback passed on the way fires once per run.
+- `.update(dt: float) -> None` — Advance by `dt` seconds.
+
+### `Animator()`
+
+*class*
+
+Runs animations and animates attributes of your objects.
+
+    anim = Animator()                              # keep one on your scene
+    anim.to(self.panel, "x", 40, 0.5, "out_back")  # slide a value
+    anim.to(self, "colour", "#ff8c42", 1.0)        # fade a colour
+    anim.update(dt)                                # in Scene.update
+
+Starting a new animation on the same object and attribute replaces the old one.
+
+- `.busy` — True while anything is running.
+- `.run(item: 'Tween | Timeline') -> 'Tween | Timeline'` — Run a tween or timeline until it's done.
+- `.to(target: Any, key: str, end: Any, duration: float, ease: 'str | Easing' = 'out_cubic', **kw) -> Tween` — Tween `target.key` (or `target[key]` for dicts) from its current value to `end`.
+- `.cancel(target: Any = None, key: str | None = None) -> None` — Stop animations (all of them, all on `target`, or just `target.key`).
+- `.update(dt: float) -> None` — Advance everything by `dt`; finished animations are dropped.
+
+### `Frames(frames: Sequence[Any], fps: float = 8.0, loop: bool = True, pingpong: bool = False)`
+
+*class*
+
+Steps through frames at `fps`: looping, ping-ponging, or stopping on the last one.
+
+walk = Frames(["◐", "◓", "◑", "◒"], fps=8)
+walk.at(t)           # the frame for time t
+
+- `.index(t: float) -> int` — Which frame to show at time `t`.
+- `.at(t: float) -> Any` — The frame at time `t`.
+- `.current` — The frame at the internal clock (advanced by `update`).
+- `.update(dt: float) -> Any` — Advance the internal clock and return the current frame.
+
+### `lerp(a: float, b: float, k: float) -> float`
+
+*function*
+
+`a` at `k = 0`, `b` at `k = 1` (and beyond, for overshooting easings).
+
+### `lerp_color(a: 'str | Color', b: 'str | Color', k: float) -> str`
+
+*function*
+
+Blend two colours (names, `#hex`, `rgb()` or palette indexes) and return `#rrggbb`.
+
+### `Gradient(*stops: 'str | tuple[float, str]')`
+
+*class*
+
+A colour gradient: evenly spaced colours, or `(position, colour)` stops from 0 to 1.
+
+fire = Gradient("#fff0b0", "#ffcf5a", "#ff8c42", "#e04a1a")
+fire.at(0.5)        # a colour halfway along
+fire.colors(8)      # 8 evenly spaced colours
+
+- `.at(k: float) -> str` — The colour at position `k` (clamped to 0..1).
+- `.colors(n: int) -> list[str]` — `n` evenly spaced colours along the gradient.
+- `.cycle(k: float) -> str` — Like `at`, but wraps around and back (a seamless loop for palette cycling).
+
+### `pulse(a: 'str | Color', b: 'str | Color', t: float, speed: float = 1.0) -> str`
+
+*function*
+
+A colour that breathes between `a` and `b` (`speed` cycles per second).
+
+### `typewriter(text: str, t: float, cps: float = 30.0, cursor: str = '▌') -> str`
+
+*function*
+
+`text` as typed so far at `t` seconds (`cps` characters per second), with a blinking cursor.
+
+The cursor disappears a moment after the text is complete.
+
+### `scramble(text: str, t: float, duration: float = 1.0, chars: str = '!<>-_\\/[]{}=+*^?#ABCDEFGHJKLMNPQRSTUVWXYZ0123456789', seed: int = 0, fps: float = 20.0) -> str`
+
+*function*
+
+`text` decoding itself: random characters that settle left to right over `duration` seconds.
+
+Spaces stay spaces. The noise changes `fps` times a second and is reproducible for a `seed`.
+
+### `draw_gradient(s: Surface, x: int, y: int, text: str, gradient: Gradient, offset: float = 0.0, span: float | None = None, style: str = 'bold', bg: str | None = None) -> int`
+
+*function*
+
+Draw `text` coloured along a gradient. Animate `offset` (e.g. `t * 0.5`) for a shimmer.
+
+- `span` — how many characters one pass of the gradient covers (default: the text's length)
+:returns: the x after the text
+
+### `draw_wave(s: Surface, x: int, y: int, text: str, t: float, height: int = 1, speed: float = 6.0, spread: float = 0.55, style: 'str | Style | None' = None) -> None`
+
+*function*
+
+Draw `text` with each letter bobbing up and down in a travelling wave (`height` rows).
+
+### `Particles(rate: float = 20.0, life: tuple[float, float] = (0.6, 1.4), speed: tuple[float, float] = (2.0, 6.0), angle: tuple[float, float] = (0.0, 360.0), gravity: float = 0.0, drag: float = 0.0, colors: 'Gradient | Sequence[str]' = ('#fff0b0', '#ffcf5a', '#ff8c42', '#e04a1a', '#5a2a14'), glyphs: str = '✦*·', spread: tuple[float, float] = (0.0, 0.0), max_particles: int = 600, seed: int | None = None)`
+
+*class*
+
+An emitter of particles: sparks, embers, snow, confetti...
+
+    sparks = Particles(rate=30, speed=(2, 6), angle=(240, 300), gravity=4, seed=1)
+    sparks.x, sparks.y = 40, 12             # where they come from (cells)
+    sparks.update(dt)                        # each tick
+    sparks.draw(surface)                     # each frame
+    sparks.burst(50)                         # an explosion
+
+Colour follows `colors` (a `Gradient` or colours) over each particle's life, and so
+does the glyph, through `glyphs`. Angles are in degrees, 0 to the right and 90 downwards.
+
+- `.burst(n: int, x: float | None = None, y: float | None = None) -> None` — Emit `n` particles at once (at the emitter, or at `x, y`).
+- `.update(dt: float) -> None` — Emit (while `active`), move and age particles.
+- `.alive` — How many particles are flying.
+- `.draw(s: Surface, bg: str | None = None) -> None` — Draw the particles as glyphs into `s` (positions relative to it).
+- `.draw_pixels(canvas) -> None` — Draw the particles as single pixels on a `hearthglyph.term.PixelCanvas` (one cell = 1×2 pixels, so they move twice as smoothly up and down).
+
+### `transition(app, scene, kind: str = 'fade', duration: float = 0.4, replace: bool = False, ease: str = 'in_out_cubic')`
+
+*function*
+
+Switch to `scene` with an animated transition.
+
+- `kind` — `"fade"` (through black), `"dissolve"`, `"wipe"`, or `"slide_left"` /
+    `"slide_right"` / `"slide_up"` / `"slide_down"`
+- `replace` — replace the current scene instead of opening `scene` on top of it
+:returns: the transition scene (input is ignored until it finishes)
+
 ## Apps and scenes
 
 `hearthglyph.term` — A scene stack with a fixed-tick loop, error policies and a headless mode.
@@ -567,9 +762,9 @@ Owns the terminal session, the screen and the scene stack.
 - `debug` — enable the F12 debug overlay
 
 - `.scene` — The scene on top of the stack (or None).
-- `.push(scene: Scene) -> Scene` — Open a scene on top of the stack and return it.
+- `.push(scene: Scene, transition: str | None = None, duration: float = 0.4) -> Scene` — Open a scene on top of the stack and return it.
 - `.pop(scene: Scene | None = None) -> None` — Close the top scene (or `scene` and everything above it). Popping twice is harmless.
-- `.replace(scene: Scene) -> Scene` — Swap the top scene for `scene`.
+- `.replace(scene: Scene, transition: str | None = None, duration: float = 0.4) -> Scene` — Swap the top scene for `scene` (optionally with an animated `transition`).
 - `.quit() -> None` — Stop the run loop after the current tick.
 - `.toast(text: str, style: str = 'info', ttl: float = 2.5) -> None` — Show a short notification in the top-right corner. `style` is a theme slot name.
 - `.log(message: str, level: str = 'info') -> None` — Write to the debug log (if `log_file` was given).

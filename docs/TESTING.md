@@ -39,6 +39,15 @@ The screenshots in `docs/images/` are made by driving each program headlessly an
 python scripts/make_screenshots.py
 ```
 
+The animated GIFs come from the same headless runs, painted frame by frame (this one needs
+Pillow, and fontTools for glyph fallback):
+
+```sh
+pip install pillow fonttools
+python scripts/make_gifs.py                 # all of them
+python scripts/make_gifs.py motion chase    # just these
+```
+
 They aren't checked in CI because fonts and timing would make them flaky. Regenerate them when
 something visible changes.
 

@@ -11,7 +11,7 @@ from hearthglyph.term import App, Mouse, Paste, Resize
 KEYS = ["up", "down", "left", "right", "enter", "space", "tab", "shift+tab", "escape", "backspace", "delete",
         "home", "end", "pageup", "pagedown", "ctrl+s", "ctrl+z", "ctrl+pagedown", "alt+1", "alt+2", "alt+3",
         "alt+4", "alt+5", "alt+6", "alt+7", "f1", "a", "d", "s", "w", "h", "j", "k", "l", "i", "p", "m", "v",
-        "y", "n", "r", "1", "2", "3", "+", "-", "?", "x", "z"]
+        "y", "n", "r", "1", "2", "3", "+", "-", "?", "x", "z", "b", "t"]
 SIZES = [(20, 8), (34, 12), (52, 16), (80, 24), (132, 42)]
 
 
@@ -46,6 +46,13 @@ def _scenes():
         "worldmap": lambda: MapScene(Adventure(2)),
         "quests": lambda: QuestLogScene(Adventure(2)),
     }
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "fuzz_t11", Path(__file__).resolve().parent.parent / "examples" / "t11_motion.py")
+    motion = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(motion)
+    makers["motion"] = motion.make_scene
     for key in REGISTRY:
         makers[f"table:{key}"] = (lambda k: lambda: TableScene(REGISTRY[k]))(key)
     return makers
@@ -95,3 +102,21 @@ def test_tiny_and_huge_windows_draw():
         for size in [(1, 1), (5, 3), (12, 5), (300, 90)]:
             app = App(make(), headless=size)
             app.step(dt=0.1, frames=2)
+
+
+@pytest.mark.parametrize("kind", ["fade", "dissolve", "wipe", "slide_left", "slide_right", "slide_up", "slide_down"])
+def test_transitions_survive_resizes_and_input(kind):
+    from hearthglyph.games.chase import ChaseScene
+    from hearthglyph.games.title import TitleScene
+    rng = random.Random(kind)
+    app = App(TitleScene(), headless=(60, 20))
+    app.step()
+    for i in range(6):
+        app.push(ChaseScene(seed=i) if i % 2 else TitleScene(), transition=kind, duration=0.3)
+        for _ in range(8):
+            w, h = rng.choice(SIZES + [(1, 1), (3, 2)])
+            app.feed(Resize(w, h), rng.choice(KEYS))
+            app.step(dt=0.05)
+    app.step(dt=0.1, frames=10)
+    from hearthglyph.term.anim import TransitionScene
+    assert app.stack and not any(isinstance(sc, TransitionScene) for sc in app.stack)

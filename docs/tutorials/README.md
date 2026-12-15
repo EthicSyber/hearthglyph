@@ -16,6 +16,7 @@ example is exercised by the test suite, so the code you see here works.
 | 8 | [A trick-taking game](08-trick-taking.md) | Whist | `TrickGame` hooks, trumps, scoring, partnerships |
 | 9 | [A tiny roguelike](09-roguelike.md) | a dungeon crawler | `bsp_dungeon`, field of view, AI brains, the battle engine |
 | 10 | [Testing your app](10-testing.md) | tests for all of the above | headless apps, snapshots, screenshots, simulations |
+| 11 | [Motion](11-motion.md) | a motion playground | easing, tweens, timelines, text effects, particles, transitions |
 
 Run any finished example with `python examples/<file>.py`. The ones that open a full screen
 quit with `q` (or `ctrl+c`).

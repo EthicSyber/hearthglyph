@@ -18,6 +18,7 @@ from ..realm.geometry import CARDINALS, KEY_DIRS, Vec
 from ..realm import mapart
 from ..term import (Key, PixelCanvas, Rect, Scene, Style, Surface, draw_pixels, key_hints, panel,
                     current_theme as theme)
+from ..term.anim import lerp, out_cubic
 from .chase_art import ALIEN, ASH, HERO, PALETTE, TILE, ufo_frame
 
 BG = "#141a10"
@@ -33,20 +34,14 @@ LOST = dict(PALETTE, **ASH)
 
 
 def ease_out(k: float) -> float:
-    """Fast start, gentle stop (cubic)."""
-    k = min(1.0, max(0.0, k))
-    return 1 - (1 - k) ** 3
+    """Fast start, gentle stop (cubic), clamped to 0..1."""
+    return out_cubic(min(1.0, max(0.0, k)))
 
 
 def ease_in_out(k: float) -> float:
-    """Gentle start and stop."""
+    """Gentle start and stop (smoothstep), clamped to 0..1."""
     k = min(1.0, max(0.0, k))
     return k * k * (3 - 2 * k)
-
-
-def lerp(a: float, b: float, k: float) -> float:
-    """``a`` at ``k = 0`` to ``b`` at ``k = 1``."""
-    return a + (b - a) * k
 
 
 def scale(rows: list[str], k: int) -> list[str]:

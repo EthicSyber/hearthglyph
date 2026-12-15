@@ -125,8 +125,16 @@ class App:
         """The scene on top of the stack (or None)."""
         return self.stack[-1] if self.stack else None
 
-    def push(self, scene: Scene) -> Scene:
-        """Open a scene on top of the stack and return it."""
+    def push(self, scene: Scene, transition: str | None = None, duration: float = 0.4) -> Scene:
+        """Open a scene on top of the stack and return it.
+
+        :param transition: animate the change (``"fade"``, ``"dissolve"``, ``"wipe"``,
+            ``"slide_left"``…; see :func:`hearthglyph.term.anim.transition`)
+        """
+        if transition is not None:
+            from .anim import transition as _transition
+            _transition(self, scene, transition, duration)
+            return scene
         if not isinstance(scene, Scene):
             raise HearthTypeError(f"push() needs a Scene, got {type(scene).__name__}", value=scene)
         scene.app = self
@@ -154,8 +162,12 @@ class App:
             self.running = False
         self.dirty = True
 
-    def replace(self, scene: Scene) -> Scene:
-        """Swap the top scene for ``scene``."""
+    def replace(self, scene: Scene, transition: str | None = None, duration: float = 0.4) -> Scene:
+        """Swap the top scene for ``scene`` (optionally with an animated ``transition``)."""
+        if transition is not None:
+            from .anim import transition as _transition
+            _transition(self, scene, transition, duration, replace=True)
+            return scene
         if self.stack:
             top = self.stack.pop()
             self._guard(top, "on_exit", top.on_exit)

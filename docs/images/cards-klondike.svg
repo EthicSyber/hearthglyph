@@ -6,8 +6,7 @@
 <circle cx="38" cy="15.0" r="6" fill="#febc2e"/>
 <circle cx="58" cy="15.0" r="6" fill="#28c840"/>
 <text x="644.0" y="19.5" text-anchor="middle" fill="#948d85" font-size="12.6">hearthglyph klondike</text>
-<rect x="14.0" y="44.0" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="400.4" y="44.0" width="874.0" height="18.6" fill="#1d1815"/>
+<rect x="14.0" y="44.0" width="1260.4" height="18.6" fill="#1d1815"/>
 <rect x="954.8" y="62.2" width="319.6" height="18.6" fill="#1d1815"/>
 <path d="M963.2 71.3 Q959.0 71.3 959.0 80.4" fill="none" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M966.8 71.3 L971.6 71.3" stroke="#7a5a44" stroke-width="1.17"/>
@@ -69,8 +68,7 @@
 <path d="M1260.8 71.3 L1265.6 71.3" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M1262.0 71.3 L1257.2 71.3" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M1265.6 71.3 Q1269.8 71.3 1269.8 80.4" fill="none" stroke="#7a5a44" stroke-width="1.17"/>
-<rect x="954.8" y="80.4" width="17.2" height="18.6" fill="#1d1815"/>
-<rect x="1106.0" y="80.4" width="168.4" height="18.6" fill="#1d1815"/>
+<rect x="954.8" y="80.4" width="319.6" height="18.6" fill="#1d1815"/>
 <rect x="165.2" y="96.3" width="92.7" height="2.6" fill="#c9733f"/>
 <path d="M282.8 89.5 Q278.6 89.5 278.6 98.6" fill="none" stroke="#5a4a3e" stroke-width="1.17"/>
 <path d="M282.8 89.5 H291.2" stroke="#5a4a3e" stroke-width="1.17" stroke-dasharray="2.1 2.1"/>
@@ -132,8 +130,7 @@
 <path d="M1269.8 90.1 L1269.8 80.4" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M1269.8 88.9 L1269.8 98.6" stroke="#7a5a44" stroke-width="1.17"/>
 <rect x="165.2" y="98.6" width="92.8" height="18.6" fill="#5a1e0e"/>
-<rect x="954.8" y="98.6" width="17.2" height="18.6" fill="#1d1815"/>
-<rect x="1122.8" y="98.6" width="151.6" height="18.6" fill="#1d1815"/>
+<rect x="954.8" y="98.6" width="319.6" height="18.6" fill="#1d1815"/>
 <rect x="165.2" y="98.6" width="1.4" height="18.5" fill="#c9733f"/>
 <rect x="256.6" y="98.6" width="1.4" height="18.5" fill="#c9733f"/>
 <path d="M278.6 98.6 V116.8" stroke="#5a4a3e" stroke-width="1.17" stroke-dasharray="3.0 3.0"/>
@@ -151,8 +148,7 @@
 <path d="M1269.8 108.3 L1269.8 98.6" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M1269.8 107.1 L1269.8 116.8" stroke="#7a5a44" stroke-width="1.17"/>
 <rect x="165.2" y="116.8" width="92.8" height="18.6" fill="#5a1e0e"/>
-<rect x="954.8" y="116.8" width="17.2" height="18.6" fill="#1d1815"/>
-<rect x="1072.4" y="116.8" width="202.0" height="18.6" fill="#1d1815"/>
+<rect x="954.8" y="116.8" width="319.6" height="18.6" fill="#1d1815"/>
 <rect x="165.2" y="116.8" width="1.4" height="18.5" fill="#c9733f"/>
 <rect x="256.6" y="116.8" width="1.4" height="18.5" fill="#c9733f"/>
 <path d="M278.6 116.8 V135.0" stroke="#5a4a3e" stroke-width="1.17" stroke-dasharray="3.0 3.0"/>
@@ -344,9 +340,7 @@
 <path d="M1269.8 181.1 L1269.8 171.4" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M1269.8 179.9 L1269.8 189.6" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="165.2" y="189.6" width="92.8" height="18.6" fill="#5a1e0e"/>
-<rect x="954.8" y="189.6" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="1064.0" y="189.6" width="143.2" height="18.6" fill="#1d1815"/>
-<rect x="1265.6" y="189.6" width="8.8" height="18.6" fill="#1d1815"/>
+<rect x="954.8" y="189.6" width="319.6" height="18.6" fill="#1d1815"/>
 <rect x="165.2" y="189.6" width="1.4" height="18.5" fill="#c9733f"/>
 <rect x="256.6" y="189.6" width="1.4" height="18.5" fill="#c9733f"/>
 <path d="M278.6 189.6 V207.8" stroke="#5a4a3e" stroke-width="1.17" stroke-dasharray="3.0 3.0"/>
@@ -366,9 +360,7 @@
 <rect x="165.2" y="207.8" width="59.2" height="18.6" fill="#5a1e0e"/>
 <rect x="224.0" y="207.8" width="25.6" height="18.6" fill="#3a1206"/>
 <rect x="249.2" y="207.8" width="8.8" height="18.6" fill="#5a1e0e"/>
-<rect x="954.8" y="207.8" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="1064.0" y="207.8" width="143.2" height="18.6" fill="#1d1815"/>
-<rect x="1265.6" y="207.8" width="8.8" height="18.6" fill="#1d1815"/>
+<rect x="954.8" y="207.8" width="319.6" height="18.6" fill="#1d1815"/>
 <rect x="165.2" y="207.8" width="1.4" height="18.5" fill="#c9733f"/>
 <rect x="256.6" y="207.8" width="1.4" height="18.5" fill="#c9733f"/>
 <path d="M278.6 207.8 V226.0" stroke="#5a4a3e" stroke-width="1.17" stroke-dasharray="3.0 3.0"/>
@@ -385,8 +377,7 @@
 <path d="M959.0 216.3 L959.0 226.0" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M1269.8 217.5 L1269.8 207.8" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M1269.8 216.3 L1269.8 226.0" stroke="#ff8c42" stroke-width="1.17"/>
-<rect x="954.8" y="226.0" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="1064.0" y="226.0" width="210.4" height="18.6" fill="#1d1815"/>
+<rect x="954.8" y="226.0" width="319.6" height="18.6" fill="#1d1815"/>
 <rect x="165.2" y="226.0" width="92.7" height="2.6" fill="#c9733f"/>
 <path d="M278.6 226.0 Q278.6 235.1 282.8 235.1" fill="none" stroke="#5a4a3e" stroke-width="1.17"/>
 <path d="M282.8 235.1 H291.2" stroke="#5a4a3e" stroke-width="1.17" stroke-dasharray="2.1 2.1"/>
@@ -447,15 +438,12 @@
 <path d="M959.0 234.5 L959.0 244.2" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M1269.8 235.7 L1269.8 226.0" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M1269.8 234.5 L1269.8 244.2" stroke="#ff8c42" stroke-width="1.17"/>
-<rect x="954.8" y="244.2" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="1122.8" y="244.2" width="134.8" height="18.6" fill="#1d1815"/>
-<rect x="1265.6" y="244.2" width="8.8" height="18.6" fill="#1d1815"/>
+<rect x="954.8" y="244.2" width="319.6" height="18.6" fill="#1d1815"/>
 <path d="M959.0 253.9 L959.0 244.2" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M959.0 252.7 L959.0 262.4" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M1269.8 253.9 L1269.8 244.2" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M1269.8 252.7 L1269.8 262.4" stroke="#ff8c42" stroke-width="1.17"/>
-<rect x="954.8" y="262.4" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="1038.8" y="262.4" width="235.6" height="18.6" fill="#1d1815"/>
+<rect x="954.8" y="262.4" width="319.6" height="18.6" fill="#1d1815"/>
 <path d="M959.0 272.1 L959.0 262.4" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M959.0 270.9 L959.0 280.6" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M1269.8 272.1 L1269.8 262.4" stroke="#ff8c42" stroke-width="1.17"/>
@@ -954,8 +942,7 @@
 <path d="M959.0 816.9 L959.0 826.6" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M1269.8 818.1 L1269.8 808.4" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M1269.8 816.9 L1269.8 826.6" stroke="#7a5a44" stroke-width="1.17"/>
-<rect x="954.8" y="826.6" width="17.2" height="18.6" fill="#1d1815"/>
-<rect x="1122.8" y="826.6" width="151.6" height="18.6" fill="#1d1815"/>
+<rect x="954.8" y="826.6" width="319.6" height="18.6" fill="#1d1815"/>
 <path d="M959.0 836.3 L959.0 826.6" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M959.0 835.1 L959.0 844.8" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M1269.8 836.3 L1269.8 826.6" stroke="#7a5a44" stroke-width="1.17"/>
@@ -1068,9 +1055,9 @@
 <text x="224.0" y="112.8" fill="#9c4a26">╲</text>
 <text x="232.4" y="112.8" fill="#9c4a26">╱</text>
 <text x="240.8" y="112.8" fill="#9c4a26">╲</text>
-<text x="971.6" y="112.8" fill="#89837b" textLength="42.0" lengthAdjust="spacingAndGlyphs">Moves</text>
+<text x="971.6" y="112.8" fill="#8d867e" textLength="42.0" lengthAdjust="spacingAndGlyphs">Moves</text>
 <text x="1022.0" y="112.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
-<text x="1055.6" y="112.8" fill="#89837b" textLength="50.4" lengthAdjust="spacingAndGlyphs">Passes</text>
+<text x="1055.6" y="112.8" fill="#8d867e" textLength="50.4" lengthAdjust="spacingAndGlyphs">Passes</text>
 <text x="1114.4" y="112.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
 <text x="173.6" y="131.0" fill="#9c4a26">╱</text>
 <text x="182.0" y="131.0" fill="#9c4a26">╲</text>
@@ -1081,7 +1068,7 @@
 <text x="224.0" y="131.0" fill="#9c4a26">╱</text>
 <text x="232.4" y="131.0" fill="#9c4a26">╲</text>
 <text x="240.8" y="131.0" fill="#9c4a26">╱</text>
-<text x="971.6" y="131.0" fill="#89837b" textLength="33.6" lengthAdjust="spacingAndGlyphs">Mode</text>
+<text x="971.6" y="131.0" fill="#8d867e" textLength="33.6" lengthAdjust="spacingAndGlyphs">Mode</text>
 <text x="1022.0" y="131.0" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">Draw 1</text>
 <text x="173.6" y="149.2" fill="#9c4a26">╲</text>
 <text x="182.0" y="149.2" fill="#9c4a26">╱</text>

@@ -2,7 +2,8 @@
 
 Tabs: Controls (a validated form), Data (live table, tree, charts), Layout
 (split panes and scrolling), Editor (TextArea), Inspector (every input event),
-Colour & Unicode. Switch tabs with the mouse, alt+1..6 or ctrl+pageup/pagedown.
+Colour & Unicode, Motion (easing, particles, text effects). Switch tabs with the mouse,
+alt+1..7 or ctrl+pageup/pagedown.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import random
 import time
 
 from ..errors import HearthErrorGroup, ValidationError
+from ..term.anim import EASINGS, Gradient, Particles, draw_gradient, draw_wave, pulse, scramble, typewriter
 from ..term import (BarChart, Checkbox, Column, Field, FocusGroup, Focus, Form, Key, LogView, Mouse, Paste,
                     ProgressBar, RadioGroup, Rect, Resize, Scene, ScrollView, Select, Slider, Sparkline, Spinner,
                     SplitPane, Style, Surface, Switch, Table, Tabs, TextArea, TextInput, Tree, TreeNode, gauge,
@@ -45,12 +47,15 @@ def _fs_tree() -> TreeNode:
     root.add("lazy/", loader=lambda n: [TreeNode(f"generated_{i}.py", icon="· ") for i in range(4)])
     return root
 
+EMBER = Gradient("#fff0b0", "#ffcf5a", "#ff8c42", "#e04a1a", "#5a2a14")
+EASE_DEMO = ["linear", "in_quad", "out_cubic", "in_out_sine", "out_back", "out_elastic", "out_bounce", "step"]
+
 
 class ShowcaseScene(Scene):
     animated = True
 
     def __init__(self):
-        self.tabs = Tabs(["Controls", "Data", "Layout", "Editor", "Inspector", "Colour"])
+        self.tabs = Tabs(["Controls", "Data", "Layout", "Editor", "Inspector", "Colour", "Motion"])
         # --- controls tab: a form with validation
         self.result = LogView(50)
         self.form = Form([
@@ -92,6 +97,8 @@ class ShowcaseScene(Scene):
         # --- inspector
         self.events = LogView(300)
         self.t = 0.0
+        self.sparks = Particles(rate=24, life=(0.6, 1.4), speed=(2.0, 5.0), angle=(240, 300), gravity=3.0,
+                                colors=EMBER, glyphs="✦*•·", spread=(2.0, 0), seed=11)
         self.frames = 0
         self._fps_t = time.monotonic()
         self.fps = 0.0
@@ -163,6 +170,7 @@ class ShowcaseScene(Scene):
             row["cpu"] = max(0.0, min(99.9, row["cpu"] + random.uniform(-1.5, 1.5)))
         if int(self.t * 10) != int((self.t - dt) * 10):
             self.table._refresh()
+        self.sparks.update(dt)
         self.cpu.push(50 + 35 * math.sin(self.t * 1.3) + random.uniform(-8, 8))
         if self.progress.done < 300:
             self.progress.advance(dt * 40)
@@ -173,8 +181,9 @@ class ShowcaseScene(Scene):
     def draw(self, s: Surface) -> None:
         W, H = s.width, s.height
         body = self.tabs.draw(s.sub(0, 0, W, H - 1))
-        [self._controls, self._data, self._layout, self._editor, self._inspector, self._colour][self.tabs.index](body)
-        hints = [("alt+1..6", "tabs"), ("tab", "next field"), ("esc", "back")]
+        [self._controls, self._data, self._layout, self._editor, self._inspector, self._colour,
+         self._motion][self.tabs.index](body)
+        hints = [("alt+1..7", "tabs"), ("tab", "next field"), ("esc", "back")]
         if self.tabs.index == 0:
             hints = [("tab", "next field"), ("ctrl+s", "submit")] + hints[:1] + hints[2:]
         key_hints(s, H - 1, hints, 1)
@@ -257,6 +266,27 @@ class ShowcaseScene(Scene):
         u.text(0, 2, "vs16:  ♥️ ♠️  vs text: ♥ ♠", th.text)
         u.text(0, 3, "marks: é ñ ä (combining)", th.text)
         u.text(0, 4, "│edge│ ← should be straight:│", th.muted)
+
+    def _motion(self, s: Surface) -> None:
+        th = theme()
+        left, right = Rect(0, 0, s.width, s.height).split_cols("3*", "2*", gap=1)
+        p = panel(s, left, "Easing · hearthglyph.term.anim")
+        span = max(4, p.width - 16)
+        for i, name in enumerate(EASE_DEMO):
+            if i >= p.height:
+                break
+            k = (self.t * 0.5) % 1.4
+            pos = EASINGS[name](min(1.0, k))
+            p.text(0, i, f"{name:<12}", th.muted)
+            p.text(13, i, "·" * span, "#3a3028")
+            p.text(13 + max(0, min(span - 1, round(pos * (span - 1)))), i, "●", pulse("#ffcf5a", "#ff8c42", self.t))
+        q = panel(s, right, "Text and particles")
+        draw_gradient(q, 0, 0, "HEARTHGLYPH", EMBER, offset=self.t * 0.5, span=8)
+        q.text(0, 1, scramble("decoding the signal", self.t % 4, 1.5, seed=5), th.text)
+        q.text(0, 2, typewriter("typed as you watch…", self.t % 4, cps=12), th.text)
+        draw_wave(q, 0, 4, "~ ripple ~", self.t, style="#6fb8ff")
+        self.sparks.x, self.sparks.y = q.width // 2, q.height - 2
+        self.sparks.draw(q)
 
 
 def _hsv(h: float, s: float, v: float) -> tuple[int, int, int]:

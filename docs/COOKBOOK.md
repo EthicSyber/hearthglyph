@@ -5,6 +5,7 @@ the [reference](REFERENCE.md).
 
 **Apps:** [quit on escape](#quit-on-escape) · [open a second screen](#open-a-second-screen) ·
 [ask before quitting](#ask-before-quitting) · [animate](#animate-something) ·
+[tween a value](#tween-a-value) · [particles](#sparks-embers-and-confetti) · [transitions](#change-scene-with-a-transition) ·
 [run something every few seconds](#run-something-every-few-seconds) · [notifications](#show-a-notification) ·
 [change the theme](#change-the-theme) · [keep running after an error](#keep-running-after-an-error) ·
 [debug overlay](#see-what-is-going-on)
@@ -73,6 +74,43 @@ class Clock(Scene):
 ```
 
 `App(..., fps=60)` makes it smoother (1–240).
+
+### Tween a value
+
+```python
+from hearthglyph.term.anim import Animator
+
+self.anim = Animator()                                 # in __init__
+self.anim.to(self, "panel_x", 40, 0.5, "out_back")      # numbers, colours or tuples
+self.anim.to(self, "accent", "#ff8c42", 1.0)            # fade a colour
+
+def update(self, dt):
+    self.anim.update(dt)
+```
+
+Curves are in `EASINGS` (`out_cubic`, `out_bounce`, `in_out_sine`…). Chain steps with a
+`Timeline`; see [tutorial 11](tutorials/11-motion.md).
+
+### Sparks, embers and confetti
+
+```python
+from hearthglyph.term.anim import Particles
+
+self.sparks = Particles(rate=30, speed=(2, 6), angle=(240, 300), gravity=4, seed=1)
+self.sparks.x, self.sparks.y = 40, 12
+self.sparks.update(dt)                                 # in update
+self.sparks.draw(s)                                    # in draw
+self.sparks.burst(50)                                  # an explosion
+```
+
+### Change scene with a transition
+
+```python
+self.app.push(Settings(), transition="slide_left")
+self.app.replace(Title(), transition="fade", duration=0.6)
+```
+
+The kinds: `fade`, `dissolve`, `wipe`, `slide_left`, `slide_right`, `slide_up`, `slide_down`.
 
 ### Run something every few seconds
 

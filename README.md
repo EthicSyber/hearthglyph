@@ -26,7 +26,7 @@ pip install hearthglyph
 
 Python 3.10 or newer, on macOS or Linux (on Windows, use WSL). There are no dependencies.
 
-![The launcher, with Kindle](docs/images/title.svg)
+![The launcher, with Kindle](docs/images/title.gif)
 
 ```sh
 hearthglyph              # launcher
@@ -118,6 +118,21 @@ freely.
 
 ![A form with every problem reported](docs/images/showcase-form.svg)
 
+## Motion
+
+`hearthglyph.term.anim` makes things move: easing curves, tweens for numbers, colours and
+tuples, timelines, gradients, typewriter and decoding text, particle emitters, and scene
+transitions (fade, dissolve, wipe, slide). Everything runs on the `dt` your scene receives, so
+it plays at the same speed at any frame rate and tests step through it exactly.
+
+```python
+self.anim.to(self.panel, "x", 40, 0.5, "out_back")        # tween any attribute
+self.sparks = Particles(rate=30, angle=(240, 300), gravity=4)
+self.app.push(Settings(), transition="slide_left")
+```
+
+![The motion playground from tutorial 11](docs/images/motion.gif)
+
 ## Card games
 
 Every game is a **rules object** that never touches the screen. It says what's legal, applies
@@ -150,9 +165,8 @@ recoloured with `scripts/import_sprites.py`.
 
 | | |
 |---|---|
-| ![Hearthstead](docs/images/realm-explore.svg) | ![A battle](docs/images/realm-battle.svg) |
-| ![Old Bram asks for help](docs/images/realm-quest.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |
-| ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) | |
+| ![Walking through Hearthstead](docs/images/realm-walk.gif) | ![Ashmaw, in battle](docs/images/realm-battle.gif) |
+| ![Old Bram asks for help](docs/images/realm-quest.svg) | ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) |
 
 *Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a flame-haired warrior, with
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a
@@ -171,7 +185,7 @@ catch one, and the flame burning down to ash when you're caught.
 
 | | |
 |---|---|
-| ![The UFO beaming an alien down](docs/images/chase-intro.svg) | ![Kindle against the aliens](docs/images/chase-play.svg) |
+| ![The UFO beams the aliens down, then the chase is on](docs/images/chase.gif) | ![Kindle against the aliens](docs/images/chase-play.svg) |
 
 ## Documentation
 
@@ -196,8 +210,8 @@ hearthglyph/
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t09)
-scripts/      make_reference.py (generated docs), make_screenshots.py
+examples/     the finished tutorial programs (t01–t11)
+scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```
 

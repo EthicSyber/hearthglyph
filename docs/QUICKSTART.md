@@ -48,6 +48,9 @@ Things to try in the showcase:
 
 - **Data tab** (`alt+2`): press `tab` to reach the table, `s` to sort, type in the filter box, and drag the divider with the mouse.
 - **Controls tab** (`alt+1`): fill in the form badly and press `ctrl+s`. Every problem is reported at once.
+- **Motion tab** (`alt+7`): every easing curve side by side, text effects and a particle emitter.
+
+  ![The Motion tab](images/showcase-motion.gif)
 - **Inspector tab** (`alt+5`): press any key combination, click, scroll or paste, and see exactly what arrives.
 
 `ctrl+c` always quits. Ctrl+Z suspends and `fg` brings you back, with the terminal restored both ways.

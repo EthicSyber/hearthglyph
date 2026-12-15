@@ -34,9 +34,7 @@
 <path d="M842.0 53.1 L837.2 53.1" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M845.6 53.1 Q849.8 53.1 849.8 62.2" fill="none" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="14.0" y="62.2" width="588.4" height="18.6" fill="#000000"/>
-<rect x="602.0" y="62.2" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="677.6" y="62.2" width="126.4" height="18.6" fill="#1d1815"/>
-<rect x="837.2" y="62.2" width="17.2" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="62.2" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="62.2" width="588.3" height="9.4" fill="#000000"/>
 <path d="M606.2 71.9 L606.2 62.2" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M606.2 70.7 L606.2 80.4" stroke="#ff8c42" stroke-width="1.17"/>
@@ -56,8 +54,7 @@
 <path d="M849.8 90.1 L849.8 80.4" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M849.8 88.9 L849.8 98.6" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="14.0" y="98.6" width="588.4" height="18.6" fill="#000000"/>
-<rect x="602.0" y="98.6" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="686.0" y="98.6" width="168.4" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="98.6" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="98.6" width="588.3" height="9.4" fill="#000000"/>
 <path d="M606.2 108.3 L606.2 98.6" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M606.2 107.1 L606.2 116.8" stroke="#ff8c42" stroke-width="1.17"/>
@@ -91,9 +88,7 @@
 <rect x="417.2" y="135.0" width="8.8" height="18.6" fill="#ece4d6"/>
 <rect x="425.6" y="135.0" width="134.8" height="18.6" fill="#3e322c"/>
 <rect x="560.0" y="135.0" width="42.4" height="18.6" fill="#000000"/>
-<rect x="602.0" y="135.0" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="660.8" y="135.0" width="143.2" height="18.6" fill="#1d1815"/>
-<rect x="837.2" y="135.0" width="17.2" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="135.0" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="135.0" width="143.1" height="9.4" fill="#000000"/>
 <rect x="156.8" y="135.0" width="8.7" height="9.4" fill="#5a4c43"/>
 <rect x="165.2" y="135.0" width="25.5" height="9.4" fill="#4e4139"/>
@@ -249,8 +244,7 @@
 <rect x="543.2" y="171.4" width="8.8" height="18.6" fill="#3a322c"/>
 <rect x="551.6" y="171.4" width="8.8" height="18.6" fill="#2c2622"/>
 <rect x="560.0" y="171.4" width="42.4" height="18.6" fill="#000000"/>
-<rect x="602.0" y="171.4" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="686.0" y="171.4" width="168.4" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="171.4" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="171.4" width="143.1" height="9.4" fill="#000000"/>
 <rect x="156.8" y="171.4" width="8.7" height="9.4" fill="#5a4c43"/>
 <rect x="165.2" y="171.4" width="25.5" height="9.4" fill="#4e4139"/>
@@ -417,9 +411,7 @@
 <rect x="568.4" y="207.8" width="8.8" height="18.6" fill="#221c18"/>
 <rect x="576.8" y="207.8" width="17.2" height="18.6" fill="#2c2622"/>
 <rect x="593.6" y="207.8" width="8.8" height="18.6" fill="#000000"/>
-<rect x="602.0" y="207.8" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="660.8" y="207.8" width="143.2" height="18.6" fill="#1d1815"/>
-<rect x="837.2" y="207.8" width="17.2" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="207.8" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="207.8" width="143.1" height="9.4" fill="#000000"/>
 <rect x="156.8" y="207.8" width="8.7" height="9.4" fill="#5a4c43"/>
 <rect x="165.2" y="207.8" width="25.5" height="9.4" fill="#4e4139"/>
@@ -586,8 +578,7 @@
 <rect x="518.0" y="244.2" width="17.2" height="18.6" fill="#221c18"/>
 <rect x="534.8" y="244.2" width="25.6" height="18.6" fill="#2a2420"/>
 <rect x="560.0" y="244.2" width="42.4" height="18.6" fill="#000000"/>
-<rect x="602.0" y="244.2" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="686.0" y="244.2" width="168.4" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="244.2" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="244.2" width="143.1" height="9.4" fill="#000000"/>
 <rect x="156.8" y="244.2" width="8.7" height="9.4" fill="#5a4c43"/>
 <rect x="165.2" y="244.2" width="25.5" height="9.4" fill="#4e4139"/>
@@ -732,8 +723,7 @@
 <rect x="534.8" y="280.6" width="17.2" height="18.6" fill="#2e2824"/>
 <rect x="551.6" y="280.6" width="8.8" height="18.6" fill="#221c18"/>
 <rect x="560.0" y="280.6" width="42.4" height="18.6" fill="#000000"/>
-<rect x="602.0" y="280.6" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="686.0" y="280.6" width="168.4" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="280.6" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="280.6" width="143.1" height="9.4" fill="#000000"/>
 <rect x="156.8" y="280.6" width="8.7" height="9.4" fill="#5a4c43"/>
 <rect x="165.2" y="280.6" width="25.5" height="9.4" fill="#4e4139"/>
@@ -812,8 +802,7 @@
 <rect x="543.2" y="298.8" width="8.8" height="18.6" fill="#2e2824"/>
 <rect x="551.6" y="298.8" width="8.8" height="18.6" fill="#2a2420"/>
 <rect x="560.0" y="298.8" width="42.4" height="18.6" fill="#000000"/>
-<rect x="602.0" y="298.8" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="686.0" y="298.8" width="168.4" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="298.8" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="298.8" width="143.1" height="9.4" fill="#000000"/>
 <rect x="156.8" y="298.8" width="33.9" height="9.4" fill="#6e5e52"/>
 <rect x="190.4" y="298.8" width="8.7" height="9.4" fill="#2c2622"/>
@@ -975,8 +964,7 @@
 <rect x="501.2" y="335.2" width="17.2" height="18.6" fill="#2c2622"/>
 <rect x="518.0" y="335.2" width="8.8" height="18.6" fill="#2a2420"/>
 <rect x="526.4" y="335.2" width="76.0" height="18.6" fill="#000000"/>
-<rect x="602.0" y="335.2" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="786.8" y="335.2" width="67.6" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="335.2" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="335.2" width="143.1" height="9.4" fill="#000000"/>
 <rect x="156.8" y="335.2" width="33.9" height="9.4" fill="#6e5e52"/>
 <rect x="190.4" y="335.2" width="8.7" height="9.4" fill="#2a2420"/>
@@ -1121,8 +1109,7 @@
 <rect x="509.6" y="371.6" width="8.8" height="18.6" fill="#2e2824"/>
 <rect x="518.0" y="371.6" width="8.8" height="18.6" fill="#2c2622"/>
 <rect x="526.4" y="371.6" width="76.0" height="18.6" fill="#000000"/>
-<rect x="602.0" y="371.6" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="736.4" y="371.6" width="118.0" height="18.6" fill="#1d1815"/>
+<rect x="602.0" y="371.6" width="252.4" height="18.6" fill="#1d1815"/>
 <rect x="14.0" y="371.6" width="143.1" height="9.4" fill="#000000"/>
 <rect x="156.8" y="371.6" width="33.9" height="9.4" fill="#6e5e52"/>
 <rect x="190.4" y="371.6" width="8.7" height="9.4" fill="#2a2420"/>
@@ -1501,8 +1488,7 @@
 <path d="M606.2 543.9 L606.2 553.6" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M849.8 545.1 L849.8 535.4" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M849.8 543.9 L849.8 553.6" stroke="#ff8c42" stroke-width="1.17"/>
-<rect x="14.0" y="553.6" width="8.8" height="18.6" fill="#1d1815"/>
-<rect x="434.0" y="553.6" width="420.4" height="18.6" fill="#1d1815"/>
+<rect x="14.0" y="553.6" width="840.4" height="18.6" fill="#1d1815"/>
 <path d="M606.2 553.6 Q606.2 562.7 610.4 562.7" fill="none" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M614.0 562.7 L618.8 562.7" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M615.2 562.7 L610.4 562.7" stroke="#ff8c42" stroke-width="1.17"/>
@@ -1593,12 +1579,12 @@
 <text x="652.4" y="294.8" fill="#e8e0d4" textLength="33.6" lengthAdjust="spacingAndGlyphs">gold</text>
 <text x="610.4" y="313.0" fill="#ffd27a">☼</text>
 <text x="627.2" y="313.0" fill="#ffd27a" textLength="58.8" lengthAdjust="spacingAndGlyphs">Lantern</text>
-<text x="610.4" y="349.4" fill="#89837b" textLength="58.8" lengthAdjust="spacingAndGlyphs">Potions</text>
+<text x="610.4" y="349.4" fill="#8d867e" textLength="58.8" lengthAdjust="spacingAndGlyphs">Potions</text>
 <text x="677.6" y="349.4" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">4</text>
-<text x="711.2" y="349.4" fill="#89837b" textLength="58.8" lengthAdjust="spacingAndGlyphs">Battles</text>
+<text x="711.2" y="349.4" fill="#8d867e" textLength="58.8" lengthAdjust="spacingAndGlyphs">Battles</text>
 <text x="778.4" y="349.4" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
-<text x="610.4" y="385.8" fill="#89837b">◆</text>
-<text x="627.2" y="385.8" fill="#89837b" textLength="109.2" lengthAdjust="spacingAndGlyphs">no quests yet</text>
+<text x="610.4" y="385.8" fill="#8d867e">◆</text>
+<text x="627.2" y="385.8" fill="#8d867e" textLength="109.2" lengthAdjust="spacingAndGlyphs">no quests yet</text>
 <text x="22.4" y="567.8" fill="#ffb36b" font-weight="bold" textLength="84.0" lengthAdjust="spacingAndGlyphs">Ashen Deep</text>
 <text x="114.8" y="567.8" fill="#ffb36b" font-weight="bold">·</text>
 <text x="131.6" y="567.8" fill="#ffb36b" font-weight="bold" textLength="16.8" lengthAdjust="spacingAndGlyphs">B1</text>

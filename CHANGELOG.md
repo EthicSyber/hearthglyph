@@ -6,6 +6,20 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `hearthglyph.term.anim`: easing curves, tweens (numbers, colours, tuples), timelines, an
+  attribute `Animator`, `Frames`, gradients, text effects (typewriter, scramble, gradient,
+  wave), a particle emitter, and scene transitions (fade, dissolve, wipe, slides).
+- `App.push` and `App.replace` take `transition=` and `duration=`.
+- A Motion tab in the showcase (alt+7), [tutorial 11](docs/tutorials/11-motion.md) and its
+  example, and cookbook recipes.
+- Animated GIFs in the README and docs, made by `scripts/make_gifs.py` from real headless runs.
+
+### Fixed
+
+- Text drawn without a background colour no longer clears the background underneath it.
+
 ## [0.2.0] - 2026-12-14
 
 Ashen Deep becomes a pixel-art RPG with quests, and Alien Chase gets a UFO.

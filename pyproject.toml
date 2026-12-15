@@ -46,6 +46,7 @@ packages = ["hearthglyph"]
 
 [tool.hatch.build.targets.sdist]
 include = ["hearthglyph", "docs", "examples", "scripts", "tests", "README.md", "CHANGELOG.md", "LICENSE"]
+exclude = ["docs/images/*.gif"]   # big, and only shown on GitHub
 
 [tool.hatch.metadata.hooks.fancy-pypi-readme]
 content-type = "text/markdown"

@@ -52,9 +52,10 @@ def test_generated_docs_are_current():
 
 def test_relative_links_and_anchors_resolve():
     problems = []
+    gifs_shipped = any((ROOT / "docs" / "images").glob("*.gif"))   # the sdist leaves them out
     for page in PAGES:
         for target in links(page):
-            if re.match(r"[a-z]+:", target):
+            if re.match(r"[a-z]+:", target) or (target.endswith(".gif") and not gifs_shipped):
                 continue
             path, _, anchor = target.partition("#")
             dest = (page.parent / path).resolve() if path else page

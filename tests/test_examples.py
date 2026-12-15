@@ -107,3 +107,22 @@ def test_t09_crawler():
         app.feed(key)
         app.step(dt=0.05)
     assert app.running
+
+
+def test_t11_motion():
+    mod = load("t11_motion")
+    app = App(mod.make_scene(), headless=(70, 22))
+    screen = app.step(dt=0.05, frames=60)
+    assert "HEARTHGLYPH" in screen and "▸ out_cubic" in screen and "Every frame" in screen
+    app.feed("down", "space", "b")
+    screen = app.step(dt=0.05, frames=5)
+    assert "▸ in_out_sine" in screen and app.scene.fire.alive > 30
+    app.feed("t")
+    app.step(dt=0.05, frames=15)
+    assert "another scene" in app.snapshot() and len(app.stack) == 1
+    app.feed("x")
+    app.step(dt=0.05, frames=15)
+    assert isinstance(app.scene, mod.Motion) and len(app.stack) == 1
+    app.feed("q")
+    app.step()
+    assert not app.running

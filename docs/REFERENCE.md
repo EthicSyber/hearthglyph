@@ -161,6 +161,25 @@ Each loop iteration:
 | `draw(s)` | a frame is needed |
 
 Stack operations: `app.push(scene)`, `app.pop()`, `app.replace(scene)` and `app.quit()`.
+`push` and `replace` take `transition="fade"` (or `dissolve`, `wipe`, `slide_left`…) to animate
+the change; input waits until it's done.
+
+**Motion** lives in `hearthglyph.term.anim`. Everything there is a function of time you pass in,
+usually `dt` from `update`, so it never reads the clock and runs identically headless:
+
+| Piece | Does |
+|---|---|
+| `EASINGS`, `ease()` | named easing curves, 0..1 → 0..1 |
+| `Tween` | numbers, colours or tuples from A to B, with delay, repeat and yoyo |
+| `Timeline` | tweens in sequence or together, waits, callbacks, repeats |
+| `Animator` | animates attributes or dict keys; a new animation on the same one replaces it |
+| `Frames` | sprite frames at a rate: loop, ping-pong or once |
+| `Gradient`, `lerp_color`, `pulse` | colour blending |
+| `typewriter`, `scramble`, `draw_gradient`, `draw_wave` | text effects |
+| `Particles` | an emitter with colour and glyph over each particle's life |
+
+Text drawn without a background keeps the background already in the cell, so labels on a
+filled panel don't punch holes in it.
 
 **Headless mode** (`App(scene, headless=(w, h))`) runs everything except the terminal. Feed it
 events with `feed()`, run it with `step()`, and read the screen with `snapshot()` or

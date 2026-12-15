@@ -83,6 +83,10 @@ class Buffer:
         if x + 1 < self.width and chars[i + 1] == CONT:
             chars[i + 1] = " "
         chars[i] = ch
+        if st.bg is None:                       # no background given: keep the one already there
+            old = self.styles[i].bg
+            if old is not None:
+                st = Style(st.fg, old, st.attrs, st.link)
         self.styles[i] = st
 
     def put(self, x: int, y: int, text: str, style: Style = NONE, clip: Rect | None = None) -> int:
