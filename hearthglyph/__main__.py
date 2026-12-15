@@ -14,6 +14,8 @@ TARGETS = {
     "mapedit": "the Ashen Deep map editor: hearthglyph mapedit [FILE.json]",
     "join": "join a card game someone is hosting: hearthglyph join ADDRESS[:PORT]",
     "play": "play back a .cast recording: hearthglyph play FILE.cast",
+    "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
+    "new": "start a project with a test: hearthglyph new NAME [--template app|tool]",
 }
 
 
@@ -29,7 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
-    ap.add_argument("args", nargs="*", metavar="ARG", help="a file for play or mapedit, or arguments for a Python file")
+    ap.add_argument("args", nargs="*", metavar="ARG",
+                    help="a file for play, mapedit or view, a name for new, or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono"], default=None,
                     help="colour theme for every screen (default: ember)")
     ap.add_argument("--seed", type=int, default=None,
@@ -43,6 +46,13 @@ def build_parser() -> argparse.ArgumentParser:
     net.add_argument("--players", type=int, default=None, help="seats at a hosted table (default: the game's usual)")
     net.add_argument("--port", type=int, default=7341, help="port to host on (default 7341)")
     net.add_argument("--name", default=None, help="your name at the table")
+    tools = ap.add_argument_group("view and new")
+    tools.add_argument("--as", dest="view_as", metavar="VIEW", default=None,
+                       help="view: start with this viewer (table, tree, records, lines, text, code, markdown, hex)")
+    tools.add_argument("--follow", action="store_true", help="view: follow a log file as it grows")
+    from .scaffold import TEMPLATES
+    tools.add_argument("--template", choices=list(TEMPLATES), default="app",
+                       help="new: " + "; ".join(f"{k} = {v}" for k, v in TEMPLATES.items()))
     rec = ap.add_argument_group("recording", "Record what happens on screen to a .cast (asciicast) or .gif file.")
     rec.add_argument("--record", metavar="FILE", default=None,
                      help="record to FILE (.cast, or .gif with Pillow installed); saved when the program ends")
@@ -122,6 +132,25 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             ap.error("play needs one file: hearthglyph play demo.cast")
         from .term.record import play
         play(args.args[0], speed=args.speed)
+        return 0
+    if w == "view":
+        if len(args.args) > 2:
+            ap.error("view takes one file, or two to compare: hearthglyph view old.json new.json")
+        from .term.view import view
+        view(*args.args, kind=args.view_as, follow=args.follow, mouse=not args.no_mouse, fps=args.fps,
+             debug=args.debug, log_file=args.log)
+        return 0
+    if w == "new":
+        if len(args.args) != 1:
+            ap.error("new needs a name: hearthglyph new my-app")
+        from .scaffold import new_project
+        files = new_project(args.args[0], args.template)
+        folder = files[0].parent
+        print(f"made {folder}:")
+        for f in files:
+            print(f"  {f.name}")
+        main_file = "app.py" if args.template == "app" else "tool.py"
+        print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")
         return 0
     if w == "join":
         if len(args.args) != 1:

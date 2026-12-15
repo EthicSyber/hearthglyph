@@ -104,6 +104,18 @@ class Pilot:
         self.app.step(dt=self.dt, frames=frames)
         return self
 
+    def wait_for(self, what: "str | Any", timeout: float = 5.0) -> "Pilot":
+        """Keep the app running, in real time, until ``what`` is on screen (text) or is true (a
+        function): for work done on other threads, like a background scan or a network reply.
+
+        :raises AssertionError: after ``timeout`` seconds (the message shows the screen)
+        """
+        check = (lambda: what in self.screen) if isinstance(what, str) else what
+        if not self.app.wait_until(check, timeout, self.dt):
+            label = repr(what) if isinstance(what, str) else "the condition"
+            raise AssertionError(f"{label} didn't happen within {timeout:g}s:\n{self.screen}")
+        return self
+
     def click(self, target: "str | tuple[int, int]", button: str = "left") -> "Pilot":
         """Click at ``(x, y)``, or on the first place ``target`` text appears.
 

@@ -31,7 +31,8 @@ the [reference](REFERENCE.md).
 [compare two texts](#compare-two-texts) · [compare two JSON values](#compare-two-json-values) ·
 [copy to the clipboard](#copy-to-the-clipboard)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
-[a form for a command-line tool](#a-form-for-a-command-line-tool) · [remember the layout](#remember-how-the-app-was-left) ·
+[a form for a command-line tool](#a-form-for-a-command-line-tool) · [look at any file](#look-at-any-file) ·
+[start a new project](#start-a-new-project) · [remember the layout](#remember-how-the-app-was-left) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
 [convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
@@ -801,6 +802,30 @@ self.layouts["last folder"] = str(folder)                       # small values o
 Split sizes, the chosen tab, a table's sort and filter, a log's filter and level, a record
 view's filter and columns, and a diff's view options are all remembered. A widget of your own
 can join in by having `layout_state()` and `restore_layout(state)`.
+
+### Look at any file
+
+```sh
+hearthglyph view access.log              # records in columns: / filters, i summarises
+hearthglyph view data.json               # a table if it's a list of objects, otherwise a tree
+hearthglyph view app.log --follow        # like tail -f, coloured by level
+hearthglyph view old.yaml new.yaml       # what changed
+hearthglyph view                         # choose a file first
+```
+
+`v` switches to another way of looking at the same file (a JSON list as a table, a tree or text;
+anything as hex). From Python, `view("access.log")` does the same, and `ViewScene(path)` is the
+screen on its own.
+
+### Start a new project
+
+```sh
+hearthglyph new my-app                   # a task list: table, keys, palette, saving, layout
+hearthglyph new my-tool --template tool  # argparse form, background scan, filterable table
+cd my-tool && python tool.py && pytest
+```
+
+Each comes with a test that drives it headless, and a README with the line for recording a GIF.
 
 ### Require a terminal
 

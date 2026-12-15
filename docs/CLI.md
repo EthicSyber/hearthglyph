@@ -8,18 +8,20 @@ Installing hearthglyph adds a `hearthglyph` command (the same as `python -m hear
 ```text
 usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--no-mouse] [--fps FPS] [--debug] [--log FILE] [--host]
-                   [--players PLAYERS] [--port PORT] [--name NAME]
-                   [--record FILE] [--record-fps N] [--headless WxH]
-                   [--keys SCRIPT] [--speed SPEED] [--version]
+                   [--players PLAYERS] [--port PORT] [--name NAME] [--as VIEW]
+                   [--follow] [--template {app,tool}] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
-                        mapedit, join, play, a card game key, or a Python file
-  ARG                   a file for play or mapedit, or arguments for a Python
-                        file
+                        mapedit, join, play, view, new, a card game key, or a
+                        Python file
+  ARG                   a file for play, mapedit or view, a name for new, or
+                        arguments for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -38,6 +40,16 @@ online card games:
   --players PLAYERS     seats at a hosted table (default: the game's usual)
   --port PORT           port to host on (default 7341)
   --name NAME           your name at the table
+
+view and new:
+  --as VIEW             view: start with this viewer (table, tree, records,
+                        lines, text, code, markdown, hex)
+  --follow              view: follow a log file as it grows
+  --template {app,tool}
+                        new: app = a task list: table, changeable keys,
+                        palette, saving and a remembered layout; tool = a
+                        command-line tool: a form from argparse, background
+                        work and a filterable table
 
 recording:
   Record what happens on screen to a .cast (asciicast) or .gif file.
@@ -66,6 +78,8 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `mapedit` | the Ashen Deep map editor: hearthglyph mapedit [FILE.json] |
 | `join` | join a card game someone is hosting: hearthglyph join ADDRESS[:PORT] |
 | `play` | play back a .cast recording: hearthglyph play FILE.cast |
+| `view` | look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2] |
+| `new` | start a project with a test: hearthglyph new NAME [--template app|tool] |
 
 ## Card games by key
 
@@ -94,6 +108,10 @@ hearthglyph showcase --debug     # widget gallery with the F12 overlay
 hearthglyph holdem --seed 7      # straight to poker with a fixed deal
 hearthglyph realm --theme frost  # the adventure in the frost theme
 hearthglyph cards --no-mouse     # card table without mouse reporting
+hearthglyph view access.log      # a log as columns you can filter and summarise
+hearthglyph view old.json new.json   # what changed between two files
+hearthglyph view app.log --follow    # like tail -f, coloured by level
+hearthglyph new my-tool --template tool   # a starter project with a test
 ```
 
 Errors are printed as one line (`hearthglyph: …`) with exit code 1, for example when the output isn't a terminal.

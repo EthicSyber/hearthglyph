@@ -69,6 +69,15 @@ All notable changes are recorded here. The format follows
 - Forms from argparse: `ask_args(parser)` parses the command line as usual, but with no
   arguments in a terminal it shows a form to fill in. Each argument becomes a checkbox, a
   dropdown or a text box, checked with its own `type`; `form_for(parser)` gives the form alone.
+- `hearthglyph view FILE` opens any file in the right viewer: logs as filterable columns, CSV and
+  JSON lists as tables, other JSON as a tree, Markdown formatted, code highlighted, anything
+  binary as hex. `v` switches to another view of the same file, `--follow` tails a log, two files
+  are compared, and with no file you choose one.
+- `hearthglyph new NAME` starts a project with a test, a README and a `make_scene()` for
+  recording: `--template app` (a task list) or `--template tool` (a form from argparse,
+  background work and a filterable table).
+- `pilot.wait_for("text")` in tests: keeps the app running in real time until the text is on
+  screen, for work done on other threads.
 - `LogViewer.capture_logging(app, logger)` shows Python `logging` records, from any thread.
 - `app.copy(text)` puts text on the clipboard through the terminal (OSC 52), over SSH too.
 - `app.on_close(fn)` runs `fn` when the app closes, for stopping and closing things.

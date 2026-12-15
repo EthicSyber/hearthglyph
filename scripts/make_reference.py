@@ -75,6 +75,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["LineChart", "Histogram", "histogram", "BrailleCanvas", "nice_number"], ""),
     ("Remembered layouts", "hearthglyph.term.layouts", ["Layouts"], ""),
     ("Forms from argparse", "hearthglyph.term.argform", ["ask_args", "form_for", "ArgForm", "ArgsScene"], ""),
+    ("Viewing files", "hearthglyph.term.view", ["view", "views_for", "ViewScene", "DiffScene", "PickAndView",
+                                                 "looks_binary"],
+     "What ``hearthglyph view`` uses: the right viewer for any file, and others a key away."),
+    ("Starter projects", "hearthglyph.scaffold", ["new_project", "TEMPLATES"],
+     "What ``hearthglyph new`` uses."),
     ("Keys and commands", "hearthglyph.term.keymap",
      ["Keymap", "Action", "is_early", "key_label", "keymaps_for", "all_commands", "show_keys", "KeyHelp"],
      "Named actions with keys, shared by the ? help and the command palette, changeable and remembered."),
@@ -305,6 +310,10 @@ def make_cli() -> str:
             "hearthglyph holdem --seed 7      # straight to poker with a fixed deal",
             "hearthglyph realm --theme frost  # the adventure in the frost theme",
             "hearthglyph cards --no-mouse     # card table without mouse reporting",
+            "hearthglyph view access.log      # a log as columns you can filter and summarise",
+            "hearthglyph view old.json new.json   # what changed between two files",
+            "hearthglyph view app.log --follow    # like tail -f, coloured by level",
+            "hearthglyph new my-tool --template tool   # a starter project with a test",
             "```", "",
             "Errors are printed as one line (`hearthglyph: …`) with exit code 1, for example when "
             "the output isn't a terminal."]

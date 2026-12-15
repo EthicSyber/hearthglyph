@@ -27,6 +27,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: charts](#widgets-charts)
 - [Remembered layouts](#remembered-layouts)
 - [Forms from argparse](#forms-from-argparse)
+- [Viewing files](#viewing-files)
+- [Starter projects](#starter-projects)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
@@ -1780,6 +1782,84 @@ Esc leaves without running (`result` stays None).
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
+## Viewing files
+
+`hearthglyph.term.view` — What ``hearthglyph view`` uses: the right viewer for any file, and others a key away.
+
+### `view(*paths: 'str | os.PathLike[str]', kind: str | None = None, follow: bool = False, **app_options: Any) -> None`
+
+*function*
+
+Open one file in its viewer, or compare two; with no file (or a folder), choose one.
+Runs until quit.
+
+- `kind` — which viewer to start with (see `views_for`)
+- `follow` — follow a log file as it grows
+
+### `views_for(path: 'str | os.PathLike[str]') -> list[tuple[str, Callable[[Path, Any], Any]]]`
+
+*function*
+
+The ways to look at a file, best first: `[(name, make(path, app) -> widget)]`.
+
+:raises StorageError: if it can't be read, or is a folder
+
+### `ViewScene(path: 'str | os.PathLike[str]', kind: str | None = None, follow: bool = False)`
+
+*class* · extends `Scene`
+
+One file in its best viewer, with a title bar.
+
+Keys: `v` another way of looking at it, `F` follow the file as it grows (lines view),
+`r` read it again, `?` every key (with `app.keymap.standard()`), `q` quit; the
+viewer's own keys work as usual.
+
+- `.kind` — The current viewer's name (`"table"`, `"tree"`, `"hex"`...).
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.next_view() -> None` — Switch to the next way of looking at the file.
+- `.reload() -> None` — Read the file again.
+- `.toggle_follow() -> None` — Start or stop following the file (in the lines view).
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `DiffScene(old: 'str | os.PathLike[str]', new: 'str | os.PathLike[str]')`
+
+*class* · extends `Scene`
+
+Two files compared (JSON files are compared as JSON). `q` or esc quits.
+
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `PickAndView(start: 'str | os.PathLike[str] | None' = None)`
+
+*class* · extends `Scene`
+
+Choose a file, look at it, and come back to choose another; esc in the picker quits.
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.on_resume() -> None` — Called when a scene above this one was popped.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `looks_binary(path: Path, sample: int = 8192) -> bool`
+
+*function*
+
+True if a file looks binary: a NUL byte near the start, or not UTF-8 text.
+
+## Starter projects
+
+`hearthglyph.scaffold` — What ``hearthglyph new`` uses.
+
+### `new_project(where: 'str | Path', template: str = 'app') -> list[Path]`
+
+*function*
+
+Write a starter project into the folder `where` (made if needed). Returns the files.
+
+:raises HearthValueError: for an unknown template
+:raises StorageError: if the folder already has files in it, or can't be written
+
 ## Keys and commands
 
 `hearthglyph.term.keymap` — Named actions with keys, shared by the ? help and the command palette, changeable and remembered.
@@ -2586,6 +2666,7 @@ Each action advances the app by one frame (`dt`) so the screen is up to date aft
 - `.press(*keys: str) -> 'Pilot'` — Press keys (`"enter"`, `"ctrl+s"`, `"q"`…), one frame each.
 - `.type(text: str) -> 'Pilot'` — Type text, a key per character (spaces included).
 - `.wait(seconds: float) -> 'Pilot'` — Let `seconds` of app time pass (animations, timers, AI turns).
+- `.wait_for(what: 'str | Any', timeout: float = 5.0) -> 'Pilot'` — Keep the app running, in real time, until `what` is on screen (text) or is true (a function): for work done on other threads, like a background scan or a network reply.
 - `.click(target: 'str | tuple[int, int]', button: str = 'left') -> 'Pilot'` — Click at `(x, y)`, or on the first place `target` text appears.
 - `.scroll(target: 'str | tuple[int, int]', down: bool = True, times: int = 1) -> 'Pilot'` — Scroll the mouse wheel over a place or some text.
 - `.paste(text: str) -> 'Pilot'` — Paste text, as a terminal does.

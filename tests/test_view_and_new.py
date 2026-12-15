@@ -1,0 +1,230 @@
+"""``hearthglyph view`` (the right viewer for any file) and ``hearthglyph new`` (starter projects)."""
+from __future__ import annotations
+
+import gzip
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from hearthglyph.__main__ import main
+from hearthglyph.errors import HearthValueError, StorageError
+from hearthglyph.scaffold import TEMPLATES, new_project
+from hearthglyph.term import App
+from hearthglyph.term.view import DiffScene, PickAndView, ViewScene, looks_binary, views_for
+
+ACCESS = '1.2.3.4 - - [01/Jan/2024:00:00:{s:02d} +0000] "GET /p{s} HTTP/1.0" 200 {b} "-" "x"'
+
+
+@pytest.fixture
+def files(tmp_path):
+    (tmp_path / "access.log").write_text("\n".join(ACCESS.format(s=s, b=s * 10) for s in range(40)) + "\n", "utf-8")
+    (tmp_path / "users.json").write_text(json.dumps([{"id": i, "name": f"user{i}"} for i in range(30)]), "utf-8")
+    (tmp_path / "conf.json").write_text(json.dumps({"port": 80, "hosts": ["a"]}), "utf-8")
+    (tmp_path / "conf2.json").write_text(json.dumps({"port": 8080, "hosts": ["a"]}), "utf-8")
+    (tmp_path / "broken.json").write_text("{nope", "utf-8")
+    (tmp_path / "data.csv").write_text("city,pop\nOslo,700000\nLima,9700000\n", "utf-8")
+    (tmp_path / "blob.bin").write_bytes(bytes(range(256)) * 4)
+    (tmp_path / "notes.md").write_text("# Notes\n\nSome *text*.\n", "utf-8")
+    (tmp_path / "plain.txt").write_text("just\nsome\ntext\n", "utf-8")
+    (tmp_path / "app.log").write_text("10:00 start\n10:01 ERROR boom\n", "utf-8")
+    (tmp_path / "script.py").write_text("print('hi')\n", "utf-8")
+    (tmp_path / "events.jsonl").write_text('{"level": "info", "msg": "a"}\n{"level": "warn", "msg": "b"}\n', "utf-8")
+    with gzip.open(tmp_path / "old.log.gz", "wt", encoding="utf-8") as fh:
+        fh.write("\n".join(ACCESS.format(s=s, b=s) for s in range(10)))
+    (tmp_path / "accent.txt").write_bytes("café ".encode("utf-8") * 1700)      # a character cut at 8 KB
+    return tmp_path
+
+
+def kinds(path):
+    return [n for n, _ in views_for(path)]
+
+
+def test_each_file_gets_the_right_viewers(files):
+    assert kinds(files / "access.log") == ["records", "lines", "hex"]
+    assert kinds(files / "old.log.gz") == ["records", "lines", "hex"]
+    assert kinds(files / "events.jsonl") == ["records", "lines", "hex"]
+    assert kinds(files / "users.json") == ["table", "tree", "text", "hex"]
+    assert kinds(files / "conf.json") == ["tree", "text", "hex"]
+    assert kinds(files / "broken.json") == ["text", "hex"]
+    assert kinds(files / "data.csv") == ["table", "text", "hex"]
+    assert kinds(files / "blob.bin") == ["hex"]
+    assert kinds(files / "notes.md") == ["markdown", "text", "hex"]
+    assert kinds(files / "plain.txt") == ["text", "lines", "hex"]
+    assert kinds(files / "app.log") == ["lines", "text", "hex"]
+    assert kinds(files / "script.py") == ["code", "hex"]
+    assert not looks_binary(files / "accent.txt") and looks_binary(files / "blob.bin")
+    with pytest.raises(StorageError):
+        views_for(files / "missing.txt")
+    with pytest.raises(StorageError):
+        views_for(files)
+
+
+@pytest.mark.parametrize("name,expect", [
+    ("access.log", "40 rows"), ("users.json", "user3"), ("conf.json", "port"), ("data.csv", "Lima"),
+    ("blob.bin", "00000000"), ("notes.md", "Notes"), ("plain.txt", "some"), ("app.log", "boom"),
+    ("script.py", "print"), ("old.log.gz", "10 rows"), ("events.jsonl", "warn"),
+])
+def test_every_viewer_shows_the_file(files, name, expect):
+    app = App(ViewScene(files / name), headless=(90, 14))
+    app.keymap.standard()
+    shot = app.step()
+    assert name in shot.splitlines()[0] and expect in shot
+
+
+def test_v_cycles_views_and_q_quits(files):
+    scene = ViewScene(files / "users.json")
+    app = App(scene, headless=(80, 12))
+    app.keymap.standard()
+    app.step()
+    seen = [scene.kind]
+    for _ in range(4):
+        app.feed("v")
+        app.step()
+        seen.append(scene.kind)
+    assert seen == ["table", "tree", "text", "hex", "table"]
+    assert "[table]" in app.snapshot()
+    app.feed("?")
+    app.step()
+    assert "Another view" in app.snapshot() and "Read it again" in app.snapshot()
+    app.feed("escape", "q")
+    app.step()
+    assert not app.running
+
+
+def test_typing_a_filter_does_not_trigger_viewer_keys(files):
+    scene = ViewScene(files / "access.log")
+    app = App(scene, headless=(100, 14))
+    app.step()
+    app.feed("/", *"path ~ v", "enter")              # "v" goes into the filter, not to "another view"
+    app.step()
+    assert scene.kind == "records" and scene.widget.query == "path ~ v"
+
+
+def test_start_with_a_view_and_follow(files):
+    with pytest.raises(HearthValueError):
+        ViewScene(files / "data.csv", kind="tree")
+    scene = ViewScene(files / "data.csv", kind="hex")
+    assert scene.kind == "hex"
+    log = files / "app.log"
+    scene = ViewScene(log, follow=True)
+    app = App(scene, headless=(80, 8))
+    app.step()
+    assert scene.kind == "lines" and scene.widget.follower is not None and "following" in app.snapshot()
+    with open(log, "a", encoding="utf-8") as fh:
+        fh.write("10:02 WARN later\n")
+    for _ in range(15):
+        app.step(0.05)
+    assert "later" in app.snapshot()
+    app.feed("F")
+    app.step()
+    assert scene.widget.follower is None
+    app.feed("v")                                      # following stops when the view changes
+    app.step()
+    assert scene.kind == "text"
+
+
+def test_a_viewer_that_fails_says_so(files):
+    bad = files / "data.csv"
+    scene = ViewScene(bad)
+    app = App(scene, headless=(80, 8))
+    bad.write_bytes(b"\xff\xfe")                       # changed underneath us
+    scene.views[0] = ("table", lambda p, a: 1 / 0)
+    app.feed("r")
+    app.step()
+    assert "couldn't show it as table" in app.snapshot()
+    app.feed("v")
+    app.step()
+    assert scene.kind == "text" and scene.error is None
+
+
+def test_comparing_two_files(files):
+    app = App(DiffScene(files / "conf.json", files / "conf2.json"), headless=(80, 10))
+    shot = app.step()
+    assert "conf.json → conf2.json" in shot and '"port": 8080' in shot
+    with pytest.raises(HearthValueError):
+        DiffScene(files / "blob.bin", files / "conf.json")
+    with pytest.raises(StorageError):
+        DiffScene(files / "nope", files / "conf.json")
+
+
+def test_picking_a_file_then_coming_back(files):
+    app = App(PickAndView(files), headless=(90, 20))
+    app.step()
+    assert type(app.scene).__name__ == "FilePicker"
+    app.feed(*"data.csv", "enter")
+    app.step()
+    assert isinstance(app.scene, ViewScene) and app.scene.path.name == "data.csv"
+    app.feed("q")
+    app.step()
+    assert type(app.scene).__name__ == "FilePicker"
+    app.feed("escape")
+    app.step()
+    assert not app.running
+
+
+# ------------------------------------------------------------------ the command line
+def test_cli_view_errors(files, capsys):
+    with pytest.raises(SystemExit):
+        main(["view", "a", "b", "c"])
+    assert main(["view", str(files / "missing.log")]) == 1
+    assert "no such file" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ new
+@pytest.mark.parametrize("template", list(TEMPLATES))
+def test_new_projects_work_and_their_tests_pass(tmp_path, template):
+    folder = tmp_path / "My Thing"
+    files = new_project(folder, template)
+    names = {p.name for p in files}
+    main_file = "app.py" if template == "app" else "tool.py"
+    assert {main_file, f"test_{main_file}", "conftest.py", "README.md", "requirements.txt",
+            "pyproject.toml"} == names
+    text = (folder / main_file).read_text("utf-8")
+    assert "My Thing" in text and "{title}" not in text and "{slug}" not in text
+    compile(text, main_file, "exec")
+    readme = (folder / "README.md").read_text("utf-8")
+    assert f"python {main_file}" in readme and "--record demo.gif" in readme
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(root)}
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
+                         capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert " passed" in run.stdout
+
+
+def test_new_refuses_to_overwrite(tmp_path, capsys):
+    (tmp_path / "taken").mkdir()
+    (tmp_path / "taken" / "x.txt").write_text("mine", "utf-8")
+    with pytest.raises(StorageError):
+        new_project(tmp_path / "taken")
+    with pytest.raises(HearthValueError):
+        new_project(tmp_path / "fresh", "game")
+    assert main(["new", str(tmp_path / "taken")]) == 1
+    assert "isn't empty" in capsys.readouterr().err
+    assert main(["new", str(tmp_path / "ok"), "--template", "tool"]) == 0
+    out = capsys.readouterr().out
+    assert "tool.py" in out and "pytest" in out
+    with pytest.raises(SystemExit):
+        main(["new"])
+
+
+def test_pilot_waits_for_background_work(pilot):
+    import threading
+    from hearthglyph.term import Scene
+
+    class Slow(Scene):
+        text = "working"
+
+        def on_enter(self):
+            threading.Timer(0.1, lambda: self.app.call_soon(setattr, self, "text", "done")).start()
+
+        def draw(self, s):
+            s.text(0, 0, self.text)
+    p = pilot(Slow(), size=(20, 3))
+    assert p.wait_for("done") is p
+    with pytest.raises(AssertionError, match="didn't happen"):
+        p.wait_for(lambda: False, timeout=0.05)
