@@ -319,6 +319,7 @@ with hooks. Both are covered in tutorials [7](tutorials/07-card-game.md) and
 | `Entity` + brains | `Chase`, `Wander`, `Guard`: each decides one step at a time |
 | `npc`, `elite` | people (who can give quests) and named foes that lead a fixed group into battle |
 | `Quest`, `QuestLog`, `QUESTS` | goals (`defeat` N of a monster, `slay` a named foe, `find` an item), rewards, progress |
+| `mapart.render` | the pixel-art map: procedural tiles, tall objects and sprites drawn back to front onto a `PixelCanvas` |
 | `SPRITES`, `sprite` | pixel art for heroes, monsters and portraits, drawn two pixels per cell; sprites can have their own palette and a large version |
 | `scripts/import_sprites.py` | turns a sprite sheet image into sprites (needs Pillow, NumPy and SciPy; hearthglyph itself doesn't) |
 | `Party`, `Combatant`, `JOBS`, `ITEMS`, `ABILITIES` | the party, jobs, items and abilities; an affinity for `"physical"` resists weapons |

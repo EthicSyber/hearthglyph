@@ -23,7 +23,7 @@ from .buffer import Buffer, Screen, Surface, BORDERS
 from .color import Color, Style, style
 from .keys import Event, Focus, InputParser, Key, Mouse, Paste, Resize
 from .layout import Rect
-from .pixels import draw_pixels, pixel_size
+from .pixels import PixelCanvas, draw_pixels, pixel_size
 from .markup import escape as escape_markup, length as markup_length, parse as parse_markup
 from .terminal import Terminal
 from .theme import Theme, current as current_theme, set_theme
@@ -41,5 +41,5 @@ __all__ = [
     "Widget", "BarChart", "Button", "Checkbox", "Column", "Field", "FocusGroup", "Form", "ProgressBar", "RadioGroup",
     "ScrollView", "Select", "Slider", "Sparkline", "Spinner", "SplitPane", "Switch", "Table", "Tabs", "TextArea",
     "Tree", "TreeNode", "sparkline",
-    "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size",
+    "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size", "PixelCanvas",
 ]

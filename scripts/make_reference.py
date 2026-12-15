@@ -35,7 +35,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Text measurement", "hearthglyph.term",
      ["display_width", "graphemes", "truncate", "wrap"],
      "Every width calculation goes through these, so wide characters and emoji stay aligned."),
-    ("Drawing", "hearthglyph.term", ["Buffer", "Surface", "Screen", "Rect", "draw_pixels", "pixel_size"],
+    ("Drawing", "hearthglyph.term", ["Buffer", "Surface", "Screen", "Rect", "draw_pixels", "pixel_size", "PixelCanvas"],
      "Surfaces are clipped, translated views of a buffer. The Screen diffs frames. Pixel art uses two pixels per cell."),
     ("Apps and scenes", "hearthglyph.term",
      ["App", "Scene", "Dialog", "alert", "confirm", "mouse_in", "Theme", "current_theme", "set_theme"],

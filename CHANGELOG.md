@@ -8,6 +8,15 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- **A pixel-art map for Ashen Deep.** Every tile is a little picture: shaded broadleaf trees and
+  pines, boulders, cottages with roofs, windows and doors, fences, wells, gravestones, ruins,
+  rippling water and lava, swaying wheat, flickering campfires. Kindle, the villagers, chests and
+  every monster stand on the map as sprites (skeletons look like skeletons), and nearer things
+  overlap farther ones. The camera follows you; tiles are 4 or 6 pixels to fit the window; `v`
+  switches back to the classic character map.
+- `PixelCanvas` in the toolkit: compose overlapping pixel art in memory, then draw it two pixels per
+  cell.
+
 - **Quests in Ashen Deep**: eight people with their own quests (find, defeat N, or slay a named
   foe), a conversation box with portraits, a quest log (`j`), and rewards: gold, EXP, items and
   new gear (Dawn Charm, Ranger's Cloak, Guard's Crest, Dragonhide Mail). Sir Aldric, a knight

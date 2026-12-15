@@ -138,8 +138,10 @@ or with the trick-taking engine ([tutorial 8](docs/tutorials/08-trick-taking.md)
 
 ## Realm: dungeons, quests and battles
 
-Tile maps with shadowcasting field of view, A* and flood fill, and tiles that vary and animate:
-water ripples, fire flickers, tall grass sways. BSP dungeons and caves where every room is
+Tile maps with shadowcasting field of view, A* and flood fill, drawn as pixel art: every tile a
+little picture (shaded trees, cottages, gravestones, rippling water, flickering campfires) with
+the heroes and monsters standing on them as sprites. Prefer letters? `v` switches to a classic
+character map. BSP dungeons and caves where every room is
 reachable. Monsters with AI brains, and named foes that lead their own war bands. A party with
 jobs, items and equipment. Quests with goals, rewards and a quest log. An active-time battle
 engine with elements, statuses and enemy AI, with no UI of its own, and balanced by simulation.
@@ -150,6 +152,7 @@ recoloured with `scripts/import_sprites.py`.
 |---|---|
 | ![Hearthstead](docs/images/realm-explore.svg) | ![A battle](docs/images/realm-battle.svg) |
 | ![Old Bram asks for help](docs/images/realm-quest.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |
+| ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) | |
 
 *Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a flame-haired warrior, with
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a

@@ -93,7 +93,9 @@ def test_explore_and_battle_scenes_headless():
     app = App(ex, headless=(80, 24))
     app.feed("left", "left", "up")
     out = app.step(frames=2)
-    assert "@" in out and "Hearthstead" in out
+    assert "▀" in out and "Hearthstead" in out           # the pixel-art map
+    app.feed("v")
+    assert "@" in app.step()                              # the classic map
     mon = next(e for a in adv.world.areas.values() for e in a.entities if e.hostile)
     ex.pending = mon
     app.push(BattleScene(adv, roll_encounter("meadow", random.Random(1)), mon))
@@ -209,3 +211,43 @@ def test_portraits_use_their_own_palettes():
     app.step()
     svg = app.screenshot()
     assert any(colour in svg for colour in art.palette("aldric").values())
+
+
+def test_pixel_map_draws_every_tile_and_creature():
+    from hearthglyph.realm import mapart
+    from hearthglyph.realm.tiles import TILES
+    from hearthglyph.term import PixelCanvas
+    for N in (4, 6):
+        for key in TILES:
+            g = mapart.ground(mapart.ground_key(key), N, 3, 5, 1.0)
+            assert len(g) == N * N and all(c.startswith("#") for c in g), key
+            for dx, dy, c in mapart.obj(key, N, 3, 5, 1.0):
+                assert -N <= dy < N and 0 <= dx < N and c.startswith("#"), key
+    w = ashen_deep(7)
+    for a in w.areas.values():
+        for e in a.entities:
+            if e.kind in ("monster", "elite", "boss", "npc", "chest"):
+                assert mapart.entity_sprite(e, 4, 0.0) is not None, e.name
+    c = PixelCanvas(60, 40)
+    mapart.render(c, w.areas["ow:1,1"], Vec(0, 0), 4, 0.5, None, w.start_pos)
+    assert all(p is not None for p in c.px)                   # the village fills the view
+    d = w.areas["deep1"]
+    start = next(p for (k, p) in w.links if k == "deep1")
+    vis = d.map.fov(start.x, start.y, 6)
+    d.map.explore(vis)
+    c = PixelCanvas(60, 40)
+    mapart.render(c, d, Vec(max(0, start.x * 4 - 30), max(0, start.y * 4 - 20)), 4, 0.5, vis, start)
+    assert any(p is None for p in c.px) and any(p is not None for p in c.px)   # darkness and light
+
+
+def test_pixel_canvas():
+    from hearthglyph.term import PixelCanvas
+    from hearthglyph.term.buffer import Buffer, Surface
+    c = PixelCanvas(4, 3)
+    c.fill("#102010", 0, 0, 4, 2)
+    c.blit(1, 1, ["AB", ".A"], {"A": "#ff0000", "B": "#00ff00"})
+    assert c.get(1, 1) == "#ff0000" and c.get(0, 2) is None and c.get(9, 9) is None
+    s = Surface(Buffer(4, 2))
+    c.draw(s)
+    assert s.buffer.get(0, 1)[0] == " "        # fully transparent cell untouched
+    assert s.buffer.get(2, 1)[0] == "▀"        # a pixel on the last (odd) row: top half only

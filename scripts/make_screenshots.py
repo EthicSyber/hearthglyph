@@ -158,6 +158,24 @@ def main() -> None:
     (OUT / "realm-dragon.svg").write_text(app.screenshot(title="hearthglyph realm"))
     print("docs/images/realm-dragon.svg")
 
+    from hearthglyph.realm.geometry import Vec
+    adv = Adventure(7)
+    adv.party.add("lantern")
+    d = adv.world.areas["deep1"]
+    mons = [e for e in d.entities if e.hostile]
+    sk = next(e for e in mons if e.name.startswith("Skeleton"))
+    adv.area_key = "deep1"
+    adv.pos = next(sk.pos + Vec(dx, 0) for dx in (-3, -4, 3, 4) if d.map.walkable(*(sk.pos + Vec(dx, 0))))
+    free = [p for p in d.map.flood(adv.pos) if p.manhattan(adv.pos) in (2, 3, 4) and d.entity_at(p) is None]
+    for e, p in zip([e for e in mons if e is not sk][:4], free[::3]):
+        e.pos = p
+    for e in mons:
+        e.brain = None
+    app = App(ExploreScene(adv), headless=(100, 30))
+    app.step(dt=0.1, frames=3)
+    (OUT / "realm-dungeon.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    print("docs/images/realm-dungeon.svg")
+
 
 if __name__ == "__main__":
     main()

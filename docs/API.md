@@ -521,6 +521,27 @@ Draw a pixel sprite with its top-left corner at cell column `x` and *pixel* row 
 
 `(width, height)` of a sprite in cells (height rounds up: two pixel rows per cell).
 
+### `PixelCanvas(width: int, height: int, fill: str | None = None)`
+
+*class*
+
+A grid of pixels you paint into, then draw onto a surface two pixels per cell.
+
+Pixels hold a colour string (`"#ff8c42"`) or `None` (transparent: the cell's background
+shows through). Useful when many things overlap, like a tile map with characters on it,
+because the whole frame is composed first and turned into cells once::
+
+    c = PixelCanvas(40, 20)
+    c.fill("#1b2a17")
+    c.blit(10, 4, SPRITE, PALETTE)
+    c.draw(surface)
+
+- `.get(x: int, y: int) -> str | None` — The colour at `(x, y)` (None outside the canvas or where transparent).
+- `.set(x: int, y: int, colour: str | None) -> None` — Paint one pixel (ignored outside the canvas).
+- `.fill(colour: str | None, x: int = 0, y: int = 0, w: int | None = None, h: int | None = None) -> None` — Fill a rectangle (the whole canvas by default).
+- `.blit(x: int, y: int, pixels: Sequence[str], palette: Mapping[str, str], tint=None) -> None` — Paint a sprite with its top-left at `(x, y)`. `tint` maps each colour (e.g. to dim it).
+- `.draw(s: Surface, x: int = 0, y: int = 0, bg: str | None = None) -> None` — Draw onto `s` with the canvas's top-left at cell `(x, y)`.
+
 ## Apps and scenes
 
 `hearthglyph.term` — A scene stack with a fixed-tick loop, error policies and a headless mode.

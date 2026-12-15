@@ -4,11 +4,11 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
-from ..term import (App, Key, LogView, Menu, MenuItem, Mouse, Pager, Rect, Scene, Style, Surface, alert,
-                    confirm, draw_pixels, gauge, key_hints, panel, current_theme as theme)
+from ..term import (App, Key, LogView, Menu, MenuItem, Mouse, Pager, PixelCanvas, Rect, Scene, Style, Surface,
+                    alert, confirm, draw_pixels, gauge, key_hints, panel, current_theme as theme)
 from ..term.buffer import Buffer
 from ..term.markup import length as mlen
-from . import art
+from . import art, mapart
 from .battle import Battle, BattleEvent, Command, apply_item, auto_command
 from .bestiary import TIER_SCALE, roll_encounter, spawn_group
 from .geometry import KEY_DIRS, Vec
@@ -131,6 +131,7 @@ class ExploreScene(Scene):
         self.pending: Entity | None = None
         self.flash = 0.0
         self.clock = 0.0
+        self.pixel = True            # pixel-art map (v toggles the classic character map)
         self._bump_msg = ""
         self._recompute()
         self.say(f"[bold #ffb36b]{self.adv.area.name}[/]. Arrows/WASD to move, ? for help.")
@@ -179,6 +180,9 @@ class ExploreScene(Scene):
                 self.app.push(MapScene(self.adv))
             elif ev == "j":
                 self.app.push(QuestLogScene(self.adv))
+            elif ev == "v":
+                self.pixel = not self.pixel
+                self.app.toast("Pixel map" if self.pixel else "Classic map", "info", 1.2)
             elif ev in ("escape", "q"):
                 confirm(self.app, "Leave", "Return to the title screen? (Progress is not saved.)",
                         lambda: self.app.pop(self))
@@ -189,7 +193,11 @@ class ExploreScene(Scene):
             s = self._map_surface
             if s.hit(ev.x, ev.y):
                 lx, ly = s.to_local(ev.x, ev.y)
-                target = Vec(lx + self._cam.x, ly + self._cam.y)
+                if self.pixel and getattr(self, "_pix", None):
+                    cam, N = self._pix
+                    target = Vec((lx + cam.x) // N, (ly * 2 + cam.y) // N)
+                else:
+                    target = Vec(lx + self._cam.x, ly + self._cam.y)
                 path = self.adv.area.map.path(self.adv.pos, target, max_nodes=800)
                 if path:
                     self.try_move(path[0] - self.adv.pos)
@@ -406,7 +414,7 @@ class ExploreScene(Scene):
         s.fill(" ", th.panel, lr)
         self.log.draw(s.sub(lr.inset(1, 0)))
         key_hints(s, H - 1, [("move", "arrows"), ("i", "items"), ("j", "quests"), ("p", "party"), ("m", "map"),
-                             ("?", "help"), ("esc", "quit")], 1)
+                             ("v", "view"), ("?", "help"), ("esc", "quit")], 1)
         if self.flash > 0 and self.pending:  # battle transition: shimmering bands
             k = int((0.45 - self.flash) / 0.45 * view.h)
             for y in range(0, view.h, 2):
@@ -421,8 +429,45 @@ class ExploreScene(Scene):
         cy = (m.height - vh) // 2 if m.height <= vh else max(0, min(m.height - vh, pos.y - vh // 2))
         return Vec(cx, cy)
 
+    def _tile_size(self, s: Surface) -> int:
+        """6-pixel tiles on very big windows, 4-pixel tiles otherwise (more of the world in view)."""
+        return 6 if s.width >= 150 and s.height >= 40 else 4
+
+    def _pixel_cam(self, a: Area, N: int, w: int, h: int, pos: Vec) -> Vec:
+        mw, mh = a.map.width * N, a.map.height * N
+        cx = (mw - w) // 2 if mw <= w else max(0, min(mw - w, pos.x * N + N // 2 - w // 2))
+        cy = (mh - h) // 2 if mh <= h else max(0, min(mh - h, pos.y * N + N // 2 - h // 2))
+        return Vec(cx, cy)
+
+    def _draw_pixel_map(self, s: Surface) -> None:
+        a = self.adv.area
+        N = self._tile_size(s)
+        c = PixelCanvas(s.width, s.height * 2, "#000000")
+        if self.trans:
+            old, d, t = self.trans["old"], self.trans["dir"], min(1.0, self.trans["t"])
+            t = 1 - (1 - t) ** 3
+            ow, oh = old.map.width * N, old.map.height * N
+            shift = Vec(int(d.x * ow * t), int(d.y * oh * t))
+            cam_old = self._pixel_cam(old, N, c.width, c.height, self.adv.pos - Vec(d.x * old.map.width,
+                                                                                      d.y * old.map.height))
+            cam_new = self._pixel_cam(a, N, c.width, c.height, self.adv.pos)
+            mapart.render(c, old, cam_old + shift, N, self.clock)
+            mapart.render(c, a, cam_new + shift - Vec(d.x * ow, d.y * oh), N, self.clock, None, self.adv.pos)
+            self._pix = (cam_new, N)
+        else:
+            cam = self._pixel_cam(a, N, c.width, c.height, self.adv.pos)
+            blink = self.invuln > 0 and int(self.clock * 6) % 2 == 0
+            mapart.render(c, a, cam, N, self.clock, self.visible, self.adv.pos, player_blink=blink)
+            self._pix = (cam, N)
+        c.draw(s, bg="#000000")
+
     def _draw_map(self, s: Surface) -> None:
         a = self.adv.area
+        if self.pixel:
+            self._map_surface = s
+            self._cam = self._camera(a, s.width, s.height, self.adv.pos)
+            self._draw_pixel_map(s)
+            return
         blink = int(self.clock * 6) % 2 == 0
         self._map_surface = s
         if self.trans:
@@ -1201,6 +1246,7 @@ You are Kindle, leading a party of three into the Ashen Deep, where a dragon is 
 - Press Tab for auto-battle, and ←→ to let a different ready hero act first.
 
 # Keys
+- [bold]v[/] switches between the pixel-art map and the classic character map.
 - [bold]i[/] items · [bold]j[/] quests · [bold]p[/] party · [bold]m[/] world map · [bold]?[/] help · [bold]esc[/] quit
 """
 

@@ -10,7 +10,7 @@ the [reference](REFERENCE.md).
 [debug overlay](#see-what-is-going-on)
 **Drawing:** [centre a box](#centre-a-box) · [sidebar layout](#sidebar-and-main-area) ·
 [styled text](#style-text) · [user text in markup](#put-user-text-in-markup) ·
-[long text](#fit-long-text) · [pixel art](#draw-pixel-art) · [gauges and sparklines](#draw-a-gauge-or-sparkline) ·
+[long text](#fit-long-text) · [pixel art](#draw-pixel-art) · [compose sprites](#compose-a-scene-from-many-sprites) · [gauges and sparklines](#draw-a-gauge-or-sparkline) ·
 [footer key hints](#show-key-hints)
 **Widgets:** [tabs](#tabs) · [scrolling](#scroll-a-long-area) · [dropdowns](#dropdowns-over-other-widgets) ·
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
@@ -182,6 +182,20 @@ draw_pixels(s, 2, 0, HEART, {"R": "#ff5a4a"})   # x in cells, y in *pixels* (two
 Each cell shows two pixels with `▀`, so moving `y` by one is a half-cell step. Kindle on the
 title screen (`hearthglyph/games/kindle.py`) is drawn this way, animated by changing the
 frame and palette over time.
+
+### Compose a scene from many sprites
+
+```python
+from hearthglyph.term import PixelCanvas
+
+c = PixelCanvas(s.width, s.height * 2, "#1b2a17")   # two pixels per cell, vertically
+c.fill("#2a6a2a", 10, 4, 6, 6)                      # a bush
+c.blit(12, 2, HEART, {"R": "#ff5a4a"})              # sprites overlap in the order you paint them
+c.draw(s)
+```
+
+Use a canvas rather than many `draw_pixels` calls when things overlap: each cell's two pixels come
+from whatever was painted last. The pixel map in `hearthglyph realm` works this way.
 
 ### Draw a gauge or sparkline
 
