@@ -66,8 +66,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         from .games.title import TitleScene
         App(TitleScene(), title="hearthglyph", **kw).run()
     elif w == "realm":
-        from .realm.ui import Adventure, ExploreScene
-        App(ExploreScene(Adventure(args.seed or 7)), title="Ashen Deep", **kw).run()
+        from .realm.ui import RealmStartScene
+        App(RealmStartScene(args.seed), title="Ashen Deep", **kw).run()
     elif w == "cards":
         from .cards.ui import CardsLauncher
         App(CardsLauncher(), title="Card Table", **kw).run()

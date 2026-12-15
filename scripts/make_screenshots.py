@@ -9,11 +9,14 @@ code does.
 from __future__ import annotations
 
 import importlib.util
+import os
+import tempfile
 import random
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+os.environ["HEARTHGLYPH_DATA_DIR"] = tempfile.mkdtemp(prefix="hearthglyph-shots-")   # never touch real saves
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "docs" / "images"
 
@@ -112,6 +115,19 @@ def main() -> None:
           ["down", "down", "enter", "tab", "tab"], title="t04_explorer.py")
     shoot("t09-crawler", example("t09_crawler").make_scene(), (100, 26), ["right", "right", "down", "down"],
           title="t09_crawler.py")
+    t12 = example("t12_sketch")
+    sketch = t12.make_scene(Path(tempfile.mkdtemp()))
+    flame = ["..........a.............", ".........aa.............", "........aba....a........",
+             ".......abba...aa........", "......abbbaa.aba........", ".....abbcbbaabba........",
+             ".....abbccbbbbba........", "....abbcccbbcbba........", "....abbccccccbba........",
+             "....abbcccdccbba........", ".....abbccdccbba........", "......abbccccba.........",
+             ".......aabbbbaa.........", ".........aaaa..........."]
+    cols = {"a": t12.COLOURS[0], "b": t12.COLOURS[1], "c": "#fff0b0", "d": "#ffffff"}
+    for y, row in enumerate(flame):
+        for x, ch in enumerate(row):
+            if ch in cols:
+                sketch.pixels[y + 1][x + 4] = cols[ch]
+    shoot("t12-sketch", sketch, (70, 15), ["right"] * 18 + ["down"] * 5, title="t12_sketch.py")
     whist = example("t08_whist").whist
     shoot("t08-whist", TableScene(whist, seed=2), (104, 32), frames=12, dt=0.3, title="t08_whist.py")
 

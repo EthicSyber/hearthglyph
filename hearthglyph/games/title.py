@@ -32,8 +32,8 @@ class TitleScene(Scene):
     def _go(self, item: MenuItem) -> None:
         v = item.value
         if v == "realm":
-            from ..realm.ui import Adventure, ExploreScene
-            self.app.push(ExploreScene(Adventure(random.randrange(1, 10_000))))
+            from ..realm.ui import RealmStartScene
+            self.app.push(RealmStartScene())
         elif v == "cards":
             from ..cards.ui import CardsLauncher
             self.app.push(CardsLauncher())

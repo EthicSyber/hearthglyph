@@ -924,14 +924,14 @@
 <path d="M345.8 454.1 L345.8 444.4" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M345.8 452.9 L345.8 462.6" stroke="#7a5a44" stroke-width="1.17"/>
 <rect x="476.0" y="444.4" width="75.9" height="18.5" fill="#ffcf5a"/>
-<rect x="551.6" y="444.4" width="7.7" height="18.5" fill="#ffcf5a"/>
+<rect x="551.6" y="444.4" width="4.5" height="18.5" fill="#ffcf5a"/>
 <rect x="560.0" y="444.4" width="311.1" height="18.5" fill="#2a2420"/>
 <path d="M933.8 454.1 L933.8 444.4" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M933.8 452.9 L933.8 462.6" stroke="#7a5a44" stroke-width="1.17"/>
 <rect x="14.0" y="462.6" width="319.6" height="18.6" fill="#1d1815"/>
 <rect x="341.6" y="462.6" width="134.8" height="18.6" fill="#1d1815"/>
-<rect x="476.0" y="462.6" width="84.4" height="18.6" fill="#2a2420"/>
-<rect x="560.0" y="462.6" width="378.4" height="18.6" fill="#1d1815"/>
+<rect x="476.0" y="462.6" width="76.0" height="18.6" fill="#2a2420"/>
+<rect x="551.6" y="462.6" width="386.8" height="18.6" fill="#1d1815"/>
 <path d="M18.2 472.3 L18.2 462.6" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M18.2 471.1 L18.2 480.8" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M329.0 472.3 L329.0 462.6" stroke="#7a5a44" stroke-width="1.17"/>
@@ -940,9 +940,9 @@
 <path d="M337.4 471.1 L337.4 480.8" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M345.8 472.3 L345.8 462.6" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M345.8 471.1 L345.8 480.8" stroke="#7a5a44" stroke-width="1.17"/>
-<rect x="476.0" y="462.6" width="75.9" height="18.5" fill="#7ccf6b"/>
-<rect x="551.6" y="462.6" width="1.4" height="18.5" fill="#7ccf6b"/>
-<rect x="560.0" y="462.6" width="311.1" height="18.5" fill="#2a2420"/>
+<rect x="476.0" y="462.6" width="67.5" height="18.5" fill="#7ccf6b"/>
+<rect x="543.2" y="462.6" width="3.5" height="18.5" fill="#7ccf6b"/>
+<rect x="551.6" y="462.6" width="319.5" height="18.5" fill="#2a2420"/>
 <path d="M933.8 472.3 L933.8 462.6" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M933.8 471.1 L933.8 480.8" stroke="#7a5a44" stroke-width="1.17"/>
 <rect x="14.0" y="480.8" width="319.6" height="18.6" fill="#1d1815"/>
@@ -964,8 +964,8 @@
 <path d="M933.8 489.3 L933.8 499.0" stroke="#7a5a44" stroke-width="1.17"/>
 <rect x="14.0" y="499.0" width="319.6" height="18.6" fill="#1d1815"/>
 <rect x="341.6" y="499.0" width="134.8" height="18.6" fill="#1d1815"/>
-<rect x="476.0" y="499.0" width="25.6" height="18.6" fill="#2a2420"/>
-<rect x="501.2" y="499.0" width="437.2" height="18.6" fill="#1d1815"/>
+<rect x="476.0" y="499.0" width="17.2" height="18.6" fill="#2a2420"/>
+<rect x="492.8" y="499.0" width="445.6" height="18.6" fill="#1d1815"/>
 <path d="M18.2 508.7 L18.2 499.0" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M18.2 507.5 L18.2 517.2" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M329.0 508.7 L329.0 499.0" stroke="#7a5a44" stroke-width="1.17"/>
@@ -975,8 +975,7 @@
 <path d="M345.8 508.7 L345.8 499.0" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M345.8 507.5 L345.8 517.2" stroke="#7a5a44" stroke-width="1.17"/>
 <rect x="476.0" y="499.0" width="17.1" height="18.5" fill="#b98cff"/>
-<rect x="492.8" y="499.0" width="1.4" height="18.5" fill="#b98cff"/>
-<rect x="501.2" y="499.0" width="369.9" height="18.5" fill="#2a2420"/>
+<rect x="492.8" y="499.0" width="378.3" height="18.5" fill="#2a2420"/>
 <path d="M933.8 508.7 L933.8 499.0" stroke="#7a5a44" stroke-width="1.17"/>
 <path d="M933.8 507.5 L933.8 517.2" stroke="#7a5a44" stroke-width="1.17"/>
 <rect x="14.0" y="517.2" width="319.6" height="18.6" fill="#1d1815"/>
@@ -1219,7 +1218,7 @@
 <text x="408.8" y="112.8" fill="#ffb36b" font-weight="bold">·</text>
 <text x="425.6" y="112.8" fill="#ffb36b" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">9 files</text>
 <text x="492.8" y="112.8" fill="#ffb36b" font-weight="bold">·</text>
-<text x="509.6" y="112.8" fill="#ffb36b" font-weight="bold" textLength="67.2" lengthAdjust="spacingAndGlyphs">151.2 KB</text>
+<text x="509.6" y="112.8" fill="#ffb36b" font-weight="bold" textLength="67.2" lengthAdjust="spacingAndGlyphs">160.3 KB</text>
 <text x="72.8" y="131.0" fill="#ff8c42" font-weight="bold">▸</text>
 <text x="89.6" y="131.0" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">images</text>
 <text x="350.0" y="131.0" fill="#ffb36b" font-weight="bold" text-decoration="underline" textLength="33.6" lengthAdjust="spacingAndGlyphs">Name</text>
@@ -1229,42 +1228,42 @@
 <text x="72.8" y="149.2" fill="#ff8c42" font-weight="bold">▸</text>
 <text x="89.6" y="149.2" fill="#e8e0d4" textLength="75.6" lengthAdjust="spacingAndGlyphs">tutorials</text>
 <text x="350.0" y="149.2" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">API.md</text>
-<text x="711.2" y="149.2" fill="#e8e0d4" textLength="201.6" lengthAdjust="spacingAndGlyphs">89.3 KB 2026-12-15 01:05</text>
+<text x="711.2" y="149.2" fill="#e8e0d4" textLength="201.6" lengthAdjust="spacingAndGlyphs">96.4 KB 2026-12-15 01:58</text>
 <text x="47.6" y="167.4" fill="#ff8c42" font-weight="bold">▸</text>
 <text x="64.4" y="167.4" fill="#e8e0d4" textLength="67.2" lengthAdjust="spacingAndGlyphs">examples</text>
 <text x="350.0" y="167.4" fill="#e8e0d4" textLength="100.8" lengthAdjust="spacingAndGlyphs">REFERENCE.md</text>
-<text x="711.2" y="167.4" fill="#e8e0d4" textLength="201.6" lengthAdjust="spacingAndGlyphs">18.8 KB 2026-12-15 01:08</text>
+<text x="711.2" y="167.4" fill="#e8e0d4" textLength="201.6" lengthAdjust="spacingAndGlyphs">19.5 KB 2026-12-15 02:01</text>
 <text x="47.6" y="185.6" fill="#ff8c42" font-weight="bold">▸</text>
 <text x="64.4" y="185.6" fill="#e8e0d4" textLength="92.4" lengthAdjust="spacingAndGlyphs">hearthglyph</text>
 <text x="350.0" y="185.6" fill="#e8e0d4" textLength="67.2" lengthAdjust="spacingAndGlyphs">GAMES.md</text>
-<text x="711.2" y="185.6" fill="#e8e0d4" textLength="201.6" lengthAdjust="spacingAndGlyphs">17.3 KB 2026-12-15 01:05</text>
+<text x="711.2" y="185.6" fill="#e8e0d4" textLength="201.6" lengthAdjust="spacingAndGlyphs">17.3 KB 2026-12-15 01:58</text>
 <text x="47.6" y="203.8" fill="#ff8c42" font-weight="bold">▸</text>
 <text x="64.4" y="203.8" fill="#e8e0d4" textLength="58.8" lengthAdjust="spacingAndGlyphs">scripts</text>
 <text x="350.0" y="203.8" fill="#e8e0d4" textLength="92.4" lengthAdjust="spacingAndGlyphs">COOKBOOK.md</text>
-<text x="711.2" y="203.8" fill="#e8e0d4" textLength="201.6" lengthAdjust="spacingAndGlyphs">12.5 KB 2026-12-15 01:08</text>
+<text x="711.2" y="203.8" fill="#e8e0d4" textLength="201.6" lengthAdjust="spacingAndGlyphs">13.7 KB 2026-12-15 02:01</text>
 <text x="47.6" y="222.0" fill="#ff8c42" font-weight="bold">▸</text>
 <text x="64.4" y="222.0" fill="#e8e0d4" textLength="42.0" lengthAdjust="spacingAndGlyphs">tests</text>
 <text x="350.0" y="222.0" fill="#15110f" font-weight="bold" textLength="109.2" lengthAdjust="spacingAndGlyphs">QUICKSTART.md</text>
-<text x="719.6" y="222.0" fill="#15110f" font-weight="bold" textLength="193.2" lengthAdjust="spacingAndGlyphs">4.0 KB 2026-12-14 22:41</text>
+<text x="719.6" y="222.0" fill="#15110f" font-weight="bold" textLength="193.2" lengthAdjust="spacingAndGlyphs">4.2 KB 2026-12-15 01:12</text>
 <text x="350.0" y="240.2" fill="#e8e0d4" textLength="84.0" lengthAdjust="spacingAndGlyphs">TESTING.md</text>
 <text x="719.6" y="240.2" fill="#e8e0d4" textLength="193.2" lengthAdjust="spacingAndGlyphs">3.2 KB 2026-12-15 01:08</text>
 <text x="350.0" y="258.4" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">CLI.md</text>
-<text x="719.6" y="258.4" fill="#e8e0d4" textLength="193.2" lengthAdjust="spacingAndGlyphs">2.7 KB 2026-12-15 01:05</text>
+<text x="719.6" y="258.4" fill="#e8e0d4" textLength="193.2" lengthAdjust="spacingAndGlyphs">2.7 KB 2026-12-15 01:58</text>
 <text x="350.0" y="276.6" fill="#e8e0d4" textLength="100.8" lengthAdjust="spacingAndGlyphs">RELEASING.md</text>
 <text x="719.6" y="276.6" fill="#e8e0d4" textLength="193.2" lengthAdjust="spacingAndGlyphs">2.2 KB 2026-12-14 22:23</text>
 <text x="350.0" y="294.8" fill="#e8e0d4" textLength="75.6" lengthAdjust="spacingAndGlyphs">README.md</text>
 <text x="719.6" y="294.8" fill="#e8e0d4" textLength="193.2" lengthAdjust="spacingAndGlyphs">1.0 KB 2026-12-14 22:38</text>
 <text x="366.8" y="422.2" fill="#ffb36b" font-weight="bold" textLength="109.2" lengthAdjust="spacingAndGlyphs">Largest files</text>
 <text x="417.2" y="440.4" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">API.md</text>
-<text x="879.2" y="440.4" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">91,484</text>
+<text x="879.2" y="440.4" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">98,688</text>
 <text x="366.8" y="458.6" fill="#8a8178" textLength="100.8" lengthAdjust="spacingAndGlyphs">REFERENCE.md</text>
-<text x="879.2" y="458.6" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">19,256</text>
+<text x="879.2" y="458.6" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">19,946</text>
 <text x="400.4" y="476.8" fill="#8a8178" textLength="67.2" lengthAdjust="spacingAndGlyphs">GAMES.md</text>
 <text x="879.2" y="476.8" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">17,716</text>
 <text x="375.2" y="495.0" fill="#8a8178" textLength="92.4" lengthAdjust="spacingAndGlyphs">COOKBOOK.md</text>
-<text x="879.2" y="495.0" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">12,797</text>
+<text x="879.2" y="495.0" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">14,036</text>
 <text x="358.4" y="513.2" fill="#8a8178" textLength="109.2" lengthAdjust="spacingAndGlyphs">QUICKSTART.md</text>
-<text x="887.6" y="513.2" fill="#e8e0d4" textLength="42.0" lengthAdjust="spacingAndGlyphs">4,145</text>
+<text x="887.6" y="513.2" fill="#e8e0d4" textLength="42.0" lengthAdjust="spacingAndGlyphs">4,292</text>
 <text x="22.4" y="549.6" fill="#e8e0d4" textLength="25.2" lengthAdjust="spacingAndGlyphs">tab</text>
 <text x="64.4" y="549.6" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">pane</text>
 <text x="123.2" y="549.6" fill="#e8e0d4">→</text>

@@ -802,13 +802,20 @@ class TransitionScene(Scene):
     def update(self, dt: float) -> None:
         """Advance the transition; at the end, swap in the new scene."""
         self.t += dt
-        if self.t >= self.duration and not self._finished:
-            self._finished = True
-            app = self.app
+        if self.t >= self.duration:
+            self.finish()
+
+    def finish(self) -> None:
+        """Complete the switch now (also used when another transition starts before this one ends)."""
+        if self._finished:
+            return
+        self._finished = True
+        app = self.app
+        if self in app.stack:
             app.pop(self)
-            if self.replace_old and self.old is not None and self.old in app.stack:
-                app.pop(self.old)
-            app.push(self.new)
+        if self.replace_old and self.old is not None and self.old in app.stack:
+            app.pop(self.old)
+        app.push(self.new)
 
     def draw(self, s: Surface) -> None:
         """Compose the old and new scenes for the current moment."""
@@ -861,6 +868,8 @@ def transition(app, scene, kind: str = "fade", duration: float = 0.4, replace: b
     from .app import Scene
     if not isinstance(scene, Scene):
         raise HearthTypeError(f"transition() needs a Scene, got {type(scene).__name__}", value=scene)
+    if app.stack and isinstance(app.stack[-1], TransitionScene):
+        app.stack[-1].finish()                 # one at a time: land the previous switch first
     old = app.stack[-1] if app.stack else None
     tr = TransitionScene(old, scene, kind, duration, replace, ease)
     scene.app = app

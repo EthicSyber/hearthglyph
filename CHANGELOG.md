@@ -15,10 +15,25 @@ All notable changes are recorded here. The format follows
 - A Motion tab in the showcase (alt+7), [tutorial 11](docs/tutorials/11-motion.md) and its
   example, and cookbook recipes.
 - Animated GIFs in the README and docs, made by `scripts/make_gifs.py` from real headless runs.
+- Saving: `Store` (named, atomic, checksummed, versioned saves with migrations and automatic
+  recovery from backups), `Settings`, `atomic_write`, and per-user `data_dir`/`config_dir`.
+  New errors: `StorageError`, `CorruptSaveError`, `SaveVersionError`.
+- `History`: undo/redo for any change, with groups, a limit and unsaved-changes tracking.
+- Ashen Deep saves: three slots and an autosave (at campfires and on quit), a start screen with
+  Continue / New game / Load, a pause menu on `esc` (save, load, settings, help, quit), `ctrl+s`
+  to save, and remembered settings. Saves hold only what play changed, so they're a few KB.
+- [Tutorial 12](docs/tutorials/12-saving.md) (a sketchpad with saving and undo) and cookbook recipes.
 
 ### Fixed
 
 - Text drawn without a background colour no longer clears the background underneath it.
+- Starting a scene transition while another is still running no longer leaves the first one
+  stuck on the stack.
+
+### Changed
+
+- `hearthglyph realm` and the launcher open Ashen Deep's start screen instead of a new game.
+  `esc` in the game opens the pause menu (quit is in there).
 
 ## [0.2.0] - 2026-12-14
 

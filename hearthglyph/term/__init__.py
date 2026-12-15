@@ -25,6 +25,8 @@ from .keys import Event, Focus, InputParser, Key, Mouse, Paste, Resize
 from .layout import Rect
 from .pixels import PixelCanvas, draw_pixels, pixel_size
 from .anim import Animator, Frames, Gradient, Particles, Timeline, Tween, transition
+from .history import History
+from .store import Settings, Store, atomic_write, config_dir, data_dir
 from .markup import escape as escape_markup, length as markup_length, parse as parse_markup
 from .terminal import Terminal
 from .theme import Theme, current as current_theme, set_theme
@@ -44,4 +46,5 @@ __all__ = [
     "Tree", "TreeNode", "sparkline",
     "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size", "PixelCanvas",
     "Animator", "Frames", "Gradient", "Particles", "Timeline", "Tween", "transition",
+    "History", "Settings", "Store", "atomic_write", "config_dir", "data_dir",
 ]

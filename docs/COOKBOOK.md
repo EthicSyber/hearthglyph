@@ -7,7 +7,8 @@ the [reference](REFERENCE.md).
 [ask before quitting](#ask-before-quitting) · [animate](#animate-something) ·
 [tween a value](#tween-a-value) · [particles](#sparks-embers-and-confetti) · [transitions](#change-scene-with-a-transition) ·
 [run something every few seconds](#run-something-every-few-seconds) · [notifications](#show-a-notification) ·
-[change the theme](#change-the-theme) · [keep running after an error](#keep-running-after-an-error) ·
+[change the theme](#change-the-theme) · [save data](#save-data-safely) · [remember settings](#remember-settings) ·
+[undo and redo](#undo-and-redo) · [keep running after an error](#keep-running-after-an-error) ·
 [debug overlay](#see-what-is-going-on)
 **Drawing:** [centre a box](#centre-a-box) · [sidebar layout](#sidebar-and-main-area) ·
 [styled text](#style-text) · [user text in markup](#put-user-text-in-markup) ·
@@ -111,6 +112,43 @@ self.app.replace(Title(), transition="fade", duration=0.6)
 ```
 
 The kinds: `fade`, `dissolve`, `wipe`, `slide_left`, `slide_right`, `slide_up`, `slide_down`.
+
+### Save data safely
+
+```python
+from hearthglyph.term import Store
+
+store = Store("my-app", version=1)
+store.save("slot1", {"level": 3}, meta={"title": "Floor 3"})
+data = store.load("slot1", default=None)
+for info in store.list():                    # newest first, without loading the data
+    print(info.name, info.when, info.meta, "ok" if info.ok else "damaged")
+```
+
+Writes are atomic and checksummed, damaged saves fall back to their backup, and
+`migrations={1: upgrade}` upgrades old files. See [tutorial 12](tutorials/12-saving.md).
+
+### Remember settings
+
+```python
+from hearthglyph.term import Settings, Store
+
+prefs = Settings(Store("my-app"), {"theme": "ember", "speed": 1.0})
+prefs["speed"] = 1.5                         # saved straight away
+```
+
+### Undo and redo
+
+```python
+from hearthglyph.term import History
+
+history = History(limit=200)
+history.do("rename", lambda: setattr(doc, "name", new), lambda: setattr(doc, "name", old))
+history.undo()
+with history.group("paste"):                 # several changes, one undo
+    ...
+title = "Doc" + (" *" if history.dirty else "")   # after history.mark_saved()
+```
 
 ### Run something every few seconds
 

@@ -181,6 +181,19 @@ usually `dt` from `update`, so it never reads the clock and runs identically hea
 Text drawn without a background keeps the background already in the cell, so labels on a
 filled panel don't punch holes in it.
 
+**Saving** lives in `hearthglyph.term.store` and `hearthglyph.term.history`:
+
+| Piece | Does |
+|---|---|
+| `data_dir`, `config_dir` | the per-user folder for an app on macOS, Linux and Windows (`HEARTHGLYPH_DATA_DIR` overrides) |
+| `atomic_write` | replace a file in one step, optionally keeping a `.bak` |
+| `Store` | named JSON saves: atomic, checksummed, versioned with migrations, falling back to backups |
+| `Settings` | preferences with defaults, saved as they change, tolerant of hand-edited files |
+| `History` | undo/redo with groups, a limit and `dirty` tracking |
+
+Problems on disk raise `StorageError`, or one of its two refinements: `CorruptSaveError` and
+`SaveVersionError`.
+
 **Headless mode** (`App(scene, headless=(w, h))`) runs everything except the terminal. Feed it
 events with `feed()`, run it with `step()`, and read the screen with `snapshot()` or
 `screenshot()`. See [tutorial 10](tutorials/10-testing.md).

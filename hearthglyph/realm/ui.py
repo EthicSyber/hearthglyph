@@ -15,7 +15,9 @@ from .geometry import KEY_DIRS, Vec
 from .rpg import ABILITIES, ELEMENT_COLOR, ITEMS, JOBS, STATUSES, Combatant, Party, default_party, exp_to_next
 from .quests import QUESTS, QuestLog
 from .tiles import TILES
+from .save import AUTOSAVE, save_game
 from .world import SH, SW, Area, Entity, World, ashen_deep
+from ..errors import HearthglyphException, HearthValueError
 
 PLAYER_STYLE = Style.parse("bold #ffffff")
 MEMORY_STYLE = Style.parse("#3d3631 on #0c0a09")
@@ -38,9 +40,12 @@ class Adventure:
     won: bool = False
     talked: set = field(default_factory=set)
     quests: QuestLog = field(default_factory=QuestLog)
+    play_time: float = 0.0
+    original_entities: dict = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         self.world = ashen_deep(self.seed)
+        self.original_entities = {k: list(a.entities) for k, a in self.world.areas.items()}
         self.rng = random.Random(self.seed * 31 + 1)
         self.area_key = self.world.start_area
         self.pos = self.world.start_pos
@@ -122,8 +127,9 @@ def draw_area(s: Surface, area: Area, cam: Vec, visible: set | None, player: Vec
 class ExploreScene(Scene):
     animated = True
 
-    def __init__(self, adv: Adventure | None = None):
+    def __init__(self, adv: Adventure | None = None, prefs=None):
         self.adv = adv or Adventure()
+        self.prefs = prefs if prefs is not None else _prefs()
         self.log = LogView()
         self.visible: set | None = None
         self.trans: dict | None = None
@@ -131,7 +137,7 @@ class ExploreScene(Scene):
         self.pending: Entity | None = None
         self.flash = 0.0
         self.clock = 0.0
-        self.pixel = True            # pixel-art map (v toggles the classic character map)
+        self.pixel = bool(self.prefs.get("pixel_map", True))   # v toggles the classic character map
         self._bump_msg = ""
         self._recompute()
         self.say(f"[bold #ffb36b]{self.adv.area.name}[/]. Arrows/WASD to move, ? for help.")
@@ -182,10 +188,13 @@ class ExploreScene(Scene):
                 self.app.push(QuestLogScene(self.adv))
             elif ev == "v":
                 self.pixel = not self.pixel
+                _set_pref(self.app, self.prefs, "pixel_map", self.pixel)
                 self.app.toast("Pixel map" if self.pixel else "Classic map", "info", 1.2)
-            elif ev in ("escape", "q"):
-                confirm(self.app, "Leave", "Return to the title screen? (Progress is not saved.)",
-                        lambda: self.app.pop(self))
+            elif ev in ("escape", "q", "ctrl+s"):
+                if ev == "ctrl+s":
+                    self.app.push(SaveLoadScene(self.adv, "save"))
+                else:
+                    self.app.push(PauseScene(self))
             else:
                 return False
             return True
@@ -248,6 +257,7 @@ class ExploreScene(Scene):
             adv.respawn = (adv.area_key, new)
             self.say("[#ff8c42]You rest by the fire. The party is fully restored.[/]")
             self.app.toast("Party restored ♥", "good")
+            self.autosave()
         link = adv.world.links.get((adv.area_key, new))
         if link and t.has("stairs"):
             self._enter_area(link[0], link[1])
@@ -360,8 +370,23 @@ class ExploreScene(Scene):
         self.say(f"[#ff8c42]You wake by the fire, aching. {lost} gold is gone.[/]")
 
     # --------------------------------------------------------------- time
+    def autosave(self, quiet: bool = False) -> bool:
+        """Save to the autosave slot if that's switched on. Never raises: a failed save is a toast."""
+        if not self.prefs.get("autosave", True) or self.adv.won:
+            return False
+        try:
+            save_game(self.adv, AUTOSAVE)
+        except HearthglyphException as e:
+            if getattr(self, "app", None):
+                self.app.toast(f"Autosave failed: {e.message}", "bad", 4)
+            return False
+        if not quiet and getattr(self, "app", None):
+            self.app.toast("Saved ✓", "info", 1.2)
+        return True
+
     def update(self, dt: float) -> None:
         self.clock += dt
+        self.adv.play_time += dt
         if self.trans:
             self.trans["t"] += dt / 0.35
             if self.trans["t"] >= 1:
@@ -414,7 +439,7 @@ class ExploreScene(Scene):
         s.fill(" ", th.panel, lr)
         self.log.draw(s.sub(lr.inset(1, 0)))
         key_hints(s, H - 1, [("move", "arrows"), ("i", "items"), ("j", "quests"), ("p", "party"), ("m", "map"),
-                             ("v", "view"), ("?", "help"), ("esc", "quit")], 1)
+                             ("v", "view"), ("?", "help"), ("esc", "menu")], 1)
         if self.flash > 0 and self.pending:  # battle transition: shimmering bands
             k = int((0.45 - self.flash) / 0.45 * view.h)
             for y in range(0, view.h, 2):
@@ -1245,9 +1270,14 @@ You are Kindle, leading a party of three into the Ashen Deep, where a dragon is 
 - Statuses: Poison, Sleep, Blind and Slow hurt; Haste, Protect, Shell and Regen help.
 - Press Tab for auto-battle, and ←→ to let a different ready hero act first.
 
+# Saving
+- [bold]esc[/] pauses: save, load, settings and quit. [bold]ctrl+s[/] saves straight away.
+- There are three save slots, plus an autosave made at every campfire and when you quit.
+- The title screen's Continue picks up from your most recent save.
+
 # Keys
 - [bold]v[/] switches between the pixel-art map and the classic character map.
-- [bold]i[/] items · [bold]j[/] quests · [bold]p[/] party · [bold]m[/] world map · [bold]?[/] help · [bold]esc[/] quit
+- [bold]i[/] items · [bold]j[/] quests · [bold]p[/] party · [bold]m[/] world map · [bold]?[/] help · [bold]esc[/] menu · [bold]ctrl+s[/] save
 """
 
 
@@ -1329,5 +1359,270 @@ class VictoryScene(Scene):
             s.aligned(mid + 5, "press any key", "dim")
 
 
-def run(seed: int = 7, **kw) -> None:
-    App(ExploreScene(Adventure(seed)), title="hearthglyph · Ashen Deep", **kw).run()
+# ================================================================ saving and pausing
+def _prefs():
+    """Ashen Deep's settings, or plain defaults if they can't be read (a read-only home, say)."""
+    from .save import DEFAULT_SETTINGS, settings
+    try:
+        return settings()
+    except HearthglyphException:
+        return dict(DEFAULT_SETTINGS)
+
+
+def _set_pref(app, prefs, key: str, value) -> None:
+    try:
+        prefs[key] = value
+    except HearthglyphException as e:
+        if app:
+            app.toast(f"Couldn't save settings: {e.message}", "bad", 3)
+
+
+def _clock(seconds: float) -> str:
+    m = int(seconds // 60)
+    return f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m}m"
+
+
+def _describe(info) -> str:
+    """One line about a save for the slot list (menu hints are plain text)."""
+    m = info.meta or {}
+    if not info.ok and not info.version:
+        return "⚠ damaged; can't be read"
+    levels = "/".join(str(v) for v in m.get("levels", [])) or "?"
+    bits = [str(m.get("area", "?")), f"Lv {levels}", _clock(float(m.get("play_time", 0))), info.when]
+    if m.get("won"):
+        bits.insert(1, "♛ won")
+    if not info.ok:
+        bits.append("⚠ damaged, will use its backup")
+    return " · ".join(bits)
+
+
+class SaveLoadScene(Scene):
+    """Pick a slot to save to or load from. ``d`` deletes a save."""
+    opaque = False
+
+    def __init__(self, adv: Adventure | None, mode: str = "load", on_load=None):
+        from .save import AUTOSAVE as AUTO, SLOTS
+        if mode not in ("save", "load"):
+            raise HearthValueError(f"mode must be 'save' or 'load', not {mode!r}", value=mode)
+        self.adv, self.mode, self.on_load = adv, mode, on_load
+        self.names = ([AUTO] if mode == "load" else []) + list(SLOTS)
+        self.error = ""
+        self.menu = Menu([], on_select=self._pick, marker="▸ ")
+        self._refresh()
+
+    def _refresh(self) -> None:
+        from .save import saves
+        try:
+            infos = {i.name: i for i in saves().list()}
+            self.error = ""
+        except HearthglyphException as e:
+            infos, self.error = {}, e.message
+        self.infos = infos
+        items = []
+        for n in self.names:
+            label = "Autosave" if n == AUTOSAVE else f"Slot {n[-1]}"
+            info = infos.get(n)
+            hint = _describe(info) if info else "empty"
+            enabled = self.mode == "save" or info is not None   # damaged ones too, so d can delete them
+            items.append(MenuItem(label, n, enabled=enabled, hint=hint))
+        self.menu.set_items(items, keep=True)
+
+    def _pick(self, it: MenuItem) -> None:
+        name = it.value
+        if self.mode == "save":
+            if name in self.infos:
+                confirm(self.app, "Overwrite", f"Replace the save in {it.label}?", lambda: self._save(name, it.label))
+            else:
+                self._save(name, it.label)
+            return
+        self._load(name)
+
+    def _save(self, name: str, label: str) -> None:
+        try:
+            save_game(self.adv, name)
+        except HearthglyphException as e:
+            alert(self.app, "Couldn't save", e.describe())
+            return
+        self.app.toast(f"Saved to {label} ✓", "good", 1.6)
+        self.app.pop(self)
+
+    def _load(self, name: str) -> None:
+        from .save import load_game
+        try:
+            adv = load_game(name)
+        except HearthglyphException as e:
+            alert(self.app, "Couldn't load", e.describe())
+            self._refresh()
+            return
+        self.app.pop(self)
+        if self.on_load:
+            self.on_load(adv)
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key):
+            if ev in ("escape", "q", "backspace"):
+                self.app.pop(self)
+                return True
+            if ev in ("d", "delete") and self.menu.current and self.menu.current.value in self.infos:
+                it = self.menu.current
+
+                def delete() -> None:
+                    from .save import saves
+                    try:
+                        saves().delete(it.value)
+                    except HearthglyphException as e:
+                        alert(self.app, "Couldn't delete", e.describe())
+                    self._refresh()
+                confirm(self.app, "Delete", f"Delete the save in {it.label}? This can't be undone.", delete)
+                return True
+        self.menu.handle(ev)
+        return True
+
+    def draw(self, s: Surface) -> None:
+        s.recolor("dim")
+        w = min(84, s.width - 2)
+        h = min(s.height - 2, len(self.names) + 4 + bool(self.error))
+        r = Rect(0, 0, s.width, s.height).centered(w, h)
+        title = "Save game" if self.mode == "save" else "Load game"
+        inner = panel(s, r, title, focus=True, footer="enter choose · d delete · esc back")
+        if self.error:
+            inner.text(0, 0, f"⚠ {self.error}"[: inner.width], "#ff6b6b")
+        self.menu.draw(inner.sub(0, 1 + bool(self.error), inner.width, inner.height - 1))
+
+
+class PauseScene(Scene):
+    """The pause menu: resume, save, load, settings, help, quit."""
+    opaque = False
+
+    def __init__(self, explore: ExploreScene):
+        self.explore = explore
+        self.menu = Menu([], on_select=self._pick, marker="▸ ")
+        self._items()
+
+    def _items(self) -> None:
+        p = self.explore.prefs
+        on = lambda v: "on" if v else "off"  # noqa: E731
+        self.menu.set_items([
+            MenuItem("Resume", "resume"),
+            MenuItem("Save game", "save", hint="ctrl+s"),
+            MenuItem("Load game", "load"),
+            MenuItem("Pixel map", "pixel", hint=on(self.explore.pixel)),
+            MenuItem("Autosave", "autosave", hint=on(p.get("autosave", True))),
+            MenuItem("Help", "help"),
+            MenuItem("Quit to title", "quit"),
+        ], keep=True)
+
+    def _pick(self, it: MenuItem) -> None:
+        ex, app = self.explore, self.app
+        v = it.value
+        if v == "resume":
+            app.pop(self)
+        elif v == "save":
+            app.push(SaveLoadScene(ex.adv, "save"))
+        elif v == "load":
+            app.push(SaveLoadScene(ex.adv, "load", on_load=self._loaded))
+        elif v == "pixel":
+            ex.pixel = not ex.pixel
+            _set_pref(app, ex.prefs, "pixel_map", ex.pixel)
+        elif v == "autosave":
+            _set_pref(app, ex.prefs, "autosave", not ex.prefs.get("autosave", True))
+        elif v == "help":
+            app.push(HelpScene())
+        elif v == "quit":
+            app.pop(self)
+            ex.autosave()
+            if ex in app.stack:
+                app.pop(ex)
+            return
+        self._items()
+
+    def _loaded(self, adv: Adventure) -> None:
+        app = self.app
+        app.pop(self)
+        new = ExploreScene(adv, self.explore.prefs)
+        if app.stack and app.stack[-1] is self.explore:
+            app.replace(new, transition="fade", duration=0.4)
+        else:
+            app.push(new, transition="fade", duration=0.4)
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            self.app.pop(self)
+            return True
+        self.menu.handle(ev)
+        return True
+
+    def draw(self, s: Surface) -> None:
+        s.recolor("dim")
+        a = self.explore.adv
+        r = Rect(0, 0, s.width, s.height).centered(min(56, s.width - 2), min(s.height - 2, 13))
+        inner = panel(s, r, "Paused", focus=True, footer=f"{a.area.name} · {_clock(a.play_time)} played")
+        self.menu.draw(inner.sub(1, 1, inner.width - 2, inner.height - 2))
+
+
+class RealmStartScene(Scene):
+    """Ashen Deep's front door: continue the latest save, start a new game, or load one."""
+
+    def __init__(self, seed: int | None = None):
+        self.seed = seed
+        self.menu = Menu([], on_select=self._pick, marker="▸ ")
+        self._items()
+
+    def _items(self) -> None:
+        from .save import latest, saves
+        try:
+            listed = saves().list()
+            last = latest()
+        except HearthglyphException:
+            listed, last = [], None
+        info = next((i for i in listed if i.name == last), None) if last else None
+        self.latest = last
+        items = []
+        if info is not None:
+            items.append(MenuItem("Continue", "continue", hint=_describe(info)))
+        items += [MenuItem("New game", "new", hint="a new world" if self.seed is None else f"seed {self.seed}"),
+                  MenuItem("Load game", "load", enabled=bool(listed)),
+                  MenuItem("Back", "back")]
+        self.menu.set_items(items)
+
+    def _start(self, adv: Adventure) -> None:
+        self.app.replace(ExploreScene(adv), transition="fade", duration=0.4)
+
+    def _pick(self, it: MenuItem) -> None:
+        from .save import load_game
+        v = it.value
+        if v == "continue":
+            try:
+                self._start(load_game(self.latest))
+            except HearthglyphException as e:
+                alert(self.app, "Couldn't continue", e.describe())
+                self._items()
+        elif v == "new":
+            self._start(Adventure(self.seed if self.seed is not None else random.randrange(1, 10_000)))
+        elif v == "load":
+            self.app.push(SaveLoadScene(None, "load", on_load=self._start))
+        else:
+            self.app.pop(self)
+
+    def on_resume(self) -> None:
+        self._items()
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            self.app.pop(self)
+            return True
+        return self.menu.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        s.fill(" ", "on #0f0b09")
+        top = max(1, s.height // 2 - 7)
+        s.aligned(top, "A S H E N   D E E P", "bold #ff8c42")
+        s.aligned(top + 1, "a village in trouble, a dark dungeon, and a dragon", "#8a8178")
+        w = min(s.width - 2, 92)
+        r = Rect((s.width - w) // 2, top + 3, w, len(self.menu.items) + 2)
+        self.menu.draw(panel(s, r, None, focus=True).sub(1, 0))
+        key_hints(s, s.height - 1, [("↑↓", "choose"), ("enter", "open"), ("esc", "back")], 1)
+
+
+def run(seed: int | None = None, **kw) -> None:
+    App(RealmStartScene(seed), title="hearthglyph · Ashen Deep", **kw).run()

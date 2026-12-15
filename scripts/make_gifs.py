@@ -11,14 +11,17 @@ through a monospace font). Randomness is seeded, so a GIF only changes when the 
 from __future__ import annotations
 
 import importlib.util
+import os
 import random
 import sys
+import tempfile
 import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
+os.environ["HEARTHGLYPH_DATA_DIR"] = tempfile.mkdtemp(prefix="hearthglyph-shots-")   # never touch real saves
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "docs" / "images"
 

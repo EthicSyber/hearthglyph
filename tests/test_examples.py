@@ -126,3 +126,37 @@ def test_t11_motion():
     app.feed("q")
     app.step()
     assert not app.running
+
+
+def test_t12_sketch(tmp_path):
+    mod = load("t12_sketch")
+    app = App(mod.make_scene(tmp_path), headless=(60, 20))
+    assert "Sketch" in app.step() and "Sketch *" not in app.snapshot()
+    app.feed("space", "right", "c", "space")
+    assert "Sketch *" in app.step()
+    sk = app.scene
+    assert sk.pixels[0][0] == mod.COLOURS[0] and sk.pixels[0][1] == mod.COLOURS[1]
+    app.feed("ctrl+z")
+    app.step()
+    assert sk.pixels[0][1] == mod.BLANK
+    app.feed("ctrl+y", "ctrl+s")
+    assert "Saved" in app.step() and "Sketch *" not in app.snapshot()
+    app.feed("n")                                      # one undo takes the whole clear back
+    app.step()
+    assert all(c == mod.BLANK for row in sk.pixels for c in row)
+    app.feed("ctrl+z")
+    app.step()
+    assert sk.pixels[0][1] == mod.COLOURS[1]
+
+    again = App(mod.make_scene(tmp_path), headless=(60, 20))   # reloads the drawing and the colour
+    again.step()
+    assert again.scene.pixels[0][1] == mod.COLOURS[1] and again.scene.prefs["colour"] == 1
+
+    old = mod.Store("hearthglyph-sketch", version=1, folder=tmp_path / "v1")
+    old.save("drawing", [[mod.BLANK] * mod.W for _ in range(mod.H)])
+    upgraded = mod.make_scene(tmp_path / "v1")                  # a version-1 file is upgraded
+    assert upgraded.store.load("drawing")["title"] == "untitled"
+
+    app.feed("x", "q")                                 # erase a pixel, then try to quit
+    app.step()
+    assert "without saving" in app.snapshot()

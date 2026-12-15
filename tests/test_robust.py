@@ -11,7 +11,7 @@ from hearthglyph.term import App, Mouse, Paste, Resize
 KEYS = ["up", "down", "left", "right", "enter", "space", "tab", "shift+tab", "escape", "backspace", "delete",
         "home", "end", "pageup", "pagedown", "ctrl+s", "ctrl+z", "ctrl+pagedown", "alt+1", "alt+2", "alt+3",
         "alt+4", "alt+5", "alt+6", "alt+7", "f1", "a", "d", "s", "w", "h", "j", "k", "l", "i", "p", "m", "v",
-        "y", "n", "r", "1", "2", "3", "+", "-", "?", "x", "z", "b", "t"]
+        "y", "n", "r", "1", "2", "3", "+", "-", "?", "x", "z", "b", "t", "ctrl+s"]
 SIZES = [(20, 8), (34, 12), (52, 16), (80, 24), (132, 42)]
 
 
@@ -23,7 +23,7 @@ def _scenes():
     from hearthglyph.games.title import TitleScene
     from hearthglyph.realm.bestiary import spawn_group
     from hearthglyph.realm.ui import (Adventure, BattleScene, DialogueScene, ExploreScene, InventoryScene, MapScene,
-                                      PartyScene, QuestLogScene)
+                                      PartyScene, PauseScene, QuestLogScene, RealmStartScene, SaveLoadScene)
 
     def battle():
         adv = Adventure(3)
@@ -45,6 +45,9 @@ def _scenes():
         "party": lambda: PartyScene(Adventure(2)),
         "worldmap": lambda: MapScene(Adventure(2)),
         "quests": lambda: QuestLogScene(Adventure(2)),
+        "realm-start": lambda: RealmStartScene(seed=3),
+        "pause": lambda: PauseScene(ExploreScene(Adventure(2))),
+        "saveload": lambda: SaveLoadScene(Adventure(2), random.choice(["save", "load"])),
     }
     import importlib.util
     from pathlib import Path

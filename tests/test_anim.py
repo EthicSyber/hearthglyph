@@ -254,3 +254,14 @@ def test_app_push_and_replace_take_a_transition():
     app.replace(c, transition="wipe", duration=0.2)
     app.step(dt=0.1, frames=3)
     assert app.stack == [a, c]
+
+
+def test_a_transition_started_during_another_lands_both():
+    a, b, c = Solid("A"), Solid("B"), Solid("C")
+    app = App(a, headless=(10, 4))
+    app.step()
+    app.push(b, transition="fade", duration=1.0)
+    app.step(dt=0.1)
+    app.replace(c, transition="wipe", duration=0.2)
+    app.step(dt=0.1, frames=4)
+    assert app.stack == [a, c]

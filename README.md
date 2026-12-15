@@ -172,7 +172,8 @@ recoloured with `scripts/import_sprites.py`.
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a
 graveyard, a marsh, two forests and a smith's camp: clear the slimes from Tobin's wheat, lay
 the Shades to rest for Sister Elwen, clear the skeletons off Sir Aldric's road, hunt the Bog Abomination and Warchief Grub. Then go down
-into the dark two-floor dungeon to face Ashmaw, the Cinder Dragon.
+into the dark two-floor dungeon to face Ashmaw, the Cinder Dragon. Progress saves to three slots and an
+autosave, with a pause menu on `esc`.
 [Tutorial 9](docs/tutorials/09-roguelike.md) builds a smaller crawler from the same pieces.
 
 ## Alien Chase
@@ -210,7 +211,7 @@ hearthglyph/
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t11)
+examples/     the finished tutorial programs (t01–t12)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

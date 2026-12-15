@@ -13,6 +13,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Text measurement](#text-measurement)
 - [Drawing](#drawing)
 - [Animation](#animation)
+- [Saving data](#saving-data)
+- [Undo and redo](#undo-and-redo)
 - [Apps and scenes](#apps-and-scenes)
 - [Widgets: basics](#widgets-basics)
 - [Widgets: controls](#widgets-controls)
@@ -28,6 +30,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
+- [Realm: saving](#realm-saving)
 - [Realm: RPG model and battles](#realm-rpg-model-and-battles)
 
 ## Errors
@@ -182,6 +185,24 @@ The terminal could not be configured or read.
 *exception* · extends `TerminalError`
 
 Interactive use was requested but stdin/stdout is not a terminal.
+
+### `StorageError`
+
+*exception* · extends `HearthOSError`
+
+Saved data could not be read or written.
+
+### `CorruptSaveError`
+
+*exception* · extends `StorageError`
+
+A saved file is damaged (and no good backup was found).
+
+### `SaveVersionError`
+
+*exception* · extends `StorageError`
+
+A saved file is from a newer version, or no migration leads from its version.
 
 ### `HearthTimeoutError`
 
@@ -736,6 +757,129 @@ Switch to `scene` with an animated transition.
     `"slide_right"` / `"slide_up"` / `"slide_down"`
 - `replace` — replace the current scene instead of opening `scene` on top of it
 :returns: the transition scene (input is ignored until it finishes)
+
+## Saving data
+
+`hearthglyph.term.store` — Per-user folders, atomic writes, versioned saves with migrations and backups, and settings.
+
+### `data_dir(app: str, create: bool = True) -> Path`
+
+*function*
+
+The per-user folder for an app's data (saves, history, caches you want to keep).
+
+* macOS: `~/Library/Application Support/<app>`
+* Linux and others: `$XDG_DATA_HOME/<app>`, or `~/.local/share/<app>`
+* Windows: `%APPDATA%\<app>`
+
+`HEARTHGLYPH_DATA_DIR` (if set) is used instead of the platform folder.
+
+### `config_dir(app: str, create: bool = True) -> Path`
+
+*function*
+
+The per-user folder for an app's settings (`$XDG_CONFIG_HOME` on Linux, the data folder elsewhere).
+
+### `atomic_write(path: 'str | os.PathLike[str]', data: 'bytes | str', backup: bool = False) -> Path`
+
+*function*
+
+Write `data` to `path` so that the file is always either the old version or the new one.
+
+The data goes to a temporary file in the same folder, is flushed to disk, then renamed over
+the target. With `backup=True` the previous file is kept as `<name>.bak`.
+
+:raises StorageError: if the folder can't be written (the original file is left untouched)
+
+### `Store(app: str, version: int = 1, migrations: Mapping[int, Migration] | None = None, folder: 'str | os.PathLike[str] | None' = None, kind: str | None = None, backups: bool = True)`
+
+*class*
+
+Named, versioned JSON saves in a folder.
+
+- `app` — your app's name; saves go in `data_dir(app)` (or `folder`)
+- `version` — the current format of your data (a whole number, starting at 1)
+- `migrations` — `{old_version: fn}`; each `fn` turns data of that version into the next
+- `folder` — use this folder instead of the app's data folder
+- `kind` — a label stored in each file so saves from different stores aren't mixed up
+- `backups` — keep the previous copy of each save as `<name>.json.bak` (used if a save is damaged)
+
+- `.folder` — Where the saves live (created on first use).
+- `.path(name: str) -> Path` — The file for a save name.
+- `.save(name: str, data: Any, meta: Mapping[str, Any] | None = None) -> Path` — Save `data` (anything JSON can hold) under `name`.
+- `.load(name: str, default: Any = Ellipsis, repair: bool = True) -> Any` — Load a save, upgrading it through the migrations if it's from an older version.
+- `.exists(name: str) -> bool` — True if there's a save called `name`.
+- `.delete(name: str) -> bool` — Delete a save (and its backup); False if there was none.
+- `.list() -> list[SaveInfo]` — Every save, newest first. Damaged ones are listed with `ok=False`.
+
+### `SaveInfo(name: str, path: Path, version: int, saved_at: float, meta: dict = <factory>, ok: bool = True)`
+
+*class*
+
+What `Store.list` knows about a save without loading all of it.
+
+- `.when` — `saved_at` as local `YYYY-MM-DD HH:MM`.
+
+### `Settings(store: Store, defaults: Mapping[str, Any], name: str = 'settings', autosave: bool = True)`
+
+*class*
+
+User preferences with defaults, saved whenever they change.
+
+    settings = Settings(Store("my-game"), defaults={"theme": "ember", "speed": 1.0, "sound": True})
+    settings["speed"]          # 1.0 until changed
+    settings["speed"] = 1.5    # saved now
+    settings.reset("speed")
+
+Values loaded from disk that don't match the type of their default (someone edited the file
+by hand, say) fall back to the default instead of crashing your app. Keys with no default
+are kept but can only be read with `get`.
+
+- `.get(key: str, default: Any = None) -> Any` — A value, the default for it, or `default`.
+- `.update(values: Mapping[str, Any] | None = None, **kw: Any) -> None` — Change several values and save once.
+- `.reset(key: str | None = None) -> None` — Back to the default (one key, or all of them).
+- `.as_dict() -> dict[str, Any]` — Every setting with its current value.
+- `.save() -> None` — Write the changed values (defaults aren't stored, so new defaults reach old users).
+
+### `pack_bytes(data: bytes) -> str`
+
+*function*
+
+Compress bytes into a short JSON-safe string (for maps, explored masks and the like).
+
+### `unpack_bytes(text: str) -> bytes`
+
+*function*
+
+The inverse of `pack_bytes`.
+
+:raises CorruptSaveError: if the text isn't something `pack_bytes` made
+
+## Undo and redo
+
+`hearthglyph.term.history` — A stack of reversible changes, with groups, a size limit and unsaved-changes tracking.
+
+### `History(limit: int | None = 100, on_change: Callable[['History'], Any] | None = None)`
+
+*class*
+
+An undo/redo stack.
+
+- `limit` — the most changes kept (the oldest are dropped first); `None` for no limit
+- `on_change` — called with the history after anything changes
+
+- `.do(label: str, redo: Callable[[], Any], undo: Callable[[], Any]) -> Any` — Do a change now and record it. Returns whatever `redo` returns.
+- `.record(label: str, redo: Callable[[], Any], undo: Callable[[], Any]) -> None` — Record a change that has already been made.
+- `.group(label: str) -> Iterator[None]` — Changes made inside become one entry. If the block raises, they're all undone.
+- `.can_undo` — True if there's something to undo.
+- `.can_redo` — True if there's something to redo.
+- `.undo_label` — What `undo` would take back, e.g. for a menu item "Undo paint".
+- `.redo_label` — What `redo` would do again.
+- `.undo() -> str | None` — Take back the last change; returns its label (`None` if there was nothing).
+- `.redo() -> str | None` — Do the last undone change again; returns its label (`None` if there was nothing).
+- `.clear() -> None` — Forget everything (the current state counts as saved).
+- `.mark_saved() -> None` — Note that the current state has been saved.
+- `.dirty` — True if there are changes since the last `mark_saved`.
 
 ## Apps and scenes
 
@@ -1802,6 +1946,54 @@ Register a quest.
 *function*
 
 Register a sprite's frames (all frames the same size), with an optional own palette and large version.
+
+## Realm: saving
+
+`hearthglyph.realm.save` — Ashen Deep's save files: only what play has changed, on top of the seed.
+
+### `save_game(adv, name: str = 'autosave', store: Store | None = None) -> None`
+
+*function*
+
+Save an adventure under `name` (`"slot1"`…, or `"autosave"`).
+
+### `load_game(name: str = 'autosave', store: Store | None = None)`
+
+*function*
+
+Load an adventure saved with `save_game`.
+
+### `saves(folder=None) -> Store`
+
+*function*
+
+The store that holds Ashen Deep saves (`folder` overrides where, e.g. in tests).
+
+### `settings(folder=None) -> Settings`
+
+*function*
+
+Ashen Deep's settings (pixel map, autosave).
+
+### `snapshot(adv) -> dict[str, Any]`
+
+*function*
+
+Everything needed to rebuild `adv` (an `hearthglyph.realm.ui.Adventure`), as JSON data.
+
+### `restore(data: Any)`
+
+*function*
+
+Rebuild an `hearthglyph.realm.ui.Adventure` from `snapshot` data.
+
+:raises CorruptSaveError: if the data isn't a usable save
+
+### `latest(store: Store | None = None) -> str | None`
+
+*function*
+
+The name of the most recent usable save, if any.
 
 ## Realm: RPG model and battles
 

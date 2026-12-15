@@ -23,8 +23,11 @@ specific errors refine those::
     │   └── SceneError
     ├── HearthNotImplementedError
     ├── HearthOSError
-    │   └── TerminalError
-    │       └── NotATerminalError
+    │   ├── TerminalError
+    │   │   └── NotATerminalError
+    │   └── StorageError
+    │       ├── CorruptSaveError
+    │       └── SaveVersionError
     ├── HearthTimeoutError
     └── HearthErrorGroup            (composite: holds many errors)
 
@@ -54,6 +57,7 @@ __all__ = [
     "ValidationError", "HearthTypeError", "HearthAttributeError", "HearthLookupError", "HearthKeyError",
     "RegistryError", "HearthIndexError", "HearthRuntimeError", "StateError", "IllegalActionError",
     "CancelledError", "RenderError", "SceneError", "HearthNotImplementedError", "HearthOSError", "TerminalError", "NotATerminalError",
+    "StorageError", "CorruptSaveError", "SaveVersionError",
     "HearthTimeoutError", "HearthErrorGroup", "translate", "converting", "converts", "Registry",
     "ErrorCollector",
 ]
@@ -257,6 +261,21 @@ class TerminalError(HearthOSError):
 class NotATerminalError(TerminalError):
     """Interactive use was requested but stdin/stdout is not a terminal."""
     default_message = "this needs an interactive terminal"
+
+
+class StorageError(HearthOSError):
+    """Saved data could not be read or written."""
+    default_message = "storage error"
+
+
+class CorruptSaveError(StorageError):
+    """A saved file is damaged (and no good backup was found)."""
+    default_message = "the saved data is damaged"
+
+
+class SaveVersionError(StorageError):
+    """A saved file is from a newer version, or no migration leads from its version."""
+    default_message = "the saved data is from an unsupported version"
 
 
 class HearthTimeoutError(HearthglyphException):

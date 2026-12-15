@@ -251,3 +251,200 @@ def test_pixel_canvas():
     c.draw(s)
     assert s.buffer.get(0, 1)[0] == " "        # fully transparent cell untouched
     assert s.buffer.get(2, 1)[0] == "▀"        # a pixel on the last (odd) row: top half only
+
+
+# ---------------------------------------------------------------- saving
+def _played_adventure():
+    """An adventure with real changes: moved, fought, opened a chest, accepted a quest, explored."""
+    from hearthglyph.realm.ui import Adventure
+    adv = Adventure(11)
+    adv.party.gold = 321
+    adv.party.add("lantern")
+    adv.party.members[0].level = 4
+    adv.party.members[1].hp = 3
+    adv.quests.accept("slimes")
+    adv.quests.record_battle(["slime", "slime"])
+    adv.talked.add("Old Bram")
+    adv.play_time = 754.5
+    home = adv.area
+    chest = next(e for a in adv.world.areas.values() for e in a.entities if e.kind == "chest")
+    chest.data["open"] = True
+    deep = adv.world.areas["deep1"]
+    victim = next(e for e in deep.entities if e.hostile)
+    deep.remove(victim)
+    mover = next(e for e in deep.entities if e.hostile)
+    mover.pos = next(p for p in deep.map.flood(mover.pos) if p != mover.pos)
+    for i in range(0, 200, 3):
+        deep.map.explored[i] = 1
+    sealed = next(i for i, t in enumerate(deep.map.tiles) if t == "sealed")
+    deep.map.tiles[sealed] = "stairs_down"
+    adv.rng.random()
+    return adv, home, chest, victim, mover, sealed
+
+
+def test_save_round_trip_keeps_everything():
+    from hearthglyph.realm.save import load_game, save_game, snapshot
+    adv, home, chest, victim, mover, sealed = _played_adventure()
+    save_game(adv, "slot1")
+    back = load_game("slot1")
+    assert snapshot(back) == snapshot(adv)
+    p = back.party
+    assert p.gold == 321 and p.has_key("lantern") and p.members[0].level == 4 and p.members[1].hp == 3
+    assert back.quests.status("slimes") == "active" and back.quests.kills["slime"] == 2
+    assert back.talked == {"Old Bram"} and back.play_time == 754.5
+    deep = back.world.areas["deep1"]
+    assert [(e.name, e.pos) for e in deep.entities] == [(e.name, e.pos) for e in adv.world.areas["deep1"].entities]
+    assert (victim.name, victim.pos) not in [(e.name, e.pos) for e in deep.entities]
+    assert any(e.name == mover.name and e.pos == mover.pos for e in deep.entities)
+    assert deep.map.tiles[sealed] == "stairs_down" and deep.map.explored[:200] == adv.world.areas["deep1"].map.explored[:200]
+    assert back.rng.random() == adv.rng.random()
+
+
+def test_save_files_are_small_and_listed():
+    from hearthglyph.realm.save import saves, save_game
+    from hearthglyph.realm.ui import Adventure
+    adv = Adventure(5)
+    save_game(adv, "slot2")
+    info = saves().list()[0]
+    assert info.name == "slot2" and info.meta["area"] == adv.area.name and info.meta["levels"] == [1, 1, 1]
+    assert saves().path("slot2").stat().st_size < 20_000
+
+
+def test_restore_tolerates_a_changed_world_and_bad_values():
+    from hearthglyph.realm.save import restore, snapshot
+    from hearthglyph.realm.ui import Adventure
+    adv = Adventure(3)
+    data = snapshot(adv)
+    data["areas"]["nowhere"] = {"entities": [{"i": 0, "name": "Ghost", "pos": [1, 1], "data": {}}]}
+    first = next(iter(data["areas"]))
+    data["areas"][first]["entities"].append({"i": 999, "name": "Nobody", "pos": [0, 0], "data": {}})
+    data["areas"][first]["tiles"] = [[-5, "wall"], [10**9, "wall"], [0, "not-a-tile"]]
+    data["pos"] = [-40, 9999]                       # off the map: back to the start
+    data["party"]["inventory"] = {"potion": 2, "unobtainium": 4}
+    data["party"]["members"][0]["equipment"] = {"weapon": "laser"}
+    data["party"]["members"][0]["hp"] = 10**6
+    data["quests"]["state"]["no-such-quest"] = "active"
+    back = restore(data)
+    assert back.pos == back.world.start_pos and back.party.inventory == {"potion": 2}
+    m = back.party.members[0]
+    assert m.equipment == {} and m.hp == m.max_hp and "no-such-quest" not in back.quests.state
+
+
+@pytest.mark.parametrize("bad", [None, [], {"seed": "x"}, {"seed": 1}, {"seed": 1, "party": {"members": []}},
+                                 {"seed": 1, "party": {"members": [{"name": "A"}]}, "areas": {"ow:1,1": 5}}])
+def test_restore_rejects_nonsense_cleanly(bad):
+    from hearthglyph import errors as E
+    from hearthglyph.realm.save import restore
+    with pytest.raises(E.CorruptSaveError):
+        restore(bad)
+
+
+def _start_app(size=(100, 30)):
+    from hearthglyph.realm.ui import RealmStartScene
+    app = App(RealmStartScene(seed=7), headless=size)
+    app.step()
+    return app
+
+
+def test_pause_menu_save_and_continue_flow():
+    from hearthglyph.realm.ui import ExploreScene, PauseScene
+    app = _start_app()
+    assert "New game" in app.snapshot() and "Continue" not in app.snapshot()
+    app.feed("enter")                               # New game
+    app.step(dt=0.1, frames=8)
+    ex = app.scene
+    assert isinstance(ex, ExploreScene) and ex.adv.seed == 7
+    app.feed("left", "left")
+    app.step(dt=0.1, frames=6)
+    pos = ex.adv.pos
+    app.feed("escape")
+    app.step()
+    assert isinstance(app.scene, PauseScene) and "Paused" in app.snapshot()
+    app.feed("down", "enter")                       # Save game
+    app.step()
+    assert "Save game" in app.snapshot() and "empty" in app.snapshot()
+    app.feed("enter")                               # Slot 1
+    app.step()
+    assert "Saved to Slot 1" in app.snapshot()
+    app.feed("escape")                              # back out of pause
+    app.step()
+    app.feed("ctrl+s", "down", "enter")             # quick save into Slot 2
+    app.step()
+    assert isinstance(app.scene, ExploreScene)
+    app.feed("escape", *["down"] * 6, "enter")      # Quit to title (autosaves)
+    app.step(dt=0.1, frames=3)
+    assert not app.stack                            # the start screen was replaced by the game
+
+    app2 = _start_app()
+    assert "Continue" in app2.snapshot()
+    app2.feed("enter")
+    app2.step(dt=0.1, frames=8)
+    assert isinstance(app2.scene, ExploreScene) and app2.scene.adv.pos == pos
+
+
+def test_load_from_pause_replaces_the_game():
+    from hearthglyph.realm.save import save_game
+    from hearthglyph.realm.ui import Adventure, ExploreScene
+    saved = Adventure(9)
+    saved.party.gold = 999
+    save_game(saved, "slot3")
+    app = App(ExploreScene(Adventure(2)), headless=(100, 30))
+    app.step()
+    app.feed("escape", "down", "down", "enter")    # Load game
+    app.step()
+    assert "Load game" in app.snapshot() and "Autosave" in app.snapshot()
+    app.feed("down", "down", "down", "enter")       # Slot 3 (autosave and empty slots are skipped)
+    app.step(dt=0.1, frames=10)
+    assert len(app.stack) == 1 and isinstance(app.scene, ExploreScene) and app.scene.adv.party.gold == 999
+
+
+def test_damaged_save_shows_an_error_not_a_crash():
+    from hearthglyph.realm.save import saves, save_game
+    from hearthglyph.realm.ui import Adventure
+    save_game(Adventure(4), "slot1")
+    st = saves()
+    st.path("slot1").write_text("{ broken")
+    for bak in st.folder.glob("*.bak"):
+        bak.unlink()
+    app = _start_app()
+    assert "Continue" not in app.snapshot()
+    app.feed("down", "enter")                       # Load game lists it as damaged
+    app.step()
+    assert "damaged" in app.snapshot()
+    app.feed("enter")                               # picking it explains instead of crashing
+    app.step()
+    assert "Couldn't load" in app.snapshot()
+    app.feed("enter", "d", "enter")                 # close the alert, delete it
+    app.step()
+    assert not st.exists("slot1")
+
+
+def test_settings_are_remembered():
+    from hearthglyph.realm.ui import Adventure, ExploreScene
+    app = App(ExploreScene(Adventure(2)), headless=(90, 26))
+    app.step()
+    app.feed("v")
+    app.step()
+    assert ExploreScene(Adventure(2)).pixel is False
+    app.feed("escape", *["down"] * 4, "enter", "escape")   # autosave off
+    app.step()
+    ex = ExploreScene(Adventure(2))
+    assert ex.prefs.get("autosave") is False and ex.autosave() is False
+
+
+def test_unwritable_data_folder_never_crashes(tmp_path, monkeypatch):
+    blocker = tmp_path / "file"
+    blocker.write_text("not a folder")
+    monkeypatch.setenv("HEARTHGLYPH_DATA_DIR", str(blocker))
+    from hearthglyph.realm.ui import Adventure, ExploreScene
+    app = _start_app()
+    assert "New game" in app.snapshot()
+    ex = ExploreScene(Adventure(2))
+    app.push(ex)
+    app.step()
+    assert ex.autosave() is False
+    app.step()
+    assert "Autosave failed" in app.snapshot()
+    app.feed("ctrl+s", "enter")
+    app.step()
+    assert "Couldn't save" in app.snapshot()
