@@ -24,6 +24,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: reading](#widgets-reading)
 - [Widgets: dates](#widgets-dates)
 - [Widgets: data viewers](#widgets-data-viewers)
+- [Running programs](#running-programs)
 - [Widgets: grid editor](#widgets-grid-editor)
 - [Dialogs](#dialogs)
 - [Background work](#background-work)
@@ -933,7 +934,8 @@ Owns the terminal session, the screen and the scene stack.
 - `.call_later(delay: float, fn: Callable)` — Run `fn()` once, `delay` seconds from now on the app's clock. Returns a cancellable timer.
 - `.every(interval: float, fn: Callable, delay: float | None = None)` — Run `fn()` every `interval` seconds (first after `delay`, default `interval`).
 - `.wait_until(predicate: Callable[[], bool], timeout: float = 5.0, dt: float | None = None) -> bool` — Headless: keep stepping (in real time) until `predicate()` is true; False on timeout.
-- `.close() -> None` — Stop background work (done for you when `run` ends).
+- `.on_close(fn: Callable[[], Any]) -> Callable[[], Any]` — Run `fn()` when the app closes (after `run` ends, or on `close`): for stopping commands, closing files and the like. Returns `fn`, so it works as a decorator.
+- `.close() -> None` — Run the `on_close` functions and stop background work (done for you when `run` ends).
 - `.dispatch(ev: Event) -> None` — Route one event: resize, ctrl+c, global keys, then the top scene.
 - `.speed` — How fast scene time runs: 1.0 normally, 2.0 twice as fast, 0.5 half. Animations, intros and computer players all follow it; toasts and the frame rate don't.
 - `.update(dt: float) -> None` — Advance the top scene by `dt × speed` seconds and toasts by `dt`.
@@ -1555,8 +1557,8 @@ While following, new lines keep the view at the bottom; scrolling up stops follo
 
 - `max_lines` — how many lines to keep (the oldest go first)
 
-- `.add(text: str) -> None` — Add one or more lines (split on newlines).
-- `.add_lines(lines: Iterable[str]) -> None` — Add many lines.
+- `.add(text: str, stream: str | None = None) -> None` — Add one or more lines (split on newlines). `stream="err"` marks a program's error output, which is shown in red unless the line has a level of its own.
+- `.add_lines(lines: Iterable[str], stream: str | None = None) -> None` — Add many lines.
 - `.clear() -> None` — Remove every line.
 - `.set_filter(text: str = '', min_level: str | None = None) -> None` — Show only lines containing `text` (case-insensitive) at `min_level` or above.
 - `.shown() -> list[int]` — Indexes (into `lines`) of the lines that pass the filter.
@@ -1608,6 +1610,129 @@ offset and `find` searches for bytes or text.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 - `.describe() -> str` — The byte under the cursor, in a few ways: `0x1f0  41 'A'  65  0b01000001`.
+
+## Running programs
+
+`hearthglyph.term.process` — Output arrives line by line on the app's thread; anything still running when the app closes is stopped.
+
+### `run_command(app, command: 'str | Sequence[str]', *, on_line: Callable[[str, str], Any] | None = None, on_exit: Callable[[Process], Any] | None = None, cwd: 'str | os.PathLike[str] | None' = None, env: dict[str, str] | None = None, shell: bool = False, stdin: 'str | bytes | None' = None, merge_stderr: bool = False, max_lines: int = 100000, keep_ansi: bool = False, grace: float = 3.0, pty: bool = False) -> Process`
+
+*function*
+
+Start `command` and return its `Process` straight away.
+
+- `on_line` — `on_line(stream, text)` for each line, on the app's thread; `stream` is
+    `"out"` or `"err"`
+- `on_exit` — `on_exit(process)` once it has finished (or failed to start)
+- `cwd` — the folder to run it in
+- `env` — extra environment variables (on top of the app's own)
+- `shell` — run it through the shell (pipes, `&&`, wildcards); only for text you trust
+- `stdin` — text or bytes to send it (then its input is closed); `""` keeps input open
+    for `Process.write`
+- `merge_stderr` — send errors down the same stream as output
+- `max_lines` — how many lines of output to keep
+- `keep_ansi` — keep colour codes in the text (they're removed by default)
+- `grace` — seconds `Process.cancel` waits before forcing the program to stop
+- `pty` — run it in a pseudo-terminal (macOS and Linux; ignored on Windows), so it writes
+    line by line and keeps its terminal behaviour, colours included. Output and errors then
+    arrive together as `"out"`.
+
+A program that can't be started (not found, not allowed) doesn't raise: its state is
+`"failed"` and `error` says why, so the app can show it.
+
+### `Process(app, command: 'str | Sequence[str]', *, cwd: 'str | os.PathLike[str] | None', env: dict[str, str] | None, shell: bool, stdin: 'str | bytes | None', keep_stdin: bool, on_line: Callable[[str, str], Any] | None, on_exit: Callable[['Process'], Any] | None, merge_stderr: bool, max_lines: int, keep_ansi: bool, grace: float, use_pty: bool = False)`
+
+*class*
+
+A program started by `run_command`.
+
+`state` is `"running"`, `"done"` (it exited by itself; see `returncode`),
+`"cancelled"` (stopped with `cancel`) or `"failed"` (it couldn't start; see
+`error`). `output` keeps the last `max_lines` lines as `(stream, text)`.
+
+- `.running` — True until the program has exited (or failed to start).
+- `.ok` — True if it ran and exited with code 0.
+- `.duration` — Seconds it has been running (or ran for).
+- `.pid` — The process id (`None` if it never started).
+- `.write(text: 'str | bytes') -> None` — Send input to the program (it must have been started with `stdin=""`).
+- `.close_input() -> None` — Close the program's input (many programs finish when their input ends).
+- `.cancel() -> None` — Ask it to stop (SIGTERM to it and its children, or Ctrl+Break on Windows), and force it to after `grace` seconds if it hasn't.
+- `.kill() -> None` — Stop it at once, children included.
+- `.text() -> str` — All kept output as one string.
+- `.label` — The command as one line of text.
+
+### `ProcessPanel(command: 'str | Sequence[str]', every: float | None = None, title: str | None = None, **run_options: Any)`
+
+*class* · extends `Widget`
+
+One command and its live output: a status line (running, exit code, time) above a
+`LogViewer` of everything it prints (errors in red).
+
+Keys: `r` runs it (again), `c` cancels, plus the log viewer's keys.
+
+- `command` — what to run (see `run_command`)
+- `every` — watch mode: rerun this many seconds after each run finishes, show the latest
+    complete output, and highlight what changed since the run before (like `watch -d`)
+- `title` — shown in the status line instead of the command
+- `run_options` — passed to `run_command` (`cwd`, `env`, `shell`...)
+
+- `.watching` — True in watch mode.
+- `.start(app) -> Process` — Run the command (stopping a run that's still going). Call it from `on_enter`.
+- `.cancel() -> None` — Stop the running command, and in watch mode stop rerunning it.
+- `.changed(row: int) -> list[bool]` — Watch mode: for each character of snapshot line `row`, whether it differs from the run before (all `False` on the first run).
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `Jobs(app, limit: int = 4, on_change: Callable[['Job'], Any] | None = None, on_done: Callable[['Jobs'], Any] | None = None)`
+
+*class*
+
+Run several commands, at most `limit` at a time, in the order they were added.
+
+- `limit` — how many may run together
+- `on_change` — called (on the app's thread) whenever a job starts or finishes
+- `on_done` — called once every job has finished
+
+- `.add(command: 'str | Sequence[str]', name: str | None = None, **options: Any) -> Job` — Queue a command (it starts as soon as there's room). `options` go to `run_command`.
+- `.extend(commands: Iterable['str | Sequence[str]']) -> list[Job]` — Queue several commands.
+- `.running` — Jobs running now.
+- `.waiting` — Jobs not started yet.
+- `.finished` — True when nothing is running or waiting.
+- `.counts() -> dict[str, int]` — How many jobs are in each state (`ok` and `failed` split `done` by exit code).
+- `.cancel() -> None` — Stop everything running and drop everything waiting.
+
+### `Job(name: str, command: 'str | Sequence[str]', options: dict[str, Any])`
+
+*class*
+
+One command in `Jobs`.
+
+- `.state` — `"waiting"`, then a `Process` state.
+
+### `JobsPanel(jobs: Jobs)`
+
+*class* · extends `Widget`
+
+A table of `Jobs` (state, exit code, time) with the selected job's output below.
+
+Keys: ↑↓ choose a job, `tab` moves between the table and the output, `c` cancels the
+selected job, `C` cancels everything.
+
+- `.selected` — The job whose output is shown.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `strip_ansi(text: str) -> str`
+
+*function*
+
+`text` without terminal escape sequences (colours, cursor moves, titles).
+
+### `command_text(command: 'str | Sequence[str]') -> str`
+
+*function*
+
+A command as one line, quoted the way a shell would need it.
 
 ## Widgets: grid editor
 

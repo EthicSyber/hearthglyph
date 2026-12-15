@@ -71,6 +71,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "level_of", "follow_file", "FileFollower", "HexView"],
      "Large inputs are fine: tables draw only what's on screen, JSON opens a few hundred items at a time, "
      "logs keep a bounded number of lines and hex reads files a page at a time."),
+    ("Running programs", "hearthglyph.term.process",
+     ["run_command", "Process", "ProcessPanel", "Jobs", "Job", "JobsPanel", "strip_ansi", "command_text"],
+     "Output arrives line by line on the app's thread; anything still running when the app closes is stopped."),
     ("Widgets: grid editor", "hearthglyph.term.widgets.grid", ["GridEditor"],
      "An editable grid of values: the core of tile-map, level and pixel editors."),
     ("Dialogs", "hearthglyph.term.dialogs",

@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import io
 import os
+import threading
 import time
 import traceback
-from typing import Callable
+from typing import Any, Callable
 
 from ..errors import HearthglyphException, HearthTypeError, HearthValueError, RenderError, SceneError, StateError
 
@@ -30,6 +31,8 @@ from .markup import length as mlen
 from .terminal import Terminal
 from .widgets import Menu, MenuItem, Toast, panel
 from .widgets.basic import wrap_plain
+
+_BACKGROUND_LOCK = threading.Lock()
 
 
 class Scene:
@@ -101,6 +104,7 @@ class App:
         if self.headless:
             term = Terminal(stream=io.StringIO(), infile=io.StringIO(), size=headless, depth=1 << 24)
         self.term = term or Terminal()
+        self._closers: list[Callable[[], Any]] = []
         self._speed = 1.0
         self.fps = fps
         self.mouse = mouse
@@ -230,10 +234,14 @@ class App:
     @property
     def background(self):
         """The app's :class:`~hearthglyph.term.tasks.Background` (async loop, callbacks, timers)."""
-        if self._background is None:
-            from .tasks import Background
-            self._background = Background(self)
-        return self._background
+        bg = self._background
+        if bg is None:
+            with _BACKGROUND_LOCK:              # threads may ask at the same moment: make exactly one
+                if self._background is None:
+                    from .tasks import Background
+                    self._background = Background(self)
+                bg = self._background
+        return bg
 
     def spawn(self, work, on_done: Callable | None = None, on_error: Callable | None = None, name: str | None = None):
         """Run a coroutine in the background; ``on_done(result)`` / ``on_error(exc)`` run on the app's thread.
@@ -276,8 +284,21 @@ class App:
             time.sleep(0.005)
         return bool(predicate())
 
+    def on_close(self, fn: Callable[[], Any]) -> Callable[[], Any]:
+        """Run ``fn()`` when the app closes (after :meth:`run` ends, or on :meth:`close`): for
+        stopping commands, closing files and the like. Returns ``fn``, so it works as a decorator."""
+        self._closers.append(fn)
+        return fn
+
     def close(self) -> None:
-        """Stop background work (done for you when :meth:`run` ends)."""
+        """Run the :meth:`on_close` functions and stop background work (done for you when
+        :meth:`run` ends)."""
+        closers, self._closers = self._closers, []
+        for fn in reversed(closers):
+            try:
+                fn()
+            except Exception as e:                 # closing must finish, whatever one of these does
+                self.log(f"error while closing: {e!r}")
         if self._background is not None:
             self._background.shutdown()
             self._background = None

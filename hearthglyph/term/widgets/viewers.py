@@ -374,6 +374,7 @@ LEVELS: list[tuple[str, re.Pattern[str], str]] = [
     ("debug", re.compile(r"\b(DEBUG|TRACE|VERBOSE)\b", re.I), "#8a8178"),
 ]
 _RANK = {"debug": 0, "info": 1, "warn": 2, "error": 3}
+STDERR_COLOUR = "#ff9a8a"
 
 
 def level_of(line: str) -> str | None:
@@ -399,7 +400,7 @@ class LogViewer(Widget):
         super().__init__()
         if max_lines < 1:
             raise HearthValueError("max_lines must be at least 1", value=max_lines)
-        self.lines: deque[tuple[str, str | None]] = deque(maxlen=max_lines)
+        self.lines: deque[tuple[str, str | None, str | None]] = deque(maxlen=max_lines)   # text, level, stream
         self.following = True
         self.wrap = False
         self.filter_text = ""
@@ -413,19 +414,20 @@ class LogViewer(Widget):
         self.follower: FileFollower | None = None
 
     # ---------------------------------------------------------------- data
-    def add(self, text: str) -> None:
-        """Add one or more lines (split on newlines)."""
+    def add(self, text: str, stream: str | None = None) -> None:
+        """Add one or more lines (split on newlines). ``stream="err"`` marks a program's error
+        output, which is shown in red unless the line has a level of its own."""
         for line in str(text).split("\n"):
             line = line.rstrip("\r")
             if len(self.lines) == self.lines.maxlen:
                 self._dropped += 1
-            self.lines.append((line, level_of(line)))
+            self.lines.append((line, level_of(line), stream))
         self._shown = None
 
-    def add_lines(self, lines: Iterable[str]) -> None:
+    def add_lines(self, lines: Iterable[str], stream: str | None = None) -> None:
         """Add many lines."""
         for line in lines:
-            self.add(line)
+            self.add(line, stream)
 
     def clear(self) -> None:
         """Remove every line."""
@@ -449,7 +451,7 @@ class LogViewer(Widget):
         needle = self.filter_text.lower()
         rank = _RANK.get(self.min_level or "", -1)
         out = []
-        for i, (line, lvl) in enumerate(self.lines):
+        for i, (line, lvl, _) in enumerate(self.lines):
             if needle and needle not in line.lower():
                 continue
             if rank >= 0 and (lvl is None or _RANK[lvl] < rank):
@@ -461,7 +463,7 @@ class LogViewer(Widget):
     def counts(self) -> dict[str, int]:
         """How many lines of each level there are."""
         c = {"error": 0, "warn": 0, "info": 0, "debug": 0}
-        for _, lvl in self.lines:
+        for _, lvl, _ in self.lines:
             if lvl:
                 c[lvl] += 1
         return c
@@ -565,8 +567,8 @@ class LogViewer(Widget):
         y, k = 0, self.top
         W = s.width - 1
         while y < H and k < len(idx):
-            line, lvl = self.lines[idx[k]]
-            st = Style.parse(colours[lvl]) if lvl else th.text
+            line, lvl, stream = self.lines[idx[k]]
+            st = Style.parse(colours[lvl]) if lvl else (Style.parse(STDERR_COLOUR) if stream == "err" else th.text)
             pieces = [line[i:i + W] for i in range(0, max(1, len(line)), W)] if self.wrap else [line]
             for piece in pieces:
                 if y >= H:

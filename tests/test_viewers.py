@@ -259,7 +259,7 @@ def test_log_viewer_follows_until_you_scroll_up():
 def test_log_viewer_keeps_a_bounded_number_and_searches():
     log = LogViewer(max_lines=5)
     log.add_lines(f"n{i}" for i in range(12))
-    assert [x for x, _ in log.lines] == ["n7", "n8", "n9", "n10", "n11"]
+    assert [x for x, *_ in log.lines] == ["n7", "n8", "n9", "n10", "n11"]
     app = App(Show(log), headless=(30, 2))
     app.step()
     assert log.find("n8") and log.top == 1 and not log.following      # wraps round from the bottom
@@ -335,7 +335,7 @@ def test_follow_from_the_start_and_a_missing_file(tmp_path):
     app.step(dt=0.2)
     later.write_text("hello\n", encoding="utf-8")
     app.step(dt=0.2)
-    assert [x for x, _ in log.lines][-1] == "hello"
+    assert [x for x, *_ in log.lines][-1] == "hello"
     log.follow(app, path, interval=0.1)                  # switching stops the first
     assert log.follower.path == path
 

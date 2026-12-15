@@ -38,6 +38,7 @@ from .widgets import (BarChart, Button, Checkbox, Column, Field, FocusGroup, For
                       follow_file, read_csv, read_records, table_for)
 from .width import display_width, graphemes, truncate, wrap
 from .dialogs import Command, CommandPalette, FilePicker, TextPrompt, ask_text, open_palette, pick_file  # noqa: E402
+from .process import Jobs, JobsPanel, Process, ProcessPanel, run_command  # noqa: E402
 
 __all__ = [
     "App", "Dialog", "Scene", "alert", "confirm", "mouse_in", "Buffer", "Screen", "Surface", "BORDERS",
@@ -53,4 +54,5 @@ __all__ = [
     "Command", "CommandPalette", "FilePicker", "open_palette", "pick_file", "TextPrompt", "ask_text", "GridEditor", "fuzzy_filter", "fuzzy_match",
     "CodeView", "Markdown", "DatePicker", "highlight",
     "HexView", "JsonView", "LogViewer", "follow_file", "read_csv", "read_records", "table_for",
+    "Jobs", "JobsPanel", "Process", "ProcessPanel", "run_command",
 ]

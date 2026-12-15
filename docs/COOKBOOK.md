@@ -22,7 +22,9 @@ the [reference](REFERENCE.md).
 [show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
 [ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
 **Data:** [a CSV or JSON file as a table](#a-csv-or-json-file-as-a-table) · [a big table](#a-table-with-lots-of-rows) ·
-[explore JSON](#explore-json) · [follow a log file](#follow-a-log-file) · [look at bytes](#look-at-bytes)
+[explore JSON](#explore-json) · [follow a log file](#follow-a-log-file) · [look at bytes](#look-at-bytes) ·
+[run a command and watch its output](#run-a-command-and-watch-its-output) · [rerun a command every few seconds](#rerun-a-command-every-few-seconds) ·
+[run several commands at once](#run-several-commands-at-once)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
@@ -548,6 +550,52 @@ from hearthglyph.term import HexView
 self.hex = HexView("firmware.bin")       # or bytes; files are read a page at a time
 self.hex.find("de ad be ef")             # hex with spaces, or text
 self.hex.describe()                      # '0x1f0  41 'A'  65  0b01000001'
+```
+
+### Run a command and watch its output
+
+```python
+from hearthglyph.term import ProcessPanel
+
+self.build = ProcessPanel(["make", "test"])
+self.build.start(self.app)               # from on_enter; r reruns, c cancels
+```
+
+The status line shows the time while it runs, then the exit code; error output is red. For
+the output alone, without the panel:
+
+```python
+from hearthglyph.term import run_command
+
+proc = run_command(self.app, ["ping", "-c", "3", "example.org"],
+                   on_line=lambda stream, text: self.log.add(text, stream),
+                   on_exit=lambda p: self.app.toast(f"exit {p.returncode}"))
+proc.cancel()                            # asks it to stop, then makes it, children included
+```
+
+A program that can't start doesn't raise: its `state` is `"failed"` and `error` says why.
+Anything still running when the app closes is stopped.
+
+Many programs hold their output back when it isn't going to a terminal, so it arrives in bursts
+or only at the end. Python programs are told not to; for others, on macOS and Linux, add
+`pty=True` and the command runs in a pseudo-terminal, writing line by line as it would in a real
+one (output and errors then arrive together).
+
+### Rerun a command every few seconds
+
+```python
+self.disk = ProcessPanel(["df", "-h"], every=2)     # like watch -d: changes are highlighted
+```
+
+### Run several commands at once
+
+```python
+from hearthglyph.term import Jobs, JobsPanel
+
+jobs = Jobs(self.app, limit=4, on_done=lambda j: self.app.toast(str(j.counts())))
+for host in hosts:
+    jobs.add(["ping", "-c", "1", host], name=host)
+self.panel = JobsPanel(jobs)             # a table of jobs, and the chosen one's output
 ```
 
 ---

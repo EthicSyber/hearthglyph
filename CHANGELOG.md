@@ -20,6 +20,30 @@ All notable changes are recorded here. The format follows
   - `HexView`: offset, hex and text columns for bytes or a file of any size (read a page at a
     time), with a cursor, `goto` and `find` (text or `de ad be ef`).
 - `Table.extend()` for adding rows in batches.
+- Running programs (`hearthglyph.term.process`, also importable from `hearthglyph.term`):
+  - `run_command` starts a program and hands you each line of its output on the app's thread as
+    it arrives, marked as output or error. Progress bars drawn with `\r` show their final state,
+    colour codes are removed (or kept), and you can send it input. `cancel()` asks it to stop and
+    then makes it, its child processes included. A program that can't start is reported, not
+    raised.
+  - `ProcessPanel`: a command with a status line (time while running, then the exit code) over its
+    live output, with errors in red. `r` reruns and `c` cancels. With `every=`, it's watch mode:
+    rerun every few seconds, showing the latest output with changes highlighted, like `watch -d`.
+  - `Jobs` and `JobsPanel`: run many commands at once with a limit on how many run together, and
+    see them as a table with the chosen job's output below it.
+  - Anything still running when the app closes is stopped.
+  - Output arrives as it's written: Python programs are run unbuffered, and `pty=True` (macOS and
+    Linux) runs any command in a pseudo-terminal, so programs that hold output back when piped
+    write line by line, as in a real terminal.
+- `app.on_close(fn)` runs `fn` when the app closes, for stopping and closing things.
+- `LogViewer.add(text, stream="err")` marks a program's error output, shown in red.
+
+### Fixed
+
+- Calls queued from other threads (`app.call_soon`, and so finished background work and network
+  messages) could be lost if several threads made the app's first such call at the same moment.
+  The machinery behind them was created on first use without a lock, so two threads could each
+  create their own copy.
 
 ### Changed
 
