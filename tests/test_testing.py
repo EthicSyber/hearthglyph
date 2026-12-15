@@ -69,9 +69,9 @@ def test_snapshots_create_compare_and_update(pytester):
     first.stdout.fnmatch_lines(["*no snapshot yet*", "*--snapshot-update*"])
     pytester.runpytest("-p", "hearthglyph.testing", "--snapshot-update").assert_outcomes(passed=2)
     snap = pytester.path / "__snapshots__" / "test_ui"
-    assert (snap / "test_screen.txt").read_text() == "hello world\n"
-    assert (snap / "test_screen-text.txt").read_text() == "plain text\n"
-    assert (snap / "test_colours.svg").read_text().startswith("<svg")
+    assert (snap / "test_screen.txt").read_text(encoding="utf-8") == "hello world\n"
+    assert (snap / "test_screen-text.txt").read_text(encoding="utf-8") == "plain text\n"
+    assert (snap / "test_colours.svg").read_text(encoding="utf-8").startswith("<svg")
     pytester.runpytest("-p", "hearthglyph.testing").assert_outcomes(passed=2)
     pytester.makepyfile(test_ui=PLUGIN_TEST.replace('snapshot(p)\n', 'p.press("x")\n    snapshot(p)\n'))
     changed = pytester.runpytest("-p", "hearthglyph.testing")

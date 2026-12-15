@@ -109,7 +109,7 @@ def test_vault_loads_checks_and_round_trips(tmp_path):
     assert again["rows"] == data["rows"] and len(again["things"]) == len(data["things"])
     path = maps.save_map(tmp_path / "v.json", again)
     assert maps.load_map(path)["rows"] == data["rows"]
-    assert path.read_text().count("\n") > 20         # one row per line: readable diffs
+    assert path.read_text(encoding="utf-8").count("\n") > 20         # one row per line: readable diffs
 
 
 def test_map_problems_are_reported():
@@ -143,7 +143,7 @@ def test_map_problems_are_reported():
 def test_load_map_errors(tmp_path):
     with pytest.raises(E.StorageError):
         maps.load_map(tmp_path / "missing.json")
-    (tmp_path / "broken.json").write_text("{")
+    (tmp_path / "broken.json").write_text("{", encoding="utf-8")
     with pytest.raises(E.CorruptSaveError):
         maps.load_map(tmp_path / "broken.json")
 
@@ -236,7 +236,7 @@ def test_editor_import_and_open_errors(pilot, tmp_path):
     p = pilot(ed, size=(100, 30))
     p.press("ctrl+p").type("import ashen deep b1").press("enter")
     assert ed.grid.width == 64 and ed.meta["key"] == "deep1" and any(t["type"] == "chest" for t in ed.things)
-    (tmp_path / "bad.json").write_text("{")
+    (tmp_path / "bad.json").write_text("{", encoding="utf-8")
     ed2 = MapEditor(tmp_path / "bad.json")
     p2 = pilot(ed2, size=(90, 24))
     p2.wait(0.1)

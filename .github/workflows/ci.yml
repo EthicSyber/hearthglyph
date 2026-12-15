@@ -35,6 +35,11 @@ jobs:
         run: pyflakes hearthglyph scripts examples tests
       - name: Test
         run: pytest -q
+      - name: Every text file names its encoding
+        # Windows reads and writes text in the locale's encoding unless told otherwise; this
+        # catches a missing encoding="utf-8" on Linux before it breaks on Windows.
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: python -X warn_default_encoding -m pytest -q -W error::EncodingWarning
       - name: Generated docs are current
         run: python scripts/make_reference.py --check
 

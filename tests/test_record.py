@@ -52,7 +52,7 @@ def _screen_text(events, width, height):
 
 
 def _cast(path):
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     return json.loads(lines[0]), [json.loads(x) for x in lines[1:]]
 
 
@@ -122,7 +122,7 @@ def test_play(tmp_path):
     play(path, out=out)
     assert "count" in out.getvalue() and out.getvalue().endswith("\n")
     assert "count 1" in _screen_text([(0, "o", out.getvalue())], 20, 4)
-    (tmp_path / "bad.cast").write_text("not json")
+    (tmp_path / "bad.cast").write_text("not json", encoding="utf-8")
     with pytest.raises(E.CorruptSaveError):
         play(tmp_path / "bad.cast", out=io.StringIO())
     with pytest.raises(E.StorageError):
@@ -140,10 +140,10 @@ def test_cli_headless_recording(tmp_path, capsys):
     script = tmp_path / "mine.py"
     script.write_text("from hearthglyph.term import Scene\n"
                       "class S(Scene):\n    def draw(self, s):\n        s.text(0, 0, 'hello from a file')\n"
-                      "def make_scene():\n    return S()\n")
+                      "def make_scene():\n    return S()\n", encoding="utf-8")
     out2 = tmp_path / "mine.cast"
     assert main([str(script), "--record", str(out2), "--headless", "40x5", "--keys", "wait:0.2"]) == 0
-    assert "hello from a file" in out2.read_text()
+    assert "hello from a file" in out2.read_text(encoding="utf-8")
     assert main(["play", str(out2), "--speed", "100"]) == 0
     with pytest.raises(SystemExit):
         main(["chase", "--headless", "80x24"])                       # --headless without --record

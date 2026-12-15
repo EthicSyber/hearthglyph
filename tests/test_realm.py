@@ -403,7 +403,7 @@ def test_damaged_save_shows_an_error_not_a_crash():
     from hearthglyph.realm.ui import Adventure
     save_game(Adventure(4), "slot1")
     st = saves()
-    st.path("slot1").write_text("{ broken")
+    st.path("slot1").write_text("{ broken", encoding="utf-8")
     for bak in st.folder.glob("*.bak"):
         bak.unlink()
     app = _start_app()
@@ -434,7 +434,7 @@ def test_settings_are_remembered():
 
 def test_unwritable_data_folder_never_crashes(tmp_path, monkeypatch):
     blocker = tmp_path / "file"
-    blocker.write_text("not a folder")
+    blocker.write_text("not a folder", encoding="utf-8")
     monkeypatch.setenv("HEARTHGLYPH_DATA_DIR", str(blocker))
     from hearthglyph.realm.ui import Adventure, ExploreScene
     app = _start_app()

@@ -43,7 +43,7 @@ def test_atomic_write_replaces_and_backs_up(tmp_path):
     p = tmp_path / "sub" / "f.txt"
     atomic_write(p, "one")
     atomic_write(p, b"two", backup=True)
-    assert p.read_text() == "two" and (tmp_path / "sub" / "f.txt.bak").read_text() == "one"
+    assert p.read_text(encoding="utf-8") == "two" and (tmp_path / "sub" / "f.txt.bak").read_text(encoding="utf-8") == "one"
     assert not [f for f in os.listdir(p.parent) if f.endswith(".tmp")]
     with pytest.raises(E.HearthTypeError):
         atomic_write(p, 42)
@@ -60,7 +60,7 @@ def test_atomic_write_failure_keeps_the_old_file(tmp_path, monkeypatch):
         atomic_write(p, "new")
     assert isinstance(info.value.cause, OSError)
     monkeypatch.undo()
-    assert p.read_text() == "safe" and not list(tmp_path.glob("*.tmp"))
+    assert p.read_text(encoding="utf-8") == "safe" and not list(tmp_path.glob("*.tmp"))
 
 
 # -------------------------------------------------------------------- store
@@ -146,7 +146,7 @@ def test_damaged_saves_recover_from_backup(damage):
 def test_damaged_without_backup_raises():
     s = Store("game", backups=False)
     s.save("s", {"v": 1})
-    s.path("s").write_text("nope")
+    s.path("s").write_text("nope", encoding="utf-8")
     with pytest.raises(E.CorruptSaveError) as info:
         s.load("s")
     assert "valid JSON" in str(info.value)
@@ -184,7 +184,7 @@ def test_settings_survive_bad_files():
     store.save("settings", {"speed": "fast", "sound": 1, "extra": [1]})
     s = Settings(store, {"speed": 1.0, "sound": True})
     assert s["speed"] == 1.0 and s["sound"] is True and s.get("extra") == [1] and len(s.problems) == 2
-    store.path("settings").write_text("broken")
+    store.path("settings").write_text("broken", encoding="utf-8")
     (store.path("settings").parent / "settings.json.bak").unlink(missing_ok=True)
     s = Settings(store, {"speed": 1.0})
     assert s["speed"] == 1.0 and s.problems

@@ -60,7 +60,7 @@ def test_t03_signup_reports_every_problem():
 def test_t04_explorer(tmp_path):
     (tmp_path / "sub").mkdir()
     (tmp_path / "big.bin").write_bytes(b"x" * 5000)
-    (tmp_path / "small.txt").write_text("hi")
+    (tmp_path / "small.txt").write_text("hi", encoding="utf-8")
     app = App(load("t04_explorer").make_scene(tmp_path), headless=(100, 24))
     screen = app.step()
     assert "big.bin" in screen and "small.txt" in screen and "sub" in screen
@@ -164,8 +164,8 @@ def test_t12_sketch(tmp_path):
 
 def test_t13_notes(tmp_path):
     mod = load("t13_notes")
-    (tmp_path / "todo.md").write_text("# Todo\n\n- **milk**\n")
-    (tmp_path / "skip.py").write_text("x = 1")
+    (tmp_path / "todo.md").write_text("# Todo\n\n- **milk**\n", encoding="utf-8")
+    (tmp_path / "skip.py").write_text("x = 1", encoding="utf-8")
     app = App(mod.make_scene(tmp_path, tmp_path / "data"), headless=(80, 24))
     assert "Notes" in app.step()
     app.feed("ctrl+o")
@@ -182,7 +182,7 @@ def test_t13_notes(tmp_path):
     app.step()
     app.feed("ctrl+s")
     assert "Saved todo.md" in app.step()
-    assert (tmp_path / "todo.md").read_text().endswith("and eggs")
+    assert (tmp_path / "todo.md").read_text(encoding="utf-8").endswith("and eggs")
     app.feed("ctrl+n", *"fresh", "ctrl+s")              # new note: save asks for a name
     app.step()
     app.feed("tab", "ctrl+u")
@@ -190,7 +190,7 @@ def test_t13_notes(tmp_path):
         app.feed("backspace")
     app.feed(*"fresh.md", "enter")
     app.step()
-    assert (tmp_path / "fresh.md").read_text() == "fresh"
+    assert (tmp_path / "fresh.md").read_text(encoding="utf-8") == "fresh"
     again = App(mod.make_scene(tmp_path, tmp_path / "data"), headless=(80, 24))
     again.step()
     again.feed("ctrl+p", *"todo")                        # recent files are in the palette

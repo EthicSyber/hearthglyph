@@ -40,7 +40,7 @@ def test_markdown_rendering(pilot, snapshot):
     class Doc(Scene):
         def __init__(self):
             self.md = Markdown((Path(__file__).resolve().parent.parent / "docs" / "tutorials" / "13-notes.md")
-                               .read_text().split("## Unsaved changes")[0])
+                               .read_text("utf-8").split("## Unsaved changes")[0])
 
         def draw(self, s):
             self.md.draw(s)

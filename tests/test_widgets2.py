@@ -87,11 +87,11 @@ def test_palette_mouse_and_bad_input():
 @pytest.fixture
 def tree(tmp_path):
     (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "guide.md").write_text("# hi")
+    (tmp_path / "docs" / "guide.md").write_text("# hi", encoding="utf-8")
     (tmp_path / "src").mkdir()
-    (tmp_path / "src" / "main.py").write_text("print(1)")
-    (tmp_path / "notes.txt").write_text("x" * 3000)
-    (tmp_path / ".secret").write_text("s")
+    (tmp_path / "src" / "main.py").write_text("print(1)", encoding="utf-8")
+    (tmp_path / "notes.txt").write_text("x" * 3000, encoding="utf-8")
+    (tmp_path / ".secret").write_text("s", encoding="utf-8")
     return tmp_path
 
 
@@ -167,8 +167,8 @@ def test_short_path_keeps_the_end():
 def test_file_picker_with_a_very_long_path(tmp_path):
     deep = tmp_path.joinpath(*["a-rather-long-folder-name"] * 6, "target")
     deep.mkdir(parents=True)
-    (deep / "found.md").write_text("x")
-    (deep / "other.py").write_text("x")
+    (deep / "found.md").write_text("x", encoding="utf-8")
+    (deep / "other.py").write_text("x", encoding="utf-8")
     app = app_with((80, 24))
     pick_file(app, deep, patterns=["*.md"])
     screen = app.step()

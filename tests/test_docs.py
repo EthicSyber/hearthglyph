@@ -46,7 +46,7 @@ def links(page: Path):
 
 def test_generated_docs_are_current():
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "make_reference.py"), "--check"],
-                       capture_output=True, text=True, cwd=ROOT)
+                       capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
     assert r.returncode == 0, r.stdout + r.stderr
 
 
@@ -54,7 +54,7 @@ def test_generated_docs_dont_depend_on_terminal_width():
     import os
     for cols in ("40", "200"):
         r = subprocess.run([sys.executable, str(ROOT / "scripts" / "make_reference.py"), "--check"],
-                           capture_output=True, text=True, cwd=ROOT, env={**os.environ, "COLUMNS": cols})
+                           capture_output=True, text=True, encoding="utf-8", cwd=ROOT, env={**os.environ, "COLUMNS": cols})
         assert r.returncode == 0, f"COLUMNS={cols}: " + r.stdout + r.stderr
 
 

@@ -138,7 +138,7 @@ def atomic_write(path: "str | os.PathLike[str]", data: "bytes | str", backup: bo
 def _umask() -> int:
     """The process's umask (read without changing it where the platform allows)."""
     try:
-        with open("/proc/self/status") as f:
+        with open("/proc/self/status", encoding="ascii", errors="replace") as f:
             for line in f:
                 if line.startswith("Umask:"):
                     return int(line.split()[1], 8)

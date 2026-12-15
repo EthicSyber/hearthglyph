@@ -64,7 +64,7 @@ All notable changes are recorded here. The format follows
   - 24-bit colour in Windows Terminal and the Windows 10+ console.
   - Saving retries for a moment when another program (a virus scanner, the search indexer) briefly
     holds the file, and the save dialog refuses names Windows can't store (`CON`, `a?b`, `name.`).
-  - CI runs the test suite on Windows.
+  - CI runs the test suite on Windows, and on Linux with missing text encodings treated as errors.
 - `GridEditor`: an editable grid (paint, rectangles, flood fill, pick up, mouse drag, scrolling,
   undo/redo, overlays) for tile, level and pixel editors. `ask_text` for one-line questions.
 - Map files for the realm (`hearthglyph.realm.maps`): hand-made areas as JSON with a legend,

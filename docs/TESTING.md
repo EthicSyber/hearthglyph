@@ -87,4 +87,6 @@ itself: raw mode, resizing, suspend and the bytes really sent. Before a release,
    Terminal to get one): steps 1, 2, 4 and 5, then step 1 again with `HEARTHGLYPH_WINDOWS_INPUT=legacy`.
 
 `tests/test_windows.py` runs the Windows console code on every platform against a simulated
-`kernel32`, and CI runs the whole suite on Windows too.
+`kernel32`, and CI runs the whole suite on Windows too. Text files are always opened with an explicit
+`encoding="utf-8"` (Windows otherwise uses the locale's encoding); to check, run
+`python -X warn_default_encoding -m pytest -q -W error::EncodingWarning`.

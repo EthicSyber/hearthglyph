@@ -476,7 +476,7 @@ def test_atomic_write_retries_a_briefly_locked_file(tmp_path, monkeypatch):
     monkeypatch.setattr(store.os, "replace", flaky)
     path = tmp_path / "save.json"
     store.atomic_write(path, "one")
-    assert path.read_text() == "one" and len(calls) == 3
+    assert path.read_text(encoding="utf-8") == "one" and len(calls) == 3
 
     def locked(src, dst):
         raise PermissionError("in use")
@@ -484,7 +484,7 @@ def test_atomic_write_retries_a_briefly_locked_file(tmp_path, monkeypatch):
     monkeypatch.setattr(store.os, "replace", locked)
     with pytest.raises(store.StorageError):
         store.atomic_write(path, "two")
-    assert path.read_text() == "one" and [p.name for p in tmp_path.iterdir()] == ["save.json"]
+    assert path.read_text(encoding="utf-8") == "one" and [p.name for p in tmp_path.iterdir()] == ["save.json"]
     monkeypatch.setattr(store, "RETRY_REPLACE", False)
     calls.clear()
     monkeypatch.setattr(store.os, "replace", flaky)
