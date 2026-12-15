@@ -1,6 +1,8 @@
 """The terminal card table: plays *any* CardGame, plus the rules pager and launcher."""
 from __future__ import annotations
 
+import random
+import time
 from dataclasses import dataclass
 
 from ..term import App, Dialog, Key, LogView, Menu, MenuItem, Mouse, Pager, Rect, Scene, Surface, current_theme as theme
@@ -8,6 +10,7 @@ from ..term import confirm, key_hints, panel
 from ..term.markup import length as mlen
 from .card import Card
 from .game import REGISTRY, Action, CardGame, GameState, Player, TableView, Zone
+from .saved import CardStats, GameRecord, SavedGames, index_of
 from .render import CASCADE_DOWN, CASCADE_UP, SIZES, SMALL, CardSize, badge, draw_card, draw_slot, mini
 
 AREAS = ("top", "middle", "bottom")
@@ -122,10 +125,17 @@ def layout_need(view: TableView, size: CardSize) -> tuple[int, int, int]:
 
 
 class TableScene(Scene):
-    """Generic table for any :class:`CardGame`."""
-    animated = True
+    """Generic table for any :class:`CardGame`.
 
-    def __init__(self, game: CardGame, players: list[Player] | None = None, seed: int | None = None):
+    Unfinished games are saved after each of your moves and can be resumed
+    (``resume=True`` picks up the saved game if there is one); finished games count
+    towards your statistics. See :mod:`hearthglyph.cards.saved`."""
+    animated = True
+    state: GameState
+    keeps_history = True   # online tables turn saving and statistics off
+
+    def __init__(self, game: CardGame, players: list[Player] | None = None, seed: int | None = None,
+                 *, resume: bool = False):
         self.game = game
         self._players_cfg = players
         self.seed = seed
@@ -133,12 +143,25 @@ class TableScene(Scene):
         self.log = LogView()
         self.size_choice: CardSize | None = None   # None = fit the terminal automatically
         self.size: CardSize = SMALL
+        self.record: GameRecord | None = None
+        self.resumed = False
+        self._want_resume = resume
         self._new_game()
 
     # ----------------------------------------------------------------- state
     def _new_game(self) -> None:
-        players = [Player(p.name, p.is_human) for p in self._players_cfg] if self._players_cfg else None
-        self.state: GameState = self.game.new_game(players, self.seed)
+        resumed = None
+        if self.keeps_history and self._want_resume:
+            resumed = SavedGames().resume(self.game)
+        self._want_resume = False
+        self.resumed = resumed is not None
+        if resumed is not None:
+            self.record, self.state = resumed
+        else:
+            players = [Player(p.name, p.is_human) for p in self._players_cfg] if self._players_cfg else None
+            seed = self.seed if self.seed is not None else random.SystemRandom().randrange(2 ** 31)
+            self.state = self.game.new_game(players, seed)
+            self.record = GameRecord(self.game.key, seed, [(p.name, p.is_human) for p in self.state.players])
         self.viewer = next((i for i, p in enumerate(self.state.players) if p.is_human), 0)
         self.log.clear()
         self._log_i = 0
@@ -179,6 +202,7 @@ class TableScene(Scene):
             self.menu.set_items([MenuItem("Game over", None, enabled=False)])
             if not self._ended:
                 self._ended = True
+                self._count_result()
                 if hasattr(self, "app"):
                     self._show_result()
             return
@@ -200,10 +224,50 @@ class TableScene(Scene):
         if self.state.over and self._ended:
             self._show_result()
 
+    # ------------------------------------------------------- saving and stats
+    def _act(self, action: Action, human: bool) -> None:
+        """Make a move, note it in the record, and save after each of your moves."""
+        legal = self.game.actions(self.state)
+        if human:
+            self.game.play(self.state, action)
+        else:
+            self.game.apply(self.state, action)
+        if self.record is not None:
+            self.record.add(index_of(legal, action), human)
+            if human and self.keeps_history and not self.state.over:
+                try:
+                    SavedGames().save(self.record)
+                except Exception:              # a full or read-only disk: play on unsaved
+                    pass
+
+    def _count_result(self) -> None:
+        self.stats_row: dict | None = None
+        if not self.keeps_history:
+            return
+        try:
+            SavedGames().delete(self.game.key)
+            self.stats_row = CardStats().finished(self.game.key, self.viewer in self.state.winners)
+        except Exception:
+            pass
+
+    def abandon(self) -> None:
+        """Give up the current game: its save is deleted and it counts as abandoned."""
+        if not self.keeps_history or self.state.over:
+            return
+        try:
+            if self.record is not None and self.record.human_moves:
+                CardStats().abandoned(self.game.key)
+            SavedGames().delete(self.game.key)
+        except Exception:
+            pass
+
     def _show_result(self) -> None:
         text = self.game.result_text(self.state)
         if self.state.message and self.state.message not in text:
             text += "\n" + self.state.message
+        row = getattr(self, "stats_row", None)
+        if row:
+            text += f"\n\n[dim]{self.game.name}: {CardStats.summary(row)}[/]"
         self.app.push(Dialog("Game over", text, ("Play again", "Back to games"), self._after_result))
 
     def _after_result(self, choice: str) -> None:
@@ -214,7 +278,7 @@ class TableScene(Scene):
 
     def _choose(self, item: MenuItem) -> None:
         if isinstance(item.value, Action) and self.human_turn:
-            self.game.play(self.state, item.value)
+            self._act(item.value, True)
             self._refresh()
 
     # ----------------------------------------------------------------- loop
@@ -224,7 +288,7 @@ class TableScene(Scene):
         self._ai_t += dt
         if self._ai_t >= self.game.ai_delay:
             self._ai_t = 0.0
-            self.game.apply(self.state, self.game.ai(self.state))
+            self._act(self.game.ai(self.state), False)
             self._refresh()
 
     def handle(self, ev) -> bool:
@@ -271,9 +335,24 @@ class TableScene(Scene):
     def _confirm_leave(self) -> None:
         if self.is_over:
             self.app.pop(self)
-        else:
+            return
+        if not self.keeps_history:
             confirm(self.app, "Leave table", "Abandon this game and return to the game list?",
                     lambda: self.app.pop(self))
+            return
+        if self.record is None or not self.record.human_moves:
+            self.app.pop(self)                 # nothing played yet: nothing to keep or lose
+            return
+
+        def chosen(choice: str | None) -> None:
+            if choice == "Abandon":
+                self.abandon()
+                self.app.pop(self)
+            elif choice == "Save and leave":
+                self.app.pop(self)
+        self.app.push(Dialog("Leave table", f"Your game is saved after every move. Pick {self.game.name} again "
+                             "to carry on, or abandon it (it counts as abandoned in your statistics).",
+                             ("Save and leave", "Abandon", "Keep playing"), chosen))
 
     def _click_card(self, ev: Mouse) -> bool:
         for rect, zone, idx in reversed(self.hitboxes):
@@ -436,17 +515,31 @@ class RulesScene(Scene):
         self.pager.draw(inner.sub(1, 0, inner.width - 1, inner.height))
 
 
+def _players_hint(g: CardGame) -> str:
+    if g.max_players == 1:
+        return "solo"
+    return f"{g.min_players}p" if g.min_players == g.max_players else f"{g.min_players}-{g.max_players}p"
+
+
+def _when(ts: float | None) -> str:
+    if not ts:
+        return "earlier"
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
+
+
 class CardsLauncher(Scene):
-    """Lists every registered game (built-in and custom) with its summary."""
+    """Lists every registered game (built-in and custom) with its summary, your record
+    in it, and whether there's an unfinished game to resume."""
 
     def __init__(self):
         self.menu = Menu(on_select=self._open, on_change=lambda _i: self._preview(), numbered=True)
         self.pager = Pager("")
+        self.saves = SavedGames()
         self._load()
 
     def _load(self) -> None:
-        items = [MenuItem(g.name, g, hint=("solo" if g.max_players == 1 else f"{g.min_players}p" if g.min_players == g.max_players
-                             else f"{g.min_players}-{g.max_players}p"))
+        self.stats = CardStats()
+        items = [MenuItem(g.name, g, hint=("saved · " if self.saves.has(g.key) else "") + _players_hint(g))
                  for g in REGISTRY.values()]
         self.menu.set_items(items, keep=True)
         self._preview()
@@ -457,13 +550,42 @@ class CardsLauncher(Scene):
     def _preview(self) -> None:
         it = self.menu.current
         if it:
-            rb = it.value.rulebook
-            self.pager.set_text(f"# {rb.title}\n{rb.summary}\n\n[dim]Players:[/] {rb.players}\n\n"
-                                + "\n".join(f"- {h}" for h, _ in rb.sections)
-                                + "\n\n[dim]enter: play   r: read the full rules[/]")
+            g: CardGame = it.value
+            rb = g.rulebook
+            text = (f"# {rb.title}\n{rb.summary}\n\n[dim]Players:[/] {rb.players}\n"
+                    f"[dim]Your record:[/] {CardStats.summary(self.stats.get(g.key))}\n")
+            rec = self.saves.load(g.key)
+            if rec is not None:
+                text += (f"[dim]Saved game:[/] {rec.human_moves} move{'' if rec.human_moves == 1 else 's'} in, "
+                         f"saved {_when(self.saves.saved_at(g.key))}\n")
+            text += "\n" + "\n".join(f"- {h}" for h, _ in rb.sections)
+            text += "\n\n[dim]enter: play   r: read the full rules   s: statistics[/]"
+            self.pager.set_text(text)
 
     def _open(self, item: MenuItem) -> None:
         game: CardGame = item.value
+        rec = self.saves.load(game.key)
+        if rec is None:
+            self._start(game)
+            return
+        opts = [MenuItem(f"Resume ({rec.human_moves} move{'' if rec.human_moves == 1 else 's'} in)", "resume"),
+                MenuItem("New game (abandon the saved one)", "new")]
+
+        def pick(choice: MenuItem) -> None:
+            self.app.pop()
+            if choice.value == "resume":
+                table = TableScene(game, resume=True)
+                self.app.push(table)
+                if not table.resumed:
+                    self.app.toast("The saved game couldn't be restored, so here's a new one.", "warning", 3)
+            else:
+                if rec.human_moves:
+                    self.stats.abandoned(game.key)
+                self.saves.delete(game.key)
+                self._start(game)
+        self.app.push(_Picker(f"{game.name}: saved game", opts, pick))
+
+    def _start(self, game: CardGame) -> None:
         if game.max_players > 1 and game.min_players != game.max_players:
             opts = [MenuItem(f"{n} opponent{'s' if n > 1 else ''}", n)
                     for n in range(max(1, game.min_players - 1), game.max_players)]
@@ -478,6 +600,9 @@ class CardsLauncher(Scene):
     def handle(self, ev) -> bool:
         if isinstance(ev, Key) and ev in ("r", "?") and self.menu.current:
             self.app.push(RulesScene(self.menu.current.value))
+            return True
+        if isinstance(ev, Key) and ev == "s":
+            self.app.push(StatsScene(self.menu.current.value.key if self.menu.current else None))
             return True
         if isinstance(ev, Key) and ev == "o":
             from .online import OnlineMenu
@@ -494,7 +619,84 @@ class CardsLauncher(Scene):
         cols = Rect(1, 2, W - 2, H - 4).split_cols(34, None, gap=1)
         self.menu.draw(panel(s, cols[0], "Games", focus=True).sub(1, 0))
         self.pager.draw(panel(s, cols[1], "About").sub(1, 0))
-        key_hints(s, H - 1, [("enter", "play"), ("o", "online"), ("r", "rules"), ("esc", "back")], 1)
+        key_hints(s, H - 1, [("enter", "play"), ("o", "online"), ("r", "rules"), ("s", "statistics"),
+                             ("esc", "back")], 1)
+
+
+class StatsScene(Scene):
+    """Your record in every card game: played, won, lost, abandoned and streaks."""
+
+    COLUMNS = (("Game", 0), ("Played", 8), ("Won", 6), ("Lost", 6), ("Win %", 7), ("Abandoned", 11),
+               ("Streak", 8), ("Best", 6))
+
+    def __init__(self, key: str | None = None):
+        self.stats = CardStats()
+        self.menu = Menu(on_select=lambda _it: None)
+        self._load(key)
+
+    def _load(self, key: str | None = None) -> None:
+        self.stats = CardStats()
+        games = list(REGISTRY.values())
+        self.menu.set_items([MenuItem(g.name, g.key) for g in games], keep=key is None)
+        if key is not None:
+            keys = [g.key for g in games]
+            if key in keys:
+                self.menu.index = keys.index(key)
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "q", "s"):
+            self.app.pop(self)
+            return True
+        if isinstance(ev, Key) and ev in ("x", "delete") and self.menu.current:
+            key, name = self.menu.current.value, self.menu.current.label
+            if any(self.stats.get(key).values()):
+                confirm(self.app, "Reset statistics", f"Clear your record in {name}?",
+                        lambda: (self.stats.reset(key), self._load()), yes="Clear", no="Keep")
+            return True
+        return self.menu.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        W, H = s.width, s.height
+        s.aligned(0, "[bold #ffb36b]♠ ♥  Statistics  ♦ ♣[/]", markup=True)
+        r = Rect(1, 2, W - 2, H - 4)
+        inner = panel(s, r, "Your record", focus=True)
+        cols = list(range(len(self.COLUMNS)))
+        for drop in (5, 6, 7, 3):              # narrow: abandoned, streak, best, then lost go first
+            if inner.width - 2 - sum(self.COLUMNS[c][1] for c in cols[1:]) >= 19:
+                break
+            cols.remove(drop)
+        name_w = max(8, min(22, inner.width - 2 - sum(self.COLUMNS[c][1] for c in cols[1:])))
+        widths = [name_w] + [self.COLUMNS[c][1] for c in cols[1:]]
+
+        def row(y: int, cells: list[str], style) -> None:
+            x = 1
+            for i, (cell, w) in enumerate(zip([cells[c] for c in cols], widths)):
+                if x >= inner.width:
+                    break
+                text = cell[:w - 1] if i == 0 else cell.rjust(w - 1)
+                inner.text(x, y, text[: max(0, inner.width - x)], style)
+                x += w
+        row(0, [c for c, _ in self.COLUMNS], th.muted)
+        top = max(0, min(self.menu.index - (inner.height - 3), len(self.menu.items) - (inner.height - 2)))
+        totals = {k: 0 for k in ("played", "won", "lost", "abandoned")}
+        for n, it in enumerate(self.menu.items):
+            st = self.stats.get(it.value)
+            for k in totals:
+                totals[k] += st[k]
+            y = 1 + n - top
+            if not 1 <= y < inner.height - 1:
+                continue
+            pct = f"{100 * st['won'] // st['played']}%" if st["played"] else "–"
+            sel = n == self.menu.index
+            if sel:
+                inner.fill(" ", th.highlight, Rect(0, y, inner.width, 1))
+            row(y, [it.label, str(st["played"]), str(st["won"]), str(st["lost"]), pct, str(st["abandoned"]),
+                    str(st["streak"]), str(st["best"])], th.highlight if sel else (th.text if st["played"] else th.muted))
+        pct = f"{100 * totals['won'] // totals['played']}%" if totals["played"] else "–"
+        row(inner.height - 1, ["All games", str(totals["played"]), str(totals["won"]), str(totals["lost"]), pct,
+                               str(totals["abandoned"]), "", ""], th.accent)
+        key_hints(s, H - 1, [("↑↓", "choose"), ("x", "reset a game"), ("esc", "back")], 1)
 
 
 class _Picker(Scene):
@@ -512,7 +714,8 @@ class _Picker(Scene):
 
     def draw(self, s: Surface) -> None:
         s.recolor("dim")
-        r = Rect(0, 0, s.width, s.height).centered(max(34, mlen(self.title) + 8), len(self.menu.items) + 2)
+        want = max([34, mlen(self.title) + 8] + [mlen(it.label) + 8 for it in self.menu.items])
+        r = Rect(0, 0, s.width, s.height).centered(min(want, s.width), len(self.menu.items) + 2)
         self.menu.draw(panel(s, r, self.title, focus=True).sub(1, 0))
 
 
@@ -523,4 +726,4 @@ def run(game: CardGame | str | None = None, **kw) -> None:
         return
     if isinstance(game, str):
         game = REGISTRY[game]
-    App(TableScene(game), title=f"hearthglyph · {game.name}", **kw).run()
+    App(TableScene(game, resume=True), title=f"hearthglyph · {game.name}", **kw).run()

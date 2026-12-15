@@ -54,6 +54,13 @@ All notable changes are recorded here. The format follows
   - **Cribbage**: the crib, the starter and his heels, pegging (fifteens, thirty-ones, pairs, runs, go, last
     card), the show with fifteens, pairs, runs, flushes and his nobs, to 121.
 - `GameState.tell(player, text)` for log lines only one player sees.
+- Card games are saved and counted (`cards/saved.py`):
+  - An unfinished game is saved after each of your moves. Pick the game again to resume it, or start
+    over. A saved game is the seed and the moves, replayed on resume, so every game (custom ones too)
+    is saved without its own save format.
+  - Your record in each game: played, won, lost, abandoned, the current streak and the best. It's in
+    the launcher's preview, in the game-over box, and in full on the new statistics screen (`s`).
+  - Leaving a game asks whether to keep it for later or abandon it.
 - **Windows support** (Windows 10 and later), with no extra dependencies: `term/winconsole.py` drives
   the console through the Win32 API with `ctypes`.
   - Keys, the mouse, pastes and focus reports arrive as the same escape sequences as on macOS and

@@ -1,4 +1,4 @@
-"""hearthglyph.term - a from-scratch terminal engine (no curses, no blessed).
+"""hearthglyph.term - a from-scratch terminal engine.
 
 Layers, lowest to highest:
 
@@ -6,7 +6,7 @@ Layers, lowest to highest:
 * :mod:`.color`    - colors (16/256/truecolor with automatic downsampling) and styles
 * :mod:`.ansi`     - raw escape sequences
 * :mod:`.keys`     - keyboard / mouse / paste / focus event parser
-* :mod:`.terminal` - modes, input, size, blessed-style formatting
+* :mod:`.terminal` - modes, input, size, attribute-style formatting
 * :mod:`.buffer`   - cell buffers, clipped surfaces, diffing renderer
 * :mod:`.markup`   - ``[bold red]inline[/]`` style markup
 * :mod:`.layout`   - rectangles and splits

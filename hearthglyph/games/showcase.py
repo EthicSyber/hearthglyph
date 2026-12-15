@@ -62,7 +62,7 @@ This pane is the **Markdown** widget. It wraps to any width and understands *ita
 | TOML/INI | sections, keys, strings |
 | Shell    | commands, variables, flags, strings |
 
-> Everything here is drawn by hearthglyph itself: no curses, no dependencies.
+> Everything here is drawn by hearthglyph itself, with no dependencies.
 
 ```python
 from hearthglyph.term import App, Markdown

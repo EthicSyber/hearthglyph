@@ -145,7 +145,7 @@ class TexasHoldem(CardGame):
                  winners_text="", showdown=False, best={})
         st.phase = "betting"
         st.turn = self._next(st, bb_seat, lambda j: self._can_act(st, j))
-        st.say(f"Hand {d['hand_no']} — blinds {sb}/{bb}. {st.players[d['button']].name} has the button.")
+        st.say(f"Hand {d['hand_no']} — blinds {sb}/{bb}. {st.players[d['button']].name} {'have' if st.players[d['button']].name == 'You' else 'has'} the button.")
         self._maybe_advance(st)
 
     def _can_act(self, st: GameState, i: int) -> bool:

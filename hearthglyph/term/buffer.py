@@ -3,8 +3,8 @@
 * :class:`Buffer` - a grid of cells (grapheme + style). Wide characters take a
   cell plus a continuation cell; overwriting half of a wide character repairs the
   other half so the grid never gets out of step with the terminal.
-* :class:`Surface` - a clipped, offset view onto a buffer (like a curses window,
-  but cheap: make as many as you like per frame).
+* :class:`Surface` - a clipped, offset view onto a buffer (cheap: make as many
+  as you like per frame).
 * :class:`Screen` - double-buffered renderer. Each frame only the cells that
   changed are written, cursor moves are minimised, styles are only re-sent when
   they change, and the whole frame is wrapped in synchronized-output markers so

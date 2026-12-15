@@ -1379,7 +1379,7 @@
 <text x="576.8" y="549.6" fill="#e8e0d4" textLength="25.2" lengthAdjust="spacingAndGlyphs">app</text>
 <text x="610.4" y="549.6" fill="#ff8c42" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">import</text>
 <text x="669.2" y="549.6" fill="#e8e0d4" textLength="42.0" lengthAdjust="spacingAndGlyphs">Scene</text>
-<text x="47.6" y="567.8" fill="#8a8178" font-style="italic" textLength="394.8" lengthAdjust="spacingAndGlyphs">Everything here is drawn by hearthglyph itself:</text>
+<text x="47.6" y="567.8" fill="#8a8178" font-style="italic" textLength="394.8" lengthAdjust="spacingAndGlyphs">Everything here is drawn by hearthglyph itself,</text>
 <text x="501.2" y="567.8" fill="#8a8178" textLength="16.8" lengthAdjust="spacingAndGlyphs">26</text>
 <text x="526.4" y="567.8" fill="#ff8c42" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">from</text>
 <text x="568.4" y="567.8" fill="#8a8178" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
@@ -1390,7 +1390,7 @@
 <text x="744.8" y="567.8" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">Buffer</text>
 <text x="795.2" y="567.8" fill="#8a8178" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="812.0" y="567.8" fill="#e8e0d4" textLength="58.8" lengthAdjust="spacingAndGlyphs">Surface</text>
-<text x="47.6" y="586.0" fill="#8a8178" font-style="italic" textLength="226.8" lengthAdjust="spacingAndGlyphs">no curses, no dependencies.</text>
+<text x="47.6" y="586.0" fill="#8a8178" font-style="italic" textLength="176.4" lengthAdjust="spacingAndGlyphs">with no dependencies.</text>
 <text x="501.2" y="586.0" fill="#8a8178" textLength="16.8" lengthAdjust="spacingAndGlyphs">27</text>
 <text x="526.4" y="586.0" fill="#ff8c42" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">from</text>
 <text x="568.4" y="586.0" fill="#8a8178" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>

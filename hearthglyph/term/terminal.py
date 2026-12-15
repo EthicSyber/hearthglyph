@@ -1,4 +1,4 @@
-"""The :class:`Terminal`: modes, input, size, and blessed-style formatting.
+"""The :class:`Terminal`: modes, input, size, and attribute-style formatting.
 
 Example::
 
@@ -145,7 +145,7 @@ class Terminal:
         except (OSError, ValueError):
             pass
 
-    # ------------------------------------------------------- blessed-style API
+    # ------------------------------------------------- attribute-style API
     def __getattr__(self, name: str) -> FormattingString:
         if name.startswith("_"):
             # Python's attribute protocol (hasattr, copy, pickle) requires a plain

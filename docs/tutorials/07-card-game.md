@@ -151,4 +151,13 @@ print(wins)        # roughly even: seat order doesn't decide the game
 `IllegalActionError`, and its hint lists the legal moves. The table always uses `play()`. Use it
 too when actions come from outside, such as a network or a replay file.
 
+## Saving and statistics come free
+
+The card table saves an unfinished game after each of your moves and keeps your record in every
+game, yours included. A saved game is only the seed and the moves made; resuming deals again from
+the seed and replays them. That works for any game whose randomness all comes from `state.rng`
+(or `ctx.rng` in a builder game), the way "Higher!" does. Use `random.random()` or the clock
+anywhere in a game and a replay comes out differently, so the table drops that save and deals a
+new game.
+
 **Next:** [A trick-taking game](08-trick-taking.md).

@@ -7,9 +7,8 @@
 
 **A terminal toolkit for Python, written from scratch with zero dependencies.** It gives you
 flicker-free rendering, modern input, Unicode that stays aligned, widgets, forms and an app
-framework, plus inline prompts and progress bars for ordinary scripts. It doesn't wrap curses or
-blessed. Two larger libraries are built on top of it: a **card-game framework** and an
-**RPG and dungeon toolkit**.
+framework, plus inline prompts and progress bars for ordinary scripts. Two larger libraries are
+built on top of it: a **card-game framework** and an **RPG and dungeon toolkit**.
 
 ![The widget gallery](docs/images/showcase-data.svg)
 
@@ -181,6 +180,10 @@ its full rules, or read them all in [GAMES.md](docs/GAMES.md).
 **Included:** Texas Hold'em, Blackjack, Jacks or Better video poker, Hearts, Spades, Euchre,
 Gin Rummy, Cribbage, Crazy Eights, Go Fish, Klondike (draw 1 and draw 3), FreeCell and War. The AIs range from basic
 strategy to equity estimates. Cards come in three sizes, chosen to fit the window.
+
+**Your games keep.** An unfinished game is saved after every move you make: leave, and pick the
+game again later to carry on. The launcher keeps your record in every game (won, lost, streaks);
+press `s` there for the whole table.
 
 **Make your own** with the `GameBuilder` in about forty lines ([tutorial 7](docs/tutorials/07-card-game.md)),
 or with the trick-taking engine ([tutorial 8](docs/tutorials/08-trick-taking.md)).

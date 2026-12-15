@@ -92,6 +92,8 @@ def clean_name(text: str) -> str:
 class HostTable(TableScene):
     """The host's table: plays a seat locally and runs remote seats over the network."""
 
+    keeps_history = False
+
     def __init__(self, game: CardGame, seats: list[dict[str, Any]], server, seed: int | None = None):
         self.seats = seats                     # [{"name", "conn": Connection|None, "local": bool}]
         self.server = server
@@ -244,6 +246,8 @@ def clean_chat(text: Any) -> str:
 # ======================================================================= client
 class ClientTable(TableScene):
     """A remote seat: draws what the host sends and sends back moves."""
+
+    keeps_history = False
 
     def __init__(self, conn: Connection, game_key: str, first: dict[str, Any]):
         self.conn = conn

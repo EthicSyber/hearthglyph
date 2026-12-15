@@ -36,6 +36,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Cards: building games](#cards-building-games)
 - [Cards: trick-taking engine](#cards-trick-taking-engine)
 - [Cards: online play](#cards-online-play)
+- [Cards: saved games and statistics](#cards-saved-games-and-statistics)
 - [Cards: hand evaluation](#cards-hand-evaluation)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
@@ -2217,6 +2218,51 @@ A table view as JSON data. Face-down cards are sent as `None`: their identity ne
 *function*
 
 A table view received from the host.
+
+## Cards: saved games and statistics
+
+`hearthglyph.cards.saved` — Unfinished games are saved as their seed and moves, and replayed on resume.
+
+### `GameRecord(game: str, seed: int, players: list[tuple[str, bool]], moves: list[int] = <factory>, started: float = <factory>, human_moves: int = 0)`
+
+*class*
+
+An unfinished game: enough to deal and play it again.
+
+`moves` holds, for each move, its position in `game.actions(state)` at that point
+(`-1` for a computer move that wasn't in the list).
+
+- `.add(index: int, human: bool) -> None` — Note a move that was just made.
+- `.data() -> dict[str, Any]` — The record as JSON-ready data.
+- `.from_data(data: Any) -> 'GameRecord'` — Check and load data written by `data`.
+- `.new_state(game: CardGame) -> GameState` — The game as dealt, before any moves.
+- `.replay(game: CardGame) -> GameState` — Deal again and play every move. People's moves are taken from the record; the computer's are worked out again and checked against it.
+
+### `SavedGames(folder=None)`
+
+*class*
+
+One unfinished game per card game, kept until it ends or is abandoned.
+
+- `.save(record: GameRecord) -> None` — Keep (or replace) the unfinished game for `record.game`.
+- `.has(key: str) -> bool` — True if there's an unfinished game for `key` (without reading it).
+- `.load(key: str) -> GameRecord | None` — The unfinished game for `key`, or `None` (a damaged save is deleted).
+- `.resume(game: CardGame) -> tuple[GameRecord, GameState] | None` — Load and replay the unfinished game; `None` if there isn't one or it can't be played again (then it's deleted).
+- `.saved_at(key: str) -> float | None` — When the unfinished game was last saved (seconds since the epoch).
+- `.delete(key: str) -> None` — Forget the unfinished game for `key`.
+
+### `CardStats(folder=None)`
+
+*class*
+
+Games played, won, lost, drawn and abandoned for each card game, with streaks.
+
+- `.get(key: str) -> dict[str, int]` — The numbers for one game (all zero if it was never played).
+- `.keys() -> list[str]` — Games with any numbers.
+- `.finished(key: str, won: bool | None) -> dict[str, int]` — Count a finished game: `won=True`, `False`, or `None` for a draw.
+- `.abandoned(key: str) -> None` — Count a game given up before the end (it breaks a winning streak).
+- `.reset(key: str | None = None) -> None` — Clear one game's numbers, or every game's.
+- `.summary(row: dict[str, int]) -> str` — One line: `won 5 of 9 · streak 2 · best 4`.
 
 ## Cards: hand evaluation
 

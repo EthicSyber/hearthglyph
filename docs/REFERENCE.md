@@ -35,9 +35,9 @@ hearthglyph is in four layers. Each depends only on the ones below it:
 
 `hearthglyph.games` holds the launcher and demo programs. Nothing else imports it.
 
-The only thing hearthglyph needs is the Python standard library (`termios`, `tty`, `select`,
-`signal`, `unicodedata`). It doesn't use curses or terminfo: the escape sequences every modern
-terminal understands are written out directly, and capabilities are detected from the environment.
+The only thing hearthglyph needs is the Python standard library (`termios`, `select`, `signal`,
+`unicodedata`, and `ctypes` on Windows). The escape sequences every modern terminal understands are
+written out directly, and capabilities are detected from the environment.
 
 ## Rendering
 

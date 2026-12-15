@@ -34,11 +34,20 @@ def _scenes():
         ex = ExploreScene(Adventure(4))
         return DialogueScene(ex, next(e for e in ex.adv.area.entities if e.name == "Old Bram"))
 
+    def _card_stats_scene():
+        from hearthglyph.cards.saved import CardStats
+        from hearthglyph.cards.ui import StatsScene
+        stats = CardStats()
+        for key in ("hearts", "war", "klondike"):
+            stats.finished(key, random.random() < 0.5)
+        return StatsScene("war")
+
     makers = {
         "dialogue": dialogue,
         "title": TitleScene,
         "showcase": ShowcaseScene,
         "cards": CardsLauncher,
+        "card-stats": _card_stats_scene,
         "chase": lambda: ChaseScene(seed=1),
         "explore": lambda: ExploreScene(Adventure(5)),
         "battle": battle,
