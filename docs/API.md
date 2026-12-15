@@ -24,6 +24,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: reading](#widgets-reading)
 - [Widgets: dates](#widgets-dates)
 - [Widgets: data viewers](#widgets-data-viewers)
+- [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
 - [Comparing text and JSON](#comparing-text-and-json)
@@ -1571,6 +1572,7 @@ While following, new lines keep the view at the bottom; scrolling up stops follo
 - `.to_end() -> None` — Jump to the newest line and follow.
 - `.find(text: str, backwards: bool = False) -> bool` — Scroll to the next (or previous) shown line containing `text`, wrapping round.
 - `.follow(app, path: 'str | os.PathLike[str]', interval: float = 0.25, from_end: bool = True) -> 'FileFollower'` — Tail `path` into this viewer (stops any earlier one). See `follow_file`.
+- `.capture_logging(app=None, logger: 'logging.Logger | str | None' = None, level: 'int | str' = 20, fmt: str | None = None) -> 'LogHandler'` — Show Python `logging` records here: from `logger` (a name or a Logger; the root logger by default) at `level` and above. With `app`, records from any thread arrive on the app's thread, and the handler is removed when the app closes. Returns the handler (`logger.removeHandler(it)` to stop).
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 
@@ -1579,6 +1581,19 @@ While following, new lines keep the view at the bottom; scrolling up stops follo
 *function*
 
 `"error"`, `"warn"`, `"info"`, `"debug"` or `None` for a log line.
+
+### `LogHandler(viewer: LogViewer, app=None, fmt: str | None = None)`
+
+*class* · extends `Handler`
+
+A `logging` handler that adds records to a `LogViewer` (see
+`LogViewer.capture_logging`). Tracebacks are included, a line each.
+
+- `app` — if given, records are handed over on the app's thread, so logging from worker
+    threads is safe
+- `fmt` — a `logging` format string (time, level, logger name and message by default)
+
+- `.emit(record: logging.LogRecord) -> None` — Do whatever it takes to actually log the specified logging record.
 
 ### `follow_file(app, path: 'str | os.PathLike[str]', on_lines: Callable[[list[str]], Any], *, interval: float = 0.25, from_end: bool = True, on_reset: Callable[[str], Any] | None = None) -> FileFollower`
 
@@ -1614,6 +1629,101 @@ offset and `find` searches for bytes or text.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 - `.describe() -> str` — The byte under the cursor, in a few ways: `0x1f0  41 'A'  65  0b01000001`.
+
+## Keys and commands
+
+`hearthglyph.term.keymap` — Named actions with keys, shared by the ? help and the command palette, changeable and remembered.
+
+### `Keymap(path: 'str | os.PathLike[str] | None' = None, name: str = '')`
+
+*class*
+
+A set of actions and their keys.
+
+- `path` — a JSON file to remember changed bindings in (loaded now, saved on each change)
+- `name` — shown as the heading for these actions in the help (`"Editor"`)
+
+- `.for_app(app_name: str, file: str = 'keys.json', name: str = '') -> 'Keymap'` — A keymap remembered in the app's config folder (`config_dir(app_name)/file`).
+- `.add(label: str, run: Callable[[], Any], *keys: str, id: str | None = None, group: str = '', hint: str = '', when: Callable[[], bool] | None = None, palette: bool = True) -> Action` — Add an action (replacing one with the same id). Returns it.
+- `.action(label: str, *keys: str, **kw: Any) -> Callable[[Callable[[], Any]], Callable[[], Any]]` — Decorator form of `add`: `@keys.action("Save", "ctrl+s")`.
+- `.remove(id: str) -> None` — Take an action out.
+- `.find(key: 'str | Key') -> Action | None` — The action a key runs (the first one that's enabled), or None.
+- `.keys_for(id: str) -> tuple[str, ...]` — The keys bound to an action.
+- `.match(ev: Any, early: bool | None = None) -> Action | None` — The action a key event would run, or None.
+- `.handle(ev: Any, early: bool | None = None) -> bool` — Run the action for a key event; True if one ran.
+- `.bind(id: str, *keys: str) -> list[tuple[str, str]]` — Set an action's keys (none: it has no key). A key used by another action in this keymap is taken from it. Returns `[(key, id it was taken from)]`; remembered if there's a `path`.
+- `.add_key(id: str, key: str) -> list[tuple[str, str]]` — Give an action one more key (taken from any other action that had it).
+- `.unbind(id: str, key: str | None = None) -> None` — Remove one key from an action, or all of them.
+- `.reset(id: str | None = None) -> None` — Put one action's keys (or every action's) back to how they started.
+- `.conflicts() -> dict[str, list[str]]` — Keys bound to more than one action: `{key: [ids]}`.
+- `.overrides() -> dict[str, list[str]]` — The bindings that differ from the usual ones: `{id: keys}`.
+- `.save(path: 'str | os.PathLike[str] | None' = None) -> None` — Write the changed bindings (only those) to `path` or `path`.
+- `.commands() -> list` — The actions as palette `hearthglyph.term.dialogs.Command` objects.
+- `.standard(help_keys: Iterable[str] = ('?', 'f1'), palette_keys: Iterable[str] = ('ctrl+p',)) -> 'Keymap'` — Add the key help and the command palette as actions (for `app.keymap`).
+
+### `Action(id: str, label: str, run: Callable[[], Any], keys: tuple[str, ...] = (), group: str = '', hint: str = '', when: Callable[[], bool] | None = None, palette: bool = True, default_keys: tuple[str, ...] = ())`
+
+*class*
+
+Something to do, with the keys that do it.
+
+- `id` — a stable name for it (`"file.save"`); bindings are remembered by it
+- `label` — what it's called in the palette and the help
+- `run` — called with no arguments
+- `keys` — the keys it starts with
+- `group` — a heading in the help and palette ("File", "View")
+- `hint` — a short description
+- `when` — if given, the action only runs (and shows as available) while this returns True
+- `palette` — list it in the command palette
+
+- `.enabled` — Whether it can run now.
+- `.changed` — True if its keys differ from the ones it started with.
+
+### `is_early(spec: 'str | Key') -> bool`
+
+*function*
+
+True for keys that run their action before the scene sees them: anything with Ctrl or
+Alt, and function keys.
+
+### `key_label(spec: str) -> str`
+
+*function*
+
+How a key is shown: `ctrl+s` → `Ctrl+S`, `pagedown` → `PgDn`.
+
+### `keymaps_for(app: Any) -> list[Keymap]`
+
+*function*
+
+The keymaps active now: the top scene's (if it has one), then the app's.
+
+### `all_commands(app: Any) -> list`
+
+*function*
+
+Everything the palette should list: the scene's and the app's actions, plus a scene's own
+`commands` (a list of Command, or a method returning one).
+
+### `show_keys(app: Any, keymaps: 'Iterable[Keymap] | None' = None) -> 'KeyHelp'`
+
+*function*
+
+Open the key help over the current scene (`keymaps` defaults to the active ones).
+
+### `KeyHelp(keymaps: list[Keymap], width: int = 72)`
+
+*class* · extends `Scene`
+
+Every action and its keys, grouped; type to search.
+
+↑↓ choose, enter gives the chosen action a new key (replacing its keys), `ctrl+a` adds
+another key, `ctrl+d` removes its keys, `ctrl+r` puts its usual keys back, esc closes.
+Changes are remembered when the keymap has a file.
+
+- `.current` — The chosen `(keymap, action)`.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Running programs
 

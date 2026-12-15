@@ -64,6 +64,7 @@ class CommandPalette(Scene):
     it can depend on the app's state). Recently run commands are listed first while the search
     box is empty.
     """
+    app_keys = False
     opaque = False
 
     def __init__(self, commands: "Sequence[Command] | Callable[[], Sequence[Command]]",
@@ -227,6 +228,7 @@ class TextPrompt(Scene):
     ``validate(text)`` may raise :class:`~hearthglyph.errors.ValidationError` (or any
     :class:`~hearthglyph.errors.HearthValueError`); its message is shown and the prompt stays open.
     """
+    app_keys = False
     opaque = False
 
     def __init__(self, title: str, prompt: str = "", on_submit: Callable[[str], object] | None = None,
@@ -352,6 +354,7 @@ class FilePicker(Scene):
     :param patterns: only show files matching these globs (``["*.py", "*.md"]``)
     :param name: the starting file name when saving
     """
+    app_keys = False
     opaque = False
 
     def __init__(self, start: "str | os.PathLike[str] | None" = None, mode: str = "open",

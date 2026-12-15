@@ -10,7 +10,9 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 import os
+import threading
 import re
 from collections import deque
 from pathlib import Path
@@ -25,7 +27,7 @@ from ..width import display_width, truncate
 from .basic import T, Widget, scrollbar
 from .data import Column, Table, Tree, TreeNode
 
-__all__ = ["read_csv", "read_records", "columns_for", "table_for", "JsonView", "json_tree", "LogViewer",
+__all__ = ["read_csv", "read_records", "columns_for", "table_for", "JsonView", "json_tree", "LogViewer", "LogHandler",
            "follow_file", "FileFollower", "HexView", "LEVELS"]
 
 
@@ -512,6 +514,24 @@ class LogViewer(Widget):
                                     on_reset=lambda why: self.add(f"--- {why} ---"))
         return self.follower
 
+    def capture_logging(self, app=None, logger: "logging.Logger | str | None" = None,
+                        level: "int | str" = logging.INFO, fmt: str | None = None) -> "LogHandler":
+        """Show Python ``logging`` records here: from ``logger`` (a name or a Logger; the root
+        logger by default) at ``level`` and above. With ``app``, records from any thread arrive
+        on the app's thread, and the handler is removed when the app closes. Returns the handler
+        (``logger.removeHandler(it)`` to stop)."""
+        log = logger if isinstance(logger, logging.Logger) else logging.getLogger(logger)
+        handler = LogHandler(self, app, fmt=fmt)
+        handler.setLevel(level)
+        log.addHandler(handler)
+        if isinstance(level, str):
+            level = logging.getLevelName(level.upper())
+        if isinstance(level, int) and (log.level == logging.NOTSET or log.level > level):
+            log.setLevel(level)
+        if app is not None:
+            app.on_close(lambda: log.removeHandler(handler))
+        return handler
+
     def handle(self, ev) -> bool:
         if self.disabled:
             return False
@@ -584,6 +604,36 @@ class LogViewer(Widget):
                 y += 1
             k += 1
         scrollbar(s, s.width - 1, 0, H, self.top, H, len(idx))
+
+
+class LogHandler(logging.Handler):
+    """A ``logging`` handler that adds records to a :class:`LogViewer` (see
+    :meth:`LogViewer.capture_logging`). Tracebacks are included, a line each.
+
+    :param app: if given, records are handed over on the app's thread, so logging from worker
+        threads is safe
+    :param fmt: a ``logging`` format string (time, level, logger name and message by default)
+    """
+    FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
+
+    def __init__(self, viewer: LogViewer, app=None, fmt: str | None = None):
+        super().__init__()
+        self.viewer = viewer
+        self.app = app
+        self.setFormatter(logging.Formatter(fmt or self.FORMAT, "%H:%M:%S"))
+        self._thread = threading.get_ident()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            text = self.format(record)
+        except Exception:                          # noqa: BLE001 - logging's own convention
+            self.handleError(record)
+            return
+        stream = "err" if record.levelno >= logging.ERROR else None
+        if self.app is not None and threading.get_ident() != self._thread:
+            self.app.call_soon(self.viewer.add, text, stream)
+        else:
+            self.viewer.add(text, stream)
 
 
 class FileFollower:

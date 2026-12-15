@@ -41,6 +41,7 @@ from .dialogs import Command, CommandPalette, FilePicker, TextPrompt, ask_text, 
 from .process import Jobs, JobsPanel, Process, ProcessPanel, run_command  # noqa: E402
 from .logs import compile_query, parse_log, read_log  # noqa: E402
 from .diff import diff_json, diff_lines, unified  # noqa: E402
+from .keymap import Action, KeyHelp, Keymap, all_commands, show_keys  # noqa: E402
 
 __all__ = [
     "App", "Dialog", "Scene", "alert", "confirm", "mouse_in", "Buffer", "Screen", "Surface", "BORDERS",
@@ -58,4 +59,5 @@ __all__ = [
     "HexView", "JsonView", "LogViewer", "follow_file", "read_csv", "read_records", "table_for",
     "Jobs", "JobsPanel", "Process", "ProcessPanel", "run_command",
     "RecordView", "DiffView", "parse_log", "read_log", "compile_query", "diff_lines", "diff_json", "unified",
+    "Keymap", "Action", "KeyHelp", "show_keys", "all_commands",
 ]

@@ -68,9 +68,12 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Widgets: dates", "hearthglyph.term.widgets.calendar", ["DatePicker"], ""),
     ("Widgets: data viewers", "hearthglyph.term.widgets.viewers",
      ["read_csv", "read_records", "columns_for", "table_for", "load_json", "JsonView", "json_tree", "LogViewer",
-      "level_of", "follow_file", "FileFollower", "HexView"],
+      "level_of", "LogHandler", "follow_file", "FileFollower", "HexView"],
      "Large inputs are fine: tables draw only what's on screen, JSON opens a few hundred items at a time, "
      "logs keep a bounded number of lines and hex reads files a page at a time."),
+    ("Keys and commands", "hearthglyph.term.keymap",
+     ["Keymap", "Action", "is_early", "key_label", "keymaps_for", "all_commands", "show_keys", "KeyHelp"],
+     "Named actions with keys, shared by the ? help and the command palette, changeable and remembered."),
     ("Running programs", "hearthglyph.term.process",
      ["run_command", "Process", "ProcessPanel", "Jobs", "Job", "JobsPanel", "strip_ansi", "command_text"],
      "Output arrives line by line on the app's thread; anything still running when the app closes is stopped."),

@@ -54,6 +54,14 @@ All notable changes are recorded here. The format follows
   `id` field if you like.
 - `DiffView`: side by side or one above the other, jumping between changes, showing every line or
   only those near changes, and ignoring spacing.
+- Keys and commands (`hearthglyph.term.keymap`): a `Keymap` of named actions and their keys, for a
+  scene (`scene.keymap`) or the whole app (`app.keymap`). `app.keymap.standard()` adds `?`, a help
+  overlay listing every key where people can change them, and `ctrl+p`, the command palette
+  listing every action. Changed keys are saved (only the changes) when the keymap has a file;
+  `Keymap.for_app(name)` puts it in the app's config folder. Ctrl, Alt and function keys run
+  their action before the scene; plain keys only when the scene doesn't use them. Dialogs keep
+  app-wide keys out (`Scene.app_keys`).
+- `LogViewer.capture_logging(app, logger)` shows Python `logging` records, from any thread.
 - `app.copy(text)` puts text on the clipboard through the terminal (OSC 52), over SSH too.
 - `app.on_close(fn)` runs `fn` when the app closes, for stopping and closing things.
 - `LogViewer.add(text, stream="err")` marks a program's error output, shown in red.

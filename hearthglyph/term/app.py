@@ -43,6 +43,7 @@ class Scene:
     draw over the scene below, and ``animated = True`` to redraw every tick."""
     opaque = True      # False: the scene below is drawn first (dialogs, overlays)
     animated = False   # True: redraw every tick even without input
+    app_keys = True    # False: app.keymap's actions don't run while this scene is on top (dialogs)
     app: "App"
 
     def on_enter(self) -> None:
@@ -107,6 +108,9 @@ class App:
         self.term = term or Terminal()
         self._closers: list[Callable[[], Any]] = []
         self.clipboard = ""
+        from .keymap import Keymap
+        self.keymap = Keymap(name="App")      # actions that work in every scene; see keymap.py
+        self.keymap._app_ref = self
         self._speed = 1.0
         self.fps = fps
         self.mouse = mouse
@@ -347,8 +351,22 @@ class App:
             if fn:
                 fn()
                 return
-        if self.scene is not None:
-            self._guard(self.scene, "handle", self.scene.handle, ev)
+            if self._run_action(ev, early=True):
+                return
+        scene = self.scene
+        if scene is not None:
+            used = self._guard(scene, "handle", scene.handle, ev)
+            if not used and isinstance(ev, Key) and self.scene is scene:
+                self._run_action(ev, early=False)
+
+    def _run_action(self, ev: Key, early: bool) -> bool:
+        from .keymap import keymaps_for
+        for km in keymaps_for(self):
+            act = km.match(ev, early)
+            if act is not None:
+                self._guard(f"action {act.id}", "action", act.run)
+                return True
+        return False
 
     @property
     def speed(self) -> float:
@@ -556,6 +574,7 @@ def _make_logger(path: str | None):
 # --------------------------------------------------------------- dialogs
 class Dialog(Scene):
     """Modal message box with buttons. ``on_close(value)`` receives the choice."""
+    app_keys = False
     opaque = False
 
     def __init__(self, title: str, body: str, buttons=("OK",), on_close: Callable | None = None,

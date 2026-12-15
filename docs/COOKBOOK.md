@@ -18,7 +18,8 @@ the [reference](REFERENCE.md).
 **Widgets:** [tabs](#tabs) · [scrolling](#scroll-a-long-area) · [dropdowns](#dropdowns-over-other-widgets) ·
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
 [text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget) ·
-[command palette](#a-command-palette) · [open or save a file](#let-people-pick-a-file) ·
+[command palette](#a-command-palette) · [keys people can change](#keys-people-can-change) ·
+[show logging in the app](#show-python-logging-in-the-app) · [open or save a file](#let-people-pick-a-file) ·
 [show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
 [ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
 **Data:** [a CSV or JSON file as a table](#a-csv-or-json-file-as-a-table) · [a big table](#a-table-with-lots-of-rows) ·
@@ -435,6 +436,43 @@ def commands(self):
 if ev == "ctrl+p":
     open_palette(self.app, self.commands)      # pass the method: rebuilt on each open
 ```
+
+With a keymap (next recipe) you don't need this: `app.keymap.standard()` makes `ctrl+p` list
+every action, plus a scene's own `commands`.
+
+### Keys people can change
+
+```python
+from hearthglyph.term import App, Keymap, Scene
+
+class Editor(Scene):
+    def __init__(self):
+        self.keymap = Keymap.for_app("my-editor", name="Editor")    # remembered in the config folder
+        self.keymap.add("Save", self.save, "ctrl+s", group="File")
+        self.keymap.add("Next match", self.next_match, "n", "f3", group="Search", hint="find again")
+
+app = App(Editor())
+app.keymap.standard()                    # ? shows every key (and changes them), ctrl+p runs anything
+```
+
+An action's keys are listed in the `?` help and the palette, so they never drift apart. In the
+help, enter gives the chosen action a new key, `ctrl+a` adds one, `ctrl+d` clears them and
+`ctrl+r` puts the usual ones back; only the changes are saved.
+
+Ctrl and Alt keys and function keys run their action before the scene sees them. Plain keys go
+to the scene first and run an action only if the scene didn't use them, so typing into a text
+box never sets one off. Actions in `app.keymap` work in every scene except dialogs.
+
+### Show Python logging in the app
+
+```python
+self.log = LogViewer()
+self.log.capture_logging(self.app, "myapp", level="DEBUG")   # from on_enter
+logging.getLogger("myapp.db").warning("slow query")          # shows up, coloured by level
+```
+
+Records logged from other threads arrive on the app's thread, and the handler is removed when
+the app closes.
 
 ### Let people pick a file
 
