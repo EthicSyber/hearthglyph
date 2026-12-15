@@ -76,6 +76,21 @@ All notable changes are recorded here. The format follows
 - `hearthglyph new NAME` starts a project with a test, a README and a `make_scene()` for
   recording: `--template app` (a task list) or `--template tool` (a form from argparse,
   background work and a filterable table).
+- `hearthglyph decode`, a workbench for encoded data (`hearthglyph.bench.decode`):
+  - 70-odd operations: Base64 (standard, URL-safe, unpadded), Base32, Base58, Base85/Ascii85,
+    hex, binary, octal, decimal codes, percent-encoding, HTML entities, quoted-printable,
+    uuencode, `\x`/`\u` escapes, punycode, UTF-16 and other text encodings, ROT13/Caesar,
+    ROT47, XOR with a key and a one-byte XOR finder, gzip/zlib/deflate/bzip2/xz both ways,
+    MD5, SHA-1/2/3, BLAKE2, CRC32, Adler-32 and HMAC, JWTs (decoded, never verified), JSON,
+    email headers (RFC 2047), PowerShell `-EncodedCommand`, UUIDs (version, and when v1/v6/v7
+    ones were made), and timestamps (Unix s/ms/µs/ns, FILETIME, WebKit, Apple, or ISO to all).
+  - Recipes chain them (`from_base64 | gunzip`), with a text form, saving by name, and every
+    step's output to look at. A step that fails says why.
+  - Magic works the recipe out, layer by layer, trying only the decoders the input could fit.
+  - Analysis: entropy, readable strings, file types from their first bytes, and a description
+    of what some bytes could be.
+  - On the command line, `--recipe`, `--magic` and `--describe` print the result, so it works in
+    pipes; `--list` lists everything.
 - `pilot.wait_for("text")` in tests: keeps the app running in real time until the text is on
   screen, for work done on other threads.
 - `LogViewer.capture_logging(app, logger)` shows Python `logging` records, from any thread.

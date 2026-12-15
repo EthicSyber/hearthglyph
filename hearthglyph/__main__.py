@@ -16,6 +16,7 @@ TARGETS = {
     "play": "play back a .cast recording: hearthglyph play FILE.cast",
     "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
     "new": "start a project with a test: hearthglyph new NAME [--template app|tool]",
+    "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
 }
 
 
@@ -53,6 +54,14 @@ def build_parser() -> argparse.ArgumentParser:
     from .scaffold import TEMPLATES
     tools.add_argument("--template", choices=list(TEMPLATES), default="app",
                        help="new: " + "; ".join(f"{k} = {v}" for k, v in TEMPLATES.items()))
+    dec = ap.add_argument_group("decode", "With --recipe, --magic or --describe the result is printed instead "
+                                "of opening the screen. Input: FILE, --text, or what's piped in.")
+    dec.add_argument("--recipe", metavar="STEPS", default=None,
+                     help='steps to run, e.g. "from_base64 | gunzip" (see --list)')
+    dec.add_argument("--magic", action="store_true", help="work out the steps and print the result")
+    dec.add_argument("--describe", action="store_true", help="print size, entropy, file type and what it could be")
+    dec.add_argument("--text", metavar="TEXT", default=None, help="the input itself, instead of a file")
+    dec.add_argument("--list", dest="list_ops", action="store_true", help="list every operation and its settings")
     rec = ap.add_argument_group("recording", "Record what happens on screen to a .cast (asciicast) or .gif file.")
     rec.add_argument("--record", metavar="FILE", default=None,
                      help="record to FILE (.cast, or .gif with Pillow installed); saved when the program ends")
@@ -84,6 +93,13 @@ def main(argv: list[str] | None = None) -> int:
     except HearthglyphException as e:
         print(f"hearthglyph: {e}", file=sys.stderr)
         return 1
+    except BrokenPipeError:                      # output piped into something that stopped reading (head)
+        import os
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except (OSError, ValueError):
+            pass
+        return 0
 
 
 def _scene(w: str, args: argparse.Namespace):
@@ -152,6 +168,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         main_file = "app.py" if args.template == "app" else "tool.py"
         print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")
         return 0
+    if w == "decode":
+        return _decode(args, ap)
     if w == "join":
         if len(args.args) != 1:
             ap.error("join needs the host's address: hearthglyph join 192.168.1.20")
@@ -187,6 +205,60 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         app.record(args.record, fps=args.record_fps)
     app.run()
     _report(app)
+    return 0
+
+
+def _decode(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    from .bench.decode import OPS, Recipe, describe, magic
+    if args.list_ops:
+        group = None
+        for o in OPS.values():
+            if o.group != group:
+                group = o.group
+                print(f"\n{group}")
+            settings = " ".join(f"{k}={v!r}" if v == "" else f"{k}={v}" for k, v in o.params.items())
+            print(f"  {o.id:<22} {o.title}" + (f"  [{settings}]" if settings else "") + (f" - {o.hint}" if o.hint else ""))
+        return 0
+    if len(args.args) > 1:
+        ap.error("decode takes one file (or --text, or piped input)")
+    if args.text is not None:
+        data = args.text.encode("utf-8")
+    elif args.args:
+        try:
+            data = Path(args.args[0]).expanduser().read_bytes()
+        except OSError as e:
+            print(f"hearthglyph: couldn't read {args.args[0]}: {e.strerror or e}", file=sys.stderr)
+            return 1
+    elif not sys.stdin.isatty():
+        data = sys.stdin.buffer.read()
+    else:
+        data = b""
+    printing = args.recipe is not None or args.magic or args.describe
+    if not printing:
+        if not sys.stdin.isatty():
+            ap.error("piped input needs --recipe, --magic or --describe (the screen needs the keyboard)")
+        from .bench.decode_ui import run_decode
+        run_decode(data, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    if args.describe:
+        import json
+        print(json.dumps(describe(data), indent=2, ensure_ascii=False))
+        return 0
+    if args.magic:
+        found = magic(data)
+        print(f"recipe: {found.recipe.text() or '(nothing to decode)'}", file=sys.stderr)
+        out = found.output
+    else:
+        result = Recipe.parse(args.recipe).run(data)
+        if not result.ok:
+            bad = next(i for i, s in enumerate(result.steps) if s.error)
+            print(f"hearthglyph: step {bad + 1} ({result.steps[bad].step.op}): {result.error}", file=sys.stderr)
+            return 1
+        out = result.output
+    sys.stdout.buffer.write(out)
+    if sys.stdout.isatty() and not out.endswith(b"\n"):
+        sys.stdout.buffer.write(b"\n")
+    sys.stdout.flush()
     return 0
 
 

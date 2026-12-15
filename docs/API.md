@@ -29,6 +29,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Forms from argparse](#forms-from-argparse)
 - [Viewing files](#viewing-files)
 - [Starter projects](#starter-projects)
+- [Workbench: decode](#workbench-decode)
+- [Workbench: the decode screen](#workbench-the-decode-screen)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
@@ -1859,6 +1861,217 @@ Write a starter project into the folder `where` (made if needed). Returns the fi
 
 :raises HearthValueError: for an unknown template
 :raises StorageError: if the folder already has files in it, or can't be written
+
+## Workbench: decode
+
+`hearthglyph.bench.decode` — What ``hearthglyph decode`` uses. ``hearthglyph decode --list`` lists every operation and its settings.
+
+### `Recipe(steps: Iterable[Step] = (), name: str = '')`
+
+*class*
+
+A chain of steps. Text form: steps separated by `|` or new lines, settings as
+`name=value` (quote values with spaces), and `#` before a step switches it off::
+
+    from_base64 | xor key=4b key_format=hex | gunzip
+
+- `.parse(text: str, name: str = '') -> 'Recipe'` — Read recipe text.
+- `.text(sep: str = ' | ') -> str` — The recipe as text (what `parse` reads).
+- `.add(op_id: str, **params: Any) -> 'Recipe'` — Add a step (returns the recipe, for chaining).
+- `.run(data: 'bytes | str') -> RecipeResult` — Run every step in turn. A step that fails stops the chain; its `error` says why.
+- `.to_json() -> dict[str, Any]`
+- `.from_json(data: dict[str, Any]) -> 'Recipe'`
+
+### `Step(op: str, params: dict[str, Any] = <factory>, enabled: bool = True)`
+
+*class*
+
+One step of a recipe: an operation, its settings, and whether it's switched on.
+
+- `.operation`
+- `.text() -> str` — The step as recipe text: `xor key=secret`.
+
+### `RecipeResult(input: bytes, steps: list[StepResult])`
+
+*class*
+
+Every step's result; `output` is the last good one.
+
+- `.output`
+- `.ok`
+- `.error`
+
+### `StepResult(step: Step, output: bytes | None, error: str | None = None)`
+
+*class*
+
+What one step made: `output` (None if it failed) or `error`.
+
+- `.ok`
+
+### `Op(id: str, title: str, group: str, run: Callable[..., bytes], params: dict[str, Any] = <factory>, hint: str = '', magic: bool = False, fits: Callable[[bytes], bool] | None = None)`
+
+*class*
+
+One operation.
+
+:ivar id: its name in recipes (`"from_base64"`)
+:ivar title: what it's called on screen (`"From Base64"`)
+:ivar group: a heading ("Encoding", "Compression"...)
+:ivar run: `run(data, **params) -> bytes`
+:ivar params: its settings and their defaults
+:ivar hint: a sentence about it
+:ivar magic: tried by `magic` when the input might suit it
+:ivar fits: a quick test of whether the input could be this (for `magic`)
+
+### `op(id: str) -> Op`
+
+*function*
+
+The operation called `id` (also accepts its title, ignoring case and spaces).
+
+:raises HearthKeyError: with the closest names if there's no such operation
+
+### `magic(data: 'bytes | str', depth: int = 6, width: int = 4) -> Magic`
+
+*function*
+
+Peel off layers of encoding automatically: try every decoder that could fit, keep the
+few most readable results, and repeat, up to `depth` layers. Returns the most readable
+path found (an empty recipe if nothing helped).
+
+It only tries decoders whose input could fit (Base64 needs Base64 characters, gunzip needs
+the gzip header...), so it's quick, but like any guess it can be wrong: check the steps.
+
+### `Magic(recipe: Recipe, output: bytes, score: float, tried: int = 0)`
+
+*class*
+
+What `magic` found: the recipe, its output, how readable that is, and the other
+paths it looked at (`tried`).
+
+### `DecodeError`
+
+*exception* · extends `HearthValueError`
+
+A step couldn't work on its input (the message says why).
+
+### `describe(data: bytes) -> dict[str, Any]`
+
+*function*
+
+Facts about some bytes: size, whether it's text, entropy, file type and what it looks like.
+
+### `entropy(data: bytes) -> float`
+
+*function*
+
+Shannon entropy in bits per byte (0: all the same, 8: looks random or encrypted).
+
+### `printable_ratio(data: bytes) -> float`
+
+*function*
+
+The share of the input that's readable text (letters, digits, punctuation, whitespace).
+
+### `readability(data: bytes) -> float`
+
+*function*
+
+A score from 0 to about 1.2 for how much `data` looks like the end of the road: readable
+text (more so with spaces and common letters), JSON, or a known file type.
+
+### `strings(data: bytes, min_len: int = 4) -> list[str]`
+
+*function*
+
+Runs of readable ASCII at least `min_len` long, like the `strings` command.
+
+### `file_type(data: bytes) -> str | None`
+
+*function*
+
+What kind of file the bytes start like (from :data:`SIGNATURES`), or None.
+
+### `xor_candidates(data: bytes, top: int = 5) -> list[tuple[int, float, bytes]]`
+
+*function*
+
+Every single-byte XOR key ranked by how readable the result is: `[(key, score, result)]`.
+
+### `timestamps(value: 'str | int | float') -> dict[str, str]`
+
+*function*
+
+Every reading of a timestamp that lands between 1980 and 2100: `{kind: ISO time}`. ISO text
+is turned into the numbers instead (`{kind: number}`).
+
+### `jwt_parts(token: str) -> tuple[dict, dict, str]`
+
+*function*
+
+A JWT's header and claims (NOT verified) and its signature as Base64url text.
+
+:raises DecodeError: if it isn't three Base64url parts with JSON in the first two
+
+### `as_text(data: bytes, limit: int | None = None) -> str`
+
+*function*
+
+Bytes as readable text: UTF-8 where it is, `\xNN` for bytes that aren't.
+
+## Workbench: the decode screen
+
+`hearthglyph.bench.decode_ui`
+
+### `DecodeScene(data: 'bytes | str' = b'', recipe: 'Recipe | str | None' = None, name: str = '', book: RecipeBook | None = None)`
+
+*class* · extends `Scene`
+
+Input on top, the recipe on the left, the chosen step's output on the right.
+
+`tab` moves between them. In the recipe: `a` adds a step, enter changes its settings,
+space switches it off and on, `delete` removes it, alt+↑/↓ moves it. Anywhere: `ctrl+g`
+magic (work out the recipe), `ctrl+s`/`ctrl+o` save and open recipes, `ctrl+y` copy the
+output, `ctrl+w` write it to a file, `ctrl+x` start again; `h` in the output switches
+between text and hex.
+
+- `.data` — The input, as bytes.
+- `.set_input(data: 'bytes | str') -> None` — Replace the input.
+- `.rerun() -> None` — Run the recipe now.
+- `.shown` — What the output pane shows: the chosen step's output (or the input, with no steps).
+- `.add_step() -> None` — Choose an operation to add after the chosen step.
+- `.edit_step() -> None` — Change the chosen step's settings (typed as `name=value`).
+- `.toggle_step() -> None`
+- `.delete_step() -> None`
+- `.move_step(d: int) -> None`
+- `.clear_recipe() -> None`
+- `.run_magic() -> None` — Work out a recipe for the input and use it.
+- `.save_recipe() -> None`
+- `.open_recipe() -> None`
+- `.copy_recipe() -> None`
+- `.copy_output() -> None`
+- `.write_output() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `RecipeBook(store: Store | None = None)`
+
+*class*
+
+Saved recipes, by name, kept in hearthglyph's data folder.
+
+- `.names() -> list[str]`
+- `.get(name: str) -> Recipe`
+- `.put(recipe: Recipe, name: str) -> None`
+- `.delete(name: str) -> None`
+
+### `run_decode(data: 'bytes | str' = b'', recipe: str | None = None, **app_options: Any) -> None`
+
+*function*
+
+Open the decode screen (and run it until quit).
 
 ## Keys and commands
 

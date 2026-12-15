@@ -38,6 +38,7 @@ hearthglyph realm        # a short dungeon adventure with active-time battles
 hearthglyph chase        # Alien Chase: a UFO drops the aliens, then it's Kindle against them
 hearthglyph view FILE    # any file in the right viewer: logs as columns, JSON, CSV, Markdown, hex
 hearthglyph new my-app   # a starter project with a test
+hearthglyph decode       # Base64, hex, XOR, gzip, JWTs, timestamps...: step by step, or worked out for you
 ```
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes. After that, the

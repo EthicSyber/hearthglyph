@@ -32,7 +32,7 @@ the [reference](REFERENCE.md).
 [copy to the clipboard](#copy-to-the-clipboard)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
 [a form for a command-line tool](#a-form-for-a-command-line-tool) · [look at any file](#look-at-any-file) ·
-[start a new project](#start-a-new-project) · [remember the layout](#remember-how-the-app-was-left) ·
+[start a new project](#start-a-new-project) · [decode something](#decode-something) · [remember the layout](#remember-how-the-app-was-left) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
 [convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
@@ -826,6 +826,30 @@ cd my-tool && python tool.py && pytest
 ```
 
 Each comes with a test that drives it headless, and a README with the line for recording a GIF.
+
+### Decode something
+
+```sh
+hearthglyph decode                                   # the workbench: input, recipe, each step's output
+pbpaste | hearthglyph decode --magic                 # work out the layers and print the result
+hearthglyph decode blob.txt --recipe "from_base64 | xor key=5a key_format=hex | gunzip"
+hearthglyph decode --text 1700000000 --recipe timestamp
+hearthglyph decode --list                            # every operation and its settings
+```
+
+In the workbench, `ctrl+g` works out a recipe, `a` adds a step, enter changes its settings,
+space switches it off, and choosing a step shows what it made: text, or hex when it isn't text.
+Recipes are saved by name (`ctrl+s`, `ctrl+o`). From Python:
+
+```python
+from hearthglyph.bench.decode import Recipe, magic
+
+Recipe.parse("from_base64 | gunzip").run(data).output
+magic(data).recipe.text()                # 'from_base64 | inflate | from_hex'
+```
+
+JWTs are decoded but never verified, and say so. Magic only tries decoders the input could fit,
+keeps an XOR guess only if it reads like language, and leaves random-looking data alone.
 
 ### Require a terminal
 

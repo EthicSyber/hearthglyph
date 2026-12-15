@@ -9,17 +9,18 @@ Installing hearthglyph adds a `hearthglyph` command (the same as `python -m hear
 usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--no-mouse] [--fps FPS] [--debug] [--log FILE] [--host]
                    [--players PLAYERS] [--port PORT] [--name NAME] [--as VIEW]
-                   [--follow] [--template {app,tool}] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--follow] [--template {app,tool}] [--recipe STEPS]
+                   [--magic] [--describe] [--text TEXT] [--list]
+                   [--record FILE] [--record-fps N] [--headless WxH]
+                   [--keys SCRIPT] [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
-                        mapedit, join, play, view, new, a card game key, or a
-                        Python file
+                        mapedit, join, play, view, new, decode, a card game
+                        key, or a Python file
   ARG                   a file for play, mapedit or view, a name for new, or
                         arguments for a Python file
 
@@ -51,6 +52,15 @@ view and new:
                         command-line tool: a form from argparse, background
                         work and a filterable table
 
+decode:
+  With --recipe, --magic or --describe the result is printed instead of opening the screen. Input: FILE, --text, or what's piped in.
+
+  --recipe STEPS        steps to run, e.g. "from_base64 | gunzip" (see --list)
+  --magic               work out the steps and print the result
+  --describe            print size, entropy, file type and what it could be
+  --text TEXT           the input itself, instead of a file
+  --list                list every operation and its settings
+
 recording:
   Record what happens on screen to a .cast (asciicast) or .gif file.
 
@@ -80,6 +90,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `play` | play back a .cast recording: hearthglyph play FILE.cast |
 | `view` | look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2] |
 | `new` | start a project with a test: hearthglyph new NAME [--template app|tool] |
+| `decode` | decode, encode, decompress and hash, step by step: hearthglyph decode [FILE] |
 
 ## Card games by key
 
@@ -112,6 +123,9 @@ hearthglyph view access.log      # a log as columns you can filter and summarise
 hearthglyph view old.json new.json   # what changed between two files
 hearthglyph view app.log --follow    # like tail -f, coloured by level
 hearthglyph new my-tool --template tool   # a starter project with a test
+hearthglyph decode                       # the decode workbench
+pbpaste | hearthglyph decode --magic     # peel off layers of encoding
+hearthglyph decode --text aGk= --recipe "from_base64 | to_hex"
 ```
 
 Errors are printed as one line (`hearthglyph: …`) with exit code 1, for example when the output isn't a terminal.
