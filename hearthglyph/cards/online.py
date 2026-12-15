@@ -517,7 +517,8 @@ class JoinScene(Scene):
             self.seats = [clean_name(x) if x != "(open)" else x for x in msg.get("seats", [])]
             self.game_name = str(msg.get("game", self.game_name))
         elif kind == "state" and self.game_key:
-            self.app.replace(ClientTable(conn, self.game_key, msg))
+            if self.app.scene is self:             # (once the table has taken over, it gets these)
+                self.app.replace(ClientTable(conn, self.game_key, msg))
         elif kind == "error":
             self.failed = True
             self.status = f"The host said: {clean_chat(msg.get('msg', 'no'))}"

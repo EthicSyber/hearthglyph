@@ -105,6 +105,11 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- Online play: a player could end up with two card tables, one of which never heard it was their
+  turn, so the game stalled. When the host started a game, its first two updates could both reach
+  the join screen before the table took over. Messages now go to whoever is listening when they're
+  handled, not when they arrived. The online test that showed it also seated its two players in a
+  fixed order (it had depended on which reached the host first).
 - Text drawn without a background colour no longer clears the background underneath it.
 - Map monsters and named foes with any name now show their sprite on the pixel map.
 - Finding this machine's network address never waits on a name lookup (which can stall for

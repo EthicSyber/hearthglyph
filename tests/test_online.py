@@ -176,6 +176,27 @@ def _join(apps, port, name):
     return app
 
 
+def test_a_handover_gets_messages_already_on_their_way(apps):
+    """A scene that takes over a connection also gets what arrived before it did (the join screen
+    hands its connection to the table, and the host sends two updates back to back)."""
+    app = apps()
+    got = {"first": [], "second": []}
+    srv = listen(app, 0, "127.0.0.1", on_connect=lambda c: [c.send({"n": i}) for i in range(4)])
+    assert pump(app, until=lambda: srv.ready)
+
+    def first(conn, msg):
+        got["first"].append(msg["n"])
+        conn.on_message = lambda c, m: got["second"].append(m["n"])
+    conn = connect(app, "127.0.0.1", srv.port, on_message=first)
+    import time
+    deadline = time.monotonic() + 5
+    while conn.open is False and time.monotonic() < deadline:
+        time.sleep(0.01)                                 # don't step: let all four arrive first
+    time.sleep(0.2)
+    assert pump(app, until=lambda: len(got["first"]) + len(got["second"]) == 4)
+    assert got == {"first": [0], "second": [1, 2, 3]}
+
+
 def test_hosting_joining_playing_and_dropping_out(apps):
     host = apps()
     lobby = HostLobby(REGISTRY["hearts"], 4, "Hosty", port=0, host="127.0.0.1", seed=9)
@@ -183,6 +204,7 @@ def test_hosting_joining_playing_and_dropping_out(apps):
     assert pump(host, until=lambda: lobby.server and lobby.server.ready)
     port = lobby.server.port
     a = _join(apps, port, "Alice")
+    assert pump(host, a, until=lambda: len(lobby.joined) == 1)   # seated first, so she's seat 1
     b = _join(apps, port, "Alice")                       # same name: renamed, not refused
     assert pump(host, a, b, until=lambda: len(lobby.joined) == 2)
     assert [s["name"] for s in lobby.seats[:3]] == ["Hosty", "Alice", "Alice2"]
@@ -194,6 +216,8 @@ def test_hosting_joining_playing_and_dropping_out(apps):
     assert isinstance(table, HostTable)
     assert pump(host, a, b, until=lambda: isinstance(a.scene, ClientTable) and isinstance(b.scene, ClientTable))
     ca, cb = a.scene, b.scene
+    for app in (a, b):                                    # one table each, however the updates arrived
+        assert sum(isinstance(sc, ClientTable) for sc in app.stack) == 1
     assert "Hearts" in a.snapshot()
     # play until it's a remote seat's turn, then make that seat's move from its own app
     moved = 0
@@ -208,13 +232,14 @@ def test_hosting_joining_playing_and_dropping_out(apps):
             table._refresh()
         elif st.turn in (1, 2):
             client = ca if st.turn == 1 else cb
-            if pump(host, a, b, until=lambda: client.human_turn, timeout=2):
-                want = game.actions(st).index(game.ai(st))   # a sensible move, made from the client
-                before = (st.turn, len(st.log), version := table.version)
-                client.menu.index = want
-                client.menu.select()
-                assert pump(host, a, b, until=lambda: table.version != version, timeout=2), before
-                moved += 1
+            assert pump(host, a, b, until=lambda: client.human_turn, timeout=5), \
+                f"seat {st.turn} never heard it was its turn"   # (fail now, not after 200 tries)
+            want = game.actions(st).index(game.ai(st))   # a sensible move, made from the client
+            before = (st.turn, len(st.log), version := table.version)
+            client.menu.index = want
+            client.menu.select()
+            assert pump(host, a, b, until=lambda: table.version != version, timeout=5), before
+            moved += 1
         if moved >= 6:
             break
     assert moved >= 6

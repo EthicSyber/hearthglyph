@@ -95,8 +95,22 @@ class Connection:
                 self._writer.close()
             except (OSError, RuntimeError):
                 pass
+        self.app.call_soon(self._closed_now, reason)
+
+    # Handlers are looked up when the app gets to the event, not when it arrived: a scene that
+    # takes over a connection (say, a lobby handing it to a game table) also gets everything
+    # that was already on its way.
+    def _opened_now(self) -> None:
+        if self.on_open:
+            self.on_open(self)
+
+    def _message_now(self, msg: dict) -> None:
+        if self.on_message:
+            self.on_message(self, msg)
+
+    def _closed_now(self, reason: str) -> None:
         if self.on_close:
-            self.app.call_soon(self.on_close, self, reason)
+            self.on_close(self, reason)
 
     # ----------------------------------------------------------- reading
     async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -104,8 +118,7 @@ class Connection:
         peer = writer.get_extra_info("peername")
         self.peer = f"{peer[0]}:{peer[1]}" if isinstance(peer, tuple) and len(peer) >= 2 else str(peer or "")
         self.open = True
-        if self.on_open:
-            self.app.call_soon(self.on_open, self)
+        self.app.call_soon(self._opened_now)
         reason = "the other side hung up"
         try:
             while not self.closed:
@@ -127,8 +140,7 @@ class Connection:
                 if not isinstance(msg, dict):
                     reason = "the other side sent something that isn't a message"
                     break
-                if self.on_message:
-                    self.app.call_soon(self.on_message, self, msg)
+                self.app.call_soon(self._message_now, msg)
         except (ConnectionError, OSError) as e:
             reason = f"connection lost ({e.__class__.__name__})"
         except asyncio.CancelledError:
