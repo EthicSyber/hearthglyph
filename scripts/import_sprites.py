@@ -173,7 +173,7 @@ def main(argv=None) -> int:
             print(f"{key:10} {size:5} {len(rows[0])}×{len(rows)} px, {len(palette)} colours")
         out.append("    },")
     out.append("}")
-    args.out.write_text("\n".join(out) + "\n")
+    args.out.write_text("\n".join(out) + "\n", "utf-8")
     print(f"wrote {args.out.relative_to(ROOT)}")
     return 0
 

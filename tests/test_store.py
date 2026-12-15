@@ -126,7 +126,7 @@ def test_damaged_saves_recover_from_backup(damage):
     s.save("s", {"v": 1})
     s.save("s", {"v": 2})                         # the {"v": 1} copy is now the backup
     p = s.path("s")
-    text = p.read_text()
+    text = p.read_text("utf-8")
     p.write_bytes({
         "truncate": text[: len(text) // 2].encode(),
         "garbage": b"{{{{",

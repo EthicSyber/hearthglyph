@@ -20,7 +20,7 @@ def load(name: str):
 
 
 def test_every_example_has_a_tutorial():
-    tutorials = "".join(p.read_text() for p in (EXAMPLES.parent / "docs" / "tutorials").glob("*.md"))
+    tutorials = "".join(p.read_text("utf-8") for p in (EXAMPLES.parent / "docs" / "tutorials").glob("*.md"))
     for ex in EXAMPLES.glob("t*.py"):
         assert f"examples/{ex.name}" in tutorials, ex.name
 

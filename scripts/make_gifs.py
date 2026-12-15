@@ -112,7 +112,7 @@ def clip_mapedit() -> None:
     from hearthglyph.realm import maps
     from hearthglyph.realm.editor import MapEditor
     tmp = Path(tempfile.mkdtemp()) / "vault.json"
-    tmp.write_text(maps.builtin_path("vault").read_text())
+    tmp.write_text(maps.builtin_path("vault").read_text("utf-8"), "utf-8")
     script: list = [("wait", 0.8)]
     for k in ["down"] * 8 + ["right"] * 6:
         script += [k, ("wait", 0.04)]

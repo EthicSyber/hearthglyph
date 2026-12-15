@@ -365,10 +365,17 @@ balance is tuned by running thousands of simulated fights, which you can repeat 
 ## Terminal compatibility
 
 hearthglyph is written for modern terminal emulators (macOS Terminal, iTerm2, kitty, WezTerm,
-Ghostty, Alacritty, the VS Code terminal, GNOME Terminal, tmux). Requirements:
+Ghostty, Alacritty, the VS Code terminal, GNOME Terminal, tmux, Windows Terminal). Requirements:
 
-- a POSIX TTY (macOS or Linux; on Windows, use WSL)
+- a terminal on macOS or Linux, or a console on Windows 10 or later
 - UTF-8
+
+On Windows, hearthglyph switches the console into its escape-sequence modes, so keys, the
+mouse, pastes and colours arrive and work as they do elsewhere. Windows Terminal handles all of
+it; the older console window (conhost) handles keys and colours, and the mouse on recent
+versions of Windows 10 and 11. If keys come through wrong, set `HEARTHGLYPH_WINDOWS_INPUT=legacy`
+to read the console's key and mouse records instead. Ctrl+Z suspend is a POSIX feature and does
+nothing on Windows.
 
 The **Inspector** tab of `hearthglyph showcase` shows exactly what your terminal sends, and the
 **Colour** tab shows how colours and wide characters render.

@@ -350,11 +350,11 @@ def main() -> int:
         text = fn()
         path = DOCS / name
         if args.check:
-            if not path.exists() or path.read_text() != text:
+            if not path.exists() or path.read_text("utf-8") != text:
                 stale.append(name)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, "utf-8", newline="\n")
             print(f"wrote docs/{name} ({len(text.splitlines())} lines)")
     if stale:
         print("out of date: " + ", ".join(stale) + " — run python scripts/make_reference.py", file=sys.stderr)

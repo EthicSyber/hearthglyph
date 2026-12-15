@@ -21,7 +21,7 @@ def slug(heading: str) -> str:
 def anchors(page: Path) -> set[str]:
     found, seen = set(), {}
     in_code = False
-    for line in page.read_text().splitlines():
+    for line in page.read_text("utf-8").splitlines():
         if line.startswith("```"):
             in_code = not in_code
         elif not in_code and line.startswith("#"):
@@ -34,7 +34,7 @@ def anchors(page: Path) -> set[str]:
 
 def links(page: Path):
     in_code = False
-    for line in page.read_text().splitlines():
+    for line in page.read_text("utf-8").splitlines():
         if line.startswith("```"):
             in_code = not in_code
             continue
@@ -75,8 +75,8 @@ def test_relative_links_and_anchors_resolve():
 
 
 def test_version_matches_pyproject():
-    text = (ROOT / "pyproject.toml").read_text()
+    text = (ROOT / "pyproject.toml").read_text("utf-8")
     version = re.search(r'^version\s*=\s*"([^"]+)"', text, re.M).group(1)
     assert version == hearthglyph.__version__
-    assert f"## [{version}]" in (ROOT / "CHANGELOG.md").read_text()
+    assert f"## [{version}]" in (ROOT / "CHANGELOG.md").read_text("utf-8")
 

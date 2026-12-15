@@ -43,7 +43,7 @@ def shoot(name: str, scene: Scene, size: tuple[int, int], keys=(), frames: int =
         app.feed(k)
         app.step(dt=dt)
     app.step(dt=dt, frames=frames)
-    (OUT / f"{name}.svg").write_text(app.screenshot(title=title or name))
+    (OUT / f"{name}.svg").write_text(app.screenshot(title=title or name), encoding="utf-8")
     print(f"docs/images/{name}.svg")
 
 
@@ -76,7 +76,7 @@ def inline_tools_shot() -> None:
     table.draw(s.sub(inner))
     inner = s.box(Rect(0, 15, 43, 3), "rounded", th.border, title="Done", title_style=th.title)
     s.markup(inner.x + 1, inner.y, "[bold]my-app[/] is ready. Run [#ffb36b]make dev[/] to start.", th.text)
-    (OUT / "inline-tools.svg").write_text(to_svg(buf, title="python examples/t05_wizard.py"))
+    (OUT / "inline-tools.svg").write_text(to_svg(buf, title="python examples/t05_wizard.py"), encoding="utf-8")
     print("docs/images/inline-tools.svg")
 
 
@@ -136,7 +136,7 @@ def main() -> None:
         "# Garden plan\n\nSpring jobs, roughly in order. **Water** everything after planting.\n\n"
         "## Beds\n\n- tomatoes by the *south* fence\n- beans up the trellis\n- herbs in pots: basil, thyme\n\n"
         "| Bed | Crop | Sown |\n|---|---|---|\n| 1 | tomato | March |\n| 2 | beans | April |\n\n"
-        "> Plant the beans after the last frost.\n\n```python\nwatering = {\"tomato\": 2, \"beans\": 3}  # days\n```\n")
+        "> Plant the beans after the last frost.\n\n```python\nwatering = {\"tomato\": 2, \"beans\": 3}  # days\n```\n", encoding="utf-8")
     notes = example("t13_notes").make_scene(notes_dir, Path(tempfile.mkdtemp()))
     shoot("t13-notes", notes, (78, 26), ["ctrl+o", *"garden", "enter"], title="t13_notes.py")
     whist = example("t08_whist").whist
@@ -174,7 +174,7 @@ def main() -> None:
     both(lambda: len(lobby.joined) == 1 and "Wren" in host.snapshot())
     lobby.status = "Waiting for players"
     host.step()
-    (OUT / "online-lobby.svg").write_text(host.screenshot(title="hearthglyph hearts --host"))
+    (OUT / "online-lobby.svg").write_text(host.screenshot(title="hearthglyph hearts --host"), encoding="utf-8")
     print("docs/images/online-lobby.svg")
     lobby.start()
     table = host.scene
@@ -189,7 +189,7 @@ def main() -> None:
     both(lambda: guest.scene.human_turn)
     guest.scene.menu.index = min(2, len(guest.scene.menu.items) - 1)
     guest.step()
-    (OUT / "online-table.svg").write_text(guest.screenshot(title="hearthglyph join 192.168.1.20"))
+    (OUT / "online-table.svg").write_text(guest.screenshot(title="hearthglyph join 192.168.1.20"), encoding="utf-8")
     print("docs/images/online-table.svg")
     host.close()
     guest.close()
@@ -208,7 +208,7 @@ def main() -> None:
     app.step(dt=0.1, frames=45)
     app.feed("enter")
     app.step(dt=0.1, frames=3)
-    (OUT / "realm-battle.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    (OUT / "realm-battle.svg").write_text(app.screenshot(title="hearthglyph realm"), encoding="utf-8")
     print("docs/images/realm-battle.svg")
 
     from hearthglyph.realm.bestiary import spawn_group
@@ -219,13 +219,13 @@ def main() -> None:
     app.step(dt=0.1, frames=4)
     app.push(DialogueScene(ex, next(e for e in adv.area.entities if e.name == "Old Bram")))
     app.step()
-    (OUT / "realm-quest.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    (OUT / "realm-quest.svg").write_text(app.screenshot(title="hearthglyph realm"), encoding="utf-8")
     print("docs/images/realm-quest.svg")
     app = App(ExploreScene(Adventure(7)), headless=(96, 28))
     app.step()
     app.push(BattleScene(app.scene.adv, spawn_group(["dragon"])))
     app.step(dt=0.1, frames=8)
-    (OUT / "realm-dragon.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    (OUT / "realm-dragon.svg").write_text(app.screenshot(title="hearthglyph realm"), encoding="utf-8")
     print("docs/images/realm-dragon.svg")
 
     from hearthglyph.realm.geometry import Vec
@@ -243,7 +243,7 @@ def main() -> None:
         e.brain = None
     app = App(ExploreScene(adv), headless=(100, 30))
     app.step(dt=0.1, frames=3)
-    (OUT / "realm-dungeon.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    (OUT / "realm-dungeon.svg").write_text(app.screenshot(title="hearthglyph realm"), encoding="utf-8")
     print("docs/images/realm-dungeon.svg")
 
     adv = Adventure(7)
@@ -253,7 +253,7 @@ def main() -> None:
         e.brain = None
     app = App(ExploreScene(adv), headless=(100, 30))
     app.step(dt=0.1, frames=3)
-    (OUT / "realm-vault.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    (OUT / "realm-vault.svg").write_text(app.screenshot(title="hearthglyph realm"), encoding="utf-8")
     print("docs/images/realm-vault.svg")
 
 

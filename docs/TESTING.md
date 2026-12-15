@@ -83,3 +83,8 @@ itself: raw mode, resizing, suspend and the bytes really sent. Before a release,
 4. Quit with ctrl+c from every target and check the shell prompt is normal (cursor shown, echo on).
 5. `NO_COLOR=1 hearthglyph cards` and `HEARTHGLYPH_COLOR=16 hearthglyph realm`.
 6. Run `python examples/t05_wizard.py | cat` to check the plain-text fallback.
+7. On Windows, in Windows Terminal and in the old console window (run `conhost.exe` from Windows
+   Terminal to get one): steps 1, 2, 4 and 5, then step 1 again with `HEARTHGLYPH_WINDOWS_INPUT=legacy`.
+
+`tests/test_windows.py` runs the Windows console code on every platform against a simulated
+`kernel32`, and CI runs the whole suite on Windows too.

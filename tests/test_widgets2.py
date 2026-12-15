@@ -159,8 +159,8 @@ def test_short_path_keeps_the_end():
     from hearthglyph.term.dialogs import short_path
     deep = Path("/private/var/folders/2w/0jm18zz50j96vh0g72jsw0bm0000gn/T/pytest-of-someone/pytest-11/case0/docs")
     shown = short_path(deep, 30)
-    assert shown.startswith("…") and shown.endswith("/case0/docs") and len(shown) <= 30
-    assert short_path(Path.home() / "notes", 80) == "~/notes"
+    assert shown.startswith("…") and shown.endswith(os.sep + "case0" + os.sep + "docs") and len(shown) <= 30
+    assert short_path(Path.home() / "notes", 80) == "~" + os.sep + "notes"
     assert short_path(deep, 1) == "…" and short_path(deep, 0) == ""
 
 
@@ -172,7 +172,7 @@ def test_file_picker_with_a_very_long_path(tmp_path):
     app = app_with((80, 24))
     pick_file(app, deep, patterns=["*.md"])
     screen = app.step()
-    assert "/target" in screen and "*.md" in screen and "found.md" in screen and "other.py" not in screen
+    assert os.sep + "target" in screen and "*.md" in screen and "found.md" in screen and "other.py" not in screen
 
 
 def test_file_picker_folder_mode_and_errors(tree, monkeypatch):

@@ -5,8 +5,8 @@ it can do, and have written a full-screen app and an ordinary script that uses t
 
 ## 1. Install
 
-hearthglyph needs **Python 3.10 or newer** on **macOS or Linux**, and nothing else: it has no
-dependencies.
+hearthglyph needs **Python 3.10 or newer** on **macOS, Linux or Windows** (10 or later), and
+nothing else: it has no dependencies. On Windows, Windows Terminal gives the best results.
 
 ```sh
 pip install hearthglyph
@@ -55,7 +55,8 @@ Things to try in the showcase:
 - **ctrl+p** anywhere: the command palette. Type a few letters of what you want.
 - **Inspector tab** (`alt+5`): press any key combination, click, scroll or paste, and see exactly what arrives.
 
-`ctrl+c` always quits. Ctrl+Z suspends and `fg` brings you back, with the terminal restored both ways.
+`ctrl+c` always quits. On macOS and Linux, Ctrl+Z suspends and `fg` brings you back, with the terminal
+restored both ways.
 
 ## 3. Your first app
 

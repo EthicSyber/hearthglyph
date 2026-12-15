@@ -302,6 +302,23 @@ def _human(n: int) -> str:
 CHOOSE = "✓ choose this folder"
 
 
+#: Check save names against the rules of Windows file systems (on Windows only).
+WINDOWS_NAMES = os.name == "nt"
+_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def windows_name_problem(name: str) -> str | None:
+    """Why Windows wouldn't accept ``name`` as a file name, or ``None`` if it would."""
+    bad = sorted(set(name) & set('<>:"|?*\\'))
+    if bad:
+        return "File names can't contain " + " ".join(bad) + "."
+    if name.endswith((".", " ")):
+        return "File names can't end with a dot or a space."
+    if name.split(".")[0].strip().upper() in _RESERVED:
+        return f"{name.split('.')[0]} is a reserved name on Windows."
+    return None
+
+
 def short_path(path: Path, width: int) -> str:
     """``path`` for display in ``width`` columns: ``~`` for home, and long paths keep their end
     (``…/projects/notes``), since the folder you're in is the part that matters."""
@@ -454,6 +471,11 @@ class FilePicker(Scene):
         if len(name.encode("utf-8", "surrogatepass")) > 255:
             self.error = "That name is too long (the most is 255 bytes)."
             return
+        if WINDOWS_NAMES:
+            problem = windows_name_problem(name)
+            if problem:
+                self.error = problem
+                return
         path = self.cwd / name
         try:
             is_dir, exists = path.is_dir(), path.exists()

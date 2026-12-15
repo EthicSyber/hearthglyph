@@ -24,7 +24,7 @@ blessed. Two larger libraries are built on top of it: a **card-game framework** 
 pip install hearthglyph
 ```
 
-Python 3.10 or newer, on macOS or Linux (on Windows, use WSL). There are no dependencies.
+Python 3.10 or newer, on macOS, Linux or Windows 10 and later. There are no dependencies.
 
 ![The launcher, with Kindle](docs/images/title.gif)
 

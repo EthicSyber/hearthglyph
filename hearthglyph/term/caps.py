@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from typing import Mapping
 
 from .color import BASIC, EXTENDED, NO_COLOR, TRUECOLOR
@@ -9,8 +10,11 @@ from .color import BASIC, EXTENDED, NO_COLOR, TRUECOLOR
 _TRUECOLOR_PROGRAMS = {"iTerm.app", "WezTerm", "vscode", "ghostty", "Hyper", "Tabby", "rio"}
 
 
-def detect_depth(env: Mapping[str, str] | None = None, is_tty: bool = True) -> int:
+def detect_depth(env: Mapping[str, str] | None = None, is_tty: bool = True,
+                 platform: str | None = None) -> int:
     """Best-guess color depth.
+
+    On Windows, Windows Terminal and the Windows 10+ console both show 24-bit colour.
 
     Honors ``NO_COLOR`` (https://no-color.org) and ``FORCE_COLOR`` /
     ``HEARTHGLYPH_COLOR`` (values: 0, 16, 256, truecolor).
@@ -36,6 +40,8 @@ def detect_depth(env: Mapping[str, str] | None = None, is_tty: bool = True) -> i
     if env.get("COLORTERM", "").lower() in ("truecolor", "24bit"):
         return TRUECOLOR
     if env.get("TERM_PROGRAM") in _TRUECOLOR_PROGRAMS or "kitty" in term or "direct" in term:
+        return TRUECOLOR
+    if env.get("WT_SESSION") or ((platform or sys.platform) == "win32" and not term):
         return TRUECOLOR
     if "256" in term or env.get("TERM_PROGRAM") == "Apple_Terminal":
         return EXTENDED

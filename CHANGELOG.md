@@ -54,6 +54,17 @@ All notable changes are recorded here. The format follows
   - **Cribbage**: the crib, the starter and his heels, pegging (fifteens, thirty-ones, pairs, runs, go, last
     card), the show with fifteens, pairs, runs, flushes and his nobs, to 121.
 - `GameState.tell(player, text)` for log lines only one player sees.
+- **Windows support** (Windows 10 and later), with no extra dependencies: `term/winconsole.py` drives
+  the console through the Win32 API with `ctypes`.
+  - Keys, the mouse, pastes and focus reports arrive as the same escape sequences as on macOS and
+    Linux, so apps and games run unchanged. Where the console can't send sequences (or with
+    `HEARTHGLYPH_WINDOWS_INPUT=legacy`), its key and mouse records are translated instead.
+  - Resizes are noticed whether or not the console reports them, Ctrl+C works in both modes, and the
+    console's modes are put back on exit.
+  - 24-bit colour in Windows Terminal and the Windows 10+ console.
+  - Saving retries for a moment when another program (a virus scanner, the search indexer) briefly
+    holds the file, and the save dialog refuses names Windows can't store (`CON`, `a?b`, `name.`).
+  - CI runs the test suite on Windows.
 - `GridEditor`: an editable grid (paint, rectangles, flood fill, pick up, mouse drag, scrolling,
   undo/redo, overlays) for tile, level and pixel editors. `ask_text` for one-line questions.
 - Map files for the realm (`hearthglyph.realm.maps`): hand-made areas as JSON with a legend,

@@ -120,8 +120,8 @@ def atomic_write(path: "str | os.PathLike[str]", data: "bytes | str", backup: bo
             f.flush()
             os.fsync(f.fileno())
         if backup and path.exists():
-            os.replace(path, path.with_name(path.name + ".bak"))
-        os.replace(tmp, path)
+            _replace(path, path.with_name(path.name + ".bak"))
+        _replace(tmp, path)
         tmp = None
         _fsync_dir(path.parent)
     except OSError as e:
@@ -147,6 +147,25 @@ def _umask() -> int:
     mask = os.umask(0o022)                     # the only portable way: set it back straight away
     os.umask(mask)
     return mask
+
+
+#: Windows refuses to replace a file that another program (a virus scanner, a backup tool,
+#: the search indexer) has open for a moment; on Windows a refused rename is retried briefly.
+RETRY_REPLACE = sys.platform == "win32"
+
+
+def _replace(src: "str | os.PathLike[str]", dst: "str | os.PathLike[str]") -> None:
+    delay = 0.01
+    for _ in range(8):                         # about 2.5 seconds in all
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if not RETRY_REPLACE:
+                raise
+            time.sleep(delay)
+            delay *= 2
+    os.replace(src, dst)
 
 
 def _fsync_dir(folder: Path) -> None:

@@ -14,6 +14,9 @@ Example::
 Everything a ``session`` changes is restored on exit - including after an
 exception, Ctrl-Z suspend (re-entered automatically on resume) and at
 interpreter exit.
+
+On Windows the console is driven through :mod:`hearthglyph.term.winconsole`:
+the same escape sequences in both directions, so apps run unchanged.
 """
 from __future__ import annotations
 
@@ -29,7 +32,7 @@ from contextlib import contextmanager
 from typing import Iterator
 
 from ..errors import HearthAttributeError, NotATerminalError, StyleError, TerminalError, converting
-from . import ansi
+from . import ansi, winconsole
 from .caps import detect_depth, supports_sync_output
 from .color import Style
 from .keys import Event, InputParser, Key, Resize
@@ -69,8 +72,20 @@ class Terminal:
         self.is_tty = self._out_fd is not None and os.isatty(self._out_fd)
         self.input_is_tty = self._in_fd is not None and os.isatty(self._in_fd)
         self._styling = force_styling or self.is_tty
+        self._win: winconsole.WindowsConsole | None = None
+        self._win_saved = None
+        self._last_size: tuple[int, int] | None = None
+        vt_ok = True
+        if winconsole.IS_WINDOWS:
+            if self.input_is_tty:          # isatty is also true for NUL: only a real console counts
+                self._win = winconsole.open_console(self._in_fd, self._out_fd if self.is_tty else None)
+                self.input_is_tty = self._win is not None
+            if self.is_tty:
+                vt_ok = winconsole.enable_vt_output(self._out_fd)
+                if not vt_ok and not force_styling:
+                    self._styling = False  # a console from before Windows 10 would print the codes
         if depth is None:
-            depth = detect_depth(os.environ, self.is_tty or force_styling)
+            depth = detect_depth(os.environ, (self.is_tty and vt_ok) or force_styling)
         self.depth = depth
         self.sync = supports_sync_output() and (self.is_tty or force_styling)
         self._size_override = size
@@ -249,11 +264,19 @@ class Terminal:
 
     # ------------------------------------------------------------------ modes
     def _require_tty(self) -> bool:
-        return termios is not None and self.input_is_tty
+        return termios is not None and self.input_is_tty and self._win is None
 
     @contextmanager
     def raw(self, signals: bool = True) -> Iterator[None]:
         """Unbuffered, no-echo input. With ``signals=False`` Ctrl-C/Z arrive as keys."""
+        if self._win is not None:
+            saved = self._win.save()
+            try:
+                self._win.set_raw(signals)
+                yield
+            finally:
+                self._win.restore(saved)
+            return
         if not self._require_tty():
             yield
             return
@@ -341,7 +364,12 @@ class Terminal:
         return seq + ansi.AUTOWRAP_ON + ansi.CURSOR_SHOW + ansi.cursor_shape() + ansi.ALT_SCREEN_OFF
 
     def _enter(self) -> None:
-        if self._require_tty():
+        if self._win is not None:
+            c = self._session_cfg
+            self._win_saved = self._win.save()
+            self._win.set_raw(c.get("signals", True), mouse=c.get("mouse"), focus=bool(c.get("focus")))
+            self._last_size = self.size
+        elif self._require_tty():
             try:
                 self._saved_attrs = termios.tcgetattr(self._in_fd)
             except termios.error as e:
@@ -356,6 +384,8 @@ class Terminal:
             self.flush()
         except (OSError, ValueError):
             pass  # output already gone (closed pipe): still restore the input side
+        if self._win is not None and self._win_saved is not None:
+            self._win.restore(self._win_saved)
         if self._saved_attrs is not None and self._require_tty():
             try:
                 termios.tcsetattr(self._in_fd, termios.TCSADRAIN, self._saved_attrs)
@@ -469,6 +499,10 @@ class Terminal:
                 return Resize(*self.size)
             if self._events:
                 return self._events.popleft()
+            if self._win is not None:
+                if self._windows_input(deadline):
+                    continue
+                return None
             if self._in_fd is None or not self.input_is_tty:
                 if self.parser.pending:
                     self._events.extend(self.parser.flush())
@@ -506,10 +540,39 @@ class Terminal:
             if deadline is not None and time.monotonic() >= deadline:
                 return None
 
+    def _windows_input(self, deadline: float | None) -> bool:
+        """One wait on the console (at most a tenth of a second, so resizes and Ctrl+C are
+        noticed). True when there may be something to return; False at the deadline."""
+        size = self.size
+        if self._last_size is None:
+            self._last_size = size
+        elif size != self._last_size:          # conhost doesn't always send a record for this
+            self._last_size = size
+            self._resized = True
+            return True
+        remaining = None if deadline is None else max(0.0, deadline - time.monotonic())
+        if self.parser.pending:
+            remaining = self.escdelay
+        wait = 0.1 if remaining is None else min(remaining, 0.1)
+        if self._win.wait(wait):
+            text, resized = self._win.read_text()
+            if resized and self.size != self._last_size:
+                self._last_size = self.size
+                self._resized = True
+            if text:
+                self._events.extend(self.parser.feed(text))
+            return True
+        if self.parser.pending:
+            self._events.extend(self.parser.flush())
+            return True
+        return deadline is None or time.monotonic() < deadline
+
     def kbhit(self, timeout: float = 0) -> bool:
         """True if input is waiting (within ``timeout`` seconds)."""
         if self._events:
             return True
+        if self._win is not None:
+            return self._win.wait(timeout)
         if self._in_fd is None or not self.input_is_tty:
             return False
         r, _, _ = select.select([self._in_fd], [], [], timeout)
