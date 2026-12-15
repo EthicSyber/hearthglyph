@@ -14,8 +14,11 @@ built on top of it: a **card-game framework** and an **RPG and dungeon toolkit**
 
 > A hearth is where people gather and tell stories; a glyph is a mark that carries meaning.
 > hearthglyph is about making the terminal a place you want to stay a while: every glyph
-> placed deliberately, every frame warm and steady. Kindle, the little ember on the banner,
-> keeps the fire going.
+> placed deliberately, every frame warm and steady.
+>
+> *Kindle, a little flame in the hearth.* Kindle is the fire of hearthglyph: a fire bestowed in
+> the code, to forge programs from the cinders gathered in the hearth. What a little flame Kindle
+> is. Yet even a little flame can make a great fire. ([The lore of Kindle](docs/KINDLE.md))
 
 ## Install
 
@@ -225,7 +228,7 @@ recoloured with `scripts/import_sprites.py`.
 | ![Old Bram asks for help](docs/images/realm-quest.svg) | ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) |
 | ![The Drowned Vault](docs/images/realm-vault.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |
 
-*Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a flame-haired warrior, with
+*Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a little flame in a person's shape, with
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a
 graveyard, a marsh, two forests and a smith's camp: clear the slimes from Tobin's wheat, lay
 the Shades to rest for Sister Elwen, clear the skeletons off Sir Aldric's road, hunt the Bog Abomination and Warchief Grub. Then go down

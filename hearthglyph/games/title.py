@@ -93,4 +93,7 @@ class TitleScene(Scene):
         r = Rect(r.x, top + 6, r.w, r.h)
         s.fill(" ", th.panel, r.inset(-2, -1))
         self.menu.draw(s.sub(r))
+        motto = "a little flame in the hearth"
+        if r.y + r.h + 2 < H - 2 and W >= len(motto) + 4:
+            s.text((W - len(motto)) // 2, r.y + r.h + 2, motto, Style.parse("italic #b3542c on #0f0b09"))
         key_hints(s, H - 1, [("↑↓", "choose"), ("enter", "open"), ("q", "quit")], 1)

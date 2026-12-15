@@ -2,7 +2,7 @@
 
 The hearthglyph mascot is **Kindle**, a small faceted ember with a face, sitting inside the
 `< >` of a terminal prompt. Kindling is what gets a fire going, and hearthglyph is what you
-build a terminal program on.
+build a terminal program on. Kindle's story is in [the lore of Kindle](../../KINDLE.md).
 
 | File | Size | Use |
 |---|---|---|

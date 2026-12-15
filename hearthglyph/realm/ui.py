@@ -1278,7 +1278,9 @@ class MapScene(Scene):
 
 
 HELP = """# How to play
-You are Kindle, leading a party of three into the Ashen Deep, where a dragon is waking.
+You are Kindle, a little flame in a person's shape, leading Wren and Sera into the Ashen Deep: a land
+gone to ash, where the dragon Ashmaw is waking. Ash is what's left when a fire goes out. Go down and
+light it again.
 
 # Exploring
 - Move with the arrow keys, WASD or hjkl. You can also click a tile to step towards it.

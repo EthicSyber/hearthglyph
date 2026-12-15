@@ -61,6 +61,9 @@ All notable changes are recorded here. The format follows
   - Your record in each game: played, won, lost, abandoned, the current streak and the best. It's in
     the launcher's preview, in the game-over box, and in full on the new statistics screen (`s`).
   - Leaving a game asks whether to keep it for later or abandon it.
+- [The lore of Kindle](docs/KINDLE.md): the little flame in the hearth, and the shapes it takes in
+  each game. The README tells the start of it, the title screen carries its motto, and Ashen Deep's
+  "How to play" opens with Kindle's part of the story.
 - **Windows support** (Windows 10 and later), with no extra dependencies: `term/winconsole.py` drives
   the console through the Win32 API with `ctypes`.
   - Keys, the mouse, pastes and focus reports arrive as the same escape sequences as on macOS and

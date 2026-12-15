@@ -20,4 +20,5 @@
 | [Testing](TESTING.md) | the test suite, generated docs and checks by hand |
 | [Releasing](RELEASING.md) | versioning and publishing to PyPI |
 | [Changelog](../CHANGELOG.md) | what changed in each version |
+| [Kindle](KINDLE.md) | the lore of the little flame in the hearth |
 | [Brand assets](images/brand/README.md) | Kindle the mascot, the wordmark and the banner |
