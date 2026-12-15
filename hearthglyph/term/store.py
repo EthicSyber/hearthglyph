@@ -27,6 +27,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 import time
@@ -110,6 +111,10 @@ def atomic_write(path: "str | os.PathLike[str]", data: "bytes | str", backup: bo
     tmp = None
     try:
         fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+        try:                                   # mkstemp makes the file private: give it normal permissions
+            os.chmod(tmp, stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o666 & ~_umask())
+        except OSError:
+            pass
         with os.fdopen(fd, "wb") as f:
             f.write(raw)
             f.flush()
@@ -128,6 +133,20 @@ def atomic_write(path: "str | os.PathLike[str]", data: "bytes | str", backup: bo
             except OSError:
                 pass
     return path
+
+
+def _umask() -> int:
+    """The process's umask (read without changing it where the platform allows)."""
+    try:
+        with open("/proc/self/status") as f:
+            for line in f:
+                if line.startswith("Umask:"):
+                    return int(line.split()[1], 8)
+    except OSError:
+        pass
+    mask = os.umask(0o022)                     # the only portable way: set it back straight away
+    os.umask(mask)
+    return mask
 
 
 def _fsync_dir(folder: Path) -> None:

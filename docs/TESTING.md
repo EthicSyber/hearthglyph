@@ -51,6 +51,17 @@ python scripts/make_gifs.py motion chase    # just these
 They aren't checked in CI because fonts and timing would make them flaky. Regenerate them when
 something visible changes.
 
+## The pytest plugin
+
+`hearthglyph/testing.py` is a pytest plugin, registered through the `pytest11` entry point, so
+any project with hearthglyph installed gets the `pilot` and `snapshot` fixtures. This repo's
+`tests/conftest.py` also loads it by name, so the tests work without installing. Its own tests
+(`tests/test_testing.py`) run it from the outside with `pytester`: a missing snapshot fails,
+`--snapshot-update` writes it, and a changed screen fails with a diff.
+
+If you installed hearthglyph in editable mode before the plugin existed, run
+`pip install -e .` again so pytest sees the entry point.
+
 ## Imported pixel art
 
 Some realm sprites come from `assets/realm-sheet.jpg`. To change them, edit the sheet (or point

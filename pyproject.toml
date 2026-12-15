@@ -28,9 +28,16 @@ classifiers = [
     "Topic :: Software Development :: Libraries",
     "Topic :: Software Development :: User Interfaces",
     "Topic :: Terminals",
+    "Framework :: Pytest",
     "Typing :: Typed",
 ]
 dependencies = []
+
+[project.optional-dependencies]
+gif = ["pillow>=10", "fonttools>=4"]       # recording to .gif (asciicast .cast recordings need nothing)
+
+[project.entry-points.pytest11]
+"hearthglyph.testing" = "hearthglyph.testing"   # the pilot and snapshot fixtures
 
 [project.urls]
 Homepage = "https://github.com/EthicSyber/hearthglyph"

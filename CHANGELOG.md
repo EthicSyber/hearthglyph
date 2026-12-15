@@ -31,12 +31,24 @@ All notable changes are recorded here. The format follows
 - ctrl+p opens a command palette in the showcase and in Ashen Deep. The showcase has a Reader
   tab (Markdown beside highlighted code, with a file picker) and a calendar on the Layout tab.
 - [Tutorial 13](docs/tutorials/13-notes.md): a Markdown notes app.
+- Recording: `app.record("demo.cast")` or `.gif`, `hearthglyph TARGET --record FILE`, scripted
+  recordings with no terminal (`--headless 100x30 --keys "ctrl+p type:reader wait:1 enter"`, or
+  `record_script()`), recording any Python file (`hearthglyph my_app.py --record x.gif`), and
+  `hearthglyph play FILE.cast`. Casts need nothing; GIFs need the new `gif` extra
+  (`pip install 'hearthglyph[gif]'`).
+- A pytest plugin (`hearthglyph.testing`, registered automatically): the `pilot` fixture drives an
+  app (press, type, click on text, wait, paste, resize) and `snapshot` compares the screen, as
+  text or SVG, with `__snapshots__` files, with `--snapshot-update` to write them.
 
 ### Fixed
 
 - Text drawn without a background colour no longer clears the background underneath it.
 - Starting a scene transition while another is still running no longer leaves the first one
   stuck on the stack.
+- `atomic_write` gives new files normal permissions (it used to leave them readable only by you)
+  and keeps an existing file's permissions.
+- The file picker keeps the end of long paths visible (the folder you're in) instead of cutting
+  it off.
 
 ### Changed
 

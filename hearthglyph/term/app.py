@@ -15,11 +15,12 @@ Apps also run *headless* (no terminal at all) for tests and tooling::
 from __future__ import annotations
 
 import io
+import os
 import time
 import traceback
 from typing import Callable
 
-from ..errors import HearthTypeError, HearthValueError, RenderError, SceneError, StateError
+from ..errors import HearthglyphException, HearthTypeError, HearthValueError, RenderError, SceneError, StateError
 
 from .theme import current as _current_theme, set_theme as _set_theme
 from .buffer import Screen, Surface
@@ -61,6 +62,7 @@ class Scene:
 
 
 ERROR_POLICIES = ("raise", "dialog", "log")
+RECORD_ENV = "HEARTHGLYPH_RECORD"   # a live App records to this file when it is set
 
 
 class App:
@@ -116,6 +118,9 @@ class App:
         self._last_event: Event | None = None
         self._frame_ms = 0.0
         self._logger = _make_logger(log_file)
+        self.recorder = None
+        if not self.headless and os.environ.get(RECORD_ENV):
+            self.record(os.environ[RECORD_ENV])           # set by ``hearthglyph --record`` for scripts
         if root is not None:
             self.push(root)
 
@@ -266,6 +271,8 @@ class App:
             raise RenderError("could not write to the terminal", cause=e) from e
         self._frame_ms = (time.perf_counter() - t0) * 1000
         self.dirty = False
+        if self.recorder is not None:
+            self.recorder.capture(self)
 
     def _draw_toasts(self, s: Surface) -> None:
         th = _current_theme()
@@ -328,6 +335,41 @@ class App:
                         next_tick = max(next_tick + tick, now)
             except KeyboardInterrupt:
                 pass
+            finally:
+                self._finish_recording()
+
+    def _finish_recording(self) -> None:
+        """Save a recording when a live app ends (after the terminal is restored, it's reported)."""
+        if self.recorder is None:
+            return
+        try:
+            path = self.stop_recording()
+        except HearthglyphException as e:
+            self._saved_recording = e
+        else:
+            self._saved_recording = path
+
+    # ------------------------------------------------------------ recording
+    def record(self, path, fps: int = 15, max_seconds: float = 600.0, title: str | None = None):
+        """Start recording to ``path`` (``.cast`` for asciicast, ``.gif`` for an animated GIF).
+
+        A live app saves the recording when it ends; a headless one when you call
+        :meth:`stop_recording`. Returns the :class:`~hearthglyph.term.record.Recorder`.
+        """
+        from .record import Recorder
+        if self.recorder is not None and not self.recorder.stopped:
+            raise StateError("already recording", hint="call stop_recording() first")
+        self.recorder = Recorder(path, fps, max_seconds, title or self.title)
+        if self.screen is not None and not self.dirty:
+            self.recorder.capture(self)
+        return self.recorder
+
+    def stop_recording(self):
+        """Stop recording and save the file; returns its path (``None`` if nothing was recording)."""
+        rec, self.recorder = self.recorder, None
+        if rec is None or not rec.frames:
+            return None
+        return rec.save(end=self.time - (rec.start or 0.0) + 1.0 / rec.fps)
 
     # ------------------------------------------------------------- headless
     def feed(self, *events: "Event | str") -> None:

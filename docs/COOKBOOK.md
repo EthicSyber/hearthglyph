@@ -25,7 +25,8 @@ the [reference](REFERENCE.md).
 [convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
 **Games:** [launch one card game](#launch-one-card-game) · [new card game](#a-new-card-game-in-a-few-lines) ·
 [deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon)
-**Testing:** [snapshot test](#snapshot-test-an-app) · [save a screenshot](#save-a-screenshot)
+**Testing:** [snapshot test](#snapshot-test-an-app) · [drive an app in a test](#drive-an-app-in-a-test) ·
+[save a screenshot](#save-a-screenshot) · [record a demo](#record-a-demo)
 
 ---
 
@@ -570,6 +571,16 @@ def test_title():
     assert "hearthglyph" in app.step()
 ```
 
+### Drive an app in a test
+
+```python
+def test_save_flow(pilot, snapshot):          # fixtures from hearthglyph's pytest plugin
+    p = pilot(MyApp(), size=(80, 24))
+    p.press("ctrl+s").type("notes.md").press("enter")
+    assert "Saved" in p.screen
+    snapshot(p)                               # pytest --snapshot-update to (re)create it
+```
+
 ### Save a screenshot
 
 ```python
@@ -579,3 +590,15 @@ Path("shot.html").write_text(app.screenshot("html"))
 
 The SVG includes a window frame and draws borders and block characters as shapes, so it looks the
 same whatever fonts the viewer has.
+
+### Record a demo
+
+```sh
+hearthglyph showcase --record demo.cast                  # use it, quit: saved
+hearthglyph my_app.py --record demo.gif                  # your own program (GIFs need hearthglyph[gif])
+hearthglyph chase --record chase.gif --headless 80x24 --keys "wait:2 enter left up wait:1"
+hearthglyph play demo.cast                               # watch it back
+```
+
+From code: `app.record("demo.gif")` before `app.run()`, or
+`record_script(scene, "demo.gif", "ctrl+p type:reader enter wait:2")` with no terminal at all.

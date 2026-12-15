@@ -1,0 +1,40 @@
+13. A notes app                                                        ┃
+━━━━━━━━━━━━━━━━━                                                      ┃
+You'll build a small Markdown notes app. It has a preview and an       ┃
+editor, opens files with a file picker, saves them safely, remembers   ┃
+recent files, and puts every action in a command palette. The finished ┃
+program is examples/t13_notes.py.                                      ┃
+                                                                       ┃
+[image: The notes app]                                                 ┃
+                                                                       ┃
+   python examples/t13_notes.py ~/notes                                ┃
+                                                                       ┃
+The pieces                                                             ┃
+────────────                                                           ┃
+Piece                  │ From             │ Does                       ┃
+───────────────────────┼──────────────────┼────────────────────────────┃
+Markdown               │ hearthglyph.term │ renders the note: headings…┃
+TextArea               │ hearthglyph.term │ the editor, with line numb…┃
+pick_file              │ hearthglyph.term │ browse folders to open a f…┃
+open_palette, Command  │ hearthglyph.term │ ctrl+p: find any action by…┃
+atomic_write, Settings │ hearthglyph.term │ safe saves, and recent fil…┃
+                                                                       ┃
+Showing Markdown                                                       ┃
+──────────────────                                                     │
+   self.preview = Markdown(text, on_link=lambda url: self.app.toast(url│
+   self.preview.draw(box)              # it wraps to whatever width it'│
+   self.preview.set_text(new_text)     # back to the top               │
+                                                                       │
+The keys work when it has focus: ↑↓ and pageup/pagedown scroll, and ]  │
+and [ jump between headings. headings lists them as (level, text, row) │
+for a table of contents, and scroll_to("saving-data") jumps to one by  │
+its anchor. Fenced code blocks are highlighted. Links are underlined,  │
+open from a terminal that supports clickable links, and call on_link   │
+when clicked.                                                          │
+                                                                       │
+Choosing files                                                         │
+────────────────                                                       │
+   pick_file(self.app, self.folder, patterns=["*.md", "*.txt"], on_pick│
+   pick_file(self.app, self.folder, mode="save", name="untitled.md", on│
+                                                                       │
+The picker opens over your scene and calls on_pick with a pathlib.Path,│

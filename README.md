@@ -140,6 +140,30 @@ self.app.push(Settings(), transition="slide_left")
 
 ![The motion playground from tutorial 11](docs/images/motion.gif)
 
+## Record and test
+
+Record anything to an asciicast (`.cast`, no dependencies) or a GIF:
+
+```sh
+hearthglyph showcase --record demo.cast        # use it, then quit
+hearthglyph play demo.cast
+hearthglyph chase --record chase.gif --headless 80x24 --keys "wait:2 enter left up wait:1"
+```
+
+The GIFs in these docs are made that way, from real runs. Your own apps can call
+`app.record("demo.gif")`, and `hearthglyph my_app.py --record demo.gif` works on any script.
+GIFs need `pip install 'hearthglyph[gif]'`.
+
+Testing gets a pytest plugin. `pilot` drives an app like a person would, and `snapshot`
+compares the screen with a saved copy, showing a diff when it changes:
+
+```python
+def test_menu(pilot, snapshot):
+    p = pilot(MainMenu(), size=(80, 24))
+    p.press("down", "enter").type("Kindle").click("OK")
+    snapshot(p)                      # pytest --snapshot-update to create or refresh it
+```
+
 ## Card games
 
 Every game is a **rules object** that never touches the screen. It says what's legal, applies
@@ -211,7 +235,9 @@ catch one, and the flame burning down to ash when you're caught.
 ```
 hearthglyph/
   errors.py   the exception family
-  term/       terminal, input, rendering, markup, layout, apps, themes, inline tools, export
+  term/       terminal, input, rendering, markup, layout, apps, themes, inline tools, export,
+              motion, saving, dialogs, recording
+  testing.py  the pytest plugin (pilot and snapshot fixtures)
     widgets/  basic, controls, data, containers, progress, textarea
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the eleven built-in games

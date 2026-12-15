@@ -24,6 +24,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: reading](#widgets-reading)
 - [Widgets: dates](#widgets-dates)
 - [Dialogs](#dialogs)
+- [Recording](#recording)
+- [Testing (pytest plugin)](#testing-pytest-plugin)
 - [Fuzzy matching](#fuzzy-matching)
 - [Inline tools](#inline-tools)
 - [Cards: cards, piles and decks](#cards-cards-piles-and-decks)
@@ -920,6 +922,8 @@ Owns the terminal session, the screen and the scene stack.
 - `.update(dt: float) -> None` — Advance the top scene and toasts by `dt` seconds.
 - `.draw() -> None` — Draw every visible scene and render the frame.
 - `.run() -> None` — Run until the stack is empty or `quit` is called.
+- `.record(path, fps: int = 15, max_seconds: float = 600.0, title: str | None = None)` — Start recording to `path` (`.cast` for asciicast, `.gif` for an animated GIF).
+- `.stop_recording()` — Stop recording and save the file; returns its path (`None` if nothing was recording).
 - `.feed(*events: 'Event | str') -> None` — Queue events; strings are key specs (`"enter"`, `"ctrl+s"`, `"q"`).
 - `.step(dt: float | None = None, frames: int = 1) -> str` — Headless: process queued events, advance time, draw. Returns the snapshot.
 - `.screenshot(fmt: str = 'svg', title: str | None = None) -> str` — The current screen as an SVG image (`fmt="svg"`) or HTML page (`fmt="html"`).
@@ -1512,6 +1516,99 @@ closed without one.
 *function*
 
 Open a `FilePicker` over the current scene.
+
+## Recording
+
+`hearthglyph.term.record` — Record apps to asciicast (.cast) or GIF, live or from a script of keys, and play casts back.
+
+### `Recorder(path: 'str | Path', fps: int = 15, max_seconds: float = 600.0, title: str | None = None)`
+
+*class*
+
+Captures an app's frames; `save` writes them out. Made by `App.record`.
+
+- `fps` — at most this many frames per second are kept (identical frames are merged)
+- `max_seconds` — stop capturing after this long, to keep memory bounded
+
+- `.duration` — Seconds recorded so far.
+- `.capture(app: 'App', now: float | None = None) -> None` — Keep the current screen (called by the app after each frame it draws).
+- `.save(end: float | None = None) -> Path` — Write the recording (the format comes from the file name). Returns the path.
+
+### `record_script(scene: 'Scene', path: 'str | Path', script: 'str | Iterable[str]' = 'wait:3', size: tuple[int, int] = (100, 30), fps: int = 15, title: str | None = None, key_gap: float = 0.08) -> Path`
+
+*function*
+
+Run `scene` headless through `script` (see `parse_script`) and save a recording.
+
+No terminal is needed, and everything is reproducible: the same scene and script make the
+same file.
+
+### `parse_script(script: 'str | Iterable[str]') -> list[Step]`
+
+*function*
+
+Parse a key script into steps.
+
+Tokens are separated by spaces (quotes group, as in a shell):
+
+* a key spec: `enter`, `ctrl+p`, `q`, `space`
+* `wait:1.5`: let time pass, in seconds
+* `type:hello` or `type:"hello world"`: type text, a key per character
+
+Keys are spaced 0.08 s apart unless a `wait` says otherwise.
+
+### `play(path: 'str | Path', speed: float = 1.0, out=None, max_idle: float = 2.0) -> None`
+
+*function*
+
+Play an asciicast file to the terminal (or `out`), at `speed`× with idle gaps capped.
+
+### `to_cast(frames: list[Frame], end: float | None = None, title: str | None = None) -> str`
+
+*function*
+
+Frames as an asciicast v2 recording: only what changed is written for each frame.
+
+## Testing (pytest plugin)
+
+`hearthglyph.testing` — The pilot and snapshot fixtures, available in any project with hearthglyph installed.
+
+### `Pilot(scene, size: tuple[int, int] = (80, 24), fps: int = 30, dt: float | None = None)`
+
+*class*
+
+A headless app you can drive: press keys, type, click, wait, resize, and read the screen.
+
+Each action advances the app by one frame (`dt`) so the screen is up to date afterwards.
+
+- `.screen` — The screen as text.
+- `.lines` — The screen as a list of lines (trailing spaces removed).
+- `.scene` — The scene on top.
+- `.running` — False once the app has quit or closed every scene.
+- `.find(text: str) -> tuple[int, int] | None` — Where `text` first appears on screen, as `(x, y)` cells, or None.
+- `.step(frames: int = 1) -> 'Pilot'` — Advance `frames` frames.
+- `.press(*keys: str) -> 'Pilot'` — Press keys (`"enter"`, `"ctrl+s"`, `"q"`…), one frame each.
+- `.type(text: str) -> 'Pilot'` — Type text, a key per character (spaces included).
+- `.wait(seconds: float) -> 'Pilot'` — Let `seconds` of app time pass (animations, timers, AI turns).
+- `.click(target: 'str | tuple[int, int]', button: str = 'left') -> 'Pilot'` — Click at `(x, y)`, or on the first place `target` text appears.
+- `.scroll(target: 'str | tuple[int, int]', down: bool = True, times: int = 1) -> 'Pilot'` — Scroll the mouse wheel over a place or some text.
+- `.paste(text: str) -> 'Pilot'` — Paste text, as a terminal does.
+- `.resize(width: int, height: int) -> 'Pilot'` — Resize the window.
+- `.screenshot(path: 'str | Path', title: str | None = None) -> Path` — Save the screen as an SVG image.
+
+### `Snapshot(request: pytest.FixtureRequest, update: bool)`
+
+*class*
+
+Compares values with files in `__snapshots__` beside the test file. Made by the `snapshot` fixture.
+
+- `.path(name: str | None, fmt: str) -> Path` — Where a snapshot lives.
+
+### `keys(text: str) -> list[str]`
+
+*function*
+
+Key specs for typing `text` (spaces become `"space"`).
 
 ## Fuzzy matching
 

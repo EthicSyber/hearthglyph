@@ -39,6 +39,46 @@ def test_counter_quits():
     assert not app.running
 ```
 
+## The pytest plugin: pilot and snapshot
+
+Installing hearthglyph also installs a pytest plugin with two fixtures, so the same tests get
+shorter. `pilot` starts a scene headless and drives it:
+
+```python
+def test_counter(pilot):
+    p = pilot(Counter(), size=(40, 10))
+    p.press("+", "+", "+").press("-")
+    assert "2" in p.screen
+    p.type("hello world")            # a key per character
+    p.click("Reset")                 # clicks wherever that text is
+    p.wait(1.5)                      # let animations and timers run
+    p.resize(60, 20)
+```
+
+Each action advances one frame, so `p.screen` (or `"text" in p`) is always current.
+`p.find("Save")` gives the `(x, y)` of some text, and `p.lines` gives the screen as a list.
+Apps started by `pilot` keep their saves and settings in a temporary folder.
+
+`snapshot` compares the screen with a saved copy, kept beside your tests in
+`__snapshots__/<test file>/<test name>.txt`:
+
+```python
+def test_counter_looks_right(pilot, snapshot):
+    p = pilot(Counter(), size=(40, 10))
+    p.press("+")
+    snapshot(p)                      # the text on screen
+    snapshot(p, fmt="svg")           # or an SVG, colours and all
+```
+
+The first run fails with a note on how to create the snapshot:
+
+```sh
+pytest --snapshot-update     # writes the snapshots; commit them with your code
+```
+
+After that, any change shows as a diff of the lines that differ. Rerun with `--snapshot-update`
+when the change is what you wanted.
+
 ## Testing widgets directly
 
 Widgets don't need an app at all, just a buffer to draw into:

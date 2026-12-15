@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 TARGETS = {
     "title": "launcher with everything below (default)",
@@ -10,6 +11,7 @@ TARGETS = {
     "cards": "the card table: pick any registered game",
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
     "chase": "Alien Chase: Kindle against the aliens a UFO beams down",
+    "play": "play back a .cast recording: hearthglyph play FILE.cast",
 }
 
 
@@ -24,7 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
-                    help="what to open: " + ", ".join(TARGETS) + ", or a card game key")
+                    help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
+    ap.add_argument("args", nargs="*", metavar="ARG", help="a file for play, or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono"], default=None,
                     help="colour theme for every screen (default: ember)")
     ap.add_argument("--seed", type=int, default=None,
@@ -33,6 +36,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--fps", type=int, default=30, help="redraw rate for animated screens (1-240, default 30)")
     ap.add_argument("--debug", action="store_true", help="enable the F12 debug overlay")
     ap.add_argument("--log", metavar="FILE", default=None, help="write a debug log to FILE")
+    rec = ap.add_argument_group("recording", "Record what happens on screen to a .cast (asciicast) or .gif file.")
+    rec.add_argument("--record", metavar="FILE", default=None,
+                     help="record to FILE (.cast, or .gif with Pillow installed); saved when the program ends")
+    rec.add_argument("--record-fps", type=int, default=15, metavar="N", help="frames per second to keep (default 15)")
+    rec.add_argument("--headless", metavar="WxH", default=None,
+                     help="record without a terminal at this size (e.g. 100x30), driven by --keys")
+    rec.add_argument("--keys", metavar="SCRIPT", default="wait:3",
+                     help="with --headless: keys to press, e.g. \"ctrl+p type:reader wait:1 enter wait:2\"")
+    rec.add_argument("--speed", type=float, default=1.0, help="playback speed for play (default 1)")
     ap.add_argument("--version", action="version", version=f"%(prog)s {_version()}")
     return ap
 
@@ -57,31 +69,112 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
-def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+def _scene(w: str, args: argparse.Namespace):
+    """The scene and window title for a built-in target, or None."""
     from .cards.game import REGISTRY
-    from .term import App
-    kw = dict(mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
-    w = args.what
     if w == "title":
         from .games.title import TitleScene
-        App(TitleScene(), title="hearthglyph", **kw).run()
-    elif w == "realm":
+        return TitleScene(), "hearthglyph"
+    if w == "realm":
         from .realm.ui import RealmStartScene
-        App(RealmStartScene(args.seed), title="Ashen Deep", **kw).run()
-    elif w == "cards":
+        return RealmStartScene(args.seed), "Ashen Deep"
+    if w == "cards":
         from .cards.ui import CardsLauncher
-        App(CardsLauncher(), title="Card Table", **kw).run()
-    elif w in REGISTRY:
+        return CardsLauncher(), "Card Table"
+    if w in REGISTRY:
         from .cards.ui import TableScene
-        App(TableScene(REGISTRY[w], seed=args.seed), title=REGISTRY[w].name, **kw).run()
-    elif w == "chase":
+        return TableScene(REGISTRY[w], seed=args.seed), REGISTRY[w].name
+    if w == "chase":
         from .games.chase import ChaseScene
-        App(ChaseScene(seed=args.seed), title="Alien Chase", **kw).run()
-    elif w == "showcase":
+        return ChaseScene(seed=args.seed), "Alien Chase"
+    if w == "showcase":
         from .games.showcase import ShowcaseScene
-        App(ShowcaseScene(), title="Showcase", **kw).run()
+        return ShowcaseScene(), "Showcase"
+    return None
+
+
+def _size(text: str, ap: argparse.ArgumentParser) -> tuple[int, int]:
+    try:
+        w, h = (int(v) for v in text.lower().split("x"))
+        if w < 10 or h < 4 or w > 500 or h > 200:
+            raise ValueError
+        return w, h
+    except ValueError:
+        ap.error(f"--headless needs a size like 100x30 (10x4 to 500x200), not {text!r}")
+        raise
+
+
+def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    from .term import App
+    w = args.what
+    if w == "play":
+        if len(args.args) != 1:
+            ap.error("play needs one file: hearthglyph play demo.cast")
+        from .term.record import play
+        play(args.args[0], speed=args.speed)
+        return 0
+    if args.headless and not args.record:
+        ap.error("--headless only makes sense with --record FILE")
+    if w.endswith(".py"):
+        return _run_file(Path(w), args, ap)
+    found = _scene(w, args)
+    if found is None:
+        ap.error(f"unknown target {w!r} (try: {', '.join(TARGETS)}, a card game key, or a .py file)")
+    scene, title = found
+    if args.headless:
+        from .term.record import record_script
+        path = record_script(scene, args.record, args.keys, size=_size(args.headless, ap), fps=args.record_fps,
+                             title=f"hearthglyph {w}" if w != "title" else "hearthglyph")
+        print(f"recorded {path}")
+        return 0
+    app = App(scene, title=title, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+    if args.record:
+        app.record(args.record, fps=args.record_fps)
+    app.run()
+    _report(app)
+    return 0
+
+
+def _report(app) -> None:
+    saved = getattr(app, "_saved_recording", None)
+    if saved is None:
+        return
+    if isinstance(saved, Exception):
+        print(f"hearthglyph: the recording couldn't be saved: {saved}", file=sys.stderr)
     else:
-        ap.error(f"unknown target {w!r} (try: {', '.join(TARGETS)}, or a card game key)")
+        print(f"recorded {saved}")
+
+
+def _run_file(path, args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """Run a Python file. Recording a live run uses an environment variable every App reads;
+    a headless recording calls the file's ``make_scene()``."""
+    import os
+    import runpy
+    if not path.is_file():
+        ap.error(f"no such file: {path}")
+    if args.headless:
+        mod = runpy.run_path(str(path), run_name="hearthglyph_recording")
+        make = mod.get("make_scene")
+        if not callable(make):
+            ap.error(f"{path.name} needs a make_scene() function to record headless")
+        from .term.record import record_script
+        out = record_script(make(), args.record, args.keys, size=_size(args.headless, ap), fps=args.record_fps,
+                            title=path.name)
+        print(f"recorded {out}")
+        return 0
+    from .term.app import RECORD_ENV
+    old_argv = sys.argv
+    if args.record:
+        os.environ[RECORD_ENV] = str(Path(args.record).expanduser().resolve())
+    try:
+        sys.argv = [str(path), *args.args]
+        runpy.run_path(str(path), run_name="__main__")
+    finally:
+        sys.argv = old_argv
+        os.environ.pop(RECORD_ENV, None)
+    if args.record:
+        out = Path(args.record).expanduser()
+        print(f"recorded {out}" if out.exists() else "hearthglyph: nothing was recorded (did the file start an App?)")
     return 0
 
 

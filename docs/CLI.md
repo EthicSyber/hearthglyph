@@ -7,14 +7,17 @@ Installing hearthglyph adds a `hearthglyph` command (the same as `python -m hear
 
 ```text
 usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
-                   [--no-mouse] [--fps FPS] [--debug] [--log FILE] [--version]
-                   [TARGET]
+                   [--no-mouse] [--fps FPS] [--debug] [--log FILE]
+                   [--record FILE] [--record-fps N] [--headless WxH]
+                   [--keys SCRIPT] [--speed SPEED] [--version]
+                   [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 
 positional arguments:
-  TARGET                what to open: title, showcase, cards, realm, chase, or
-                        a card game key
+  TARGET                what to open: title, showcase, cards, realm, chase,
+                        play, a card game key, or a Python file
+  ARG                   a file for play, or arguments for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -26,6 +29,18 @@ options:
   --debug               enable the F12 debug overlay
   --log FILE            write a debug log to FILE
   --version             show program's version number and exit
+
+recording:
+  Record what happens on screen to a .cast (asciicast) or .gif file.
+
+  --record FILE         record to FILE (.cast, or .gif with Pillow installed);
+                        saved when the program ends
+  --record-fps N        frames per second to keep (default 15)
+  --headless WxH        record without a terminal at this size (e.g. 100x30),
+                        driven by --keys
+  --keys SCRIPT         with --headless: keys to press, e.g. "ctrl+p
+                        type:reader wait:1 enter wait:2"
+  --speed SPEED         playback speed for play (default 1)
 
 Card games can be opened directly by key: holdem, blackjack, video_poker, hearts, spades, crazy_eights, go_fish, klondike, klondike3, freecell, war
 ```
@@ -39,6 +54,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `cards` | the card table: pick any registered game |
 | `realm` | Ashen Deep: overworld, dark dungeon, active-time battles |
 | `chase` | Alien Chase: Kindle against the aliens a UFO beams down |
+| `play` | play back a .cast recording: hearthglyph play FILE.cast |
 
 ## Card games by key
 

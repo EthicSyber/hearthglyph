@@ -259,3 +259,17 @@ def test_history_groups_limit_and_dirty():
     with h2.group("outer"):
         with pytest.raises(E.StateError):
             h2.undo()
+
+
+def test_atomic_write_uses_normal_permissions(tmp_path):
+    import stat as st
+    if os.name != "posix":
+        pytest.skip("POSIX permissions")
+    p = tmp_path / "new.txt"
+    atomic_write(p, "x")
+    mask = os.umask(0o022)
+    os.umask(mask)
+    assert st.S_IMODE(p.stat().st_mode) == 0o666 & ~mask
+    p.chmod(0o640)
+    atomic_write(p, "y")                           # an existing file keeps its permissions
+    assert st.S_IMODE(p.stat().st_mode) == 0o640
