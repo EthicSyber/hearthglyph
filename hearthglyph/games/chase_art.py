@@ -2,7 +2,9 @@
 
 Sprites are drawn with :func:`hearthglyph.term.draw_pixels` (two pixels per cell). Each board
 sprite comes in two sizes: ``small`` is 4×4 pixels (a 4×2-cell tile) and ``large`` is 6×6
-pixels (a 6×3-cell tile). The game uses whichever fits the window.
+pixels (a 6×3-cell tile). The game uses whichever fits the window. Aliens stand a little taller
+than their square. The ground, trees and boulders come from the realm's map art
+(:mod:`hearthglyph.realm.mapart`).
 """
 from __future__ import annotations
 
@@ -16,10 +18,11 @@ PALETTE = {
     "E": "#fffbe8",  # glowing eyes
     "n": "#8c1e10",  # mouth
     # aliens
-    "g": "#7ee06a",
-    "G": "#3e9a3a",
-    "K": "#10140e",  # eyes
-    "w": "#e8ffe0",  # eye shine
+    "g": "#b8bcc8",  # grey alien skin
+    "h": "#eceef4",  # head highlight
+    "G": "#7a7e8c",
+    "K": "#0a0c08",  # eyes
+    "w": "#f4f6ff",  # eye glint
     # rocks
     "s": "#6b5e54",
     "S": "#8f8276",
@@ -65,29 +68,19 @@ HERO = {
 ASH = {"F": "#d8d2cc", "f": "#b0a89f", "o": "#8f867d", "O": "#6e4a3a", "R": "#7a2a14", "E": "#5a524b",
        "n": "#2e2a26"}
 
-# Two frames each, so the aliens can idle-bob.
+# Tall grey aliens: a big bulb of a head, large slanted black eyes, a thin neck and long thin
+# limbs. They stand well above their square (the board draws back to front, so it overlaps
+# properly). Two frames each: the long arms sway.
 ALIEN = {
     "small": [
-        ["g..g", "gwgw", "gggg", ".GG."],
-        ["g..g", "gwgw", "gggg", "G..G"],
+        [".ggg.", "ghhgg", "KKgKK", ".KgK.", ".ggg.", "..g..", ".GGG.", "G.G.G", "G.G.G", ".G.G.", ".G.G."],
+        [".ggg.", "ghhgg", "KKgKK", ".KgK.", ".ggg.", "..g..", ".GGG.", "GGGGG", ".G.G.", ".G.G.", "G...G"],
     ],
     "large": [
-        [
-            "g....g",
-            ".gggg.",
-            "gKggKg",
-            "gwggwg",
-            ".gggg.",
-            ".G..G.",
-        ],
-        [
-            ".g..g.",
-            ".gggg.",
-            "gKggKg",
-            "gwggwg",
-            ".gggg.",
-            "G....G",
-        ],
+        ["..ggg..", ".ghhgg.", "ghggggg", "KKKgKKK", "KwKgKwK", ".KKgKK.", "..ggg..", "...g...", "..GGG..",
+         ".GGGGG.", "G.GGG.G", "G.GGG.G", "..G.G..", "..G.G..", ".GG.GG."],
+        ["..ggg..", ".ghhgg.", "ghggggg", "KKKgKKK", "KwKgKwK", ".KKgKK.", "..ggg..", "...g...", "..GGG..",
+         ".GGGGG.", ".GGGGG.", "G.G.G.G", "..G.G..", ".G...G.", "GG...GG"],
     ],
 }
 

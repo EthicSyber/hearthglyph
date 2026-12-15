@@ -48,6 +48,18 @@ def test_catching_and_losing():
     assert abs(sc.aliens[0].x - sc.player.x) + abs(sc.aliens[0].y - sc.player.y) <= 1 or sc.state == "lost"
 
 
+def test_board_is_pixel_art_with_grey_aliens():
+    from hearthglyph.games.chase_art import ALIEN, PALETTE
+    for size, frames in ALIEN.items():
+        assert len({len(f[0]) for f in frames}) == 1 and all(len(set(map(len, f))) == 1 for f in frames)
+        assert all(ch == "." or ch in PALETTE for f in frames for row in f for ch in row)
+    sc = ChaseScene(seed=3, intro=False)
+    app = run(sc)
+    svg = app.screenshot()
+    assert PALETTE["g"] in svg            # aliens are drawn
+    assert "#3d6b2e" in svg or "#41722f" in svg or "#3a6630" in svg   # on textured grass
+
+
 def test_draws_in_both_sizes_through_every_phase():
     for size, expect in (((80, 24), "small"), ((120, 36), "large")):
         sc = ChaseScene(seed=3)

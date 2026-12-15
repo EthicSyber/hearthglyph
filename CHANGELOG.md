@@ -14,6 +14,10 @@ All notable changes are recorded here. The format follows
   every monster stand on the map as sprites (skeletons look like skeletons), and nearer things
   overlap farther ones. The camera follows you; tiles are 4 or 6 pixels to fit the window; `v`
   switches back to the classic character map.
+- **Alien Chase uses the same pixel world**: textured grass, and obstacles that are boulders, shaded
+  trees and pines, all drawn back to front so things overlap properly. The aliens are now tall grey
+  aliens like the one on the versus card: a bulb head, big slanted black eyes and long thin limbs,
+  standing well above their square.
 - `PixelCanvas` in the toolkit: compose overlapping pixel art in memory, then draw it two pixels per
   cell.
 

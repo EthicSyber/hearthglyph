@@ -15,11 +15,12 @@ import math
 import random
 
 from ..realm.geometry import CARDINALS, KEY_DIRS, Vec
-from ..term import Key, Rect, Scene, Style, Surface, draw_pixels, key_hints, panel, current_theme as theme
-from .chase_art import ALIEN, ASH, HERO, PALETTE, ROCK, TILE, ufo_frame
+from ..realm import mapart
+from ..term import (Key, PixelCanvas, Rect, Scene, Style, Surface, draw_pixels, key_hints, panel,
+                    current_theme as theme)
+from .chase_art import ALIEN, ASH, HERO, PALETTE, TILE, ufo_frame
 
 BG = "#141a10"
-GROUND = Style.parse(f"#2c3a22 on {BG}")
 
 # intro timing (seconds)
 FLY_IN, MOVE, BEAM, FLY_OUT, VERSUS = 0.9, 0.3, 0.6, 0.7, 1.9
@@ -27,7 +28,7 @@ SLIDE = 0.12        # how long a step takes to animate
 SPARKLE = 0.5       # how long a caught alien's sparkle lasts
 
 BEAM_COLOURS = {"e": "#d8ffc8", "E": "#7fe8c0", "f": "#b8f0ff"}
-SPARK_COLOURS = {"*": "#fff6c8", "+": "#ffd24a", "x": "#7ee06a"}
+SPARK_COLOURS = {"*": "#fff6c8", "+": "#ffd24a", "x": "#c8ccd8"}
 LOST = dict(PALETTE, **ASH)
 
 
@@ -232,9 +233,32 @@ class ChaseScene(Scene):
         return lerp(prev.x, cur.x, k), lerp(prev.y, cur.y, k)
 
     def _put(self, inner: Surface, sprite: list[str], fx: float, fy: float, palette=PALETTE,
-             dy_px: int = 0) -> None:
-        tw, th = TILE[self.size]
-        draw_pixels(inner, round(fx * tw), round(fy * th * 2) + dy_px, sprite, palette, bg=BG)
+             dy_px: int = 0, height: int | None = None) -> None:
+        """Blit a sprite standing on square ``(fx, fy)``: centred, feet on the square's bottom edge."""
+        N = TILE[self.size][0]
+        h = height or len(sprite)
+        x = round(fx * N) + (N - len(sprite[0])) // 2
+        y = round(fy * N) + N - h + dy_px
+        self._c.blit(x, y, sprite, palette)
+
+    def _obstacle(self, p: Vec) -> str:
+        """Each obstacle is a boulder, a tree or a pine (the same one every frame)."""
+        return ("rock", "tree", "pine", "tree", "rock")[(p.x * 7 + p.y * 13 + 3) % 5]
+
+    def _paint_ground(self) -> None:
+        N = TILE[self.size][0]
+        c = self._c
+        for ty in range(self.h):
+            for tx in range(self.w):
+                g = mapart.ground("grass", N, tx, ty, self.t)
+                for j in range(N):
+                    row = (ty * N + j) * c.width + tx * N
+                    c.px[row:row + N] = g[j * N:(j + 1) * N]
+
+    def _paint_obstacle(self, p: Vec) -> None:
+        N = TILE[self.size][0]
+        for dx, dy, col in mapart.obj(self._obstacle(p), N, p.x, p.y, self.t):
+            self._c.set(p.x * N + dx, p.y * N + dy, col)
 
     def draw(self, s: Surface) -> None:
         th_ = theme()
@@ -243,21 +267,22 @@ class ChaseScene(Scene):
         bw, bh = self.w * tw + 2, self.h * th + 2
         r = Rect(0, 0, s.width, s.height).centered(bw, bh + 4)
         inner = panel(s, Rect(r.x, r.y, bw, bh), f"Alien Chase · turn {self.turn}", focus=True)
-        inner.fill(" ", GROUND)
-        for y in range(self.h):
-            for x in range(self.w):
-                inner.text(x * tw + tw // 2 - 1, y * th + th // 2, "·", GROUND)
-        for wpos in self.walls:
-            self._put(inner, ROCK[self.size], wpos.x, wpos.y)
+        N = TILE[self.size][0]
+        self._c = PixelCanvas(self.w * N, self.h * N)
+        self._paint_ground()
 
         intro = self._intro_state() if self.phase == "intro" else None
         if self.phase == "intro" and intro is not None:
             self._draw_intro(inner, intro)
+            self._c.draw(inner, bg=BG)
         elif self.phase == "versus":
-            inner.fill(" ", GROUND)
+            for wpos in sorted(self.walls, key=lambda p: p.y):
+                self._paint_obstacle(wpos)
+            self._c.draw(inner, bg=BG)
             self._draw_versus(inner)
         else:
             self._draw_board(inner)
+            self._c.draw(inner, bg=BG)
 
         st = {"won": th_.good, "lost": th_.bad}.get(self.state, th_.text)
         if self.phase == "play":
@@ -271,12 +296,25 @@ class ChaseScene(Scene):
         key_hints(s, s.height - 1, [("wasd", "move"), ("esc", "back")], 1)
 
     def _draw_board(self, inner: Surface) -> None:
+        """Obstacles, aliens and Kindle, painted top to bottom so nearer things overlap."""
         frames = ALIEN[self.size]
+        layers: list[tuple[float, int, object]] = [(p.y, 0, p) for p in self.walls]
         for i, (prev, cur) in enumerate(zip(self.aliens_prev, self.aliens)):
             fx, fy = self._tween(prev, cur)
-            self._put(inner, frames[int(self.t * 2.5 + i) % 2], fx, fy)
+            layers.append((fy, 1, (frames[int(self.t * 2.5 + i) % 2], fx, fy)))
+        layers.append((self._tween(self.player_prev, self.player)[1], 2, None))
+        for _, kind, what in sorted(layers, key=lambda l: (l[0], l[1])):
+            if kind == 0:
+                self._paint_obstacle(what)
+            elif kind == 1:
+                sprite, fx, fy = what
+                self._put(inner, sprite, fx, fy)
+            else:
+                self._draw_hero(inner)
         for pos, t0 in self.sparkles:
             self._draw_sparkle(inner, pos, (self.t - t0) / SPARKLE)
+
+    def _draw_hero(self, inner: Surface) -> None:
         fx, fy = self._tween(self.player_prev, self.player)
         pal, dy, frame = PALETTE, 0, int(self.t * 5) % 2
         if self.state == "lost":
@@ -301,15 +339,21 @@ class ChaseScene(Scene):
                 on = abs(d - r) < 0.6 and (x + y + int(k * 8)) % 2 == 0
                 row += ("*" if k < 0.4 else "+" if k < 0.75 else "x") if on else "."
             rows.append(row)
-        draw_pixels(inner, pos.x * tw - 2, pos.y * th * 2 - 2, rows, SPARK_COLOURS, bg=BG)
+        self._c.blit(pos.x * tw - 2, pos.y * th * 2 - 2, rows, SPARK_COLOURS)
 
     def _draw_intro(self, inner: Surface, state) -> None:
         ufo_x, beaming, landed, k = state
         tw, th = TILE[self.size]
         frames = ALIEN[self.size]
+        layers = [(p.y, 0, p) for p in self.walls]
         for j in range(landed):
             a = self.aliens[self.drop_order[j]]
-            self._put(inner, frames[int(self.t * 2.5 + j) % 2], a.x, a.y)
+            layers.append((a.y, 1, (frames[int(self.t * 2.5 + j) % 2], a)))
+        for _, kind, what in sorted(layers, key=lambda l: (l[0], l[1])):
+            if kind == 0:
+                self._paint_obstacle(what)
+            else:
+                self._put(inner, what[0], what[1].x, what[1].y)
         if beaming is not None:
             a = self.aliens[self.drop_order[beaming]]
             top, bottom = 6, a.y * th * 2 + th * 2          # beam from under the UFO to the tile's foot
@@ -324,13 +368,12 @@ class ChaseScene(Scene):
                 ch = "efE"[int(y / 2 - self.t * 14) % 3]
                 rows.append((left, ch * width))
             x0 = min((left for left, _ in rows), default=0)
-            draw_pixels(inner, x0, top, [" " * (left - x0) + body for left, body in rows], BEAM_COLOURS, bg=BG)
+            self._c.blit(x0, top, [" " * (left - x0) + body for left, body in rows], BEAM_COLOURS)
             if k > 0.45:                                    # the alien materialises, top row first
                 sprite = frames[0]
                 shown = math.ceil(len(sprite) * min(1.0, (k - 0.45) / 0.45))
-                self._put(inner, sprite[:shown], a.x, a.y)
-        draw_pixels(inner, round(ufo_x), 0 + (1 if math.sin(self.t * 6) > 0 else 0), ufo_frame(self.t),
-                    PALETTE, bg=BG)
+                self._put(inner, sprite[:shown], a.x, a.y, height=len(sprite))
+        self._c.blit(round(ufo_x), 1 if math.sin(self.t * 6) > 0 else 0, ufo_frame(self.t), PALETTE)
 
     def _draw_versus(self, inner: Surface) -> None:
         k = (self.t - self.phase_start) / VERSUS
@@ -351,6 +394,6 @@ class ChaseScene(Scene):
             pulse = "#ffd24a" if int(self.t * 8) % 2 else "#ff8c42"
             card.aligned(6, "V S", Style.parse(f"bold {pulse} on {BG}"))
         card.text(2, card_h - 2, "KINDLE".center(12), Style.parse(f"bold #ff8c42 on {BG}"))
-        card.text(card_w - 14, card_h - 2, "ALIENS".center(12), Style.parse(f"bold #7ee06a on {BG}"))
+        card.text(card_w - 14, card_h - 2, "ALIENS".center(12), Style.parse(f"bold #c8ccd8 on {BG}"))
         if k > 0.8:
             card.aligned(card_h - 2, "GO!", th_.accent)
