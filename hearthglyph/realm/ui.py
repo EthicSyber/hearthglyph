@@ -15,6 +15,7 @@ from .bestiary import TIER_SCALE, roll_encounter, spawn_group
 from .geometry import KEY_DIRS, Vec
 from .rpg import ABILITIES, ELEMENT_COLOR, ITEMS, JOBS, STATUSES, Combatant, Party, default_party, exp_to_next
 from .quests import QUESTS, QuestLog
+from .shops import SHOPS, Shop, buy, sell, sellable
 from .tiles import TILES
 from .save import AUTOSAVE, save_game
 from .world import SH, SW, Area, Entity, World, ashen_deep
@@ -301,6 +302,9 @@ class ExploreScene(Scene):
             if e.data.get("quest"):
                 self.app.push(DialogueScene(self, e))
                 return
+            if e.data.get("shop") in SHOPS:
+                self.app.push(ShopScene(adv, SHOPS[e.data["shop"]], e))
+                return
             lines = e.data["lines"]
             if e.name in adv.talked or not lines:
                 alert(self.app, e.name, "...")
@@ -364,13 +368,13 @@ class ExploreScene(Scene):
     def respawn(self) -> None:
         adv = self.adv
         adv.party.rest()
-        lost = adv.party.gold // 2
-        adv.party.gold -= lost
+        lost = adv.party.money // 2
+        adv.party.money -= lost
         key, pos = adv.respawn or (adv.world.start_area, adv.world.start_pos)
         adv.area_key, adv.pos = key, pos
         self.invuln = 2.5
         self._recompute()
-        self.say(f"[#ff8c42]You wake by the fire, aching. {lost} gold is gone.[/]")
+        self.say(f"[#ff8c42]You wake by the fire, aching. {adv.party.currency.amount(lost)} {'is' if lost == 1 else 'are'} gone.[/]")
 
     # --------------------------------------------------------------- time
     def commands(self) -> list[PaletteCommand]:
@@ -563,7 +567,7 @@ class ExploreScene(Scene):
             st = " ".join(STATUSES[k][0][:3] for k in m.statuses if k != "defend")
             inner.markup(0, y, f"[#6fb8ff]MP {m.mp}/{m.max_mp}[/] [dim]{st}[/]")
             y += 2
-        inner.markup(0, y, f"[#ffd24a]● {adv.party.gold}[/] gold")
+        inner.markup(0, y, adv.party.currency.markup(adv.party.money))
         y += 1
         keys = adv.party.key_items
         line = "  ".join(f"{ITEMS[k].glyph} {ITEMS[k].name}" + (f"×{n}" if n > 1 else "")
@@ -752,7 +756,7 @@ class BattleScene(Scene):
         b = self.battle
         if b.outcome == "victory" and b.rewards:
             r = b.rewards
-            lines = ["[bold #ffd24a]Victory![/]", "", f"EXP  {r.exp}", f"Gold {r.gold}"]
+            lines = ["[bold #ffd24a]Victory![/]", "", f"EXP  {r.exp}", f"{b.party.currency.title} {r.money}"]
             lines += [f"[#ffd27a]{m}[/]" for m in r.messages]
             return lines
         if b.outcome == "fled":
@@ -823,7 +827,7 @@ class BattleScene(Scene):
                 pass
             b = self.battle
             if b.outcome == "victory" and b.rewards:
-                explore.say(f"[#ffd24a]Victory![/] +{b.rewards.exp} EXP, +{b.rewards.gold} gold.")
+                explore.say(f"[#ffd24a]Victory![/] +{b.rewards.exp} EXP, +{b.party.currency.amount(b.rewards.money)}.")
                 for m in b.rewards.messages:
                     explore.say(f"[#ffd27a]{m}[/]")
         self.app.pop(self)
@@ -1019,10 +1023,15 @@ class InventoryScene(Scene):
         inv = self.adv.party.inventory
         items = [MenuItem(ITEMS[k].name, k, hint=f"×{n}") for k, n in sorted(inv.items()) if n > 0
                  and ITEMS[k].kind == "consumable" and ITEMS[k].target in ("ally", "allies", "ally_dead")]
-        self.menu.set_items(items or [MenuItem("(nothing usable)", None, enabled=False)], keep=True)
+        gear = [MenuItem(ITEMS[k].name, k, hint="wear" + (f" ×{n}" if n > 1 else "")) for k, n in
+                sorted(inv.items(), key=lambda kv: ITEMS[kv[0]].name) if n > 0 and ITEMS[k].is_gear]
+        self.menu.set_items(items + gear or [MenuItem("(nothing usable)", None, enabled=False)], keep=True)
 
     def _pick(self, it: MenuItem) -> None:
         self.item = ITEMS[it.value]
+        if self.item.is_gear:
+            self.who.set_items(_wearers(self.adv.party, self.item.key))
+            return
         if self.item.target == "allies":
             self._use(self.adv.party.members)
             return
@@ -1031,6 +1040,11 @@ class InventoryScene(Scene):
                             for m in self.adv.party.members])
 
     def _apply(self, it: MenuItem) -> None:
+        if self.item is not None and self.item.is_gear:
+            self.app.toast(self.adv.party.equip(it.value, self.item.key), "good")
+            self.item = None
+            self._load()
+            return
         self._use([it.value])
 
     def _use(self, targets) -> None:
@@ -1061,7 +1075,8 @@ class InventoryScene(Scene):
         cur = self.menu.current
         if cur and cur.value:
             inner.text(0, inner.height - 2, ITEMS[cur.value].description[: inner.width], th.muted)
-        right = panel(s, cols[1], "Use on…" if self.item else "Key items & gear", focus=self.item is not None)
+        title = ("Who wears it?" if self.item.is_gear else "Use on…") if self.item else "Key items & gear"
+        right = panel(s, cols[1], title, focus=self.item is not None)
         if self.item:
             self.who.draw(right)
             return
@@ -1154,6 +1169,10 @@ class DialogueScene(Scene):
         else:
             self.text = self.q.after
             options = [MenuItem("Goodbye", "close")]
+        self.shop = SHOPS.get(person.data.get("shop") or "")
+        if self.shop is not None:
+            options.insert(len(options) - 1 if len(options) > 1 else 0,
+                           MenuItem(f"Let's trade ({self.shop.name})", "trade", hotkey="t"))
         self.menu = Menu(options, on_select=self._pick, marker="▸ ")
 
     def _pick(self, item: MenuItem) -> None:
@@ -1173,6 +1192,10 @@ class DialogueScene(Scene):
             for m in msgs:
                 ex.say(f"[#ffd27a]{m}[/]")
             self.app.toast(f"◆ {self.q.title} complete!", "good")
+        elif item.value == "trade":
+            self.app.pop(self)
+            self.app.push(ShopScene(adv, self.shop, self.person))
+            return
         self.app.pop(self)
 
     def handle(self, ev) -> bool:
@@ -1202,9 +1225,185 @@ class DialogueScene(Scene):
         for i, line in enumerate(lines[: inner.height - len(self.menu.items) - 1]):
             inner.markup(pw, i, line, th.text)
         if self.status == "new":
-            inner.markup(pw, len(lines) + 1, f"[#ffd24a]Reward:[/] [dim]{self.q.reward_text()}[/]")
+            inner.markup(pw, len(lines) + 1, f"[#ffd24a]Reward:[/] [dim]{self.q.reward_text(self.adv.party.currency)}[/]")
         my = inner.height - len(self.menu.items)
         self.menu.draw(inner.sub(Rect(pw, my, inner.width - pw, len(self.menu.items))))
+
+
+def _change_text(change: dict[str, int]) -> str:
+    """``ATK +3  RES -1`` as markup (green up, red down)."""
+    if not change:
+        return "[dim]no change[/]"
+    names = {"atk": "ATK", "defense": "DEF", "mag": "MAG", "res": "RES", "spd": "SPD", "luck": "LCK",
+             "hp": "HP", "mp": "MP"}
+    return "  ".join(f"[{'#7ccf6b' if d > 0 else '#ff5a4a'}]{names.get(k, k.upper())} {d:+d}[/]"
+                     for k, d in change.items())
+
+
+def _wearers(party: Party, key: str) -> list[MenuItem]:
+    """A menu of heroes who could wear ``key``, each with what it would change."""
+    from ..term.markup import strip
+    items = []
+    for m in party.members:
+        old = m.equipment.get(ITEMS[key].slot)
+        items.append(MenuItem(f"{m.name:<7} {strip(_change_text(party.gear_change(m, key)))}", m,
+                              hint=f"has {ITEMS[old].name}" if old in ITEMS else ""))
+    return items
+
+
+class ShopScene(Scene):
+    """Buying and selling at a shop: a Buy list and a Sell list, what each thing does for each
+    hero, and the party's money in its own currency."""
+    opaque = False
+
+    def __init__(self, adv: "Adventure", shop: Shop, keeper: Entity | None = None):
+        self.adv = adv
+        self.shop = shop
+        self.keeper = keeper
+        self.tab = "buy"
+        self.menu = Menu(on_select=self._pick, show_hints=True)
+        self.who = Menu(on_select=self._wear)
+        self.bought: str | None = None          # gear just bought, waiting for "who wears it?"
+        self.note = shop.greeting
+        self._load()
+
+    def _done(self, quest: str) -> bool:
+        return self.adv.quests.status(quest) == "done"
+
+    def _load(self) -> None:
+        p, cur = self.adv.party, self.adv.party.currency
+        if self.tab == "buy":
+            items = [MenuItem(ITEMS[k].name, k, hint=f"{cur.symbol} {self.shop.price(k)}")
+                     for k in self.shop.available(self._done)]
+            empty = "(nothing for sale)"
+        else:
+            items = [MenuItem(ITEMS[k].name + (f" ×{p.inventory[k]}" if p.inventory[k] > 1 else ""), k,
+                              hint=f"{cur.symbol} {self.shop.offer(k)}") for k in sellable(p, self.shop)]
+            empty = "(nothing they'd buy)"
+        self.menu.set_items(items or [MenuItem(empty, None, enabled=False)], keep=True)
+
+    def _switch(self, tab: str) -> None:
+        if tab != self.tab:
+            self.tab = tab
+            self.menu.index = 0
+            self._load()
+
+    def _pick(self, it: MenuItem) -> None:
+        if it.value is None:
+            return
+        p = self.adv.party
+        if self.tab == "buy":
+            ok, msg = buy(p, self.shop, it.value, self._done)
+            self.note = msg
+            self.app.toast(msg, "good" if ok else "warn", 2)
+            if ok and ITEMS[it.value].is_gear:
+                self.bought = it.value
+                self.who.set_items(_wearers(p, it.value) + [MenuItem("Keep it in the pack", None)])
+        else:
+            ok, msg = sell(p, self.shop, it.value)
+            self.note = msg
+            self.app.toast(msg, "good" if ok else "warn", 2)
+        self._load()
+
+    def _wear(self, it: MenuItem) -> None:
+        if self.bought is not None and it.value is not None:
+            msg = self.adv.party.equip(it.value, self.bought)
+            self.note = msg
+            self.app.toast(msg, "good", 2)
+        self.bought = None
+        self._load()
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key):
+            if self.bought is not None:
+                if ev in ("escape", "q"):
+                    self.bought = None              # it stays in the pack
+                    return True
+                return self.who.handle(ev) or True
+            if ev in ("escape", "q"):
+                self.app.pop(self)
+                return True
+            if ev in ("tab", "left", "right", "h", "l"):
+                self._switch({"buy": "sell", "sell": "buy"}[self.tab] if ev == "tab"
+                             else ("buy" if ev in ("left", "h") else "sell"))
+                return True
+            if ev in ("b", "s"):
+                self._switch("buy" if ev == "b" else "sell")
+                return True
+        if self.bought is not None:
+            return self.who.handle(ev) or True
+        return self.menu.handle(ev) or True
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        p = self.adv.party
+        s.recolor("dim")
+        r = Rect(0, 0, s.width, s.height).centered(min(84, s.width), min(24, s.height))
+        inner = panel(s, r, self.shop.name, focus=True,
+                      footer="tab buy/sell · enter " + ("buy" if self.tab == "buy" else "sell") + " · esc leave")
+        W, H = inner.width, inner.height
+        # what was last said, and the purse
+        purse = p.currency.markup(p.money)
+        inner.markup(max(0, W - mlen(purse) - 1), 0, purse)
+        who = f"{self.shop.keeper}: " if self.note == self.shop.greeting else ""
+        for i, line in enumerate(_wrap_words(who + self.note, max(10, W - mlen(purse) - 3))[:2]):
+            inner.text(0, i, line, th.muted)
+        # tabs
+        y0 = 3
+        x = 0
+        for tab, label in (("buy", " Buy "), ("sell", " Sell ")):
+            st = th.highlight if tab == self.tab else th.muted
+            x = inner.text(x, y0, label, st) + 1
+        body = Rect(0, y0 + 2, W, H - y0 - 2)
+        left_w = min(34, max(20, W // 2 - 2))
+        cols = body.split_cols(left_w, None, gap=2) if W >= 44 else [body, None]
+        self.menu.draw(inner.sub(cols[0]))
+        right = cols[1]
+        if right is None:
+            return
+        rs = inner.sub(right)
+        cur = self.menu.current
+        if self.bought is not None:
+            rs.text(0, 0, f"Who wears the {ITEMS[self.bought].name}?", th.title)
+            self.who.draw(rs.sub(0, 2, rs.width, rs.height - 2))
+            return
+        if not cur or not cur.value:
+            locked = self.shop.locked(self._done)
+            if locked and self.tab == "buy" and self.shop.locked_note:
+                for i, line in enumerate(_wrap_words(self.shop.locked_note, rs.width)):
+                    rs.text(0, i, line, th.muted)
+            return
+        it = ITEMS[cur.value]
+        rs.text(0, 0, it.name, th.title)
+        y = 1
+        for line in _wrap_words(it.description, rs.width)[:3]:
+            rs.text(0, y, line, th.text)
+            y += 1
+        y += 1
+        if self.tab == "buy":
+            price = self.shop.price(it.key)
+            short = price - p.money
+            rs.markup(0, y, f"Price  {p.currency.markup(price)}" + (f"  [#ff5a4a]({short} short)[/]" if short > 0 else ""))
+        else:
+            rs.markup(0, y, f"They pay  {p.currency.markup(self.shop.offer(it.key))}")
+        y += 1
+        owned = p.inventory[it.key]
+        rs.markup(0, y, f"[dim]In your pack: {owned}[/]")
+        y += 2
+        if it.is_gear and y < rs.height:
+            rs.text(0, y, "If worn:", th.muted)
+            y += 1
+            for m in p.members:
+                if y >= rs.height:
+                    break
+                old = m.equipment.get(it.slot)
+                tail = "  [dim]wearing it[/]" if old == it.key else ""
+                rs.markup(0, y, f"[bold]{m.name:<7}[/] {_change_text(p.gear_change(m, it.key)) if not tail else ''}{tail}")
+                y += 1
+        note = _wrap_words(self.shop.locked_note, rs.width) if self.tab == "buy" and self.shop.locked(self._done) else []
+        if note and y + len(note) < rs.height:
+            for i, line in enumerate(note):
+                rs.text(0, rs.height - len(note) + i, line, th.muted)
 
 
 class QuestLogScene(Scene):
@@ -1239,7 +1438,7 @@ class QuestLogScene(Scene):
             state = {"active": f"[dim]{done}/{need}[/]", "ready": f"[#7ccf6b]return to {q.giver}[/]",
                      "done": "[dim]done[/]"}[st]
             inner.markup(0, y, f"{mark} [bold]{q.title}[/]  {state}")
-            inner.markup(2, y + 1, f"[dim]{q.goal_text()} · for {q.giver} · {q.reward_text()}[/]"[: inner.width + 40])
+            inner.markup(2, y + 1, f"[dim]{q.goal_text()} · for {q.giver} · {q.reward_text(self.adv.party.currency)}[/]"[: inner.width + 40])
             y += 3
             if y >= inner.height - 1:
                 break
@@ -1287,6 +1486,10 @@ light it again.
 - Walk off the edge of the overworld to travel to the next screen.
 - Walk into chests to open them and into people to talk.
 - People with a ☺ have a quest. Accept it, do it, then go back to them for a reward. [bold]j[/] shows your quests.
+- Money here is cinders (✦). Battles and quests earn them.
+- Mara in Hearthstead sells remedies, and Orla's forge in the foothills sells weapons, armour and
+  charms. Talk to them and choose "Let's trade". Bring Orla what she asks for and she forges finer steel.
+- Gear you buy or find can be put on from the shop or from your items ([bold]i[/]).
 - Named foes (they glow) lead a whole group into battle. Some people want them gone.
 - Campfires fully restore the party and become your respawn point.
 - Monsters chase you on sight. Touch one (or let it touch you) to fight.
@@ -1387,7 +1590,7 @@ class VictoryScene(Scene):
         done = len(self.adv.quests.finished())
         s.aligned(mid, f"Quests completed: {done} of {len(QUESTS)}", "#ffd27a")
         p = self.adv.party
-        s.aligned(mid + 1, f"Battles: {self.adv.battles}   Steps: {self.adv.steps}   Gold: {p.gold}", "#8a8178")
+        s.aligned(mid + 1, f"Battles: {self.adv.battles}   Steps: {self.adv.steps}   {p.currency.title}: {p.money}", "#8a8178")
         s.aligned(mid + 2, "   ".join(f"{m.name} Lv{m.level}" for m in p.members), "#8a8178")
         if self.t > 1.5:
             s.aligned(mid + 5, "press any key", "dim")

@@ -41,8 +41,13 @@ class Command:
 @dataclass
 class Rewards:
     exp: int = 0
-    gold: int = 0
+    money: int = 0
     items: list[str] = field(default_factory=list)
+
+    @property
+    def gold(self) -> int:
+        """The old name for :attr:`money`."""
+        return self.money
     messages: list[str] = field(default_factory=list)
 
 
@@ -299,12 +304,12 @@ class Battle:
 
     def _steal(self, actor: Combatant, t: Combatant) -> list[BattleEvent]:
         if id(t) in self.stolen or not t.steal:
-            gold = self.rng.randint(1, 5) + t.gold_reward // 4
+            loot = self.rng.randint(1, 5) + t.money_reward // 4
             if id(t) in self.stolen:
                 return [BattleEvent("miss", f"{t.name} has nothing left to steal.", t)]
             self.stolen.add(id(t))
-            self.party.gold += gold
-            return [BattleEvent("steal", f"{actor.name} lifts {gold} gold!", t, gold)]
+            self.party.money += loot
+            return [BattleEvent("steal", f"{actor.name} lifts {self.party.currency.amount(loot)}!", t, loot)]
         if self.rng.random() < 0.45 + (actor.stat("luck") - t.stat("luck")) * 0.02:
             self.stolen.add(id(t))
             self.party.inventory[t.steal] += 1
@@ -408,11 +413,11 @@ class Battle:
         r = Rewards()
         for e in self.enemies:
             r.exp += e.exp_reward
-            r.gold += e.gold_reward
+            r.money += e.money_reward
             for key, chance in e.drops:
                 if self.rng.random() < chance:
                     r.items.append(key)
-        self.party.gold += r.gold
+        self.party.money += r.money
         share = max(1, r.exp // max(1, len(self.living_heroes)))
         for h in self.living_heroes:
             r.messages += gain_exp(h, share)

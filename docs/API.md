@@ -43,6 +43,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: map files](#realm-map-files)
+- [Realm: money and shops](#realm-money-and-shops)
 - [Realm: RPG model and battles](#realm-rpg-model-and-battles)
 
 ## Errors
@@ -2410,11 +2411,12 @@ Entity(name: 'str', glyph: 'str', color: 'str', pos: 'Vec', kind: 'str' = 'monst
 
 - `.hostile` — True for monsters, named elites and bosses.
 
-### `npc(pos, name: str, lines: list[str] | None = None, glyph: str = '☺', color: str = '#ffd27a', gift: str | None = None, quest: str | None = None, portrait: str | None = None) -> Entity`
+### `npc(pos, name: str, lines: list[str] | None = None, glyph: str = '☺', color: str = '#ffd27a', gift: str | None = None, quest: str | None = None, portrait: str | None = None, shop: str | None = None) -> Entity`
 
 *function*
 
-A person. With `quest`, talking to them offers, tracks and rewards that quest.
+A person. With `quest`, talking to them offers, tracks and rewards that quest; with
+`shop` (a key in :data:`~hearthglyph.realm.shops.SHOPS`), they trade too.
 
 ### `elite(pos, name: str, glyph: str, color: str, encounter: list[str], tier: str, scale: float = 1.0, sight: int = 3) -> Entity`
 
@@ -2457,14 +2459,15 @@ The demo adventure: a 3x3 overworld with seven people to help, a two-floor dunge
 
 `hearthglyph.realm` — Quests are data: a goal, a reward and what the giver says. Sprites are pixel art drawn two pixels per cell.
 
-### `Quest(key: str, title: str, giver: str, summary: str, goal: tuple, offer: str, waiting: str, thanks: str, after: str, gold: int = 0, exp: int = 0, items: tuple[tuple[str, int], ...] = ())`
+### `Quest(key: str, title: str, giver: str, summary: str, goal: tuple, offer: str, waiting: str, thanks: str, after: str, money: int = 0, exp: int = 0, items: tuple[tuple[str, int], ...] = ())`
 
 *class*
 
 One task, who gives it, and what it pays.
 
+- `.gold` — The old name for `money`.
 - `.goal_text() -> str` — The goal in a few words, e.g. "Defeat 4 Ember Slime".
-- `.reward_text() -> str` — The reward as one line.
+- `.reward_text(currency: Currency = Currency(name='gold', one=None, symbol='●', color='#ffd24a')) -> str` — The reward as one line (money in `currency`).
 
 ### `QuestLog(state: dict[str, str] = <factory>, kills: Counter = <factory>, slain: set[str] = <factory>)`
 
@@ -2595,15 +2598,55 @@ A map file's data for an area (the inverse of `map_to_area`).
 
 Load a map that ships with hearthglyph.
 
+## Realm: money and shops
+
+`hearthglyph.realm.shops` — What a game calls its money is a `Currency` on the party (`hearthglyph.realm.rpg`); shops trade in it.
+
+### `Shop(key: str, name: str, keeper: str, greeting: str, stock: tuple[tuple[str, str | None], ...], buys: tuple[str, ...] = ('consumable', 'weapon', 'armor', 'accessory'), sell_rate: float = 0.5, locked_note: str = '')`
+
+*class*
+
+A shopkeeper's trade.
+
+- `.available(done: Callable[[str], bool] = <lambda>) -> list[str]` — The items on sale now; `done(quest_key)` says whether a quest is finished.
+- `.locked(done: Callable[[str], bool] = <lambda>) -> list[str]` — Items held back until a quest is done.
+- `.price(key: str) -> int` — What the shop asks for one.
+- `.offer(key: str) -> int` — What the shop pays for one (0: it won't buy it).
+
+### `shop(key: str, name: str, keeper: str, greeting: str, stock: Iterable, **kw) -> Shop`
+
+*function*
+
+Register a shop. `stock` entries are item keys, or `(item, quest)` pairs for things
+sold only once that quest is done.
+
+### `buy(party: Party, shop: Shop, key: str, done: Callable[[str], bool] = <lambda>) -> tuple[bool, str]`
+
+*function*
+
+Buy one `key` into the pack. Returns `(bought, message)`.
+
+### `sell(party: Party, shop: Shop, key: str) -> tuple[bool, str]`
+
+*function*
+
+Sell one `key` from the pack (worn gear has to be taken off first).
+
+### `sellable(party: Party, shop: Shop) -> list[str]`
+
+*function*
+
+Pack items this shop would buy, in a stable order.
+
 ## Realm: RPG model and battles
 
 `hearthglyph.realm`
 
-### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, gold_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), sprite: str = '', color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, atb: float = 0.0, key: str = '')`
+### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, money_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), sprite: str = '', color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, atb: float = 0.0, key: str = '')`
 
 *class*
 
-Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, gold_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), sprite: 'str' = '', color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, atb: 'float' = 0.0, key: 'str' = '')
+Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, money_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), sprite: 'str' = '', color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, atb: 'float' = 0.0, key: 'str' = '')
 
 - `.alive` — True while HP > 0.
 - `.stat(name: str) -> int` — A stat including equipment bonuses.
@@ -2614,20 +2657,38 @@ Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max
 - `.known_abilities() -> list[Ability]` — Abilities other than Attack.
 - `.to_dict() -> dict[str, Any]` — All fields as a dict (for saving).
 
-### `Party(members: list[Combatant], inventory: Counter = <factory>, gold: int = 0, key_items: Counter = <factory>)`
+### `Party(members: list[Combatant], inventory: Counter = <factory>, money: int = 0, key_items: Counter = <factory>, currency: Currency = Currency(name='gold', one=None, symbol='●', color='#ffd24a'))`
 
 *class*
 
-Party(members: 'list[Combatant]', inventory: 'Counter' = <factory>, gold: 'int' = 0, key_items: 'Counter' = <factory>)
+Party(members: 'list[Combatant]', inventory: 'Counter' = <factory>, money: 'int' = 0, key_items: 'Counter' = <factory>, currency: 'Currency' = Currency(name='gold', one=None, symbol='●', color='#ffd24a'))
 
+- `.gold` — The old name for `money` (kept so older code still works).
+- `.earn(n: int) -> str` — Add money; returns a line like `+40 cinders`.
+- `.spend(n: int) -> bool` — Pay `n` if the party can afford it; False (and nothing paid) if not.
 - `.alive` — Members still standing.
 - `.wiped` — True when nobody is standing.
 - `.add(key: str, n: int = 1) -> str` — Add an item (key items, auto-equipped gear, or inventory). Returns a message.
 - `.has_key(key: str) -> bool` — True if the party holds the key item.
 - `.use_key(key: str) -> bool` — Spend one key item; False if there was none.
 - `.equip_best(key: str) -> str` — Give a piece of equipment to whoever benefits most.
+- `.equip(member: Combatant, key: str) -> str` — Put a piece of gear from the pack on `member`; what they wore goes back in the pack.
+- `.gear_change(member: Combatant, key: str) -> dict[str, int]` — How `member`'s stats would change wearing `key`: `{"atk": +3, "res": -1}`.
 - `.rest() -> None` — Fully restore HP and MP and clear statuses.
 - `.average_level` — Mean level of the members.
+
+### `Currency(name: str = 'gold', one: str | None = None, symbol: str = '●', color: str = '#ffd24a')`
+
+*class*
+
+What a game calls its money: `Currency("cinders", "cinder", "✦", "#ffa45c")`.
+
+A `Party` carries one, and every message about money (rewards, prices,
+the side panel) is written with it.
+
+- `.amount(n: int) -> str` — `40 cinders` (`1 cinder`).
+- `.markup(n: int) -> str` — The amount with its coloured symbol, as markup: `[#ffa45c]✦ 40[/] cinders`.
+- `.title` — The name capitalised, for labels: `Cinders`.
 
 ### `make_hero(name: str, job_key: str, level: int = 1) -> Combatant`
 
@@ -2639,7 +2700,8 @@ Create a hero of a job at a level.
 
 *function*
 
-The starting party: Kindle (warrior), Wren (mage) and Sera (cleric), with a few supplies.
+Ashen Deep's starting party: Kindle (warrior), Wren (mage) and Sera (cleric), with a few
+supplies and 60 cinders.
 
 ### `Battle(party: Party, enemies: list[Combatant], rng: random.Random | None = None, mode: str = 'wait', can_flee: bool = True, speed: float = 1.0)`
 

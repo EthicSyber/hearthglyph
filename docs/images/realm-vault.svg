@@ -1491,9 +1491,9 @@
 <text x="803.6" y="222.0" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">Lv 1</text>
 <text x="694.4" y="240.2" fill="#15110f" font-weight="bold" textLength="67.2" lengthAdjust="spacingAndGlyphs">HP 85/85</text>
 <text x="610.4" y="258.4" fill="#6fb8ff" textLength="67.2" lengthAdjust="spacingAndGlyphs">MP 34/34</text>
-<text x="610.4" y="294.8" fill="#ffd24a">●</text>
-<text x="627.2" y="294.8" fill="#ffd24a" textLength="16.8" lengthAdjust="spacingAndGlyphs">60</text>
-<text x="652.4" y="294.8" fill="#e8e0d4" textLength="33.6" lengthAdjust="spacingAndGlyphs">gold</text>
+<text x="610.4" y="294.8" fill="#ffa45c">✦</text>
+<text x="627.2" y="294.8" fill="#ffa45c" textLength="16.8" lengthAdjust="spacingAndGlyphs">60</text>
+<text x="652.4" y="294.8" fill="#e8e0d4" textLength="58.8" lengthAdjust="spacingAndGlyphs">cinders</text>
 <text x="610.4" y="313.0" fill="#ffd27a">☼</text>
 <text x="627.2" y="313.0" fill="#ffd27a" textLength="58.8" lengthAdjust="spacingAndGlyphs">Lantern</text>
 <text x="610.4" y="349.4" fill="#8d867e" textLength="58.8" lengthAdjust="spacingAndGlyphs">Potions</text>

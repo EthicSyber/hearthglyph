@@ -61,6 +61,13 @@ All notable changes are recorded here. The format follows
   - Your record in each game: played, won, lost, abandoned, the current streak and the best. It's in
     the launcher's preview, in the game-over box, and in full on the new statistics screen (`s`).
   - Leaving a game asks whether to keep it for later or abandon it.
+- Shops in Ashen Deep (`realm/shops.py`): Mara's Remedies in Hearthstead and Orla's Forge in the
+  foothills. Buy and sell, see what each piece of gear would do for each hero before buying, and put
+  it on straight away or later from the items screen. Orla forges steel once her quest is done.
+  Nine new pieces of gear (bronze, steel, ash, ember and leather among them), and every piece now
+  has a price.
+- Every game picks the name of its money: a `Currency` (name, symbol, colour) on the party. Ashen
+  Deep's is **cinders** (✦). `Party.earn`, `Party.spend`, `Party.equip` and `Party.gear_change`.
 - [The lore of Kindle](docs/KINDLE.md): the little flame in the hearth, and the shapes it takes in
   each game. The README tells the start of it, the title screen carries its motto, and Ashen Deep's
   "How to play" opens with Kindle's part of the story.
@@ -107,6 +114,9 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
+- Money is called money in the realm toolkit: `Party.money` (was `gold`; `party.gold` still works),
+  `Quest.money`, `Rewards.money`, `Combatant.money_reward` and the bestiary's `money=`. Ashen Deep
+  saves move to format 2; older saves are upgraded when loaded.
 - `hearthglyph realm` and the launcher open Ashen Deep's start screen instead of a new game.
   `esc` in the game opens the pause menu (quit is in there).
 

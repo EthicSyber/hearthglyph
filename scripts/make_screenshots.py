@@ -256,6 +256,22 @@ def main() -> None:
     (OUT / "realm-vault.svg").write_text(app.screenshot(title="hearthglyph realm"), encoding="utf-8")
     print("docs/images/realm-vault.svg")
 
+    from hearthglyph.realm.shops import SHOPS
+    from hearthglyph.realm.ui import ShopScene
+    adv = Adventure(3)
+    adv.party.money = 540
+    adv.area_key = "ow:1,2"
+    orla = next(e for e in adv.area.entities if e.name == "Orla")
+    adv.pos = next(orla.pos + Vec(dx, 0) for dx in (-1, 1, -2, 2) if adv.area.map.walkable(*(orla.pos + Vec(dx, 0))))
+    ex = ExploreScene(adv)
+    app = App(ex, headless=(100, 30))
+    app.step(dt=0.1, frames=2)
+    app.push(ShopScene(adv, SHOPS["forge"], orla))
+    app.feed("down", "down", "down")
+    app.step(dt=0.1)
+    (OUT / "realm-shop.svg").write_text(app.screenshot(title="hearthglyph realm"), encoding="utf-8")
+    print("docs/images/realm-shop.svg")
+
 
 if __name__ == "__main__":
     main()

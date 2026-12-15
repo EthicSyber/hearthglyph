@@ -227,12 +227,14 @@ recoloured with `scripts/import_sprites.py`.
 | ![Walking through Hearthstead](docs/images/realm-walk.gif) | ![Ashmaw, in battle](docs/images/realm-battle.gif) |
 | ![Old Bram asks for help](docs/images/realm-quest.svg) | ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) |
 | ![The Drowned Vault](docs/images/realm-vault.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |
+| ![Orla's Forge, buying for cinders](docs/images/realm-shop.svg) | ![Hearthstead](docs/images/realm-explore.svg) |
 
 *Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a little flame in a person's shape, with
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a
 graveyard, a marsh, two forests and a smith's camp: clear the slimes from Tobin's wheat, lay
 the Shades to rest for Sister Elwen, clear the skeletons off Sir Aldric's road, hunt the Bog Abomination and Warchief Grub. Then go down
-into the dark two-floor dungeon to face Ashmaw, the Cinder Dragon. Progress saves to three slots and an
+into the dark two-floor dungeon to face Ashmaw, the Cinder Dragon. The money is cinders: spend them
+on remedies at Mara's and on weapons and armour at Orla's forge. Progress saves to three slots and an
 autosave, with a pause menu on `esc`. Under Mirror Lake there's a second, hand-made dungeon,
 the Drowned Vault, built with the map editor that comes with it:
 

@@ -105,10 +105,12 @@ def chest(pos, contents: str, n: int = 1, name: str = "Chest") -> Entity:
 
 
 def npc(pos, name: str, lines: list[str] | None = None, glyph: str = "☺", color: str = "#ffd27a",
-        gift: str | None = None, quest: str | None = None, portrait: str | None = None) -> Entity:
-    """A person. With ``quest``, talking to them offers, tracks and rewards that quest."""
+        gift: str | None = None, quest: str | None = None, portrait: str | None = None,
+        shop: str | None = None) -> Entity:
+    """A person. With ``quest``, talking to them offers, tracks and rewards that quest; with
+    ``shop`` (a key in :data:`~hearthglyph.realm.shops.SHOPS`), they trade too."""
     return Entity(name, glyph, color, Vec(*pos), "npc",
-                  data={"lines": lines or [], "gift": gift, "quest": quest, "portrait": portrait})
+                  data={"lines": lines or [], "gift": gift, "quest": quest, "portrait": portrait, "shop": shop})
 
 
 def elite(pos, name: str, glyph: str, color: str, encounter: list[str], tier: str, scale: float = 1.0,
@@ -373,10 +375,12 @@ def ashen_deep(seed: int = 7) -> World:
     hm[sign] = "sign"
     home.signs[sign] = ("HEARTHSTEAD\n\nRest at the campfire to recover.\n"
                         "Talk to the villagers: they need help (J shows your quests).\n"
+                        "Mara sells remedies; Orla's forge is out in the foothills.\n"
                         "The Ashen Deep lies beyond the foothills to the south-east.")
     home.entities.append(npc(bram_door + Vec(0, 1), "Old Bram", quest="lantern", portrait="bram",
                              color="#e8e0d4", gift="potion"))
-    home.entities.append(npc(mara_door + Vec(0, 1), "Mara", quest="spores", portrait="mara", color="#7ee06a"))
+    home.entities.append(npc(mara_door + Vec(0, 1), "Mara", quest="spores", portrait="mara", color="#7ee06a",
+                             shop="remedies"))
     home.entities.append(npc(Vec(SW - 4, cy - 1), "Sir Aldric", quest="bones", portrait="aldric",
                              color="#b0bccc"))                       # guarding the east road
     start = Vec(cx + 3, cy + 1)
@@ -436,7 +440,8 @@ def ashen_deep(seed: int = 7) -> World:
     forge_fire = Vec(cx + 9, cy + 3)
     hills.map[forge_fire] = "campfire"
     hills.safe.append(forge_fire)
-    hills.entities.append(npc(Vec(cx + 6, cy + 3), "Orla", quest="forge", portrait="orla", color="#ff8c42"))
+    hills.entities.append(npc(Vec(cx + 6, cy + 3), "Orla", quest="forge", portrait="orla", color="#ff8c42",
+                        shop="forge"))
 
     # --- treasures on the overworld
     lake.entities.append(chest(_open_cells(lake, rng, [Vec(cx, cy), wynn_at], 6)[0], "lantern"))

@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..errors import Registry
+from ..errors import HearthValueError, Registry
 
 # ------------------------------------------------------------------ elements
 ELEMENTS = ("none", "fire", "ice", "bolt", "holy", "poison")
@@ -85,7 +85,7 @@ ability("smite", "Smite", "magic", "enemy", 18, 5, "holy", level=2, description=
 ability("aegis", "Aegis", "status", "ally", 0, 5, status="shell", status_turns=4, level=5,
         description="Shell on one ally.")
 # rogue
-ability("swipe", "Swipe", "steal", "enemy", 0, 0, description="Try to steal an item or gold.")
+ability("swipe", "Swipe", "steal", "enemy", 0, 0, description="Try to steal an item or money.")
 ability("venom_edge", "Venom Edge", "physical", "enemy", 0.9, 3, status="poison", status_turns=4, chance=0.8,
         description="A poisoned cut.")
 ability("quickstep", "Quickstep", "status", "self", 0, 4, status="haste", status_turns=4, level=2,
@@ -107,6 +107,36 @@ ability("dread_wail", "Dread Wail", "status", "enemies", 0, 0, status="slow", st
 ability("wing_gale", "Wing Gale", "status", "enemies", 0, 0, status="slow", status_turns=3, chance=0.5)
 
 
+# ------------------------------------------------------------------ currency
+@dataclass(frozen=True)
+class Currency:
+    """What a game calls its money: ``Currency("cinders", "cinder", "✦", "#ffa45c")``.
+
+    A :class:`Party` carries one, and every message about money (rewards, prices,
+    the side panel) is written with it."""
+    name: str = "gold"              # the word after an amount: "40 gold", "40 cinders"
+    one: str | None = None          # the word after 1, if it differs: "1 cinder"
+    symbol: str = "●"
+    color: str = "#ffd24a"
+
+    def amount(self, n: int) -> str:
+        """``40 cinders`` (``1 cinder``)."""
+        return f"{n} {self.one if n == 1 and self.one else self.name}"
+
+    def markup(self, n: int) -> str:
+        """The amount with its coloured symbol, as markup: ``[#ffa45c]✦ 40[/] cinders``."""
+        return f"[{self.color}]{self.symbol} {n}[/] {self.one if n == 1 and self.one else self.name}"
+
+    @property
+    def title(self) -> str:
+        """The name capitalised, for labels: ``Cinders``."""
+        return self.name[:1].upper() + self.name[1:]
+
+
+GOLD = Currency()
+CINDERS = Currency("cinders", "cinder", "✦", "#ffa45c")
+
+
 # --------------------------------------------------------------------- items
 @dataclass(frozen=True)
 class Item:
@@ -124,11 +154,16 @@ class Item:
     status: str | None = None
     stats: dict[str, int] = field(default_factory=dict)
     slot: str = ""
-    price: int = 0
+    price: int = 0           # what a shop asks; it buys back for less, and 0 means it won't
     glyph: str = "!"
 
     def __hash__(self) -> int:
         return hash(self.key)
+
+    @property
+    def is_gear(self) -> bool:
+        """True for things a hero wears: weapons, armour and accessories."""
+        return self.kind in ("weapon", "armor", "accessory")
 
 
 ITEMS: Registry = Registry("item")
@@ -154,21 +189,32 @@ item("fire_flask", "Fire Flask", "consumable", "Hurls flame at one foe (40 fire 
 item("frost_flask", "Frost Flask", "consumable", "Shatters ice over all foes (30 ice damage).",
      target="enemies", damage=30, element="ice", price=110)
 # equipment
-item("iron_sword", "Iron Sword", "weapon", "+5 ATK", stats={"atk": 5}, slot="weapon", glyph="/")
-item("flame_blade", "Flame Blade", "weapon", "+10 ATK", stats={"atk": 10}, slot="weapon", glyph="/")
-item("oak_staff", "Oak Staff", "weapon", "+5 MAG", stats={"mag": 5}, slot="weapon", glyph="/")
-item("chain_mail", "Chain Mail", "armor", "+6 DEF", stats={"defense": 6}, slot="armor", glyph="[")
+item("bronze_sword", "Bronze Sword", "weapon", "+3 ATK", stats={"atk": 3}, slot="weapon", glyph="/", price=70)
+item("iron_sword", "Iron Sword", "weapon", "+5 ATK", stats={"atk": 5}, slot="weapon", glyph="/", price=160)
+item("steel_sword", "Steel Sword", "weapon", "+8 ATK", stats={"atk": 8}, slot="weapon", glyph="/", price=420)
+item("flame_blade", "Flame Blade", "weapon", "+10 ATK", stats={"atk": 10}, slot="weapon", glyph="/", price=900)
+item("ash_wand", "Ash Wand", "weapon", "+3 MAG", stats={"mag": 3}, slot="weapon", glyph="/", price=70)
+item("oak_staff", "Oak Staff", "weapon", "+5 MAG", stats={"mag": 5}, slot="weapon", glyph="/", price=160)
+item("ember_rod", "Ember Rod", "weapon", "+8 MAG", stats={"mag": 8}, slot="weapon", glyph="/", price=420)
+item("leather_vest", "Leather Vest", "armor", "+3 DEF", stats={"defense": 3}, slot="armor", glyph="[", price=60)
+item("chain_mail", "Chain Mail", "armor", "+6 DEF", stats={"defense": 6}, slot="armor", glyph="[", price=220)
+item("ember_robe", "Ember Robe", "armor", "+3 DEF, +4 RES", stats={"defense": 3, "res": 4}, slot="armor",
+     glyph="[", price=200)
+item("swift_boots", "Swift Boots", "accessory", "+4 SPD", stats={"spd": 4}, slot="accessory", glyph="\"",
+     price=240)
+item("hearth_ring", "Hearth Ring", "accessory", "+3 DEF, +3 RES", stats={"defense": 3, "res": 3},
+     slot="accessory", glyph="o", price=260)
 item("ember_charm", "Ember Charm", "accessory", "+4 SPD, +4 MAG", stats={"spd": 4, "mag": 4}, slot="accessory",
-     glyph="\"")
+     glyph="\"", price=500)
 # key items (overworld / dungeon progression)
 item("dawn_charm", "Dawn Charm", "accessory", "+6 RES, +3 MAG", stats={"res": 6, "mag": 3}, slot="accessory",
-     glyph="☼")
+     glyph="☼", price=600)
 item("ranger_cloak", "Ranger's Cloak", "armor", "+5 DEF, +3 SPD", stats={"defense": 5, "spd": 3}, slot="armor",
-     glyph="[")
+     glyph="[", price=400)
 item("guards_crest", "Guard's Crest", "accessory", "+5 DEF, +3 ATK", stats={"defense": 5, "atk": 3},
-     slot="accessory", glyph="◈")
+     slot="accessory", glyph="◈", price=450)
 item("dragonhide", "Dragonhide Mail", "armor", "+11 DEF, +4 RES", stats={"defense": 11, "res": 4}, slot="armor",
-     glyph="[")
+     glyph="[", price=1200)
 item("small_key", "Small Key", "key", "Opens one locked door or seal.", glyph="⚷")
 item("lantern", "Lantern", "key", "Lights the dungeon: you see much farther in the dark.", glyph="☼")
 item("heart_vessel", "Heart Vessel", "key", "Permanently raises every hero's max HP by 20.", glyph="♥")
@@ -233,7 +279,7 @@ class Combatant:
     equipment: dict[str, str] = field(default_factory=dict)
     # monsters
     exp_reward: int = 0
-    gold_reward: int = 0
+    money_reward: int = 0
     drops: list[tuple[str, float]] = field(default_factory=list)
     steal: str | None = None
     art: tuple[str, ...] = ()
@@ -349,8 +395,30 @@ def gain_exp(c: Combatant, amount: int) -> list[str]:
 class Party:
     members: list[Combatant]
     inventory: Counter = field(default_factory=Counter)
-    gold: int = 0
+    money: int = 0
     key_items: Counter = field(default_factory=Counter)
+    currency: Currency = field(default=GOLD, compare=False)
+
+    @property
+    def gold(self) -> int:
+        """The old name for :attr:`money` (kept so older code still works)."""
+        return self.money
+
+    @gold.setter
+    def gold(self, value: int) -> None:
+        self.money = value
+
+    def earn(self, n: int) -> str:
+        """Add money; returns a line like ``+40 cinders``."""
+        self.money += max(0, int(n))
+        return "+" + self.currency.amount(max(0, int(n)))
+
+    def spend(self, n: int) -> bool:
+        """Pay ``n`` if the party can afford it; False (and nothing paid) if not."""
+        if n < 0 or n > self.money:
+            return False
+        self.money -= n
+        return True
 
     @property
     def alive(self) -> list[Combatant]:
@@ -405,6 +473,33 @@ class Party:
         self.inventory[key] += 1
         return f"Got {it.name}."
 
+    def equip(self, member: Combatant, key: str) -> str:
+        """Put a piece of gear from the pack on ``member``; what they wore goes back in the pack."""
+        it = ITEMS[key]
+        if not it.is_gear:
+            raise HearthValueError(f"{it.name} isn't something a hero can wear", value=key)
+        if self.inventory[key] <= 0:
+            raise HearthValueError(f"there's no {it.name} in the pack", value=key)
+        if member not in self.members:
+            raise HearthValueError(f"{member.name} isn't in the party", value=member.name)
+        self.inventory[key] -= 1
+        if self.inventory[key] <= 0:
+            del self.inventory[key]
+        old = member.equipment.get(it.slot)
+        if old:
+            self.inventory[old] += 1
+        member.equipment[it.slot] = key
+        return f"{member.name} equips the {it.name}" + (f" (the {ITEMS[old].name} goes in the pack)." if old else ".")
+
+    def gear_change(self, member: Combatant, key: str) -> dict[str, int]:
+        """How ``member``'s stats would change wearing ``key``: ``{"atk": +3, "res": -1}``."""
+        it = ITEMS[key]
+        old = member.equipment.get(it.slot)
+        before = ITEMS[old].stats if old and old in ITEMS else {}
+        keys = set(before) | set(it.stats)
+        return {k: it.stats.get(k, 0) - before.get(k, 0) for k in sorted(keys, key=STAT_KEYS.index)
+                if it.stats.get(k, 0) != before.get(k, 0)}
+
     def rest(self) -> None:
         """Fully restore HP and MP and clear statuses."""
         for m in self.members:
@@ -418,8 +513,10 @@ class Party:
 
 
 def default_party() -> Party:
-    """The starting party: Kindle (warrior), Wren (mage) and Sera (cleric), with a few supplies."""
-    p = Party([make_hero("Kindle", "warrior"), make_hero("Wren", "mage"), make_hero("Sera", "cleric")])
+    """Ashen Deep's starting party: Kindle (warrior), Wren (mage) and Sera (cleric), with a few
+    supplies and 60 cinders."""
+    p = Party([make_hero("Kindle", "warrior"), make_hero("Wren", "mage"), make_hero("Sera", "cleric")],
+              currency=CINDERS)
     p.inventory.update(potion=4, ether=1, antidote=2, phoenix_ash=1)
-    p.gold = 60
+    p.money = 60
     return p

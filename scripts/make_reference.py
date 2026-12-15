@@ -110,8 +110,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Realm: map files", "hearthglyph.realm.maps",
      ["load_map", "save_map", "parse", "check", "map_to_area", "area_to_map", "builtin"],
      "Hand-made areas as JSON files, as the map editor (hearthglyph mapedit) reads and writes them."),
+    ("Realm: money and shops", "hearthglyph.realm.shops",
+     ["Shop", "shop", "buy", "sell", "sellable"],
+     "What a game calls its money is a `Currency` on the party (`hearthglyph.realm.rpg`); shops trade in it."),
     ("Realm: RPG model and battles", "hearthglyph.realm",
-     ["Combatant", "Party", "make_hero", "default_party", "Battle", "Command", "BattleEvent", "auto_command",
+     ["Combatant", "Party", "Currency", "make_hero", "default_party", "Battle", "Command", "BattleEvent", "auto_command",
       "spawn", "spawn_group", "roll_encounter"], ""),
 ]
 

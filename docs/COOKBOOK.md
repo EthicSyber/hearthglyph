@@ -604,6 +604,28 @@ c = cave(60, 30, random.Random(7))             # organic caves
 print(len(d.rooms), d.start, d.exit)
 ```
 
+### Your own money and a shop
+
+What a game calls its money is a `Currency` on the party; every reward, price and message uses
+it. A shop is a list of what it sells, each item optionally held back until a quest is done.
+
+```python
+from hearthglyph.realm import Currency, Party, make_hero, shop
+from hearthglyph.realm.shops import buy, sell
+
+shells = Currency("shells", "shell", "◎", "#cfe8ff")
+party = Party([make_hero("Ren", "rogue")], currency=shells)
+party.money = 100
+
+stall = shop("harbour", "Harbour Stall", "Old Ness", "Fresh off the boats.",
+             ["potion", "antidote", ("hi_potion", "marsh")])   # hi-potions once the "marsh" quest is done
+buy(party, stall, "potion")     # (True, "Bought Potion for 30 shells.")
+sell(party, stall, "potion")    # (True, "Sold Potion for 15 shells.")
+```
+
+Give a person the shop with `npc(..., shop="harbour")`, and `ShopScene` (in
+`hearthglyph.realm.ui`) is the screen for it.
+
 ---
 
 ## Testing

@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 from ..errors import Registry
 from .bestiary import BESTIARY
-from .rpg import ITEMS, Party, gain_exp
+from .rpg import GOLD, ITEMS, Currency, Party, gain_exp
 
 
 @dataclass(frozen=True)
@@ -32,9 +32,14 @@ class Quest:
     waiting: str                   # while the quest is active
     thanks: str                    # when you turn it in
     after: str                     # every visit afterwards
-    gold: int = 0
+    money: int = 0
     exp: int = 0
     items: tuple[tuple[str, int], ...] = ()
+
+    @property
+    def gold(self) -> int:
+        """The old name for :attr:`money`."""
+        return self.money
 
     def goal_text(self) -> str:
         """The goal in a few words, e.g. "Defeat 4 Ember Slime"."""
@@ -46,11 +51,11 @@ class Quest:
             return f"Defeat {self.goal[1]}"
         return f"Find the {ITEMS[self.goal[1]].name}"
 
-    def reward_text(self) -> str:
-        """The reward as one line."""
+    def reward_text(self, currency: Currency = GOLD) -> str:
+        """The reward as one line (money in ``currency``)."""
         parts = [f"{n}× {ITEMS[k].name}" if n > 1 else ITEMS[k].name for k, n in self.items]
-        if self.gold:
-            parts.append(f"{self.gold} gold")
+        if self.money:
+            parts.append(currency.amount(self.money))
         if self.exp:
             parts.append(f"{self.exp} EXP")
         return ", ".join(parts)
@@ -130,9 +135,8 @@ class QuestLog:
         q = QUESTS[key]
         self.state[key] = "done"
         msgs = [f"Quest complete: {q.title}"]
-        if q.gold:
-            party.gold += q.gold
-            msgs.append(f"+{q.gold} gold")
+        if q.money:
+            msgs.append(party.earn(q.money))
         for k, n in q.items:
             msgs.append(party.add(k, n))
         if q.exp:
@@ -160,7 +164,7 @@ quest("lantern", title="The Old Lantern", giver="Old Bram",
       waiting="Mirror Lake is north-west. Look along the shore.",
       thanks="That's the one! Keep it lit. And take these; you'll need them more than I do.",
       after="Rest by the fire whenever you pass through. And mind the dark.",
-      gold=40, exp=30, items=(("phoenix_ash", 1), ("potion", 2)))
+      money=40, exp=30, items=(("phoenix_ash", 1), ("potion", 2)))
 
 quest("spores", title="Spores for Salves", giver="Mara",
       summary="Mara the herbalist needs spores from the Spore Caps in the forests to the east.",
@@ -180,7 +184,7 @@ quest("slimes", title="Slimes in the Wheat", giver="Tobin",
       waiting="Four Ember Slimes. They like the open fields.",
       thanks="The wheat's safe! Here, it's not much, but it's honest coin. And my wife's tonic.",
       after="Best harvest in years, if the embers stay away.",
-      gold=60, exp=25, items=(("tonic", 2),))
+      money=60, exp=25, items=(("tonic", 2),))
 
 quest("shades", title="Rest for the Restless", giver="Sister Elwen",
       summary="Shades walk among the graves west of Hearthstead. Sister Elwen asks you to lay them to rest.",
@@ -202,7 +206,7 @@ quest("marsh", title="What Stirs in the Marsh", giver="Wynn",
       waiting="The Gloam Marsh is south-west, past the graves. Bring fire.",
       thanks="You actually did it! Here, frost flasks from my ice-house, and every coin I've saved.",
       after="The fish are back. My cousin wants a new goat.",
-      gold=100, exp=90, items=(("hi_potion", 3), ("frost_flask", 3)))
+      money=100, exp=90, items=(("hi_potion", 3), ("frost_flask", 3)))
 
 quest("warband", title="Warchief Grub", giver="Ranger Hask",
       summary="A goblin warband camps in Pinewood, north-east. Ranger Hask wants their warchief beaten.",
@@ -212,7 +216,7 @@ quest("warband", title="Warchief Grub", giver="Ranger Hask",
       waiting="Grub's camp is in a clearing in Pinewood. He won't be alone.",
       thanks="Grub's done? Then the farms can breathe. Take my spare cloak; it's lighter than it looks.",
       after="The woods are quieter. I don't trust it.",
-      gold=80, exp=70, items=(("ranger_cloak", 1),))
+      money=80, exp=70, items=(("ranger_cloak", 1),))
 
 quest("bones", title="Bones on the Road", giver="Sir Aldric",
       summary="Ash Skeletons climb out of the graves west of Hearthstead. Sir Aldric wants them put down.",
@@ -224,7 +228,7 @@ quest("bones", title="Bones on the Road", giver="Sir Aldric",
       waiting="Three Ash Skeletons. The Hollow Graves, west of the village, and deeper places.",
       thanks="Three fewer on the road. Take my crest; you guard this village now as much as I do.",
       after="The road is quiet. Mind the Deep, and come home.",
-      gold=50, exp=50, items=(("guards_crest", 1),))
+      money=50, exp=50, items=(("guards_crest", 1),))
 
 quest("forge", title="Embers for the Forge", giver="Orla",
       summary="Orla the smith needs the cores of two Will-o'-Wisps from the Ashen Deep to forge dragon armour.",

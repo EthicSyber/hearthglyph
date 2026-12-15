@@ -34,6 +34,13 @@ def _scenes():
         ex = ExploreScene(Adventure(4))
         return DialogueScene(ex, next(e for e in ex.adv.area.entities if e.name == "Old Bram"))
 
+    def _shop_scene():
+        from hearthglyph.realm.shops import SHOPS
+        from hearthglyph.realm.ui import ShopScene
+        adv = Adventure(2)
+        adv.party.money = random.choice([0, 75, 5000])
+        return ShopScene(adv, SHOPS[random.choice(["forge", "remedies"])])
+
     def _card_stats_scene():
         from hearthglyph.cards.saved import CardStats
         from hearthglyph.cards.ui import StatsScene
@@ -48,6 +55,7 @@ def _scenes():
         "showcase": ShowcaseScene,
         "cards": CardsLauncher,
         "card-stats": _card_stats_scene,
+        "shop": _shop_scene,
         "chase": lambda: ChaseScene(seed=1),
         "explore": lambda: ExploreScene(Adventure(5)),
         "battle": battle,

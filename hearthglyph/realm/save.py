@@ -32,7 +32,7 @@ from .world import World, ashen_deep
 
 APP = "hearthglyph"
 KIND = "ashen-deep"
-VERSION = 1
+VERSION = 2
 SLOTS = ("slot1", "slot2", "slot3")
 AUTOSAVE = "autosave"
 
@@ -55,8 +55,18 @@ def settings(folder=None) -> Settings:
     return Settings(store, DEFAULT_SETTINGS)
 
 
-# Format migrations go here as the save format changes: {1: upgrade_1_to_2, ...}
-MIGRATIONS: dict = {}
+def _money_1_to_2(data: Any) -> Any:
+    """Version 2 calls the party's money ``money`` (it was ``gold``)."""
+    if isinstance(data, dict) and isinstance(data.get("party"), dict):
+        party = dict(data["party"])
+        if "gold" in party:
+            party.setdefault("money", party.pop("gold"))
+        data = {**data, "party": party}
+    return data
+
+
+# Format migrations, one per version: each turns a save of that version into the next.
+MIGRATIONS: dict = {1: _money_1_to_2}
 
 
 @lru_cache(maxsize=4)
@@ -104,7 +114,7 @@ def snapshot(adv) -> dict[str, Any]:
             "members": [{k: _plain(getattr(m, k)) for k in HERO_FIELDS} for m in p.members],
             "inventory": {k: n for k, n in p.inventory.items() if n > 0},
             "key_items": {k: n for k, n in p.key_items.items() if n > 0},
-            "gold": p.gold,
+            "money": p.money,
         },
         "quests": {"state": dict(adv.quests.state), "kills": dict(adv.quests.kills), "slain": sorted(adv.quests.slain)},
         "areas": areas,
@@ -134,7 +144,7 @@ def meta(adv) -> dict[str, Any]:
     return {
         "area": adv.area.name,
         "levels": [m.level for m in p.members],
-        "gold": p.gold,
+        "money": p.money,
         "quests": len(adv.quests.finished()),
         "play_time": round(float(getattr(adv, "play_time", 0.0)), 1),
         "won": adv.won,
@@ -188,7 +198,7 @@ def _restore(Adventure, data: dict):
     adv.party.members = members
     adv.party.inventory = Counter({k: int(n) for k, n in pd.get("inventory", {}).items() if k in ITEMS and n > 0})
     adv.party.key_items = Counter({k: int(n) for k, n in pd.get("key_items", {}).items() if k in ITEMS and n > 0})
-    adv.party.gold = max(0, int(pd.get("gold", 0)))
+    adv.party.money = max(0, int(pd.get("money", 0)))
 
     # quests
     qd = data.get("quests", {})
