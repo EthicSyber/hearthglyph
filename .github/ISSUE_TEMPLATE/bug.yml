@@ -1,0 +1,63 @@
+name: Bug report
+description: Something doesn't work, looks wrong, or crashes.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. The more exactly we can repeat what you saw, the faster it gets fixed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead. Paste any traceback here.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The command you ran, or a few lines of code, and the keys you pressed.
+      placeholder: |
+        hearthglyph cards
+        open Hearts, press enter three times, then esc
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: hearthglyph version
+      description: The output of `hearthglyph --version`.
+      placeholder: hearthglyph 0.3.0
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.13.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal
+      description: Which terminal app, and tmux or screen if you use one. Many display problems depend on it.
+      placeholder: iTerm2 3.5, Windows Terminal, GNOME Terminal inside tmux…
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: A screenshot, a recording (`--record bug.cast`), or anything you've tried.

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/EthicSyber/hearthglyph/tree/main/docs
+    about: Tutorials, the cookbook and the full reference.
+  - name: Report a security problem privately
+    url: https://github.com/EthicSyber/hearthglyph/security/advisories/new
+    about: Please don't open a public issue for security problems.

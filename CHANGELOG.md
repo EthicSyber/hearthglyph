@@ -6,79 +6,50 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+A big release: Windows support, online card games, three new card games, saved card games and
+statistics, shops and cinders in Ashen Deep, a map editor and a second dungeon, Alien Chase
+difficulties and high scores, shared options, and new toolkit pieces for motion, saving,
+recording, background work, networking and testing.
+
 ### Added
+
+#### Toolkit
 
 - `hearthglyph.term.anim`: easing curves, tweens (numbers, colours, tuples), timelines, an
   attribute `Animator`, `Frames`, gradients, text effects (typewriter, scramble, gradient,
   wave), a particle emitter, and scene transitions (fade, dissolve, wipe, slides).
 - `App.push` and `App.replace` take `transition=` and `duration=`.
-- A Motion tab in the showcase (alt+7), [tutorial 11](docs/tutorials/11-motion.md) and its
-  example, and cookbook recipes.
-- Animated GIFs in the README and docs, made by `scripts/make_gifs.py` from real headless runs.
 - Saving: `Store` (named, atomic, checksummed, versioned saves with migrations and automatic
   recovery from backups), `Settings`, `atomic_write`, and per-user `data_dir`/`config_dir`.
   New errors: `StorageError`, `CorruptSaveError`, `SaveVersionError`.
 - `History`: undo/redo for any change, with groups, a limit and unsaved-changes tracking.
-- Ashen Deep saves: three slots and an autosave (at campfires and on quit), a start screen with
-  Continue / New game / Load, a pause menu on `esc` (save, load, settings, help, quit), `ctrl+s`
-  to save, and remembered settings. Saves hold only what play changed, so they're a few KB.
-- [Tutorial 12](docs/tutorials/12-saving.md) (a sketchpad with saving and undo) and cookbook recipes.
 - New widgets and dialogs: `CommandPalette` (fuzzy search, recent commands first), `FilePicker`
   (open, save as, choose folder; filtering, hidden files, pasted paths), `Markdown` (headings,
   lists, emphasis, links, quotes, tables, highlighted code blocks), `CodeView` (Python, JSON,
   TOML/INI and shell highlighting, line numbers) and `DatePicker`. `fuzzy_match` and
   `fuzzy_filter` for your own lists.
-- ctrl+p opens a command palette in the showcase and in Ashen Deep. The showcase has a Reader
-  tab (Markdown beside highlighted code, with a file picker) and a calendar on the Layout tab.
-- [Tutorial 13](docs/tutorials/13-notes.md): a Markdown notes app.
+- `GridEditor`: an editable grid (paint, rectangles, flood fill, pick up, mouse drag, scrolling,
+  undo/redo, overlays) for tile, level and pixel editors. `ask_text` for one-line questions.
 - Recording: `app.record("demo.cast")` or `.gif`, `hearthglyph TARGET --record FILE`, scripted
   recordings with no terminal (`--headless 100x30 --keys "ctrl+p type:reader wait:1 enter"`, or
   `record_script()`), recording any Python file (`hearthglyph my_app.py --record x.gif`), and
   `hearthglyph play FILE.cast`. Casts need nothing; GIFs need the new `gif` extra
   (`pip install 'hearthglyph[gif]'`).
+- A pytest plugin (`hearthglyph.testing`, registered automatically): the `pilot` fixture drives an
+  app (press, type, click on text, wait, paste, resize) and `snapshot` compares the screen, as
+  text or SVG, with `__snapshots__` files, with `--snapshot-update` to write them.
 - Background work: `app.spawn(coroutine)`, `app.run_in_thread(fn)`, `app.call_later`, `app.every`
   and `app.call_soon`, with results and errors delivered on the app's thread.
 - Networking (`hearthglyph.term.net`): `listen` and `connect` for JSON messages over TCP, with
   every failure reported as a reason rather than an exception, plus `parse_address` and
   `local_addresses`.
-- Online card games: host any multiplayer game (`hearthglyph hearts --host`, or `o` in the card
-  table) and join from other machines (`hearthglyph join ADDRESS`). Each seat only receives what
-  it may see, moves are checked by the host, the computer fills empty or dropped seats, players
-  can rejoin, and `/` chats.
-- [Tutorial 15](docs/tutorials/15-network.md): background work and a LAN chat room.
-- Three new card games, each playable online too:
-  - **Euchre**: partnerships, the right and left bowers, ordering up, stick-the-dealer, marches and
-    euchres, to 10 points.
-  - **Gin Rummy**: sets and runs found automatically (the arrangement with the least deadwood), knocking,
-    gin, lay-offs, undercuts, to 100 points.
-  - **Cribbage**: the crib, the starter and his heels, pegging (fifteens, thirty-ones, pairs, runs, go, last
-    card), the show with fifteens, pairs, runs, flushes and his nobs, to 121.
-- `GameState.tell(player, text)` for log lines only one player sees.
-- Card games are saved and counted (`cards/saved.py`):
-  - An unfinished game is saved after each of your moves. Pick the game again to resume it, or start
-    over. A saved game is the seed and the moves, replayed on resume, so every game (custom ones too)
-    is saved without its own save format.
-  - Your record in each game: played, won, lost, abandoned, the current streak and the best. It's in
-    the launcher's preview, in the game-over box, and in full on the new statistics screen (`s`).
-  - Leaving a game asks whether to keep it for later or abandon it.
-- Shops in Ashen Deep (`realm/shops.py`): Mara's Remedies in Hearthstead and Orla's Forge in the
-  foothills. Buy and sell, see what each piece of gear would do for each hero before buying, and put
-  it on straight away or later from the items screen. Orla forges steel once her quest is done.
-  Nine new pieces of gear (bronze, steel, ash, ember and leather among them), and every piece now
-  has a price.
-- Every game picks the name of its money: a `Currency` (name, symbol, colour) on the party. Ashen
-  Deep's is **cinders** (✦). `Party.earn`, `Party.spend`, `Party.equip` and `Party.gear_change`.
-- Alien Chase has a start screen with three difficulties (easy, normal, hard) and a high-score board
-  for each: the five best runs, fewest turns first, plus wins and losses. A win that makes the
-  board says so. `ChaseScene(difficulty=..., scores=...)`, `ChaseScores`, `ChaseMenu`.
-- Options for every game, on the title screen: the colour theme and the speed. Both apply at once,
-  are saved, and are used by every app the `hearthglyph` command opens (`games/options.py`).
 - `App.speed`: run scene time faster or slower (animations, intros, computer players and battles
   follow it; toasts and the frame rate don't).
-- `hearthglyph <card game>` resumes your saved game, like the launcher (`--seed` still deals fresh).
-- [The lore of Kindle](docs/KINDLE.md): the little flame in the hearth, and the shapes it takes in
-  each game. The README tells the start of it, the title screen carries its motto, and Ashen Deep's
-  "How to play" opens with Kindle's part of the story.
+
+#### Windows
+
 - **Windows support** (Windows 10 and later), with no extra dependencies: `term/winconsole.py` drives
   the console through the Win32 API with `ctypes`.
   - Keys, the mouse, pastes and focus reports arrive as the same escape sequences as on macOS and
@@ -90,8 +61,42 @@ All notable changes are recorded here. The format follows
   - Saving retries for a moment when another program (a virus scanner, the search indexer) briefly
     holds the file, and the save dialog refuses names Windows can't store (`CON`, `a?b`, `name.`).
   - CI runs the test suite on Windows, and on Linux with missing text encodings treated as errors.
-- `GridEditor`: an editable grid (paint, rectangles, flood fill, pick up, mouse drag, scrolling,
-  undo/redo, overlays) for tile, level and pixel editors. `ask_text` for one-line questions.
+
+#### Card games
+
+- Three new card games, each playable online too:
+  - **Euchre**: partnerships, the right and left bowers, ordering up, stick-the-dealer, marches and
+    euchres, to 10 points.
+  - **Gin Rummy**: sets and runs found automatically (the arrangement with the least deadwood), knocking,
+    gin, lay-offs, undercuts, to 100 points.
+  - **Cribbage**: the crib, the starter and his heels, pegging (fifteens, thirty-ones, pairs, runs, go, last
+    card), the show with fifteens, pairs, runs, flushes and his nobs, to 121.
+- Online card games: host any multiplayer game (`hearthglyph hearts --host`, or `o` in the card
+  table) and join from other machines (`hearthglyph join ADDRESS`). Each seat only receives what
+  it may see, moves are checked by the host, the computer fills empty or dropped seats, players
+  can rejoin, and `/` chats.
+- Card games are saved and counted (`cards/saved.py`):
+  - An unfinished game is saved after each of your moves. Pick the game again to resume it, or start
+    over. A saved game is the seed and the moves, replayed on resume, so every game (custom ones too)
+    is saved without its own save format.
+  - Your record in each game: played, won, lost, abandoned, the current streak and the best. It's in
+    the launcher's preview, in the game-over box, and in full on the new statistics screen (`s`).
+  - Leaving a game asks whether to keep it for later or abandon it.
+- `hearthglyph <card game>` resumes your saved game, like the launcher (`--seed` still deals fresh).
+- `GameState.tell(player, text)` for log lines only one player sees.
+
+#### Ashen Deep and the realm toolkit
+
+- Ashen Deep saves: three slots and an autosave (at campfires and on quit), a start screen with
+  Continue / New game / Load, a pause menu on `esc` (save, load, settings, help, quit), `ctrl+s`
+  to save, and remembered settings. Saves hold only what play changed, so they're a few KB.
+- Shops in Ashen Deep (`realm/shops.py`): Mara's Remedies in Hearthstead and Orla's Forge in the
+  foothills. Buy and sell, see what each piece of gear would do for each hero before buying, and put
+  it on straight away or later from the items screen. Orla forges steel once her quest is done.
+  Nine new pieces of gear (bronze, steel, ash, ember and leather among them), and every piece now
+  has a price.
+- Every game picks the name of its money: a `Currency` (name, symbol, colour) on the party. Ashen
+  Deep's is **cinders** (✦). `Party.earn`, `Party.spend`, `Party.equip` and `Party.gear_change`.
 - Map files for the realm (`hearthglyph.realm.maps`): hand-made areas as JSON with a legend,
   rows, chests, monsters, named foes, people and signs, checked with clear errors and warnings.
 - The map editor: `hearthglyph mapedit [FILE]`. Paint, place things, undo anything, see problems
@@ -99,9 +104,32 @@ All notable changes are recorded here. The format follows
   [tutorial 14](docs/tutorials/14-maps.md).
 - The Drowned Vault: a second, hand-made dungeon under Mirror Lake, with a locked treasure room,
   a named foe and a new reward. Its map ships as `realm/maps/vault.json`.
-- A pytest plugin (`hearthglyph.testing`, registered automatically): the `pilot` fixture drives an
-  app (press, type, click on text, wait, paste, resize) and `snapshot` compares the screen, as
-  text or SVG, with `__snapshots__` files, with `--snapshot-update` to write them.
+- ctrl+p opens a command palette in the showcase and in Ashen Deep. The showcase has a Reader
+  tab (Markdown beside highlighted code, with a file picker) and a calendar on the Layout tab.
+
+#### Alien Chase and the launcher
+
+- Alien Chase has a start screen with three difficulties (easy, normal, hard) and a high-score board
+  for each: the five best runs, fewest turns first, plus wins and losses. A win that makes the
+  board says so. `ChaseScene(difficulty=..., scores=...)`, `ChaseScores`, `ChaseMenu`.
+- Options for every game, on the title screen: the colour theme and the speed. Both apply at once,
+  are saved, and are used by every app the `hearthglyph` command opens (`games/options.py`).
+
+#### Docs
+
+- A Motion tab in the showcase (alt+7), [tutorial 11](docs/tutorials/11-motion.md) and its
+  example, and cookbook recipes.
+- [Tutorial 12](docs/tutorials/12-saving.md) (a sketchpad with saving and undo) and cookbook recipes.
+- [Tutorial 13](docs/tutorials/13-notes.md): a Markdown notes app.
+- [Tutorial 15](docs/tutorials/15-network.md): background work and a LAN chat room.
+- Animated GIFs in the README and docs, made by `scripts/make_gifs.py` from real headless runs.
+- [The lore of Kindle](docs/KINDLE.md): the little flame in the hearth, and the shapes it takes in
+  each game. The README tells the start of it, the title screen carries its motto, and Ashen Deep's
+  "How to play" opens with Kindle's part of the story.
+- A GIF for every game: the card table (Hearts), Klondike, Alien Chase from its new start screen,
+  and buying at Orla's Forge join the existing ones, and the rest are re-recorded.
+- [CONTRIBUTING.md](CONTRIBUTING.md): setting up, the checks CI runs and how the code is written,
+  plus bug and idea forms and a pull-request template on GitHub.
 
 ### Fixed
 
@@ -209,6 +237,7 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/EthicSyber/hearthglyph/releases/tag/v0.1.0

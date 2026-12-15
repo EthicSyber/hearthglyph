@@ -17,6 +17,7 @@
 
 | Working on hearthglyph | |
 |---|---|
+| [Contributing](../CONTRIBUTING.md) | setting up, the checks CI runs, and how the code is written |
 | [Testing](TESTING.md) | the test suite, generated docs and checks by hand |
 | [Releasing](RELEASING.md) | versioning and publishing to PyPI |
 | [Changelog](../CHANGELOG.md) | what changed in each version |

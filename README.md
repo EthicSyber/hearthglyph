@@ -177,7 +177,8 @@ its full rules, or read them all in [GAMES.md](docs/GAMES.md).
 
 | | |
 |---|---|
-| ![Texas Hold'em](docs/images/cards-holdem.svg) | ![Klondike](docs/images/cards-klondike.svg) |
+| ![Picking Hearts in the launcher, then passing and playing tricks](docs/images/cards.gif) | ![Klondike, played a move at a time](docs/images/klondike.gif) |
+| ![Texas Hold'em](docs/images/cards-holdem.svg) | ![Blackjack](docs/images/cards-blackjack.svg) |
 | ![Euchre](docs/images/cards-euchre.svg) | ![Cribbage](docs/images/cards-cribbage.svg) |
 
 **Included:** Texas Hold'em, Blackjack, Jacks or Better video poker, Hearts, Spades, Euchre,
@@ -227,7 +228,7 @@ recoloured with `scripts/import_sprites.py`.
 | ![Walking through Hearthstead](docs/images/realm-walk.gif) | ![Ashmaw, in battle](docs/images/realm-battle.gif) |
 | ![Old Bram asks for help](docs/images/realm-quest.svg) | ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) |
 | ![The Drowned Vault](docs/images/realm-vault.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |
-| ![Orla's Forge, buying for cinders](docs/images/realm-shop.svg) | ![Hearthstead](docs/images/realm-explore.svg) |
+| ![Talking to Orla, then buying a sword at her forge for cinders](docs/images/realm-shop.gif) | ![Hearthstead](docs/images/realm-explore.svg) |
 
 *Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a little flame in a person's shape, with
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a
@@ -300,7 +301,8 @@ pip install -e . pytest pyflakes
 pytest -q
 ```
 
-See [TESTING.md](docs/TESTING.md) for what the tests cover and what to check by hand.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, what CI checks and how the code is
+written, and [TESTING.md](docs/TESTING.md) for what the tests cover and what to check by hand.
 
 ## Licence and credit
 

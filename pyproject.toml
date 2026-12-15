@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hearthglyph"
-version = "0.2.0"
+version = "0.3.0"
 description = "A from-scratch terminal toolkit for Python with zero dependencies: flicker-free rendering, modern input, widgets, forms and inline prompts, plus card-game and RPG libraries built on top."
 dynamic = ["readme"]
 requires-python = ">=3.10"
@@ -53,7 +53,8 @@ hearthglyph = "hearthglyph.__main__:main"
 packages = ["hearthglyph"]
 
 [tool.hatch.build.targets.sdist]
-include = ["hearthglyph", "docs", "examples", "scripts", "tests", "README.md", "CHANGELOG.md", "LICENSE"]
+include = ["hearthglyph", "docs", "examples", "scripts", "tests", "README.md", "CHANGELOG.md", "CONTRIBUTING.md",
+           "LICENSE"]
 exclude = ["docs/images/*.gif"]   # big, and only shown on GitHub
 
 [tool.hatch.metadata.hooks.fancy-pypi-readme]

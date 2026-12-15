@@ -132,11 +132,77 @@ def clip_mapedit() -> None:
 
 
 def clip_chase() -> None:
-    from hearthglyph.games.chase import ChaseScene
+    from hearthglyph.games.chase import ChaseMenu, ChaseScores
+    board = ChaseScores()                          # (the data folder is a temporary one)
+    for turns in (23, 27, 31):
+        board.won("normal", turns)
     keys = ["left", ("wait", 0.4), "left", ("wait", 0.4), "up", ("wait", 0.4), "up", ("wait", 0.4),
             "left", ("wait", 0.4), "down", ("wait", 0.6)]
-    record("chase", ChaseScene(seed=4), (80, 24), [("wait", 7.2), "enter", ("wait", 0.6)] + keys,
-           "hearthglyph chase", fps=12)
+    menu = [("wait", 1.0), "right", ("wait", 0.7), "left", ("wait", 0.9), "enter"]
+    record("chase", ChaseMenu(board, None, seed=4), (80, 26),
+           menu + [("wait", 7.2), "enter", ("wait", 0.6)] + keys, "hearthglyph chase", fps=12)
+
+
+def pick_good_move(app: App) -> None:
+    """Point the table's menu at the move the computer would make for you (then press enter)."""
+    table = app.scene
+    best = table.game.ai(table.state)
+    for i, item in enumerate(table.menu.items):
+        if item.value == best:
+            table.menu.index = i
+            return
+
+
+def good_moves(n: int, pause: float) -> list:
+    out: list = []
+    for _ in range(n):
+        out += [("call", pick_good_move), ("wait", pause / 2), "enter", ("wait", pause / 2)]
+    return out
+
+
+def clip_cards() -> None:
+    from hearthglyph.cards import REGISTRY
+    from hearthglyph.cards.ui import CardsLauncher, TableScene
+    keys = list(REGISTRY)
+    browse = []
+    for _ in range(keys.index("hearts")):
+        browse += ["down", ("wait", 0.25)]
+
+    def seat(app: App) -> None:                    # the same deal every time
+        app.replace(TableScene(REGISTRY["hearts"], seed=12))
+
+    play = good_moves(9, 1.0)
+    record("cards", CardsLauncher(), (104, 32),
+           [("wait", 0.8)] + browse + [("wait", 1.2), "enter", ("call", seat), ("wait", 1.0)] + play + [("wait", 1.0)],
+           "hearthglyph cards", fps=10)
+
+
+def clip_klondike() -> None:
+    from hearthglyph.cards import REGISTRY
+    from hearthglyph.cards.ui import TableScene
+    play = good_moves(12, 0.8)
+    record("klondike", TableScene(REGISTRY["klondike"], seed=3), (104, 32), [("wait", 1.0)] + play + [("wait", 1.0)],
+           "hearthglyph klondike", fps=10)
+
+
+def clip_shop() -> None:
+    from hearthglyph.realm.geometry import Vec
+    from hearthglyph.realm.ui import Adventure, DialogueScene, ExploreScene
+    adv = Adventure(3)
+    adv.party.money = 540
+    adv.area_key = "ow:1,2"
+    orla = next(e for e in adv.area.entities if e.name == "Orla")
+    adv.pos = next(orla.pos + Vec(dx, 0) for dx in (-1, 1, -2, 2) if adv.area.map.walkable(*(orla.pos + Vec(dx, 0))))
+    ex = ExploreScene(adv)
+
+    def talk(app: App) -> None:
+        app.push(DialogueScene(ex, orla))
+
+    record("realm-shop", ex, (100, 30),
+           [("wait", 0.8), ("call", talk), ("wait", 1.6), "t", ("wait", 1.4),
+            "down", ("wait", 0.4), "down", ("wait", 0.4), "down", ("wait", 1.2), "enter", ("wait", 1.4),
+            "enter", ("wait", 1.4), "tab", ("wait", 1.4), "escape", ("wait", 1.0)],
+           "hearthglyph realm", fps=10)
 
 
 def clip_realm() -> None:
@@ -160,8 +226,9 @@ def clip_battle() -> None:
            [("wait", 2.5), "enter", ("wait", 0.4), "enter", ("wait", 2.5)], "hearthglyph realm", fps=12, setup=setup)
 
 
-CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette, "mapedit": clip_mapedit, "chase": clip_chase,
-         "realm": clip_realm, "battle": clip_battle}
+CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
+         "mapedit": clip_mapedit, "chase": clip_chase, "realm": clip_realm, "battle": clip_battle,
+         "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop}
 
 
 def main(argv: list[str]) -> None:
