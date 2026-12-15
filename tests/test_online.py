@@ -304,3 +304,43 @@ def test_finding_this_machines_address_never_waits_on_name_lookups(monkeypatch):
     addrs = net.local_addresses()
     assert addrs[-1] == "127.0.0.1"
     assert net.local_addresses() == addrs                  # cached
+
+
+@pytest.mark.parametrize("key, seats", [("cribbage", 2), ("gin_rummy", 2), ("euchre", 4)])
+def test_new_games_play_online(apps, key, seats):
+    host = apps()
+    lobby = HostLobby(REGISTRY[key], seats, "Hosty", port=0, host="127.0.0.1", seed=3)
+    host.push(lobby)
+    assert pump(host, until=lambda: lobby.server and lobby.server.ready)
+    guest = _join(apps, lobby.server.port, "Guest")
+    assert pump(host, guest, until=lambda: len(lobby.joined) == 1)
+    lobby.start()
+    table = host.scene
+    assert pump(host, guest, until=lambda: isinstance(guest.scene, ClientTable))
+    client, game = guest.scene, table.game
+    moved = 0
+    for _ in range(300):
+        st = table.state
+        if st.over or moved >= 8:
+            break
+        if table.human_turn:
+            game.play(st, game.ai(st))
+            table._refresh()
+        elif st.turn == 1 and pump(host, guest, until=lambda: client.human_turn, timeout=2):
+            want = game.actions(st).index(game.ai(st))
+            version = table.version
+            client.menu.index = want
+            client.menu.select()
+            assert pump(host, guest, until=lambda: table.version != version, timeout=2)
+            moved += 1
+        else:
+            pump(host, guest, until=lambda: False, timeout=0.05)
+    assert moved >= 8 or table.state.over
+    shown = json_of(client)
+    hand_host = {str(x) for x in table.state.hand(0).cards}
+    assert not any(code in shown for code in hand_host - {str(x) for x in table.state.hand(1).cards}
+                   if table.state.phase not in ("hand_over",) and not table.state.over)
+
+
+def json_of(client):
+    return json.dumps(client.data.get("view", {}), ensure_ascii=False)

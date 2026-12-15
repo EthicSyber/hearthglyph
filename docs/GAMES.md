@@ -12,6 +12,9 @@ The complete rules of every built-in game, exactly as the card table shows them 
 - [Video Poker](#video-poker) — `hearthglyph video_poker`
 - [Hearts](#hearts) — `hearthglyph hearts`
 - [Spades](#spades) — `hearthglyph spades`
+- [Euchre](#euchre) — `hearthglyph euchre`
+- [Gin Rummy](#gin-rummy) — `hearthglyph gin_rummy`
+- [Cribbage](#cribbage) — `hearthglyph cribbage`
 - [Crazy Eights](#crazy-eights) — `hearthglyph crazy_eights`
 - [Go Fish](#go-fish) — `hearthglyph go_fish`
 - [Klondike (Draw 1)](#klondike-draw-1) — `hearthglyph klondike`
@@ -260,6 +263,142 @@ A team's **contract** is the total of both partners' bids.
 - Count an Ace as about one trick, a King as one if it's guarded, and long spades as extra tricks.
 - Support your partner's nil by winning tricks they would otherwise be forced to take.
 - Late in a hand, deliberately losing tricks avoids bags.
+
+## Euchre
+
+`hearthglyph euchre`
+
+A fast partnership trick-taking game. Name trump, then win at least three of the five tricks.
+
+**Players:** 4 in two partnerships: partners sit opposite each other
+
+### The cards
+
+Only the 9, 10, Jack, Queen, King and Ace of each suit are used: 24 cards. Each player gets 5;
+the next card is turned face up (the **upcard**) and the rest are set aside.
+
+### Trump and the bowers
+
+The highest trump is the Jack of trump: the **right bower**. Next is the other Jack of the same
+colour: the **left bower**, which counts as a trump, not as its own suit. Then Ace, King, Queen,
+10, 9 of trump. In the other suits, Ace is high.
+
+### Choosing trump
+
+- Starting left of the dealer, each player may **order it up**: the upcard's suit becomes trump,
+  and the dealer picks up the upcard and discards a card face down. Or they **pass**.
+- If everyone passes, the upcard is turned down and there's a second round: each player may name any
+  *other* suit as trump, or pass.
+- If it comes back to the dealer, the dealer must name a suit (**stick the dealer**).
+- The side that chose trump are the **makers**; the other side are the defenders.
+
+### Play
+
+The player left of the dealer leads. Follow suit if you can (remember the left bower is a trump);
+otherwise play anything. The highest trump wins, or else the highest card of the suit led.
+
+### Scoring
+
+- Makers win 3 or 4 tricks: **1 point**. All 5 (a **march**): **2 points**.
+- Makers win fewer than 3: they are **euchred** and the defenders get **2 points**.
+- First side to 10 points wins.
+
+### Strategy
+
+- Order it up with two or three trumps, especially a bower.
+- Ordering the upcard into your partner's hand (when your partner deals) gives your side an extra trump.
+- Lead trump when your side made it; save trumps when defending.
+
+## Gin Rummy
+
+`hearthglyph gin_rummy`
+
+Make sets and runs, keep the leftover cards (deadwood) low, and knock before your opponent does.
+
+**Players:** 2
+
+### The deal
+
+Each player gets 10 cards. The next card starts the discard pile face up; the rest is the stock.
+
+### Melds
+
+- A **set**: three or four cards of the same rank (7♠ 7♥ 7♣).
+- A **run**: three or more cards in sequence in one suit (4♦ 5♦ 6♦). Aces are low: A-2-3 is a run,
+  Q-K-A is not.
+- Each card can be in only one meld. The hearthglyph table always arranges your hand the best way.
+- Cards not in a meld are **deadwood**. They count: Aces 1, number cards their value, J Q K 10.
+
+### Your turn
+
+1. **Draw** the top card of the stock, or the top card of the discard pile.
+2. **Discard** one card face up. You can't discard the card you just took from the discard pile.
+- Instead of discarding normally, you may **knock** when your deadwood after the discard is 10 or
+  less. With no deadwood at all, that's **gin**.
+
+### Knocking and scoring
+
+- Both hands are shown. Unless the knocker went gin, the other player may **lay off** deadwood onto
+  the knocker's melds (a 4♦ onto 5♦ 6♦ 7♦). hearthglyph does this for you.
+- The knocker scores the difference between the two deadwood counts.
+- If the other player's deadwood is equal or lower, that's an **undercut**: they score the
+  difference plus 25.
+- Gin scores 25 plus the other player's deadwood.
+- If only two cards are left in the stock, the hand is a draw.
+- First to 100 points wins.
+
+### Strategy
+
+- Take from the discard pile only when the card helps a meld; it tells your opponent what you're making.
+- Throw high deadwood (kings, queens) early.
+- Watch your opponent's pickups and don't discard into their melds.
+- Knock early with low deadwood; wait for gin only when you're close.
+
+## Cribbage
+
+`hearthglyph cribbage`
+
+Score points by playing cards to a running count, then by counting the combinations in your hand. First to 121 wins.
+
+**Players:** 2
+
+### The deal and the crib
+
+Each player gets 6 cards and puts 2 of them face down into the **crib**, which belongs to the
+dealer this hand. A card is then cut from the deck: the **starter**. If it's a Jack, the dealer
+pegs 2 (**his heels**).
+
+### Pegging
+
+Starting with the non-dealer, players take turns laying a card and saying the running total
+(Aces 1, J Q K 10). The total can't go over 31.
+- Make the count **15**: 2 points. Make it exactly **31**: 2 points.
+- Play a card of the same rank as the one before: a pair, 2. Three of a kind: 6. Four: 12.
+- Make a run of 3 or more with the last cards played, in any order (5 3 4): 1 point per card.
+- If you can't play without passing 31, say **go**. Your opponent keeps playing while they can;
+  whoever played the last card pegs 1 (unless they made 31), and the count starts again from 0.
+- The last card of all pegs 1.
+
+### The show
+
+Hands are then counted with the starter as a fifth card: non-dealer first, then the dealer, then the
+dealer's crib.
+- Every combination of cards adding to 15: 2 each.
+- Each pair: 2 (so three of a kind is 6, four is 12).
+- Runs of 3 or more: 1 per card, counted again for each way to make them (a double run).
+- Four cards of one suit in the hand: 4, or 5 if the starter matches. The crib only scores a flush with
+  all five.
+- The Jack of the starter's suit (**his nobs**): 1.
+
+### Winning
+
+The first player to reach **121** wins at once, even in the middle of pegging or counting.
+
+### Strategy
+
+- Keep cards that make fifteens and runs together (5s are precious).
+- Don't give your opponent's crib 5s or pairs; do give your own crib good cards.
+- In pegging, avoid leaving the count at 5 or 21: a ten-card then makes 15 or 31.
 
 ## Crazy Eights
 

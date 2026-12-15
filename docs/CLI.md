@@ -51,7 +51,7 @@ recording:
                         type:reader wait:1 enter wait:2"
   --speed SPEED         playback speed for play (default 1)
 
-Card games can be opened directly by key: holdem, blackjack, video_poker, hearts, spades, crazy_eights, go_fish, klondike, klondike3, freecell, war
+Card games can be opened directly by key: holdem, blackjack, video_poker, hearts, spades, euchre, gin_rummy, cribbage, crazy_eights, go_fish, klondike, klondike3, freecell, war
 ```
 
 ## Targets
@@ -76,6 +76,9 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `video_poker` | [Video Poker](GAMES.md#video-poker) | 1 |
 | `hearts` | [Hearts](GAMES.md#hearts) | 4 |
 | `spades` | [Spades](GAMES.md#spades) | 4 |
+| `euchre` | [Euchre](GAMES.md#euchre) | 4 |
+| `gin_rummy` | [Gin Rummy](GAMES.md#gin-rummy) | 2 |
+| `cribbage` | [Cribbage](GAMES.md#cribbage) | 2 |
 | `crazy_eights` | [Crazy Eights](GAMES.md#crazy-eights) | 2–5 |
 | `go_fish` | [Go Fish](GAMES.md#go-fish) | 2–5 |
 | `klondike` | [Klondike (Draw 1)](GAMES.md#klondike-draw-1) | 1 |

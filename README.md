@@ -31,7 +31,7 @@ Python 3.10 or newer, on macOS or Linux (on Windows, use WSL). There are no depe
 ```sh
 hearthglyph              # launcher
 hearthglyph showcase     # every widget, plus a live input inspector: start here on a new terminal
-hearthglyph cards        # eleven card games
+hearthglyph cards        # fourteen card games
 hearthglyph realm        # a short dungeon adventure with active-time battles
 hearthglyph chase        # Alien Chase: a UFO drops the aliens, then it's Kindle against them
 ```
@@ -176,9 +176,10 @@ its full rules, or read them all in [GAMES.md](docs/GAMES.md).
 | | |
 |---|---|
 | ![Texas Hold'em](docs/images/cards-holdem.svg) | ![Klondike](docs/images/cards-klondike.svg) |
+| ![Euchre](docs/images/cards-euchre.svg) | ![Cribbage](docs/images/cards-cribbage.svg) |
 
-**Included:** Texas Hold'em, Blackjack, Jacks or Better video poker, Hearts, Spades, Crazy
-Eights, Go Fish, Klondike (draw 1 and draw 3), FreeCell and War. The AIs range from basic
+**Included:** Texas Hold'em, Blackjack, Jacks or Better video poker, Hearts, Spades, Euchre,
+Gin Rummy, Cribbage, Crazy Eights, Go Fish, Klondike (draw 1 and draw 3), FreeCell and War. The AIs range from basic
 strategy to equity estimates. Cards come in three sizes, chosen to fit the window.
 
 **Make your own** with the `GameBuilder` in about forty lines ([tutorial 7](docs/tutorials/07-card-game.md)),
@@ -269,7 +270,7 @@ hearthglyph/
   testing.py  the pytest plugin (pilot and snapshot fixtures)
     widgets/  basic, controls, data, containers, progress, textarea
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
-    games/    the eleven built-in games
+    games/    the fourteen built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages

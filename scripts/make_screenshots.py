@@ -146,6 +146,10 @@ def main() -> None:
     shoot("cards-holdem", TableScene(REGISTRY["holdem"], seed=5), (150, 42), frames=40, dt=0.3,
           title="hearthglyph holdem")
     shoot("cards-klondike", TableScene(REGISTRY["klondike"], seed=2), (150, 46), title="hearthglyph klondike")
+    shoot("cards-euchre", TableScene(REGISTRY["euchre"], seed=6), (120, 34), ["o", "enter"], frames=24, dt=0.3,
+          title="hearthglyph euchre")
+    shoot("cards-cribbage", TableScene(REGISTRY["cribbage"], seed=5), (120, 34),
+          ["enter", "enter"], frames=16, dt=0.3, title="hearthglyph cribbage")
     shoot("cards-blackjack", TableScene(REGISTRY["blackjack"], seed=4), (110, 30), ["enter"],
           title="hearthglyph blackjack")
     shoot("cards-hearts", TableScene(REGISTRY["hearts"], REGISTRY["hearts"].make_players("You", 3), seed=4),

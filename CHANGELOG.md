@@ -46,6 +46,14 @@ All notable changes are recorded here. The format follows
   it may see, moves are checked by the host, the computer fills empty or dropped seats, players
   can rejoin, and `/` chats.
 - [Tutorial 15](docs/tutorials/15-network.md): background work and a LAN chat room.
+- Three new card games, each playable online too:
+  - **Euchre**: partnerships, the right and left bowers, ordering up, stick-the-dealer, marches and
+    euchres, to 10 points.
+  - **Gin Rummy**: sets and runs found automatically (the arrangement with the least deadwood), knocking,
+    gin, lay-offs, undercuts, to 100 points.
+  - **Cribbage**: the crib, the starter and his heels, pegging (fifteens, thirty-ones, pairs, runs, go, last
+    card), the show with fifteens, pairs, runs, flushes and his nobs, to 121.
+- `GameState.tell(player, text)` for log lines only one player sees.
 - `GridEditor`: an editable grid (paint, rectangles, flood fill, pick up, mouse drag, scrolling,
   undo/redo, overlays) for tile, level and pixel editors. `ask_text` for one-line questions.
 - Map files for the realm (`hearthglyph.realm.maps`): hand-made areas as JSON with a legend,

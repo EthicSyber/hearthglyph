@@ -38,7 +38,7 @@ This opens the title screen, where Kindle, the hearthglyph mascot, flickers besi
 | Target | What you'll see |
 |---|---|
 | `hearthglyph showcase` | Every widget in a gallery, plus a live input inspector, colour and Unicode checks. **Start here on a new terminal.** |
-| `hearthglyph cards` | The card table with eleven games. Press `?` in any game for its full rules. |
+| `hearthglyph cards` | The card table with fourteen games. Press `?` in any game for its full rules. |
 | `hearthglyph realm` | *Ashen Deep*: an overworld, a dark dungeon and active-time battles. |
 | `hearthglyph chase` | A small turn-based grid game. |
 
