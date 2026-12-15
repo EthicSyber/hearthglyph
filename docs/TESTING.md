@@ -42,6 +42,16 @@ python scripts/make_screenshots.py
 They aren't checked in CI because fonts and timing would make them flaky. Regenerate them when
 something visible changes.
 
+## Imported pixel art
+
+Some realm sprites come from `assets/realm-sheet.jpg`. To change them, edit the sheet (or point
+at a new one) and the `SHEET` table at the top of the script, then:
+
+```sh
+pip install pillow numpy scipy
+python scripts/import_sprites.py assets/realm-sheet.jpg     # rewrites hearthglyph/realm/art_sheet.py
+```
+
 ## Testing in a real terminal
 
 Headless tests cover drawing and logic. A real TTY is needed to check the terminal handling

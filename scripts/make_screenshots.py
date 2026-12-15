@@ -141,6 +141,23 @@ def main() -> None:
     (OUT / "realm-battle.svg").write_text(app.screenshot(title="hearthglyph realm"))
     print("docs/images/realm-battle.svg")
 
+    from hearthglyph.realm.bestiary import spawn_group
+    from hearthglyph.realm.ui import DialogueScene
+    adv = Adventure(7)
+    ex = ExploreScene(adv)
+    app = App(ex, headless=(90, 26))
+    app.step(dt=0.1, frames=4)
+    app.push(DialogueScene(ex, next(e for e in adv.area.entities if e.name == "Old Bram")))
+    app.step()
+    (OUT / "realm-quest.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    print("docs/images/realm-quest.svg")
+    app = App(ExploreScene(Adventure(7)), headless=(96, 28))
+    app.step()
+    app.push(BattleScene(app.scene.adv, spawn_group(["dragon"])))
+    app.step(dt=0.1, frames=8)
+    (OUT / "realm-dragon.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    print("docs/images/realm-dragon.svg")
+
 
 if __name__ == "__main__":
     main()

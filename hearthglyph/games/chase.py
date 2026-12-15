@@ -53,6 +53,14 @@ def scale(rows: list[str], k: int) -> list[str]:
     return [("".join(ch * k for ch in row)) for row in rows for _ in range(k)]
 
 
+def _big_alien(t: float) -> tuple[list[str], dict[str, str]]:
+    """The tall alien for the versus card (from the realm's sprite sheet), bobbing slightly."""
+    from ..realm import art
+    if "alien" in art.SPRITES:
+        return art.frame("alien", t, large=True), art.palette("alien", large=True)
+    return scale(ALIEN["large"][int(t * 3) % 2], 2), PALETTE
+
+
 class ChaseScene(Scene):
     """The Alien Chase game.
 
@@ -326,7 +334,7 @@ class ChaseScene(Scene):
 
     def _draw_versus(self, inner: Surface) -> None:
         k = (self.t - self.phase_start) / VERSUS
-        card_w, card_h = 46, 10
+        card_w, card_h = 46, 12
         cx = (inner.width - card_w) // 2
         cy = max(0, (inner.height - card_h) // 2)
         card = inner.sub(Rect(cx, cy, card_w, card_h))
@@ -334,12 +342,14 @@ class ChaseScene(Scene):
         th_ = theme()
         slide = ease_out(k / 0.35)
         hero = scale(HERO["large"][int(self.t * 5) % 2], 2)   # 12×12 pixels: 12×6 cells
-        alien = scale(ALIEN["large"][int(self.t * 3) % 2], 2)
-        draw_pixels(card, round(lerp(-14, 2, slide)), 2, hero, PALETTE, bg=BG)
-        draw_pixels(card, round(lerp(card_w + 2, card_w - 14, slide)), 2, alien, PALETTE, bg=BG)
+        draw_pixels(card, round(lerp(-14, 2, slide)), 8, hero, PALETTE, bg=BG)
+        alien, alien_pal = _big_alien(self.t)
+        aw = len(alien[0])
+        draw_pixels(card, round(lerp(card_w + 2, card_w - 8 - aw // 2, slide)), 20 - len(alien), alien,
+                    alien_pal, bg=BG)       # bottoms line up with Kindle's
         if k > 0.3:
             pulse = "#ffd24a" if int(self.t * 8) % 2 else "#ff8c42"
-            card.aligned(3, "V S", Style.parse(f"bold {pulse} on {BG}"))
+            card.aligned(6, "V S", Style.parse(f"bold {pulse} on {BG}"))
         card.text(2, card_h - 2, "KINDLE".center(12), Style.parse(f"bold #ff8c42 on {BG}"))
         card.text(card_w - 14, card_h - 2, "ALIENS".center(12), Style.parse(f"bold #7ee06a on {BG}"))
         if k > 0.8:

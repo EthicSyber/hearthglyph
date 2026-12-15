@@ -5,13 +5,15 @@ import random
 from dataclasses import dataclass, field
 
 from ..term import (App, Key, LogView, Menu, MenuItem, Mouse, Pager, Rect, Scene, Style, Surface, alert,
-                    confirm, gauge, key_hints, panel, current_theme as theme)
+                    confirm, draw_pixels, gauge, key_hints, panel, current_theme as theme)
 from ..term.buffer import Buffer
 from ..term.markup import length as mlen
+from . import art
 from .battle import Battle, BattleEvent, Command, apply_item, auto_command
-from .bestiary import roll_encounter
+from .bestiary import TIER_SCALE, roll_encounter, spawn_group
 from .geometry import KEY_DIRS, Vec
 from .rpg import ABILITIES, ELEMENT_COLOR, ITEMS, JOBS, STATUSES, Combatant, Party, default_party, exp_to_next
+from .quests import QUESTS, QuestLog
 from .tiles import TILES
 from .world import SH, SW, Area, Entity, World, ashen_deep
 
@@ -35,6 +37,7 @@ class Adventure:
     steps: int = 0
     won: bool = False
     talked: set = field(default_factory=set)
+    quests: QuestLog = field(default_factory=QuestLog)
 
     def __post_init__(self) -> None:
         self.world = ashen_deep(self.seed)
@@ -60,9 +63,24 @@ def _put(s: Surface, x: int, y: int, ch: str, st: Style) -> None:
         b._set(ay * b.width + ax, ax, ch, st)
 
 
+FLAME = ("#ffcf5a", "#ff8c42", "#ffb36b", "#fff0b0")
+_ENTITY_STYLES: dict[tuple, Style] = {}
+
+
+def _ent_style(fg: str, bg, extra: str = "bold") -> Style:
+    key = (fg, bg, extra)
+    st = _ENTITY_STYLES.get(key)
+    if st is None:
+        st = _ENTITY_STYLES[key] = Style.parse(f"{extra} {fg}".strip()) + Style(bg=bg)
+    return st
+
+
 def draw_area(s: Surface, area: Area, cam: Vec, visible: set | None, player: Vec | None,
-              blink: bool = False) -> None:
-    """Draw ``area`` with ``cam`` as the top-left map cell (may be negative to centre)."""
+              blink: bool = False, clock: float = 0.0) -> None:
+    """Draw ``area`` with ``cam`` as the top-left map cell (may be negative to centre).
+
+    ``clock`` animates water, fire and swaying grass, and makes the player's flame flicker.
+    """
     m = area.map
     ents = {e.pos: e for e in area.entities}
     for vy in range(s.height):
@@ -78,18 +96,25 @@ def draw_area(s: Surface, area: Area, cam: Vec, visible: set | None, player: Vec
                 if m.explored[my * m.width + mx]:
                     _put(s, vx, vy, t.glyph, MEMORY_STYLE)
                 continue
-            st = t.style
-            ch = t.glyph
+            ch, st = t.look(mx, my, clock)
+            bg = st.bg
             e = ents.get((mx, my))
             if e is not None:
-                ch = e.glyph
-                st = Style.parse(f"bold {e.color}") + Style(bg=st.bg)
+                ch, fg, extra = e.glyph, e.color, "bold"
                 if e.kind == "chest" and e.data.get("open"):
-                    ch, st = "□", Style.parse("#7a6040") + Style(bg=t.style.bg)
+                    ch, fg, extra = "□", "#7a6040", ""
+                elif e.glyph in ("S", "W"):                # shades and wraiths flicker
+                    fg = (("#9a88e8", "#6a5aa8", "#c8b8ff") if e.glyph == "S" else
+                          ("#7a6ab0", "#4e4080", "#ff5a3a"))[int(clock * 5 + mx) % 3]
+                elif e.kind == "elite":
+                    fg = e.color if int(clock * 3) % 2 else "#ffd24a"
+                elif e.kind == "npc" and e.data.get("quest"):
+                    ch = "☺"
                 if e.stun > 0 and blink:
-                    st = st + Style.parse("dim")
+                    extra = "dim"
+                st = _ent_style(fg, bg, extra)
             if player is not None and (mx, my) == player:
-                ch, st = "@", PLAYER_STYLE + Style(bg=t.style.bg)
+                ch, st = "@", _ent_style(FLAME[int(clock * 6) % len(FLAME)], bg)
             _put(s, vx, vy, ch, st)
 
 
@@ -152,6 +177,8 @@ class ExploreScene(Scene):
                 self.app.push(HelpScene())
             elif ev == "m":
                 self.app.push(MapScene(self.adv))
+            elif ev == "j":
+                self.app.push(QuestLogScene(self.adv))
             elif ev in ("escape", "q"):
                 confirm(self.app, "Leave", "Return to the title screen? (Progress is not saved.)",
                         lambda: self.app.pop(self))
@@ -246,20 +273,19 @@ class ExploreScene(Scene):
                 self.say("[dim]Small keys open locked doors and seals.[/]")
             elif item.key == "heart_vessel":
                 self.say("[#ff6b8a]Your party feels hardier: +20 max HP each.[/]")
+            for title in adv.quests.update(adv.party):
+                self.say(f"[#ffd24a]◆ {title}: done! Go back and say so.[/]")
+                self.app.toast(f"◆ {title}: done!", "good")
         elif e.kind == "npc":
+            if e.data.get("quest"):
+                self.app.push(DialogueScene(self, e))
+                return
             lines = e.data["lines"]
-            gift = e.data.get("gift")
-            if e.name in adv.talked:
-                alert(self.app, e.name, "Bram: Rest by the fire. And mind the dark.")
+            if e.name in adv.talked or not lines:
+                alert(self.app, e.name, "...")
                 return
             adv.talked.add(e.name)
-
-            def give():
-                if gift:
-                    msg = adv.party.add(gift, 3)
-                    self.say(msg)
-                    self.app.toast(msg, "good")
-            alert(self.app, e.name, "\n\n".join(lines), give)
+            alert(self.app, e.name, "\n\n".join(lines))
 
     # ------------------------------------------------------------- battles
     def _check_contact(self) -> None:
@@ -281,7 +307,10 @@ class ExploreScene(Scene):
         assert e is not None
         adv = self.adv
         scale = 1.0
-        enemies = roll_encounter("boss" if e.kind == "boss" else e.tier, adv.rng, scale)
+        if e.data.get("encounter"):
+            enemies = spawn_group(e.data["encounter"], e.data.get("scale", 1.0) * TIER_SCALE.get(e.tier, 1.0))
+        else:
+            enemies = roll_encounter("boss" if e.kind == "boss" else e.tier, adv.rng, scale)
         adv.battles += 1
         self.app.push(BattleScene(adv, enemies, e))
 
@@ -295,6 +324,12 @@ class ExploreScene(Scene):
         self._last_battle = None
         if outcome == "victory":
             self.adv.area.remove(e)
+            slain = e.name if e.kind in ("elite", "boss") else None
+            for msg in self.adv.quests.record_battle([c.key for c in bs.enemies], slain, self.adv.party):
+                self.say(f"[#ffd24a]◆ {msg}[/]")
+                self.app.toast(f"◆ {msg}", "good" if "done" in msg else "info")
+            if e.kind == "elite":
+                self.say(f"[bold #ffb36b]{e.name} is defeated![/]")
             if e.kind == "boss":
                 self.adv.won = True
                 self.app.push(VictoryScene(self.adv))
@@ -370,8 +405,8 @@ class ExploreScene(Scene):
         lr = Rect(0, H - log_h - 1, W - side, log_h)
         s.fill(" ", th.panel, lr)
         self.log.draw(s.sub(lr.inset(1, 0)))
-        key_hints(s, H - 1, [("move", "arrows"), ("i", "items"), ("p", "party"), ("m", "map"), ("?", "help"),
-                             ("esc", "quit")], 1)
+        key_hints(s, H - 1, [("move", "arrows"), ("i", "items"), ("j", "quests"), ("p", "party"), ("m", "map"),
+                             ("?", "help"), ("esc", "quit")], 1)
         if self.flash > 0 and self.pending:  # battle transition: shimmering bands
             k = int((0.45 - self.flash) / 0.45 * view.h)
             for y in range(0, view.h, 2):
@@ -397,13 +432,13 @@ class ExploreScene(Scene):
             shift = Vec(int(d.x * ow * t), int(d.y * oh * t))
             cam_old = self._camera(old, s.width, s.height, self.adv.pos)
             cam_new = self._camera(a, s.width, s.height, self.adv.pos)
-            draw_area(s, old, cam_old + shift, None, None)
-            draw_area(s, a, cam_new + shift - Vec(d.x * ow, d.y * oh), None, None)
+            draw_area(s, old, cam_old + shift, None, None, clock=self.clock)
+            draw_area(s, a, cam_new + shift - Vec(d.x * ow, d.y * oh), None, None, clock=self.clock)
             self._cam = cam_new
             return
         self._cam = self._camera(a, s.width, s.height, self.adv.pos)
         show_player = self.invuln <= 0 or blink
-        draw_area(s, a, self._cam, self.visible, self.adv.pos if show_player else None, blink)
+        draw_area(s, a, self._cam, self.visible, self.adv.pos if show_player else None, blink, self.clock)
         if a.dark:
             # warm glow ring at the edge of the light
             pass
@@ -438,6 +473,14 @@ class ExploreScene(Scene):
         y += 1
         potions = adv.party.inventory.get("potion", 0)
         inner.markup(0, y, f"[dim]Potions[/] {potions}   [dim]Battles[/] {adv.battles}")
+        y += 2
+        active = adv.quests.active()
+        ready = [k for k in active if adv.quests.status(k) == "ready"]
+        if active:
+            inner.markup(0, y, f"[#ffd24a]◆[/] {len(active)} quest{'s' if len(active) > 1 else ''}"
+                               + (f" [#7ccf6b]({len(ready)} ready)[/]" if ready else "") + " [dim]· j[/]")
+        else:
+            inner.markup(0, y, "[dim]◆ no quests yet[/]")
 
 
 def _wrap_words(text: str, width: int) -> list[str]:
@@ -477,7 +520,13 @@ class BattleScene(Scene):
         self.clock = 0.0
         boss = any(e.boss for e in enemies)
         names = ", ".join(e.name for e in enemies)
-        self.say(f"[bold #ff8c42]{'The Cinder Wyrm rises from the magma!' if boss else names + ' attack!'}[/]")
+        if boss:
+            opening = "Ashmaw, the Cinder Dragon, rises from the magma!"
+        elif source is not None and source.kind == "elite":
+            opening = f"{source.name} attacks with {len(enemies) - 1} more!" if len(enemies) > 1 else f"{source.name} attacks!"
+        else:
+            opening = names + " attack!"
+        self.say(f"[bold #ff8c42]{opening}[/]")
 
     def say(self, text: str) -> None:
         self.log.add(text)
@@ -684,7 +733,8 @@ class BattleScene(Scene):
         W, H = s.width, s.height
         self._hit: dict[int, Rect] = {}
         boss = any(e.boss for e in self.battle.enemies)
-        s.fill(" ", Style.parse("on #1a0f0c" if boss else "on #12100e"), Rect(0, 0, W, H))
+        self._bg = "#1a0f0c" if boss else "#12100e"
+        s.fill(" ", Style.parse(f"on {self._bg}"), Rect(0, 0, W, H))
         bottom_h = 8
         field_r = Rect(0, 2, W, H - bottom_h - 3)
         # top log (last 2 lines)
@@ -712,20 +762,53 @@ class BattleScene(Scene):
             st = Style.parse("bold #ffffff on #a02000")
         return st
 
+    def _palette(self, c: Combatant, large: bool = False) -> dict[str, str]:
+        if id(c) in self.flash:
+            return art.flat(c.sprite, "#ffffff" if int(self.clock * 20) % 2 else "#ff5a4a", large)
+        if not c.alive:
+            return art.flat(c.sprite, "#3a3430", large)
+        return art.palette(c.sprite, large)
+
     def _draw_enemies(self, s: Surface) -> None:
+        """Monsters on the left (pixel art when it fits), the party's sprites on the right."""
         th = theme()
         enemies = self.battle.enemies
-        widths = [max(max((len(l) for l in e.art), default=3), mlen(e.name)) for e in enemies]
-        total = sum(widths) + 4 * (len(enemies) - 1)
-        x = max(0, (s.width - total) // 2)
+        heroes = self.battle.heroes
+        hero_w = sum(art.size(h.sprite)[0] + 2 for h in heroes if h.sprite) + 2
+        pix = all(e.sprite in art.SPRITES for e in enemies)
+
+        def widths(pixels: bool, large: bool = False) -> list[int]:
+            return [max(art.size(e.sprite, large)[0] if pixels else max((len(l) for l in e.art), default=3),
+                        mlen(e.name)) for e in enemies]
+
+        # the large art when every enemy has it, it's tall enough to fit, and the row is wide enough
+        large = pix and all(e.sprite in art.LARGE for e in enemies) and \
+            max(art.size(e.sprite, True)[1] for e in enemies) + 3 <= s.height and \
+            sum(widths(True, True)) + 4 * (len(enemies) - 1) + hero_w <= s.width
+        ws = widths(pix, large)
+        show_heroes = s.width - hero_w >= sum(ws) + 4 * (len(enemies) - 1) + 4 and s.width >= 70
+        room = s.width - (hero_w if show_heroes else 0)
+        if pix and sum(ws) + 4 * (len(enemies) - 1) > room:
+            pix, ws = False, widths(False)
+        total = sum(ws) + 4 * (len(enemies) - 1)
+        x = max(0, (room - total) // 2)
         targeted = set(id(c) for c in self.targets[self.target_i]) if self.stage == "target" else set()
-        for e, w in zip(enemies, widths):
-            h = len(e.art)
+        for i, (e, w) in enumerate(zip(enemies, ws)):
+            if pix:
+                sw, h = art.size(e.sprite, large)
+            else:
+                sw, h = w, len(e.art)
             y = max(1, s.height - h - 3)
             if e.alive:
-                st = self._sprite_style(e)
-                for i, line in enumerate(e.art):
-                    s.text(x + (w - len(line)) // 2, y + i, line, st)
+                if pix:
+                    bob = 1 if int(self.clock * 2 + i) % 2 else 0
+                    draw_pixels(s, x + (w - sw) // 2, y * 2 + bob,
+                                art.frame(e.sprite, self.clock + i * 0.3, large=large),
+                                self._palette(e, large), bg=getattr(self, "_bg", None))
+                else:
+                    st = self._sprite_style(e)
+                    for j, line in enumerate(e.art):
+                        s.text(x + (w - len(line)) // 2, y + j, line, st)
                 name_st = th.accent if id(e) in targeted else th.text
                 s.text(x + (w - mlen(e.name)) // 2, y + h, e.name, name_st)
                 gauge(s, x + max(0, (w - 10) // 2), y + h + 1, min(10, w), e.hp, e.max_hp, fill="#c0392b")
@@ -738,6 +821,24 @@ class BattleScene(Scene):
                         py = y - 1 - int(p.age * 3)
                         s.text(x + (w - len(p.text)) // 2, py, p.text, p.style)
             x += w + 4
+        if not show_heroes:
+            return
+        hx = s.width - hero_w + 1
+        for h in heroes:
+            if not h.sprite:
+                continue
+            sw, sh = art.size(h.sprite)
+            step = -2 if h is self.hero else 0                 # the hero choosing an action hops up a row
+            y = max(0, s.height - sh - 2)
+            rows = art.frame(h.sprite, self.clock) if h.alive else art.SPRITES[h.sprite][0]
+            draw_pixels(s, hx, y * 2 + step + (0 if h.alive else 2), rows, self._palette(h),
+                        bg=getattr(self, "_bg", None))
+            label_st = th.accent if h is self.hero else (th.text if h.alive else th.bad)
+            s.text(hx + (sw - mlen(h.name)) // 2, y + sh, h.name, label_st)
+            for p in self.popups:
+                if p.target is h:
+                    s.text(hx + (sw - len(p.text)) // 2, y - 1 - int(p.age * 3), p.text, p.style)
+            hx += sw + 2
 
     def _draw_commands(self, s: Surface, r: Rect) -> None:
         th = theme()
@@ -926,6 +1027,123 @@ class PartyScene(Scene):
             inner.markup(0, inner.height - 1, f"[dim]Next: {nxt.name} at level {nxt.level}[/]")
 
 
+class DialogueScene(Scene):
+    """Talking to someone: their portrait, what they say, and what you can answer."""
+    opaque = False
+
+    def __init__(self, explore: "ExploreScene", person: Entity):
+        self.explore = explore
+        self.adv = explore.adv
+        self.person = person
+        self.key = person.data["quest"]
+        self.q = QUESTS[self.key]
+        log = self.adv.quests
+        log.update(self.adv.party)
+        self.status = log.status(self.key)
+        if self.status == "new":
+            self.text = self.q.offer
+            options = [MenuItem("Accept", "accept", hotkey="y"), MenuItem("Not now", "close", hotkey="n")]
+        elif self.status == "active":
+            done, need = log.progress(self.key, self.adv.party)
+            self.text = f"{self.q.waiting}\n\n[dim]{self.q.goal_text()}: {done}/{need}[/]"
+            options = [MenuItem("I'm on it", "close")]
+        elif self.status == "ready":
+            self.text = self.q.thanks
+            options = [MenuItem("Thank you", "turn_in")]
+        else:
+            self.text = self.q.after
+            options = [MenuItem("Goodbye", "close")]
+        self.menu = Menu(options, on_select=self._pick, marker="▸ ")
+
+    def _pick(self, item: MenuItem) -> None:
+        adv, ex = self.adv, self.explore
+        if item.value == "accept":
+            adv.quests.accept(self.key)
+            ex.say(f"[#ffd24a]◆ New quest: {self.q.title}[/] [dim]({self.q.goal_text()})[/]")
+            self.app.toast(f"◆ {self.q.title}", "warn")
+            gift = self.person.data.get("gift")
+            if gift and self.person.name not in adv.talked:
+                adv.talked.add(self.person.name)
+                ex.say(adv.party.add(gift, 3))
+            for title in adv.quests.update(adv.party):
+                ex.say(f"[#ffd24a]◆ {title}: done already![/]")
+        elif item.value == "turn_in":
+            msgs = adv.quests.turn_in(self.key, adv.party)
+            for m in msgs:
+                ex.say(f"[#ffd27a]{m}[/]")
+            self.app.toast(f"◆ {self.q.title} complete!", "good")
+        self.app.pop(self)
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            self.app.pop(self)
+            return True
+        self.menu.handle(ev)
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        s.recolor("dim")
+        w = min(72, s.width - 2)
+        portrait = self.person.data.get("portrait")
+        pw = 12 if portrait in art.SPRITES else 0
+        lines = []
+        for para in self.text.split("\n"):
+            lines += _wrap_words(para, w - pw - 4) or [""]
+        h = max(7, len(lines) + 2) + len(self.menu.items) + 2
+        r = Rect(0, 0, s.width, s.height).centered(w, min(h + 2, s.height))
+        title = self.person.name + (f" · {self.q.title}" if self.status != "done" else "")
+        inner = panel(s, r, title, focus=True)
+        if pw:
+            rows = art.SPRITES[portrait][0]
+            inner.fill(" ", "on #1d1815", Rect(0, 0, 11, (len(rows) + 3) // 2))
+            draw_pixels(inner, (11 - len(rows[0])) // 2, 1, rows, art.palette(portrait), bg="#1d1815")
+        for i, line in enumerate(lines[: inner.height - len(self.menu.items) - 1]):
+            inner.markup(pw, i, line, th.text)
+        if self.status == "new":
+            inner.markup(pw, len(lines) + 1, f"[#ffd24a]Reward:[/] [dim]{self.q.reward_text()}[/]")
+        my = inner.height - len(self.menu.items)
+        self.menu.draw(inner.sub(Rect(pw, my, inner.width - pw, len(self.menu.items))))
+
+
+class QuestLogScene(Scene):
+    """Every quest you've been given: what's left to do, and what's done."""
+    opaque = False
+
+    def __init__(self, adv: Adventure):
+        self.adv = adv
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key):
+            self.app.pop(self)
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        s.recolor("dim")
+        log = self.adv.quests
+        keys = log.active() + log.finished()
+        w = min(76, s.width - 2)
+        r = Rect(0, 0, s.width, s.height).centered(w, min(s.height - 2, 4 + 3 * max(1, len(keys))))
+        inner = panel(s, r, f"Quests · {len(log.finished())}/{len(QUESTS)} done", focus=True, footer="any key")
+        if not keys:
+            inner.text(0, 0, "No quests yet. People in the villages and camps need help: talk to them.", th.muted)
+            return
+        y = 0
+        for k in keys:
+            q = QUESTS[k]
+            st = log.status(k)
+            done, need = log.progress(k, self.adv.party)
+            mark = {"active": "[#ffd24a]◆[/]", "ready": "[#7ccf6b]◆[/]", "done": "[dim]◇[/]"}[st]
+            state = {"active": f"[dim]{done}/{need}[/]", "ready": f"[#7ccf6b]return to {q.giver}[/]",
+                     "done": "[dim]done[/]"}[st]
+            inner.markup(0, y, f"{mark} [bold]{q.title}[/]  {state}")
+            inner.markup(2, y + 1, f"[dim]{q.goal_text()} · for {q.giver} · {q.reward_text()}[/]"[: inner.width + 40])
+            y += 3
+            if y >= inner.height - 1:
+                break
+
+
 class MapScene(Scene):
     """Overview of the overworld screens (visited ones are named)."""
     opaque = False
@@ -959,12 +1177,14 @@ class MapScene(Scene):
 
 
 HELP = """# How to play
-You lead a party of three into the Ashen Deep, where something is waking.
+You are Kindle, leading a party of three into the Ashen Deep, where a dragon is waking.
 
 # Exploring
 - Move with the arrow keys, WASD or hjkl. You can also click a tile to step towards it.
 - Walk off the edge of the overworld to travel to the next screen.
 - Walk into chests to open them and into people to talk.
+- People with a ☺ have a quest. Accept it, do it, then go back to them for a reward. [bold]j[/] shows your quests.
+- Named foes (they glow) lead a whole group into battle. Some people want them gone.
 - Campfires fully restore the party and become your respawn point.
 - Monsters chase you on sight. Touch one (or let it touch you) to fight.
 - Dungeons are dark; you only see what your light reaches. A lantern helps a lot.
@@ -975,12 +1195,13 @@ You lead a party of three into the Ashen Deep, where something is waking.
 - When a hero's gauge is full, choose Attack, Skills, Items, Defend or Flee.
 - While you browse Skills, Items or pick a target, time stops (wait mode).
 - Exploit weaknesses: slimes hate ice, skeletons hate holy and fire, bats and ogres hate bolt.
+- Shades and Wraiths shrug off weapons. Use magic: fire and holy light hurt them most.
 - Some foes absorb an element and are healed by it!
 - Statuses: Poison, Sleep, Blind and Slow hurt; Haste, Protect, Shell and Regen help.
 - Press Tab for auto-battle, and ←→ to let a different ready hero act first.
 
 # Keys
-- [bold]i[/] items · [bold]p[/] party · [bold]m[/] world map · [bold]?[/] help · [bold]esc[/] quit
+- [bold]i[/] items · [bold]j[/] quests · [bold]p[/] party · [bold]m[/] world map · [bold]?[/] help · [bold]esc[/] quit
 """
 
 
@@ -1052,7 +1273,9 @@ class VictoryScene(Scene):
         mid = s.height // 2
         s.aligned(mid - 5, "♛", "bold #ffd24a")
         s.aligned(mid - 3, "THE EMBER CROWN IS YOURS", "bold #ffb36b")
-        s.aligned(mid - 1, "The Cinder Wyrm is ash. The Deep goes quiet, and warm.", "#e8e0d4")
+        s.aligned(mid - 1, "Ashmaw is ash. The Deep goes quiet, and warm.", "#e8e0d4")
+        done = len(self.adv.quests.finished())
+        s.aligned(mid, f"Quests completed: {done} of {len(QUESTS)}", "#ffd27a")
         p = self.adv.party
         s.aligned(mid + 1, f"Battles: {self.adv.battles}   Steps: {self.adv.steps}   Gold: {p.gold}", "#8a8178")
         s.aligned(mid + 2, "   ".join(f"{m.name} Lv{m.level}" for m in p.members), "#8a8178")

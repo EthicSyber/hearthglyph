@@ -101,6 +101,10 @@ ability("tail_sweep", "Tail Sweep", "physical", "enemies", 0.8)
 ability("bone_rattle", "Bone Rattle", "status", "enemy", 0, 0, status="slow", status_turns=3, chance=0.6)
 ability("wisp_flare", "Will-o'-flare", "magic", "enemy", 16, 0, "bolt")
 ability("dark_mend", "Dark Mend", "heal", "ally", 25, 0)
+ability("night_chill", "Night Chill", "magic", "enemy", 15, 0, "ice")
+ability("maul", "Maul", "physical", "enemy", 1.5)
+ability("dread_wail", "Dread Wail", "status", "enemies", 0, 0, status="slow", status_turns=3, chance=0.45)
+ability("wing_gale", "Wing Gale", "status", "enemies", 0, 0, status="slow", status_turns=3, chance=0.5)
 
 
 # --------------------------------------------------------------------- items
@@ -157,6 +161,14 @@ item("chain_mail", "Chain Mail", "armor", "+6 DEF", stats={"defense": 6}, slot="
 item("ember_charm", "Ember Charm", "accessory", "+4 SPD, +4 MAG", stats={"spd": 4, "mag": 4}, slot="accessory",
      glyph="\"")
 # key items (overworld / dungeon progression)
+item("dawn_charm", "Dawn Charm", "accessory", "+6 RES, +3 MAG", stats={"res": 6, "mag": 3}, slot="accessory",
+     glyph="☼")
+item("ranger_cloak", "Ranger's Cloak", "armor", "+5 DEF, +3 SPD", stats={"defense": 5, "spd": 3}, slot="armor",
+     glyph="[")
+item("guards_crest", "Guard's Crest", "accessory", "+5 DEF, +3 ATK", stats={"defense": 5, "atk": 3},
+     slot="accessory", glyph="◈")
+item("dragonhide", "Dragonhide Mail", "armor", "+11 DEF, +4 RES", stats={"defense": 11, "res": 4}, slot="armor",
+     glyph="[")
 item("small_key", "Small Key", "key", "Opens one locked door or seal.", glyph="⚷")
 item("lantern", "Lantern", "key", "Lights the dungeon: you see much farther in the dark.", glyph="☼")
 item("heart_vessel", "Heart Vessel", "key", "Permanently raises every hero's max HP by 20.", glyph="♥")
@@ -225,6 +237,7 @@ class Combatant:
     drops: list[tuple[str, float]] = field(default_factory=list)
     steal: str | None = None
     art: tuple[str, ...] = ()
+    sprite: str = ""              # key into realm.art.SPRITES (pixel art)
     color: str = "#e8e0d4"
     ai: str = "basic"
     boss: bool = False
@@ -288,6 +301,8 @@ def make_hero(name: str, job_key: str, level: int = 1) -> Combatant:
         else:
             setattr(c, k, v)
     c.abilities = ["attack"] + [a for a in job.abilities if ABILITIES[a].level <= 1]
+    from .art import HERO_SPRITE, SPRITES
+    c.sprite = name.lower() if name.lower() in SPRITES else HERO_SPRITE.get(job_key, "")
     for _ in range(level - 1):
         level_up(c)
     c.hp, c.mp = c.max_hp, c.max_mp
@@ -403,8 +418,8 @@ class Party:
 
 
 def default_party() -> Party:
-    """The starting party: Warrior, Mage and Cleric with a few supplies."""
-    p = Party([make_hero("Aldric", "warrior"), make_hero("Wren", "mage"), make_hero("Sera", "cleric")])
+    """The starting party: Kindle (warrior), Wren (mage) and Sera (cleric), with a few supplies."""
+    p = Party([make_hero("Kindle", "warrior"), make_hero("Wren", "mage"), make_hero("Sera", "cleric")])
     p.inventory.update(potion=4, ether=1, antidote=2, phoenix_ash=1)
     p.gold = 60
     return p

@@ -1,4 +1,8 @@
-"""Monster templates, ASCII sprites and encounter tables."""
+"""Monster templates, sprites and encounter tables.
+
+Each monster has pixel art (``sprite``, a key into :data:`realm.art.SPRITES`) for battles, and
+a block-character ``art`` fallback.
+"""
 from __future__ import annotations
 
 import copy
@@ -24,12 +28,15 @@ class Template:
     art: tuple[str, ...] = ()
     boss: bool = False
     ai: str = "basic"
+    sprite: str = ""
 
 
 BESTIARY: Registry = Registry("monster")
 
 
 def monster(key: str, **kw) -> Template:
+    """Register a monster template (its sprite defaults to its key)."""
+    kw.setdefault("sprite", key)
     t = Template(**kw)
     BESTIARY[key] = t
     return t
@@ -76,17 +83,29 @@ monster("shaman", name="Goblin Shaman", glyph="G", color="#6fd0b0",
         abilities=("attack", "wisp_flare", "dark_mend"), affinities={},
         exp=18, gold=22, drops=(("ether", 0.3),), steal="ether", ai="healer",
         art=(" ▄▲▄ ", "▐o o▌", " ▝▀▘ ", "▗▛█▜▖╿", " ▌ ▐ ╿"))
-monster("wyrm", name="Cinder Wyrm", glyph="W", color="#ff5a2a", boss=True, ai="boss",
-        stats=dict(hp=1200, atk=40, defense=16, mag=34, res=14, spd=12, luck=10),
-        abilities=("attack", "ember_breath", "tail_sweep", "cinder_storm"),
+monster("shade", name="Shade", glyph="S", color="#9a88e8",
+        stats=dict(hp=62, atk=13, defense=8, mag=17, res=10, spd=14, luck=10),
+        abilities=("attack", "night_chill", "night_chill", "screech"),
+        affinities={"physical": RESIST, "holy": WEAK, "fire": WEAK, "poison": IMMUNE},
+        exp=15, gold=10, drops=(("ether", 0.2),), steal="ether",
+        art=(" ▄▀▀▄ ", "▐ ●● ▌", "▐    ▌", " ▚▞▚▞ "))
+monster("wraith", name="Wraith", glyph="W", color="#7a6ab0",
+        stats=dict(hp=96, atk=15, defense=10, mag=21, res=14, spd=12, luck=8),
+        abilities=("attack", "night_chill", "night_chill", "dread_wail"),
+        affinities={"physical": RESIST, "holy": WEAK, "fire": WEAK, "ice": RESIST, "poison": IMMUNE},
+        exp=32, gold=26, drops=(("ether", 0.35),), steal="ether",
+        art=(" ▄██▄ ", "▐▌●●▐▌", "▐████▌", " ▚▞▚▞ "))
+monster("abomination", name="Abomination", glyph="A", color="#a8c070",
+        stats=dict(hp=150, atk=19, defense=10, mag=6, res=6, spd=6, luck=2),
+        abilities=("attack", "maul", "spores"), affinities={"fire": WEAK, "poison": IMMUNE},
+        exp=42, gold=36, drops=(("hi_potion", 0.5),), steal="hi_potion",
+        art=(" ▄████▄ ", "█◉▀◉▀◉█", "█▄▀▀▀▄█", " █▌  ▐█ "))
+monster("dragon", name="Ashmaw", glyph="D", color="#ff5a2a", boss=True, ai="boss",
+        stats=dict(hp=1250, atk=40, defense=16, mag=34, res=14, spd=12, luck=10),
+        abilities=("attack", "ember_breath", "tail_sweep", "cinder_storm", "wing_gale"),
         affinities={"fire": ABSORB, "ice": WEAK, "poison": RESIST},
         exp=300, gold=400, drops=(("ember_crown", 1.0),),
-        art=("      ▄▄▄▄▄          ",
-             "   ▄█▀▀ ▀▀█▄   ▄▄    ",
-             "  █▀ ◣   ◢ ▀█▄█▀▀█▄  ",
-             "  █  ▀▀▀▀▀   ▀    ▀█ ",
-             "   ▀█▄▄▄▄▄▄▄▄▄▄▄▄█▀  ",
-             "     ▀▀▀ ▀▀ ▀▀ ▀▀▀   "))
+        art=("   ▄▄▄▄▄   ", " ▄█◣ ◢█▄▄ ", " █▀▀▀▀▀▀█ ", "  ▀▀ ▀▀   "))
 
 
 def spawn(key: str, level_scale: float = 1.0, suffix: str = "") -> Combatant:
@@ -98,7 +117,7 @@ def spawn(key: str, level_scale: float = 1.0, suffix: str = "") -> Combatant:
         name=t.name + suffix, key=key, max_hp=s["hp"], hp=s["hp"], atk=s["atk"], defense=s["defense"],
         mag=s["mag"], res=s["res"], spd=s["spd"], luck=s["luck"], affinities=dict(t.affinities),
         abilities=list(t.abilities), exp_reward=int(t.exp * level_scale), gold_reward=int(t.gold * level_scale),
-        drops=list(t.drops), steal=t.steal, art=t.art, color=t.color, ai=t.ai, boss=t.boss,
+        drops=list(t.drops), steal=t.steal, art=t.art, sprite=t.sprite, color=t.color, ai=t.ai, boss=t.boss,
     )
 
 
@@ -106,14 +125,33 @@ def spawn(key: str, level_scale: float = 1.0, suffix: str = "") -> Combatant:
 ENCOUNTERS = Registry("encounter table", {
     "meadow": [(4, ["slime"]), (3, ["slime", "slime"]), (3, ["goblin"]), (2, ["bat", "bat"]), (1, ["goblin", "slime"])],
     "forest": [(3, ["goblin", "bat"]), (3, ["fungus", "fungus"]), (2, ["goblin", "goblin"]), (1, ["shaman", "goblin"])],
+    "fields": [(5, ["slime"]), (4, ["slime", "slime"]), (1, ["bat", "bat"])],
+    "graves": [(4, ["shade"]), (2, ["shade", "shade"]), (2, ["skeleton"]), (1, ["skeleton", "shade"]),
+               (1, ["wraith"])],
+    "marsh": [(3, ["slime", "slime"]), (3, ["fungus"]), (2, ["bat", "bat"]), (1, ["fungus", "slime"])],
     "deep1": [(3, ["skeleton"]), (3, ["bat", "bat", "bat"]), (2, ["wisp", "fungus"]), (2, ["skeleton", "bat"]),
-              (1, ["ogre"])],
-    "deep2": [(3, ["skeleton", "skeleton"]), (2, ["wisp", "wisp"]), (2, ["ogre"]), (2, ["shaman", "skeleton"])],
-    "boss": [(1, ["wyrm"])],
+              (2, ["shade", "wisp"]), (1, ["ogre"]), (1, ["wraith"])],
+    "deep2": [(3, ["skeleton", "skeleton"]), (2, ["wisp", "wisp"]), (2, ["ogre"]), (2, ["shaman", "skeleton"]),
+              (2, ["abomination"]), (2, ["shade", "shade"]), (2, ["wraith", "shade"])],
+    "boss": [(1, ["dragon"])],
 })
 
 
-TIER_SCALE = {"meadow": 1.0, "forest": 1.15, "deep1": 1.35, "deep2": 1.6, "boss": 1.0}
+TIER_SCALE = {"meadow": 1.0, "fields": 1.0, "marsh": 1.05, "forest": 1.15, "graves": 1.1, "deep1": 1.35, "deep2": 1.6,
+              "boss": 1.0}
+
+
+def spawn_group(keys: list[str], scale: float = 1.0) -> list[Combatant]:
+    """Monsters for a fixed list of keys, lettered when a key repeats ("Goblin A", "Goblin B")."""
+    counts: dict[str, int] = {}
+    for k in keys:
+        counts[k] = counts.get(k, 0) + 1
+    seen: dict[str, int] = {}
+    out = []
+    for k in keys:
+        seen[k] = seen.get(k, 0) + 1
+        out.append(spawn(k, scale, f" {'ABCD'[seen[k] - 1]}" if counts[k] > 1 else ""))
+    return out
 
 
 def roll_encounter(tier: str, rng: random.Random, scale: float = 1.0) -> list[Combatant]:
@@ -126,17 +164,9 @@ def roll_encounter(tier: str, rng: random.Random, scale: float = 1.0) -> list[Co
         r -= w
         if r <= 0:
             break
-    counts: dict[str, int] = {}
-    out = []
-    for k in group:
-        counts[k] = counts.get(k, 0) + 1
-    seen: dict[str, int] = {}
-    for k in group:
-        seen[k] = seen.get(k, 0) + 1
-        suffix = f" {'ABCD'[seen[k] - 1]}" if counts[k] > 1 else ""
-        out.append(spawn(k, scale, suffix))
-    return out
+    return spawn_group(group, scale)
 
 
 def clone(c: Combatant) -> Combatant:
+    """A deep copy of a combatant."""
     return copy.deepcopy(c)

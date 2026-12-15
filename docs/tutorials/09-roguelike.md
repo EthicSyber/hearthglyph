@@ -130,6 +130,11 @@ The full adventure, `hearthglyph realm`, is built from the same pieces plus a fe
 - **Keys and locked doors** (`Party.use_key`, the `locked` tile tag).
 - A **party** with jobs, levels, equipment and items (`rpg.py`).
 - **Active-time battles** with menus, targeting, statuses and rewards (`BattleScene`).
+- **People and quests**: `npc(..., quest="key")` gives quests registered with `quest()`; a `QuestLog`
+  tracks kills and turn-ins (`quests.py`).
+- **Named foes**: `elite(pos, name, glyph, colour, ["goblin", "shaman"], tier)` leads that group into battle.
+- **Pixel art**: register a sprite with `sprite("key", rows...)` and give a monster `sprite="key"` (`art.py`),
+  or draw a sheet and convert it with `scripts/import_sprites.py`.
 
 Read `hearthglyph/realm/world.py`'s `ashen_deep()` for a complete world definition.
 

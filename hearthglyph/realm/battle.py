@@ -233,7 +233,7 @@ class Battle:
         return self._apply_damage(actor, target, max(1, int(base)), element)
 
     def _apply_damage(self, actor, target: Combatant, dmg: int, element: str, crit: bool = False) -> list[BattleEvent]:
-        aff = target.affinity(element) if element != "none" else 1.0
+        aff = target.affinity(element) if element != "none" else target.affinities.get("physical", 1.0)
         if aff == ABSORB:
             healed = target.heal(dmg)
             return [BattleEvent("heal", f"{target.name} absorbs the {element} and recovers {healed} HP!",

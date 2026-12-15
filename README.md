@@ -136,20 +136,27 @@ strategy to equity estimates. Cards come in three sizes, chosen to fit the windo
 **Make your own** with the `GameBuilder` in about forty lines ([tutorial 7](docs/tutorials/07-card-game.md)),
 or with the trick-taking engine ([tutorial 8](docs/tutorials/08-trick-taking.md)).
 
-## Realm: dungeons and battles
+## Realm: dungeons, quests and battles
 
-Tile maps with shadowcasting field of view, A* and flood fill. BSP dungeons and caves where every
-room is reachable. Monsters with AI brains. A party with jobs, items and equipment. An
-active-time battle engine with elements, statuses and enemy AI, with no UI of its own, and
-balanced by simulation.
+Tile maps with shadowcasting field of view, A* and flood fill, and tiles that vary and animate:
+water ripples, fire flickers, tall grass sways. BSP dungeons and caves where every room is
+reachable. Monsters with AI brains, and named foes that lead their own war bands. A party with
+jobs, items and equipment. Quests with goals, rewards and a quest log. An active-time battle
+engine with elements, statuses and enemy AI, with no UI of its own, and balanced by simulation.
+Every hero and monster is pixel art, much of it imported from a hand-picked sprite sheet and
+recoloured with `scripts/import_sprites.py`.
 
 | | |
 |---|---|
-| ![Exploring](docs/images/realm-explore.svg) | ![A battle](docs/images/realm-battle.svg) |
+| ![Hearthstead](docs/images/realm-explore.svg) | ![A battle](docs/images/realm-battle.svg) |
+| ![Old Bram asks for help](docs/images/realm-quest.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |
 
-*Ashen Deep* (`hearthglyph realm`) uses all of it: an overworld, a dark two-floor dungeon, keys,
-sealed stairs, campfires and a boss. [Tutorial 9](docs/tutorials/09-roguelike.md) builds a
-smaller crawler from the same pieces.
+*Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a flame-haired warrior, with
+Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a
+graveyard, a marsh, two forests and a smith's camp: clear the slimes from Tobin's wheat, lay
+the Shades to rest for Sister Elwen, clear the skeletons off Sir Aldric's road, hunt the Bog Abomination and Warchief Grub. Then go down
+into the dark two-floor dungeon to face Ashmaw, the Cinder Dragon.
+[Tutorial 9](docs/tutorials/09-roguelike.md) builds a smaller crawler from the same pieces.
 
 ## Alien Chase
 

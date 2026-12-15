@@ -66,15 +66,13 @@
 <path d="M698.6 90.1 L698.6 80.4" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 88.9 L698.6 98.6" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="98.6" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="98.6" width="67.6" height="18.6" fill="#1b2a17"/>
-<rect x="106.4" y="98.6" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="114.8" y="98.6" width="17.2" height="18.6" fill="#1b2a17"/>
-<rect x="131.6" y="98.6" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="140.0" y="98.6" width="17.2" height="18.6" fill="#1b2a17"/>
-<rect x="156.8" y="98.6" width="50.8" height="18.6" fill="#3a1810"/>
-<rect x="207.2" y="98.6" width="25.6" height="18.6" fill="#1b2a17"/>
+<rect x="39.2" y="98.6" width="84.4" height="18.6" fill="#1b2a17"/>
+<rect x="123.2" y="98.6" width="59.2" height="18.6" fill="#3a1810"/>
+<rect x="182.0" y="98.6" width="50.8" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="98.6" width="8.8" height="18.6" fill="#2a2018"/>
-<rect x="240.8" y="98.6" width="185.2" height="18.6" fill="#1b2a17"/>
+<rect x="240.8" y="98.6" width="42.4" height="18.6" fill="#1b2a17"/>
+<rect x="282.8" y="98.6" width="59.2" height="18.6" fill="#3a1810"/>
+<rect x="341.6" y="98.6" width="84.4" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="98.6" width="8.8" height="18.6" fill="#13200f"/>
 <rect x="450.8" y="98.6" width="8.8" height="18.6" fill="#1d1815"/>
 <rect x="534.8" y="98.6" width="168.4" height="18.6" fill="#1d1815"/>
@@ -83,14 +81,13 @@
 <path d="M698.6 108.3 L698.6 98.6" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 107.1 L698.6 116.8" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="116.8" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="116.8" width="67.6" height="18.6" fill="#1b2a17"/>
-<rect x="106.4" y="116.8" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="114.8" y="116.8" width="34.0" height="18.6" fill="#1b2a17"/>
-<rect x="148.4" y="116.8" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="156.8" y="116.8" width="50.8" height="18.6" fill="#3a2418"/>
-<rect x="207.2" y="116.8" width="25.6" height="18.6" fill="#1b2a17"/>
+<rect x="39.2" y="116.8" width="84.4" height="18.6" fill="#1b2a17"/>
+<rect x="123.2" y="116.8" width="59.2" height="18.6" fill="#3a2418"/>
+<rect x="182.0" y="116.8" width="50.8" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="116.8" width="8.8" height="18.6" fill="#2a2018"/>
-<rect x="240.8" y="116.8" width="185.2" height="18.6" fill="#1b2a17"/>
+<rect x="240.8" y="116.8" width="42.4" height="18.6" fill="#1b2a17"/>
+<rect x="282.8" y="116.8" width="59.2" height="18.6" fill="#3a2418"/>
+<rect x="341.6" y="116.8" width="84.4" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="116.8" width="8.8" height="18.6" fill="#13200f"/>
 <rect x="450.8" y="116.8" width="252.4" height="18.6" fill="#1d1815"/>
 <path d="M455.0 126.5 L455.0 116.8" stroke="#ff8c42" stroke-width="1.17"/>
@@ -98,16 +95,17 @@
 <path d="M698.6 126.5 L698.6 116.8" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 125.3 L698.6 135.0" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="135.0" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="135.0" width="92.8" height="18.6" fill="#1b2a17"/>
-<rect x="131.6" y="135.0" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="140.0" y="135.0" width="8.8" height="18.6" fill="#1b2a17"/>
-<rect x="148.4" y="135.0" width="8.8" height="18.6" fill="#13200f"/>
+<rect x="39.2" y="135.0" width="84.4" height="18.6" fill="#1b2a17"/>
+<rect x="123.2" y="135.0" width="25.6" height="18.6" fill="#3a2418"/>
+<rect x="148.4" y="135.0" width="8.8" height="18.6" fill="#141110"/>
 <rect x="156.8" y="135.0" width="25.6" height="18.6" fill="#3a2418"/>
-<rect x="182.0" y="135.0" width="8.8" height="18.6" fill="#2a2018"/>
-<rect x="190.4" y="135.0" width="17.2" height="18.6" fill="#3a2418"/>
-<rect x="207.2" y="135.0" width="25.6" height="18.6" fill="#1b2a17"/>
+<rect x="182.0" y="135.0" width="50.8" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="135.0" width="8.8" height="18.6" fill="#2a2018"/>
-<rect x="240.8" y="135.0" width="185.2" height="18.6" fill="#1b2a17"/>
+<rect x="240.8" y="135.0" width="42.4" height="18.6" fill="#1b2a17"/>
+<rect x="282.8" y="135.0" width="25.6" height="18.6" fill="#3a2418"/>
+<rect x="308.0" y="135.0" width="8.8" height="18.6" fill="#141110"/>
+<rect x="316.4" y="135.0" width="25.6" height="18.6" fill="#3a2418"/>
+<rect x="341.6" y="135.0" width="84.4" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="135.0" width="8.8" height="18.6" fill="#13200f"/>
 <rect x="450.8" y="135.0" width="8.8" height="18.6" fill="#1d1815"/>
 <rect x="509.6" y="135.0" width="143.2" height="18.6" fill="#1d1815"/>
@@ -117,9 +115,7 @@
 <path d="M698.6 144.7 L698.6 135.0" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 143.5 L698.6 153.2" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="153.2" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="153.2" width="101.2" height="18.6" fill="#1b2a17"/>
-<rect x="140.0" y="153.2" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="148.4" y="153.2" width="84.4" height="18.6" fill="#1b2a17"/>
+<rect x="39.2" y="153.2" width="193.6" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="153.2" width="8.8" height="18.6" fill="#2a2018"/>
 <rect x="240.8" y="153.2" width="185.2" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="153.2" width="8.8" height="18.6" fill="#13200f"/>
@@ -135,7 +131,9 @@
 <path d="M698.6 162.9 L698.6 153.2" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 161.7 L698.6 171.4" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="171.4" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="171.4" width="193.6" height="18.6" fill="#1b2a17"/>
+<rect x="39.2" y="171.4" width="109.6" height="18.6" fill="#1b2a17"/>
+<rect x="148.4" y="171.4" width="8.8" height="18.6" fill="#2a2018"/>
+<rect x="156.8" y="171.4" width="76.0" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="171.4" width="8.8" height="18.6" fill="#2a2018"/>
 <rect x="240.8" y="171.4" width="185.2" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="171.4" width="8.8" height="18.6" fill="#13200f"/>
@@ -155,9 +153,7 @@
 <path d="M455.0 198.1 L455.0 207.8" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 199.3 L698.6 189.6" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 198.1 L698.6 207.8" stroke="#ff8c42" stroke-width="1.17"/>
-<rect x="30.8" y="207.8" width="218.8" height="18.6" fill="#2a2018"/>
-<rect x="249.2" y="207.8" width="42.4" height="18.6" fill="#1b2a17"/>
-<rect x="291.2" y="207.8" width="143.2" height="18.6" fill="#2a2018"/>
+<rect x="30.8" y="207.8" width="403.6" height="18.6" fill="#2a2018"/>
 <rect x="450.8" y="207.8" width="8.8" height="18.6" fill="#1d1815"/>
 <rect x="509.6" y="207.8" width="143.2" height="18.6" fill="#1d1815"/>
 <rect x="686.0" y="207.8" width="17.2" height="18.6" fill="#1d1815"/>
@@ -166,16 +162,9 @@
 <path d="M698.6 217.5 L698.6 207.8" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 216.3 L698.6 226.0" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="226.0" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="226.0" width="50.8" height="18.6" fill="#1b2a17"/>
-<rect x="89.6" y="226.0" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="98.0" y="226.0" width="8.8" height="18.6" fill="#1b2a17"/>
-<rect x="106.4" y="226.0" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="114.8" y="226.0" width="50.8" height="18.6" fill="#1b2a17"/>
-<rect x="165.2" y="226.0" width="17.2" height="18.6" fill="#13200f"/>
-<rect x="182.0" y="226.0" width="50.8" height="18.6" fill="#1b2a17"/>
+<rect x="39.2" y="226.0" width="193.6" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="226.0" width="8.8" height="18.6" fill="#2a2018"/>
-<rect x="240.8" y="226.0" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="249.2" y="226.0" width="176.8" height="18.6" fill="#1b2a17"/>
+<rect x="240.8" y="226.0" width="185.2" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="226.0" width="8.8" height="18.6" fill="#13200f"/>
 <rect x="450.8" y="226.0" width="8.8" height="18.6" fill="#1d1815"/>
 <rect x="459.2" y="226.0" width="84.4" height="18.6" fill="#3a2f29"/>
@@ -189,19 +178,9 @@
 <path d="M698.6 235.7 L698.6 226.0" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 234.5 L698.6 244.2" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="244.2" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="244.2" width="34.0" height="18.6" fill="#1b2a17"/>
-<rect x="72.8" y="244.2" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="81.2" y="244.2" width="8.8" height="18.6" fill="#1b2a17"/>
-<rect x="89.6" y="244.2" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="98.0" y="244.2" width="8.8" height="18.6" fill="#1b2a17"/>
-<rect x="106.4" y="244.2" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="114.8" y="244.2" width="34.0" height="18.6" fill="#1b2a17"/>
-<rect x="148.4" y="244.2" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="156.8" y="244.2" width="25.6" height="18.6" fill="#1b2a17"/>
-<rect x="182.0" y="244.2" width="17.2" height="18.6" fill="#13200f"/>
-<rect x="198.8" y="244.2" width="17.2" height="18.6" fill="#1b2a17"/>
-<rect x="215.6" y="244.2" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="224.0" y="244.2" width="8.8" height="18.6" fill="#1b2a17"/>
+<rect x="39.2" y="244.2" width="118.0" height="18.6" fill="#1b2a17"/>
+<rect x="156.8" y="244.2" width="8.8" height="18.6" fill="#2a2018"/>
+<rect x="165.2" y="244.2" width="67.6" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="244.2" width="8.8" height="18.6" fill="#2a2018"/>
 <rect x="240.8" y="244.2" width="185.2" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="244.2" width="8.8" height="18.6" fill="#13200f"/>
@@ -212,14 +191,9 @@
 <path d="M698.6 253.9 L698.6 244.2" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 252.7 L698.6 262.4" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="262.4" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="262.4" width="84.4" height="18.6" fill="#1b2a17"/>
-<rect x="123.2" y="262.4" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="131.6" y="262.4" width="50.8" height="18.6" fill="#1b2a17"/>
-<rect x="182.0" y="262.4" width="17.2" height="18.6" fill="#13200f"/>
-<rect x="198.8" y="262.4" width="34.0" height="18.6" fill="#1b2a17"/>
+<rect x="39.2" y="262.4" width="193.6" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="262.4" width="8.8" height="18.6" fill="#2a2018"/>
-<rect x="240.8" y="262.4" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="249.2" y="262.4" width="176.8" height="18.6" fill="#1b2a17"/>
+<rect x="240.8" y="262.4" width="185.2" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="262.4" width="8.8" height="18.6" fill="#13200f"/>
 <rect x="450.8" y="262.4" width="252.4" height="18.6" fill="#1d1815"/>
 <path d="M455.0 272.1 L455.0 262.4" stroke="#ff8c42" stroke-width="1.17"/>
@@ -227,15 +201,7 @@
 <path d="M698.6 272.1 L698.6 262.4" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 270.9 L698.6 280.6" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="280.6" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="280.6" width="92.8" height="18.6" fill="#1b2a17"/>
-<rect x="131.6" y="280.6" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="140.0" y="280.6" width="8.8" height="18.6" fill="#1b2a17"/>
-<rect x="148.4" y="280.6" width="17.2" height="18.6" fill="#13200f"/>
-<rect x="165.2" y="280.6" width="17.2" height="18.6" fill="#1b2a17"/>
-<rect x="182.0" y="280.6" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="190.4" y="280.6" width="8.8" height="18.6" fill="#1b2a17"/>
-<rect x="198.8" y="280.6" width="17.2" height="18.6" fill="#13200f"/>
-<rect x="215.6" y="280.6" width="17.2" height="18.6" fill="#1b2a17"/>
+<rect x="39.2" y="280.6" width="193.6" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="280.6" width="8.8" height="18.6" fill="#2a2018"/>
 <rect x="240.8" y="280.6" width="185.2" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="280.6" width="8.8" height="18.6" fill="#13200f"/>
@@ -246,19 +212,7 @@
 <path d="M698.6 290.3 L698.6 280.6" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 289.1 L698.6 298.8" stroke="#ff8c42" stroke-width="1.17"/>
 <rect x="30.8" y="298.8" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="39.2" y="298.8" width="59.2" height="18.6" fill="#1b2a17"/>
-<rect x="98.0" y="298.8" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="106.4" y="298.8" width="17.2" height="18.6" fill="#1b2a17"/>
-<rect x="123.2" y="298.8" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="131.6" y="298.8" width="17.2" height="18.6" fill="#1b2a17"/>
-<rect x="148.4" y="298.8" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="156.8" y="298.8" width="8.8" height="18.6" fill="#1b2a17"/>
-<rect x="165.2" y="298.8" width="17.2" height="18.6" fill="#13200f"/>
-<rect x="182.0" y="298.8" width="8.8" height="18.6" fill="#1b2a17"/>
-<rect x="190.4" y="298.8" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="198.8" y="298.8" width="8.8" height="18.6" fill="#1b2a17"/>
-<rect x="207.2" y="298.8" width="8.8" height="18.6" fill="#13200f"/>
-<rect x="215.6" y="298.8" width="17.2" height="18.6" fill="#1b2a17"/>
+<rect x="39.2" y="298.8" width="193.6" height="18.6" fill="#1b2a17"/>
 <rect x="232.4" y="298.8" width="8.8" height="18.6" fill="#2a2018"/>
 <rect x="240.8" y="298.8" width="185.2" height="18.6" fill="#1b2a17"/>
 <rect x="425.6" y="298.8" width="8.8" height="18.6" fill="#13200f"/>
@@ -291,7 +245,8 @@
 <rect x="30.8" y="353.4" width="202.0" height="18.6" fill="#13200f"/>
 <rect x="232.4" y="353.4" width="8.8" height="18.6" fill="#2a2018"/>
 <rect x="240.8" y="353.4" width="193.6" height="18.6" fill="#13200f"/>
-<rect x="450.8" y="353.4" width="252.4" height="18.6" fill="#1d1815"/>
+<rect x="450.8" y="353.4" width="8.8" height="18.6" fill="#1d1815"/>
+<rect x="585.2" y="353.4" width="118.0" height="18.6" fill="#1d1815"/>
 <path d="M455.0 363.1 L455.0 353.4" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M455.0 361.9 L455.0 371.6" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M698.6 363.1 L698.6 353.4" stroke="#ff8c42" stroke-width="1.17"/>
@@ -379,858 +334,683 @@
 <rect x="22.4" y="462.6" width="50.8" height="18.6" fill="#4a3426"/>
 <rect x="148.4" y="462.6" width="25.6" height="18.6" fill="#4a3426"/>
 <rect x="240.8" y="462.6" width="25.6" height="18.6" fill="#4a3426"/>
-<rect x="333.2" y="462.6" width="25.6" height="18.6" fill="#4a3426"/>
-<rect x="408.8" y="462.6" width="25.6" height="18.6" fill="#4a3426"/>
-<rect x="492.8" y="462.6" width="42.4" height="18.6" fill="#4a3426"/>
+<rect x="341.6" y="462.6" width="25.6" height="18.6" fill="#4a3426"/>
+<rect x="434.0" y="462.6" width="25.6" height="18.6" fill="#4a3426"/>
+<rect x="509.6" y="462.6" width="25.6" height="18.6" fill="#4a3426"/>
+<rect x="593.6" y="462.6" width="42.4" height="18.6" fill="#4a3426"/>
 <g xml:space="preserve" style="white-space:pre">
 <text x="476.0" y="58.2" fill="#ffb36b" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">Hearthstead</text>
 <text x="30.8" y="76.4" fill="#3f8f3a">♣</text>
-<text x="39.2" y="76.4" fill="#3f8f3a">♣</text>
-<text x="47.6" y="76.4" fill="#3f8f3a">♣</text>
-<text x="56.0" y="76.4" fill="#3f8f3a">♣</text>
-<text x="64.4" y="76.4" fill="#3f8f3a">♣</text>
-<text x="72.8" y="76.4" fill="#3f8f3a">♣</text>
+<text x="39.2" y="76.4" fill="#357a30">♣</text>
+<text x="47.6" y="76.4" fill="#4f9f42">♣</text>
+<text x="56.0" y="76.4" fill="#357a30">♣</text>
+<text x="64.4" y="76.4" fill="#3a8a3a">♠</text>
+<text x="72.8" y="76.4" fill="#4f9f42">♣</text>
 <text x="81.2" y="76.4" fill="#3f8f3a">♣</text>
 <text x="89.6" y="76.4" fill="#3f8f3a">♣</text>
 <text x="98.0" y="76.4" fill="#3f8f3a">♣</text>
 <text x="106.4" y="76.4" fill="#3f8f3a">♣</text>
-<text x="114.8" y="76.4" fill="#3f8f3a">♣</text>
-<text x="123.2" y="76.4" fill="#3f8f3a">♣</text>
-<text x="131.6" y="76.4" fill="#3f8f3a">♣</text>
+<text x="114.8" y="76.4" fill="#357a30">♣</text>
+<text x="123.2" y="76.4" fill="#3a8a3a">♠</text>
+<text x="131.6" y="76.4" fill="#4f9f42">♣</text>
 <text x="140.0" y="76.4" fill="#3f8f3a">♣</text>
-<text x="148.4" y="76.4" fill="#3f8f3a">♣</text>
-<text x="156.8" y="76.4" fill="#3f8f3a">♣</text>
-<text x="165.2" y="76.4" fill="#3f8f3a">♣</text>
-<text x="173.6" y="76.4" fill="#3f8f3a">♣</text>
+<text x="148.4" y="76.4" fill="#3a8a3a">♠</text>
+<text x="156.8" y="76.4" fill="#357a30">♣</text>
+<text x="165.2" y="76.4" fill="#3a8a3a">♠</text>
+<text x="173.6" y="76.4" fill="#3a8a3a">♠</text>
 <text x="182.0" y="76.4" fill="#3f8f3a">♣</text>
-<text x="190.4" y="76.4" fill="#3f8f3a">♣</text>
+<text x="190.4" y="76.4" fill="#357a30">♣</text>
 <text x="198.8" y="76.4" fill="#3f8f3a">♣</text>
-<text x="207.2" y="76.4" fill="#3f8f3a">♣</text>
-<text x="215.6" y="76.4" fill="#3f8f3a">♣</text>
-<text x="224.0" y="76.4" fill="#3f8f3a">♣</text>
-<text x="232.4" y="76.4" fill="#b08a5a">·</text>
-<text x="240.8" y="76.4" fill="#3f8f3a">♣</text>
+<text x="207.2" y="76.4" fill="#3a8a3a">♠</text>
+<text x="215.6" y="76.4" fill="#357a30">♣</text>
+<text x="224.0" y="76.4" fill="#357a30">♣</text>
+<text x="240.8" y="76.4" fill="#4f9f42">♣</text>
 <text x="249.2" y="76.4" fill="#3f8f3a">♣</text>
-<text x="257.6" y="76.4" fill="#3f8f3a">♣</text>
-<text x="266.0" y="76.4" fill="#3f8f3a">♣</text>
+<text x="257.6" y="76.4" fill="#3a8a3a">♠</text>
+<text x="266.0" y="76.4" fill="#357a30">♣</text>
 <text x="274.4" y="76.4" fill="#3f8f3a">♣</text>
-<text x="282.8" y="76.4" fill="#3f8f3a">♣</text>
-<text x="291.2" y="76.4" fill="#3f8f3a">♣</text>
-<text x="299.6" y="76.4" fill="#3f8f3a">♣</text>
-<text x="308.0" y="76.4" fill="#3f8f3a">♣</text>
-<text x="316.4" y="76.4" fill="#3f8f3a">♣</text>
-<text x="324.8" y="76.4" fill="#3f8f3a">♣</text>
+<text x="282.8" y="76.4" fill="#3a8a3a">♠</text>
+<text x="291.2" y="76.4" fill="#4f9f42">♣</text>
+<text x="299.6" y="76.4" fill="#357a30">♣</text>
+<text x="308.0" y="76.4" fill="#357a30">♣</text>
+<text x="316.4" y="76.4" fill="#3a8a3a">♠</text>
+<text x="324.8" y="76.4" fill="#4f9f42">♣</text>
 <text x="333.2" y="76.4" fill="#3f8f3a">♣</text>
-<text x="341.6" y="76.4" fill="#3f8f3a">♣</text>
-<text x="350.0" y="76.4" fill="#3f8f3a">♣</text>
-<text x="358.4" y="76.4" fill="#3f8f3a">♣</text>
-<text x="366.8" y="76.4" fill="#3f8f3a">♣</text>
-<text x="375.2" y="76.4" fill="#3f8f3a">♣</text>
-<text x="383.6" y="76.4" fill="#3f8f3a">♣</text>
+<text x="341.6" y="76.4" fill="#357a30">♣</text>
+<text x="350.0" y="76.4" fill="#357a30">♣</text>
+<text x="358.4" y="76.4" fill="#357a30">♣</text>
+<text x="366.8" y="76.4" fill="#3a8a3a">♠</text>
+<text x="375.2" y="76.4" fill="#357a30">♣</text>
+<text x="383.6" y="76.4" fill="#357a30">♣</text>
 <text x="392.0" y="76.4" fill="#3f8f3a">♣</text>
-<text x="400.4" y="76.4" fill="#3f8f3a">♣</text>
+<text x="400.4" y="76.4" fill="#4f9f42">♣</text>
 <text x="408.8" y="76.4" fill="#3f8f3a">♣</text>
 <text x="417.2" y="76.4" fill="#3f8f3a">♣</text>
-<text x="425.6" y="76.4" fill="#3f8f3a">♣</text>
+<text x="425.6" y="76.4" fill="#4f9f42">♣</text>
 <text x="459.2" y="76.4" fill="#ffb36b">⚔</text>
-<text x="476.0" y="76.4" fill="#e8e0d4" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">Aldric</text>
+<text x="476.0" y="76.4" fill="#e8e0d4" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">Kindle</text>
 <text x="652.4" y="76.4" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">Lv 1</text>
-<text x="30.8" y="94.6" fill="#3f8f3a">♣</text>
+<text x="30.8" y="94.6" fill="#4f9f42">♣</text>
 <text x="39.2" y="94.6" fill="#5e9a4a">·</text>
-<text x="47.6" y="94.6" fill="#5e9a4a">·</text>
-<text x="56.0" y="94.6" fill="#5e9a4a">·</text>
-<text x="64.4" y="94.6" fill="#5e9a4a">·</text>
-<text x="72.8" y="94.6" fill="#5e9a4a">·</text>
-<text x="81.2" y="94.6" fill="#5e9a4a">·</text>
+<text x="47.6" y="94.6" fill="#4e8a3e">·</text>
+<text x="64.4" y="94.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="89.6" y="94.6" fill="#5e9a4a">·</text>
-<text x="98.0" y="94.6" fill="#5e9a4a">·</text>
-<text x="106.4" y="94.6" fill="#9a8f80">●</text>
-<text x="114.8" y="94.6" fill="#9a8f80">●</text>
-<text x="123.2" y="94.6" fill="#5e9a4a">·</text>
-<text x="131.6" y="94.6" fill="#5e9a4a">·</text>
-<text x="140.0" y="94.6" fill="#5e9a4a">·</text>
-<text x="148.4" y="94.6" fill="#5e9a4a">·</text>
-<text x="156.8" y="94.6" fill="#5e9a4a">·</text>
-<text x="165.2" y="94.6" fill="#5e9a4a">·</text>
+<text x="98.0" y="94.6" fill="#4a7f3a" textLength="25.2" lengthAdjust="spacingAndGlyphs">` `</text>
+<text x="123.2" y="94.6" fill="#6fae56">·</text>
+<text x="131.6" y="94.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="140.0" y="94.6" fill="#4e8a3e">·</text>
+<text x="148.4" y="94.6" fill="#6fae56">·</text>
+<text x="156.8" y="94.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="165.2" y="94.6" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="173.6" y="94.6" fill="#5e9a4a">·</text>
-<text x="182.0" y="94.6" fill="#5e9a4a">·</text>
-<text x="190.4" y="94.6" fill="#5e9a4a">·</text>
-<text x="198.8" y="94.6" fill="#5e9a4a">·</text>
-<text x="207.2" y="94.6" fill="#5e9a4a">·</text>
-<text x="215.6" y="94.6" fill="#5e9a4a">·</text>
-<text x="224.0" y="94.6" fill="#5e9a4a">·</text>
-<text x="232.4" y="94.6" fill="#b08a5a">·</text>
-<text x="240.8" y="94.6" fill="#5e9a4a">·</text>
+<text x="182.0" y="94.6" fill="#6fae56">·</text>
+<text x="190.4" y="94.6" fill="#6fae56">·</text>
+<text x="198.8" y="94.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="207.2" y="94.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="215.6" y="94.6" fill="#6fae56">·</text>
+<text x="232.4" y="94.6" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
+<text x="240.8" y="94.6" fill="#6fae56">·</text>
 <text x="249.2" y="94.6" fill="#5e9a4a">·</text>
-<text x="257.6" y="94.6" fill="#5e9a4a">·</text>
-<text x="266.0" y="94.6" fill="#5e9a4a">·</text>
-<text x="274.4" y="94.6" fill="#5e9a4a">·</text>
-<text x="282.8" y="94.6" fill="#5e9a4a">·</text>
-<text x="291.2" y="94.6" fill="#5e9a4a">·</text>
-<text x="299.6" y="94.6" fill="#5e9a4a">·</text>
+<text x="257.6" y="94.6" fill="#4e8a3e">·</text>
+<text x="274.4" y="94.6" fill="#6fae56">·</text>
+<text x="282.8" y="94.6" fill="#4e8a3e">·</text>
+<text x="291.2" y="94.6" fill="#4e8a3e">·</text>
+<text x="299.6" y="94.6" fill="#6fae56">·</text>
 <text x="308.0" y="94.6" fill="#5e9a4a">·</text>
-<text x="316.4" y="94.6" fill="#5e9a4a">·</text>
-<text x="324.8" y="94.6" fill="#5e9a4a">·</text>
-<text x="333.2" y="94.6" fill="#5e9a4a">·</text>
+<text x="316.4" y="94.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="324.8" y="94.6" fill="#4e8a3e">·</text>
+<text x="333.2" y="94.6" fill="#4e8a3e">·</text>
 <text x="341.6" y="94.6" fill="#5e9a4a">·</text>
-<text x="350.0" y="94.6" fill="#5e9a4a">·</text>
-<text x="358.4" y="94.6" fill="#5e9a4a">·</text>
-<text x="366.8" y="94.6" fill="#5e9a4a">·</text>
-<text x="375.2" y="94.6" fill="#5e9a4a">·</text>
-<text x="383.6" y="94.6" fill="#5e9a4a">·</text>
-<text x="392.0" y="94.6" fill="#5e9a4a">·</text>
+<text x="350.0" y="94.6" fill="#4e8a3e">·</text>
+<text x="358.4" y="94.6" fill="#6aaa52" textLength="16.8" lengthAdjust="spacingAndGlyphs">&#x27;&#x27;</text>
+<text x="375.2" y="94.6" fill="#4e8a3e">·</text>
+<text x="383.6" y="94.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="392.0" y="94.6" fill="#4e8a3e">·</text>
 <text x="400.4" y="94.6" fill="#5e9a4a">·</text>
-<text x="408.8" y="94.6" fill="#5e9a4a">·</text>
-<text x="417.2" y="94.6" fill="#5e9a4a">·</text>
+<text x="417.2" y="94.6" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="425.6" y="94.6" fill="#3f8f3a">♣</text>
 <text x="534.8" y="94.6" fill="#15110f" font-weight="bold" textLength="84.0" lengthAdjust="spacingAndGlyphs">HP 110/110</text>
-<text x="30.8" y="112.8" fill="#3f8f3a">♣</text>
-<text x="39.2" y="112.8" fill="#5e9a4a">·</text>
-<text x="47.6" y="112.8" fill="#5e9a4a">·</text>
-<text x="56.0" y="112.8" fill="#7cc25e" textLength="8.4" lengthAdjust="spacingAndGlyphs">&quot;</text>
-<text x="64.4" y="112.8" fill="#5e9a4a">·</text>
-<text x="72.8" y="112.8" fill="#7cc25e" textLength="8.4" lengthAdjust="spacingAndGlyphs">&quot;</text>
-<text x="81.2" y="112.8" fill="#5e9a4a">·</text>
-<text x="89.6" y="112.8" fill="#7cc25e" textLength="16.8" lengthAdjust="spacingAndGlyphs">&quot;&quot;</text>
-<text x="106.4" y="112.8" fill="#3f8f3a">♣</text>
-<text x="114.8" y="112.8" fill="#5e9a4a">·</text>
-<text x="123.2" y="112.8" fill="#9a8f80">●</text>
-<text x="131.6" y="112.8" fill="#3f8f3a">♣</text>
-<text x="140.0" y="112.8" fill="#5e9a4a">·</text>
-<text x="148.4" y="112.8" fill="#5e9a4a">·</text>
+<text x="30.8" y="112.8" fill="#357a30">♣</text>
+<text x="47.6" y="112.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="56.0" y="112.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="64.4" y="112.8" fill="#6fae56">·</text>
+<text x="72.8" y="112.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="81.2" y="112.8" fill="#4e8a3e">·</text>
+<text x="89.6" y="112.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="98.0" y="112.8" fill="#6fae56">·</text>
+<text x="123.2" y="112.8" fill="#c04a2a">▲</text>
+<text x="131.6" y="112.8" fill="#c04a2a">▲</text>
+<text x="140.0" y="112.8" fill="#c04a2a">▲</text>
+<text x="148.4" y="112.8" fill="#a83a20">▲</text>
 <text x="156.8" y="112.8" fill="#c04a2a">▲</text>
-<text x="165.2" y="112.8" fill="#c04a2a">▲</text>
-<text x="173.6" y="112.8" fill="#c04a2a">▲</text>
-<text x="182.0" y="112.8" fill="#c04a2a">▲</text>
-<text x="190.4" y="112.8" fill="#c04a2a">▲</text>
-<text x="198.8" y="112.8" fill="#c04a2a">▲</text>
-<text x="207.2" y="112.8" fill="#5e9a4a">·</text>
-<text x="215.6" y="112.8" fill="#5e9a4a">·</text>
-<text x="224.0" y="112.8" fill="#5e9a4a">·</text>
-<text x="232.4" y="112.8" fill="#b08a5a">·</text>
-<text x="240.8" y="112.8" fill="#5e9a4a">·</text>
-<text x="249.2" y="112.8" fill="#5e9a4a">·</text>
-<text x="257.6" y="112.8" fill="#e88aa8">✿</text>
-<text x="266.0" y="112.8" fill="#5e9a4a">·</text>
-<text x="274.4" y="112.8" fill="#5e9a4a">·</text>
-<text x="282.8" y="112.8" fill="#5e9a4a">·</text>
-<text x="291.2" y="112.8" fill="#5e9a4a">·</text>
-<text x="299.6" y="112.8" fill="#5e9a4a">·</text>
-<text x="308.0" y="112.8" fill="#5e9a4a">·</text>
-<text x="316.4" y="112.8" fill="#5e9a4a">·</text>
-<text x="324.8" y="112.8" fill="#5e9a4a">·</text>
-<text x="333.2" y="112.8" fill="#5e9a4a">·</text>
-<text x="341.6" y="112.8" fill="#5e9a4a">·</text>
-<text x="350.0" y="112.8" fill="#5e9a4a">·</text>
-<text x="358.4" y="112.8" fill="#5e9a4a">·</text>
-<text x="366.8" y="112.8" fill="#5e9a4a">·</text>
-<text x="375.2" y="112.8" fill="#5e9a4a">·</text>
-<text x="383.6" y="112.8" fill="#5e9a4a">·</text>
-<text x="392.0" y="112.8" fill="#5e9a4a">·</text>
-<text x="400.4" y="112.8" fill="#5e9a4a">·</text>
-<text x="408.8" y="112.8" fill="#5e9a4a">·</text>
-<text x="417.2" y="112.8" fill="#5e9a4a">·</text>
+<text x="165.2" y="112.8" fill="#a83a20">▲</text>
+<text x="173.6" y="112.8" fill="#a83a20">▲</text>
+<text x="182.0" y="112.8" fill="#548f42" textLength="16.8" lengthAdjust="spacingAndGlyphs">,,</text>
+<text x="207.2" y="112.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="215.6" y="112.8" fill="#6fae56">·</text>
+<text x="249.2" y="112.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="257.6" y="112.8" fill="#5e9a4a">·</text>
+<text x="266.0" y="112.8" fill="#4e8a3e">·</text>
+<text x="274.4" y="112.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="282.8" y="112.8" fill="#c04a2a">▲</text>
+<text x="291.2" y="112.8" fill="#a83a20">▲</text>
+<text x="299.6" y="112.8" fill="#a83a20">▲</text>
+<text x="308.0" y="112.8" fill="#a83a20">▲</text>
+<text x="316.4" y="112.8" fill="#a83a20">▲</text>
+<text x="324.8" y="112.8" fill="#c04a2a">▲</text>
+<text x="333.2" y="112.8" fill="#c04a2a">▲</text>
+<text x="341.6" y="112.8" fill="#6fae56">·</text>
+<text x="358.4" y="112.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="375.2" y="112.8" fill="#548f42" textLength="25.2" lengthAdjust="spacingAndGlyphs">, ,</text>
+<text x="400.4" y="112.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="417.2" y="112.8" fill="#6fae56">·</text>
 <text x="425.6" y="112.8" fill="#3f8f3a">♣</text>
 <text x="459.2" y="112.8" fill="#6fb8ff" textLength="67.2" lengthAdjust="spacingAndGlyphs">MP 12/12</text>
-<text x="30.8" y="131.0" fill="#3f8f3a">♣</text>
-<text x="39.2" y="131.0" fill="#5e9a4a">·</text>
-<text x="47.6" y="131.0" fill="#5e9a4a">·</text>
-<text x="56.0" y="131.0" fill="#5e9a4a">·</text>
-<text x="64.4" y="131.0" fill="#5e9a4a">·</text>
-<text x="72.8" y="131.0" fill="#5e9a4a">·</text>
-<text x="81.2" y="131.0" fill="#e88aa8">✿</text>
-<text x="89.6" y="131.0" fill="#5e9a4a">·</text>
-<text x="98.0" y="131.0" fill="#5e9a4a">·</text>
-<text x="106.4" y="131.0" fill="#3f8f3a">♣</text>
-<text x="114.8" y="131.0" fill="#9a8f80">●</text>
-<text x="123.2" y="131.0" fill="#e88aa8">✿</text>
-<text x="131.6" y="131.0" fill="#5e9a4a">·</text>
-<text x="140.0" y="131.0" fill="#5e9a4a">·</text>
-<text x="148.4" y="131.0" fill="#3f8f3a">♣</text>
+<text x="30.8" y="131.0" fill="#3a8a3a">♠</text>
+<text x="39.2" y="131.0" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="47.6" y="131.0" fill="#4e8a3e">·</text>
+<text x="56.0" y="131.0" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="64.4" y="131.0" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="72.8" y="131.0" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="81.2" y="131.0" fill="#5e9a4a">·</text>
+<text x="106.4" y="131.0" fill="#4e8a3e">·</text>
+<text x="114.8" y="131.0" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="123.2" y="131.0" fill="#b07a50">▒</text>
+<text x="131.6" y="131.0" fill="#ffd27a">▣</text>
+<text x="140.0" y="131.0" fill="#b07a50">▒</text>
+<text x="148.4" y="131.0" fill="#b07a50">▒</text>
 <text x="156.8" y="131.0" fill="#b07a50">▒</text>
-<text x="165.2" y="131.0" fill="#b07a50">▒</text>
+<text x="165.2" y="131.0" fill="#ffd27a">▣</text>
 <text x="173.6" y="131.0" fill="#b07a50">▒</text>
-<text x="182.0" y="131.0" fill="#b07a50">▒</text>
-<text x="190.4" y="131.0" fill="#b07a50">▒</text>
-<text x="198.8" y="131.0" fill="#b07a50">▒</text>
-<text x="207.2" y="131.0" fill="#5e9a4a">·</text>
-<text x="215.6" y="131.0" fill="#5e9a4a">·</text>
-<text x="224.0" y="131.0" fill="#5e9a4a">·</text>
-<text x="232.4" y="131.0" fill="#b08a5a">·</text>
-<text x="240.8" y="131.0" fill="#5e9a4a">·</text>
-<text x="249.2" y="131.0" fill="#5e9a4a">·</text>
-<text x="257.6" y="131.0" fill="#5e9a4a">·</text>
-<text x="266.0" y="131.0" fill="#5e9a4a">·</text>
-<text x="274.4" y="131.0" fill="#5e9a4a">·</text>
-<text x="282.8" y="131.0" fill="#5e9a4a">·</text>
-<text x="291.2" y="131.0" fill="#5e9a4a">·</text>
-<text x="299.6" y="131.0" fill="#5e9a4a">·</text>
-<text x="308.0" y="131.0" fill="#5e9a4a">·</text>
-<text x="316.4" y="131.0" fill="#5e9a4a">·</text>
-<text x="324.8" y="131.0" fill="#5e9a4a">·</text>
-<text x="333.2" y="131.0" fill="#5e9a4a">·</text>
-<text x="341.6" y="131.0" fill="#5e9a4a">·</text>
-<text x="350.0" y="131.0" fill="#5e9a4a">·</text>
-<text x="358.4" y="131.0" fill="#5e9a4a">·</text>
-<text x="366.8" y="131.0" fill="#5e9a4a">·</text>
+<text x="182.0" y="131.0" fill="#6fae56">·</text>
+<text x="190.4" y="131.0" fill="#5e9a4a">·</text>
+<text x="198.8" y="131.0" fill="#6fae56">·</text>
+<text x="207.2" y="131.0" fill="#4e8a3e">·</text>
+<text x="224.0" y="131.0" fill="#4e8a3e">·</text>
+<text x="232.4" y="131.0" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
+<text x="240.8" y="131.0" fill="#4e8a3e">·</text>
+<text x="249.2" y="131.0" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="274.4" y="131.0" fill="#6fae56">·</text>
+<text x="282.8" y="131.0" fill="#b07a50">▒</text>
+<text x="291.2" y="131.0" fill="#ffd27a">▣</text>
+<text x="299.6" y="131.0" fill="#b07a50">▒</text>
+<text x="308.0" y="131.0" fill="#b07a50">▒</text>
+<text x="316.4" y="131.0" fill="#b07a50">▒</text>
+<text x="324.8" y="131.0" fill="#ffd27a">▣</text>
+<text x="333.2" y="131.0" fill="#b07a50">▒</text>
+<text x="341.6" y="131.0" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="350.0" y="131.0" fill="#6fae56">·</text>
+<text x="358.4" y="131.0" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="366.8" y="131.0" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="375.2" y="131.0" fill="#5e9a4a">·</text>
-<text x="383.6" y="131.0" fill="#5e9a4a">·</text>
-<text x="392.0" y="131.0" fill="#5e9a4a">·</text>
-<text x="400.4" y="131.0" fill="#5e9a4a">·</text>
-<text x="408.8" y="131.0" fill="#5e9a4a">·</text>
-<text x="417.2" y="131.0" fill="#5e9a4a">·</text>
-<text x="425.6" y="131.0" fill="#3f8f3a">♣</text>
-<text x="30.8" y="149.2" fill="#3f8f3a">♣</text>
-<text x="39.2" y="149.2" fill="#5e9a4a">·</text>
-<text x="47.6" y="149.2" fill="#5e9a4a">·</text>
-<text x="56.0" y="149.2" fill="#7cc25e" textLength="8.4" lengthAdjust="spacingAndGlyphs">&quot;</text>
-<text x="64.4" y="149.2" fill="#5e9a4a">·</text>
+<text x="383.6" y="131.0" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="392.0" y="131.0" fill="#4e8a3e">·</text>
+<text x="425.6" y="131.0" fill="#4f9f42">♣</text>
+<text x="30.8" y="149.2" fill="#357a30">♣</text>
+<text x="39.2" y="149.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="47.6" y="149.2" fill="#4a7f3a" textLength="16.8" lengthAdjust="spacingAndGlyphs">``</text>
 <text x="72.8" y="149.2" fill="#5e9a4a">·</text>
-<text x="81.2" y="149.2" fill="#5e9a4a">·</text>
-<text x="89.6" y="149.2" fill="#7cc25e" textLength="8.4" lengthAdjust="spacingAndGlyphs">&quot;</text>
-<text x="98.0" y="149.2" fill="#5e9a4a">·</text>
-<text x="106.4" y="149.2" fill="#7cc25e" textLength="8.4" lengthAdjust="spacingAndGlyphs">&quot;</text>
-<text x="114.8" y="149.2" fill="#5e9a4a">·</text>
-<text x="123.2" y="149.2" fill="#5e9a4a">·</text>
-<text x="131.6" y="149.2" fill="#3f8f3a">♣</text>
-<text x="140.0" y="149.2" fill="#5e9a4a">·</text>
-<text x="148.4" y="149.2" fill="#3f8f3a">♣</text>
+<text x="98.0" y="149.2" fill="#4e8a3e">·</text>
+<text x="106.4" y="149.2" fill="#548f42" textLength="16.8" lengthAdjust="spacingAndGlyphs">,,</text>
+<text x="123.2" y="149.2" fill="#b07a50">▒</text>
+<text x="131.6" y="149.2" fill="#b07a50">▒</text>
+<text x="140.0" y="149.2" fill="#b07a50">▒</text>
+<text x="148.4" y="149.2" fill="#c08a4a" textLength="8.4" lengthAdjust="spacingAndGlyphs">+</text>
 <text x="156.8" y="149.2" fill="#b07a50">▒</text>
 <text x="165.2" y="149.2" fill="#b07a50">▒</text>
 <text x="173.6" y="149.2" fill="#b07a50">▒</text>
-<text x="182.0" y="149.2" fill="#b08a5a">·</text>
-<text x="190.4" y="149.2" fill="#b07a50">▒</text>
-<text x="198.8" y="149.2" fill="#b07a50">▒</text>
-<text x="207.2" y="149.2" fill="#5e9a4a">·</text>
-<text x="215.6" y="149.2" fill="#5e9a4a">·</text>
-<text x="224.0" y="149.2" fill="#e88aa8">✿</text>
+<text x="182.0" y="149.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="190.4" y="149.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="198.8" y="149.2" fill="#5e9a4a">·</text>
+<text x="207.2" y="149.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="232.4" y="149.2" fill="#b08a5a">·</text>
-<text x="240.8" y="149.2" fill="#e88aa8">✿</text>
-<text x="249.2" y="149.2" fill="#e88aa8">✿</text>
-<text x="257.6" y="149.2" fill="#5e9a4a">·</text>
-<text x="266.0" y="149.2" fill="#5e9a4a">·</text>
-<text x="274.4" y="149.2" fill="#5e9a4a">·</text>
-<text x="282.8" y="149.2" fill="#5e9a4a">·</text>
-<text x="291.2" y="149.2" fill="#5e9a4a">·</text>
-<text x="299.6" y="149.2" fill="#5e9a4a">·</text>
-<text x="308.0" y="149.2" fill="#5e9a4a">·</text>
-<text x="316.4" y="149.2" fill="#5e9a4a">·</text>
-<text x="324.8" y="149.2" fill="#5e9a4a">·</text>
-<text x="333.2" y="149.2" fill="#5e9a4a">·</text>
-<text x="341.6" y="149.2" fill="#5e9a4a">·</text>
-<text x="350.0" y="149.2" fill="#5e9a4a">·</text>
-<text x="358.4" y="149.2" fill="#5e9a4a">·</text>
-<text x="366.8" y="149.2" fill="#5e9a4a">·</text>
-<text x="375.2" y="149.2" fill="#5e9a4a">·</text>
-<text x="383.6" y="149.2" fill="#5e9a4a">·</text>
-<text x="392.0" y="149.2" fill="#5e9a4a">·</text>
-<text x="400.4" y="149.2" fill="#5e9a4a">·</text>
-<text x="408.8" y="149.2" fill="#5e9a4a">·</text>
-<text x="417.2" y="149.2" fill="#5e9a4a">·</text>
+<text x="240.8" y="149.2" fill="#5e9a4a">·</text>
+<text x="249.2" y="149.2" fill="#5e9a4a">·</text>
+<text x="257.6" y="149.2" fill="#6fae56">·</text>
+<text x="266.0" y="149.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="274.4" y="149.2" fill="#6fae56">·</text>
+<text x="282.8" y="149.2" fill="#b07a50">▒</text>
+<text x="291.2" y="149.2" fill="#b07a50">▒</text>
+<text x="299.6" y="149.2" fill="#b07a50">▒</text>
+<text x="308.0" y="149.2" fill="#c08a4a" textLength="8.4" lengthAdjust="spacingAndGlyphs">+</text>
+<text x="316.4" y="149.2" fill="#b07a50">▒</text>
+<text x="324.8" y="149.2" fill="#b07a50">▒</text>
+<text x="333.2" y="149.2" fill="#b07a50">▒</text>
+<text x="341.6" y="149.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="350.0" y="149.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="358.4" y="149.2" fill="#6fae56">·</text>
+<text x="366.8" y="149.2" fill="#6fae56">·</text>
+<text x="375.2" y="149.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="383.6" y="149.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="392.0" y="149.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="400.4" y="149.2" fill="#4e8a3e">·</text>
+<text x="408.8" y="149.2" fill="#4e8a3e">·</text>
 <text x="425.6" y="149.2" fill="#3f8f3a">♣</text>
 <text x="459.2" y="149.2" fill="#ffb36b">✶</text>
 <text x="476.0" y="149.2" fill="#e8e0d4" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Wren</text>
 <text x="652.4" y="149.2" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">Lv 1</text>
-<text x="30.8" y="167.4" fill="#3f8f3a">♣</text>
-<text x="39.2" y="167.4" fill="#5e9a4a">·</text>
-<text x="47.6" y="167.4" fill="#5e9a4a">·</text>
-<text x="56.0" y="167.4" fill="#5e9a4a">·</text>
-<text x="64.4" y="167.4" fill="#5e9a4a">·</text>
-<text x="72.8" y="167.4" fill="#5e9a4a">·</text>
-<text x="81.2" y="167.4" fill="#5e9a4a">·</text>
+<text x="30.8" y="167.4" fill="#357a30">♣</text>
+<text x="39.2" y="167.4" fill="#6aaa52" textLength="16.8" lengthAdjust="spacingAndGlyphs">&#x27;&#x27;</text>
+<text x="56.0" y="167.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="64.4" y="167.4" fill="#4a7f3a" textLength="16.8" lengthAdjust="spacingAndGlyphs">``</text>
+<text x="81.2" y="167.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="89.6" y="167.4" fill="#5e9a4a">·</text>
-<text x="98.0" y="167.4" fill="#5e9a4a">·</text>
-<text x="106.4" y="167.4" fill="#e88aa8">✿</text>
-<text x="114.8" y="167.4" fill="#5e9a4a">·</text>
-<text x="123.2" y="167.4" fill="#e88aa8">✿</text>
+<text x="98.0" y="167.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="106.4" y="167.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="114.8" y="167.4" fill="#6fae56">·</text>
+<text x="123.2" y="167.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="131.6" y="167.4" fill="#5e9a4a">·</text>
-<text x="140.0" y="167.4" fill="#3f8f3a">♣</text>
-<text x="148.4" y="167.4" fill="#5e9a4a">·</text>
-<text x="156.8" y="167.4" fill="#e88aa8">✿</text>
-<text x="165.2" y="167.4" fill="#5e9a4a">·</text>
-<text x="173.6" y="167.4" fill="#5e9a4a">·</text>
-<text x="182.0" y="167.4" fill="#ffd27a" font-weight="bold">☺</text>
+<text x="140.0" y="167.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="148.4" y="167.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="156.8" y="167.4" fill="#5e9a4a">·</text>
+<text x="165.2" y="167.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="173.6" y="167.4" fill="#4e8a3e">·</text>
+<text x="182.0" y="167.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="190.4" y="167.4" fill="#5e9a4a">·</text>
-<text x="198.8" y="167.4" fill="#5e9a4a">·</text>
-<text x="207.2" y="167.4" fill="#5e9a4a">·</text>
-<text x="215.6" y="167.4" fill="#5e9a4a">·</text>
+<text x="198.8" y="167.4" fill="#6fae56">·</text>
+<text x="207.2" y="167.4" fill="#9ab0c8">◍</text>
+<text x="215.6" y="167.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="224.0" y="167.4" fill="#5e9a4a">·</text>
 <text x="232.4" y="167.4" fill="#b08a5a">·</text>
 <text x="240.8" y="167.4" fill="#5e9a4a">·</text>
 <text x="249.2" y="167.4" fill="#5e9a4a">·</text>
-<text x="257.6" y="167.4" fill="#5e9a4a">·</text>
-<text x="266.0" y="167.4" fill="#5e9a4a">·</text>
-<text x="274.4" y="167.4" fill="#5e9a4a">·</text>
-<text x="282.8" y="167.4" fill="#5e9a4a">·</text>
-<text x="291.2" y="167.4" fill="#5e9a4a">·</text>
+<text x="266.0" y="167.4" fill="#6fae56">·</text>
+<text x="274.4" y="167.4" fill="#6fae56">·</text>
+<text x="282.8" y="167.4" fill="#6aaa52" textLength="16.8" lengthAdjust="spacingAndGlyphs">&#x27;&#x27;</text>
 <text x="299.6" y="167.4" fill="#5e9a4a">·</text>
-<text x="308.0" y="167.4" fill="#5e9a4a">·</text>
-<text x="316.4" y="167.4" fill="#5e9a4a">·</text>
-<text x="324.8" y="167.4" fill="#5e9a4a">·</text>
+<text x="316.4" y="167.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="333.2" y="167.4" fill="#5e9a4a">·</text>
-<text x="341.6" y="167.4" fill="#5e9a4a">·</text>
-<text x="350.0" y="167.4" fill="#5e9a4a">·</text>
-<text x="358.4" y="167.4" fill="#5e9a4a">·</text>
-<text x="366.8" y="167.4" fill="#5e9a4a">·</text>
-<text x="375.2" y="167.4" fill="#5e9a4a">·</text>
-<text x="383.6" y="167.4" fill="#5e9a4a">·</text>
-<text x="392.0" y="167.4" fill="#5e9a4a">·</text>
+<text x="341.6" y="167.4" fill="#4e8a3e">·</text>
+<text x="350.0" y="167.4" fill="#6fae56">·</text>
+<text x="358.4" y="167.4" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="366.8" y="167.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="383.6" y="167.4" fill="#6fae56">·</text>
 <text x="400.4" y="167.4" fill="#5e9a4a">·</text>
-<text x="408.8" y="167.4" fill="#5e9a4a">·</text>
-<text x="417.2" y="167.4" fill="#5e9a4a">·</text>
-<text x="425.6" y="167.4" fill="#3f8f3a">♣</text>
+<text x="408.8" y="167.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="417.2" y="167.4" fill="#6fae56">·</text>
+<text x="425.6" y="167.4" fill="#3a8a3a">♠</text>
 <text x="543.2" y="167.4" fill="#15110f" font-weight="bold" textLength="67.2" lengthAdjust="spacingAndGlyphs">HP 70/70</text>
-<text x="30.8" y="185.6" fill="#3f8f3a">♣</text>
+<text x="30.8" y="185.6" fill="#3a8a3a">♠</text>
 <text x="39.2" y="185.6" fill="#5e9a4a">·</text>
-<text x="47.6" y="185.6" fill="#5e9a4a">·</text>
-<text x="56.0" y="185.6" fill="#5e9a4a">·</text>
-<text x="64.4" y="185.6" fill="#5e9a4a">·</text>
-<text x="72.8" y="185.6" fill="#5e9a4a">·</text>
-<text x="81.2" y="185.6" fill="#5e9a4a">·</text>
-<text x="89.6" y="185.6" fill="#5e9a4a">·</text>
-<text x="98.0" y="185.6" fill="#e88aa8">✿</text>
-<text x="106.4" y="185.6" fill="#e88aa8">✿</text>
-<text x="114.8" y="185.6" fill="#5e9a4a">·</text>
-<text x="123.2" y="185.6" fill="#5e9a4a">·</text>
-<text x="131.6" y="185.6" fill="#5e9a4a">·</text>
-<text x="140.0" y="185.6" fill="#5e9a4a">·</text>
-<text x="148.4" y="185.6" fill="#5e9a4a">·</text>
-<text x="156.8" y="185.6" fill="#e88aa8">✿</text>
+<text x="47.6" y="185.6" fill="#6fae56">·</text>
+<text x="64.4" y="185.6" fill="#4e8a3e">·</text>
+<text x="72.8" y="185.6" fill="#4e8a3e">·</text>
+<text x="81.2" y="185.6" fill="#6fae56">·</text>
+<text x="89.6" y="185.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="131.6" y="185.6" fill="#4e8a3e">·</text>
+<text x="140.0" y="185.6" fill="#6fae56">·</text>
+<text x="148.4" y="185.6" fill="#e8e0d4" font-weight="bold">☺</text>
+<text x="156.8" y="185.6" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="165.2" y="185.6" fill="#5e9a4a">·</text>
 <text x="173.6" y="185.6" fill="#5e9a4a">·</text>
-<text x="182.0" y="185.6" fill="#5e9a4a">·</text>
-<text x="190.4" y="185.6" fill="#5e9a4a">·</text>
-<text x="198.8" y="185.6" fill="#5e9a4a">·</text>
-<text x="207.2" y="185.6" fill="#5e9a4a">·</text>
-<text x="215.6" y="185.6" fill="#5e9a4a">·</text>
+<text x="182.0" y="185.6" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="190.4" y="185.6" fill="#6fae56">·</text>
+<text x="207.2" y="185.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="215.6" y="185.6" fill="#4e8a3e">·</text>
 <text x="224.0" y="185.6" fill="#5e9a4a">·</text>
-<text x="232.4" y="185.6" fill="#b08a5a">·</text>
-<text x="240.8" y="185.6" fill="#5e9a4a">·</text>
-<text x="249.2" y="185.6" fill="#ffffff" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">@</text>
+<text x="240.8" y="185.6" fill="#ffcf5a" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">@</text>
+<text x="249.2" y="185.6" fill="#5e9a4a">·</text>
 <text x="257.6" y="185.6" fill="#5e9a4a">·</text>
-<text x="266.0" y="185.6" fill="#5e9a4a">·</text>
-<text x="274.4" y="185.6" fill="#5e9a4a">·</text>
-<text x="282.8" y="185.6" fill="#5e9a4a">·</text>
-<text x="291.2" y="185.6" fill="#5e9a4a">·</text>
-<text x="299.6" y="185.6" fill="#5e9a4a">·</text>
-<text x="308.0" y="185.6" fill="#5e9a4a">·</text>
-<text x="316.4" y="185.6" fill="#5e9a4a">·</text>
+<text x="266.0" y="185.6" fill="#4e8a3e">·</text>
+<text x="274.4" y="185.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="282.8" y="185.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="299.6" y="185.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="308.0" y="185.6" fill="#7ee06a" font-weight="bold">☺</text>
 <text x="324.8" y="185.6" fill="#5e9a4a">·</text>
-<text x="333.2" y="185.6" fill="#5e9a4a">·</text>
-<text x="341.6" y="185.6" fill="#5e9a4a">·</text>
-<text x="350.0" y="185.6" fill="#5e9a4a">·</text>
-<text x="358.4" y="185.6" fill="#5e9a4a">·</text>
-<text x="366.8" y="185.6" fill="#5e9a4a">·</text>
-<text x="375.2" y="185.6" fill="#5e9a4a">·</text>
-<text x="383.6" y="185.6" fill="#5e9a4a">·</text>
-<text x="392.0" y="185.6" fill="#5e9a4a">·</text>
-<text x="400.4" y="185.6" fill="#5e9a4a">·</text>
-<text x="408.8" y="185.6" fill="#5e9a4a">·</text>
-<text x="417.2" y="185.6" fill="#5e9a4a">·</text>
+<text x="333.2" y="185.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="358.4" y="185.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="366.8" y="185.6" fill="#6aaa52" textLength="25.2" lengthAdjust="spacingAndGlyphs">&#x27;&#x27;&#x27;</text>
+<text x="392.0" y="185.6" fill="#6fae56">·</text>
+<text x="400.4" y="185.6" fill="#4e8a3e">·</text>
+<text x="408.8" y="185.6" fill="#4e8a3e">·</text>
+<text x="417.2" y="185.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="425.6" y="185.6" fill="#3f8f3a">♣</text>
 <text x="459.2" y="185.6" fill="#6fb8ff" textLength="67.2" lengthAdjust="spacingAndGlyphs">MP 40/40</text>
-<text x="30.8" y="203.8" fill="#3f8f3a">♣</text>
-<text x="39.2" y="203.8" fill="#5e9a4a">·</text>
+<text x="30.8" y="203.8" fill="#3a8a3a">♠</text>
+<text x="39.2" y="203.8" fill="#4e8a3e">·</text>
 <text x="47.6" y="203.8" fill="#5e9a4a">·</text>
-<text x="56.0" y="203.8" fill="#5e9a4a">·</text>
-<text x="64.4" y="203.8" fill="#5e9a4a">·</text>
-<text x="72.8" y="203.8" fill="#5e9a4a">·</text>
-<text x="81.2" y="203.8" fill="#e88aa8">✿</text>
-<text x="89.6" y="203.8" fill="#e88aa8">✿</text>
+<text x="56.0" y="203.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="64.4" y="203.8" fill="#6fae56">·</text>
+<text x="72.8" y="203.8" fill="#548f42" textLength="16.8" lengthAdjust="spacingAndGlyphs">,,</text>
+<text x="89.6" y="203.8" fill="#5e9a4a">·</text>
 <text x="98.0" y="203.8" fill="#5e9a4a">·</text>
-<text x="106.4" y="203.8" fill="#e88aa8">✿</text>
-<text x="114.8" y="203.8" fill="#5e9a4a">·</text>
-<text x="123.2" y="203.8" fill="#e88aa8">✿</text>
-<text x="131.6" y="203.8" fill="#e88aa8">✿</text>
-<text x="140.0" y="203.8" fill="#5e9a4a">·</text>
-<text x="148.4" y="203.8" fill="#5e9a4a">·</text>
-<text x="156.8" y="203.8" fill="#5e9a4a">·</text>
+<text x="114.8" y="203.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="123.2" y="203.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="148.4" y="203.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="156.8" y="203.8" fill="#4e8a3e">·</text>
 <text x="165.2" y="203.8" fill="#5e9a4a">·</text>
-<text x="173.6" y="203.8" fill="#5e9a4a">·</text>
-<text x="182.0" y="203.8" fill="#5e9a4a">·</text>
-<text x="190.4" y="203.8" fill="#5e9a4a">·</text>
-<text x="198.8" y="203.8" fill="#5e9a4a">·</text>
-<text x="207.2" y="203.8" fill="#5e9a4a">·</text>
-<text x="215.6" y="203.8" fill="#7cc25e" textLength="8.4" lengthAdjust="spacingAndGlyphs">&quot;</text>
-<text x="224.0" y="203.8" fill="#5e9a4a">·</text>
-<text x="232.4" y="203.8" fill="#b08a5a">·</text>
-<text x="240.8" y="203.8" fill="#7cc25e" textLength="8.4" lengthAdjust="spacingAndGlyphs">&quot;</text>
-<text x="249.2" y="203.8" fill="#5e9a4a">·</text>
-<text x="257.6" y="203.8" fill="#5e9a4a">·</text>
-<text x="266.0" y="203.8" fill="#5e9a4a">·</text>
-<text x="274.4" y="203.8" fill="#5e9a4a">·</text>
-<text x="282.8" y="203.8" fill="#5e9a4a">·</text>
-<text x="291.2" y="203.8" fill="#5e9a4a">·</text>
-<text x="299.6" y="203.8" fill="#5e9a4a">·</text>
-<text x="308.0" y="203.8" fill="#5e9a4a">·</text>
-<text x="316.4" y="203.8" fill="#5e9a4a">·</text>
-<text x="324.8" y="203.8" fill="#5e9a4a">·</text>
-<text x="333.2" y="203.8" fill="#5e9a4a">·</text>
+<text x="173.6" y="203.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="182.0" y="203.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="190.4" y="203.8" fill="#6aaa52" textLength="16.8" lengthAdjust="spacingAndGlyphs">&#x27;&#x27;</text>
+<text x="207.2" y="203.8" fill="#4a7f3a" textLength="16.8" lengthAdjust="spacingAndGlyphs">``</text>
+<text x="224.0" y="203.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="240.8" y="203.8" fill="#6fae56">·</text>
+<text x="249.2" y="203.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="257.6" y="203.8" fill="#4e8a3e">·</text>
+<text x="266.0" y="203.8" fill="#6fae56">·</text>
+<text x="274.4" y="203.8" fill="#6fae56">·</text>
+<text x="282.8" y="203.8" fill="#6fae56">·</text>
+<text x="291.2" y="203.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="299.6" y="203.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="308.0" y="203.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="316.4" y="203.8" fill="#6fae56">·</text>
+<text x="324.8" y="203.8" fill="#6fae56">·</text>
+<text x="333.2" y="203.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="341.6" y="203.8" fill="#5e9a4a">·</text>
-<text x="350.0" y="203.8" fill="#5e9a4a">·</text>
-<text x="358.4" y="203.8" fill="#5e9a4a">·</text>
-<text x="366.8" y="203.8" fill="#5e9a4a">·</text>
-<text x="375.2" y="203.8" fill="#5e9a4a">·</text>
+<text x="358.4" y="203.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="366.8" y="203.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="383.6" y="203.8" fill="#5e9a4a">·</text>
-<text x="392.0" y="203.8" fill="#5e9a4a">·</text>
-<text x="400.4" y="203.8" fill="#5e9a4a">·</text>
-<text x="408.8" y="203.8" fill="#5e9a4a">·</text>
-<text x="417.2" y="203.8" fill="#5e9a4a">·</text>
-<text x="425.6" y="203.8" fill="#3f8f3a">♣</text>
-<text x="30.8" y="222.0" fill="#b08a5a">·</text>
+<text x="392.0" y="203.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="400.4" y="203.8" fill="#b0bccc" font-weight="bold">☺</text>
+<text x="408.8" y="203.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="417.2" y="203.8" fill="#6fae56">·</text>
+<text x="425.6" y="203.8" fill="#4f9f42">♣</text>
 <text x="39.2" y="222.0" fill="#b08a5a">·</text>
-<text x="47.6" y="222.0" fill="#b08a5a">·</text>
 <text x="56.0" y="222.0" fill="#b08a5a">·</text>
-<text x="64.4" y="222.0" fill="#b08a5a">·</text>
-<text x="72.8" y="222.0" fill="#b08a5a">·</text>
-<text x="81.2" y="222.0" fill="#b08a5a">·</text>
-<text x="89.6" y="222.0" fill="#b08a5a">·</text>
+<text x="64.4" y="222.0" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
+<text x="89.6" y="222.0" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
 <text x="98.0" y="222.0" fill="#b08a5a">·</text>
 <text x="106.4" y="222.0" fill="#b08a5a">·</text>
 <text x="114.8" y="222.0" fill="#b08a5a">·</text>
-<text x="123.2" y="222.0" fill="#b08a5a">·</text>
-<text x="131.6" y="222.0" fill="#b08a5a">·</text>
-<text x="140.0" y="222.0" fill="#b08a5a">·</text>
-<text x="148.4" y="222.0" fill="#b08a5a">·</text>
-<text x="156.8" y="222.0" fill="#b08a5a">·</text>
-<text x="165.2" y="222.0" fill="#b08a5a">·</text>
-<text x="173.6" y="222.0" fill="#b08a5a">·</text>
-<text x="182.0" y="222.0" fill="#b08a5a">·</text>
-<text x="190.4" y="222.0" fill="#b08a5a">·</text>
-<text x="198.8" y="222.0" fill="#b08a5a">·</text>
-<text x="207.2" y="222.0" fill="#b08a5a">·</text>
-<text x="215.6" y="222.0" fill="#b08a5a">·</text>
-<text x="224.0" y="222.0" fill="#b08a5a">·</text>
-<text x="232.4" y="222.0" fill="#b08a5a">·</text>
-<text x="240.8" y="222.0" fill="#b08a5a">·</text>
-<text x="249.2" y="222.0" fill="#5e9a4a">·</text>
-<text x="257.6" y="222.0" fill="#5e9a4a">·</text>
-<text x="266.0" y="222.0" fill="#ff8c42">♨</text>
-<text x="274.4" y="222.0" fill="#5e9a4a">·</text>
-<text x="282.8" y="222.0" fill="#5e9a4a">·</text>
-<text x="291.2" y="222.0" fill="#b08a5a">·</text>
-<text x="299.6" y="222.0" fill="#b08a5a">·</text>
-<text x="308.0" y="222.0" fill="#b08a5a">·</text>
-<text x="316.4" y="222.0" fill="#b08a5a">·</text>
+<text x="140.0" y="222.0" fill="#9a7a4e" textLength="25.2" lengthAdjust="spacingAndGlyphs">...</text>
+<text x="240.8" y="222.0" fill="#9a7a4e" textLength="33.6" lengthAdjust="spacingAndGlyphs">.. .</text>
+<text x="282.8" y="222.0" fill="#b08a5a">·</text>
+<text x="291.2" y="222.0" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
 <text x="324.8" y="222.0" fill="#b08a5a">·</text>
-<text x="333.2" y="222.0" fill="#b08a5a">·</text>
-<text x="341.6" y="222.0" fill="#b08a5a">·</text>
-<text x="350.0" y="222.0" fill="#b08a5a">·</text>
-<text x="358.4" y="222.0" fill="#b08a5a">·</text>
-<text x="366.8" y="222.0" fill="#b08a5a">·</text>
-<text x="375.2" y="222.0" fill="#b08a5a">·</text>
+<text x="333.2" y="222.0" fill="#9a7a4e" textLength="50.4" lengthAdjust="spacingAndGlyphs">......</text>
 <text x="383.6" y="222.0" fill="#b08a5a">·</text>
 <text x="392.0" y="222.0" fill="#b08a5a">·</text>
-<text x="400.4" y="222.0" fill="#b08a5a">·</text>
-<text x="408.8" y="222.0" fill="#b08a5a">·</text>
+<text x="400.4" y="222.0" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
 <text x="417.2" y="222.0" fill="#b08a5a">·</text>
-<text x="425.6" y="222.0" fill="#b08a5a">·</text>
+<text x="425.6" y="222.0" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
 <text x="459.2" y="222.0" fill="#ffb36b">✚</text>
 <text x="476.0" y="222.0" fill="#e8e0d4" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Sera</text>
 <text x="652.4" y="222.0" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">Lv 1</text>
 <text x="30.8" y="240.2" fill="#3f8f3a">♣</text>
-<text x="39.2" y="240.2" fill="#5e9a4a">·</text>
-<text x="47.6" y="240.2" fill="#5e9a4a">·</text>
-<text x="56.0" y="240.2" fill="#5e9a4a">·</text>
+<text x="39.2" y="240.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="64.4" y="240.2" fill="#5e9a4a">·</text>
-<text x="72.8" y="240.2" fill="#5e9a4a">·</text>
-<text x="81.2" y="240.2" fill="#5e9a4a">·</text>
-<text x="89.6" y="240.2" fill="#3f8f3a">♣</text>
-<text x="98.0" y="240.2" fill="#5e9a4a">·</text>
-<text x="106.4" y="240.2" fill="#3f8f3a">♣</text>
-<text x="114.8" y="240.2" fill="#5e9a4a">·</text>
-<text x="123.2" y="240.2" fill="#5e9a4a">·</text>
-<text x="131.6" y="240.2" fill="#5e9a4a">·</text>
-<text x="140.0" y="240.2" fill="#5e9a4a">·</text>
-<text x="148.4" y="240.2" fill="#5e9a4a">·</text>
-<text x="156.8" y="240.2" fill="#5e9a4a">·</text>
-<text x="165.2" y="240.2" fill="#3f8f3a">♣</text>
-<text x="173.6" y="240.2" fill="#2f7a46">♠</text>
+<text x="72.8" y="240.2" fill="#6fae56">·</text>
+<text x="81.2" y="240.2" fill="#4a7f3a" textLength="16.8" lengthAdjust="spacingAndGlyphs">``</text>
+<text x="106.4" y="240.2" fill="#5e9a4a">·</text>
+<text x="114.8" y="240.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="123.2" y="240.2" fill="#4e8a3e">·</text>
+<text x="131.6" y="240.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="140.0" y="240.2" fill="#4e8a3e">·</text>
+<text x="148.4" y="240.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="165.2" y="240.2" fill="#6fae56">·</text>
+<text x="173.6" y="240.2" fill="#5e9a4a">·</text>
 <text x="182.0" y="240.2" fill="#5e9a4a">·</text>
-<text x="190.4" y="240.2" fill="#5e9a4a">·</text>
-<text x="198.8" y="240.2" fill="#5e9a4a">·</text>
-<text x="207.2" y="240.2" fill="#5e9a4a">·</text>
-<text x="215.6" y="240.2" fill="#5e9a4a">·</text>
-<text x="224.0" y="240.2" fill="#5e9a4a">·</text>
-<text x="232.4" y="240.2" fill="#b08a5a">·</text>
-<text x="240.8" y="240.2" fill="#2f7a46">♠</text>
-<text x="249.2" y="240.2" fill="#5e9a4a">·</text>
-<text x="257.6" y="240.2" fill="#5e9a4a">·</text>
-<text x="266.0" y="240.2" fill="#5e9a4a">·</text>
-<text x="274.4" y="240.2" fill="#5e9a4a">·</text>
-<text x="282.8" y="240.2" fill="#5e9a4a">·</text>
-<text x="291.2" y="240.2" fill="#5e9a4a">·</text>
-<text x="299.6" y="240.2" fill="#5e9a4a">·</text>
-<text x="308.0" y="240.2" fill="#5e9a4a">·</text>
-<text x="316.4" y="240.2" fill="#5e9a4a">·</text>
-<text x="324.8" y="240.2" fill="#5e9a4a">·</text>
+<text x="190.4" y="240.2" fill="#6fae56">·</text>
+<text x="198.8" y="240.2" fill="#6aaa52" textLength="16.8" lengthAdjust="spacingAndGlyphs">&#x27;&#x27;</text>
+<text x="215.6" y="240.2" fill="#e8d0a0">¶</text>
+<text x="224.0" y="240.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="240.8" y="240.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="249.2" y="240.2" fill="#6fae56">·</text>
+<text x="266.0" y="240.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="282.8" y="240.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="324.8" y="240.2" fill="#4e8a3e">·</text>
 <text x="333.2" y="240.2" fill="#5e9a4a">·</text>
-<text x="341.6" y="240.2" fill="#5e9a4a">·</text>
+<text x="341.6" y="240.2" fill="#4e8a3e">·</text>
 <text x="350.0" y="240.2" fill="#5e9a4a">·</text>
-<text x="358.4" y="240.2" fill="#7cc25e" textLength="8.4" lengthAdjust="spacingAndGlyphs">&quot;</text>
-<text x="366.8" y="240.2" fill="#5e9a4a">·</text>
-<text x="375.2" y="240.2" fill="#5e9a4a">·</text>
-<text x="383.6" y="240.2" fill="#5e9a4a">·</text>
-<text x="392.0" y="240.2" fill="#5e9a4a">·</text>
-<text x="400.4" y="240.2" fill="#5e9a4a">·</text>
+<text x="358.4" y="240.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="366.8" y="240.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="375.2" y="240.2" fill="#6fae56">·</text>
+<text x="392.0" y="240.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="400.4" y="240.2" fill="#4e8a3e">·</text>
 <text x="408.8" y="240.2" fill="#5e9a4a">·</text>
-<text x="417.2" y="240.2" fill="#5e9a4a">·</text>
 <text x="425.6" y="240.2" fill="#3f8f3a">♣</text>
 <text x="543.2" y="240.2" fill="#15110f" font-weight="bold" textLength="67.2" lengthAdjust="spacingAndGlyphs">HP 85/85</text>
-<text x="30.8" y="258.4" fill="#3f8f3a">♣</text>
-<text x="39.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="47.6" y="258.4" fill="#5e9a4a">·</text>
-<text x="56.0" y="258.4" fill="#5e9a4a">·</text>
-<text x="64.4" y="258.4" fill="#5e9a4a">·</text>
-<text x="72.8" y="258.4" fill="#3f8f3a">♣</text>
-<text x="81.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="89.6" y="258.4" fill="#3f8f3a">♣</text>
-<text x="98.0" y="258.4" fill="#5e9a4a">·</text>
-<text x="106.4" y="258.4" fill="#3f8f3a">♣</text>
-<text x="114.8" y="258.4" fill="#5e9a4a">·</text>
-<text x="123.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="131.6" y="258.4" fill="#5e9a4a">·</text>
-<text x="140.0" y="258.4" fill="#5e9a4a">·</text>
-<text x="148.4" y="258.4" fill="#3f8f3a">♣</text>
-<text x="156.8" y="258.4" fill="#5e9a4a">·</text>
-<text x="165.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="173.6" y="258.4" fill="#5e9a4a">·</text>
-<text x="182.0" y="258.4" fill="#3f8f3a">♣</text>
-<text x="190.4" y="258.4" fill="#2f7a46">♠</text>
-<text x="198.8" y="258.4" fill="#5e9a4a">·</text>
-<text x="207.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="215.6" y="258.4" fill="#2f7a46">♠</text>
-<text x="224.0" y="258.4" fill="#5e9a4a">·</text>
+<text x="30.8" y="258.4" fill="#357a30">♣</text>
+<text x="39.2" y="258.4" fill="#4e8a3e">·</text>
+<text x="47.6" y="258.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="56.0" y="258.4" fill="#6fae56">·</text>
+<text x="64.4" y="258.4" fill="#6fae56">·</text>
+<text x="89.6" y="258.4" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="106.4" y="258.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="114.8" y="258.4" fill="#a07a4a">╪</text>
+<text x="123.2" y="258.4" fill="#a07a4a">╪</text>
+<text x="131.6" y="258.4" fill="#a07a4a">╪</text>
+<text x="140.0" y="258.4" fill="#a07a4a">╪</text>
+<text x="148.4" y="258.4" fill="#a07a4a">╪</text>
+<text x="156.8" y="258.4" fill="#b08a5a">·</text>
+<text x="165.2" y="258.4" fill="#a07a4a">╪</text>
+<text x="173.6" y="258.4" fill="#a07a4a">╪</text>
+<text x="182.0" y="258.4" fill="#a07a4a">╪</text>
+<text x="190.4" y="258.4" fill="#a07a4a">╪</text>
+<text x="198.8" y="258.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="207.2" y="258.4" fill="#4e8a3e">·</text>
+<text x="215.6" y="258.4" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="224.0" y="258.4" fill="#4e8a3e">·</text>
 <text x="232.4" y="258.4" fill="#b08a5a">·</text>
-<text x="240.8" y="258.4" fill="#7cc25e" textLength="8.4" lengthAdjust="spacingAndGlyphs">&quot;</text>
-<text x="249.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="257.6" y="258.4" fill="#5e9a4a">·</text>
-<text x="266.0" y="258.4" fill="#5e9a4a">·</text>
-<text x="274.4" y="258.4" fill="#5e9a4a">·</text>
-<text x="282.8" y="258.4" fill="#5e9a4a">·</text>
-<text x="291.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="299.6" y="258.4" fill="#5e9a4a">·</text>
+<text x="240.8" y="258.4" fill="#5e9a4a">·</text>
+<text x="249.2" y="258.4" fill="#4e8a3e">·</text>
+<text x="257.6" y="258.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="266.0" y="258.4" fill="#6fae56">·</text>
+<text x="282.8" y="258.4" fill="#4e8a3e">·</text>
+<text x="299.6" y="258.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="308.0" y="258.4" fill="#5e9a4a">·</text>
-<text x="316.4" y="258.4" fill="#5e9a4a">·</text>
-<text x="324.8" y="258.4" fill="#5e9a4a">·</text>
-<text x="333.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="341.6" y="258.4" fill="#7cc25e" textLength="16.8" lengthAdjust="spacingAndGlyphs">&quot;&quot;</text>
-<text x="358.4" y="258.4" fill="#5e9a4a">·</text>
-<text x="366.8" y="258.4" fill="#5e9a4a">·</text>
-<text x="375.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="383.6" y="258.4" fill="#5e9a4a">·</text>
-<text x="392.0" y="258.4" fill="#5e9a4a">·</text>
-<text x="400.4" y="258.4" fill="#5e9a4a">·</text>
-<text x="408.8" y="258.4" fill="#5e9a4a">·</text>
+<text x="316.4" y="258.4" fill="#4e8a3e">·</text>
+<text x="324.8" y="258.4" fill="#4a7f3a" textLength="16.8" lengthAdjust="spacingAndGlyphs">``</text>
+<text x="341.6" y="258.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="350.0" y="258.4" fill="#4e8a3e">·</text>
+<text x="366.8" y="258.4" fill="#6fae56">·</text>
+<text x="375.2" y="258.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="383.6" y="258.4" fill="#6fae56">·</text>
+<text x="400.4" y="258.4" fill="#6fae56">·</text>
+<text x="408.8" y="258.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="417.2" y="258.4" fill="#5e9a4a">·</text>
-<text x="425.6" y="258.4" fill="#3f8f3a">♣</text>
+<text x="425.6" y="258.4" fill="#357a30">♣</text>
 <text x="459.2" y="258.4" fill="#6fb8ff" textLength="67.2" lengthAdjust="spacingAndGlyphs">MP 34/34</text>
-<text x="30.8" y="276.6" fill="#3f8f3a">♣</text>
-<text x="39.2" y="276.6" fill="#5e9a4a">·</text>
-<text x="47.6" y="276.6" fill="#5e9a4a">·</text>
+<text x="30.8" y="276.6" fill="#357a30">♣</text>
+<text x="39.2" y="276.6" fill="#4e8a3e">·</text>
+<text x="47.6" y="276.6" fill="#6fae56">·</text>
 <text x="56.0" y="276.6" fill="#5e9a4a">·</text>
-<text x="64.4" y="276.6" fill="#5e9a4a">·</text>
-<text x="72.8" y="276.6" fill="#5e9a4a">·</text>
-<text x="81.2" y="276.6" fill="#5e9a4a">·</text>
+<text x="64.4" y="276.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="81.2" y="276.6" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="89.6" y="276.6" fill="#5e9a4a">·</text>
-<text x="98.0" y="276.6" fill="#5e9a4a">·</text>
+<text x="98.0" y="276.6" fill="#6fae56">·</text>
 <text x="106.4" y="276.6" fill="#5e9a4a">·</text>
-<text x="114.8" y="276.6" fill="#5e9a4a">·</text>
-<text x="123.2" y="276.6" fill="#3f8f3a">♣</text>
-<text x="131.6" y="276.6" fill="#5e9a4a">·</text>
-<text x="140.0" y="276.6" fill="#5e9a4a">·</text>
-<text x="148.4" y="276.6" fill="#5e9a4a">·</text>
-<text x="156.8" y="276.6" fill="#5e9a4a">·</text>
-<text x="165.2" y="276.6" fill="#5e9a4a">·</text>
-<text x="173.6" y="276.6" fill="#5e9a4a">·</text>
-<text x="182.0" y="276.6" fill="#3f8f3a">♣</text>
-<text x="190.4" y="276.6" fill="#2f7a46">♠</text>
-<text x="198.8" y="276.6" fill="#5e9a4a">·</text>
-<text x="207.2" y="276.6" fill="#5e9a4a">·</text>
-<text x="215.6" y="276.6" fill="#e8d0a0">¶</text>
+<text x="114.8" y="276.6" fill="#6fae56">·</text>
+<text x="123.2" y="276.6" fill="#ff8c6a">✿</text>
+<text x="131.6" y="276.6" fill="#e88aa8">✿</text>
+<text x="140.0" y="276.6" fill="#e88aa8">✿</text>
+<text x="148.4" y="276.6" fill="#ff8c6a">✿</text>
+<text x="156.8" y="276.6" fill="#ff8c6a">✿</text>
+<text x="165.2" y="276.6" fill="#f0f0ff">✿</text>
+<text x="173.6" y="276.6" fill="#f0f0ff">✿</text>
+<text x="182.0" y="276.6" fill="#e88aa8">✿</text>
+<text x="190.4" y="276.6" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="198.8" y="276.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="207.2" y="276.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="215.6" y="276.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="224.0" y="276.6" fill="#5e9a4a">·</text>
 <text x="232.4" y="276.6" fill="#b08a5a">·</text>
-<text x="240.8" y="276.6" fill="#2f7a46">♠</text>
-<text x="249.2" y="276.6" fill="#5e9a4a">·</text>
-<text x="257.6" y="276.6" fill="#5e9a4a">·</text>
-<text x="266.0" y="276.6" fill="#5e9a4a">·</text>
+<text x="249.2" y="276.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="266.0" y="276.6" fill="#4e8a3e">·</text>
 <text x="274.4" y="276.6" fill="#5e9a4a">·</text>
-<text x="282.8" y="276.6" fill="#5e9a4a">·</text>
-<text x="291.2" y="276.6" fill="#5e9a4a">·</text>
-<text x="299.6" y="276.6" fill="#5e9a4a">·</text>
-<text x="308.0" y="276.6" fill="#5e9a4a">·</text>
-<text x="316.4" y="276.6" fill="#5e9a4a">·</text>
-<text x="324.8" y="276.6" fill="#5e9a4a">·</text>
-<text x="333.2" y="276.6" fill="#5e9a4a">·</text>
-<text x="341.6" y="276.6" fill="#7cc25e" textLength="16.8" lengthAdjust="spacingAndGlyphs">&quot;&quot;</text>
-<text x="358.4" y="276.6" fill="#5e9a4a">·</text>
-<text x="366.8" y="276.6" fill="#5e9a4a">·</text>
-<text x="375.2" y="276.6" fill="#5e9a4a">·</text>
-<text x="383.6" y="276.6" fill="#5e9a4a">·</text>
-<text x="392.0" y="276.6" fill="#5e9a4a">·</text>
-<text x="400.4" y="276.6" fill="#5e9a4a">·</text>
-<text x="408.8" y="276.6" fill="#5e9a4a">·</text>
-<text x="417.2" y="276.6" fill="#5e9a4a">·</text>
+<text x="282.8" y="276.6" fill="#ffcf5a">♨</text>
+<text x="299.6" y="276.6" fill="#4e8a3e">·</text>
+<text x="308.0" y="276.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="316.4" y="276.6" fill="#6fae56">·</text>
+<text x="324.8" y="276.6" fill="#548f42" textLength="16.8" lengthAdjust="spacingAndGlyphs">,,</text>
+<text x="341.6" y="276.6" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="350.0" y="276.6" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="366.8" y="276.6" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="375.2" y="276.6" fill="#4e8a3e">·</text>
+<text x="392.0" y="276.6" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="400.4" y="276.6" fill="#6fae56">·</text>
+<text x="408.8" y="276.6" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="425.6" y="276.6" fill="#3f8f3a">♣</text>
-<text x="30.8" y="294.8" fill="#3f8f3a">♣</text>
-<text x="39.2" y="294.8" fill="#5e9a4a">·</text>
+<text x="30.8" y="294.8" fill="#3a8a3a">♠</text>
+<text x="39.2" y="294.8" fill="#4e8a3e">·</text>
 <text x="47.6" y="294.8" fill="#5e9a4a">·</text>
-<text x="56.0" y="294.8" fill="#5e9a4a">·</text>
-<text x="64.4" y="294.8" fill="#5e9a4a">·</text>
-<text x="72.8" y="294.8" fill="#5e9a4a">·</text>
+<text x="72.8" y="294.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="81.2" y="294.8" fill="#5e9a4a">·</text>
-<text x="89.6" y="294.8" fill="#5e9a4a">·</text>
-<text x="98.0" y="294.8" fill="#5e9a4a">·</text>
-<text x="106.4" y="294.8" fill="#5e9a4a">·</text>
-<text x="114.8" y="294.8" fill="#5e9a4a">·</text>
-<text x="123.2" y="294.8" fill="#5e9a4a">·</text>
-<text x="131.6" y="294.8" fill="#3f8f3a">♣</text>
-<text x="140.0" y="294.8" fill="#5e9a4a">·</text>
-<text x="148.4" y="294.8" fill="#3f8f3a">♣</text>
-<text x="156.8" y="294.8" fill="#3f8f3a">♣</text>
-<text x="165.2" y="294.8" fill="#5e9a4a">·</text>
-<text x="173.6" y="294.8" fill="#5e9a4a">·</text>
-<text x="182.0" y="294.8" fill="#2f7a46">♠</text>
-<text x="190.4" y="294.8" fill="#5e9a4a">·</text>
-<text x="198.8" y="294.8" fill="#2f7a46">♠</text>
-<text x="207.2" y="294.8" fill="#2f7a46">♠</text>
+<text x="89.6" y="294.8" fill="#6fae56">·</text>
+<text x="98.0" y="294.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="106.4" y="294.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="114.8" y="294.8" fill="#a07a4a">╪</text>
+<text x="123.2" y="294.8" fill="#e88aa8">✿</text>
+<text x="131.6" y="294.8" fill="#ff8c6a">✿</text>
+<text x="140.0" y="294.8" fill="#ff8c6a">✿</text>
+<text x="148.4" y="294.8" fill="#f0f0ff">✿</text>
+<text x="156.8" y="294.8" fill="#c08aff">❀</text>
+<text x="165.2" y="294.8" fill="#ffd24a">❀</text>
+<text x="173.6" y="294.8" fill="#ff8c6a">✿</text>
+<text x="182.0" y="294.8" fill="#c08aff">❀</text>
+<text x="190.4" y="294.8" fill="#a07a4a">╪</text>
+<text x="198.8" y="294.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="207.2" y="294.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="215.6" y="294.8" fill="#5e9a4a">·</text>
-<text x="224.0" y="294.8" fill="#5e9a4a">·</text>
-<text x="232.4" y="294.8" fill="#b08a5a">·</text>
-<text x="240.8" y="294.8" fill="#5e9a4a">·</text>
-<text x="249.2" y="294.8" fill="#5e9a4a">·</text>
-<text x="257.6" y="294.8" fill="#5e9a4a">·</text>
-<text x="266.0" y="294.8" fill="#5e9a4a">·</text>
-<text x="274.4" y="294.8" fill="#5e9a4a">·</text>
-<text x="282.8" y="294.8" fill="#5e9a4a">·</text>
-<text x="291.2" y="294.8" fill="#5e9a4a">·</text>
-<text x="299.6" y="294.8" fill="#5e9a4a">·</text>
-<text x="308.0" y="294.8" fill="#5e9a4a">·</text>
+<text x="224.0" y="294.8" fill="#4e8a3e">·</text>
+<text x="240.8" y="294.8" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="249.2" y="294.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="257.6" y="294.8" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="266.0" y="294.8" fill="#4e8a3e">·</text>
+<text x="274.4" y="294.8" fill="#548f42" textLength="25.2" lengthAdjust="spacingAndGlyphs">, ,</text>
 <text x="316.4" y="294.8" fill="#5e9a4a">·</text>
-<text x="324.8" y="294.8" fill="#5e9a4a">·</text>
-<text x="333.2" y="294.8" fill="#5e9a4a">·</text>
-<text x="341.6" y="294.8" fill="#5e9a4a">·</text>
-<text x="350.0" y="294.8" fill="#5e9a4a">·</text>
-<text x="358.4" y="294.8" fill="#5e9a4a">·</text>
-<text x="366.8" y="294.8" fill="#5e9a4a">·</text>
-<text x="375.2" y="294.8" fill="#5e9a4a">·</text>
-<text x="383.6" y="294.8" fill="#5e9a4a">·</text>
-<text x="392.0" y="294.8" fill="#5e9a4a">·</text>
-<text x="400.4" y="294.8" fill="#5e9a4a">·</text>
-<text x="408.8" y="294.8" fill="#5e9a4a">·</text>
-<text x="417.2" y="294.8" fill="#5e9a4a">·</text>
+<text x="324.8" y="294.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="350.0" y="294.8" fill="#6fae56">·</text>
+<text x="358.4" y="294.8" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="366.8" y="294.8" fill="#4e8a3e">·</text>
+<text x="383.6" y="294.8" fill="#6fae56">·</text>
+<text x="392.0" y="294.8" fill="#6aaa52" textLength="16.8" lengthAdjust="spacingAndGlyphs">&#x27;&#x27;</text>
 <text x="425.6" y="294.8" fill="#3f8f3a">♣</text>
 <text x="459.2" y="294.8" fill="#ffd24a">●</text>
 <text x="476.0" y="294.8" fill="#ffd24a" textLength="16.8" lengthAdjust="spacingAndGlyphs">60</text>
 <text x="501.2" y="294.8" fill="#e8e0d4" textLength="33.6" lengthAdjust="spacingAndGlyphs">gold</text>
-<text x="30.8" y="313.0" fill="#3f8f3a">♣</text>
-<text x="39.2" y="313.0" fill="#5e9a4a">·</text>
-<text x="47.6" y="313.0" fill="#5e9a4a">·</text>
-<text x="56.0" y="313.0" fill="#5e9a4a">·</text>
-<text x="64.4" y="313.0" fill="#5e9a4a">·</text>
-<text x="72.8" y="313.0" fill="#5e9a4a">·</text>
-<text x="81.2" y="313.0" fill="#5e9a4a">·</text>
-<text x="89.6" y="313.0" fill="#5e9a4a">·</text>
-<text x="98.0" y="313.0" fill="#3f8f3a">♣</text>
-<text x="106.4" y="313.0" fill="#5e9a4a">·</text>
-<text x="114.8" y="313.0" fill="#5e9a4a">·</text>
-<text x="123.2" y="313.0" fill="#3f8f3a">♣</text>
-<text x="131.6" y="313.0" fill="#5e9a4a">·</text>
-<text x="140.0" y="313.0" fill="#5e9a4a">·</text>
-<text x="148.4" y="313.0" fill="#3f8f3a">♣</text>
-<text x="156.8" y="313.0" fill="#5e9a4a">·</text>
-<text x="165.2" y="313.0" fill="#3f8f3a">♣</text>
-<text x="173.6" y="313.0" fill="#2f7a46">♠</text>
-<text x="182.0" y="313.0" fill="#5e9a4a">·</text>
-<text x="190.4" y="313.0" fill="#2f7a46">♠</text>
-<text x="198.8" y="313.0" fill="#5e9a4a">·</text>
-<text x="207.2" y="313.0" fill="#2f7a46">♠</text>
-<text x="215.6" y="313.0" fill="#5e9a4a">·</text>
-<text x="224.0" y="313.0" fill="#5e9a4a">·</text>
+<text x="30.8" y="313.0" fill="#4f9f42">♣</text>
+<text x="47.6" y="313.0" fill="#4e8a3e">·</text>
+<text x="72.8" y="313.0" fill="#6fae56">·</text>
+<text x="81.2" y="313.0" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="89.6" y="313.0" fill="#6fae56">·</text>
+<text x="106.4" y="313.0" fill="#6fae56">·</text>
+<text x="114.8" y="313.0" fill="#4e8a3e">·</text>
+<text x="123.2" y="313.0" fill="#f0f0ff">✿</text>
+<text x="131.6" y="313.0" fill="#c08aff">❀</text>
+<text x="140.0" y="313.0" fill="#ff8c6a">✿</text>
+<text x="148.4" y="313.0" fill="#f0f0ff">✿</text>
+<text x="156.8" y="313.0" fill="#ffd24a">❀</text>
+<text x="165.2" y="313.0" fill="#ffd24a">❀</text>
+<text x="173.6" y="313.0" fill="#e88aa8">✿</text>
+<text x="182.0" y="313.0" fill="#ff8c6a">✿</text>
+<text x="190.4" y="313.0" fill="#5e9a4a">·</text>
+<text x="198.8" y="313.0" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="215.6" y="313.0" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="224.0" y="313.0" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
 <text x="232.4" y="313.0" fill="#b08a5a">·</text>
-<text x="240.8" y="313.0" fill="#5e9a4a">·</text>
-<text x="249.2" y="313.0" fill="#5e9a4a">·</text>
-<text x="257.6" y="313.0" fill="#5e9a4a">·</text>
+<text x="257.6" y="313.0" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="266.0" y="313.0" fill="#5e9a4a">·</text>
-<text x="274.4" y="313.0" fill="#5e9a4a">·</text>
-<text x="282.8" y="313.0" fill="#5e9a4a">·</text>
-<text x="291.2" y="313.0" fill="#5e9a4a">·</text>
-<text x="299.6" y="313.0" fill="#5e9a4a">·</text>
-<text x="308.0" y="313.0" fill="#5e9a4a">·</text>
-<text x="316.4" y="313.0" fill="#5e9a4a">·</text>
-<text x="324.8" y="313.0" fill="#5e9a4a">·</text>
-<text x="333.2" y="313.0" fill="#5e9a4a">·</text>
-<text x="341.6" y="313.0" fill="#5e9a4a">·</text>
-<text x="350.0" y="313.0" fill="#5e9a4a">·</text>
+<text x="274.4" y="313.0" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="291.2" y="313.0" fill="#6fae56">·</text>
+<text x="299.6" y="313.0" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="308.0" y="313.0" fill="#6fae56">·</text>
+<text x="316.4" y="313.0" fill="#6fae56">·</text>
+<text x="350.0" y="313.0" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
 <text x="358.4" y="313.0" fill="#5e9a4a">·</text>
-<text x="366.8" y="313.0" fill="#5e9a4a">·</text>
-<text x="375.2" y="313.0" fill="#5e9a4a">·</text>
+<text x="366.8" y="313.0" fill="#4a7f3a" textLength="16.8" lengthAdjust="spacingAndGlyphs">``</text>
 <text x="383.6" y="313.0" fill="#5e9a4a">·</text>
-<text x="392.0" y="313.0" fill="#5e9a4a">·</text>
-<text x="400.4" y="313.0" fill="#5e9a4a">·</text>
+<text x="392.0" y="313.0" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="400.4" y="313.0" fill="#4e8a3e">·</text>
 <text x="408.8" y="313.0" fill="#5e9a4a">·</text>
-<text x="417.2" y="313.0" fill="#5e9a4a">·</text>
-<text x="425.6" y="313.0" fill="#3f8f3a">♣</text>
-<text x="30.8" y="331.2" fill="#3f8f3a">♣</text>
-<text x="39.2" y="331.2" fill="#5e9a4a">·</text>
-<text x="47.6" y="331.2" fill="#5e9a4a">·</text>
-<text x="56.0" y="331.2" fill="#5e9a4a">·</text>
-<text x="64.4" y="331.2" fill="#5e9a4a">·</text>
-<text x="72.8" y="331.2" fill="#5e9a4a">·</text>
-<text x="81.2" y="331.2" fill="#5e9a4a">·</text>
+<text x="417.2" y="313.0" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="425.6" y="313.0" fill="#357a30">♣</text>
+<text x="30.8" y="331.2" fill="#3a8a3a">♠</text>
+<text x="39.2" y="331.2" fill="#4e8a3e">·</text>
+<text x="47.6" y="331.2" fill="#6fae56">·</text>
+<text x="64.4" y="331.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="72.8" y="331.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="81.2" y="331.2" fill="#6fae56">·</text>
 <text x="89.6" y="331.2" fill="#5e9a4a">·</text>
-<text x="98.0" y="331.2" fill="#5e9a4a">·</text>
-<text x="106.4" y="331.2" fill="#5e9a4a">·</text>
-<text x="114.8" y="331.2" fill="#5e9a4a">·</text>
-<text x="123.2" y="331.2" fill="#5e9a4a">·</text>
-<text x="131.6" y="331.2" fill="#5e9a4a">·</text>
-<text x="140.0" y="331.2" fill="#5e9a4a">·</text>
-<text x="148.4" y="331.2" fill="#5e9a4a">·</text>
-<text x="156.8" y="331.2" fill="#5e9a4a">·</text>
-<text x="165.2" y="331.2" fill="#5e9a4a">·</text>
-<text x="173.6" y="331.2" fill="#5e9a4a">·</text>
-<text x="182.0" y="331.2" fill="#5e9a4a">·</text>
-<text x="190.4" y="331.2" fill="#5e9a4a">·</text>
-<text x="198.8" y="331.2" fill="#5e9a4a">·</text>
-<text x="207.2" y="331.2" fill="#5e9a4a">·</text>
-<text x="215.6" y="331.2" fill="#5e9a4a">·</text>
-<text x="224.0" y="331.2" fill="#5e9a4a">·</text>
-<text x="232.4" y="331.2" fill="#b08a5a">·</text>
-<text x="240.8" y="331.2" fill="#5e9a4a">·</text>
-<text x="249.2" y="331.2" fill="#5e9a4a">·</text>
-<text x="257.6" y="331.2" fill="#5e9a4a">·</text>
-<text x="266.0" y="331.2" fill="#5e9a4a">·</text>
-<text x="274.4" y="331.2" fill="#5e9a4a">·</text>
-<text x="282.8" y="331.2" fill="#5e9a4a">·</text>
-<text x="291.2" y="331.2" fill="#5e9a4a">·</text>
+<text x="98.0" y="331.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="106.4" y="331.2" fill="#4e8a3e">·</text>
+<text x="114.8" y="331.2" fill="#a07a4a">╪</text>
+<text x="123.2" y="331.2" fill="#a07a4a">╪</text>
+<text x="131.6" y="331.2" fill="#a07a4a">╪</text>
+<text x="140.0" y="331.2" fill="#a07a4a">╪</text>
+<text x="148.4" y="331.2" fill="#a07a4a">╪</text>
+<text x="156.8" y="331.2" fill="#a07a4a">╪</text>
+<text x="165.2" y="331.2" fill="#a07a4a">╪</text>
+<text x="173.6" y="331.2" fill="#a07a4a">╪</text>
+<text x="182.0" y="331.2" fill="#a07a4a">╪</text>
+<text x="190.4" y="331.2" fill="#a07a4a">╪</text>
+<text x="198.8" y="331.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="224.0" y="331.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="232.4" y="331.2" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
+<text x="240.8" y="331.2" fill="#4e8a3e">·</text>
+<text x="257.6" y="331.2" fill="#4e8a3e">·</text>
+<text x="266.0" y="331.2" fill="#6fae56">·</text>
+<text x="274.4" y="331.2" fill="#4e8a3e">·</text>
+<text x="282.8" y="331.2" fill="#548f42" textLength="16.8" lengthAdjust="spacingAndGlyphs">,,</text>
 <text x="299.6" y="331.2" fill="#5e9a4a">·</text>
-<text x="308.0" y="331.2" fill="#5e9a4a">·</text>
-<text x="316.4" y="331.2" fill="#5e9a4a">·</text>
-<text x="324.8" y="331.2" fill="#5e9a4a">·</text>
-<text x="333.2" y="331.2" fill="#5e9a4a">·</text>
-<text x="341.6" y="331.2" fill="#5e9a4a">·</text>
-<text x="350.0" y="331.2" fill="#5e9a4a">·</text>
-<text x="358.4" y="331.2" fill="#5e9a4a">·</text>
-<text x="366.8" y="331.2" fill="#5e9a4a">·</text>
-<text x="375.2" y="331.2" fill="#5e9a4a">·</text>
-<text x="383.6" y="331.2" fill="#5e9a4a">·</text>
-<text x="392.0" y="331.2" fill="#5e9a4a">·</text>
-<text x="400.4" y="331.2" fill="#5e9a4a">·</text>
-<text x="408.8" y="331.2" fill="#5e9a4a">·</text>
-<text x="417.2" y="331.2" fill="#5e9a4a">·</text>
-<text x="425.6" y="331.2" fill="#3f8f3a">♣</text>
+<text x="308.0" y="331.2" fill="#6fae56">·</text>
+<text x="333.2" y="331.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="358.4" y="331.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="366.8" y="331.2" fill="#6fae56">·</text>
+<text x="375.2" y="331.2" fill="#6fae56">·</text>
+<text x="383.6" y="331.2" fill="#6fae56">·</text>
+<text x="392.0" y="331.2" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="400.4" y="331.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="408.8" y="331.2" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="417.2" y="331.2" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="425.6" y="331.2" fill="#357a30">♣</text>
 <text x="459.2" y="331.2" fill="#89837b" textLength="58.8" lengthAdjust="spacingAndGlyphs">Potions</text>
 <text x="526.4" y="331.2" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">4</text>
 <text x="560.0" y="331.2" fill="#89837b" textLength="58.8" lengthAdjust="spacingAndGlyphs">Battles</text>
 <text x="627.2" y="331.2" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
-<text x="30.8" y="349.4" fill="#3f8f3a">♣</text>
-<text x="39.2" y="349.4" fill="#5e9a4a">·</text>
-<text x="47.6" y="349.4" fill="#5e9a4a">·</text>
-<text x="56.0" y="349.4" fill="#5e9a4a">·</text>
-<text x="64.4" y="349.4" fill="#5e9a4a">·</text>
-<text x="72.8" y="349.4" fill="#5e9a4a">·</text>
-<text x="81.2" y="349.4" fill="#5e9a4a">·</text>
+<text x="30.8" y="349.4" fill="#3a8a3a">♠</text>
+<text x="47.6" y="349.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="64.4" y="349.4" fill="#6aaa52" textLength="16.8" lengthAdjust="spacingAndGlyphs">&#x27;&#x27;</text>
 <text x="89.6" y="349.4" fill="#5e9a4a">·</text>
-<text x="98.0" y="349.4" fill="#5e9a4a">·</text>
+<text x="98.0" y="349.4" fill="#4e8a3e">·</text>
 <text x="106.4" y="349.4" fill="#5e9a4a">·</text>
 <text x="114.8" y="349.4" fill="#5e9a4a">·</text>
-<text x="123.2" y="349.4" fill="#5e9a4a">·</text>
-<text x="131.6" y="349.4" fill="#5e9a4a">·</text>
-<text x="140.0" y="349.4" fill="#5e9a4a">·</text>
-<text x="148.4" y="349.4" fill="#5e9a4a">·</text>
-<text x="156.8" y="349.4" fill="#5e9a4a">·</text>
-<text x="165.2" y="349.4" fill="#5e9a4a">·</text>
-<text x="173.6" y="349.4" fill="#5e9a4a">·</text>
-<text x="182.0" y="349.4" fill="#5e9a4a">·</text>
-<text x="190.4" y="349.4" fill="#5e9a4a">·</text>
-<text x="198.8" y="349.4" fill="#5e9a4a">·</text>
-<text x="207.2" y="349.4" fill="#5e9a4a">·</text>
-<text x="215.6" y="349.4" fill="#5e9a4a">·</text>
-<text x="224.0" y="349.4" fill="#5e9a4a">·</text>
-<text x="232.4" y="349.4" fill="#b08a5a">·</text>
-<text x="240.8" y="349.4" fill="#5e9a4a">·</text>
-<text x="249.2" y="349.4" fill="#5e9a4a">·</text>
-<text x="257.6" y="349.4" fill="#5e9a4a">·</text>
-<text x="266.0" y="349.4" fill="#5e9a4a">·</text>
-<text x="274.4" y="349.4" fill="#5e9a4a">·</text>
-<text x="282.8" y="349.4" fill="#5e9a4a">·</text>
-<text x="291.2" y="349.4" fill="#5e9a4a">·</text>
-<text x="299.6" y="349.4" fill="#5e9a4a">·</text>
-<text x="308.0" y="349.4" fill="#5e9a4a">·</text>
-<text x="316.4" y="349.4" fill="#5e9a4a">·</text>
-<text x="324.8" y="349.4" fill="#5e9a4a">·</text>
+<text x="148.4" y="349.4" fill="#6fae56">·</text>
+<text x="156.8" y="349.4" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="165.2" y="349.4" fill="#6fae56">·</text>
+<text x="182.0" y="349.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="190.4" y="349.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="198.8" y="349.4" fill="#4e8a3e">·</text>
+<text x="207.2" y="349.4" fill="#4e8a3e">·</text>
+<text x="224.0" y="349.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="232.4" y="349.4" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
+<text x="240.8" y="349.4" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="257.6" y="349.4" fill="#6aaa52" textLength="16.8" lengthAdjust="spacingAndGlyphs">&#x27;&#x27;</text>
+<text x="291.2" y="349.4" fill="#548f42" textLength="8.4" lengthAdjust="spacingAndGlyphs">,</text>
+<text x="308.0" y="349.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
+<text x="316.4" y="349.4" fill="#4a7f3a" textLength="16.8" lengthAdjust="spacingAndGlyphs">``</text>
 <text x="333.2" y="349.4" fill="#5e9a4a">·</text>
-<text x="341.6" y="349.4" fill="#5e9a4a">·</text>
-<text x="350.0" y="349.4" fill="#5e9a4a">·</text>
-<text x="358.4" y="349.4" fill="#5e9a4a">·</text>
-<text x="366.8" y="349.4" fill="#5e9a4a">·</text>
-<text x="375.2" y="349.4" fill="#5e9a4a">·</text>
-<text x="383.6" y="349.4" fill="#5e9a4a">·</text>
+<text x="341.6" y="349.4" fill="#4e8a3e">·</text>
+<text x="350.0" y="349.4" fill="#4e8a3e">·</text>
+<text x="358.4" y="349.4" fill="#6aaa52" textLength="8.4" lengthAdjust="spacingAndGlyphs">&#x27;</text>
 <text x="392.0" y="349.4" fill="#5e9a4a">·</text>
-<text x="400.4" y="349.4" fill="#5e9a4a">·</text>
-<text x="408.8" y="349.4" fill="#5e9a4a">·</text>
-<text x="417.2" y="349.4" fill="#5e9a4a">·</text>
-<text x="425.6" y="349.4" fill="#3f8f3a">♣</text>
-<text x="30.8" y="367.6" fill="#3f8f3a">♣</text>
-<text x="39.2" y="367.6" fill="#3f8f3a">♣</text>
-<text x="47.6" y="367.6" fill="#3f8f3a">♣</text>
-<text x="56.0" y="367.6" fill="#3f8f3a">♣</text>
-<text x="64.4" y="367.6" fill="#3f8f3a">♣</text>
+<text x="400.4" y="349.4" fill="#4a7f3a" textLength="8.4" lengthAdjust="spacingAndGlyphs">`</text>
+<text x="417.2" y="349.4" fill="#6fae56">·</text>
+<text x="425.6" y="349.4" fill="#3a8a3a">♠</text>
+<text x="30.8" y="367.6" fill="#3a8a3a">♠</text>
+<text x="39.2" y="367.6" fill="#357a30">♣</text>
+<text x="47.6" y="367.6" fill="#3a8a3a">♠</text>
+<text x="56.0" y="367.6" fill="#357a30">♣</text>
+<text x="64.4" y="367.6" fill="#4f9f42">♣</text>
 <text x="72.8" y="367.6" fill="#3f8f3a">♣</text>
-<text x="81.2" y="367.6" fill="#3f8f3a">♣</text>
+<text x="81.2" y="367.6" fill="#4f9f42">♣</text>
 <text x="89.6" y="367.6" fill="#3f8f3a">♣</text>
 <text x="98.0" y="367.6" fill="#3f8f3a">♣</text>
-<text x="106.4" y="367.6" fill="#3f8f3a">♣</text>
-<text x="114.8" y="367.6" fill="#3f8f3a">♣</text>
+<text x="106.4" y="367.6" fill="#357a30">♣</text>
+<text x="114.8" y="367.6" fill="#3a8a3a">♠</text>
 <text x="123.2" y="367.6" fill="#3f8f3a">♣</text>
 <text x="131.6" y="367.6" fill="#3f8f3a">♣</text>
-<text x="140.0" y="367.6" fill="#3f8f3a">♣</text>
-<text x="148.4" y="367.6" fill="#3f8f3a">♣</text>
-<text x="156.8" y="367.6" fill="#3f8f3a">♣</text>
-<text x="165.2" y="367.6" fill="#3f8f3a">♣</text>
-<text x="173.6" y="367.6" fill="#3f8f3a">♣</text>
-<text x="182.0" y="367.6" fill="#3f8f3a">♣</text>
-<text x="190.4" y="367.6" fill="#3f8f3a">♣</text>
-<text x="198.8" y="367.6" fill="#3f8f3a">♣</text>
+<text x="140.0" y="367.6" fill="#3a8a3a">♠</text>
+<text x="148.4" y="367.6" fill="#357a30">♣</text>
+<text x="156.8" y="367.6" fill="#3a8a3a">♠</text>
+<text x="165.2" y="367.6" fill="#357a30">♣</text>
+<text x="173.6" y="367.6" fill="#3a8a3a">♠</text>
+<text x="182.0" y="367.6" fill="#3a8a3a">♠</text>
+<text x="190.4" y="367.6" fill="#4f9f42">♣</text>
+<text x="198.8" y="367.6" fill="#357a30">♣</text>
 <text x="207.2" y="367.6" fill="#3f8f3a">♣</text>
 <text x="215.6" y="367.6" fill="#3f8f3a">♣</text>
-<text x="224.0" y="367.6" fill="#3f8f3a">♣</text>
-<text x="232.4" y="367.6" fill="#b08a5a">·</text>
-<text x="240.8" y="367.6" fill="#3f8f3a">♣</text>
-<text x="249.2" y="367.6" fill="#3f8f3a">♣</text>
+<text x="224.0" y="367.6" fill="#3a8a3a">♠</text>
+<text x="232.4" y="367.6" fill="#9a7a4e" textLength="8.4" lengthAdjust="spacingAndGlyphs">.</text>
+<text x="240.8" y="367.6" fill="#4f9f42">♣</text>
+<text x="249.2" y="367.6" fill="#357a30">♣</text>
 <text x="257.6" y="367.6" fill="#3f8f3a">♣</text>
-<text x="266.0" y="367.6" fill="#3f8f3a">♣</text>
-<text x="274.4" y="367.6" fill="#3f8f3a">♣</text>
-<text x="282.8" y="367.6" fill="#3f8f3a">♣</text>
+<text x="266.0" y="367.6" fill="#4f9f42">♣</text>
+<text x="274.4" y="367.6" fill="#3a8a3a">♠</text>
+<text x="282.8" y="367.6" fill="#3a8a3a">♠</text>
 <text x="291.2" y="367.6" fill="#3f8f3a">♣</text>
-<text x="299.6" y="367.6" fill="#3f8f3a">♣</text>
-<text x="308.0" y="367.6" fill="#3f8f3a">♣</text>
-<text x="316.4" y="367.6" fill="#3f8f3a">♣</text>
-<text x="324.8" y="367.6" fill="#3f8f3a">♣</text>
-<text x="333.2" y="367.6" fill="#3f8f3a">♣</text>
-<text x="341.6" y="367.6" fill="#3f8f3a">♣</text>
+<text x="299.6" y="367.6" fill="#4f9f42">♣</text>
+<text x="308.0" y="367.6" fill="#3a8a3a">♠</text>
+<text x="316.4" y="367.6" fill="#4f9f42">♣</text>
+<text x="324.8" y="367.6" fill="#3a8a3a">♠</text>
+<text x="333.2" y="367.6" fill="#3a8a3a">♠</text>
+<text x="341.6" y="367.6" fill="#4f9f42">♣</text>
 <text x="350.0" y="367.6" fill="#3f8f3a">♣</text>
-<text x="358.4" y="367.6" fill="#3f8f3a">♣</text>
-<text x="366.8" y="367.6" fill="#3f8f3a">♣</text>
-<text x="375.2" y="367.6" fill="#3f8f3a">♣</text>
-<text x="383.6" y="367.6" fill="#3f8f3a">♣</text>
+<text x="358.4" y="367.6" fill="#3a8a3a">♠</text>
+<text x="366.8" y="367.6" fill="#4f9f42">♣</text>
+<text x="375.2" y="367.6" fill="#4f9f42">♣</text>
+<text x="383.6" y="367.6" fill="#357a30">♣</text>
 <text x="392.0" y="367.6" fill="#3f8f3a">♣</text>
-<text x="400.4" y="367.6" fill="#3f8f3a">♣</text>
-<text x="408.8" y="367.6" fill="#3f8f3a">♣</text>
-<text x="417.2" y="367.6" fill="#3f8f3a">♣</text>
-<text x="425.6" y="367.6" fill="#3f8f3a">♣</text>
+<text x="400.4" y="367.6" fill="#357a30">♣</text>
+<text x="408.8" y="367.6" fill="#357a30">♣</text>
+<text x="417.2" y="367.6" fill="#357a30">♣</text>
+<text x="425.6" y="367.6" fill="#3a8a3a">♠</text>
+<text x="459.2" y="367.6" fill="#89837b">◆</text>
+<text x="476.0" y="367.6" fill="#89837b" textLength="109.2" lengthAdjust="spacingAndGlyphs">no quests yet</text>
 <text x="22.4" y="458.6" fill="#ffb36b" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">Hearthstead</text>
 <text x="114.8" y="458.6" fill="#e8e0d4" textLength="285.6" lengthAdjust="spacingAndGlyphs">. Arrows/WASD to move, ? for help.</text>
 <text x="30.8" y="476.8" fill="#e8e0d4" textLength="33.6" lengthAdjust="spacingAndGlyphs">move</text>
 <text x="81.2" y="476.8" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">arrows</text>
 <text x="156.8" y="476.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">i</text>
 <text x="182.0" y="476.8" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">items</text>
-<text x="249.2" y="476.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">p</text>
-<text x="274.4" y="476.8" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">party</text>
-<text x="341.6" y="476.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">m</text>
-<text x="366.8" y="476.8" fill="#8a8178" textLength="25.2" lengthAdjust="spacingAndGlyphs">map</text>
-<text x="417.2" y="476.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">?</text>
-<text x="442.4" y="476.8" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">help</text>
-<text x="501.2" y="476.8" fill="#e8e0d4" textLength="25.2" lengthAdjust="spacingAndGlyphs">esc</text>
-<text x="543.2" y="476.8" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">quit</text>
+<text x="249.2" y="476.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">j</text>
+<text x="274.4" y="476.8" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">quests</text>
+<text x="350.0" y="476.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">p</text>
+<text x="375.2" y="476.8" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">party</text>
+<text x="442.4" y="476.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">m</text>
+<text x="467.6" y="476.8" fill="#8a8178" textLength="25.2" lengthAdjust="spacingAndGlyphs">map</text>
+<text x="518.0" y="476.8" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">?</text>
+<text x="543.2" y="476.8" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">help</text>
+<text x="602.0" y="476.8" fill="#e8e0d4" textLength="25.2" lengthAdjust="spacingAndGlyphs">esc</text>
+<text x="644.0" y="476.8" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">quit</text>
 </g></svg>

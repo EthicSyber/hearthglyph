@@ -65,10 +65,13 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["blackjack_total", "rank5", "best_hand", "jacks_or_better"], ""),
     ("Realm: maps and generation", "hearthglyph.realm",
      ["Tile", "tile", "TileMap", "Dungeon", "Room", "bsp_dungeon", "cave", "Vec"], ""),
-    ("Realm: world", "hearthglyph.realm", ["World", "Area", "Entity", "Chase", "Wander", "Guard", "ashen_deep"], ""),
+    ("Realm: world", "hearthglyph.realm",
+     ["World", "Area", "Entity", "npc", "elite", "Chase", "Wander", "Guard", "ashen_deep"], ""),
+    ("Realm: quests and art", "hearthglyph.realm", ["Quest", "QuestLog", "quest", "sprite"],
+     "Quests are data: a goal, a reward and what the giver says. Sprites are pixel art drawn two pixels per cell."),
     ("Realm: RPG model and battles", "hearthglyph.realm",
      ["Combatant", "Party", "make_hero", "default_party", "Battle", "Command", "BattleEvent", "auto_command",
-      "spawn", "roll_encounter"], ""),
+      "spawn", "spawn_group", "roll_encounter"], ""),
 ]
 
 

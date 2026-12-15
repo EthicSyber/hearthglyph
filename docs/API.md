@@ -26,6 +26,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Cards: hand evaluation](#cards-hand-evaluation)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
+- [Realm: quests and art](#realm-quests-and-art)
 - [Realm: RPG model and battles](#realm-rpg-model-and-battles)
 
 ## Errors
@@ -1391,16 +1392,17 @@ Name of the paying Jacks-or-Better hand, or `None`.
 
 `hearthglyph.realm`
 
-### `Tile(key: str, name: str, glyph: str, fg: str, bg: str | None = None, walkable: bool = True, transparent: bool = True, tags: frozenset[str] = <factory>, description: str = '')`
+### `Tile(key: str, name: str, glyph: str, fg: str, bg: str | None = None, walkable: bool = True, transparent: bool = True, tags: frozenset[str] = <factory>, description: str = '', variants: tuple[tuple[str, str], ...] = (), anim: str | None = None)`
 
 *class*
 
-Tile(key: 'str', name: 'str', glyph: 'str', fg: 'str', bg: 'str | None' = None, walkable: 'bool' = True, transparent: 'bool' = True, tags: 'frozenset[str]' = <factory>, description: 'str' = '')
+Tile(key: 'str', name: 'str', glyph: 'str', fg: 'str', bg: 'str | None' = None, walkable: 'bool' = True, transparent: 'bool' = True, tags: 'frozenset[str]' = <factory>, description: 'str' = '', variants: 'tuple[tuple[str, str], ...]' = (), anim: 'str | None' = None)
 
 - `.style` — The tile's Style (cached).
+- `.look(x: int, y: int, t: float = 0.0) -> tuple[str, Style]` — The glyph and style cell `(x, y)` shows at time `t` (variants and animation).
 - `.has(tag: str) -> bool` — True if the tile has a tag.
 
-### `tile(key: str, name: str, glyph: str, fg: str, bg: str | None = None, walkable: bool = True, transparent: bool | None = None, tags: tuple[str, ...] = (), description: str = '') -> Tile`
+### `tile(key: str, name: str, glyph: str, fg: str, bg: str | None = None, walkable: bool = True, transparent: bool | None = None, tags: tuple[str, ...] = (), description: str = '', variants: tuple[tuple[str, str], ...] = (), anim: str | None = None) -> Tile`
 
 *function*
 
@@ -1500,7 +1502,19 @@ Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factor
 
 Entity(name: 'str', glyph: 'str', color: 'str', pos: 'Vec', kind: 'str' = 'monster', blocks: 'bool' = True, brain: 'Brain | None' = None, tier: 'str' = 'meadow', data: 'dict[str, Any]' = <factory>, stun: 'float' = 0.0, timer: 'float' = 0.0)
 
-- `.hostile` — True for monsters and bosses.
+- `.hostile` — True for monsters, named elites and bosses.
+
+### `npc(pos, name: str, lines: list[str] | None = None, glyph: str = '☺', color: str = '#ffd27a', gift: str | None = None, quest: str | None = None, portrait: str | None = None) -> Entity`
+
+*function*
+
+A person. With `quest`, talking to them offers, tracks and rewards that quest.
+
+### `elite(pos, name: str, glyph: str, color: str, encounter: list[str], tier: str, scale: float = 1.0, sight: int = 3) -> Entity`
+
+*function*
+
+A named foe on the map that leads a fixed group of monsters (`encounter`) into battle.
 
 ### `Chase(sight: int = 6, fakeout: float = 0.2, interval: float | None = None)`
 
@@ -1531,17 +1545,57 @@ Stays put until the player comes close, then chases.
 
 *function*
 
-The demo adventure: a 3x3 overworld, a two-floor dungeon and a boss.
+The demo adventure: a 3x3 overworld with seven people to help, a two-floor dungeon and a dragon.
+
+## Realm: quests and art
+
+`hearthglyph.realm` — Quests are data: a goal, a reward and what the giver says. Sprites are pixel art drawn two pixels per cell.
+
+### `Quest(key: str, title: str, giver: str, summary: str, goal: tuple, offer: str, waiting: str, thanks: str, after: str, gold: int = 0, exp: int = 0, items: tuple[tuple[str, int], ...] = ())`
+
+*class*
+
+One task, who gives it, and what it pays.
+
+- `.goal_text() -> str` — The goal in a few words, e.g. "Defeat 4 Ember Slime".
+- `.reward_text() -> str` — The reward as one line.
+
+### `QuestLog(state: dict[str, str] = <factory>, kills: Counter = <factory>, slain: set[str] = <factory>)`
+
+*class*
+
+Quest progress for one play-through.
+
+- `.status(key: str) -> str` — `"new"`, `"active"`, `"ready"` or `"done"`.
+- `.accept(key: str) -> None` — Start a quest. Kills before accepting don't count.
+- `.progress(key: str, party: Party | None = None) -> tuple[int, int]` — `(done, needed)` for a quest's goal.
+- `.update(party: Party | None = None) -> list[str]` — Mark quests whose goal is met as ready; returns their titles.
+- `.record_battle(monster_keys: list[str], slain: str | None = None, party: Party | None = None) -> list[str]` — Count a won battle; returns progress messages for active quests.
+- `.turn_in(key: str, party: Party) -> list[str]` — Give the reward for a ready quest; returns messages.
+- `.active() -> list[str]` — Keys of quests in progress or ready to turn in.
+- `.finished() -> list[str]` — Keys of completed quests.
+
+### `quest(key: str, **kw) -> Quest`
+
+*function*
+
+Register a quest.
+
+### `sprite(key: str, *frames: list[str], palette: dict[str, str] | None = None, large: list[str] | None = None, large_palette: dict[str, str] | None = None) -> tuple[list[str], ...]`
+
+*function*
+
+Register a sprite's frames (all frames the same size), with an optional own palette and large version.
 
 ## Realm: RPG model and battles
 
 `hearthglyph.realm`
 
-### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, gold_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, atb: float = 0.0, key: str = '')`
+### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, gold_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), sprite: str = '', color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, atb: float = 0.0, key: str = '')`
 
 *class*
 
-Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, gold_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, atb: 'float' = 0.0, key: 'str' = '')
+Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, gold_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), sprite: 'str' = '', color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, atb: 'float' = 0.0, key: 'str' = '')
 
 - `.alive` — True while HP > 0.
 - `.stat(name: str) -> int` — A stat including equipment bonuses.
@@ -1577,7 +1631,7 @@ Create a hero of a job at a level.
 
 *function*
 
-The starting party: Warrior, Mage and Cleric with a few supplies.
+The starting party: Kindle (warrior), Wren (mage) and Sera (cleric), with a few supplies.
 
 ### `Battle(party: Party, enemies: list[Combatant], rng: random.Random | None = None, mode: str = 'wait', can_flee: bool = True, speed: float = 1.0)`
 
@@ -1621,6 +1675,12 @@ A sensible AI for a hero (used by auto-battle and tests).
 *function*
 
 Create a monster from the bestiary, scaled.
+
+### `spawn_group(keys: list[str], scale: float = 1.0) -> list[Combatant]`
+
+*function*
+
+Monsters for a fixed list of keys, lettered when a key repeats ("Goblin A", "Goblin B").
 
 ### `roll_encounter(tier: str, rng: random.Random, scale: float = 1.0) -> list[Combatant]`
 

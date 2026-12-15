@@ -106,3 +106,106 @@ def test_explore_and_battle_scenes_headless():
     app.feed("enter")
     app.step()
     assert isinstance(app.scene, (ExploreScene,)) or app.scene.__class__.__name__ == "GameOverScene"
+
+
+# --- the reworked realm: art, tiles, quests, named foes ----------------------------------------
+def test_every_sprite_is_well_formed():
+    from hearthglyph.realm.art import LARGE, SPRITES, palette
+    from hearthglyph.realm.bestiary import BESTIARY
+    for large, table in ((False, SPRITES), (True, LARGE)):
+        for key, frames in table.items():
+            width = len(frames[0][0])
+            pal = palette(key, large)
+            for f in frames:
+                assert len(f) == len(frames[0]), key
+                assert all(len(row) == width for row in f), key
+                assert all(ch == "." or ch in pal for row in f for ch in row), key
+    for key, t in BESTIARY.items():
+        assert t.sprite in SPRITES, key
+    assert {"dragon", "abomination", "shade", "wraith", "kindle", "wren", "alien", "tobin", "aldric"} <= set(SPRITES)
+
+
+def test_tiles_vary_but_are_stable():
+    from hearthglyph.realm.tiles import TILES
+    grass = TILES["grass"]
+    looks = {grass.look(x, y)[0] for x in range(20) for y in range(10)}
+    assert len(looks) > 2                                    # not one repeated character
+    assert grass.look(3, 4, 0.0) == grass.look(3, 4, 9.0)    # grass doesn't animate
+    water = TILES["water"]
+    assert len({water.look(5, 5, t / 4)[0] for t in range(20)}) > 1   # water does
+
+
+def test_kindle_leads_the_party():
+    p = default_party()
+    assert p.members[0].name == "Kindle" and p.members[0].sprite == "kindle"
+
+
+def test_quest_givers_and_targets_exist():
+    from hearthglyph.realm.bestiary import ENCOUNTERS
+    from hearthglyph.realm.quests import QUESTS
+    w = ashen_deep(7)
+    people = {e.data.get("quest"): e for a in w.areas.values() for e in a.entities if e.kind == "npc"}
+    elites = {e.name for a in w.areas.values() for e in a.entities if e.kind == "elite"}
+    in_tables = {k for table in ENCOUNTERS.values() for _, group in table for k in group}
+    for key, q in QUESTS.items():
+        assert key in people and people[key].name == q.giver, key
+        if q.goal[0] == "defeat":
+            assert q.goal[1] in in_tables, key
+        elif q.goal[0] == "slay":
+            assert q.goal[1] in elites, key
+
+
+def test_quest_flow():
+    from hearthglyph.realm.quests import QuestLog
+    log, party = QuestLog(), default_party()
+    log.record_battle(["slime"] * 5)                         # before accepting: doesn't count
+    log.accept("slimes")
+    assert log.progress("slimes") == (0, 4)
+    msgs = log.record_battle(["slime", "slime", "goblin"], party=party)
+    assert any("2/4" in m for m in msgs) and log.status("slimes") == "active"
+    log.record_battle(["slime", "slime"], party=party)
+    assert log.status("slimes") == "ready"
+    gold = party.gold
+    log.turn_in("slimes", party)
+    assert log.status("slimes") == "done" and party.gold > gold and party.inventory["tonic"] >= 2
+
+    log.accept("lantern")
+    assert log.update(party) == []
+    party.add("lantern")
+    assert log.update(party) == ["The Old Lantern"]
+
+
+def test_talking_and_fighting_a_named_foe_headless():
+    from hearthglyph.realm.ui import DialogueScene
+    adv = Adventure(3)
+    ex = ExploreScene(adv)
+    app = App(ex, headless=(84, 26))
+    app.step()
+    bram = next(e for e in adv.area.entities if e.name == "Old Bram")
+    app.push(DialogueScene(ex, bram))
+    assert "Lantern" in app.step()
+    app.feed("enter")                                        # Accept
+    app.step()
+    assert adv.quests.status("lantern") == "active" and adv.party.inventory["potion"] >= 7
+
+    grub = next(e for a in adv.world.areas.values() for e in a.entities if e.name == "Warchief Grub")
+    ex.pending = grub
+    ex._launch_battle()
+    scene = app.scene
+    assert [c.key for c in scene.battle.enemies] == ["goblin", "shaman", "goblin"]
+    app.step(dt=0.1)
+    assert "Warchief Grub" in app.snapshot()
+
+
+def test_portraits_use_their_own_palettes():
+    from hearthglyph.realm import art
+    from hearthglyph.realm.ui import DialogueScene
+    adv = Adventure(7)
+    ex = ExploreScene(adv)
+    app = App(ex, headless=(90, 26))
+    app.step()
+    aldric = next(e for e in adv.area.entities if e.name == "Sir Aldric")
+    app.push(DialogueScene(ex, aldric))
+    app.step()
+    svg = app.screenshot()
+    assert any(colour in svg for colour in art.palette("aldric").values())

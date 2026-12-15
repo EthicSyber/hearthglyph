@@ -86,7 +86,7 @@ class Entity:
     glyph: str
     color: str
     pos: Vec
-    kind: str = "monster"         # monster | boss | chest | npc | item
+    kind: str = "monster"         # monster | elite | boss | chest | npc | item
     blocks: bool = True
     brain: Brain | None = None
     tier: str = "meadow"          # encounter table for monsters
@@ -96,16 +96,26 @@ class Entity:
 
     @property
     def hostile(self) -> bool:
-        """True for monsters and bosses."""
-        return self.kind in ("monster", "boss")
+        """True for monsters, named elites and bosses."""
+        return self.kind in ("monster", "elite", "boss")
 
 
 def chest(pos, contents: str, n: int = 1, name: str = "Chest") -> Entity:
     return Entity(name, "■", "#d8a040", Vec(*pos), "chest", data={"item": contents, "n": n, "open": False})
 
 
-def npc(pos, name: str, lines: list[str], glyph: str = "☺", color: str = "#ffd27a", gift: str | None = None) -> Entity:
-    return Entity(name, glyph, color, Vec(*pos), "npc", data={"lines": lines, "gift": gift})
+def npc(pos, name: str, lines: list[str] | None = None, glyph: str = "☺", color: str = "#ffd27a",
+        gift: str | None = None, quest: str | None = None, portrait: str | None = None) -> Entity:
+    """A person. With ``quest``, talking to them offers, tracks and rewards that quest."""
+    return Entity(name, glyph, color, Vec(*pos), "npc",
+                  data={"lines": lines or [], "gift": gift, "quest": quest, "portrait": portrait})
+
+
+def elite(pos, name: str, glyph: str, color: str, encounter: list[str], tier: str, scale: float = 1.0,
+          sight: int = 3) -> Entity:
+    """A named foe on the map that leads a fixed group of monsters (``encounter``) into battle."""
+    return Entity(name, glyph, color, Vec(*pos), "elite", brain=Guard(sight=sight, fakeout=0.0, interval=0.8),
+                  tier=tier, data={"encounter": encounter, "scale": scale})
 
 
 # --------------------------------------------------------------------- areas
@@ -171,15 +181,29 @@ class World:
 SW, SH = 48, 17  # overworld screen size (fits an 80x24 terminal beside the sidebar)
 
 
+SCENERY = {
+    # biome: (ground, edge, [(tile, weight)], blobs)
+    "meadow": ("grass", "tree", [("tree", 3), ("pine", 1), ("tall_grass", 4), ("flowers", 3), ("rock", 1),
+                                 ("water", 1)], 10),
+    "forest": ("grass", "pine", [("tree", 3), ("pine", 6), ("tall_grass", 2), ("flowers", 1), ("rock", 1)], 22),
+    "lake": ("grass", "tree", [("tree", 2), ("pine", 1), ("tall_grass", 2), ("flowers", 2), ("rock", 1),
+                               ("reeds", 2)], 8),
+    "hills": ("grass", "tree", [("tree", 1), ("pine", 1), ("tall_grass", 2), ("flowers", 1), ("rock", 4)], 10),
+    "marsh": ("grass", "dead_tree", [("bog", 5), ("reeds", 4), ("dead_tree", 3), ("tall_grass", 2),
+                                     ("water", 1)], 18),
+    "scorch": ("ash", "mountain", [("ember_vent", 3), ("rock", 3), ("dead_tree", 2), ("mountain", 1)], 12),
+}
+
+
 def overworld_screen(sx: int, sy: int, grid: tuple[int, int], rng: random.Random, biome: str) -> TileMap:
-    """A screen with tree borders, exits toward neighbours, dirt paths and scenery."""
+    """A screen with a border, exits toward neighbours, dirt paths and scenery for its biome."""
     gw, gh = grid
-    m = TileMap(SW, SH, "grass")
-    edge_tree = "pine" if biome == "forest" else "tree"
+    ground, edge, kinds, density = SCENERY.get(biome, SCENERY["meadow"])
+    m = TileMap(SW, SH, ground)
     for x in range(SW):
-        m[x, 0] = m[x, SH - 1] = edge_tree
+        m[x, 0] = m[x, SH - 1] = edge
     for y in range(SH):
-        m[0, y] = m[SW - 1, y] = edge_tree
+        m[0, y] = m[SW - 1, y] = edge
     cx, cy = SW // 2, SH // 2
     exits = []
     if sy > 0:
@@ -190,13 +214,10 @@ def overworld_screen(sx: int, sy: int, grid: tuple[int, int], rng: random.Random
         exits.append(Vec(0, cy))
     if sx < gw - 1:
         exits.append(Vec(SW - 1, cy))
-    # scenery blobs
-    density = {"meadow": 10, "forest": 22, "lake": 8, "hills": 10}.get(biome, 10)
+    names, weights = zip(*kinds)
     for _ in range(density):
         bx, by = rng.randrange(2, SW - 2), rng.randrange(2, SH - 2)
-        kind = rng.choices(["tree", "pine", "tall_grass", "flowers", "rock", "water"],
-                           weights={"meadow": [3, 1, 4, 3, 1, 1], "forest": [3, 6, 2, 1, 1, 0],
-                                    "lake": [2, 1, 2, 2, 1, 1], "hills": [1, 1, 2, 1, 4, 0]}[biome])[0]
+        kind = rng.choices(names, weights=weights)[0]
         size = rng.randint(2, 5)
         for _ in range(size * 3):
             x, y = bx + rng.randint(-size, size), by + rng.randint(-size // 2, size // 2)
@@ -209,6 +230,14 @@ def overworld_screen(sx: int, sy: int, grid: tuple[int, int], rng: random.Random
                 d = ((x - lx) / 11) ** 2 + ((y - ly) / 4.5) ** 2
                 if d < 1:
                     m[x, y] = "water" if d < 0.7 else "shallows"
+    if biome == "marsh":                       # stagnant pools ringed with bog
+        for _ in range(3):
+            px, py = rng.randrange(6, SW - 6), rng.randrange(3, SH - 3)
+            for y in range(1, SH - 1):
+                for x in range(1, SW - 1):
+                    d = ((x - px) / 5) ** 2 + ((y - py) / 2.2) ** 2
+                    if d < 1:
+                        m[x, y] = "water" if d < 0.35 else "bog"
     if biome == "hills":
         for x in range(1, SW - 1):
             top = int(3 + 2 * abs(((x * 7) % 11) / 11 - 0.5))
@@ -251,7 +280,8 @@ def _open_cells(area: Area, rng: random.Random, avoid: list[Vec], min_gap: int =
     reach = area.map.flood(Vec(SW // 2, SH // 2)) if area.kind == "overworld" else None
     cells = [p for p in area.map.cells() if (reach is None or p in reach) and area.map.walkable(*p)
              and area.map.key(*p) in
-             ("grass", "tall_grass", "flowers", "floor", "sand", "path")
+             ("grass", "tall_grass", "flowers", "floor", "sand", "path", "graveyard", "ash", "chapel_floor",
+              "bog", "reeds")
              and all(p.manhattan(a) >= min_gap for a in avoid) and area.entity_at(p) is None]
     rng.shuffle(cells)
     return cells
@@ -260,9 +290,15 @@ def _open_cells(area: Area, rng: random.Random, avoid: list[Vec], min_gap: int =
 def _monster(pos, tier: str, rng: random.Random) -> Entity:
     look = {
         "meadow": [("Slime", "o", "#ff9a5a"), ("Goblin", "g", "#8fd06a"), ("Bat", "w", "#c08aff")],
+        "fields": [("Slime", "o", "#ff9a5a"), ("Slime", "o", "#ff9a5a"), ("Bat", "w", "#c08aff")],
         "forest": [("Goblin", "g", "#8fd06a"), ("Spore Cap", "f", "#d0a0ff"), ("Shaman", "G", "#6fd0b0")],
-        "deep1": [("Skeleton", "z", "#e8e0d4"), ("Bats", "w", "#c08aff"), ("Wisp", "*", "#ffe14a"), ("Ogre", "O", "#c08a4a")],
-        "deep2": [("Skeletons", "z", "#e8e0d4"), ("Wisps", "*", "#ffe14a"), ("Ogre", "O", "#c08a4a")],
+        "graves": [("Shade", "S", "#9a88e8"), ("Shade", "S", "#9a88e8"), ("Skeleton", "z", "#e8e0d4"),
+                   ("Wraith", "W", "#7a6ab0")],
+        "marsh": [("Slime", "o", "#ff9a5a"), ("Spore Cap", "f", "#d0a0ff"), ("Bat", "w", "#c08aff")],
+        "deep1": [("Skeleton", "z", "#e8e0d4"), ("Bats", "w", "#c08aff"), ("Wisp", "*", "#ffe14a"),
+                  ("Ogre", "O", "#c08a4a"), ("Shade", "S", "#9a88e8"), ("Wraith", "W", "#7a6ab0")],
+        "deep2": [("Skeletons", "z", "#e8e0d4"), ("Wisps", "*", "#ffe14a"), ("Ogre", "O", "#c08a4a"),
+                  ("Abomination", "A", "#a8c070"), ("Shades", "S", "#9a88e8")],
     }[tier]
     name, glyph, color = rng.choice(look)
     brain: Brain = Chase(sight=5 if tier in ("meadow",) else 7, fakeout=0.25,
@@ -270,56 +306,144 @@ def _monster(pos, tier: str, rng: random.Random) -> Entity:
     return Entity(name, glyph, color, Vec(*pos), "monster", brain=brain, tier=tier)
 
 
+def _near(area: Area, target: Vec, avoid: list[Vec] | None = None) -> Vec:
+    """The reachable open cell closest to ``target`` (for placing people and foes)."""
+    reach = area.map.flood(Vec(SW // 2, SH // 2))
+    ok = ("grass", "tall_grass", "flowers", "sand", "path", "graveyard", "ash", "chapel_floor", "bog", "reeds",
+          "crops")
+    cells = [p for p in reach if area.map.key(*p) in ok and area.entity_at(p) is None
+             and all(p != a for a in (avoid or []))]
+    return min(cells, key=lambda p: (p.x - target.x) ** 2 + 2 * (p.y - target.y) ** 2)
+
+
+def _cottage(m: TileMap, x: int, y: int, w: int = 7) -> Vec:
+    """A cottage with a roof, a window and a door on its south wall; returns the doorstep."""
+    for i in range(w):
+        m[x + i, y] = "roof"
+        m[x + i, y + 1] = "house"
+        m[x + i, y + 2] = "house"
+    m[x + 1, y + 1] = m[x + w - 2, y + 1] = "window"
+    door = Vec(x + w // 2, y + 2)
+    m[door] = "door"
+    return door + Vec(0, 1)
+
+
 def ashen_deep(seed: int = 7) -> World:
-    """The demo adventure: a 3x3 overworld, a two-floor dungeon and a boss."""
+    """The demo adventure: a 3x3 overworld with seven people to help, a two-floor dungeon and a dragon."""
     rng = random.Random(seed)
     grid = (3, 3)
     biomes = {(0, 0): "lake", (1, 0): "meadow", (2, 0): "forest",
               (0, 1): "meadow", (1, 1): "meadow", (2, 1): "forest",
-              (0, 2): "meadow", (1, 2): "hills", (2, 2): "hills"}
+              (0, 2): "marsh", (1, 2): "hills", (2, 2): "scorch"}
     names = {(0, 0): "Mirror Lake", (1, 0): "North Fields", (2, 0): "Pinewood",
-             (0, 1): "West Meadow", (1, 1): "Hearthstead", (2, 1): "Deepwood",
-             (0, 2): "Bramble Vale", (1, 2): "Ashen Foothills", (2, 2): "The Scorch"}
+             (0, 1): "Hollow Graves", (1, 1): "Hearthstead", (2, 1): "Deepwood",
+             (0, 2): "Gloam Marsh", (1, 2): "Ashen Foothills", (2, 2): "The Scorch"}
+    tiers = {(0, 0): "meadow", (1, 0): "fields", (2, 0): "forest", (0, 1): "graves", (1, 1): "meadow",
+             (2, 1): "forest", (0, 2): "marsh", (1, 2): "meadow", (2, 2): "forest"}
     areas: dict[str, Area] = {}
     for (sx, sy), biome in biomes.items():
         m = overworld_screen(sx, sy, grid, rng, biome)
-        tier = "forest" if biome == "forest" or (sx, sy) == (2, 2) else "meadow"
-        a = Area(f"ow:{sx},{sy}", names[(sx, sy)], m, kind="overworld", tier=tier, screen=Vec(sx, sy))
+        a = Area(f"ow:{sx},{sy}", names[(sx, sy)], m, kind="overworld", tier=tiers[(sx, sy)], screen=Vec(sx, sy))
         areas[a.key] = a
-
-    # --- Hearthstead (start): campfire, cottage, the keeper
-    home = areas["ow:1,1"]
     cx, cy = SW // 2, SH // 2
-    for x in range(cx - 9, cx - 3):
-        for y in range(cy - 6, cy - 3):
-            home.map[x, y] = "roof" if y == cy - 6 else "house"
-    home.map[cx - 6, cy - 4] = "path"
-    home.map.fill_rect(cx + 2, cy - 2, 5, 5, "grass")
-    home.map[cx + 4, cy] = "campfire"
-    home.safe.append(Vec(cx + 4, cy))
-    home.map[cx - 2, cy + 3] = "sign"
-    home.signs[Vec(cx - 2, cy + 3)] = ("HEARTHSTEAD\n\nRest at the campfire to recover.\n"
-                                       "The Ashen Deep lies beyond the foothills to the south-east.")
-    home.entities.append(npc((cx - 6, cy - 3), "Old Bram", [
-        "Bram: Embers again, rising from the Deep. Haven't seen that in forty winters.",
-        "Bram: Something down there is waking. Something with a crown of fire.",
-        "Bram: You'll want light. My old lantern's out by Mirror Lake, north-west. Lost it fishing.",
-        "Bram: Take these, and rest by the fire whenever you pass through.",
-    ], gift="potion"))
-    start = Vec(cx + 2, cy + 1)
+
+    # --- Hearthstead (start): two cottages, a well, a garden and the campfire
+    home = areas["ow:1,1"]
+    hm = home.map
+    hm.fill_rect(2, 1, SW - 4, SH - 2, "grass")
+    for x in range(1, SW - 1):
+        hm[x, cy] = "path"
+    for y in range(1, SH - 1):
+        hm[cx, y] = "path"
+    bram_door = _cottage(hm, cx - 13, 2)
+    mara_door = _cottage(hm, cx + 6, 2)
+    for x in range(cx - 13, cx):
+        hm[x, 6] = "path" if x == bram_door.x else hm.key(x, 6)
+    hm[cx - 3, cy - 3] = "well"
+    for x in range(cx - 14, cx - 4):
+        hm[x, cy + 2] = hm[x, cy + 6] = "fence"
+    hm.fill_rect(cx - 13, cy + 3, 8, 3, "flowers")
+    hm[cx - 14, cy + 4] = hm[cx - 5, cy + 4] = "fence"
+    hm[cx - 9, cy + 2] = "path"                           # garden gate
+    hm.fill_rect(cx + 3, cy + 2, 7, 4, "grass")
+    fire = Vec(cx + 6, cy + 3)
+    hm[fire] = "campfire"
+    home.safe.append(fire)
+    sign = Vec(cx - 2, cy + 1)
+    hm[sign] = "sign"
+    home.signs[sign] = ("HEARTHSTEAD\n\nRest at the campfire to recover.\n"
+                        "Talk to the villagers: they need help (J shows your quests).\n"
+                        "The Ashen Deep lies beyond the foothills to the south-east.")
+    home.entities.append(npc(bram_door + Vec(0, 1), "Old Bram", quest="lantern", portrait="bram",
+                             color="#e8e0d4", gift="potion"))
+    home.entities.append(npc(mara_door + Vec(0, 1), "Mara", quest="spores", portrait="mara", color="#7ee06a"))
+    home.entities.append(npc(Vec(SW - 4, cy - 1), "Sir Aldric", quest="bones", portrait="aldric",
+                             color="#b0bccc"))                       # guarding the east road
+    start = Vec(cx + 3, cy + 1)
+
+    # --- North Fields: Tobin's wheat, fenced top and bottom
+    north = areas["ow:1,0"]
+    nm = north.map
+    for x in range(cx + 2, SW - 3):
+        for y in range(cy - 4, cy + 3):
+            if nm.key(x, y) != "path":
+                nm[x, y] = "crops"
+        nm[x, cy - 5] = "fence"
+        nm[x, cy + 3] = "fence"
+    north.entities.append(npc(_near(north, Vec(cx - 2, cy - 2)), "Tobin", quest="slimes", portrait="tobin",
+                              color="#ffd24a"))
+
+    # --- Mirror Lake: Wynn's hut on the shore
+    lake = areas["ow:0,0"]
+    wynn_at = _near(lake, Vec(cx + 6, cy + 5))
+    lake.entities.append(npc(wynn_at, "Wynn", quest="marsh", portrait="wynn", color="#6fb8ff"))
+
+    # --- Hollow Graves: rows of stones and a ruined chapel
+    graves = areas["ow:0,1"]
+    gm = graves.map
+    gm.fill_rect(4, 2, 16, 12, "graveyard")
+    for y in range(3, 13, 2):
+        for x in range(5, 19, 3):
+            gm[x, y] = "grave"
+    for x in range(28, 40):
+        gm[x, 2] = gm[x, 7] = "ruin"
+    for y in range(2, 8):
+        gm[28, y] = gm[39, y] = "ruin"
+    gm.fill_rect(29, 3, 10, 4, "chapel_floor")
+    gm[33, 7] = gm[34, 7] = "chapel_floor"                 # the broken doorway
+    for x, y in ((30, 2), (36, 2), (39, 4), (28, 5)):
+        gm[x, y] = "graveyard"                              # gaps where the wall fell
+    graves.entities.append(npc(Vec(33, 4), "Sister Elwen", quest="shades", portrait="elwen", color="#fff2b0"))
+
+    # --- Gloam Marsh: the Bog Abomination
+    marsh = areas["ow:0,2"]
+    marsh.entities.append(elite(_near(marsh, Vec(8, SH - 4)), "Bog Abomination", "A", "#a8c070",
+                                ["slime", "abomination", "slime"], "marsh", scale=1.35))
+
+    # --- Pinewood: Ranger Hask, and Warchief Grub's camp in a clearing
+    pine = areas["ow:2,0"]
+    pine.map.fill_rect(cx + 8, cy + 1, 9, 5, "grass")
+    pine.map[cx + 12, cy + 3] = "campfire"
+    pine.entities.append(elite(Vec(cx + 10, cy + 3), "Warchief Grub", "G", "#ff6a4a",
+                               ["goblin", "shaman", "goblin"], "forest", scale=1.0))
+    pine.entities.append(npc(_near(pine, Vec(cx - 4, cy + 2)), "Ranger Hask", quest="warband", portrait="hask",
+                             color="#8fd06a"))
+
+    # --- Ashen Foothills: Orla's forge camp
+    hills = areas["ow:1,2"]
+    hills.map.fill_rect(cx + 4, cy + 1, 7, 4, "ash")
+    hills.map[cx + 7, cy + 2] = "anvil"
+    forge_fire = Vec(cx + 9, cy + 3)
+    hills.map[forge_fire] = "campfire"
+    hills.safe.append(forge_fire)
+    hills.entities.append(npc(Vec(cx + 6, cy + 3), "Orla", quest="forge", portrait="orla", color="#ff8c42"))
 
     # --- treasures on the overworld
-    lake = areas["ow:0,0"]
-    p = _open_cells(lake, rng, [Vec(cx, cy)], 6)[0]
-    lake.entities.append(chest(p, "lantern"))
-    pine = areas["ow:2,0"]
+    lake.entities.append(chest(_open_cells(lake, rng, [Vec(cx, cy), wynn_at], 6)[0], "lantern"))
     pine.entities.append(chest(_open_cells(pine, rng, [Vec(cx, cy)], 5)[0], "iron_sword"))
-    bramble = areas["ow:0,2"]
-    bramble.entities.append(chest(_open_cells(bramble, rng, [Vec(cx, cy)], 5)[0], "chain_mail"))
-    north = areas["ow:1,0"]
+    marsh.entities.append(chest(_open_cells(marsh, rng, [Vec(cx, cy)], 5)[0], "chain_mail"))
     north.entities.append(chest(_open_cells(north, rng, [Vec(cx, cy)], 5)[0], "ether", 2))
-    west = areas["ow:0,1"]
-    west.entities.append(chest(_open_cells(west, rng, [Vec(cx, cy)], 5)[0], "oak_staff"))
+    graves.entities.append(chest(_open_cells(graves, rng, [Vec(cx, cy)], 5)[0], "oak_staff"))
 
     # --- the cave entrance in The Scorch, with a campfire outside
     scorch = areas["ow:2,2"]
@@ -338,12 +462,14 @@ def ashen_deep(seed: int = 7) -> World:
     scorch.map[sign] = "sign"
     scorch.signs[sign] = "THE ASHEN DEEP\n\nTurn back.\n\n(Someone has scratched underneath: 'bring a lantern')"
 
-    # --- wandering monsters on the overworld (none on the home screen)
+    # --- wandering monsters on the overworld (none in the village)
     for key, a in areas.items():
         if key == "ow:1,1":
             continue
-        n = 2 if a.tier == "meadow" else 3
-        for pos in _open_cells(a, rng, [Vec(cx, cy), Vec(cx, 1), Vec(1, cy), Vec(SW - 2, cy), Vec(cx, SH - 2)], 4)[:n]:
+        n = {"meadow": 2, "fields": 3, "graves": 3, "marsh": 2}.get(a.tier, 3)
+        people = [e.pos for e in a.entities]
+        for pos in _open_cells(a, rng, [Vec(cx, cy), Vec(cx, 1), Vec(1, cy), Vec(SW - 2, cy), Vec(cx, SH - 2),
+                                        *people], 4)[:n]:
             a.entities.append(_monster(pos, a.tier, rng))
 
     world = World(areas, "ow:1,1", start, grid, seed=seed)
@@ -372,7 +498,7 @@ def ashen_deep(seed: int = 7) -> World:
     areas["deep1"] = f1
     world.link(("ow:2,2", cave_pos), ("deep1", d1.start))
 
-    # --- Ashen Deep, floor 2 (the wyrm's hall)
+    # --- Ashen Deep, floor 2 (the dragon's hall)
     d2 = bsp_dungeon(52, 24, rng, min_leaf=9, max_depth=3)
     f2 = Area("deep2", "Ashen Deep · B2", d2.map, kind="dungeon", dark=True, tier="deep2")
     f2.map[d2.start] = "stairs_up"
@@ -381,7 +507,7 @@ def ashen_deep(seed: int = 7) -> World:
     corners = [Vec(x, y) for x in (boss_room.x, boss_room.x + boss_room.w - 1)
                for y in (boss_room.y, boss_room.y + boss_room.h - 1)]
     _place_if_connected(f2.map, [c for c in corners if c != d2.exit], "lava", d2.start)
-    f2.entities.append(Entity("Cinder Wyrm", "W", "#ff5a2a", d2.exit, "boss",
+    f2.entities.append(Entity("Ashmaw", "D", "#ff5a2a", d2.exit, "boss",
                               brain=Guard(sight=3, fakeout=0.0, interval=0.9), tier="boss"))
     order2 = [r for r in d2.rooms_by_distance() if r is not boss_room and not r.contains(d2.start)]
     if order2:
