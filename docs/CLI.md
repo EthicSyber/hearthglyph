@@ -13,7 +13,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--magic] [--describe] [--text TEXT] [--list]
                    [--own DOMAINS] [--format {text,json,csv,markdown}]
                    [--defang] [--refang] [--indicators] [--network]
-                   [--allow-private] [--record FILE] [--record-fps N]
+                   [--allow-private] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
                    [--headless WxH] [--keys SCRIPT] [--speed SPEED]
                    [--version]
                    [TARGET] [ARG ...]
@@ -22,8 +23,8 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
-                        mapedit, join, play, view, new, decode, url, a card
-                        game key, or a Python file
+                        mapedit, join, play, view, new, decode, url, http, a
+                        card game key, or a Python file
   ARG                   a file for play, mapedit or view, a name for new, or
                         arguments for a Python file
 
@@ -83,6 +84,14 @@ url:
   --allow-private       with --network, also visit addresses inside your own
                         network
 
+http:
+  --send                send the request and print the response instead of
+                        opening the screen (with a .http file: the first
+                        request, or the one named by --pick)
+  --pick NAME           the request in a .http file to send (its ### name)
+  --include             with --send, print the status line and headers too
+  --insecure            don't check TLS certificates
+
 recording:
   Record what happens on screen to a .cast (asciicast) or .gif file.
 
@@ -114,6 +123,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `new` | start a project with a test: hearthglyph new NAME [--template app|tool] |
 | `decode` | decode, encode, decompress and hash, step by step: hearthglyph decode [FILE] |
 | `url` | take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE] |
+| `http` | write, send and save HTTP requests: hearthglyph http [FILE.http | URL] |
 
 ## Card games by key
 
@@ -153,6 +163,8 @@ hearthglyph url "hxxps://paypa1[.]com/login"   # take a URL apart, offline
 hearthglyph url inbox.txt --format markdown > report.md   # every URL in a file, worst first
 hearthglyph url https://example.com --network   # DNS, certificate, redirects, domain age
 hearthglyph url email.txt --defang > safe.txt   # defang every URL, domain, IP and email
+hearthglyph http api.http                # write, send and save HTTP requests
+hearthglyph http https://example.com --send --include   # like curl -i
 ```
 
 Errors are printed as one line (`hearthglyph: …`) with exit code 1, for example when the output isn't a terminal.

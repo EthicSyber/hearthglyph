@@ -18,6 +18,7 @@ TARGETS = {
     "new": "start a project with a test: hearthglyph new NAME [--template app|tool]",
     "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
     "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
+    "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
 }
 
 
@@ -80,6 +81,13 @@ def build_parser() -> argparse.ArgumentParser:
                            "contacts the site: no cookies, no scripts)")
     urls.add_argument("--allow-private", action="store_true",
                       help="with --network, also visit addresses inside your own network")
+    web = ap.add_argument_group("http")
+    web.add_argument("--send", action="store_true",
+                     help="send the request and print the response instead of opening the screen (with a .http "
+                          "file: the first request, or the one named by --pick)")
+    web.add_argument("--pick", metavar="NAME", default=None, help="the request in a .http file to send (its ### name)")
+    web.add_argument("--include", action="store_true", help="with --send, print the status line and headers too")
+    web.add_argument("--insecure", action="store_true", help="don't check TLS certificates")
     rec = ap.add_argument_group("recording", "Record what happens on screen to a .cast (asciicast) or .gif file.")
     rec.add_argument("--record", metavar="FILE", default=None,
                      help="record to FILE (.cast, or .gif with Pillow installed); saved when the program ends")
@@ -190,6 +198,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _decode(args, ap)
     if w == "url":
         return _url(args, ap)
+    if w == "http":
+        return _http(args, ap)
     if w == "join":
         if len(args.args) != 1:
             ap.error("join needs the host's address: hearthglyph join 192.168.1.20")
@@ -357,6 +367,55 @@ def _url(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             top = max(a.signs, key=lambda s: s.weight).detail if a.signs else ""
             print(f"{a.score:>3}  {a.verdict:<19}  {a.defanged}" + (f"\n     {top}" if top else ""))
     return 0
+
+
+def _http(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    from .bench.http import HttpError, parse_request, parse_requests, pretty_body, send
+    if len(args.args) > 1:
+        ap.error("http takes one .http file or one URL (quote a URL with & or ? in it)")
+    target = args.args[0] if args.args else ""
+    if not args.send:
+        from .bench.http_ui import run_http
+        run_http(target, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    if not target:
+        ap.error("--send needs a .http file or a URL")
+    try:
+        if Path(target).is_file():
+            reqs = parse_requests(Path(target).read_text("utf-8"))
+            if not reqs:
+                ap.error(f"there are no requests in {target}")
+            if args.pick:
+                found = [r for r in reqs if r.name.lower() == args.pick.lower()]
+                if not found:
+                    ap.error(f"no request called {args.pick!r} (there are: {', '.join(r.name for r in reqs)})")
+                req = found[0]
+            else:
+                req = reqs[0]
+        else:
+            req = parse_request(f"GET {target}")
+        req.verify = not args.insecure
+        resp = send(req)
+    except HttpError as e:
+        print(f"hearthglyph: {e}", file=sys.stderr)
+        return 1
+    if args.format == "json":
+        import json
+        body: object = resp.json() if resp.is_json else resp.text
+        print(json.dumps({"status": resp.status, "reason": resp.reason, "url": resp.url, "headers": resp.headers,
+                          "timing_ms": resp.timing, "redirects": resp.redirects, "body": body}, indent=2))
+        return 0 if resp.ok else 2
+    if args.include:
+        print(f"{resp.version} {resp.status} {resp.reason}".strip())
+        for k, v in resp.headers:
+            print(f"{k}: {v}")
+        print()
+    if sys.stdout.isatty() or resp.is_json:
+        print(pretty_body(resp))
+    else:
+        sys.stdout.buffer.write(resp.body)
+        sys.stdout.flush()
+    return 0 if resp.ok else 2
 
 
 def _report(app) -> None:

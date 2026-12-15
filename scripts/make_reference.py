@@ -98,6 +98,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Workbench: domain endings", "hearthglyph.bench.suffixes", ["split_domain", "load_suffixes", "SUFFIXES"], ""),
     ("Workbench: the URL screens", "hearthglyph.bench.url_ui",
      ["UrlScene", "UrlListScene", "own_domains", "save_own_domains", "run_url"], ""),
+    ("Workbench: HTTP", "hearthglyph.bench.http",
+     ["Request", "Response", "HttpError", "send", "parse_requests", "parse_request", "variables", "from_curl",
+      "to_curl", "pretty_body"],
+     "What ``hearthglyph http`` uses: requests in the ``.http`` text form, sent with each part timed."),
+    ("Workbench: the HTTP screen", "hearthglyph.bench.http_ui", ["HttpScene", "run_http"], ""),
     ("Keys and commands", "hearthglyph.term.keymap",
      ["Keymap", "Action", "is_early", "key_label", "keymaps_for", "all_commands", "show_keys", "KeyHelp"],
      "Named actions with keys, shared by the ? help and the command palette, changeable and remembered."),
@@ -339,6 +344,8 @@ def make_cli() -> str:
             "hearthglyph url inbox.txt --format markdown > report.md   # every URL in a file, worst first",
             "hearthglyph url https://example.com --network   # DNS, certificate, redirects, domain age",
             "hearthglyph url email.txt --defang > safe.txt   # defang every URL, domain, IP and email",
+            "hearthglyph http api.http                # write, send and save HTTP requests",
+            "hearthglyph http https://example.com --send --include   # like curl -i",
             "```", "",
             "Errors are printed as one line (`hearthglyph: …`) with exit code 1, for example when "
             "the output isn't a terminal."]

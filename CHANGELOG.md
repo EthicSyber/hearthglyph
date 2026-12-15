@@ -118,6 +118,19 @@ All notable changes are recorded here. The format follows
   - Defanging whole texts: `--defang` on a file or piped text defangs every URL, domain, IP
     address and email address and leaves the rest alone; `--refang` undoes it; `--indicators`
     lists them by kind.
+- `hearthglyph http`, a request workbench (`hearthglyph.bench.http`):
+  - Requests are written in the `.http` text form (as in VS Code's REST Client and JetBrains):
+    `###` between requests, `@name = value` for `{{name}}`, headers, then a body.
+  - `ctrl+r` sends the request under the cursor. The response shows its body (JSON indented,
+    binary as hex), headers, redirects and a timing bar: DNS, connect, TLS, wait, download.
+  - Curl commands can be pasted in (`ctrl+u`) and requests copied out as curl (`ctrl+t`).
+  - There's a history of what you've sent, switches for following redirects and checking
+    certificates, and saving and opening `.http` files.
+  - `--send` prints a response like `curl` does (`--include` for headers, `--format json`,
+    `--pick` to choose a request in a file), with exit code 2 for an error status.
+- Tutorial 16 and `examples/t16_health.py`: a health dashboard that watches sites (status,
+  response times, certificate days, uptime) on worker threads, with a chart for the chosen site.
+- In the decode screen, adding a step is `ctrl+n` (it was `ctrl+a`, which the input box uses).
 - Esc in a dialog with several buttons now picks the last one ("No", "Cancel", "Keep playing"),
   so you can always back out with it.
 - `pilot.wait_for("text")` in tests: keeps the app running in real time until the text is on

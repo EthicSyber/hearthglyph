@@ -54,8 +54,9 @@ class RecipeBook:
 class DecodeScene(Scene):
     """Input on top, the recipe on the left, the chosen step's output on the right.
 
-    ``tab`` moves between them. In the recipe: ``a`` adds a step, enter changes its settings,
-    space switches it off and on, ``delete`` removes it, alt+↑/↓ moves it. Anywhere: ``ctrl+g``
+    ``tab`` moves between them. ``ctrl+n`` (or ``a`` in the recipe) adds a step. In the recipe:
+    enter changes its settings, space switches it off and on, ``delete`` removes it, alt+↑/↓ moves
+    it. Anywhere: ``ctrl+g``
     magic (work out the recipe), ``ctrl+s``/``ctrl+o`` save and open recipes, ``ctrl+y`` copy the
     output, ``ctrl+w`` write it to a file, ``ctrl+x`` start again; ``h`` in the output switches
     between text and hex.
@@ -85,7 +86,7 @@ class DecodeScene(Scene):
         self._dirty = True
         self.keymap = Keymap.for_app("hearthglyph", "decode-keys.json", name="Decode")
         k = self.keymap
-        k.add("Add a step", self.add_step, "ctrl+a", group="Recipe", hint="from the list of operations")
+        k.add("Add a step", self.add_step, "ctrl+n", group="Recipe", hint="from the list of operations")
         k.add("Magic: work out the recipe", self.run_magic, "ctrl+g", group="Recipe",
               hint="peel off layers of encoding automatically")
         k.add("Save the recipe", self.save_recipe, "ctrl+s", group="Recipe")

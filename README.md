@@ -40,6 +40,7 @@ hearthglyph view FILE    # any file in the right viewer: logs as columns, JSON, 
 hearthglyph new my-app   # a starter project with a test
 hearthglyph decode       # Base64, hex, XOR, gzip, JWTs, timestamps...: step by step, or worked out for you
 hearthglyph url URL      # take a suspicious link apart, offline: lookalikes, disguises, warning signs
+hearthglyph http         # write, send and time HTTP requests, kept in .http files
 ```
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes. After that, the

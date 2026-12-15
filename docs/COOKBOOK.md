@@ -32,7 +32,7 @@ the [reference](REFERENCE.md).
 [copy to the clipboard](#copy-to-the-clipboard)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
 [a form for a command-line tool](#a-form-for-a-command-line-tool) · [look at any file](#look-at-any-file) ·
-[start a new project](#start-a-new-project) · [decode something](#decode-something) · [check a suspicious link](#check-a-suspicious-link) · [defang a whole message](#defang-a-whole-message) · [remember the layout](#remember-how-the-app-was-left) ·
+[start a new project](#start-a-new-project) · [decode something](#decode-something) · [check a suspicious link](#check-a-suspicious-link) · [defang a whole message](#defang-a-whole-message) · [try an HTTP request](#try-an-http-request) · [remember the layout](#remember-how-the-app-was-left) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
 [convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
@@ -902,6 +902,48 @@ pbpaste | hearthglyph url --indicators             # list what's in it, by kind
 
 `defang_text(text)` and `extract_indicators(text)` do the same from Python. File names like
 `setup.py` and `README.md` are left alone.
+
+### Try an HTTP request
+
+```sh
+hearthglyph http                          # starts with two example requests
+hearthglyph http api.http                 # a file of requests
+hearthglyph http https://example.com/health --send --include      # print the response, like curl -i
+hearthglyph http api.http --send --pick "Make one" --format json  # one named request, as JSON
+```
+
+Requests are plain text, in the `.http` shape VS Code's REST Client and JetBrains use. Requests
+are separated by `###` lines, and `@name = value` fills in `{{name}}`:
+
+```http
+@host = https://api.example.com
+
+### List items
+GET {{host}}/items?limit=5
+Accept: application/json
+
+### Make one
+POST {{host}}/items
+Content-Type: application/json
+
+{"name": "kindle"}
+```
+
+On the screen:
+- `ctrl+r` sends the request the cursor is in;
+- the response shows its body (JSON indented), headers, redirects and a timing bar (DNS,
+  connect, TLS, wait, download);
+- `ctrl+t` copies the request as a curl command, and `ctrl+u` pastes one in;
+- `ctrl+g` lists what you've sent before.
+
+From Python:
+
+```python
+from hearthglyph.bench.http import parse_requests, send, from_curl
+
+r = send(parse_requests(text)[0])
+r.status, r.timing, r.json()
+```
 
 ### Require a terminal
 

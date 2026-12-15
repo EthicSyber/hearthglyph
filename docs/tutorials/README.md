@@ -21,6 +21,7 @@ example is exercised by the test suite, so the code you see here works.
 | 13 | [A notes app](13-notes.md) | a Markdown notes app | `Markdown`, `CodeView`, `pick_file`, the command palette, `DatePicker` |
 | 14 | [Making maps](14-maps.md) | a dungeon for Ashen Deep | the map editor, the map file format, `GridEditor`, `ask_text` |
 | 15 | [Background work and networking](15-network.md) | a LAN chat room | `spawn`, `run_in_thread`, timers, `listen`/`connect`, online card games |
+| 16 | [A health dashboard](16-health.md) | a site monitor | `Table` columns, `LineChart`, `sparkline`, worker threads, `bench.http`, testing with fakes |
 
 Run any finished example with `python examples/<file>.py`. The ones that open a full screen
 quit with `q` (or `ctrl+c`).

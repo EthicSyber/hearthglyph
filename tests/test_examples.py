@@ -221,3 +221,43 @@ def test_t15_chat():
     assert both(lambda: "Ash: welcome" in guest.snapshot())
     guest.close()
     host.close()
+
+
+def test_t16_health():
+    from hearthglyph.bench.http import HttpError, Response
+    mod = load("t16_health")
+    calls = []
+
+    def fake_send(req):
+        calls.append(req.url)
+        if "down" in req.url:
+            raise HttpError("couldn't connect to down.test:443: Connection refused")
+        status = 503 if "sick" in req.url else 200
+        return Response(status, "OK", [], b"", req.url, timing={"total": 40.0 + len(calls)})
+
+    sc = mod.Health(["https://ok.test", "https://sick.test", "https://down.test"], every=5, sender=fake_send,
+                    certs=lambda url: 10 if "ok" in url else 90)
+    app = App(sc, headless=(100, 24))
+    app.step()
+    assert app.wait_until(lambda: all(s.checks for s in sc.sites), 5)
+    shot = app.step()
+    assert "0 of 3 up" in shot
+    states = {s.url: s.state for s in sc.sites}
+    assert states == {"https://ok.test": "warn", "https://sick.test": "down", "https://down.test": "down"}
+    assert "10d" in shot and "Connection refused" not in shot and "ms" in shot
+    app.feed("down", "down")
+    shot = app.step()
+    assert "down.test" in shot and "✖ couldn't connect" in shot
+    before = len(calls)
+    app.step(dt=5.1)                                       # the next round of checks
+    assert app.wait_until(lambda: len(calls) >= before + 3, 5)
+    app.feed("a", *"new.test", "enter")
+    app.step()
+    assert app.wait_until(lambda: sc.sites[-1].checks == 1, 5)
+    assert sc.sites[-1].url == "https://new.test" and sc.sites[-1].state == "up"
+    app.feed("d")
+    app.step()
+    assert len(sc.sites) == 3
+    app.feed("q")
+    app.step()
+    assert not app.running

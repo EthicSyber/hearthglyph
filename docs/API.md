@@ -35,6 +35,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: network checks](#workbench-network-checks)
 - [Workbench: domain endings](#workbench-domain-endings)
 - [Workbench: the URL screens](#workbench-the-url-screens)
+- [Workbench: HTTP](#workbench-http)
+- [Workbench: the HTTP screen](#workbench-the-http-screen)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
@@ -2034,8 +2036,9 @@ Bytes as readable text: UTF-8 where it is, `\xNN` for bytes that aren't.
 
 Input on top, the recipe on the left, the chosen step's output on the right.
 
-`tab` moves between them. In the recipe: `a` adds a step, enter changes its settings,
-space switches it off and on, `delete` removes it, alt+↑/↓ moves it. Anywhere: `ctrl+g`
+`tab` moves between them. `ctrl+n` (or `a` in the recipe) adds a step. In the recipe:
+enter changes its settings, space switches it off and on, `delete` removes it, alt+↑/↓ moves
+it. Anywhere: `ctrl+g`
 magic (work out the recipe), `ctrl+s`/`ctrl+o` save and open recipes, `ctrl+y` copy the
 output, `ctrl+w` write it to a file, `ctrl+x` start again; `h` in the output switches
 between text and hex.
@@ -2360,6 +2363,131 @@ Your own domains, as saved from the screen (`ctrl+o`).
 *function*
 
 Open the URL screen: one URL, or a file (or text) full of them as a table.
+
+## Workbench: HTTP
+
+`hearthglyph.bench.http` — What ``hearthglyph http`` uses: requests in the ``.http`` text form, sent with each part timed.
+
+### `Request(method: str, url: str, headers: list[tuple[str, str]] = <factory>, body: bytes = b'', name: str = '', follow: bool = True, verify: bool = True, timeout: float = 30.0)`
+
+*class*
+
+One HTTP request.
+
+- `.header(name: str) -> str | None` — The first header called `name` (any case), or None.
+- `.text() -> str` — The request in `.http` form.
+
+### `Response(status: int, reason: str, headers: list[tuple[str, str]], body: bytes, url: str, version: str = '', timing: dict[str, float] = <factory>, truncated: bool = False, redirects: list[tuple[int, str]] = <factory>, ip: str = '', tls: str = '')`
+
+*class*
+
+What came back. `timing` holds milliseconds for each part: `dns`, `connect`, `tls`,
+`wait` (until the first byte), `download` and `total`.
+
+- `.header(name: str) -> str | None`
+- `.content_type`
+- `.charset`
+- `.text` — The body as text (in its charset; bytes that don't fit are replaced).
+- `.json() -> Any` — The body as JSON.
+- `.is_json`
+- `.ok`
+
+### `HttpError`
+
+*exception* · extends `HearthValueError`
+
+A request that can't be read or sent (the message says why).
+
+### `send(req: Request) -> Response`
+
+*function*
+
+Send a request (following redirects if `req.follow`) and read the response.
+
+:raises HttpError: if the name can't be found, the connection fails, the certificate isn't
+    trusted (with `req.verify`), or the request times out
+
+### `parse_requests(text: str, values: Mapping[str, str] | None = None) -> list[Request]`
+
+*function*
+
+Every request in a file: they're separated by lines starting `###` (the rest of that
+line names the request). `@name = value` lines set values for `{{name}}`.
+
+### `parse_request(text: str, values: Mapping[str, str] | None = None, name: str = '') -> Request`
+
+*function*
+
+Read one request: a `METHOD URL` line (the method may be left out: GET), header lines,
+a blank line, then the body. `{{name}}` is filled in from `values`; `#` and `//`
+lines before the request line are comments.
+
+:raises HttpError: if there's no request line, a header is malformed, or a value isn't set
+
+### `variables(text: str) -> dict[str, str]`
+
+*function*
+
+The `@name = value` lines in a request file (later ones may use earlier ones).
+
+### `from_curl(command: str) -> Request`
+
+*function*
+
+A request from a `curl` command (the options people use most: `-X`, `-H`, `-d` and
+its kinds, `--json`, `-u`, `-A`, `-e`, `-b`, `-L`, `-k`, `-I`, `-G`,
+`--url`, `-m`). Line continuations (`\`) are fine.
+
+:raises HttpError: if it isn't a curl command or has no URL
+
+### `to_curl(req: Request) -> str`
+
+*function*
+
+The request as a `curl` command.
+
+### `pretty_body(resp: Response, limit: int = 2000000) -> str`
+
+*function*
+
+The body as text for reading: JSON indented, everything else as it is.
+
+## Workbench: the HTTP screen
+
+`hearthglyph.bench.http_ui`
+
+### `HttpScene(text: str = '@host = https://httpbin.org\n\n### Get something\nGET {{host}}/get?hello=world\nAccept: application/json\n\n### Send JSON\nPOST {{host}}/post\nContent-Type: application/json\n\n{"name": "kindle", "flame": "little"}\n', path: 'str | Path | None' = None, store: Store | None = None, sender: Any = None)`
+
+*class* · extends `Scene`
+
+Write requests on the left, send with `ctrl+r`, read the response on the right.
+
+`tab` moves between them; in the response, `b`/`h` show the body or the headers.
+`ctrl+t` copies the request as curl, `ctrl+u` pastes a curl command in as a request,
+`ctrl+b` switches certificate checks, `ctrl+l` switches following redirects, `ctrl+g`
+shows the history, `ctrl+o`/`ctrl+s` open and save `.http` files, `ctrl+y` copies
+the response body.
+
+- `.current_request() -> Request` — The request the cursor is in, with `@` values filled in.
+- `.send() -> None` — Send the request under the cursor (in the background).
+- `.show_history() -> None`
+- `.copy_curl() -> None`
+- `.paste_curl() -> None`
+- `.toggle_follow() -> None`
+- `.toggle_verify() -> None`
+- `.copy_body() -> None`
+- `.open_file() -> None`
+- `.save_file() -> None`
+- `.switch() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_http(target: str = '', **app_options: Any) -> None`
+
+*function*
+
+Open the screen: with a `.http` file, a URL (a GET request to start from), or examples.
 
 ## Keys and commands
 
