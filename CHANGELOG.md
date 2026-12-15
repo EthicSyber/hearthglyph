@@ -23,6 +23,14 @@ All notable changes are recorded here. The format follows
   Continue / New game / Load, a pause menu on `esc` (save, load, settings, help, quit), `ctrl+s`
   to save, and remembered settings. Saves hold only what play changed, so they're a few KB.
 - [Tutorial 12](docs/tutorials/12-saving.md) (a sketchpad with saving and undo) and cookbook recipes.
+- New widgets and dialogs: `CommandPalette` (fuzzy search, recent commands first), `FilePicker`
+  (open, save as, choose folder; filtering, hidden files, pasted paths), `Markdown` (headings,
+  lists, emphasis, links, quotes, tables, highlighted code blocks), `CodeView` (Python, JSON,
+  TOML/INI and shell highlighting, line numbers) and `DatePicker`. `fuzzy_match` and
+  `fuzzy_filter` for your own lists.
+- ctrl+p opens a command palette in the showcase and in Ashen Deep. The showcase has a Reader
+  tab (Markdown beside highlighted code, with a file picker) and a calendar on the Layout tab.
+- [Tutorial 13](docs/tutorials/13-notes.md): a Markdown notes app.
 
 ### Fixed
 

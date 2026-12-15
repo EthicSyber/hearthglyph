@@ -111,12 +111,19 @@ working in CI.
 | Layout | `Tabs`, `SplitPane` (drag the divider), `ScrollView`, `panel`, `Rect.split_rows/split_cols` |
 | Forms | `Form` and `Field` with validators; every problem reported at once |
 | Feedback | `ProgressBar`, `Spinner`, `LogView`, `Pager`, `Dialog`, toasts |
+| Reading | `Markdown` (headings, lists, links, tables, code), `CodeView` (highlighted, line numbers) |
+| Dialogs | `CommandPalette` (fuzzy ctrl+p), `FilePicker` (open, save as, choose folder), `DatePicker` |
+| Saving | `Store` (versioned, atomic, self-repairing), `Settings`, `History` (undo/redo) |
 | Focus | `FocusGroup`: tab between widgets, click to focus, shortcuts that work anywhere |
 
 Every widget works with the keyboard and the mouse, and draws into any surface, so layouts nest
 freely.
 
 ![A form with every problem reported](docs/images/showcase-form.svg)
+
+Press ctrl+p anywhere in the showcase for the command palette:
+
+![The command palette finding the Reader tab, then a theme](docs/images/palette.gif)
 
 ## Motion
 
@@ -211,7 +218,7 @@ hearthglyph/
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t12)
+examples/     the finished tutorial programs (t01–t13)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

@@ -5,8 +5,9 @@ import random
 from dataclasses import dataclass, field
 
 from ..term import (App, Key, LogView, Menu, MenuItem, Mouse, Pager, PixelCanvas, Rect, Scene, Style, Surface,
-                    alert, confirm, draw_pixels, gauge, key_hints, panel, current_theme as theme)
+                    alert, confirm, draw_pixels, gauge, key_hints, open_palette, panel, current_theme as theme)
 from ..term.buffer import Buffer
+from ..term.dialogs import Command as PaletteCommand
 from ..term.markup import length as mlen
 from . import art, mapart
 from .battle import Battle, BattleEvent, Command, apply_item, auto_command
@@ -190,6 +191,8 @@ class ExploreScene(Scene):
                 self.pixel = not self.pixel
                 _set_pref(self.app, self.prefs, "pixel_map", self.pixel)
                 self.app.toast("Pixel map" if self.pixel else "Classic map", "info", 1.2)
+            elif ev == "ctrl+p":
+                open_palette(self.app, self.commands)
             elif ev in ("escape", "q", "ctrl+s"):
                 if ev == "ctrl+s":
                     self.app.push(SaveLoadScene(self.adv, "save"))
@@ -370,6 +373,34 @@ class ExploreScene(Scene):
         self.say(f"[#ff8c42]You wake by the fire, aching. {lost} gold is gone.[/]")
 
     # --------------------------------------------------------------- time
+    def commands(self) -> list[PaletteCommand]:
+        """What ctrl+p offers while exploring."""
+        app, adv = self.app, self.adv
+
+        def toggle_map() -> None:
+            self.pixel = not self.pixel
+            _set_pref(app, self.prefs, "pixel_map", self.pixel)
+        return [
+            PaletteCommand("Save game", lambda: app.push(SaveLoadScene(adv, "save")), key="ctrl+s", group="Game"),
+            PaletteCommand("Load game", lambda: app.push(SaveLoadScene(adv, "load", on_load=self._loaded)), group="Game"),
+            PaletteCommand("Pause menu", lambda: app.push(PauseScene(self)), key="esc", group="Game"),
+            PaletteCommand("Quests", lambda: app.push(QuestLogScene(adv)), key="j", group="View"),
+            PaletteCommand("Items", lambda: app.push(InventoryScene(adv)), key="i", group="View"),
+            PaletteCommand("Party", lambda: app.push(PartyScene(adv)), key="p", group="View"),
+            PaletteCommand("World map", lambda: app.push(MapScene(adv)), key="m", group="View"),
+            PaletteCommand("Classic map" if self.pixel else "Pixel map", toggle_map, key="v", group="View"),
+            PaletteCommand("Help", lambda: app.push(HelpScene()), key="?", group="View"),
+            PaletteCommand("Quit to title", self._quit, group="Game"),
+        ]
+
+    def _loaded(self, adv: Adventure) -> None:
+        if self.app.stack and self.app.stack[-1] is self:
+            self.app.replace(ExploreScene(adv, self.prefs), transition="fade", duration=0.4)
+
+    def _quit(self) -> None:
+        self.autosave()
+        self.app.pop(self)
+
     def autosave(self, quiet: bool = False) -> bool:
         """Save to the autosave slot if that's switched on. Never raises: a failed save is a toast."""
         if not self.prefs.get("autosave", True) or self.adv.won:
@@ -1278,6 +1309,7 @@ You are Kindle, leading a party of three into the Ashen Deep, where a dragon is 
 # Keys
 - [bold]v[/] switches between the pixel-art map and the classic character map.
 - [bold]i[/] items · [bold]j[/] quests · [bold]p[/] party · [bold]m[/] world map · [bold]?[/] help · [bold]esc[/] menu · [bold]ctrl+s[/] save
+- [bold]ctrl+p[/] finds any command by typing part of its name.
 """
 
 

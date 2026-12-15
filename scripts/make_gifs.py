@@ -263,6 +263,18 @@ def clip_showcase() -> None:
     record("showcase-motion", ShowcaseScene(), (100, 24), ["alt+7", ("wait", 3.5)], "hearthglyph showcase")
 
 
+def clip_palette() -> None:
+    from hearthglyph.games.showcase import ShowcaseScene
+    script = [("wait", 0.6), "ctrl+p", ("wait", 0.5)]
+    for ch in "reader":
+        script += [ch, ("wait", 0.12)]
+    script += [("wait", 0.5), "enter", ("wait", 1.2), "ctrl+p", ("wait", 0.4)]
+    for ch in "frost":
+        script += [ch, ("wait", 0.12)]
+    script += [("wait", 0.4), "enter", ("wait", 1.5)]
+    record("palette", ShowcaseScene(), (110, 30), script, "hearthglyph showcase", fps=12)
+
+
 def clip_chase() -> None:
     from hearthglyph.games.chase import ChaseScene
     keys = ["left", ("wait", 0.4), "left", ("wait", 0.4), "up", ("wait", 0.4), "up", ("wait", 0.4),
@@ -292,7 +304,7 @@ def clip_battle() -> None:
            [("wait", 2.5), "enter", ("wait", 0.4), "enter", ("wait", 2.5)], "hearthglyph realm", fps=12, setup=setup)
 
 
-CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "chase": clip_chase,
+CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette, "chase": clip_chase,
          "realm": clip_realm, "battle": clip_battle}
 
 

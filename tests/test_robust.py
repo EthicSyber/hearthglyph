@@ -6,12 +6,13 @@ import random
 
 import pytest
 
-from hearthglyph.term import App, Mouse, Paste, Resize
+from hearthglyph.term import App, CommandPalette, FilePicker, Key, Mouse, Paste, Resize, Scene
 
 KEYS = ["up", "down", "left", "right", "enter", "space", "tab", "shift+tab", "escape", "backspace", "delete",
         "home", "end", "pageup", "pagedown", "ctrl+s", "ctrl+z", "ctrl+pagedown", "alt+1", "alt+2", "alt+3",
         "alt+4", "alt+5", "alt+6", "alt+7", "f1", "a", "d", "s", "w", "h", "j", "k", "l", "i", "p", "m", "v",
-        "y", "n", "r", "1", "2", "3", "+", "-", "?", "x", "z", "b", "t", "ctrl+s"]
+        "y", "n", "r", "1", "2", "3", "+", "-", "?", "x", "z", "b", "t", "ctrl+s", "ctrl+p", "ctrl+h", "f2",
+        "[", "]", "pagedown", "~"]
 SIZES = [(20, 8), (34, 12), (52, 16), (80, 24), (132, 42)]
 
 
@@ -48,6 +49,8 @@ def _scenes():
         "realm-start": lambda: RealmStartScene(seed=3),
         "pause": lambda: PauseScene(ExploreScene(Adventure(2))),
         "saveload": lambda: SaveLoadScene(Adventure(2), random.choice(["save", "load"])),
+        "palette": _palette_scene,
+        "filepicker": lambda: _picker_scene(),
     }
     import importlib.util
     from pathlib import Path
@@ -59,6 +62,38 @@ def _scenes():
     for key in REGISTRY:
         makers[f"table:{key}"] = (lambda k: lambda: TableScene(REGISTRY[k]))(key)
     return makers
+
+
+class _Host(Scene):
+    """A plain scene that opens a dialog when it starts (and again after it closes)."""
+
+    def __init__(self, make):
+        self.make = make
+
+    def on_enter(self):
+        self.app.push(self.make())
+
+    def handle(self, ev):
+        if isinstance(ev, Key) and ev == "f2":
+            self.app.push(self.make())
+            return True
+        return False
+
+    def draw(self, s):
+        s.fill("·")
+
+
+def _palette_scene():
+    from hearthglyph.term import Command
+    cmds = [Command(f"Command {i} {w}", lambda: None, key="ctrl+x" if i % 3 else "", group="G" * (i % 2))
+            for i, w in enumerate(["save", "load", "quit", "émoji 🔥", "very long " * 8, "x"] * 5)]
+    return _Host(lambda: CommandPalette(cmds))
+
+
+def _picker_scene():
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    return _Host(lambda: FilePicker(root, random.choice(["open", "save", "folder"]), patterns=random.choice([(), ("*.py",)])))
 
 
 SCENES = _scenes()

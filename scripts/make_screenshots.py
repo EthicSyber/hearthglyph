@@ -101,6 +101,9 @@ def main() -> None:
     shoot("chase-play", ChaseScene(seed=4, intro=False), (100, 32), ["left", "left"], dt=0.05,
           title="hearthglyph chase")
     random.seed(7)
+    shoot("showcase-reader", ShowcaseScene(), (120, 34), ["alt+8"], title="hearthglyph showcase")
+    shoot("showcase-palette", ShowcaseScene(), (100, 26), ["ctrl+p", *"theme"], title="hearthglyph showcase")
+    random.seed(7)
     form_keys = type_text("Ash") + ["tab"] + type_text("ash@example") + ["tab"] + type_text("hunter2") + ["ctrl+s"]
     shoot("showcase-form", ShowcaseScene(), (112, 32), form_keys, title="hearthglyph showcase")
     inline_tools_shot()
@@ -128,6 +131,14 @@ def main() -> None:
             if ch in cols:
                 sketch.pixels[y + 1][x + 4] = cols[ch]
     shoot("t12-sketch", sketch, (70, 15), ["right"] * 18 + ["down"] * 5, title="t12_sketch.py")
+    notes_dir = Path(tempfile.mkdtemp())
+    (notes_dir / "garden.md").write_text(
+        "# Garden plan\n\nSpring jobs, roughly in order. **Water** everything after planting.\n\n"
+        "## Beds\n\n- tomatoes by the *south* fence\n- beans up the trellis\n- herbs in pots: basil, thyme\n\n"
+        "| Bed | Crop | Sown |\n|---|---|---|\n| 1 | tomato | March |\n| 2 | beans | April |\n\n"
+        "> Plant the beans after the last frost.\n\n```python\nwatering = {\"tomato\": 2, \"beans\": 3}  # days\n```\n")
+    notes = example("t13_notes").make_scene(notes_dir, Path(tempfile.mkdtemp()))
+    shoot("t13-notes", notes, (78, 26), ["ctrl+o", *"garden", "enter"], title="t13_notes.py")
     whist = example("t08_whist").whist
     shoot("t08-whist", TableScene(whist, seed=2), (104, 32), frames=12, dt=0.3, title="t08_whist.py")
 

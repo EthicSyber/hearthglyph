@@ -160,3 +160,38 @@ def test_t12_sketch(tmp_path):
     app.feed("x", "q")                                 # erase a pixel, then try to quit
     app.step()
     assert "without saving" in app.snapshot()
+
+
+def test_t13_notes(tmp_path):
+    mod = load("t13_notes")
+    (tmp_path / "todo.md").write_text("# Todo\n\n- **milk**\n")
+    (tmp_path / "skip.py").write_text("x = 1")
+    app = App(mod.make_scene(tmp_path, tmp_path / "data"), headless=(80, 24))
+    assert "Notes" in app.step()
+    app.feed("ctrl+o")
+    screen = app.step()
+    assert "todo.md" in screen and "skip.py" not in screen
+    app.feed(*"todo", "enter")
+    screen = app.step()
+    assert "Todo" in screen and "• milk" in screen and "**" not in screen
+    app.feed("ctrl+e", "ctrl+end", "end", "space", *"and", "space", *"eggs")
+    assert "todo.md *" in app.step()
+    app.feed("ctrl+o")                                  # unsaved: asks first
+    assert "Discard" in app.step()
+    app.feed("escape", "right", "enter")                # Keep editing
+    app.step()
+    app.feed("ctrl+s")
+    assert "Saved todo.md" in app.step()
+    assert (tmp_path / "todo.md").read_text().endswith("and eggs")
+    app.feed("ctrl+n", *"fresh", "ctrl+s")              # new note: save asks for a name
+    app.step()
+    app.feed("tab", "ctrl+u")
+    for _ in range(20):
+        app.feed("backspace")
+    app.feed(*"fresh.md", "enter")
+    app.step()
+    assert (tmp_path / "fresh.md").read_text() == "fresh"
+    again = App(mod.make_scene(tmp_path, tmp_path / "data"), headless=(80, 24))
+    again.step()
+    again.feed("ctrl+p", *"todo")                        # recent files are in the palette
+    assert "Recent: todo.md" in again.step()

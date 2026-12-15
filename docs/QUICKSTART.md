@@ -51,6 +51,8 @@ Things to try in the showcase:
 - **Motion tab** (`alt+7`): every easing curve side by side, text effects and a particle emitter.
 
   ![The Motion tab](images/showcase-motion.gif)
+- **Reader tab** (`alt+8`): Markdown beside highlighted code. Press `ctrl+p` and choose "Open a file" to browse.
+- **ctrl+p** anywhere: the command palette. Type a few letters of what you want.
 - **Inspector tab** (`alt+5`): press any key combination, click, scroll or paste, and see exactly what arrives.
 
 `ctrl+c` always quits. Ctrl+Z suspends and `fg` brings you back, with the terminal restored both ways.

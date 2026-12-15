@@ -2,14 +2,16 @@
 
 Tabs: Controls (a validated form), Data (live table, tree, charts), Layout
 (split panes and scrolling), Editor (TextArea), Inspector (every input event),
-Colour & Unicode, Motion (easing, particles, text effects). Switch tabs with the mouse,
-alt+1..7 or ctrl+pageup/pagedown.
+Colour & Unicode, Motion (easing, particles, text effects), Reader (Markdown, highlighted code
+and a file picker). Switch tabs with the mouse, alt+1..8 or ctrl+pageup/pagedown; ctrl+p opens
+the command palette.
 """
 from __future__ import annotations
 
 import math
 import random
 import time
+from pathlib import Path
 
 from ..errors import HearthErrorGroup, ValidationError
 from ..term.anim import EASINGS, Gradient, Particles, draw_gradient, draw_wave, pulse, scramble, typewriter
@@ -17,7 +19,9 @@ from ..term import (BarChart, Checkbox, Column, Field, FocusGroup, Focus, Form, 
                     ProgressBar, RadioGroup, Rect, Resize, Scene, ScrollView, Select, Slider, Sparkline, Spinner,
                     SplitPane, Style, Surface, Switch, Table, Tabs, TextArea, TextInput, Tree, TreeNode, gauge,
                     key_hints, panel, current_theme as theme)
+from ..term import (CodeView, Command, DatePicker, Markdown, alert, open_palette, pick_file, set_theme)
 from ..term.color import TRUECOLOR
+from ..term.widgets.reader import language_for
 from ..term.widgets import length, matches, number, required
 
 SAMPLE_CODE = '''from hearthglyph.term import App, Scene, Menu, panel
@@ -35,6 +39,47 @@ class Hello(Scene):
 
 App(Hello()).run()
 '''
+
+
+READER_DOC = """# The Reader tab
+
+This pane is the **Markdown** widget. It wraps to any width and understands *italic*,
+**bold**, `inline code`, ~~strike~~ and [links](https://github.com/EthicSyber/hearthglyph).
+
+## Try it
+
+- Press `tab` to move focus between the document, the code and the divider.
+- In the document, `]` and `[` jump between headings.
+- Press `ctrl+p` and choose **Open a file in the Reader…** to browse with the file picker.
+  Markdown files open here; everything else opens on the right, highlighted.
+
+## What the code view knows
+
+| Language | Highlights |
+|----------|------------|
+| Python   | keywords, strings, numbers, comments, decorators, names |
+| JSON     | keys, strings, numbers, true/false/null |
+| TOML/INI | sections, keys, strings |
+| Shell    | commands, variables, flags, strings |
+
+> Everything here is drawn by hearthglyph itself: no curses, no dependencies.
+
+```python
+from hearthglyph.term import App, Markdown
+
+class Docs(Scene):
+    def __init__(self):
+        self.doc = Markdown(open("README.md").read())
+```
+"""
+
+
+def _source(rel: str) -> str:
+    """A file from the hearthglyph package (shown in the code view)."""
+    try:
+        return (Path(__file__).resolve().parent.parent / rel).read_text("utf-8")
+    except OSError:
+        return "# (source not available)"
 
 
 def _fs_tree() -> TreeNode:
@@ -55,7 +100,7 @@ class ShowcaseScene(Scene):
     animated = True
 
     def __init__(self):
-        self.tabs = Tabs(["Controls", "Data", "Layout", "Editor", "Inspector", "Colour", "Motion"])
+        self.tabs = Tabs(["Controls", "Data", "Layout", "Editor", "Inspector", "Colour", "Motion", "Reader"])
         # --- controls tab: a form with validation
         self.result = LogView(50)
         self.form = Form([
@@ -90,10 +135,17 @@ class ShowcaseScene(Scene):
         self.outer = SplitPane(vertical=True, ratio=0.3)
         self.inner = SplitPane(vertical=False, ratio=0.5)
         self.scroll = ScrollView()
-        self.layout_focus = FocusGroup(self.outer, self.inner, self.scroll)
+        self.calendar = DatePicker(on_select=lambda d: self.app.toast(f"picked {d:%A %d %B %Y}"))
+        self.layout_focus = FocusGroup(self.outer, self.inner, self.scroll, self.calendar)
         # --- editor tab
         self.editor = TextArea(SAMPLE_CODE, line_numbers=True)
         self.editor_focus = FocusGroup(self.editor)
+        # --- reader tab
+        self.doc = Markdown(READER_DOC, on_link=lambda url: self.app.toast(url, "info", 3))
+        self.code = CodeView(_source("term/anim.py"), path="anim.py")
+        self.code_name = "hearthglyph/term/anim.py"
+        self.reader_split = SplitPane(vertical=True, ratio=0.45)
+        self.reader_focus = FocusGroup(self.doc, self.code, self.reader_split)
         # --- inspector
         self.events = LogView(300)
         self.t = 0.0
@@ -121,10 +173,46 @@ class ShowcaseScene(Scene):
     # ---------------------------------------------------------------- input
     @property
     def focus(self) -> FocusGroup | None:
-        return {1: self.data_focus, 2: self.layout_focus, 3: self.editor_focus}.get(self.tabs.index)
+        return {1: self.data_focus, 2: self.layout_focus, 3: self.editor_focus, 7: self.reader_focus}.get(self.tabs.index)
+
+    def commands(self) -> list[Command]:
+        """What ctrl+p offers."""
+        cmds = [Command(f"Go to {name}", (lambda i=i: self.tabs.select(i)), key=f"alt+{i + 1}", group="Tab")
+                for i, name in enumerate(self.tabs.titles)]
+        cmds += [Command(f"Theme: {name}", (lambda n=name: set_theme(n)), group="View") for name in ("ember", "frost", "mono")]
+        cmds += [
+            Command("Open a file in the Reader…", self.open_file, hint="file picker", group="File"),
+            Command("Submit the form", lambda: self.form.submit(), key="ctrl+s", group="Form"),
+            Command("Toast hello", lambda: self.app.toast("Hello from the palette ✦", "good"), group="Demo"),
+            Command("Fade to a fresh showcase", lambda: self.app.replace(ShowcaseScene(), transition="fade"),
+                    group="Demo"),
+            Command("Close the showcase", lambda: self.app.pop(self), key="esc"),
+        ]
+        return cmds
+
+    def open_file(self) -> None:
+        """Pick a file and show it in the Reader tab (Markdown rendered, code highlighted)."""
+        def show(path: Path) -> None:
+            try:
+                text = path.read_text("utf-8", errors="replace")[:400_000]
+            except OSError as e:
+                alert(self.app, "Couldn't open", f"{path.name}: {e.strerror or e}")
+                return
+            self.tabs.select(7)
+            if language_for(path.name) == "markdown":
+                self.doc.set_text(text)
+                self.reader_focus.focus(self.doc)
+            else:
+                self.code.set_text(text, language_for(path.name) or "")
+                self.code_name = str(path)
+                self.reader_focus.focus(self.code)
+        pick_file(self.app, Path(__file__).resolve().parent.parent, on_pick=show)
 
     def handle(self, ev) -> bool:
         self._inspect(ev)
+        if isinstance(ev, Key) and ev == "ctrl+p":
+            open_palette(self.app, self.commands)
+            return True
         if isinstance(ev, Key) and ev == "escape" and not (self.tabs.index == 0 and self._select_open()):
             self.app.pop(self)
             return True
@@ -182,10 +270,10 @@ class ShowcaseScene(Scene):
         W, H = s.width, s.height
         body = self.tabs.draw(s.sub(0, 0, W, H - 1))
         [self._controls, self._data, self._layout, self._editor, self._inspector, self._colour,
-         self._motion][self.tabs.index](body)
-        hints = [("alt+1..7", "tabs"), ("tab", "next field"), ("esc", "back")]
+         self._motion, self._reader][self.tabs.index](body)
+        hints = [("ctrl+p", "commands"), ("alt+1..8", "tabs"), ("tab", "next field"), ("esc", "back")]
         if self.tabs.index == 0:
-            hints = [("tab", "next field"), ("ctrl+s", "submit")] + hints[:1] + hints[2:]
+            hints = [("ctrl+p", "commands"), ("tab", "next field"), ("ctrl+s", "submit"), ("esc", "back")]
         key_hints(s, H - 1, hints, 1)
         if self.tabs.index == 0:
             self.form.draw_overlays(s)
@@ -224,8 +312,9 @@ class ShowcaseScene(Scene):
         p.text(0, 3, "use alt+arrows.", th.text)
         gauge(p, 0, 5, p.width, self.outer.ratio, 1, label=f"{self.outer.ratio:.0%}")
         top, bottom = self.inner.draw(right)
-        q = panel(top, None, "Top-right pane")
+        q = panel(top, None, "Calendar · arrows, pgup/pgdn, enter", focus=self.calendar.focused)
         q.text(0, 0, f"{top.width}×{top.height} cells", th.muted)
+        self.calendar.draw(q.sub(0, 1, min(q.width, DatePicker.WIDTH), min(q.height - 1, DatePicker.HEIGHT)))
         r = panel(bottom, None, "Scroll view · wheel or ↑↓ when focused", focus=self.scroll.focused)
 
         def paint(c: Surface) -> None:
@@ -266,6 +355,12 @@ class ShowcaseScene(Scene):
         u.text(0, 2, "vs16:  ♥️ ♠️  vs text: ♥ ♠", th.text)
         u.text(0, 3, "marks: é ñ ä (combining)", th.text)
         u.text(0, 4, "│edge│ ← should be straight:│", th.muted)
+
+    def _reader(self, s: Surface) -> None:
+        a, b = self.reader_split.draw(s)
+        self.doc.draw(panel(a, None, "Markdown · ] next heading", focus=self.doc.focused).sub(1, 0))
+        name = self.code_name if len(self.code_name) < b.width - 12 else "…" + self.code_name[-(b.width - 14):]
+        self.code.draw(panel(b, None, f"{name} · ctrl+p → open a file", focus=self.code.focused))
 
     def _motion(self, s: Surface) -> None:
         th = theme()

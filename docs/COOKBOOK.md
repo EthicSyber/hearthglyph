@@ -16,7 +16,9 @@ the [reference](REFERENCE.md).
 [footer key hints](#show-key-hints)
 **Widgets:** [tabs](#tabs) · [scrolling](#scroll-a-long-area) · [dropdowns](#dropdowns-over-other-widgets) ·
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
-[text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget)
+[text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget) ·
+[command palette](#a-command-palette) · [open or save a file](#let-people-pick-a-file) ·
+[show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
@@ -383,6 +385,60 @@ class Stars(Widget):
 ```
 
 It works in a `FocusGroup`, and it works as a form field because it has a `.value`.
+
+---
+
+### A command palette
+
+```python
+from hearthglyph.term import Command, open_palette
+
+def commands(self):
+    return [Command("Save", self.save, key="ctrl+s", group="File"),
+            Command("Theme: frost", lambda: set_theme("frost"), group="View")]
+
+# in handle():
+if ev == "ctrl+p":
+    open_palette(self.app, self.commands)      # pass the method: rebuilt on each open
+```
+
+### Let people pick a file
+
+```python
+from hearthglyph.term import pick_file
+
+pick_file(self.app, "~/Documents", patterns=["*.md"], on_pick=self.open)
+pick_file(self.app, mode="save", name="report.txt", on_pick=self.save_as)
+pick_file(self.app, mode="folder", on_pick=self.use_folder)
+```
+
+### Show Markdown
+
+```python
+from hearthglyph.term import Markdown
+
+self.doc = Markdown(Path("README.md").read_text(), on_link=self.app.toast)
+self.doc.draw(panel(s, None, "Readme"))      # ↑↓, pageup/pagedown, ] and [ for headings
+```
+
+### Show highlighted code
+
+```python
+from hearthglyph.term import CodeView
+
+self.code = CodeView(Path("app.py").read_text(), path="app.py")   # python, json, toml, ini, shell
+self.code.goto(41)                                                 # line 42, scrolled into view
+```
+
+### Pick a date
+
+```python
+import datetime as dt
+from hearthglyph.term import DatePicker
+
+self.cal = DatePicker(min_date=dt.date.today(), on_select=self.book)
+self.cal.draw(s.sub(0, 0, DatePicker.WIDTH, DatePicker.HEIGHT))
+```
 
 ---
 

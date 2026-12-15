@@ -21,6 +21,10 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: data](#widgets-data)
 - [Widgets: layout and forms](#widgets-layout-and-forms)
 - [Widgets: feedback and editing](#widgets-feedback-and-editing)
+- [Widgets: reading](#widgets-reading)
+- [Widgets: dates](#widgets-dates)
+- [Dialogs](#dialogs)
+- [Fuzzy matching](#fuzzy-matching)
 - [Inline tools](#inline-tools)
 - [Cards: cards, piles and decks](#cards-cards-piles-and-decks)
 - [Cards: rules framework](#cards-rules-framework)
@@ -1367,6 +1371,174 @@ ctrl+k deletes to end of line, undo with ctrl+z. Optional line numbers.
 - `.insert(text: str) -> None` — Insert text at the cursor (newlines split lines; undoable).
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+## Widgets: reading
+
+`hearthglyph.term.widgets.reader` — A Markdown viewer and a code viewer with syntax highlighting.
+
+### `Markdown(text: str = '', on_link: Callable[[str], None] | None = None)`
+
+*class* · extends `Widget`
+
+A scrollable, word-wrapped Markdown document.
+
+Keys (when focused): ↑↓ scroll, pageup/pagedown or space, home/end, `]`/`[` jump to the
+next/previous heading. The mouse wheel scrolls; clicking a link calls `on_link(url)`.
+
+- `.set_text(text: str) -> None` — Replace the document and scroll to the top.
+- `.headings` — `(level, text, row)` for every heading, after the first draw.
+- `.scroll_to(anchor: str) -> bool` — Scroll to the heading with this anchor (`"saving-data"`); False if there isn't one.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `CodeView(text: str = '', language: str | None = None, path: str | None = None, line_numbers: bool = True, on_line: Callable[[int], None] | None = None)`
+
+*class* · extends `Widget`
+
+Source code with highlighting, line numbers and a current line.
+
+Keys (when focused): ↑↓ move the current line, ←→ scroll sideways, pageup/pagedown,
+home/end; the mouse wheel scrolls.
+
+- `language` — `"python"`, `"json"`, `"toml"`, `"ini"`, `"shell"`, or `None` for
+    plain text; guessed from `path` when not given
+
+- `.set_text(text: str, language: str | None = None) -> None` — Replace the code (and optionally the language); back to the top.
+- `.goto(line: int) -> None` — Make `line` (0-based) current and scroll it into view.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `highlight(code: str, language: str | None = None) -> list[Line]`
+
+*function*
+
+`code` as lines of `(text, style)` spans, highlighted for `language`. Tabs become 4 spaces.
+
+### `language_for(name: str) -> str | None`
+
+*function*
+
+The language for a file name (`"python"` for `x.py`), or `None`.
+
+## Widgets: dates
+
+`hearthglyph.term.widgets.calendar`
+
+### `DatePicker(value: dt.date | None = None, min_date: dt.date | None = None, max_date: dt.date | None = None, first_weekday: int = 0, on_select: Callable[[dt.date], None] | None = None, marked=())`
+
+*class* · extends `Widget`
+
+A month grid. Move with the arrows, change month with pageup/pagedown (year with
+shift), `t` jumps to today, enter or a click picks the day.
+
+- `value` — the starting date (today by default)
+- `min_date` — earliest date that can be picked
+- `max_date` — latest date that can be picked
+- `first_weekday` — 0 for Monday (default) … 6 for Sunday
+- `on_select` — called with the chosen `datetime.date`
+- `marked` — dates to highlight (deadlines, events)
+
+It needs 22 columns and 8 rows.
+
+- `.allowed(d: dt.date) -> bool` — True if `d` is inside min_date..max_date.
+- `.move(days: int = 0, months: int = 0) -> None` — Move the highlighted day (clamped to the allowed range).
+- `.pick(d: dt.date | None = None) -> None` — Choose a date (the highlighted one by default).
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+## Dialogs
+
+`hearthglyph.term.dialogs` — A fuzzy command palette and a file picker that open over the current scene.
+
+### `Command(label: str, action: Callable[[], object], hint: str = '', key: str = '', group: str = '', enabled: bool = True)`
+
+*class*
+
+Something the palette can run.
+
+- `label` — what it's called (what people type to find it)
+- `action` — called with no arguments when chosen
+- `hint` — a short description shown beside it
+- `key` — the shortcut, if it has one, shown for reference
+- `group` — a category shown before the label ("File", "View")
+- `enabled` — show it greyed out and don't run it when False
+
+- `.title` — `"Group: Label"` (what's matched against).
+
+### `CommandPalette(commands: 'Sequence[Command] | Callable[[], Sequence[Command]]', placeholder: str = 'Type a command…', width: int = 64, max_rows: int = 12)`
+
+*class* · extends `Scene`
+
+Type to find a command; ↑↓ choose, enter runs it, esc closes.
+
+`commands` is a list, or a function returning one (called each time the palette opens, so
+it can depend on the app's state). Recently run commands are listed first while the search
+box is empty.
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.run(cmd: Command) -> None` — Close the palette and run `cmd`.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `open_palette(app: App, commands: 'Sequence[Command] | Callable[[], Sequence[Command]]', **kw) -> CommandPalette`
+
+*function*
+
+Open a `CommandPalette` over the current scene.
+
+### `FilePicker(start: 'str | os.PathLike[str] | None' = None, mode: str = 'open', patterns: Iterable[str] = (), on_pick: Callable[[Path], object] | None = None, on_cancel: Callable[[], object] | None = None, name: str = '', title: str | None = None, show_hidden: bool = False, confirm_overwrite: bool = True)`
+
+*class* · extends `Scene`
+
+Browse folders and pick a file (`mode="open"`), a name to save as (`"save"`) or a
+folder (`"folder"`).
+
+Type to filter the list. enter opens a folder or picks a file, backspace on an empty filter
+goes up a level, `ctrl+h` shows hidden files, tab moves to the name box when saving, and
+esc cancels. `on_pick` receives a `pathlib.Path`; `on_cancel` is called if it's
+closed without one.
+
+- `patterns` — only show files matching these globs (`["*.py", "*.md"]`)
+- `name` — the starting file name when saving
+
+- `.go(folder: Path, select: str | None = None) -> None` — Show `folder` (errors such as permission denied are shown, not raised).
+- `.up() -> None` — Go to the parent folder, keeping the folder we came from highlighted.
+- `.cancel() -> None` — Close without picking.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `pick_file(app: App, start=None, mode: str = 'open', patterns: Iterable[str] = (), on_pick: Callable[[Path], object] | None = None, **kw) -> FilePicker`
+
+*function*
+
+Open a `FilePicker` over the current scene.
+
+## Fuzzy matching
+
+`hearthglyph.term.fuzzy`
+
+### `fuzzy_match(query: str, text: str) -> tuple[float, list[int]] | None`
+
+*function*
+
+Score how well `query` matches `text` (higher is better), with the matched positions.
+
+Returns `None` when the letters of `query` don't all appear in order. An empty query
+matches everything with score 0. Spaces in the query are ignored.
+
+### `fuzzy_filter(query: str, items: Iterable[T], key: Callable[[T], str] = str, limit: int | None = None) -> list[tuple[T, float, list[int]]]`
+
+*function*
+
+The items that match, best first, as `(item, score, positions)`.
+
+With an empty query every item is returned in its original order.
+
+### `highlight_spans(text: str, positions: Sequence[int]) -> list[tuple[str, bool]]`
+
+*function*
+
+Split `text` into `(chunk, matched)` runs, for drawing matched letters differently.
 
 ## Inline tools
 

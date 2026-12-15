@@ -27,14 +27,16 @@ from .pixels import PixelCanvas, draw_pixels, pixel_size
 from .anim import Animator, Frames, Gradient, Particles, Timeline, Tween, transition
 from .history import History
 from .store import Settings, Store, atomic_write, config_dir, data_dir
+from .fuzzy import fuzzy_filter, fuzzy_match
 from .markup import escape as escape_markup, length as markup_length, parse as parse_markup
 from .terminal import Terminal
 from .theme import Theme, current as current_theme, set_theme
 from .widgets import (BarChart, Button, Checkbox, Column, Field, FocusGroup, Form, LogView, Menu, MenuItem, Pager,
                       ProgressBar, RadioGroup, ScrollView, Select, Slider, Sparkline, Spinner, SplitPane, Switch,
                       Table, Tabs, TextArea, TextInput, Tree, TreeNode, Widget, gauge, key_hints, panel, scrollbar,
-                      sparkline)
+                      sparkline, CodeView, DatePicker, Markdown, highlight)
 from .width import display_width, graphemes, truncate, wrap
+from .dialogs import Command, CommandPalette, FilePicker, open_palette, pick_file  # noqa: E402
 
 __all__ = [
     "App", "Dialog", "Scene", "alert", "confirm", "mouse_in", "Buffer", "Screen", "Surface", "BORDERS",
@@ -47,4 +49,6 @@ __all__ = [
     "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size", "PixelCanvas",
     "Animator", "Frames", "Gradient", "Particles", "Timeline", "Tween", "transition",
     "History", "Settings", "Store", "atomic_write", "config_dir", "data_dir",
+    "Command", "CommandPalette", "FilePicker", "open_palette", "pick_file", "fuzzy_filter", "fuzzy_match",
+    "CodeView", "Markdown", "DatePicker", "highlight",
 ]
