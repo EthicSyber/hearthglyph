@@ -88,8 +88,13 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Workbench: the decode screen", "hearthglyph.bench.decode_ui", ["DecodeScene", "RecipeBook", "run_decode"], ""),
     ("Workbench: URLs", "hearthglyph.bench.url",
      ["assess", "assess_many", "Assessment", "Sign", "UrlError", "defang", "refang", "extract_urls", "parse_ip",
-      "skeleton", "lookalike", "report_csv", "report_json", "report_markdown", "WELL_KNOWN", "SHORTENERS"],
+      "skeleton", "lookalike", "report_csv", "report_json", "report_markdown", "defang_text", "extract_indicators",
+      "WELL_KNOWN", "SHORTENERS"],
      "What ``hearthglyph url`` uses. Everything here works offline: nothing is visited or looked up."),
+    ("Workbench: network checks", "hearthglyph.bench.netcheck",
+     ["check", "NetReport", "resolve", "certificate", "CertInfo", "follow", "Hop", "missing_headers", "domain_age",
+      "DomainAge", "USER_AGENT"],
+     "Run only when asked: these contact the site and a domain registry."),
     ("Workbench: domain endings", "hearthglyph.bench.suffixes", ["split_domain", "load_suffixes", "SUFFIXES"], ""),
     ("Workbench: the URL screens", "hearthglyph.bench.url_ui",
      ["UrlScene", "UrlListScene", "own_domains", "save_own_domains", "run_url"], ""),
@@ -332,6 +337,8 @@ def make_cli() -> str:
             "hearthglyph decode --text aGk= --recipe \"from_base64 | to_hex\"",
             "hearthglyph url \"hxxps://paypa1[.]com/login\"   # take a URL apart, offline",
             "hearthglyph url inbox.txt --format markdown > report.md   # every URL in a file, worst first",
+            "hearthglyph url https://example.com --network   # DNS, certificate, redirects, domain age",
+            "hearthglyph url email.txt --defang > safe.txt   # defang every URL, domain, IP and email",
             "```", "",
             "Errors are printed as one line (`hearthglyph: …`) with exit code 1, for example when "
             "the output isn't a terminal."]

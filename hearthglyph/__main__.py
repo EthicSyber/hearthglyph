@@ -63,14 +63,23 @@ def build_parser() -> argparse.ArgumentParser:
     dec.add_argument("--describe", action="store_true", help="print size, entropy, file type and what it could be")
     dec.add_argument("--text", metavar="TEXT", default=None, help="the input itself, instead of a file")
     dec.add_argument("--list", dest="list_ops", action="store_true", help="list every operation and its settings")
-    urls = ap.add_argument_group("url", "Checked offline: nothing is visited or looked up. A FILE (or piped text) "
-                                 "is searched for URLs, defanged ones included.")
+    urls = ap.add_argument_group("url", "Checked offline unless you add --network. A FILE (or piped text) is "
+                                 "searched for URLs, defanged ones included.")
     urls.add_argument("--own", metavar="DOMAINS", default=None,
                       help="your domains, comma-separated: lookalikes of these count the most")
     urls.add_argument("--format", choices=["text", "json", "csv", "markdown"], default=None,
                       help="print a report instead of opening the screen")
-    urls.add_argument("--defang", action="store_true", help="print the URLs defanged (hxxps://example[.]com)")
-    urls.add_argument("--refang", action="store_true", help="print defanged URLs as real ones")
+    urls.add_argument("--defang", action="store_true",
+                      help="print it defanged: a URL, or a whole FILE or piped text with every URL, domain, IP "
+                           "and email address made safe (hxxps://example[.]com)")
+    urls.add_argument("--refang", action="store_true", help="undo defanging, in a URL or a whole text")
+    urls.add_argument("--indicators", action="store_true",
+                      help="list the URLs, domains, IPs and email addresses in a FILE or piped text")
+    urls.add_argument("--network", action="store_true",
+                      help="also check over the network: DNS, certificate, redirects and domain age (this "
+                           "contacts the site: no cookies, no scripts)")
+    urls.add_argument("--allow-private", action="store_true",
+                      help="with --network, also visit addresses inside your own network")
     rec = ap.add_argument_group("recording", "Record what happens on screen to a .cast (asciicast) or .gif file.")
     rec.add_argument("--record", metavar="FILE", default=None,
                      help="record to FILE (.cast, or .gif with Pillow installed); saved when the program ends")
@@ -281,20 +290,56 @@ def _url(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("url takes one URL or one file (quote a URL with & or ? in it)")
     target = args.args[0] if args.args else ""
-    printing = args.format or args.defang or args.refang or not sys.stdin.isatty()
+    printing = args.format or args.defang or args.refang or args.indicators or args.network or not sys.stdin.isatty()
     if not printing:
         run_url(target, own, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
         return 0
-    if target and Path(target).is_file():
+    is_file = bool(target) and Path(target).is_file()
+    if is_file:
         text = Path(target).read_text("utf-8", errors="replace")
-        urls, single = extract_urls(text), False
     elif target:
-        urls, single = [target], True
+        text = target
     else:
-        urls, single = extract_urls(sys.stdin.read()), False
+        text = sys.stdin.read()
     if args.defang or args.refang:
-        for u in urls:
-            print(defang(refang(u)) if args.defang else refang(u))
+        from .bench.url import defang_text
+        sys.stdout.write(defang_text(refang(text)) if args.defang else refang(text))
+        if not text.endswith("\n"):
+            sys.stdout.write("\n")
+        return 0
+    if args.indicators:
+        from .bench.url import extract_indicators
+        found = extract_indicators(text)
+        if args.format == "json":
+            import json
+            print(json.dumps(found, indent=2))
+        else:
+            for kind, values in found.items():
+                if values:
+                    print(f"{kind}:")
+                    for v in values:
+                        print(f"  {defang(v) if kind == 'urls' else v}")
+        return 0
+    urls = extract_urls(text) if (is_file or not target) else [target]
+    single = bool(target) and not is_file
+    if args.network:
+        if not single:
+            ap.error("--network checks one URL at a time")
+        from .bench.netcheck import check
+        a = assess(target, own)
+        rep = check(a, own=own, allow_private=args.allow_private)
+        if args.format == "json":
+            import json
+            print(json.dumps({**a.to_dict(), "network": rep.to_dict(),
+                              "score_with_network": min(100, a.score + sum(s.weight for s in rep.signs))}, indent=2))
+        else:
+            print(a.text())
+            print("\nNetwork checks:")
+            for ln in rep.lines():
+                print("  " + ln)
+            for s_ in rep.signs:
+                print(f"  {s_}")
+            print(f"\nWith the network checks: {min(100, a.score + sum(x.weight for x in rep.signs))}/100")
         return 0
     if single and (args.format or "text") == "text":
         print(assess(target, own).text())

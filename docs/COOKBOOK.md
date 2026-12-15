@@ -32,7 +32,7 @@ the [reference](REFERENCE.md).
 [copy to the clipboard](#copy-to-the-clipboard)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
 [a form for a command-line tool](#a-form-for-a-command-line-tool) · [look at any file](#look-at-any-file) ·
-[start a new project](#start-a-new-project) · [decode something](#decode-something) · [check a suspicious link](#check-a-suspicious-link) · [remember the layout](#remember-how-the-app-was-left) ·
+[start a new project](#start-a-new-project) · [decode something](#decode-something) · [check a suspicious link](#check-a-suspicious-link) · [defang a whole message](#defang-a-whole-message) · [remember the layout](#remember-how-the-app-was-left) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
 [convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
@@ -854,31 +854,54 @@ keeps an XOR guess only if it reads like language, and leaves random-looking dat
 ### Check a suspicious link
 
 ```sh
-hearthglyph url "hxxps://paypa1[.]com[.]account-verify[.]top/login"   # the screen
+hearthglyph url "hxxps://paypa1[.]com[.]account-verify[.]top/login"   # the screen (ctrl+n: network checks)
+hearthglyph url "https://example.com/x" --network                     # DNS, certificate, redirects, age
 hearthglyph url inbox.eml --format markdown > report.md               # every URL in a file
 hearthglyph url urls.txt --own contoso.com,contoso.net --format csv   # lookalikes of yours count most
-pbpaste | hearthglyph url --defang                                    # safe to paste in a ticket
 ```
 
-It never visits the link or looks anything up. It takes the address apart and undoes the usual
-disguises:
+By default it never visits the link or looks anything up. It takes the address apart and undoes
+the usual disguises:
 - the real host behind `user@host`;
 - an IP written as one big number, or in hex;
 - percent-encoded names, and look-alike letters from other alphabets;
 - addresses hidden inside the query string.
 
 It compares the name with well-known sites and with your own domains, then adds up the warning
-signs: each one has points and a reason. From Python:
+signs: each one has points and a reason.
+
+The network checks run only when you ask (`--network`, or `ctrl+n` after a confirmation):
+- they look up the name;
+- they read the TLS certificate, even an untrusted one, and say why it isn't trusted;
+- they follow the redirects one at a time, with no cookies and no scripts, reading only the
+  start of each page;
+- they ask the registry (RDAP, then WHOIS) when the domain was registered.
+
+Addresses inside your own network are never visited unless you add `--allow-private`. From
+Python:
 
 ```python
 from hearthglyph.bench.url import assess
+from hearthglyph.bench.netcheck import check
 
 a = assess(url, own=["contoso.com"])
 a.score, a.verdict, [str(s) for s in a.signs]
+check(a).lines()                          # only when you mean to contact the site
 ```
 
 The list of domain endings is compact. For exact answers on rare endings, download the Public
 Suffix List and call `load_suffixes(path)`.
+
+### Defang a whole message
+
+```sh
+hearthglyph url email.txt --defang > safe.txt      # URLs, domains, IPs and emails, the rest untouched
+hearthglyph url safe.txt --refang                  # and back
+pbpaste | hearthglyph url --indicators             # list what's in it, by kind
+```
+
+`defang_text(text)` and `extract_indicators(text)` do the same from Python. File names like
+`setup.py` and `README.md` are left alone.
 
 ### Require a terminal
 

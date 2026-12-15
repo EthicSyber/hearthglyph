@@ -592,9 +592,10 @@ class Dialog(Scene):
             self.on_close(item.value)
 
     def handle(self, ev) -> bool:
-        """Buttons are chosen with arrows, enter or the mouse; escape closes a one-button dialog."""
-        if isinstance(ev, Key) and ev in ("escape", "q") and len(self.menu.items) == 1:
-            self._choose(self.menu.items[0])
+        """Buttons are chosen with arrows, enter or the mouse. Escape picks the last button
+        (the only one, or "No"/"Cancel" in a question); ``q`` closes a one-button dialog."""
+        if isinstance(ev, Key) and (ev == "escape" or (ev == "q" and len(self.menu.items) == 1)):
+            self._choose(self.menu.items[-1])
             return True
         if isinstance(ev, Key) and ev in ("left", "a", "h"):
             self.menu.move(-1)

@@ -32,6 +32,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: decode](#workbench-decode)
 - [Workbench: the decode screen](#workbench-the-decode-screen)
 - [Workbench: URLs](#workbench-urls)
+- [Workbench: network checks](#workbench-network-checks)
 - [Workbench: domain endings](#workbench-domain-endings)
 - [Workbench: the URL screens](#workbench-the-url-screens)
 - [Keys and commands](#keys-and-commands)
@@ -985,7 +986,7 @@ draw over the scene below, and `animated = True` to redraw every tick.
 
 Modal message box with buttons. `on_close(value)` receives the choice.
 
-- `.handle(ev) -> bool` — Buttons are chosen with arrows, enter or the mouse; escape closes a one-button dialog.
+- `.handle(ev) -> bool` — Buttons are chosen with arrows, enter or the mouse. Escape picks the last button (the only one, or "No"/"Cancel" in a question); `q` closes a one-button dialog.
 - `.draw(s: Surface) -> None` — Dim the scene below and draw the dialog centred.
 
 ### `alert(app: App, title: str, body: str, on_close: Callable | None = None) -> None`
@@ -2132,7 +2133,7 @@ Make a URL safe to paste where it might become a link: `hxxps://example[.]com/pa
 *function*
 
 Undo the usual ways of defanging: `hxxp`, `[.]`, `(.)`, `[dot]`, `{.}`, `[://]`,
-`[:]`, ` . ` and friends.
+`[:]`, `[@]`, ` dot ` and friends. Works on a single URL or a whole text.
 
 ### `extract_urls(text: str) -> list[str]`
 
@@ -2184,6 +2185,107 @@ Everything, as JSON, worst first.
 
 A Markdown report: a summary table, then each URL that has warning signs. URLs are defanged.
 
+### `defang_text(text: str) -> str`
+
+*function*
+
+Defang everything in some text that could become a link: URLs, bare domains, IP addresses
+and email addresses (`evil[.]com`, `203.0.113[.]9`, `someone[@]evil[.]com`). The rest of
+the text is left as it is.
+
+### `extract_indicators(text: str) -> dict[str, list[str]]`
+
+*function*
+
+The URLs, domains, IP addresses and email addresses in some text (defanged ones too),
+refanged, each once: `{"urls": [...], "domains": [...], "ips": [...], "emails": [...]}`.
+Domains and IPs that are part of a URL or an email address are listed too.
+
+## Workbench: network checks
+
+`hearthglyph.bench.netcheck` — Run only when asked: these contact the site and a domain registry.
+
+### `check(target: 'str | Assessment', checks: Iterable[str] = ('dns', 'tls', 'redirects', 'age'), timeout: float = 8.0, allow_private: bool = False, own: Iterable[str] = (), context: ssl.SSLContext | None = None, rdap: str = 'https://rdap.org', whois: tuple[str, int] = ('whois.iana.org', 43)) -> NetReport`
+
+*function*
+
+Run the network checks on a URL (or an `hearthglyph.bench.url.assess` result).
+
+- `checks` — any of `"dns"`, `"tls"`, `"redirects"`, `"age"`
+- `allow_private` — also visit addresses inside your own network
+
+### `NetReport(url: str, addresses: list[str] | None = None, cert: CertInfo | None = None, hops: list[Hop] = <factory>, age: DomainAge | None = None, missing: list[str] = <factory>, final: Assessment | None = None, signs: list[Sign] = <factory>, errors: dict[str, str] = <factory>)`
+
+*class*
+
+What the network checks found, and the extra warning signs they add.
+
+- `.lines() -> list[str]` — The findings as plain lines (URLs defanged).
+- `.to_dict() -> dict[str, Any]`
+
+### `resolve(host: str, timeout: float = 5.0) -> list[str]`
+
+*function*
+
+The addresses a name points to (IPv4 and IPv6), or `[]` if it doesn't resolve.
+
+:raises TimeoutError: if the lookup takes longer than `timeout`
+
+### `certificate(host: str, port: int = 443, timeout: float = 8.0, context: ssl.SSLContext | None = None, allow_private: bool = False) -> CertInfo`
+
+*function*
+
+Connect and read the TLS certificate. A certificate that isn't trusted is still read, and
+`problem` says why it isn't.
+
+:raises OSError: if the connection can't be made at all
+:raises Refused: for an address inside your own network (unless `allow_private`)
+
+### `CertInfo(trusted: bool, problem: str = '', subject: str = '', issuer: str = '', names: list[str] = <factory>, not_before: _dt.datetime | None = None, not_after: _dt.datetime | None = None, version: str = '')`
+
+*class*
+
+A TLS certificate, as far as it could be read.
+
+- `.days_left`
+- `.age_days`
+
+### `follow(url: str, max_hops: int = 10, timeout: float = 8.0, max_bytes: int = 262144, allow_private: bool = False, context: ssl.SSLContext | None = None) -> list[Hop]`
+
+*function*
+
+Follow a URL's redirects, one request at a time, and return every hop.
+
+No cookies, no scripts; only `http` and `https`; at most `max_bytes` read from each
+page. A `<meta refresh>` counts as a redirect; a JavaScript one is noted, never run.
+
+### `Hop(url: str, status: int | None = None, location: str | None = None, ip: str | None = None, headers: dict[str, str] = <factory>, ms: int = 0, title: str = '', error: str = '', note: str = '')`
+
+*class*
+
+One request in a redirect chain.
+
+### `missing_headers(headers: dict[str, str]) -> list[str]`
+
+*function*
+
+Security headers a page doesn't send: `["HSTS: ...", ...]`.
+
+### `domain_age(domain: str, timeout: float = 8.0, rdap: str = 'https://rdap.org', whois: tuple[str, int] = ('whois.iana.org', 43), context: ssl.SSLContext | None = None) -> DomainAge`
+
+*function*
+
+When `domain` (the registered name: `example.co.uk`) was registered: RDAP first, then
+WHOIS. Never raises: problems are in `error`.
+
+### `DomainAge(domain: str, created: _dt.datetime | None = None, registrar: str = '', source: str = '', error: str = '')`
+
+*class*
+
+When a domain was registered, from RDAP (the registries' own service) or WHOIS.
+
+- `.days`
+
 ## Workbench: domain endings
 
 `hearthglyph.bench.suffixes`
@@ -2207,16 +2309,24 @@ Add the rules from a Public Suffix List file (`public_suffix_list.dat`); returns
 
 `hearthglyph.bench.url_ui`
 
-### `UrlScene(url: str = '', own: Sequence[str] | None = None, store: Store | None = None)`
+### `UrlScene(url: str = '', own: Sequence[str] | None = None, store: Store | None = None, checker: Any = None)`
 
 *class* · extends `Scene`
 
 One URL: its parts on the left, the warning signs on the right.
 
-Type or paste a URL and press enter. `ctrl+d` copies it defanged, `ctrl+y` copies the
-report, `ctrl+o` sets your own domains, esc goes back (or quits).
+Type or paste a URL and press enter. `ctrl+n` runs the network checks (after asking),
+`ctrl+d` copies it defanged, `ctrl+y` copies the report, `ctrl+o` sets your own domains,
+esc goes back (or quits).
+
+- `checker` — what runs the network checks (`check` from :mod:`hearthglyph.bench.netcheck`
+    by default; tests pass their own)
 
 - `.run() -> None` — Assess what's in the box.
+- `.ask_network() -> None` — Ask, then run the network checks in the background.
+- `.run_network() -> None`
+- `.signs` — The warning signs, with the network ones (if checked) added.
+- `.score`
 - `.copy_defanged() -> None`
 - `.copy_report() -> None`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.

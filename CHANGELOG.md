@@ -103,6 +103,23 @@ All notable changes are recorded here. The format follows
     Markdown (with every URL defanged), worst first.
   - Screens for one URL and for a list, and a compact list of domain endings
     (`load_suffixes()` takes the full Public Suffix List).
+  - Network checks, only when asked (`--network`, or `ctrl+n` on the screen after a
+    confirmation) (`hearthglyph.bench.netcheck`):
+    - DNS;
+    - the TLS certificate (read even when it isn't trusted, saying why);
+    - the redirect chain, followed one hop at a time with no cookies and no scripts, noticing
+      meta refreshes and JavaScript redirects;
+    - the final page's title and missing security headers;
+    - the domain's age (RDAP, then WHOIS).
+
+    They add their own warning signs: a domain registered days ago, an untrusted certificate,
+    redirects to another site. Addresses inside your own network are refused unless
+    `--allow-private` is given.
+  - Defanging whole texts: `--defang` on a file or piped text defangs every URL, domain, IP
+    address and email address and leaves the rest alone; `--refang` undoes it; `--indicators`
+    lists them by kind.
+- Esc in a dialog with several buttons now picks the last one ("No", "Cancel", "Keep playing"),
+  so you can always back out with it.
 - `pilot.wait_for("text")` in tests: keeps the app running in real time until the text is on
   screen, for work done on other threads.
 - `LogViewer.capture_logging(app, logger)` shows Python `logging` records, from any thread.

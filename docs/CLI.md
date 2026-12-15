@@ -12,7 +12,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--follow] [--template {app,tool}] [--recipe STEPS]
                    [--magic] [--describe] [--text TEXT] [--list]
                    [--own DOMAINS] [--format {text,json,csv,markdown}]
-                   [--defang] [--refang] [--record FILE] [--record-fps N]
+                   [--defang] [--refang] [--indicators] [--network]
+                   [--allow-private] [--record FILE] [--record-fps N]
                    [--headless WxH] [--keys SCRIPT] [--speed SPEED]
                    [--version]
                    [TARGET] [ARG ...]
@@ -64,14 +65,23 @@ decode:
   --list                list every operation and its settings
 
 url:
-  Checked offline: nothing is visited or looked up. A FILE (or piped text) is searched for URLs, defanged ones included.
+  Checked offline unless you add --network. A FILE (or piped text) is searched for URLs, defanged ones included.
 
   --own DOMAINS         your domains, comma-separated: lookalikes of these
                         count the most
   --format {text,json,csv,markdown}
                         print a report instead of opening the screen
-  --defang              print the URLs defanged (hxxps://example[.]com)
-  --refang              print defanged URLs as real ones
+  --defang              print it defanged: a URL, or a whole FILE or piped
+                        text with every URL, domain, IP and email address made
+                        safe (hxxps://example[.]com)
+  --refang              undo defanging, in a URL or a whole text
+  --indicators          list the URLs, domains, IPs and email addresses in a
+                        FILE or piped text
+  --network             also check over the network: DNS, certificate,
+                        redirects and domain age (this contacts the site: no
+                        cookies, no scripts)
+  --allow-private       with --network, also visit addresses inside your own
+                        network
 
 recording:
   Record what happens on screen to a .cast (asciicast) or .gif file.
@@ -141,6 +151,8 @@ pbpaste | hearthglyph decode --magic     # peel off layers of encoding
 hearthglyph decode --text aGk= --recipe "from_base64 | to_hex"
 hearthglyph url "hxxps://paypa1[.]com/login"   # take a URL apart, offline
 hearthglyph url inbox.txt --format markdown > report.md   # every URL in a file, worst first
+hearthglyph url https://example.com --network   # DNS, certificate, redirects, domain age
+hearthglyph url email.txt --defang > safe.txt   # defang every URL, domain, IP and email
 ```
 
 Errors are printed as one line (`hearthglyph: …`) with exit code 1, for example when the output isn't a terminal.

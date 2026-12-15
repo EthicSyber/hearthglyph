@@ -28,7 +28,8 @@ from typing import Any, Iterable, Sequence
 from ..errors import HearthValueError
 from .suffixes import FREE_HOSTING, split_domain
 
-__all__ = ["Sign", "Assessment", "assess", "assess_many", "defang", "refang", "extract_urls", "parse_ip",
+__all__ = ["Sign", "Assessment", "assess", "assess_many", "defang", "refang", "defang_text", "extract_indicators",
+           "extract_urls", "parse_ip",
            "skeleton", "lookalike", "WELL_KNOWN", "SHORTENERS", "report_csv", "report_json", "report_markdown",
            "UrlError"]
 
@@ -83,8 +84,8 @@ def defang(url: str) -> str:
 
 def refang(text: str) -> str:
     """Undo the usual ways of defanging: ``hxxp``, ``[.]``, ``(.)``, ``[dot]``, ``{.}``, ``[://]``,
-    ``[:]``, `` . `` and friends."""
-    s = text.strip()
+    ``[:]``, ``[@]``, `` dot `` and friends. Works on a single URL or a whole text."""
+    s = text
     s = re.sub(r"\bh(?:xx|\*\*|XX|xX|Xx)p(s?)\b", r"http\1", s)
     s = re.sub(r"\bfxp\b", "ftp", s, flags=re.I)
     s = re.sub(r"\[\s*:\s*/\s*/\s*\]|\[:\]//|\(:\)//", "://", s)
@@ -92,8 +93,67 @@ def refang(text: str) -> str:
     s = re.sub(r"\[\s*(?:\.|dot)\s*\]|\(\s*(?:\.|dot)\s*\)|\{\s*(?:\.|dot)\s*\}|\s+dot\s+|\[dot\]", ".", s,
                flags=re.I)
     s = re.sub(r"\[\s*/\s*\]", "/", s)
-    s = re.sub(r"\[at\]|\(at\)", "@", s, flags=re.I)
+    s = re.sub(r"\[at\]|\(at\)|\[@\]|\(@\)|\{@\}", "@", s, flags=re.I)
     return s
+
+
+# Endings that are safe to treat as domain names in prose. Two-letter country endings that are
+# also common file extensions (.py, .sh, .md, .rs, .pl...) are left out on purpose.
+_TEXT_TLDS = ("com|net|org|edu|gov|mil|int|info|biz|io|co|me|us|uk|ca|au|de|fr|nl|it|es|ru|cn|jp|kr|in|br|mx|"
+              "ch|se|no|fi|dk|be|at|pl|cz|ua|tr|ir|za|nz|ie|eu|asia|app|dev|xyz|top|online|site|shop|live|club|"
+              "click|link|zip|mov|tk|ml|ga|cf|gq|icu|buzz|cyou|sbs|work|support|cloud|tech|store|ly|gd|to|ai|tv|cc")
+_INDICATOR = re.compile(
+    r"(?P<url>\b(?:https?|ftp)://[^\s\"'<>]+)"
+    r"|(?P<email>\b[\w.+\-]+@(?:[a-z0-9\-]+\.)+[a-z]{2,24}\b)"
+    r"|(?P<ip>\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b)"
+    r"|(?P<domain>\b(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+(?:" + _TEXT_TLDS + r")\b(?![\w-]))",
+    re.I)
+
+
+def defang_text(text: str) -> str:
+    """Defang everything in some text that could become a link: URLs, bare domains, IP addresses
+    and email addresses (``evil[.]com``, ``203.0.113[.]9``, ``someone[@]evil[.]com``). The rest of
+    the text is left as it is."""
+    def one(m: re.Match) -> str:
+        kind, value = m.lastgroup, m.group(0)
+        if kind == "url":
+            tail = re.search(r"[.,;:!?)\]'\"]+$", value)
+            end = tail.group(0) if tail else ""
+            return defang(value[: len(value) - len(end)]) + end
+        if kind == "email":
+            user, host = value.split("@", 1)
+            return f"{user}[@]{host.replace('.', '[.]')}"
+        if kind == "ip":
+            head, last = value.rsplit(".", 1)
+            return f"{head}[.]{last}"
+        return value.replace(".", "[.]")
+    return _INDICATOR.sub(one, text)
+
+
+def extract_indicators(text: str) -> dict[str, list[str]]:
+    """The URLs, domains, IP addresses and email addresses in some text (defanged ones too),
+    refanged, each once: ``{"urls": [...], "domains": [...], "ips": [...], "emails": [...]}``.
+    Domains and IPs that are part of a URL or an email address are listed too."""
+    out: dict[str, list[str]] = {"urls": [], "domains": [], "ips": [], "emails": []}
+
+    def put(kind: str, v: str) -> None:
+        if v and v not in out[kind]:
+            out[kind].append(v)
+    for m in _INDICATOR.finditer(refang(text)):
+        kind, value = m.lastgroup, m.group(0)
+        if kind == "url":
+            value = value.rstrip(".,;:!?)]'\"")
+            put("urls", value)
+            host = (urllib.parse.urlsplit(value).hostname or "")
+            put("ips" if parse_ip(host) else "domains", host)
+        elif kind == "email":
+            put("emails", value)
+            put("domains", value.split("@", 1)[1].lower())
+        elif kind == "ip":
+            put("ips", value)
+        else:
+            put("domains", value.lower())
+    return out
 
 
 # ======================================================================== IP addresses

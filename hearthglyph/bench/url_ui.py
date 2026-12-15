@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from ..errors import StorageError
-from ..term import (App, Keymap, RecordView, Scene, Store, TextInput, ask_text, gauge, key_hints, panel, pick_file)
+from ..term import (App, Keymap, RecordView, Scene, Store, TextInput, ask_text, confirm, gauge, key_hints, panel,
+                    pick_file)
 from ..term.buffer import Surface
 from ..term.keys import Key
 from ..term.layout import Rect
@@ -48,11 +49,16 @@ def _set_own(scene: Any, then: Any) -> None:
 class UrlScene(Scene):
     """One URL: its parts on the left, the warning signs on the right.
 
-    Type or paste a URL and press enter. ``ctrl+d`` copies it defanged, ``ctrl+y`` copies the
-    report, ``ctrl+o`` sets your own domains, esc goes back (or quits).
+    Type or paste a URL and press enter. ``ctrl+n`` runs the network checks (after asking),
+    ``ctrl+d`` copies it defanged, ``ctrl+y`` copies the report, ``ctrl+o`` sets your own domains,
+    esc goes back (or quits).
+
+    :param checker: what runs the network checks (``check`` from :mod:`hearthglyph.bench.netcheck`
+        by default; tests pass their own)
     """
 
-    def __init__(self, url: str = "", own: Sequence[str] | None = None, store: Store | None = None):
+    def __init__(self, url: str = "", own: Sequence[str] | None = None, store: Store | None = None,
+                 checker: Any = None):
         self.store = store or Store("hearthglyph")
         self.own = list(own) if own is not None else own_domains(self.store)
         self.input = TextInput(url, placeholder="paste a URL (defanged is fine) and press enter")
@@ -60,11 +66,17 @@ class UrlScene(Scene):
         self.assessment: Assessment | None = None
         self.error: str | None = None
         self.top = 0
+        self.net: Any = None
+        self.net_busy = False
+        self.net_error: str | None = None
+        self.checker = checker
         self.keymap = Keymap(name="URL")
         self.keymap.add("Copy it defanged", self.copy_defanged, "ctrl+d", group="URL", hint="hxxps://example[.]com")
         self.keymap.add("Copy the report", self.copy_report, "ctrl+y", group="URL")
         self.keymap.add("Your own domains", lambda: _set_own(self, self.run), "ctrl+o", group="URL",
                         hint="lookalikes of these count the most")
+        self.keymap.add("Network checks", self.ask_network, "ctrl+n", group="URL",
+                        hint="DNS, certificate, redirects, domain age (contacts the site)")
         if url:
             self.run()
 
@@ -79,6 +91,46 @@ class UrlScene(Scene):
         except UrlError as e:
             self.assessment, self.error = None, e.message
         self.top = 0
+        self.net, self.net_error = None, None
+
+    def ask_network(self) -> None:
+        """Ask, then run the network checks in the background."""
+        a = self.assessment
+        if a is None or self.net_busy:
+            return
+        if not a.host or a.scheme not in ("http", "https"):
+            self.app.toast("only http and https addresses can be checked over the network", "warn")
+            return
+        confirm(self.app, "Network checks",
+                f"This contacts {a.host} (no cookies, no scripts, small reads only) and asks a domain registry "
+                f"how old {a.domain or a.host} is. Addresses inside your own network are not visited.",
+                self.run_network, yes="Check it", no="Cancel")
+
+    def run_network(self) -> None:
+        if self.assessment is None:
+            return
+        from .netcheck import check
+        fn = self.checker or check
+        a, own = self.assessment, list(self.own)
+        self.net_busy, self.net_error = True, None
+
+        def done(rep) -> None:
+            if a is self.assessment:
+                self.net, self.net_busy = rep, False
+
+        def failed(e) -> None:
+            self.net_busy, self.net_error = False, str(e)
+        self.app.run_in_thread(lambda: fn(a, own=own), on_done=done, on_error=failed, name="url checks")
+
+    @property
+    def signs(self) -> list:
+        """The warning signs, with the network ones (if checked) added."""
+        base = list(self.assessment.signs) if self.assessment else []
+        return base + (list(self.net.signs) if self.net is not None else [])
+
+    @property
+    def score(self) -> int:
+        return min(100, sum(s.weight for s in self.signs))
 
     def copy_defanged(self) -> None:
         if self.assessment:
@@ -87,7 +139,13 @@ class UrlScene(Scene):
 
     def copy_report(self) -> None:
         if self.assessment:
-            self.app.copy(self.assessment.text())
+            text = self.assessment.text()
+            if self.net is not None:
+                text += "\n\nNetwork checks:\n" + "\n".join("  " + ln for ln in self.net.lines())
+                if self.net.signs:
+                    text += "\n" + "\n".join(f"  {s}" for s in self.net.signs)
+                text += f"\n\nWith the network checks: {self.score}/100"
+            self.app.copy(text)
             self.app.toast("report copied")
 
     def handle(self, ev) -> bool:
@@ -136,9 +194,13 @@ class UrlScene(Scene):
                 s.text(2, 4 + i, truncate(t, W - 4), th.muted)
             key_hints(s, H - 1, [("enter", "check"), ("ctrl+o", "your domains"), ("?", "keys"), ("esc", "quit")])
             return
-        colour = th.bad if a.score >= 50 else th.warn if a.score >= 20 else th.good
-        s.text(1, 3, f"{a.verdict.upper()}  {a.score}/100", colour + "bold")
-        gauge(s, 30, 3, max(4, W - 32), a.score, 100, fill=colour)
+        score = self.score
+        verdict = "suspicious" if score >= 50 else "worth a closer look" if score >= 20 else "looks ordinary"
+        colour = th.bad if score >= 50 else th.warn if score >= 20 else th.good
+        s.text(1, 3, f"{verdict.upper()}  {score}/100", colour + "bold")
+        state = "checking…" if self.net_busy else "+ network" if self.net is not None else "offline"
+        s.text(max(1, W - len(state) - 2), 3, state, th.muted)
+        gauge(s, 30, 3, max(4, W - 32 - len(state) - 2), score, 100, fill=colour)
         left_w = max(30, min(60, W // 2))
         lb = panel(s, Rect(0, 4, left_w, H - 5), "Parts")
         y = 0
@@ -150,15 +212,27 @@ class UrlScene(Scene):
                     lb.text(0, y, truncate(k, 11), th.muted)
                 lb.text(12, y, truncate(line, lb.width - 12), th.text)
                 y += 1
-        rb = panel(s, Rect(left_w, 4, W - left_w, H - 5), f"Warning signs · {len(a.signs)}")
+        signs = self.signs
+        rb = panel(s, Rect(left_w, 4, W - left_w, H - 5), f"Warning signs · {len(signs)}")
         lines: list[tuple[str, Any]] = []
-        for sign in sorted(a.signs, key=lambda x: -x.weight):
+        for sign in sorted(signs, key=lambda x: -x.weight):
             c = th.bad if sign.weight >= 25 else th.warn if sign.weight >= 10 else th.text
             text = wrap(sign.detail, max(1, rb.width - 6))
             lines.append((f"+{sign.weight:<3} " + (text[0] if text else ""), c))
             lines += [("     " + t, c) for t in text[1:]]
-        if not a.signs:
+        if not signs:
             lines.append(("nothing stands out", th.good))
+        if self.net is not None or self.net_busy or self.net_error:
+            lines.append(("", th.text))
+            lines.append(("Network", th.title))
+            if self.net_busy:
+                lines.append(("checking… (DNS, certificate, redirects, domain age)", th.muted))
+            elif self.net_error:
+                lines.append(("✖ " + self.net_error, th.bad))
+            else:
+                for ln in self.net.lines():
+                    for i, t in enumerate(wrap(ln, max(1, rb.width - 2))):
+                        lines.append((("" if i == 0 else "  ") + t, th.text))
         if a.notes:
             lines.append(("", th.text))
             for n in a.notes:
@@ -167,8 +241,8 @@ class UrlScene(Scene):
         self.top = min(self.top, max(0, len(lines) - rb.height))
         for i, (t, c) in enumerate(lines[self.top:self.top + rb.height]):
             rb.text(0, i, truncate(t, rb.width), c)
-        key_hints(s, H - 1, [("enter", "check"), ("ctrl+d", "copy defanged"), ("ctrl+y", "copy report"),
-                             ("ctrl+o", "your domains"), ("?", "keys"), ("esc", "back")])
+        key_hints(s, H - 1, [("enter", "check"), ("ctrl+n", "network"), ("ctrl+d", "copy defanged"),
+                             ("ctrl+y", "copy report"), ("ctrl+o", "your domains"), ("?", "keys"), ("esc", "back")])
 
 
 class UrlListScene(Scene):

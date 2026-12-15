@@ -178,7 +178,7 @@ def test_t13_notes(tmp_path):
     assert "todo.md *" in app.step()
     app.feed("ctrl+o")                                  # unsaved: asks first
     assert "Discard" in app.step()
-    app.feed("escape", "right", "enter")                # Keep editing
+    app.feed("escape")                                  # esc means "Keep editing"
     app.step()
     app.feed("ctrl+s")
     assert "Saved todo.md" in app.step()
