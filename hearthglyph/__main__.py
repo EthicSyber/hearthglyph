@@ -17,6 +17,7 @@ TARGETS = {
     "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
     "new": "start a project with a test: hearthglyph new NAME [--template app|tool]",
     "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
+    "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
 }
 
 
@@ -62,6 +63,14 @@ def build_parser() -> argparse.ArgumentParser:
     dec.add_argument("--describe", action="store_true", help="print size, entropy, file type and what it could be")
     dec.add_argument("--text", metavar="TEXT", default=None, help="the input itself, instead of a file")
     dec.add_argument("--list", dest="list_ops", action="store_true", help="list every operation and its settings")
+    urls = ap.add_argument_group("url", "Checked offline: nothing is visited or looked up. A FILE (or piped text) "
+                                 "is searched for URLs, defanged ones included.")
+    urls.add_argument("--own", metavar="DOMAINS", default=None,
+                      help="your domains, comma-separated: lookalikes of these count the most")
+    urls.add_argument("--format", choices=["text", "json", "csv", "markdown"], default=None,
+                      help="print a report instead of opening the screen")
+    urls.add_argument("--defang", action="store_true", help="print the URLs defanged (hxxps://example[.]com)")
+    urls.add_argument("--refang", action="store_true", help="print defanged URLs as real ones")
     rec = ap.add_argument_group("recording", "Record what happens on screen to a .cast (asciicast) or .gif file.")
     rec.add_argument("--record", metavar="FILE", default=None,
                      help="record to FILE (.cast, or .gif with Pillow installed); saved when the program ends")
@@ -170,6 +179,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return 0
     if w == "decode":
         return _decode(args, ap)
+    if w == "url":
+        return _url(args, ap)
     if w == "join":
         if len(args.args) != 1:
             ap.error("join needs the host's address: hearthglyph join 192.168.1.20")
@@ -259,6 +270,47 @@ def _decode(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if sys.stdout.isatty() and not out.endswith(b"\n"):
         sys.stdout.buffer.write(b"\n")
     sys.stdout.flush()
+    return 0
+
+
+def _url(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    from .bench.url import assess, assess_many, defang, extract_urls, refang, report_csv, report_json, \
+        report_markdown
+    from .bench.url_ui import own_domains, run_url
+    own = [d.strip() for d in args.own.split(",") if d.strip()] if args.own else own_domains()
+    if len(args.args) > 1:
+        ap.error("url takes one URL or one file (quote a URL with & or ? in it)")
+    target = args.args[0] if args.args else ""
+    printing = args.format or args.defang or args.refang or not sys.stdin.isatty()
+    if not printing:
+        run_url(target, own, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    if target and Path(target).is_file():
+        text = Path(target).read_text("utf-8", errors="replace")
+        urls, single = extract_urls(text), False
+    elif target:
+        urls, single = [target], True
+    else:
+        urls, single = extract_urls(sys.stdin.read()), False
+    if args.defang or args.refang:
+        for u in urls:
+            print(defang(refang(u)) if args.defang else refang(u))
+        return 0
+    if single and (args.format or "text") == "text":
+        print(assess(target, own).text())
+        return 0
+    items = assess_many(urls, own)
+    fmt = args.format or "text"
+    if fmt == "json":
+        print(report_json(items))
+    elif fmt == "csv":
+        sys.stdout.write(report_csv(items))
+    elif fmt == "markdown":
+        sys.stdout.write(report_markdown(items))
+    else:
+        for a in sorted(items, key=lambda a: -a.score):
+            top = max(a.signs, key=lambda s: s.weight).detail if a.signs else ""
+            print(f"{a.score:>3}  {a.verdict:<19}  {a.defanged}" + (f"\n     {top}" if top else ""))
     return 0
 
 

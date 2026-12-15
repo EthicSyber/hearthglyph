@@ -31,6 +31,9 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Starter projects](#starter-projects)
 - [Workbench: decode](#workbench-decode)
 - [Workbench: the decode screen](#workbench-the-decode-screen)
+- [Workbench: URLs](#workbench-urls)
+- [Workbench: domain endings](#workbench-domain-endings)
+- [Workbench: the URL screens](#workbench-the-url-screens)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
@@ -2072,6 +2075,181 @@ Saved recipes, by name, kept in hearthglyph's data folder.
 *function*
 
 Open the decode screen (and run it until quit).
+
+## Workbench: URLs
+
+`hearthglyph.bench.url` — What ``hearthglyph url`` uses. Everything here works offline: nothing is visited or looked up.
+
+### `assess(text: str, own: Sequence[str] = (), well_known: Sequence[str] | None = None) -> Assessment`
+
+*function*
+
+Look a URL over, offline.
+
+- `text` — the URL (defanged ones are fine, as are ones without `http://`)
+- `own` — your own domains: lookalikes of these count the most
+- `well_known` — domains often imitated (default :data:`WELL_KNOWN`)
+:raises UrlError: for empty input or text that isn't a URL at all
+
+### `assess_many(urls: Iterable[str], own: Sequence[str] = ()) -> list[Assessment]`
+
+*function*
+
+Assess several; ones that can't be read are left out (see `extract_urls` to find them in text).
+
+### `Assessment(input: str, url: str, scheme: str = '', userinfo: str = '', host: str = '', host_ascii: str = '', ip: str | None = None, port: int | None = None, path: str = '', query: list[tuple[str, str]] = <factory>, fragment: str = '', subdomain: str = '', domain: str = '', suffix: str = '', nested: list[str] = <factory>, decoded: str = '', signs: list[Sign] = <factory>, notes: list[str] = <factory>)`
+
+*class*
+
+Everything `assess` found out about a URL.
+
+- `.score` — 0 to 100: the warning signs' points added up (capped).
+- `.verdict` — `"looks ordinary"`, `"worth a closer look"` or `"suspicious"`.
+- `.defanged`
+- `.to_dict() -> dict[str, Any]`
+- `.text() -> str` — A plain-text report.
+
+### `Sign(id: str, weight: int, detail: str)`
+
+*class*
+
+One warning sign: what it is, how much it counts (points), and why.
+
+### `UrlError`
+
+*exception* · extends `HearthValueError`
+
+Something that can't be read as a URL.
+
+### `defang(url: str) -> str`
+
+*function*
+
+Make a URL safe to paste where it might become a link: `hxxps://example[.]com/path`.
+
+### `refang(text: str) -> str`
+
+*function*
+
+Undo the usual ways of defanging: `hxxp`, `[.]`, `(.)`, `[dot]`, `{.}`, `[://]`,
+`[:]`, ` . ` and friends.
+
+### `extract_urls(text: str) -> list[str]`
+
+*function*
+
+URLs found in any text: emails, logs, chat, a list (defanged ones too), in order, once each.
+
+### `parse_ip(host: str) -> tuple[str, bool] | None`
+
+*function*
+
+An IP address in any of the forms browsers accept: `(dotted form, was it disguised)`.
+
+Disguised forms include one big number (`3232235777`), hex (`0xC0A80101`), octal
+(`0300.0250.1.1`), and short forms (`127.1`). Returns None for anything else.
+
+### `skeleton(name: str) -> str`
+
+*function*
+
+What a name looks like, with look-alike letters folded together: `pаypa1` (with a Cyrillic
+а and a one) → `paypal`. Accents are dropped, `rn` reads as `m`, `vv` as `w`.
+
+### `lookalike(domain: str, targets: Iterable[str]) -> tuple[str, str] | None`
+
+*function*
+
+Which of `targets` (domains) `domain` imitates, and how - or None.
+
+It catches swapped look-alike letters (`paypa1`, a Cyrillic `а`), one letter added,
+missing, changed or swapped (`gooogle`, `micorsoft`), the same name under another ending
+(`paypal.co`), and the name with words added (`paypal-secure`).
+
+### `report_csv(items: Sequence[Assessment]) -> str`
+
+*function*
+
+A CSV table, worst first.
+
+### `report_json(items: Sequence[Assessment]) -> str`
+
+*function*
+
+Everything, as JSON, worst first.
+
+### `report_markdown(items: Sequence[Assessment], title: str = 'URL assessment') -> str`
+
+*function*
+
+A Markdown report: a summary table, then each URL that has warning signs. URLs are defanged.
+
+## Workbench: domain endings
+
+`hearthglyph.bench.suffixes`
+
+### `split_domain(host: str) -> tuple[str, str, str]`
+
+*function*
+
+`(subdomain, registered name, suffix)` for an ASCII host name:
+`shop.example.co.uk` → `("shop", "example.co.uk", "co.uk")`.
+
+### `load_suffixes(path: 'str | os.PathLike[str]') -> int`
+
+*function*
+
+Add the rules from a Public Suffix List file (`public_suffix_list.dat`); returns how many.
+
+:raises StorageError: if it can't be read
+
+## Workbench: the URL screens
+
+`hearthglyph.bench.url_ui`
+
+### `UrlScene(url: str = '', own: Sequence[str] | None = None, store: Store | None = None)`
+
+*class* · extends `Scene`
+
+One URL: its parts on the left, the warning signs on the right.
+
+Type or paste a URL and press enter. `ctrl+d` copies it defanged, `ctrl+y` copies the
+report, `ctrl+o` sets your own domains, esc goes back (or quits).
+
+- `.run() -> None` — Assess what's in the box.
+- `.copy_defanged() -> None`
+- `.copy_report() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `UrlListScene(urls: Sequence[str], own: Sequence[str] | None = None, store: Store | None = None, title: str = 'URLs')`
+
+*class* · extends `Scene`
+
+Many URLs in a table, worst first. Enter opens one; `ctrl+e` saves a report (CSV, JSON or
+Markdown, by the file's ending); `/` filters (`score >= 50`, `verdict ~ suspicious`).
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.rebuild() -> None`
+- `.save_report() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `own_domains(store: Store | None = None) -> list[str]`
+
+*function*
+
+Your own domains, as saved from the screen (`ctrl+o`).
+
+### `save_own_domains(domains: Sequence[str], store: Store | None = None) -> None`
+
+*function*
+
+### `run_url(target: str = '', own: Sequence[str] | None = None, **app_options: Any) -> None`
+
+*function*
+
+Open the URL screen: one URL, or a file (or text) full of them as a table.
 
 ## Keys and commands
 

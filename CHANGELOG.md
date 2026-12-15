@@ -91,6 +91,18 @@ All notable changes are recorded here. The format follows
     of what some bytes could be.
   - On the command line, `--recipe`, `--magic` and `--describe` print the result, so it works in
     pipes; `--list` lists everything.
+- `hearthglyph url`, a defensive look at a URL, entirely offline (`hearthglyph.bench.url`):
+  - It takes the address apart: the real host behind `user@host` tricks, IP addresses in
+    disguise (one big number, hex, octal, short forms), percent-encoded names, Unicode names and
+    their punycode, look-alike letters, and addresses hidden in the query (even Base64-wrapped).
+  - Lookalikes of well-known sites and of your own domains (`--own`, or `ctrl+o` on the screen):
+    look-alike characters, one letter off, the same name under another ending, the name with
+    words added, and a brand name placed before the real domain.
+  - Warning signs, each with points and a plain reason, add up to a score and a verdict.
+  - Defang and refang; finding URLs (defanged ones too) in any text; reports in CSV, JSON and
+    Markdown (with every URL defanged), worst first.
+  - Screens for one URL and for a list, and a compact list of domain endings
+    (`load_suffixes()` takes the full Public Suffix List).
 - `pilot.wait_for("text")` in tests: keeps the app running in real time until the text is on
   screen, for work done on other threads.
 - `LogViewer.capture_logging(app, logger)` shows Python `logging` records, from any thread.

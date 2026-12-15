@@ -86,6 +86,13 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "timestamps", "jwt_parts", "as_text"],
      "What ``hearthglyph decode`` uses. ``hearthglyph decode --list`` lists every operation and its settings."),
     ("Workbench: the decode screen", "hearthglyph.bench.decode_ui", ["DecodeScene", "RecipeBook", "run_decode"], ""),
+    ("Workbench: URLs", "hearthglyph.bench.url",
+     ["assess", "assess_many", "Assessment", "Sign", "UrlError", "defang", "refang", "extract_urls", "parse_ip",
+      "skeleton", "lookalike", "report_csv", "report_json", "report_markdown", "WELL_KNOWN", "SHORTENERS"],
+     "What ``hearthglyph url`` uses. Everything here works offline: nothing is visited or looked up."),
+    ("Workbench: domain endings", "hearthglyph.bench.suffixes", ["split_domain", "load_suffixes", "SUFFIXES"], ""),
+    ("Workbench: the URL screens", "hearthglyph.bench.url_ui",
+     ["UrlScene", "UrlListScene", "own_domains", "save_own_domains", "run_url"], ""),
     ("Keys and commands", "hearthglyph.term.keymap",
      ["Keymap", "Action", "is_early", "key_label", "keymaps_for", "all_commands", "show_keys", "KeyHelp"],
      "Named actions with keys, shared by the ? help and the command palette, changeable and remembered."),
@@ -323,6 +330,8 @@ def make_cli() -> str:
             "hearthglyph decode                       # the decode workbench",
             "pbpaste | hearthglyph decode --magic     # peel off layers of encoding",
             "hearthglyph decode --text aGk= --recipe \"from_base64 | to_hex\"",
+            "hearthglyph url \"hxxps://paypa1[.]com/login\"   # take a URL apart, offline",
+            "hearthglyph url inbox.txt --format markdown > report.md   # every URL in a file, worst first",
             "```", "",
             "Errors are printed as one line (`hearthglyph: …`) with exit code 1, for example when "
             "the output isn't a terminal."]
