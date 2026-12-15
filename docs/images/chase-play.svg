@@ -10,24 +10,6 @@
 <path d="M56.0 71.3 Q51.8 71.3 51.8 80.4" fill="none" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M59.6 71.3 L64.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M60.8 71.3 L56.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M252.8 71.3 L257.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M254.0 71.3 L249.2 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M261.2 71.3 L266.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M262.4 71.3 L257.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M269.6 71.3 L274.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M270.8 71.3 L266.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M278.0 71.3 L282.8 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M279.2 71.3 L274.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M286.4 71.3 L291.2 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M287.6 71.3 L282.8 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M294.8 71.3 L299.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M296.0 71.3 L291.2 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M303.2 71.3 L308.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M304.4 71.3 L299.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M311.6 71.3 L316.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M312.8 71.3 L308.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M320.0 71.3 L324.8 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M321.2 71.3 L316.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M328.4 71.3 L333.2 71.3" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M329.6 71.3 L324.8 71.3" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M336.8 71.3 L341.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
@@ -3611,7 +3593,9 @@
 <g xml:space="preserve" style="white-space:pre">
 <text x="72.8" y="76.4" fill="#ffb36b" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">Alien Chase</text>
 <text x="173.6" y="76.4" fill="#ffb36b" font-weight="bold">·</text>
-<text x="190.4" y="76.4" fill="#ffb36b" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">turn 3</text>
+<text x="190.4" y="76.4" fill="#ffb36b" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">normal</text>
+<text x="249.2" y="76.4" fill="#ffb36b" font-weight="bold">·</text>
+<text x="266.0" y="76.4" fill="#ffb36b" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">turn 3</text>
 <text x="249.2" y="549.6" fill="#e8e0d4" textLength="369.6" lengthAdjust="spacingAndGlyphs">Catch every alien. Don&#x27;t let them catch you!</text>
 <text x="333.2" y="567.8" fill="#8a8178" textLength="67.2" lengthAdjust="spacingAndGlyphs">caught 0</text>
 <text x="425.6" y="567.8" fill="#8a8178" textLength="109.2" lengthAdjust="spacingAndGlyphs">aliens left 5</text>

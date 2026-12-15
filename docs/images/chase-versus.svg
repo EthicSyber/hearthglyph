@@ -10,24 +10,6 @@
 <path d="M98.0 71.3 Q93.8 71.3 93.8 80.4" fill="none" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M101.6 71.3 L106.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M102.8 71.3 L98.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M294.8 71.3 L299.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M296.0 71.3 L291.2 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M303.2 71.3 L308.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M304.4 71.3 L299.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M311.6 71.3 L316.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M312.8 71.3 L308.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M320.0 71.3 L324.8 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M321.2 71.3 L316.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M328.4 71.3 L333.2 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M329.6 71.3 L324.8 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M336.8 71.3 L341.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M338.0 71.3 L333.2 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M345.2 71.3 L350.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M346.4 71.3 L341.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M353.6 71.3 L358.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M354.8 71.3 L350.0 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M362.0 71.3 L366.8 71.3" stroke="#ff8c42" stroke-width="1.17"/>
-<path d="M363.2 71.3 L358.4 71.3" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M370.4 71.3 L375.2 71.3" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M371.6 71.3 L366.8 71.3" stroke="#ff8c42" stroke-width="1.17"/>
 <path d="M378.8 71.3 L383.6 71.3" stroke="#ff8c42" stroke-width="1.17"/>
@@ -1075,7 +1057,9 @@
 <g xml:space="preserve" style="white-space:pre">
 <text x="114.8" y="76.4" fill="#ffb36b" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">Alien Chase</text>
 <text x="215.6" y="76.4" fill="#ffb36b" font-weight="bold">·</text>
-<text x="232.4" y="76.4" fill="#ffb36b" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">turn 1</text>
+<text x="232.4" y="76.4" fill="#ffb36b" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">normal</text>
+<text x="291.2" y="76.4" fill="#ffb36b" font-weight="bold">·</text>
+<text x="308.0" y="76.4" fill="#ffb36b" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">turn 1</text>
 <text x="333.2" y="240.2" fill="#ffd24a" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">V S</text>
 <text x="198.8" y="313.0" fill="#ff8c42" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">KINDLE</text>
 <text x="450.8" y="313.0" fill="#c8ccd8" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">ALIENS</text>

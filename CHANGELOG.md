@@ -68,6 +68,14 @@ All notable changes are recorded here. The format follows
   has a price.
 - Every game picks the name of its money: a `Currency` (name, symbol, colour) on the party. Ashen
   Deep's is **cinders** (✦). `Party.earn`, `Party.spend`, `Party.equip` and `Party.gear_change`.
+- Alien Chase has a start screen with three difficulties (easy, normal, hard) and a high-score board
+  for each: the five best runs, fewest turns first, plus wins and losses. A win that makes the
+  board says so. `ChaseScene(difficulty=..., scores=...)`, `ChaseScores`, `ChaseMenu`.
+- Options for every game, on the title screen: the colour theme and the speed. Both apply at once,
+  are saved, and are used by every app the `hearthglyph` command opens (`games/options.py`).
+- `App.speed`: run scene time faster or slower (animations, intros, computer players and battles
+  follow it; toasts and the frame rate don't).
+- `hearthglyph <card game>` resumes your saved game, like the launcher (`--seed` still deals fresh).
 - [The lore of Kindle](docs/KINDLE.md): the little flame in the hearth, and the shapes it takes in
   each game. The README tells the start of it, the title screen carries its motto, and Ashen Deep's
   "How to play" opens with Kindle's part of the story.

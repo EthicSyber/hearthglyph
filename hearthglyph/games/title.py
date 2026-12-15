@@ -26,6 +26,7 @@ class TitleScene(Scene):
             MenuItem("Card Table", "cards", hint="blackjack · poker · solitaire · more"),
             MenuItem("Alien Chase", "chase", hint="UFO invasion · turn-based chase"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
+            MenuItem("Options", "options", hint="theme · speed"),
             MenuItem("Quit", "quit"),
         ], on_select=self._go, numbered=True)
 
@@ -38,8 +39,11 @@ class TitleScene(Scene):
             from ..cards.ui import CardsLauncher
             self.app.push(CardsLauncher())
         elif v == "chase":
-            from .chase import ChaseScene
-            self.app.push(ChaseScene())
+            from .chase import ChaseMenu
+            self.app.push(ChaseMenu())
+        elif v == "options":
+            from .options import OptionsScene
+            self.app.push(OptionsScene())
         elif v == "showcase":
             from .showcase import ShowcaseScene
             self.app.push(ShowcaseScene())

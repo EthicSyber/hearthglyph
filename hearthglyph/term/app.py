@@ -101,6 +101,7 @@ class App:
         if self.headless:
             term = Terminal(stream=io.StringIO(), infile=io.StringIO(), size=headless, depth=1 << 24)
         self.term = term or Terminal()
+        self._speed = 1.0
         self.fps = fps
         self.mouse = mouse
         self.title = title
@@ -304,11 +305,23 @@ class App:
         if self.scene is not None:
             self._guard(self.scene, "handle", self.scene.handle, ev)
 
+    @property
+    def speed(self) -> float:
+        """How fast scene time runs: 1.0 normally, 2.0 twice as fast, 0.5 half. Animations,
+        intros and computer players all follow it; toasts and the frame rate don't."""
+        return self._speed
+
+    @speed.setter
+    def speed(self, value: float) -> None:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.1 <= value <= 4.0:
+            raise HearthValueError(f"speed must be a number from 0.1 to 4, got {value!r}", value=value)
+        self._speed = float(value)
+
     def update(self, dt: float) -> None:
-        """Advance the top scene and toasts by ``dt`` seconds."""
+        """Advance the top scene by ``dt × speed`` seconds and toasts by ``dt``."""
         self.time += dt
         if self.scene is not None:
-            self._guard(self.scene, "update", self.scene.update, dt)
+            self._guard(self.scene, "update", self.scene.update, dt * self._speed)
         if self.toasts:
             for t in self.toasts:
                 t.age += dt

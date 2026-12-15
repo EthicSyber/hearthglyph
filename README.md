@@ -151,7 +151,7 @@ Record anything to an asciicast (`.cast`, no dependencies) or a GIF:
 ```sh
 hearthglyph showcase --record demo.cast        # use it, then quit
 hearthglyph play demo.cast
-hearthglyph chase --record chase.gif --headless 80x24 --keys "wait:2 enter left up wait:1"
+hearthglyph chase --record chase.gif --headless 80x24 --keys "enter wait:2 enter left up wait:1"
 ```
 
 The GIFs in these docs are made that way, from real runs. Your own apps can call
@@ -253,9 +253,13 @@ it. The sprites switch between two sizes to fit the window, and everything anima
 clock: the UFO's lights, the beam, Kindle's flicker, the aliens' idle bob, sparkles when you
 catch one, and the flame burning down to ash when you're caught.
 
+There are three difficulties (easy, normal and hard: more aliens that see farther and are harder
+to shake off), and a board of the five best runs, fewest turns first, for each one.
+
 | | |
 |---|---|
 | ![The UFO beams the aliens down, then the chase is on](docs/images/chase.gif) | ![Kindle against the aliens](docs/images/chase-play.svg) |
+| ![Difficulties and the best runs](docs/images/chase-menu.svg) | |
 
 ## Documentation
 

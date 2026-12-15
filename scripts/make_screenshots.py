@@ -96,6 +96,15 @@ def main() -> None:
     shoot("showcase-data", ShowcaseScene(), (112, 32), ["alt+2", ("frames", 30), "tab", "tab", "right"],
           title="hearthglyph showcase")
     from hearthglyph.games.chase import ChaseScene
+    import tempfile
+    from hearthglyph.games.chase import ChaseMenu, ChaseScores
+    board = ChaseScores(tempfile.mkdtemp())
+    for turns in (23, 27, 31, 38):
+        board.won("normal", turns)
+    board.lost("normal")
+    for e in board._data["normal"]["best"]:
+        e["when"] = 1797249600                     # a fixed date (noon UTC), so the picture doesn't change daily
+    shoot("chase-menu", ChaseMenu(board, None), (80, 28), [("frames", 6)], dt=0.1, title="hearthglyph chase")
     shoot("chase-intro", ChaseScene(seed=4), (80, 24), [("frames", 24)], dt=0.05, title="hearthglyph chase")
     shoot("chase-versus", ChaseScene(seed=4), (80, 24), [("frames", 136)], dt=0.05, title="hearthglyph chase")
     shoot("chase-play", ChaseScene(seed=4, intro=False), (100, 32), ["left", "left"], dt=0.05,

@@ -663,7 +663,7 @@ same whatever fonts the viewer has.
 ```sh
 hearthglyph showcase --record demo.cast                  # use it, quit: saved
 hearthglyph my_app.py --record demo.gif                  # your own program (GIFs need hearthglyph[gif])
-hearthglyph chase --record chase.gif --headless 80x24 --keys "wait:2 enter left up wait:1"
+hearthglyph chase --record chase.gif --headless 80x24 --keys "enter wait:2 enter left up wait:1"
 hearthglyph play demo.cast                               # watch it back
 ```
 

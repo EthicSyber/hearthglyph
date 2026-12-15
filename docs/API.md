@@ -934,7 +934,8 @@ Owns the terminal session, the screen and the scene stack.
 - `.wait_until(predicate: Callable[[], bool], timeout: float = 5.0, dt: float | None = None) -> bool` — Headless: keep stepping (in real time) until `predicate()` is true; False on timeout.
 - `.close() -> None` — Stop background work (done for you when `run` ends).
 - `.dispatch(ev: Event) -> None` — Route one event: resize, ctrl+c, global keys, then the top scene.
-- `.update(dt: float) -> None` — Advance the top scene and toasts by `dt` seconds.
+- `.speed` — How fast scene time runs: 1.0 normally, 2.0 twice as fast, 0.5 half. Animations, intros and computer players all follow it; toasts and the frame rate don't.
+- `.update(dt: float) -> None` — Advance the top scene by `dt × speed` seconds and toasts by `dt`.
 - `.draw() -> None` — Draw every visible scene and render the frame.
 - `.run() -> None` — Run until the stack is empty or `quit` is called.
 - `.record(path, fps: int = 15, max_seconds: float = 600.0, title: str | None = None)` — Start recording to `path` (`.cast` for asciicast, `.gif` for an animated GIF).

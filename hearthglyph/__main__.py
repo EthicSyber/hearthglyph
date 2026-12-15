@@ -90,10 +90,10 @@ def _scene(w: str, args: argparse.Namespace):
         return CardsLauncher(), "Card Table"
     if w in REGISTRY:
         from .cards.ui import TableScene
-        return TableScene(REGISTRY[w], seed=args.seed), REGISTRY[w].name
+        return TableScene(REGISTRY[w], seed=args.seed, resume=args.seed is None), REGISTRY[w].name
     if w == "chase":
-        from .games.chase import ChaseScene
-        return ChaseScene(seed=args.seed), "Alien Chase"
+        from .games.chase import ChaseMenu
+        return ChaseMenu(seed=args.seed), "Alien Chase"
     if w == "showcase":
         from .games.showcase import ShowcaseScene
         return ShowcaseScene(), "Showcase"
@@ -152,6 +152,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         print(f"recorded {path}")
         return 0
     app = App(scene, title=title, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+    from .games.options import apply
+    apply(app)                                 # the saved theme and speed
     if args.record:
         app.record(args.record, fps=args.record_fps)
     app.run()

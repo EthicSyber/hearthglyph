@@ -33,14 +33,14 @@ hearthglyph --version
 hearthglyph
 ```
 
-This opens the title screen, where Kindle, the hearthglyph mascot, flickers beside the logo. Use the arrow keys and enter (or the mouse) to try things out:
+This opens the title screen, where Kindle, the hearthglyph mascot, flickers beside the logo. Use the arrow keys and enter (or the mouse) to try things out. **Options** there sets the colour theme and the speed for every game:
 
 | Target | What you'll see |
 |---|---|
 | `hearthglyph showcase` | Every widget in a gallery, plus a live input inspector, colour and Unicode checks. **Start here on a new terminal.** |
 | `hearthglyph cards` | The card table with fourteen games. Press `?` in any game for its full rules. |
 | `hearthglyph realm` | *Ashen Deep*: an overworld, a dark dungeon and active-time battles. |
-| `hearthglyph chase` | A small turn-based grid game. |
+| `hearthglyph chase` | A small turn-based grid game, with three difficulties and a high-score board. |
 
 ![The widget gallery](images/showcase-data.svg)
 

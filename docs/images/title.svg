@@ -197,7 +197,9 @@
 <rect x="14.0" y="353.4" width="76.0" height="18.6" fill="#0f0b09"/>
 <rect x="89.6" y="353.4" width="554.8" height="18.6" fill="#1d1815"/>
 <rect x="644.0" y="353.4" width="76.0" height="18.6" fill="#0f0b09"/>
-<rect x="14.0" y="371.6" width="706.0" height="18.6" fill="#0f0b09"/>
+<rect x="14.0" y="371.6" width="76.0" height="18.6" fill="#0f0b09"/>
+<rect x="89.6" y="371.6" width="554.8" height="18.6" fill="#1d1815"/>
+<rect x="644.0" y="371.6" width="76.0" height="18.6" fill="#0f0b09"/>
 <rect x="14.0" y="389.8" width="706.0" height="18.6" fill="#0f0b09"/>
 <rect x="14.0" y="408.0" width="706.0" height="18.6" fill="#0f0b09"/>
 <rect x="14.0" y="426.2" width="706.0" height="18.6" fill="#0f0b09"/>
@@ -260,15 +262,17 @@
 <text x="39.2" y="331.2" fill="#ffb36b">·</text>
 <text x="123.2" y="331.2" fill="#e8e0d4" textLength="168.0" lengthAdjust="spacingAndGlyphs">4. Terminal Showcase</text>
 <text x="484.4" y="331.2" fill="#8a8178" textLength="142.8" lengthAdjust="spacingAndGlyphs">engine test bench</text>
-<text x="123.2" y="349.4" fill="#e8e0d4" textLength="58.8" lengthAdjust="spacingAndGlyphs">5. Quit</text>
+<text x="123.2" y="349.4" fill="#e8e0d4" textLength="84.0" lengthAdjust="spacingAndGlyphs">5. Options</text>
+<text x="518.0" y="349.4" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">theme</text>
+<text x="568.4" y="349.4" fill="#8a8178">·</text>
+<text x="585.2" y="349.4" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">speed</text>
 <text x="644.0" y="349.4" fill="#ffb36b">✦</text>
+<text x="123.2" y="367.6" fill="#e8e0d4" textLength="58.8" lengthAdjust="spacingAndGlyphs">6. Quit</text>
 <text x="64.4" y="385.8" fill="#ffcf5a" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
-<text x="215.6" y="385.8" fill="#ffcf5a">✦</text>
 <text x="148.4" y="404.0" fill="#ffcf5a">✦</text>
 <text x="14.0" y="422.2" fill="#ffcf5a">·</text>
 <text x="207.2" y="422.2" fill="#ffcf5a">·</text>
-<text x="249.2" y="422.2" fill="#ffcf5a" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
-<text x="459.2" y="422.2" fill="#ffcf5a">·</text>
+<text x="249.2" y="422.2" fill="#b3542c" font-style="italic" textLength="235.2" lengthAdjust="spacingAndGlyphs">a little flame in the hearth</text>
 <text x="543.2" y="422.2" fill="#ffcf5a" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
 <text x="660.8" y="422.2" fill="#ffcf5a">✦</text>
 <text x="467.6" y="440.4" fill="#ffe6a0" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
