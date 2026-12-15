@@ -35,6 +35,26 @@ All notable changes are recorded here. The format follows
   - Output arrives as it's written: Python programs are run unbuffered, and `pty=True` (macOS and
     Linux) runs any command in a pseudo-terminal, so programs that hold output back when piped
     write line by line, as in a real terminal.
+- Logs as columns (`hearthglyph.term.logs`):
+  - `parse_log` and `read_log` read web server access logs (nginx and Apache), syslog (both
+    kinds), JSON Lines and `key=value` logs into records with columns, working out the format for
+    you, or use a regular expression with named groups. Times become real times and numbers real
+    numbers. Lines that don't fit are kept, not dropped. `.gz` files are read as they are.
+  - A filter language: `status >= 400 and path ~ "/admin"`, with numbers, times, text, wildcards,
+    regular expressions, `and`, `or`, `not` and brackets. Mistakes say where they are, and a
+    misspelt column suggests the right one.
+  - Summaries: the most common values, number statistics (median, 95th percentile...) and events
+    per minute.
+  - Export to CSV, JSON or JSON Lines.
+- `RecordView`: a table of records with that filter line (applied as you type), a summary panel,
+  "only this" and "not this" drill-down, hiding columns, copying a row and exporting what's shown.
+  `RecordView.from_log(path)` opens a log in one line.
+- Comparing (`hearthglyph.term.diff`): `diff_lines` and `unified` for text, with the changed
+  characters inside a line marked, and `diff_json` for JSON, key by key, matching list items by an
+  `id` field if you like.
+- `DiffView`: side by side or one above the other, jumping between changes, showing every line or
+  only those near changes, and ignoring spacing.
+- `app.copy(text)` puts text on the clipboard through the terminal (OSC 52), over SSH too.
 - `app.on_close(fn)` runs `fn` when the app closes, for stopping and closing things.
 - `LogViewer.add(text, stream="err")` marks a program's error output, shown in red.
 

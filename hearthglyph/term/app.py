@@ -14,6 +14,7 @@ Apps also run *headless* (no terminal at all) for tests and tooling::
 """
 from __future__ import annotations
 
+import base64
 import io
 import os
 import threading
@@ -105,6 +106,7 @@ class App:
             term = Terminal(stream=io.StringIO(), infile=io.StringIO(), size=headless, depth=1 << 24)
         self.term = term or Terminal()
         self._closers: list[Callable[[], Any]] = []
+        self.clipboard = ""
         self._speed = 1.0
         self.fps = fps
         self.mouse = mouse
@@ -192,6 +194,28 @@ class App:
         """Show a short notification in the top-right corner. ``style`` is a theme slot name."""
         self.toasts.append(Toast(str(text), max(0.1, float(ttl)), style))
         self.dirty = True
+
+    def copy(self, text: str) -> bool:
+        """Put ``text`` on the clipboard and keep it in :attr:`clipboard`.
+
+        It's sent to the terminal as an OSC 52 request, which works over SSH too. Most modern
+        terminals (iTerm2, kitty, WezTerm, Windows Terminal, foot, Alacritty) accept it; some
+        need it switched on, tmux needs ``set -g set-clipboard on``, and macOS Terminal ignores
+        it. Returns False when nothing was sent (headless, or over 75 KB, which terminals refuse).
+        """
+        self.clipboard = str(text)
+        data = base64.b64encode(self.clipboard.encode("utf-8")).decode("ascii")
+        if self.headless or len(data) > 100_000:
+            return False
+        seq = f"\x1b]52;c;{data}\x07"
+        if os.environ.get("TMUX"):
+            seq = "\x1bPtmux;" + seq.replace("\x1b", "\x1b\x1b") + "\x1b\\"
+        try:
+            self.term.write(seq)
+            self.term.flush()
+        except (OSError, ValueError):
+            return False
+        return True
 
     def log(self, message: str, level: str = "info") -> None:
         """Write to the debug log (if ``log_file`` was given)."""

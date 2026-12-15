@@ -25,6 +25,9 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: dates](#widgets-dates)
 - [Widgets: data viewers](#widgets-data-viewers)
 - [Running programs](#running-programs)
+- [Logs and records](#logs-and-records)
+- [Comparing text and JSON](#comparing-text-and-json)
+- [Widgets: exploring and comparing](#widgets-exploring-and-comparing)
 - [Widgets: grid editor](#widgets-grid-editor)
 - [Dialogs](#dialogs)
 - [Background work](#background-work)
@@ -926,6 +929,7 @@ Owns the terminal session, the screen and the scene stack.
 - `.replace(scene: Scene, transition: str | None = None, duration: float = 0.4) -> Scene` — Swap the top scene for `scene` (optionally with an animated `transition`).
 - `.quit() -> None` — Stop the run loop after the current tick.
 - `.toast(text: str, style: str = 'info', ttl: float = 2.5) -> None` — Show a short notification in the top-right corner. `style` is a theme slot name.
+- `.copy(text: str) -> bool` — Put `text` on the clipboard and keep it in `clipboard`.
 - `.log(message: str, level: str = 'info') -> None` — Write to the debug log (if `log_file` was given).
 - `.background` — The app's `hearthglyph.term.tasks.Background` (async loop, callbacks, timers).
 - `.spawn(work, on_done: Callable | None = None, on_error: Callable | None = None, name: str | None = None)` — Run a coroutine in the background; `on_done(result)` / `on_error(exc)` run on the app's thread.
@@ -1733,6 +1737,307 @@ selected job, `C` cancels everything.
 *function*
 
 A command as one line, quoted the way a shell would need it.
+
+## Logs and records
+
+`hearthglyph.term.logs` — Log lines read into records with columns, a filter language for them, summaries and export.
+
+### `parse_log(lines: 'Iterable[str] | str', fmt: 'LogFormat | str | re.Pattern[str] | None' = None) -> ParsedLog`
+
+*function*
+
+Read log lines into records.
+
+- `lines` — the lines, or the whole text
+- `fmt` — a format name, a `LogFormat`, or a regex with named groups; worked out
+    from the lines when not given
+:raises HearthValueError: for an unknown format name or a bad pattern
+
+Blank lines are skipped. A line that doesn't fit is kept, with its text in `message`, so
+nothing goes missing. Every row also has `line`, its line number.
+
+### `read_log(path: 'str | os.PathLike[str]', fmt: 'LogFormat | str | re.Pattern[str] | None' = None, *, limit: int | None = None) -> ParsedLog`
+
+*function*
+
+`parse_log` for a file (`.gz` files are read compressed).
+
+- `limit` — read only the last this-many lines
+:raises StorageError: if it can't be read
+
+### `ParsedLog(format: LogFormat | None, columns: list[str], rows: list[dict[str, Any]], unparsed: int = 0)`
+
+*class*
+
+Lines read into records (made by `parse_log`).
+
+:ivar format: the format used (None when nothing fitted, so every line is a `message`)
+:ivar columns: every column, in a sensible order
+:ivar rows: one dict per line, each with every column (missing ones are None)
+:ivar unparsed: how many lines didn't fit the format (kept as `message`)
+
+### `detect_format(lines: Iterable[str], formats: 'Iterable[LogFormat] | None' = None, sample: int = 200) -> LogFormat | None`
+
+*function*
+
+The format that reads the most of the first `sample` non-blank lines (at least half of
+them), or None if nothing fits.
+
+### `regex_format(pattern: 'str | re.Pattern[str]', name: str = 'regex') -> LogFormat`
+
+*function*
+
+A format from a regular expression with named groups: each group becomes a column.
+
+Numbers become numbers, `-` becomes empty, and a group called `time` (or `timestamp`)
+is read as a time when it looks like one.
+
+:raises HearthValueError: if the pattern doesn't compile or has no named groups
+
+### `LogFormat(name: str, parse: Callable[[str], 'dict[str, Any] | None'], columns: list[str] = <factory>)`
+
+*class*
+
+A way of reading lines into records.
+
+- `name` — what it's called (`"combined"`, `"syslog"`...)
+- `parse` — turns one line into a dict, or None if the line isn't in this format
+- `columns` — the column order to show (more columns found in the lines are added after)
+
+### `parse_time(text: Any, year: int | None = None) -> datetime | None`
+
+*function*
+
+Read a timestamp in the usual log shapes, or return None.
+
+ISO 8601 (`2024-01-15T10:00:00Z`, with or without `T`, fractions and offsets), the web
+server shape (`10/Oct/2024:13:55:36 -0700`), the syslog shape (`Oct 11 22:14:15`, in
+`year` or this year), and Unix times in seconds or milliseconds (as numbers).
+
+### `compile_query(text: str, columns: 'Sequence[str] | None' = None) -> Callable[[dict[str, Any]], bool]`
+
+*function*
+
+Turn a filter into a function that says whether a row matches.
+
+* `status >= 400` - compare a column (`=` `!=` `<` `<=` `>` `>=`); numbers
+  compare as numbers, times as times, everything else as text ignoring case
+* `path = /admin*` - `*` and `?` match anything in an `=` or `!=`
+* `agent ~ "bot|crawl"` - a regular expression (ignoring case); `!~` for "doesn't match"
+* `timeout` or `"read timeout"` on its own - that text anywhere in the row
+* `and`, `or`, `not` and brackets; two terms side by side mean `and`
+
+Column names ignore case. Rows without a value for a column don't match a comparison
+(except `!=`). An empty filter matches everything.
+
+- `columns` — the column names, so a misspelt one is reported instead of matching nothing
+:raises QueryError: if the filter can't be read (`position` says where)
+
+### `QueryError`
+
+*exception* · extends `HearthValueError`
+
+A filter that can't be read. `position` says where (0-based).
+
+- `.position`
+
+### `top_values(rows: Iterable[dict[str, Any]], column: str, n: int = 10) -> list[tuple[Any, int]]`
+
+*function*
+
+The `n` most common values of a column, with how often each appears (empty ones left out).
+
+### `numeric_summary(rows: Iterable[dict[str, Any]], column: str) -> dict[str, float] | None`
+
+*function*
+
+`count`, `sum`, `min`, `max`, `mean`, `median` and `p95` of a column's numbers,
+or None if it has none.
+
+### `per_interval(rows: Iterable[dict[str, Any]], column: str, seconds: float = 60, max_buckets: int = 10000) -> list[tuple[datetime, int]]`
+
+*function*
+
+How many rows fall in each `seconds`-long slot of a time column (events per minute,
+by default), oldest first, with empty slots included.
+
+:raises HearthValueError: if `seconds` isn't positive
+
+### `time_column(columns: Sequence[str], rows: Sequence[dict[str, Any]]) -> str | None`
+
+*function*
+
+The first column holding times, or None.
+
+### `row_text(row: dict[str, Any], columns: Sequence[str], sep: str = '\t') -> str`
+
+*function*
+
+One row as text (tab-separated by default), for copying.
+
+### `to_csv(rows: Iterable[dict[str, Any]], columns: Sequence[str]) -> str`
+
+*function*
+
+Rows as CSV text, with a header line. Times are written in ISO 8601.
+
+### `to_json(rows: Iterable[dict[str, Any]], columns: 'Sequence[str] | None' = None, lines: bool = False) -> str`
+
+*function*
+
+Rows as a JSON list, or as JSON Lines (one object per line) with `lines=True`.
+
+### `export(rows: Iterable[dict[str, Any]], columns: Sequence[str], path: 'str | os.PathLike[str]') -> Path`
+
+*function*
+
+Write rows to a file: `.json` is a JSON list, `.jsonl`/`.ndjson` JSON Lines,
+anything else CSV. Returns the path.
+
+:raises StorageError: if it can't be written
+
+## Comparing text and JSON
+
+`hearthglyph.term.diff`
+
+### `diff_lines(old: Any, new: Any, context: int = 3, ignore_space: bool = False) -> list[Hunk]`
+
+*function*
+
+The changes between two texts, as hunks.
+
+- `old` — the old text (a string, a list of lines, or JSON-like data - see `as_lines`)
+- `new` — the new text
+- `context` — how many unchanged lines to show around each change (a negative number
+    shows everything as one hunk)
+- `ignore_space` — treat lines that differ only in spacing as the same
+
+### `unified(old: Any, new: Any, old_name: str = 'old', new_name: str = 'new', context: int = 3) -> str`
+
+*function*
+
+A unified diff as text (what `diff -u` prints), or `""` if they're the same.
+
+### `Hunk(old_start: int, old_count: int, new_start: int, new_count: int, lines: list[DiffLine])`
+
+*class*
+
+A run of changes with a little unchanged text around it.
+
+- `.header` — The `@@ -a,b +c,d @@` line.
+
+### `DiffLine(kind: str, text: str, old: int | None, new: int | None, spans: list[tuple[int, int]] = <factory>)`
+
+*class*
+
+One line of a diff.
+
+:ivar kind: `" "` the same in both, `"-"` only in the old text, `"+"` only in the new
+:ivar text: the line
+:ivar old: its line number in the old text (1-based; None for an added line)
+:ivar new: its line number in the new text (None for a removed line)
+:ivar spans: for a changed line, the `(start, end)` character ranges that differ
+
+### `as_lines(value: Any) -> list[str]`
+
+*function*
+
+Text as lines; a list of strings as it is; anything else as indented JSON with sorted
+keys (so two objects line up key by key).
+
+### `diff_json(old: Any, new: Any, key: 'str | Sequence[str] | None' = None, path: str = '$') -> list[Change]`
+
+*function*
+
+What changed between two JSON values, key by key.
+
+Objects are compared by key. Lists are compared by position, unless `key` names a field
+(like `"id"`) that identifies the objects in them: then items are matched by that field,
+so inserting one item doesn't make every later one look changed. `key` may also be a list
+of field names to try in turn.
+
+`1` and `1.0` count as equal; `true` and `1` don't.
+
+### `Change(path: str, kind: str, old: Any = None, new: Any = None)`
+
+*class*
+
+One difference between two JSON values.
+
+:ivar path: where, like `$.users[2].name`
+:ivar kind: `"added"`, `"removed"` or `"changed"`
+:ivar old: the old value (None when added)
+:ivar new: the new value (None when removed)
+
+## Widgets: exploring and comparing
+
+`hearthglyph.term.widgets.explore` — A table of records with filters, summaries, drill-down, copy and export; and a diff viewer.
+
+### `RecordView(columns: Sequence[str], rows: Iterable[dict[str, Any]] = (), *, app: Any = None, query: str = '', title: str | None = None, hide_empty: bool = True)`
+
+*class* · extends `Widget`
+
+A table of records with a filter line, a summary panel and drill-down.
+
+Keys (besides the table's own: arrows, `s` to sort by the current column):
+
+* `/` edit the filter (see `hearthglyph.term.logs.compile_query`), applied as you
+  type; enter keeps it (once it reads correctly), esc puts the old one back
+* `=` keep only rows with the current cell's value; `-` drop rows with it
+* `i` show or hide the summary of the current column: most common values, number
+  statistics, and events per minute when the rows have times
+* `x` hide the current column, `X` show them all again
+* `y` copy the current row (tab-separated) to the clipboard
+* `e` export the shown rows to CSV, JSON or JSON Lines (asks where)
+* `backspace` clear the filter
+
+- `columns` — column names (in order)
+- `rows` — dicts (one per record)
+- `app` — the `App`, needed for copying and exporting
+- `query` — a filter to start with
+- `hide_empty` — start with columns that have no values hidden (`X` shows them)
+
+- `.from_log(source: 'str | os.PathLike[str] | Iterable[str]', fmt: Any = None, **kw: Any) -> 'RecordView'` — A view of a log file (a path) or of log lines, read with `hearthglyph.term.logs.parse_log` (format worked out unless given).
+- `.rows` — Every row.
+- `.shown` — The rows that pass the filter, in the order shown.
+- `.current` — The selected row.
+- `.column` — The current column's name.
+- `.add_rows(rows: Iterable[dict[str, Any]]) -> None` — Add rows (say, new lines of a log being followed). Missing columns are filled with None.
+- `.set_query(text: str) -> None` — Filter the rows.
+- `.narrow(exclude: bool = False) -> None` — Add "this column is (or isn't) the current cell's value" to the filter.
+- `.hide_column() -> None` — Hide the current column (the last one can't be hidden).
+- `.show_all_columns() -> None` — Show every column again.
+- `.copy_row() -> str | None` — Copy the current row (shown columns, tab-separated) to the clipboard; returns the text.
+- `.export(path: 'str | os.PathLike[str]') -> None` — Write the shown rows and columns to `path` (`.csv`, `.json` or `.jsonl`).
+- `.ask_export() -> None` — Ask where to export to (needs `app`).
+- `.summary(width: int = 32) -> list[str]` — The summary panel's lines for the current column (markup).
+- `.edit() -> None` — Start editing the filter.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `DiffView(old: Any, new: Any, *, old_name: str = 'old', new_name: str = 'new', mode: str = 'auto', context: int = 3)`
+
+*class* · extends `Widget`
+
+Two texts compared: side by side when there's room, one above the other otherwise.
+
+Accepts strings, lists of lines, or JSON-like data (compared as indented JSON with sorted
+keys). Changed characters inside a line are highlighted.
+
+Keys: ↑↓ pgup pgdn home end scroll, ←→ scroll sideways for long lines, `n`/`N`
+next/previous change, `s` side by side or not, `a` show all lines or only those near changes, `w` ignore changes in spacing.
+
+- `mode` — `"auto"` (side by side when at least 100 columns wide), `"split"` or `"unified"`
+- `context` — unchanged lines kept around each change
+
+- `.recompute() -> None` — Work the diff out again (after changing `old`, `new` or the options).
+- `.set_texts(old: Any, new: Any) -> None` — Compare two new texts.
+- `.counts` — `(lines removed, lines added)`.
+- `.rows(split: bool) -> list[tuple]` — What's drawn, one entry per screen row: `("hunk", Hunk)`, `("line", DiffLine)` or `("pair", left DiffLine | None, right DiffLine | None)`.
+- `.next_change(backwards: bool = False) -> bool` — Scroll so the next (or previous) change is near the top.
+- `.scroll(n: int) -> None` — Scroll by `n` rows.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 
 ## Widgets: grid editor
 

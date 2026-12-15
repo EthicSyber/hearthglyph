@@ -35,10 +35,12 @@ from .widgets import (BarChart, Button, Checkbox, Column, Field, FocusGroup, For
                       ProgressBar, RadioGroup, ScrollView, Select, Slider, Sparkline, Spinner, SplitPane, Switch,
                       Table, Tabs, TextArea, TextInput, Tree, TreeNode, Widget, gauge, key_hints, panel, scrollbar,
                       sparkline, CodeView, DatePicker, GridEditor, Markdown, highlight, HexView, JsonView, LogViewer,
-                      follow_file, read_csv, read_records, table_for)
+                      follow_file, read_csv, read_records, table_for, RecordView, DiffView)
 from .width import display_width, graphemes, truncate, wrap
 from .dialogs import Command, CommandPalette, FilePicker, TextPrompt, ask_text, open_palette, pick_file  # noqa: E402
 from .process import Jobs, JobsPanel, Process, ProcessPanel, run_command  # noqa: E402
+from .logs import compile_query, parse_log, read_log  # noqa: E402
+from .diff import diff_json, diff_lines, unified  # noqa: E402
 
 __all__ = [
     "App", "Dialog", "Scene", "alert", "confirm", "mouse_in", "Buffer", "Screen", "Surface", "BORDERS",
@@ -55,4 +57,5 @@ __all__ = [
     "CodeView", "Markdown", "DatePicker", "highlight",
     "HexView", "JsonView", "LogViewer", "follow_file", "read_csv", "read_records", "table_for",
     "Jobs", "JobsPanel", "Process", "ProcessPanel", "run_command",
+    "RecordView", "DiffView", "parse_log", "read_log", "compile_query", "diff_lines", "diff_json", "unified",
 ]

@@ -24,7 +24,10 @@ the [reference](REFERENCE.md).
 **Data:** [a CSV or JSON file as a table](#a-csv-or-json-file-as-a-table) · [a big table](#a-table-with-lots-of-rows) ·
 [explore JSON](#explore-json) · [follow a log file](#follow-a-log-file) · [look at bytes](#look-at-bytes) ·
 [run a command and watch its output](#run-a-command-and-watch-its-output) · [rerun a command every few seconds](#rerun-a-command-every-few-seconds) ·
-[run several commands at once](#run-several-commands-at-once)
+[run several commands at once](#run-several-commands-at-once) · [a log as columns](#a-log-as-columns) ·
+[filter rows](#filter-rows) · [summarise a column](#summarise-a-column) · [export rows](#export-rows) ·
+[compare two texts](#compare-two-texts) · [compare two JSON values](#compare-two-json-values) ·
+[copy to the clipboard](#copy-to-the-clipboard)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
@@ -597,6 +600,94 @@ for host in hosts:
     jobs.add(["ping", "-c", "1", host], name=host)
 self.panel = JobsPanel(jobs)             # a table of jobs, and the chosen one's output
 ```
+
+### A log as columns
+
+```python
+from hearthglyph.term import RecordView
+
+self.view = RecordView.from_log("/var/log/nginx/access.log", app=self.app)
+```
+
+The format is worked out from the lines: web server access logs (nginx and Apache), syslog, JSON
+Lines and `key=value` logs. For anything else, give a regular expression with named groups:
+
+```python
+self.view = RecordView.from_log("app.log", r"(?P<time>\S+ \S+) (?P<level>\w+) (?P<message>.*)", app=self.app)
+```
+
+In the view, `/` filters, `=` and `-` keep or drop rows like the current cell, `i` shows a
+summary of the current column, `x` hides a column, `y` copies the row and `e` exports. For the
+records without the widget, `parse_log(lines)` and `read_log(path)` give `(columns, rows)`.
+
+### Filter rows
+
+```python
+from hearthglyph.term import compile_query
+
+keep = compile_query('status >= 400 and path ~ "/admin"', columns)
+errors = [r for r in rows if keep(r)]
+```
+
+Numbers compare as numbers and times as times (`time >= "2024-10-10 13:00"`); `~` is a regular
+expression, `*` matches anything in `path = /api/*`, a word on its own is searched for anywhere in
+the row, and `and`, `or`, `not` and brackets combine them. A mistake raises `QueryError`, with
+`position` pointing at it and, for a misspelt column, the name you probably meant.
+
+### Summarise a column
+
+```python
+from hearthglyph.term.logs import numeric_summary, per_interval, top_values
+
+top_values(rows, "ip", 5)                # [('10.0.0.5', 812), ...]
+numeric_summary(rows, "bytes")           # count, sum, min, max, mean, median, p95
+per_interval(rows, "time", 60)           # events per minute, empty minutes included
+```
+
+### Export rows
+
+```python
+from hearthglyph.term.logs import export, to_csv
+
+export(rows, ["time", "status", "path"], "errors.csv")   # or .json, or .jsonl
+text = to_csv(rows, columns)
+```
+
+### Compare two texts
+
+```python
+from hearthglyph.term import DiffView
+
+self.diff = DiffView(Path("old.conf").read_text(), Path("new.conf").read_text(),
+                     old_name="old.conf", new_name="new.conf")
+```
+
+Side by side when the screen is wide enough, one above the other otherwise (`s` switches), with
+the changed characters in a line highlighted. `n` and `N` jump between changes, `a` shows every
+line and `w` ignores changes in spacing. Without the widget, `diff_lines(old, new)` gives the
+hunks and `unified(old, new)` the text `diff -u` would print.
+
+### Compare two JSON values
+
+```python
+from hearthglyph.term import diff_json
+
+for change in diff_json(old, new, key="id"):
+    print(change)                        # ~ $.users[id=2].name: "Ann" → "Anne"
+```
+
+Objects are compared key by key. Lists are compared by position, or, with `key=`, by a field that
+identifies their items, so inserting one doesn't make every later one look changed. Passing two
+JSON values to `DiffView` shows them as indented JSON with sorted keys.
+
+### Copy to the clipboard
+
+```python
+self.app.copy(text)                      # also kept in self.app.clipboard
+```
+
+This asks the terminal to do it (OSC 52), which works over SSH too. Most modern terminals accept
+it; tmux needs `set -g set-clipboard on`, and macOS Terminal ignores it.
 
 ---
 

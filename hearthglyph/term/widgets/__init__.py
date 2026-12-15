@@ -11,6 +11,7 @@ widgets (``can_focus``) work with :class:`FocusGroup` for tab navigation.
 * calendar   - DatePicker
 * grid       - GridEditor
 * viewers    - read_csv/read_records/table_for, JsonView, LogViewer/follow_file, HexView
+* explore    - RecordView (records with filters and summaries), DiffView
 """
 from .basic import (LogView, Menu, MenuItem, Pager, TextInput, Toast, Widget, gauge, key_hints, panel, scrollbar)
 from .containers import Field, FocusGroup, Form, ScrollView, SplitPane, Tabs, length, matches, number, required
@@ -23,6 +24,7 @@ from .calendar import DatePicker
 from .grid import GridEditor
 from .viewers import (FileFollower, HexView, JsonView, LogViewer, columns_for, follow_file, json_tree, read_csv,
                       read_records, table_for)
+from .explore import DiffView, RecordView
 
 __all__ = [
     "Widget", "Menu", "MenuItem", "LogView", "Pager", "TextInput", "Toast", "gauge", "key_hints", "panel",
@@ -31,5 +33,5 @@ __all__ = [
     "Field", "required", "length", "number", "matches", "ProgressBar", "Spinner", "SPINNERS", "TextArea",
     "CodeView", "Markdown", "highlight", "language_for", "DatePicker", "GridEditor",
     "JsonView", "json_tree", "LogViewer", "follow_file", "FileFollower", "HexView", "read_csv", "read_records",
-    "columns_for", "table_for",
+    "columns_for", "table_for", "RecordView", "DiffView",
 ]
