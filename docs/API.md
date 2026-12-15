@@ -23,6 +23,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: feedback and editing](#widgets-feedback-and-editing)
 - [Widgets: reading](#widgets-reading)
 - [Widgets: dates](#widgets-dates)
+- [Widgets: data viewers](#widgets-data-viewers)
 - [Widgets: grid editor](#widgets-grid-editor)
 - [Dialogs](#dialogs)
 - [Background work](#background-work)
@@ -1191,9 +1192,14 @@ Keys: ↑↓ pgup pgdn home end move; ←→ pick a column; `s` sorts by it
 (again reverses); enter calls `on_select(row)`. Click a header to sort,
 click a row to select it, scroll with the wheel.
 
+It stays quick with hundreds of thousands of rows: only the rows on screen are drawn,
+each row's search text is worked out once, typing more of a filter only narrows the
+last result, and rows added to a sorted table go straight to their place.
+
 - `.rows` — All rows (before filtering and sorting).
 - `.set_rows(rows: Iterable[Any]) -> None` — Replace the rows.
-- `.append(row: Any) -> None` — Add one row.
+- `.append(row: Any) -> None` — Add one row (it goes straight to its place if the table is sorted).
+- `.extend(rows: Iterable[Any]) -> None` — Add several rows at once.
 - `.cell(row: Any, col: Column) -> Any` — Raw value of a row's column (dict key, index or attribute).
 - `.text(row: Any, col: Column) -> str` — Display text of a cell (after the column's `fmt`).
 - `.current` — The selected row (or None).
@@ -1465,6 +1471,143 @@ It needs 22 columns and 8 rows.
 - `.pick(d: dt.date | None = None) -> None` — Choose a date (the highlighted one by default).
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+## Widgets: data viewers
+
+`hearthglyph.term.widgets.viewers` — Large inputs are fine: tables draw only what's on screen, JSON opens a few hundred items at a time, logs keep a bounded number of lines and hex reads files a page at a time.
+
+### `read_csv(source: 'str | os.PathLike[str] | io.TextIOBase', *, delimiter: str | None = None, header: bool | None = None, limit: int | None = None) -> tuple[list[str], list[dict[str, Any]]]`
+
+*function*
+
+Read CSV (or TSV) into `(column names, rows as dicts)`.
+
+- `source` — a path, an open text file, or CSV text itself (anything with a newline)
+- `delimiter` — worked out from the first lines if not given (comma, tab, `;` or `|`)
+- `header` — whether the first line names the columns (worked out if not given)
+- `limit` — read at most this many rows
+:raises StorageError: if a path can't be read
+
+Columns where every value is a number are converted to numbers, so they sort as numbers.
+
+### `read_records(data: Any) -> tuple[list[str], list[dict[str, Any]]]`
+
+*function*
+
+Turn JSON-like data into `(column names, rows)`.
+
+Accepts a list of objects (the usual shape), an object of equal-length lists (columns), an
+object whose values are objects (one row per key, with a `key` column), or a list of plain
+values. Nested values are shown as compact JSON.
+
+:raises HearthTypeError: for data that isn't table-shaped (say, a single number)
+
+### `columns_for(names: Sequence[str], rows: Sequence[dict[str, Any]], sample: int = 1000, max_width: int = 40) -> list[Column]`
+
+*function*
+
+Columns sized to their contents (from the first `sample` rows); numbers are right-aligned,
+and the last column takes whatever room is left.
+
+### `table_for(source: Any, **kw: Any) -> Table`
+
+*function*
+
+A ready `Table` for CSV text or a path (`.csv`, `.tsv`), a JSON path, or data
+already loaded (anything `read_records` takes). Extra keywords go to `Table`.
+
+### `load_json(path: 'str | os.PathLike[str]') -> Any`
+
+*function*
+
+Read a JSON file, or JSON Lines (one value per line, read as a list).
+
+:raises StorageError: if it can't be read or isn't JSON
+
+### `JsonView(data: Any, name: str = '$', on_select: Callable[[TreeNode], Any] | None = None)`
+
+*class* · extends `Tree`
+
+Explore JSON: objects and lists open as you go (big ones a few hundred items at a time),
+values are coloured by type, and `path` gives the selected value's path
+(`$.users[3].name`). `/` searches keys and values from the selection on.
+
+- `.path` — The selected value's path (`$` for the whole document).
+- `.value` — The selected value.
+- `.find(text: str) -> bool` — Select the next value whose key or text contains `text` (opening what's needed); False if there's none after the selection.
+- `.reveal(path: str) -> bool` — Open the tree down to `path` and select it.
+
+### `json_tree(data: Any, name: str = '$') -> TreeNode`
+
+*function*
+
+A `TreeNode` for any JSON-like value; containers open lazily.
+
+### `LogViewer(max_lines: int = 100000)`
+
+*class* · extends `Widget`
+
+A log: lines coloured by level, a filter, a minimum level, search, and follow mode.
+
+While following, new lines keep the view at the bottom; scrolling up stops following, and
+`end` (or `f`) starts again. Keys: ↑↓ pgup pgdn home end scroll, `f` follow, `w` wrap,
+`n`/`N` next/previous search match. Use `follow` to tail a file.
+
+- `max_lines` — how many lines to keep (the oldest go first)
+
+- `.add(text: str) -> None` — Add one or more lines (split on newlines).
+- `.add_lines(lines: Iterable[str]) -> None` — Add many lines.
+- `.clear() -> None` — Remove every line.
+- `.set_filter(text: str = '', min_level: str | None = None) -> None` — Show only lines containing `text` (case-insensitive) at `min_level` or above.
+- `.shown() -> list[int]` — Indexes (into `lines`) of the lines that pass the filter.
+- `.counts() -> dict[str, int]` — How many lines of each level there are.
+- `.scroll(n: int) -> None` — Scroll by `n` lines (up is negative). Scrolling up stops following; scrolling down to the newest line starts it again.
+- `.to_end() -> None` — Jump to the newest line and follow.
+- `.find(text: str, backwards: bool = False) -> bool` — Scroll to the next (or previous) shown line containing `text`, wrapping round.
+- `.follow(app, path: 'str | os.PathLike[str]', interval: float = 0.25, from_end: bool = True) -> 'FileFollower'` — Tail `path` into this viewer (stops any earlier one). See `follow_file`.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `level_of(line: str) -> str | None`
+
+*function*
+
+`"error"`, `"warn"`, `"info"`, `"debug"` or `None` for a log line.
+
+### `follow_file(app, path: 'str | os.PathLike[str]', on_lines: Callable[[list[str]], Any], *, interval: float = 0.25, from_end: bool = True, on_reset: Callable[[str], Any] | None = None) -> FileFollower`
+
+*function*
+
+Like `tail -f`: call `on_lines(lines)` on the app's thread as lines are added to
+`path`. Copes with the file being truncated, replaced (log rotation), deleted and
+recreated, and with a last line that hasn't been finished yet. `on_reset(why)` hears
+about those changes. `from_end=False` reads the whole file first.
+
+### `FileFollower(app, path: Path, on_lines: Callable[[list[str]], Any], interval: float, from_end: bool, on_reset: Callable[[str], Any] | None)`
+
+*class*
+
+Watches a file and hands new lines to a callback (made by `follow_file`).
+
+- `.poll() -> int` — Read whatever was added since last time; returns how many lines arrived.
+- `.stop() -> None` — Stop watching.
+
+### `HexView(source: 'bytes | bytearray | str | os.PathLike[str]', width: int | None = None)`
+
+*class* · extends `Widget`
+
+Bytes as offset, hex and text columns. Takes `bytes` or a file path; a file is read a
+page at a time, so any size works.
+
+Keys: ↑↓ pgup pgdn home end scroll, ←→ move the cursor a byte; `goto` jumps to an
+offset and `find` searches for bytes or text.
+
+- `.read(offset: int, n: int) -> bytes` — `n` bytes from `offset` (fewer at the end).
+- `.goto(offset: int) -> None` — Put the cursor on `offset` (clamped to the data).
+- `.find(needle: 'bytes | str', start: int | None = None) -> int | None` — The offset of the next `needle` after the cursor (wrapping round), or `None`. Text is searched as UTF-8; `"de ad be ef"`-style hex works too.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+- `.describe() -> str` — The byte under the cursor, in a few ways: `0x1f0  41 'A'  65  0b01000001`.
 
 ## Widgets: grid editor
 

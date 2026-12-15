@@ -47,6 +47,10 @@ class Table(Widget):
     Keys: ↑↓ pgup pgdn home end move; ←→ pick a column; ``s`` sorts by it
     (again reverses); enter calls ``on_select(row)``. Click a header to sort,
     click a row to select it, scroll with the wheel.
+
+    It stays quick with hundreds of thousands of rows: only the rows on screen are drawn,
+    each row's search text is worked out once, typing more of a filter only narrows the
+    last result, and rows added to a sorted table go straight to their place.
     """
     can_focus = True
 
@@ -72,6 +76,8 @@ class Table(Widget):
         self.empty_text = empty_text
         self._widths: list[int] = []
         self._height = 1
+        self._search: dict[int, str] = {}         # id(row) -> its lower-case text, made when first needed
+        self._narrowed: tuple[str, int] | None = None   # (filter text, rows) the view was last filtered from
         self.set_rows(rows)
 
     # ------------------------------------------------------------- data
@@ -83,12 +89,77 @@ class Table(Widget):
     def set_rows(self, rows: Iterable[Any]) -> None:
         """Replace the rows."""
         self._rows = list(rows)
+        self._search.clear()
+        self._narrowed = None
         self._refresh()
 
     def append(self, row: Any) -> None:
-        """Add one row."""
-        self._rows.append(row)
-        self._refresh()
+        """Add one row (it goes straight to its place if the table is sorted)."""
+        self.extend((row,))
+
+    def extend(self, rows: Iterable[Any]) -> None:
+        """Add several rows at once."""
+        new = list(rows)
+        if not new:
+            return
+        self._rows.extend(new)
+        self._narrowed = None
+        if len(new) > 64:                      # a big batch: sorting it all is quicker
+            self._refresh()
+            return
+        for row in new:
+            if not self._keeps(row):
+                continue
+            try:
+                pos = self._place(row)
+            except TypeError:                  # mixed types: let a full sort sort it out
+                self._refresh()
+                return
+            self.view.insert(pos, row)
+            if len(self.view) > 1 and pos <= self.index:
+                self.index += 1
+
+    def _text_of(self, row: Any) -> str:
+        key = id(row)
+        text = self._search.get(key)
+        if text is None:
+            parts = []
+            for c in self.columns:
+                t = self.text(row, c)
+                parts.append(mstrip(t) if "[" in t else t)
+            text = "\x00".join(parts).lower()
+            self._search[key] = text
+        return text
+
+    def _keeps(self, row: Any) -> bool:
+        if self.filter_text and self.filter_text.lower() not in self._text_of(row):
+            return False
+        return not (self.filter_fn and not self.filter_fn(row))
+
+    def _sort_key(self) -> Callable[[Any], Any]:
+        col = self.columns[self.sort_col]                     # type: ignore[index]
+        keyf = col.sort_key or (lambda v: v)
+
+        def k(r):
+            v = keyf(self.cell(r, col))
+            return (v is None, v if v is not None else 0)
+        return k
+
+    def _place(self, row: Any) -> int:
+        """Where ``row`` goes in the view (after rows that sort the same, like a stable sort)."""
+        if self.sort_col is None:
+            return len(self.view)
+        k = self._sort_key()
+        mine = k(row)
+        lo, hi = 0, len(self.view)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            other = k(self.view[mid])
+            if (other >= mine) if self.sort_reverse else (other <= mine):
+                lo = mid + 1
+            else:
+                hi = mid
+        return lo
 
     def cell(self, row: Any, col: Column) -> Any:
         """Raw value of a row's column (dict key, index or attribute)."""
@@ -131,25 +202,31 @@ class Table(Widget):
     def _refresh(self) -> None:
         cur = self.current
         rows = self._rows
-        if self.filter_text:
-            needle = self.filter_text.lower()
-            rows = [r for r in rows if any(needle in mstrip(self.text(r, c)).lower() for c in self.columns)]
+        needle = self.filter_text.lower()
+        if needle:
+            last = self._narrowed
+            if last and needle.startswith(last[0]) and last[1] == len(self._rows) and not self.filter_fn:
+                rows = self.view               # one more letter: only the last result can still match
+            text = self._text_of
+            rows = [r for r in rows if needle in text(r)]
+            self._narrowed = (needle, len(self._rows))
+        else:
+            self._narrowed = None
         if self.filter_fn:
             rows = [r for r in rows if self.filter_fn(r)]
         if self.sort_col is not None:
             col = self.columns[self.sort_col]
-            keyf = col.sort_key or (lambda v: v)
-
-            def k(r):
-                v = keyf(self.cell(r, col))
-                return (v is None, v if v is not None else 0)
             try:
-                rows = sorted(rows, key=k, reverse=self.sort_reverse)
+                rows = sorted(rows, key=self._sort_key(), reverse=self.sort_reverse)
             except TypeError:  # mixed types: fall back to text order
                 rows = sorted(rows, key=lambda r: self.text(r, col), reverse=self.sort_reverse)
+        elif rows is self._rows:
+            rows = list(rows)
         self.view = rows
-        if cur is not None and cur in rows:
-            self.index = rows.index(cur)
+        if cur is not None:
+            found = next((i for i, r in enumerate(rows) if r is cur), None)
+            if found is not None:
+                self.index = found
         self.index = max(0, min(self.index, len(rows) - 1))
 
     # ------------------------------------------------------------ input

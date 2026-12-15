@@ -6,6 +6,27 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Data viewers (`hearthglyph.term.widgets.viewers`, also importable from `hearthglyph.term`):
+  - `table_for` turns a CSV, TSV, JSON or JSON Lines file, CSV text or a list of dicts into a ready
+    table, with columns sized to their contents and numbers right-aligned and sorted as numbers.
+    `read_csv` (delimiter and header worked out for you) and `read_records` give the rows alone.
+  - `JsonView`: explore JSON as a tree that opens as you go (big lists a few hundred items at a
+    time), coloured by type, with the selected value's path (`$.users[3].name`) and search.
+  - `LogViewer`: lines coloured by level, a filter and a minimum level, search that wraps round,
+    wrapping, and follow mode. `follow_file` tails a file like `tail -f` and copes with rotation,
+    truncation and a file that disappears and comes back.
+  - `HexView`: offset, hex and text columns for bytes or a file of any size (read a page at a
+    time), with a cursor, `goto` and `find` (text or `de ad be ef`).
+- `Table.extend()` for adding rows in batches.
+
+### Changed
+
+- `Table` is much faster with lots of rows. With 100,000 rows, typing in the filter takes 10–25 ms
+  a key instead of half a second, and adding a row to a sorted table takes 0.1 ms instead of 90.
+  The selection now follows the same row object, not just an equal one.
+
 ## [0.3.0] - 2026-12-15
 
 A big release: Windows support, online card games, three new card games, saved card games and

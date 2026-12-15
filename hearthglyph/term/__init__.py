@@ -34,7 +34,8 @@ from .theme import Theme, current as current_theme, set_theme
 from .widgets import (BarChart, Button, Checkbox, Column, Field, FocusGroup, Form, LogView, Menu, MenuItem, Pager,
                       ProgressBar, RadioGroup, ScrollView, Select, Slider, Sparkline, Spinner, SplitPane, Switch,
                       Table, Tabs, TextArea, TextInput, Tree, TreeNode, Widget, gauge, key_hints, panel, scrollbar,
-                      sparkline, CodeView, DatePicker, GridEditor, Markdown, highlight)
+                      sparkline, CodeView, DatePicker, GridEditor, Markdown, highlight, HexView, JsonView, LogViewer,
+                      follow_file, read_csv, read_records, table_for)
 from .width import display_width, graphemes, truncate, wrap
 from .dialogs import Command, CommandPalette, FilePicker, TextPrompt, ask_text, open_palette, pick_file  # noqa: E402
 
@@ -51,4 +52,5 @@ __all__ = [
     "History", "Settings", "Store", "atomic_write", "config_dir", "data_dir",
     "Command", "CommandPalette", "FilePicker", "open_palette", "pick_file", "TextPrompt", "ask_text", "GridEditor", "fuzzy_filter", "fuzzy_match",
     "CodeView", "Markdown", "DatePicker", "highlight",
+    "HexView", "JsonView", "LogViewer", "follow_file", "read_csv", "read_records", "table_for",
 ]

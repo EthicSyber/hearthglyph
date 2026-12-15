@@ -21,12 +21,15 @@ the [reference](REFERENCE.md).
 [command palette](#a-command-palette) · [open or save a file](#let-people-pick-a-file) ·
 [show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
 [ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
+**Data:** [a CSV or JSON file as a table](#a-csv-or-json-file-as-a-table) · [a big table](#a-table-with-lots-of-rows) ·
+[explore JSON](#explore-json) · [follow a log file](#follow-a-log-file) · [look at bytes](#look-at-bytes)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
 [convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
 **Games:** [launch one card game](#launch-one-card-game) · [new card game](#a-new-card-game-in-a-few-lines) ·
-[deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon)
+[deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon) ·
+[your own money and a shop](#your-own-money-and-a-shop)
 **Testing:** [snapshot test](#snapshot-test-an-app) · [drive an app in a test](#drive-an-app-in-a-test) ·
 [save a screenshot](#save-a-screenshot) · [record a demo](#record-a-demo)
 
@@ -485,6 +488,67 @@ self.grid.brush = "#"                    # space paints, r rectangle, f fill, i 
 ```
 
 See [tutorial 14](tutorials/14-maps.md) for the map editor built on it.
+
+---
+
+## Data
+
+### A CSV or JSON file as a table
+
+```python
+from hearthglyph.term import table_for
+
+self.table = table_for("access.csv")     # or .tsv, .json, .jsonl, CSV text, or a list of dicts
+```
+
+Columns are sized to what's in them, and columns that hold only numbers are right-aligned and
+sort as numbers. For the rows themselves, `read_csv(path)` and `read_records(data)` give
+`(column names, rows)`.
+
+### A table with lots of rows
+
+`Table` copes with hundreds of thousands of rows: it draws only what's on screen, typing more of a
+filter narrows the last result, and rows added to a sorted table go straight to their place.
+
+```python
+self.table.extend(new_rows)              # or .append(row) as each one arrives
+self.table.filter("404")                 # case-insensitive, across every column
+self.table.sort_by("bytes")              # again to reverse
+```
+
+### Explore JSON
+
+```python
+from hearthglyph.term import JsonView
+
+self.view = JsonView(data)               # opens as you go; big lists a few hundred items at a time
+self.view.find("admin")                  # select the next key or value containing it
+self.view.path                           # '$.users[3].roles[1]'
+```
+
+### Follow a log file
+
+```python
+from hearthglyph.term import LogViewer
+
+self.log = LogViewer()
+self.log.follow(self.app, "/var/log/app.log")   # like tail -f, from on_enter
+self.log.set_filter("timeout", min_level="warn")
+```
+
+Lines are coloured by level. Scrolling up stops following, and `end` picks it up again. Log
+rotation, truncation and a file that disappears and comes back are all handled; for the lines
+alone, without the widget, use `follow_file(app, path, on_lines)`.
+
+### Look at bytes
+
+```python
+from hearthglyph.term import HexView
+
+self.hex = HexView("firmware.bin")       # or bytes; files are read a page at a time
+self.hex.find("de ad be ef")             # hex with spaces, or text
+self.hex.describe()                      # '0x1f0  41 'A'  65  0b01000001'
+```
 
 ---
 

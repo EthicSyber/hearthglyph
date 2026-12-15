@@ -66,6 +66,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["Markdown", "CodeView", "highlight", "language_for"],
      "A Markdown viewer and a code viewer with syntax highlighting."),
     ("Widgets: dates", "hearthglyph.term.widgets.calendar", ["DatePicker"], ""),
+    ("Widgets: data viewers", "hearthglyph.term.widgets.viewers",
+     ["read_csv", "read_records", "columns_for", "table_for", "load_json", "JsonView", "json_tree", "LogViewer",
+      "level_of", "follow_file", "FileFollower", "HexView"],
+     "Large inputs are fine: tables draw only what's on screen, JSON opens a few hundred items at a time, "
+     "logs keep a bounded number of lines and hex reads files a page at a time."),
     ("Widgets: grid editor", "hearthglyph.term.widgets.grid", ["GridEditor"],
      "An editable grid of values: the core of tile-map, level and pixel editors."),
     ("Dialogs", "hearthglyph.term.dialogs",
