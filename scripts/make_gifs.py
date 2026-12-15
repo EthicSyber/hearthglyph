@@ -226,9 +226,135 @@ def clip_battle() -> None:
            [("wait", 2.5), "enter", ("wait", 0.4), "enter", ("wait", 2.5)], "hearthglyph realm", fps=12, setup=setup)
 
 
+def typed(text: str, pause: float = 0.05) -> list:
+    out: list = []
+    for ch in text:
+        out += ["space" if ch == " " else ch, ("wait", pause)]
+    return out
+
+
+def sample_access_log(n: int = 3000) -> Path:
+    """A made-up web server log, the same every time."""
+    from datetime import datetime, timedelta, timezone
+    rng = random.Random(5)
+    t0 = datetime(2026, 12, 15, 9, 0, tzinfo=timezone(timedelta(hours=-5)))
+    paths = ["/", "/index.html", "/admin/login", "/admin/users", "/api/v1/items", "/static/app.js"]
+    lines = []
+    for i in range(n):
+        t = t0 + timedelta(seconds=i * 1.2)
+        st = rng.choice([200] * 12 + [301, 304, 403, 404, 500])
+        lines.append(f'10.0.{rng.randint(0, 3)}.{rng.randint(1, 20)} - - [{t.strftime("%d/%b/%Y:%H:%M:%S %z")}] '
+                     f'"{rng.choice(["GET", "GET", "POST"])} {rng.choice(paths)} HTTP/1.1" {st} '
+                     f'{rng.randint(0, 50000)} "-" "{rng.choice(["Mozilla/5.0", "curl/8.4", "Googlebot/2.1"])}"')
+    path = Path(tempfile.mkdtemp()) / "access.log"
+    path.write_text("\n".join(lines) + "\n", "utf-8")
+    return path
+
+
+def clip_view() -> None:
+    from hearthglyph.term.view import ViewScene
+    log = sample_access_log()
+    script = [("wait", 1.2), "/", ("wait", 0.3)] + typed("status >= 400 and path ~ admin") + \
+        [("wait", 0.4), "enter", ("wait", 1.4)]
+    script += ["right", ("wait", 0.15)] * 4 + ["i", ("wait", 2.2), "left", ("wait", 0.15), "=", ("wait", 2.0)]
+    record("view", ViewScene(log), (112, 30), script, "hearthglyph view access.log", fps=12,
+           setup=lambda app: app.keymap.standard())
+
+
+def clip_decode() -> None:
+    import base64
+    import gzip
+    from hearthglyph.bench.decode_ui import DecodeScene
+    secret = b'{"user": "kindle", "role": "admin", "note": "even a little flame can make a great fire"}'
+    inner = base64.b64encode(gzip.compress(secret, mtime=0)).decode()
+    data = b"powershell.exe -NoP -W Hidden -enc " + base64.b64encode(f"$d='{inner}'".encode("utf-16-le"))
+    script = [("wait", 1.5), "ctrl+g", ("wait", 2.0)]
+    script += ["up", ("wait", 1.2), "up", ("wait", 1.2), "up", ("wait", 1.4), "end", ("wait", 2.0)]
+    record("decode", DecodeScene(data), (112, 28), script, "hearthglyph decode", fps=12,
+           setup=lambda app: app.keymap.standard())
+
+
+def clip_url() -> None:
+    from hearthglyph.bench.url_ui import UrlScene
+    url = "hxxps://secure-login.paypa1.com.account-verify[.]top/signin?next=https%3A%2F%2Fcollect.example%2Fsteal"
+    script = [("wait", 0.8)] + typed(url, 0.02) + [("wait", 0.5), "enter", ("wait", 3.5)]
+    script += ["ctrl+a", "ctrl+k"] + typed("https://www.amazon.com@203.0.113.9/invoice.pdf.exe", 0.03)
+    script += [("wait", 0.4), "enter", ("wait", 3.0)]
+    record("url", UrlScene("", own=[]), (112, 28), script, "hearthglyph url", fps=12,
+           setup=lambda app: app.keymap.standard())
+
+
+def clip_http() -> None:
+    import http.server
+    import json
+    import socketserver
+    import threading
+    from hearthglyph.bench import http as hhttp
+    from hearthglyph.bench.http_ui import HttpScene
+
+    class Api(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def version_string(self):
+            return "nginx"
+
+        def date_time_string(self, timestamp=None):
+            return "Tue, 15 Dec 2026 12:00:00 GMT"          # the same every time, so the GIF is too
+
+        def _go(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            sent = json.loads(self.rfile.read(n) or b"null")
+            if self.command == "POST":
+                out = {"id": 42, "created": True, "item": sent}
+                status = 201
+            else:
+                out = {"items": [{"id": 1, "name": "ember"}, {"id": 2, "name": "cinder"},
+                                 {"id": 3, "name": "kindle"}], "limit": 3}
+                status = 200
+            body = json.dumps(out).encode()
+            time.sleep(0.03)
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        do_GET = do_POST = _go
+
+        def log_message(self, *a):
+            pass
+
+    srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Api)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+
+    def send(req):                               # show it as api.example.com, send it to the local server
+        local = hhttp.Request(req.method, req.url.replace("https://api.example.com", f"http://127.0.0.1:{port}"),
+                              req.headers, req.body, req.name, req.follow, req.verify, req.timeout)
+        resp = hhttp.send(local)
+        resp.url = req.url
+        resp.tls = "TLSv1.3"
+        resp.timing = {"dns": 11.8, "connect": 24.3, "tls": 31.6, "wait": 48.2, "download": 1.4, "total": 117.3}
+        return resp
+
+    text = ("@host = https://api.example.com\n@token = demo-token\n\n### List items\nGET {{host}}/items?limit=3\n"
+            "Authorization: Bearer {{token}}\n\n### Make one\nPOST {{host}}/items\nContent-Type: application/json\n"
+            "\n{\"name\": \"flame\", \"size\": \"little\"}\n")
+    scene = HttpScene(text, sender=send)
+
+    def finish(app: App) -> None:
+        app.wait_until(lambda: not scene.busy, 5)
+
+    script = [("wait", 1.0), ("call", lambda app: scene.editor.goto(4, 0)), "ctrl+r", ("call", finish),
+              ("wait", 2.5), ("call", lambda app: scene.editor.goto(9, 0)), ("wait", 0.6), "ctrl+r",
+              ("call", finish), ("wait", 2.0), "tab", "h", ("wait", 2.0)]
+    record("http", scene, (112, 28), script, "hearthglyph http", fps=12, setup=lambda app: app.keymap.standard())
+    srv.shutdown()
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "chase": clip_chase, "realm": clip_realm, "battle": clip_battle,
-         "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop}
+         "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
+         "decode": clip_decode, "url": clip_url, "http": clip_http}
 
 
 def main(argv: list[str]) -> None:

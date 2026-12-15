@@ -7,8 +7,9 @@
 
 **A terminal toolkit for Python, written from scratch with zero dependencies.** It gives you
 flicker-free rendering, modern input, Unicode that stays aligned, widgets, forms and an app
-framework, plus inline prompts and progress bars for ordinary scripts. Two larger libraries are
-built on top of it: a **card-game framework** and an **RPG and dungeon toolkit**.
+framework, plus inline prompts and progress bars for ordinary scripts. Built on top of it are
+**four workbenches** (for files and logs, encoded data, suspicious links and HTTP requests), a
+**card-game framework** and an **RPG and dungeon toolkit**.
 
 ![The widget gallery](docs/images/showcase-data.svg)
 
@@ -44,7 +45,8 @@ hearthglyph http         # write, send and time HTTP requests, kept in .http fil
 ```
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes. After that, the
-[tutorials](docs/tutorials/README.md) build ten complete programs, from a counter to a roguelike.
+[tutorials](docs/tutorials/README.md) build sixteen complete programs, from a counter to a roguelike
+and a health dashboard.
 
 ## A taste
 
@@ -114,7 +116,10 @@ working in CI.
 |---|---|
 | Input | `TextInput` (validation, masking, history, word motions, paste), `TextArea` (multi-line editor with undo) |
 | Controls | `Button`, `Checkbox`, `Switch`, `RadioGroup`, `Select`, `Slider` |
-| Data | `Table` (sort, filter, formatters), `Tree` (lazy loading), `Sparkline`, `BarChart`, `gauge` |
+| Data | `Table` (sort, filter, formatters, 100k+ rows), `Tree` (lazy loading), `JsonView`, `HexView`, `Sparkline`, `BarChart`, `gauge` |
+| Logs and records | `LogViewer` (levels, follow a file, Python `logging`), `RecordView` (filters like `status >= 400`, summaries, export), `DiffView` |
+| Charts | `LineChart` (braille-smooth, live), `Histogram` |
+| Programs | `run_command`, `ProcessPanel` (live output, watch mode), `Jobs` (many at once) |
 | Layout | `Tabs`, `SplitPane` (drag the divider), `ScrollView`, `panel`, `Rect.split_rows/split_cols` |
 | Forms | `Form` and `Field` with validators; every problem reported at once |
 | Feedback | `ProgressBar`, `Spinner`, `LogView`, `Pager`, `Dialog`, toasts |
@@ -124,6 +129,8 @@ working in CI.
 | Saving | `Store` (versioned, atomic, self-repairing), `Settings`, `History` (undo/redo) |
 | Background | `app.spawn` (asyncio), `run_in_thread`, `call_later`, `every`; `listen`/`connect` for JSON messages over TCP |
 | Focus | `FocusGroup`: tab between widgets, click to focus, shortcuts that work anywhere |
+| Keys | `Keymap`: named actions, a `?` help where people change keys (remembered), one command palette |
+| Apps | `Layouts` (remembers how an app was left), `ask_args` (a form from any argparse parser), `app.copy` (clipboard, over SSH too) |
 
 Every widget works with the keyboard and the mouse, and draws into any surface, so layouts nest
 freely.
@@ -172,6 +179,30 @@ def test_menu(pilot, snapshot):
     p.press("down", "enter").type("Kindle").click("OK")
     snapshot(p)                      # pytest --snapshot-update to create or refresh it
 ```
+
+## Tools
+
+Four workbenches come with it, built from the same toolkit. Each one has a screen, and a
+command-line mode that prints, so it works in pipes and scripts.
+
+```sh
+hearthglyph view access.log          # any file in the right viewer; logs become filterable columns
+hearthglyph decode                   # Base64, hex, XOR, gzip, JWTs, timestamps...: step by step, or worked out
+hearthglyph url "hxxps://paypa1[.]com/login"   # take a suspicious link apart, offline
+hearthglyph http api.http            # write, send and time HTTP requests, kept in .http files
+hearthglyph new my-tool --template tool        # a starter project with a test
+```
+
+| | |
+|---|---|
+| ![Filtering an access log to failed admin requests, then summarising a column](docs/images/view.gif) | ![Magic peeling four layers off an obfuscated PowerShell command](docs/images/decode.gif) |
+| `view`: `/` filters (`status >= 400 and path ~ admin`), `i` summarises, `=` drills down | `decode`: `ctrl+g` works out the recipe; every step's output is a key away |
+| ![A faked sign-in link taken apart and scored](docs/images/url.gif) | ![Sending two requests and reading the response and its timing](docs/images/http.gif) |
+| `url`: lookalikes, disguises and weighted warning signs; network checks only when asked | `http`: `ctrl+r` sends the request under the cursor; curl in and out |
+
+`url` works offline unless you ask for `--network` (DNS, certificate, redirects without cookies
+or scripts, domain age). It also defangs whole messages: `hearthglyph url email.txt --defang`.
+See the [cookbook](docs/COOKBOOK.md#decode-something) for more.
 
 ## Card games
 
@@ -284,15 +315,16 @@ to shake off), and a board of the five best runs, fewest turns first, for each o
 hearthglyph/
   errors.py   the exception family
   term/       terminal, input, rendering, markup, layout, apps, themes, inline tools, export,
-              motion, saving, dialogs, recording
+              motion, saving, dialogs, recording, keymaps, layouts, logs, diffs, processes, viewing
   testing.py  the pytest plugin (pilot and snapshot fixtures)
-    widgets/  basic, controls, data, containers, progress, textarea
+    widgets/  basic, controls, data, containers, progress, textarea, viewers, explore, charts
+  bench/      the workbenches: decode, url (and its network checks), http
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the fourteen built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t15)
+examples/     the finished tutorial programs (t01–t16)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

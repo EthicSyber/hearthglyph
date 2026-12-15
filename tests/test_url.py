@@ -131,12 +131,15 @@ def test_scores_verdicts_and_details():
     a = assess("example.org/page")
     assert a.url == "http://example.org/page" and any("assumed" in n for n in a.notes)
     a = assess("http://10.0.0.5/")
-    assert any("private" in n for n in a.notes)
+    assert any("private address" in n for n in a.notes)
+    assert any("this computer itself" in n for n in assess("http://127.0.0.1/").notes)
+    assert any("documentation" in n for n in assess("http://203.0.113.9/").notes)
+    assert not any("address" in n for n in assess("http://8.8.8.8/").notes)
     assert assess("https://example.com/").score == 0
     a = assess("https://x.example/?" + "&".join(f"k{i}=v" for i in range(80)))
     assert a.score <= 100 and a.verdict in ("looks ordinary", "worth a closer look")
     assert "lure_words" not in ids("https://example.com/login")         # a sign-in page on its own is fine
-    assert any("sign-in words" in n for n in assess("https://example.com/login").notes)
+    assert any("sign-in or payment words" in n for n in assess("https://example.com/login").notes)
 
 
 def test_your_own_domains_count_most():

@@ -345,6 +345,30 @@ class Assessment:
         return "\n".join(out)
 
 
+_LOCAL_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
+                                                 "fc00::/7")]
+_DOC_NETS = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32")]
+
+
+def _ip_note(ip: str) -> str | None:
+    """What kind of address this is, when it isn't an ordinary public one."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return None
+    if a.is_loopback:
+        return f"{ip} is this computer itself"
+    if any(a in n for n in _LOCAL_NETS):
+        return f"{ip} is a private address: it can only be reached from inside a network"
+    if a.is_link_local:
+        return f"{ip} is a link-local address: only reachable on the same network segment"
+    if any(a in n for n in _DOC_NETS):
+        return f"{ip} is reserved for documentation and examples: nothing real lives there"
+    if a.is_multicast or a.is_reserved or a.is_unspecified:
+        return f"{ip} is a special-purpose address, not a website"
+    return None
+
+
 def _unquote_layers(s: str, limit: int = 5) -> tuple[str, int]:
     n = 0
     while n < limit and re.search(r"%[0-9a-fA-F]{2}", s):
@@ -450,11 +474,9 @@ def assess(text: str, own: Sequence[str] = (), well_known: Sequence[str] | None 
         add(Sign("ip_host", 25, f"the host is an IP address ({a.ip}) rather than a name"))
         if disguised:
             add(Sign("disguised_ip", 25, f"the IP address is written in a disguised form ({host} is {a.ip})"))
-        try:
-            if ipaddress.ip_address(a.ip).is_private or ipaddress.ip_address(a.ip).is_loopback:
-                a.notes.append(f"{a.ip} is a private or local address: it can only be reached from inside a network")
-        except ValueError:
-            pass
+        note = _ip_note(a.ip)
+        if note:
+            a.notes.append(note)
     else:
         try:
             ascii_host = host.encode("idna").decode("ascii") if not host.isascii() else host
@@ -548,9 +570,11 @@ def assess(text: str, own: Sequence[str] = (), well_known: Sequence[str] | None 
     lures = sorted({w for w in LURE_WORDS if re.search(rf"(^|[^a-z]){re.escape(w)}([^a-z]|$)", lure_text)})
     if lures and any(s.id in ("lookalike", "lookalike_own", "brand_in_subdomain", "ip_host", "free_hosting",
                               "odd_tld", "unicode_host") for s in a.signs):
-        add(Sign("lure_words", 10, f"sign-in words ({', '.join(lures[:4])}) on a site that isn't what it seems"))
+        add(Sign("lure_words", 10, f"sign-in or payment words ({', '.join(lures[:4])}) on a site that isn't "
+                                   "what it seems"))
     elif lures:
-        a.notes.append(f"it has sign-in words ({', '.join(lures[:4])}): fine on the real site, a lure elsewhere")
+        a.notes.append(f"it has sign-in or payment words ({', '.join(lures[:4])}): fine on the real site, a lure "
+                       "elsewhere")
     return a
 
 

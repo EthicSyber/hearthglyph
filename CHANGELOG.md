@@ -6,69 +6,19 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+A release for tools: four workbenches on the command line (`decode`, `url`, `http` and
+`view`), `hearthglyph new` for starting a project, and the toolkit pieces they're built from:
+viewers for tables, JSON, logs and bytes; logs read into columns with a filter language and
+summaries; running programs with live output; diffs; charts; key bindings people can change,
+with a `?` help and one command palette; remembered layouts; forms from argparse; and the
+clipboard.
+
 ### Added
 
-- Data viewers (`hearthglyph.term.widgets.viewers`, also importable from `hearthglyph.term`):
-  - `table_for` turns a CSV, TSV, JSON or JSON Lines file, CSV text or a list of dicts into a ready
-    table, with columns sized to their contents and numbers right-aligned and sorted as numbers.
-    `read_csv` (delimiter and header worked out for you) and `read_records` give the rows alone.
-  - `JsonView`: explore JSON as a tree that opens as you go (big lists a few hundred items at a
-    time), coloured by type, with the selected value's path (`$.users[3].name`) and search.
-  - `LogViewer`: lines coloured by level, a filter and a minimum level, search that wraps round,
-    wrapping, and follow mode. `follow_file` tails a file like `tail -f` and copes with rotation,
-    truncation and a file that disappears and comes back.
-  - `HexView`: offset, hex and text columns for bytes or a file of any size (read a page at a
-    time), with a cursor, `goto` and `find` (text or `de ad be ef`).
-- `Table.extend()` for adding rows in batches.
-- Running programs (`hearthglyph.term.process`, also importable from `hearthglyph.term`):
-  - `run_command` starts a program and hands you each line of its output on the app's thread as
-    it arrives, marked as output or error. Progress bars drawn with `\r` show their final state,
-    colour codes are removed (or kept), and you can send it input. `cancel()` asks it to stop and
-    then makes it, its child processes included. A program that can't start is reported, not
-    raised.
-  - `ProcessPanel`: a command with a status line (time while running, then the exit code) over its
-    live output, with errors in red. `r` reruns and `c` cancels. With `every=`, it's watch mode:
-    rerun every few seconds, showing the latest output with changes highlighted, like `watch -d`.
-  - `Jobs` and `JobsPanel`: run many commands at once with a limit on how many run together, and
-    see them as a table with the chosen job's output below it.
-  - Anything still running when the app closes is stopped.
-  - Output arrives as it's written: Python programs are run unbuffered, and `pty=True` (macOS and
-    Linux) runs any command in a pseudo-terminal, so programs that hold output back when piped
-    write line by line, as in a real terminal.
-- Logs as columns (`hearthglyph.term.logs`):
-  - `parse_log` and `read_log` read web server access logs (nginx and Apache), syslog (both
-    kinds), JSON Lines and `key=value` logs into records with columns, working out the format for
-    you, or use a regular expression with named groups. Times become real times and numbers real
-    numbers. Lines that don't fit are kept, not dropped. `.gz` files are read as they are.
-  - A filter language: `status >= 400 and path ~ "/admin"`, with numbers, times, text, wildcards,
-    regular expressions, `and`, `or`, `not` and brackets. Mistakes say where they are, and a
-    misspelt column suggests the right one.
-  - Summaries: the most common values, number statistics (median, 95th percentile...) and events
-    per minute.
-  - Export to CSV, JSON or JSON Lines.
-- `RecordView`: a table of records with that filter line (applied as you type), a summary panel,
-  "only this" and "not this" drill-down, hiding columns, copying a row and exporting what's shown.
-  `RecordView.from_log(path)` opens a log in one line.
-- Comparing (`hearthglyph.term.diff`): `diff_lines` and `unified` for text, with the changed
-  characters inside a line marked, and `diff_json` for JSON, key by key, matching list items by an
-  `id` field if you like.
-- `DiffView`: side by side or one above the other, jumping between changes, showing every line or
-  only those near changes, and ignoring spacing.
-- Keys and commands (`hearthglyph.term.keymap`): a `Keymap` of named actions and their keys, for a
-  scene (`scene.keymap`) or the whole app (`app.keymap`). `app.keymap.standard()` adds `?`, a help
-  overlay listing every key where people can change them, and `ctrl+p`, the command palette
-  listing every action. Changed keys are saved (only the changes) when the keymap has a file;
-  `Keymap.for_app(name)` puts it in the app's config folder. Ctrl, Alt and function keys run
-  their action before the scene; plain keys only when the scene doesn't use them. Dialogs keep
-  app-wide keys out (`Scene.app_keys`).
-- Charts: `LineChart` for one or more live series, drawn with braille dots for smooth lines,
-  with a scale and a legend; `Histogram` (and `histogram()`) for how values are spread.
-- `Layouts` remembers how someone left an app: split sizes, the chosen tab, a table's sort and
-  filter, a log's filter, a record view's filter and columns, plus small values of your own.
-  Widgets join in with `layout_state()` and `restore_layout()`.
-- Forms from argparse: `ask_args(parser)` parses the command line as usual, but with no
-  arguments in a terminal it shows a form to fill in. Each argument becomes a checkbox, a
-  dropdown or a text box, checked with its own `type`; `form_for(parser)` gives the form alone.
+#### Workbenches and tools
+
 - `hearthglyph view FILE` opens any file in the right viewer: logs as filterable columns, CSV and
   JSON lists as tables, other JSON as a tree, Markdown formatted, code highlighted, anything
   binary as hex. `v` switches to another view of the same file, `--follow` tails a log, two files
@@ -128,17 +78,84 @@ All notable changes are recorded here. The format follows
     certificates, and saving and opening `.http` files.
   - `--send` prints a response like `curl` does (`--include` for headers, `--format json`,
     `--pick` to choose a request in a file), with exit code 2 for an error status.
-- Tutorial 16 and `examples/t16_health.py`: a health dashboard that watches sites (status,
-  response times, certificate days, uptime) on worker threads, with a chart for the chosen site.
-- In the decode screen, adding a step is `ctrl+n` (it was `ctrl+a`, which the input box uses).
-- Esc in a dialog with several buttons now picks the last one ("No", "Cancel", "Keep playing"),
-  so you can always back out with it.
-- `pilot.wait_for("text")` in tests: keeps the app running in real time until the text is on
-  screen, for work done on other threads.
+
+#### Data, logs and charts
+
+- Data viewers (`hearthglyph.term.widgets.viewers`, also importable from `hearthglyph.term`):
+  - `table_for` turns a CSV, TSV, JSON or JSON Lines file, CSV text or a list of dicts into a ready
+    table, with columns sized to their contents and numbers right-aligned and sorted as numbers.
+    `read_csv` (delimiter and header worked out for you) and `read_records` give the rows alone.
+  - `JsonView`: explore JSON as a tree that opens as you go (big lists a few hundred items at a
+    time), coloured by type, with the selected value's path (`$.users[3].name`) and search.
+  - `LogViewer`: lines coloured by level, a filter and a minimum level, search that wraps round,
+    wrapping, and follow mode. `follow_file` tails a file like `tail -f` and copes with rotation,
+    truncation and a file that disappears and comes back.
+  - `HexView`: offset, hex and text columns for bytes or a file of any size (read a page at a
+    time), with a cursor, `goto` and `find` (text or `de ad be ef`).
+- `Table.extend()` for adding rows in batches.
+- Logs as columns (`hearthglyph.term.logs`):
+  - `parse_log` and `read_log` read web server access logs (nginx and Apache), syslog (both
+    kinds), JSON Lines and `key=value` logs into records with columns, working out the format for
+    you, or use a regular expression with named groups. Times become real times and numbers real
+    numbers. Lines that don't fit are kept, not dropped. `.gz` files are read as they are.
+  - A filter language: `status >= 400 and path ~ "/admin"`, with numbers, times, text, wildcards,
+    regular expressions, `and`, `or`, `not` and brackets. Mistakes say where they are, and a
+    misspelt column suggests the right one.
+  - Summaries: the most common values, number statistics (median, 95th percentile...) and events
+    per minute.
+  - Export to CSV, JSON or JSON Lines.
+- `RecordView`: a table of records with that filter line (applied as you type), a summary panel,
+  "only this" and "not this" drill-down, hiding columns, copying a row and exporting what's shown.
+  `RecordView.from_log(path)` opens a log in one line.
+- Comparing (`hearthglyph.term.diff`): `diff_lines` and `unified` for text, with the changed
+  characters inside a line marked, and `diff_json` for JSON, key by key, matching list items by an
+  `id` field if you like.
+- `DiffView`: side by side or one above the other, jumping between changes, showing every line or
+  only those near changes, and ignoring spacing.
+- Charts: `LineChart` for one or more live series, drawn with braille dots for smooth lines,
+  with a scale and a legend; `Histogram` (and `histogram()`) for how values are spread.
+
+#### Building apps
+
+- Running programs (`hearthglyph.term.process`, also importable from `hearthglyph.term`):
+  - `run_command` starts a program and hands you each line of its output on the app's thread as
+    it arrives, marked as output or error. Progress bars drawn with `\r` show their final state,
+    colour codes are removed (or kept), and you can send it input. `cancel()` asks it to stop and
+    then makes it, its child processes included. A program that can't start is reported, not
+    raised.
+  - `ProcessPanel`: a command with a status line (time while running, then the exit code) over its
+    live output, with errors in red. `r` reruns and `c` cancels. With `every=`, it's watch mode:
+    rerun every few seconds, showing the latest output with changes highlighted, like `watch -d`.
+  - `Jobs` and `JobsPanel`: run many commands at once with a limit on how many run together, and
+    see them as a table with the chosen job's output below it.
+  - Anything still running when the app closes is stopped.
+  - Output arrives as it's written: Python programs are run unbuffered, and `pty=True` (macOS and
+    Linux) runs any command in a pseudo-terminal, so programs that hold output back when piped
+    write line by line, as in a real terminal.
+- Keys and commands (`hearthglyph.term.keymap`): a `Keymap` of named actions and their keys, for a
+  scene (`scene.keymap`) or the whole app (`app.keymap`). `app.keymap.standard()` adds `?`, a help
+  overlay listing every key where people can change them, and `ctrl+p`, the command palette
+  listing every action. Changed keys are saved (only the changes) when the keymap has a file;
+  `Keymap.for_app(name)` puts it in the app's config folder. Ctrl, Alt and function keys run
+  their action before the scene; plain keys only when the scene doesn't use them. Dialogs keep
+  app-wide keys out (`Scene.app_keys`).
+- `Layouts` remembers how someone left an app: split sizes, the chosen tab, a table's sort and
+  filter, a log's filter, a record view's filter and columns, plus small values of your own.
+  Widgets join in with `layout_state()` and `restore_layout()`.
+- Forms from argparse: `ask_args(parser)` parses the command line as usual, but with no
+  arguments in a terminal it shows a form to fill in. Each argument becomes a checkbox, a
+  dropdown or a text box, checked with its own `type`; `form_for(parser)` gives the form alone.
 - `LogViewer.capture_logging(app, logger)` shows Python `logging` records, from any thread.
 - `app.copy(text)` puts text on the clipboard through the terminal (OSC 52), over SSH too.
 - `app.on_close(fn)` runs `fn` when the app closes, for stopping and closing things.
 - `LogViewer.add(text, stream="err")` marks a program's error output, shown in red.
+- `pilot.wait_for("text")` in tests: keeps the app running in real time until the text is on
+  screen, for work done on other threads.
+
+#### Examples
+
+- Tutorial 16 and `examples/t16_health.py`: a health dashboard that watches sites (status,
+  response times, certificate days, uptime) on worker threads, with a chart for the chosen site.
 
 ### Fixed
 
@@ -152,6 +169,8 @@ All notable changes are recorded here. The format follows
 - `Table` is much faster with lots of rows. With 100,000 rows, typing in the filter takes 10–25 ms
   a key instead of half a second, and adding a row to a sorted table takes 0.1 ms instead of 90.
   The selection now follows the same row object, not just an equal one.
+- Esc in a dialog with several buttons now picks the last one ("No", "Cancel", "Keep playing"),
+  so you can always back out with it.
 
 ## [0.3.0] - 2026-12-15
 
@@ -384,7 +403,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/EthicSyber/hearthglyph/releases/tag/v0.1.0
