@@ -23,6 +23,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: feedback and editing](#widgets-feedback-and-editing)
 - [Widgets: reading](#widgets-reading)
 - [Widgets: dates](#widgets-dates)
+- [Widgets: grid editor](#widgets-grid-editor)
 - [Dialogs](#dialogs)
 - [Recording](#recording)
 - [Testing (pytest plugin)](#testing-pytest-plugin)
@@ -37,6 +38,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
+- [Realm: map files](#realm-map-files)
 - [Realm: RPG model and battles](#realm-rpg-model-and-battles)
 
 ## Errors
@@ -1450,6 +1452,38 @@ It needs 22 columns and 8 rows.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 
+## Widgets: grid editor
+
+`hearthglyph.term.widgets.grid` — An editable grid of values: the core of tile-map, level and pixel editors.
+
+### `GridEditor(width: int, height: int, fill: Any = None, render: Render | None = None, history: History | None = None, on_change: Callable[[list], Any] | None = None, on_cursor: Callable[[int, int], Any] | None = None, cell_width: int = 1)`
+
+*class* · extends `Widget`
+
+A grid of values you can draw on.
+
+- `width` — columns
+- `height` — rows
+- `fill` — the starting value of every cell, and what `x` erases to
+- `render` — `(value, x, y) -> (char, style)` for drawing a cell
+- `history` — undo/redo stack (one is made if not given)
+- `on_change` — called with `[(x, y), ...]` after cells change (including undo/redo)
+- `on_cursor` — called with `(x, y)` when the cursor moves
+- `cell_width` — columns per cell on screen (2 makes square-ish cells)
+
+- `.get(x: int, y: int) -> Any` — The value at `(x, y)`.
+- `.in_bounds(x: int, y: int) -> bool` — True if `(x, y)` is on the grid.
+- `.load(rows: Iterable[Iterable[Any]], keep_history: bool = False) -> None` — Replace every cell (rows of values); the grid takes the size of `rows`.
+- `.resize(width: int, height: int) -> None` — Change the size, keeping what fits (an undoable change).
+- `.set(x: int, y: int, value: Any) -> bool` — Set one cell (undoable); False if it already had that value or is off the grid.
+- `.paint_many(cells: Iterable[tuple[int, int]], value: Any, label: str = 'paint') -> int` — Set many cells as one undoable change; returns how many changed.
+- `.flood(x: int, y: int, value: Any) -> int` — Fill the connected area of equal cells around `(x, y)` with `value`.
+- `.rect(x0: int, y0: int, x1: int, y1: int, value: Any, filled: bool = True) -> int` — Paint a rectangle (corners inclusive), filled or just its outline.
+- `.rows() -> list[list[Any]]` — A copy of every cell.
+- `.move_to(x: int, y: int) -> None` — Put the cursor at `(x, y)` (clamped), scrolling it into view.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
 ## Dialogs
 
 `hearthglyph.term.dialogs` — A fuzzy command palette and a file picker that open over the current scene.
@@ -1516,6 +1550,24 @@ closed without one.
 *function*
 
 Open a `FilePicker` over the current scene.
+
+### `TextPrompt(title: str, prompt: str = '', on_submit: Callable[[str], object] | None = None, value: str = '', validate: Callable[[str], object] | None = None, on_cancel: Callable[[], object] | None = None, width: int = 56, placeholder: str = '')`
+
+*class* · extends `Scene`
+
+Ask for one line of text. enter submits, esc cancels.
+
+`validate(text)` may raise `hearthglyph.errors.ValidationError` (or any
+`hearthglyph.errors.HearthValueError`); its message is shown and the prompt stays open.
+
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `ask_text(app: App, title: str, prompt: str = '', on_submit: Callable[[str], object] | None = None, **kw) -> TextPrompt`
+
+*function*
+
+Open a `TextPrompt` over the current scene.
 
 ## Recording
 
@@ -2263,6 +2315,60 @@ Rebuild an `hearthglyph.realm.ui.Adventure` from `snapshot` data.
 *function*
 
 The name of the most recent usable save, if any.
+
+## Realm: map files
+
+`hearthglyph.realm.maps` — Hand-made areas as JSON files, as the map editor (hearthglyph mapedit) reads and writes them.
+
+### `load_map(path: 'str | Path') -> dict[str, Any]`
+
+*function*
+
+Read and check a map file.
+
+:raises StorageError: the file can't be read
+:raises CorruptSaveError: it isn't a map file, or its JSON is broken
+:raises SaveVersionError: it's from a newer version
+:raises HearthErrorGroup: it has errors (each a `ValidationError`)
+
+### `save_map(path: 'str | Path', data: 'dict[str, Any] | Area') -> Path`
+
+*function*
+
+Write a map file (safely: the old file stays until the new one is complete).
+
+### `parse(data: Any, name: str = 'map') -> dict[str, Any]`
+
+*function*
+
+Check map data (from a file or built in code) and fill in defaults.
+
+### `check(data: dict[str, Any]) -> list[str]`
+
+*function*
+
+Problems with map data, each starting `"error: "` (can't load) or `"warning: "` (can load).
+
+Warnings cover things that work but are probably mistakes: a chest nobody can reach, a map
+with no way back up.
+
+### `map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]`
+
+*function*
+
+Build an `Area` (and its start) from checked map data.
+
+### `area_to_map(area: Area, start: Vec | None = None) -> dict[str, Any]`
+
+*function*
+
+A map file's data for an area (the inverse of `map_to_area`).
+
+### `builtin(name: str) -> dict[str, Any]`
+
+*function*
+
+Load a map that ships with hearthglyph.
 
 ## Realm: RPG model and battles
 

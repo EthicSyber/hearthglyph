@@ -203,6 +203,16 @@ def main() -> None:
     (OUT / "realm-dungeon.svg").write_text(app.screenshot(title="hearthglyph realm"))
     print("docs/images/realm-dungeon.svg")
 
+    adv = Adventure(7)
+    adv.party.add("lantern")
+    adv.area_key, adv.pos = "vault", Vec(13, 4)
+    for e in adv.area.entities:
+        e.brain = None
+    app = App(ExploreScene(adv), headless=(100, 30))
+    app.step(dt=0.1, frames=3)
+    (OUT / "realm-vault.svg").write_text(app.screenshot(title="hearthglyph realm"))
+    print("docs/images/realm-vault.svg")
+
 
 if __name__ == "__main__":
     main()

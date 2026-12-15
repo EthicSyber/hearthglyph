@@ -11,6 +11,7 @@ TARGETS = {
     "cards": "the card table: pick any registered game",
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
     "chase": "Alien Chase: Kindle against the aliens a UFO beams down",
+    "mapedit": "the Ashen Deep map editor: hearthglyph mapedit [FILE.json]",
     "play": "play back a .cast recording: hearthglyph play FILE.cast",
 }
 
@@ -27,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
-    ap.add_argument("args", nargs="*", metavar="ARG", help="a file for play, or arguments for a Python file")
+    ap.add_argument("args", nargs="*", metavar="ARG", help="a file for play or mapedit, or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono"], default=None,
                     help="colour theme for every screen (default: ember)")
     ap.add_argument("--seed", type=int, default=None,
@@ -90,6 +91,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "showcase":
         from .games.showcase import ShowcaseScene
         return ShowcaseScene(), "Showcase"
+    if w == "mapedit":
+        from .realm.editor import MapEditor
+        return MapEditor(args.args[0] if args.args else None), "map editor"
     return None
 
 

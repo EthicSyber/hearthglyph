@@ -385,3 +385,16 @@ def test_showcase_palette_reader_and_calendar():
     sc.layout_focus.focus(sc.calendar)
     app.feed("pagedown", "enter")
     assert "picked" in app.step()
+
+
+def test_file_picker_rejects_impossible_names(tmp_path):
+    app = app_with()
+    picked = []
+    pick_file(app, tmp_path, mode="save", on_pick=picked.append)
+    app.step()
+    app.feed("tab", *("x" * 300), "enter")
+    assert "too long" in app.step()
+    fp = app.scene
+    fp.name.value = "two\nlines"
+    app.feed("enter")
+    assert "line breaks" in app.step() and picked == []

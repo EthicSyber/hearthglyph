@@ -36,6 +36,15 @@ All notable changes are recorded here. The format follows
   `record_script()`), recording any Python file (`hearthglyph my_app.py --record x.gif`), and
   `hearthglyph play FILE.cast`. Casts need nothing; GIFs need the new `gif` extra
   (`pip install 'hearthglyph[gif]'`).
+- `GridEditor`: an editable grid (paint, rectangles, flood fill, pick up, mouse drag, scrolling,
+  undo/redo, overlays) for tile, level and pixel editors. `ask_text` for one-line questions.
+- Map files for the realm (`hearthglyph.realm.maps`): hand-made areas as JSON with a legend,
+  rows, chests, monsters, named foes, people and signs, checked with clear errors and warnings.
+- The map editor: `hearthglyph mapedit [FILE]`. Paint, place things, undo anything, see problems
+  as you go, import any Ashen Deep area, and press F5 to play the map. See
+  [tutorial 14](docs/tutorials/14-maps.md).
+- The Drowned Vault: a second, hand-made dungeon under Mirror Lake, with a locked treasure room,
+  a named foe and a new reward. Its map ships as `realm/maps/vault.json`.
 - A pytest plugin (`hearthglyph.testing`, registered automatically): the `pilot` fixture drives an
   app (press, type, click on text, wait, paste, resize) and `snapshot` compares the screen, as
   text or SVG, with `__snapshots__` files, with `--snapshot-update` to write them.
@@ -43,10 +52,13 @@ All notable changes are recorded here. The format follows
 ### Fixed
 
 - Text drawn without a background colour no longer clears the background underneath it.
+- Map monsters and named foes with any name now show their sprite on the pixel map.
 - Starting a scene transition while another is still running no longer leaves the first one
   stuck on the stack.
 - `atomic_write` gives new files normal permissions (it used to leave them readable only by you)
   and keeps an existing file's permissions.
+- The file picker refuses file names that are too long or contain line breaks, instead of
+  failing with an operating-system error.
 - The file picker keeps the end of long paths visible (the folder you're in) instead of cutting
   it off.
 

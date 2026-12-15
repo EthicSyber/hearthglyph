@@ -1,0 +1,541 @@
+"""The Ashen Deep map editor: ``hearthglyph mapedit [FILE.json]``.
+
+Paint tiles, place chests, monsters, named foes, people and signs, check the map, save it as a
+map file (:mod:`hearthglyph.realm.maps`) and play it straight away with F5. It's built from the
+toolkit's own pieces: :class:`~hearthglyph.term.GridEditor`, the command palette, the file picker,
+text prompts, :class:`~hearthglyph.term.History` and safe saving.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from ..errors import HearthglyphException, HearthValueError
+from ..term import (App, Command, GridEditor, Key, Rect, Scene, Style, Surface, alert, ask_text, confirm,
+                    key_hints, open_palette, panel, pick_file, current_theme as theme)
+from ..term.width import truncate
+from . import maps
+from .geometry import Vec
+from .rpg import ITEMS
+from .tiles import TILES
+
+SIDEBAR = 32
+THING_LOOK = {"chest": ("■", "#d8a040"), "npc": ("☺", "#ffd27a"), "sign": ("¶", "#e8d6a8")}
+BRUSH_ORDER = ["wall", "floor", "door", "locked", "stairs_up", "stairs_down", "water", "shallows", "bridge",
+               "lava", "rubble", "brazier", "campfire", "sign", "cracked", "sealed", "grass", "path", "tree", "pine",
+               "rock", "sand", "tall_grass", "flowers", "bog", "reeds", "dead_tree", "ash", "graveyard", "grave",
+               "chapel_floor", "ruin", "mountain", "cave", "house", "roof", "window", "fence", "crops", "anvil",
+               "well", "door_open", "ember_vent", "void"]
+
+
+def blank_map(width: int = 48, height: int = 17, key: str = "untitled", name: str = "Untitled") -> dict[str, Any]:
+    """A walled room with stairs back up in the corner."""
+    rows = ["#" * width] + ["#" + "." * (width - 2) + "#" for _ in range(height - 2)] + ["#" * width]
+    rows[1] = "#<" + rows[1][2:]
+    return {"format": maps.FORMAT, "version": maps.VERSION, "key": key, "name": name, "kind": "dungeon",
+            "dark": False, "tier": "deep1", "legend": {"#": "wall", ".": "floor", "<": "stairs_up"},
+            "rows": rows, "start": [1, 1], "things": []}
+
+
+def _size(text: str) -> tuple[int, int]:
+    try:
+        w, h = (int(v) for v in text.lower().replace(" ", "").split("x"))
+    except ValueError:
+        raise HearthValueError("type a size like 48x17") from None
+    if not (4 <= w <= 400 and 4 <= h <= 200):
+        raise HearthValueError("maps are 4×4 to 400×200")
+    return w, h
+
+
+class MapEditor(Scene):
+    """Edit one map. ``path`` is opened if given (a new map otherwise)."""
+
+    def __init__(self, path: "str | Path | None" = None, data: dict[str, Any] | None = None):
+        self.path: Path | None = None
+        self._dirty_check = False
+        self.open_error: str | None = None
+        self.mode = "tiles"
+        self.problems: list[str] = []
+        self.grid = GridEditor(1, 1, "floor", render=self._render, on_change=self._changed,
+                               on_cursor=lambda x, y: None)
+        self.grid.focused = True
+        self.grid.overlay = self._overlay
+        self.grid.brush = "wall"
+        self.meta: dict[str, Any] = {}
+        self.things: list[dict[str, Any]] = []
+        self.clock = 0.0
+        if path is not None:
+            self.open(Path(path), quiet=True)
+        else:
+            self._use(data or blank_map())
+
+    # ------------------------------------------------------------ data
+    def _use(self, data: dict[str, Any], path: Path | None = None) -> None:
+        legend, rows = data["legend"], data["rows"]
+        self.grid.load([[legend[ch] for ch in r] for r in rows])
+        self.meta = {k: data.get(k) for k in ("key", "name", "kind", "dark", "tier")}
+        self.start = Vec(*data.get("start", [1, 1]))
+        self.things = [dict(t) for t in data.get("things", [])]
+        self.path = path
+        self.grid.move_to(self.start.x, self.start.y)
+        self.grid.history.mark_saved()
+        self._check()
+
+    def data(self) -> dict[str, Any]:
+        """The map as map-file data."""
+        rows_keys = self.grid.rows()
+        legend = maps.legend_for({k for r in rows_keys for k in r})
+        char = {k: ch for ch, k in legend.items()}
+        return {"format": maps.FORMAT, "version": maps.VERSION, **self.meta, "legend": legend,
+                "rows": ["".join(char[k] for k in r) for r in rows_keys], "start": [self.start.x, self.start.y],
+                "things": [dict(t) for t in self.things]}
+
+    def _changed(self, cells) -> None:
+        self._dirty_check = True
+
+    def _check(self) -> None:
+        self.problems = maps.check(self.data())
+        self._dirty_check = False
+
+    @property
+    def dirty(self) -> bool:
+        return self.grid.history.dirty
+
+    # --------------------------------------------------------- drawing
+    def _render(self, key: str, x: int, y: int):
+        t = TILES.get(key)
+        if t is None:
+            return "?", "bold #ff5a4a"
+        ch, st = t.look(x, y, 0.0)
+        return ch, st
+
+    def _overlay(self, x: int, y: int):
+        if (x, y) == (self.start.x, self.start.y):
+            return "@", Style.parse("bold #ffffff on #3a2a20")
+        for t in self.things:
+            if (t.get("x"), t.get("y")) == (x, y) and t.get("type") != "sign":
+                kind = t["type"]
+                if kind in ("monster", "elite"):
+                    name, glyph, color = maps.LOOKS.get(t.get("look", "slime"), ("?", "?", "#ff5a4a"))
+                    return t.get("glyph", glyph), Style.parse(("bold underline " if kind == "elite" else "bold ")
+                                                              + t.get("color", color))
+                ch, col = THING_LOOK[kind]
+                return t.get("glyph", ch), Style.parse("bold " + t.get("color", col))
+        return None
+
+    def thing_at(self, x: int, y: int, kinds: tuple[str, ...] = maps.THING_TYPES) -> dict[str, Any] | None:
+        """The thing at a cell (a sign last, so creatures and chests come first)."""
+        found = [t for t in self.things if (t.get("x"), t.get("y")) == (x, y) and t.get("type") in kinds]
+        found.sort(key=lambda t: t.get("type") == "sign")
+        return found[0] if found else None
+
+    # ---------------------------------------------------------- things
+    def add_thing(self, thing: dict[str, Any], label: str | None = None) -> None:
+        """Place a thing at the cursor (replacing any non-sign thing already there); undoable."""
+        x, y = self.grid.x, self.grid.y
+        thing = {**thing, "x": x, "y": y}
+        old = [t for t in self.things if (t.get("x"), t.get("y")) == (x, y)
+               and (t.get("type") == "sign") == (thing["type"] == "sign")]
+        before = list(self.things)
+        after = [t for t in self.things if t not in old] + [thing]
+
+        def put(lst):
+            self.things = list(lst)
+            self._dirty_check = True
+        self.grid.history.do(label or f"add {thing['type']}", lambda: put(after), lambda: put(before))
+
+    def remove_thing(self) -> bool:
+        t = self.thing_at(self.grid.x, self.grid.y)
+        if t is None:
+            return False
+        before = list(self.things)
+        after = [x for x in self.things if x is not t]
+
+        def put(lst):
+            self.things = list(lst)
+            self._dirty_check = True
+        self.grid.history.do(f"remove {t['type']}", lambda: put(after), lambda: put(before))
+        return True
+
+    def set_start(self) -> None:
+        old, new = self.start, Vec(self.grid.x, self.grid.y)
+
+        def put(v):
+            self.start = v
+            self._dirty_check = True
+        self.grid.history.do("move start", lambda: put(new), lambda: put(old))
+
+    def set_meta(self, **changes: Any) -> None:
+        old = dict(self.meta)
+        new = {**self.meta, **changes}
+
+        def put(v):
+            self.meta = dict(v)
+            self._dirty_check = True
+        self.grid.history.do("map properties", lambda: put(new), lambda: put(old))
+
+    # ----------------------------------------------------------- dialogs
+    def choose_brush(self) -> None:
+        def make(key):
+            t = TILES[key]
+            return Command(f"{t.glyph} {t.name}", lambda: setattr(self.grid, "brush", key),
+                           hint=("walkable" if t.walkable else "solid") + (f" · {', '.join(sorted(t.tags))}"
+                                                                            if t.tags else ""), group="Tile")
+        order = BRUSH_ORDER + [k for k in TILES if k not in BRUSH_ORDER]
+        open_palette(self.app, [make(k) for k in order if k in TILES], placeholder="Tile to paint with…")
+
+    def place_chest(self) -> None:
+        def put(item):
+            def ask_n(text):
+                self.add_thing({"type": "chest", "item": item, **({"n": int(text)} if text.strip() not in ("", "1")
+                                                                   else {})})
+            if ITEMS[item].kind == "consumable":
+                ask_text(self.app, "Chest", f"How many {ITEMS[item].name}? (enter for 1)", ask_n, placeholder="1",
+                         validate=lambda v: _count(v))
+            else:
+                ask_n("1")
+        open_palette(self.app, [Command(it.name, (lambda k=k: put(k)), hint=it.kind, group="Item")
+                                for k, it in ITEMS.items() if k != "ember_crown"],
+                     placeholder="What's in the chest?")
+
+    def place_monster(self) -> None:
+        open_palette(self.app, [Command(f"{g} {name}", (lambda k=k: self.add_thing({"type": "monster", "look": k})),
+                                        hint=k, group="Monster") for k, (name, g, _c) in maps.LOOKS.items()]
+                     + [Command(f"{g} {name} (wanders)", (lambda k=k: self.add_thing({"type": "monster", "look": k,
+                                                                                    "moves": "wander"})),
+                                hint=k, group="Monster") for k, (name, g, _c) in maps.LOOKS.items()],
+                     placeholder="Which monster?")
+
+    def place_elite(self) -> None:
+        def named(name):
+            def looked(look):
+                def enc(text):
+                    self.add_thing({"type": "elite", "name": name.strip(), "look": look,
+                                    "encounter": text.split(), "tier": self.meta.get("tier", "deep1"), "scale": 1.0})
+                ask_text(self.app, "Named foe", f"Monsters in the fight, space-separated (enter for: {look} {look})",
+                         lambda t: enc(t if t.strip() else f"{look} {look}"), placeholder=f"{look} {look}",
+                         validate=lambda t: _encounter(t) if t.strip() else None)
+            open_palette(self.app, [Command(f"{g} looks like a {n}", (lambda k=k: looked(k)), group="Look")
+                                    for k, (n, g, _c) in maps.LOOKS.items()], placeholder="What does it look like?")
+        ask_text(self.app, "Named foe", "Its name", named, validate=_required)
+
+    def place_npc(self) -> None:
+        def named(name):
+            ask_text(self.app, "Person", f"What does {name.strip()} say? (| starts a new paragraph)",
+                     lambda text: self.add_thing({"type": "npc", "name": name.strip(),
+                                                  "lines": [p.strip() for p in text.split("|") if p.strip()]}))
+        ask_text(self.app, "Person", "Their name", named, validate=_required)
+
+    def place_sign(self) -> None:
+        old = self.thing_at(self.grid.x, self.grid.y, ("sign",))
+
+        def write(text):
+            with self.grid.history.group("sign"):
+                self.grid.set(self.grid.x, self.grid.y, "sign")
+                self.add_thing({"type": "sign", "text": text.replace("|", "\n")})
+        ask_text(self.app, "Sign", "What it says (| starts a new line)", write,
+                 value=(old or {}).get("text", "").replace("\n", "|"))
+
+    def edit_properties(self) -> None:
+        m = self.meta
+
+        def name(text):
+            key = "".join(ch if ch.isalnum() else "_" for ch in text.lower()).strip("_") or "untitled"
+            self.set_meta(name=text.strip(), key=m.get("key") if m.get("key") not in (None, "untitled") else key)
+        ask_text(self.app, "Map name", "The name shown when you arrive", name, value=m.get("name", ""),
+                 validate=_required)
+
+    def choose_tier(self) -> None:
+        open_palette(self.app, [Command(t, (lambda t=t: self.set_meta(tier=t)), group="Monsters",
+                                        hint="current" if t == self.meta.get("tier") else "")
+                                for t in maps.TIERS], placeholder="Which encounter table do monsters use?")
+
+    def resize(self) -> None:
+        def go(text):
+            w, h = _size(text)
+            self.grid.resize(w, h)
+            self.things = [t for t in self.things if t["x"] < w and t["y"] < h]
+            if self.start.x >= w or self.start.y >= h:
+                self.start = Vec(min(self.start.x, w - 1), min(self.start.y, h - 1))
+            self._dirty_check = True
+        ask_text(self.app, "Resize", "New size (width x height)", go, value=f"{self.grid.width}x{self.grid.height}",
+                 validate=_size)
+
+    # -------------------------------------------------------------- files
+    def open(self, path: Path, quiet: bool = False) -> None:
+        try:
+            data = maps.load_map(path)
+        except HearthglyphException as e:
+            if quiet or not getattr(self, "app", None):
+                self._use(blank_map())
+                self.open_error = e.describe()
+                return
+            alert(self.app, "Couldn't open", e.describe())
+            return
+        self._use(data, path)
+
+    def choose_file(self) -> None:
+        def go():
+            pick_file(self.app, self.path.parent if self.path else Path.cwd(), patterns=["*.json"],
+                      on_pick=lambda p: self.open(p))
+        self._unless_dirty(go)
+
+    def save(self, then=None) -> None:
+        if self.path is None:
+            pick_file(self.app, Path.cwd(), mode="save", name=f"{self.meta.get('key') or 'map'}.json",
+                      on_pick=lambda p: (setattr(self, "path", p), self.save(then)))
+            return
+        self._check()
+        try:
+            maps.save_map(self.path, self.data())
+        except HearthglyphException as e:
+            alert(self.app, "Not saved", e.describe() if not hasattr(e, "leaves")
+                  else "Fix these first:\n\n" + "\n".join(f"• {x.message}" for x in e.leaves()))
+            return
+        self.grid.history.mark_saved()
+        warns = sum(p.startswith("warning:") for p in self.problems)
+        self.app.toast(f"Saved {self.path.name}" + (f" · {warns} warning{'s' * (warns > 1)}" if warns else ""),
+                       "warn" if warns else "good", 2)
+        if then:
+            then()
+
+    def new(self) -> None:
+        def ask():
+            ask_text(self.app, "New map", "Size (width x height)", lambda t: self._use(blank_map(*_size(t))),
+                     value="48x17", validate=_size)
+        self._unless_dirty(ask)
+
+    def import_area(self, key: str) -> None:
+        from .world import ashen_deep
+        w = ashen_deep(7)
+        a = w.areas[key]
+        start = next((dst for (src_area, _p), (dst_area, dst) in w.links.items() if dst_area == key), None)
+        data = maps.area_to_map(a, start)
+        self._unless_dirty(lambda: self._use(data))
+
+    def _unless_dirty(self, action) -> None:
+        if self.dirty:
+            confirm(self.app, "Unsaved changes", "Discard the changes to this map?", action, yes="Discard",
+                    no="Keep editing")
+        else:
+            action()
+
+    def quit(self) -> None:
+        self._unless_dirty(lambda: self.app.pop(self))
+
+    # ----------------------------------------------------------- playtest
+    def playtest(self) -> None:
+        """Play the map now, with a fresh party (and a lantern if it's dark). Saves are off."""
+        try:
+            data = maps.parse(self.data())
+        except HearthglyphException as e:
+            alert(self.app, "Can't play yet", "Fix these first:\n\n" + "\n".join(
+                f"• {x.message}" for x in (e.leaves() if hasattr(e, "leaves") else [e])))
+            return
+        from .ui import Adventure, ExploreScene
+        area, start = maps.map_to_area(data)
+        adv = Adventure(7)
+        adv.world.areas[area.key] = area
+        adv.original_entities[area.key] = list(area.entities)
+        adv.area_key, adv.pos = area.key, start
+        adv.respawn = (area.key, start)
+        if area.dark:
+            adv.party.add("lantern")
+        self.app.push(ExploreScene(adv, prefs={"pixel_map": True, "autosave": False}), transition="fade",
+                      duration=0.3)
+        self.app.toast("Playtest: esc → Quit to title comes back here", "info", 3)
+
+    # ------------------------------------------------------------ input
+    def commands(self) -> list[Command]:
+        c = [
+            Command("Save", self.save, key="ctrl+s", group="File"),
+            Command("Open…", self.choose_file, key="ctrl+o", group="File"),
+            Command("New map…", self.new, key="ctrl+n", group="File"),
+            Command("Play it", self.playtest, key="f5", group="Test"),
+            Command("Check for problems", self._show_problems, group="Test"),
+            Command("Choose a tile", self.choose_brush, key="b", group="Tiles"),
+            Command("Switch tiles / things", self.toggle_mode, key="tab", group="Edit"),
+            Command("Place a chest", self.place_chest, key="c", group="Things"),
+            Command("Place a monster", self.place_monster, key="m", group="Things"),
+            Command("Place a named foe", self.place_elite, key="e", group="Things"),
+            Command("Place a person", self.place_npc, key="n", group="Things"),
+            Command("Write a sign", self.place_sign, key="t", group="Things"),
+            Command("Set the start here", self.set_start, key="s", group="Things"),
+            Command("Rename the map", self.edit_properties, group="Map"),
+            Command("Monster tier…", self.choose_tier, group="Map"),
+            Command("Dark: " + ("on → off" if self.meta.get("dark") else "off → on"),
+                    lambda: self.set_meta(dark=not self.meta.get("dark")), group="Map"),
+            Command("Kind: " + str(self.meta.get("kind")), lambda: self.set_meta(
+                kind="overworld" if self.meta.get("kind") == "dungeon" else "dungeon"), group="Map"),
+            Command("Resize…", self.resize, group="Map"),
+            Command("Undo " + (self.grid.history.undo_label or ""), self.grid.history.undo, key="ctrl+z",
+                    group="Edit", enabled=self.grid.history.can_undo),
+            Command("Redo " + (self.grid.history.redo_label or ""), self.grid.history.redo, key="ctrl+y",
+                    group="Edit", enabled=self.grid.history.can_redo),
+            Command("Open the Drowned Vault", lambda: self._unless_dirty(
+                lambda: self._use(maps.builtin("vault"))), group="Examples"),
+            Command("Quit", self.quit, key="q", group="File"),
+        ]
+        from .world import ashen_deep
+        for key, a in ashen_deep(7).areas.items():
+            if key != "vault":
+                c.append(Command(f"Import {a.name}", (lambda k=key: self.import_area(k)), group="Examples"))
+        return c
+
+    def toggle_mode(self) -> None:
+        self.mode = "things" if self.mode == "tiles" else "tiles"
+
+    def _show_problems(self) -> None:
+        self._check()
+        if not self.problems:
+            alert(self.app, "Check", "No problems found.")
+        else:
+            alert(self.app, "Check", "\n".join("• " + p.replace("error: ", "✖ ").replace("warning: ", "⚠ ")
+                                               for p in self.problems[:14])
+                  + (f"\n… and {len(self.problems) - 14} more" if len(self.problems) > 14 else ""))
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key):
+            k = str(ev)
+            glob = {"ctrl+p": lambda: open_palette(self.app, self.commands), "ctrl+s": self.save,
+                    "ctrl+o": self.choose_file, "ctrl+n": self.new, "f5": self.playtest, "tab": self.toggle_mode,
+                    "q": self.quit}
+            if k in glob and not (k == "q" and self.grid.anchor):
+                glob[k]()
+                return True
+            if self.mode == "things":
+                acts = {"c": self.place_chest, "m": self.place_monster, "e": self.place_elite, "n": self.place_npc,
+                        "t": self.place_sign, "s": self.set_start, "x": self.remove_thing,
+                        "delete": self.remove_thing, "backspace": self.remove_thing}
+                if k in acts:
+                    acts[k]()
+                    return True
+                if k in ("space", "f", "r", "i"):
+                    return True                    # painting keys do nothing among things
+            elif k == "b":
+                self.choose_brush()
+                return True
+        return self.grid.handle(ev)
+
+    def update(self, dt: float) -> None:
+        self.clock += dt
+        if self._dirty_check:
+            self._check()
+        if self.open_error and self.app:
+            msg, self.open_error = self.open_error, None
+            alert(self.app, "Couldn't open", msg)
+
+    def draw(self, s: Surface) -> None:
+        W, H = s.width, s.height
+        side = min(SIDEBAR, max(0, W - 24))
+        title = (self.path.name if self.path else "new map") + (" *" if self.dirty else "")
+        mapbox = panel(s, Rect(0, 0, W - side, H - 1), f"{title} · {self.meta.get('name')}",
+                       focus=True, footer=f"{self.grid.width}×{self.grid.height}")
+        self.grid.draw(mapbox)
+        if side >= 12:
+            self._sidebar(panel(s, Rect(W - side, 0, side, H - 1), "Tiles" if self.mode == "tiles" else "Things",
+                                focus=False))
+        hints = ([("tab", "things"), ("b", "tile"), ("space", "paint"), ("r", "rect"), ("f", "fill")]
+                 if self.mode == "tiles" else
+                 [("tab", "tiles"), ("c", "chest"), ("m", "monster"), ("e", "foe"), ("n", "person"), ("t", "sign"),
+                  ("s", "start"), ("x", "remove")])
+        key_hints(s, H - 1, hints + [("f5", "play"), ("ctrl+p", "all")], 1)
+
+    def _sidebar(self, b: Surface) -> None:
+        th = theme()
+        y = 0
+        if self.mode == "tiles":
+            t = TILES.get(self.grid.brush)
+            if t:
+                b.text(0, y, "brush ", th.muted)
+                b.text(6, y, t.glyph, t.style)
+                b.text(8, y, truncate(t.name, b.width - 8), th.title)
+                y += 1
+                b.text(0, y, truncate(("walkable" if t.walkable else "solid") + " · b to change", b.width), th.muted)
+                y += 2
+        else:
+            b.text(0, y, truncate("c chest · m monster · e foe", b.width), th.muted)
+            b.text(0, y + 1, truncate("n person · t sign · s start", b.width), th.muted)
+            y += 3
+        x, yy = self.grid.x, self.grid.y
+        here = self.grid.cells[yy][x]
+        b.text(0, y, f"at {x},{yy}", th.text)
+        b.text(10, y, truncate(TILES[here].name if here in TILES else here, b.width - 10), th.muted)
+        y += 1
+        t = self.thing_at(x, yy)
+        if t is not None:
+            b.text(0, y, truncate(_describe(t), b.width), th.accent)
+            y += 1
+        sign = self.thing_at(x, yy, ("sign",))
+        if sign is not None and sign is not t:
+            b.text(0, y, truncate("sign: " + sign.get("text", "").replace("\n", " "), b.width), th.accent)
+            y += 1
+        if (x, yy) == (self.start.x, self.start.y):
+            b.text(0, y, "the start", th.accent)
+            y += 1
+        y += 1
+        m = self.meta
+        for label, value in (("tier", m.get("tier")), ("kind", m.get("kind")), ("dark", "yes" if m.get("dark") else "no"),
+                             ("things", str(len(self.things)))):
+            b.text(0, y, f"{label:<7}", th.muted)
+            b.text(7, y, truncate(str(value), b.width - 7), th.text)
+            y += 1
+        y += 1
+        errors = [p[7:] for p in self.problems if p.startswith("error:")]
+        warns = [p[9:] for p in self.problems if p.startswith("warning:")]
+        if not self.problems:
+            b.text(0, y, "✓ no problems", th.good)
+        for msg, st, mark in [(e, th.bad, "✖ ") for e in errors] + [(w, th.warn, "⚠ ") for w in warns]:
+            if y >= b.height:
+                break
+            b.text(0, y, truncate(mark + msg, b.width), st)
+            y += 1
+
+
+def _describe(t: dict[str, Any]) -> str:
+    kind = t["type"]
+    if kind == "chest":
+        it = ITEMS.get(t.get("item"))
+        return f"chest: {it.name if it else t.get('item')}" + (f" ×{t['n']}" if t.get("n", 1) != 1 else "")
+    if kind == "monster":
+        return f"monster: {t.get('look')}" + (" (wanders)" if t.get("moves") == "wander" else "")
+    if kind == "elite":
+        return f"foe: {t.get('name')} ({' '.join(t.get('encounter', []))})"
+    if kind == "npc":
+        return f"person: {t.get('name')}"
+    return f"sign: {t.get('text', '')}"
+
+
+def _required(text: str) -> None:
+    if not text.strip():
+        raise HearthValueError("this can't be empty")
+
+
+def _count(text: str) -> int:
+    try:
+        n = int(text.strip() or "1")
+    except ValueError:
+        raise HearthValueError("type a number") from None
+    if not 1 <= n <= 99:
+        raise HearthValueError("1 to 99")
+    return n
+
+
+def _encounter(text: str) -> None:
+    from .bestiary import BESTIARY
+    keys = text.split()
+    if not keys:
+        raise HearthValueError("name at least one monster")
+    bad = [k for k in keys if k not in BESTIARY]
+    if bad:
+        raise HearthValueError(f"unknown: {', '.join(bad)} (try: {', '.join(list(BESTIARY)[:6])}…)")
+    if len(keys) > 4:
+        raise HearthValueError("at most 4 monsters in a fight")
+
+
+def run(path: "str | None" = None, **kw) -> None:
+    """Open the editor in the terminal."""
+    App(MapEditor(path), title="hearthglyph map editor", **kw).run()
+
+
+__all__ = ["MapEditor", "blank_map", "run"]

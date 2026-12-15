@@ -1,0 +1,111 @@
+# 14. Making maps
+
+**You'll make** a dungeon for Ashen Deep in the map editor and play it straight away. Then
+you'll see the pieces the editor is built from, so you can make editors of your own.
+
+![The map editor with the Drowned Vault open](../images/mapedit.gif)
+
+```sh
+hearthglyph mapedit                     # a new map
+hearthglyph mapedit my-dungeon.json     # open one
+```
+
+## The editor
+
+The left side is the map; the right side tells you what's under the cursor and whether the map
+has problems. There are two modes, and `tab` switches between them.
+
+**Tiles.** `b` picks the tile to paint with (type a few letters: `lav` finds lava). Then:
+
+| Key | Does |
+|---|---|
+| arrows (shift for 5 at a time) | move |
+| `space` | paint one tile |
+| `r`, move, `space` | paint a rectangle |
+| `f` | fill the connected area |
+| `i` | pick up the tile under the cursor |
+| `x` | erase back to floor |
+| mouse | click or drag to paint, right-click to pick up, wheel to scroll |
+
+**Things.** `c` places a chest (choose what's in it), `m` a monster, `e` a named foe that
+leads a fight of your choosing, `n` a person with something to say, `t` a sign, and `s`
+moves the start, the `@` where you arrive. `x` removes whatever is under the cursor.
+
+`ctrl+z` and `ctrl+y` undo and redo everything: painting, placing, the start, the map's name.
+`ctrl+p` lists every command, including **Open the Drowned Vault** and **Import** for each area
+of Ashen Deep, so you can take an existing map apart.
+
+**F5 plays the map.** You start at the `@` with a fresh party (and a lantern, if the map is
+dark). Saving is off, and **Quit to title** in the pause menu brings you back to the editor.
+
+## Problems
+
+The editor checks the map as you go. **Errors** stop it saving: a start inside a wall, a chest
+holding an item that doesn't exist, a named foe with no fight. **Warnings** don't: a chest
+nobody can reach, a monster on top of another. Locked doors count as passable when checking
+what can be reached, since a key opens them.
+
+## The map file
+
+`ctrl+s` saves a JSON file that reads like a picture, one row per line:
+
+```json
+{"format": "hearthglyph-map", "version": 1, "key": "vault", "name": "The Drowned Vault",
+ "kind": "dungeon", "dark": true, "tier": "deep1", "start": [1, 1],
+ "legend": {"#": "wall", ".": "floor", "<": "stairs_up", "~": "water", "H": "bridge"},
+ "rows": [
+  "############",
+  "#<..~~HH~~.#",
+  "############"
+ ],
+ "things": [
+  {"type": "chest", "x": 10, "y": 1, "item": "ember_charm"},
+  {"type": "monster", "x": 3, "y": 1, "look": "skeleton"}
+ ]
+}
+```
+
+Hand-editing is fine: `hearthglyph.realm.maps.load_map` reports every problem at once, as a
+`HearthErrorGroup` of `ValidationError`s. The map format's reference is the docstring of
+[`realm/maps.py`](../../hearthglyph/realm/maps.py).
+
+## The Drowned Vault
+
+Ashen Deep's second dungeon was made this way:
+[`realm/maps/vault.json`](../../hearthglyph/realm/maps/vault.json). Its entrance is a cave
+somewhere on Mirror Lake, marked by a sign. Bring the lantern. Somewhere inside there's a key
+for the vault's locked door, and a knight who never left.
+
+The world adds it with a few lines (`_add_vault` in `realm/world.py`): load the map, turn it
+into an `Area`, put a cave on the lake, and link the two. It has its own random numbers, so
+adding it changed nothing else about the world, or about anyone's saves.
+
+## Your own editors: GridEditor
+
+The editor's map is a `GridEditor`, a toolkit widget for any grid of values: a level, a pixel
+sprite, a seating plan.
+
+```python
+from hearthglyph.term import GridEditor
+
+grid = GridEditor(32, 16, fill=".", render=lambda v, x, y: (v, "#7ccf6b" if v == "♣" else None))
+grid.brush = "♣"
+grid.draw(panel(s, None, "Garden"))      # cursor, scrolling, painting and undo are built in
+grid.rows()                              # the values, to save however you like
+```
+
+| Piece | Does |
+|---|---|
+| `render(value, x, y)` | `(char, style)` for each cell |
+| `overlay(x, y)` | optional: draw something over a cell (the editor shows things this way), or `None` |
+| `brush`, `fill` | what painting and erasing put down |
+| `set`, `paint_many`, `rect`, `flood`, `resize`, `load` | changes from code, all undoable |
+| `history` | its `History`: share one to undo other changes alongside painting |
+| `on_change(cells)`, `on_cursor(x, y)` | hooks, for live checks and status lines |
+| `cell_width=2` | two columns per cell, for square-looking grids |
+
+Dragging with the mouse paints as you go and becomes a single undo step when you let go.
+
+`ask_text(app, title, prompt, on_submit, validate=...)` is the one-line question the editor uses
+for names and signs. A `validate` function that raises a `HearthValueError` keeps the prompt
+open with the message shown.

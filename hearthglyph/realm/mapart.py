@@ -487,7 +487,7 @@ def entity_sprite(e, N: int, t: float) -> tuple[list[str] | tuple[str, ...], dic
     if e.kind == "npc":
         pal = dict(_PAL, C=e.color)
         return PERSON[N], pal
-    key = MONSTER_SPRITE.get(e.name)
+    key = e.data.get("sprite") or MONSTER_SPRITE.get(e.name) or MONSTER_SPRITE.get(e.name.rstrip("s"))
     if key is None:
         return None
     if N == 4 and key in MAP4:

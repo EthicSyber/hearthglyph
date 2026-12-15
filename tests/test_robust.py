@@ -12,7 +12,7 @@ KEYS = ["up", "down", "left", "right", "enter", "space", "tab", "shift+tab", "es
         "home", "end", "pageup", "pagedown", "ctrl+s", "ctrl+z", "ctrl+pagedown", "alt+1", "alt+2", "alt+3",
         "alt+4", "alt+5", "alt+6", "alt+7", "f1", "a", "d", "s", "w", "h", "j", "k", "l", "i", "p", "m", "v",
         "y", "n", "r", "1", "2", "3", "+", "-", "?", "x", "z", "b", "t", "ctrl+s", "ctrl+p", "ctrl+h", "f2",
-        "[", "]", "pagedown", "~"]
+        "[", "]", "pagedown", "~", "f5", "c", "e", "tab", "ctrl+z", "ctrl+y"]
 SIZES = [(20, 8), (34, 12), (52, 16), (80, 24), (132, 42)]
 
 
@@ -50,6 +50,7 @@ def _scenes():
         "pause": lambda: PauseScene(ExploreScene(Adventure(2))),
         "saveload": lambda: SaveLoadScene(Adventure(2), random.choice(["save", "load"])),
         "palette": _palette_scene,
+        "mapedit": _mapedit_scene,
         "filepicker": lambda: _picker_scene(),
     }
     import importlib.util
@@ -96,6 +97,12 @@ def _picker_scene():
     return _Host(lambda: FilePicker(root, random.choice(["open", "save", "folder"]), patterns=random.choice([(), ("*.py",)])))
 
 
+def _mapedit_scene():
+    from hearthglyph.realm import maps
+    from hearthglyph.realm.editor import MapEditor
+    return MapEditor(maps.builtin_path("vault")) if random.random() < 0.5 else MapEditor()
+
+
 SCENES = _scenes()
 
 
@@ -109,6 +116,11 @@ def _event(rng: random.Random, w: int, h: int):
     if r < 0.95:
         return Paste(rng.choice(["hello", "x" * 200, "line1\nline2", "émoji 🔥 ok", ""]))
     return Resize(rng.choice([20, 40, 80, 120]), rng.choice([8, 12, 24, 40]))
+
+
+@pytest.fixture(autouse=True)
+def _scratch_cwd(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)          # anything a fuzzed save dialog writes lands here
 
 
 @pytest.mark.parametrize("name", sorted(SCENES))

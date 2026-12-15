@@ -108,6 +108,29 @@ def clip_palette() -> None:
     record("palette", ShowcaseScene(), (110, 30), script, "hearthglyph showcase", fps=12)
 
 
+def clip_mapedit() -> None:
+    from hearthglyph.realm import maps
+    from hearthglyph.realm.editor import MapEditor
+    tmp = Path(tempfile.mkdtemp()) / "vault.json"
+    tmp.write_text(maps.builtin_path("vault").read_text())
+    script: list = [("wait", 0.8)]
+    for k in ["down"] * 8 + ["right"] * 6:
+        script += [k, ("wait", 0.04)]
+    script += ["b", ("wait", 0.3)] + [ch for ch in "lava"] + [("wait", 0.4), "enter", ("wait", 0.3), "r"]
+    for k in ["right"] * 4 + ["down"] * 2:
+        script += [k, ("wait", 0.06)]
+    script += ["space", ("wait", 0.6), "tab", ("wait", 0.3)]
+    for k in ["left"] * 5:
+        script += [k, ("wait", 0.05)]
+    script += ["c", ("wait", 0.3)]
+    script += [ch for ch in "flame"] + [("wait", 0.4), "enter", ("wait", 0.6), "ctrl+z", ("wait", 0.5),
+                                         "ctrl+y", ("wait", 0.5), "f5", ("wait", 1.0)]
+    for k in ["right", "right", "down", "down", "right", "right"]:
+        script += [k, ("wait", 0.25)]
+    script += [("wait", 0.8)]
+    record("mapedit", MapEditor(tmp), (100, 26), script, "hearthglyph mapedit", fps=12)
+
+
 def clip_chase() -> None:
     from hearthglyph.games.chase import ChaseScene
     keys = ["left", ("wait", 0.4), "left", ("wait", 0.4), "up", ("wait", 0.4), "up", ("wait", 0.4),
@@ -137,7 +160,7 @@ def clip_battle() -> None:
            [("wait", 2.5), "enter", ("wait", 0.4), "enter", ("wait", 2.5)], "hearthglyph realm", fps=12, setup=setup)
 
 
-CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette, "chase": clip_chase,
+CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette, "mapedit": clip_mapedit, "chase": clip_chase,
          "realm": clip_realm, "battle": clip_battle}
 
 

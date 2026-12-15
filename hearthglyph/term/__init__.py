@@ -34,9 +34,9 @@ from .theme import Theme, current as current_theme, set_theme
 from .widgets import (BarChart, Button, Checkbox, Column, Field, FocusGroup, Form, LogView, Menu, MenuItem, Pager,
                       ProgressBar, RadioGroup, ScrollView, Select, Slider, Sparkline, Spinner, SplitPane, Switch,
                       Table, Tabs, TextArea, TextInput, Tree, TreeNode, Widget, gauge, key_hints, panel, scrollbar,
-                      sparkline, CodeView, DatePicker, Markdown, highlight)
+                      sparkline, CodeView, DatePicker, GridEditor, Markdown, highlight)
 from .width import display_width, graphemes, truncate, wrap
-from .dialogs import Command, CommandPalette, FilePicker, open_palette, pick_file  # noqa: E402
+from .dialogs import Command, CommandPalette, FilePicker, TextPrompt, ask_text, open_palette, pick_file  # noqa: E402
 
 __all__ = [
     "App", "Dialog", "Scene", "alert", "confirm", "mouse_in", "Buffer", "Screen", "Surface", "BORDERS",
@@ -49,6 +49,6 @@ __all__ = [
     "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size", "PixelCanvas",
     "Animator", "Frames", "Gradient", "Particles", "Timeline", "Tween", "transition",
     "History", "Settings", "Store", "atomic_write", "config_dir", "data_dir",
-    "Command", "CommandPalette", "FilePicker", "open_palette", "pick_file", "fuzzy_filter", "fuzzy_match",
+    "Command", "CommandPalette", "FilePicker", "open_palette", "pick_file", "TextPrompt", "ask_text", "GridEditor", "fuzzy_filter", "fuzzy_match",
     "CodeView", "Markdown", "DatePicker", "highlight",
 ]

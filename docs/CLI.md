@@ -16,8 +16,9 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
-                        play, a card game key, or a Python file
-  ARG                   a file for play, or arguments for a Python file
+                        mapedit, play, a card game key, or a Python file
+  ARG                   a file for play or mapedit, or arguments for a Python
+                        file
 
 options:
   -h, --help            show this help message and exit
@@ -54,6 +55,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `cards` | the card table: pick any registered game |
 | `realm` | Ashen Deep: overworld, dark dungeon, active-time battles |
 | `chase` | Alien Chase: Kindle against the aliens a UFO beams down |
+| `mapedit` | the Ashen Deep map editor: hearthglyph mapedit [FILE.json] |
 | `play` | play back a .cast recording: hearthglyph play FILE.cast |
 
 ## Card games by key

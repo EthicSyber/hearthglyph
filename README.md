@@ -112,7 +112,8 @@ working in CI.
 | Forms | `Form` and `Field` with validators; every problem reported at once |
 | Feedback | `ProgressBar`, `Spinner`, `LogView`, `Pager`, `Dialog`, toasts |
 | Reading | `Markdown` (headings, lists, links, tables, code), `CodeView` (highlighted, line numbers) |
-| Dialogs | `CommandPalette` (fuzzy ctrl+p), `FilePicker` (open, save as, choose folder), `DatePicker` |
+| Dialogs | `CommandPalette` (fuzzy ctrl+p), `FilePicker` (open, save as, choose folder), `DatePicker`, `ask_text` |
+| Editing | `GridEditor` (paint, rectangles, fill, pick up, drag, scroll, undo): the core of tile and level editors |
 | Saving | `Store` (versioned, atomic, self-repairing), `Settings`, `History` (undo/redo) |
 | Focus | `FocusGroup`: tab between widgets, click to focus, shortcuts that work anywhere |
 
@@ -198,13 +199,21 @@ recoloured with `scripts/import_sprites.py`.
 |---|---|
 | ![Walking through Hearthstead](docs/images/realm-walk.gif) | ![Ashmaw, in battle](docs/images/realm-battle.gif) |
 | ![Old Bram asks for help](docs/images/realm-quest.svg) | ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) |
+| ![The Drowned Vault](docs/images/realm-vault.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |
 
 *Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a flame-haired warrior, with
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a
 graveyard, a marsh, two forests and a smith's camp: clear the slimes from Tobin's wheat, lay
 the Shades to rest for Sister Elwen, clear the skeletons off Sir Aldric's road, hunt the Bog Abomination and Warchief Grub. Then go down
 into the dark two-floor dungeon to face Ashmaw, the Cinder Dragon. Progress saves to three slots and an
-autosave, with a pause menu on `esc`.
+autosave, with a pause menu on `esc`. Under Mirror Lake there's a second, hand-made dungeon,
+the Drowned Vault, built with the map editor that comes with it:
+
+```sh
+hearthglyph mapedit            # paint tiles, place chests and monsters, F5 to play it
+```
+
+![The map editor](docs/images/mapedit.gif)
 [Tutorial 9](docs/tutorials/09-roguelike.md) builds a smaller crawler from the same pieces.
 
 ## Alien Chase

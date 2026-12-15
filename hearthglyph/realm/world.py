@@ -525,4 +525,28 @@ def ashen_deep(seed: int = 7) -> World:
     f2.safe.append(campfire2)
     areas["deep2"] = f2
     world.link(("deep1", d1.exit), ("deep2", d2.start))
+    _add_vault(world, seed)
     return world
+
+
+def _add_vault(world: World, seed: int) -> None:
+    """The Drowned Vault: a hand-made dungeon (``realm/maps/vault.json``) under Mirror Lake.
+
+    It uses its own random stream, so adding it changed nothing else about the world.
+    """
+    from .maps import builtin, map_to_area
+    rng = random.Random(seed * 7919 + 17)
+    vault, start = map_to_area(builtin("vault"))
+    world.areas[vault.key] = vault
+    lake = world.areas["ow:0,0"]
+    cx, cy = SW // 2, SH // 2
+    avoid = [e.pos for e in lake.entities] + [Vec(cx, cy), Vec(cx, 1), Vec(1, cy), Vec(SW - 2, cy), Vec(cx, SH - 2)]
+    for spot in _open_cells(lake, rng, avoid, 5):
+        lake.map[spot] = "cave"
+        sign = next((spot + d for d in (Vec(1, 0), Vec(-1, 0), Vec(0, 1)) if lake.map.key(*(spot + d)) in
+                     ("grass", "tall_grass", "flowers", "sand") and lake.entity_at(spot + d) is None), None)
+        if sign is not None and _place_if_connected(lake.map, [sign], "sign", Vec(cx, cy)):
+            lake.signs[sign] = ("THE DROWNED VAULT\n\nThe old lake-folk sealed their treasures below.\n"
+                                "It is dark down there, and wet.")
+        world.link(("ow:0,0", spot), (vault.key, start))
+        return

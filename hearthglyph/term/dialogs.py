@@ -220,6 +220,66 @@ def open_palette(app: App, commands: "Sequence[Command] | Callable[[], Sequence[
     return p
 
 
+# ======================================================================== text prompt
+class TextPrompt(Scene):
+    """Ask for one line of text. enter submits, esc cancels.
+
+    ``validate(text)`` may raise :class:`~hearthglyph.errors.ValidationError` (or any
+    :class:`~hearthglyph.errors.HearthValueError`); its message is shown and the prompt stays open.
+    """
+    opaque = False
+
+    def __init__(self, title: str, prompt: str = "", on_submit: Callable[[str], object] | None = None,
+                 value: str = "", validate: Callable[[str], object] | None = None,
+                 on_cancel: Callable[[], object] | None = None, width: int = 56, placeholder: str = ""):
+        self.title, self.prompt, self.width = title, prompt, width
+        self.on_submit, self.on_cancel, self.validate = on_submit, on_cancel, validate
+        self.input = TextInput(value, placeholder=placeholder)
+        self.input.focused = True
+        self.error = ""
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev == "escape":
+            self.app.pop(self)
+            if self.on_cancel:
+                self.on_cancel()
+        elif isinstance(ev, Key) and ev == "enter":
+            text = self.input.value
+            if self.validate:
+                try:
+                    self.validate(text)
+                except HearthValueError as e:
+                    self.error = e.message
+                    return True
+            self.app.pop(self)
+            if self.on_submit:
+                self.on_submit(text)
+        elif isinstance(ev, (Key, Paste)):
+            self.error = ""
+            self.input.handle(ev)
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        s.recolor("dim")
+        w = min(self.width, s.width - 2)
+        r = Rect(0, 0, s.width, s.height).centered(w, 6 if self.error else 5)
+        box = panel(s, r, self.title, focus=True, footer="enter ok · esc cancel")
+        box.text(0, 0, truncate(self.prompt, box.width), th.text)
+        box.fill(" ", th.highlight_dim, Rect(0, 1, box.width, 1))
+        self.input.draw(box.sub(0, 1, box.width, 1))
+        if self.error:
+            box.text(0, 2, truncate("⚠ " + self.error, box.width), th.bad)
+
+
+def ask_text(app: App, title: str, prompt: str = "", on_submit: Callable[[str], object] | None = None,
+             **kw) -> TextPrompt:
+    """Open a :class:`TextPrompt` over the current scene."""
+    p = TextPrompt(title, prompt, on_submit, **kw)
+    app.push(p)
+    return p
+
+
 # ======================================================================= file picker
 @dataclass
 class Entry:
@@ -385,14 +445,25 @@ class FilePicker(Scene):
 
     def _save(self) -> None:
         name = self.name.value.strip()
-        if not name or name in (".", "..") or "/" in name or "\0" in name or (os.sep != "/" and os.sep in name):
+        if not name or name in (".", "..") or "/" in name or (os.sep != "/" and os.sep in name):
             self.error = "Enter a file name (no slashes)."
             return
+        if any(ord(ch) < 32 for ch in name):
+            self.error = "File names can't contain line breaks or control characters."
+            return
+        if len(name.encode("utf-8", "surrogatepass")) > 255:
+            self.error = "That name is too long (the most is 255 bytes)."
+            return
         path = self.cwd / name
-        if path.is_dir():
+        try:
+            is_dir, exists = path.is_dir(), path.exists()
+        except OSError as e:
+            self.error = f"{e.strerror or e}"
+            return
+        if is_dir:
             self.go(path)
             return
-        if path.exists() and self.confirm_overwrite:
+        if exists and self.confirm_overwrite:
             from .app import confirm
             confirm(self.app, "Replace", f"{name} already exists. Replace it?", lambda: self._finish(path))
             return
@@ -540,4 +611,4 @@ def pick_file(app: App, start=None, mode: str = "open", patterns: Iterable[str] 
     return fp
 
 
-__all__ = ["Command", "CommandPalette", "open_palette", "FilePicker", "pick_file", "Entry"]
+__all__ = ["Command", "CommandPalette", "open_palette", "FilePicker", "pick_file", "Entry", "TextPrompt", "ask_text"]

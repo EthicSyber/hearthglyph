@@ -19,6 +19,7 @@ example is exercised by the test suite, so the code you see here works.
 | 11 | [Motion](11-motion.md) | a motion playground | easing, tweens, timelines, text effects, particles, transitions |
 | 12 | [Saving and undo](12-saving.md) | a sketchpad | `Store`, migrations, damaged files, `Settings`, `History`, unsaved changes |
 | 13 | [A notes app](13-notes.md) | a Markdown notes app | `Markdown`, `CodeView`, `pick_file`, the command palette, `DatePicker` |
+| 14 | [Making maps](14-maps.md) | a dungeon for Ashen Deep | the map editor, the map file format, `GridEditor`, `ask_text` |
 
 Run any finished example with `python examples/<file>.py`. The ones that open a full screen
 quit with `q` (or `ctrl+c`).

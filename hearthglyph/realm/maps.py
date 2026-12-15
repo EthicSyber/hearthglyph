@@ -1,0 +1,374 @@
+"""Hand-made maps: a JSON file format for areas, with a loader, a saver and a checker.
+
+Procedural areas come from code (:mod:`hearthglyph.realm.world`); hand-made ones come from map
+files, which the map editor (``hearthglyph mapedit``) reads and writes. A map file looks like::
+
+    {
+      "format": "hearthglyph-map", "version": 1,
+      "key": "vault", "name": "The Drowned Vault", "kind": "dungeon", "dark": true, "tier": "deep1",
+      "legend": {"#": "wall", ".": "floor", "<": "stairs_up", "~": "water"},
+      "rows": ["#####",
+               "#<..#",
+               "#####"],
+      "start": [1, 1],
+      "things": [
+        {"type": "chest", "x": 3, "y": 1, "item": "ember_charm"},
+        {"type": "monster", "x": 2, "y": 1, "look": "skeleton"},
+        {"type": "elite", "x": 2, "y": 1, "name": "The Drowned Knight", "look": "wraith",
+         "encounter": ["wraith", "skeleton", "skeleton"], "scale": 1.2},
+        {"type": "npc", "x": 2, "y": 1, "name": "Hermit", "lines": ["Mind the water."]},
+        {"type": "sign", "x": 2, "y": 1, "text": "Turn back."}
+      ]
+    }
+
+Each character in ``rows`` is a tile through ``legend``. ``start`` is where you arrive, and
+campfires are rest points that monsters keep away from.
+"""
+from __future__ import annotations
+
+import json
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+from ..errors import (CorruptSaveError, HearthErrorGroup, HearthValueError, SaveVersionError, StorageError,
+                      ValidationError)
+from ..term.store import atomic_write
+from .geometry import Vec
+from .rpg import ITEMS
+from .tilemap import TileMap
+from .tiles import TILES
+from .world import Area, Chase, Entity, Wander, chest, elite, npc
+
+FORMAT = "hearthglyph-map"
+VERSION = 1
+KINDS = ("dungeon", "overworld")
+
+# Readable default characters for the common tiles; anything else gets a spare character.
+DEFAULT_CHARS = {
+    "wall": "#", "floor": ".", "cracked": "%", "door": "+", "door_open": "'", "locked": "L", "sealed": "v",
+    "stairs_down": ">", "stairs_up": "<", "lava": "=", "rubble": ":", "brazier": "Y", "grass": ",",
+    "tall_grass": '"', "flowers": "*", "tree": "T", "pine": "P", "water": "~", "shallows": "-", "sand": "_",
+    "path": "`", "bridge": "H", "rock": "o", "mountain": "^", "cave": "n", "campfire": "&", "sign": "?",
+    "house": "h", "roof": "r", "window": "w", "fence": "f", "crops": "c", "anvil": "a", "well": "O",
+    "grave": "g", "graveyard": ";", "ruin": "R", "chapel_floor": "q", "bog": "b", "dead_tree": "d",
+    "reeds": "i", "ash": "s", "ember_vent": "e", "void": " ",
+}
+_SPARE = "ABCDEFGIJKMNQSUVWXZjklmptuxyz0123456789@$!/()[]{}|\\"
+
+# What monsters look like on the map, by the bestiary key their battles start from.
+LOOKS = {
+    "slime": ("Slime", "o", "#ff9a5a"), "bat": ("Bat", "w", "#c08aff"), "goblin": ("Goblin", "g", "#8fd06a"),
+    "fungus": ("Spore Cap", "f", "#d0a0ff"), "skeleton": ("Skeleton", "z", "#e8e0d4"),
+    "wisp": ("Wisp", "*", "#ffe14a"), "ogre": ("Ogre", "O", "#c08a4a"), "shaman": ("Shaman", "G", "#6fd0b0"),
+    "shade": ("Shade", "S", "#9a88e8"), "wraith": ("Wraith", "W", "#7a6ab0"),
+    "abomination": ("Abomination", "A", "#a8c070"),
+}
+TIERS = ("meadow", "fields", "forest", "graves", "marsh", "deep1", "deep2")
+THING_TYPES = ("chest", "monster", "elite", "npc", "sign")
+
+
+def legend_for(keys: set[str]) -> dict[str, str]:
+    """A character for every tile key used: the defaults where possible, spares for the rest."""
+    used: dict[str, str] = {}
+    taken = set()
+    for k in sorted(keys, key=lambda k: (k not in DEFAULT_CHARS, k)):
+        ch = DEFAULT_CHARS.get(k)
+        if ch is None or ch in taken:
+            ch = next((c for c in _SPARE if c not in taken), None)
+            if ch is None:
+                raise HearthValueError("too many different tiles for one map (the most is about 110)")
+        used[k] = ch
+        taken.add(ch)
+    return {ch: k for k, ch in used.items()}
+
+
+# ======================================================================= writing
+def area_to_map(area: Area, start: Vec | None = None) -> dict[str, Any]:
+    """A map file's data for an area (the inverse of :func:`map_to_area`)."""
+    m = area.map
+    legend = legend_for(set(m.tiles))
+    char = {k: ch for ch, k in legend.items()}
+    rows = ["".join(char[m.key(x, y)] for x in range(m.width)) for y in range(m.height)]
+    things: list[dict[str, Any]] = []
+    for e in area.entities:
+        t = entity_to_thing(e)
+        if t is not None:
+            things.append(t)
+    for p, text in area.signs.items():
+        things.append({"type": "sign", "x": p.x, "y": p.y, "text": text})
+    if start is None:
+        start = next((Vec(x, y) for y in range(m.height) for x in range(m.width)
+                      if m.key(x, y) == "stairs_up"), None) or next(
+            (Vec(x, y) for y in range(m.height) for x in range(m.width) if m.walkable(x, y)), Vec(0, 0))
+    return {"format": FORMAT, "version": VERSION, "key": area.key, "name": area.name, "kind": area.kind,
+            "dark": area.dark, "tier": area.tier, "legend": legend, "rows": rows, "start": [start.x, start.y],
+            "things": things}
+
+
+def entity_to_thing(e: Entity) -> dict[str, Any] | None:
+    """A map-file thing for an entity (None for kinds maps don't hold, such as the boss)."""
+    base = {"x": e.pos.x, "y": e.pos.y}
+    if e.kind == "chest":
+        t = {"type": "chest", **base, "item": e.data.get("item")}
+        if e.data.get("n", 1) != 1:
+            t["n"] = e.data["n"]
+        return t
+    if e.kind == "monster":
+        look = e.data.get("sprite") or next((k for k, v in LOOKS.items()
+                                             if v[0] == e.name.rstrip("s") or v[0] == e.name), None)
+        t = {"type": "monster", **base, "look": look or "slime", "tier": e.tier}
+        if isinstance(e.brain, Wander):
+            t["moves"] = "wander"
+        return t
+    if e.kind == "elite":
+        look = e.data.get("sprite") or next((k for k, v in LOOKS.items() if v[1] == e.glyph), "wraith")
+        return {"type": "elite", **base, "name": e.name, "look": look, "glyph": e.glyph, "color": e.color,
+                "encounter": list(e.data.get("encounter", [])), "tier": e.tier, "scale": e.data.get("scale", 1.0)}
+    if e.kind == "npc":
+        t = {"type": "npc", **base, "name": e.name, "lines": list(e.data.get("lines") or [])}
+        for k in ("quest", "portrait", "gift"):
+            if e.data.get(k):
+                t[k] = e.data[k]
+        if e.glyph != "☺":
+            t["glyph"] = e.glyph
+        if e.color != "#ffd27a":
+            t["color"] = e.color
+        return t
+    return None
+
+
+def dumps(data: dict[str, Any]) -> str:
+    """Map data as JSON with one row per line, so maps read (and diff) like pictures."""
+    head = {k: v for k, v in data.items() if k not in ("rows", "things", "legend")}
+    parts = [json.dumps(head, ensure_ascii=False)[:-1]]
+    legend = json.dumps(data["legend"], ensure_ascii=False, sort_keys=True)
+    rows = ",\n  ".join(json.dumps(r, ensure_ascii=False) for r in data["rows"])
+    things = ",\n  ".join(json.dumps(t, ensure_ascii=False) for t in data.get("things", []))
+    return (parts[0] + f',\n "legend": {legend},\n "rows": [\n  {rows}\n ],\n "things": [\n  {things}\n ]\n}}\n')
+
+
+def save_map(path: "str | Path", data: "dict[str, Any] | Area") -> Path:
+    """Write a map file (safely: the old file stays until the new one is complete)."""
+    if isinstance(data, Area):
+        data = area_to_map(data)
+    problems = check(data)
+    errors = [p for p in problems if p.startswith("error:")]
+    if errors:
+        raise HearthErrorGroup("the map can't be saved", [ValidationError(e[7:]) for e in errors])
+    return atomic_write(Path(path), dumps(data))
+
+
+# ======================================================================= reading
+def load_map(path: "str | Path") -> dict[str, Any]:
+    """Read and check a map file.
+
+    :raises StorageError: the file can't be read
+    :raises CorruptSaveError: it isn't a map file, or its JSON is broken
+    :raises SaveVersionError: it's from a newer version
+    :raises HearthErrorGroup: it has errors (each a :class:`ValidationError`)
+    """
+    path = Path(path)
+    try:
+        text = path.read_text("utf-8")
+    except OSError as e:
+        raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
+    try:
+        data = json.loads(text)
+    except ValueError as e:
+        raise CorruptSaveError(f"{path.name} isn't valid JSON", cause=e, path=str(path)) from e
+    return parse(data, path.name)
+
+
+def parse(data: Any, name: str = "map") -> dict[str, Any]:
+    """Check map data (from a file or built in code) and fill in defaults."""
+    if not isinstance(data, dict) or data.get("format") != FORMAT:
+        raise CorruptSaveError(f"{name} isn't a hearthglyph map", hint=f'it needs "format": "{FORMAT}"')
+    if not isinstance(data.get("version"), int) or data["version"] > VERSION:
+        raise SaveVersionError(f"{name} is from a newer version (map format {data.get('version')})")
+    data = {"kind": "dungeon", "dark": False, "tier": "deep1", "things": [], **data}
+    errors = [p[7:] for p in check(data) if p.startswith("error:")]
+    if errors:
+        raise HearthErrorGroup(f"{name} has {len(errors)} problem{'s' * (len(errors) > 1)}",
+                               [ValidationError(e) for e in errors])
+    return data
+
+
+def check(data: dict[str, Any]) -> list[str]:
+    """Problems with map data, each starting ``"error: "`` (can't load) or ``"warning: "`` (can load).
+
+    Warnings cover things that work but are probably mistakes: a chest nobody can reach, a map
+    with no way back up.
+    """
+    out: list[str] = []
+
+    def err(msg: str) -> None:
+        out.append("error: " + msg)
+
+    def warn(msg: str) -> None:
+        out.append("warning: " + msg)
+    for k in ("key", "name"):
+        if not isinstance(data.get(k), str) or not data.get(k):
+            err(f'"{k}" must be a non-empty string')
+    if data.get("kind", "dungeon") not in KINDS:
+        err(f'"kind" must be one of {", ".join(KINDS)}')
+    if data.get("tier", "deep1") not in TIERS:
+        err(f'"tier" must be one of {", ".join(TIERS)}')
+    legend = data.get("legend")
+    rows = data.get("rows")
+    if not isinstance(legend, dict) or not legend:
+        err('"legend" must map characters to tile names')
+        return out
+    for ch, key in legend.items():
+        if len(ch) != 1:
+            err(f"legend key {ch!r} must be a single character")
+        if key not in TILES:
+            err(f"legend {ch!r} names an unknown tile {key!r}")
+    if not isinstance(rows, list) or not rows or not all(isinstance(r, str) for r in rows):
+        err('"rows" must be a non-empty list of strings')
+        return out
+    width = len(rows[0])
+    if width == 0 or any(len(r) != width for r in rows):
+        err("every row must be the same, non-zero length")
+        return out
+    if width > 400 or len(rows) > 200:
+        err("maps can be at most 400×200")
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch not in legend:
+                err(f"row {y + 1}, column {x + 1}: {ch!r} isn't in the legend")
+                break
+    if any(o.startswith("error:") for o in out):
+        return out
+
+    def tile(x: int, y: int) -> str:
+        return legend[rows[y][x]]
+
+    def on_map(t: dict, what: str) -> bool:
+        x, y = t.get("x"), t.get("y")
+        if not isinstance(x, int) or not isinstance(y, int) or not (0 <= x < width and 0 <= y < len(rows)):
+            err(f"{what} at {x},{y} is off the map")
+            return False
+        return True
+
+    start = data.get("start")
+    if not (isinstance(start, list) and len(start) == 2 and all(isinstance(v, int) for v in start)):
+        err('"start" must be [x, y]')
+        return out
+    sx, sy = start
+    if not (0 <= sx < width and 0 <= sy < len(rows)):
+        err("the start is off the map")
+        return out
+    if not TILES[tile(sx, sy)].walkable:
+        err(f"the start ({sx}, {sy}) is on {tile(sx, sy)}, which can't be walked on")
+        return out
+    reach = _reach(rows, legend, (sx, sy))
+    occupied: dict[tuple[int, int], str] = {}
+    for i, t in enumerate(data.get("things", [])):
+        if not isinstance(t, dict) or t.get("type") not in THING_TYPES:
+            err(f"thing {i + 1} needs a type: one of {', '.join(THING_TYPES)}")
+            continue
+        what = t["type"]
+        if not on_map(t, what):
+            continue
+        pos = (t["x"], t["y"])
+        if what != "sign":
+            if pos in occupied:
+                warn(f"{what} at {pos[0]},{pos[1]} is on top of a {occupied[pos]}")
+            occupied[pos] = what
+            if not TILES[tile(*pos)].walkable:
+                err(f"{what} at {pos[0]},{pos[1]} is inside {tile(*pos)}")
+            elif pos not in reach:
+                warn(f"{what} at {pos[0]},{pos[1]} can't be reached from the start")
+        if what == "chest" and t.get("item") not in ITEMS:
+            err(f"chest at {pos[0]},{pos[1]} holds an unknown item {t.get('item')!r}")
+        if what in ("monster", "elite") and t.get("look", "slime") not in LOOKS:
+            err(f"{what} at {pos[0]},{pos[1]} has an unknown look {t.get('look')!r}")
+        if what == "elite":
+            from .bestiary import BESTIARY
+            enc = t.get("encounter")
+            if not isinstance(enc, list) or not enc or any(k not in BESTIARY for k in enc):
+                err(f"elite at {pos[0]},{pos[1]} needs an encounter: a list of monster keys")
+            if not t.get("name"):
+                err(f"elite at {pos[0]},{pos[1]} needs a name")
+        if what == "npc" and not t.get("name"):
+            err(f"npc at {pos[0]},{pos[1]} needs a name")
+        if what == "sign" and tile(*pos) != "sign":
+            warn(f"sign text at {pos[0]},{pos[1]} isn't on a sign tile")
+    if data.get("kind", "dungeon") == "dungeon" and tile(sx, sy) not in ("stairs_up", "cave", "stairs_down"):
+        warn("dungeons usually start on stairs_up, the way back out")
+    return out
+
+
+def _reach(rows: list[str], legend: dict[str, str], start: tuple[int, int]) -> set[tuple[int, int]]:
+    """Cells reachable from ``start``, counting doors and locks as passable (keys open them)."""
+    from collections import deque
+    w, h = len(rows[0]), len(rows)
+
+    def ok(x: int, y: int) -> bool:
+        t = TILES[legend[rows[y][x]]]
+        return t.walkable or bool(t.tags & {"locked", "door", "bombable"})
+    seen = {start}
+    q = deque([start])
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in seen and ok(nx, ny):
+                seen.add((nx, ny))
+                q.append((nx, ny))
+    return seen
+
+
+def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
+    """Build an :class:`Area` (and its start) from checked map data."""
+    rows, legend = data["rows"], data["legend"]
+    m = TileMap(len(rows[0]), len(rows), "floor")
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            m.tiles[y * m.width + x] = legend[ch]
+    area = Area(data["key"], data["name"], m, kind=data.get("kind", "dungeon"), dark=bool(data.get("dark")),
+                tier=data.get("tier", "deep1"))
+    for i, t in enumerate(data.get("things", [])):
+        p = Vec(t["x"], t["y"])
+        kind = t["type"]
+        if kind == "chest":
+            area.entities.append(chest(p, t["item"], int(t.get("n", 1)), t.get("name", "Chest")))
+        elif kind == "monster":
+            name, glyph, color = LOOKS[t.get("look", "slime")]
+            moves = t.get("moves", "chase")
+            brain = Wander() if moves == "wander" else Chase(sight=int(t.get("sight", 7)), fakeout=0.25,
+                                                             interval=0.38 + (i * 37 % 23) / 100)
+            area.entities.append(Entity(t.get("name", name), t.get("glyph", glyph), t.get("color", color), p,
+                                        "monster", brain=brain, tier=t.get("tier", area.tier),
+                                        data={"sprite": t.get("look", "slime")}))
+        elif kind == "elite":
+            name, glyph, color = LOOKS[t.get("look", "wraith")]
+            e = elite(p, t["name"], t.get("glyph", glyph), t.get("color", color), list(t["encounter"]),
+                      t.get("tier", area.tier), float(t.get("scale", 1.0)), int(t.get("sight", 3)))
+            e.data["sprite"] = t.get("look", "wraith")
+            area.entities.append(e)
+        elif kind == "npc":
+            area.entities.append(npc(p, t["name"], list(t.get("lines") or []), t.get("glyph", "☺"),
+                                     t.get("color", "#ffd27a"), t.get("gift"), t.get("quest"), t.get("portrait")))
+        elif kind == "sign":
+            area.signs[p] = str(t.get("text", ""))
+    for y in range(m.height):
+        for x in range(m.width):
+            if m.key(x, y) == "campfire":
+                area.safe.append(Vec(x, y))
+    return area, Vec(*data["start"])
+
+
+# ===================================================================== built in
+def builtin_path(name: str) -> Path:
+    """The path of a map that ships with hearthglyph (``"vault"``)."""
+    return Path(str(resources.files("hearthglyph.realm") / "maps" / f"{name}.json"))
+
+
+def builtin(name: str) -> dict[str, Any]:
+    """Load a map that ships with hearthglyph."""
+    return load_map(builtin_path(name))
+
+
+__all__ = ["load_map", "save_map", "parse", "check", "map_to_area", "area_to_map", "entity_to_thing", "dumps",
+           "builtin", "builtin_path", "legend_for", "LOOKS", "TIERS", "THING_TYPES", "DEFAULT_CHARS", "FORMAT"]

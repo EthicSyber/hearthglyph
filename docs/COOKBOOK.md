@@ -18,7 +18,8 @@ the [reference](REFERENCE.md).
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
 [text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget) ·
 [command palette](#a-command-palette) · [open or save a file](#let-people-pick-a-file) ·
-[show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date)
+[show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
+[ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
 **Scripts:** [a live status line](#a-live-status-line) · [require a terminal](#require-a-terminal) ·
 [handle escape in prompts](#handle-escape-in-prompts)
 **Errors:** [catch everything](#catch-everything-hearthglyph-raises) ·
@@ -440,6 +441,26 @@ from hearthglyph.term import DatePicker
 self.cal = DatePicker(min_date=dt.date.today(), on_select=self.book)
 self.cal.draw(s.sub(0, 0, DatePicker.WIDTH, DatePicker.HEIGHT))
 ```
+
+### Ask for a line of text
+
+```python
+from hearthglyph.term import ask_text
+
+ask_text(self.app, "Rename", "New name", self.rename, value=self.name,
+         validate=lambda v: None if v.strip() else (_ for _ in ()).throw(HearthValueError("can't be empty")))
+```
+
+### An editable grid
+
+```python
+from hearthglyph.term import GridEditor
+
+self.grid = GridEditor(40, 20, fill=" ", render=lambda v, x, y: (v, None))
+self.grid.brush = "#"                    # space paints, r rectangle, f fill, i pick up, ctrl+z undo
+```
+
+See [tutorial 14](tutorials/14-maps.md) for the map editor built on it.
 
 ---
 
