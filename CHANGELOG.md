@@ -12,11 +12,16 @@ All notable changes are recorded here. The format follows
   the pause menu has a Map zoom setting (fit the window, far, middle, close) that is remembered.
   Far is the look you know; middle outlines every sprite; close draws Kindle in her full battle
   sprite, townsfolk and chests full size, and monsters from their battle art.
-- Sprite outlines, with a warm ember edge next to Kindle's flames instead of black.
+- Sprite outlines, with a warm ember edge next to fire instead of black: `art.outline()`, with
+  `art.GLOW` naming the letters that glow in each sprite and `art.OUTLINE_PALETTE`.
+- Kindle, Wren and Sera redrawn alike at 12×16, each with a palette of their own and a light, a
+  base and a shadow tone for every material, and an idle animation each: Kindle's flames
+  flicker, the fire on Wren's staff dances and Sera's gem glints. Heroes are outlined in battle.
 
 ### Changed
 
 - Monster art is only ever shrunk to fit a tile, never blown up.
+- Wren is hand-drawn now instead of coming from the sprite sheet.
 
 ## [0.4.0] - 2026-12-15
 

@@ -2,11 +2,14 @@
 
 Sprites are lists of strings drawn with :func:`hearthglyph.term.draw_pixels` (two pixels per
 cell); ``.`` is transparent. Hand-drawn sprites below share :data:`PALETTE` and some have two
-frames for an idle animation. Sprites imported from a sprite sheet (``art_sheet.py``, made by
+frames for an idle animation. The heroes have palettes of their own, with a light, a base and a
+shadow tone for each material, and :func:`outline` gives any sprite a dark edge. Sprites imported from a sprite sheet (``art_sheet.py``, made by
 ``scripts/import_sprites.py``) bring their own palettes and come in a small and a large size;
 battles use the large one when the window has room.
 """
 from __future__ import annotations
+
+from functools import lru_cache
 
 from ..errors import Registry
 
@@ -53,54 +56,170 @@ def sprite(key: str, *frames: list[str], palette: dict[str, str] | None = None,
 
 # --------------------------------------------------------------------- heroes
 # Kindle as a person: flame for hair, ember eyes, an ember-red tunic and a sword.
+KINDLE_PALETTE = {
+    "F": "#fff0b0", "f": "#ffcf5a", "O": "#ff8c42", "o": "#d8501c",
+    "E": "#ffe680", "l": "#ffdcb8", "s": "#f2c29a", "S": "#c98a64",
+    "H": "#ff7a3a", "R": "#e04a1a", "r": "#9a2414", "b": "#6b4a2e",
+    "y": "#ffd24a", "d": "#7a3420", "D": "#4a1e12", "B": "#4a3222",
+    "k": "#21160f", "W": "#f4f8ff", "m": "#a8b4c2", "M": "#5e6874",
+    "Y": "#d8a43a", "t": "#7a4e2a",
+}
 sprite("kindle", [
-    "...F..F.F.",
-    "..FfFfFfF.",
-    ".OfOfOOfO.",
-    ".OOsssssO.",
-    ".OsEssEs..",
-    "..sssSss..",
-    "...ssss..W",
-    "..RRRRRR.W",
-    ".sRRrrRRsW",
-    ".sRRrrRR.t",
-    "..bbYbbb..",
-    "..rr..rr..",
-    "..rr..rr..",
-    ".BBB..BBB.",
+    "...F...F....",
+    "..FfF.FfF...",
+    ".FfOfFfOfF..",
+    ".OfOOfOOfO..",
+    ".OOllsssOo.W",
+    ".OlossosSo.W",
+    "..lsssssS..W",
+    "...sssSS..Wm",
+    "....sSS...Wm",
+    "..HHRRRRr.Wm",
+    ".lHRRRRRrYyY",
+    ".sHRRRRRrrst",
+    ".sbbbybbb..t",
+    "..ddd.dDD...",
+    "..ddD.dDD...",
+    ".kBBB.BBBk..",
 ], [
-    "..F..F.F..",
-    ".FfFfFfF..",
-    ".OfOOfOfO.",
-    ".OOsssssO.",
-    ".OsEssEs..",
-    "..sssSss..",
-    "...ssss..W",
-    "..RRRRRR.W",
-    ".sRRrrRRsW",
-    ".sRRrrRR.t",
-    "..bbYbbb..",
-    "..rr..rr..",
-    "..rr..rr..",
-    ".BBB..BBB.",
-])
+    "..F...F..F..",
+    ".FfF.FfF....",
+    ".fOfFfOfF...",
+    "OfOOfOOfOo..",
+    ".OOllsssOo.W",
+    ".OlossosSo.W",
+    "..lsssssS..W",
+    "...sssSS..Wm",
+    "....sSS...Wm",
+    "..HHRRRRr.Wm",
+    ".lHRRRRRrYyY",
+    ".sHRRRRRrrst",
+    ".sbbbybbb..t",
+    "..ddd.dDD...",
+    "..ddD.dDD...",
+    ".kBBB.BBBk..",
+], palette=KINDLE_PALETTE)
 
+# Wren the mage: a pointed hat, blue robes and a staff with fire at its tip.
+WREN_PALETTE = {
+    "u": "#6a8ae8", "U": "#3a5ab8", "V": "#22336e", "y": "#ffe27a",
+    "Y": "#c8962a", "l": "#ffdcb8", "s": "#f2c29a", "S": "#c98a64",
+    "k": "#2a1c14", "h": "#8a5a3a", "t": "#9a6a3a", "T": "#5e3e20",
+    "F": "#fff0b0", "f": "#ffcf5a", "O": "#ff8c42", "o": "#d8501c",
+    "B": "#3e2a1a",
+}
+sprite("wren", [
+    "......uU....",
+    ".....uUV....",
+    "....uUUV..f.",
+    "....uUUV.fFo",
+    "...uUUUUV.fO",
+    "..YyyYYYYY.t",
+    "..hllsssSh.T",
+    "...lksksS..T",
+    "...lsssSS..T",
+    "..uUUUUUUVsT",
+    ".uuUUyUUUV.T",
+    ".suUUyUUUV.T",
+    "..uUUyUUUV.T",
+    ".uuUUyUUUVV.",
+    ".uUUUYUUUVV.",
+    "..BB...BB...",
+], [
+    "......uU....",
+    ".....uUV....",
+    "....uUUV..F.",
+    "....uUUV.fOf",
+    "...uUUUUV.oO",
+    "..YyyYYYYY.t",
+    "..hllsssSh.T",
+    "...lksksS..T",
+    "...lsssSS..T",
+    "..uUUUUUUVsT",
+    ".uuUUyUUUV.T",
+    ".suUUyUUUV.T",
+    "..uUUyUUUV.T",
+    ".uuUUyUUUVV.",
+    ".uUUUYUUUVV.",
+    "..BB...BB...",
+], palette=WREN_PALETTE)
+
+# Sera the cleric: a white hooded robe trimmed with gold, and a staff with a bright gem.
+SERA_PALETTE = {
+    "w": "#fffaf0", "W": "#e2d8c8", "X": "#a89a88", "l": "#ffdcb8",
+    "s": "#f2c29a", "S": "#c98a64", "k": "#2a1c14", "h": "#c8c0b4",
+    "y": "#ffe27a", "Y": "#d8a43a", "G": "#8a6420", "t": "#9a6a3a",
+    "T": "#5e3e20", "q": "#c8f0ff", "Q": "#6ac8f0", "B": "#6a4a2e",
+}
 sprite("sera", [
-    "...wwww...",
-    "..wWwwWw..",
-    ".wWsssWw..",
-    ".wsksksw..",
-    ".wsssssw..",
-    "..wsSsw...",
-    ".wwwyyww.y",
-    "wwwwyywwyy",
-    ".swwyyws.t",
-    ".wwwwwww.t",
-    ".wwwwwww.t",
-    "wwwwwwwww.",
-    "wwwwwwwww.",
-    ".YY...YY..",
-])
+    "...wwWW.....",
+    "..wwWWWX..q.",
+    ".wwhhhhWX.qQ",
+    ".wWlsssWX.yY",
+    ".wWsksksX.tT",
+    ".wWlsssSX.tT",
+    "..WWssSX..tT",
+    ".wWWyyWWX.tT",
+    "wwWWyYWWXstT",
+    "wsWWyYWWWXtT",
+    ".wWWyYWWWXtT",
+    ".wWWyYWWWX.T",
+    "wwWWyYWWWXX.",
+    "wWWWWWWWWXX.",
+    "wWWWWWWWXXX.",
+    "..BB...BB...",
+], [
+    "...wwWW.....",
+    "..wwWWWX..Q.",
+    ".wwhhhhWX.qq",
+    ".wWlsssWX.yY",
+    ".wWsksksX.tT",
+    ".wWlsssSX.tT",
+    "..WWssSX..tT",
+    ".wWWyyWWX.tT",
+    "wwWWyYWWXstT",
+    "wsWWyYWWWXtT",
+    ".wWWyYWWWXtT",
+    ".wWWyYWWWX.T",
+    "wwWWyYWWWXX.",
+    "wWWWWWWWWXX.",
+    "wWWWWWWWXXX.",
+    "..BB...BB...",
+], palette=SERA_PALETTE)
+
+#: Letters that glow, per sprite: the outline next to them is a deep ember rather than near-black.
+GLOW: dict[str, str] = {"kindle": "FfOo", "wren": "FfOo"}
+
+#: The outline colours: ``@`` is the dark edge, ``%`` the warm edge beside glowing pixels.
+OUTLINE_PALETTE = {"@": "#140e0c", "%": "#7a2a0e"}
+
+
+def outline(rows: "list[str] | tuple[str, ...]", glow: str = "") -> tuple[str, ...]:
+    """A sprite with a one-pixel edge around it (it grows by one pixel on every side), so it
+    stands out from busy ground. The edge is ``@``, or ``%`` where every pixel it touches is one
+    of the ``glow`` letters (fire should still look like it glows). Draw it with a palette that
+    includes :data:`OUTLINE_PALETTE`."""
+    return _outline(tuple(rows), glow)
+
+
+@lru_cache(maxsize=512)
+def _outline(rows: tuple[str, ...], glow: str) -> tuple[str, ...]:
+    h, w = len(rows), max((len(r) for r in rows), default=0)
+    grid = [[r[x] if x < len(r) else "." for x in range(w)] for r in rows]
+    out = [["."] * (w + 2) for _ in range(h + 2)]
+    for y in range(h):
+        for x in range(w):
+            out[y + 1][x + 1] = grid[y][x]
+    for y in range(h + 2):
+        for x in range(w + 2):
+            if out[y][x] != ".":
+                continue
+            near = [grid[y + dy - 1][x + dx - 1] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                    if 0 <= y + dy - 1 < h and 0 <= x + dx - 1 < w and grid[y + dy - 1][x + dx - 1] != "."]
+            if near:
+                out[y][x] = "%" if glow and all(c in glow for c in near) else "@"
+    return tuple("".join(r) for r in out)
+
 
 # -------------------------------------------------------------------- monsters
 sprite("goblin", [
@@ -298,4 +417,5 @@ def _load_sheet() -> None:
 _load_sheet()
 
 
-__all__ = ["PALETTE", "SPRITES", "LARGE", "PALETTES", "HERO_SPRITE", "sprite", "frame", "size", "palette", "flat"]
+__all__ = ["PALETTE", "SPRITES", "LARGE", "PALETTES", "HERO_SPRITE", "GLOW", "OUTLINE_PALETTE", "sprite", "frame",
+           "size", "palette", "flat", "outline"]

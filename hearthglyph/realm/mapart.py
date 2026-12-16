@@ -388,12 +388,12 @@ TALL = {"tree", "pine", "dead_tree", "mountain", "cave", "grave", "campfire", "b
 
 # ----------------------------------------------------------------- characters
 PLAYER = {
-    4: [".FF.", "OfFO", ".ss.", "RRRR", ".RR.", ".rr.", ".B.B"],
-    6: ["..F.F.", ".FfFfF", ".OfOfO", ".sEsEs", "..sss.", ".RRRR.", "sRRRRs", ".RRRR.", ".r..r.", ".B..B."],
+    4: [".FF.", "OfFO", ".ss.", "RRRR", ".RR.", ".dd.", ".k.k"],
+    6: ["..F.F.", ".FfFfF", ".OfOfO", ".lsoso", "..ssS.", ".HRRr.", "sHRRrs", ".bbyb.", ".d..D.", ".k..k."],
 }
 PLAYER_FLICKER = {
-    4: ["F..F.", "FfFO", ".ss.", "RRRR", ".RR.", ".rr.", "B.B."],
-    6: [".F.F..", "FfFfF.", "OfOfO.", ".sEsEs", "..sss.", ".RRRR.", "sRRRRs", ".RRRR.", ".r..r.", ".B..B."],
+    4: ["F..F", "FfFO", ".ss.", "RRRR", ".RR.", ".dd.", ".k.k"],
+    6: [".F.F..", "FfFfF.", "OfOfO.", ".lsoso", "..ssS.", ".HRRr.", "sHRRrs", ".bbyb.", ".d..D.", ".k..k."],
 }
 PERSON = {
     4: [".hh.", ".ss.", "CCCC", ".CC.", ".bb.", ".b.b"],
@@ -414,44 +414,22 @@ CHEST_OPEN = {
 #: At the closest zoom, Kindle is the full-size battle sprite.
 PLAYER[8] = list(art.SPRITES["kindle"][0])
 PLAYER_FLICKER[8] = list(art.SPRITES["kindle"][1])
-OUTLINE = "#140e0c"
+OUTLINE = art.OUTLINE_PALETTE["@"]
 _PAL = dict(art.PALETTE, h="#6a4a2a", Y="#b8862a", y="#ffd24a", K="#1a1210", B="#3e2a1a")
-_PAL["@"] = OUTLINE
-MAP_PAL_OUTLINE = "@"
+_PAL.update(art.OUTLINE_PALETTE)
+#: Kindle on the map, at every zoom: her own palette, with the outline colours.
+PLAYER_PAL = dict(art.palette("kindle"), **art.OUTLINE_PALETTE)
 
 #: The tile sizes the map can be drawn at, from far to close.
 ZOOMS = (4, 6, 8)
 
 
 WARM = "%"                        # the edge next to flame: a deep ember, so fire still glows
-_PAL[WARM] = "#7a2a0e"
-_FLAME = frozenset("FfOoE")
 
 
-def outlined(rows: "list[str] | tuple[str, ...]", key: str = "@") -> tuple[str, ...]:
-    """A sprite with a one-pixel dark edge around it (it grows by one pixel on every side), so
-    characters stand out from busy ground. Next to flame pixels the edge is a deep ember
-    instead of near-black."""
-    return _outlined(tuple(rows), key)
-
-
-@lru_cache(maxsize=512)
-def _outlined(rows: tuple[str, ...], key: str) -> tuple[str, ...]:
-    h, w = len(rows), max((len(r) for r in rows), default=0)
-    grid = [[r[x] if x < len(r) else "." for x in range(w)] for r in rows]
-    out = [["."] * (w + 2) for _ in range(h + 2)]
-    for y in range(h):
-        for x in range(w):
-            out[y + 1][x + 1] = grid[y][x]
-    for y in range(h + 2):
-        for x in range(w + 2):
-            if out[y][x] != ".":
-                continue
-            near = [grid[y + dy - 1][x + dx - 1] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-                    if 0 <= y + dy - 1 < h and 0 <= x + dx - 1 < w and grid[y + dy - 1][x + dx - 1] != "."]
-            if near:
-                out[y][x] = WARM if all(c in _FLAME for c in near) else key
-    return tuple("".join(r) for r in out)
+def outlined(rows: "list[str] | tuple[str, ...]", glow: str = "") -> tuple[str, ...]:
+    """A sprite with a one-pixel dark edge (see :func:`hearthglyph.realm.art.outline`)."""
+    return art.outline(rows, glow)
 
 
 def _sized(table: dict, N: int) -> list[str]:
@@ -506,7 +484,7 @@ MAP_PAL = {
     "m": "#3e7a2e", "s": "#e8e0d4",
     "a": "#3a2e5e", "A": "#0c0a14", "n": "#a898f0", "E": "#ff5a3a",
     "l": "#a8c070", "L": "#6a7a40", "i": "#e08aa0",
-    "d": "#d8481c", "D": "#7a1a0a", "Z": "#ffc850", "@": OUTLINE, "%": "#7a2a0e",
+    "d": "#d8481c", "D": "#7a1a0a", "Z": "#ffc850", **art.OUTLINE_PALETTE,
 }
 MAP4 = {
     "skeleton": [".xxx.", "xkxkx", ".xxx.", "..x..", "xxxxx", "x.X.x", "x.x.x", ".x.x.", ".x.x."],
@@ -548,7 +526,7 @@ def entity_sprite(e, N: int, t: float) -> tuple[list[str] | tuple[str, ...], dic
     big = e.kind in ("boss",)
     height = N * (3 if big else 2) - (0 if big else 1)
     rows, pal = shrink(key, height, N * (3 if big else 2))
-    return rows, dict(pal, **{"@": OUTLINE, "%": "#7a2a0e"})
+    return rows, dict(pal, **art.OUTLINE_PALETTE)
 
 
 # -------------------------------------------------------------------- renderer
@@ -633,8 +611,8 @@ def render(canvas: PixelCanvas, area, cam: Vec, N: int, t: float, visible=None, 
                 rows = _sized(PLAYER_FLICKER if int(t * 5) % 2 else PLAYER, N)
                 drop = 0
                 if N >= 6:
-                    rows, drop = outlined(rows), 1
-                canvas.blit(bx + (N - len(rows[0])) // 2, by + N - len(rows) + drop, rows, _PAL)
+                    rows, drop = outlined(rows, art.GLOW["kindle"]), 1
+                canvas.blit(bx + (N - len(rows[0])) // 2, by + N - len(rows) + drop, rows, PLAYER_PAL)
 
 
 __all__ = ["MAP4", "MAP_PAL", "ZOOMS", "outlined", "OUTLINE", "render", "ground", "obj", "entity_sprite", "shrink", "mix", "dim", "TALL", "SOLID"]

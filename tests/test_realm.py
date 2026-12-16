@@ -457,7 +457,8 @@ def test_unwritable_data_folder_never_crashes(tmp_path, monkeypatch):
 def test_outlines_hug_the_sprite():
     from hearthglyph.realm.mapart import WARM, outlined
     assert outlined(["x"]) == (".@.", "@x@", ".@.")
-    assert outlined(["F"]) == ("." + WARM + ".", WARM + "F" + WARM, "." + WARM + ".")   # flame glows
+    assert outlined(["F"], glow="F") == ("." + WARM + ".", WARM + "F" + WARM, "." + WARM + ".")   # flame glows
+    assert outlined(["F"]) == (".@.", "@F@", ".@.")                                 # only the letters it is told glow
     out = outlined(["x.", ".x"])
     assert len(out) == 4 and all(len(r) == 4 for r in out) and out[1][2] == "@"
 
@@ -523,3 +524,31 @@ def test_clicking_to_walk_works_when_zoomed():
         x = s.rect.x + (target.x * N + N // 2 - cam.x)    # the map may have scrolled
         y = s.rect.y + (target.y * N + N // 2 - cam.y) // 2
     assert ex.adv.pos == target
+
+
+# ------------------------------------------------------------------ heroes
+@pytest.mark.parametrize("key", ["kindle", "wren", "sera"])
+def test_heroes_are_drawn_alike_with_their_own_palettes(key):
+    from hearthglyph.realm import art
+    frames = art.SPRITES[key]
+    pal = art.palette(key)
+    assert len(frames) == 2 and pal is not art.PALETTE                    # an idle frame and own colours
+    for rows in frames:
+        assert len(rows) == 16 and {len(r) for r in rows} == {12}
+        assert set("".join(rows)) - {"."} <= set(pal)
+    assert set(art.GLOW.get(key, "")) <= set(pal)
+
+
+def test_heroes_stand_out_in_battle():
+    from hearthglyph.realm import art
+    from hearthglyph.realm.bestiary import spawn_group
+    from hearthglyph.realm.ui import Adventure, BattleScene, ExploreScene
+    from hearthglyph.term.export import to_svg
+    ex = ExploreScene(Adventure(7))
+    app = App(ex, headless=(110, 34))
+    app.step()
+    app.push(BattleScene(ex.adv, spawn_group(["goblin"])))
+    app.step(dt=0.1)
+    svg = to_svg(app.screen.front)
+    assert art.OUTLINE_PALETTE["@"] in svg and art.OUTLINE_PALETTE["%"] in svg   # dark edges, warm by the flames
+    assert all(art.palette(k)["s"] in svg for k in ("kindle", "wren", "sera"))

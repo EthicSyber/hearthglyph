@@ -911,7 +911,7 @@ class BattleScene(Scene):
         th = theme()
         enemies = self.battle.enemies
         heroes = self.battle.heroes
-        hero_w = sum(art.size(h.sprite)[0] + 2 for h in heroes if h.sprite) + 2
+        hero_w = sum(art.size(h.sprite)[0] + 4 for h in heroes if h.sprite) + 2      # +2 for the outline
         pix = all(e.sprite in art.SPRITES for e in enemies)
 
         def widths(pixels: bool, large: bool = False) -> list[int]:
@@ -965,11 +965,13 @@ class BattleScene(Scene):
             if not h.sprite:
                 continue
             sw, sh = art.size(h.sprite)
+            sw += 2                                            # the outline adds a pixel each side
             step = -2 if h is self.hero else 0                 # the hero choosing an action hops up a row
-            y = max(0, s.height - sh - 2)
+            y = max(1, s.height - sh - 2)
             rows = art.frame(h.sprite, self.clock) if h.alive else art.SPRITES[h.sprite][0]
-            draw_pixels(s, hx, y * 2 + step + (0 if h.alive else 2), rows, self._palette(h),
-                        bg=getattr(self, "_bg", None))
+            rows = art.outline(rows, art.GLOW.get(h.sprite, "") if h.alive else "")
+            draw_pixels(s, hx, y * 2 - 2 + step + (0 if h.alive else 2), rows,
+                        dict(self._palette(h), **art.OUTLINE_PALETTE), bg=getattr(self, "_bg", None))
             label_st = th.accent if h is self.hero else (th.text if h.alive else th.bad)
             s.text(hx + (sw - mlen(h.name)) // 2, y + sh, h.name, label_st)
             for p in self.popups:
