@@ -177,6 +177,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["load_adventure", "parse_adventure", "check_adventure", "build_world", "setup_party", "write_sample",
       "is_adventure", "EXIT_TILES"],
      "Adventure folders: map files, sprites and an adventure.json, played with hearthglyph play DIR."),
+    ("Realm: the adventure editor", "hearthglyph.realm.adveditor", ["AdventureEditor"],
+     "The map editor on a whole adventure folder: areas, exits and the adventure's details (hearthglyph mapedit DIR)."),
     ("Realm: money and shops", "hearthglyph.realm.shops",
      ["Shop", "shop", "buy", "sell", "sellable"],
      "What a game calls its money is a `Currency` on the party (`hearthglyph.realm.rpg`); shops trade in it."),

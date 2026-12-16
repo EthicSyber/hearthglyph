@@ -28,7 +28,7 @@ An adventure for [hearthglyph](https://github.com/EthicSyber/hearthglyph)'s real
 
 ```sh
 hearthglyph play .                      # play it
-hearthglyph mapedit village.json        # change a map (F5 tries it)
+hearthglyph mapedit .                   # edit it: areas, exits, the title and goal (F5 plays it)
 hearthglyph spriteedit art/lamp.json    # change the lamp
 ```
 
@@ -37,8 +37,8 @@ hearthglyph spriteedit art/lamp.json    # change the lamp
 - `village.json` and `cellar.json` are map files.
 - `art/lamp.json` is a sprite, shared by every area through `adventure.json`'s `"sprites"`.
 
-Add an area by making a map, listing it in `"areas"` and joining it with an exit. If something's
-wrong, `hearthglyph play .` says what and where.
+In the editor, `ctrl+n` adds an area and `o` (among things) makes an exit to it. If something's
+wrong, `F6` in the editor (or `hearthglyph play .`) says what and where.
 """
 
 _APP = '''"""{title}: a task list made with hearthglyph.

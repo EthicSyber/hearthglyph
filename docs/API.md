@@ -65,6 +65,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: map files](#realm-map-files)
 - [Realm: sprite files](#realm-sprite-files)
 - [Realm: adventures](#realm-adventures)
+- [Realm: the adventure editor](#realm-the-adventure-editor)
 - [Realm: money and shops](#realm-money-and-shops)
 - [Realm: RPG model and battles](#realm-rpg-model-and-battles)
 
@@ -4578,6 +4579,41 @@ the `adventure` template of `hearthglyph new`. Returns the files written.
 *function*
 
 True for a folder holding an `adventure.json` (or such a file).
+
+## Realm: the adventure editor
+
+`hearthglyph.realm.adveditor` — The map editor on a whole adventure folder: areas, exits and the adventure's details (hearthglyph mapedit DIR).
+
+### `AdventureEditor(folder: 'str | Path', area: str | None = None)`
+
+*class* · extends `MapEditor`
+
+Edit an adventure folder, one area at a time (`area` picks the first; else its start).
+
+- `.dirty`
+- `.areas() -> list[str]`
+- `.switch_area(name: str) -> None` — Edit another area (offering to save this one first).
+- `.step_area(d: int) -> None`
+- `.choose_area() -> None`
+- `.new_area() -> None` — Make a new area: a blank map file in the folder, added to the adventure.
+- `.exits_here(x: int | None = None, y: int | None = None) -> list[tuple[int, dict, str]]` — Exits with an end on this square: (index, exit, "from" or "to").
+- `.place_exit() -> None` — Make an exit on the square under the cursor.
+- `.add_exit(here: tuple[int, int], area: str, there: tuple[int, int], one_way: bool = False) -> None` — Join this area's square `here` to `area`'s square `there`.
+- `.remove_exit() -> bool`
+- `.toggle_one_way() -> None`
+- `.remove_thing() -> bool`
+- `.ask_title() -> None`
+- `.ask_intro() -> None`
+- `.start_here() -> None`
+- `.ask_money() -> None`
+- `.ask_currency() -> None`
+- `.choose_goal() -> None`
+- `.show_adventure_problems() -> None`
+- `.save(then=None) -> None` — Save the area's map and adventure.json.
+- `.playtest() -> None` — Play the whole adventure from the cursor (or this area's start), unsaved changes too. Saves are off.
+- `.quit() -> None`
+- `.commands() -> list[Command]`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 
 ## Realm: money and shops
 

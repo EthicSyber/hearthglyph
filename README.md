@@ -331,8 +331,11 @@ adventure keeps its own saves. [Making an adventure](docs/ADVENTURES.md) has the
 
 ```sh
 hearthglyph new my-quest --template adventure    # a small one that works, to change
+hearthglyph mapedit my-quest                     # the adventure editor: areas, exits, title, goal
 hearthglyph play my-quest
 ```
+
+![The adventure editor: from the village to the cellar and back, then a new exit down](docs/images/adventure.gif)
 [Tutorial 9](docs/tutorials/09-roguelike.md) builds a smaller crawler from the same pieces.
 
 ## Alien Chase

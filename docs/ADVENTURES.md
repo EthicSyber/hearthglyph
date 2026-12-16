@@ -24,9 +24,38 @@ my-quest/
   README.md
 ```
 
-Change the maps with the [map editor](tutorials/14-maps.md) (F5 tries one out), the lamp with
-the sprite editor, and the rest in `adventure.json`. `hearthglyph play my-quest` checks
+Change it with the adventure editor (below), the lamp with `hearthglyph spriteedit
+my-quest/art/lamp.json`, or `adventure.json` by hand. `hearthglyph play my-quest` checks
 everything before it starts and says exactly what's wrong and where.
+
+## The adventure editor
+
+```sh
+hearthglyph mapedit my-quest
+```
+
+Given a folder, the map editor edits the whole adventure, one area at a time. Everything in the
+[map editor tutorial](tutorials/14-maps.md) works, plus:
+
+| Key | |
+|---|---|
+| `[` `]` | the previous or next area (it offers to save first) |
+| `ctrl+o` | go to an area by name |
+| `ctrl+n` | a new area: a map file in the folder, added to the adventure |
+| `o` (among things) | an exit on the square under the cursor: choose where it leads, then where it arrives |
+| `x` (among things) | removes the exit (or thing) under the cursor |
+| `F6` | check the whole adventure |
+| `F5` | play the whole adventure from the cursor, unsaved changes included |
+| `ctrl+s` | save the area's map and `adventure.json` |
+
+Exits show on the map as `»` (or `›` for one way). If the square isn't stairs or a cave yet,
+`o` offers to put stairs there first. It arrives on a stairs or cave in the other area, or
+anywhere you choose as a one-way exit. **One way / both ways** in the command palette changes it.
+
+The title, intro, start area, starting money, currency and goal are in the command palette
+(`ctrl+p`, then type "adventure"). The sidebar shows the adventure's title, its areas (the one
+you're in is in brackets), any exit on the square under the cursor, and the adventure's
+problems above the map's own.
 
 ## adventure.json
 

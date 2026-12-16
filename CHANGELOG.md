@@ -19,7 +19,14 @@ All notable changes are recorded here. The format follows
   its intro, and beating the goal shows a victory screen with its title.
 - `hearthglyph new NAME --template adventure` writes a small adventure that works, to change:
   a village and a cellar joined by a cave, the Lamplighter, a lamp sprite and the Rat King.
-- [Making an adventure](docs/ADVENTURES.md), a guide to the format.
+- The adventure editor: `hearthglyph mapedit FOLDER` edits a whole adventure, one area at a
+  time. `[` and `]` (or `ctrl+o`) switch area, offering to save first; `ctrl+n` makes a new
+  area; among things, `o` makes an exit on the square under the cursor (offering to turn it
+  into stairs), leading to a stairs or cave in any area or, one way, anywhere; exits show on the
+  map. The title, intro, start, money, currency and goal are in the command palette; `F6`
+  checks the whole adventure; `ctrl+s` saves the map and `adventure.json`; `F5` plays the whole
+  adventure from the cursor with unsaved changes.
+- [Making an adventure](docs/ADVENTURES.md), a guide to the format and the editor.
 
 ## [0.5.1] - 2026-12-15
 

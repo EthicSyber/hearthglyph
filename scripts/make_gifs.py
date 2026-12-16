@@ -131,6 +131,22 @@ def clip_mapedit() -> None:
     record("mapedit", MapEditor(tmp), (100, 26), script, "hearthglyph mapedit", fps=12)
 
 
+def clip_adventure() -> None:
+    from hearthglyph.realm.adventure import write_sample
+    from hearthglyph.realm.adveditor import AdventureEditor
+    folder = Path(tempfile.mkdtemp()) / "lamp-quest"
+    write_sample(folder)
+    script: list = [("wait", 1.0)]
+    for k in ["right"] * 20 + ["up"] * 5:                   # over the cave: its exit to the cellar
+        script += [k, ("wait", 0.03)]
+    script += [("wait", 0.8), "]", ("wait", 1.2), "[", ("wait", 0.8)]
+    script += ["right", ("wait", 0.3)]                      # back at the start (switching areas goes there): one step over
+    script += ["tab", ("wait", 0.4), "o", ("wait", 0.9), "enter", ("wait", 0.7)]
+    script += typed("cellar") + [("wait", 0.4), "enter", ("wait", 0.8), "enter", ("wait", 1.2)]
+    script += ["ctrl+s", ("wait", 1.0), "f6", ("wait", 1.6), "enter", ("wait", 0.6)]
+    record("adventure", AdventureEditor(folder), (104, 26), script, "hearthglyph mapedit lamp-quest", fps=12)
+
+
 def clip_spriteedit() -> None:
     from hearthglyph.realm.spriteedit import SpriteEditor, blank_sprite
     data = blank_sprite(8, 11, key="lantern")
@@ -445,7 +461,7 @@ def clip_http() -> None:
 
 
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
-         "mapedit": clip_mapedit, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "battle": clip_battle,
+         "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http}
 

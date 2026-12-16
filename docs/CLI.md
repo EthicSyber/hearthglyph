@@ -133,7 +133,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `cards` | the card table: pick any registered game |
 | `realm` | Ashen Deep: overworld, dark dungeon, active-time battles |
 | `chase` | Alien Chase: Kindle against the aliens a UFO beams down |
-| `mapedit` | the Ashen Deep map editor: hearthglyph mapedit [FILE.json] |
+| `mapedit` | the map editor, or the adventure editor for a folder: hearthglyph mapedit [FILE.json | FOLDER] |
 | `spriteedit` | draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE] |
 | `join` | join a card game someone is hosting: hearthglyph join ADDRESS[:PORT] |
 | `play` | play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast |

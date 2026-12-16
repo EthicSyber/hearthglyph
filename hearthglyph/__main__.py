@@ -12,7 +12,7 @@ TARGETS = {
     "cards": "the card table: pick any registered game",
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
     "chase": "Alien Chase: Kindle against the aliens a UFO beams down",
-    "mapedit": "the Ashen Deep map editor: hearthglyph mapedit [FILE.json]",
+    "mapedit": "the map editor, or the adventure editor for a folder: hearthglyph mapedit [FILE.json | FOLDER]",
     "spriteedit": "draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE]",
     "join": "join a card game someone is hosting: hearthglyph join ADDRESS[:PORT]",
     "play": "play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast",
@@ -164,6 +164,9 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.showcase import ShowcaseScene
         return ShowcaseScene(), "Showcase"
     if w == "mapedit":
+        if args.args and (Path(args.args[0]).is_dir() or Path(args.args[0]).name == "adventure.json"):
+            from .realm.adveditor import AdventureEditor
+            return AdventureEditor(args.args[0]), "adventure editor"
         from .realm.editor import MapEditor
         return MapEditor(args.args[0] if args.args else None), "map editor"
     if w == "spriteedit":
@@ -217,7 +220,7 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         for f in files:
             print(f"  {f.relative_to(folder).as_posix()}")
         if args.template == "adventure":
-            print(f"\nnext:\n  hearthglyph play {folder}\n  hearthglyph mapedit {folder / 'village.json'}")
+            print(f"\nnext:\n  hearthglyph play {folder}\n  hearthglyph mapedit {folder}")
             return 0
         main_file = "app.py" if args.template == "app" else "tool.py"
         print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")
