@@ -26,8 +26,8 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         adventures, mapedit, spriteedit, join, watch, play,
-                        view, new, decode, url, http, colors, a card game key,
-                        or a Python file
+                        view, new, decode, url, http, colors, fx, a card game
+                        key, or a Python file
   ARG                   a file for play, mapedit, spriteedit or view, a name
                         for new, or arguments for a Python file
 
@@ -146,6 +146,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `url` | take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE] |
 | `http` | write, send and save HTTP requests: hearthglyph http [FILE.http | URL] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
+| `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |
 
 ## Card games by key
 

@@ -329,6 +329,22 @@ def clip_light() -> None:
     record("realm-light", ExploreScene(adv, prefs=prefs), (90, 28), steps, "hearthglyph realm", fps=8, setup=setup)
 
 
+def clip_fx() -> None:
+    """The effects playground: lightning, a laser, an explosion, fire, then a dramatic entrance."""
+    from hearthglyph.bench.fx_ui import ITEMS, FXScene
+    names = [i.name for i in ITEMS]
+
+    def pick(name: str) -> list:
+        return [("call", lambda app, n=name: setattr(app.scene, "index", names.index(n))), "enter"]
+    steps: list = [("wait", 0.4)]
+    steps += pick("Lightning") + [("wait", 1.0)]
+    steps += pick("Laser") + [("wait", 1.5)]
+    steps += pick("Explosion") + [("wait", 1.4), "x"]
+    steps += pick("Fire") + pick("Embers") + [("wait", 1.6), "x"]
+    steps += pick("Dramatic entrance") + [("wait", 3.4)]
+    record("fx", FXScene(), (100, 30), steps, "hearthglyph fx", fps=12)
+
+
 def clip_battle() -> None:
     from hearthglyph.realm.bestiary import spawn_group
     from hearthglyph.realm.ui import Adventure, BattleScene, ExploreScene
@@ -482,7 +498,7 @@ def clip_http() -> None:
 
 
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
-         "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "battle": clip_battle,
+         "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http}
 

@@ -8,8 +8,8 @@
 **A terminal toolkit for Python, written from scratch with zero dependencies.** It gives you
 flicker-free rendering, modern input, Unicode that stays aligned, widgets, forms and an app
 framework, plus inline prompts and progress bars for ordinary scripts. Built on top of it are
-**five workbenches** (for files and logs, encoded data, suspicious links, HTTP requests and
-colour), a **colour library**, **sprite, map and adventure editors**, a **card-game framework**
+**six workbenches** (for files and logs, encoded data, suspicious links, HTTP requests, colour,
+and effects), a **colour library**, **sprite, map and adventure editors**, a **card-game framework**
 with online play, and an **RPG and dungeon toolkit** for making your own adventures.
 
 ![The widget gallery](docs/images/showcase-data.svg)
@@ -167,6 +167,19 @@ shaking, freezing or flickering, and fades instead of slides.
 aim like spotlights or stream in as beams, are stopped by walls (shadowcasting), and shade a
 pixel canvas smoothly between cells, with flames and lava left glowing.
 
+`hearthglyph.term.fx` is a particle system in pixels (embers, sparks, fire, smoke, rain, snow,
+magic, healing motes, confetti…, with gravity, drag, wind, glow and blending) and effects built
+on it: lightning that forks and flickers and chains between targets, lasers that charge, fire,
+sweep and spark where they hit, explosions with a shockwave, auras, trails, portals, shafts of
+light and dramatic entrances. They light their surroundings and ask for screen flashes and
+shakes, all calmer with reduced motion.
+
+```python
+fx.add(Lightning((10, 0), (70, 58), branches=3))
+fx.add(Beam((8, 30), (90, 30), color="#ff3a5a"))
+fx.add(emitter("embers", x=40, y=60))
+```
+
 ```python
 lights = LightMap(w, h, ambient=0.05)
 lights.add(Light(12, 8, radius=6, color="#ffb050", flicker=0.4), t=clock, opaque=is_wall, key=level)
@@ -225,7 +238,7 @@ def test_menu(pilot, snapshot):
 
 ## Tools
 
-Five workbenches come with it, built from the same toolkit. Each one has a screen, and a
+Six workbenches come with it, built from the same toolkit. Each one has a screen, and a
 command-line mode that prints, so it works in pipes and scripts.
 
 ```sh
@@ -235,6 +248,7 @@ hearthglyph decode                   # Base64, hex, XOR, gzip, JWTs, timestamps.
 hearthglyph url "hxxps://paypa1[.]com/login"   # take a suspicious link apart, offline
 hearthglyph http api.http            # write, send and time HTTP requests, kept in .http files
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
+hearthglyph fx                       # lightning, lasers, explosions, particles: try them, copy the Python
 hearthglyph new my-tool --template tool        # a starter project with a test
 ```
 
@@ -244,8 +258,8 @@ hearthglyph new my-tool --template tool        # a starter project with a test
 | `view`: `/` filters (`status >= 400 and path ~ admin`), `i` summarises, `=` drills down | `decode`: `ctrl+g` works out the recipe; every step's output is a key away |
 | ![A faked sign-in link taken apart and scored](docs/images/url.gif) | ![Sending two requests and reading the response and its timing](docs/images/http.gif) |
 | `url`: lookalikes, disguises and weighted warning signs; network checks only when asked | `http`: `ctrl+r` sends the request under the cursor; curl in and out |
-| ![Turning a red round the hue wheel, then its harmonies, contrast and a theme built round it](docs/images/colors.gif) | |
-| `colors`: ramps, harmonies, WCAG contrast, colour-blindness checks and a theme preview; palettes export to CSS, JSON, Python and GIMP/Aseprite | |
+| ![Turning a red round the hue wheel, then its harmonies, contrast and a theme built round it](docs/images/colors.gif) | ![Lightning, a laser, an explosion, fire and a dramatic entrance in the effects playground](docs/images/fx.gif) |
+| `colors`: ramps, harmonies, WCAG contrast, colour-blindness checks and a theme preview; palettes export to CSS, JSON, Python and GIMP/Aseprite | `fx`: every effect and particle preset on a little stage; change colour and size, light the stage, and `y` copies the Python |
 
 `url` works offline unless you ask for `--network` (DNS, certificate, redirects without cookies
 or scripts, domain age). It also defangs whole messages: `hearthglyph url email.txt --defang`.

@@ -57,6 +57,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "Popups", "Popup", "reduce_motion", "set_reduce_motion"],
      "Bezier easing, springs, paths, sprite clips with events, and the effects of a hit. Everything honours "
      "reduce_motion()."),
+    ("Effects", "hearthglyph.term.fx",
+     ["Emitter", "emitter", "PRESETS", "Effect", "Lightning", "Beam", "Explosion", "Shockwave", "Aura", "Trail",
+      "Portal", "Rays", "Entrance", "FX", "blend", "draw_line"],
+     "Particles and effects in pixels, blended, lighting their surroundings. Try them all with hearthglyph fx."),
     ("Light", "hearthglyph.term.light", ["Light", "LightMap", "shadowcast", "FALLOFFS"],
      "Coloured light on a grid, with shadows, spotlights and beams, shading a pixel canvas."),
     ("Colour library", "hearthglyph.term.chroma",
@@ -129,6 +133,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "to_curl", "pretty_body"],
      "What ``hearthglyph http`` uses: requests in the ``.http`` text form, sent with each part timed."),
     ("Workbench: the HTTP screen", "hearthglyph.bench.http_ui", ["HttpScene", "run_http"], ""),
+    ("Workbench: the effects playground", "hearthglyph.bench.fx_ui", ["FXScene", "run_fx"], ""),
     ("Keys and commands", "hearthglyph.term.keymap",
      ["Keymap", "Action", "is_early", "key_label", "keymaps_for", "all_commands", "show_keys", "KeyHelp"],
      "Named actions with keys, shared by the ? help and the command palette, changeable and remembered."),

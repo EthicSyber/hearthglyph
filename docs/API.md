@@ -16,6 +16,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Real pixels](#real-pixels)
 - [Animation](#animation)
 - [Motion](#motion)
+- [Effects](#effects)
 - [Light](#light)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
@@ -43,6 +44,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the URL screens](#workbench-the-url-screens)
 - [Workbench: HTTP](#workbench-http)
 - [Workbench: the HTTP screen](#workbench-the-http-screen)
+- [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
@@ -1161,6 +1163,198 @@ True when movement on screen should be kept to a minimum.
 *function*
 
 Turn reduced motion on or off for everything in this process.
+
+## Effects
+
+`hearthglyph.term.fx` — Particles and effects in pixels, blended, lighting their surroundings. Try them all with hearthglyph fx.
+
+### `Emitter(x: float = 0.0, y: float = 0.0, rate: float = 30.0, life: tuple[float, float] = (0.5, 1.2), speed: tuple[float, float] = (10.0, 30.0), angle: tuple[float, float] = (0.0, 360.0), gravity: float = 0.0, drag: float = 0.0, wind: float = 0.0, colors: Sequence[str] = ('#fff0b0', '#ffcf5a', '#ff8c42', '#a02000'), size: tuple[float, float] = (1.0, 1.0), shape: str = 'dot', mode: str = 'add', area: tuple[float, float] = (0.0, 0.0), glow: float = 0.0, duration: float | None = None, burst: int = 0, max_particles: int = 1200, fade: bool = True, seed: int | None = None)`
+
+*class*
+
+Particles from a point (or an area): sparks, embers, smoke, rain…
+
+- `rate` — particles a second while it's running (`burst` adds some at once)
+- `life` — `(shortest, longest)` seconds each lives
+- `speed` — `(slowest, fastest)` pixels a second
+- `angle` — `(from, to)` degrees they set off at (0 right, 90 down)
+- `gravity` — pixels a second² pulling down (negative rises)
+- `drag` — how quickly they slow (0 not at all, 3 a lot)
+- `wind` — pixels a second² pushing sideways
+- `colors` — colours over each particle's life, first to last
+- `size` — `(at birth, at death)` in pixels (1 to 3)
+- `shape` — `"dot"`, `"spark"` (a streak along its motion) or `"flake"` (drifts side to side)
+- `mode` — `"add"` (glows), `"mix"` (covers, like smoke) or `"solid"`
+- `area` — `(width, height)` they're born across, centred on the emitter
+- `glow` — how much light each one gives (0: none) when lighting a `LightMap`
+- `duration` — seconds it runs, then stops (None: until `stop`)
+
+- `.done` — Stopped, and every particle gone.
+- `.stop() -> None` — No new particles (the ones flying finish their lives).
+- `.move(x: float, y: float) -> None`
+- `.burst(n: int, x: float | None = None, y: float | None = None) -> None` — `n` particles at once (from the emitter, or from `x, y`).
+- `.update(dt: float) -> None`
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]` — A few lights for the glowing ones (the brightest, so a shower of sparks lights things round it without a light per spark).
+
+### `emitter(name: str, x: float = 0.0, y: float = 0.0, **overrides: Any) -> Emitter`
+
+*function*
+
+A ready-made `Emitter` from :data:`PRESETS` (change anything with keywords).
+
+### `Effect()`
+
+*class*
+
+Something that plays out over time: `update`, `draw`, then `done`.
+`flash` (0 to 1) asks for the whole screen to flash, and `trauma` for a shake
+(`FX` collects both).
+
+- `.done`
+- `.flash`
+- `.update(dt: float) -> None`
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `Lightning(start: Point, end: Point, color: str = '#b8d8ff', core: str = '#ffffff', branches: int = 2, rough: float | None = None, strikes: int = 3, duration: float = 0.7, chain: Sequence[Point] = (), seed: int | None = None)`
+
+*class* · extends `Effect`
+
+A bolt from `start` to `end`: it strikes with a flash, flickers (striking again a
+little differently) and fades to an afterglow. `branches` fork off it; `chain` makes it
+jump on through more points (chain lightning).
+
+- `.update(dt: float) -> None`
+- `.flash`
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `Beam(start: Point, end: Point, color: str = '#ff3a5a', width: int = 3, charge: float = 0.45, hold: float = 0.6, fade: float = 0.3, sweep_to: Point | None = None, seed: int | None = None)`
+
+*class* · extends `Effect`
+
+A laser: it gathers (`charge` seconds, a thin flickering line and motes drawn in),
+fires (`hold` seconds: a white core with a coloured glow, sparks where it hits,
+sweeping towards `sweep_to` if given) and fades.
+
+- `.tip` — Where the beam ends now (it moves while sweeping).
+- `.update(dt: float) -> None`
+- `.done`
+- `.flash`
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `Explosion(x: float, y: float, radius: float = 14, colors: Sequence[str] = ('#ffffff', '#ffe08a', '#ff8c42', '#c0300a', '#3a1408'), smoke: bool = True, seed: int | None = None)`
+
+*class* · extends `Effect`
+
+A blast at `(x, y)`: a flash of fire swelling and dying, a shockwave, sparks and debris
+flung out, and smoke left rising. It asks for a screen flash and a good shake.
+
+- `.done`
+- `.flash`
+- `.update(dt: float) -> None`
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `Shockwave(x: float, y: float, radius: float = 24, color: str = '#ffe8b0', duration: float = 0.45, thickness: int = 2, squash: float = 1.0)`
+
+*class* · extends `Effect`
+
+A ring that races out from `(x, y)` to `radius` and fades (`squash` < 1 flattens it,
+like a wave along the ground).
+
+- `.draw(canvas) -> None`
+
+### `Aura(x: float, y: float, radius: float = 10, color: str = '#ffd24a', duration: float | None = None, motes: int = 14, seed: int | None = None)`
+
+*class* · extends `Effect`
+
+A glow round `(x, y)` with motes circling it: a buff, a charm, a boss's power. It lasts
+`duration` seconds (None: until `stop`).
+
+- `.stop() -> None`
+- `.move(x: float, y: float) -> None`
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `Trail(x: float, y: float, color: str = '#ffcf5a', length: float = 0.35, width: int = 1, duration: float | None = None)`
+
+*class* · extends `Effect`
+
+A fading streak behind something moving: `move` it each frame and it draws where
+it has been for the last `length` seconds.
+
+- `.move(x: float, y: float) -> None`
+- `.stop() -> None`
+- `.update(dt: float) -> None`
+- `.draw(canvas) -> None`
+
+### `Portal(x: float, y: float, rx: float = 10, ry: float = 14, color: str = '#8a5aff', duration: float = 2.5, seed: int | None = None)`
+
+*class* · extends `Effect`
+
+A swirling ring of light at `(x, y)`, `rx`×`ry` across, opening, turning and (after
+`duration`) closing.
+
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `Rays(x: float, y: float, angle: float = 90, spread: float = 50, length: float = 60, count: int = 5, color: str = '#fff2c0', duration: float | None = 2.0, width: float = 4, seed: int | None = None)`
+
+*class* · extends `Effect`
+
+Shafts of light from `(x, y)`: `count` of them fanned around `angle` across
+`spread` degrees, `length` long, wavering gently: light through a window, or something
+holy arriving.
+
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `Entrance(x: float, y: float, width: int, height: int, title: str = '', subtitle: str = '', color: str = '#ffd890', duration: float = 3.2, seed: int | None = None)`
+
+*class* · extends `Effect`
+
+A dramatic entrance for whatever stands at `(x, y)` on a `width`×`height` stage: the
+stage darkens, a spotlight and shafts of light come down on it, motes rise round it, and a
+title card appears (draw `title` and `subtitle` yourself, as much as
+`title_shown` says). Lasts `duration` seconds, then lets the light back.
+
+- `.title_shown() -> float` — How much of the title card to show, 0 to 1 (it arrives after the light).
+- `.update(dt: float) -> None`
+- `.done`
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `FX()`
+
+*class*
+
+Runs emitters and effects together and drops the finished ones.
+
+- `.add(item)` — Add an `Emitter` or `Effect` (returned, to keep hold of it).
+- `.clear() -> None`
+- `.update(dt: float) -> None`
+- `.draw(canvas) -> None`
+- `.flash` — How much the screen should flash white now, 0 to 1.
+- `.take_trauma() -> float` — Shake asked for since the last call (none with reduced motion).
+- `.lights() -> list[Light]`
+- `.light(lightmap, cell: float = 1.0, ox: float = 0.0, oy: float = 0.0, t: float = 0.0, strength: float = 0.6) -> None` — Add every effect's light to `lightmap` (its cells `cell` pixels across, its origin at canvas pixel `ox, oy`), at `strength` (lower it in a bright scene).
+- `.flash_canvas(canvas, color: str = '#ffffff') -> None` — Wash the whole canvas towards `color` by `flash`.
+
+### `blend(under: str | None, over: str, k: float, mode: str = 'add') -> str`
+
+*function*
+
+`over` laid on `under` with strength `k` (0 to 1): `"add"` lights it up (glows,
+sparks), `"mix"` covers it partly (smoke, dust), `"solid"` replaces it.
+
+### `draw_line(canvas, a: Point, b: Point, color: str, k: float = 1.0, mode: str = 'add', glow: float = 0.0, glow_color: str | None = None) -> None`
+
+*function*
+
+A line of pixels from `a` to `b` (with `glow`, a fainter edge beside it).
 
 ## Light
 
@@ -3171,6 +3365,33 @@ the response body.
 *function*
 
 Open the screen: with a `.http` file, a URL (a GET request to start from), or examples.
+
+## Workbench: the effects playground
+
+`hearthglyph.bench.fx_ui`
+
+### `FXScene()`
+
+*class* · extends `Scene`
+
+The effects playground.
+
+- `.item`
+- `.play() -> None` — Play the selected item (particles: start, or stop if running).
+- `.code() -> str` — The Python for the selected item, as it's set now.
+- `.copy() -> None`
+- `.recolour() -> None`
+- `.resize(step: int) -> None`
+- `.clear() -> None`
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_fx(**app_options: Any) -> None`
+
+*function*
+
+Open the effects playground in the terminal.
 
 ## Keys and commands
 

@@ -62,6 +62,18 @@ All notable changes are recorded here. The format follows
 - Things in map files can give off light (`"light": {"radius": 5, "color": "#ffcc66"}`), set in
   the map editor with **This gives off light…**. The sample adventure's cellar is now dark, lit
   by the Lamplighter's lamp.
+- `hearthglyph.term.fx`: a particle system in pixels. `Emitter` (rate and bursts, life, speed,
+  angle, gravity, drag, wind, colours over life, size, dots, sparks or drifting flakes, glowing
+  or mixed in like smoke, an area to be born across) and fourteen `PRESETS` (embers, sparks,
+  fire, smoke, dust, rain, snow, magic, heal, bubbles, leaves, confetti, frost, poison). Effects:
+  `Lightning` (forks, flickers with new strikes, chains through more points), `Beam` (charges,
+  fires with a white core, sweeps, sparks where it hits), `Explosion` (a churning fireball,
+  shockwave, sparks and smoke), `Shockwave`, `Aura`, `Trail`, `Portal`, `Rays` (shafts of light)
+  and `Entrance` (darken, spotlight, light rays, rising motes and a title card). `FX` runs them,
+  lights a `LightMap` with them, and collects screen flashes and shake; `blend` and `draw_line`
+  for your own.
+- `hearthglyph fx`: a playground for every effect and preset on a little stage, lit by them,
+  with colour and size to change, replay, reduced motion to try, and `y` to copy the Python.
 
 ## [0.6.0] - 2026-12-16
 

@@ -24,6 +24,7 @@ TARGETS = {
     "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
+    "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
 }
 
 
@@ -177,6 +178,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "spriteedit":
         from .realm.spriteedit import editor_for
         return editor_for(args.args[0] if args.args else None), "sprite editor"
+    if w == "fx":
+        from .bench.fx_ui import FXScene
+        return FXScene(), "fx"
     return None
 
 
