@@ -136,7 +136,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `chase` | Alien Chase: Kindle against the aliens a UFO beams down |
 | `adventures` | your adventures: play, edit and make them |
 | `mapedit` | the map editor, or the adventure editor for a folder: hearthglyph mapedit [FILE.json | FOLDER] |
-| `spriteedit` | draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE] |
+| `spriteedit` | draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE | PICTURE.png] |
 | `join` | join a card game someone is hosting: hearthglyph join ADDRESS[:PORT] |
 | `watch` | watch a card game someone is hosting, without a seat: hearthglyph watch ADDRESS[:PORT] |
 | `play` | play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast |

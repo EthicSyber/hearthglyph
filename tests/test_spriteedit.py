@@ -325,3 +325,86 @@ def test_ramps_in_files_are_checked():
     assert sum("ramp" in p for p in problems) == 2
     data["ramps"] = "kS"
     assert any("list of strings" in p for p in se.check_sprite(data))
+
+
+# ------------------------------------------------------------------ PNG
+def test_sprites_go_to_png_and_come_back_exactly(tmp_path):
+    from hearthglyph.term.image import load_image
+    for key in ("kindle", "golem", "wren"):
+        data = se.sprite_data(key)
+        w, h = len(data["frames"][0][0]), len(data["frames"][0])
+        sheet = se.export_png(data, tmp_path / f"{key}.png")
+        img = load_image(sheet)
+        assert (img.width, img.height) == (w * len(data["frames"]), h)
+        back = se.import_png(sheet, frame_width=w, max_colors=62)
+        assert se.check_sprite(back) == [] and len(back["frames"]) == len(data["frames"])
+        assert se.sprite_image(back) == se.sprite_image(data)
+        # one frame, eight times as big, comes back at its own size
+        big = se.export_png(data, tmp_path / f"{key}-8.png", frame=1, scale=8)
+        assert load_image(big).width == w * 8
+        again = se.import_png(big, max_colors=62)
+        assert again["frames"] == [list(f) for f in [back["frames"][1]]] or \
+            se.sprite_image(again) == se.sprite_image(data, frame=1)
+    assert se.import_png(tmp_path / "kindle.png")["key"] == "kindle"
+
+
+def test_importing_reduces_colours_cuts_frames_and_shrinks_big_pictures(tmp_path):
+    from hearthglyph.term.image import Image
+    rows = [[(x * 3, y * 3, 200, 255 if x != y else 0) for x in range(80)] for y in range(40)]
+    img = Image.from_rows(rows)
+    data = se.sprite_from_image(img, "Sky Big!", max_colors=8)
+    assert data["key"] == "sky_big" and len(data["palette"]) == 8 and se.check_sprite(data) == []
+    assert max(len(data["frames"][0][0]), len(data["frames"][0])) <= se.MAX_SIZE
+    assert data["frames"][0][0][0] == "."                         # the clear diagonal stays clear
+    two = se.sprite_from_image(img.crop(0, 0, 40, 20), frame_width=20, max_colors=4)
+    assert len(two["frames"]) == 2 and len(two["frames"][0][0]) == 20
+    with pytest.raises(E.HearthValueError, match="doesn't split"):
+        se.sprite_from_image(img, frame_width=33)
+    with pytest.raises(E.HearthValueError, match="bigger than a sprite"):
+        se.sprite_from_image(img, shrink=False)
+    with pytest.raises(E.HearthValueError, match="at most"):
+        se.sprite_from_image(Image.new(17, 1, "#fff"), frame_width=1)
+    with pytest.raises(E.HearthValueError):
+        se.export_png(se.blank_sprite(), tmp_path / "x.png", scale=40)
+
+
+def test_a_gifs_frames_become_the_sprites_frames(tmp_path):
+    import base64
+    from tests.test_image import ANIMATED
+    path = tmp_path / "blink.gif"
+    path.write_bytes(base64.b64decode(ANIMATED))
+    data = se.import_png(path)
+    assert len(data["frames"]) == 3 and data["fps"] == 20.0 and se.check_sprite(data) == []
+    assert se.import_png(path, frame_width=3)["frames"].__len__() == 2      # or cut the first picture instead
+
+
+def test_the_editor_exports_and_imports_pngs(tmp_path):
+    from hearthglyph.term.dialogs import FilePicker
+    from hearthglyph.term.image import load_image
+    ed = SpriteEditor(key="golem")
+    app = _app(ed)
+    ed.export_png()
+    app.step()
+    assert "Export what?" in app.snapshot()
+    _type(app, "Every frame")
+    app.feed("backspace")
+    _type(app, "2")                                          # each pixel 2×2
+    picker = app.scene
+    assert isinstance(picker, FilePicker)
+    picker.on_pick(tmp_path / "golem.png")
+    app.pop(picker)
+    img = load_image(tmp_path / "golem.png")
+    assert (img.width, img.height) == (14 * 2 * 2, 15 * 2)
+
+    ed.import_png()
+    picker = app.scene
+    assert isinstance(picker, FilePicker)
+    picker.on_pick(tmp_path / "golem.png")
+    app.pop(picker)
+    app.step()
+    _type(app, "28")                                         # two frames, each 28 wide (then shrunk ×2)
+    assert len(ed.frames) == 2 and ed.size == (14, 15)
+    assert se.sprite_image(ed.data()) == se.sprite_image(se.sprite_data("golem"))
+    # the command line opens a PNG as a new sprite
+    opened = se.editor_for(str(tmp_path / "golem.png"))
+    assert opened.path is None and opened.size == (28, 15)

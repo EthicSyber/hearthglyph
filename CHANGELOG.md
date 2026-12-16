@@ -6,6 +6,24 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `hearthglyph.term.image`: pictures with no dependencies. `read_png` reads every kind of PNG
+  (grey, colour and palette, 1 to 16 bits, transparency, interlacing); `read_gif` reads GIFs,
+  animated ones frame by frame with their delays; `write_png` writes small files (a palette when
+  there are 256 colours or fewer). `Image` crops, scales by whole numbers, resizes (averaging
+  when it shrinks), fits, blends over a colour, pastes, counts colours and spots pixel art saved
+  blown up; `quantize` reduces colours by how alike they look; `draw_image` draws two pixels
+  per cell.
+- `ImageView`, and pictures in `hearthglyph view`: PNG and GIF files open as images, with zoom
+  (`+` `-`, `0` fit, `1` actual size, the wheel), panning, a background for see-through pixels
+  (`b`: checks, dark, light) and animation (`space`, `,` `.` frame by frame).
+- The sprite editor exports PNGs (a frame or every frame side by side, at any size) and imports
+  PNGs and GIFs (up to 32 colours; a sheet cut into frames, or a GIF's own frames; pixel art
+  that was blown up comes back at its own size). `hearthglyph spriteedit picture.png` starts
+  from a picture. `sprite_image`, `export_png`, `sprite_from_image` and `import_png` do the same
+  from code.
+
 ## [0.6.0] - 2026-12-16
 
 A release for adventures: your own games for the realm, made of maps, sprites and an

@@ -34,7 +34,7 @@ import json
 import math
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..errors import (CorruptSaveError, HearthErrorGroup, HearthglyphException, HearthValueError, SaveVersionError,
                       StorageError, ValidationError)
@@ -44,6 +44,9 @@ from ..term import chroma
 from ..term.store import atomic_write
 from ..term.width import truncate
 from . import art
+
+if TYPE_CHECKING:
+    from ..term.image import Image
 
 FORMAT = "hearthglyph-sprite"
 VERSION = 1
@@ -223,9 +226,118 @@ def python_source(data: dict[str, Any]) -> str:
 
 
 # ======================================================================= the editor
+# ------------------------------------------------------------------ PNG
+def sprite_image(data: dict[str, Any], frame: int | None = None, scale: int = 1) -> "Image":
+    """The sprite as an :class:`~hearthglyph.term.image.Image`: one ``frame``, or every frame
+    side by side (a sheet) when ``frame`` is None; each pixel ``scale``×``scale``."""
+    from ..term.image import Image
+    frames = data["frames"] if frame is None else [data["frames"][frame]]
+    w = max((len(r) for f in frames for r in f), default=0)
+    h = max((len(f) for f in frames), default=0)
+    sheet = Image(w * len(frames), h)
+    for i, rows in enumerate(frames):
+        sheet.paste(Image.from_sprite(rows, data["palette"], clear=CLEAR + " "), i * w, 0)
+    return sheet.scaled(scale) if scale > 1 else sheet
+
+
+def export_png(data: dict[str, Any], path: "str | Path", frame: int | None = None, scale: int = 1) -> Path:
+    """Save the sprite as a PNG: one ``frame``, or a sheet of every frame side by side."""
+    if not 1 <= scale <= 32:
+        raise HearthValueError("the scale is a whole number from 1 to 32")
+    return sprite_image(data, frame, scale).save(path)
+
+
+def sprite_from_image(img: "Image", key: str = "imported", frame_width: int | None = None,
+                      max_colors: int = 32, shrink: bool = True) -> dict[str, Any]:
+    """Sprite data from a picture. ``frame_width`` cuts a sheet into frames (left to right);
+    colours are reduced to ``max_colors`` (see :func:`~hearthglyph.term.image.quantize`), and
+    pixels less than half opaque become clear. A picture bigger than a sprite can be is shrunk
+    to fit (unless ``shrink`` is False, which raises instead). Pixel art saved blown up (every
+    pixel a 4×4 or 8×8 block) comes back at its own size first."""
+    from ..term.image import quantize
+    if not 1 <= max_colors <= len(LETTERS):
+        raise HearthValueError(f"a sprite can have 1 to {len(LETTERS)} colours")
+    k = img.block_size()
+    if k > 1 and (frame_width is None or frame_width % k == 0):
+        img = img.unscaled()
+        frame_width = frame_width // k if frame_width else None
+    fw = frame_width or img.width
+    if fw < 1 or img.width % fw:
+        raise HearthValueError(f"a {img.width}-pixel-wide picture doesn't split into frames {fw} wide",
+                               hint="give a width it divides into exactly")
+    count = img.width // fw
+    if count > MAX_FRAMES:
+        raise HearthValueError(f"that's {count} frames; a sprite has at most {MAX_FRAMES}")
+    frames = [img.crop(i * fw, 0, fw, img.height) for i in range(count)]
+    if fw > MAX_SIZE or img.height > MAX_SIZE:
+        if not shrink:
+            raise HearthValueError(f"{fw}×{img.height} is bigger than a sprite can be ({MAX_SIZE}×{MAX_SIZE})")
+        k = MAX_SIZE / max(fw, img.height)
+        frames = [f.resized(max(1, int(fw * k)), max(1, int(img.height * k))) for f in frames]
+    from ..term.image import Image
+    sheet = Image(sum(f.width for f in frames), frames[0].height)
+    for i, f in enumerate(frames):
+        sheet.paste(f, i * f.width, 0)
+    colours, idx = quantize(sheet, max_colors)
+    letters = LETTERS[:len(colours)]
+    palette = {letters[i]: "#{:02x}{:02x}{:02x}".format(*c) for i, c in enumerate(colours)}
+    w = frames[0].width
+    out = []
+    for i in range(len(frames)):
+        rows = []
+        for y in range(sheet.height):
+            row = idx[y * sheet.width + i * w: y * sheet.width + (i + 1) * w]
+            rows.append("".join(CLEAR if v is None else letters[v] for v in row))
+        out.append(rows)
+    data = blank_sprite(w, sheet.height, key=_key_from(key) or "imported")
+    data["palette"], data["frames"] = palette, out
+    return data
+
+
+def import_png(path: "str | Path", frame_width: int | None = None, max_colors: int = 32) -> dict[str, Any]:
+    """Sprite data from a PNG or GIF file (a GIF's frames become the sprite's frames, unless
+    ``frame_width`` cuts its first picture into frames instead)."""
+    from ..term.image import Image, load_frames
+    p = Path(path)
+    pictures = load_frames(p)
+    if len(pictures) > 1 and frame_width is None:
+        first = pictures[0][0]
+        pictures = pictures[:MAX_FRAMES]
+        sheet = Image(first.width * len(pictures), first.height)
+        for i, (img, _) in enumerate(pictures):
+            sheet.paste(img, i * first.width, 0)
+        data = sprite_from_image(sheet, p.stem, first.width, max_colors)
+        delay = pictures[0][1] or 0.4
+        data["fps"] = round(min(30.0, max(0.5, 1 / delay)), 1)
+        return data
+    return sprite_from_image(pictures[0][0], p.stem, frame_width, max_colors)
+
+
 def _key_from(text: str) -> str:
     k = re.sub(r"[^a-z0-9_]+", "_", text.strip().lower()).strip("_")
     return k if k[:1].isalpha() else "sprite"
+
+
+def _scale(text: str) -> int:
+    try:
+        n = int(text.strip())
+    except ValueError:
+        raise HearthValueError("a whole number, like 8") from None
+    if not 1 <= n <= 32:
+        raise HearthValueError("1 to 32")
+    return n
+
+
+def _frame_width(text: str) -> int | None:
+    if not text.strip():
+        return None
+    try:
+        n = int(text.strip())
+    except ValueError:
+        raise HearthValueError("a whole number of pixels, or empty") from None
+    if n < 1:
+        raise HearthValueError("at least 1")
+    return n
 
 
 def _size(text: str) -> tuple[int, int]:
@@ -661,6 +773,50 @@ class SpriteEditor(Scene):
         if then:
             then()
 
+    def export_png(self) -> None:
+        """Ask for a scale and a file, then save this frame (or every frame as a sheet) as a PNG."""
+        def go(choice: str):
+            frame = self.cur if choice == "frame" else None
+
+            def scaled(text: str) -> None:
+                scale = _scale(text)
+                base = self.meta.get("key") or "sprite"
+                name = f"{base}.png" if frame is None else f"{base}-{self.cur + 1}.png"
+                where = self.path.parent if self.path else Path.cwd()
+
+                def save(p: Path) -> None:
+                    try:
+                        export_png(self.data(), p, frame, scale)
+                    except HearthglyphException as e:
+                        alert(self.app, "Not exported", e.describe())
+                        return
+                    self.app.toast(f"Saved {p.name}", "good", 2)
+                pick_file(self.app, where, mode="save", name=name, on_pick=save)
+            ask_text(self.app, "Export as PNG", "How big is each pixel? (1 = actual size)", scaled, value="8",
+                     validate=_scale)
+        if len(self.frames) == 1:
+            go("frame")
+            return
+        open_palette(self.app, [Command("This frame", lambda: go("frame"), group="Export"),
+                                Command(f"Every frame, side by side ({len(self.frames)})", lambda: go("sheet"),
+                                        group="Export")], placeholder="Export what?")
+
+    def import_png(self) -> None:
+        """Pick a PNG or GIF and turn it into a sprite (asking how wide each frame is)."""
+        def picked(p: Path) -> None:
+            def cut(text: str) -> None:
+                try:
+                    data = import_png(p, _frame_width(text))
+                except HearthglyphException as e:
+                    alert(self.app, "Couldn't import", e.describe())
+                    return
+                self._use(data)
+                self.app.toast(f"{p.name}: {len(data['frames'])} frame(s), {len(data['palette'])} colours", "good", 3)
+            ask_text(self.app, "Import", "How wide is each frame? (empty: one frame, or a GIF's own frames)", cut,
+                     value="", validate=_frame_width)
+        self._unless_dirty(lambda: pick_file(self.app, self.path.parent if self.path else Path.cwd(),
+                                             patterns=["*.png", "*.gif"], on_pick=picked))
+
     def new(self) -> None:
         self._unless_dirty(lambda: ask_text(self.app, "New sprite", "Size (width x height)",
                                             lambda t: self._use(blank_sprite(*_size(t))), value="12x16",
@@ -684,6 +840,8 @@ class SpriteEditor(Scene):
             Command("Open…", self.choose_file, key="ctrl+o", group="File"),
             Command("Open a game sprite…", self.open_game_sprite, key="ctrl+g", group="File"),
             Command("New sprite…", self.new, key="ctrl+n", group="File"),
+            Command("Export as PNG…", self.export_png, group="File", hint="a frame or a sheet"),
+            Command("Import a PNG or GIF…", self.import_png, group="File", hint="up to 32 colours"),
             Command("Copy as Python", self.copy_python, key="ctrl+e", group="File",
                     hint="the sprite(...) code"),
             Command("Choose a colour", self.choose_colour, key="b", group="Colours"),
@@ -852,9 +1010,12 @@ class SpriteEditor(Scene):
 
 def editor_for(arg: "str | None") -> SpriteEditor:
     """The editor for a command-line argument: a sprite file (new if it doesn't exist yet), one
-    of the game's sprites by name (``kindle``, ``people:bram``), or nothing for a new sprite."""
+    of the game's sprites by name (``kindle``, ``people:bram``), a PNG or GIF to start from, or
+    nothing for a new sprite."""
     if arg is None:
         return SpriteEditor()
+    if Path(arg).suffix.lower() in (".png", ".gif") and Path(arg).is_file():
+        return SpriteEditor(data=import_png(arg))
     if not arg.endswith(".json") and not Path(arg).exists() and (arg in art.SPRITES or arg.startswith("people:")):
         return SpriteEditor(key=arg)
     return SpriteEditor(arg)
@@ -866,4 +1027,5 @@ def run(arg: "str | None" = None, **kw) -> None:
 
 
 __all__ = ["SpriteEditor", "FORMAT", "VERSION", "blank_sprite", "sprite_data", "check_sprite", "parse_sprite",
-           "load_sprite", "save_sprite", "dumps_sprite", "register_sprite", "python_source", "editor_for", "run"]
+           "load_sprite", "save_sprite", "dumps_sprite", "register_sprite", "python_source", "editor_for", "run",
+           "sprite_image", "export_png", "sprite_from_image", "import_png"]

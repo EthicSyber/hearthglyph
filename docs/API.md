@@ -12,6 +12,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Colour, style and markup](#colour-style-and-markup)
 - [Text measurement](#text-measurement)
 - [Drawing](#drawing)
+- [Images](#images)
 - [Animation](#animation)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
@@ -24,6 +25,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Widgets: feedback and editing](#widgets-feedback-and-editing)
 - [Widgets: reading](#widgets-reading)
 - [Widgets: dates](#widgets-dates)
+- [Widgets: images](#widgets-images)
 - [Widgets: data viewers](#widgets-data-viewers)
 - [Widgets: charts](#widgets-charts)
 - [Remembered layouts](#remembered-layouts)
@@ -600,6 +602,108 @@ because the whole frame is composed first and turned into cells once::
 - `.fill(colour: str | None, x: int = 0, y: int = 0, w: int | None = None, h: int | None = None) -> None` — Fill a rectangle (the whole canvas by default).
 - `.blit(x: int, y: int, pixels: Sequence[str], palette: Mapping[str, str], tint=None) -> None` — Paint a sprite with its top-left at `(x, y)`. `tint` maps each colour (e.g. to dim it).
 - `.draw(s: Surface, x: int = 0, y: int = 0, bg: str | None = None) -> None` — Draw onto `s` with the canvas's top-left at cell `(x, y)`.
+
+## Images
+
+`hearthglyph.term.image` — PNG and GIF read, and PNG written, with no dependencies; resizing, cropping and blending; drawn two pixels per cell.
+
+### `Image(width: int, height: int, data: 'bytes | bytearray | None' = None)`
+
+*class*
+
+A picture: `width` × `height` RGBA pixels, row by row, in a `bytearray`.
+
+- `.new(width: int, height: int, fill: 'RGBA | RGB | str' = (0, 0, 0, 0)) -> 'Image'` — A blank image, filled with one colour (`#hex`, `(r, g, b)` or `(r, g, b, a)`).
+- `.from_rows(rows: Sequence[Sequence[RGBA]]) -> 'Image'` — From a list of rows of `(r, g, b, a)` pixels.
+- `.from_sprite(rows: Sequence[str], palette: Mapping[str, str], clear: str = '. ') -> 'Image'` — From sprite rows (one character per pixel, looked up in `palette`; `clear` characters are see-through), as used by :mod:`.pixels` and sprite files.
+- `.copy() -> 'Image'`
+- `.get(x: int, y: int) -> RGBA` — The pixel at `(x, y)` as `(r, g, b, a)`; outside the image, see-through black.
+- `.set(x: int, y: int, colour: 'RGBA | RGB | str') -> None` — Set one pixel (ignored outside the image).
+- `.rows() -> list[list[RGBA]]` — Every pixel, as rows of `(r, g, b, a)`.
+- `.colors(min_alpha: int = 128) -> Counter` — How many pixels of each colour, as `{(r, g, b): count}`, counting only pixels at least `min_alpha` opaque.
+- `.opaque` — True if no pixel is see-through at all.
+- `.crop(x: int, y: int, w: int, h: int) -> 'Image'` — The part `w`×`h` from `(x, y)` (what falls outside the image is see-through).
+- `.scaled(factor: int) -> 'Image'` — Bigger by a whole number, every pixel a `factor`×`factor` block (crisp pixel art).
+- `.block_size() -> int` — The biggest whole number this image looks blown up by: 8 for pixel art saved at ×8 (every pixel an 8×8 block), 1 for an ordinary picture.
+- `.unscaled() -> 'Image'` — Pixel art blown up by a whole number, back at its own size (see `block_size`).
+- `.resized(width: int, height: int, smooth: bool | None = None) -> 'Image'` — Resized to `width`×`height`. Shrinking averages each block of pixels (`smooth`, the default when getting smaller); growing repeats them (nearest neighbour).
+- `.fit(width: int, height: int, upscale: bool = False) -> 'Image'` — The biggest copy that fits `width`×`height` pixels, keeping its shape. Never bigger than it is unless `upscale` (and then by whole numbers, so pixel art stays crisp).
+- `.over(background: 'RGB | str') -> 'Image'` — Every pixel blended over a solid colour: an image with no see-through pixels.
+- `.paste(other: 'Image', x: int, y: int) -> None` — Copy `other` onto this image at `(x, y)`, blending by its alpha.
+- `.save(path: 'str | Path') -> Path` — Write as a PNG (see `write_png`).
+
+### `load_image(path: 'str | Path') -> Image`
+
+*function*
+
+The picture in a PNG or GIF file (a GIF's first frame).
+
+### `load_frames(path: 'str | Path') -> list[tuple[Image, float]]`
+
+*function*
+
+Every frame of an image file with its delay in seconds (a PNG is one frame).
+
+### `read_png(data: bytes) -> Image`
+
+*function*
+
+Decode PNG bytes. Raises `ImageError` for anything that isn't a sound PNG.
+
+### `encode_png(img: Image) -> bytes`
+
+*function*
+
+PNG bytes for `img`. Images of 256 colours or fewer are written with a palette (small
+files for pixel art); others as RGB, or RGBA if any pixel is see-through.
+
+### `write_png(path: 'str | Path', img: Image) -> Path`
+
+*function*
+
+Save `img` as a PNG file (written whole, then moved into place).
+
+### `read_gif(data: bytes) -> list[tuple[Image, float]]`
+
+*function*
+
+Decode a GIF into its frames, each a whole picture as it appears on screen, with how
+long it shows in seconds. A still GIF has one frame.
+
+### `draw_image(s: Surface, x: int, y: int, img: Image, bg: 'RGB | str | None' = None) -> None`
+
+*function*
+
+Draw `img` with its top-left at cell `(x, y)`, two pixels per cell. Pixels that are
+partly see-through are blended over `bg` (when given); see-through ones (alpha below 128
+without a `bg`, or 0 with one) leave the cell as it was.
+
+### `image_size(img: Image) -> tuple[int, int]`
+
+*function*
+
+`(columns, rows)` the image takes when drawn: one column per pixel, two pixels per row.
+
+### `quantize(img: Image, max_colors: int = 16, palette: 'Iterable[RGB | str] | None' = None, min_alpha: int = 128) -> tuple[list[RGB], list[int | None]]`
+
+*function*
+
+Reduce `img` to a few colours: `(palette, index per pixel)`, the index `None` for
+pixels less than `min_alpha` opaque. With `palette`, pixels are matched to those colours;
+otherwise up to `max_colors` are chosen (all of them if it has that few; else by median
+cut). Matching is by how alike colours look (OKLab), not by raw RGB.
+
+### `is_image(path: 'str | Path') -> bool`
+
+*function*
+
+True if the file starts like a PNG or GIF (whatever its name).
+
+### `ImageError`
+
+*exception* · extends `HearthValueError`
+
+A file that isn't an image this module can read, or a broken one.
 
 ## Animation
 
@@ -1746,6 +1850,33 @@ It needs 22 columns and 8 rows.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 
+## Widgets: images
+
+`hearthglyph.term.widgets.imageview` — A picture or animation with zoom, panning and a background for see-through pixels.
+
+### `ImageView(source: 'str | os.PathLike[str] | Image | Sequence[tuple[Image, float]]', zoom: int | None = None, background: str = 'checks')`
+
+*class* · extends `Widget`
+
+Shows an image file, an `Image`, or frames `[(Image, seconds), …]`.
+
+`zoom` is `None` to fit the space (never bigger than actual size, unless the image is
+tiny: small pixel art is blown up by whole numbers to fill it), or a whole number of screen
+pixels per image pixel.
+
+- `.image` — The frame showing now.
+- `.size`
+- `.describe() -> str` — `320×240 · 8 frames · fit (50%) · checks`.
+- `.zoom_in() -> None`
+- `.zoom_out() -> None`
+- `.fit() -> None`
+- `.actual_size() -> None`
+- `.pan(dx: int, dy: int) -> None`
+- `.step(n: int = 1) -> None` — Show the next (or, with -1, the previous) frame.
+- `.update(dt: float) -> None` — Advance an animation by `dt` seconds.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
 ## Widgets: data viewers
 
 `hearthglyph.term.widgets.viewers` — Large inputs are fine: tables draw only what's on screen, JSON opens a few hundred items at a time, logs keep a bounded number of lines and hex reads files a page at a time.
@@ -2075,6 +2206,7 @@ viewer's own keys work as usual.
 - `.next_view() -> None` — Switch to the next way of looking at the file.
 - `.reload() -> None` — Read the file again.
 - `.toggle_follow() -> None` — Start or stop following the file (in the lines view).
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
@@ -4476,6 +4608,36 @@ The code that registers this sprite with `hearthglyph.realm.art.sprite`.
 
 An empty sprite with a small starting palette.
 
+### `sprite_image(data: dict[str, Any], frame: int | None = None, scale: int = 1) -> 'Image'`
+
+*function*
+
+The sprite as an `hearthglyph.term.image.Image`: one `frame`, or every frame
+side by side (a sheet) when `frame` is None; each pixel `scale`×`scale`.
+
+### `export_png(data: dict[str, Any], path: 'str | Path', frame: int | None = None, scale: int = 1) -> Path`
+
+*function*
+
+Save the sprite as a PNG: one `frame`, or a sheet of every frame side by side.
+
+### `sprite_from_image(img: 'Image', key: str = 'imported', frame_width: int | None = None, max_colors: int = 32, shrink: bool = True) -> dict[str, Any]`
+
+*function*
+
+Sprite data from a picture. `frame_width` cuts a sheet into frames (left to right);
+colours are reduced to `max_colors` (see `hearthglyph.term.image.quantize`), and
+pixels less than half opaque become clear. A picture bigger than a sprite can be is shrunk
+to fit (unless `shrink` is False, which raises instead). Pixel art saved blown up (every
+pixel a 4×4 or 8×8 block) comes back at its own size first.
+
+### `import_png(path: 'str | Path', frame_width: int | None = None, max_colors: int = 32) -> dict[str, Any]`
+
+*function*
+
+Sprite data from a PNG or GIF file (a GIF's frames become the sprite's frames, unless
+`frame_width` cuts its first picture into frames instead).
+
 ### `SpriteEditor(path: 'str | Path | None' = None, data: dict[str, Any] | None = None, key: str | None = None)`
 
 *class* · extends `Scene`
@@ -4521,6 +4683,8 @@ or `data`; a new sprite otherwise.
 - `.open_game_sprite() -> None`
 - `.choose_file() -> None`
 - `.save(then=None) -> None`
+- `.export_png() -> None` — Ask for a scale and a file, then save this frame (or every frame as a sheet) as a PNG.
+- `.import_png() -> None` — Pick a PNG or GIF and turn it into a sprite (asking how wide each frame is).
 - `.new() -> None`
 - `.quit() -> None`
 - `.commands() -> list[Command]`

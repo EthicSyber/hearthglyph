@@ -205,6 +205,7 @@ command-line mode that prints, so it works in pipes and scripts.
 
 ```sh
 hearthglyph view access.log          # any file in the right viewer; logs become filterable columns
+hearthglyph view title.gif           # pictures too: PNG and GIF, zoomed, panned and animated
 hearthglyph decode                   # Base64, hex, XOR, gzip, JWTs, timestamps...: step by step, or worked out
 hearthglyph url "hxxps://paypa1[.]com/login"   # take a suspicious link apart, offline
 hearthglyph http api.http            # write, send and time HTTP requests, kept in .http files
@@ -326,7 +327,12 @@ the `sprite(...)` code, and `register_sprite()` loads a saved sprite into a game
 ```sh
 hearthglyph spriteedit lamp.json      # a new sprite (or open one)
 hearthglyph spriteedit kindle         # open one of the game's own
+hearthglyph spriteedit hero.png       # start from a picture (colours reduced, blown-up pixel art undone)
 ```
+
+Sprites export as PNG (one frame, or every frame side by side, at any size) from the command
+palette, and a PNG or GIF imports as a sprite, a GIF's frames becoming its frames. Behind both
+is `hearthglyph.term.image`, which reads PNG and GIF and writes PNG with no dependencies.
 
 ![The sprite editor](docs/images/spriteedit.gif)
 

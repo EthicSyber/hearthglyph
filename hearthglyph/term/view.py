@@ -5,7 +5,8 @@
 * logs (web server, syslog, JSON Lines, ``key=value``): records in columns; other text logs:
   coloured lines that can follow the file as it grows
 * Markdown: formatted; code and other text: highlighted, with line numbers
-* anything binary: hex
+* PNG and GIF images: image (zoom, pan, animation), hex
+* anything else binary: hex
 * two files: what changed between them
 
 ``v`` switches to another way of looking at the same file (a JSON list as a table or a tree,
@@ -108,6 +109,11 @@ def _hex(path: Path, app: Any) -> Any:
     return HexView(path)
 
 
+def _image(path: Path, app: Any) -> Any:
+    from .widgets import ImageView
+    return ImageView(path)
+
+
 def views_for(path: "str | os.PathLike[str]") -> list[tuple[str, Callable[[Path, Any], Any]]]:
     """The ways to look at a file, best first: ``[(name, make(path, app) -> widget)]``.
 
@@ -120,6 +126,9 @@ def views_for(path: "str | os.PathLike[str]") -> list[tuple[str, Callable[[Path,
         raise StorageError(f"no such file: {p}")
     name = p.name.lower()
     suffix = Path(name[:-3]).suffix if name.endswith(".gz") else p.suffix.lower()
+    from .image import is_image
+    if is_image(p):
+        return [("image", _image), ("hex", _hex)]
     if (p.suffix != ".gz" and looks_binary(p)) or (p.suffix != ".gz" and p.stat().st_size > TEXT_LIMIT):
         return [("hex", _hex)]
     if suffix in _TABLE_EXT:
@@ -245,6 +254,11 @@ class ViewScene(Scene):
             self.app.pop(self)
         else:
             self.app.quit()
+
+    def update(self, dt: float) -> None:
+        upd = getattr(self.widget, "update", None)
+        if callable(upd):
+            upd(dt)
 
     def handle(self, ev) -> bool:
         if self.widget is not None and self.widget.handle(ev):
