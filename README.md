@@ -9,8 +9,8 @@
 flicker-free rendering, modern input, Unicode that stays aligned, widgets, forms and an app
 framework, plus inline prompts and progress bars for ordinary scripts. Built on top of it are
 **five workbenches** (for files and logs, encoded data, suspicious links, HTTP requests and
-colour), a **colour library**, **sprite and map editors**, a **card-game framework** and an
-**RPG and dungeon toolkit**.
+colour), a **colour library**, **sprite, map and adventure editors**, a **card-game framework**
+with online play, and an **RPG and dungeon toolkit** for making your own adventures.
 
 ![The widget gallery](docs/images/showcase-data.svg)
 

@@ -6,7 +6,17 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
+A release for adventures: your own games for the realm, made of maps, sprites and an
+`adventure.json`, with an editor that works on the whole adventure, an Adventures list on the
+title screen, and `hearthglyph play`. *Ashen Deep* gains a third dungeon, the Ember Mine, built
+with the same tools, with an inn, a peddler and a new monster. Online card games can now be
+watched, and end with a rematch.
+
 ### Added
+
+#### Adventures
 
 - Adventure folders: your own game for the realm, made of map files, sprites and an
   `adventure.json` that names the areas, the start, the exits between areas (both ways or one
@@ -31,13 +41,22 @@ All notable changes are recorded here. The format follows
   play (enter), edit (`e`; a built-in one is copied first), make (`n`), add (`a`) or take off
   the list (`x`). One that can't be played says why. *The Lamplighter's Cellar* now comes with
   hearthglyph (`hearthglyph.realm.library`).
+- People in map files can keep a shop (`"shop"`) or an inn (`"inn"`: the price of a night), and
+  the map editor sets them, and a person's look, from the command palette. Map checks now catch
+  unknown shops, quests and gifts, and inn prices that aren't whole numbers.
 - [Making an adventure](docs/ADVENTURES.md), a guide to the format, the list and the editor.
+
+#### Ashen Deep
+
 - *Ashen Deep* has a third dungeon, the Ember Mine, down a cave in the Ashen Foothills. Hollis
   keeps the waystation at the top, an inn: a night costs 25 cinders, restores everyone, and is
   where the party wakes if it falls. Pip the peddler sells beside her (Smelling Salts, and
   Slagplate once the Foreman is gone). Below: a new monster tier with the Slag Golem (weak to
   ice, healed by fire), a lava river, a strongroom with the Delver's Band, and Hollis's quest,
   *The Foreman*.
+
+#### Card games
+
 - Watching online card games: `hearthglyph watch ADDRESS`, **Watch a game…** in "Play online",
   or `w` when a game you tried to join has already started. Watchers (up to eight) join from
   the lobby or mid-game, see only what's face up on the table (the game's view for seat `-1`),
@@ -46,9 +65,6 @@ All notable changes are recorded here. The format follows
   yet**. The same seats play again once everyone still there says yes, or when the host deals
   anyway; anyone who leaves has their seat played by the computer. Each new game is a new deal,
   and the table keeps a tally of games won.
-- People in map files can keep a shop (`"shop"`) or an inn (`"inn"`: the price of a night), and
-  the map editor sets them, and a person's look, from the command palette. Map checks now catch
-  unknown shops, quests and gifts, and inn prices that aren't whole numbers.
 
 ### Changed
 
@@ -546,7 +562,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/EthicSyber/hearthglyph/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.3.0...v0.4.0
