@@ -29,6 +29,14 @@ All notable changes are recorded here. The format follows
   `sprite(...)` code. Sprite files (`hearthglyph.realm.spriteedit`): `load_sprite`,
   `save_sprite`, `check_sprite`, `sprite_data` and `register_sprite`, which adds one to the game.
 
+- `hearthglyph.term.chroma`, a colour library: OKLab, OKLCH, HSL and HSV; `mix` and
+  `gradient` in any of them; `lighten`, `darken`, `saturate`, `desaturate`, `rotate`, `warm`,
+  `cool`, `grayscale` and `invert`; `ramp` and `tones` for painter's shading (shadows cool,
+  light warm); `harmony`; WCAG `luminance`, `contrast`, `meets` and `readable`; `nearest` and
+  `distance`; `simulate` and `confusable` for colour-blindness; and `Palette`. Colours beyond the
+  screen's range keep their hue (chroma is lowered, not clipped).
+- `lerp_color`, `Gradient` and `pulse` take a `space`, so animations can blend in OKLab or OKLCH.
+
 ### Changed
 
 - Monster art is only ever shrunk to fit a tile, never blown up.

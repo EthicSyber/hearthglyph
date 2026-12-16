@@ -156,6 +156,23 @@ self.app.push(Settings(), transition="slide_left")
 
 ![The motion playground from tutorial 11](docs/images/motion.gif)
 
+## Colour
+
+`hearthglyph.term.chroma` is a colour library with no dependencies. It mixes and adjusts in
+OKLab and OKLCH, so halfway looks halfway, lightening keeps the hue, and blue to yellow doesn't
+go grey in the middle. It shades the way pixel artists do, with shadows turning cool and light
+turning warm. It also checks contrast against WCAG, finds harmonies, and shows how a palette
+looks to colour-blind players.
+
+```python
+from hearthglyph.term import chroma
+chroma.ramp("#e04a1a", 5)        # five shades, darkest first: crimson shadow to peach light
+chroma.tones("#3e9a3a")          # Tones(light=..., base='#3e9a3a', shadow=...)
+chroma.mix("#2040ff", "#ffe020", 0.5, "oklch")
+chroma.readable("#3a68a8")       # black or white text, whichever reads better
+chroma.confusable({"danger": "#d83a2a", "safe": "#4a9a2a"})   # [('danger', 'safe')]
+```
+
 ## Record and test
 
 Record anything to an asciicast (`.cast`, no dependencies) or a GIF:

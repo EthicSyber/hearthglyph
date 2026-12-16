@@ -42,6 +42,13 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "typewriter", "scramble", "draw_gradient", "draw_wave", "Particles", "transition"],
      "Time-driven motion: easing curves (`EASINGS`), tweens, timelines, colour gradients, text effects, "
      "particles and scene transitions."),
+    ("Colour library", "hearthglyph.term.chroma",
+     ["mix", "gradient", "distance", "nearest", "lighten", "darken", "saturate", "desaturate", "rotate", "warm",
+      "cool", "grayscale", "invert", "ramp", "tones", "Tones", "harmony", "luminance", "contrast", "meets", "readable",
+      "simulate", "confusable", "Palette", "rgb", "to_hex", "to_oklab", "from_oklab", "to_oklch", "from_oklch",
+      "to_hsl", "from_hsl", "to_hsv", "from_hsv"],
+     "Colour maths in perceptual OKLab and OKLCH: mixing, adjusting, painter's shading ramps, harmonies, "
+     "WCAG contrast, palettes and colour-blindness previews. Every function returns `#rrggbb`."),
     ("Saving data", "hearthglyph.term.store",
      ["data_dir", "config_dir", "atomic_write", "Store", "SaveInfo", "Settings", "pack_bytes", "unpack_bytes"],
      "Per-user folders, atomic writes, versioned saves with migrations and backups, and settings."),

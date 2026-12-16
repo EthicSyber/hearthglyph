@@ -153,8 +153,15 @@ def lerp(a: float, b: float, k: float) -> float:
     return a + (b - a) * k
 
 
-def lerp_color(a: "str | Color", b: "str | Color", k: float) -> str:
-    """Blend two colours (names, ``#hex``, ``rgb()`` or palette indexes) and return ``#rrggbb``."""
+def lerp_color(a: "str | Color", b: "str | Color", k: float, space: str = "rgb") -> str:
+    """Blend two colours (names, ``#hex``, ``rgb()`` or palette indexes) and return ``#rrggbb``.
+
+    :param space: ``"rgb"`` (plain, the default) or any space :func:`hearthglyph.term.chroma.mix`
+        takes; ``"oklab"`` looks more even and ``"oklch"`` stays vivid
+    """
+    if space != "rgb":
+        from .chroma import mix
+        return mix(a, b, k, space)
     ra, rb = _rgb(a), _rgb(b)
     return _hex(lerp(x, y, k) for x, y in zip(ra, rb))
 
@@ -165,9 +172,14 @@ class Gradient:
         fire = Gradient("#fff0b0", "#ffcf5a", "#ff8c42", "#e04a1a")
         fire.at(0.5)        # a colour halfway along
         fire.colors(8)      # 8 evenly spaced colours
+
+    ``space`` is how colours between the stops are mixed: ``"rgb"`` (the default), or
+    ``"oklab"``/``"oklch"`` for gradients that don't go grey in the middle (see
+    :func:`hearthglyph.term.chroma.mix`).
     """
 
-    def __init__(self, *stops: "str | tuple[float, str]"):
+    def __init__(self, *stops: "str | tuple[float, str]", space: str = "rgb"):
+        self.space = space
         if not stops:
             raise HearthValueError("a gradient needs at least one colour")
         pts: list[tuple[float, tuple[int, int, int]]] = []
@@ -190,6 +202,8 @@ class Gradient:
         for (p0, c0), (p1, c1) in zip(pts, pts[1:]):
             if k <= p1:
                 f = 0.0 if p1 == p0 else (k - p0) / (p1 - p0)
+                if self.space != "rgb":
+                    return lerp_color(c0, c1, f, self.space)
                 return _hex(lerp(x, y, f) for x, y in zip(c0, c1))
         return _hex(pts[-1][1])
 
@@ -205,9 +219,9 @@ class Gradient:
         return self.at(k if k <= 1 else 2 - k)
 
 
-def pulse(a: "str | Color", b: "str | Color", t: float, speed: float = 1.0) -> str:
+def pulse(a: "str | Color", b: "str | Color", t: float, speed: float = 1.0, space: str = "rgb") -> str:
     """A colour that breathes between ``a`` and ``b`` (``speed`` cycles per second)."""
-    return lerp_color(a, b, (1 - math.cos(t * speed * 2 * math.pi)) / 2)
+    return lerp_color(a, b, (1 - math.cos(t * speed * 2 * math.pi)) / 2, space)
 
 
 # ======================================================================== tweens

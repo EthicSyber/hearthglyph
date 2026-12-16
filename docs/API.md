@@ -13,6 +13,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Text measurement](#text-measurement)
 - [Drawing](#drawing)
 - [Animation](#animation)
+- [Colour library](#colour-library)
 - [Saving data](#saving-data)
 - [Undo and redo](#undo-and-redo)
 - [Apps and scenes](#apps-and-scenes)
@@ -702,27 +703,34 @@ walk.at(t)           # the frame for time t
 
 `a` at `k = 0`, `b` at `k = 1` (and beyond, for overshooting easings).
 
-### `lerp_color(a: 'str | Color', b: 'str | Color', k: float) -> str`
+### `lerp_color(a: 'str | Color', b: 'str | Color', k: float, space: str = 'rgb') -> str`
 
 *function*
 
 Blend two colours (names, `#hex`, `rgb()` or palette indexes) and return `#rrggbb`.
 
-### `Gradient(*stops: 'str | tuple[float, str]')`
+- `space` — `"rgb"` (plain, the default) or any space `hearthglyph.term.chroma.mix`
+    takes; `"oklab"` looks more even and `"oklch"` stays vivid
+
+### `Gradient(*stops: 'str | tuple[float, str]', space: str = 'rgb')`
 
 *class*
 
 A colour gradient: evenly spaced colours, or `(position, colour)` stops from 0 to 1.
 
-fire = Gradient("#fff0b0", "#ffcf5a", "#ff8c42", "#e04a1a")
-fire.at(0.5)        # a colour halfway along
-fire.colors(8)      # 8 evenly spaced colours
+    fire = Gradient("#fff0b0", "#ffcf5a", "#ff8c42", "#e04a1a")
+    fire.at(0.5)        # a colour halfway along
+    fire.colors(8)      # 8 evenly spaced colours
+
+`space` is how colours between the stops are mixed: `"rgb"` (the default), or
+`"oklab"`/`"oklch"` for gradients that don't go grey in the middle (see
+`hearthglyph.term.chroma.mix`).
 
 - `.at(k: float) -> str` — The colour at position `k` (clamped to 0..1).
 - `.colors(n: int) -> list[str]` — `n` evenly spaced colours along the gradient.
 - `.cycle(k: float) -> str` — Like `at`, but wraps around and back (a seamless loop for palette cycling).
 
-### `pulse(a: 'str | Color', b: 'str | Color', t: float, speed: float = 1.0) -> str`
+### `pulse(a: 'str | Color', b: 'str | Color', t: float, speed: float = 1.0, space: str = 'rgb') -> str`
 
 *function*
 
@@ -790,6 +798,242 @@ Switch to `scene` with an animated transition.
     `"slide_right"` / `"slide_up"` / `"slide_down"`
 - `replace` — replace the current scene instead of opening `scene` on top of it
 :returns: the transition scene (input is ignored until it finishes)
+
+## Colour library
+
+`hearthglyph.term.chroma` — Colour maths in perceptual OKLab and OKLCH: mixing, adjusting, painter's shading ramps, harmonies, WCAG contrast, palettes and colour-blindness previews. Every function returns `#rrggbb`.
+
+### `mix(a: ColorLike, b: ColorLike, k: float = 0.5, space: str = 'oklab') -> str`
+
+*function*
+
+The colour `k` of the way from `a` to `b` (0 = a, 1 = b).
+
+- `space` — `"oklab"` (even-looking, the default), `"oklch"` (keeps colours vivid by
+    going round the hue wheel), `"linear"` (how light adds up), `"rgb"` (plain sRGB, as
+    `Color.blend` does) or `"hsl"`
+
+### `gradient(stops: Sequence[ColorLike], n: int, space: str = 'oklab') -> list[str]`
+
+*function*
+
+`n` colours evenly through `stops` (two or more), ends included.
+
+### `distance(a: ColorLike, b: ColorLike) -> float`
+
+*function*
+
+How different two colours look (OKLab distance: about 0.02 is just noticeable, 1 is
+black to white).
+
+### `nearest(c: ColorLike, choices: 'Iterable[ColorLike] | Mapping[str, ColorLike]') -> str`
+
+*function*
+
+The closest-looking colour in `choices` (the key, if `choices` is a mapping).
+
+### `lighten(c: ColorLike, amount: float = 0.1) -> str`
+
+*function*
+
+Lighter by `amount` of OKLCH lightness (0-1), keeping its hue.
+
+### `darken(c: ColorLike, amount: float = 0.1) -> str`
+
+*function*
+
+Darker by `amount` of OKLCH lightness, keeping its hue.
+
+### `saturate(c: ColorLike, amount: float = 0.25) -> str`
+
+*function*
+
+More colourful: chroma times `1 + amount`.
+
+### `desaturate(c: ColorLike, amount: float = 0.25) -> str`
+
+*function*
+
+Greyer: chroma times `1 - amount` (1 = grey).
+
+### `rotate(c: ColorLike, degrees: float) -> str`
+
+*function*
+
+The hue turned by `degrees` round the OKLCH wheel.
+
+### `warm(c: ColorLike, degrees: float = 15.0) -> str`
+
+*function*
+
+Hue moved up to `degrees` toward warm yellow-orange (never past it).
+
+### `cool(c: ColorLike, degrees: float = 15.0) -> str`
+
+*function*
+
+Hue moved up to `degrees` toward cool blue-violet (never past it).
+
+### `grayscale(c: ColorLike) -> str`
+
+*function*
+
+The grey with the same OKLab lightness.
+
+### `invert(c: ColorLike) -> str`
+
+*function*
+
+### `ramp(c: ColorLike, n: int = 5, spread: float = 0.42, hue_shift: float = 24.0, chroma: float = 0.2) -> list[str]`
+
+*function*
+
+`n` shades of a colour, darkest first, with the colour itself in the middle (for odd `n`).
+
+Like a painter's shading rather than adding black and white: shadows turn toward cool
+blue-violet and keep their colour, highlights turn toward warm yellow and soften.
+
+- `spread` — how far the ends are from the base in lightness (0-1 overall)
+- `hue_shift` — how far, in degrees, the darkest and lightest shades turn
+- `chroma` — how much the highlights soften and the shadows deepen (0 = not at all)
+
+### `tones(c: ColorLike, spread: float = 0.28, hue_shift: float = 18.0) -> Tones`
+
+*function*
+
+Light, base and shadow tones of a colour (a three-step `ramp`).
+
+### `Tones(light: ForwardRef('str'), base: ForwardRef('str'), shadow: ForwardRef('str'))`
+
+*class* · extends `tuple`
+
+Three tones of one colour, as the heroes are shaded: the lit side, the colour itself, the shadow.
+
+### `harmony(c: ColorLike, kind: str = 'complementary') -> list[str]`
+
+*function*
+
+Colours that go with `c` by turning its hue round the OKLCH wheel (`c` comes first,
+or in the middle for `analogous`). `kind` is one of :data:`HARMONIES`.
+
+### `luminance(c: ColorLike) -> float`
+
+*function*
+
+Relative luminance (WCAG): 0 for black, 1 for white.
+
+### `contrast(a: ColorLike, b: ColorLike) -> float`
+
+*function*
+
+The WCAG contrast ratio, from 1 (the same) to 21 (black on white).
+
+### `meets(fg: ColorLike, bg: ColorLike, level: str = 'AA', large: bool = False) -> bool`
+
+*function*
+
+Whether text in `fg` on `bg` is readable enough for WCAG `level` (`"AA"` or `"AAA"`).
+
+### `readable(bg: ColorLike, choices: Sequence[ColorLike] = ('#000000', '#ffffff'), level: str | None = None) -> str`
+
+*function*
+
+The choice that reads best on `bg`. With a `level`, if none of them reach it, the best
+one is lightened or darkened until it does, or as far as it can (a mid-grey can't reach AAA).
+
+### `simulate(c: ColorLike, vision: str) -> str`
+
+*function*
+
+How `c` looks with a colour-vision deficiency: `protanopia` (no red cones),
+`deuteranopia` (no green; the most common), `tritanopia` (no blue) or `achromatopsia`
+(no colour at all).
+
+### `confusable(colors: 'Iterable[ColorLike] | Mapping[str, ColorLike]', vision: str = 'deuteranopia', threshold: float = 0.06) -> list[tuple[str, str]]`
+
+*function*
+
+Pairs of colours that look nearly the same with `vision` (but not with normal sight).
+
+### `Palette(colors: 'Mapping[str, ColorLike] | Iterable[ColorLike] | None' = None)`
+
+*class*
+
+Named colours in order: a sprite's palette, a theme, a chart's series colours.
+
+>>> p = Palette({"skin": "#f2c29a", "tunic": "#e04a1a"})
+>>> p.add_ramp("tunic", 3)          # adds tunic_1 (shadow) and tunic_3 (light) round it
+['tunic_1', 'tunic', 'tunic_3']
+>>> p.nearest("#d84020")
+'tunic'
+
+- `.items()`
+- `.names() -> list[str]`
+- `.colors() -> list[str]`
+- `.to_dict() -> dict[str, str]`
+- `.nearest(c: ColorLike) -> str` — The name of the closest-looking colour.
+- `.add_ramp(name: str, n: int = 3, **ramp_args) -> list[str]` — Shades round the colour called `name`, added as `name_1` (darkest) … `name_n`, with the middle one being `name` itself. Returns the new names, darkest first.
+- `.sorted(by: str = 'lightness') -> 'Palette'` — A copy ordered by `lightness`, `hue` or `chroma`.
+- `.simulate(vision: str) -> 'Palette'` — The palette as someone with `vision` sees it (see `simulate`).
+- `.confusable(vision: str = 'deuteranopia', threshold: float = 0.06) -> list[tuple[str, str]]`
+
+### `rgb(c: ColorLike) -> tuple[int, int, int]`
+
+*function*
+
+A colour as `(r, g, b)`, 0-255.
+
+:raises ColorError: it isn't a colour, or it's the terminal's `default` (which has no value)
+
+### `to_hex(r: float, g: float, b: float) -> str`
+
+*function*
+
+`"#rrggbb"` from 0-255 channels (rounded and clamped).
+
+### `to_oklab(c: ColorLike) -> tuple[float, float, float]`
+
+*function*
+
+`(L, a, b)`: lightness 0-1, then green–red and blue–yellow axes (about ±0.4).
+
+### `from_oklab(L: float, a: float, b: float) -> str`
+
+*function*
+
+A colour from OKLab. Outside what a screen shows, chroma is lowered until it fits.
+
+### `to_oklch(c: ColorLike) -> tuple[float, float, float]`
+
+*function*
+
+`(L, C, h)`: lightness 0-1, chroma (0 = grey, about 0.37 at most), hue in degrees.
+
+### `from_oklch(L: float, C: float, h: float) -> str`
+
+*function*
+
+A colour from OKLCH (brought into the screen's range by lowering chroma).
+
+### `to_hsl(c: ColorLike) -> tuple[float, float, float]`
+
+*function*
+
+`(h, s, l)`: hue in degrees, saturation and lightness 0-1.
+
+### `from_hsl(h: float, s: float, l: float) -> str`
+
+*function*
+
+### `to_hsv(c: ColorLike) -> tuple[float, float, float]`
+
+*function*
+
+`(h, s, v)`: hue in degrees, saturation and value 0-1.
+
+### `from_hsv(h: float, s: float, v: float) -> str`
+
+*function*
 
 ## Saving data
 
