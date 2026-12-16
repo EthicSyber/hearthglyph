@@ -769,7 +769,7 @@ def entity_sprite(e, N: int, t: float) -> tuple[list[str] | tuple[str, ...], dic
     """Pixels and palette for an entity on the map (None: no sprite, draw nothing)."""
     if e.kind == "chest":
         return _sized(CHEST_OPEN if e.data.get("open") else CHEST, N), _PAL
-    if e.kind == "npc":
+    if e.kind == "npc" and e.data.get("sprite") not in art.SPRITES:
         look = PEOPLE.get(e.data.get("look") or e.data.get("portrait") or "")
         if look is not None:
             pal, drawings = look

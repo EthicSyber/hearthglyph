@@ -296,7 +296,7 @@ autosave, with a pause menu on `esc`. Under Mirror Lake there's a second, hand-m
 the Drowned Vault, built with the map editor that comes with it:
 
 ```sh
-hearthglyph mapedit            # paint tiles, place chests and monsters, F5 to play it
+hearthglyph mapedit            # paint tiles, place chests, monsters and props, F5 to play it
 ```
 
 ![The map editor](docs/images/mapedit.gif)
@@ -307,7 +307,9 @@ other, add colours and animation frames, flip and shift, and watch a live previe
 outlined or not, on different grounds. `t` makes light and shadow tones of a colour the way
 pixel artists shade (shadows cool, light warm), and `+` and `-` shade pixels along them. Onion
 skin (`u`) shows the frame before while you animate, and the preview can show the sprite as
-colour-blind players see it. The map editor paints tiles with the same tools. "Copy as Python" (ctrl+e) gives you
+colour-blind players see it. The map editor paints tiles with the same tools, and maps can use
+your sprites: as props (a lamp on the wall), or to draw a monster or person, whose battle it
+leads in that look. "Copy as Python" (ctrl+e) gives you
 the `sprite(...)` code, and `register_sprite()` loads a saved sprite into a game.
 
 ```sh

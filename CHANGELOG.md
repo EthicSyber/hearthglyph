@@ -52,6 +52,12 @@ All notable changes are recorded here. The format follows
   darkened, brightened, greyed out, warmed and cooled in place. Onion skin (`u`) shows the frame
   before; the preview can show the sprite as someone with protanopia, deuteranopia, tritanopia
   or achromatopsia sees it.
+- Map files can use your own sprites: `"sprites"` lists sprite files (from the map's folder) or
+  sprites written in, and monsters, named foes and people take `"sprite"` to be drawn with one; a
+  monster or foe leads its battle in that look. A new `prop` thing is a sprite that stands there
+  (solid unless `"solid": false`, saying its `text` when bumped). Sprites join the game's art
+  under the map's name (`map_vault_lamp`). In the map editor: **Add a sprite file…**, `p` places
+  a prop and `g` gives a creature or prop a sprite.
 
 ### Changed
 

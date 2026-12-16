@@ -21,15 +21,27 @@ has problems. There are two modes, and `tab` switches between them.
 |---|---|
 | arrows (shift for 5 at a time) | move |
 | `space` | paint one tile |
-| `r`, move, `space` | paint a rectangle |
+| `r`, move, `space` | paint a rectangle (`R` a hollow one) |
+| `l`, move, `space` | paint a line |
+| `c`, move, `space` | paint an ellipse (`C` a hollow one) |
 | `f` | fill the connected area |
+| `s` | spray a scatter of tiles round the cursor |
+| `a` | replace every tile like the one under the cursor |
+| `m` | mirror painting: left-right, top-bottom, both, off |
 | `i` | pick up the tile under the cursor |
 | `x` | erase back to floor |
 | mouse | click or drag to paint, right-click to pick up, wheel to scroll |
 
+A shape shows where it'll go as you move; `escape` or the same key again cancels it. With mirror
+painting on, everything you paint (tiles, strokes, shapes, fills) is copied to the other side,
+so a symmetric hall takes half the work. `ctrl+p` → **Mouse draws** chooses what dragging does:
+the pencil, a shape, fill or spray.
+
 **Things.** `c` places a chest (choose what's in it), `m` a monster, `e` a named foe that
 leads a fight of your choosing, `n` a person with something to say, `t` a sign, and `s`
-moves the start, the `@` where you arrive. `x` removes whatever is under the cursor.
+moves the start, the `@` where you arrive. `p` places a prop and `g` gives the creature or prop
+under the cursor one of the map's own sprites (see below). `x` removes whatever is under the
+cursor.
 
 `ctrl+z` and `ctrl+y` undo and redo everything: painting, placing, the start, the map's name.
 `ctrl+p` lists every command, including **Open the Drowned Vault** and **Import** for each area
@@ -69,6 +81,35 @@ Hand-editing is fine: `hearthglyph.realm.maps.load_map` reports every problem at
 `HearthErrorGroup` of `ValidationError`s. The map format's reference is the docstring of
 [`realm/maps.py`](../../hearthglyph/realm/maps.py).
 
+## Your own sprites
+
+Draw something with the sprite editor and save it next to your map:
+
+```sh
+hearthglyph spriteedit lamp.json
+```
+
+In the map editor, `ctrl+p` → **Add a sprite file…** lists it in the map's `"sprites"` (by its
+path from the map's folder, so the two can move together). Then, among things:
+
+- `p` places a **prop**: the sprite just stands there, a lamp on the wall or a statue in a hall.
+  Give it words and bumping into it shows them. Props block the way; set `"solid": false` in the
+  file for one you can walk over, like a rug.
+- `g` on a monster, a named foe or a person draws them with the sprite instead. A monster or
+  foe also leads its battle looking like that, so a goblin can become your own imp.
+
+```json
+ "things": [
+  {"type": "prop", "x": 4, "y": 1, "sprite": "lamp", "text": "The lamp is warm."},
+  {"type": "monster", "x": 6, "y": 3, "look": "goblin", "sprite": "imp"}
+ ],
+ "sprites": {"lamp": "lamp.json", "imp": "art/imp.json"}
+```
+
+A sprite can also be written into the map itself (`"imp": {"palette": {...}, "frames": [[...]]}`),
+for a map that's one file. The map's sprites join the game's art under the map's name
+(`map_vault_lamp`), so a map can never replace the game's own goblin.
+
 ## The Drowned Vault
 
 Ashen Deep's second dungeon was made this way:
@@ -99,7 +140,9 @@ grid.rows()                              # the values, to save however you like
 | `render(value, x, y)` | `(char, style)` for each cell |
 | `overlay(x, y)` | optional: draw something over a cell (the editor shows things this way), or `None` |
 | `brush`, `fill` | what painting and erasing put down |
-| `set`, `paint_many`, `rect`, `flood`, `resize`, `load` | changes from code, all undoable |
+| `set`, `paint_many`, `rect`, `line`, `ellipse`, `flood`, `replace`, `spray`, `resize`, `load` | changes from code, all undoable |
+| `mirror`, `tool`, `brush_fn` | mirror painting, what the mouse draws, and a brush that depends on what's there |
+| `paint_commands()`, `status()` | every tool as commands for your palette, and a line saying what's in use |
 | `history` | its `History`: share one to undo other changes alongside painting |
 | `on_change(cells)`, `on_cursor(x, y)` | hooks, for live checks and status lines |
 | `cell_width=2` | two columns per cell, for square-looking grids |

@@ -4199,11 +4199,11 @@ World(areas: 'dict[str, Area]', start_area: 'str', start_pos: 'Vec', grid: 'tupl
 - `.screen_at(x: int, y: int) -> Area | None` — The overworld screen at grid x, y.
 - `.link(a: tuple[str, tuple], b: tuple[str, tuple], both: bool = True) -> None` — Connect two (area, position) pairs (both ways by default).
 
-### `Area(key: str, name: str, map: TileMap, entities: list[Entity] = <factory>, kind: str = 'overworld', dark: bool = False, tier: str = 'meadow', screen: Vec | None = None, signs: dict[Vec, str] = <factory>, safe: list[Vec] = <factory>)`
+### `Area(key: str, name: str, map: TileMap, entities: list[Entity] = <factory>, kind: str = 'overworld', dark: bool = False, tier: str = 'meadow', screen: Vec | None = None, signs: dict[Vec, str] = <factory>, safe: list[Vec] = <factory>, sprites: dict[str, Any] = <factory>)`
 
 *class*
 
-Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factory>, kind: 'str' = 'overworld', dark: 'bool' = False, tier: 'str' = 'meadow', screen: 'Vec | None' = None, signs: 'dict[Vec, str]' = <factory>, safe: 'list[Vec]' = <factory>)
+Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factory>, kind: 'str' = 'overworld', dark: 'bool' = False, tier: 'str' = 'meadow', screen: 'Vec | None' = None, signs: 'dict[Vec, str]' = <factory>, safe: 'list[Vec]' = <factory>, sprites: 'dict[str, Any]' = <factory>)
 
 - `.entity_at(p, blocking_only: bool = False) -> Entity | None` — The entity at `p` (only blocking ones if asked).
 - `.blocked_cells(exclude: Entity | None = None) -> set[Vec]` — Cells occupied by blocking entities.

@@ -305,6 +305,11 @@ class ExploreScene(Scene):
             for title in adv.quests.update(adv.party):
                 self.say(f"[#ffd24a]◆ {title}: done! Go back and say so.[/]")
                 self.app.toast(f"◆ {title}: done!", "good")
+        elif e.kind == "prop":
+            if e.data.get("text"):
+                alert(self.app, e.name, e.data["text"])
+            else:
+                self._bump(f"{e.name}.")
         elif e.kind == "npc":
             if e.data.get("quest"):
                 self.app.push(DialogueScene(self, e))
@@ -343,6 +348,8 @@ class ExploreScene(Scene):
             enemies = spawn_group(e.data["encounter"], e.data.get("scale", 1.0) * TIER_SCALE.get(e.tier, 1.0))
         else:
             enemies = roll_encounter("boss" if e.kind == "boss" else e.tier, adv.rng, scale)
+        if e.data.get("battle_sprite") in art.SPRITES and enemies:
+            enemies[0].sprite = e.data["battle_sprite"]          # a map's own monster leads in its own look
         adv.battles += 1
         self.app.push(BattleScene(adv, enemies, e))
 

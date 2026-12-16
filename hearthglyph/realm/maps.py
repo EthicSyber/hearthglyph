@@ -17,14 +17,24 @@ files, which the map editor (``hearthglyph mapedit``) reads and writes. A map fi
         {"type": "elite", "x": 2, "y": 1, "name": "The Drowned Knight", "look": "wraith",
          "encounter": ["wraith", "skeleton", "skeleton"], "scale": 1.2},
         {"type": "npc", "x": 2, "y": 1, "name": "Hermit", "lines": ["Mind the water."], "look": "bram"},
-        {"type": "sign", "x": 2, "y": 1, "text": "Turn back."}
-      ]
+        {"type": "sign", "x": 2, "y": 1, "text": "Turn back."},
+        {"type": "prop", "x": 3, "y": 1, "sprite": "lamp", "text": "The lamp is warm."}
+      ],
+      "sprites": {"lamp": "lamp.json"}
     }
 
 Each character in ``rows`` is a tile through ``legend``. ``start`` is where you arrive, and
 campfires are rest points that monsters keep away from. A person's ``look`` is one of the
 townsfolk (:data:`~hearthglyph.realm.mapart.PEOPLE`: bram, mara, aldric, tobin, wynn, elwen, hask,
 orla); without one they're drawn as a person in their ``color``.
+
+``sprites`` names pixel sprites the map uses: a sprite file (made with ``hearthglyph spriteedit``)
+by its path from the map file's folder, or the sprite data itself, written in. Monsters, named
+foes and people take ``"sprite": NAME`` to be drawn with one (a monster's or foe's also leads its
+battle), and a ``prop`` is a sprite that just stands there: a lamp, a statue, a barrel. Props
+block the way unless ``"solid": false``, and say their ``text``, if they have one, when bumped.
+Sprites are added to the game's art under the map's name (``map_vault_lamp``), so a map can't
+replace the game's own.
 """
 from __future__ import annotations
 
@@ -33,8 +43,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from ..errors import (CorruptSaveError, HearthErrorGroup, HearthValueError, SaveVersionError, StorageError,
-                      ValidationError)
+from ..errors import (CorruptSaveError, HearthErrorGroup, HearthglyphException, HearthValueError, SaveVersionError,
+                      StorageError, ValidationError)
 from ..term.store import atomic_write
 from .geometry import Vec
 from .rpg import ITEMS
@@ -67,7 +77,7 @@ LOOKS = {
     "abomination": ("Abomination", "A", "#a8c070"),
 }
 TIERS = ("meadow", "fields", "forest", "graves", "marsh", "deep1", "deep2")
-THING_TYPES = ("chest", "monster", "elite", "npc", "sign")
+THING_TYPES = ("chest", "monster", "elite", "npc", "sign", "prop")
 
 
 def legend_for(keys: set[str]) -> dict[str, str]:
@@ -103,28 +113,46 @@ def area_to_map(area: Area, start: Vec | None = None) -> dict[str, Any]:
         start = next((Vec(x, y) for y in range(m.height) for x in range(m.width)
                       if m.key(x, y) == "stairs_up"), None) or next(
             (Vec(x, y) for y in range(m.height) for x in range(m.width) if m.walkable(x, y)), Vec(0, 0))
-    return {"format": FORMAT, "version": VERSION, "key": area.key, "name": area.name, "kind": area.kind,
-            "dark": area.dark, "tier": area.tier, "legend": legend, "rows": rows, "start": [start.x, start.y],
-            "things": things}
+    out = {"format": FORMAT, "version": VERSION, "key": area.key, "name": area.name, "kind": area.kind,
+           "dark": area.dark, "tier": area.tier, "legend": legend, "rows": rows, "start": [start.x, start.y],
+           "things": things}
+    if getattr(area, "sprites", None):
+        out["sprites"] = dict(area.sprites)
+    return out
 
 
 def entity_to_thing(e: Entity) -> dict[str, Any] | None:
     """A map-file thing for an entity (None for kinds maps don't hold, such as the boss)."""
+    t = _entity_to_thing(e)
+    if t is not None and e.data.get("sprite_name"):
+        t["sprite"] = e.data["sprite_name"]
+    return t
+
+
+def _entity_to_thing(e: Entity) -> dict[str, Any] | None:
     base = {"x": e.pos.x, "y": e.pos.y}
+    if e.kind == "prop":
+        t = {"type": "prop", **base, "name": e.name}
+        if e.data.get("text"):
+            t["text"] = e.data["text"]
+        if not e.blocks:
+            t["solid"] = False
+        return t
     if e.kind == "chest":
         t = {"type": "chest", **base, "item": e.data.get("item")}
         if e.data.get("n", 1) != 1:
             t["n"] = e.data["n"]
         return t
     if e.kind == "monster":
-        look = e.data.get("sprite") or next((k for k, v in LOOKS.items()
-                                             if v[0] == e.name.rstrip("s") or v[0] == e.name), None)
+        look = e.data.get("look") or e.data.get("sprite") or next(
+            (k for k, v in LOOKS.items() if v[0] == e.name.rstrip("s") or v[0] == e.name), None)
         t = {"type": "monster", **base, "look": look or "slime", "tier": e.tier}
         if isinstance(e.brain, Wander):
             t["moves"] = "wander"
         return t
     if e.kind == "elite":
-        look = e.data.get("sprite") or next((k for k, v in LOOKS.items() if v[1] == e.glyph), "wraith")
+        look = e.data.get("look") or e.data.get("sprite") or next(
+            (k for k, v in LOOKS.items() if v[1] == e.glyph), "wraith")
         return {"type": "elite", **base, "name": e.name, "look": look, "glyph": e.glyph, "color": e.color,
                 "encounter": list(e.data.get("encounter", [])), "tier": e.tier, "scale": e.data.get("scale", 1.0)}
     if e.kind == "npc":
@@ -142,7 +170,7 @@ def entity_to_thing(e: Entity) -> dict[str, Any] | None:
 
 def dumps(data: dict[str, Any]) -> str:
     """Map data as JSON with one row per line, so maps read (and diff) like pictures."""
-    head = {k: v for k, v in data.items() if k not in ("rows", "things", "legend")}
+    head = {k: v for k, v in data.items() if k not in ("rows", "things", "legend") and not k.startswith("_")}
     parts = [json.dumps(head, ensure_ascii=False)[:-1]]
     legend = json.dumps(data["legend"], ensure_ascii=False, sort_keys=True)
     rows = ",\n  ".join(json.dumps(r, ensure_ascii=False) for r in data["rows"])
@@ -179,6 +207,8 @@ def load_map(path: "str | Path") -> dict[str, Any]:
         data = json.loads(text)
     except ValueError as e:
         raise CorruptSaveError(f"{path.name} isn't valid JSON", cause=e, path=str(path)) from e
+    if isinstance(data, dict):
+        data["_dir"] = str(path.parent)          # where its sprite files are; never saved
     return parse(data, path.name)
 
 
@@ -265,6 +295,12 @@ def check(data: dict[str, Any]) -> list[str]:
         err(f"the start ({sx}, {sy}) is on {tile(sx, sy)}, which can't be walked on")
         return out
     reach = _reach(rows, legend, (sx, sy))
+    sprites = data.get("sprites") or {}
+    if not isinstance(sprites, dict):
+        err('"sprites" must map names to sprite files or sprite data')
+        sprites = {}
+    for name, problem in _sprite_problems(sprites, data.get("_dir")):
+        err(f"sprite {name!r}: {problem}")
     occupied: dict[tuple[int, int], str] = {}
     for i, t in enumerate(data.get("things", [])):
         if not isinstance(t, dict) or t.get("type") not in THING_TYPES:
@@ -301,6 +337,10 @@ def check(data: dict[str, Any]) -> list[str]:
                 err(f"npc at {pos[0]},{pos[1]} has an unknown look {t['look']!r} (one of {', '.join(PEOPLE)})")
         if what == "sign" and tile(*pos) != "sign":
             warn(f"sign text at {pos[0]},{pos[1]} isn't on a sign tile")
+        if what == "prop" and not t.get("sprite"):
+            err(f"prop at {pos[0]},{pos[1]} needs a sprite")
+        if t.get("sprite") is not None and what in ("monster", "elite", "npc", "prop") and t["sprite"] not in sprites:
+            err(f"{what} at {pos[0]},{pos[1]} uses a sprite {t['sprite']!r} the map doesn't list in \"sprites\"")
     if data.get("kind", "dungeon") == "dungeon" and tile(sx, sy) not in ("stairs_up", "cave", "stairs_down"):
         warn("dungeons usually start on stairs_up, the way back out")
     return out
@@ -325,6 +365,54 @@ def _reach(rows: list[str], legend: dict[str, str], start: tuple[int, int]) -> s
     return seen
 
 
+def _sprite_problems(sprites: dict, folder: "str | None") -> list[tuple[str, str]]:
+    import re as _re
+    from .spriteedit import check_sprite
+    out = []
+    for name, src in sprites.items():
+        if not isinstance(name, str) or not _re.fullmatch(r"[a-z][a-z0-9_]*", name):
+            out.append((str(name), "names are lower-case letters, digits and _"))
+        elif isinstance(src, dict):
+            out += [(name, p) for p in check_sprite({"key": "sprite", **src})]
+        elif not isinstance(src, str) or not src:
+            out.append((name, "should be a sprite file's path, or the sprite itself"))
+        elif folder is not None:
+            try:
+                load_sprite_for({"_dir": folder}, src)
+            except HearthErrorGroup as e:
+                out += [(name, f"{src}: {x.message}") for x in e.leaves()]
+            except HearthglyphException as e:
+                out.append((name, e.message))
+    return out
+
+
+def load_sprite_for(data: dict[str, Any], src: "str | dict") -> dict[str, Any]:
+    """A map's sprite: inline data, or a sprite file found from the map file's folder."""
+    from .spriteedit import FORMAT as SPRITE_FORMAT, VERSION as SPRITE_VERSION, load_sprite, parse_sprite
+    if isinstance(src, dict):
+        return parse_sprite({"format": SPRITE_FORMAT, "version": SPRITE_VERSION, "key": "sprite", **src})
+    path = Path(src)
+    if not path.is_absolute():
+        path = Path(data.get("_dir") or ".") / path
+    return load_sprite(path)
+
+
+def sprite_key(map_key: str, name: str) -> str:
+    """The key a map's sprite is added to the game's art under (``map_vault_lamp``)."""
+    import re as _re
+    return "map_" + _re.sub(r"[^a-z0-9_]+", "_", f"{map_key}_{name}".lower()).strip("_")
+
+
+def register_map_sprites(data: dict[str, Any]) -> dict[str, str]:
+    """Add a map's sprites to the game's art; returns name → art key."""
+    from .spriteedit import register_sprite
+    keys = {}
+    for name, src in (data.get("sprites") or {}).items():
+        sprite = load_sprite_for(data, src)
+        keys[name] = register_sprite({**sprite, "key": sprite_key(data["key"], name)})
+    return keys
+
+
 def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
     """Build an :class:`Area` (and its start) from checked map data."""
     rows, legend = data["rows"], data["legend"]
@@ -334,6 +422,15 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
             m.tiles[y * m.width + x] = legend[ch]
     area = Area(data["key"], data["name"], m, kind=data.get("kind", "dungeon"), dark=bool(data.get("dark")),
                 tier=data.get("tier", "deep1"))
+    area.sprites = dict(data.get("sprites") or {})
+    keys = register_map_sprites(data)
+
+    def custom(t: dict, e: Entity) -> Entity:
+        if t.get("sprite"):
+            e.data["sprite"], e.data["sprite_name"] = keys[t["sprite"]], t["sprite"]
+            if e.hostile:
+                e.data["battle_sprite"] = keys[t["sprite"]]       # it leads the fight looking like this
+        return e
     for i, t in enumerate(data.get("things", [])):
         p = Vec(t["x"], t["y"])
         kind = t["type"]
@@ -344,23 +441,29 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
             moves = t.get("moves", "chase")
             brain = Wander() if moves == "wander" else Chase(sight=int(t.get("sight", 7)), fakeout=0.25,
                                                              interval=0.38 + (i * 37 % 23) / 100)
-            area.entities.append(Entity(t.get("name", name), t.get("glyph", glyph), t.get("color", color), p,
-                                        "monster", brain=brain, tier=t.get("tier", area.tier),
-                                        data={"sprite": t.get("look", "slime")}))
+            area.entities.append(custom(t, Entity(t.get("name", name), t.get("glyph", glyph), t.get("color", color),
+                                                   p, "monster", brain=brain, tier=t.get("tier", area.tier),
+                                                   data={"sprite": t.get("look", "slime"),
+                                                         "look": t.get("look", "slime")})))
         elif kind == "elite":
             name, glyph, color = LOOKS[t.get("look", "wraith")]
             e = elite(p, t["name"], t.get("glyph", glyph), t.get("color", color), list(t["encounter"]),
                       t.get("tier", area.tier), float(t.get("scale", 1.0)), int(t.get("sight", 3)))
-            e.data["sprite"] = t.get("look", "wraith")
-            area.entities.append(e)
+            e.data["sprite"] = e.data["look"] = t.get("look", "wraith")
+            area.entities.append(custom(t, e))
         elif kind == "npc":
             person = npc(p, t["name"], list(t.get("lines") or []), t.get("glyph", "☺"),
                          t.get("color", "#ffd27a"), t.get("gift"), t.get("quest"), t.get("portrait"))
             if t.get("look"):
                 person.data["look"] = t["look"]
-            area.entities.append(person)
+            area.entities.append(custom(t, person))
         elif kind == "sign":
             area.signs[p] = str(t.get("text", ""))
+        elif kind == "prop":
+            area.entities.append(custom(t, Entity(
+                t.get("name", t["sprite"].replace("_", " ").capitalize()), t.get("glyph", "◆"),
+                t.get("color", "#c8a060"), p, "prop", blocks=bool(t.get("solid", True)),
+                data={"text": t.get("text", "")})))
     for y in range(m.height):
         for x in range(m.width):
             if m.key(x, y) == "campfire":
@@ -380,4 +483,5 @@ def builtin(name: str) -> dict[str, Any]:
 
 
 __all__ = ["load_map", "save_map", "parse", "check", "map_to_area", "area_to_map", "entity_to_thing", "dumps",
-           "builtin", "builtin_path", "legend_for", "LOOKS", "TIERS", "THING_TYPES", "DEFAULT_CHARS", "FORMAT"]
+           "builtin", "builtin_path", "legend_for", "LOOKS", "TIERS", "THING_TYPES", "DEFAULT_CHARS", "FORMAT",
+           "load_sprite_for", "register_map_sprites", "sprite_key"]

@@ -133,6 +133,7 @@ class Area:
     screen: Vec | None = None     # position on the overworld grid
     signs: dict[Vec, str] = field(default_factory=dict)
     safe: list[Vec] = field(default_factory=list)  # monsters keep away from these (campfires)
+    sprites: dict[str, Any] = field(default_factory=dict)  # a map file's own sprites (name → file or data)
 
     def entity_at(self, p, blocking_only: bool = False) -> Entity | None:
         """The entity at ``p`` (only blocking ones if asked)."""

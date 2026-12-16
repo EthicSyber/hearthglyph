@@ -21,7 +21,7 @@ from .rpg import ITEMS
 from .tiles import TILES
 
 SIDEBAR = 32
-THING_LOOK = {"chest": ("■", "#d8a040"), "npc": ("☺", "#ffd27a"), "sign": ("¶", "#e8d6a8")}
+THING_LOOK = {"chest": ("■", "#d8a040"), "npc": ("☺", "#ffd27a"), "sign": ("¶", "#e8d6a8"), "prop": ("◆", "#c8a060")}
 BRUSH_ORDER = ["wall", "floor", "door", "locked", "stairs_up", "stairs_down", "water", "shallows", "bridge",
                "lava", "rubble", "brazier", "campfire", "sign", "cracked", "sealed", "grass", "path", "tree", "pine",
                "rock", "sand", "tall_grass", "flowers", "bog", "reeds", "dead_tree", "ash", "graveyard", "grave",
@@ -64,6 +64,7 @@ class MapEditor(Scene):
         self.grid.brush = "wall"
         self.meta: dict[str, Any] = {}
         self.things: list[dict[str, Any]] = []
+        self.sprites: dict[str, Any] = {}          # the map's own sprites: name → file path or sprite data
         self.clock = 0.0
         if path is not None:
             self.open(Path(path), quiet=True)
@@ -77,6 +78,7 @@ class MapEditor(Scene):
         self.meta = {k: data.get(k) for k in ("key", "name", "kind", "dark", "tier")}
         self.start = Vec(*data.get("start", [1, 1]))
         self.things = [dict(t) for t in data.get("things", [])]
+        self.sprites = dict(data.get("sprites") or {})
         self.path = path
         self.grid.move_to(self.start.x, self.start.y)
         self.grid.history.mark_saved()
@@ -87,9 +89,14 @@ class MapEditor(Scene):
         rows_keys = self.grid.rows()
         legend = maps.legend_for({k for r in rows_keys for k in r})
         char = {k: ch for ch, k in legend.items()}
-        return {"format": maps.FORMAT, "version": maps.VERSION, **self.meta, "legend": legend,
-                "rows": ["".join(char[k] for k in r) for r in rows_keys], "start": [self.start.x, self.start.y],
-                "things": [dict(t) for t in self.things]}
+        out = {"format": maps.FORMAT, "version": maps.VERSION, **self.meta, "legend": legend,
+               "rows": ["".join(char[k] for k in r) for r in rows_keys], "start": [self.start.x, self.start.y],
+               "things": [dict(t) for t in self.things]}
+        if self.sprites:
+            out["sprites"] = dict(self.sprites)
+        if self.path is not None:
+            out["_dir"] = str(self.path.parent)     # sprite files are found from here (never saved)
+        return out
 
     def _changed(self, cells) -> None:
         self._dirty_check = True
@@ -174,6 +181,79 @@ class MapEditor(Scene):
             self.meta = dict(v)
             self._dirty_check = True
         self.grid.history.do("map properties", lambda: put(new), lambda: put(old))
+
+    # ---------------------------------------------------------- sprites
+    def _set_sprites(self, new: dict[str, Any], label: str) -> None:
+        old = dict(self.sprites)
+
+        def put(v):
+            self.sprites = dict(v)
+            self._dirty_check = True
+        self.grid.history.do(label, lambda: put(new), lambda: put(old))
+
+    def add_sprite_file(self, path: "str | Path") -> str:
+        """List a sprite file in the map's sprites (by its path from the map's folder, when it's
+        under it); returns the name things use for it."""
+        from .spriteedit import load_sprite
+        path = Path(path)
+        sprite = load_sprite(path)                  # raises if it isn't a good sprite file
+        name = base = sprite["key"]
+        n = 2
+        while name in self.sprites and self.sprites[name] != self._sprite_ref(path):
+            name, n = f"{base}_{n}", n + 1
+        self._set_sprites({**self.sprites, name: self._sprite_ref(path)}, f"add sprite {name}")
+        return name
+
+    def _sprite_ref(self, path: Path) -> str:
+        path = Path(path).resolve()
+        if self.path is not None:
+            try:
+                return path.relative_to(self.path.parent.resolve()).as_posix()
+            except ValueError:
+                pass
+        return str(path)
+
+    def choose_sprite_file(self) -> None:
+        def picked(p):
+            try:
+                name = self.add_sprite_file(p)
+            except HearthglyphException as e:
+                alert(self.app, "Not a sprite", e.describe() if not hasattr(e, "leaves")
+                      else e.message + ":\n\n" + "\n".join(f"• {x.message}" for x in e.leaves()))
+                return
+            self.app.toast(f"Sprite {name} added: p places it, g gives it to a creature", "good", 3)
+        pick_file(self.app, self.path.parent if self.path else Path.cwd(), patterns=["*.json"], on_pick=picked)
+
+    def _choose_from_sprites(self, then, extra: list[Command] | None = None, placeholder: str = "Which sprite?") -> None:
+        if not self.sprites:
+            self.app.toast("The map has no sprites yet: Add a sprite file… (ctrl+p)", "warn", 3)
+            return
+        open_palette(self.app, [Command(name, (lambda n=name: then(n)), group="Sprite",
+                                        hint=src if isinstance(src, str) else "in the map")
+                                for name, src in self.sprites.items()] + (extra or []), placeholder=placeholder)
+
+    def place_prop(self) -> None:
+        def chosen(name):
+            ask_text(self.app, "Prop", "What it says when bumped (enter for nothing)",
+                     lambda text: self.add_thing({"type": "prop", "sprite": name,
+                                                  "name": name.replace("_", " ").capitalize(),
+                                                  **({"text": text.strip()} if text.strip() else {})}))
+        self._choose_from_sprites(chosen, placeholder="Which sprite stands here?")
+
+    def give_sprite(self) -> None:
+        """Draw the creature or prop under the cursor with one of the map's sprites (or its usual look)."""
+        t = self.thing_at(self.grid.x, self.grid.y, ("monster", "elite", "npc", "prop"))
+        if t is None:
+            self.app.toast("Put the cursor on a monster, foe, person or prop", "warn", 2)
+            return
+
+        def give(name):
+            new = {k: v for k, v in t.items() if k not in ("x", "y", "sprite")}
+            if name:
+                new["sprite"] = name
+            self.add_thing(new, "sprite")
+        usual = [] if t["type"] == "prop" else [Command("(its usual look)", lambda: give(None), group="Sprite")]
+        self._choose_from_sprites(give, usual, placeholder=f"What should the {t['type']} look like?")
 
     # ----------------------------------------------------------- dialogs
     def choose_brush(self) -> None:
@@ -362,6 +442,9 @@ class MapEditor(Scene):
             Command("Place a person", self.place_npc, key="n", group="Things"),
             Command("Write a sign", self.place_sign, key="t", group="Things"),
             Command("Set the start here", self.set_start, key="s", group="Things"),
+            Command("Place a prop", self.place_prop, key="p", group="Things", hint="one of the map's sprites"),
+            Command("Give this a sprite…", self.give_sprite, key="g", group="Things"),
+            Command("Add a sprite file…", self.choose_sprite_file, group="Map", hint="made with spriteedit"),
             Command("Rename the map", self.edit_properties, group="Map"),
             Command("Monster tier…", self.choose_tier, group="Map"),
             Command("Dark: " + ("on → off" if self.meta.get("dark") else "off → on"),
@@ -407,7 +490,8 @@ class MapEditor(Scene):
                 return True
             if self.mode == "things":
                 acts = {"c": self.place_chest, "m": self.place_monster, "e": self.place_elite, "n": self.place_npc,
-                        "t": self.place_sign, "s": self.set_start, "x": self.remove_thing,
+                        "t": self.place_sign, "s": self.set_start, "x": self.remove_thing, "p": self.place_prop,
+                        "g": self.give_sprite,
                         "delete": self.remove_thing, "backspace": self.remove_thing}
                 if k in acts:
                     acts[k]()
@@ -442,7 +526,7 @@ class MapEditor(Scene):
                   ("m", "mirror")]
                  if self.mode == "tiles" else
                  [("tab", "tiles"), ("c", "chest"), ("m", "monster"), ("e", "foe"), ("n", "person"), ("t", "sign"),
-                  ("s", "start"), ("x", "remove")])
+                  ("p", "prop"), ("g", "sprite"), ("s", "start"), ("x", "remove")])
         key_hints(s, H - 1, hints + [("f5", "play"), ("ctrl+p", "all")], 1)
 
     def _sidebar(self, b: Surface) -> None:
@@ -460,7 +544,8 @@ class MapEditor(Scene):
         else:
             b.text(0, y, truncate("c chest · m monster · e foe", b.width), th.muted)
             b.text(0, y + 1, truncate("n person · t sign · s start", b.width), th.muted)
-            y += 3
+            b.text(0, y + 2, truncate("p prop · g give a sprite", b.width), th.muted)
+            y += 4
         x, yy = self.grid.x, self.grid.y
         here = self.grid.cells[yy][x]
         b.text(0, y, f"at {x},{yy}", th.text)
@@ -480,7 +565,7 @@ class MapEditor(Scene):
         y += 1
         m = self.meta
         for label, value in (("tier", m.get("tier")), ("kind", m.get("kind")), ("dark", "yes" if m.get("dark") else "no"),
-                             ("things", str(len(self.things)))):
+                             ("things", str(len(self.things))), ("sprites", ", ".join(self.sprites) or "none")):
             b.text(0, y, f"{label:<7}", th.muted)
             b.text(7, y, truncate(str(value), b.width - 7), th.text)
             y += 1
@@ -497,7 +582,14 @@ class MapEditor(Scene):
 
 
 def _describe(t: dict[str, Any]) -> str:
+    text = _describe_kind(t)
+    return text + (f" · sprite {t['sprite']}" if t.get("sprite") and t["type"] != "prop" else "")
+
+
+def _describe_kind(t: dict[str, Any]) -> str:
     kind = t["type"]
+    if kind == "prop":
+        return f"prop: {t.get('sprite')}" + ("" if t.get("solid", True) else " (walk-through)")
     if kind == "chest":
         it = ITEMS.get(t.get("item"))
         return f"chest: {it.name if it else t.get('item')}" + (f" ×{t['n']}" if t.get("n", 1) != 1 else "")
