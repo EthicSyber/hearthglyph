@@ -17,6 +17,10 @@ All notable changes are recorded here. The format follows
 - Kindle, Wren and Sera redrawn alike at 12×16, each with a palette of their own and a light, a
   base and a shadow tone for every material, and an idle animation each: Kindle's flames
   flicker, the fire on Wren's staff dances and Sera's gem glints. Heroes are outlined in battle.
+- The eight townsfolk drawn as themselves, at every zoom, in place of one tinted person: Old
+  Bram with his lantern, Mara with her herb basket, Sir Aldric in armour, Tobin with a pitchfork,
+  Wynn with a fishing rod, Sister Elwen in her hood, Ranger Hask with a bow and Orla with her
+  hammer (`mapart.PEOPLE`). People in map files can borrow one of these with `"look"`.
 
 ### Changed
 

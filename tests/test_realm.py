@@ -552,3 +552,27 @@ def test_heroes_stand_out_in_battle():
     svg = to_svg(app.screen.front)
     assert art.OUTLINE_PALETTE["@"] in svg and art.OUTLINE_PALETTE["%"] in svg   # dark edges, warm by the flames
     assert all(art.palette(k)["s"] in svg for k in ("kindle", "wren", "sera"))
+
+
+# ------------------------------------------------------------------ townsfolk
+def test_every_townsperson_has_a_look_of_their_own():
+    from hearthglyph.realm.mapart import PEOPLE, entity_sprite
+    from hearthglyph.realm.ui import Adventure
+    folk = [e for a in Adventure(3).world.areas.values() for e in a.entities if e.kind == "npc"]
+    assert len(folk) >= 8
+    looks = {}
+    for e in folk:
+        assert e.data["portrait"] in PEOPLE, e.name
+        looks[e.name] = entity_sprite(e, 8, 0.0)[0]
+    assert len({tuple(rows) for rows in looks.values()}) == len(looks)       # nobody shares a drawing
+
+
+@pytest.mark.parametrize("key", ["bram", "mara", "aldric", "tobin", "wynn", "elwen", "hask", "orla"])
+def test_townsfolk_drawings_are_complete(key):
+    from hearthglyph.realm.mapart import PEOPLE
+    pal, drawings = PEOPLE[key]
+    assert set(drawings) == {4, 6, 8}
+    for n, rows in drawings.items():
+        assert len({len(r) for r in rows}) == 1, (key, n)
+        assert set("".join(rows)) - {"."} <= set(pal), (key, n)
+    assert len(drawings[4]) < len(drawings[6]) < len(drawings[8])           # more of them the closer you are

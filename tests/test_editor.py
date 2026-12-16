@@ -112,6 +112,21 @@ def test_vault_loads_checks_and_round_trips(tmp_path):
     assert path.read_text(encoding="utf-8").count("\n") > 20         # one row per line: readable diffs
 
 
+def test_people_in_map_files_can_borrow_a_townsfolk_look():
+    from hearthglyph.realm.mapart import PEOPLE, entity_sprite
+    data = blank_map(10, 6)
+    data["things"] = [{"type": "npc", "x": 3, "y": 3, "name": "Hermit", "look": "bram"},
+                      {"type": "npc", "x": 5, "y": 3, "name": "Stranger", "color": "#ff00ff"}]
+    assert maps.check(data) == []
+    area, start = maps.map_to_area(data)
+    hermit, stranger = [e for e in area.entities if e.kind == "npc"]
+    assert entity_sprite(hermit, 8, 0.0)[0] == PEOPLE["bram"][1][8]
+    assert entity_sprite(stranger, 8, 0.0)[1]["C"] == "#ff00ff"           # no look: a tinted person
+    assert maps.area_to_map(area, start)["things"][0]["look"] == "bram"
+    data["things"][0]["look"] = "bramble"
+    assert any("unknown look 'bramble'" in p for p in maps.check(data))
+
+
 def test_map_problems_are_reported():
     good = blank_map(10, 6)
     assert maps.check(good) == []

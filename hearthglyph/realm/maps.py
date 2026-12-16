@@ -16,13 +16,15 @@ files, which the map editor (``hearthglyph mapedit``) reads and writes. A map fi
         {"type": "monster", "x": 2, "y": 1, "look": "skeleton"},
         {"type": "elite", "x": 2, "y": 1, "name": "The Drowned Knight", "look": "wraith",
          "encounter": ["wraith", "skeleton", "skeleton"], "scale": 1.2},
-        {"type": "npc", "x": 2, "y": 1, "name": "Hermit", "lines": ["Mind the water."]},
+        {"type": "npc", "x": 2, "y": 1, "name": "Hermit", "lines": ["Mind the water."], "look": "bram"},
         {"type": "sign", "x": 2, "y": 1, "text": "Turn back."}
       ]
     }
 
 Each character in ``rows`` is a tile through ``legend``. ``start`` is where you arrive, and
-campfires are rest points that monsters keep away from.
+campfires are rest points that monsters keep away from. A person's ``look`` is one of the
+townsfolk (:data:`~hearthglyph.realm.mapart.PEOPLE`: bram, mara, aldric, tobin, wynn, elwen, hask,
+orla); without one they're drawn as a person in their ``color``.
 """
 from __future__ import annotations
 
@@ -127,7 +129,7 @@ def entity_to_thing(e: Entity) -> dict[str, Any] | None:
                 "encounter": list(e.data.get("encounter", [])), "tier": e.tier, "scale": e.data.get("scale", 1.0)}
     if e.kind == "npc":
         t = {"type": "npc", **base, "name": e.name, "lines": list(e.data.get("lines") or [])}
-        for k in ("quest", "portrait", "gift"):
+        for k in ("quest", "portrait", "gift", "look"):
             if e.data.get(k):
                 t[k] = e.data[k]
         if e.glyph != "☺":
@@ -293,6 +295,10 @@ def check(data: dict[str, Any]) -> list[str]:
                 err(f"elite at {pos[0]},{pos[1]} needs a name")
         if what == "npc" and not t.get("name"):
             err(f"npc at {pos[0]},{pos[1]} needs a name")
+        if what == "npc" and t.get("look") is not None:
+            from .mapart import PEOPLE
+            if t["look"] not in PEOPLE:
+                err(f"npc at {pos[0]},{pos[1]} has an unknown look {t['look']!r} (one of {', '.join(PEOPLE)})")
         if what == "sign" and tile(*pos) != "sign":
             warn(f"sign text at {pos[0]},{pos[1]} isn't on a sign tile")
     if data.get("kind", "dungeon") == "dungeon" and tile(sx, sy) not in ("stairs_up", "cave", "stairs_down"):
@@ -348,8 +354,11 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
             e.data["sprite"] = t.get("look", "wraith")
             area.entities.append(e)
         elif kind == "npc":
-            area.entities.append(npc(p, t["name"], list(t.get("lines") or []), t.get("glyph", "☺"),
-                                     t.get("color", "#ffd27a"), t.get("gift"), t.get("quest"), t.get("portrait")))
+            person = npc(p, t["name"], list(t.get("lines") or []), t.get("glyph", "☺"),
+                         t.get("color", "#ffd27a"), t.get("gift"), t.get("quest"), t.get("portrait"))
+            if t.get("look"):
+                person.data["look"] = t["look"]
+            area.entities.append(person)
         elif kind == "sign":
             area.signs[p] = str(t.get("text", ""))
     for y in range(m.height):
