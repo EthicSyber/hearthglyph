@@ -15,7 +15,7 @@ TARGETS = {
     "mapedit": "the Ashen Deep map editor: hearthglyph mapedit [FILE.json]",
     "spriteedit": "draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE]",
     "join": "join a card game someone is hosting: hearthglyph join ADDRESS[:PORT]",
-    "play": "play back a .cast recording: hearthglyph play FILE.cast",
+    "play": "play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast",
     "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
     "new": "start a project with a test: hearthglyph new NAME [--template app|tool]",
     "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
@@ -186,12 +186,20 @@ def _size(text: str, ap: argparse.ArgumentParser) -> tuple[int, int]:
 def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .term import App
     w = args.what
+    adventure = None
     if w == "play":
         if len(args.args) != 1:
-            ap.error("play needs one file: hearthglyph play demo.cast")
-        from .term.record import play
-        play(args.args[0], speed=args.speed)
-        return 0
+            ap.error("play needs an adventure folder or a recording: hearthglyph play my-quest")
+        from .realm.adventure import is_adventure
+        target = Path(args.args[0])
+        if target.is_dir() or is_adventure(target):
+            from .realm.ui import RealmStartScene
+            start = RealmStartScene(args.seed, str(target))     # a broken adventure is reported by main()
+            adventure = (start, start.story["title"])
+        else:
+            from .term.record import play
+            play(args.args[0], speed=args.speed)
+            return 0
     if w == "view":
         if len(args.args) > 2:
             ap.error("view takes one file, or two to compare: hearthglyph view old.json new.json")
@@ -207,7 +215,10 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         folder = files[0].parent
         print(f"made {folder}:")
         for f in files:
-            print(f"  {f.name}")
+            print(f"  {f.relative_to(folder).as_posix()}")
+        if args.template == "adventure":
+            print(f"\nnext:\n  hearthglyph play {folder}\n  hearthglyph mapedit {folder / 'village.json'}")
+            return 0
         main_file = "app.py" if args.template == "app" else "tool.py"
         print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")
         return 0
@@ -232,7 +243,7 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         found = (HostLobby(REGISTRY[w], args.players, args.name or _prefs().get("name", "Host"), args.port,
                            seed=args.seed), REGISTRY[w].name)
     else:
-        found = None
+        found = adventure
     if args.headless and not args.record:
         ap.error("--headless only makes sense with --record FILE")
     if w.endswith(".py"):

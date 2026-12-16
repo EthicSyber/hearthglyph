@@ -175,7 +175,7 @@ def test_cli_view_errors(files, capsys):
 
 
 # ------------------------------------------------------------------ new
-@pytest.mark.parametrize("template", list(TEMPLATES))
+@pytest.mark.parametrize("template", [t for t in TEMPLATES if t != "adventure"])    # adventures: test_adventures
 def test_new_projects_work_and_their_tests_pass(tmp_path, template):
     folder = tmp_path / "My Thing"
     files = new_project(folder, template)

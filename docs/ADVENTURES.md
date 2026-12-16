@@ -1,0 +1,100 @@
+# Making an adventure
+
+An adventure is your own game for the realm: maps you paint, sprites you draw, people with
+something to say, a foe to beat, all played with the same party, battles and saves as
+*Ashen Deep*. It's a folder, so it can be shared as one.
+
+## Start from the sample
+
+```sh
+hearthglyph new my-quest --template adventure
+hearthglyph play my-quest
+```
+
+That writes a small adventure that already works: the village of Wickmoor, a cellar under it
+reached through a cave, the Lamplighter with a job for you, a lamp sprite, a chest, a few
+monsters, and the Rat King to defeat.
+
+```
+my-quest/
+  adventure.json      how it all fits together
+  village.json        a map (hearthglyph mapedit village.json)
+  cellar.json         another
+  art/lamp.json       a sprite (hearthglyph spriteedit art/lamp.json)
+  README.md
+```
+
+Change the maps with the [map editor](tutorials/14-maps.md) (F5 tries one out), the lamp with
+the sprite editor, and the rest in `adventure.json`. `hearthglyph play my-quest` checks
+everything before it starts and says exactly what's wrong and where.
+
+## adventure.json
+
+```json
+{
+ "format": "hearthglyph-adventure",
+ "version": 1,
+ "title": "The Lamplighter's Cellar",
+ "intro": "Shown in a box when a new game starts.",
+ "areas": {"village": "village.json", "cellar": "cellar.json"},
+ "start": "village",
+ "exits": [
+  {"from": ["village", 22, 1], "to": ["cellar", 1, 1]}
+ ],
+ "currency": {"name": "pennies", "one": "penny", "symbol": "¢", "color": "#d8a060"},
+ "money": 30,
+ "goal": {"defeat": "The Rat King"},
+ "sprites": {"lamp": "art/lamp.json"}
+}
+```
+
+| Field | What it does |
+|---|---|
+| `title` | the name on the start screen and the victory screen (needed) |
+| `intro` | shown when a new game starts |
+| `areas` | each area's name and its map file, by its path from the folder (a map can also be written in) |
+| `start` | the area you begin in, at that map's `start` |
+| `exits` | places joined together, `[area, x, y]` to `[area, x, y]` |
+| `currency`, `money` | what the party calls its money, and how much it starts with |
+| `goal` | defeating this named foe wins the adventure |
+| `sprites` | sprites every area can use (an area's own `sprites` take precedence) |
+
+### Exits
+
+An exit joins two places, both ways unless you add `"one_way": true`. Walking onto stairs or a
+cave is what takes you through, so each end must be one of those: `stairs_down` (`>`),
+`stairs_up` (`<`) or `cave` (`n`). A one-way exit's far end can be any square you can stand on.
+
+The positions are map squares, counted from 0 at the top left: the map editor shows the one under
+the cursor. Arriving on stairs doesn't send you straight back; you have to step off and on again.
+
+Areas no exit leads to get a warning (they're probably a mistake, but the adventure still plays).
+
+### The goal
+
+`goal` names a foe placed in one of the maps as a **named foe** (an `elite`, `e` in the map
+editor). Beating them shows the victory screen. Without a goal, the adventure is played for its
+own sake.
+
+## Playing and saving
+
+```sh
+hearthglyph play my-quest
+```
+
+The start screen offers Continue, New game and Load game, like *Ashen Deep*'s. Each adventure
+keeps its own saves (they don't mix with *Ashen Deep*'s or with each other's), and a save
+remembers which folder it came from. Saves are kept by where the folder is, so moving the folder
+starts it afresh.
+
+## From code
+
+```python
+from hearthglyph.realm.adventure import load_adventure, check_adventure, build_world
+from hearthglyph.realm.ui import Adventure, run
+
+data = load_adventure("my-quest")          # raises with every problem if it can't be played
+print(check_adventure(data))               # warnings, too
+adv = Adventure(seed=7, source="my-quest")  # a play-through
+run(source="my-quest")                     # the start screen
+```

@@ -6,6 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Adventure folders: your own game for the realm, made of map files, sprites and an
+  `adventure.json` that names the areas, the start, the exits between areas (both ways or one
+  way, on stairs or caves), the currency and starting money, an intro, shared sprites, and a
+  named foe whose defeat wins. `check_adventure` explains every problem by area (missing files,
+  broken maps, exits off the map or on plain floor, an unknown start or goal) and warns about
+  areas no exit reaches (`hearthglyph.realm.adventure`).
+- `hearthglyph play DIR` plays an adventure from its own start screen (Continue, New game, Load
+  game). Each adventure keeps its own saves, which remember its folder; a new game opens with
+  its intro, and beating the goal shows a victory screen with its title.
+- `hearthglyph new NAME --template adventure` writes a small adventure that works, to change:
+  a village and a cellar joined by a cave, the Lamplighter, a lamp sprite and the Rat King.
+- [Making an adventure](docs/ADVENTURES.md), a guide to the format.
+
 ## [0.5.1] - 2026-12-15
 
 ### Fixed

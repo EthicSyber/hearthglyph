@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+from pathlib import Path
 from dataclasses import dataclass, field
 
 from ..term import (App, Key, LogView, Menu, MenuItem, Mouse, Pager, PixelCanvas, Rect, Scene, Style, Surface,
@@ -43,10 +44,19 @@ class Adventure:
     talked: set = field(default_factory=set)
     quests: QuestLog = field(default_factory=QuestLog)
     play_time: float = 0.0
+    source: str | None = None                # an adventure folder to play instead of Ashen Deep
     original_entities: dict = field(init=False, repr=False)
+    story: dict | None = field(init=False, default=None, repr=False)
 
     def __post_init__(self) -> None:
-        self.world = ashen_deep(self.seed)
+        if self.source:
+            from .adventure import build_world, load_adventure, setup_party
+            self.source = str(Path(self.source).resolve())
+            self.story = load_adventure(self.source)
+            self.world = build_world(self.story)
+            setup_party(self.party, self.story)
+        else:
+            self.world = ashen_deep(self.seed)
         self.original_entities = {k: list(a.entities) for k, a in self.world.areas.items()}
         self.rng = random.Random(self.seed * 31 + 1)
         self.area_key = self.world.start_area
@@ -56,6 +66,15 @@ class Adventure:
     @property
     def area(self) -> Area:
         return self.world.areas[self.area_key]
+
+    @property
+    def goal(self) -> str | None:
+        """The foe whose defeat wins an adventure (None in Ashen Deep, where it's Ashmaw)."""
+        return ((self.story or {}).get("goal") or {}).get("defeat")
+
+    @property
+    def title(self) -> str:
+        return self.story["title"] if self.story else "Ashen Deep"
 
     @property
     def light(self) -> int:
@@ -129,7 +148,8 @@ def draw_area(s: Surface, area: Area, cam: Vec, visible: set | None, player: Vec
 class ExploreScene(Scene):
     animated = True
 
-    def __init__(self, adv: Adventure | None = None, prefs=None):
+    def __init__(self, adv: Adventure | None = None, prefs=None, intro: str | None = None):
+        self._intro = intro                      # shown once the scene is up (an adventure's opening)
         self.adv = adv or Adventure()
         self.prefs = prefs if prefs is not None else _prefs()
         self.log = LogView()
@@ -369,7 +389,7 @@ class ExploreScene(Scene):
                 self.app.toast(f"◆ {msg}", "good" if "done" in msg else "info")
             if e.kind == "elite":
                 self.say(f"[bold #ffb36b]{e.name} is defeated![/]")
-            if e.kind == "boss":
+            if e.kind == "boss" or (e.kind == "elite" and self.adv.goal == e.name):
                 self.adv.won = True
                 self.app.push(VictoryScene(self.adv))
         elif outcome == "fled":
@@ -438,6 +458,9 @@ class ExploreScene(Scene):
         return True
 
     def update(self, dt: float) -> None:
+        if self._intro and self.app and self.app.scene is self:
+            text, self._intro = self._intro, None
+            alert(self.app, self.adv.title, text)
         self.clock += dt
         self.adv.play_time += dt
         if self.trans:
@@ -1627,10 +1650,14 @@ class VictoryScene(Scene):
             s.text(x, y, "·*✦"[int(sp * 3)], Style.parse("#ff8c42" if sp < 0.5 else "#ffd27a"))
         mid = s.height // 2
         s.aligned(mid - 5, "♛", "bold #ffd24a")
-        s.aligned(mid - 3, "THE EMBER CROWN IS YOURS", "bold #ffb36b")
-        s.aligned(mid - 1, "Ashmaw is ash. The Deep goes quiet, and warm.", "#e8e0d4")
-        done = len(self.adv.quests.finished())
-        s.aligned(mid, f"Quests completed: {done} of {len(QUESTS)}", "#ffd27a")
+        if self.adv.story:
+            s.aligned(mid - 3, self.adv.title.upper(), "bold #ffb36b")
+            s.aligned(mid - 1, f"{self.adv.goal} is defeated. The adventure is won.", "#e8e0d4")
+        else:
+            s.aligned(mid - 3, "THE EMBER CROWN IS YOURS", "bold #ffb36b")
+            s.aligned(mid - 1, "Ashmaw is ash. The Deep goes quiet, and warm.", "#e8e0d4")
+            done = len(self.adv.quests.finished())
+            s.aligned(mid, f"Quests completed: {done} of {len(QUESTS)}", "#ffd27a")
         p = self.adv.party
         s.aligned(mid + 1, f"Battles: {self.adv.battles}   Steps: {self.adv.steps}   {p.currency.title}: {p.money}", "#8a8178")
         s.aligned(mid + 2, "   ".join(f"{m.name} Lv{m.level}" for m in p.members), "#8a8178")
@@ -1679,20 +1706,26 @@ class SaveLoadScene(Scene):
     """Pick a slot to save to or load from. ``d`` deletes a save."""
     opaque = False
 
-    def __init__(self, adv: Adventure | None, mode: str = "load", on_load=None):
-        from .save import AUTOSAVE as AUTO, SLOTS
+    def __init__(self, adv: Adventure | None, mode: str = "load", on_load=None, source: str | None = None):
+        from .save import AUTOSAVE as AUTO, SLOTS, saves_for
         if mode not in ("save", "load"):
             raise HearthValueError(f"mode must be 'save' or 'load', not {mode!r}", value=mode)
         self.adv, self.mode, self.on_load = adv, mode, on_load
+        try:
+            self.store = saves_for(adv.source if adv is not None else source)   # each adventure has its own
+            self.store_error = ""
+        except HearthglyphException as e:              # e.g. the data folder can't be made
+            self.store, self.store_error = None, e.message
         self.names = ([AUTO] if mode == "load" else []) + list(SLOTS)
         self.error = ""
         self.menu = Menu([], on_select=self._pick, marker="▸ ")
         self._refresh()
 
     def _refresh(self) -> None:
-        from .save import saves
         try:
-            infos = {i.name: i for i in saves().list()}
+            if self.store is None:
+                raise HearthValueError(self.store_error)
+            infos = {i.name: i for i in self.store.list()}
             self.error = ""
         except HearthglyphException as e:
             infos, self.error = {}, e.message
@@ -1717,8 +1750,11 @@ class SaveLoadScene(Scene):
         self._load(name)
 
     def _save(self, name: str, label: str) -> None:
+        if self.store is None:
+            alert(self.app, "Couldn't save", self.store_error)
+            return
         try:
-            save_game(self.adv, name)
+            save_game(self.adv, name, self.store)
         except HearthglyphException as e:
             alert(self.app, "Couldn't save", e.describe())
             return
@@ -1727,8 +1763,11 @@ class SaveLoadScene(Scene):
 
     def _load(self, name: str) -> None:
         from .save import load_game
+        if self.store is None:
+            alert(self.app, "Couldn't load", self.store_error)
+            return
         try:
-            adv = load_game(name)
+            adv = load_game(name, self.store)
         except HearthglyphException as e:
             alert(self.app, "Couldn't load", e.describe())
             self._refresh()
@@ -1746,9 +1785,8 @@ class SaveLoadScene(Scene):
                 it = self.menu.current
 
                 def delete() -> None:
-                    from .save import saves
                     try:
-                        saves().delete(it.value)
+                        self.store.delete(it.value)
                     except HearthglyphException as e:
                         alert(self.app, "Couldn't delete", e.describe())
                     self._refresh()
@@ -1848,16 +1886,26 @@ class PauseScene(Scene):
 class RealmStartScene(Scene):
     """Ashen Deep's front door: continue the latest save, start a new game, or load one."""
 
-    def __init__(self, seed: int | None = None):
+    def __init__(self, seed: int | None = None, source: str | None = None):
+        """``source`` is an adventure folder to play instead of Ashen Deep (its saves are its own).
+
+        :raises HearthglyphException: the adventure can't be loaded (see :func:`~hearthglyph.realm.adventure.load_adventure`)
+        """
         self.seed = seed
+        self.source = str(Path(source).resolve()) if source else None
+        self.story = None
+        if self.source:
+            from .adventure import load_adventure
+            self.story = load_adventure(self.source)
         self.menu = Menu([], on_select=self._pick, marker="▸ ")
         self._items()
 
     def _items(self) -> None:
-        from .save import latest, saves
+        from .save import latest, saves_for
         try:
-            listed = saves().list()
-            last = latest()
+            store = saves_for(self.source)
+            listed = store.list()
+            last = latest(store)
         except HearthglyphException:
             listed, last = [], None
         info = next((i for i in listed if i.name == last), None) if last else None
@@ -1870,22 +1918,28 @@ class RealmStartScene(Scene):
                   MenuItem("Back", "back")]
         self.menu.set_items(items)
 
-    def _start(self, adv: Adventure) -> None:
-        self.app.replace(ExploreScene(adv), transition="fade", duration=0.4)
+    def _start(self, adv: Adventure, intro: str | None = None) -> None:
+        self.app.replace(ExploreScene(adv, intro=intro), transition="fade", duration=0.4)
 
     def _pick(self, it: MenuItem) -> None:
         from .save import load_game
         v = it.value
         if v == "continue":
             try:
-                self._start(load_game(self.latest))
+                self._start(load_game(self.latest, source=self.source))
             except HearthglyphException as e:
                 alert(self.app, "Couldn't continue", e.describe())
                 self._items()
         elif v == "new":
-            self._start(Adventure(self.seed if self.seed is not None else random.randrange(1, 10_000)))
+            seed = self.seed if self.seed is not None else random.randrange(1, 10_000)
+            try:
+                adv = Adventure(seed, source=self.source)
+            except HearthglyphException as e:          # the folder changed since this screen opened
+                alert(self.app, "Couldn't start", e.describe())
+                return
+            self._start(adv, (self.story or {}).get("intro") or None)
         elif v == "load":
-            self.app.push(SaveLoadScene(None, "load", on_load=self._start))
+            self.app.push(SaveLoadScene(None, "load", on_load=self._start, source=self.source))
         else:
             self.app.pop(self)
 
@@ -1901,13 +1955,19 @@ class RealmStartScene(Scene):
     def draw(self, s: Surface) -> None:
         s.fill(" ", "on #0f0b09")
         top = max(1, s.height // 2 - 7)
-        s.aligned(top, "A S H E N   D E E P", "bold #ff8c42")
-        s.aligned(top + 1, "a village in trouble, a dark dungeon, and a dragon", "#8a8178")
+        if self.story:
+            s.aligned(top, self.story["title"], "bold #ff8c42")
+            s.aligned(top + 1, f"an adventure · {Path(self.source).name}", "#8a8178")
+        else:
+            s.aligned(top, "A S H E N   D E E P", "bold #ff8c42")
+            s.aligned(top + 1, "a village in trouble, a dark dungeon, and a dragon", "#8a8178")
         w = min(s.width - 2, 92)
         r = Rect((s.width - w) // 2, top + 3, w, len(self.menu.items) + 2)
         self.menu.draw(panel(s, r, None, focus=True).sub(1, 0))
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("enter", "open"), ("esc", "back")], 1)
 
 
-def run(seed: int | None = None, **kw) -> None:
-    App(RealmStartScene(seed), title="hearthglyph · Ashen Deep", **kw).run()
+def run(seed: int | None = None, source: str | None = None, **kw) -> None:
+    """Play Ashen Deep, or the adventure folder ``source``."""
+    start = RealmStartScene(seed, source)
+    App(start, title=f"hearthglyph · {start.story['title'] if start.story else 'Ashen Deep'}", **kw).run()

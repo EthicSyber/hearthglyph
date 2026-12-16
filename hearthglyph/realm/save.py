@@ -48,6 +48,15 @@ def saves(folder=None) -> Store:
                  folder=folder if folder is not None else data_dir(APP) / "ashen-deep" / "saves")
 
 
+def saves_for(source=None) -> Store:
+    """The store for an adventure folder's saves (each adventure keeps its own), or Ashen Deep's."""
+    if not source:
+        return saves()
+    from .adventure import slug
+    return Store(APP, version=VERSION, migrations=MIGRATIONS, kind=KIND,
+                 folder=data_dir(APP) / "adventures" / slug(source) / "saves")
+
+
 def settings(folder=None) -> Settings:
     """Ashen Deep's settings (pixel map, autosave)."""
     store = Store(APP, kind=f"{KIND}-settings",
@@ -70,16 +79,20 @@ MIGRATIONS: dict = {1: _money_1_to_2}
 
 
 @lru_cache(maxsize=4)
-def _pristine(seed: int) -> dict[str, tuple[tuple[str, ...], tuple[str, ...]]]:
-    """Each area's tiles and entity names in a fresh world for ``seed``."""
-    w = ashen_deep(seed)
+def _pristine(seed: int, source: str | None = None) -> dict[str, tuple[tuple[str, ...], tuple[str, ...]]]:
+    """Each area's tiles and entity names in a fresh world for ``seed`` (or the adventure at ``source``)."""
+    if source:
+        from .adventure import build_world, load_adventure
+        w = build_world(load_adventure(source))
+    else:
+        w = ashen_deep(seed)
     return {k: (tuple(a.map.tiles), tuple(e.name for e in a.entities)) for k, a in w.areas.items()}
 
 
 # ===================================================================== write
 def snapshot(adv) -> dict[str, Any]:
     """Everything needed to rebuild ``adv`` (an :class:`~hearthglyph.realm.ui.Adventure`), as JSON data."""
-    fresh = _pristine(adv.seed)
+    fresh = _pristine(adv.seed, adv.source)
     areas = {}
     for key, area in adv.world.areas.items():
         base_tiles, base_names = fresh.get(key, ((), ()))
@@ -100,7 +113,7 @@ def snapshot(adv) -> dict[str, Any]:
         areas[key] = entry
     p = adv.party
     rng_version, rng_state, gauss = adv.rng.getstate()
-    return {
+    out = {
         "seed": adv.seed,
         "area": adv.area_key,
         "pos": [adv.pos.x, adv.pos.y],
@@ -119,6 +132,9 @@ def snapshot(adv) -> dict[str, Any]:
         "quests": {"state": dict(adv.quests.state), "kills": dict(adv.quests.kills), "slain": sorted(adv.quests.slain)},
         "areas": areas,
     }
+    if adv.source:
+        out["adventure"] = str(adv.source)          # the folder it's played from
+    return out
 
 
 def _originals(adv, key: str) -> list:
@@ -148,12 +164,13 @@ def meta(adv) -> dict[str, Any]:
         "quests": len(adv.quests.finished()),
         "play_time": round(float(getattr(adv, "play_time", 0.0)), 1),
         "won": adv.won,
+        **({"adventure": adv.story["title"]} if adv.story else {}),
     }
 
 
 def save_game(adv, name: str = AUTOSAVE, store: Store | None = None) -> None:
     """Save an adventure under ``name`` (``"slot1"``…, or ``"autosave"``)."""
-    (store or saves()).save(name, snapshot(adv), meta=meta(adv))
+    (store or saves_for(adv.source)).save(name, snapshot(adv), meta=meta(adv))
 
 
 # ====================================================================== read
@@ -176,7 +193,8 @@ def _restore(Adventure, data: dict):
     if not isinstance(data, dict):
         raise CorruptSaveError("a save must be a dict")
     seed = int(data["seed"])
-    adv = Adventure(seed)
+    source = data.get("adventure")
+    adv = Adventure(seed, source=source) if source else Adventure(seed)
     world: World = adv.world
 
     # party
@@ -207,7 +225,7 @@ def _restore(Adventure, data: dict):
     adv.quests.slain = set(qd.get("slain", []))
 
     # areas
-    fresh = _pristine(seed)
+    fresh = _pristine(seed, source)
     for key, entry in data.get("areas", {}).items():
         area = world.areas.get(key)
         if area is None:
@@ -265,18 +283,19 @@ def _restore(Adventure, data: dict):
     return adv
 
 
-def load_game(name: str = AUTOSAVE, store: Store | None = None):
-    """Load an adventure saved with :func:`save_game`."""
-    return restore((store or saves()).load(name))
+def load_game(name: str = AUTOSAVE, store: Store | None = None, source=None):
+    """Load an adventure saved with :func:`save_game` (from ``store``, or the store of the
+    adventure folder ``source``, or Ashen Deep's)."""
+    return restore((store or saves_for(source)).load(name))
 
 
-def latest(store: Store | None = None) -> str | None:
+def latest(store: Store | None = None, source=None) -> str | None:
     """The name of the most recent usable save, if any."""
-    for info in (store or saves()).list():
+    for info in (store or saves_for(source)).list():
         if info.ok or info.version:
             return info.name
     return None
 
 
-__all__ = ["saves", "settings", "snapshot", "restore", "meta", "save_game", "load_game", "latest", "SLOTS",
+__all__ = ["saves", "saves_for", "settings", "snapshot", "restore", "meta", "save_game", "load_game", "latest", "SLOTS",
            "AUTOSAVE", "VERSION", "DEFAULT_SETTINGS"]

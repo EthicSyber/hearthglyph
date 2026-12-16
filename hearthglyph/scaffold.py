@@ -19,7 +19,27 @@ __all__ = ["TEMPLATES", "new_project"]
 TEMPLATES = {
     "app": "a task list: table, changeable keys, palette, saving and a remembered layout",
     "tool": "a command-line tool: a form from argparse, background work and a filterable table",
+    "adventure": "an adventure for the realm: two maps joined by a cave, a person, a sprite and a foe to beat",
 }
+
+_ADVENTURE_README = """# {title}
+
+An adventure for [hearthglyph](https://github.com/EthicSyber/hearthglyph)'s realm.
+
+```sh
+hearthglyph play .                      # play it
+hearthglyph mapedit village.json        # change a map (F5 tries it)
+hearthglyph spriteedit art/lamp.json    # change the lamp
+```
+
+- `adventure.json` ties it together: the title and intro, which maps are areas, where you start,
+  the exits between areas (on stairs or caves), the money, and the foe whose defeat wins.
+- `village.json` and `cellar.json` are map files.
+- `art/lamp.json` is a sprite, shared by every area through `adventure.json`'s `"sprites"`.
+
+Add an area by making a map, listing it in `"areas"` and joining it with an exit. If something's
+wrong, `hearthglyph play .` says what and where.
+"""
 
 _APP = '''"""{title}: a task list made with hearthglyph.
 
@@ -319,6 +339,14 @@ def new_project(where: "str | Path", template: str = "app") -> list[Path]:
     title = title[:1].upper() + title[1:]
     slug = _slug(folder.name)
     from . import __version__
+    if template == "adventure":
+        from .realm.adventure import write_sample
+        written = write_sample(folder, title)
+        try:
+            (folder / "README.md").write_text(_ADVENTURE_README.format(title=title), "utf-8")
+        except OSError as e:
+            raise StorageError(f"couldn't write the adventure in {folder}", cause=e, hint=str(e)) from e
+        return written + [folder / "README.md"]
     if template == "app":
         files = {"app.py": _APP, "test_app.py": _APP_TEST}
         main, example, kind = "app.py", "", "small app"

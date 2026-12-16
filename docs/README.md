@@ -7,6 +7,7 @@
 | [Getting started](QUICKSTART.md) | install, look around, write your first app and script (10 minutes) |
 | [Tutorials](tutorials/README.md) | ten guides, each building a complete program |
 | [Cookbook](COOKBOOK.md) | short answers to "how do I…?" |
+| [Making an adventure](ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 
 | Look things up | |
 |---|---|

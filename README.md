@@ -324,6 +324,15 @@ hearthglyph spriteedit kindle         # open one of the game's own
 ```
 
 ![The sprite editor](docs/images/spriteedit.gif)
+
+**Make your own adventure** from maps and sprites like these: a folder with an `adventure.json`
+that names its areas, the exits between them, the money, and the foe whose defeat wins. Each
+adventure keeps its own saves. [Making an adventure](docs/ADVENTURES.md) has the details.
+
+```sh
+hearthglyph new my-quest --template adventure    # a small one that works, to change
+hearthglyph play my-quest
+```
 [Tutorial 9](docs/tutorials/09-roguelike.md) builds a smaller crawler from the same pieces.
 
 ## Alien Chase
@@ -347,7 +356,8 @@ to shake off), and a board of the five best runs, fewest turns first, for each o
 | | |
 |---|---|
 | [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
-| [Tutorials](docs/tutorials/README.md) | ten complete programs, step by step |
+| [Tutorials](docs/tutorials/README.md) | sixteen complete programs, step by step |
+| [Making an adventure](docs/ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 | [Cookbook](docs/COOKBOOK.md) | short answers to "how do I…?" |
 | [Reference](docs/REFERENCE.md) | how it works: rendering, input, scenes, focus, errors, compatibility |
 | [API](docs/API.md) · [CLI](docs/CLI.md) · [Games](docs/GAMES.md) | generated references |

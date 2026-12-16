@@ -64,6 +64,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: saving](#realm-saving)
 - [Realm: map files](#realm-map-files)
 - [Realm: sprite files](#realm-sprite-files)
+- [Realm: adventures](#realm-adventures)
 - [Realm: money and shops](#realm-money-and-shops)
 - [Realm: RPG model and battles](#realm-rpg-model-and-battles)
 
@@ -4313,11 +4314,12 @@ Register a sprite's frames (all frames the same size), with an optional own pale
 
 Save an adventure under `name` (`"slot1"`…, or `"autosave"`).
 
-### `load_game(name: str = 'autosave', store: Store | None = None)`
+### `load_game(name: str = 'autosave', store: Store | None = None, source=None)`
 
 *function*
 
-Load an adventure saved with `save_game`.
+Load an adventure saved with `save_game` (from `store`, or the store of the
+adventure folder `source`, or Ashen Deep's).
 
 ### `saves(folder=None) -> Store`
 
@@ -4345,7 +4347,7 @@ Rebuild an `hearthglyph.realm.ui.Adventure` from `snapshot` data.
 
 :raises CorruptSaveError: if the data isn't a usable save
 
-### `latest(store: Store | None = None) -> str | None`
+### `latest(store: Store | None = None, source=None) -> str | None`
 
 *function*
 
@@ -4521,6 +4523,61 @@ or `data`; a new sprite otherwise.
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.preview_frame() -> list[str]`
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+## Realm: adventures
+
+`hearthglyph.realm.adventure` — Adventure folders: map files, sprites and an adventure.json, played with hearthglyph play DIR.
+
+### `load_adventure(path: 'str | Path') -> dict[str, Any]`
+
+*function*
+
+Read and check an adventure folder.
+
+:raises StorageError: it can't be read
+:raises CorruptSaveError: it isn't an adventure, or isn't valid JSON
+:raises SaveVersionError: it's from a newer version
+:raises HearthErrorGroup: it has errors (each a `hearthglyph.errors.ValidationError`)
+
+### `parse_adventure(data: Any, name: str = 'adventure') -> dict[str, Any]`
+
+*function*
+
+Check adventure data and fill in defaults (raises like `load_adventure`).
+
+### `check_adventure(data: dict[str, Any]) -> list[str]`
+
+*function*
+
+Problems with adventure data, each starting `"error: "` (it can't be played) or
+`"warning: "` (it can, but something's probably wrong).
+
+### `build_world(data: dict[str, Any]) -> World`
+
+*function*
+
+The world for a checked adventure: its areas (with their sprites added to the game's art)
+and the exits between them.
+
+### `setup_party(party, data: dict[str, Any]) -> None`
+
+*function*
+
+Give the party the adventure's currency and starting money.
+
+### `write_sample(folder: 'str | Path', title: str = "The Lamplighter's Cellar") -> list[Path]`
+
+*function*
+
+Write a small, complete adventure into `folder`: a village and a cellar joined by a cave,
+a person with a job for you, a lamp sprite, a chest, some monsters and a foe to beat. It's
+the `adventure` template of `hearthglyph new`. Returns the files written.
+
+### `is_adventure(path: 'str | Path') -> bool`
+
+*function*
+
+True for a folder holding an `adventure.json` (or such a file).
 
 ## Realm: money and shops
 

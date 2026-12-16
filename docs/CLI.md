@@ -9,15 +9,16 @@ Installing hearthglyph adds a `hearthglyph` command (the same as `python -m hear
 usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--no-mouse] [--fps FPS] [--debug] [--log FILE] [--host]
                    [--players PLAYERS] [--port PORT] [--name NAME] [--as VIEW]
-                   [--follow] [--template {app,tool}] [--recipe STEPS]
-                   [--magic] [--describe] [--text TEXT] [--list]
-                   [--own DOMAINS] [--format {text,json,csv,markdown}]
-                   [--defang] [--refang] [--indicators] [--network]
-                   [--allow-private] [--ramp N] [--harmony KIND]
-                   [--contrast COLOUR] [--simulate VISION] [--export FORMAT]
-                   [--send] [--pick NAME] [--include] [--insecure]
-                   [--record FILE] [--record-fps N] [--headless WxH]
-                   [--keys SCRIPT] [--speed SPEED] [--version]
+                   [--follow] [--template {app,tool,adventure}]
+                   [--recipe STEPS] [--magic] [--describe] [--text TEXT]
+                   [--list] [--own DOMAINS]
+                   [--format {text,json,csv,markdown}] [--defang] [--refang]
+                   [--indicators] [--network] [--allow-private] [--ramp N]
+                   [--harmony KIND] [--contrast COLOUR] [--simulate VISION]
+                   [--export FORMAT] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -51,11 +52,13 @@ view and new:
   --as VIEW             view: start with this viewer (table, tree, records,
                         lines, text, code, markdown, hex)
   --follow              view: follow a log file as it grows
-  --template {app,tool}
+  --template {app,tool,adventure}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
                         command-line tool: a form from argparse, background
-                        work and a filterable table
+                        work and a filterable table; adventure = an adventure
+                        for the realm: two maps joined by a cave, a person, a
+                        sprite and a foe to beat
 
 decode:
   With --recipe, --magic or --describe the result is printed instead of opening the screen. Input: FILE, --text, or what's piped in.
@@ -133,7 +136,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `mapedit` | the Ashen Deep map editor: hearthglyph mapedit [FILE.json] |
 | `spriteedit` | draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE] |
 | `join` | join a card game someone is hosting: hearthglyph join ADDRESS[:PORT] |
-| `play` | play back a .cast recording: hearthglyph play FILE.cast |
+| `play` | play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast |
 | `view` | look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2] |
 | `new` | start a project with a test: hearthglyph new NAME [--template app|tool] |
 | `decode` | decode, encode, decompress and hash, step by step: hearthglyph decode [FILE] |
