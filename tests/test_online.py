@@ -10,7 +10,7 @@ from hearthglyph.cards import REGISTRY
 from hearthglyph.cards.card import Card
 from hearthglyph.cards.online import (ClientTable, HostLobby, HostTable, JoinScene, card_code, card_from, clean_name,
                                       view_from_data, view_to_data)
-from hearthglyph.term import App, Scene
+from hearthglyph.term import App, Dialog, Scene
 from hearthglyph.term.net import connect, listen, parse_address
 
 
@@ -369,3 +369,190 @@ def test_new_games_play_online(apps, key, seats):
 
 def json_of(client):
     return json.dumps(client.data.get("view", {}), ensure_ascii=False)
+
+
+# ------------------------------------------------------------ watching and rematches
+def _table_of(apps, key="crazy_eights", seats=2, seed=5):
+    host = apps()
+    lobby = HostLobby(REGISTRY[key], seats, "Hosty", port=0, host="127.0.0.1", seed=seed)
+    host.push(lobby)
+    assert pump(host, until=lambda: lobby.server and lobby.server.ready)
+    return host, lobby
+
+
+def _play_out(table, *apps_, clients=(), limit=3000):
+    """Play the game to the end: the host's own moves and each client's, all chosen by the AI."""
+    game = table.game
+    for _ in range(limit):
+        st = table.state
+        if st.over:
+            return True
+        if table.human_turn:
+            game.play(st, game.ai(st))
+            table._refresh()
+            continue
+        client = next((c for i, c in clients if i == st.turn and table._remote(i)), None)
+        if client is not None:
+            assert client.data.get("seat") == st.turn, "that client sits somewhere else"
+            assert pump(*apps_, until=lambda: client.human_turn, timeout=5), f"seat {st.turn} never heard"
+            want = game.actions(st).index(game.ai(st))
+            version = table.version
+            client.menu.index = want
+            client.menu.select()
+            pump(*apps_, until=lambda: table.version != version, timeout=2)
+        else:
+            pump(*apps_, until=lambda: False, timeout=0.02)
+    return table.state.over
+
+
+def test_watching_from_the_lobby_and_after_the_start(apps):
+    from hearthglyph.cards.online import WATCHER
+    host, lobby = _table_of(apps, "hearts", 4, seed=9)
+    port = lobby.server.port
+    a = _join(apps, port, "Alice")
+    w = apps()
+    w.push(JoinScene(f"127.0.0.1:{port}", "Wanda", watch=True))
+    assert pump(host, a, w, until=lambda: len(lobby.joined) == 1 and len(lobby.watchers) == 1)
+    assert pump(host, a, w, until=lambda: "Watching: Wanda" in a.snapshot() and "Watching: Wanda" in host.snapshot())
+    assert "Watching Hearts" in w.snapshot()
+    lobby.start()
+    table = host.scene
+    assert pump(host, a, w, until=lambda: isinstance(w.scene, ClientTable) and isinstance(a.scene, ClientTable))
+    watcher = w.scene
+    assert watcher.watching and not watcher.human_turn
+    assert [x["name"] for x in table.watchers] == ["Wanda"]
+    assert pump(host, a, w, until=lambda: "Watching ·" in w.snapshot() or "Watching" in w.snapshot())
+
+    # nobody's hand is face up for a watcher: only what the whole table can see
+    def hands_hidden():
+        shown = {c for z in watcher._view.zones for c, up in z.cards if up and c is not None}
+        secret = {c for p in table.state.piles.values() if p.private and p.owner is not None for c in p.cards}
+        return not (shown & secret)
+    assert hands_hidden()
+    assert json.loads(json.dumps(table._state_for(-1, {"name": "x"})))["actions"] == []
+    assert table._state_for(-1, {"name": "x"})["seat"] is None
+    for _ in range(12):                                     # a few moves later, still hidden
+        st = table.state
+        if table.human_turn:
+            table.game.play(st, table.game.ai(st))
+            table._refresh()
+        pump(host, a, w, until=lambda: False, timeout=0.05)
+    assert hands_hidden()
+    # a watcher can't make a move, but can chat
+    watcher.conn.send({"t": "act", "v": table.version, "i": 0})
+    before = len(table.state.log)
+    pump(host, a, w, until=lambda: False, timeout=0.2)
+    assert len(table.state.log) == before or table.state.turn != WATCHER
+    watcher.conn.send({"t": "chat", "text": "go Alice"})
+    assert pump(host, a, w, until=lambda: "Wanda (watching):" in a.snapshot() + "".join(table.log.lines))
+
+    # someone arriving late is offered a place to watch instead
+    late = _join(apps, port, "Larry")
+    assert pump(host, late, until=lambda: "press w" in late.snapshot())
+    late.feed("w")
+    assert pump(host, late, until=lambda: isinstance(late.scene, ClientTable))
+    assert late.scene.watching and len(table.watchers) == 2
+    # watchers leave without asking, and the host forgets them
+    late.feed("escape")
+    assert pump(host, late, until=lambda: len(table.watchers) == 1)
+
+
+def test_room_to_watch_is_limited(apps, monkeypatch):
+    from hearthglyph.cards import online
+    monkeypatch.setattr(online, "MAX_WATCHERS", 1)
+    host, lobby = _table_of(apps)
+    port = lobby.server.port
+    one, two = apps(), apps()
+    one.push(JoinScene(f"127.0.0.1:{port}", "One", watch=True))
+    assert pump(host, one, until=lambda: len(lobby.watchers) == 1)
+    two.push(JoinScene(f"127.0.0.1:{port}", "Two", watch=True))
+    assert pump(host, two, until=lambda: "too many people are watching" in two.snapshot())
+
+
+def test_old_versions_are_told_to_update(apps):
+    host, lobby = _table_of(apps)
+    app = apps()
+    got = []
+    conn = connect(app, "127.0.0.1", lobby.server.port, on_message=lambda c, m: got.append(m),
+                   on_open=lambda c: c.send({"t": "hello", "name": "Old", "proto": 1}))
+    assert pump(host, app, until=lambda: got)
+    assert got[0]["t"] == "error" and "versions" in got[0]["msg"]
+    conn.close("done")
+
+
+def test_rematches_need_everyone_and_keep_a_tally(apps):
+    host, lobby = _table_of(apps, "crazy_eights", 3, seed=5)
+    port = lobby.server.port
+    g = _join(apps, port, "Guest")
+    w = apps()
+    w.push(JoinScene(f"127.0.0.1:{port}", "Wanda", watch=True))
+    assert pump(host, g, w, until=lambda: len(lobby.joined) == 1 and len(lobby.watchers) == 1)
+    lobby.start()
+    table = host.scene
+    assert pump(host, g, w, until=lambda: isinstance(g.scene, ClientTable) and isinstance(w.scene, ClientTable))
+    client, watcher = g.scene, w.scene
+    assert _play_out(table, host, g, w, clients=[(1, client)])
+    assert pump(host, g, w, until=lambda: client.is_over and watcher.is_over)
+    first_winners = [table.seats[i]["name"] for i in table.state.winners]
+
+    # everyone is asked: the host by a dialog, the guest by a dialog and the menu
+    assert "Rematch" in host.snapshot() and "Rematch" in g.snapshot()
+    assert "Games won:" in host.snapshot()
+    labels = [it.label for it in client.menu.items]
+    assert labels[:2] == ["Rematch", "Leave the table"] and "Waiting for Hosty, Guest" in labels[-1]
+    assert "Rematch" not in [it.label for it in watcher.menu.items]
+
+    # the host says yes: still waiting for the guest
+    host.feed("enter")                                      # "Rematch" in the host's dialog
+    assert pump(host, g, w, until=lambda: table.ready == {0})
+    assert table.state.over
+    assert pump(host, g, w, until=lambda: "Waiting for Guest" in client.menu.items[-1].label)
+    assert "Hosty wants a rematch" in "".join(table.log.lines)
+
+    # the guest says yes from the dialog: the next game is dealt for everyone
+    g.feed("enter")
+    assert pump(host, g, w, until=lambda: not table.state.over and table.games == 2)
+    assert pump(host, g, w, until=lambda: not client.is_over and not watcher.is_over)
+    assert all(not isinstance(sc, Dialog) for app in (host, g, w) for sc in app.stack)
+    assert table.seed == 6                                   # a new deal, not the same one again
+    assert sum(table.series.values()) == 1 and table.series[first_winners[0]] == 1
+    assert "Game 2." in "".join(client.log.lines) and "Games won:" in client.data["series"]
+    assert watcher.watching and watcher.data["game_no"] == 2
+
+
+def test_leaving_at_the_end_and_dealing_without_everyone(apps):
+    host, lobby = _table_of(apps, "crazy_eights", 3, seed=2)
+    port = lobby.server.port
+    g1 = _join(apps, port, "One")
+    assert pump(host, g1, until=lambda: len(lobby.joined) == 1)       # seated first, so One is seat 1
+    g2 = _join(apps, port, "Two")
+    assert pump(host, g1, g2, until=lambda: len(lobby.joined) == 2)
+    lobby.start()
+    table = host.scene
+    assert pump(host, g1, g2, until=lambda: isinstance(g1.scene, ClientTable) and isinstance(g2.scene, ClientTable))
+    c1, c2 = g1.scene, g2.scene
+    assert _play_out(table, host, g1, g2, clients=[(1, c1), (2, c2)])
+    assert pump(host, g1, g2, until=lambda: c1.is_over and c2.is_over)
+    for app in (host, g1, g2):
+        app.feed("escape")                                  # "Not yet": close the dialogs
+    pump(host, g1, g2, until=lambda: False, timeout=0.2)
+
+    # One says yes from the menu; Two leaves: then only the host is missing
+    c1.menu.index = 0
+    c1.menu.select()
+    assert pump(host, g1, g2, until=lambda: 1 in table.ready)
+    c2.menu.index = 1
+    c2.menu.select()                                        # "Leave the table"
+    assert pump(host, g1, g2, until=lambda: table.seats[2].get("dropped"))
+    assert table.waiting() == [0] and table.state.over
+    # the host deals anyway: the computer plays Two's seat
+    item = next(it for it in table.menu.items if it.value == "deal")
+    table._choose(item)
+    assert not table.state.over and table.games == 2
+    assert pump(host, g1, until=lambda: not c1.is_over)
+
+
+def test_cli_watch_target():
+    from hearthglyph.__main__ import build_parser, TARGETS
+    assert "watch" in TARGETS
+    assert build_parser().parse_args(["watch", "10.0.0.2"]).what == "watch"

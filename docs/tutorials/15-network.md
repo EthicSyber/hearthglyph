@@ -82,17 +82,24 @@ or:
 ```sh
 hearthglyph hearts --host                 # the lobby shows: hearthglyph join 192.168.1.20
 hearthglyph join 192.168.1.20             # on each other machine
+hearthglyph watch 192.168.1.20            # to watch without a seat
 ```
 
 The host starts when ready, and empty seats are played by the computer. During the game, `/`
-chats.
+chats. Watchers (up to eight) can arrive in the lobby or later; someone who tries to join a
+game that's already started is offered a place to watch with `w`. At the end, everyone at the
+table is asked **Rematch** or **Not yet**. The next game is dealt once everyone still there has
+said yes, or when the host chooses **Deal now**; whoever leaves instead has their seat played
+by the computer. The table keeps a tally ("Games won: Hosty 2, Alice 1").
 
 How it stays fair: the host runs the game. Each player receives only what their seat may see:
 face-down cards travel as backs, never as cards, so nobody can read another hand from the
 traffic. Players send back which of their legal moves they chose, and the host checks it
 against the moves allowed right now, with a version number so that a move made on an old
 screen is ignored. If someone drops out, the computer plays their seat until they rejoin
-under the same name.
+under the same name. A watcher gets the game's `view()` for seat `-1`, a seat nobody sits in,
+so every hand is face down for them too; a game's own `view()` only has to cope with a viewer
+who has no hand.
 
 This works for any game made with the card framework, including your own from
 [tutorial 7](07-card-game.md), because it only uses the game's `view()` and `actions()`.

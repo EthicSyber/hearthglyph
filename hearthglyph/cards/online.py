@@ -5,16 +5,25 @@ The host runs the game. Everyone else gets, after every move, only what their ow
 and sends back which move they chose. The host checks every move. A player who drops out is
 replaced by the computer, and can rejoin under the same name to take the seat back.
 
+People can also watch: in the lobby or once the game has started, without a seat. Watchers see
+only what's on the table for everyone (the game's view for seat ``-1``: every hand face down),
+and can chat. When a game ends, everyone at the table is asked for a rematch; once everyone
+still there says yes (or the host deals anyway), the same seats play again, and the table keeps
+a tally of who has won how many.
+
 From the card table: **o** opens "Play online". From the command line::
 
     hearthglyph hearts --host            # host Hearts; the lobby shows the address to share
     hearthglyph join 192.168.1.20        # join it (":port" if it isn't the default, 7341)
+    hearthglyph watch 192.168.1.20       # watch it
 
 Messages (JSON lines, see :mod:`hearthglyph.term.net`), all with a ``"t"`` type:
 
-* joining: ``hello`` (name, proto) → ``welcome`` (seat, game) or ``error``; ``lobby`` updates
-* playing: ``state`` (v, view, actions, mine, log, message, over, result) ↔ ``act`` (v, i)
-* ``chat`` (text) both ways; ``bye`` when leaving
+* joining: ``hello`` (name, proto, watch) → ``welcome`` (seat, or watching) or ``error`` (msg,
+  can_watch); ``lobby`` updates (seats, watching)
+* playing: ``state`` (v, view, actions, mine, log, message, over, result, watching, series,
+  rematch: ready, waiting, pending) ↔ ``act`` (v, i)
+* ``rematch`` from a seat once a game is over; ``chat`` (text) both ways; ``bye`` when leaving
 """
 from __future__ import annotations
 
@@ -25,12 +34,15 @@ from ..errors import HearthglyphException
 from ..term import (Dialog, Key, Menu, MenuItem, Rect, Scene, Surface, ask_text, confirm, key_hints, panel,
                     current_theme as theme)
 from ..term.net import DEFAULT_PORT, Connection, connect, listen, local_addresses, parse_address
+from ..term.width import truncate
 from .card import Card
 from .game import REGISTRY, Action, CardGame, Player, TableView, Zone
 from .ui import TableScene
 
-PROTO = 1
+PROTO = 2
 MAX_NAME = 16
+MAX_WATCHERS = 8
+WATCHER = -1                                   # the seat a watcher sees the table from
 
 
 # ==================================================================== serialising
@@ -94,11 +106,16 @@ class HostTable(TableScene):
 
     keeps_history = False
 
-    def __init__(self, game: CardGame, seats: list[dict[str, Any]], server, seed: int | None = None):
+    def __init__(self, game: CardGame, seats: list[dict[str, Any]], server, seed: int | None = None,
+                 watchers: list[dict[str, Any]] | None = None):
         self.seats = seats                     # [{"name", "conn": Connection|None, "local": bool}]
+        self.watchers: list[dict[str, Any]] = list(watchers or [])     # [{"name", "conn"}]
         self.server = server
         self.version = 0
         self.ai_seats_note: set[int] = set()
+        self.series: dict[str, int] = {}       # games won at this table, by name
+        self.games = 1                         # games dealt at this table
+        self.ready: set[int] = set()           # seats that want a rematch
         # everyone at the table is a person except the computer seats: games that ask people
         # questions (Hearts' passing, say) then ask each of them
         players = [Player(s["name"], bool(s.get("local") or s.get("conn") is not None)) for s in seats]
@@ -118,6 +135,7 @@ class HostTable(TableScene):
         return not self.state.over and self.state.turn == self.viewer
 
     def _new_game(self) -> None:
+        self.ready = set()
         super()._new_game()
         self.viewer = next(i for i, s in enumerate(self.seats) if s.get("local"))
         self.version += 1
@@ -125,7 +143,9 @@ class HostTable(TableScene):
 
     def _refresh(self) -> None:
         super()._refresh()
-        if not self.state.over and not self.human_turn:
+        if self.state.over:
+            self.menu.set_items(self._over_items())
+        elif not self.human_turn:
             cur = self.state.turn
             who = self.state.current.name
             text = f"{who} is choosing…" if self._remote(cur) else f"{who} is thinking…"
@@ -134,25 +154,124 @@ class HostTable(TableScene):
             self.version += 1
             self._broadcast()
 
+    # rematches ------------------------------------------------------------------
+    def _count_result(self) -> None:
+        super()._count_result()
+        for i in self.state.winners:
+            name = self.seats[i]["name"]
+            self.series[name] = self.series.get(name, 0) + 1
+
+    def series_text(self) -> str:
+        """``Games won: Hosty 2, Alice 1`` once more than one game has been played here (else "")."""
+        if self.games < 2 and not self.state.over:
+            return ""
+        names = [s["name"] for s in self.seats]
+        return "Games won: " + ", ".join(f"{n} {self.series.get(n, 0)}" for n in names)
+
+    def people(self) -> list[int]:
+        """The seats a person is in now: yours and everyone still connected."""
+        return [i for i, s in enumerate(self.seats) if s.get("local") or self._remote(i)]
+
+    def waiting(self) -> list[int]:
+        """People who haven't said yes to a rematch yet."""
+        return [i for i in self.people() if i not in self.ready]
+
+    def want_rematch(self, seat: int) -> None:
+        """``seat`` says yes to a rematch; deals as soon as everyone has."""
+        if not self.state.over:
+            return
+        self.ready.add(seat)
+        if not self.waiting():
+            self.deal_again()
+            return
+        name = self.seats[seat]["name"]
+        self.log.add(f"[#7ccf6b]{name} wants a rematch.[/]")
+        self._refresh()
+
+    def deal_again(self) -> None:
+        """Start the next game with the same seats (a new deal: the next seed if one was given)."""
+        if not self.state.over:
+            return
+        if getattr(self, "app", None):
+            for sc in list(self.app.stack):
+                if isinstance(sc, Dialog) and getattr(sc, "rematch", False):
+                    self.app.pop(sc)
+        self.games += 1
+        if self.seed is not None:
+            self.seed += 1
+        self._new_game()
+        self.log.add(f"[#ffd24a]Game {self.games}. {self.series_text()}[/]")
+
+    def _rematch_line(self) -> str:
+        ready = [self.seats[i]["name"] for i in sorted(self.ready)]
+        waiting = [self.seats[i]["name"] for i in self.waiting()]
+        if not waiting:
+            return "Everyone's ready"
+        return (f"Ready: {', '.join(ready)} · " if ready else "") + f"waiting for {', '.join(waiting)}"
+
+    def _over_items(self) -> list[MenuItem]:
+        items = []
+        if self.viewer not in self.ready:
+            items.append(MenuItem("Rematch", "rematch", hotkey="r"))
+        items += [MenuItem("Deal now", "deal", hint="whoever is still here plays", hotkey="d"),
+                  MenuItem("Leave the table", "leave"),
+                  MenuItem(self._rematch_line(), None, enabled=False)]
+        return items
+
+    def _show_result(self) -> None:
+        text = self.game.result_text(self.state)
+        if self.state.message and self.state.message not in text:
+            text += "\n" + self.state.message
+        if self.series_text():
+            text += f"\n\n[dim]{self.series_text()}[/]"
+        d = Dialog("Game over", text, ("Rematch", "Not yet"), self._after_result)
+        d.rematch = True
+        self.app.push(d)
+
+    def _after_result(self, choice: str) -> None:
+        if choice == "Rematch":
+            self.want_rematch(self.viewer)
+
+    def _choose(self, item: MenuItem) -> None:
+        if item.value == "rematch":
+            self.want_rematch(self.viewer)
+        elif item.value == "deal":
+            self.deal_again()
+        elif item.value == "leave":
+            self.app.pop(self)
+        else:
+            super()._choose(item)
+
     def update(self, dt: float) -> None:
         if self.state.over or self.human_turn or self._remote(self.state.turn):
             return
         super().update(dt)                     # the computer plays empty and dropped seats
 
     # network ------------------------------------------------------------------
-    def _state_for(self, seat: int) -> dict[str, Any]:
+    def _state_for(self, seat: int, watcher: dict[str, Any] | None = None) -> dict[str, Any]:
+        """What one seat is sent (or, with ``watcher``, what someone watching is sent: the view
+        from :data:`WATCHER`, no moves and no private lines)."""
         st = self.state
-        mine = not st.over and st.turn == seat
+        who = watcher if watcher is not None else self.seats[seat]
+        mine = watcher is None and not st.over and st.turn == seat
         actions = [action_to_data(a, i) for i, a in enumerate(self.game.actions(st))] if mine else []
-        sent = self.seats[seat].setdefault("sent_log", 0)
-        self.seats[seat]["sent_log"] = len(st.log)
-        sent_p = self.seats[seat].setdefault("sent_private", 0)
-        self.seats[seat]["sent_private"] = len(st.private)
-        mine_private = [f"[dim]{line}[/]" for who, line in st.private[sent_p:] if who == seat]
-        return {"t": "state", "v": self.version, "seat": seat, "view": view_to_data(self.game.view(st, seat)),
+        sent = who.setdefault("sent_log", 0)
+        who["sent_log"] = len(st.log)
+        sent_p = who.setdefault("sent_private", 0)
+        who["sent_private"] = len(st.private)
+        mine_private = [] if watcher is not None else [f"[dim]{line}[/]" for w, line in st.private[sent_p:]
+                                                        if w == seat]
+        view = self.game.view(st, WATCHER if watcher is not None else seat)
+        return {"t": "state", "v": self.version, "seat": None if watcher is not None else seat,
+                "watching": watcher is not None, "view": view_to_data(view),
                 "actions": actions, "mine": mine, "turn": st.current.name, "log": st.log[sent:] + mine_private,
-                "message": st.message, "over": st.over,
-                "result": self.game.result_text(st) if st.over else ""}
+                "message": st.message, "over": st.over, "game_no": self.games,
+                "result": self.game.result_text(st) if st.over else "", "series": self.series_text(),
+                "rematch": {"ready": [self.seats[i]["name"] for i in sorted(self.ready)],
+                            "waiting": [self.seats[i]["name"] for i in self.waiting()],
+                            "pending": watcher is None and st.over and seat not in self.ready}
+                if st.over else None,
+                "watchers": [w["name"] for w in self.watchers]}
 
     def _broadcast(self, new_game: bool = False) -> None:
         for i, s in enumerate(self.seats):
@@ -161,9 +280,17 @@ class HostTable(TableScene):
                 if new_game:
                     s["sent_log"] = s["sent_private"] = 0
                 conn.send(self._state_for(i))
+        for w in self.watchers:
+            if not w["conn"].closed:
+                if new_game:
+                    w["sent_log"] = w["sent_private"] = 0
+                w["conn"].send(self._state_for(-1, w))
 
     def _seat_of(self, conn: Connection) -> int | None:
         return next((i for i, s in enumerate(self.seats) if s.get("conn") is conn), None)
+
+    def _watcher_of(self, conn: Connection) -> dict[str, Any] | None:
+        return next((w for w in self.watchers if w["conn"] is conn), None)
 
     def _message(self, conn: Connection, msg: dict) -> None:
         kind = msg.get("t")
@@ -172,6 +299,16 @@ class HostTable(TableScene):
             return
         seat = self._seat_of(conn)
         if seat is None:
+            w = self._watcher_of(conn)
+            if w is not None and kind == "chat":
+                text = clean_chat(msg.get("text", ""))
+                if text:
+                    self._chat(f"{w['name']} (watching)", text)
+            elif w is not None and kind == "bye":
+                conn.close("stopped watching")
+            return
+        if kind == "rematch":
+            self.want_rematch(seat)
             return
         if kind == "act":
             st = self.state
@@ -198,6 +335,9 @@ class HostTable(TableScene):
             c = self._remote(i)
             if c is not None:
                 c.send({"t": "chat", "who": who, "text": text})
+        for w in self.watchers:
+            if not w["conn"].closed:
+                w["conn"].send({"t": "chat", "who": who, "text": text})
 
     def say(self, text: str) -> None:
         """Send a chat line from the host."""
@@ -208,9 +348,16 @@ class HostTable(TableScene):
 
     def _rejoin(self, conn: Connection, msg: dict) -> None:
         name = clean_name(msg.get("name", ""))
+        if msg.get("proto") != PROTO:
+            conn.send({"t": "error", "msg": "different hearthglyph versions: update both"})
+            conn.close("version mismatch")
+            return
+        if msg.get("watch"):
+            self._watch(conn, name)
+            return
         seat = next((i for i, s in enumerate(self.seats) if s.get("dropped") and s["name"] == name), None)
         if seat is None:
-            conn.send({"t": "error", "msg": "this game has already started"})
+            conn.send({"t": "error", "msg": "this game has already started", "can_watch": True})
             conn.close("game in progress")
             return
         self.seats[seat].update(conn=conn, dropped=False, sent_log=0, sent_private=0)
@@ -219,12 +366,40 @@ class HostTable(TableScene):
         self.log.add(f"[#7ccf6b]{name} rejoined.[/]")
         conn.send(self._state_for(seat))
 
+    def _watch(self, conn: Connection, name: str) -> None:
+        if len(self.watchers) >= MAX_WATCHERS:
+            conn.send({"t": "error", "msg": "too many people are watching already"})
+            conn.close("no room to watch")
+            return
+        name = _unique(name, [s["name"] for s in self.seats] + [w["name"] for w in self.watchers])
+        w = {"name": name, "conn": conn}
+        self.watchers.append(w)
+        conn.send({"t": "welcome", "seat": None, "watching": True, "game": self.game.key, "proto": PROTO,
+                   "name": name})
+        self.app.toast(f"{name} is watching", "info")
+        self.log.add(f"[dim]{name} is watching.[/]")
+        conn.send(self._state_for(-1, w))
+
     def _left(self, conn: Connection, reason: str) -> None:
+        w = self._watcher_of(conn)
+        if w is not None:
+            self.watchers.remove(w)
+            self.log.add(f"[dim]{w['name']} stopped watching.[/]")
+            return
         seat = self._seat_of(conn)
         if seat is None:
             return
         s = self.seats[seat]
         s["conn"], s["dropped"] = None, True
+        self.ready.discard(seat)
+        if self.state.over:
+            self.app.toast(f"{s['name']} left", "warn", 3)
+            self.log.add(f"[#ffb36b]{s['name']} left ({reason}). The computer will play their seat.[/]")
+            if self.ready and not self.waiting():
+                self.deal_again()
+            else:
+                self._refresh()
+            return
         self.app.toast(f"{s['name']} left; the computer plays for them", "warn", 3)
         self.log.add(f"[#ffb36b]{s['name']} left ({reason}). The computer takes over until they rejoin.[/]")
 
@@ -243,17 +418,28 @@ def clean_chat(text: Any) -> str:
     return re.sub(r"[\x00-\x1f\x7f\[\]]", "", str(text)).strip()[:200]
 
 
+def _unique(name: str, taken: list[str]) -> str:
+    """``name``, or ``name2``, ``name3``… if it's taken."""
+    base, k = name, 2
+    while name in taken:
+        name = f"{base[:MAX_NAME - 2]}{k}"
+        k += 1
+    return name
+
+
 # ======================================================================= client
 class ClientTable(TableScene):
     """A remote seat: draws what the host sends and sends back moves."""
 
     keeps_history = False
 
-    def __init__(self, conn: Connection, game_key: str, first: dict[str, Any]):
+    def __init__(self, conn: Connection, game_key: str, first: dict[str, Any], watching: bool = False):
         self.conn = conn
+        self.watching = watching
         game = REGISTRY.get(game_key) or next(iter(REGISTRY.values()))
         self.data: dict[str, Any] = {}
         self._result_shown = False
+        self._result: Dialog | None = None
         self.lost = ""
         super().__init__(game, game.make_players("You"), None)
         conn.on_message = self._message
@@ -270,7 +456,7 @@ class ClientTable(TableScene):
     @property
     def human_turn(self) -> bool:
         """True when the host says it's this seat's move."""
-        return bool(self.data.get("mine")) and not self.lost
+        return bool(self.data.get("mine")) and not self.lost and not self.watching
 
     @property
     def is_over(self) -> bool:
@@ -300,28 +486,71 @@ class ClientTable(TableScene):
                 acts = [action_from_data(a) for a in msg.get("actions", [])]
             except (HearthglyphException, KeyError, TypeError, ValueError):
                 return                             # a malformed update: keep the last good one
-            if msg.get("seat") is not None and self.data.get("over") and not msg.get("over"):
+            if self.data.get("over") and not msg.get("over"):          # the next game has been dealt
                 self.log.clear()
                 self._result_shown = False
+                if self._result is not None and getattr(self, "app", None) and self._result in self.app.stack:
+                    self.app.pop(self._result)
+                self._result = None
+                if msg.get("game_no"):
+                    self.log.add(f"[#ffd24a]Game {msg['game_no']}. {clean_chat(msg.get('series', ''))}[/]")
             self.data = msg
             for line in msg.get("log", []):
                 self.log.add(str(line))
-            if self.human_turn:
-                items = [MenuItem(a.label, a, hint=a.hint, hotkey=a.hotkey) for a in acts]
-                keep = self.menu.index
-                self.menu.set_items(items)
-                self.menu.index = min(keep, max(0, len(items) - 1))
-            elif msg.get("over"):
-                self.menu.set_items([MenuItem("Game over: waiting for the host", None, enabled=False)])
-            else:
-                self.menu.set_items([MenuItem(f"{msg.get('turn', '?')} is playing…", None, enabled=False)])
+            self._menu(acts)
             if msg.get("over") and not self._result_shown and getattr(self, "app", None):
                 self._result_shown = True
-                self.app.push(Dialog("Game over", str(msg.get("result") or msg.get("message") or ""), ("OK",)))
+                text = str(msg.get("result") or msg.get("message") or "")
+                if msg.get("series"):
+                    text += f"\n\n[dim]{clean_chat(msg['series'])}[/]"
+                if self.watching:
+                    self._result = Dialog("Game over", text, ("OK",))
+                else:
+                    self._result = Dialog("Game over", text, ("Rematch", "Not yet"), self._after_result)
+                self.app.push(self._result)
         elif kind == "chat":
-            self.log.add(f"[#6fb8ff]{clean_name(msg.get('who', '?'))}:[/] {clean_chat(msg.get('text', ''))}")
+            who = clean_chat(msg.get("who", "?"))[:MAX_NAME + 12]
+            self.log.add(f"[#6fb8ff]{who}:[/] {clean_chat(msg.get('text', ''))}")
         elif kind == "bye":
             self.lost = "The host closed the table."
+
+    def _menu(self, acts: list[Action]) -> None:
+        msg = self.data
+        if self.human_turn:
+            items = [MenuItem(a.label, a, hint=a.hint, hotkey=a.hotkey) for a in acts]
+            keep = self.menu.index
+            self.menu.set_items(items)
+            self.menu.index = min(keep, max(0, len(items) - 1))
+            return
+        if msg.get("over"):
+            r = msg.get("rematch") or {}
+            waiting = [clean_name(x) for x in r.get("waiting", [])]
+            line = ("Waiting for " + ", ".join(waiting)) if waiting else "Dealing…"
+            items = []
+            if r.get("pending") and not self.watching:
+                items = [MenuItem("Rematch", "rematch", hotkey="r"), MenuItem("Leave the table", "leave")]
+            elif self.watching:
+                line = "Game over · " + (line if waiting else "waiting for the host")
+            self.menu.set_items(items + [MenuItem(line, None, enabled=False)])
+            return
+        who = msg.get("turn", "?")
+        text = f"Watching · {who} is playing…" if self.watching else f"{who} is playing…"
+        self.menu.set_items([MenuItem(text, None, enabled=False)])
+
+    def rematch(self) -> None:
+        """Say yes to a rematch."""
+        if self.watching or self.lost or not self.is_over:
+            return
+        self.conn.send({"t": "rematch"})
+        r = dict(self.data.get("rematch") or {})
+        r["pending"] = False
+        self.data = {**self.data, "rematch": r}
+        self._menu([])
+
+    def _after_result(self, choice: str) -> None:
+        self._result = None
+        if choice == "Rematch":
+            self.rematch()
 
     def _closed(self, conn: Connection, reason: str) -> None:
         if not self.lost:
@@ -331,13 +560,19 @@ class ClientTable(TableScene):
             self.app.toast("Connection lost", "bad", 4)
 
     def _choose(self, item: MenuItem) -> None:
+        if item.value == "rematch":
+            self.rematch()
+            return
+        if item.value == "leave":
+            self._leave()
+            return
         if isinstance(item.value, Action) and self.human_turn:
             self.conn.send({"t": "act", "v": self.data.get("v"), "i": item.value.value})
             self.data = {**self.data, "mine": False}
             self.menu.set_items([MenuItem("Sent…", None, enabled=False)])
 
     def _confirm_leave(self) -> None:
-        if self.lost or self.is_over:
+        if self.lost or self.is_over or self.watching:
             self._leave()
         else:
             confirm(self.app, "Leave table", "Leave the game? The computer will play your seat.", self._leave)
@@ -367,6 +602,7 @@ class HostLobby(Scene):
         self.name, self.port, self.host, self.seed = clean_name(name), port, host, seed
         self.seats: list[dict[str, Any]] = [{"name": self.name, "local": True}] + [
             {"name": "", "conn": None} for _ in range(self.n - 1)]
+        self.watchers: list[dict[str, Any]] = []
         self.server = None
         self.status = "Starting…"
         self.addresses = ["127.0.0.1"]
@@ -379,7 +615,8 @@ class HostLobby(Scene):
 
     def _listen(self, port: int) -> None:
         self.server = listen(self.app, port, self.host, on_message=self._message, on_close=self._left,
-                             on_ready=self._ready, on_error=lambda e: self._failed(e, port), max_clients=self.n + 2)
+                             on_ready=self._ready, on_error=lambda e: self._failed(e, port),
+                             max_clients=self.n + MAX_WATCHERS + 2)
 
     def _ready(self, srv) -> None:
         self.status = "Waiting for players"
@@ -397,7 +634,7 @@ class HostLobby(Scene):
         return [s for s in self.seats[1:] if s.get("conn") is not None]
 
     def _message(self, conn: Connection, msg: dict) -> None:
-        if msg.get("t") != "hello" or conn.data.get("seat") is not None:
+        if msg.get("t") != "hello" or conn.data.get("seat") is not None or conn.data.get("watching"):
             if msg.get("t") == "bye":
                 conn.close("left the lobby")
             return
@@ -405,17 +642,27 @@ class HostLobby(Scene):
             conn.send({"t": "error", "msg": "different hearthglyph versions: update both"})
             conn.close("version mismatch")
             return
+        name = clean_name(msg.get("name", ""))
+        taken = [s["name"] for s in self.seats if s.get("name")] + [w["name"] for w in self.watchers]
+        if msg.get("watch"):
+            if len(self.watchers) >= MAX_WATCHERS:
+                conn.send({"t": "error", "msg": "too many people are watching already"})
+                conn.close("no room to watch")
+                return
+            name = _unique(name, taken)
+            self.watchers.append({"name": name, "conn": conn})
+            conn.data["watching"] = True
+            conn.send({"t": "welcome", "seat": None, "watching": True, "game": self.game.key, "proto": PROTO,
+                       "name": name})
+            self.app.toast(f"{name} is watching", "info")
+            self._lobby()
+            return
         free = next((i for i, s in enumerate(self.seats) if not s.get("local") and s.get("conn") is None), None)
         if free is None:
-            conn.send({"t": "error", "msg": "the table is full"})
+            conn.send({"t": "error", "msg": "the table is full", "can_watch": True})
             conn.close("table full")
             return
-        name = clean_name(msg.get("name", ""))
-        taken = {s["name"] for s in self.seats if s.get("name")}
-        base, k = name, 2
-        while name in taken:
-            name = f"{base[:MAX_NAME - 2]}{k}"
-            k += 1
+        name = _unique(name, taken)
         self.seats[free].update(name=name, conn=conn)
         conn.data["seat"] = free
         conn.send({"t": "welcome", "seat": free, "game": self.game.key, "proto": PROTO, "name": name})
@@ -427,12 +674,14 @@ class HostLobby(Scene):
             if s.get("conn") is conn:
                 self.app.toast(f"{s['name']} left", "warn")
                 s.update(name="", conn=None)
+        self.watchers = [w for w in self.watchers if w["conn"] is not conn]
         self._lobby()
 
     def _lobby(self) -> None:
         names = [s["name"] or "(open)" for s in self.seats]
         if self.server:
-            self.server.broadcast({"t": "lobby", "game": self.game.name, "seats": names})
+            self.server.broadcast({"t": "lobby", "game": self.game.name, "seats": names,
+                                   "watching": [w["name"] for w in self.watchers]})
 
     def _pick(self, it: MenuItem) -> None:
         if it.value == "start":
@@ -451,7 +700,8 @@ class HostLobby(Scene):
                 s["name"] = names[k % len(names)] + " (cpu)"
                 k += 1
         self.server.on_message = self.server.on_close = None
-        table = HostTable(self.game, self.seats, self.server, self.seed)
+        table = HostTable(self.game, self.seats, self.server, self.seed,
+                          [w for w in self.watchers if not w["conn"].closed])
         self.app.replace(table)
 
     def cancel(self) -> None:
@@ -469,7 +719,7 @@ class HostLobby(Scene):
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        r = Rect(0, 0, s.width, s.height).centered(min(64, s.width - 2), min(s.height - 1, 10 + self.n))
+        r = Rect(0, 0, s.width, s.height).centered(min(64, s.width - 2), min(s.height - 1, 11 + self.n))
         box = panel(s, r, f"Hosting {self.game.name}", focus=True, footer=self.status)
         port = self.server.port if self.server and self.server.ready else self.port
         addrs = [a for a in self.addresses if not a.startswith("127.")] or ["127.0.0.1"]
@@ -480,17 +730,23 @@ class HostLobby(Scene):
                 "open: the computer plays if nobody joins"
             box.text(0, 3 + i, f"Seat {i + 1}  ", th.muted)
             box.text(8, 3 + i, who, th.text if seat.get("name") else th.muted)
-        self.menu.draw(box.sub(0, 4 + self.n, box.width, 2))
+        watching = ", ".join(w["name"] for w in self.watchers) or "nobody yet"
+        box.text(0, 3 + self.n, truncate(f"Watching: {watching}", box.width), th.muted)
+        self.menu.draw(box.sub(0, 5 + self.n, box.width, 2))
 
 
 class JoinScene(Scene):
     """Connecting to a host, then waiting in its lobby until the game starts."""
 
-    def __init__(self, address: str, name: str = "Player"):
+    def __init__(self, address: str, name: str = "Player", watch: bool = False):
+        self.address = address
         self.host, self.port = parse_address(address)
         self.name = clean_name(name)
+        self.watch = watch
+        self.can_watch = False
         self.status = f"Connecting to {self.host}:{self.port}…"
         self.seats: list[str] = []
+        self.watchers: list[str] = []
         self.game_key = ""
         self.game_name = ""
         self.failed = False
@@ -502,7 +758,7 @@ class JoinScene(Scene):
 
     def _open(self, conn: Connection) -> None:
         self.status = "Connected; saying hello…"
-        conn.send({"t": "hello", "name": self.name, "proto": PROTO})
+        conn.send({"t": "hello", "name": self.name, "proto": PROTO, "watch": self.watch})
 
     def _message(self, conn: Connection, msg: dict) -> None:
         kind = msg.get("t")
@@ -512,15 +768,18 @@ class JoinScene(Scene):
             self.game_name = g.name if g else self.game_key
             if msg.get("name"):
                 self.name = clean_name(msg["name"])
-            self.status = "Waiting for the host to start"
+            self.watch = bool(msg.get("watching"))
+            self.status = "Watching: waiting for the host to start" if self.watch else "Waiting for the host to start"
         elif kind == "lobby":
             self.seats = [clean_name(x) if x != "(open)" else x for x in msg.get("seats", [])]
+            self.watchers = [clean_name(x) for x in msg.get("watching", [])]
             self.game_name = str(msg.get("game", self.game_name))
         elif kind == "state" and self.game_key:
             if self.app.scene is self:             # (once the table has taken over, it gets these)
-                self.app.replace(ClientTable(conn, self.game_key, msg))
+                self.app.replace(ClientTable(conn, self.game_key, msg, watching=self.watch))
         elif kind == "error":
             self.failed = True
+            self.can_watch = bool(msg.get("can_watch")) and not self.watch
             self.status = f"The host said: {clean_chat(msg.get('msg', 'no'))}"
         elif kind == "bye":
             self.failed = True
@@ -533,6 +792,9 @@ class JoinScene(Scene):
             self.status = reason[:1].upper() + reason[1:]
 
     def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev == "w" and self.can_watch:
+            self.app.replace(JoinScene(self.address, self.name, watch=True))
+            return True
         if isinstance(ev, Key) and ev in ("escape", "q", "enter"):
             if self.conn and not self.conn.closed:
                 self.conn.send({"t": "bye"})
@@ -542,13 +804,22 @@ class JoinScene(Scene):
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        r = Rect(0, 0, s.width, s.height).centered(min(64, s.width - 2), min(s.height - 1, 8 + len(self.seats)))
-        box = panel(s, r, f"Joining {self.game_name or 'a table'}", focus=True, footer="esc leave")
+        rows = len(self.seats) + (1 if self.seats else 0)
+        r = Rect(0, 0, s.width, s.height).centered(min(64, s.width - 2), min(s.height - 1, 9 + rows))
+        doing = "Watching" if self.watch else "Joining"
+        box = panel(s, r, f"{doing} {self.game_name or 'a table'}", focus=True,
+                    footer="w watch instead · esc leave" if self.can_watch else "esc leave")
         box.text(0, 0, self.status[: box.width], th.bad if self.failed else th.text)
-        box.text(0, 1, f"You are {self.name}", th.muted)
+        if self.can_watch:
+            box.text(0, 1, "There's no seat for you, but you can watch: press w.", th.accent)
+        else:
+            box.text(0, 1, f"You are {self.name}" + (", watching" if self.watch else ""), th.muted)
         for i, who in enumerate(self.seats):
             box.text(0, 3 + i, f"Seat {i + 1}  ", th.muted)
             box.text(8, 3 + i, who, th.muted if who == "(open)" else th.text)
+        if self.seats:
+            box.text(0, 3 + len(self.seats), truncate("Watching: " + (", ".join(self.watchers) or "nobody yet"),
+                                                       box.width), th.muted)
 
 
 class OnlineMenu(Scene):
@@ -569,6 +840,7 @@ class OnlineMenu(Scene):
         elif g is not None:
             items.append(MenuItem(f"{g.name} is for one player", None, enabled=False))
         items += [MenuItem("Join a game…", "join", hint=self.prefs.get("address", "")),
+                  MenuItem("Watch a game…", "watch", hint="see the table, without a seat"),
                   MenuItem(f"Your name: {self.prefs.get('name', 'Player')}", "name")]
         self.menu.set_items(items, keep=True)
 
@@ -585,12 +857,14 @@ class OnlineMenu(Scene):
                 self.app.pop()
                 self.app.replace(HostLobby(g, m.value, self.prefs.get("name", "Host")))
             self.app.push(_Picker(f"{g.name}: players at the table", opts, chosen))
-        elif it.value == "join":
+        elif it.value in ("join", "watch"):
+            watch = it.value == "watch"
+
             def go(text: str) -> None:
                 _set(self.prefs, "address", text.strip())
-                self.app.replace(JoinScene(text, self.prefs.get("name", "Player")))
-            ask_text(self.app, "Join a game", "The host's address (shown in their lobby)", go,
-                     value=self.prefs.get("address", ""), validate=parse_address)
+                self.app.replace(JoinScene(text, self.prefs.get("name", "Player"), watch=watch))
+            ask_text(self.app, "Watch a game" if watch else "Join a game", "The host's address (shown in their lobby)",
+                     go, value=self.prefs.get("address", ""), validate=parse_address)
         elif it.value == "name":
             def named(text: str) -> None:
                 _set(self.prefs, "name", clean_name(text))
@@ -629,4 +903,4 @@ def _set(prefs, key: str, value: str) -> None:
 
 
 __all__ = ["HostLobby", "HostTable", "JoinScene", "ClientTable", "OnlineMenu", "view_to_data", "view_from_data",
-           "card_code", "card_from", "clean_name", "PROTO"]
+           "card_code", "card_from", "clean_name", "PROTO", "MAX_WATCHERS", "WATCHER"]

@@ -38,9 +38,26 @@ All notable changes are recorded here. The format follows
   Slagplate once the Foreman is gone). Below: a new monster tier with the Slag Golem (weak to
   ice, healed by fire), a lava river, a strongroom with the Delver's Band, and Hollis's quest,
   *The Foreman*.
+- Watching online card games: `hearthglyph watch ADDRESS`, **Watch a game…** in "Play online",
+  or `w` when a game you tried to join has already started. Watchers (up to eight) join from
+  the lobby or mid-game, see only what's face up on the table (the game's view for seat `-1`),
+  chat, and are listed in the lobby.
+- Rematches: when an online game ends, everyone at the table is asked **Rematch** or **Not
+  yet**. The same seats play again once everyone still there says yes, or when the host deals
+  anyway; anyone who leaves has their seat played by the computer. Each new game is a new deal,
+  and the table keeps a tally of games won.
 - People in map files can keep a shop (`"shop"`) or an inn (`"inn"`: the price of a night), and
   the map editor sets them, and a person's look, from the command palette. Map checks now catch
   unknown shops, quests and gifts, and inn prices that aren't whole numbers.
+
+### Changed
+
+- Online play speaks a new version of its protocol (2): someone on an older hearthglyph is told to
+  update instead of joining.
+
+### Fixed
+
+- Gin Rummy's table view no longer fails for a viewer without a seat.
 
 ## [0.5.1] - 2026-12-15
 

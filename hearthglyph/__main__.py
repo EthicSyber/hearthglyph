@@ -16,6 +16,7 @@ TARGETS = {
     "mapedit": "the map editor, or the adventure editor for a folder: hearthglyph mapedit [FILE.json | FOLDER]",
     "spriteedit": "draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE]",
     "join": "join a card game someone is hosting: hearthglyph join ADDRESS[:PORT]",
+    "watch": "watch a card game someone is hosting, without a seat: hearthglyph watch ADDRESS[:PORT]",
     "play": "play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast",
     "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
     "new": "start a project with a test: hearthglyph new NAME [--template app|tool]",
@@ -237,11 +238,12 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _http(args, ap)
     if w == "colors":
         return _colors(args, ap)
-    if w == "join":
+    if w in ("join", "watch"):
         if len(args.args) != 1:
-            ap.error("join needs the host's address: hearthglyph join 192.168.1.20")
+            ap.error(f"{w} needs the host's address: hearthglyph {w} 192.168.1.20")
         from .cards.online import JoinScene, _prefs
-        found = (JoinScene(args.args[0], args.name or _prefs().get("name", "Player")), "Card Table")
+        found = (JoinScene(args.args[0], args.name or _prefs().get("name", "Player"), watch=w == "watch"),
+                 "Card Table")
     elif args.host:
         from .cards.game import REGISTRY
         if w not in REGISTRY:

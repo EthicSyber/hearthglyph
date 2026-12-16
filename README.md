@@ -259,10 +259,14 @@ only ever receives their own cards:
 ```sh
 hearthglyph hearts --host          # the lobby shows the address to share
 hearthglyph join 192.168.1.20      # everyone else
+hearthglyph watch 192.168.1.20     # or just watch
 ```
 
 Empty seats are played by the computer, `/` chats, and a player who drops out can rejoin
-and take their seat back.
+and take their seat back. Anyone can watch, from the lobby or once the game has started, and
+sees only what's face up on the table. When a game ends everyone is asked for a rematch: the
+same seats deal again once everyone still there says yes, and the table keeps count of who has
+won how many.
 
 | | |
 |---|---|

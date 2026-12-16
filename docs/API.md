@@ -3973,19 +3973,24 @@ Waiting for players: shows the address to share and who has joined.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `HostTable(game: CardGame, seats: list[dict[str, Any]], server, seed: int | None = None)`
+### `HostTable(game: CardGame, seats: list[dict[str, Any]], server, seed: int | None = None, watchers: list[dict[str, Any]] | None = None)`
 
 *class* · extends `TableScene`
 
 The host's table: plays a seat locally and runs remote seats over the network.
 
 - `.human_turn` — True when it's the host's own move.
+- `.series_text() -> str` — `Games won: Hosty 2, Alice 1` once more than one game has been played here (else "").
+- `.people() -> list[int]` — The seats a person is in now: yours and everyone still connected.
+- `.waiting() -> list[int]` — People who haven't said yes to a rematch yet.
+- `.want_rematch(seat: int) -> None` — `seat` says yes to a rematch; deals as soon as everyone has.
+- `.deal_again() -> None` — Start the next game with the same seats (a new deal: the next seed if one was given).
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.say(text: str) -> None` — Send a chat line from the host.
 - `.on_exit() -> None` — Called when the scene is popped or replaced.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 
-### `JoinScene(address: str, name: str = 'Player')`
+### `JoinScene(address: str, name: str = 'Player', watch: bool = False)`
 
 *class* · extends `Scene`
 
@@ -3995,7 +4000,7 @@ Connecting to a host, then waiting in its lobby until the game starts.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `ClientTable(conn: Connection, game_key: str, first: dict[str, Any])`
+### `ClientTable(conn: Connection, game_key: str, first: dict[str, Any], watching: bool = False)`
 
 *class* · extends `TableScene`
 
@@ -4007,6 +4012,7 @@ A remote seat: draws what the host sends and sends back moves.
 - `.table_message() -> str` — The headline (the latest thing that happened).
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.rematch() -> None` — Say yes to a rematch.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 
 ### `OnlineMenu(game: CardGame | None = None)`

@@ -414,7 +414,8 @@ class TableScene(Scene):
             inner = panel(s, rows[0], "Table")
             for i, line in enumerate(view.status):
                 inner.markup(1, i, line, th.text)
-        whose = "Your move" if self.human_turn else ("Waiting" if not self.is_over else "Finished")
+        whose = "Your move" if self.human_turn else ("Finished" if self.is_over else
+                                                     "Watching" if getattr(self, "watching", False) else "Waiting")
         inner = panel(s, rows[1], whose, focus=self.human_turn)
         self.menu.draw(inner)
         inner = panel(s, rows[2], "Log")

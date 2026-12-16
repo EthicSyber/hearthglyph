@@ -325,6 +325,7 @@ class GinRummy(CardGame):
         v = super().view(st, viewer)
         d = st.data
         revealed = st.phase == "hand_over" or st.over
+        seated = 0 <= viewer < len(st.players)              # -1: someone watching, who has no hand
         v.zones = [z for z in v.zones if not z.name.startswith("shown") or (revealed and z.cards)]
         for z in v.zones:
             if z.name.startswith("shown"):
@@ -333,10 +334,10 @@ class GinRummy(CardGame):
                 z.note = f"deadwood {dw}"
                 z.area = "middle"
                 z.title = "Your hand" if st.players[i].name == "You" else f"{st.players[i].name}'s hand"
-            elif z.name == f"hand{viewer}" and not revealed:
+            elif seated and z.name == f"hand{viewer}" and not revealed:
                 dw = best_melds(st.hand(viewer).cards)[0]
                 z.note = f"deadwood {dw}"
-        mine = [c for m in best_melds(st.hand(viewer).cards)[1] for c in m]
+        mine = [c for m in best_melds(st.hand(viewer).cards)[1] for c in m] if seated else []
         for z in v.zones:
             if z.name == f"hand{viewer}":
                 z.marks = {n: "·" for n, (c, _up) in enumerate(z.cards) if c in mine}
