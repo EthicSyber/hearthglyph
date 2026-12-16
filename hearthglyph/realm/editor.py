@@ -7,6 +7,7 @@ text prompts, :class:`~hearthglyph.term.History` and safe saving.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -307,6 +308,23 @@ class MapEditor(Scene):
         ask_text(self.app, "Inn", f"What does a night at {t.get('name')}'s cost? (empty: no inn)", price,
                  value=str(t["inn"]) if t.get("inn") is not None else "", validate=_price)
 
+    def thing_light(self) -> None:
+        """Give the thing under the cursor a light (``5 #ffcc66``: radius and colour), or take
+        it away (empty)."""
+        t = self.thing_at(self.grid.x, self.grid.y)
+        if t is None or t.get("type") == "sign":
+            self.app.toast("Put the cursor on a thing (a prop, a person, a chest…)", "warn", 2)
+            return
+        cur = t.get("light")
+        value = "" if not cur else f"{(cur if isinstance(cur, dict) else {}).get('radius', 4)} " \
+            f"{(cur if isinstance(cur, dict) else {}).get('color', '#ffd08a')}"
+
+        def set_light(text: str) -> None:
+            spec = _light(text)
+            self._change_person(t, "light", light=spec)
+        ask_text(self.app, "Light", "Radius and colour, like 5 #ffcc66 (empty: no light)", set_light,
+                 value=value, validate=_light)
+
     # ----------------------------------------------------------- dialogs
     def choose_brush(self) -> None:
         def make(key):
@@ -499,6 +517,7 @@ class MapEditor(Scene):
             Command("This person looks like…", self.person_look, group="People", hint="one of the townsfolk"),
             Command("This person sells…", self.person_shop, group="People", hint="a shop"),
             Command("This person keeps an inn…", self.person_inn, group="People", hint="a bed for the night"),
+            Command("This gives off light…", self.thing_light, group="Things", hint="radius and colour"),
             Command("Add a sprite file…", self.choose_sprite_file, group="Map", hint="made with spriteedit"),
             Command("Rename the map", self.edit_properties, group="Map"),
             Command("Monster tier…", self.choose_tier, group="Map"),
@@ -640,7 +659,8 @@ class MapEditor(Scene):
 
 def _describe(t: dict[str, Any]) -> str:
     text = _describe_kind(t)
-    return text + (f" · sprite {t['sprite']}" if t.get("sprite") and t["type"] != "prop" else "")
+    text += f" · sprite {t['sprite']}" if t.get("sprite") and t["type"] != "prop" else ""
+    return text + (" · lit" if t.get("light") else "")
 
 
 def _describe_kind(t: dict[str, Any]) -> str:
@@ -664,6 +684,25 @@ def _describe_kind(t: dict[str, Any]) -> str:
 def _required(text: str) -> None:
     if not text.strip():
         raise HearthValueError("this can't be empty")
+
+
+def _light(text: str) -> dict[str, Any] | None:
+    parts = text.split()
+    if not parts:
+        return None
+    try:
+        radius = float(parts[0])
+    except ValueError:
+        raise HearthValueError("start with the radius, like 5") from None
+    if not 0.5 <= radius <= 24:
+        raise HearthValueError("a radius from 0.5 to 24")
+    spec: dict[str, Any] = {"radius": radius if radius % 1 else int(radius)}
+    if len(parts) > 1:
+        c = parts[1] if parts[1].startswith("#") else "#" + parts[1]
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
+            raise HearthValueError("the colour is #rrggbb, like #ffcc66")
+        spec["color"] = c.lower()
+    return spec
 
 
 def _price(text: str) -> int | None:

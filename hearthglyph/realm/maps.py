@@ -19,7 +19,8 @@ files, which the map editor (``hearthglyph mapedit``) reads and writes. A map fi
         {"type": "npc", "x": 2, "y": 1, "name": "Hermit", "lines": ["Mind the water."], "look": "bram"},
         {"type": "npc", "x": 1, "y": 1, "name": "Hollis", "look": "hollis", "inn": 25, "shop": "peddler"},
         {"type": "sign", "x": 2, "y": 1, "text": "Turn back."},
-        {"type": "prop", "x": 3, "y": 1, "sprite": "lamp", "text": "The lamp is warm."}
+        {"type": "prop", "x": 3, "y": 1, "sprite": "lamp", "text": "The lamp is warm.",
+         "light": {"radius": 5, "color": "#ffcc66"}}
       ],
       "sprites": {"lamp": "lamp.json"}
     }
@@ -32,6 +33,9 @@ orla, hollis, pip); without one they're drawn as a person in their ``color``. A 
 with an ``inn`` price gives the party a bed for the night (everyone restored, and you wake up
 there if the party falls), and one with a ``quest`` (a key in
 :data:`~hearthglyph.realm.quests.QUESTS`) offers it.
+Anything but a sign can give off ``light``: ``true``, or any of ``radius`` (in tiles),
+``color``, ``intensity`` (1 is a lamp; up to 3) and ``flicker`` (0 to 1). In a ``dark`` map
+the party sees what's lit, so a lamp can be seen from across a dark room.
 
 ``sprites`` names pixel sprites the map uses: a sprite file (made with ``hearthglyph spriteedit``)
 by its path from the map file's folder, or the sprite data itself, written in. Monsters, named
@@ -44,6 +48,7 @@ replace the game's own.
 from __future__ import annotations
 
 import json
+import re
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -131,7 +136,40 @@ def entity_to_thing(e: Entity) -> dict[str, Any] | None:
     t = _entity_to_thing(e)
     if t is not None and e.data.get("sprite_name"):
         t["sprite"] = e.data["sprite_name"]
+    if t is not None and e.data.get("light"):
+        t["light"] = dict(e.data["light"])
     return t
+
+
+#: What a thing's ``"light"`` holds, and the defaults.
+LIGHT_DEFAULTS = {"radius": 4.0, "color": "#ffd08a", "intensity": 1.0, "flicker": 0.3}
+
+
+def light_spec(value: Any) -> dict[str, Any]:
+    """A thing's ``"light"`` with the defaults filled in (``true`` means all defaults)."""
+    spec = dict(LIGHT_DEFAULTS)
+    if isinstance(value, dict):
+        spec.update({k: value[k] for k in LIGHT_DEFAULTS if k in value})
+    return spec
+
+
+def _check_light(value: Any, where: str, err) -> None:
+    if value is True:
+        return
+    if not isinstance(value, dict):
+        err(f"{where} has a light that isn't true or {{\"radius\": …, \"color\": …}}")
+        return
+    for k in value:
+        if k not in LIGHT_DEFAULTS:
+            err(f"{where} has a light with an unknown {k!r} (radius, color, intensity, flicker)")
+    limits = {"radius": (0.5, 24), "intensity": (0, 3), "flicker": (0, 1)}
+    for k, (lo, hi) in limits.items():
+        v = value.get(k)
+        if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi):
+            err(f"{where} has a light {k} that isn't a number from {lo} to {hi}: {v!r}")
+    c = value.get("color")
+    if c is not None and not (isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c)):
+        err(f"{where} has a light colour that isn't #rrggbb: {c!r}")
 
 
 def _entity_to_thing(e: Entity) -> dict[str, Any] | None:
@@ -359,6 +397,8 @@ def check(data: dict[str, Any]) -> list[str]:
             warn(f"sign text at {pos[0]},{pos[1]} isn't on a sign tile")
         if what == "prop" and not t.get("sprite"):
             err(f"prop at {pos[0]},{pos[1]} needs a sprite")
+        if t.get("light") is not None and what != "sign":
+            _check_light(t["light"], f"{what} at {pos[0]},{pos[1]}", err)
         if t.get("sprite") is not None and what in ("monster", "elite", "npc", "prop") and t["sprite"] not in sprites:
             err(f"{what} at {pos[0]},{pos[1]} uses a sprite {t['sprite']!r} the map doesn't list in \"sprites\"")
     if data.get("kind", "dungeon") == "dungeon" and tile(sx, sy) not in ("stairs_up", "cave", "stairs_down"):
@@ -446,6 +486,8 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
     keys = register_map_sprites(data)
 
     def custom(t: dict, e: Entity) -> Entity:
+        if t.get("light"):
+            e.data["light"] = light_spec(t["light"])
         if t.get("sprite"):
             e.data["sprite"], e.data["sprite_name"] = keys[t["sprite"]], t["sprite"]
             if e.hostile:
@@ -455,7 +497,7 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
         p = Vec(t["x"], t["y"])
         kind = t["type"]
         if kind == "chest":
-            area.entities.append(chest(p, t["item"], int(t.get("n", 1)), t.get("name", "Chest")))
+            area.entities.append(custom(t, chest(p, t["item"], int(t.get("n", 1)), t.get("name", "Chest"))))
         elif kind == "monster":
             name, glyph, color = LOOKS[t.get("look", "slime")]
             moves = t.get("moves", "chase")

@@ -57,6 +57,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "Popups", "Popup", "reduce_motion", "set_reduce_motion"],
      "Bezier easing, springs, paths, sprite clips with events, and the effects of a hit. Everything honours "
      "reduce_motion()."),
+    ("Light", "hearthglyph.term.light", ["Light", "LightMap", "shadowcast", "FALLOFFS"],
+     "Coloured light on a grid, with shadows, spotlights and beams, shading a pixel canvas."),
     ("Colour library", "hearthglyph.term.chroma",
      ["mix", "gradient", "distance", "nearest", "lighten", "darken", "saturate", "desaturate", "rotate", "warm",
       "cool", "grayscale", "invert", "ramp", "tones", "Tones", "harmony", "luminance", "contrast", "meets", "readable",
@@ -183,6 +185,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Realm: saving", "hearthglyph.realm.save",
      ["save_game", "load_game", "saves", "settings", "snapshot", "restore", "latest"],
      "Ashen Deep's save files: only what play has changed, on top of the seed."),
+    ("Realm: light", "hearthglyph.realm.lighting",
+     ["AreaLight", "TILE_LIGHTS", "EMISSIVE", "ambient", "tile_lights", "thing_lights", "kindle_light"],
+     "What glows in the realm, and seeing by light in dark places."),
     ("Realm: map files", "hearthglyph.realm.maps",
      ["load_map", "save_map", "parse", "check", "map_to_area", "area_to_map", "builtin"],
      "Hand-made areas as JSON files, as the map editor (hearthglyph mapedit) reads and writes them."),

@@ -8,7 +8,9 @@ from dataclasses import dataclass, field
 from ..term import (App, Key, LogView, Menu, MenuItem, Mouse, Pager, PixelCanvas, Rect, Scene, Style, Surface,
                     alert, confirm, draw_pixels, gauge, key_hints, open_palette, panel, current_theme as theme)
 from ..term.buffer import Buffer
+from ..term.color import Color
 from ..term.motion import Flash, HitStop, Popups, Shake, Spring, reduce_motion
+from .lighting import EMISSIVE, AreaLight
 from ..term.dialogs import Command as PaletteCommand
 from ..term.markup import length as mlen
 from . import art, mapart
@@ -103,10 +105,12 @@ def _ent_style(fg: str, bg, extra: str = "bold") -> Style:
 
 
 def draw_area(s: Surface, area: Area, cam: Vec, visible: set | None, player: Vec | None,
-              blink: bool = False, clock: float = 0.0) -> None:
+              blink: bool = False, clock: float = 0.0, light=None) -> None:
     """Draw ``area`` with ``cam`` as the top-left map cell (may be negative to centre).
 
     ``clock`` animates water, fire and swaying grass, and makes the player's flame flicker.
+    ``light`` (a :class:`~hearthglyph.term.light.LightMap` over the area) colours each tile by
+    the light on it.
     """
     m = area.map
     ents = {e.pos: e for e in area.entities}
@@ -142,7 +146,35 @@ def draw_area(s: Surface, area: Area, cam: Vec, visible: set | None, player: Vec
                 st = _ent_style(fg, bg, extra)
             if player is not None and (mx, my) == player:
                 ch, st = "@", _ent_style(FLAME[int(clock * 6) % len(FLAME)], bg)
+            elif light is not None:
+                st = _lit(st, light, mx, my)
             _put(s, vx, vy, ch, st)
+
+
+_LIT: dict[tuple, Style] = {}
+
+
+def _lit(st: Style, light, x: int, y: int) -> Style:
+    """``st`` with its colours under the light at ``(x, y)`` (flames and lava keep theirs)."""
+    i = y * light.width + x
+    if light.ambient == (1.0, 1.0, 1.0) and i not in light.touched:
+        return st
+    lv = light.at(x, y)
+    key = (st, int(lv[0] * 24), int(lv[1] * 24), int(lv[2] * 24))
+    out = _LIT.get(key)
+    if out is None:
+        if len(_LIT) > 20000:
+            _LIT.clear()
+        q = (key[1] / 24, key[2] / 24, key[3] / 24)
+
+        def f(c):
+            rgb = c.rgb() if c is not None else None
+            if rgb is None:
+                return c
+            hx = "#{:02x}{:02x}{:02x}".format(*rgb)
+            return c if hx in EMISSIVE else Color.parse(light.apply(hx, q))
+        out = _LIT[key] = Style(fg=f(st.fg), bg=f(st.bg), attrs=st.attrs, link=st.link)
+    return out
 
 
 # ================================================================= explore
@@ -172,10 +204,25 @@ class ExploreScene(Scene):
     def say(self, text: str) -> None:
         self.log.add(text)
 
+    def light_for(self, area=None) -> AreaLight:
+        """The light in an area (the one the party is in by default), kept between frames."""
+        area = area or self.adv.area
+        lights = self.__dict__.setdefault("_lights", {})
+        al = lights.get(id(area))
+        if al is None or al.area is not area:
+            al = lights[id(area)] = AreaLight(area)
+        return al
+
+    def _relight(self) -> AreaLight:
+        al = self.light_for()
+        al.update(self.clock, self.adv.pos, self.adv.light)
+        return al
+
     def _recompute(self) -> None:
         a = self.adv.area
         if a.dark:
-            self.visible = a.map.fov(self.adv.pos.x, self.adv.pos.y, self.adv.light)
+            al = self._relight()
+            self.visible = al.visible(self.adv.pos, self.adv.light)
             a.map.explore(self.visible)
         else:
             self.visible = None
@@ -601,6 +648,7 @@ class ExploreScene(Scene):
             cam = self._pixel_cam(a, N, c.width, c.height, self.adv.pos)
             blink = self.invuln > 0 and int(self.clock * 6) % 2 == 0
             mapart.render(c, a, cam, N, self.clock, self.visible, self.adv.pos, player_blink=blink)
+            self._relight().shade(c, N, cam, self.visible)
             self._pix = (cam, N)
         c.draw(s, bg="#000000")
 
@@ -626,10 +674,8 @@ class ExploreScene(Scene):
             return
         self._cam = self._camera(a, s.width, s.height, self.adv.pos)
         show_player = self.invuln <= 0 or blink
-        draw_area(s, a, self._cam, self.visible, self.adv.pos if show_player else None, blink, self.clock)
-        if a.dark:
-            # warm glow ring at the edge of the light
-            pass
+        draw_area(s, a, self._cam, self.visible, self.adv.pos if show_player else None, blink, self.clock,
+                  light=self._relight().map)
 
     def _draw_sidebar(self, s: Surface) -> None:
         th = theme()

@@ -289,11 +289,12 @@ _CELLAR = [
 ]
 
 
-def _map(key: str, name: str, rows: list[str], kind: str, tier: str, start: list[int], things: list) -> dict:
+def _map(key: str, name: str, rows: list[str], kind: str, tier: str, start: list[int], things: list,
+         dark: bool = False) -> dict:
     from .maps import DEFAULT_CHARS
     chars = {ch for r in rows for ch in r}
     legend = {c: k for k, c in DEFAULT_CHARS.items() if c in chars}
-    return {"format": "hearthglyph-map", "version": 1, "key": key, "name": name, "kind": kind, "dark": False,
+    return {"format": "hearthglyph-map", "version": 1, "key": key, "name": name, "kind": kind, "dark": dark,
             "tier": tier, "legend": legend, "rows": rows, "start": start, "things": things}
 
 
@@ -316,13 +317,13 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
         {"type": "monster", "x": 18, "y": 3, "look": "slime", "moves": "wander"},
     ])
     cellar = _map("cellar", "The Cellar", _CELLAR, "dungeon", "deep1", [1, 1], [
-        {"type": "prop", "x": 2, "y": 1, "sprite": "lamp", "solid": False},
+        {"type": "prop", "x": 2, "y": 1, "sprite": "lamp", "solid": False, "light": {"radius": 5, "color": "#ffcc66"}},
         {"type": "chest", "x": 3, "y": 6, "item": "potion", "n": 2},
         {"type": "monster", "x": 6, "y": 4, "look": "bat"},
         {"type": "monster", "x": 13, "y": 2, "look": "goblin"},
         {"type": "elite", "x": 17, "y": 5, "name": "The Rat King", "look": "goblin", "glyph": "R",
          "color": "#c8a060", "encounter": ["goblin", "goblin", "bat"], "tier": "deep1"},
-    ])
+    ], dark=True)
     adventure = {
         "format": FORMAT, "version": VERSION, "title": title,
         "intro": ("Wickmoor's Lamplighter has a problem: rats in the cellar, and a Rat King who stole "

@@ -16,6 +16,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Real pixels](#real-pixels)
 - [Animation](#animation)
 - [Motion](#motion)
+- [Light](#light)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
 - [Undo and redo](#undo-and-redo)
@@ -66,6 +67,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
+- [Realm: light](#realm-light)
 - [Realm: map files](#realm-map-files)
 - [Realm: sprite files](#realm-sprite-files)
 - [Realm: adventures](#realm-adventures)
@@ -1159,6 +1161,52 @@ True when movement on screen should be kept to a minimum.
 *function*
 
 Turn reduced motion on or off for everything in this process.
+
+## Light
+
+`hearthglyph.term.light` — Coloured light on a grid, with shadows, spotlights and beams, shading a pixel canvas.
+
+### `Light(x: float, y: float, radius: float = 6.0, color: str = '#ffd8a8', intensity: float = 1.0, flicker: float = 0.0, pulse: float = 0.0, speed: float = 1.0, cone: tuple[float, float] | None = None, falloff: str = 'smooth', seed: int = 0)`
+
+*class*
+
+A light at `(x, y)` reaching `radius` cells. Coordinates are cells, measured
+centre to centre: a light at `(12, 8)` sits in the middle of cell (12, 8); fractions
+place it between cells.
+
+- `color` — its colour (`#ffb050` is a warm flame)
+- `intensity` — how strong it is at its centre (1 lights a colour fully)
+- `flicker` — 0 to 1, how much it flickers like a flame
+- `pulse` — 0 to 1, how much it swells and fades (`speed` times a second)
+- `cone` — `(direction, width)` in degrees for a spotlight (0 right, 90 down)
+- `falloff` — one of :data:`FALLOFFS`
+
+- `.strength(t: float = 0.0) -> float` — How strong it is at time `t` (flicker and pulse included).
+- `.reach(dx: float, dy: float) -> float` — How much of its light reaches an offset `(dx, dy)` from it, 0 to 1 (distance and the spotlight's cone; walls are the light map's business).
+
+### `LightMap(width: int, height: int, ambient: 'float | str | RGB' = 0.0)`
+
+*class*
+
+Light levels over a `width`×`height` grid. `ambient` is the light everywhere before
+any source is added: a number (0 dark, 1 daylight) or a colour (`"#202838"`, moonlight).
+
+- `.clear(ambient: 'float | str | RGB | None' = None) -> None` — Back to just the ambient light (optionally a new one).
+- `.add(light: Light, t: float = 0.0, opaque: Opaque | None = None, key=None) -> None` — Add one light (at time `t`, for flicker). With `opaque(x, y)` it casts shadows; give a `key` (anything naming the walls, like the map) and its shadows are worked out once and reused while it stays put.
+- `.add_all(lights: Iterable[Light], t: float = 0.0, opaque: Opaque | None = None, key=None) -> None`
+- `.add_ray(x: float, y: float, angle: float, length: float, width: float = 2.0, color: str = '#fff4d0', intensity: float = 0.6, t: float = 0.0, shimmer: float = 0.0) -> None` — A beam of light from `(x, y)` heading `angle` degrees (0 right, 90 down) for `length` cells, `width` cells across, fading along it and to its edges: light through a window, a searchlight, a holy shaft from above. `shimmer` makes it waver.
+- `.at(x: int, y: int) -> RGB` — The light at a cell as an `(r, g, b)` multiplier (the ambient light off the grid).
+- `.level(x: int, y: int) -> float` — How bright a cell is: 0 black, 1 fully lit (it can go above 1).
+- `.lit(threshold: float = 0.12) -> set[tuple[int, int]]` — Every cell at least `threshold` bright.
+- `.apply(color: str, light: RGB) -> str` — `color` under `light`: multiplied, with a little extra glow where the light is brighter than full.
+- `.shade(canvas, cell: int = 1, ox: int = 0, oy: int = 0, smooth: bool = True, only: Callable[[int, int], bool] | None = None, emissive: 'set[str] | frozenset[str]' = frozenset()) -> None` — Light every pixel of a `hearthglyph.term.pixels.PixelCanvas`. Grid cell `(x, y)` covers canvas pixels from `(x * cell + ox, y * cell + oy)`, `cell` wide. `smooth` blends the light between cells; `only(x, y)` limits it to some cells (the others are left as they are); pixels whose colour is in `emissive` aren't changed.
+
+### `shadowcast(ox: int, oy: int, radius: int, opaque: Opaque, width: int, height: int) -> set[tuple[int, int]]`
+
+*function*
+
+Every cell within `radius` that can be seen from `(ox, oy)` past `opaque` cells
+(which are themselves seen, so walls get lit). Recursive shadowcasting, eight octants.
 
 ## Colour library
 
@@ -4748,6 +4796,46 @@ Rebuild an `hearthglyph.realm.ui.Adventure` from `snapshot` data.
 *function*
 
 The name of the most recent usable save, if any.
+
+## Realm: light
+
+`hearthglyph.realm.lighting` — What glows in the realm, and seeing by light in dark places.
+
+### `AreaLight(area)`
+
+*class*
+
+The light in one area, kept between frames: `update` it as time passes and the party
+moves, then ask what can be seen, or `shade` a canvas.
+
+- `.update(t: float, player: Vec | None, radius: int) -> None`
+- `.visible(player: Vec, radius: int) -> set` — What the party sees in a dark area: everything Kindle's own light reaches, and anything lit that's in their line of sight.
+- `.shade(canvas, cell: int, cam: Vec, visible: set | None = None) -> None` — Light a canvas drawn by `hearthglyph.realm.mapart.render` with `cam` at its top-left pixel. In a dark area only the tiles in view are lit (remembered ones keep their faded look).
+
+### `ambient(area) -> float`
+
+*function*
+
+How much light there is in `area` before any source: none in a dark place, daylight
+everywhere else.
+
+### `tile_lights(area) -> list[Light]`
+
+*function*
+
+A light for every tile that gives one off (worked out once per area).
+
+### `thing_lights(area) -> list[Light]`
+
+*function*
+
+Lights carried by things in the area (`entity.data["light"]`).
+
+### `kindle_light(pos: Vec, radius: int) -> Light`
+
+*function*
+
+The light Kindle gives off: a warm flame that flickers a little.
 
 ## Realm: map files
 

@@ -308,6 +308,27 @@ def clip_zoom() -> None:
     record("realm-zoom", ExploreScene(Adventure(7), prefs=prefs), (110, 36), steps, "hearthglyph realm", fps=12)
 
 
+def clip_light() -> None:
+    """Through the Ember Mine: the waystation's braziers, a dark gallery, the lava's glow."""
+    from hearthglyph.realm.geometry import Vec
+    from hearthglyph.realm.ui import Adventure, ExploreScene
+    adv = Adventure(7)
+    adv.area_key, adv.pos = "mine", Vec(8, 3)
+    adv.party.add("lantern")                      # a wider circle of light, so there's more to see
+    prefs = {"pixel_map": True, "autosave": False, "map_zoom": 6}
+    steps: list = [("wait", 1.2)]
+    for k in ["right"] * 9 + ["down"] * 2:
+        steps += [k, ("wait", 0.25)]
+    steps += [("wait", 1.0)]
+
+    def setup(app: App) -> None:
+        app.scene.monsters_move = False
+        for e in list(app.scene.adv.area.entities):
+            if e.hostile:
+                app.scene.adv.area.entities.remove(e)      # a quiet walk, no fights
+    record("realm-light", ExploreScene(adv, prefs=prefs), (90, 28), steps, "hearthglyph realm", fps=8, setup=setup)
+
+
 def clip_battle() -> None:
     from hearthglyph.realm.bestiary import spawn_group
     from hearthglyph.realm.ui import Adventure, BattleScene, ExploreScene
@@ -461,7 +482,7 @@ def clip_http() -> None:
 
 
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
-         "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "battle": clip_battle,
+         "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http}
 

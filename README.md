@@ -163,6 +163,16 @@ freeze on a heavy blow, and numbers that pop up and drift away. *Ashen Deep*'s b
 of it. **Reduce motion** in Options (or `HEARTHGLYPH_REDUCE_MOTION=1`) keeps things still: no
 shaking, freezing or flickering, and fades instead of slides.
 
+`hearthglyph.term.light` lights a grid: coloured lights that fall off softly, flicker or pulse,
+aim like spotlights or stream in as beams, are stopped by walls (shadowcasting), and shade a
+pixel canvas smoothly between cells, with flames and lava left glowing.
+
+```python
+lights = LightMap(w, h, ambient=0.05)
+lights.add(Light(12, 8, radius=6, color="#ffb050", flicker=0.4), t=clock, opaque=is_wall, key=level)
+lights.shade(canvas, cell=8)
+```
+
 ```python
 x = Spring(0, preset="snappy"); x.kick(-60)               # knocked back, and it springs home
 self.shake.add(0.6); dx, dy = self.shake.offset()
@@ -296,8 +306,10 @@ Tile maps with shadowcasting field of view, A* and flood fill, drawn as pixel ar
 little picture (shaded trees, cottages, gravestones, rippling water, flickering campfires) with
 the heroes and monsters standing on them as sprites. `+` and `-` zoom the map: far keeps the
 small sprites, middle outlines them, and close shows Kindle in full battle dress, townsfolk head to
-toe and monsters drawn from their battle art. Prefer letters? `v` switches to a classic
-character map. BSP dungeons and caves where every room is
+toe and monsters drawn from their battle art. Dungeons are lit by real light: Kindle's own
+flame (wider with the lantern), braziers and campfires that flicker, lava and ember vents that
+glow, all stopped by walls, so a lit room can be seen from across a dark hall. Prefer letters?
+`v` switches to a classic character map, lit the same way. BSP dungeons and caves where every room is
 reachable. Monsters with AI brains, and named foes that lead their own war bands. A party with
 jobs, items and equipment. Quests with goals, rewards and a quest log. An active-time battle
 engine with elements, statuses and enemy AI, with no UI of its own, and balanced by simulation.
@@ -310,7 +322,7 @@ recoloured with `scripts/import_sprites.py`.
 | ![Zooming in on Kindle with + and back out with -](docs/images/realm-zoom.gif) | ![Hearthstead](docs/images/realm-explore.svg) |
 | ![Old Bram asks for help](docs/images/realm-quest.svg) | ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) |
 | ![The Drowned Vault](docs/images/realm-vault.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |
-| ![Talking to Orla, then buying a sword at her forge for cinders](docs/images/realm-shop.gif) | |
+| ![Talking to Orla, then buying a sword at her forge for cinders](docs/images/realm-shop.gif) | ![Through the Ember Mine by brazier light and lantern](docs/images/realm-light.gif) |
 
 *Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a little flame in a person's shape, with
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a

@@ -49,6 +49,19 @@ All notable changes are recorded here. The format follows
   springs), flashes take the colour of the element, heavy blows and knockouts stop time for a
   moment and shake the screen, a hurt party shakes it too, and critical and super-effective hits
   say so ("-48 CRIT!"). Several numbers on one fighter stack instead of overlapping.
+- `hearthglyph.term.light`: `Light` (colour, radius, intensity, falloff, flicker, pulse, and a
+  `cone` for spotlights), `LightMap` (ambient light, lights added up, walls casting shadows
+  worked out once per map, beams with `add_ray`, `level`, `lit`, and `shade()` to light a
+  `PixelCanvas` smoothly between cells, leaving emissive colours alone) and `shadowcast`.
+  Flicker becomes a slow breath with reduced motion.
+- Light in *Ashen Deep*: dark dungeons are lit by Kindle's flame (wider with the lantern),
+  braziers and campfires, and the glow of lava, ember vents and sealed doors, stopped by walls.
+  The party sees what's lit and in its line of sight, so the Ember Mine's waystation can be seen
+  from down the gallery. By day, fires warm the tiles round them. The classic character map is
+  lit too.
+- Things in map files can give off light (`"light": {"radius": 5, "color": "#ffcc66"}`), set in
+  the map editor with **This gives off light…**. The sample adventure's cellar is now dark, lit
+  by the Lamplighter's lamp.
 
 ## [0.6.0] - 2026-12-16
 
