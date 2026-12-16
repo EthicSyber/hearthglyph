@@ -8,8 +8,9 @@
 **A terminal toolkit for Python, written from scratch with zero dependencies.** It gives you
 flicker-free rendering, modern input, Unicode that stays aligned, widgets, forms and an app
 framework, plus inline prompts and progress bars for ordinary scripts. Built on top of it are
-**four workbenches** (for files and logs, encoded data, suspicious links and HTTP requests), a
-**card-game framework** and an **RPG and dungeon toolkit**.
+**five workbenches** (for files and logs, encoded data, suspicious links, HTTP requests and
+colour), a **colour library**, **sprite and map editors**, a **card-game framework** and an
+**RPG and dungeon toolkit**.
 
 ![The widget gallery](docs/images/showcase-data.svg)
 
@@ -358,13 +359,15 @@ to shake off), and a board of the five best runs, fewest turns first, for each o
 hearthglyph/
   errors.py   the exception family
   term/       terminal, input, rendering, markup, layout, apps, themes, inline tools, export,
-              motion, saving, dialogs, recording, keymaps, layouts, logs, diffs, processes, viewing
+              motion, colour (chroma), saving, dialogs, recording, keymaps, layouts, logs, diffs,
+              processes, viewing
   testing.py  the pytest plugin (pilot and snapshot fixtures)
     widgets/  basic, controls, data, containers, progress, textarea, viewers, explore, charts
-  bench/      the workbenches: decode, url (and its network checks), http
+  bench/      the workbenches: decode, url (and its network checks), http, colors
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the fourteen built-in games
-  realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI
+  realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI,
+              the map editor and the sprite editor
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t16)

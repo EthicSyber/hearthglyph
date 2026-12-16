@@ -6,7 +6,58 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+A release for art: a colour library and a colour workbench, painting tools for the map and
+sprite editors, a sprite editor with painter's shading and animation, and maps that use your own
+sprites. In *Ashen Deep*, the walking map zooms in for more detail, and Kindle, Wren, Sera and
+the eight townsfolk are redrawn, each shaded and outlined.
+
 ### Added
+
+#### Colour
+
+- `hearthglyph.term.chroma`, a colour library: OKLab, OKLCH, HSL and HSV; `mix` and
+  `gradient` in any of them; `lighten`, `darken`, `saturate`, `desaturate`, `rotate`, `warm`,
+  `cool`, `grayscale` and `invert`; `ramp` and `tones` for painter's shading (shadows cool,
+  light warm); `harmony`; WCAG `luminance`, `contrast`, `meets` and `readable`; `nearest` and
+  `distance`; `simulate` and `confusable` for colour-blindness; and `Palette`. Colours beyond the
+  screen's range keep their hue (chroma is lowered, not clipped).
+- `lerp_color`, `Gradient` and `pulse` take a `space`, so animations can blend in OKLab or OKLCH.
+
+#### Drawing and editing
+
+- Painting tools in `GridEditor`, so the map and sprite editors both have them: lines (`l`),
+  hollow rectangles (`R`), ellipses (`c`) and hollow ones (`C`), shown as you shape them; spray
+  (`s`); replace every cell like this one (`a`); and mirror painting (`m`: left-right,
+  top-bottom, both), which copies every stroke, shape and fill to the other side. With the
+  mouse, `GridEditor.tool` drags out shapes, fills or sprays. `paint_commands()` puts them all in
+  an editor's command palette and `status()` says what's in use. `line_cells`, `ellipse_cells`
+  and `shape_cells` give the cells of each shape.
+- `GridEditor.brush_fn`: a brush that depends on what's already there (like shading), used by
+  space, strokes, shapes and spray, with mirror painting and one undo per stroke.
+- `hearthglyph spriteedit [FILE.json | SPRITE]`: a sprite editor built on `GridEditor`. Paint
+  with rectangles, fill, pick-up and undo; add, change and remove colours; animation frames
+  (copy, add, delete, reorder, speed) sharing one undo history; flip, shift and resize across
+  every frame; a live preview at real size, playing or paused, outlined or not, on dark, grass,
+  stone, sand or snow; open any of the game's sprites or townsfolk; "Copy as Python" for the
+  `sprite(...)` code. Sprite files (`hearthglyph.realm.spriteedit`): `load_sprite`,
+  `save_sprite`, `check_sprite`, `sprite_data` and `register_sprite`, which adds one to the game.
+- Shading in the sprite editor: `t` makes light and shadow tones of the brush colour (the
+  command palette makes a five-shade ramp), remembered in the sprite file as `"ramps"`; `+` and `-`
+  step the pixel under the cursor lighter or darker along its ramp (or the nearest shade of the
+  same hue, in hand-made palettes), and the mouse can shade too. Colours can be lightened,
+  darkened, brightened, greyed out, warmed and cooled in place. Onion skin (`u`) shows the frame
+  before; the preview can show the sprite as someone with protanopia, deuteranopia, tritanopia
+  or achromatopsia sees it.
+- Map files can use your own sprites: `"sprites"` lists sprite files (from the map's folder) or
+  sprites written in, and monsters, named foes and people take `"sprite"` to be drawn with one; a
+  monster or foe leads its battle in that look. A new `prop` thing is a sprite that stands there
+  (solid unless `"solid": false`, saying its `text` when bumped). Sprites join the game's art
+  under the map's name (`map_vault_lamp`). In the map editor: **Add a sprite file…**, `p` places
+  a prop and `g` gives a creature or prop a sprite.
+
+#### Ashen Deep
 
 - Map zoom in *Ashen Deep*: `+` and `-` step the pixel map between far, middle and close, and
   the pause menu has a Map zoom setting (fit the window, far, middle, close) that is remembered.
@@ -21,43 +72,9 @@ All notable changes are recorded here. The format follows
   Bram with his lantern, Mara with her herb basket, Sir Aldric in armour, Tobin with a pitchfork,
   Wynn with a fishing rod, Sister Elwen in her hood, Ranger Hask with a bow and Orla with her
   hammer (`mapart.PEOPLE`). People in map files can borrow one of these with `"look"`.
-- `hearthglyph spriteedit [FILE.json | SPRITE]`: a sprite editor built on `GridEditor`. Paint
-  with rectangles, fill, pick-up and undo; add, change and remove colours; animation frames
-  (copy, add, delete, reorder, speed) sharing one undo history; flip, shift and resize across
-  every frame; a live preview at real size, playing or paused, outlined or not, on dark, grass,
-  stone, sand or snow; open any of the game's sprites or townsfolk; "Copy as Python" for the
-  `sprite(...)` code. Sprite files (`hearthglyph.realm.spriteedit`): `load_sprite`,
-  `save_sprite`, `check_sprite`, `sprite_data` and `register_sprite`, which adds one to the game.
 
-- `hearthglyph.term.chroma`, a colour library: OKLab, OKLCH, HSL and HSV; `mix` and
-  `gradient` in any of them; `lighten`, `darken`, `saturate`, `desaturate`, `rotate`, `warm`,
-  `cool`, `grayscale` and `invert`; `ramp` and `tones` for painter's shading (shadows cool,
-  light warm); `harmony`; WCAG `luminance`, `contrast`, `meets` and `readable`; `nearest` and
-  `distance`; `simulate` and `confusable` for colour-blindness; and `Palette`. Colours beyond the
-  screen's range keep their hue (chroma is lowered, not clipped).
-- `lerp_color`, `Gradient` and `pulse` take a `space`, so animations can blend in OKLab or OKLCH.
-- Painting tools in `GridEditor`, so the map and sprite editors both have them: lines (`l`),
-  hollow rectangles (`R`), ellipses (`c`) and hollow ones (`C`), shown as you shape them; spray
-  (`s`); replace every cell like this one (`a`); and mirror painting (`m`: left-right,
-  top-bottom, both), which copies every stroke, shape and fill to the other side. With the
-  mouse, `GridEditor.tool` drags out shapes, fills or sprays. `paint_commands()` puts them all in
-  an editor's command palette and `status()` says what's in use. `line_cells`, `ellipse_cells`
-  and `shape_cells` give the cells of each shape.
-- `GridEditor.brush_fn`: a brush that depends on what's already there (like shading), used by
-  space, strokes, shapes and spray, with mirror painting and one undo per stroke.
-- Shading in the sprite editor: `t` makes light and shadow tones of the brush colour (a
-  five-shade ramp from the palette), remembered in the sprite file as `"ramps"`; `+` and `-`
-  step the pixel under the cursor lighter or darker along its ramp (or the nearest shade of the
-  same hue, in hand-made palettes), and the mouse can shade too. Colours can be lightened,
-  darkened, brightened, greyed out, warmed and cooled in place. Onion skin (`u`) shows the frame
-  before; the preview can show the sprite as someone with protanopia, deuteranopia, tritanopia
-  or achromatopsia sees it.
-- Map files can use your own sprites: `"sprites"` lists sprite files (from the map's folder) or
-  sprites written in, and monsters, named foes and people take `"sprite"` to be drawn with one; a
-  monster or foe leads its battle in that look. A new `prop` thing is a sprite that stands there
-  (solid unless `"solid": false`, saying its `text` when bumped). Sprites join the game's art
-  under the map's name (`map_vault_lamp`). In the map editor: **Add a sprite file…**, `p` places
-  a prop and `g` gives a creature or prop a sprite.
+#### Workbenches
+
 - `hearthglyph colors [COLOUR ...]`, a colour workbench: the colour in every form, with OKLCH
   lightness, chroma and hue sliders, and tabs for its ramp, its harmonies, its contrast on a
   background (with the nearest colour that passes AA), how it and your palette look to
@@ -468,7 +485,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.1.0...v0.2.0
