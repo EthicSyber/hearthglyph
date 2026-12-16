@@ -3280,10 +3280,23 @@ A grid of values you can draw on.
 - `.in_bounds(x: int, y: int) -> bool` — True if `(x, y)` is on the grid.
 - `.load(rows: Iterable[Iterable[Any]], keep_history: bool = False) -> None` — Replace every cell (rows of values); the grid takes the size of `rows`.
 - `.resize(width: int, height: int) -> None` — Change the size, keeping what fits (an undoable change).
-- `.set(x: int, y: int, value: Any) -> bool` — Set one cell (undoable); False if it already had that value or is off the grid.
-- `.paint_many(cells: Iterable[tuple[int, int]], value: Any, label: str = 'paint') -> int` — Set many cells as one undoable change; returns how many changed.
-- `.flood(x: int, y: int, value: Any) -> int` — Fill the connected area of equal cells around `(x, y)` with `value`.
+- `.mirrored(cells: Iterable[tuple[int, int]]) -> list[tuple[int, int]]` — `cells` plus their reflections under the current `mirror` (no repeats).
+- `.set(x: int, y: int, value: Any) -> bool` — Set one cell (undoable); False if it already had that value or is off the grid. With `mirror` on, its reflections are set too.
+- `.paint_many(cells: Iterable[tuple[int, int]], value: Any, label: str = 'paint', mirror: bool = True) -> int` — Set many cells as one undoable change (and their reflections, when `mirror` is on, unless `mirror=False`); returns how many changed.
+- `.flood(x: int, y: int, value: Any) -> int` — Fill the connected area of equal cells around `(x, y)` with `value` (with `mirror` on, the areas at its reflections too).
+- `.paint_shape(kind: str, x0: int, y0: int, x1: int, y1: int, value: Any) -> int` — Paint a shape (`rect`, `box`, `line`, `ellipse` or `ring`) between two corners.
+- `.line(x0: int, y0: int, x1: int, y1: int, value: Any) -> int` — Paint a straight line between two cells.
+- `.ellipse(x0: int, y0: int, x1: int, y1: int, value: Any, filled: bool = True) -> int` — Paint an ellipse fitting the box between two corners, filled or just its rim.
+- `.replace(old: Any, new: Any) -> int` — Change every cell holding `old` to `new` (one undoable step).
+- `.spray_cells(x: int, y: int) -> list[tuple[int, int]]` — Random cells round `(x, y)` within `spray_radius` (about `spray_density` of them).
+- `.spray(x: int, y: int, value: Any) -> int` — Spray a puff of `value` round `(x, y)`.
 - `.rect(x0: int, y0: int, x1: int, y1: int, value: Any, filled: bool = True) -> int` — Paint a rectangle (corners inclusive), filled or just its outline.
+- `.start_shape(kind: str) -> None` — Start a shape at the cursor (or cancel it, if that shape is already started).
+- `.finish_shape() -> int` — Paint the shape in progress from its anchor to the cursor with the brush.
+- `.pending() -> set[tuple[int, int]]` — The cells the shape in progress would paint (with reflections).
+- `.status() -> str` — A short line for a footer: the mouse tool, a shape in progress and mirroring.
+- `.paint_commands(group: str = 'Paint') -> list` — Commands for every painting tool, for an editor's command palette.
+- `.next_mirror() -> str | None` — Step the mirror mode: off, left-right, top-bottom, both, off.
 - `.rows() -> list[list[Any]]` — A copy of every cell.
 - `.move_to(x: int, y: int) -> None` — Put the cursor at `(x, y)` (clamped), scrolling it into view.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.

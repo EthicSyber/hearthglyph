@@ -13,6 +13,7 @@ from typing import Any
 from ..errors import HearthglyphException, HearthValueError
 from ..term import (App, Command, GridEditor, Key, Rect, Scene, Style, Surface, alert, ask_text, confirm,
                     key_hints, open_palette, panel, pick_file, current_theme as theme)
+from ..term.widgets.grid import PAINT_KEYS
 from ..term.width import truncate
 from . import maps
 from .geometry import Vec
@@ -372,6 +373,7 @@ class MapEditor(Scene):
                     group="Edit", enabled=self.grid.history.can_undo),
             Command("Redo " + (self.grid.history.redo_label or ""), self.grid.history.redo, key="ctrl+y",
                     group="Edit", enabled=self.grid.history.can_redo),
+            *self.grid.paint_commands("Paint tiles"),
             Command("Open the Drowned Vault", lambda: self._unless_dirty(
                 lambda: self._use(maps.builtin("vault"))), group="Examples"),
             Command("Quit", self.quit, key="q", group="File"),
@@ -410,7 +412,7 @@ class MapEditor(Scene):
                 if k in acts:
                     acts[k]()
                     return True
-                if k in ("space", "f", "r", "i"):
+                if k in PAINT_KEYS:
                     return True                    # painting keys do nothing among things
             elif k == "b":
                 self.choose_brush()
@@ -430,12 +432,14 @@ class MapEditor(Scene):
         side = min(SIDEBAR, max(0, W - 24))
         title = (self.path.name if self.path else "new map") + (" *" if self.dirty else "")
         mapbox = panel(s, Rect(0, 0, W - side, H - 1), f"{title} · {self.meta.get('name')}",
-                       focus=True, footer=f"{self.grid.width}×{self.grid.height}")
+                       focus=True, footer=f"{self.grid.width}×{self.grid.height}"
+                       + (f" · {self.grid.status()}" if self.mode == "tiles" else ""))
         self.grid.draw(mapbox)
         if side >= 12:
             self._sidebar(panel(s, Rect(W - side, 0, side, H - 1), "Tiles" if self.mode == "tiles" else "Things",
                                 focus=False))
-        hints = ([("tab", "things"), ("b", "tile"), ("space", "paint"), ("r", "rect"), ("f", "fill")]
+        hints = ([("tab", "things"), ("b", "tile"), ("space", "paint"), ("r", "rect"), ("l", "line"), ("f", "fill"),
+                  ("m", "mirror")]
                  if self.mode == "tiles" else
                  [("tab", "tiles"), ("c", "chest"), ("m", "monster"), ("e", "foe"), ("n", "person"), ("t", "sign"),
                   ("s", "start"), ("x", "remove")])

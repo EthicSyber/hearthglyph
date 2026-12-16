@@ -596,6 +596,7 @@ class SpriteEditor(Scene):
             Command("Play / pause the preview", self.toggle_play, key="p", group="Preview"),
             Command("Outline in the preview", self.toggle_outline, key="o", group="Preview"),
             Command("Next ground", self.next_ground, key="g", group="Preview"),
+            *self.grid.paint_commands("Paint"),
             Command("Undo " + (h.undo_label or ""), h.undo, key="ctrl+z", group="Edit", enabled=h.can_undo),
             Command("Redo " + (h.redo_label or ""), h.redo, key="ctrl+y", group="Edit", enabled=h.can_redo),
             Command("Quit", self.quit, key="q", group="File"),
@@ -656,8 +657,8 @@ class SpriteEditor(Scene):
         self.grid.draw(box)
         if side >= 16:
             self._sidebar(panel(s, Rect(W - side, 0, side, H - 1), "Sprite", focus=False))
-        key_hints(s, H - 1, [("space", "paint"), ("x", "erase"), ("i", "pick"), ("b", "colour"), ("n", "add"),
-                             ("[ ]", "frame"), ("d", "copy"), ("o", "outline"), ("ctrl+p", "all")], 1)
+        key_hints(s, H - 1, [("space", "paint"), ("x", "erase"), ("b", "colour"), ("r l c", "shapes"),
+                             ("m", "mirror"), ("[ ]", "frame"), ("d", "copy"), ("ctrl+p", "all")], 1)
 
     def _sidebar(self, b: Surface) -> None:
         th = theme()
@@ -673,12 +674,14 @@ class SpriteEditor(Scene):
         x0, y0 = self.grid.x, self.grid.y
         here = self.grid.cells[y0][x0]
         b.text(0, y, truncate(f"at {x0},{y0}: " + ("see-through" if here == CLEAR else here), b.width), th.muted)
+        y += 1
+        b.text(0, y, truncate(self.grid.status(), b.width), th.accent if self.grid.anchor else th.muted)
         y += 2
         # the palette, in columns of swatches, above the preview
         preview_rows = (self.size[1] + 3) // 2 + 1
         per = max(1, b.width // 6)
         for i, k in enumerate(self.palette):
-            if y + i // per >= b.height - preview_rows - 2:
+            if y + i // per >= b.height - preview_rows:
                 break
             cx, cy = (i % per) * 6, y + i // per
             b.text(cx, cy, "  ", Style.parse("on " + self.palette[k]))

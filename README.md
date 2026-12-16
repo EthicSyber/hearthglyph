@@ -125,7 +125,7 @@ working in CI.
 | Feedback | `ProgressBar`, `Spinner`, `LogView`, `Pager`, `Dialog`, toasts |
 | Reading | `Markdown` (headings, lists, links, tables, code), `CodeView` (highlighted, line numbers) |
 | Dialogs | `CommandPalette` (fuzzy ctrl+p), `FilePicker` (open, save as, choose folder), `DatePicker`, `ask_text` |
-| Editing | `GridEditor` (paint, rectangles, fill, pick up, drag, scroll, undo): the core of tile and level editors |
+| Editing | `GridEditor` (paint, lines, rectangles, ellipses, fill, spray, replace-all, mirror painting, pick up, drag, scroll, undo): the core of tile, level and pixel editors |
 | Saving | `Store` (versioned, atomic, self-repairing), `Settings`, `History` (undo/redo) |
 | Background | `app.spawn` (asyncio), `run_in_thread`, `call_later`, `every`; `listen`/`connect` for JSON messages over TCP |
 | Focus | `FocusGroup`: tab between widgets, click to focus, shortcuts that work anywhere |
@@ -302,8 +302,9 @@ hearthglyph mapedit            # paint tiles, place chests and monsters, F5 to p
 ![The map editor](docs/images/mapedit.gif)
 
 Every sprite in the game can be opened, changed and saved with the sprite editor: paint with
-rectangles, fill and undo, add colours, add animation frames, flip and shift, and watch a live
-preview at real size, outlined or not, on different grounds. "Copy as Python" (ctrl+e) gives you
+lines, rectangles, ellipses, fill and spray, turn on mirror painting (`m`) so one side draws the
+other, add colours and animation frames, flip and shift, and watch a live preview at real size,
+outlined or not, on different grounds. The map editor paints tiles with the same tools. "Copy as Python" (ctrl+e) gives you
 the `sprite(...)` code, and `register_sprite()` loads a saved sprite into a game.
 
 ```sh

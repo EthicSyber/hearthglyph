@@ -36,6 +36,13 @@ All notable changes are recorded here. The format follows
   `distance`; `simulate` and `confusable` for colour-blindness; and `Palette`. Colours beyond the
   screen's range keep their hue (chroma is lowered, not clipped).
 - `lerp_color`, `Gradient` and `pulse` take a `space`, so animations can blend in OKLab or OKLCH.
+- Painting tools in `GridEditor`, so the map and sprite editors both have them: lines (`l`),
+  hollow rectangles (`R`), ellipses (`c`) and hollow ones (`C`), shown as you shape them; spray
+  (`s`); replace every cell like this one (`a`); and mirror painting (`m`: left-right,
+  top-bottom, both), which copies every stroke, shape and fill to the other side. With the
+  mouse, `GridEditor.tool` drags out shapes, fills or sprays. `paint_commands()` puts them all in
+  an editor's command palette and `status()` says what's in use. `line_cells`, `ellipse_cells`
+  and `shape_cells` give the cells of each shape.
 
 ### Changed
 

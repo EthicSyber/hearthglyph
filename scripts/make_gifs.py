@@ -164,13 +164,15 @@ def clip_spriteedit() -> None:
         go(x, y)
         script.extend(["space", ("wait", 0.08)])
 
-    rect("k", 1, 2, 6, 9)                                   # the body
-    rect("Y", 2, 2, 5, 2)                                   # brass top and base
-    rect("Y", 2, 9, 5, 9)
-    rect(".", 2, 4, 5, 8)                                   # clear glass
-    for x, y in ((3, 0), (4, 0), (2, 1), (5, 1)):           # the handle
+    script.extend(["m", ("wait", 0.5)])                     # mirror painting: the lantern is symmetric
+    rect("k", 1, 2, 3, 9)                                   # half the body; the mirror paints the rest
+    rect("Y", 2, 2, 3, 2)                                   # brass top and base
+    rect("Y", 2, 9, 3, 9)
+    rect(".", 2, 4, 3, 8)                                   # clear glass
+    for x, y in ((3, 0), (2, 1)):                           # the handle
         dot("k", x, y)
-    rect("k", 2, 10, 5, 10)
+    rect("k", 2, 10, 3, 10)
+    script.extend(["m", "m", "m", ("wait", 0.4)])           # mirror off: the flame leans
     rect("f", 3, 6, 4, 8)                                   # the flame
     dot("O", 3, 8)
     dot("F", 3, 5)
