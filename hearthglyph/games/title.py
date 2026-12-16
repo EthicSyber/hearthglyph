@@ -23,6 +23,7 @@ class TitleScene(Scene):
         self.sparks = [[random.random(), random.random(), random.uniform(0.3, 1)] for _ in range(70)]
         self.menu = Menu([
             MenuItem("Ashen Deep", "realm", hint="dungeon · overworld · ATB battles"),
+            MenuItem("Adventures", "adventures", hint="play and make your own"),
             MenuItem("Card Table", "cards", hint="blackjack · poker · solitaire · more"),
             MenuItem("Alien Chase", "chase", hint="UFO invasion · turn-based chase"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
@@ -35,6 +36,9 @@ class TitleScene(Scene):
         if v == "realm":
             from ..realm.ui import RealmStartScene
             self.app.push(RealmStartScene())
+        elif v == "adventures":
+            from ..realm.library import AdventuresScene
+            self.app.push(AdventuresScene())
         elif v == "cards":
             from ..cards.ui import CardsLauncher
             self.app.push(CardsLauncher())

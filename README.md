@@ -333,6 +333,7 @@ adventure keeps its own saves. [Making an adventure](docs/ADVENTURES.md) has the
 hearthglyph new my-quest --template adventure    # a small one that works, to change
 hearthglyph mapedit my-quest                     # the adventure editor: areas, exits, title, goal
 hearthglyph play my-quest
+hearthglyph adventures                           # every adventure you have, to play, edit or make
 ```
 
 ![The adventure editor: from the village to the cellar and back, then a new exit down](docs/images/adventure.gif)

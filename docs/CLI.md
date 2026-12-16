@@ -25,8 +25,9 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
-                        mapedit, spriteedit, join, play, view, new, decode,
-                        url, http, colors, a card game key, or a Python file
+                        adventures, mapedit, spriteedit, join, play, view,
+                        new, decode, url, http, colors, a card game key, or a
+                        Python file
   ARG                   a file for play, mapedit, spriteedit or view, a name
                         for new, or arguments for a Python file
 
@@ -133,6 +134,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `cards` | the card table: pick any registered game |
 | `realm` | Ashen Deep: overworld, dark dungeon, active-time battles |
 | `chase` | Alien Chase: Kindle against the aliens a UFO beams down |
+| `adventures` | your adventures: play, edit and make them |
 | `mapedit` | the map editor, or the adventure editor for a folder: hearthglyph mapedit [FILE.json | FOLDER] |
 | `spriteedit` | draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE] |
 | `join` | join a card game someone is hosting: hearthglyph join ADDRESS[:PORT] |

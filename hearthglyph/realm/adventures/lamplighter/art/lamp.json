@@ -1,0 +1,19 @@
+{"format": "hearthglyph-sprite", "version": 1, "key": "lamp", "name": "Lamp", "fps": 3, "glow": "yF",
+ "palette": {"k": "#2a1c14", "Y": "#b8862a", "y": "#ffd24a", "F": "#fff0b0"},
+ "frames": [
+  [".kkk.",
+   "kYYYk",
+   "kyFyk",
+   "kyFyk",
+   "kyyyk",
+   "kYYYk",
+   ".kkk."],
+  [".kkk.",
+   "kYYYk",
+   "kyyyk",
+   "kyFyk",
+   "kyFyk",
+   "kYYYk",
+   ".kkk."]
+ ]
+}

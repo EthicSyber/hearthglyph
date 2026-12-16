@@ -1,0 +1,19 @@
+{"format": "hearthglyph-map", "version": 1, "key": "village", "name": "Wickmoor", "kind": "overworld", "dark": false, "tier": "meadow", "start": [2, 6], "sprites": {"lamp": "art/lamp.json"},
+ "legend": {"&": "campfire", "*": "flowers", ",": "grass", "T": "tree", "h": "house", "n": "cave", "w": "window"},
+ "rows": [
+  "TTTTTTTTTTTTTTTTTTTTTTTT",
+  "T,,,,,,,,,,,,,,,,,,,,,nT",
+  "T,,,hhh,,,,,,,,,,,,,,,,T",
+  "T,,,hwh,,,,,*,,,,,,,,,,T",
+  "T,,,,,,,,,,,,,,,&,,,,,,T",
+  "T,,,,,,,,*,,,,,,,,,,,,,T",
+  "T,,,,,,,,,,,,,,,,,*,,,,T",
+  "T,,,,,,,,,,,,,,,,,,,,,,T",
+  "TTTTTTTTTTTTTTTTTTTTTTTT"
+ ],
+ "things": [
+  {"type": "npc", "x": 8, "y": 5, "name": "The Lamplighter", "look": "bram", "lines": ["Rats! The cellar's full of them, and their king has my good lamp.", "The way down is the cave in the north-east corner. Mind yourselves."]},
+  {"type": "prop", "x": 7, "y": 4, "sprite": "lamp", "text": "A lamp, cold. The Lamplighter's spare."},
+  {"type": "monster", "x": 18, "y": 3, "look": "slime", "moves": "wander"}
+ ]
+}

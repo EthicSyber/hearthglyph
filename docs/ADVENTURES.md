@@ -11,6 +11,9 @@ hearthglyph new my-quest --template adventure
 hearthglyph play my-quest
 ```
 
+(**New adventure…** on the Adventures list does the same.) *The Lamplighter's Cellar*, the
+adventure this makes, also comes with hearthglyph, so it's always on the list to play.
+
 That writes a small adventure that already works: the village of Wickmoor, a cellar under it
 reached through a cave, the Lamplighter with a job for you, a lamp sprite, a chest, a few
 monsters, and the Rat King to defeat.
@@ -27,6 +30,21 @@ my-quest/
 Change it with the adventure editor (below), the lamp with `hearthglyph spriteedit
 my-quest/art/lamp.json`, or `adventure.json` by hand. `hearthglyph play my-quest` checks
 everything before it starts and says exactly what's wrong and where.
+
+## The Adventures list
+
+`hearthglyph adventures` (or **Adventures** on the title screen) lists hearthglyph's own
+adventures and every adventure folder you've played or edited, most recent first.
+
+| Key | |
+|---|---|
+| `enter` | play it |
+| `e` | edit it (a built-in adventure is copied to a folder of yours first) |
+| `n` | a new adventure from the template, in a folder you choose, opened in the editor |
+| `a` | add an adventure folder you have (choose its `adventure.json`) |
+| `x` | take it off the list (the folder stays where it is) |
+
+An adventure that can't be played says why, and `e` opens it in the editor to fix.
 
 ## The adventure editor
 

@@ -26,7 +26,12 @@ All notable changes are recorded here. The format follows
   map. The title, intro, start, money, currency and goal are in the command palette; `F6`
   checks the whole adventure; `ctrl+s` saves the map and `adventure.json`; `F5` plays the whole
   adventure from the cursor with unsaved changes.
-- [Making an adventure](docs/ADVENTURES.md), a guide to the format and the editor.
+- An Adventures list (`hearthglyph adventures`, and **Adventures** on the title screen):
+  hearthglyph's own adventures and every folder you've played or edited, most recent first, to
+  play (enter), edit (`e`; a built-in one is copied first), make (`n`), add (`a`) or take off
+  the list (`x`). One that can't be played says why. *The Lamplighter's Cellar* now comes with
+  hearthglyph (`hearthglyph.realm.library`).
+- [Making an adventure](docs/ADVENTURES.md), a guide to the format, the list and the editor.
 
 ## [0.5.1] - 2026-12-15
 

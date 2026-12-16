@@ -1,0 +1,20 @@
+{"format": "hearthglyph-map", "version": 1, "key": "cellar", "name": "The Cellar", "kind": "dungeon", "dark": false, "tier": "deep1", "start": [1, 1], "sprites": {"lamp": "art/lamp.json"},
+ "legend": {"#": "wall", "+": "door", ".": "floor", "<": "stairs_up"},
+ "rows": [
+  "####################",
+  "#<.......#.........#",
+  "#........#.........#",
+  "#........+.........#",
+  "#........#.........#",
+  "#........#.........#",
+  "#........#.........#",
+  "####################"
+ ],
+ "things": [
+  {"type": "prop", "x": 2, "y": 1, "sprite": "lamp", "solid": false},
+  {"type": "chest", "x": 3, "y": 6, "item": "potion", "n": 2},
+  {"type": "monster", "x": 6, "y": 4, "look": "bat"},
+  {"type": "monster", "x": 13, "y": 2, "look": "goblin"},
+  {"type": "elite", "x": 17, "y": 5, "name": "The Rat King", "look": "goblin", "glyph": "R", "color": "#c8a060", "encounter": ["goblin", "goblin", "bat"], "tier": "deep1"}
+ ]
+}

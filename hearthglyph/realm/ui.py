@@ -1896,7 +1896,9 @@ class RealmStartScene(Scene):
         self.story = None
         if self.source:
             from .adventure import load_adventure
+            from .library import remember
             self.story = load_adventure(self.source)
+            remember(self.source)                    # it's on the Adventures list from now on
         self.menu = Menu([], on_select=self._pick, marker="▸ ")
         self._items()
 

@@ -12,6 +12,7 @@ TARGETS = {
     "cards": "the card table: pick any registered game",
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
     "chase": "Alien Chase: Kindle against the aliens a UFO beams down",
+    "adventures": "your adventures: play, edit and make them",
     "mapedit": "the map editor, or the adventure editor for a folder: hearthglyph mapedit [FILE.json | FOLDER]",
     "spriteedit": "draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE]",
     "join": "join a card game someone is hosting: hearthglyph join ADDRESS[:PORT]",
@@ -163,6 +164,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "showcase":
         from .games.showcase import ShowcaseScene
         return ShowcaseScene(), "Showcase"
+    if w == "adventures":
+        from .realm.library import AdventuresScene
+        return AdventuresScene(), "adventures"
     if w == "mapedit":
         if args.args and (Path(args.args[0]).is_dir() or Path(args.args[0]).name == "adventure.json"):
             from .realm.adveditor import AdventureEditor

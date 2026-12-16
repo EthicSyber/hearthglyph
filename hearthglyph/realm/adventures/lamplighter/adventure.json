@@ -1,0 +1,38 @@
+{
+ "format": "hearthglyph-adventure",
+ "version": 1,
+ "title": "The Lamplighter's Cellar",
+ "intro": "Wickmoor's Lamplighter has a problem: rats in the cellar, and a Rat King who stole the good lamp. Talk to the Lamplighter, then find the way down.",
+ "areas": {
+  "village": "village.json",
+  "cellar": "cellar.json"
+ },
+ "start": "village",
+ "exits": [
+  {
+   "from": [
+    "village",
+    22,
+    1
+   ],
+   "to": [
+    "cellar",
+    1,
+    1
+   ]
+  }
+ ],
+ "currency": {
+  "name": "pennies",
+  "one": "penny",
+  "symbol": "¢",
+  "color": "#d8a060"
+ },
+ "money": 30,
+ "goal": {
+  "defeat": "The Rat King"
+ },
+ "sprites": {
+  "lamp": "art/lamp.json"
+ }
+}

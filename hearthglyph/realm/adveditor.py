@@ -65,6 +65,8 @@ class AdventureEditor(MapEditor):
             self.open_error = e.describe()
             self.story = {}
             return
+        from .library import remember
+        remember(self.folder)
         areas = list(self.story.get("areas") or {})
         first = area if area in areas else self.story.get("start") if self.story.get("start") in areas else \
             (areas[0] if areas else None)

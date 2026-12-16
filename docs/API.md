@@ -66,6 +66,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: sprite files](#realm-sprite-files)
 - [Realm: adventures](#realm-adventures)
 - [Realm: the adventure editor](#realm-the-adventure-editor)
+- [Realm: the Adventures list](#realm-the-adventures-list)
 - [Realm: money and shops](#realm-money-and-shops)
 - [Realm: RPG model and battles](#realm-rpg-model-and-battles)
 
@@ -4614,6 +4615,63 @@ Edit an adventure folder, one area at a time (`area` picks the first; else its s
 - `.quit() -> None`
 - `.commands() -> list[Command]`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+
+## Realm: the Adventures list
+
+`hearthglyph.realm.library` — hearthglyph's own adventures and the folders you've played or edited (hearthglyph adventures).
+
+### `entries() -> list[Entry]`
+
+*function*
+
+Every adventure to show: built-in first, then yours.
+
+### `builtin() -> list[Path]`
+
+*function*
+
+The adventures that come with hearthglyph.
+
+### `recent() -> list[Path]`
+
+*function*
+
+Adventure folders you've played or edited, most recent first (ones that are gone are left out).
+
+### `remember(folder: 'str | Path') -> None`
+
+*function*
+
+Put an adventure folder at the top of the list (built-in ones aren't listed twice).
+
+### `forget(folder: 'str | Path') -> None`
+
+*function*
+
+Take a folder off the list (the folder itself is left alone).
+
+### `Entry(folder: Path, title: str, areas: int, built_in: bool, problem: str | None = None)`
+
+*class*
+
+One adventure in the list.
+
+### `AdventuresScene()`
+
+*class* · extends `Scene`
+
+The list of adventures: play, edit, make and add them.
+
+- `.refresh() -> None`
+- `.on_resume() -> None` — Called when a scene above this one was popped.
+- `.chosen() -> Entry | None`
+- `.edit() -> None`
+- `.new() -> None`
+- `.add() -> None`
+- `.drop() -> None`
+- `.commands() -> list[Command]`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Realm: money and shops
 
