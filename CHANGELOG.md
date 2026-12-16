@@ -23,6 +23,17 @@ All notable changes are recorded here. The format follows
   that was blown up comes back at its own size). `hearthglyph spriteedit picture.png` starts
   from a picture. `sprite_image`, `export_png`, `sprite_from_image` and `import_png` do the same
   from code.
+- Real pixels: in kitty, Ghostty and Konsole (kitty's graphics protocol), iTerm2 and WezTerm
+  (iTerm2's inline images) and foot and mlterm (sixel), pictures show at their own sharpness
+  instead of as half blocks. `Surface.image()` draws the half blocks as always and asks the
+  screen to show the picture over them; anything drawn over a picture afterwards (a dialog)
+  hides it until it goes. Kitty gets each picture once and then only moves or hides it.
+  `HEARTHGLYPH_GRAPHICS` (`kitty`, `iterm`, `sixel`, `off`) overrides what's worked out from the
+  terminal (nothing is sent inside tmux or screen unless it's set), and `HEARTHGLYPH_CELL` gives
+  the cell size in pixels when the terminal doesn't (`hearthglyph.term.graphics`).
+- `dither()`: a picture in only the colours a 256- or 16-colour terminal has, by Floyd–Steinberg
+  (for still pictures) or an ordered pattern (for animations, so it doesn't crawl). The image
+  viewer dithers on such terminals, Apple Terminal included.
 
 ## [0.6.0] - 2026-12-16
 

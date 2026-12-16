@@ -39,13 +39,14 @@ BORDERS = {
 
 class Buffer:
     """A grid of cells (grapheme + style). Wide characters take a cell plus a continuation cell."""
-    __slots__ = ("width", "height", "chars", "styles", "cursor")
+    __slots__ = ("width", "height", "chars", "styles", "cursor", "images")
 
     def __init__(self, width: int, height: int, style: Style = NONE):
         self.width, self.height = max(0, width), max(0, height)
         self.chars: list[str] = [" "] * (self.width * self.height)
         self.styles: list[Style] = [style] * (self.width * self.height)
         self.cursor: tuple[int, int] | None = None
+        self.images: list = []                 # graphics.Placement: pictures shown over their cells
 
     def clear(self, style: Style = NONE) -> None:
         """Blank every cell (with ``style``) and forget the cursor."""
@@ -53,6 +54,7 @@ class Buffer:
         self.chars = [" "] * n
         self.styles = [style] * n
         self.cursor = None
+        self.images = []
 
     def resize(self, width: int, height: int) -> None:
         """Change size, keeping the overlapping content."""
@@ -188,6 +190,28 @@ class Surface:
         """``Rect(0, 0, width, height)`` in local coordinates."""
         return Rect(0, 0, self.rect.w, self.rect.h)
 
+    def image(self, x: int, y: int, img, picture=None, key=None, bg=None) -> tuple[int, int]:
+        """Draw an :class:`~hearthglyph.term.image.Image` at ``(x, y)`` as half blocks (two pixels
+        per cell), and where the terminal can show real pixels, show ``picture`` there instead
+        (by default ``img`` itself; or a sharper version, or a function ``(cols, rows, cell_w,
+        cell_h) -> Image`` that makes one when it's needed). ``key`` names the picture so it's
+        only encoded once. Returns the ``(cols, rows)`` it covers.
+
+        The real picture is shown only while the whole image is on the surface and nothing
+        is drawn over it afterwards; otherwise the half blocks are what's seen."""
+        from .image import draw_image
+        cols, rows = img.width, (img.height + 1) // 2
+        draw_image(self, x, y, img, bg=bg)
+        ax, ay = self.rect.x + x, self.rect.y + y
+        r = Rect(ax, ay, cols, rows)
+        if cols and rows and self.clip.intersect(r) == r:
+            from .graphics import Placement
+            buf = self.buffer
+            cells = [(buf.chars[(ay + k) * buf.width + ax:(ay + k) * buf.width + ax + cols],
+                      buf.styles[(ay + k) * buf.width + ax:(ay + k) * buf.width + ax + cols]) for k in range(rows)]
+            buf.images.append(Placement(ax, ay, cols, rows, picture if picture is not None else img, key, cells))
+        return cols, rows
+
     def sub(self, x: int | Rect, y: int = 0, w: int | None = None, h: int | None = None) -> "Surface":
         """A child surface at a local position (or Rect), clipped to this one."""
         if isinstance(x, Rect):
@@ -304,6 +328,11 @@ class Screen:
         self._full = True
         self.frames = 0
         self.bytes_written = 0
+        self.graphics = None                   # a graphics.GraphicsLayer when real pixels can be shown
+        protocol = getattr(term, "graphics", None)
+        if protocol:
+            from .graphics import GraphicsLayer
+            self.graphics = GraphicsLayer(protocol, getattr(term, "cell_pixels", (10, 20)))
 
     @property
     def size(self) -> tuple[int, int]:
@@ -321,6 +350,23 @@ class Screen:
     def invalidate(self) -> None:
         """Force the next render to repaint everything (after suspend/resume etc.)."""
         self._full = True
+
+    def _uncovered(self, p) -> bool:
+        """True if the cells under placement ``p`` still hold exactly its half blocks."""
+        b = self.back
+        for k, (chars, styles) in enumerate(p.cells):
+            i = (p.y + k) * b.width + p.x
+            if b.chars[i:i + p.cols] != chars or b.styles[i:i + p.cols] != styles:
+                return False
+        return True
+
+    def clear_graphics(self) -> None:
+        """Take every real picture off the screen (when the app ends)."""
+        if self.graphics is not None:
+            data = self.graphics.clear()
+            if data:
+                self.term.write(data)
+                self.term.flush()
 
     def begin(self, style: "Style | str | None" = None) -> Surface:
         """Start a frame: clear the back buffer and return a surface over it."""
@@ -340,6 +386,7 @@ class Screen:
         cx = cy = -1
         bc, bs, fc, fs = back.chars, back.styles, front.chars, front.styles
         full = self._full
+        written: dict[int, tuple[int, int]] | None = {} if self.graphics is not None else None
         for y in range(h):
             row = y * w
             x = 0
@@ -367,6 +414,9 @@ class Screen:
                     out.append(st.sgr(depth))
                     cur = st
                 out.append(ch)
+                if written is not None:
+                    lo_hi = written.get(y)
+                    written[y] = (x, x + (1 if wide else 0)) if lo_hi is None else (lo_hi[0], x + (1 if wide else 0))
                 x += 2 if wide else 1
                 # After any non-ASCII glyph, don't trust the terminal's idea of its
                 # width: re-anchor the cursor explicitly before the next write.
@@ -374,6 +424,11 @@ class Screen:
         if link:
             out.append(ansi.hyperlink(""))
         out.append(ansi.RESET)
+        if self.graphics is not None:
+            shown = [p for p in back.images if self._uncovered(p)]
+            pics = self.graphics.frame(shown, written or {}, full, (w, h))
+            if pics:
+                out.append(pics)
         if back.cursor is not None:
             out.append(ansi.move(*back.cursor) + ansi.CURSOR_SHOW)
         elif front.cursor is not None or self._full:

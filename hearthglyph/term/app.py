@@ -479,6 +479,8 @@ class App:
             except KeyboardInterrupt:
                 pass
             finally:
+                if self.screen is not None:
+                    self.screen.clear_graphics()
                 self._finish_recording()
                 self.close()
 

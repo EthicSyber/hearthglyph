@@ -1,6 +1,10 @@
 """ImageView: a PNG or GIF (or any :class:`~hearthglyph.term.image.Image`) on screen, two
 pixels per cell, with zoom, panning, a background for see-through pixels, and animation.
 
+In a terminal that shows real pixels (see :mod:`~hearthglyph.term.graphics`) the picture is
+shown at its own sharpness over the half blocks; in a 256- or 16-colour terminal it's dithered
+(set :attr:`ImageView.depth`, which :class:`~hearthglyph.term.view.ViewScene` does).
+
 Keys: ``+``/``-`` zoom, ``0`` fit the space, ``1`` actual size, arrows (or ``hjkl``) pan,
 ``b`` background (checks, dark, light), ``space`` pause or play an animation, ``,``/``.`` step a
 frame. The wheel zooms too.
@@ -12,7 +16,7 @@ from pathlib import Path
 from typing import Sequence
 
 from ..buffer import Surface
-from ..image import Image, draw_image, load_frames
+from ..image import Image, dither, load_frames
 from ..keys import Key, Mouse
 from ..width import truncate
 from .basic import T, Widget
@@ -53,6 +57,8 @@ class ImageView(Widget):
         self._cache: dict[tuple, Image] = {}
         self._area = (0, 0)
         self._shown = (1.0, 0, 0)                  # scale, width, height of what was last drawn
+        self.depth: int | None = None              # the terminal's colour depth; below truecolor, dither
+        self._id = id(self)
 
     # ---------------------------------------------------------------- facts
     @property
@@ -159,6 +165,28 @@ class ImageView(Widget):
         return True
 
     # ---------------------------------------------------------------- drawing
+    def _picture(self, view: Image, colour):
+        """What a terminal with real pixels shows: the picture at its own detail, not the half
+        blocks (made only if it's really sent)."""
+        zoom, pan_x, pan_y = self.zoom, self.pan_x, self.pan_y
+        src = self.image
+
+        def make(cols: int, rows: int, cw: int, ch: int) -> Image:
+            if zoom is None:
+                pic = src
+            else:
+                pic = src.crop(pan_x // zoom, pan_y // zoom, -(-view.width // zoom), -(-view.height // zoom))
+            target_w, target_h = cols * cw, rows * ch
+            k = min(target_w // max(1, pic.width), target_h // max(1, pic.height))
+            if k > 1:                                          # small or pixel art: crisp, whole numbers
+                pic = pic.scaled(k)
+            elif pic.width > target_w * 2 or pic.height > target_h * 2:
+                pic = pic.fit(target_w, target_h)              # much bigger than needed: less to send
+            if colour is not None and not pic.opaque:
+                pic = pic.over(colour)
+            return pic
+        return make
+
     def _scaled(self) -> Image:
         aw, ah = self._area
         img = self.image
@@ -197,15 +225,19 @@ class ImageView(Widget):
         name, colour = BACKGROUNDS[self.background]
         ox = max(0, (W - view.width) // 2)
         oy = max(0, (H - (view.height + 1) // 2) // 2)
-        if colour is None and not view.opaque:
-            ck = ("checks", self.frame, self.zoom, view.width, view.height, self.pan_x, self.pan_y)
-            framed = self._cache.get(ck)
-            if framed is None:
-                framed = _checks(view.width, view.height)
-                framed.paste(view, 0, 0)
-                self._cache[ck] = framed
-            view = framed
-        draw_image(s, ox, oy, view, bg=colour or _CHECK[0])
+        state = (self.frame, self.zoom, view.width, view.height, self.pan_x, self.pan_y, self.background)
+        cells = self._cache.get(("cells", self.depth) + state)
+        if cells is None:
+            cells = view
+            if colour is None and not view.opaque:
+                cells = _checks(view.width, view.height)
+                cells.paste(view, 0, 0)
+            elif colour is not None and not view.opaque:
+                cells = view.over(colour)
+            if self.depth is not None:
+                cells = dither(cells, self.depth, "ordered" if len(self.frames) > 1 else "floyd")
+            self._cache[("cells", self.depth) + state] = cells
+        s.image(ox, oy, cells, picture=self._picture(view, colour), key=(self._id,) + state)
         hints = []
         if self.zoom is not None and (img.width > W or img.height > H * 2):
             hints.append("arrows pan")

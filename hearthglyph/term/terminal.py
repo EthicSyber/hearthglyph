@@ -88,6 +88,8 @@ class Terminal:
             depth = detect_depth(os.environ, (self.is_tty and vt_ok) or force_styling)
         self.depth = depth
         self.sync = supports_sync_output() and (self.is_tty or force_styling)
+        from .graphics import detect_graphics
+        self.graphics: str | None = detect_graphics(os.environ) if self.is_tty and vt_ok and depth > 0 else None
         self._size_override = size
         self.escdelay = escdelay
         self.parser = InputParser()
@@ -122,6 +124,13 @@ class Terminal:
     def size(self, value: tuple[int, int] | None) -> None:
         """``(columns, rows)``; overridable for tests."""
         self._size_override = value
+
+    @property
+    def cell_pixels(self) -> tuple[int, int]:
+        """How big a cell is in pixels ``(width, height)``, as the terminal reports it (10×20 if
+        it doesn't; ``HEARTHGLYPH_CELL=WxH`` overrides)."""
+        from .graphics import cell_pixels
+        return cell_pixels(self._out_fd if self.is_tty else None, self.size)
 
     @property
     def width(self) -> int:

@@ -39,9 +39,14 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Surfaces are clipped, translated views of a buffer. The Screen diffs frames. Pixel art uses two pixels per cell."),
     ("Images", "hearthglyph.term.image",
      ["Image", "load_image", "load_frames", "read_png", "encode_png", "write_png", "read_gif", "draw_image",
-      "image_size", "quantize", "is_image", "ImageError"],
+      "image_size", "quantize", "dither", "is_image", "ImageError"],
      "PNG and GIF read, and PNG written, with no dependencies; resizing, cropping and blending; drawn two pixels "
      "per cell."),
+    ("Real pixels", "hearthglyph.term.graphics",
+     ["detect_graphics", "cell_pixels", "Placement", "GraphicsLayer", "kitty_transmit", "kitty_place", "kitty_delete",
+      "iterm_image", "sixel"],
+     "Pictures at their own sharpness in terminals that can show them; half blocks everywhere else. "
+     "Use `Surface.image()`; these are the parts underneath."),
     ("Animation", "hearthglyph.term.anim",
      ["ease", "Tween", "Timeline", "Animator", "Frames", "lerp", "lerp_color", "Gradient", "pulse",
       "typewriter", "scramble", "draw_gradient", "draw_wave", "Particles", "transition"],

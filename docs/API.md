@@ -13,6 +13,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Text measurement](#text-measurement)
 - [Drawing](#drawing)
 - [Images](#images)
+- [Real pixels](#real-pixels)
 - [Animation](#animation)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
@@ -323,6 +324,7 @@ Use `session()` for full-screen apps, `inkey()` to read events, and
 attribute styles like `term.bold_red("text")` for formatted output.
 
 - `.size` — `(columns, rows)`; overridable for tests.
+- `.cell_pixels` — How big a cell is in pixels `(width, height)`, as the terminal reports it (10×20 if it doesn't; `HEARTHGLYPH_CELL=WxH` overrides).
 - `.width` — Number of columns.
 - `.height` — Number of rows.
 - `.write(text: str) -> None` — Write raw text to the output stream.
@@ -520,6 +522,7 @@ to drawing methods are relative to the surface.
 - `.width` — Width of the surface in cells.
 - `.height` — Height of the surface in cells.
 - `.bounds` — `Rect(0, 0, width, height)` in local coordinates.
+- `.image(x: int, y: int, img, picture=None, key=None, bg=None) -> tuple[int, int]` — Draw an `hearthglyph.term.image.Image` at `(x, y)` as half blocks (two pixels per cell), and where the terminal can show real pixels, show `picture` there instead (by default `img` itself; or a sharper version, or a function `(cols, rows, cell_w, cell_h) -> Image` that makes one when it's needed). `key` names the picture so it's only encoded once. Returns the `(cols, rows)` it covers.
 - `.sub(x: int | Rect, y: int = 0, w: int | None = None, h: int | None = None) -> 'Surface'` — A child surface at a local position (or Rect), clipped to this one.
 - `.to_abs(x: int, y: int) -> tuple[int, int]` — Local coordinates to absolute screen coordinates.
 - `.to_local(x: int, y: int) -> tuple[int, int]` — Absolute screen coordinates to local ones.
@@ -544,6 +547,7 @@ Double-buffered, diffing renderer bound to a Terminal.
 - `.size` — `(width, height)` in cells.
 - `.resize(width: int | None = None, height: int | None = None) -> None` — Resize both buffers (defaults to the terminal size) and force a full repaint.
 - `.invalidate() -> None` — Force the next render to repaint everything (after suspend/resume etc.).
+- `.clear_graphics() -> None` — Take every real picture off the screen (when the app ends).
 - `.begin(style: 'Style | str | None' = None) -> Surface` — Start a frame: clear the back buffer and return a surface over it.
 - `.render() -> str` — Write the difference between this frame and the last one. Returns what was written.
 
@@ -693,6 +697,16 @@ pixels less than `min_alpha` opaque. With `palette`, pixels are matched to those
 otherwise up to `max_colors` are chosen (all of them if it has that few; else by median
 cut). Matching is by how alike colours look (OKLab), not by raw RGB.
 
+### `dither(img: Image, depth: int, method: str = 'floyd') -> Image`
+
+*function*
+
+`img` in only the colours a terminal of colour `depth` has (256: the xterm cube and
+greys; 16: the basic colours), with the difference spread around so gradients and photos
+don't break into bands. `method` is `"floyd"` (Floyd–Steinberg: smoothest, best for
+still pictures) or `"ordered"` (a fixed pattern that doesn't crawl between the frames of
+an animation). A truecolor `depth` returns a copy unchanged.
+
 ### `is_image(path: 'str | Path') -> bool`
 
 *function*
@@ -704,6 +718,76 @@ True if the file starts like a PNG or GIF (whatever its name).
 *exception* · extends `HearthValueError`
 
 A file that isn't an image this module can read, or a broken one.
+
+## Real pixels
+
+`hearthglyph.term.graphics` — Pictures at their own sharpness in terminals that can show them; half blocks everywhere else. Use `Surface.image()`; these are the parts underneath.
+
+### `detect_graphics(env: Mapping[str, str] | None = None, is_tty: bool = True) -> str | None`
+
+*function*
+
+`"kitty"`, `"iterm"`, `"sixel"` or None (half blocks only).
+
+### `cell_pixels(fd: int | None = None, size: tuple[int, int] | None = None, env: Mapping[str, str] | None = None) -> tuple[int, int]`
+
+*function*
+
+How big one cell is in pixels, `(width, height)`: `HEARTHGLYPH_CELL` (`10x20`),
+else what the terminal reports for its window, else 10×20.
+
+### `Placement(x: int, y: int, cols: int, rows: int, picture: 'Image | Callable[[int, int, int, int], Image]', key: Any = None, cells: list[tuple[list[str], list[Any]]] = <factory>)`
+
+*class*
+
+An image on screen: `cols`×`rows` cells from `(x, y)`. `picture` is the
+full-resolution image to show there (or a function `(cols, rows, cell_w, cell_h) -> Image`
+called only when the image is really sent); `key` names it so it isn't encoded twice.
+`cells` is what the half blocks look like, to tell whether anything was drawn over it.
+
+- `.rect`
+- `.make(cell: tuple[int, int]) -> Image`
+
+### `GraphicsLayer(protocol: str, cell: tuple[int, int] = (10, 20), cache: int = 48)`
+
+*class*
+
+Shows placements with one protocol, remembering what's on screen between frames.
+
+- `.frame(placements: list[Placement], written: dict[int, tuple[int, int]], full: bool, size: tuple[int, int]) -> str` — Escapes that bring the screen up to date. `written` is `{row: (first, last)}` of the cells the frame just wrote; `full` means the screen was cleared first.
+- `.clear() -> str` — Escapes that take every picture off the screen (and free kitty's copies).
+
+### `kitty_transmit(image_id: int, png: bytes, chunk: int = 4096) -> str`
+
+*function*
+
+Send a PNG to kitty to keep as image `image_id` (shown later with `kitty_place`).
+
+### `kitty_place(image_id: int, placement: int, x: int, y: int, cols: int, rows: int) -> str`
+
+*function*
+
+Show kept image `image_id` over `cols`×`rows` cells from `(x, y)`, as placement
+`placement` (placing it again with the same number moves it), without moving the cursor.
+
+### `kitty_delete(image_id: int | None = None, placement: int | None = None, free: bool = False) -> str`
+
+*function*
+
+Take a placement off the screen (or, with no ids, every one); `free` forgets the image too.
+
+### `iterm_image(png: bytes, x: int, y: int, cols: int, rows: int) -> str`
+
+*function*
+
+iTerm2's inline image, stretched over `cols`×`rows` cells from `(x, y)`.
+
+### `sixel(img: Image, colors: int = 64, background: tuple[int, int, int] | None = None) -> str`
+
+*function*
+
+The image as a sixel string (`ESC P q … ESC \`): colours reduced to `colors`;
+see-through pixels are left alone (or painted `background`).
 
 ## Animation
 
@@ -2206,6 +2290,7 @@ viewer's own keys work as usual.
 - `.next_view() -> None` — Switch to the next way of looking at the file.
 - `.reload() -> None` — Read the file again.
 - `.toggle_follow() -> None` — Start or stop following the file (in the lines view).
+- `.animated` — Redraw every tick while the viewer is playing something (an animated GIF).
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.

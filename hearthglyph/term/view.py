@@ -217,6 +217,10 @@ class ViewScene(Scene):
             self.error = f"couldn't show it as {name}: {getattr(e, 'message', e)} (v for another view)"
             return
         self.widget.focused = True
+        if hasattr(self.widget, "depth"):
+            from .color import TRUECOLOR
+            depth = getattr(self.app.term, "depth", TRUECOLOR)
+            self.widget.depth = depth if depth < TRUECOLOR else None
 
     def next_view(self) -> None:
         """Switch to the next way of looking at the file."""
@@ -254,6 +258,11 @@ class ViewScene(Scene):
             self.app.pop(self)
         else:
             self.app.quit()
+
+    @property
+    def animated(self) -> bool:
+        """Redraw every tick while the viewer is playing something (an animated GIF)."""
+        return bool(getattr(self.widget, "playing", False))
 
     def update(self, dt: float) -> None:
         upd = getattr(self.widget, "update", None)

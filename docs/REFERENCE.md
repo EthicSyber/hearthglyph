@@ -382,7 +382,10 @@ The **Inspector** tab of `hearthglyph showcase` shows exactly what your terminal
 
 Known differences:
 
-- Apple Terminal has no truecolor, so colours use 256-colour mode.
+- Apple Terminal has no truecolor, so colours use 256-colour mode, and pictures are dithered to it.
+- Pictures show at their own sharpness in kitty, Ghostty and Konsole (kitty's protocol), iTerm2
+  and WezTerm (iTerm2's) and foot and mlterm (sixel); elsewhere they're half blocks. Anything
+  drawn over a picture (a dialog) shows over its half blocks, and the picture comes back after.
 - Some terminals draw certain emoji wider or narrower than Unicode says. The Colour tab of the showcase shows how yours behaves.
 - Under tmux, set `set -g extended-keys on` for ctrl+shift combinations and `set -as terminal-features ',*:RGB'` for truecolor.
 
@@ -393,6 +396,8 @@ Known differences:
 | `NO_COLOR` | no colours (attributes still apply) |
 | `HEARTHGLYPH_COLOR` / `FORCE_COLOR` | force a depth: `0`, `16`, `256` or `truecolor` |
 | `HEARTHGLYPH_NOSYNC` | don't use synchronized output |
+| `HEARTHGLYPH_GRAPHICS` | real pixels for pictures: `kitty`, `iterm`, `sixel`, or `off` for half blocks only (otherwise worked out from the terminal; never inside tmux or screen unless set) |
+| `HEARTHGLYPH_CELL` | the size of a cell in pixels, like `10x20`, when the terminal doesn't report it (sixel needs it) |
 | `COLUMNS`, `LINES` | the size when it can't be read from the TTY |
 
 ## Conventions

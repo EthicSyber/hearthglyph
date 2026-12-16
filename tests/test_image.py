@@ -328,6 +328,7 @@ def test_image_view_zooms_pans_plays_and_describes(tmp_path):
     app.step()
     view = app.scene.widget
     assert isinstance(view, ImageView) and view.playing and len(view.frames) == 3
+    assert app.scene.animated                               # so the live app redraws every tick
     assert "6×5" in app.snapshot() and "frame 1/3" in view.describe()
     view.frame, view.clock = 0, 0.0
     view.update(0.06)
@@ -339,7 +340,7 @@ def test_image_view_zooms_pans_plays_and_describes(tmp_path):
         app.feed(*keys)
         app.step(dt=0)
     press("space", ".")
-    assert not view.playing and view.frame == 1 and "paused" in view.describe()
+    assert not view.playing and view.frame == 1 and "paused" in view.describe() and not app.scene.animated
     press(",")
     assert view.frame == 0
     assert "fit (" in view.describe()

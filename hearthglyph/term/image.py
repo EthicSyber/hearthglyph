@@ -27,8 +27,8 @@ from ..errors import HearthValueError
 from .buffer import Surface
 from .color import Color, Style
 
-__all__ = ["Image", "ImageError", "load_image", "load_frames", "read_png", "write_png", "read_gif",
-           "draw_image", "image_size", "quantize", "IMAGE_SUFFIXES", "is_image"]
+__all__ = ["Image", "ImageError", "load_image", "load_frames", "read_png", "encode_png", "write_png", "read_gif",
+           "draw_image", "image_size", "quantize", "dither", "IMAGE_SUFFIXES", "is_image"]
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 IMAGE_SUFFIXES = (".png", ".gif")
@@ -826,6 +826,65 @@ def _median_cut(counts: Counter, n: int) -> list[RGB]:
         total = sum(w for _, w in box)
         out.append(tuple(round(sum(c[k] * w for c, w in box) / total) for k in range(3)))
     return out  # type: ignore[return-value]
+
+
+_BAYER4 = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
+
+
+def dither(img: Image, depth: int, method: str = "floyd") -> Image:
+    """``img`` in only the colours a terminal of colour ``depth`` has (256: the xterm cube and
+    greys; 16: the basic colours), with the difference spread around so gradients and photos
+    don't break into bands. ``method`` is ``"floyd"`` (Floyd–Steinberg: smoothest, best for
+    still pictures) or ``"ordered"`` (a fixed pattern that doesn't crawl between the frames of
+    an animation). A truecolor ``depth`` returns a copy unchanged."""
+    from .color import EXTENDED, index_to_rgb, rgb_to_16, rgb_to_256
+    if depth > EXTENDED or depth <= 0:
+        return img.copy()
+    if method not in ("floyd", "ordered"):
+        raise ImageError(f"unknown dithering {method!r}", hint="floyd or ordered")
+    to_index = rgb_to_256 if depth == EXTENDED else rgb_to_16
+    cache: dict[RGB, RGB] = {}
+
+    def nearest(r: int, g: int, b: int) -> RGB:
+        key = (r, g, b)
+        hit = cache.get(key)
+        if hit is None:
+            hit = cache[key] = index_to_rgb(to_index(r, g, b))
+        return hit
+
+    out = img.copy()
+    d, w, h = out.data, out.width, out.height
+    if method == "ordered":
+        spread = 40 if depth == EXTENDED else 150
+        for y in range(h):
+            for x in range(w):
+                i = (y * w + x) * 4
+                if d[i + 3] < 128:
+                    continue
+                t = (_BAYER4[(y % 4) * 4 + x % 4] + 0.5) / 16 - 0.5
+                off = int(t * spread)
+                r, g, b = nearest(min(255, max(0, d[i] + off)), min(255, max(0, d[i + 1] + off)),
+                                  min(255, max(0, d[i + 2] + off)))
+                d[i], d[i + 1], d[i + 2] = r, g, b
+        return out
+    err = [[0.0] * (w + 2) for _ in range(3)]
+    for y in range(h):
+        nxt = [[0.0] * (w + 2) for _ in range(3)]
+        for x in range(w):
+            i = (y * w + x) * 4
+            if d[i + 3] < 128:
+                continue
+            want = [min(255.0, max(0.0, d[i + k] + err[k][x + 1])) for k in range(3)]
+            got = nearest(int(want[0] + 0.5), int(want[1] + 0.5), int(want[2] + 0.5))
+            for k in range(3):
+                e = want[k] - got[k]
+                err[k][x + 2] += e * 7 / 16
+                nxt[k][x] += e * 3 / 16
+                nxt[k][x + 1] += e * 5 / 16
+                nxt[k][x + 2] += e / 16
+                d[i + k] = got[k]
+        err = nxt
+    return out
 
 
 # ------------------------------------------------------------------------------ drawing
