@@ -17,6 +17,7 @@ files, which the map editor (``hearthglyph mapedit``) reads and writes. A map fi
         {"type": "elite", "x": 2, "y": 1, "name": "The Drowned Knight", "look": "wraith",
          "encounter": ["wraith", "skeleton", "skeleton"], "scale": 1.2},
         {"type": "npc", "x": 2, "y": 1, "name": "Hermit", "lines": ["Mind the water."], "look": "bram"},
+        {"type": "npc", "x": 1, "y": 1, "name": "Hollis", "look": "hollis", "inn": 25, "shop": "peddler"},
         {"type": "sign", "x": 2, "y": 1, "text": "Turn back."},
         {"type": "prop", "x": 3, "y": 1, "sprite": "lamp", "text": "The lamp is warm."}
       ],
@@ -26,7 +27,11 @@ files, which the map editor (``hearthglyph mapedit``) reads and writes. A map fi
 Each character in ``rows`` is a tile through ``legend``. ``start`` is where you arrive, and
 campfires are rest points that monsters keep away from. A person's ``look`` is one of the
 townsfolk (:data:`~hearthglyph.realm.mapart.PEOPLE`: bram, mara, aldric, tobin, wynn, elwen, hask,
-orla); without one they're drawn as a person in their ``color``.
+orla, hollis, pip); without one they're drawn as a person in their ``color``. A person with a
+``shop`` (a key in :data:`~hearthglyph.realm.shops.SHOPS`: remedies, forge, peddler) trades, one
+with an ``inn`` price gives the party a bed for the night (everyone restored, and you wake up
+there if the party falls), and one with a ``quest`` (a key in
+:data:`~hearthglyph.realm.quests.QUESTS`) offers it.
 
 ``sprites`` names pixel sprites the map uses: a sprite file (made with ``hearthglyph spriteedit``)
 by its path from the map file's folder, or the sprite data itself, written in. Monsters, named
@@ -74,9 +79,9 @@ LOOKS = {
     "fungus": ("Spore Cap", "f", "#d0a0ff"), "skeleton": ("Skeleton", "z", "#e8e0d4"),
     "wisp": ("Wisp", "*", "#ffe14a"), "ogre": ("Ogre", "O", "#c08a4a"), "shaman": ("Shaman", "G", "#6fd0b0"),
     "shade": ("Shade", "S", "#9a88e8"), "wraith": ("Wraith", "W", "#7a6ab0"),
-    "abomination": ("Abomination", "A", "#a8c070"),
+    "abomination": ("Abomination", "A", "#a8c070"), "golem": ("Slag Golem", "Q", "#8a7e74"),
 }
-TIERS = ("meadow", "fields", "forest", "graves", "marsh", "deep1", "deep2")
+TIERS = ("meadow", "fields", "forest", "graves", "marsh", "mine", "deep1", "deep2")
 THING_TYPES = ("chest", "monster", "elite", "npc", "sign", "prop")
 
 
@@ -157,9 +162,11 @@ def _entity_to_thing(e: Entity) -> dict[str, Any] | None:
                 "encounter": list(e.data.get("encounter", [])), "tier": e.tier, "scale": e.data.get("scale", 1.0)}
     if e.kind == "npc":
         t = {"type": "npc", **base, "name": e.name, "lines": list(e.data.get("lines") or [])}
-        for k in ("quest", "portrait", "gift", "look"):
+        for k in ("quest", "portrait", "gift", "look", "shop"):
             if e.data.get(k):
                 t[k] = e.data[k]
+        if e.data.get("inn") is not None:
+            t["inn"] = e.data["inn"]
         if e.glyph != "☺":
             t["glyph"] = e.glyph
         if e.color != "#ffd27a":
@@ -335,6 +342,19 @@ def check(data: dict[str, Any]) -> list[str]:
             from .mapart import PEOPLE
             if t["look"] not in PEOPLE:
                 err(f"npc at {pos[0]},{pos[1]} has an unknown look {t['look']!r} (one of {', '.join(PEOPLE)})")
+        if what == "npc":
+            from .quests import QUESTS
+            from .shops import SHOPS
+            where = f"npc at {pos[0]},{pos[1]}"
+            if t.get("shop") is not None and t["shop"] not in SHOPS:
+                err(f"{where} has an unknown shop {t['shop']!r} (one of {', '.join(SHOPS)})")
+            if t.get("quest") is not None and t["quest"] not in QUESTS:
+                err(f"{where} gives an unknown quest {t['quest']!r}")
+            if t.get("gift") is not None and t["gift"] not in ITEMS:
+                err(f"{where} gives an unknown item {t['gift']!r}")
+            inn = t.get("inn")
+            if inn is not None and (isinstance(inn, bool) or not isinstance(inn, int) or inn < 0):
+                err(f"{where} has an inn price that isn't a whole number of 0 or more: {inn!r}")
         if what == "sign" and tile(*pos) != "sign":
             warn(f"sign text at {pos[0]},{pos[1]} isn't on a sign tile")
         if what == "prop" and not t.get("sprite"):
@@ -453,7 +473,8 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
             area.entities.append(custom(t, e))
         elif kind == "npc":
             person = npc(p, t["name"], list(t.get("lines") or []), t.get("glyph", "☺"),
-                         t.get("color", "#ffd27a"), t.get("gift"), t.get("quest"), t.get("portrait"))
+                         t.get("color", "#ffd27a"), t.get("gift"), t.get("quest"), t.get("portrait"),
+                         shop=t.get("shop"), inn=t.get("inn"))
             if t.get("look"):
                 person.data["look"] = t["look"]
             area.entities.append(custom(t, person))

@@ -188,7 +188,7 @@ sprite("sera", [
 ], palette=SERA_PALETTE)
 
 #: Letters that glow, per sprite: the outline next to them is a deep ember rather than near-black.
-GLOW: dict[str, str] = {"kindle": "FfOo", "wren": "FfOo"}
+GLOW: dict[str, str] = {"kindle": "FfOo", "wren": "FfOo", "golem": "Ffo"}
 
 #: The outline colours: ``@`` is the dark edge, ``%`` the warm edge beside glowing pixels.
 OUTLINE_PALETTE = {"@": "#140e0c", "%": "#7a2a0e"}
@@ -299,6 +299,42 @@ sprite("abomination", [
     "..LLLL....LLLL..",
 ])
 
+# The Slag Golem: cooled slag from the Ember Mine that got up and walked. Its seams still glow.
+GOLEM_PALETTE = {"r": "#8a7e74", "R": "#5e544c", "D": "#3a332e", "k": "#1e1a18", "F": "#fff0b0", "f": "#ffb84a", "o": "#ff6a1a", "O": "#b8380c"}
+sprite("golem", [
+    "....RRRRRR....",
+    "...RrrrrrrR...",
+    "...RrFkkFrR...",
+    "...RRrooRRD...",
+    ".RRRDRRRRDRRR.",
+    "RrrRrrofRrrRrR",
+    "RrRRrofoorRRrR",
+    "RrRDRRoORRRDrR",
+    "RRR.RRRRRDR.RR",
+    "Rf...RRRRD..fO",
+    "OO..RrrDRrR.OO",
+    "....RrR.DrR...",
+    "...RRrD..rRR..",
+    "..RRRRD..RRRR.",
+    "..DDDD....DDDD",
+], [
+    "....RRRRRR....",
+    "...RrrrrrrR...",
+    "...RrFkkFrR...",
+    "...RRrooRRD...",
+    ".RRRDRRRRDRRR.",
+    "RrrRrrffRrrRrR",
+    "RrRRrffffrRRrR",
+    "RrRDRRfoRRRDrR",
+    "RRR.RRRRRDR.RR",
+    "Rf...RRRRD..fO",
+    "OO..RrrDRrR.OO",
+    "....RrR.DrR...",
+    "...RRrD..rRR..",
+    "..RRRRD..RRRR.",
+    "..DDDD....DDDD",
+], palette=GOLEM_PALETTE)
+
 # ------------------------------------------------------------------ portraits
 # Small head-and-shoulders portraits (10×10) for the people you meet.
 sprite("bram", [
@@ -373,6 +409,32 @@ sprite("orla", [
     ".MMbMMbMM.",
     "MMMMMMMMMM",
 ])
+
+# Hollis keeps the waystation at the top of the Ember Mine; Pip sells from his pack beside her.
+sprite("hollis", [
+    "..........",
+    "...hhhh...",
+    "..hhhhhh..",
+    "..hssssh..",
+    "..skssks..",
+    "..hsSSsh..",
+    "...hhhh...",
+    "..aaccaa..",
+    ".caaaaaac.",
+    "ccaaaaaacc",
+], palette={"s": "#f0c49c", "S": "#c48a62", "k": "#2a1c14", "h": "#d8d0c4", "H": "#a89c8c", "a": "#f0e8d8", "A": "#c8c0b0", "c": "#8a3a2a", "C": "#5e2418", "B": "#3a2a1e", "m": "#c8a060", "M": "#8a6a3a", "w": "#a8d8ff"})
+sprite("pip", [
+    "...ggg....",
+    "..ggggg...",
+    ".ggggggg..",
+    "..ssssss..",
+    "..skssks..",
+    "..ssSSss..",
+    "..rrrrrr..",
+    ".GGGGGGGG.",
+    "GGGyGGGGGG",
+    "GGGGGGGGGG",
+], palette={"s": "#e8b48a", "S": "#b8805a", "k": "#2a1c14", "r": "#c86a2a", "g": "#5a8a3a", "G": "#3a6020", "p": "#b89060", "P": "#7a5a34", "B": "#3a2a1e", "y": "#ffd24a", "t": "#a8783a", "T": "#6a4a2a"})
 
 HERO_SPRITE = {"warrior": "kindle", "mage": "wren", "cleric": "sera", "rogue": "wren"}
 

@@ -100,6 +100,11 @@ monster("abomination", name="Abomination", glyph="A", color="#a8c070",
         abilities=("attack", "maul", "spores"), affinities={"fire": WEAK, "poison": IMMUNE},
         exp=42, money=36, drops=(("hi_potion", 0.5),), steal="hi_potion",
         art=(" ▄████▄ ", "█◉▀◉▀◉█", "█▄▀▀▀▄█", " █▌  ▐█ "))
+monster("golem", name="Slag Golem", glyph="Q", color="#8a7e74",
+        stats=dict(hp=110, atk=18, defense=16, mag=4, res=6, spd=5, luck=2),
+        abilities=("attack", "attack", "maul"), affinities={"fire": ABSORB, "ice": WEAK, "poison": IMMUNE},
+        exp=28, money=30, drops=(("hi_potion", 0.3), ("frost_flask", 0.15)), steal="frost_flask",
+        art=(" ▄██▄ ", "█▀◉◉▀█", "▐█▓▓█▌", " █  █ "))
 monster("dragon", name="Ashmaw", glyph="D", color="#ff5a2a", boss=True, ai="boss",
         stats=dict(hp=1250, atk=40, defense=16, mag=34, res=14, spd=12, luck=10),
         abilities=("attack", "ember_breath", "tail_sweep", "cinder_storm", "wing_gale"),
@@ -133,12 +138,14 @@ ENCOUNTERS = Registry("encounter table", {
               (2, ["shade", "wisp"]), (1, ["ogre"]), (1, ["wraith"])],
     "deep2": [(3, ["skeleton", "skeleton"]), (2, ["wisp", "wisp"]), (2, ["ogre"]), (2, ["shaman", "skeleton"]),
               (2, ["abomination"]), (2, ["shade", "shade"]), (2, ["wraith", "shade"])],
+    "mine": [(3, ["goblin", "goblin"]), (3, ["bat", "bat"]), (2, ["golem"]), (2, ["shaman", "goblin"]),
+             (1, ["golem", "bat"]), (1, ["ogre"])],
     "boss": [(1, ["dragon"])],
 })
 
 
-TIER_SCALE = {"meadow": 1.0, "fields": 1.0, "marsh": 1.05, "forest": 1.15, "graves": 1.1, "deep1": 1.35, "deep2": 1.6,
-              "boss": 1.0}
+TIER_SCALE = {"meadow": 1.0, "fields": 1.0, "marsh": 1.05, "forest": 1.15, "graves": 1.1, "mine": 1.25,
+              "deep1": 1.35, "deep2": 1.6, "boss": 1.0}
 
 
 def spawn_group(keys: list[str], scale: float = 1.0) -> list[Combatant]:

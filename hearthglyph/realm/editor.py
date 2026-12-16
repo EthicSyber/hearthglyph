@@ -15,7 +15,7 @@ from ..term import (App, Command, GridEditor, Key, Rect, Scene, Style, Surface, 
                     key_hints, open_palette, panel, pick_file, current_theme as theme)
 from ..term.widgets.grid import PAINT_KEYS
 from ..term.width import truncate
-from . import maps
+from . import art, maps
 from .geometry import Vec
 from .rpg import ITEMS
 from .tiles import TILES
@@ -255,6 +255,58 @@ class MapEditor(Scene):
         usual = [] if t["type"] == "prop" else [Command("(its usual look)", lambda: give(None), group="Sprite")]
         self._choose_from_sprites(give, usual, placeholder=f"What should the {t['type']} look like?")
 
+    def _person(self) -> dict[str, Any] | None:
+        t = self.thing_at(self.grid.x, self.grid.y, ("npc",))
+        if t is None:
+            self.app.toast("Put the cursor on a person (n places one)", "warn", 2)
+        return t
+
+    def _change_person(self, t: dict[str, Any], label: str, **changes: Any) -> None:
+        new = {k: v for k, v in t.items() if k not in ("x", "y")}
+        for k, v in changes.items():
+            if v is None:
+                new.pop(k, None)
+            else:
+                new[k] = v
+        self.add_thing(new, label)
+
+    def person_look(self) -> None:
+        """Dress the person under the cursor as one of the townsfolk (their portrait too, if there is one)."""
+        from .mapart import PEOPLE
+        t = self._person()
+        if t is None:
+            return
+
+        def dress(look):
+            self._change_person(t, "look", look=look, portrait=look if look in art.SPRITES else None)
+        open_palette(self.app, [Command(k.capitalize(), (lambda k=k: dress(k)), group="Looks like")
+                                for k in PEOPLE] + [Command("(a plain person)", lambda: dress(None),
+                                                            group="Looks like")],
+                     placeholder=f"What does {t.get('name')} look like?")
+
+    def person_shop(self) -> None:
+        """Give the person under the cursor a shop to keep (or take it away)."""
+        from .shops import SHOPS
+        t = self._person()
+        if t is None:
+            return
+        open_palette(self.app, [Command(sh.name, (lambda k=k: self._change_person(t, "shop", shop=k)),
+                                        hint=f"{len(sh.stock)} things", group="Shop")
+                                for k, sh in SHOPS.items()]
+                     + [Command("(doesn't trade)", lambda: self._change_person(t, "shop", shop=None), group="Shop")],
+                     placeholder=f"What does {t.get('name')} sell?")
+
+    def person_inn(self) -> None:
+        """Make the person under the cursor an innkeeper: the price of a night (empty: not an inn)."""
+        t = self._person()
+        if t is None:
+            return
+
+        def price(text):
+            self._change_person(t, "inn", inn=int(text) if text.strip() else None)
+        ask_text(self.app, "Inn", f"What does a night at {t.get('name')}'s cost? (empty: no inn)", price,
+                 value=str(t["inn"]) if t.get("inn") is not None else "", validate=_price)
+
     # ----------------------------------------------------------- dialogs
     def choose_brush(self) -> None:
         def make(key):
@@ -444,6 +496,9 @@ class MapEditor(Scene):
             Command("Set the start here", self.set_start, key="s", group="Things"),
             Command("Place a prop", self.place_prop, key="p", group="Things", hint="one of the map's sprites"),
             Command("Give this a sprite…", self.give_sprite, key="g", group="Things"),
+            Command("This person looks like…", self.person_look, group="People", hint="one of the townsfolk"),
+            Command("This person sells…", self.person_shop, group="People", hint="a shop"),
+            Command("This person keeps an inn…", self.person_inn, group="People", hint="a bed for the night"),
             Command("Add a sprite file…", self.choose_sprite_file, group="Map", hint="made with spriteedit"),
             Command("Rename the map", self.edit_properties, group="Map"),
             Command("Monster tier…", self.choose_tier, group="Map"),
@@ -459,11 +514,13 @@ class MapEditor(Scene):
             *self.grid.paint_commands("Paint tiles"),
             Command("Open the Drowned Vault", lambda: self._unless_dirty(
                 lambda: self._use(maps.builtin("vault"))), group="Examples"),
+            Command("Open the Ember Mine", lambda: self._unless_dirty(
+                lambda: self._use(maps.builtin("mine"))), group="Examples"),
             Command("Quit", self.quit, key="q", group="File"),
         ]
         from .world import ashen_deep
         for key, a in ashen_deep(7).areas.items():
-            if key != "vault":
+            if key not in ("vault", "mine"):
                 c.append(Command(f"Import {a.name}", (lambda k=key: self.import_area(k)), group="Examples"))
         return c
 
@@ -598,13 +655,27 @@ def _describe_kind(t: dict[str, Any]) -> str:
     if kind == "elite":
         return f"foe: {t.get('name')} ({' '.join(t.get('encounter', []))})"
     if kind == "npc":
-        return f"person: {t.get('name')}"
+        extra = [f"sells at {t['shop']}" if t.get("shop") else "", f"inn {t['inn']}" if t.get("inn") is not None
+                 else "", f"quest {t['quest']}" if t.get("quest") else ""]
+        return f"person: {t.get('name')}" + "".join(f" · {x}" for x in extra if x)
     return f"sign: {t.get('text', '')}"
 
 
 def _required(text: str) -> None:
     if not text.strip():
         raise HearthValueError("this can't be empty")
+
+
+def _price(text: str) -> int | None:
+    if not text.strip():
+        return None
+    try:
+        n = int(text.strip())
+    except ValueError:
+        raise HearthValueError("type a whole number") from None
+    if n < 0:
+        raise HearthValueError("0 or more")
+    return n
 
 
 def _count(text: str) -> int:

@@ -75,6 +75,12 @@ The title, intro, start area, starting money, currency and goal are in the comma
 you're in is in brackets), any exit on the square under the cursor, and the adventure's
 problems above the map's own.
 
+People can keep a shop or an inn: put the cursor on one and choose **This person sells…** or
+**This person keeps an inn…** in the command palette (`"shop"` and `"inn"` in the map file). An
+inn's price is in the adventure's own currency; a night restores the party and is where it
+wakes if it falls. *Ashen Deep*'s Ember Mine (`hearthglyph mapedit`, then **Open the Ember
+Mine**) has both.
+
 ## adventure.json
 
 ```json

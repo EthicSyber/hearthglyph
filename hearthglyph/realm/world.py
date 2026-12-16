@@ -106,11 +106,14 @@ def chest(pos, contents: str, n: int = 1, name: str = "Chest") -> Entity:
 
 def npc(pos, name: str, lines: list[str] | None = None, glyph: str = "☺", color: str = "#ffd27a",
         gift: str | None = None, quest: str | None = None, portrait: str | None = None,
-        shop: str | None = None) -> Entity:
+        shop: str | None = None, inn: int | None = None) -> Entity:
     """A person. With ``quest``, talking to them offers, tracks and rewards that quest; with
-    ``shop`` (a key in :data:`~hearthglyph.realm.shops.SHOPS`), they trade too."""
-    return Entity(name, glyph, color, Vec(*pos), "npc",
-                  data={"lines": lines or [], "gift": gift, "quest": quest, "portrait": portrait, "shop": shop})
+    ``shop`` (a key in :data:`~hearthglyph.realm.shops.SHOPS`), they trade too; with ``inn`` (a
+    price), they keep an inn: a night's rest restores the party and becomes the respawn point."""
+    data = {"lines": lines or [], "gift": gift, "quest": quest, "portrait": portrait, "shop": shop}
+    if inn is not None:
+        data["inn"] = int(inn)
+    return Entity(name, glyph, color, Vec(*pos), "npc", data=data)
 
 
 def elite(pos, name: str, glyph: str, color: str, encounter: list[str], tier: str, scale: float = 1.0,
@@ -532,27 +535,39 @@ def ashen_deep(seed: int = 7) -> World:
     areas["deep2"] = f2
     world.link(("deep1", d1.exit), ("deep2", d2.start))
     _add_vault(world, seed)
+    _add_mine(world, seed)
     return world
 
 
 def _add_vault(world: World, seed: int) -> None:
-    """The Drowned Vault: a hand-made dungeon (``realm/maps/vault.json``) under Mirror Lake.
+    """The Drowned Vault: a hand-made dungeon (``realm/maps/vault.json``) under Mirror Lake."""
+    _add_builtin(world, "vault", "ow:0,0", random.Random(seed * 7919 + 17),
+                 "THE DROWNED VAULT\n\nThe old lake-folk sealed their treasures below.\nIt is dark down there, and wet.")
 
-    It uses its own random stream, so adding it changed nothing else about the world.
-    """
+
+def _add_mine(world: World, seed: int) -> None:
+    """The Ember Mine: a hand-made dungeon (``realm/maps/mine.json``) in the Ashen Foothills, with
+    Hollis's waystation (an inn) and Pip the peddler at the top of it."""
+    _add_builtin(world, "mine", "ow:1,2", random.Random(seed * 7919 + 29),
+                 "THE EMBER MINE\n\nThe miners are gone. The waystation is not:\na bed, a hot meal, "
+                 "and Pip's pack of odds and ends.")
+
+
+def _add_builtin(world: World, name: str, where: str, rng: random.Random, sign_text: str) -> None:
+    """Link a map that ships with hearthglyph into the world, through a cave somewhere open in
+    area ``where``, with a sign beside it. Each map has its own random stream, so adding one
+    changes nothing else about the world."""
     from .maps import builtin, map_to_area
-    rng = random.Random(seed * 7919 + 17)
-    vault, start = map_to_area(builtin("vault"))
-    world.areas[vault.key] = vault
-    lake = world.areas["ow:0,0"]
+    area, start = map_to_area(builtin(name))
+    world.areas[area.key] = area
+    over = world.areas[where]
     cx, cy = SW // 2, SH // 2
-    avoid = [e.pos for e in lake.entities] + [Vec(cx, cy), Vec(cx, 1), Vec(1, cy), Vec(SW - 2, cy), Vec(cx, SH - 2)]
-    for spot in _open_cells(lake, rng, avoid, 5):
-        lake.map[spot] = "cave"
-        sign = next((spot + d for d in (Vec(1, 0), Vec(-1, 0), Vec(0, 1)) if lake.map.key(*(spot + d)) in
-                     ("grass", "tall_grass", "flowers", "sand") and lake.entity_at(spot + d) is None), None)
-        if sign is not None and _place_if_connected(lake.map, [sign], "sign", Vec(cx, cy)):
-            lake.signs[sign] = ("THE DROWNED VAULT\n\nThe old lake-folk sealed their treasures below.\n"
-                                "It is dark down there, and wet.")
-        world.link(("ow:0,0", spot), (vault.key, start))
+    avoid = [e.pos for e in over.entities] + [Vec(cx, cy), Vec(cx, 1), Vec(1, cy), Vec(SW - 2, cy), Vec(cx, SH - 2)]
+    for spot in _open_cells(over, rng, avoid, 5):
+        over.map[spot] = "cave"
+        sign = next((spot + d for d in (Vec(1, 0), Vec(-1, 0), Vec(0, 1)) if over.map.key(*(spot + d)) in
+                     ("grass", "tall_grass", "flowers", "sand") and over.entity_at(spot + d) is None), None)
+        if sign is not None and _place_if_connected(over.map, [sign], "sign", Vec(cx, cy)):
+            over.signs[sign] = sign_text
+        world.link((where, spot), (area.key, start))
         return

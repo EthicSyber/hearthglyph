@@ -184,6 +184,8 @@ item("phoenix_ash", "Phoenix Ash", "consumable", "Revives a fallen ally with 25%
      revive=0.25, price=200)
 item("tonic", "Hearth Tonic", "consumable", "Restores 60 HP to the whole party.", target="allies", heal=60,
      price=180)
+item("smelling_salts", "Smelling Salts", "consumable", "Cures poison and blindness.", cures=("poison", "blind"),
+     price=40)
 item("fire_flask", "Fire Flask", "consumable", "Hurls flame at one foe (40 fire damage).", target="enemy",
      damage=40, element="fire", price=60)
 item("frost_flask", "Frost Flask", "consumable", "Shatters ice over all foes (30 ice damage).",
@@ -200,10 +202,14 @@ item("leather_vest", "Leather Vest", "armor", "+3 DEF", stats={"defense": 3}, sl
 item("chain_mail", "Chain Mail", "armor", "+6 DEF", stats={"defense": 6}, slot="armor", glyph="[", price=220)
 item("ember_robe", "Ember Robe", "armor", "+3 DEF, +4 RES", stats={"defense": 3, "res": 4}, slot="armor",
      glyph="[", price=200)
+item("slagplate", "Slagplate", "armor", "+8 DEF, +2 RES", stats={"defense": 8, "res": 2}, slot="armor",
+     glyph="[", price=560)
 item("swift_boots", "Swift Boots", "accessory", "+4 SPD", stats={"spd": 4}, slot="accessory", glyph="\"",
      price=240)
 item("hearth_ring", "Hearth Ring", "accessory", "+3 DEF, +3 RES", stats={"defense": 3, "res": 3},
      slot="accessory", glyph="o", price=260)
+item("delvers_band", "Delver's Band", "accessory", "+3 ATK, +3 DEF, +2 SPD",
+     stats={"atk": 3, "defense": 3, "spd": 2}, slot="accessory", glyph="o", price=520)
 item("ember_charm", "Ember Charm", "accessory", "+4 SPD, +4 MAG", stats={"spd": 4, "mag": 4}, slot="accessory",
      glyph="\"", price=500)
 # key items (overworld / dungeon progression)

@@ -242,5 +242,17 @@ quest("forge", title="Embers for the Forge", giver="Orla",
       after="Go on. Bring back that crown.",
       exp=80, items=(("dragonhide", 1),))
 
+quest("foreman", title="The Foreman", giver="Hollis",
+      summary="Something the miners called the Foreman walks the deep end of the Ember Mine. Hollis wants it stopped.",
+      goal=("slay", "The Foreman"),
+      offer=("I kept this waystation for the miners, back when there were miners. They dug too deep, hit "
+             "a seam of slag that was still warm, and the slag got up and walked.\n\nThe big one, the one "
+             "they called the Foreman, keeps the rest of them working. Stop it and the mine goes quiet. "
+             "Ice cracks them, if you've got any."),
+      waiting="The Foreman's past the lava, at the far end of the mine. The bridge holds. Mostly.",
+      thanks="It's quiet down there. First time in a year. Here, my savings, and a room's always yours.",
+      after="Pip's already talking about opening the smelters again. Rest a while first.",
+      money=120, exp=90, items=(("hi_potion", 2), ("frost_flask", 2)))
+
 
 __all__ = ["Quest", "QuestLog", "QUESTS", "quest"]

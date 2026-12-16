@@ -32,6 +32,15 @@ All notable changes are recorded here. The format follows
   the list (`x`). One that can't be played says why. *The Lamplighter's Cellar* now comes with
   hearthglyph (`hearthglyph.realm.library`).
 - [Making an adventure](docs/ADVENTURES.md), a guide to the format, the list and the editor.
+- *Ashen Deep* has a third dungeon, the Ember Mine, down a cave in the Ashen Foothills. Hollis
+  keeps the waystation at the top, an inn: a night costs 25 cinders, restores everyone, and is
+  where the party wakes if it falls. Pip the peddler sells beside her (Smelling Salts, and
+  Slagplate once the Foreman is gone). Below: a new monster tier with the Slag Golem (weak to
+  ice, healed by fire), a lava river, a strongroom with the Delver's Band, and Hollis's quest,
+  *The Foreman*.
+- People in map files can keep a shop (`"shop"`) or an inn (`"inn"`: the price of a night), and
+  the map editor sets them, and a person's look, from the command palette. Map checks now catch
+  unknown shops, quests and gifts, and inn prices that aren't whole numbers.
 
 ## [0.5.1] - 2026-12-15
 

@@ -655,6 +655,78 @@ PEOPLE: dict[str, tuple[dict[str, str], dict[int, list[str]]]] = {
             ".BBB.BBB..",
             ],
         }),
+    "hollis": ({"s": "#f0c49c", "S": "#c48a62", "k": "#2a1c14", "h": "#d8d0c4", "H": "#a89c8c", "a": "#f0e8d8", "A": "#c8c0b0", "c": "#8a3a2a", "C": "#5e2418", "B": "#3a2a1e", "m": "#c8a060", "M": "#8a6a3a", "w": "#a8d8ff"}, {
+        4: [
+            ".hh.",
+            "hssh",
+            ".ss.",
+            "acca",
+            ".a.a",
+            ],
+        6: [
+            "..hhh...",
+            ".hhhhh..",
+            ".hkssk..",
+            ".hsSss..",
+            "..hhh...",
+            ".acccam.",
+            "sacccaM.",
+            ".aaaaa..",
+            ".aa.aa..",
+            ".BB.BB..",
+            ],
+        8: [
+            "...hhh....",
+            "..hhhhh...",
+            "..hssssh..",
+            "..hkssk...",
+            "..hsSSs...",
+            "...hhh....",
+            "..cacccac.",
+            ".scaaaaacm",
+            ".scaaaaacM",
+            "..CaaaaaC.",
+            "..CaaaaaC.",
+            "...aa.aa..",
+            "...CC.CC..",
+            "...BB.BB..",
+            ],
+        }),
+    "pip": ({"s": "#e8b48a", "S": "#b8805a", "k": "#2a1c14", "r": "#c86a2a", "g": "#5a8a3a", "G": "#3a6020", "p": "#b89060", "P": "#7a5a34", "B": "#3a2a1e", "y": "#ffd24a", "t": "#a8783a", "T": "#6a4a2a"}, {
+        4: [
+            "gg..",
+            "ss.P",
+            "GGPP",
+            ".B.B",
+            ],
+        6: [
+            ".ggg....",
+            "ggggg...",
+            ".kssk...",
+            ".ssSs.PP",
+            ".GGGGPpP",
+            "sGGGGPpP",
+            ".GyGGPPP",
+            ".ttt....",
+            ".B.B....",
+            ],
+        8: [
+            "..ggg.....",
+            ".ggggg....",
+            "ggggggg...",
+            "..ksks....",
+            "..ssSs.PPP",
+            "..rrrr.PpP",
+            ".GGGGGPPpP",
+            "sGGyGGPPPP",
+            "sGGGGGPpP.",
+            ".GGGGG.PP.",
+            "..tttt....",
+            "..t..t....",
+            "..T..T....",
+            ".BB..BB...",
+            ],
+        }),
 }
 
 CHEST = {
@@ -740,7 +812,8 @@ MAP_PAL = {
     "m": "#3e7a2e", "s": "#e8e0d4",
     "a": "#3a2e5e", "A": "#0c0a14", "n": "#a898f0", "E": "#ff5a3a",
     "l": "#a8c070", "L": "#6a7a40", "i": "#e08aa0",
-    "d": "#d8481c", "D": "#7a1a0a", "Z": "#ffc850", **art.OUTLINE_PALETTE,
+    "d": "#d8481c", "D": "#7a1a0a", "Z": "#ffc850",
+    "q": "#8a7e74", "Q": "#5e544c", "j": "#3a332e", **art.OUTLINE_PALETTE,
 }
 MAP4 = {
     "skeleton": [".xxx.", "xkxkx", ".xxx.", "..x..", "xxxxx", "x.X.x", "x.x.x", ".x.x.", ".x.x."],
@@ -754,6 +827,7 @@ MAP4 = {
     "shade": [".aaa.", "aAAAa", "aNANa", "aAAAa", "nAAAn", "aAAAa", "a.a.a"],
     "wraith": [".aa..", "aAAa.", "aEAEa", "aAAAa", "nAAAn", "aAAAa", "aAAAa", "n.a.n"],
     "abomination": [".llll.", "lkllkl", "lliill", "llllll", "ilLLli", ".llll.", ".L..L."],
+    "golem": [".QQQ.", "QFkFQ", ".QOQ.", "QqfqQ", "Q.Q.Q", ".Q.Q.", "jj.jj"],
     "dragon": ["D.......D.", "dD.....Dd.", ".dddddd...", "ddZkdddd.d", "ddddddddd.", ".dZZZZdd..",
                ".dddddddd.", "dd.dd.dd..", "D..D..D..."],
 }
@@ -761,7 +835,8 @@ MAP4 = {
 MONSTER_SPRITE = {"Slime": "slime", "Goblin": "goblin", "Bat": "bat", "Bats": "bat", "Spore Cap": "fungus",
                   "Shaman": "shaman", "Skeleton": "skeleton", "Skeletons": "skeleton", "Wisp": "wisp",
                   "Wisps": "wisp", "Ogre": "ogre", "Shade": "shade", "Shades": "shade", "Wraith": "wraith",
-                  "Abomination": "abomination", "Bog Abomination": "abomination", "Warchief Grub": "shaman",
+                  "Abomination": "abomination", "Bog Abomination": "abomination",
+                  "Golem": "golem", "Golems": "golem", "Slag Golem": "golem", "Warchief Grub": "shaman",
                   "Ashmaw": "dragon"}
 
 

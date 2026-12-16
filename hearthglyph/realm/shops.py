@@ -123,3 +123,10 @@ shop("forge", "Orla's Forge", "Orla",
       ("steel_sword", "forge"), ("ember_rod", "forge")],
      buys=GEAR + ("consumable",),
      locked_note="Bring me those wisp cores and the forge will run hot enough for steel and ember.")
+
+shop("peddler", "Pip's Pack", "Pip",
+     "A bit of everything the miners left behind, and most of it still works! Buy, sell, I'm not fussy.",
+     ["smelling_salts", "hi_potion", "ether", "phoenix_ash", "tonic", "fire_flask", "frost_flask",
+      ("slagplate", "foreman")],
+     buys=GEAR + ("consumable",), sell_rate=0.6,
+     locked_note="Pip pats a heavy crate. \"Plate from the old smelters. Yours once the Foreman's gone.\"")

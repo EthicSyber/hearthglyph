@@ -299,7 +299,8 @@ the Shades to rest for Sister Elwen, clear the skeletons off Sir Aldric's road, 
 into the dark two-floor dungeon to face Ashmaw, the Cinder Dragon. The money is cinders: spend them
 on remedies at Mara's and on weapons and armour at Orla's forge. Progress saves to three slots and an
 autosave, with a pause menu on `esc`. Under Mirror Lake there's a second, hand-made dungeon,
-the Drowned Vault, built with the map editor that comes with it:
+the Drowned Vault, and in the foothills a third, the Ember Mine, where Hollis keeps an inn and
+Pip sells from his pack. Both were built with the map editor that comes with it:
 
 ```sh
 hearthglyph mapedit            # paint tiles, place chests, monsters and props, F5 to play it

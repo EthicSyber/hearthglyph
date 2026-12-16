@@ -43,8 +43,18 @@ moves the start, the `@` where you arrive. `p` places a prop and `g` gives the c
 under the cursor one of the map's own sprites (see below). `x` removes whatever is under the
 cursor.
 
+**People.** Put the cursor on a person and open `ctrl+p`: **This person looks like…** dresses
+them as one of the townsfolk (their portrait in conversation too), **This person sells…** gives
+them a shop to keep (Mara's remedies, Orla's forge or Pip's pack), and **This person keeps an
+inn…** sets the price of a night: the party wakes up restored, and that's where they come back
+if they fall. In the file these are `"look"`, `"shop"` and `"inn"`:
+
+```json
+{"type": "npc", "x": 9, "y": 2, "name": "Hollis", "look": "hollis", "inn": 25}
+```
+
 `ctrl+z` and `ctrl+y` undo and redo everything: painting, placing, the start, the map's name.
-`ctrl+p` lists every command, including **Open the Drowned Vault** and **Import** for each area
+`ctrl+p` lists every command, including **Open the Drowned Vault**, **Open the Ember Mine** and **Import** for each area
 of Ashen Deep, so you can take an existing map apart.
 
 **F5 plays the map.** You start at the `@` with a fresh party (and a lantern, if the map is
@@ -120,6 +130,14 @@ for the vault's locked door, and a knight who never left.
 The world adds it with a few lines (`_add_vault` in `realm/world.py`): load the map, turn it
 into an `Area`, put a cave on the lake, and link the two. It has its own random numbers, so
 adding it changed nothing else about the world, or about anyone's saves.
+
+## The Ember Mine
+
+The third dungeon, [`realm/maps/mine.json`](../../hearthglyph/realm/maps/mine.json), was made the
+same way and goes in the same way (`_add_mine`, with its own random numbers): a cave in the
+Ashen Foothills. At the top is Hollis's waystation, where an innkeeper and a peddler are two
+people with an `"inn"` and a `"shop"`. Below are the mine's own monsters (the `mine` tier, with
+the Slag Golem), a lava river with one bridge, a key, a strongroom, and the Foreman.
 
 ## Your own editors: GridEditor
 

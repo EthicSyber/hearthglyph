@@ -331,7 +331,7 @@ class ExploreScene(Scene):
             else:
                 self._bump(f"{e.name}.")
         elif e.kind == "npc":
-            if e.data.get("quest"):
+            if e.data.get("quest") or e.data.get("inn") is not None:
                 self.app.push(DialogueScene(self, e))
                 return
             if e.data.get("shop") in SHOPS:
@@ -398,6 +398,26 @@ class ExploreScene(Scene):
             self.say("[dim]You slip away.[/]")
         elif outcome == "defeat":
             self.app.push(GameOverScene(self.adv, self))
+
+    def stay_at_inn(self, keeper: Entity) -> bool:
+        """Pay ``keeper``'s inn price for a night: the party is restored and wakes up here if it
+        falls. False (and nothing paid) when the party can't afford it."""
+        adv = self.adv
+        price = int(keeper.data.get("inn") or 0)
+        if not adv.party.spend(price):
+            short = price - adv.party.money
+            self.say(f"[#ff5a4a]A room is {adv.party.currency.amount(price)}. "
+                     f"You need {adv.party.currency.amount(short)} more.[/]")
+            if getattr(self, "app", None):
+                self.app.toast(f"Not enough {adv.party.currency.name}", "warn")
+            return False
+        adv.party.rest()
+        adv.respawn = (adv.area_key, adv.pos)
+        self.say(f"[#ff8c42]You spend the night at {keeper.name}'s. The party is fully restored.[/]")
+        if getattr(self, "app", None):
+            self.app.toast("Party restored ♥", "good")
+        self.autosave()
+        return True
 
     def respawn(self) -> None:
         adv = self.adv
@@ -1215,12 +1235,17 @@ class DialogueScene(Scene):
         self.explore = explore
         self.adv = explore.adv
         self.person = person
-        self.key = person.data["quest"]
-        self.q = QUESTS[self.key]
+        self.key = person.data.get("quest")
+        self.q = QUESTS[self.key] if self.key else None
         log = self.adv.quests
         log.update(self.adv.party)
-        self.status = log.status(self.key)
-        if self.status == "new":
+        self.status = log.status(self.key) if self.q else "done"
+        inn = person.data.get("inn")
+        if self.q is None:
+            lines = person.data.get("lines") or []
+            self.text = "\n".join(lines) if lines else "Come in, come in. Mind the step."
+            options = [MenuItem("Goodbye", "close")]
+        elif self.status == "new":
             self.text = self.q.offer
             options = [MenuItem("Accept", "accept", hotkey="y"), MenuItem("Not now", "close", hotkey="n")]
         elif self.status == "active":
@@ -1237,6 +1262,13 @@ class DialogueScene(Scene):
         if self.shop is not None:
             options.insert(len(options) - 1 if len(options) > 1 else 0,
                            MenuItem(f"Let's trade ({self.shop.name})", "trade", hotkey="t"))
+        if inn is not None:
+            cur = self.adv.party.currency
+            options.insert(len(options) - 1 if len(options) > 1 else 0,
+                           MenuItem(f"Stay the night ({cur.symbol} {inn})", "inn", hotkey="r"))
+            if self.q is None:
+                self.text += (f"\n\n[dim]A night here costs {cur.amount(inn)}. Everyone wakes up restored, "
+                              "and if the party falls, this is where you'll wake.[/]")
         self.menu = Menu(options, on_select=self._pick, marker="▸ ")
 
     def _pick(self, item: MenuItem) -> None:
@@ -1260,6 +1292,10 @@ class DialogueScene(Scene):
             self.app.pop(self)
             self.app.push(ShopScene(adv, self.shop, self.person))
             return
+        elif item.value == "inn":
+            self.app.pop(self)
+            ex.stay_at_inn(self.person)
+            return
         self.app.pop(self)
 
     def handle(self, ev) -> bool:
@@ -1280,7 +1316,7 @@ class DialogueScene(Scene):
             lines += _wrap_words(para, w - pw - 4) or [""]
         h = max(7, len(lines) + 2) + len(self.menu.items) + 2
         r = Rect(0, 0, s.width, s.height).centered(w, min(h + 2, s.height))
-        title = self.person.name + (f" · {self.q.title}" if self.status != "done" else "")
+        title = self.person.name + (f" · {self.q.title}" if self.q and self.status != "done" else "")
         inner = panel(s, r, title, focus=True)
         if pw:
             rows = art.SPRITES[portrait][0]
@@ -1553,9 +1589,11 @@ light it again.
 - Money here is cinders (✦). Battles and quests earn them.
 - Mara in Hearthstead sells remedies, and Orla's forge in the foothills sells weapons, armour and
   charms. Talk to them and choose "Let's trade". Bring Orla what she asks for and she forges finer steel.
+- A cave in the foothills leads down to the Ember Mine. Hollis keeps a waystation at the top: a night
+  there restores everyone for a few cinders. Pip the peddler sells odds and ends beside her.
 - Gear you buy or find can be put on from the shop or from your items ([bold]i[/]).
 - Named foes (they glow) lead a whole group into battle. Some people want them gone.
-- Campfires fully restore the party and become your respawn point.
+- Campfires fully restore the party and become your respawn point. So does a night at an inn.
 - Monsters chase you on sight. Touch one (or let it touch you) to fight.
 - Dungeons are dark; you only see what your light reaches. A lantern helps a lot.
 - Locked doors and sealed stairs need a Small Key.
@@ -1564,7 +1602,8 @@ light it again.
 - Each fighter has an ATB gauge that fills over time; faster fighters act more often.
 - When a hero's gauge is full, choose Attack, Skills, Items, Defend or Flee.
 - While you browse Skills, Items or pick a target, time stops (wait mode).
-- Exploit weaknesses: slimes hate ice, skeletons hate holy and fire, bats and ogres hate bolt.
+- Exploit weaknesses: slimes and slag golems hate ice, skeletons hate holy and fire, bats and ogres
+  hate bolt.
 - Shades and Wraiths shrug off weapons. Use magic: fire and holy light hurt them most.
 - Some foes absorb an element and are healed by it!
 - Statuses: Poison, Sleep, Blind and Slow hurt; Haste, Protect, Shell and Regen help.
@@ -1604,7 +1643,7 @@ class GameOverScene(Scene):
     def __init__(self, adv: Adventure, explore: ExploreScene):
         self.adv = adv
         self.explore = explore
-        self.menu = Menu([MenuItem("Rise again at the last campfire", "retry"),
+        self.menu = Menu([MenuItem("Rise again where you last rested", "retry"),
                           MenuItem("Return to title", "quit")], on_select=self._pick)
 
     def _pick(self, it: MenuItem) -> None:

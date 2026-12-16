@@ -4221,12 +4221,13 @@ Entity(name: 'str', glyph: 'str', color: 'str', pos: 'Vec', kind: 'str' = 'monst
 
 - `.hostile` — True for monsters, named elites and bosses.
 
-### `npc(pos, name: str, lines: list[str] | None = None, glyph: str = '☺', color: str = '#ffd27a', gift: str | None = None, quest: str | None = None, portrait: str | None = None, shop: str | None = None) -> Entity`
+### `npc(pos, name: str, lines: list[str] | None = None, glyph: str = '☺', color: str = '#ffd27a', gift: str | None = None, quest: str | None = None, portrait: str | None = None, shop: str | None = None, inn: int | None = None) -> Entity`
 
 *function*
 
 A person. With `quest`, talking to them offers, tracks and rewards that quest; with
-`shop` (a key in :data:`~hearthglyph.realm.shops.SHOPS`), they trade too.
+`shop` (a key in :data:`~hearthglyph.realm.shops.SHOPS`), they trade too; with `inn` (a
+price), they keep an inn: a night's rest restores the party and becomes the respawn point.
 
 ### `elite(pos, name: str, glyph: str, color: str, encounter: list[str], tier: str, scale: float = 1.0, sight: int = 3) -> Entity`
 
