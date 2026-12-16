@@ -25,6 +25,7 @@ from .keys import Event, Focus, InputParser, Key, Mouse, Paste, Resize
 from .layout import Rect
 from .pixels import PixelCanvas, draw_pixels, pixel_size
 from .anim import Animator, Frames, Gradient, Particles, Timeline, Tween, transition
+from . import motion             # also registers the bezier easings ("ease", "overshoot"…)
 from .history import History
 from .store import Settings, Store, atomic_write, config_dir, data_dir
 from .fuzzy import fuzzy_filter, fuzzy_match
@@ -47,6 +48,7 @@ from .argform import ArgsScene, ask_args, form_for  # noqa: E402
 from .widgets.charts import Histogram, LineChart, histogram  # noqa: E402
 
 __all__ = [
+    "motion",
     "App", "Dialog", "Scene", "alert", "confirm", "mouse_in", "Buffer", "Screen", "Surface", "BORDERS",
     "Color", "Style", "style", "Event", "Focus", "InputParser", "Key", "Mouse", "Paste", "Resize", "Rect",
     "escape_markup", "markup_length", "parse_markup", "Terminal", "Theme", "current_theme", "set_theme",

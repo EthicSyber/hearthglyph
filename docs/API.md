@@ -15,6 +15,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Images](#images)
 - [Real pixels](#real-pixels)
 - [Animation](#animation)
+- [Motion](#motion)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
 - [Undo and redo](#undo-and-redo)
@@ -988,7 +989,176 @@ Switch to `scene` with an animated transition.
 - `kind` — `"fade"` (through black), `"dissolve"`, `"wipe"`, or `"slide_left"` /
     `"slide_right"` / `"slide_up"` / `"slide_down"`
 - `replace` — replace the current scene instead of opening `scene` on top of it
+    (with `hearthglyph.term.motion.reduce_motion` on, slides and wipes become fades)
 :returns: the transition scene (input is ignored until it finishes)
+
+## Motion
+
+`hearthglyph.term.motion` — Bezier easing, springs, paths, sprite clips with events, and the effects of a hit. Everything honours reduce_motion().
+
+### `cubic_bezier(x1: float, y1: float, x2: float, y2: float) -> Callable[[float], float]`
+
+*function*
+
+An easing curve given as CSS does: the curve from (0, 0) to (1, 1) with control points
+`(x1, y1)` and `(x2, y2)`. `x1` and `x2` must be between 0 and 1; the `y` values
+may go past it, to overshoot or anticipate.
+
+### `steps(n: int, jump_end: bool = True) -> Callable[[float], float]`
+
+*function*
+
+An easing that moves in `n` jumps instead of smoothly (like CSS `steps()`): for
+flip-book motion, or a clock's ticking hand.
+
+### `Spring(value: 'float | Sequence[float]' = 0.0, target: 'float | Sequence[float] | None' = None, stiffness: float = 320.0, damping: float = 26.0, mass: float = 1.0, preset: str | None = None, precision: float = 0.01)`
+
+*class*
+
+A value pulled towards `target` as if by a spring: it speeds up, slows down, and
+(if the damping is low) overshoots and wobbles before settling. Change the target or
+`kick` it at any time and it carries on smoothly from where it is.
+
+The value can be a number or a tuple of numbers (a position). `preset` names one of
+:data:`SPRINGS` instead of giving `stiffness` and `damping`.
+
+- `.value` — Where it is now.
+- `.velocity`
+- `.target` — Where it's heading.
+- `.kick(velocity: Any) -> None` — Add to its speed (a knock): it moves off, then the spring brings it back.
+- `.settled` — True once it's at its target and (nearly) still.
+- `.update(dt: float) -> Any` — Move on by `dt` seconds (in small steps, so big frames stay stable).
+
+### `Path(segments: Sequence[tuple[Point, Point, Point, Point]])`
+
+*class*
+
+A route through 2D space, travelled at an even speed: `at(0)` is the start,
+`at(1)` the end, `at(0.5)` halfway *along* it (not halfway through its points).
+
+- `.line(*points: Point) -> 'Path'` — Straight lines from point to point.
+- `.bezier(p0: Point, p1: Point, p2: Point, p3: Point) -> 'Path'` — One cubic bezier curve from `p0` to `p3`, pulled towards `p1` and `p2`.
+- `.through(*points: Point, closed: bool = False, tension: float = 0.5) -> 'Path'` — A smooth curve through every point (Catmull–Rom). `closed` joins the end to the start; `tension` 0 is straight lines, 0.5 a natural curve, higher is rounder.
+- `.arc(centre: Point, radius: float, start: float, end: float, ry: float | None = None) -> 'Path'` — Part of a circle (or, with `ry`, an ellipse) from angle `start` to `end` in degrees, 0 pointing right and 90 down (screen coordinates).
+- `.then(other: 'Path') -> 'Path'` — This path followed by `other`.
+- `.at(k: float) -> Point` — The point `k` of the way along (0 to 1, measured by distance).
+- `.angle(k: float) -> float` — Which way it's heading at `k`, in degrees (0 right, 90 down).
+- `.points(n: int) -> list[Point]` — `n` points evenly along it (for drawing it).
+
+### `along(path: Path, duration: float, ease: Any = 'in_out_sine', on_update: Callable[[Point], Any] | None = None, on_done: Callable[[], Any] | None = None, **kw: Any) -> Tween`
+
+*function*
+
+A `hearthglyph.term.anim.Tween` whose value is a point moving along `path`
+(with reduced motion it arrives at once).
+
+### `Clip(frames: Sequence[Any], fps: float = 8.0, loop: bool = True, events: dict[int, str] = <factory>, next: str | None = None, priority: int = 0)`
+
+*class*
+
+A named run of frames: `frames` are whatever the drawing code wants (indexes, sprite
+rows…). `events` maps a frame's position in the clip to an event name, reported when that
+frame starts (`{2: "hit"}`). A clip that doesn't `loop` goes on to `next` when it
+ends (if given). `priority`: while a one-off clip plays, only a clip of the same or
+higher priority can interrupt it (a `hurt` of 2 interrupts an `attack` of 1).
+
+### `ClipPlayer(clips: dict[str, Clip], start: str | None = None, on_event: Callable[[str], Any] | None = None)`
+
+*class*
+
+Plays one clip at a time from a set of named clips, and reports frame events::
+
+player = ClipPlayer({"idle": Clip([0, 1], fps=2),
+                     "attack": Clip([2, 3, 4, 3], fps=12, loop=False, events={2: "hit"}, next="idle")})
+player.play("attack")
+for event in player.update(dt):      # "hit", then "end:attack"
+    ...
+frame = player.frame
+
+- `.clip`
+- `.play(name: str, restart: bool = False, force: bool = False) -> bool` — Switch to clip `name` (from its first frame). Playing the clip already playing carries on unless `restart`. Returns False if the current one-off clip is more important (see `Clip.priority`) and `force` isn't given.
+- `.index` — Which frame of the clip is showing (0 for the first).
+- `.frame` — The frame showing now.
+- `.update(dt: float) -> list[str]` — Move on by `dt` seconds. Returns the events that happened, in order (frame events, and `"end:NAME"` when a one-off clip finishes), also passing each to `on_event`.
+
+### `Shake(max_x: int = 3, max_y: int = 1, decay: float = 1.6, seed: float = 0.0)`
+
+*class*
+
+Screen shake with *trauma*: `add` some (0 to 1) on a hit; it decays over time, and
+the shake grows with its square, so a big hit shakes much more than a small one, and
+several small ones add up. `offset` is how far to move things now, in cells.
+
+- `.add(amount: float) -> None`
+- `.update(dt: float) -> None`
+- `.active`
+- `.offset() -> tuple[int, int]` — `(dx, dy)` in cells (`(0, 0)` with reduced motion).
+
+### `Flash()`
+
+*class*
+
+A colour washed over things for a moment, by key (a fighter, a tile…)::
+
+    flash.hit(enemy, "#ffffff", 0.2)
+    colour = flash.tint(enemy, colour)   # in the drawing code
+
+Normally it flickers between the flash colour and a second one (`alt`) while it lasts;
+with reduced motion it's one soft glow that fades, with no flickering.
+
+- `.hit(key: Any, color: str = '#ffffff', duration: float = 0.2, alt: str | None = None) -> None`
+- `.update(dt: float) -> None`
+- `.active(key: Any) -> bool`
+- `.amount(key: Any) -> float` — How strong the flash on `key` is now, 0 to 1.
+- `.color(key: Any) -> str | None` — The flash colour showing on `key` this moment (None when there's no flash).
+- `.tint(key: Any, color: str) -> str` — `color` with the flash mixed in.
+
+### `HitStop(longest: float = 0.25)`
+
+*class*
+
+A moment when time stops, so a blow feels heavy: `freeze` for a few hundredths of
+a second, and pass the game's `dt` through `scale` (it's 0 while frozen). Freezes
+don't stack up: a new one only lengthens what's left. Off with reduced motion.
+
+- `.freeze(seconds: float) -> None`
+- `.frozen`
+- `.scale(dt: float) -> float` — The `dt` the game should use: 0 while frozen (and what's left over after).
+
+### `Popups(duration: float = 1.0, rise: float = 2.0)`
+
+*class*
+
+Numbers and words that pop up over things and drift away: damage, healing, "miss",
+"WEAK!". Add them by key; when drawing each thing, draw its `for_key` labels at
+`y + popup.dy`. Several on one key stack instead of overlapping.
+
+- `.add(key: Any, text: str, style: str = 'bold', big: bool = False, duration: float | None = None) -> Popup`
+- `.update(dt: float) -> None`
+- `.for_key(key: Any) -> list[tuple[Popup, int]]` — `[(popup, extra rows up)]` for `key`: the newest at its own height, older ones pushed up a row each, so they don't sit on top of each other.
+- `.style(p: Popup) -> str` — The popup's style, dimmed as it fades out.
+
+### `Popup(key: Any, text: str, style: str, duration: float = 1.0, rise: float = 2.0, big: bool = False, age: float = 0.0)`
+
+*class*
+
+One rising, fading label (see `Popups`).
+
+- `.k`
+- `.dy` — How many rows above its spot it is now (it eases up, then stops).
+- `.fading`
+
+### `reduce_motion() -> bool`
+
+*function*
+
+True when movement on screen should be kept to a minimum.
+
+### `set_reduce_motion(on: bool) -> None`
+
+*function*
+
+Turn reduced motion on or off for everything in this process.
 
 ## Colour library
 

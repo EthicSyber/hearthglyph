@@ -83,9 +83,28 @@ def test_options_screen_changes_and_saves(tmp_path):
     app.feed("enter")                                   # enter steps forward too
     app.step()
     assert app.speed == SPEEDS["fastest"]
+    from hearthglyph.term.motion import reduce_motion
+    app.feed("down", "right")                           # Reduce motion: on
+    screen = app.step()
+    assert "‹ on ›" in screen and reduce_motion() and settings(tmp_path)["reduce_motion"] == "on"
+    assert "no screen shake" in screen
+    app.feed("left")
+    app.step()
+    assert not reduce_motion() and settings(tmp_path)["reduce_motion"] == "off"
     app.feed("down", "enter")                           # Back
     app.step()
     assert not app.stack
+
+
+def test_reduce_motion_is_applied_from_the_saved_options(tmp_path):
+    from hearthglyph.games.options import apply
+    from hearthglyph.term.motion import reduce_motion
+    opts = settings(tmp_path)
+    apply(None, opts)
+    assert not reduce_motion()
+    opts["reduce_motion"] = "on"
+    apply(None, opts)
+    assert reduce_motion()
 
 
 @pytest.mark.parametrize("size", [(30, 8), (60, 16), (120, 40)])

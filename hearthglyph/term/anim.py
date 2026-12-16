@@ -879,11 +879,15 @@ def transition(app, scene, kind: str = "fade", duration: float = 0.4, replace: b
     :param kind: ``"fade"`` (through black), ``"dissolve"``, ``"wipe"``, or ``"slide_left"`` /
         ``"slide_right"`` / ``"slide_up"`` / ``"slide_down"``
     :param replace: replace the current scene instead of opening ``scene`` on top of it
+        (with :func:`~hearthglyph.term.motion.reduce_motion` on, slides and wipes become fades)
     :returns: the transition scene (input is ignored until it finishes)
     """
     from .app import Scene
     if not isinstance(scene, Scene):
         raise HearthTypeError(f"transition() needs a Scene, got {type(scene).__name__}", value=scene)
+    from .motion import reduce_motion
+    if reduce_motion() and kind not in ("fade", "dissolve"):
+        kind = "fade"                          # slides and wipes move the whole screen; a fade doesn't
     if app.stack and isinstance(app.stack[-1], TransitionScene):
         app.stack[-1].finish()                 # one at a time: land the previous switch first
     old = app.stack[-1] if app.stack else None

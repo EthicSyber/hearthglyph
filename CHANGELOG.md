@@ -34,6 +34,21 @@ All notable changes are recorded here. The format follows
 - `dither()`: a picture in only the colours a 256- or 16-colour terminal has, by Floyd–Steinberg
   (for still pictures) or an ordered pattern (for animations, so it doesn't crawl). The image
   viewer dithers on such terminals, Apple Terminal included.
+- `hearthglyph.term.motion`: `cubic_bezier` easing (with CSS's `ease`, `ease_in`, `ease_out`,
+  `ease_in_out`, plus `anticipate` and `overshoot`, in `EASINGS`) and `steps`; `Spring` (numbers or
+  positions; presets gentle, snappy, bouncy, stiff, slow; retarget or `kick` at any time);
+  `Path` (lines, bezier curves, smooth curves through points, arcs; travelled at an even speed)
+  and `along()` to move on one; `Clip` and `ClipPlayer` (named runs of frames, events on chosen
+  frames, one-off clips that go back to `idle`, priorities); `Shake` (trauma that decays),
+  `Flash`, `HitStop` and `Popups`.
+- Reduce motion: `set_reduce_motion()`, a **Reduce motion** option for every game, and
+  `HEARTHGLYPH_REDUCE_MOTION=1`. With it on, shakes and freezes are off, springs and paths
+  arrive at once, flashes are one soft glow instead of a flicker, pop-ups don't fly, and
+  transitions fade instead of sliding or wiping.
+- *Ashen Deep*'s battles hit harder: the one hit is knocked back and the attacker lunges in (on
+  springs), flashes take the colour of the element, heavy blows and knockouts stop time for a
+  moment and shake the screen, a hurt party shakes it too, and critical and super-effective hits
+  say so ("-48 CRIT!"). Several numbers on one fighter stack instead of overlapping.
 
 ## [0.6.0] - 2026-12-16
 

@@ -52,6 +52,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "typewriter", "scramble", "draw_gradient", "draw_wave", "Particles", "transition"],
      "Time-driven motion: easing curves (`EASINGS`), tweens, timelines, colour gradients, text effects, "
      "particles and scene transitions."),
+    ("Motion", "hearthglyph.term.motion",
+     ["cubic_bezier", "steps", "Spring", "Path", "along", "Clip", "ClipPlayer", "Shake", "Flash", "HitStop",
+      "Popups", "Popup", "reduce_motion", "set_reduce_motion"],
+     "Bezier easing, springs, paths, sprite clips with events, and the effects of a hit. Everything honours "
+     "reduce_motion()."),
     ("Colour library", "hearthglyph.term.chroma",
      ["mix", "gradient", "distance", "nearest", "lighten", "darken", "saturate", "desaturate", "rotate", "warm",
       "cool", "grayscale", "invert", "ramp", "tones", "Tones", "harmony", "luminance", "contrast", "meets", "readable",

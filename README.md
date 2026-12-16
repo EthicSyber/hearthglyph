@@ -155,6 +155,21 @@ self.sparks = Particles(rate=30, angle=(240, 300), gravity=4)
 self.app.push(Settings(), transition="slide_left")
 ```
 
+`hearthglyph.term.motion` adds motion that feels physical: easing as CSS writes it
+(`cubic_bezier`, `"ease"`, `"overshoot"`), springs that can be retargeted or knocked at any
+moment, paths through points or along curves at an even speed, and sprite clips with events
+on their frames. For impact there's screen shake that grows with each hit, flashes, a moment's
+freeze on a heavy blow, and numbers that pop up and drift away. *Ashen Deep*'s battles use all
+of it. **Reduce motion** in Options (or `HEARTHGLYPH_REDUCE_MOTION=1`) keeps things still: no
+shaking, freezing or flickering, and fades instead of slides.
+
+```python
+x = Spring(0, preset="snappy"); x.kick(-60)               # knocked back, and it springs home
+self.shake.add(0.6); dx, dy = self.shake.offset()
+player = ClipPlayer({"idle": Clip([0, 1], fps=2),
+                     "attack": Clip([2, 3, 4], fps=12, loop=False, events={1: "hit"}, next="idle")})
+```
+
 ![The motion playground from tutorial 11](docs/images/motion.gif)
 
 ## Colour
