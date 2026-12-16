@@ -21,6 +21,13 @@ All notable changes are recorded here. The format follows
   Bram with his lantern, Mara with her herb basket, Sir Aldric in armour, Tobin with a pitchfork,
   Wynn with a fishing rod, Sister Elwen in her hood, Ranger Hask with a bow and Orla with her
   hammer (`mapart.PEOPLE`). People in map files can borrow one of these with `"look"`.
+- `hearthglyph spriteedit [FILE.json | SPRITE]`: a sprite editor built on `GridEditor`. Paint
+  with rectangles, fill, pick-up and undo; add, change and remove colours; animation frames
+  (copy, add, delete, reorder, speed) sharing one undo history; flip, shift and resize across
+  every frame; a live preview at real size, playing or paused, outlined or not, on dark, grass,
+  stone, sand or snow; open any of the game's sprites or townsfolk; "Copy as Python" for the
+  `sprite(...)` code. Sprite files (`hearthglyph.realm.spriteedit`): `load_sprite`,
+  `save_sprite`, `check_sprite`, `sprite_data` and `register_sprite`, which adds one to the game.
 
 ### Changed
 

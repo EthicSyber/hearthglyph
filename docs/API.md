@@ -62,6 +62,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: map files](#realm-map-files)
+- [Realm: sprite files](#realm-sprite-files)
 - [Realm: money and shops](#realm-money-and-shops)
 - [Realm: RPG model and battles](#realm-rpg-model-and-battles)
 
@@ -4145,6 +4146,115 @@ A map file's data for an area (the inverse of `map_to_area`).
 *function*
 
 Load a map that ships with hearthglyph.
+
+## Realm: sprite files
+
+`hearthglyph.realm.spriteedit` — Pixel sprites as JSON files, as the sprite editor (hearthglyph spriteedit) reads and writes them.
+
+### `load_sprite(path: 'str | Path') -> dict[str, Any]`
+
+*function*
+
+Read and check a sprite file (raises like `parse_sprite`, or
+`hearthglyph.errors.StorageError` if it can't be read).
+
+### `save_sprite(path: 'str | Path', data: dict[str, Any]) -> Path`
+
+*function*
+
+Write a sprite file safely (the old file stays until the new one is complete).
+
+### `parse_sprite(data: Any, name: str = 'sprite') -> dict[str, Any]`
+
+*function*
+
+Check sprite data and fill in defaults.
+
+:raises CorruptSaveError: it isn't a sprite file
+:raises SaveVersionError: it's from a newer version
+:raises HearthErrorGroup: it has problems (each a `hearthglyph.errors.ValidationError`)
+
+### `check_sprite(data: Any) -> list[str]`
+
+*function*
+
+What's wrong with sprite data (an empty list if nothing).
+
+### `sprite_data(key: str, large: bool = False) -> dict[str, Any]`
+
+*function*
+
+A sprite the game already has (`art.SPRITES`, or a townsperson's close-up from
+`mapart.PEOPLE` as `"people:bram"`) as sprite-file data.
+
+### `register_sprite(data: dict[str, Any]) -> str`
+
+*function*
+
+Add a sprite (file data) to the game's art under its key, so code can use it like any
+other: as a combatant's battle art (`Combatant.sprite`), an entity's `data["sprite"]` on
+the map, or a portrait. Returns the key.
+
+### `python_source(data: dict[str, Any]) -> str`
+
+*function*
+
+The code that registers this sprite with `hearthglyph.realm.art.sprite`.
+
+### `blank_sprite(width: int = 12, height: int = 16, key: str = 'untitled') -> dict[str, Any]`
+
+*function*
+
+An empty sprite with a small starting palette.
+
+### `SpriteEditor(path: 'str | Path | None' = None, data: dict[str, Any] | None = None, key: str | None = None)`
+
+*class* · extends `Scene`
+
+Edit one sprite. Give a `path` (a sprite file), the `key` of one of the game's sprites,
+or `data`; a new sprite otherwise.
+
+- `.data() -> dict[str, Any]` — The sprite as sprite-file data.
+- `.change(label: str, fn) -> None` — Run `fn` (which changes frames, palette, current frame or properties) as one undoable step.
+- `.dirty`
+- `.size`
+- `.colours() -> list[str]` — The brushes in order: see-through first, then the palette.
+- `.step_colour(d: int) -> None`
+- `.add_colour(text: str) -> str` — Add a colour (`"#ff8c42"`, or `"q #ff8c42"` to choose its letter); it becomes the brush.
+- `.set_colour(letter: str, text: str) -> None`
+- `.remove_colour(letter: str) -> None` — Take a colour out of the palette; its pixels become see-through.
+- `.used(letter: str) -> int`
+- `.goto(i: int) -> None`
+- `.duplicate_frame() -> None`
+- `.blank_frame() -> None`
+- `.delete_frame() -> None`
+- `.move_frame(d: int) -> None`
+- `.flip(horizontal: bool = True) -> None` — Mirror every frame left to right (or top to bottom).
+- `.shift(dx: int, dy: int) -> None` — Move the drawing in every frame (what falls off one side comes back on the other).
+- `.resize(width: int, height: int, anchor: str = 'bottom') -> None` — Change the size of every frame. New space is see-through; the drawing keeps its bottom middle (so feet stay on the ground) unless `anchor` is `"top-left"`.
+- `.set_meta(**changes: Any) -> None`
+- `.choose_colour() -> None`
+- `.ask_add_colour() -> None`
+- `.ask_edit_colour() -> None`
+- `.ask_remove_colour() -> None`
+- `.ask_resize() -> None`
+- `.ask_properties() -> None`
+- `.ask_fps() -> None`
+- `.copy_python() -> None`
+- `.open(path: Path, quiet: bool = False) -> None`
+- `.open_game_sprite() -> None`
+- `.choose_file() -> None`
+- `.save(then=None) -> None`
+- `.new() -> None`
+- `.quit() -> None`
+- `.commands() -> list[Command]`
+- `.toggle_play() -> None`
+- `.toggle_outline() -> None`
+- `.next_ground() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.preview_frame() -> list[str]`
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Realm: money and shops
 

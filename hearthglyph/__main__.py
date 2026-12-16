@@ -12,6 +12,7 @@ TARGETS = {
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
     "chase": "Alien Chase: Kindle against the aliens a UFO beams down",
     "mapedit": "the Ashen Deep map editor: hearthglyph mapedit [FILE.json]",
+    "spriteedit": "draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE]",
     "join": "join a card game someone is hosting: hearthglyph join ADDRESS[:PORT]",
     "play": "play back a .cast recording: hearthglyph play FILE.cast",
     "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
@@ -35,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, mapedit or view, a name for new, or arguments for a Python file")
+                    help="a file for play, mapedit, spriteedit or view, a name for new, or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono"], default=None,
                     help="colour theme for every screen (default: ember)")
     ap.add_argument("--seed", type=int, default=None,
@@ -152,6 +153,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "mapedit":
         from .realm.editor import MapEditor
         return MapEditor(args.args[0] if args.args else None), "map editor"
+    if w == "spriteedit":
+        from .realm.spriteedit import editor_for
+        return editor_for(args.args[0] if args.args else None), "sprite editor"
     return None
 
 

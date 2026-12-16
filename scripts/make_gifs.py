@@ -131,6 +131,59 @@ def clip_mapedit() -> None:
     record("mapedit", MapEditor(tmp), (100, 26), script, "hearthglyph mapedit", fps=12)
 
 
+def clip_spriteedit() -> None:
+    from hearthglyph.realm.spriteedit import SpriteEditor, blank_sprite
+    data = blank_sprite(8, 11, key="lantern")
+    data["palette"] = {"k": "#2a1c14", "Y": "#b8862a", "y": "#ffd24a", "F": "#fff0b0", "f": "#ffcf5a",
+                       "O": "#ff8c42"}
+    data["glow"] = "FfO"
+    order = [".", "k", "Y", "y", "F", "f", "O"]
+    at, brush = [0, 0], ["k"]
+    script: list = [("wait", 0.8)]
+
+    def go(x, y):
+        dx, dy = x - at[0], y - at[1]
+        for k in ["right"] * max(dx, 0) + ["left"] * max(-dx, 0) + ["down"] * max(dy, 0) + ["up"] * max(-dy, 0):
+            script.extend([k, ("wait", 0.03)])
+        at[:] = [x, y]
+
+    def colour(c):
+        i, j = order.index(brush[0]), order.index(c)
+        script.extend([("." if j > i else ","), ("wait", 0.08)] * abs(j - i))
+        brush[0] = c
+
+    def rect(c, x0, y0, x1, y1):
+        colour(c)
+        go(x0, y0)
+        script.extend(["r", ("wait", 0.05)])
+        go(x1, y1)
+        script.extend(["space", ("wait", 0.25)])
+
+    def dot(c, x, y):
+        colour(c)
+        go(x, y)
+        script.extend(["space", ("wait", 0.08)])
+
+    rect("k", 1, 2, 6, 9)                                   # the body
+    rect("Y", 2, 2, 5, 2)                                   # brass top and base
+    rect("Y", 2, 9, 5, 9)
+    rect(".", 2, 4, 5, 8)                                   # clear glass
+    for x, y in ((3, 0), (4, 0), (2, 1), (5, 1)):           # the handle
+        dot("k", x, y)
+    rect("k", 2, 10, 5, 10)
+    rect("f", 3, 6, 4, 8)                                   # the flame
+    dot("O", 3, 8)
+    dot("F", 3, 5)
+    dot("F", 4, 6)
+    script.extend([("wait", 0.4), "d", ("wait", 0.4)])     # a second frame, the flame leaning
+    dot(".", 3, 5)
+    dot("F", 4, 5)
+    dot("f", 3, 6)
+    dot("O", 4, 8)
+    script.extend([("wait", 0.6), "o", ("wait", 1.0), "g", ("wait", 1.2), "g", ("wait", 1.2)])
+    record("spriteedit", SpriteEditor(data=data), (80, 18), script, "hearthglyph spriteedit", fps=12)
+
+
 def clip_chase() -> None:
     from hearthglyph.games.chase import ChaseMenu, ChaseScores
     board = ChaseScores()                          # (the data folder is a temporary one)
@@ -365,7 +418,7 @@ def clip_http() -> None:
 
 
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
-         "mapedit": clip_mapedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "battle": clip_battle,
+         "mapedit": clip_mapedit, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "http": clip_http}
 

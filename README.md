@@ -283,6 +283,18 @@ hearthglyph mapedit            # paint tiles, place chests and monsters, F5 to p
 ```
 
 ![The map editor](docs/images/mapedit.gif)
+
+Every sprite in the game can be opened, changed and saved with the sprite editor: paint with
+rectangles, fill and undo, add colours, add animation frames, flip and shift, and watch a live
+preview at real size, outlined or not, on different grounds. "Copy as Python" (ctrl+e) gives you
+the `sprite(...)` code, and `register_sprite()` loads a saved sprite into a game.
+
+```sh
+hearthglyph spriteedit lamp.json      # a new sprite (or open one)
+hearthglyph spriteedit kindle         # open one of the game's own
+```
+
+![The sprite editor](docs/images/spriteedit.gif)
 [Tutorial 9](docs/tutorials/09-roguelike.md) builds a smaller crawler from the same pieces.
 
 ## Alien Chase
