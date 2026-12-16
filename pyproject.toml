@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hearthglyph"
-version = "0.5.0"
+version = "0.5.1"
 description = "A from-scratch terminal toolkit for Python with zero dependencies: flicker-free rendering, modern input, widgets, forms and inline prompts, workbenches for logs, encoded data, URLs, HTTP and colour, a colour library, sprite and map editors, plus card-game and RPG libraries built on top."
 dynamic = ["readme"]
 requires-python = ">=3.10"
