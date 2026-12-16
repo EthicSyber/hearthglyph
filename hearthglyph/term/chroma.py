@@ -266,8 +266,8 @@ def rotate(c: ColorLike, degrees: float) -> str:
     return from_oklch(L, C, h + degrees)
 
 
-#: Hues that read as warm (yellow-orange light) and cool (blue-violet shadow), in OKLCH degrees.
-WARM_HUE, COOL_HUE = 70.0, 275.0
+#: Hues that read as warm (golden light) and cool (blue-violet shadow), in OKLCH degrees.
+WARM_HUE, COOL_HUE = 90.0, 275.0
 
 
 def _toward(h: float, target: float, degrees: float) -> float:
@@ -276,7 +276,7 @@ def _toward(h: float, target: float, degrees: float) -> float:
 
 
 def warm(c: ColorLike, degrees: float = 15.0) -> str:
-    """Hue moved up to ``degrees`` toward warm yellow-orange (never past it)."""
+    """Hue moved up to ``degrees`` toward warm gold (never past it)."""
     L, C, h = to_oklch(c)
     return from_oklch(L, C, _toward(h, WARM_HUE, degrees))
 
@@ -305,7 +305,7 @@ class Tones(NamedTuple):
     shadow: str
 
 
-def ramp(c: ColorLike, n: int = 5, spread: float = 0.42, hue_shift: float = 24.0, chroma: float = 0.2) -> list[str]:
+def ramp(c: ColorLike, n: int = 5, spread: float = 0.42, hue_shift: float = 24.0, chroma: float = 0.1) -> list[str]:
     """``n`` shades of a colour, darkest first, with the colour itself in the middle (for odd ``n``).
 
     Like a painter's shading rather than adding black and white: shadows turn toward cool

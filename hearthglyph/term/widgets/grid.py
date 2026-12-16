@@ -146,6 +146,10 @@ class GridEditor(Widget):
         self.mirror: str | None = None                 # None, "x" (left-right), "y" (top-bottom) or "xy"
         self.spray_radius, self.spray_density = 2, 0.35
         self.rng = random.Random()                     # for spraying (seed it for repeatable results)
+        #: A brush that depends on what's there: ``fn(old value) -> new value`` (a shading brush,
+        #: say). While it's set, painting, strokes, shapes and spray use it instead of :attr:`brush`.
+        self.brush_fn: Callable[[Any], Any] | None = None
+        self.brush_fn_label = ""                       # what status() calls it ("shading lighter")
         self.overlay: Callable[[int, int], "tuple[str, Style | str | None] | None"] | None = None
         self._view = (1, 1)
         self._dragging = False
@@ -217,19 +221,25 @@ class GridEditor(Widget):
         return True
 
     def paint_many(self, cells: Iterable[tuple[int, int]], value: Any, label: str = "paint",
-                   mirror: bool = True) -> int:
+                   mirror: bool = True, fn: Callable[[Any], Any] | None = None) -> int:
         """Set many cells as one undoable change (and their reflections, when :attr:`mirror` is
-        on, unless ``mirror=False``); returns how many changed."""
+        on, unless ``mirror=False``); returns how many changed. With ``fn``, each cell becomes
+        ``fn(its old value)`` instead of ``value``."""
         cells = self.mirrored(cells) if mirror else dict.fromkeys(cells)
-        changes = [(x, y, self.cells[y][x]) for x, y in cells
-                   if self.in_bounds(x, y) and self.cells[y][x] != value]
+        changes = []
+        for x, y in cells:
+            if self.in_bounds(x, y):
+                old = self.cells[y][x]
+                new = fn(old) if fn else value
+                if new != old:
+                    changes.append((x, y, old, new))
         if not changes:
             return 0
 
         def apply(use_new: bool):
-            for x, y, old in changes:
-                self.cells[y][x] = value if use_new else old
-            self._changed([(x, y) for x, y, _ in changes])
+            for x, y, old, new in changes:
+                self.cells[y][x] = new if use_new else old
+            self._changed([(x, y) for x, y, _, _ in changes])
         self.history.do(label, lambda: apply(True), lambda: apply(False))
         return len(changes)
 
@@ -256,10 +266,17 @@ class GridEditor(Widget):
                 cells |= self._region(sx, sy)
         return self.paint_many(cells, value, "fill", mirror=False)
 
-    def paint_shape(self, kind: str, x0: int, y0: int, x1: int, y1: int, value: Any) -> int:
+    def paint_shape(self, kind: str, x0: int, y0: int, x1: int, y1: int, value: Any,
+                    fn: Callable[[Any], Any] | None = None) -> int:
         """Paint a shape (``rect``, ``box``, ``line``, ``ellipse`` or ``ring``) between two corners."""
         names = {"rect": "rectangle", "box": "rectangle", "line": "line", "ellipse": "ellipse", "ring": "ellipse"}
-        return self.paint_many(shape_cells(kind, x0, y0, x1, y1), value, names[kind])
+        return self.paint_many(shape_cells(kind, x0, y0, x1, y1), value, names[kind], fn=fn)
+
+    def paint_at(self, x: int, y: int) -> int:
+        """Paint the cell at ``(x, y)`` with the brush (or :attr:`brush_fn`), as space does."""
+        if self.brush_fn:
+            return self.paint_many([(x, y)], None, self.brush_fn_label or "paint", fn=self.brush_fn)
+        return int(self.set(x, y, self.brush))
 
     def line(self, x0: int, y0: int, x1: int, y1: int, value: Any) -> int:
         """Paint a straight line between two cells."""
@@ -282,7 +299,7 @@ class GridEditor(Widget):
 
     def spray(self, x: int, y: int, value: Any) -> int:
         """Spray a puff of ``value`` round ``(x, y)``."""
-        return self.paint_many(self.spray_cells(x, y), value, "spray")
+        return self.paint_many(self.spray_cells(x, y), value, "spray", fn=self.brush_fn)
 
     def rect(self, x0: int, y0: int, x1: int, y1: int, value: Any, filled: bool = True) -> int:
         """Paint a rectangle (corners inclusive), filled or just its outline."""
@@ -303,7 +320,7 @@ class GridEditor(Widget):
         if self.anchor is None:
             return 0
         (ax, ay), self.anchor = self.anchor, None
-        return self.paint_shape(self.shape, ax, ay, self.x, self.y, self.brush)
+        return self.paint_shape(self.shape, ax, ay, self.x, self.y, self.brush, fn=self.brush_fn)
 
     def pending(self) -> set[tuple[int, int]]:
         """The cells the shape in progress would paint (with reflections)."""
@@ -314,6 +331,8 @@ class GridEditor(Widget):
     def status(self) -> str:
         """A short line for a footer: the mouse tool, a shape in progress and mirroring."""
         parts = [f"drawing a {TOOL_NAMES[self.shape]}" if self.anchor is not None else TOOL_NAMES[self.tool]]
+        if self.brush_fn and self.brush_fn_label:
+            parts.append(self.brush_fn_label)
         if self.mirror:
             parts.append("mirror " + MIRROR_ARROWS[self.mirror])
         return " · ".join(parts)
@@ -390,7 +409,7 @@ class GridEditor(Widget):
         elif ev in ("space", "enter") and self.anchor is not None:
             self.finish_shape()
         elif ev == "space":
-            self.set(self.x, self.y, self.brush)
+            self.paint_at(self.x, self.y)
         elif ev == "x":
             self.set(self.x, self.y, self.fill)
         elif name in SHAPE_KEYS:
@@ -470,7 +489,9 @@ class GridEditor(Widget):
                 continue
             if (x, y) not in self._stroke_old:
                 self._stroke_old[(x, y)] = self.cells[y][x]
-            self.cells[y][x] = self.brush
+            # a brush_fn works from what was there before the stroke, so going over a cell twice
+            # in one stroke doesn't shade it twice
+            self.cells[y][x] = self.brush_fn(self._stroke_old[(x, y)]) if self.brush_fn else self.brush
         self._changed(cells)
 
     def _end_stroke(self) -> None:

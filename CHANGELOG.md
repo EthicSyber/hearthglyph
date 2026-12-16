@@ -43,6 +43,15 @@ All notable changes are recorded here. The format follows
   mouse, `GridEditor.tool` drags out shapes, fills or sprays. `paint_commands()` puts them all in
   an editor's command palette and `status()` says what's in use. `line_cells`, `ellipse_cells`
   and `shape_cells` give the cells of each shape.
+- `GridEditor.brush_fn`: a brush that depends on what's already there (like shading), used by
+  space, strokes, shapes and spray, with mirror painting and one undo per stroke.
+- Shading in the sprite editor: `t` makes light and shadow tones of the brush colour (a
+  five-shade ramp from the palette), remembered in the sprite file as `"ramps"`; `+` and `-`
+  step the pixel under the cursor lighter or darker along its ramp (or the nearest shade of the
+  same hue, in hand-made palettes), and the mouse can shade too. Colours can be lightened,
+  darkened, brightened, greyed out, warmed and cooled in place. Onion skin (`u`) shows the frame
+  before; the preview can show the sprite as someone with protanopia, deuteranopia, tritanopia
+  or achromatopsia sees it.
 
 ### Changed
 

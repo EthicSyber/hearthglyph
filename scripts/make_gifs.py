@@ -177,13 +177,23 @@ def clip_spriteedit() -> None:
     dot("O", 3, 8)
     dot("F", 3, 5)
     dot("F", 4, 6)
-    script.extend([("wait", 0.4), "d", ("wait", 0.4)])     # a second frame, the flame leaning
+    go(2, 2)                                                # shade the brass: tones, then light on the left
+    script.extend(["i", ("wait", 0.3), "t", ("wait", 0.8), "+", ("wait", 0.3)])
+    go(2, 9)
+    script.extend(["+", ("wait", 0.3)])
+    go(5, 2)
+    script.extend(["-", ("wait", 0.3)])
+    go(5, 9)
+    script.extend(["-", ("wait", 0.6)])
+    script.extend([("wait", 0.4), "d", "u", ("wait", 0.4)])  # a second frame over a ghost of the first
+    brush[0] = "Y"
+    order[:] = [".", "k", "a", "Y", "b", "y", "F", "f", "O"]   # tones added a shadow (a) and a light (b)
     dot(".", 3, 5)
     dot("F", 4, 5)
     dot("f", 3, 6)
     dot("O", 4, 8)
-    script.extend([("wait", 0.6), "o", ("wait", 1.0), "g", ("wait", 1.2), "g", ("wait", 1.2)])
-    record("spriteedit", SpriteEditor(data=data), (80, 18), script, "hearthglyph spriteedit", fps=12)
+    script.extend([("wait", 0.8), "u", ("wait", 0.4), "o", ("wait", 1.0), "g", ("wait", 1.2), "g", ("wait", 1.2)])
+    record("spriteedit", SpriteEditor(data=data), (80, 20), script, "hearthglyph spriteedit", fps=12)
 
 
 def clip_chase() -> None:

@@ -206,3 +206,122 @@ def test_copy_as_python_uses_the_clipboard():
     app.step()
     assert 'sprite("sera"' in app.clipboard
     assert json.loads(json.dumps(ed.data()))["key"] == "sera"
+
+
+# ------------------------------------------------------------------ shading
+def _shaded():
+    data = se.blank_sprite(4, 2)
+    data["palette"] = {"g": "#3e9a3a", "k": "#1a1210"}
+    data["frames"] = [["gggg", "kggk"]]
+    ed = SpriteEditor(data=data)
+    app = _app(ed)
+    ed.grid.brush = "g"
+    return ed, app
+
+
+def test_tones_add_a_family_of_shades_round_a_colour():
+    ed, app = _shaded()
+    app.feed("t")
+    app.step()
+    dark, mid, light = ed.ramp_of("g")
+    assert mid == "g" and list(ed.palette)[:3] == [dark, "g", light]         # in order, round it
+    assert ed.palette[dark] != ed.palette[light] and ed.palette["g"] == "#3e9a3a"
+    data = ed.data()
+    assert data["ramps"] == [dark + "g" + light] and se.check_sprite(data) == []
+    five = ed.add_tones(5)
+    assert len(five) == 5 and five[2] == "g" and ed.ramp_of("g") == "".join(five)   # replaces the old ramp
+    ed.grid.history.undo()
+    assert ed.ramp_of("g") == dark + "g" + light
+
+
+def test_shading_steps_pixels_along_their_ramp():
+    ed, app = _shaded()
+    dark, _, light = ed.add_tones(3)
+    app.feed("+")                                                              # the pixel under the cursor
+    app.step()
+    assert ed.data()["frames"][0][0][0] == light
+    app.feed("+")                                                              # already the lightest
+    app.step()
+    assert ed.data()["frames"][0][0][0] == light
+    app.feed("-", "-")
+    app.step()
+    assert ed.data()["frames"][0][0][0] == dark
+    assert ed.shade_of("k", 1) == "k" and ed.shade_of(".", 1) == "."           # nothing to step to
+    ed.shading_brush(-1)                                                       # a shading brush: a line of it
+    app.feed("down", "l", "right", "right", "right", "space")
+    app.step()
+    assert ed.data()["frames"][0][1] == "k" + dark * 2 + "k" and "shading darker" in ed.grid.status()
+    app.feed(".")                                                              # choosing a colour paints again
+    app.step()
+    assert ed.grid.brush_fn is None
+
+
+def test_shading_guesses_the_family_in_hand_made_palettes():
+    ed = SpriteEditor(key="kindle")
+    assert [ed.shade_of("R", d) for d in (-1, 1)] == ["r", "H"]                 # her tunic
+    assert [ed.shade_of("s", d) for d in (-1, 1)] == ["S", "l"]                 # skin
+    assert [ed.shade_of("W", d) for d in (-1, 1)] == ["m", "W"]                 # steel (already its lightest)
+
+
+def test_mouse_shading_goes_over_a_pixel_once_per_stroke():
+    from hearthglyph.term import Mouse
+    ed, app = _shaded()
+    ed.add_tones(5)
+    ed.shading_brush(1)
+    ramp = ed.ramp_of("g")
+    ed.grid.handle(Mouse(*_cell_on_screen(ed, 1, 0), "left", "press"))
+    ed.grid.handle(Mouse(*_cell_on_screen(ed, 2, 0), "left", "drag"))
+    ed.grid.handle(Mouse(*_cell_on_screen(ed, 1, 0), "left", "drag"))          # back over the first
+    ed.grid.handle(Mouse(*_cell_on_screen(ed, 1, 0), "left", "release"))
+    row = ed.data()["frames"][0][0]
+    assert row[1] == row[2] == ramp[3]                                          # one step, not two
+    ed.grid.history.undo()
+    assert ed.data()["frames"][0][0] == "gggg"
+
+
+def _cell_on_screen(ed, x, y):
+    g = ed.grid
+    r = g._surface.rect
+    return r.x + (x - g.ox) * 2, r.y + (y - g.oy)
+
+
+def test_colours_can_be_adjusted_in_place():
+    ed, app = _shaded()
+    before = ed.palette["g"]
+    for how in ("lighten", "darken", "saturate", "desaturate", "warm", "cool"):
+        ed.adjust_colour(how)
+    assert ed.palette["g"] != before and ed.data()["frames"][0][0] == "gggg"   # pixels keep their letter
+    for _ in range(6):
+        ed.grid.history.undo()
+    assert ed.palette["g"] == before
+
+
+def test_onion_skin_and_colour_blind_preview():
+    from hearthglyph.term.export import to_svg
+    data = se.blank_sprite(2, 1)
+    data["palette"] = {"r": "#ff0000"}
+    data["frames"] = [["r."], [".."]]
+    ed = SpriteEditor(data=data)
+    app = _app(ed)
+    app.feed("]")                                                              # frame 2 is empty
+    app.step()
+    plain = ed._render(".", 0, 0)[1]
+    app.feed("u")
+    app.step()
+    assert ed._render(".", 0, 0)[1] != plain and ed._render(".", 1, 0)[1] == ed._render(".", 1, 0)[1]
+    assert "onion" in app.snapshot()
+    next(c for c in ed.commands() if c.label.startswith("Preview as")).action()
+    app.step(dt=0.1)
+    assert ed.vision == "protanopia" and "protanopia" in app.snapshot()
+    from hearthglyph.term import chroma
+    svg = to_svg(app.screen.front)
+    assert chroma.simulate("#ff0000", "protanopia") in svg                       # the preview, as they see it
+
+
+def test_ramps_in_files_are_checked():
+    data = se.blank_sprite(2, 2)
+    data["ramps"] = ["kS", "kz", "k"]
+    problems = se.check_sprite(data)
+    assert sum("ramp" in p for p in problems) == 2
+    data["ramps"] = "kS"
+    assert any("list of strings" in p for p in se.check_sprite(data))

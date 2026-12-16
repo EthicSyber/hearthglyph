@@ -14,17 +14,24 @@ sprite reads like a picture in any text editor::
      ]}
 
 ``glow`` names the letters that glow: the outline next to them is a warm ember instead of dark
-(see :func:`hearthglyph.realm.art.outline`). :func:`register_sprite` adds a sprite to the game's
+(see :func:`hearthglyph.realm.art.outline`). ``ramps`` (optional) lists families of shades, each
+a string of palette letters from darkest to lightest (``["rRH", "Ssl"]``); the editor's shading
+brush steps along them. :func:`register_sprite` adds a sprite to the game's
 art, and the editor can open any sprite the game already has.
 
-The editor paints with :class:`~hearthglyph.term.GridEditor` (rectangles, fill, picking a colour
-up, undo and redo), keeps a palette you can add to and change, and has animation frames, flips
-and shifts across every frame, and a live preview at real size, outlined or not, on different
-grounds. "Copy as Python" puts the ``sprite(...)`` code for it on the clipboard.
+The editor paints with :class:`~hearthglyph.term.GridEditor` (lines, shapes, fill, spray, mirror
+painting, picking a colour up, undo and redo) and keeps a palette you can add to and change. It
+shades with :mod:`hearthglyph.term.chroma`: ``t`` makes light and shadow tones of a colour, and
+``+``/``-`` (or the mouse, as a shading brush) step pixels lighter or darker along their ramp.
+It has animation frames with onion skin (``u`` shows the frame before, faintly), flips and
+shifts across every frame, and a live preview at real size, outlined or not, on different
+grounds, and as colour-blind players see it. "Copy as Python" puts the ``sprite(...)`` code for
+it on the clipboard.
 """
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -33,6 +40,7 @@ from ..errors import (CorruptSaveError, HearthErrorGroup, HearthglyphException, 
                       StorageError, ValidationError)
 from ..term import (App, Command, GridEditor, Key, Rect, Scene, Style, Surface, alert, ask_text, confirm,
                     draw_pixels, key_hints, open_palette, panel, pick_file, current_theme as theme)
+from ..term import chroma
 from ..term.store import atomic_write
 from ..term.width import truncate
 from . import art
@@ -127,6 +135,13 @@ def check_sprite(data: Any) -> list[str]:
         out.append(f"fps {fps!r} should be a number above 0, up to 30")
     if not isinstance(data.get("glow", ""), str):
         out.append("glow should be a string of palette letters, like \"FfO\"")
+    ramps = data.get("ramps", [])
+    if not isinstance(ramps, list) or not all(isinstance(r, str) for r in ramps):
+        out.append("ramps should be a list of strings of palette letters, darkest first, like [\"rRH\"]")
+    else:
+        for r in ramps:
+            if len(r) < 2 or len(set(r)) != len(r) or not set(r) <= set(pal):
+                out.append(f"ramp {r!r} should be two or more different palette letters")
     return out
 
 
@@ -141,7 +156,7 @@ def parse_sprite(data: Any, name: str = "sprite") -> dict[str, Any]:
         raise CorruptSaveError(f"{name} isn't a hearthglyph sprite", hint=f'it needs "format": "{FORMAT}"')
     if not isinstance(data.get("version"), int) or data["version"] > VERSION:
         raise SaveVersionError(f"{name} is from a newer version (sprite format {data.get('version')})")
-    data = {"fps": 2.5, "glow": "", **data}
+    data = {"fps": 2.5, "glow": "", "ramps": [], **data}
     data.setdefault("name", str(data.get("key", "sprite")).replace("_", " ").title())
     problems = check_sprite(data)
     if problems:
@@ -259,6 +274,8 @@ class SpriteEditor(Scene):
         self.playing = True
         self.outline = False
         self.ground = 0
+        self.onion = False
+        self.vision: str | None = None             # preview as a colour-blind player sees it
         if path is not None and not Path(path).exists():
             self._use(blank_sprite(key=_key_from(Path(path).stem)), Path(path))      # a new file
         elif path is not None:
@@ -275,6 +292,7 @@ class SpriteEditor(Scene):
         self.meta = {k: data.get(k) for k in ("key", "name", "fps", "glow")}
         self.meta["fps"] = self.meta["fps"] or 2.5
         self.meta["glow"] = self.meta["glow"] or ""
+        self.meta["ramps"] = tuple(data.get("ramps") or ())
         self.cur = 0
         self.grid.load([list(r) for r in self.frames[0]])
         self.grid.history.mark_saved()
@@ -287,7 +305,10 @@ class SpriteEditor(Scene):
     def data(self) -> dict[str, Any]:
         """The sprite as sprite-file data."""
         self._store()
-        return {"format": FORMAT, "version": VERSION, **self.meta, "palette": dict(self.palette),
+        meta = {**self.meta, "ramps": [r for r in self.meta.get("ramps", ()) if set(r) <= set(self.palette)]}
+        if not meta["ramps"]:
+            del meta["ramps"]
+        return {"format": FORMAT, "version": VERSION, **meta, "palette": dict(self.palette),
                 "frames": [list(f) for f in self.frames]}
 
     def _state(self, store: bool = True) -> tuple:
@@ -325,6 +346,7 @@ class SpriteEditor(Scene):
         return [CLEAR] + list(self.palette)
 
     def step_colour(self, d: int) -> None:
+        self.shading_brush(None)
         cs = self.colours()
         i = cs.index(self.grid.brush) if self.grid.brush in cs else 0
         self.grid.brush = cs[(i + d) % len(cs)]
@@ -355,6 +377,98 @@ class SpriteEditor(Scene):
     def used(self, letter: str) -> int:
         self._store()
         return sum(r.count(letter) for f in self.frames for r in f)
+
+    # ------------------------------------------------------------ shading
+    def add_tones(self, n: int = 3) -> list[str]:
+        """Make ``n`` shades of the brush colour (with :func:`~hearthglyph.term.chroma.ramp`): it
+        stays in the middle, darker ones go before it in the palette and lighter ones after, and
+        the family is remembered as a ramp for shading. Returns the letters, darkest first."""
+        k = self.grid.brush
+        if k == CLEAR or k not in self.palette:
+            self.app.toast("Choose a colour to shade first", "warn", 2)
+            return []
+        shades = chroma.ramp(self.palette[k], n, spread=0.28 if n <= 3 else 0.42)
+        mid = n // 2
+        taken = set(self.palette)
+        letters, new = [], {}
+        for i, col in enumerate(shades):
+            if i == mid:
+                letters.append(k)
+                continue
+            same = next((x for x, v in self.palette.items() if v == col and x != k), None)
+            letter = same or next((c for c in LETTERS if c not in taken), None)
+            if letter is None:
+                self.app.toast("The palette is full", "warn", 2)
+                return []
+            taken.add(letter)
+            new[letter] = col
+            letters.append(letter)
+
+        def go():
+            pal = {}
+            for x, v in self.palette.items():
+                if x == k:
+                    for y in letters:
+                        pal[y] = v if y == k else new.get(y, self.palette.get(y))
+                elif x not in letters:
+                    pal[x] = v
+            self.palette = pal
+            ramps = [r for r in self.meta.get("ramps", ()) if not set(r) & set(letters)]
+            self.meta["ramps"] = tuple(ramps) + ("".join(letters),)
+        self.change(f"shades of {k}", go)
+        return letters
+
+    def ramp_of(self, letter: str) -> str | None:
+        """The ramp (darkest first) ``letter`` belongs to, if one is known."""
+        return next((r for r in self.meta.get("ramps", ()) if letter in r), None)
+
+    def shade_of(self, letter: str, d: int) -> str:
+        """The next lighter (``d=1``) or darker (``d=-1``) shade of ``letter``: along its ramp, or
+        else the closest palette colour of the same hue that's lighter or darker. Unchanged at
+        the end of a ramp, for see-through, or if there's nothing to step to."""
+        if letter == CLEAR or letter not in self.palette:
+            return letter
+        ramp = self.ramp_of(letter)
+        if ramp:
+            i = ramp.index(letter) + d
+            return ramp[i] if 0 <= i < len(ramp) else letter
+        L, a, b = chroma.to_oklab(self.palette[letter])
+        best = None
+        for k, v in self.palette.items():
+            if k == letter or self.ramp_of(k):
+                continue
+            L2, a2, b2 = chroma.to_oklab(v)
+            if (L2 - L) * d <= 0.015 or math.hypot(a2 - a, b2 - b) > 0.06:
+                continue
+            if best is None or abs(L2 - L) < best[0]:
+                best = (abs(L2 - L), k)
+        return best[1] if best else letter
+
+    def shade_here(self, d: int) -> int:
+        """Shade the pixel under the cursor (and its reflections) a step lighter or darker."""
+        return self.grid.paint_many([(self.grid.x, self.grid.y)], None, "lighter" if d > 0 else "darker",
+                                    fn=lambda v: self.shade_of(v, d))
+
+    def shading_brush(self, d: int | None) -> None:
+        """Make the mouse (and space, shapes and spray) shade lighter (1) or darker (-1); None paints again."""
+        if d is None:
+            self.grid.brush_fn, self.grid.brush_fn_label = None, ""
+        else:
+            self.grid.brush_fn = lambda v: self.shade_of(v, d)
+            self.grid.brush_fn_label = "shading lighter" if d > 0 else "shading darker"
+
+    def adjust_colour(self, how: str) -> None:
+        """Change the brush colour itself (every pixel using it changes): ``lighten``, ``darken``,
+        ``saturate``, ``desaturate``, ``warm`` or ``cool``."""
+        k = self.grid.brush
+        if k == CLEAR:
+            self.app.toast("See-through has no colour to change", "warn", 2)
+            return
+        self.set_colour(k, getattr(chroma, how)(self.palette[k]))
+
+    def next_vision(self) -> None:
+        order = (None,) + chroma.VISION
+        self.vision = order[(order.index(self.vision) + 1) % len(order)]
 
     # ------------------------------------------------------------ frames
     def goto(self, i: int) -> None:
@@ -439,7 +553,8 @@ class SpriteEditor(Scene):
     def choose_colour(self) -> None:
         def make(k):
             hint = "see-through" if k == CLEAR else self.palette[k]
-            return Command(f"{k}  {hint}", lambda: setattr(self.grid, "brush", k), group="Colour",
+            return Command(f"{k}  {hint}", lambda: (self.shading_brush(None), setattr(self.grid, "brush", k)),
+                           group="Colour",
                            hint=f"{self.used(k)} px" if k != CLEAR else "")
         open_palette(self.app, [make(k) for k in self.colours()], placeholder="Colour to paint with…")
 
@@ -577,6 +692,17 @@ class SpriteEditor(Scene):
             Command("Add a colour…", self.ask_add_colour, key="n", group="Colours"),
             Command("Change this colour…", self.ask_edit_colour, key="e", group="Colours"),
             Command("Remove this colour", self.ask_remove_colour, group="Colours"),
+            Command("Make light and shadow tones", lambda: self.add_tones(3), key="t", group="Shading",
+                    hint="3 shades"),
+            Command("Make a five-shade ramp", lambda: self.add_tones(5), group="Shading"),
+            Command("Shade lighter here", lambda: self.shade_here(1), key="+", group="Shading"),
+            Command("Shade darker here", lambda: self.shade_here(-1), key="-", group="Shading"),
+            Command("Mouse shades lighter", lambda: self.shading_brush(1), group="Shading"),
+            Command("Mouse shades darker", lambda: self.shading_brush(-1), group="Shading"),
+            Command("Mouse paints the brush colour", lambda: self.shading_brush(None), group="Shading"),
+            *[Command(f"{label} this colour", (lambda h=h: self.adjust_colour(h)), group="Colours")
+              for label, h in (("Lighten", "lighten"), ("Darken", "darken"), ("Brighten", "saturate"),
+                               ("Grey out", "desaturate"), ("Warm", "warm"), ("Cool", "cool"))],
             Command("Next frame", lambda: self.goto(self.cur + 1), key="]", group="Frames"),
             Command("Previous frame", lambda: self.goto(self.cur - 1), key="[", group="Frames"),
             Command("Copy this frame", self.duplicate_frame, key="d", group="Frames"),
@@ -596,6 +722,9 @@ class SpriteEditor(Scene):
             Command("Play / pause the preview", self.toggle_play, key="p", group="Preview"),
             Command("Outline in the preview", self.toggle_outline, key="o", group="Preview"),
             Command("Next ground", self.next_ground, key="g", group="Preview"),
+            Command("Onion skin (the frame before, faintly)", self.toggle_onion, key="u", group="Frames"),
+            Command("Preview as: " + (self.vision or "everyone sees it"), self.next_vision, group="Preview",
+                    hint="colour-blindness"),
             *self.grid.paint_commands("Paint"),
             Command("Undo " + (h.undo_label or ""), h.undo, key="ctrl+z", group="Edit", enabled=h.can_undo),
             Command("Redo " + (h.redo_label or ""), h.redo, key="ctrl+y", group="Edit", enabled=h.can_redo),
@@ -604,6 +733,9 @@ class SpriteEditor(Scene):
 
     def toggle_play(self) -> None:
         self.playing = not self.playing
+
+    def toggle_onion(self) -> None:
+        self.onion = not self.onion
 
     def toggle_outline(self) -> None:
         self.outline = not self.outline
@@ -619,6 +751,8 @@ class SpriteEditor(Scene):
                 return True
             if k == "q" and self.grid.anchor:
                 return self.grid.handle(ev)
+            if k == "=":
+                k = "+"
             for c in self.commands():
                 if c.key == k:
                     c.action()
@@ -635,7 +769,13 @@ class SpriteEditor(Scene):
     # ------------------------------------------------------------- drawing
     def _render(self, v: str, x: int, y: int):
         if v == CLEAR or v not in self.palette:
-            return " ", "on " + ("#57524e" if (x + y) % 2 else "#4a4542")     # a checkerboard dark colours show on
+            back = "#57524e" if (x + y) % 2 else "#4a4542"                     # a checkerboard dark colours show on
+            if self.onion and len(self.frames) > 1:
+                before = self.frames[(self.cur - 1) % len(self.frames)]
+                ghost = before[y][x] if y < len(before) and x < len(before[y]) else CLEAR
+                if ghost in self.palette:
+                    back = chroma.mix(back, self.palette[ghost], 0.35)
+            return " ", "on " + back
         return " ", "on " + self.palette[v]
 
     def preview_frame(self) -> list[str]:
@@ -692,16 +832,22 @@ class SpriteEditor(Scene):
         b.text(0, y, truncate(info + (f" · glow {glow}" if glow else ""), b.width), th.muted)
         y += 1
         ground_name, ground = GROUNDS[self.ground]
-        b.text(0, y, truncate(("▶ playing" if self.playing else "❚❚ paused") + f" · {ground_name}"
-                              + (" · outline" if self.outline else ""), b.width), th.muted)
+        b.text(0, y, truncate(("▶ playing" if self.playing else "❚❚ paused") + f" · {ground_name}", b.width),
+               th.muted)
         y += 1
+        flags = [f for f, on in (("outline", self.outline), ("onion", self.onion), (self.vision, self.vision)) if on]
+        if flags:
+            b.text(0, y, truncate(" · ".join(flags), b.width), th.muted)
+            y += 1
         # the preview, at real size, standing on the ground
         rows = self.preview_frame()
         py = max(2 * y, 2 * b.height - len(rows) - 1)        # feet one pixel above the bottom
         for yy in range(py // 2, b.height):
             b.text(0, yy, " " * b.width, Style.parse("on " + ground))
-        draw_pixels(b, max(0, (b.width - len(rows[0])) // 2), py, rows,
-                    {**self.palette, **art.OUTLINE_PALETTE}, bg=ground)
+        pal = {**self.palette, **art.OUTLINE_PALETTE}
+        if self.vision:
+            pal = {k: chroma.simulate(v, self.vision) for k, v in pal.items()}
+        draw_pixels(b, max(0, (b.width - len(rows[0])) // 2), py, rows, pal, bg=ground)
 
 
 def editor_for(arg: "str | None") -> SpriteEditor:

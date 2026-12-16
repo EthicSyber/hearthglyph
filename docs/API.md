@@ -866,7 +866,7 @@ The hue turned by `degrees` round the OKLCH wheel.
 
 *function*
 
-Hue moved up to `degrees` toward warm yellow-orange (never past it).
+Hue moved up to `degrees` toward warm gold (never past it).
 
 ### `cool(c: ColorLike, degrees: float = 15.0) -> str`
 
@@ -884,7 +884,7 @@ The grey with the same OKLab lightness.
 
 *function*
 
-### `ramp(c: ColorLike, n: int = 5, spread: float = 0.42, hue_shift: float = 24.0, chroma: float = 0.2) -> list[str]`
+### `ramp(c: ColorLike, n: int = 5, spread: float = 0.42, hue_shift: float = 24.0, chroma: float = 0.1) -> list[str]`
 
 *function*
 
@@ -3282,9 +3282,10 @@ A grid of values you can draw on.
 - `.resize(width: int, height: int) -> None` — Change the size, keeping what fits (an undoable change).
 - `.mirrored(cells: Iterable[tuple[int, int]]) -> list[tuple[int, int]]` — `cells` plus their reflections under the current `mirror` (no repeats).
 - `.set(x: int, y: int, value: Any) -> bool` — Set one cell (undoable); False if it already had that value or is off the grid. With `mirror` on, its reflections are set too.
-- `.paint_many(cells: Iterable[tuple[int, int]], value: Any, label: str = 'paint', mirror: bool = True) -> int` — Set many cells as one undoable change (and their reflections, when `mirror` is on, unless `mirror=False`); returns how many changed.
+- `.paint_many(cells: Iterable[tuple[int, int]], value: Any, label: str = 'paint', mirror: bool = True, fn: Callable[[Any], Any] | None = None) -> int` — Set many cells as one undoable change (and their reflections, when `mirror` is on, unless `mirror=False`); returns how many changed. With `fn`, each cell becomes `fn(its old value)` instead of `value`.
 - `.flood(x: int, y: int, value: Any) -> int` — Fill the connected area of equal cells around `(x, y)` with `value` (with `mirror` on, the areas at its reflections too).
-- `.paint_shape(kind: str, x0: int, y0: int, x1: int, y1: int, value: Any) -> int` — Paint a shape (`rect`, `box`, `line`, `ellipse` or `ring`) between two corners.
+- `.paint_shape(kind: str, x0: int, y0: int, x1: int, y1: int, value: Any, fn: Callable[[Any], Any] | None = None) -> int` — Paint a shape (`rect`, `box`, `line`, `ellipse` or `ring`) between two corners.
+- `.paint_at(x: int, y: int) -> int` — Paint the cell at `(x, y)` with the brush (or `brush_fn`), as space does.
 - `.line(x0: int, y0: int, x1: int, y1: int, value: Any) -> int` — Paint a straight line between two cells.
 - `.ellipse(x0: int, y0: int, x1: int, y1: int, value: Any, filled: bool = True) -> int` — Paint an ellipse fitting the box between two corners, filled or just its rim.
 - `.replace(old: Any, new: Any) -> int` — Change every cell holding `old` to `new` (one undoable step).
@@ -4481,6 +4482,13 @@ or `data`; a new sprite otherwise.
 - `.set_colour(letter: str, text: str) -> None`
 - `.remove_colour(letter: str) -> None` — Take a colour out of the palette; its pixels become see-through.
 - `.used(letter: str) -> int`
+- `.add_tones(n: int = 3) -> list[str]` — Make `n` shades of the brush colour (with `hearthglyph.term.chroma.ramp`): it stays in the middle, darker ones go before it in the palette and lighter ones after, and the family is remembered as a ramp for shading. Returns the letters, darkest first.
+- `.ramp_of(letter: str) -> str | None` — The ramp (darkest first) `letter` belongs to, if one is known.
+- `.shade_of(letter: str, d: int) -> str` — The next lighter (`d=1`) or darker (`d=-1`) shade of `letter`: along its ramp, or else the closest palette colour of the same hue that's lighter or darker. Unchanged at the end of a ramp, for see-through, or if there's nothing to step to.
+- `.shade_here(d: int) -> int` — Shade the pixel under the cursor (and its reflections) a step lighter or darker.
+- `.shading_brush(d: int | None) -> None` — Make the mouse (and space, shapes and spray) shade lighter (1) or darker (-1); None paints again.
+- `.adjust_colour(how: str) -> None` — Change the brush colour itself (every pixel using it changes): `lighten`, `darken`, `saturate`, `desaturate`, `warm` or `cool`.
+- `.next_vision() -> None`
 - `.goto(i: int) -> None`
 - `.duplicate_frame() -> None`
 - `.blank_frame() -> None`
@@ -4506,6 +4514,7 @@ or `data`; a new sprite otherwise.
 - `.quit() -> None`
 - `.commands() -> list[Command]`
 - `.toggle_play() -> None`
+- `.toggle_onion() -> None`
 - `.toggle_outline() -> None`
 - `.next_ground() -> None`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
