@@ -39,7 +39,7 @@ AUTOSAVE = "autosave"
 HERO_FIELDS = ("name", "level", "max_hp", "hp", "max_mp", "mp", "atk", "defense", "mag", "res", "spd", "luck",
                "affinities", "statuses", "abilities", "job", "exp", "equipment")
 
-DEFAULT_SETTINGS = {"pixel_map": True, "autosave": True}
+DEFAULT_SETTINGS = {"pixel_map": True, "autosave": True, "map_zoom": 0}     # map_zoom 0: fit the window
 
 
 def saves(folder=None) -> Store:

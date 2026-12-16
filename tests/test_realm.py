@@ -371,7 +371,7 @@ def test_pause_menu_save_and_continue_flow():
     app.feed("ctrl+s", "down", "enter")             # quick save into Slot 2
     app.step()
     assert isinstance(app.scene, ExploreScene)
-    app.feed("escape", *["down"] * 6, "enter")      # Quit to title (autosaves)
+    app.feed("escape", *["down"] * 7, "enter")      # Quit to title (autosaves)
     app.step(dt=0.1, frames=3)
     assert not app.stack                            # the start screen was replaced by the game
 
@@ -426,10 +426,13 @@ def test_settings_are_remembered():
     app.feed("v")
     app.step()
     assert ExploreScene(Adventure(2)).pixel is False
-    app.feed("escape", *["down"] * 4, "enter", "escape")   # autosave off
+    app.feed("escape", *["down"] * 5, "enter", "escape")   # autosave off
     app.step()
     ex = ExploreScene(Adventure(2))
     assert ex.prefs.get("autosave") is False and ex.autosave() is False
+    app.feed("escape", *["down"] * 4, "enter", "enter", "escape")   # map zoom: far, then middle
+    app.step()
+    assert ExploreScene(Adventure(2)).zoom == 6
 
 
 def test_unwritable_data_folder_never_crashes(tmp_path, monkeypatch):
@@ -448,3 +451,75 @@ def test_unwritable_data_folder_never_crashes(tmp_path, monkeypatch):
     app.feed("ctrl+s", "enter")
     app.step()
     assert "Couldn't save" in app.snapshot()
+
+
+# ------------------------------------------------------------------ zoom
+def test_outlines_hug_the_sprite():
+    from hearthglyph.realm.mapart import WARM, outlined
+    assert outlined(["x"]) == (".@.", "@x@", ".@.")
+    assert outlined(["F"]) == ("." + WARM + ".", WARM + "F" + WARM, "." + WARM + ".")   # flame glows
+    out = outlined(["x.", ".x"])
+    assert len(out) == 4 and all(len(r) == 4 for r in out) and out[1][2] == "@"
+
+
+@pytest.mark.parametrize("N", [4, 6, 8])
+def test_every_area_draws_at_every_zoom(N):
+    from hearthglyph.realm import mapart
+    from hearthglyph.term.pixels import PixelCanvas
+    adv = Adventure(5)
+    for key, area in adv.world.areas.items():
+        canvas = PixelCanvas(120, 60, "#000000")
+        for e in area.entities:                     # every creature, chest and person can be drawn
+            spr = mapart.entity_sprite(e, N, 0.0)
+            assert spr is None or all(ch in spr[1] or ch == "." for r in spr[0] for ch in r), (key, e.name)
+        mapart.render(canvas, area, Vec(0, 0), N, 0.5, None, adv.pos)
+
+
+def test_zooming_in_and_out_is_remembered():
+    prefs = {"pixel_map": True, "autosave": False, "map_zoom": 0}
+    ex = ExploreScene(Adventure(7), prefs=prefs)
+    app = App(ex, headless=(100, 30))
+    app.step()
+    assert ex.zoom == 0 and ex._last_n == 4                       # fits the window until chosen
+    app.feed("+")
+    app.step()
+    assert ex.zoom == 6 and prefs["map_zoom"] == 6 and ex._pix[1] == 6
+    app.feed("=", "+")                                            # = is + without shift
+    app.step()
+    assert ex.zoom == 8 and "Closest zoom" in app.snapshot()
+    app.feed("-", "-", "-")
+    app.step()
+    assert ex.zoom == 4 and prefs["map_zoom"] == 4
+    assert ExploreScene(Adventure(7), prefs=prefs).zoom == 4      # next time too
+    prefs["map_zoom"] = 5                                         # a hand-edited value: back to fitting
+    assert ExploreScene(Adventure(7), prefs=prefs).zoom == 0
+    ex.pixel = False
+    app.feed("+")
+    app.step()
+    assert ex.zoom == 4 and "pixel map" in app.snapshot()
+    titles = [c.title for c in ex.commands()]
+    assert "View: Zoom in" in titles and "View: Zoom out" in titles
+
+
+def test_clicking_to_walk_works_when_zoomed():
+    from hearthglyph.term import Mouse
+    prefs = {"pixel_map": True, "autosave": False, "map_zoom": 8}
+    ex = ExploreScene(Adventure(7), prefs=prefs)
+    app = App(ex, headless=(100, 30))
+    app.step()
+    cam, N = ex._pix
+    assert N == 8
+    s = ex._map_surface
+    start = ex.adv.pos
+    target = start + Vec(2, 0)
+    if not ex.adv.area.map.walkable(*target):
+        target = start + Vec(-2, 0)
+    x = s.rect.x + (target.x * N + N // 2 - cam.x)
+    y = s.rect.y + (target.y * N + N // 2 - cam.y) // 2
+    for _ in range(2):                              # each click is a step towards the spot
+        app.feed(Mouse(x, y, "left", "press"))
+        app.step(dt=0.3)
+        cam, N = ex._pix
+        x = s.rect.x + (target.x * N + N // 2 - cam.x)    # the map may have scrolled
+        y = s.rect.y + (target.y * N + N // 2 - cam.y) // 2
+    assert ex.adv.pos == target

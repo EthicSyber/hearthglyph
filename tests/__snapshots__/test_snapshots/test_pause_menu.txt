@@ -10,10 +10,10 @@
       ♠··'·,,·· ,│   Save game                                   ctrl+s │           Lv 1 │
        · ·.  .···│   Load game                                          │ 85/85██████████│
       ♣'  ··`` ·'│   Pixel map                                      off │                │
-      ♣·,··  ` '╪│   Autosave                                        on │                │
-      ♣···` ,····│   Help                                               │                │
-      ♠··  '··,'╪│   Quit to title                                      │                │
-      ♣ ·  ·'· ··│                                                      │Battles 0       │
+      ♣·,··  ` '╪│   Map zoom                            fit the window │                │
+      ♣···` ,····│   Autosave                                        on │                │
+      ♠··  '··,'╪│   Help                                               │                │
+      ♣ ·  ·'· ··│   Quit to title                                      │Battles 0       │
       ♠·· ,`··,·╪│                                                      │                │
       ♠ , '' ····│                                                      │yet             │
       ♠♣♠♣♣♣♣♣♣♣♠╰─ Hearthstead · 0m played ────────────────────────────╯                │

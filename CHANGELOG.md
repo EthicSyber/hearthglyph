@@ -6,6 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Map zoom in *Ashen Deep*: `+` and `-` step the pixel map between far, middle and close, and
+  the pause menu has a Map zoom setting (fit the window, far, middle, close) that is remembered.
+  Far is the look you know; middle outlines every sprite; close draws Kindle in her full battle
+  sprite, townsfolk and chests full size, and monsters from their battle art.
+- Sprite outlines, with a warm ember edge next to Kindle's flames instead of black.
+
+### Changed
+
+- Monster art is only ever shrunk to fit a tile, never blown up.
+
 ## [0.4.0] - 2026-12-15
 
 A release for tools: four workbenches on the command line (`decode`, `url`, `http` and

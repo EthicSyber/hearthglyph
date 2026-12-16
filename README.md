@@ -251,7 +251,9 @@ toolkit for your own apps: see [tutorial 15](docs/tutorials/15-network.md).
 
 Tile maps with shadowcasting field of view, A* and flood fill, drawn as pixel art: every tile a
 little picture (shaded trees, cottages, gravestones, rippling water, flickering campfires) with
-the heroes and monsters standing on them as sprites. Prefer letters? `v` switches to a classic
+the heroes and monsters standing on them as sprites. `+` and `-` zoom the map: far keeps the
+small sprites, middle outlines them, and close shows Kindle in full battle dress, townsfolk head to
+toe and monsters drawn from their battle art. Prefer letters? `v` switches to a classic
 character map. BSP dungeons and caves where every room is
 reachable. Monsters with AI brains, and named foes that lead their own war bands. A party with
 jobs, items and equipment. Quests with goals, rewards and a quest log. An active-time battle
@@ -262,9 +264,10 @@ recoloured with `scripts/import_sprites.py`.
 | | |
 |---|---|
 | ![Walking through Hearthstead](docs/images/realm-walk.gif) | ![Ashmaw, in battle](docs/images/realm-battle.gif) |
+| ![Zooming in on Kindle with + and back out with -](docs/images/realm-zoom.gif) | ![Hearthstead](docs/images/realm-explore.svg) |
 | ![Old Bram asks for help](docs/images/realm-quest.svg) | ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) |
 | ![The Drowned Vault](docs/images/realm-vault.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |
-| ![Talking to Orla, then buying a sword at her forge for cinders](docs/images/realm-shop.gif) | ![Hearthstead](docs/images/realm-explore.svg) |
+| ![Talking to Orla, then buying a sword at her forge for cinders](docs/images/realm-shop.gif) | |
 
 *Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a little flame in a person's shape, with
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a

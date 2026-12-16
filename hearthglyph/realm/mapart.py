@@ -398,16 +398,67 @@ PLAYER_FLICKER = {
 PERSON = {
     4: [".hh.", ".ss.", "CCCC", ".CC.", ".bb.", ".b.b"],
     6: ["..hh..", ".hssh.", "..ss..", ".CCCC.", "sCCCCs", ".CCCC.", ".CCCC.", ".b..b."],
+    8: ["..hhhh..", ".hhhhhh.", ".hssssh.", ".sksskS.", "..ssSs..", "...ss...", ".CCcCCC.", "sCCcCCCs",
+        "sCCcCCCs", ".CCcCCC.", ".bbYbbb.", "..bb.bb.", "..bb.bb.", ".BBB.BBB"],
 }
 CHEST = {
     4: ["....", "yYYy", "YyyY", "YYYY"],
     6: ["......", ".yyyy.", "yYYYYy", "YyKyyY", "YYYYYY", "BBBBBB"],
+    8: ["........", ".yyyyyy.", "yYYYYYYy", "YYYyyYYY", "BBBKKBBB", "YYYYYYYY", "YYYyyYYY", "BBBBBBBB"],
 }
 CHEST_OPEN = {
     4: ["....", "B..B", "YyyY", "YYYY"],
     6: ["......", "BBBBBB", "Y....Y", "YyyyyY", "YYYYYY", "BBBBBB"],
+    8: ["........", "BBBBBBBB", "Y......Y", "Y.yyyy.Y", "YyyyyyyY", "YYYYYYYY", "YYYYYYYY", "BBBBBBBB"],
 }
+#: At the closest zoom, Kindle is the full-size battle sprite.
+PLAYER[8] = list(art.SPRITES["kindle"][0])
+PLAYER_FLICKER[8] = list(art.SPRITES["kindle"][1])
+OUTLINE = "#140e0c"
 _PAL = dict(art.PALETTE, h="#6a4a2a", Y="#b8862a", y="#ffd24a", K="#1a1210", B="#3e2a1a")
+_PAL["@"] = OUTLINE
+MAP_PAL_OUTLINE = "@"
+
+#: The tile sizes the map can be drawn at, from far to close.
+ZOOMS = (4, 6, 8)
+
+
+WARM = "%"                        # the edge next to flame: a deep ember, so fire still glows
+_PAL[WARM] = "#7a2a0e"
+_FLAME = frozenset("FfOoE")
+
+
+def outlined(rows: "list[str] | tuple[str, ...]", key: str = "@") -> tuple[str, ...]:
+    """A sprite with a one-pixel dark edge around it (it grows by one pixel on every side), so
+    characters stand out from busy ground. Next to flame pixels the edge is a deep ember
+    instead of near-black."""
+    return _outlined(tuple(rows), key)
+
+
+@lru_cache(maxsize=512)
+def _outlined(rows: tuple[str, ...], key: str) -> tuple[str, ...]:
+    h, w = len(rows), max((len(r) for r in rows), default=0)
+    grid = [[r[x] if x < len(r) else "." for x in range(w)] for r in rows]
+    out = [["."] * (w + 2) for _ in range(h + 2)]
+    for y in range(h):
+        for x in range(w):
+            out[y + 1][x + 1] = grid[y][x]
+    for y in range(h + 2):
+        for x in range(w + 2):
+            if out[y][x] != ".":
+                continue
+            near = [grid[y + dy - 1][x + dx - 1] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                    if 0 <= y + dy - 1 < h and 0 <= x + dx - 1 < w and grid[y + dy - 1][x + dx - 1] != "."]
+            if near:
+                out[y][x] = WARM if all(c in _FLAME for c in near) else key
+    return tuple("".join(r) for r in out)
+
+
+def _sized(table: dict, N: int) -> list[str]:
+    """The drawing for tile size ``N``, or the nearest smaller one."""
+    if N in table:
+        return table[N]
+    return table[max([k for k in table if k <= N] or [min(table)])]
 
 
 @lru_cache(maxsize=256)
@@ -421,7 +472,7 @@ def shrink(key: str, height: int, max_width: int) -> tuple[tuple[str, ...], tupl
     src = art.frame(key, 0.0, large=big)
     pal = art.palette(key, large=big)
     sh, sw = len(src), len(src[0])
-    scale = max(sh / height, sw / max_width)
+    scale = max(1.0, sh / height, sw / max_width)          # smaller, never blown up
     th, tw = max(1, round(sh / scale)), max(1, round(sw / scale))
     rows = []
     for ty in range(th):
@@ -455,7 +506,7 @@ MAP_PAL = {
     "m": "#3e7a2e", "s": "#e8e0d4",
     "a": "#3a2e5e", "A": "#0c0a14", "n": "#a898f0", "E": "#ff5a3a",
     "l": "#a8c070", "L": "#6a7a40", "i": "#e08aa0",
-    "d": "#d8481c", "D": "#7a1a0a", "Z": "#ffc850",
+    "d": "#d8481c", "D": "#7a1a0a", "Z": "#ffc850", "@": OUTLINE, "%": "#7a2a0e",
 }
 MAP4 = {
     "skeleton": [".xxx.", "xkxkx", ".xxx.", "..x..", "xxxxx", "x.X.x", "x.x.x", ".x.x.", ".x.x."],
@@ -483,10 +534,10 @@ MONSTER_SPRITE = {"Slime": "slime", "Goblin": "goblin", "Bat": "bat", "Bats": "b
 def entity_sprite(e, N: int, t: float) -> tuple[list[str] | tuple[str, ...], dict[str, str]] | None:
     """Pixels and palette for an entity on the map (None: no sprite, draw nothing)."""
     if e.kind == "chest":
-        return (CHEST_OPEN if e.data.get("open") else CHEST)[N], _PAL
+        return _sized(CHEST_OPEN if e.data.get("open") else CHEST, N), _PAL
     if e.kind == "npc":
-        pal = dict(_PAL, C=e.color)
-        return PERSON[N], pal
+        pal = dict(_PAL, C=e.color, c=mix(e.color, "#ffffff", 0.3))
+        return _sized(PERSON, N), pal
     key = e.data.get("sprite") or MONSTER_SPRITE.get(e.name) or MONSTER_SPRITE.get(e.name.rstrip("s"))
     if key is None:
         return None
@@ -497,7 +548,7 @@ def entity_sprite(e, N: int, t: float) -> tuple[list[str] | tuple[str, ...], dic
     big = e.kind in ("boss",)
     height = N * (3 if big else 2) - (0 if big else 1)
     rows, pal = shrink(key, height, N * (3 if big else 2))
-    return rows, dict(pal)
+    return rows, dict(pal, **{"@": OUTLINE, "%": "#7a2a0e"})
 
 
 # -------------------------------------------------------------------- renderer
@@ -565,6 +616,9 @@ def render(canvas: PixelCanvas, area, cam: Vec, N: int, t: float, visible=None, 
                 if spr is None:
                     continue
                 rows, pal = spr
+                drop = 0
+                if N >= 6:                                   # closer in: characters get a dark edge
+                    rows, drop = outlined(rows), 1
                 w, h = len(rows[0]), len(rows)
                 bob = 1 if e.hostile and math.sin(t * 4 + tx) > 0.6 else 0
                 tint = None
@@ -574,10 +628,13 @@ def render(canvas: PixelCanvas, area, cam: Vec, N: int, t: float, visible=None, 
                     tint = lambda c: mix(c, "#000000", 0.4)          # flicker
                 elif e.kind == "elite" and int(t * 3) % 2:
                     tint = lambda c: mix(c, "#ffd24a", 0.35)         # named foes glow
-                canvas.blit(bx + (N - w) // 2, by + N - h - bob, rows, pal, tint)
+                canvas.blit(bx + (N - w) // 2, by + N - h - bob + drop, rows, pal, tint)
             if player is not None and (tx, ty) == (player.x, player.y) and not player_blink:
-                rows = (PLAYER_FLICKER if int(t * 5) % 2 else PLAYER)[N]
-                canvas.blit(bx + (N - len(rows[0])) // 2, by + N - len(rows), rows, _PAL)
+                rows = _sized(PLAYER_FLICKER if int(t * 5) % 2 else PLAYER, N)
+                drop = 0
+                if N >= 6:
+                    rows, drop = outlined(rows), 1
+                canvas.blit(bx + (N - len(rows[0])) // 2, by + N - len(rows) + drop, rows, _PAL)
 
 
-__all__ = ["MAP4", "MAP_PAL", "render", "ground", "obj", "entity_sprite", "shrink", "mix", "dim", "TALL", "SOLID"]
+__all__ = ["MAP4", "MAP_PAL", "ZOOMS", "outlined", "OUTLINE", "render", "ground", "obj", "entity_sprite", "shrink", "mix", "dim", "TALL", "SOLID"]

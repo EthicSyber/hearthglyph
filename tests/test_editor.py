@@ -225,7 +225,7 @@ def test_editor_refuses_to_save_broken_maps_and_playtests(pilot, tmp_path):
     from hearthglyph.realm.ui import ExploreScene
     assert isinstance(p.scene, ExploreScene) and p.scene.adv.area_key == "untitled"
     p.press("escape")
-    for _ in range(6):
+    for _ in range(7):
         p.press("down")
     p.press("enter").wait(0.3)
     assert p.scene is ed

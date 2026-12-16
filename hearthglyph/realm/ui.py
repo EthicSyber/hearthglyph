@@ -140,6 +140,9 @@ class ExploreScene(Scene):
         self.flash = 0.0
         self.clock = 0.0
         self.pixel = bool(self.prefs.get("pixel_map", True))   # v toggles the classic character map
+        z = self.prefs.get("map_zoom", 0)
+        self.zoom = z if z in mapart.ZOOMS else 0               # + and - step through; 0 fits the window
+        self._last_n = 4
         self._bump_msg = ""
         self._recompute()
         self.say(f"[bold #ffb36b]{self.adv.area.name}[/]. Arrows/WASD to move, ? for help.")
@@ -192,6 +195,10 @@ class ExploreScene(Scene):
                 self.pixel = not self.pixel
                 _set_pref(self.app, self.prefs, "pixel_map", self.pixel)
                 self.app.toast("Pixel map" if self.pixel else "Classic map", "info", 1.2)
+            elif ev in ("+", "="):
+                self.step_zoom(1)
+            elif ev in ("-", "_"):
+                self.step_zoom(-1)
             elif ev == "ctrl+p":
                 open_palette(self.app, self.commands)
             elif ev in ("escape", "q", "ctrl+s"):
@@ -393,6 +400,10 @@ class ExploreScene(Scene):
             PaletteCommand("Party", lambda: app.push(PartyScene(adv)), key="p", group="View"),
             PaletteCommand("World map", lambda: app.push(MapScene(adv)), key="m", group="View"),
             PaletteCommand("Classic map" if self.pixel else "Pixel map", toggle_map, key="v", group="View"),
+            PaletteCommand("Zoom in", lambda: self.step_zoom(1), key="+", group="View",
+                           hint="closer: more detail on the characters"),
+            PaletteCommand("Zoom out", lambda: self.step_zoom(-1), key="-", group="View",
+                           hint="farther: more of the world in view"),
             PaletteCommand("Help", lambda: app.push(HelpScene()), key="?", group="View"),
             PaletteCommand("Quit to title", self._quit, group="Game"),
         ]
@@ -489,9 +500,30 @@ class ExploreScene(Scene):
         cy = (m.height - vh) // 2 if m.height <= vh else max(0, min(m.height - vh, pos.y - vh // 2))
         return Vec(cx, cy)
 
+    ZOOM_NAMES = {4: "far", 6: "middle", 8: "close"}
+
     def _tile_size(self, s: Surface) -> int:
-        """6-pixel tiles on very big windows, 4-pixel tiles otherwise (more of the world in view)."""
+        """The chosen zoom; until one is chosen, 6-pixel tiles on very big windows and 4-pixel
+        tiles otherwise (more of the world in view)."""
+        if self.zoom in mapart.ZOOMS:
+            return self.zoom
         return 6 if s.width >= 150 and s.height >= 40 else 4
+
+    def step_zoom(self, d: int) -> None:
+        """Zoom the pixel map in (``d`` = 1) or out (-1): far 4-pixel tiles, middle 6 and close 8,
+        where the characters are drawn in more detail. The choice is remembered."""
+        if not self.pixel:
+            self.app.toast("Zoom works on the pixel map (v switches to it)", "info", 1.6)
+            return
+        zooms = mapart.ZOOMS
+        now = self.zoom if self.zoom in zooms else self._last_n
+        i = max(0, min(len(zooms) - 1, zooms.index(now) + d))
+        if zooms[i] == now:
+            self.app.toast("Closest zoom" if d > 0 else "Farthest zoom", "info", 1.0)
+            return
+        self.zoom = zooms[i]
+        _set_pref(self.app, self.prefs, "map_zoom", self.zoom)
+        self.app.toast(f"Zoom: {self.ZOOM_NAMES[self.zoom]}", "info", 1.0)
 
     def _pixel_cam(self, a: Area, N: int, w: int, h: int, pos: Vec) -> Vec:
         mw, mh = a.map.width * N, a.map.height * N
@@ -501,7 +533,7 @@ class ExploreScene(Scene):
 
     def _draw_pixel_map(self, s: Surface) -> None:
         a = self.adv.area
-        N = self._tile_size(s)
+        N = self._last_n = self._tile_size(s)
         c = PixelCanvas(s.width, s.height * 2, "#000000")
         if self.trans:
             old, d, t = self.trans["old"], self.trans["dir"], min(1.0, self.trans["t"])
@@ -1513,6 +1545,7 @@ light it again.
 
 # Keys
 - [bold]v[/] switches between the pixel-art map and the classic character map.
+- [bold]+[/] and [bold]-[/] zoom the pixel map: closer shows the characters in more detail, farther shows more of the world.
 - [bold]i[/] items · [bold]j[/] quests · [bold]p[/] party · [bold]m[/] world map · [bold]?[/] help · [bold]esc[/] menu · [bold]ctrl+s[/] save
 - [bold]ctrl+p[/] finds any command by typing part of its name.
 """
@@ -1744,6 +1777,8 @@ class PauseScene(Scene):
             MenuItem("Save game", "save", hint="ctrl+s"),
             MenuItem("Load game", "load"),
             MenuItem("Pixel map", "pixel", hint=on(self.explore.pixel)),
+            MenuItem("Map zoom", "zoom", hint={0: "fit the window", 4: "far", 6: "middle", 8: "close"}
+                     .get(self.explore.zoom, "fit the window")),
             MenuItem("Autosave", "autosave", hint=on(p.get("autosave", True))),
             MenuItem("Help", "help"),
             MenuItem("Quit to title", "quit"),
@@ -1761,6 +1796,10 @@ class PauseScene(Scene):
         elif v == "pixel":
             ex.pixel = not ex.pixel
             _set_pref(app, ex.prefs, "pixel_map", ex.pixel)
+        elif v == "zoom":
+            order = [0] + list(mapart.ZOOMS)
+            ex.zoom = order[(order.index(ex.zoom if ex.zoom in order else 0) + 1) % len(order)]
+            _set_pref(app, ex.prefs, "map_zoom", ex.zoom)
         elif v == "autosave":
             _set_pref(app, ex.prefs, "autosave", not ex.prefs.get("autosave", True))
         elif v == "help":

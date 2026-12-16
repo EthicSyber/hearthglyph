@@ -214,6 +214,19 @@ def clip_realm() -> None:
            "hearthglyph realm", fps=12)
 
 
+def clip_zoom() -> None:
+    from hearthglyph.realm.ui import Adventure, ExploreScene
+    prefs = {"pixel_map": True, "autosave": False, "map_zoom": 4}
+    steps: list = [("wait", 0.8)]
+    for k in ["left", "left", "up"]:
+        steps += [k, ("wait", 0.3)]
+    steps += [("wait", 0.4), "+", ("wait", 1.0), "+", ("wait", 1.2)]
+    for k in ["up", "up", "right", "right"]:
+        steps += [k, ("wait", 0.35)]
+    steps += [("wait", 0.8), "-", ("wait", 0.9), "-", ("wait", 1.0)]
+    record("realm-zoom", ExploreScene(Adventure(7), prefs=prefs), (110, 36), steps, "hearthglyph realm", fps=12)
+
+
 def clip_battle() -> None:
     from hearthglyph.realm.bestiary import spawn_group
     from hearthglyph.realm.ui import Adventure, BattleScene, ExploreScene
@@ -352,7 +365,7 @@ def clip_http() -> None:
 
 
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
-         "mapedit": clip_mapedit, "chase": clip_chase, "realm": clip_realm, "battle": clip_battle,
+         "mapedit": clip_mapedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "http": clip_http}
 
