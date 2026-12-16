@@ -233,10 +233,13 @@ def test_transition_replace_and_errors():
     a, b = Solid("A"), Solid("B")
     app = App(a, headless=(10, 4))
     app.step()
+    exits = []
+    a.on_exit = lambda: exits.append("A")
     transition(app, b, "dissolve", 0.2, replace=True)
     app.feed("x")                      # ignored mid-transition
     app.step(dt=0.1, frames=3)
-    assert app.stack == [b]
+    assert app.stack == [b] and exits == ["A"]
+    assert app.running                 # replacing the only scene mustn't end the app
     with pytest.raises(E.HearthValueError) as info:
         transition(app, Solid("C"), "fadee")
     assert "fade" in str(info.value)

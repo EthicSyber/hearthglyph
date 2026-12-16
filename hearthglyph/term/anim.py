@@ -825,10 +825,12 @@ class TransitionScene(Scene):
             return
         self._finished = True
         app = self.app
-        if self in app.stack:
-            app.pop(self)
-        if self.replace_old and self.old is not None and self.old in app.stack:
-            app.pop(self.old)
+        # Take this scene (and the one being replaced) out without popping: popping the last
+        # scene ends the app, and the old scene may be the only one under this transition.
+        for gone in (self, self.old if self.replace_old else None):
+            if gone is not None and gone in app.stack:
+                app.stack.remove(gone)
+                app._guard(gone, "on_exit", gone.on_exit)
         app.push(self.new)
 
     def draw(self, s: Surface) -> None:

@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A transition that replaces the only scene no longer ends the app. Started on its own
+  (`hearthglyph realm`), *Ashen Deep* quit as soon as you chose Continue or New game, and the
+  showcase's "Fade to a fresh showcase" did the same when it was started directly.
+
 ## [0.5.0] - 2026-12-15
 
 A release for art: a colour library and a colour workbench, painting tools for the map and

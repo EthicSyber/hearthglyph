@@ -576,3 +576,22 @@ def test_townsfolk_drawings_are_complete(key):
         assert len({len(r) for r in rows}) == 1, (key, n)
         assert set("".join(rows)) - {"."} <= set(pal), (key, n)
     assert len(drawings[4]) < len(drawings[6]) < len(drawings[8])           # more of them the closer you are
+
+
+def test_new_game_and_continue_work_when_ashen_deep_is_started_on_its_own():
+    """``hearthglyph realm`` starts on this screen with nothing under it; starting a game used to
+    end the app, because the fade replacing the only screen emptied the stack for a moment."""
+    from hearthglyph.realm.save import save_game
+    from hearthglyph.realm.ui import ExploreScene, RealmStartScene
+    app = App(RealmStartScene(7), headless=(100, 30))
+    app.step()
+    app.feed("enter")                                          # New game
+    app.step(dt=0.1, frames=8)
+    assert app.running and isinstance(app.scene, ExploreScene) and len(app.stack) == 1
+    save_game(app.scene.adv)
+    again = App(RealmStartScene(7), headless=(100, 30))
+    again.step()
+    assert again.scene.menu.items[0].label == "Continue"
+    again.feed("enter")
+    again.step(dt=0.1, frames=8)
+    assert again.running and isinstance(again.scene, ExploreScene)
