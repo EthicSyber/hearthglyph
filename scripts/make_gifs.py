@@ -362,6 +362,21 @@ def clip_url() -> None:
            setup=lambda app: app.keymap.standard())
 
 
+def clip_colors() -> None:
+    from hearthglyph.bench.colors_ui import ColorsScene
+    from hearthglyph.term import Store
+    store = Store("hearthglyph", folder=Path(tempfile.mkdtemp()))       # never the real palette
+    script: list = [("wait", 1.0)]
+    script += [k for _ in range(3) for k in ("right", ("wait", 0.12))]          # a little lighter
+    script += ["down", "down", ("wait", 0.3)]
+    script += [k for _ in range(6) for k in ("shift+right", ("wait", 0.12))]    # round the hue
+    script += [("wait", 0.6), "a", ("wait", 0.4), "2", ("wait", 1.6), "3", ("wait", 1.6), "4", ("wait", 1.4)]
+    script += ["/"] + ["backspace"] * 7 + typed("#3e9a3a", 0.05) + ["enter", ("wait", 0.4), "a", ("wait", 1.6)]
+    script += ["6", ("wait", 1.6), "1", ("wait", 1.2)]
+    record("colors", ColorsScene("#e04a1a", store=store), (104, 28), script, "hearthglyph colors", fps=12,
+           setup=lambda app: app.keymap.standard())
+
+
 def clip_http() -> None:
     import http.server
     import json
@@ -432,7 +447,7 @@ def clip_http() -> None:
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
-         "decode": clip_decode, "url": clip_url, "http": clip_http}
+         "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http}
 
 
 def main(argv: list[str]) -> None:

@@ -13,10 +13,11 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--magic] [--describe] [--text TEXT] [--list]
                    [--own DOMAINS] [--format {text,json,csv,markdown}]
                    [--defang] [--refang] [--indicators] [--network]
-                   [--allow-private] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--allow-private] [--ramp N] [--harmony KIND]
+                   [--contrast COLOUR] [--simulate VISION] [--export FORMAT]
+                   [--send] [--pick NAME] [--include] [--insecure]
+                   [--record FILE] [--record-fps N] [--headless WxH]
+                   [--keys SCRIPT] [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -24,7 +25,7 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         mapedit, spriteedit, join, play, view, new, decode,
-                        url, http, a card game key, or a Python file
+                        url, http, colors, a card game key, or a Python file
   ARG                   a file for play, mapedit, spriteedit or view, a name
                         for new, or arguments for a Python file
 
@@ -84,6 +85,19 @@ url:
   --allow-private       with --network, also visit addresses inside your own
                         network
 
+colors:
+  With any of these (or when the output isn't a terminal) the colours are described instead of opening the workbench.
+
+  --ramp N              N shades of each colour, darkest first
+  --harmony KIND        colours that go with it: complementary, analogous,
+                        triadic, split, square or tetradic
+  --contrast COLOUR     its contrast ratio as text on COLOUR, and the WCAG
+                        levels it passes
+  --simulate VISION     how it looks with protanopia, deuteranopia, tritanopia
+                        or achromatopsia
+  --export FORMAT       print the colours as a palette: json, css, python, gpl
+                        (GIMP/Aseprite) or hex
+
 http:
   --send                send the request and print the response instead of
                         opening the screen (with a .http file: the first
@@ -125,6 +139,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `decode` | decode, encode, decompress and hash, step by step: hearthglyph decode [FILE] |
 | `url` | take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE] |
 | `http` | write, send and save HTTP requests: hearthglyph http [FILE.http | URL] |
+| `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 
 ## Card games by key
 

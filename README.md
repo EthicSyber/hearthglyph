@@ -199,7 +199,7 @@ def test_menu(pilot, snapshot):
 
 ## Tools
 
-Four workbenches come with it, built from the same toolkit. Each one has a screen, and a
+Five workbenches come with it, built from the same toolkit. Each one has a screen, and a
 command-line mode that prints, so it works in pipes and scripts.
 
 ```sh
@@ -207,6 +207,7 @@ hearthglyph view access.log          # any file in the right viewer; logs become
 hearthglyph decode                   # Base64, hex, XOR, gzip, JWTs, timestamps...: step by step, or worked out
 hearthglyph url "hxxps://paypa1[.]com/login"   # take a suspicious link apart, offline
 hearthglyph http api.http            # write, send and time HTTP requests, kept in .http files
+hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
 hearthglyph new my-tool --template tool        # a starter project with a test
 ```
 
@@ -216,9 +217,13 @@ hearthglyph new my-tool --template tool        # a starter project with a test
 | `view`: `/` filters (`status >= 400 and path ~ admin`), `i` summarises, `=` drills down | `decode`: `ctrl+g` works out the recipe; every step's output is a key away |
 | ![A faked sign-in link taken apart and scored](docs/images/url.gif) | ![Sending two requests and reading the response and its timing](docs/images/http.gif) |
 | `url`: lookalikes, disguises and weighted warning signs; network checks only when asked | `http`: `ctrl+r` sends the request under the cursor; curl in and out |
+| ![Turning a red round the hue wheel, then its harmonies, contrast and a theme built round it](docs/images/colors.gif) | |
+| `colors`: ramps, harmonies, WCAG contrast, colour-blindness checks and a theme preview; palettes export to CSS, JSON, Python and GIMP/Aseprite | |
 
 `url` works offline unless you ask for `--network` (DNS, certificate, redirects without cookies
 or scripts, domain age). It also defangs whole messages: `hearthglyph url email.txt --defang`.
+`colors` prints too: `hearthglyph colors "#e04a1a" --ramp 5 --contrast "#fff"`, or
+`--export gpl` for a palette your pixel-art tool can open.
 See the [cookbook](docs/COOKBOOK.md#decode-something) for more.
 
 ## Card games

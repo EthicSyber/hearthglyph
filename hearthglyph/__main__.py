@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ TARGETS = {
     "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
     "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
+    "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
 }
 
 
@@ -82,6 +84,17 @@ def build_parser() -> argparse.ArgumentParser:
                            "contacts the site: no cookies, no scripts)")
     urls.add_argument("--allow-private", action="store_true",
                       help="with --network, also visit addresses inside your own network")
+    col = ap.add_argument_group("colors", "With any of these (or when the output isn't a terminal) the colours are "
+                                          "described instead of opening the workbench.")
+    col.add_argument("--ramp", type=int, metavar="N", default=None, help="N shades of each colour, darkest first")
+    col.add_argument("--harmony", metavar="KIND", default=None,
+                     help="colours that go with it: complementary, analogous, triadic, split, square or tetradic")
+    col.add_argument("--contrast", metavar="COLOUR", default=None,
+                     help="its contrast ratio as text on COLOUR, and the WCAG levels it passes")
+    col.add_argument("--simulate", metavar="VISION", default=None,
+                     help="how it looks with protanopia, deuteranopia, tritanopia or achromatopsia")
+    col.add_argument("--export", metavar="FORMAT", default=None,
+                     help="print the colours as a palette: json, css, python, gpl (GIMP/Aseprite) or hex")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
                      help="send the request and print the response instead of opening the screen (with a .http "
@@ -204,6 +217,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _url(args, ap)
     if w == "http":
         return _http(args, ap)
+    if w == "colors":
+        return _colors(args, ap)
     if w == "join":
         if len(args.args) != 1:
             ap.error("join needs the host's address: hearthglyph join 192.168.1.20")
@@ -370,6 +385,48 @@ def _url(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         for a in sorted(items, key=lambda a: -a.score):
             top = max(a.signs, key=lambda s: s.weight).detail if a.signs else ""
             print(f"{a.score:>3}  {a.verdict:<19}  {a.defanged}" + (f"\n     {top}" if top else ""))
+    return 0
+
+
+def _colors(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    from .bench.colors import EXPORTS, analyse, export_palette, report
+    from .bench.colors_ui import _parse, run_colors
+    from .errors import HearthglyphException
+    from .term import chroma
+    try:
+        colors = [_parse(c) for c in args.args]
+        background = _parse(args.contrast) if args.contrast else None
+    except HearthglyphException as e:
+        ap.error(e.message)
+    if args.harmony and args.harmony not in chroma.HARMONIES:
+        ap.error(f"--harmony is one of {', '.join(chroma.HARMONIES)}")
+    if args.simulate and args.simulate not in chroma.VISION:
+        ap.error(f"--simulate is one of {', '.join(chroma.VISION)}")
+    if args.export and args.export not in EXPORTS:
+        ap.error(f"--export is one of {', '.join(EXPORTS)}")
+    if args.ramp is not None and not 1 <= args.ramp <= 32:
+        ap.error("--ramp is 1 to 32 shades")
+    if args.format not in (None, "text", "json"):
+        ap.error("colors prints --format text or json")
+    printing = (args.ramp or args.harmony or args.contrast or args.simulate or args.export or args.format
+                or not sys.stdout.isatty())
+    if not printing:
+        run_colors(colors[0] if colors else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug,
+                   log_file=args.log)
+        return 0
+    if not colors:
+        ap.error("give one or more colours to describe, e.g. hearthglyph colors '#e04a1a' --ramp 5")
+    if args.export:
+        shades = [s for c in colors for s in (chroma.ramp(c, args.ramp) if args.ramp else [c])]
+        sys.stdout.write(export_palette(shades, args.export))
+        return 0
+    if args.format == "json":
+        import json
+        found = [analyse(c, args.ramp, args.harmony, background, args.simulate) for c in colors]
+        print(json.dumps(found if len(found) > 1 else found[0], indent=2))
+        return 0
+    swatches = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+    sys.stdout.write(report(colors, args.ramp, args.harmony, background, args.simulate, swatches=swatches))
     return 0
 
 

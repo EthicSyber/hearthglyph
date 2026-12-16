@@ -58,6 +58,13 @@ All notable changes are recorded here. The format follows
   (solid unless `"solid": false`, saying its `text` when bumped). Sprites join the game's art
   under the map's name (`map_vault_lamp`). In the map editor: **Add a sprite file…**, `p` places
   a prop and `g` gives a creature or prop a sprite.
+- `hearthglyph colors [COLOUR ...]`, a colour workbench: the colour in every form, with OKLCH
+  lightness, chroma and hue sliders, and tabs for its ramp, its harmonies, its contrast on a
+  background (with the nearest colour that passes AA), how it and your palette look to
+  colour-blind players (warning about colours that look alike), your palette (kept between runs)
+  and a small theme built round it. Click any swatch to use it. The palette exports as JSON,
+  CSS, Python, a GIMP/Aseprite `.gpl` or plain hex. On the command line, `--ramp`, `--harmony`,
+  `--contrast`, `--simulate`, `--export` and `--format json` print instead (`bench.colors`).
 
 ### Changed
 
