@@ -111,7 +111,7 @@ Mine**) has both.
 | `currency`, `money` | what the party calls its money, and how much it starts with |
 | `goal` | defeating this named foe wins the adventure |
 | `sprites` | sprites every area can use (an area's own `sprites` take precedence) |
-| `items`, `monsters`, `quests`, `encounters` | the adventure's own (see [Your own items, monsters and quests](#your-own-items-monsters-and-quests)) |
+| `items`, `monsters`, `quests`, `shops`, `encounters` | the adventure's own (see [Your own items, monsters, quests and shops](#your-own-items-monsters-quests-and-shops)) |
 | `rules` | numbers in the battle maths to change, like `{"crit_multiplier": 2.0}` ([how battles work out](DAMAGE.md)) |
 
 ### Exits
@@ -131,12 +131,14 @@ Areas no exit leads to get a warning (they're probably a mistake, but the advent
 editor). Beating them shows the victory screen. Without a goal, the adventure is played for its
 own sake.
 
-## Your own items, monsters and quests
+## Your own items, monsters, quests and shops
 
 An adventure can have things the game doesn't: write them in `adventure.json` and use them by
-name, as you would the game's own, in chests, shops, conversations, quests, fights and maps.
-The sample adventure has a Cellar Rat drawn in the sprite editor, Lamp Oil it sometimes drops,
-and a quest from the Lamplighter to thin the rats out.
+name, as you would the game's own, in chests, shops, conversations, quests, fights and maps. In
+the adventure editor, `ctrl+p` → **The adventure's items…** (and monsters, quests, shops and
+encounter tables) writes each part with problems listed as you type. The sample adventure has a
+Cellar Rat drawn in the sprite editor, Lamp Oil it sometimes drops, a quest from the Lamplighter
+to thin the rats out, and his cupboard, which sells a spear once the rats are dealt with.
 
 ```json
 "items": {
@@ -153,6 +155,11 @@ and a quest from the Lamplighter to thin the rats out.
   "rats": {"title": "Rat Catcher", "giver": "The Lamplighter", "goal": {"defeat": "cellar_rat", "count": 3},
            "offer": "Thin out the rats…", "waiting": "Three rats.", "thanks": "Good riddance.",
            "after": "Quieter already.", "money": 20, "exp": 20, "items": [["lamp_oil", 2]]}},
+"shops": {
+  "lamplighter": {"name": "The Lamplighter's Cupboard", "keeper": "The Lamplighter",
+                  "greeting": "Oil, wicks, and a spear I won't be needing.",
+                  "stock": ["potion", "lamp_oil", ["rat_spear", "rats"]], "buys": ["consumable"],
+                  "sell_rate": 0.5, "locked_note": "The spear's for whoever deals with the rats."}},
 "encounters": {
   "cellar": {"scale": 1.0, "groups": [[3, ["cellar_rat"]], [2, ["cellar_rat", "cellar_rat"]]]}}
 ```
@@ -174,6 +181,13 @@ how it shows on the character map. `ai` is `basic`, `healer` or `boss`. Drops ar
 **Quests.** The goal is `{"defeat": monster, "count": n}`, `{"slay": "a named foe"}` or
 `{"find": key_item}`. Someone gives it with `"quest": "rats"` on them, or in a conversation with
 `{"quest": "rats"}` and hands it in with `{"quest": "rats", "do": "turn_in"}`.
+
+**Shops.** `stock` lists what it sells, at the items' prices: an item, or `[item, quest]` for one
+held back until that quest is done (`locked_note` is said meanwhile). It buys back the kinds of
+item in `buys` (`consumable`, `weapon`, `armor`, `accessory`, `key`) at `sell_rate` of the
+price. A person keeps it with `"shop": "lamplighter"` on them in the map (their conversation
+then offers to trade, unless it opens the shop itself), or a conversation or event opens it
+with `{"shop": "lamplighter"}`.
 
 **Encounters.** A table of groups by weight is a tier: a map whose `"tier"` names it has its
 wandering monsters fight with groups from it, at its `scale`. A monster on the map can name its

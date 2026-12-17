@@ -87,6 +87,29 @@ class AdventureEditor(MapEditor):
             except HearthglyphException:
                 pass
 
+    def edit_content(self, section: str) -> None:
+        """Write the adventure's own ``section`` (items, monsters, quests, shops or encounters)
+        as JSON, with problems listed as you type; kept in adventure.json when saved."""
+        from .content import content_problems
+        from .talkedit import ConversationEditor
+        start = self.story.get(section) or {}
+
+        def check(v: Any) -> list[str]:
+            return content_problems({**self.story, "_dir": str(self.folder), section: v})
+
+        def keep(v: Any) -> None:
+            def put(story: dict) -> None:
+                if v:
+                    story[section] = v
+                else:
+                    story.pop(section, None)
+            self._change_story(section, put)
+            self._use_content()
+            self._check()
+            self.app.toast(f"{section.capitalize()} kept", "good", 1.5)
+        title = self.story.get("title") or "The adventure"
+        self.app.push(ConversationEditor(title, start, keep, check, title=section, tryable=False))
+
     def _read_story(self) -> dict[str, Any]:
         path = self.folder / FILE
         try:
@@ -475,7 +498,10 @@ class AdventureEditor(MapEditor):
             Command("Goal…", self.choose_goal, group="Adventure",
                     hint=((self.story.get("goal") or {}).get("defeat") or "none")),
             Command("Check the adventure", self.show_adventure_problems, key="f6", group="Test"),
-        ]
+        ] + [Command(f"The adventure's {label}…", (lambda sec=sec: self.edit_content(sec)), group="Adventure",
+                     hint=f"{len(self.story.get(sec) or {})} so far")
+             for sec, label in (("items", "items"), ("monsters", "monsters"), ("quests", "quests"),
+                                ("shops", "shops"), ("encounters", "encounter tables"))]
         return own + base
 
     def handle(self, ev) -> bool:

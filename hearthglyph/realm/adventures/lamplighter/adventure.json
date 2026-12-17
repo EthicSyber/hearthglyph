@@ -43,6 +43,16 @@
    "description": "Restores 25 HP. Smells of smoke.",
    "heal": 25,
    "price": 12
+  },
+  "rat_spear": {
+   "name": "Rat Spear",
+   "kind": "weapon",
+   "description": "+4 ATK. Pierces.",
+   "stats": {
+    "atk": 4
+   },
+   "dtype": "pierce",
+   "price": 90
   }
  },
  "monsters": {
@@ -102,6 +112,26 @@
      2
     ]
    ]
+  }
+ },
+ "shops": {
+  "lamplighter": {
+   "name": "The Lamplighter's Cupboard",
+   "keeper": "The Lamplighter",
+   "greeting": "Oil, wicks, and a spear I won't be needing.",
+   "stock": [
+    "potion",
+    "lamp_oil",
+    [
+     "rat_spear",
+     "rats"
+    ]
+   ],
+   "buys": [
+    "consumable"
+   ],
+   "sell_rate": 0.5,
+   "locked_note": "The spear's for whoever deals with the rats."
   }
  },
  "encounters": {

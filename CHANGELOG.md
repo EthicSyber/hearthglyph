@@ -45,6 +45,12 @@ All notable changes are recorded here. The format follows
   Maps can name an adventure's encounter table as their tier, and a monster on a map can name
   its own fight (`"encounter"`). Everything is checked as the adventure loads, explained by name
   and field. The sample adventure has a Cellar Rat, Lamp Oil and a rat-catching quest.
+- An adventure's own shops (`"shops"`: name, keeper, greeting, stock with items held back until a
+  quest is done, what kinds it buys back and at what rate), kept by people in its maps or opened
+  by conversations and events. The adventure editor writes an adventure's items, monsters,
+  quests, shops and encounter tables (`ctrl+p` → **The adventure's shops…** and the rest), with
+  problems listed as you type. The sample Lamplighter keeps a cupboard with a Rat Spear for
+  whoever deals with the rats.
 - Hollis, in the Ember Mine, talks: his quest, the waystation, and a round for the old miners.
   The sample adventure's Lamplighter has a conversation too, and thanks you once the Rat King
   falls.

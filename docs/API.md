@@ -5608,6 +5608,7 @@ True for a folder holding an `adventure.json` (or such a file).
 
 Edit an adventure folder, one area at a time (`area` picks the first; else its start).
 
+- `.edit_content(section: str) -> None` — Write the adventure's own `section` (items, monsters, quests, shops or encounters) as JSON, with problems listed as you type; kept in adventure.json when saved.
 - `.dirty`
 - `.known_sprites() -> dict[str, Any]` — Every sprite the map can use by name (an adventure's area can use its shared ones too).
 - `.areas() -> list[str]`

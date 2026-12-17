@@ -330,7 +330,7 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
                        ["............", "......pp....", ".....kbbk...", "..kkkbBBBk..", ".kbbbBBBBekp",
                         "kbBBBBBBBBk.", "kbbbbbbbbk..", "pkblllllk...", ".p.b.b.b....", ".pp.kk.kk..."]])
     village = _map("village", "Wickmoor", _VILLAGE, "overworld", "meadow", [2, 6], [
-        {"type": "npc", "x": 8, "y": 5, "name": "The Lamplighter", "look": "bram",
+        {"type": "npc", "x": 8, "y": 5, "name": "The Lamplighter", "look": "bram", "shop": "lamplighter",
          "lines": ["Rats! The cellar's full of them, and their king has my good lamp.",
                    "The way down is the cave in the north-east corner. Mind yourselves."],
          "dialogue": {"start": "hello", "nodes": {
@@ -386,7 +386,9 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
         "sprites": {"lamp": "art/lamp.json", "rat": "art/rat.json"},
         "items": {
             "lamp_oil": {"name": "Lamp Oil", "kind": "consumable", "description": "Restores 25 HP. Smells of smoke.",
-                         "heal": 25, "price": 12}},
+                         "heal": 25, "price": 12},
+            "rat_spear": {"name": "Rat Spear", "kind": "weapon", "description": "+4 ATK. Pierces.",
+                          "stats": {"atk": 4}, "dtype": "pierce", "price": 90}},
         "monsters": {
             "cellar_rat": {"name": "Cellar Rat", "sprite": "rat", "glyph": "r", "color": "#a08060",
                            "stats": {"hp": 28, "atk": 11, "defense": 5, "mag": 2, "res": 4, "spd": 14, "luck": 6},
@@ -398,6 +400,11 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
                      "offer": "Thin out the rats down there, three of them, and I'll pay in pennies and oil.",
                      "waiting": "Three rats. They're not hard to find.", "thanks": "Good riddance. Here, as promised.",
                      "after": "Quieter already.", "money": 20, "exp": 20, "items": [["lamp_oil", 2]]}},
+        "shops": {
+            "lamplighter": {"name": "The Lamplighter's Cupboard", "keeper": "The Lamplighter",
+                            "greeting": "Oil, wicks, and a spear I won't be needing.",
+                            "stock": ["potion", "lamp_oil", ["rat_spear", "rats"]], "buys": ["consumable"],
+                            "sell_rate": 0.5, "locked_note": "The spear's for whoever deals with the rats."}},
         "encounters": {"cellar": {"scale": 1.0, "groups": [[3, ["cellar_rat"]], [2, ["cellar_rat", "cellar_rat"]],
                                                            [1, ["goblin", "cellar_rat"]]]}},
     }

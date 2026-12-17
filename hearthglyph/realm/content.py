@@ -19,7 +19,12 @@ map and in battles.
                "goal": {"defeat": "cellar_rat", "count": 4},
                "offer": "...", "waiting": "...", "thanks": "...", "after": "...",
                "money": 20, "exp": 30, "items": [["lamp_oil", 2]]}},
-    "encounters": {"cellar": {"scale": 1.0, "groups": [[3, ["cellar_rat"]], [1, ["cellar_rat", "cellar_rat"]]]}}
+    "encounters": {"cellar": {"scale": 1.0, "groups": [[3, ["cellar_rat"]], [1, ["cellar_rat", "cellar_rat"]]]}},
+    "shops": {
+      "lamplighter": {"name": "The Lamplighter's Cupboard", "keeper": "The Lamplighter",
+                      "greeting": "Oil, wicks, and a spear I won't be needing.",
+                      "stock": ["potion", "lamp_oil", ["rat_spear", "rats"]], "buys": ["consumable"],
+                      "sell_rate": 0.5, "locked_note": "The spear's for whoever deals with the rats."}}
 
 A monster looks like one of the game's (``look``: its battle art, and how it's drawn on the map)
 or is drawn with one of the adventure's ``sprites`` (``sprite``). Its ``abilities`` are any of
@@ -27,7 +32,10 @@ the game's; ``affinities`` say ``weak``, ``resist``, ``immune`` or ``absorb`` (o
 elements, attack types and ``physical``; ``ai`` is ``basic``, ``healer`` or ``boss``. A quest's
 goal is ``{"defeat": monster, "count": n}``, ``{"slay": "a named foe"}`` or ``{"find": key_item}``.
 An encounter table is a tier a map can name (its ``"tier"``), so its wandering monsters come
-from it.
+from it. A shop sells its ``stock`` (an item, or ``[item, quest]`` for one held back until that
+quest is done) at the items' prices, and buys back the ``kinds`` of item in ``buys`` at
+``sell_rate`` of the price; a person keeps it with ``"shop": "lamplighter"`` in the map, or a
+conversation opens it with ``{"shop": "lamplighter"}``.
 
 Names are the adventure's own: one of the game's can't be redefined. :func:`register_content`
 adds them (and takes out the last adventure's); :func:`borrowed` adds them only for as long as
@@ -44,7 +52,10 @@ from .quests import QUESTS, Quest
 from .rpg import ABILITIES, ABSORB, ELEMENTS, IMMUNE, ITEMS, RESIST, STATUSES, WEAK, Item
 
 __all__ = ["register_content", "unregister_content", "borrowed", "content_problems", "ITEM_FIELDS",
-           "MONSTER_FIELDS", "QUEST_FIELDS", "ITEM_KINDS", "AFFINITY_WORDS"]
+           "MONSTER_FIELDS", "QUEST_FIELDS", "SHOP_FIELDS", "ITEM_KINDS", "AFFINITY_WORDS", "SECTIONS"]
+
+#: The parts of an adventure.json this module reads.
+SECTIONS = ("items", "monsters", "quests", "shops", "encounters")
 
 ITEM_KINDS = ("consumable", "weapon", "armor", "accessory", "key")
 ITEM_FIELDS = {"name", "kind", "description", "target", "heal", "mp", "revive", "cures", "damage", "element",
@@ -52,6 +63,7 @@ ITEM_FIELDS = {"name", "kind", "description", "target", "heal", "mp", "revive", 
 MONSTER_FIELDS = {"name", "look", "sprite", "glyph", "color", "stats", "abilities", "affinities", "dtype", "exp",
                   "money", "drops", "steal", "ai"}
 QUEST_FIELDS = {"title", "giver", "summary", "goal", "offer", "waiting", "thanks", "after", "money", "exp", "items"}
+SHOP_FIELDS = {"name", "keeper", "greeting", "stock", "buys", "sell_rate", "locked_note"}
 STAT_NAMES = ("hp", "atk", "defense", "mag", "res", "spd", "luck")
 ITEM_STATS = ("hp", "mp", "atk", "defense", "mag", "res", "spd", "luck")
 AFFINITY_WORDS = {"weak": WEAK, "resist": RESIST, "immune": IMMUNE, "absorb": ABSORB}
@@ -82,13 +94,16 @@ def content_problems(data: dict[str, Any]) -> list[str]:
     monsters = data.get("monsters") or {}
     quests = data.get("quests") or {}
     encounters = data.get("encounters") or {}
-    for field, got in (("items", items), ("monsters", monsters), ("quests", quests), ("encounters", encounters)):
+    shops = data.get("shops") or {}
+    for field, got in (("items", items), ("monsters", monsters), ("quests", quests), ("encounters", encounters),
+                       ("shops", shops)):
         if not isinstance(got, dict):
             err(f'"{field}" maps names to what they are')
     items = items if isinstance(items, dict) else {}
     monsters = monsters if isinstance(monsters, dict) else {}
     quests = quests if isinstance(quests, dict) else {}
     encounters = encounters if isinstance(encounters, dict) else {}
+    shops = shops if isinstance(shops, dict) else {}
     known_items = set(_builtin(ITEMS)) | set(items)
     known_monsters = set(_builtin(BESTIARY)) | set(monsters)
     sprites = data.get("sprites") or {}
@@ -226,6 +241,47 @@ def content_problems(data: dict[str, Any]) -> list[str]:
             if not (isinstance(pair, list) and len(pair) == 2 and pair[0] in known_items and isinstance(pair[1], int)):
                 err(f"{w}: a reward item is [item, count], not {pair!r}")
 
+    from .shops import GEAR, SHOPS
+    known_quests = set(_builtin(QUESTS)) | set(quests)
+
+    def priced(k: str) -> bool:
+        if k in items:
+            return isinstance(items[k], dict) and isinstance(items[k].get("price"), int) and items[k]["price"] > 0
+        return k in ITEMS and ITEMS[k].price > 0
+    for key, sh in shops.items():
+        if not named("shop", key, _builtin(SHOPS)):
+            continue
+        w = f"shop {key!r}"
+        if not isinstance(sh, dict):
+            err(f"{w} should say what it is: {{\"name\": ..., \"stock\": [...]}}")
+            continue
+        fields(w, sh, SHOP_FIELDS)
+        for k in ("name", "keeper", "greeting"):
+            if not isinstance(sh.get(k), str) or not sh[k]:
+                err(f"{w} needs {k!r}")
+        stock = sh.get("stock")
+        if not isinstance(stock, list) or not stock:
+            err(f'{w}: "stock" lists what it sells, like ["potion", ["rat_spear", "rats"]]')
+            stock = []
+        for entry in stock:
+            k, need = (entry, None) if isinstance(entry, str) else (entry + [None, None])[:2] if isinstance(entry, list) else (None, None)
+            if not isinstance(k, str) or (isinstance(entry, list) and len(entry) != 2):
+                err(f"{w}: a stock entry is an item, or [item, quest], not {entry!r}")
+            elif k not in known_items:
+                err(f"{w} sells an unknown item {k!r}")
+            elif not priced(k):
+                err(f"{w} sells {k!r}, which has no price")
+            if need is not None and need not in known_quests:
+                err(f"{w} holds {k!r} back for an unknown quest {need!r}")
+        kinds = ("consumable", *GEAR, "key")
+        buys = sh.get("buys", ["consumable", *GEAR])
+        if not isinstance(buys, list) or any(b not in kinds for b in buys):
+            err(f'{w}: "buys" lists kinds of item ({", ".join(kinds)})')
+        if "sell_rate" in sh:
+            number(f"{w}'s 'sell_rate'", sh["sell_rate"], whole=False, most=1)
+        if "locked_note" in sh and not isinstance(sh["locked_note"], str):
+            err(f'{w}: "locked_note" is some text')
+
     for tier, table in encounters.items():
         if not isinstance(tier, str) or not NAME.fullmatch(tier):
             err(f"encounter table {tier!r}: names are lower-case letters, digits and _")
@@ -292,6 +348,13 @@ def _quest(key: str, q: dict[str, Any]) -> Quest:
                  q["after"], int(q.get("money", 0)), int(q.get("exp", 0)), tuple(tuple(p) for p in q.get("items") or ()))
 
 
+def _shop(key: str, sh: dict[str, Any]):
+    from .shops import GEAR, Shop
+    stock = tuple((e, None) if isinstance(e, str) else (e[0], e[1]) for e in sh["stock"])
+    return Shop(key, sh["name"], sh["keeper"], sh["greeting"], stock, tuple(sh.get("buys", ["consumable", *GEAR])),
+                float(sh.get("sell_rate", 0.5)), sh.get("locked_note", ""))
+
+
 def _put(reg: dict, key: str, value: Any, log: list) -> None:
     log.append((reg, key, reg.get(key, _MISSING)))
     reg[key] = value
@@ -302,7 +365,8 @@ _MISSING = object()
 
 def _add(data: dict[str, Any], log: list) -> None:
     from .maps import LOOKS
-    for reg in (ITEMS, BESTIARY, QUESTS, ENCOUNTERS, LOOKS, TIER_SCALE):
+    from .shops import SHOPS
+    for reg in (ITEMS, BESTIARY, QUESTS, ENCOUNTERS, LOOKS, TIER_SCALE, SHOPS):
         _builtin(reg)
     for key, it in (data.get("items") or {}).items():
         _put(ITEMS, key, _item(key, it), log)
@@ -312,6 +376,8 @@ def _add(data: dict[str, Any], log: list) -> None:
         _put(LOOKS, key, look, log)
     for key, q in (data.get("quests") or {}).items():
         _put(QUESTS, key, _quest(key, q), log)
+    for key, sh in (data.get("shops") or {}).items():
+        _put(SHOPS, key, _shop(key, sh), log)
     for tier, table in (data.get("encounters") or {}).items():
         _put(ENCOUNTERS, tier, [(g[0], list(g[1])) for g in table["groups"]], log)
         _put(TIER_SCALE, tier, float(table.get("scale", 1.0)), log)
