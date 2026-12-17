@@ -18,6 +18,7 @@ from ..term.markup import length as mlen
 from . import art, mapart
 from .battle import Battle, BattleEvent, Command, apply_item, auto_command
 from .battlefx import BattleFX
+from .walking import Walker
 from .bestiary import TIER_SCALE, roll_encounter, spawn_group
 from .geometry import KEY_DIRS, Vec
 from .rpg import ABILITIES, ELEMENT_COLOR, ITEMS, JOBS, STATUSES, Combatant, Party, default_party, exp_to_next
@@ -186,6 +187,7 @@ class ExploreScene(Scene):
 
     def __init__(self, adv: Adventure | None = None, prefs=None, intro: str | None = None):
         self._intro = intro                      # shown once the scene is up (an adventure's opening)
+        self.walker = Walker()                   # glides and walk frames for whoever steps
         self.adv = adv or Adventure()
         self.prefs = prefs if prefs is not None else _prefs()
         self.log = LogView()
@@ -529,6 +531,7 @@ class ExploreScene(Scene):
         return True
 
     def update(self, dt: float) -> None:
+        self.walker.update(dt)
         if self._intro and self.app and self.app.scene is self:
             text, self._intro = self._intro, None
             alert(self.app, self.adv.title, text)
@@ -626,11 +629,27 @@ class ExploreScene(Scene):
         _set_pref(self.app, self.prefs, "map_zoom", self.zoom)
         self.app.toast(f"Zoom: {self.ZOOM_NAMES[self.zoom]}", "info", 1.0)
 
-    def _pixel_cam(self, a: Area, N: int, w: int, h: int, pos: Vec) -> Vec:
+    def _pixel_cam(self, a: Area, N: int, w: int, h: int, pos: Vec, off: tuple[int, int] = (0, 0)) -> Vec:
+        """The pixel at the canvas origin, keeping ``pos`` (drawn ``off`` pixels from its tile,
+        mid-step) in the middle of the view."""
         mw, mh = a.map.width * N, a.map.height * N
-        cx = (mw - w) // 2 if mw <= w else max(0, min(mw - w, pos.x * N + N // 2 - w // 2))
-        cy = (mh - h) // 2 if mh <= h else max(0, min(mh - h, pos.y * N + N // 2 - h // 2))
+        cx = (mw - w) // 2 if mw <= w else max(0, min(mw - w, pos.x * N + off[0] + N // 2 - w // 2))
+        cy = (mh - h) // 2 if mh <= h else max(0, min(mh - h, pos.y * N + off[1] + N // 2 - h // 2))
         return Vec(cx, cy)
+
+    def _walks(self, a: Area, N: int) -> tuple[dict[int, tuple[int, int, int]], tuple[int, int, int]]:
+        """Who is mid-step: everyone's pixel offset and walk frame, and Kindle's."""
+        w = self.walker
+        w.track("player", self.adv.pos, a.key)
+        walks: dict[int, tuple[int, int, int]] = {}
+        w.forget({"player"} | {id(e) for e in a.entities})    # the gone are forgotten (ids get reused)
+        for e in a.entities:
+            if e.kind in ("chest", "item"):
+                continue
+            w.track(id(e), e.pos, a.key)
+            if w.walking(id(e)):
+                walks[id(e)] = w.state(id(e), N)
+        return walks, w.state("player", N)
 
     def _draw_pixel_map(self, s: Surface) -> None:
         a = self.adv.area
@@ -648,9 +667,11 @@ class ExploreScene(Scene):
             mapart.render(c, a, cam_new + shift - Vec(d.x * ow, d.y * oh), N, self.clock, None, self.adv.pos)
             self._pix = (cam_new, N)
         else:
-            cam = self._pixel_cam(a, N, c.width, c.height, self.adv.pos)
+            walks, mine = self._walks(a, N)
+            cam = self._pixel_cam(a, N, c.width, c.height, self.adv.pos, mine[:2])
             blink = self.invuln > 0 and int(self.clock * 6) % 2 == 0
-            mapart.render(c, a, cam, N, self.clock, self.visible, self.adv.pos, player_blink=blink)
+            mapart.render(c, a, cam, N, self.clock, self.visible, self.adv.pos, player_blink=blink,
+                          walks=walks, player_walk=mine)
             self._relight().shade(c, N, cam, self.visible)
             self._pix = (cam, N)
         c.draw(s, bg="#000000")

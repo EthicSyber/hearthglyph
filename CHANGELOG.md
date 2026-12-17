@@ -86,6 +86,11 @@ All notable changes are recorded here. The format follows
   (enter skips it); Ashmaw's comes with lightning. Abilities without an effect of their own get
   one from what they are, and `ABILITY_FX` names one for any ability. Battle events now say what
   caused them (`BattleEvent.cause`). Calmer with reduced motion.
+- Walking on the map: Kindle, townsfolk and monsters glide to the next tile instead of jumping,
+  lifting one foot and then the other, and the view glides with Kindle
+  (`hearthglyph.realm.walking.Walker`). `art.walk_cycle` makes the frames from any standing
+  figure (those with no feet hop). With reduced motion they step their feet but arrive at once.
+  The sprite editor previews a walk with `w`.
 
 ## [0.6.0] - 2026-12-16
 

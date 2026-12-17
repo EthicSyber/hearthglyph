@@ -70,6 +70,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: light](#realm-light)
+- [Realm: walking](#realm-walking)
 - [Realm: battle effects](#realm-battle-effects)
 - [Realm: map files](#realm-map-files)
 - [Realm: sprite files](#realm-sprite-files)
@@ -5099,6 +5100,22 @@ Lights carried by things in the area (`entity.data["light"]`).
 
 The light Kindle gives off: a warm flame that flickers a little.
 
+## Realm: walking
+
+`hearthglyph.realm.walking` — Steps that glide from tile to tile, feet moving (art.walk_cycle makes the frames).
+
+### `Walker(step: float = 0.13)`
+
+*class*
+
+Steps in progress, by whatever key names each mover (see the module docs).
+
+- `.track(key: Hashable, pos: Vec, where: Hashable = None) -> None` — `key` is at `pos` (in place `where`, an area). A move to a next-door tile in the same place starts a step; anything else just puts them there.
+- `.forget(keep: 'set[Hashable] | None' = None) -> None` — Drop everyone (or everyone not in `keep`).
+- `.update(dt: float) -> None`
+- `.walking(key: Hashable) -> bool`
+- `.state(key: Hashable, N: int) -> tuple[int, int, int]` — `(dx, dy, frame)`: how many pixels from their tile to draw `key` (a tile is `N` across), and which walk frame (0 to 3, or -1 standing still).
+
 ## Realm: battle effects
 
 `hearthglyph.realm.battlefx` — What every move looks like in a fight, and the entrances of elites and bosses.
@@ -5321,6 +5338,7 @@ or `data`; a new sprite otherwise.
 - `.quit() -> None`
 - `.commands() -> list[Command]`
 - `.toggle_play() -> None`
+- `.toggle_walk() -> None` — Preview the frame walking, as it will on the map (its feet worked out for it).
 - `.toggle_onion() -> None`
 - `.toggle_outline() -> None`
 - `.next_ground() -> None`

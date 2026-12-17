@@ -439,6 +439,57 @@ sprite("pip", [
 HERO_SPRITE = {"warrior": "kindle", "mage": "wren", "cleric": "sera", "rogue": "wren"}
 
 
+CLEAR = ".  "
+
+
+def _legs(rows: tuple[str, ...]) -> tuple[int, int, int] | None:
+    """Where a standing figure's legs are: ``(split column, first leg row, last row)``, or None
+    when its feet don't stand apart (a slime, a ghost)."""
+    rows = tuple(r for r in rows)
+    h = len(rows)
+    while h and all(ch in CLEAR for ch in rows[h - 1]):
+        h -= 1
+    if h < 3:
+        return None
+    feet = rows[h - 1]
+    cols = [i for r in rows[:h] for i, ch in enumerate(r) if ch not in CLEAR]
+    mid = (min(cols) + max(cols)) / 2
+    solid = [i for i, ch in enumerate(feet) if ch not in CLEAR]
+    gaps = [i for i in range(min(solid), max(solid)) if feet[i] in CLEAR and
+            any(j < i for j in solid) and any(j > i for j in solid)]
+    if not gaps:
+        return None
+    split = min(gaps, key=lambda i: abs(i - mid))
+    top = h - 1
+    while top - 1 >= 0 and h - top < max(1, h // 3) and split < len(rows[top - 1]) and rows[top - 1][split] in CLEAR:
+        top -= 1
+    return split, top, h - 1
+
+
+@lru_cache(maxsize=512)
+def walk_cycle(rows: tuple[str, ...]) -> tuple[tuple[str, ...], ...]:
+    """Four frames of a figure walking, made from its standing ``rows``: left foot lifted,
+    standing, right foot lifted, standing. Each lifted leg is drawn one pixel higher (its
+    foot leaves the ground). A figure whose feet don't stand apart just bobs."""
+    rows = tuple(rows)
+    stand = rows
+    legs = _legs(rows)
+    if legs is None:                                   # no legs to lift: a little hop instead
+        hop = rows[1:] + ("." * len(rows[-1]),) if rows and all(ch in CLEAR for ch in rows[0]) else rows
+        return rows, stand, hop if hop != rows else rows, stand
+    split, top, bottom = legs
+
+    def lift(left: bool) -> tuple[str, ...]:
+        out = [list(r) for r in rows]
+        for r in range(top, bottom + 1):
+            below = rows[r + 1] if r < bottom else ""
+            for c in range(len(out[r])):
+                if (c < split) == left:
+                    out[r][c] = below[c] if c < len(below) else "."
+        return tuple("".join(r) for r in out)
+    return lift(True), stand, lift(False), stand
+
+
 def _frames(key: str, large: bool) -> tuple[list[str], ...]:
     return LARGE[key] if large and key in LARGE else SPRITES[key]
 
@@ -480,4 +531,5 @@ _load_sheet()
 
 
 __all__ = ["PALETTE", "SPRITES", "LARGE", "PALETTES", "HERO_SPRITE", "GLOW", "OUTLINE_PALETTE", "sprite", "frame",
+           "walk_cycle",
            "size", "palette", "flat", "outline"]

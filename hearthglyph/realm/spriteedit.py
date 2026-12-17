@@ -387,6 +387,7 @@ class SpriteEditor(Scene):
         self.outline = False
         self.ground = 0
         self.onion = False
+        self.walk = False                        # the preview walks (art.walk_cycle of the frame)
         self.vision: str | None = None             # preview as a colour-blind player sees it
         if path is not None and not Path(path).exists():
             self._use(blank_sprite(key=_key_from(Path(path).stem)), Path(path))      # a new file
@@ -880,6 +881,7 @@ class SpriteEditor(Scene):
             Command("Play / pause the preview", self.toggle_play, key="p", group="Preview"),
             Command("Outline in the preview", self.toggle_outline, key="o", group="Preview"),
             Command("Next ground", self.next_ground, key="g", group="Preview"),
+            Command("Walk in the preview", self.toggle_walk, key="w", group="Preview"),
             Command("Onion skin (the frame before, faintly)", self.toggle_onion, key="u", group="Frames"),
             Command("Preview as: " + (self.vision or "everyone sees it"), self.next_vision, group="Preview",
                     hint="colour-blindness"),
@@ -891,6 +893,12 @@ class SpriteEditor(Scene):
 
     def toggle_play(self) -> None:
         self.playing = not self.playing
+
+    def toggle_walk(self) -> None:
+        """Preview the frame walking, as it will on the map (its feet worked out for it)."""
+        self.walk = not self.walk
+        if self.walk:
+            self.playing = True
 
     def toggle_onion(self) -> None:
         self.onion = not self.onion
@@ -940,6 +948,8 @@ class SpriteEditor(Scene):
         self._store()
         i = int(self.clock * float(self.meta.get("fps") or 2.5)) % len(self.frames) if self.playing else self.cur
         rows = self.frames[i]
+        if self.walk:
+            rows = list(art.walk_cycle(tuple(self.frames[self.cur]))[int(self.clock * 8) % 4])
         return list(art.outline(rows, self.meta.get("glow", "")) if self.outline else rows)
 
     def draw(self, s: Surface) -> None:
@@ -993,7 +1003,8 @@ class SpriteEditor(Scene):
         b.text(0, y, truncate(("▶ playing" if self.playing else "❚❚ paused") + f" · {ground_name}", b.width),
                th.muted)
         y += 1
-        flags = [f for f, on in (("outline", self.outline), ("onion", self.onion), (self.vision, self.vision)) if on]
+        flags = [f for f, on in (("outline", self.outline), ("walking", self.walk), ("onion", self.onion),
+                                 (self.vision, self.vision)) if on]
         if flags:
             b.text(0, y, truncate(" · ".join(flags), b.width), th.muted)
             y += 1

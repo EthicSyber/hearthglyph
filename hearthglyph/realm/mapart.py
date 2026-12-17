@@ -866,11 +866,16 @@ def entity_sprite(e, N: int, t: float) -> tuple[list[str] | tuple[str, ...], dic
 
 # -------------------------------------------------------------------- renderer
 def render(canvas: PixelCanvas, area, cam: Vec, N: int, t: float, visible=None, player: Vec | None = None,
-           player_blink: bool = False, ox: int = 0, oy: int = 0) -> None:
+           player_blink: bool = False, ox: int = 0, oy: int = 0,
+           walks: "dict[int, tuple[int, int, int]] | None" = None,
+           player_walk: tuple[int, int, int] = (0, 0, -1)) -> None:
     """Paint ``area`` onto ``canvas`` with pixel ``cam`` at the canvas origin (offset by ``ox, oy``).
 
     ``visible`` is the set of tiles in view (dark areas); remembered tiles are dimmed and unknown
-    ones left black. ``player`` is drawn as Kindle.
+    ones left black. ``player`` is drawn as Kindle. Anyone walking (``walks`` by ``id`` of the
+    entity, and ``player_walk`` for Kindle: ``(dx, dy, frame)`` from a
+    :class:`~hearthglyph.realm.walking.Walker`) is drawn that many pixels off their tile, in
+    that frame of :func:`~hearthglyph.realm.art.walk_cycle`.
     """
     m = area.map
     W, H = canvas.width, canvas.height
@@ -929,11 +934,14 @@ def render(canvas: PixelCanvas, area, cam: Vec, N: int, t: float, visible=None, 
                 if spr is None:
                     continue
                 rows, pal = spr
+                wx, wy, wf = walks.get(id(e), (0, 0, -1)) if walks else (0, 0, -1)
+                if wf >= 0 and e.kind != "boss":
+                    rows = art.walk_cycle(tuple(rows))[wf]
                 drop = 0
                 if N >= 6:                                   # closer in: characters get a dark edge
                     rows, drop = outlined(rows), 1
                 w, h = len(rows[0]), len(rows)
-                bob = 1 if e.hostile and math.sin(t * 4 + tx) > 0.6 else 0
+                bob = 1 if e.hostile and wf < 0 and math.sin(t * 4 + tx) > 0.6 else 0
                 tint = None
                 if e.stun > 0 and int(t * 6) % 2:
                     tint = dim
@@ -941,13 +949,16 @@ def render(canvas: PixelCanvas, area, cam: Vec, N: int, t: float, visible=None, 
                     tint = lambda c: mix(c, "#000000", 0.4)          # flicker
                 elif e.kind == "elite" and int(t * 3) % 2:
                     tint = lambda c: mix(c, "#ffd24a", 0.35)         # named foes glow
-                canvas.blit(bx + (N - w) // 2, by + N - h - bob + drop, rows, pal, tint)
+                canvas.blit(bx + wx + (N - w) // 2, by + wy + N - h - bob + drop, rows, pal, tint)
             if player is not None and (tx, ty) == (player.x, player.y) and not player_blink:
                 rows = _sized(PLAYER_FLICKER if int(t * 5) % 2 else PLAYER, N)
+                px_, py_, pf = player_walk
+                if pf >= 0:
+                    rows = art.walk_cycle(tuple(rows))[pf]
                 drop = 0
                 if N >= 6:
                     rows, drop = outlined(rows, art.GLOW["kindle"]), 1
-                canvas.blit(bx + (N - len(rows[0])) // 2, by + N - len(rows) + drop, rows, PLAYER_PAL)
+                canvas.blit(bx + px_ + (N - len(rows[0])) // 2, by + py_ + N - len(rows) + drop, rows, PLAYER_PAL)
 
 
 __all__ = ["MAP4", "MAP_PAL", "PEOPLE", "ZOOMS", "outlined", "OUTLINE", "render", "ground", "obj", "entity_sprite", "shrink", "mix", "dim", "TALL", "SOLID"]

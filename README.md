@@ -320,7 +320,8 @@ Tile maps with shadowcasting field of view, A* and flood fill, drawn as pixel ar
 little picture (shaded trees, cottages, gravestones, rippling water, flickering campfires) with
 the heroes and monsters standing on them as sprites. `+` and `-` zoom the map: far keeps the
 small sprites, middle outlines them, and close shows Kindle in full battle dress, townsfolk head to
-toe and monsters drawn from their battle art. Dungeons are lit by real light: Kindle's own
+toe and monsters drawn from their battle art. Everyone walks: a step glides to the next tile
+with the feet lifting in turn, and the view follows. Dungeons are lit by real light: Kindle's own
 flame (wider with the lantern), braziers and campfires that flicker, lava and ember vents that
 glow, all stopped by walls, so a lit room can be seen from across a dark hall. Prefer letters?
 `v` switches to a classic character map, lit the same way. BSP dungeons and caves where every room is
@@ -376,6 +377,7 @@ hearthglyph spriteedit hero.png       # start from a picture (colours reduced, b
 Sprites export as PNG (one frame, or every frame side by side, at any size) from the command
 palette, and a PNG or GIF imports as a sprite, a GIF's frames becoming its frames. Behind both
 is `hearthglyph.term.image`, which reads PNG and GIF and writes PNG with no dependencies.
+`w` previews a figure walking, its feet worked out for it, as it will walk on the map.
 
 ![The sprite editor](docs/images/spriteedit.gif)
 
