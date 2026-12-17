@@ -188,7 +188,7 @@ def test_adventure_saves_are_their_own(quest):
     adv = Adventure(3, source=str(quest))
     adv.area_key, adv.pos = "cellar", Vec(3, 3)
     adv.party.money = 12
-    adv.area.remove(next(e for e in adv.area.entities if e.name == "Bat"))
+    adv.area.remove(next(e for e in adv.area.entities if e.name == "Cellar Rat"))
     assert snapshot(adv)["adventure"] == str(quest.resolve())
     save_game(adv, "slot1")
     assert latest() is None and saves().list() == []                          # Ashen Deep's saves are untouched

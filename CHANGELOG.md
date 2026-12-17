@@ -30,6 +30,13 @@ All notable changes are recorded here. The format follows
   have accuracy, a critical bonus, several hits, armour-piercing, and fixed or percentage
   damage. The battle menu and the party screen say what each ability does ("Fire · heavy · all
   foes").
+- An adventure's own items, monsters, quests and encounter tables, in its `adventure.json`
+  (`hearthglyph.realm.content`), used by name like the game's own in chests, shops,
+  conversations, quests, fights and maps. Monsters borrow a look from the game's or are drawn
+  with the adventure's sprites, with affinities written as words (weak, resist, immune, absorb).
+  Maps can name an adventure's encounter table as their tier, and a monster on a map can name
+  its own fight (`"encounter"`). Everything is checked as the adventure loads, explained by name
+  and field. The sample adventure has a Cellar Rat, Lamp Oil and a rat-catching quest.
 - Hollis, in the Ember Mine, talks: his quest, the waystation, and a round for the old miners.
   The sample adventure's Lamplighter has a conversation too, and thanks you once the Rat King
   falls.

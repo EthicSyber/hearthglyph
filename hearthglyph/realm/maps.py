@@ -212,6 +212,8 @@ def _entity_to_thing(e: Entity) -> dict[str, Any] | None:
         look = e.data.get("look") or e.data.get("sprite") or next(
             (k for k, v in LOOKS.items() if v[0] == e.name.rstrip("s") or v[0] == e.name), None)
         t = {"type": "monster", **base, "look": look or "slime", "tier": e.tier}
+        if e.data.get("encounter"):
+            t["encounter"] = list(e.data["encounter"])
         if isinstance(e.brain, Wander):
             t["moves"] = "wander"
         return t
@@ -318,8 +320,9 @@ def check(data: dict[str, Any]) -> list[str]:
             err(f'"{k}" must be a non-empty string')
     if data.get("kind", "dungeon") not in KINDS:
         err(f'"kind" must be one of {", ".join(KINDS)}')
-    if data.get("tier", "deep1") not in TIERS:
-        err(f'"tier" must be one of {", ".join(TIERS)}')
+    from .bestiary import ENCOUNTERS
+    if data.get("tier", "deep1") not in TIERS and data.get("tier") not in ENCOUNTERS:
+        err(f'"tier" must be one of {", ".join(TIERS)} (or one of the adventure\'s "encounters")')
     legend = data.get("legend")
     rows = data.get("rows")
     custom = data.get("tiles") or {}
@@ -413,6 +416,11 @@ def check(data: dict[str, Any]) -> list[str]:
             err(f"chest at {pos[0]},{pos[1]} holds an unknown item {t.get('item')!r}")
         if what in ("monster", "elite") and t.get("look", "slime") not in LOOKS:
             err(f"{what} at {pos[0]},{pos[1]} has an unknown look {t.get('look')!r}")
+        if what == "monster" and t.get("encounter") is not None:
+            from .bestiary import BESTIARY
+            enc = t["encounter"]
+            if not isinstance(enc, list) or not enc or any(k not in BESTIARY for k in enc):
+                err(f"monster at {pos[0]},{pos[1]}: its encounter is a list of monster keys")
         if what == "elite":
             from .bestiary import BESTIARY
             enc = t.get("encounter")
@@ -654,10 +662,15 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
             moves = t.get("moves", "chase")
             brain = Wander() if moves == "wander" else Chase(sight=int(t.get("sight", 7)), fakeout=0.25,
                                                              interval=0.38 + (i * 37 % 23) / 100)
+            mdata: dict[str, Any] = {"sprite": t.get("look", "slime"), "look": t.get("look", "slime")}
+            if t.get("encounter"):
+                mdata["encounter"] = list(t["encounter"])        # its own fight, not one from the tier
+            from .bestiary import BESTIARY as _B
+            if mdata["look"] in _B and _B[mdata["look"]].sprite:
+                mdata["sprite"] = _B[mdata["look"]].sprite        # an adventure's monster drawn its own way
             area.entities.append(custom(t, Entity(t.get("name", name), t.get("glyph", glyph), t.get("color", color),
                                                    p, "monster", brain=brain, tier=t.get("tier", area.tier),
-                                                   data={"sprite": t.get("look", "slime"),
-                                                         "look": t.get("look", "slime")})))
+                                                   data=mdata)))
         elif kind == "elite":
             name, glyph, color = LOOKS[t.get("look", "wraith")]
             e = elite(p, t["name"], t.get("glyph", glyph), t.get("color", color), list(t["encounter"]),

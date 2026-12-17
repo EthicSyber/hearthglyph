@@ -67,6 +67,7 @@ class AdventureEditor(MapEditor):
             return
         from .library import remember
         remember(self.folder)
+        self._use_content()
         areas = list(self.story.get("areas") or {})
         first = area if area in areas else self.story.get("start") if self.story.get("start") in areas else \
             (areas[0] if areas else None)
@@ -75,6 +76,17 @@ class AdventureEditor(MapEditor):
         self._check()
 
     # ------------------------------------------------------------ the adventure
+    def _use_content(self) -> None:
+        """The adventure's own items, monsters, quests and encounters, so its maps can use them
+        (left out while they have problems: F6 lists those)."""
+        from .content import content_problems, register_content
+        data = {**self.story, "_dir": str(self.folder)}
+        if not [p for p in content_problems(data) if p.startswith("error")]:
+            try:
+                register_content(data)
+            except HearthglyphException:
+                pass
+
     def _read_story(self) -> dict[str, Any]:
         path = self.folder / FILE
         try:

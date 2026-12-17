@@ -66,6 +66,8 @@ class Adventure:
             self.world = build_world(self.story)
             setup_party(self.party, self.story)
         else:
+            from .content import unregister_content
+            unregister_content()                       # no adventure's own monsters in Ashen Deep
             self.world = ashen_deep(self.seed)
         self.original_entities = {k: list(a.entities) for k, a in self.world.areas.items()}
         self.rng = random.Random(self.seed * 31 + 1)

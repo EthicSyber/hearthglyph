@@ -220,9 +220,9 @@ def test_the_editor_lights_things(tmp_path):
 
 
 def test_the_sample_cellar_is_dark_and_lamp_lit(tmp_path):
+    import json
     from hearthglyph.realm.adventure import write_sample
-    from hearthglyph.realm.maps import load_map
     write_sample(tmp_path / "adv")
-    cellar = load_map(tmp_path / "adv" / "cellar.json")
+    cellar = json.loads((tmp_path / "adv" / "cellar.json").read_text("utf-8"))   # it needs its adventure's rats
     lamp = next(t for t in cellar["things"] if t["type"] == "prop")
     assert cellar["dark"] and lamp["light"]["radius"] == 5

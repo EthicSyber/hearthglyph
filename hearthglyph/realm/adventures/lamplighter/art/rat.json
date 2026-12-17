@@ -1,0 +1,25 @@
+{"format": "hearthglyph-sprite", "version": 1, "key": "rat", "name": "Cellar Rat", "fps": 3, "glow": "",
+ "palette": {"k": "#1a1210", "b": "#6a5040", "B": "#8a6a52", "l": "#a88a70", "p": "#d89a9a", "e": "#ff4a3a"},
+ "frames": [
+  ["............",
+   "......pp....",
+   ".....kbbk...",
+   "..kkkbBBBk..",
+   ".kbbbBBBBekp",
+   "kbBBBBBBBBk.",
+   "kbbbbbbbbk..",
+   ".kblllllk...",
+   "pk.b..b.b...",
+   ".pp..kk.kk.."],
+  ["............",
+   "......pp....",
+   ".....kbbk...",
+   "..kkkbBBBk..",
+   ".kbbbBBBBekp",
+   "kbBBBBBBBBk.",
+   "kbbbbbbbbk..",
+   "pkblllllk...",
+   ".p.b.b.b....",
+   ".pp.kk.kk..."]
+ ]
+}

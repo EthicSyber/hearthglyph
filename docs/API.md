@@ -70,6 +70,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: light](#realm-light)
+- [Realm: an adventure's own things](#realm-an-adventures-own-things)
 - [Realm: the damage model](#realm-the-damage-model)
 - [Realm: conversations](#realm-conversations)
 - [Realm: walking](#realm-walking)
@@ -5101,6 +5102,37 @@ Lights carried by things in the area (`entity.data["light"]`).
 *function*
 
 The light Kindle gives off: a warm flame that flickers a little.
+
+## Realm: an adventure's own things
+
+`hearthglyph.realm.content` — Items, monsters, quests and encounter tables written in an adventure.json.
+
+### `register_content(data: dict[str, Any]) -> None`
+
+*function*
+
+Add an (already checked) adventure's items, monsters, quests and encounter tables to the
+game's, in place of the last adventure's.
+
+### `unregister_content() -> None`
+
+*function*
+
+Take out what the last adventure added.
+
+### `borrowed(data: dict[str, Any]) -> Iterator[None]`
+
+*function*
+
+The adventure's content added for the length of a `with` (to check its maps against),
+then taken out again; anything it can't add is left to `content_problems` to explain.
+
+### `content_problems(data: dict[str, Any]) -> list[str]`
+
+*function*
+
+Everything wrong with an adventure's items, monsters, quests and encounters (as
+`"error: ..."` lines). Names can refer to each other and to the game's own.
 
 ## Realm: the damage model
 

@@ -111,6 +111,7 @@ Mine**) has both.
 | `currency`, `money` | what the party calls its money, and how much it starts with |
 | `goal` | defeating this named foe wins the adventure |
 | `sprites` | sprites every area can use (an area's own `sprites` take precedence) |
+| `items`, `monsters`, `quests`, `encounters` | the adventure's own (see [Your own items, monsters and quests](#your-own-items-monsters-and-quests)) |
 | `rules` | numbers in the battle maths to change, like `{"crit_multiplier": 2.0}` ([how battles work out](DAMAGE.md)) |
 
 ### Exits
@@ -129,6 +130,57 @@ Areas no exit leads to get a warning (they're probably a mistake, but the advent
 `goal` names a foe placed in one of the maps as a **named foe** (an `elite`, `e` in the map
 editor). Beating them shows the victory screen. Without a goal, the adventure is played for its
 own sake.
+
+## Your own items, monsters and quests
+
+An adventure can have things the game doesn't: write them in `adventure.json` and use them by
+name, as you would the game's own, in chests, shops, conversations, quests, fights and maps.
+The sample adventure has a Cellar Rat drawn in the sprite editor, Lamp Oil it sometimes drops,
+and a quest from the Lamplighter to thin the rats out.
+
+```json
+"items": {
+  "lamp_oil": {"name": "Lamp Oil", "kind": "consumable", "description": "Restores 25 HP.",
+               "heal": 25, "price": 12},
+  "rat_spear": {"name": "Rat Spear", "kind": "weapon", "description": "+4 ATK", "stats": {"atk": 4},
+                "dtype": "pierce", "price": 90}},
+"monsters": {
+  "cellar_rat": {"name": "Cellar Rat", "sprite": "rat", "glyph": "r", "color": "#a08060",
+                 "stats": {"hp": 28, "atk": 11, "defense": 5, "mag": 2, "res": 4, "spd": 14, "luck": 6},
+                 "abilities": ["attack", "attack", "bite"], "affinities": {"blunt": "weak", "fire": "weak"},
+                 "dtype": "pierce", "exp": 7, "money": 3, "drops": [["lamp_oil", 0.3]], "steal": "lamp_oil"}},
+"quests": {
+  "rats": {"title": "Rat Catcher", "giver": "The Lamplighter", "goal": {"defeat": "cellar_rat", "count": 3},
+           "offer": "Thin out the rats…", "waiting": "Three rats.", "thanks": "Good riddance.",
+           "after": "Quieter already.", "money": 20, "exp": 20, "items": [["lamp_oil", 2]]}},
+"encounters": {
+  "cellar": {"scale": 1.0, "groups": [[3, ["cellar_rat"]], [2, ["cellar_rat", "cellar_rat"]]]}}
+```
+
+**Items.** `kind` is `consumable`, `weapon`, `armor`, `accessory` or `key`. Things you use can
+`heal`, restore `mp`, `revive` (a share of HP, 0 to 1), cure statuses (`"cures": ["poison"]`),
+do `damage` of an `element`, or cause a `status`, on their `target` (`ally`, `allies`, `enemy`,
+`enemies` or `ally_dead`). Gear has `stats` (`{"atk": 4}`); a weapon's `dtype` is how it hits.
+`price` is what a shop asks.
+
+**Monsters.** `stats` gives all of hp, atk, defense, mag, res, spd and luck. `abilities` are the
+game's (attack, bite, maul, ember_breath…), chosen from at random. `affinities` say `weak`,
+`resist`, `immune` or `absorb` for elements, attack types and `physical`
+([how battles work out](DAMAGE.md)). A monster looks like one of the game's (`"look": "bat"`)
+or is drawn with one of the adventure's `sprites` (`"sprite": "rat"`); `glyph` and `color` are
+how it shows on the character map. `ai` is `basic`, `healer` or `boss`. Drops are
+`[item, chance]`.
+
+**Quests.** The goal is `{"defeat": monster, "count": n}`, `{"slay": "a named foe"}` or
+`{"find": key_item}`. Someone gives it with `"quest": "rats"` on them, or in a conversation with
+`{"quest": "rats"}` and hands it in with `{"quest": "rats", "do": "turn_in"}`.
+
+**Encounters.** A table of groups by weight is a tier: a map whose `"tier"` names it has its
+wandering monsters fight with groups from it, at its `scale`. A monster on the map can name its
+own fight instead: `{"type": "monster", "x": 13, "y": 2, "look": "goblin", "encounter": ["goblin", "cellar_rat"]}`.
+
+The names are the adventure's own, so they can't be any of the game's. Everything is checked
+when the adventure loads, and while you edit it.
 
 ## Conversations
 

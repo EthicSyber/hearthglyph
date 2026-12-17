@@ -16,3 +16,11 @@ def _full_motion():
     set_reduce_motion(False)
     yield
     set_reduce_motion(False)
+
+
+@pytest.fixture(autouse=True)
+def _no_adventure_content():
+    """An adventure's own items and monsters are added to the game's: none outlives its test."""
+    yield
+    from hearthglyph.realm.content import unregister_content
+    unregister_content()

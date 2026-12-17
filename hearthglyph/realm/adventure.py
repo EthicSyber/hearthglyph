@@ -29,6 +29,8 @@ and ``adventure.json`` says how they fit together::
   exit's far end can be anywhere you can stand.
 * ``currency`` and ``money`` are what the party calls its money and how much it starts with.
 * ``goal``: defeating the named foe (an ``elite`` in one of the maps) wins the adventure.
+* ``items``, ``monsters``, ``quests`` and ``encounters`` are the adventure's own
+  (:mod:`hearthglyph.realm.content`), used like the game's.
 * ``rules`` changes numbers in the battle maths (:class:`~hearthglyph.realm.rules.Rules`), like
   ``{"crit_multiplier": 2.0}``.
 * ``sprites`` are shared by every area (an area's own ``sprites`` take precedence).
@@ -166,16 +168,19 @@ def check_adventure(data: dict[str, Any]) -> list[str]:
     if not isinstance(areas, dict) or not areas:
         err('"areas" should name at least one map file, like {"village": "village.json"}')
         return out
+    from .content import borrowed, content_problems
+    out += content_problems(data)
     maps: dict[str, dict[str, Any]] = {}
-    for name in areas:
-        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
-            err(f"area name {name!r} should be lower-case letters, digits and _")
-            continue
-        got = _reads(data, name)
-        if isinstance(got, str):
-            err(f"area {name!r}: {got}")
-        else:
-            maps[name] = got
+    with borrowed(data):                                 # its own items and monsters, for the maps to use
+        for name in areas:
+            if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+                err(f"area name {name!r} should be lower-case letters, digits and _")
+                continue
+            got = _reads(data, name)
+            if isinstance(got, str):
+                err(f"area {name!r}: {got}")
+            else:
+                maps[name] = got
     start = data.get("start")
     if start not in areas:
         err(f'"start" should be one of the areas ({", ".join(map(str, areas))}), not {start!r}')
@@ -239,7 +244,9 @@ def check_adventure(data: dict[str, Any]) -> list[str]:
 def build_world(data: dict[str, Any]) -> World:
     """The world for a checked adventure: its areas (with their sprites added to the game's art)
     and the exits between them."""
+    from .content import register_content
     from .maps import map_to_area
+    register_content(data)                               # its own items, monsters, quests and encounters
     areas, starts = {}, {}
     for name in data["areas"]:
         area, start = map_to_area(_area_data(data, name))
@@ -315,6 +322,13 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
     lamp.update(name="Lamp", glow="yF", palette={"k": "#2a1c14", "Y": "#b8862a", "y": "#ffd24a", "F": "#fff0b0"},
                 frames=[[".kkk.", "kYYYk", "kyFyk", "kyFyk", "kyyyk", "kYYYk", ".kkk."],
                         [".kkk.", "kYYYk", "kyyyk", "kyFyk", "kyFyk", "kYYYk", ".kkk."]], fps=3)
+    rat = blank_sprite(12, 10, key="rat")
+    rat.update(name="Cellar Rat", fps=3, palette={"k": "#1a1210", "b": "#6a5040", "B": "#8a6a52", "l": "#a88a70",
+                                                  "p": "#d89a9a", "e": "#ff4a3a"},
+               frames=[["............", "......pp....", ".....kbbk...", "..kkkbBBBk..", ".kbbbBBBBekp",
+                        "kbBBBBBBBBk.", "kbbbbbbbbk..", ".kblllllk...", "pk.b..b.b...", ".pp..kk.kk.."],
+                       ["............", "......pp....", ".....kbbk...", "..kkkbBBBk..", ".kbbbBBBBekp",
+                        "kbBBBBBBBBk.", "kbbbbbbbbk..", "pkblllllk...", ".p.b.b.b....", ".pp.kk.kk..."]])
     village = _map("village", "Wickmoor", _VILLAGE, "overworld", "meadow", [2, 6], [
         {"type": "npc", "x": 8, "y": 5, "name": "The Lamplighter", "look": "bram",
          "lines": ["Rats! The cellar's full of them, and their king has my good lamp.",
@@ -325,23 +339,30 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
                                "The way down is the cave in the north-east corner."],
                        "choices": [
                            {"text": "Tell me about this Rat King.", "go": "king"},
+                           {"text": "Any work going?", "if": {"quest": "rats", "is": "new"}, "go": "work"},
+                           {"text": "We've thinned out the rats.", "if": {"quest": "rats", "is": "ready"},
+                            "do": {"quest": "rats", "do": "turn_in"}, "go": "paid"},
                            {"text": "Got anything for the road?", "if": {"not": {"flag": "lamplighter_gift"}},
                             "do": [{"give": "potion"}, {"set": "lamplighter_gift"}], "go": "gift"},
                            {"text": "We'll get your lamp back."}]},
-             "king": {"say": "Big as a dog and twice as mean. He keeps two goblins and a bat about him.",
+             "king": {"say": "Big as a dog and twice as mean. He keeps a goblin and his biggest rats about him.",
                       "next": "hello"},
+             "work": {"say": "Thin out the rats down there, three of them, and I'll pay in pennies and oil.",
+                      "choices": [{"text": "Consider it done.", "do": {"quest": "rats"}, "go": "hello"},
+                                  {"text": "Maybe later.", "go": "hello"}]},
+             "paid": {"say": "Good riddance. Here, as promised.", "next": "hello"},
              "gift": {"say": "A potion. My last one, so come back in one piece, {hero}."},
              "thanks": {"say": "My lamp! Wickmoor will have light tonight. Thank you, all of you."}}}},
         {"type": "prop", "x": 7, "y": 4, "sprite": "lamp", "text": "A lamp, cold. The Lamplighter's spare."},
         {"type": "monster", "x": 18, "y": 3, "look": "slime", "moves": "wander"},
     ])
-    cellar = _map("cellar", "The Cellar", _CELLAR, "dungeon", "deep1", [1, 1], [
+    cellar = _map("cellar", "The Cellar", _CELLAR, "dungeon", "cellar", [1, 1], [
         {"type": "prop", "x": 2, "y": 1, "sprite": "lamp", "solid": False, "light": {"radius": 5, "color": "#ffcc66"}},
         {"type": "chest", "x": 3, "y": 6, "item": "potion", "n": 2},
-        {"type": "monster", "x": 6, "y": 4, "look": "bat"},
-        {"type": "monster", "x": 13, "y": 2, "look": "goblin"},
+        {"type": "monster", "x": 6, "y": 4, "look": "cellar_rat"},
+        {"type": "monster", "x": 13, "y": 2, "look": "goblin", "encounter": ["goblin", "cellar_rat"]},
         {"type": "elite", "x": 17, "y": 5, "name": "The Rat King", "look": "goblin", "glyph": "R",
-         "color": "#c8a060", "encounter": ["goblin", "goblin", "bat"], "tier": "deep1"},
+         "color": "#c8a060", "encounter": ["goblin", "cellar_rat", "cellar_rat"], "tier": "cellar"},
     ], dark=True)
     adventure = {
         "format": FORMAT, "version": VERSION, "title": title,
@@ -353,12 +374,28 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
         "currency": {"name": "pennies", "one": "penny", "symbol": "¢", "color": "#d8a060"},
         "money": 30,
         "goal": {"defeat": "The Rat King"},
-        "sprites": {"lamp": "art/lamp.json"},
+        "sprites": {"lamp": "art/lamp.json", "rat": "art/rat.json"},
+        "items": {
+            "lamp_oil": {"name": "Lamp Oil", "kind": "consumable", "description": "Restores 25 HP. Smells of smoke.",
+                         "heal": 25, "price": 12}},
+        "monsters": {
+            "cellar_rat": {"name": "Cellar Rat", "sprite": "rat", "glyph": "r", "color": "#a08060",
+                           "stats": {"hp": 28, "atk": 11, "defense": 5, "mag": 2, "res": 4, "spd": 14, "luck": 6},
+                           "abilities": ["attack", "attack", "bite"], "affinities": {"blunt": "weak", "fire": "weak"},
+                           "dtype": "pierce", "exp": 7, "money": 3, "drops": [["lamp_oil", 0.3]], "steal": "lamp_oil"}},
+        "quests": {
+            "rats": {"title": "Rat Catcher", "giver": "The Lamplighter", "summary": "Thin out the cellar's rats.",
+                     "goal": {"defeat": "cellar_rat", "count": 3},
+                     "offer": "Thin out the rats down there, three of them, and I'll pay in pennies and oil.",
+                     "waiting": "Three rats. They're not hard to find.", "thanks": "Good riddance. Here, as promised.",
+                     "after": "Quieter already.", "money": 20, "exp": 20, "items": [["lamp_oil", 2]]}},
+        "encounters": {"cellar": {"scale": 1.0, "groups": [[3, ["cellar_rat"]], [2, ["cellar_rat", "cellar_rat"]],
+                                                           [1, ["goblin", "cellar_rat"]]]}},
     }
     for m in (village, cellar):
-        m["sprites"] = {"lamp": "art/lamp.json"}       # so each map also opens on its own in mapedit
+        m["sprites"] = {"lamp": "art/lamp.json"}       # (the cellar's rats come from the adventure: open the folder)
     files = {FILE: json.dumps(adventure, indent=1, ensure_ascii=False) + "\n", "village.json": dumps(village),
-             "cellar.json": dumps(cellar), "art/lamp.json": dumps_sprite(lamp)}
+             "cellar.json": dumps(cellar), "art/lamp.json": dumps_sprite(lamp), "art/rat.json": dumps_sprite(rat)}
     written = []
     try:
         for name, text in files.items():
