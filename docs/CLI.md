@@ -33,8 +33,8 @@ positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         adventures, mapedit, spriteedit, join, watch, play,
                         view, new, decode, url, http, ip, dns, sockets, ports,
-                        netwatch, headers, colors, fx, a card game key, or a
-                        Python file
+                        netwatch, pcap, headers, colors, fx, a card game key,
+                        or a Python file
   ARG                   a file for play, mapedit, spriteedit or view, a name
                         for new, or arguments for a Python file
 
@@ -217,6 +217,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `sockets` | talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT |
 | `ports` | what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
+| `pcap` | read a packet capture (.pcap, .pcapng): flows, protocols, sites, DNS, packets: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |

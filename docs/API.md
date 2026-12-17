@@ -57,6 +57,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the ports screens](#workbench-the-ports-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
+- [Workbench: packet captures](#workbench-packet-captures)
+- [Workbench: the pcap screens](#workbench-the-pcap-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
@@ -4362,6 +4364,149 @@ copies a summary. The hosts are kept for next time.
 *function*
 
 Open the netwatch screen.
+
+## Workbench: packet captures
+
+`hearthglyph.bench.pcap` — What ``hearthglyph pcap`` uses: .pcap and .pcapng files read and summed up in pure Python.
+
+### `read(path: str | Path, keep: int = 200000) -> Capture`
+
+*function*
+
+Read and sum up a capture file.
+
+:raises PcapError: it isn't a capture, or it's damaged
+:raises StorageError: it can't be read
+
+### `read_bytes(data: bytes, keep: int = 200000) -> Capture`
+
+*function*
+
+Sum up a capture held in memory.
+
+### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0)`
+
+*class*
+
+A whole capture, summed up: `flows` (biggest first), `protocols`,
+`talkers`, `dns`, `names` and the first :data:`MAX_PACKETS` `packets`.
+
+- `.duration`
+- `.summary() -> dict[str, Any]`
+- `.to_dict() -> dict[str, Any]`
+- `.text(top: int = 15) -> str`
+
+### `Flow(proto: str, a: str, b: str, packets: int = 0, bytes: int = 0, first: float = 0.0, last: float = 0.0, a_bytes: int = 0, b_bytes: int = 0, flags: set = <factory>, names: set = <factory>)`
+
+*class*
+
+A conversation between two endpoints (both directions together): `a` started it when
+that's known (it sent the first packet).
+
+- `.app` — What it probably was, from its ports (and what was seen in it).
+- `.duration`
+- `.to_dict() -> dict[str, Any]`
+
+### `Packet(t: float, data: bytes, linktype: int, length: int, interface: int = 0)`
+
+*class*
+
+One captured packet: when (seconds since 1970), its bytes as captured, and how long it
+really was (`length`; longer than `data` when the capture cut it short).
+
+### `Decoded(proto: str = '', src: str = '', dst: str = '', sport: int = 0, dport: int = 0, flags: str = '', payload: bytes = b'', ip: int = 0, info: str = '')`
+
+*class*
+
+What a packet is: addresses, ports, protocol, and what it carries.
+
+### `PcapError`
+
+*exception* · extends `CorruptSaveError`
+
+A file that isn't a packet capture, or is damaged.
+
+### `packets(f: BinaryIO) -> Iterator[Packet]`
+
+*function*
+
+The packets in an open capture file (pcap or pcapng), one at a time.
+
+:raises PcapError: it isn't a capture
+
+### `decode(p: Packet) -> Decoded`
+
+*function*
+
+Take a packet apart as far as its link type allows.
+
+### `summarize(source: Iterable[Packet], path: str = '', keep: int = 200000) -> Capture`
+
+*function*
+
+Sum packets up into a `Capture`.
+
+### `tls_server_name(payload: bytes) -> str`
+
+*function*
+
+The site a TLS ClientHello asks for (its SNI), or `""`.
+
+### `http_request(payload: bytes) -> tuple[str, str, str] | None`
+
+*function*
+
+`(method, path, host)` if the payload starts an HTTP/1 request, else None.
+
+### `write_pcap(path: str | Path, items: Iterable[tuple[float, bytes]], linktype: int = 1) -> None`
+
+*function*
+
+Write packets (`(time, bytes)`) as a classic pcap file.
+
+### `build(src: str, dst: str, proto: str = 'tcp', sport: int = 0, dport: int = 0, payload: bytes = b'', flags: str = 'PA', ethernet: bool = True) -> bytes`
+
+*function*
+
+A packet made by hand (IPv4 or IPv6, TCP, UDP or ICMP echo), in an Ethernet frame unless
+`ethernet=False`: for tests, and for making a capture to try things on.
+
+## Workbench: the pcap screens
+
+`hearthglyph.bench.pcap_ui`
+
+### `PcapScene(source: str | Path | Capture)`
+
+*class* · extends `Scene`
+
+A capture, summed up. `tab` goes through Summary, Flows, Sites, DNS and Packets; enter on a
+flow shows its packets, enter on a packet shows it decoded and as bytes; `/` filters any
+table (`app ~ dns`, `bytes > 10000`); `ctrl+e` exports (flows as `.csv`, or everything
+as `.json`).
+
+- `source` — a capture file's path, or a `hearthglyph.bench.pcap.Capture` already read
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.show_flow(row: dict) -> None`
+- `.export() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `PacketScene(number: int, packet: Packet, decoded: Decoded)`
+
+*class* · extends `Scene`
+
+One packet: what it is, and its bytes (`h` switches the payload between hex and text).
+
+- `.lines() -> list[str]`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_pcap(path: str, **app_options: Any) -> None`
+
+*function*
+
+Open a capture file.
 
 ## Workbench: the effects playground
 

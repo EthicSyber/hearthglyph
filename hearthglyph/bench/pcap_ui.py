@@ -1,0 +1,305 @@
+"""The ``hearthglyph pcap`` screens: a packet capture summed up (who talked to whom, protocols,
+sites, DNS lookups) and every packet, decoded and as bytes."""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+from ..term import App, Keymap, RecordView, Scene, key_hints, panel, pick_file
+from ..term.buffer import Surface
+from ..term.keys import Key
+from ..term.layout import Rect
+from ..term.theme import current as _theme
+from ..term.width import truncate
+from .pcap import LINKTYPES, Capture, Decoded, Packet, read
+from .sockets import hexdump, printable
+
+__all__ = ["PcapScene", "PacketScene", "run_pcap", "TABS"]
+
+TABS = ("Summary", "Flows", "Sites", "DNS", "Packets")
+
+
+def _human(n: float) -> str:
+    for unit in ("B", "kB", "MB", "GB"):
+        if n < 1000 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1000
+    return ""
+
+
+def _info(d: Decoded) -> str:
+    if d.proto == "tcp":
+        return f"{d.sport} → {d.dport} [{d.flags}]" + (f" {len(d.payload)} B" if d.payload else "")
+    if d.proto == "udp":
+        return f"{d.sport} → {d.dport}" + (f" {len(d.payload)} B" if d.payload else "")
+    return d.info
+
+
+class PcapScene(Scene):
+    """A capture, summed up. ``tab`` goes through Summary, Flows, Sites, DNS and Packets; enter on a
+    flow shows its packets, enter on a packet shows it decoded and as bytes; ``/`` filters any
+    table (``app ~ dns``, ``bytes > 10000``); ``ctrl+e`` exports (flows as ``.csv``, or everything
+    as ``.json``).
+
+    :param source: a capture file's path, or a :class:`~hearthglyph.bench.pcap.Capture` already read
+    """
+
+    def __init__(self, source: str | Path | Capture):
+        self.path = "" if isinstance(source, Capture) else str(source)
+        self.cap: Capture | None = source if isinstance(source, Capture) else None
+        self.error: str | None = None
+        self.tab = 0
+        self.views: dict[str, RecordView] = {}
+        self.flow_filter: tuple | None = None
+        self.keymap = Keymap(name="Capture")
+        self.keymap.add("Export", self.export, "ctrl+e", group="Capture", hint="flows .csv, or all as .json")
+
+    # ---------------------------------------------------------------- loading
+    def on_enter(self) -> None:
+        if self.cap is not None:
+            self._build()
+            return
+        if self.views or self.error:
+            return
+
+        def done(cap: Capture) -> None:
+            self.cap = cap
+            self._build()
+
+        def failed(e: BaseException) -> None:
+            msg = getattr(e, "message", None) or str(e)
+            hint = getattr(e, "hint", None)
+            self.error = msg + (f" ({hint})" if hint else "")
+        self.app.run_in_thread(lambda: read(self.path), on_done=done, on_error=failed, name="read capture")
+
+    def _rel(self, t: float) -> float:
+        return t - (self.cap.first or 0.0) if self.cap and t else 0.0
+
+    def _build(self) -> None:
+        cap = self.cap
+        assert cap is not None
+        flows = [{**f.to_dict(), "names": ", ".join(sorted(f.names)), "_f": f} for f in cap.flows]
+        self.views["Flows"] = RecordView(["proto", "a", "b", "app", "packets", "bytes", "duration", "flags", "names"],
+                                         flows, app=self.app, title=f"Flows · {len(flows):,}")
+        self.views["Flows"].table.on_select = self.show_flow
+        sites = [{"t": round(self._rel(t), 3), "client": c, "server": s, "how": h, "name": n}
+                 for t, c, s, h, n in cap.names]
+        self.views["Sites"] = RecordView(["t", "client", "server", "how", "name"], sites, app=self.app,
+                                         title=f"Sites · {len(sites):,}")
+        dns = [{"t": round(self._rel(t), 3), "client": c, "name": n, "type": ty,
+                "answer": "(asked)" if a is None else (", ".join(a) or "(nothing)")} for t, c, n, ty, a in cap.dns]
+        self.views["DNS"] = RecordView(["t", "client", "name", "type", "answer"], dns, app=self.app,
+                                       title=f"DNS · {len(dns):,}")
+        self._packets()
+        for v in self.views.values():
+            v.focused = True
+
+    def _packets(self, flow: Any = None) -> None:
+        cap = self.cap
+        assert cap is not None
+        rows = []
+        for i, (p, d) in enumerate(cap.packets, 1):
+            if flow is not None:
+                ends = {f"{d.src}:{d.sport}", f"[{d.src}]:{d.sport}", d.src, f"{d.dst}:{d.dport}",
+                        f"[{d.dst}]:{d.dport}", d.dst}
+                if d.proto != flow.proto or flow.a not in ends or flow.b not in ends:
+                    continue
+            rows.append({"no": i, "t": round(self._rel(p.t), 6), "src": d.src or "?", "dst": d.dst or "?",
+                         "proto": d.proto or LINKTYPES.get(p.linktype, "?"), "len": p.length, "info": _info(d),
+                         "_p": (i, p, d)})
+        title = f"Packets · {len(rows):,}" + (f" in {flow.a} ↔ {flow.b}" if flow is not None else "")
+        if flow is None and cap.count > len(cap.packets):
+            title += f" (the first {len(cap.packets):,} of {cap.count:,})"
+        self.views["Packets"] = RecordView(["no", "t", "src", "dst", "proto", "len", "info"], rows, app=self.app,
+                                           title=title)
+        self.views["Packets"].table.on_select = lambda row: self.app.push(PacketScene(*row["_p"]))
+        self.views["Packets"].focused = True
+
+    # ----------------------------------------------------------------- actions
+    def show_flow(self, row: dict) -> None:
+        self.flow_filter = row["_f"]
+        self._packets(row["_f"])
+        self.tab = TABS.index("Packets")
+
+    def export(self) -> None:
+        if self.cap is None:
+            return
+        cap = self.cap
+
+        def done(path) -> None:
+            p = Path(path)
+            try:
+                if p.suffix.lower() == ".json":
+                    p.write_text(json.dumps(cap.to_dict(), indent=1), "utf-8")
+                else:
+                    lines = ["proto,a,b,app,packets,bytes,a_bytes,b_bytes,first,duration,flags,names"]
+                    for f in cap.flows:
+                        d = f.to_dict()
+                        lines.append(",".join(str(d[k]) if k != "names" else '"' + " ".join(d[k]) + '"'
+                                              for k in ("proto", "a", "b", "app", "packets", "bytes", "a_bytes",
+                                                        "b_bytes", "first", "duration", "flags", "names")))
+                    p.write_text("\n".join(lines) + "\n", "utf-8")
+            except OSError as e:
+                self.app.toast(f"couldn't save it: {e.strerror or e}", "bad")
+                return
+            self.app.toast(f"saved {p.name}")
+        stem = Path(self.path).stem or "capture"
+        pick_file(self.app, mode="save", patterns=["*.csv", "*.json"], name=f"{stem}-flows.csv", on_pick=done)
+
+    # ------------------------------------------------------------------- keys
+    def handle(self, ev) -> bool:
+        tab = TABS[self.tab]
+        view = self.views.get(tab)
+        if isinstance(ev, Key) and ev in ("tab", "shift+tab"):
+            self.tab = (self.tab + (1 if ev == "tab" else -1)) % len(TABS)
+            return True
+        if isinstance(ev, Key) and ev == "escape" and tab == "Packets" and self.flow_filter is not None \
+                and view is not None and not view.editing:
+            self.flow_filter = None
+            self._packets()
+            self.tab = TABS.index("Flows")
+            return True
+        if view is not None and view.handle(ev):
+            return True
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            if len(self.app.stack) > 1:
+                self.app.pop(self)
+            else:
+                self.app.quit()
+            return True
+        return False
+
+    # ----------------------------------------------------------------- drawing
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        name = Path(self.path).name if self.path else "capture"
+        if self.error:
+            s.text(1, 1, truncate(f"✖ {name}: {self.error}", W - 2), th.bad)
+            key_hints(s, H - 1, [("q", "quit")])
+            return
+        if self.cap is None:
+            s.text(1, 1, f"reading {name}…", th.muted)
+            return
+        tabs = "  ".join(f"[{'bold' if i == self.tab else 'dim'}]{t}[/]" for i, t in enumerate(TABS))
+        s.markup(1, 0, f"{truncate(name, 30)}  {tabs}")
+        tab = TABS[self.tab]
+        area = s.sub(0, 1, W, H - 2)
+        if tab == "Summary":
+            self._draw_summary(panel(area, Rect(0, 0, W, area.height), None))
+        else:
+            self.views[tab].draw(area)
+        hints = [("tab", TABS[(self.tab + 1) % len(TABS)]), ("/", "filter"), ("enter", "open"), ("ctrl+e", "export")]
+        if tab == "Packets" and self.flow_filter is not None:
+            hints.append(("esc", "all packets"))
+        key_hints(s, H - 1, hints + [("?", "keys"), ("q", "quit")])
+
+    def _draw_summary(self, b: Surface) -> None:
+        th = _theme()
+        cap = self.cap
+        assert cap is not None
+        sm = cap.summary()
+        lines: list[tuple[str, Any]] = []
+        lines.append((f"{cap.count:,} packets, {_human(cap.bytes)}, over {sm['seconds']:g} seconds", th.title))
+        if sm["start"]:
+            lines.append((f"from {sm['start']} to {sm['end']}", th.muted))
+        lines.append(("link: " + ", ".join(f"{k} ({v:,})" for k, v in sm["link"].items()), th.muted))
+        if cap.truncated:
+            lines.append((f"{cap.truncated:,} packets were captured cut short (a snap length)", th.warn))
+        if cap.undecoded:
+            lines.append((f"{cap.undecoded:,} packets couldn't be decoded", th.muted))
+        lines.append(("", th.text))
+        lines.append(("Protocols", th.title))
+        top = cap.protocols.most_common(14)
+        width = max((len(k) for k, _ in top), default=4)
+        most = top[0][1] if top else 1
+        for k, v in top:
+            bar = "█" * max(1, int(20 * v / most))
+            lines.append((f"  {k:<{width}} {v:>9,}  {bar}", th.text))
+        lines.append(("", th.text))
+        lines.append(("Top talkers (bytes sent)", th.title))
+        for addr, n in cap.talkers.most_common(8):
+            lines.append((f"  {addr:<40} {_human(n):>10}", th.text))
+        col = b.width // 2 + 2
+        right: list[tuple[str, Any]] = [("Biggest flows", th.title)]
+        for f in cap.flows[:8]:
+            right.append((f"  {f.a} ↔ {f.b}", th.text))
+            right.append((f"    {f.proto} {f.app} · {f.packets:,} packets · {_human(f.bytes)}", th.muted))
+        if cap.names:
+            right += [("", th.text), ("Sites", th.title)]
+            from collections import Counter
+            for n, k in Counter(x[4] for x in cap.names).most_common(6):
+                right.append((f"  {n}  ×{k}", th.text))
+        for i, (text, style) in enumerate(lines[: b.height]):
+            b.text(0, i, truncate(text, col - 2 if b.width >= 90 else b.width), style)
+        if b.width >= 90:
+            for i, (text, style) in enumerate(right[: b.height]):
+                b.text(col, i, truncate(text, b.width - col), style)
+
+
+class PacketScene(Scene):
+    """One packet: what it is, and its bytes (``h`` switches the payload between hex and text)."""
+
+    def __init__(self, number: int, packet: Packet, decoded: Decoded):
+        self.number, self.p, self.d = number, packet, decoded
+        self.top = 0
+        self.as_text = False
+
+    def lines(self) -> list[str]:
+        p, d = self.p, self.d
+        when = ""
+        if p.t:
+            us = int(round(p.t * 1e6))
+            when = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(us // 1_000_000)) + f".{us % 1_000_000:06d}Z"
+        out = [f"Packet {self.number}  {when}",
+               f"{p.length:,} bytes on the wire, {len(p.data):,} captured, link {LINKTYPES.get(p.linktype, p.linktype)}"]
+        if d.proto:
+            out.append(f"{d.proto.upper()}  {d.src} → {d.dst}" + (f"  (IPv{d.ip})" if d.ip else ""))
+        if d.sport or d.dport:
+            out.append(f"ports {d.sport} → {d.dport}" + (f"  flags {d.flags}" if d.flags else ""))
+        if d.info:
+            out.append(d.info)
+        from .pcap import http_request, tls_server_name
+        if d.payload:
+            sni = tls_server_name(d.payload)
+            req = http_request(d.payload)
+            if sni:
+                out.append(f"TLS hello for {sni}")
+            if req:
+                out.append(f"HTTP {req[0]} {req[1]}" + (f" (host {req[2]})" if req[2] else ""))
+            out += ["", f"Payload ({len(d.payload):,} bytes)"]
+            out += printable(d.payload[:4096]).split("\n") if self.as_text else hexdump(d.payload[:4096])
+        out += ["", "The whole packet"] + hexdump(p.data[:8192])
+        return out
+
+    def handle(self, ev) -> bool:
+        if not isinstance(ev, Key):
+            return False
+        if ev in ("escape", "q", "backspace"):
+            self.app.pop(self)
+        elif ev == "h":
+            self.as_text = not self.as_text
+        elif ev in ("up", "down", "pageup", "pagedown"):
+            self.top = max(0, self.top + {"up": -1, "down": 1, "pageup": -15, "pagedown": 15}[ev])
+        else:
+            return False
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        b = panel(s, Rect(0, 0, s.width, s.height - 1), f"Packet {self.number}", focus=True)
+        lines = self.lines()
+        self.top = min(self.top, max(0, len(lines) - b.height))
+        for i, line in enumerate(lines[self.top:self.top + b.height]):
+            b.text(0, i, truncate(line, b.width), th.title if i + self.top == 0 else th.text)
+        key_hints(s, s.height - 1, [("↑↓", "scroll"), ("h", "payload as " + ("hex" if self.as_text else "text")),
+                                    ("esc", "back")])
+
+
+def run_pcap(path: str, **app_options: Any) -> None:
+    """Open a capture file."""
+    app = App(PcapScene(path), title="pcap", **app_options)
+    app.keymap.standard()
+    app.run()

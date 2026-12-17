@@ -28,6 +28,7 @@ TARGETS = {
     "sockets": "talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT",
     "ports": "what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
+    "pcap": "read a packet capture (.pcap, .pcapng): flows, protocols, sites, DNS, packets: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
@@ -309,6 +310,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _ports(args, ap)
     if w == "netwatch":
         return _netwatch(args, ap)
+    if w == "pcap":
+        return _pcap(args, ap)
     if w == "colors":
         return _colors(args, ap)
     if w in ("join", "watch"):
@@ -835,6 +838,31 @@ def _netwatch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         for a in w.alerts:
             print(("✖ " if a.level == "bad" else "⚠ " if a.level == "warn" else "✔ ") + a.text)
     return 1 if any(t.state == "down" for t in w.targets) else 0
+
+
+def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    from .bench.pcap import read
+    if args.format not in (None, "text", "json", "csv"):
+        ap.error("pcap prints --format text, json or csv (the flows)")
+    if len(args.args) != 1:
+        ap.error("give one capture file: hearthglyph pcap capture.pcapng")
+    if not args.format and sys.stdout.isatty():
+        from .bench.pcap_ui import run_pcap
+        run_pcap(args.args[0], mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    cap = read(args.args[0])
+    if args.format == "json":
+        print(json.dumps(cap.to_dict(), indent=1))
+    elif args.format == "csv":
+        print("proto,a,b,app,packets,bytes,a_bytes,b_bytes,first,duration,flags,names")
+        for f in cap.flows:
+            d = f.to_dict()
+            print(",".join(str(d[k]) for k in ("proto", "a", "b", "app", "packets", "bytes", "a_bytes", "b_bytes",
+                                                "first", "duration", "flags")) + ',"' + " ".join(d["names"]) + '"')
+    else:
+        sys.stdout.write(cap.text())
+    return 0
 
 
 def _http(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

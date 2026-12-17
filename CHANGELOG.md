@@ -70,6 +70,17 @@ All notable changes are recorded here. The format follows
   back. Beside them, each network interface's traffic in and out (from `/proc/net/dev`,
   `netstat -ibn` on macOS, `netstat -e` on Windows). Hosts are kept for next time; samples save as
   CSV. `--rounds N` prints that many rounds and a summary (exit 1 if a host is down).
+- `hearthglyph pcap` (`hearthglyph.bench.pcap`): packet captures read in pure Python: classic
+  `.pcap` (either byte order, micro- or nanosecond times) and `.pcapng` (sections, interfaces with
+  their time resolution, enhanced and simple packets), over Ethernet (with VLAN tags), raw IP,
+  Linux cooked captures and BSD loopback; IPv4, IPv6, ARP, TCP, UDP and ICMP decoded. Summed up into
+  flows (both directions together, who started them, their bytes, what they probably were, the
+  sites seen in them), protocols, top talkers, DNS questions and answers, and the sites visited
+  (TLS server names from ClientHellos, HTTP hosts). About 100,000 packets a second; flows and
+  counts cover any size, the packet list the first 200,000. On screen: Summary, Flows (enter shows
+  a flow's packets), Sites, DNS and Packets (enter shows a packet decoded and as a hexdump), all
+  filterable; `ctrl+e` exports. `--format text|json|csv` prints. `write_pcap` and `build` make
+  captures by hand.
 
 ## [0.8.0] - 2026-12-16
 

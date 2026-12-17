@@ -8,9 +8,9 @@
 **A terminal toolkit for Python, written from scratch with zero dependencies.** It gives you
 flicker-free rendering, modern input, Unicode that stays aligned, widgets, forms and an app
 framework, plus inline prompts and progress bars for ordinary scripts. Built on top of it are
-**twelve workbenches** (for files and logs, encoded data, suspicious links, suspicious emails,
-HTTP requests, raw sockets, open ports, network health, IP addresses, DNS and mail set-ups, colour,
-and effects), a **colour library**, **pictures, motion, light and particle effects**, **sprite, map
+**thirteen workbenches** (for files and logs, encoded data, suspicious links, suspicious emails,
+HTTP requests, raw sockets, open ports, network health, packet captures, IP addresses, DNS and mail
+set-ups, colour, and effects), a **colour library**, **pictures, motion, light and particle effects**, **sprite, map
 and adventure editors**, a **card-game framework** with online play, and an **RPG and dungeon
 toolkit** for making your own adventures: branching conversations, map events, and a battle
 engine with monster tactics, rows, limit moves and turn-by-turn play.
@@ -241,7 +241,7 @@ def test_menu(pilot, snapshot):
 
 ## Tools
 
-Twelve workbenches come with it, built from the same toolkit. Each one has a screen, and a
+Thirteen workbenches come with it, built from the same toolkit. Each one has a screen, and a
 command-line mode that prints, so it works in pipes and scripts.
 
 ```sh
@@ -256,6 +256,7 @@ hearthglyph headers suspicious.eml   # an email's route, its SPF/DKIM/DMARC resu
 hearthglyph sockets mail.example.com:25        # talk to a service by hand (TCP, UDP, TLS), or --listen
 hearthglyph ports                    # what's listening on this computer, which program, who can reach it
 hearthglyph netwatch github.com 192.168.1.1:80   # live latency, loss and traffic, with alerts
+hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites, DNS, every packet
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
 hearthglyph fx                       # lightning, lasers, explosions, particles: try them, copy the Python
 hearthglyph new my-tool --template tool        # a starter project with a test
@@ -284,6 +285,7 @@ prints a service's banner, and `hearthglyph sockets --listen 9000` shows what a 
 (a host outside your own network needs `--mine`: only check what's yours to test).
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
+`pcap` reads tcpdump and Wireshark captures in pure Python: `--format csv` prints the flows.
 `colors` prints too: `hearthglyph colors "#e04a1a" --ramp 5 --contrast "#fff"`, or
 `--export gpl` for a palette your pixel-art tool can open.
 See the [cookbook](docs/COOKBOOK.md#decode-something) for more.
@@ -460,7 +462,7 @@ hearthglyph/
   testing.py  the pytest plugin (pilot and snapshot fixtures)
     widgets/  basic, controls, data, containers, progress, textarea, viewers, explore, charts
   bench/      the workbenches: decode, url (and its network checks), http, ip, dns (and mail checks), headers,
-              sockets, ports, netwatch, colors
+              sockets, ports, netwatch, pcap, colors
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the fourteen built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI,

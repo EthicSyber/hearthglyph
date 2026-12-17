@@ -1,0 +1,561 @@
+"""Packet captures read in pure Python: ``.pcap`` and ``.pcapng`` files (from tcpdump, Wireshark,
+dumpcap...) opened, their packets decoded, and summed up into what people look for: who talked
+to whom (flows), which protocols, what was looked up (DNS), which sites were visited (HTTP hosts,
+TLS server names), and the top talkers.
+
+::
+
+    cap = read("capture.pcapng")
+    cap.summary()                      # packets, bytes, time span, protocols
+    for f in cap.flows[:10]:           # biggest first
+        print(f.proto, f.a, f.b, f.packets, f.bytes, f.app)
+    cap.dns                            # [(time, client, name, type, answers)]
+    cap.names                          # [(time, client, server, "tls"/"http", name)]
+
+Link types read: Ethernet (with VLAN tags), raw IP, Linux cooked captures (SLL and SLL2), and
+BSD loopback. :func:`write_pcap` and :func:`build` make captures (the tests use them).
+"""
+from __future__ import annotations
+
+import ipaddress
+import struct
+import time
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, BinaryIO, Iterable, Iterator
+
+from ..errors import CorruptSaveError, HearthValueError, StorageError
+
+__all__ = ["PcapError", "Packet", "Decoded", "Flow", "Capture", "read", "read_bytes", "packets", "decode",
+           "tls_server_name", "http_request", "write_pcap", "build", "MAX_PACKETS", "LINKTYPES"]
+
+#: Packets kept for the packet list (flows and counts cover every packet however many there are).
+MAX_PACKETS = 200_000
+LINKTYPES = {0: "loopback", 1: "ethernet", 101: "raw ip", 108: "loopback", 113: "linux cooked",
+             228: "raw ipv4", 229: "raw ipv6", 276: "linux cooked v2"}
+APPS = {53: "dns", 80: "http", 443: "https", 22: "ssh", 25: "smtp", 587: "smtp", 465: "smtps", 993: "imaps",
+        143: "imap", 110: "pop3", 995: "pop3s", 123: "ntp", 67: "dhcp", 68: "dhcp", 5353: "mdns", 1900: "ssdp",
+        3389: "rdp", 445: "smb", 139: "netbios", 137: "netbios", 21: "ftp", 23: "telnet", 3306: "mysql",
+        5432: "postgres", 6379: "redis", 8080: "http", 8443: "https", 853: "dns-over-tls", 5060: "sip",
+        51820: "wireguard", 1194: "openvpn", 389: "ldap", 636: "ldaps", 161: "snmp", 514: "syslog"}
+
+
+class PcapError(CorruptSaveError):
+    """A file that isn't a packet capture, or is damaged."""
+
+
+# ---------------------------------------------------------------- reading
+@dataclass
+class Packet:
+    """One captured packet: when (seconds since 1970), its bytes as captured, and how long it
+    really was (``length``; longer than ``data`` when the capture cut it short)."""
+    t: float
+    data: bytes
+    linktype: int
+    length: int
+    interface: int = 0
+
+
+def _classic(f: BinaryIO, head: bytes) -> Iterator[Packet]:
+    magic = head[:4]
+    order = {b"\xd4\xc3\xb2\xa1": "<", b"\xa1\xb2\xc3\xd4": ">", b"\x4d\x3c\xb2\xa1": "<",
+             b"\xa1\xb2\x3c\x4d": ">"}[magic]
+    nano = magic in (b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d")
+    rest = f.read(20)
+    if len(rest) < 20:
+        raise PcapError("the capture's header is cut short")
+    linktype = struct.unpack(order + "I", rest[16:20])[0] & 0x0FFFFFFF
+    div = 1e9 if nano else 1e6
+    while True:
+        h = f.read(16)
+        if not h:
+            return
+        if len(h) < 16:
+            return                                   # a capture cut off mid-packet: keep what came before
+        sec, frac, incl, orig = struct.unpack(order + "IIII", h)
+        if incl > 256 * 1024 * 1024:
+            raise PcapError("a packet says it's bigger than 256 MB: the file is damaged")
+        data = f.read(incl)
+        if len(data) < incl:
+            return
+        yield Packet(sec + frac / div, data, linktype, orig)
+
+
+def _ng(f: BinaryIO, head: bytes) -> Iterator[Packet]:
+    order = "<"
+    ifaces: list[tuple[int, float]] = []            # (linktype, seconds per tick)
+    first = True
+    buf = head
+    while True:
+        h = buf + f.read(8 - len(buf)) if len(buf) < 8 else buf[:8]
+        buf = b""
+        if len(h) < 8:
+            return
+        btype = struct.unpack(order + "I", h[:4])[0]
+        if first or btype == 0x0A0D0D0A:
+            bom = f.read(4)
+            if len(bom) < 4:
+                return
+            order = "<" if bom == b"\x4d\x3c\x2b\x1a" else ">" if bom == b"\x1a\x2b\x3c\x4d" else ""
+            if not order:
+                raise PcapError("the pcapng section header is damaged")
+            blen = struct.unpack(order + "I", h[4:8])[0]
+            body = bom + f.read(blen - 12)
+            ifaces = []
+            first = False
+            continue
+        blen = struct.unpack(order + "I", h[4:8])[0]
+        if blen < 12 or blen > 256 * 1024 * 1024:
+            raise PcapError("a pcapng block has an impossible length: the file is damaged")
+        body = f.read(blen - 8)
+        if len(body) < blen - 8:
+            return
+        body = body[:-4]                             # the length again, at the end
+        if btype == 1:                               # interface description
+            linktype = struct.unpack(order + "H", body[:2])[0]
+            tick = 1e-6
+            opts = body[8:]
+            i = 0
+            while i + 4 <= len(opts):
+                code, olen = struct.unpack(order + "HH", opts[i:i + 4])
+                if code == 0:
+                    break
+                if code == 9 and olen >= 1:          # if_tsresol
+                    v = opts[i + 4]
+                    tick = 2.0 ** -(v & 0x7F) if v & 0x80 else 10.0 ** -v
+                i += 4 + olen + (-olen % 4)
+            ifaces.append((linktype, tick))
+        elif btype == 6:                             # enhanced packet
+            iface, hi, lo, incl, orig = struct.unpack(order + "IIIII", body[:20])
+            lt, tick = ifaces[iface] if iface < len(ifaces) else (1, 1e-6)
+            yield Packet(((hi << 32) | lo) * tick, body[20:20 + incl], lt, orig, iface)
+        elif btype == 3:                             # simple packet
+            orig = struct.unpack(order + "I", body[:4])[0]
+            lt = ifaces[0][0] if ifaces else 1
+            yield Packet(0.0, body[4:4 + orig], lt, orig)
+        elif btype == 2:                             # the old packet block
+            iface, _drops, hi, lo, incl, orig = struct.unpack(order + "HHIIII", body[:20])
+            lt, tick = ifaces[iface] if iface < len(ifaces) else (1, 1e-6)
+            yield Packet(((hi << 32) | lo) * tick, body[20:20 + incl], lt, orig, iface)
+
+
+def packets(f: BinaryIO) -> Iterator[Packet]:
+    """The packets in an open capture file (pcap or pcapng), one at a time.
+
+    :raises PcapError: it isn't a capture
+    """
+    head = f.read(4)
+    if head in (b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4", b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d"):
+        return _classic(f, head)
+    if head == b"\x0a\x0d\x0d\x0a":
+        return _ng(f, head + f.read(4))
+    raise PcapError("that isn't a packet capture (.pcap or .pcapng)",
+                    hint="save captures from Wireshark or tcpdump -w, as pcap or pcapng")
+
+
+# --------------------------------------------------------------- decoding
+@dataclass
+class Decoded:
+    """What a packet is: addresses, ports, protocol, and what it carries."""
+    proto: str = ""                  # tcp, udp, icmp, icmpv6, arp, or the IP protocol number
+    src: str = ""
+    dst: str = ""
+    sport: int = 0
+    dport: int = 0
+    flags: str = ""                  # TCP flags: S, A, F, R, P, U
+    payload: bytes = b""
+    ip: int = 0                      # 4 or 6
+    info: str = ""
+
+
+_TCP_FLAGS = ((0x02, "S"), (0x10, "A"), (0x01, "F"), (0x04, "R"), (0x08, "P"), (0x20, "U"))
+
+
+def _ip(data: bytes, d: Decoded) -> None:
+    if not data:
+        return
+    v = data[0] >> 4
+    if v == 4 and len(data) >= 20:
+        ihl = (data[0] & 0x0F) * 4
+        total = struct.unpack("!H", data[2:4])[0] or len(data)
+        proto = data[9]
+        frag = struct.unpack("!H", data[6:8])[0] & 0x1FFF
+        d.ip, d.src, d.dst = 4, str(ipaddress.IPv4Address(data[12:16])), str(ipaddress.IPv4Address(data[16:20]))
+        body = data[ihl:total]
+        if frag:                                     # a later fragment: no ports in it
+            d.proto, d.info = {6: "tcp", 17: "udp", 1: "icmp"}.get(proto, str(proto)), "fragment"
+            return
+    elif v == 6 and len(data) >= 40:
+        proto = data[6]
+        d.ip, d.src, d.dst = 6, str(ipaddress.IPv6Address(data[8:24])), str(ipaddress.IPv6Address(data[24:40]))
+        body = data[40:40 + struct.unpack("!H", data[4:6])[0]]
+        hops = 0
+        while proto in (0, 43, 60, 51) and len(body) >= 8 and hops < 8:      # extension headers
+            proto, ext = body[0], (body[1] + 1) * 8 if proto != 51 else (body[1] + 2) * 4
+            body = body[ext:]
+            hops += 1
+        if proto == 44 and len(body) >= 8:            # fragment header
+            proto, body = body[0], body[8:]
+    else:
+        return
+    if proto == 6 and len(body) >= 20:
+        d.proto = "tcp"
+        d.sport, d.dport = struct.unpack("!HH", body[:4])
+        off = (body[12] >> 4) * 4
+        fl = body[13]
+        d.flags = "".join(c for bit, c in _TCP_FLAGS if fl & bit)
+        d.payload = body[off:]
+    elif proto == 17 and len(body) >= 8:
+        d.proto = "udp"
+        d.sport, d.dport = struct.unpack("!HH", body[:4])
+        d.payload = body[8:]
+    elif proto == 1:
+        d.proto = "icmp"
+        if body:
+            d.info = {0: "echo reply", 8: "echo request", 3: "unreachable", 11: "time exceeded"}.get(body[0],
+                                                                                                    f"type {body[0]}")
+    elif proto == 58:
+        d.proto = "icmpv6"
+        if body:
+            d.info = {128: "echo request", 129: "echo reply", 135: "neighbour solicitation",
+                      136: "neighbour advertisement", 133: "router solicitation", 134: "router advertisement"
+                      }.get(body[0], f"type {body[0]}")
+    else:
+        d.proto = {2: "igmp", 47: "gre", 50: "esp", 89: "ospf", 132: "sctp"}.get(proto, str(proto))
+
+
+def decode(p: Packet) -> Decoded:
+    """Take a packet apart as far as its link type allows."""
+    d = Decoded()
+    data, lt = p.data, p.linktype
+    try:
+        if lt == 1:
+            if len(data) < 14:
+                return d
+            etype = struct.unpack("!H", data[12:14])[0]
+            off = 14
+            while etype in (0x8100, 0x88A8) and len(data) >= off + 4:       # VLAN tags
+                etype = struct.unpack("!H", data[off + 2:off + 4])[0]
+                off += 4
+            if etype == 0x0806 and len(data) >= off + 28:
+                a = data[off:]
+                op = struct.unpack("!H", a[6:8])[0]
+                d.proto, d.src, d.dst = "arp", str(ipaddress.IPv4Address(a[14:18])), str(ipaddress.IPv4Address(a[24:28]))
+                d.info = "who has " + d.dst if op == 1 else f"{d.src} is at {a[8:14].hex(':')}" if op == 2 else ""
+                return d
+            if etype in (0x0800, 0x86DD):
+                _ip(data[off:], d)
+            return d
+        if lt in (101, 228, 229):
+            _ip(data, d)
+        elif lt == 113 and len(data) >= 16:
+            if struct.unpack("!H", data[14:16])[0] in (0x0800, 0x86DD):
+                _ip(data[16:], d)
+        elif lt == 276 and len(data) >= 20:
+            if struct.unpack("!H", data[0:2])[0] in (0x0800, 0x86DD):
+                _ip(data[20:], d)
+        elif lt in (0, 108) and len(data) >= 4:
+            _ip(data[4:], d)
+    except (struct.error, ValueError, IndexError):
+        pass
+    return d
+
+
+# ------------------------------------------------------------ what it carries
+def tls_server_name(payload: bytes) -> str:
+    """The site a TLS ClientHello asks for (its SNI), or ``""``."""
+    try:
+        if len(payload) < 43 or payload[0] != 0x16 or payload[5] != 0x01:
+            return ""
+        p = 9 + 2 + 32                                # record and handshake headers, version, random
+        p += 1 + payload[p]                           # session id
+        p += 2 + struct.unpack("!H", payload[p:p + 2])[0]     # cipher suites
+        p += 1 + payload[p]                           # compression
+        end = p + 2 + struct.unpack("!H", payload[p:p + 2])[0]
+        p += 2
+        while p + 4 <= min(end, len(payload)):
+            etype, elen = struct.unpack("!HH", payload[p:p + 4])
+            if etype == 0:
+                q = p + 4 + 2
+                if payload[q] == 0:
+                    n = struct.unpack("!H", payload[q + 1:q + 3])[0]
+                    return payload[q + 3:q + 3 + n].decode("ascii", "replace")
+            p += 4 + elen
+    except (IndexError, struct.error):
+        pass
+    return ""
+
+
+def http_request(payload: bytes) -> tuple[str, str, str] | None:
+    """``(method, path, host)`` if the payload starts an HTTP/1 request, else None."""
+    if not payload[:8].split(b" ")[0] in (b"GET", b"POST", b"PUT", b"HEAD", b"DELETE", b"PATCH", b"OPTIONS",
+                                           b"CONNECT"):
+        return None
+    head = payload.split(b"\r\n\r\n", 1)[0].decode("latin-1", "replace").split("\r\n")
+    parts = head[0].split(" ")
+    if len(parts) < 3 or not parts[2].startswith("HTTP/"):
+        return None
+    host = next((ln.split(":", 1)[1].strip() for ln in head[1:] if ln.lower().startswith("host:")), "")
+    return parts[0], parts[1], host
+
+
+# ------------------------------------------------------------- the summary
+@dataclass
+class Flow:
+    """A conversation between two endpoints (both directions together): ``a`` started it when
+    that's known (it sent the first packet)."""
+    proto: str
+    a: str
+    b: str
+    packets: int = 0
+    bytes: int = 0
+    first: float = 0.0
+    last: float = 0.0
+    a_bytes: int = 0
+    b_bytes: int = 0
+    flags: set = field(default_factory=set)
+    names: set = field(default_factory=set)
+
+    @property
+    def app(self) -> str:
+        """What it probably was, from its ports (and what was seen in it)."""
+        for end in (self.b, self.a):
+            port = end.rsplit(":", 1)[-1]
+            if port.isdigit() and int(port) in APPS:
+                return APPS[int(port)]
+        return ""
+
+    @property
+    def duration(self) -> float:
+        return self.last - self.first
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"proto": self.proto, "a": self.a, "b": self.b, "app": self.app, "packets": self.packets,
+                "bytes": self.bytes, "a_bytes": self.a_bytes, "b_bytes": self.b_bytes,
+                "first": round(self.first, 6), "duration": round(self.duration, 6),
+                "flags": "".join(sorted(self.flags)), "names": sorted(self.names)}
+
+
+def _end(addr: str, port: int, proto: str) -> str:
+    if proto not in ("tcp", "udp"):
+        return addr
+    return f"[{addr}]:{port}" if ":" in addr else f"{addr}:{port}"
+
+
+@dataclass
+class Capture:
+    """A whole capture, summed up: :attr:`flows` (biggest first), :attr:`protocols`,
+    :attr:`talkers`, :attr:`dns`, :attr:`names` and the first :data:`MAX_PACKETS` :attr:`packets`."""
+    path: str = ""
+    count: int = 0
+    bytes: int = 0
+    first: float | None = None
+    last: float | None = None
+    linktypes: Counter = field(default_factory=Counter)
+    protocols: Counter = field(default_factory=Counter)
+    talkers: Counter = field(default_factory=Counter)
+    flows: list[Flow] = field(default_factory=list)
+    dns: list[tuple[float, str, str, str, list[str]]] = field(default_factory=list)
+    names: list[tuple[float, str, str, str, str]] = field(default_factory=list)
+    packets: list[tuple[Packet, Decoded]] = field(default_factory=list)
+    truncated: int = 0
+    undecoded: int = 0
+
+    @property
+    def duration(self) -> float:
+        return (self.last - self.first) if self.first is not None and self.last is not None else 0.0
+
+    def summary(self) -> dict[str, Any]:
+        def when(t: float | None) -> str | None:
+            return None if t is None else time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(t)) + "Z"
+        return {"file": self.path, "packets": self.count, "bytes": self.bytes, "start": when(self.first),
+                "end": when(self.last), "seconds": round(self.duration, 3), "flows": len(self.flows),
+                "link": {LINKTYPES.get(k, str(k)): v for k, v in self.linktypes.items()},
+                "protocols": dict(self.protocols.most_common()), "talkers": dict(self.talkers.most_common(10)),
+                "dns_questions": sum(1 for q in self.dns if q[4] is None),
+                "dns_answers": sum(1 for q in self.dns if q[4] is not None), "names": len(self.names),
+                "cut_short": self.truncated, "undecoded": self.undecoded}
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"summary": self.summary(), "flows": [f.to_dict() for f in self.flows],
+                "dns": [{"t": round(t, 6), "client": c, "name": n, "type": ty, "answers": a}
+                        for t, c, n, ty, a in self.dns],
+                "names": [{"t": round(t, 6), "client": c, "server": s, "how": h, "name": n}
+                          for t, c, s, h, n in self.names]}
+
+    def text(self, top: int = 15) -> str:
+        s = self.summary()
+        lines = [f"{s['packets']:,} packets, {s['bytes']:,} bytes over {s['seconds']:g}s"
+                 + (f" ({s['start']} to {s['end']})" if s["start"] else ""),
+                 "Protocols: " + ", ".join(f"{k} {v:,}" for k, v in self.protocols.most_common(12))]
+        if self.truncated:
+            lines.append(f"{self.truncated:,} packets were captured cut short (a snap length)")
+        lines += ["", f"Biggest flows (of {len(self.flows):,})"]
+        for f in self.flows[:top]:
+            lines.append(f"  {f.proto:<5} {f.a:<24} ↔ {f.b:<24} {f.app:<8} {f.packets:>7,} pk {f.bytes:>12,} B"
+                         + (f"  {', '.join(sorted(f.names))}" if f.names else ""))
+        if self.names:
+            lines += ["", "Sites (TLS names and HTTP hosts)"]
+            seen = Counter(n for _t, _c, _s, _h, n in self.names)
+            lines += [f"  {n}  ×{k}" for n, k in seen.most_common(top)]
+        if self.dns:
+            lines += ["", "Looked up (DNS)"]
+            asked = [q for q in self.dns if q[4] is None] or self.dns       # questions (answers if only those)
+            seen = Counter((n, ty) for _t, _c, n, ty, _a in asked)
+            lines += [f"  {n} {ty}  ×{k}" for (n, ty), k in seen.most_common(top)]
+        return "\n".join(lines) + "\n"
+
+
+def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS) -> Capture:
+    """Sum packets up into a :class:`Capture`."""
+    from .dns import DnsError, parse_message
+    cap = Capture(path)
+    flows: dict[tuple, Flow] = {}
+    for p in source:
+        cap.count += 1
+        cap.bytes += p.length
+        cap.linktypes[p.linktype] += 1
+        if p.length > len(p.data):
+            cap.truncated += 1
+        if p.t:
+            cap.first = p.t if cap.first is None else min(cap.first, p.t)
+            cap.last = p.t if cap.last is None else max(cap.last, p.t)
+        d = decode(p)
+        if len(cap.packets) < keep:
+            cap.packets.append((p, d))
+        if not d.proto:
+            cap.undecoded += 1
+            cap.protocols["other"] += 1
+            continue
+        cap.protocols[d.proto] += 1
+        if d.ip:
+            cap.protocols[f"ipv{d.ip}"] += 1
+        if d.src:
+            cap.talkers[d.src] += p.length
+        if not d.src:
+            continue
+        src, dst = _end(d.src, d.sport, d.proto), _end(d.dst, d.dport, d.proto)
+        key = (d.proto,) + tuple(sorted((src, dst)))
+        f = flows.get(key)
+        if f is None:
+            f = flows[key] = Flow(d.proto, src, dst, first=p.t, last=p.t)
+            if d.proto == "tcp" and d.flags == "SA":           # we saw the answer first: the other side started it
+                f.a, f.b = dst, src
+        f.packets += 1
+        f.bytes += p.length
+        f.last = max(f.last, p.t)
+        f.first = min(f.first, p.t) if f.first else p.t
+        if src == f.a:
+            f.a_bytes += p.length
+        else:
+            f.b_bytes += p.length
+        if d.flags:
+            f.flags.update(c for c in d.flags if c in "SFR")
+        pl = d.payload
+        if not pl:
+            continue
+        if d.proto == "udp" and 53 in (d.sport, d.dport) or d.proto == "udp" and 5353 in (d.sport, d.dport):
+            try:
+                m = parse_message(pl)
+            except DnsError:
+                continue
+            if m.questions:
+                name, qtype = m.questions[0]
+                if not m.qr:
+                    cap.dns.append((p.t, d.src, name.rstrip("."), qtype, None))
+                else:
+                    answers = [r.text for r in m.answers]
+                    cap.dns.append((p.t, d.dst, name.rstrip("."), qtype, answers))
+            cap.protocols["dns"] += 1
+        elif d.proto == "tcp":
+            sni = tls_server_name(pl)
+            if sni:
+                cap.names.append((p.t, d.src, d.dst, "tls", sni))
+                f.names.add(sni)
+                cap.protocols["tls"] += 1
+                continue
+            req = http_request(pl)
+            if req:
+                cap.names.append((p.t, d.src, d.dst, "http", req[2] + req[1] if req[2] else req[1]))
+                if req[2]:
+                    f.names.add(req[2])
+                cap.protocols["http"] += 1
+    cap.flows = sorted(flows.values(), key=lambda f: -f.bytes)
+    return cap
+
+
+def read(path: str | Path, keep: int = MAX_PACKETS) -> Capture:
+    """Read and sum up a capture file.
+
+    :raises PcapError: it isn't a capture, or it's damaged
+    :raises StorageError: it can't be read
+    """
+    p = Path(path)
+    try:
+        with p.open("rb") as f:
+            return summarize(packets(f), str(p), keep)
+    except PcapError:
+        raise
+    except OSError as e:
+        raise StorageError(f"couldn't read {p.name}: {e.strerror or e}", cause=e, path=str(p)) from e
+
+
+def read_bytes(data: bytes, keep: int = MAX_PACKETS) -> Capture:
+    """Sum up a capture held in memory."""
+    import io
+    return summarize(packets(io.BytesIO(data)), "", keep)
+
+
+# --------------------------------------------------------------- writing
+def write_pcap(path: str | Path, items: Iterable[tuple[float, bytes]], linktype: int = 1) -> None:
+    """Write packets (``(time, bytes)``) as a classic pcap file."""
+    out = bytearray(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, linktype))
+    for t, data in items:
+        sec = int(t)
+        out += struct.pack("<IIII", sec, int(round((t - sec) * 1e6)), len(data), len(data)) + data
+    try:
+        Path(path).write_bytes(bytes(out))
+    except OSError as e:
+        raise StorageError(f"couldn't write {Path(path).name}: {e.strerror or e}", cause=e, path=str(path)) from e
+
+
+def _sum16(data: bytes) -> int:
+    if len(data) % 2:
+        data += b"\x00"
+    s = sum(struct.unpack(f"!{len(data) // 2}H", data))
+    while s >> 16:
+        s = (s & 0xFFFF) + (s >> 16)
+    return ~s & 0xFFFF
+
+
+def build(src: str, dst: str, proto: str = "tcp", sport: int = 0, dport: int = 0, payload: bytes = b"",
+          flags: str = "PA", ethernet: bool = True) -> bytes:
+    """A packet made by hand (IPv4 or IPv6, TCP, UDP or ICMP echo), in an Ethernet frame unless
+    ``ethernet=False``: for tests, and for making a capture to try things on."""
+    a, b = ipaddress.ip_address(src), ipaddress.ip_address(dst)
+    if a.version != b.version:
+        raise HearthValueError("both addresses must be IPv4, or both IPv6")
+    if proto == "tcp":
+        bits = sum(bit for bit, c in _TCP_FLAGS if c in flags)
+        l4 = struct.pack("!HHIIBBHHH", sport, dport, 1, 1 if "A" in flags else 0, 5 << 4, bits, 65535, 0, 0) + payload
+        num = 6
+    elif proto == "udp":
+        l4 = struct.pack("!HHHH", sport, dport, 8 + len(payload), 0) + payload
+        num = 17
+    elif proto == "icmp":
+        body = struct.pack("!BBHHH", 8, 0, 0, 1, 1) + payload
+        l4 = body[:2] + struct.pack("!H", _sum16(body)) + body[4:]
+        num = 1 if a.version == 4 else 58
+    else:
+        raise HearthValueError(f"can't build {proto} packets")
+    if a.version == 4:
+        hdr = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + len(l4), 1, 0, 64, num, 0, a.packed, b.packed)
+        ip = hdr[:10] + struct.pack("!H", _sum16(hdr)) + hdr[12:] + l4
+        etype = 0x0800
+    else:
+        ip = struct.pack("!IHBB", 6 << 28, len(l4), num, 64) + a.packed + b.packed + l4
+        etype = 0x86DD
+    if not ethernet:
+        return ip
+    return bytes.fromhex("020000000002") + bytes.fromhex("020000000001") + struct.pack("!H", etype) + ip
