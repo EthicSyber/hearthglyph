@@ -11,7 +11,8 @@ framework, plus inline prompts and progress bars for ordinary scripts. Built on 
 **six workbenches** (for files and logs, encoded data, suspicious links, HTTP requests, colour,
 and effects), a **colour library**, **pictures, motion, light and particle effects**, **sprite, map
 and adventure editors**, a **card-game framework** with online play, and an **RPG and dungeon
-toolkit** for making your own adventures.
+toolkit** for making your own adventures: branching conversations, map events, and a battle
+engine with monster tactics, rows, limit moves and turn-by-turn play.
 
 ![The widget gallery](docs/images/showcase-data.svg)
 

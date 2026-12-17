@@ -6,7 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
+A release for role-playing. Conversations branch, with answers that depend on what the party has
+done and that do things in turn, and maps have events: step somewhere, open a chest or beat a foe,
+and lines are said, walls open, the ground shakes or a fight begins. Battles have a damage model
+written down as rules an adventure can change, with attack types and a named damage scale;
+monsters fight with tactics, change as they're worn down and answer back; fighters stand in rows,
+heroes have limit moves and combos, and battles can go turn by turn at the speed you like. An
+adventure can have its own items, monsters, quests, shops, encounter tables, statuses and
+abilities, all written in its `adventure.json`, and tutorial 17 builds battles of your own on the
+same engine.
+
 ### Added
+
+#### Stories
 
 - Conversations that branch (`hearthglyph.realm.dialogue`): nodes that say a line or several,
   answers that lead to other nodes, branches taken as soon as you arrive, and `next` to go on.
@@ -19,6 +33,20 @@ All notable changes are recorded here. The format follows
 - Map files: a person's `"dialogue"`, written in them or named from the map's `"dialogues"`
   (written out laid out, so they read well), checked with the map. The map editor's **Write this
   person's conversation…** edits one with its problems listed as you type and `ctrl+t` to try it.
+- Events in maps (`hearthglyph.realm.events`): when the party steps on a square or into an
+  area of squares, arrives, opens a chest, a flag is set, or a named foe falls, and a condition
+  holds, actions run in order: lines said a box at a time (with the speaker's portrait), a
+  square changed (a wall opens), something removed, the party moved, the screen shaken, and every
+  effect conversations have, ending in a shop, an inn or a fight if they say so. Once, unless
+  `"once": false`. Map files keep them (one to a line), checked against the map; the map
+  editor's **Write this map's events…** writes them with problems listed as you type. The sample
+  cellar's Rat King taunts you as you come through the door.
+- Hollis, in the Ember Mine, talks: his quest, the waystation, and a round for the old miners.
+  The sample adventure's Lamplighter has a conversation too, and thanks you once the Rat King
+  falls.
+
+#### Battles
+
 - The damage model (`hearthglyph.realm.rules`, [How battles work out](docs/DAMAGE.md)): every
   number in the battle maths in `Rules` (the usual numbers by default, so battles are as they
   were), which an adventure can change with `"rules"` in its `adventure.json` (checked, with
@@ -30,32 +58,6 @@ All notable changes are recorded here. The format follows
   have accuracy, a critical bonus, several hits, armour-piercing, and fixed or percentage
   damage. The battle menu and the party screen say what each ability does ("Fire · heavy · all
   foes").
-- Tutorial 17, [Your own battles](docs/tutorials/17-battles.md) (`examples/t17_arena.py`): a pit fight on the
-  battle engine with your own fighters, abilities, statuses, rules, a foe with tactics, phases and
-  reactions, and your own screen, plus balancing it by simulation. `status()` defines a status in
-  one call, and `hearthglyph.realm` now exports `ability`, `status`, `StatusEffect`, `STATUSES`,
-  `Rules` and `MODES`. `auto_command` uses abilities of your own by what they do (heals, revives,
-  spells and costly blows); the game's own heroes choose as before.
-- Battles turn by turn: `Battle(mode="turn")` goes in rounds, fastest first (the hasted twice, the
-  slowed every other round), waiting for each hero's command, with the round shown. The pause
-  menu's **Battles** chooses active time, wait or turn by turn, and **Battle speed** slow, normal,
-  fast or fastest; both are saved with the settings.
-- An adventure's own statuses and abilities: `"statuses"` (what they do each turn to HP and MP, to
-  stats, to speed, losing turns until hit, damage taken, and whether they're harmful) and
-  `"abilities"` (the game's ability fields) in `adventure.json`, checked, written in the adventure
-  editor, and usable by its monsters, items and tactics. `{"learn": "ability"}` in a conversation
-  or event teaches it to the party, or to one hero or job with `"who"`. The sample's rats gnaw,
-  and the Lamplighter teaches Lamplight.
-- Rows, limits and new targets ([How battles work out](docs/DAMAGE.md#rows)): fighters stand in
-  the front or back row, and physical blows from or into the back do half (unless they're ranged,
-  like a bow's); **Row** in the battle menu moves a hero, and heroes keep their rows in the save.
-  A limit gauge, shown under the time gauge, fills as a hero is hurt and as they land blows; full,
-  it offers their **Limit**: Hearthfire, Starfall, Sanctuary or Thousand Cuts. Two heroes with full
-  gauges whose jobs go together use a **Combo** (Twin Flame, a warrior's and a mage's), spending
-  both. Abilities can target a whole row of foes, or spread from one foe to the others. Auto
-  battle uses limits and combos. `back_out`, `back_in`, `spread_share`, `limit_hurt` and
-  `limit_hit` are rules an adventure can change; adventure monsters take `"row"` and weapons
-  `"ranged"`.
 - How monsters fight (`hearthglyph.realm.tactics`): **tactics**, rules tried in order before a
   random choice (heal an ally below 30%, hit a hero's weakness, screech every third turn), with
   conditions on HP, the party, statuses and turns, and targets like the weakest hero or the one
@@ -66,14 +68,29 @@ All notable changes are recorded here. The format follows
   an ally falling, taken at once outside its turn and never setting off another. An adventure's
   monsters can have all three. Ashmaw has two phases and snaps at whoever freezes him (the
   finale is a little harder: about 88% instead of 94% for a level-8 party, by simulation).
-- Events in maps (`hearthglyph.realm.events`): when the party steps on a square or into an
-  area of squares, arrives, opens a chest, a flag is set, or a named foe falls, and a condition
-  holds, actions run in order: lines said a box at a time (with the speaker's portrait), a
-  square changed (a wall opens), something removed, the party moved, the screen shaken, and every
-  effect conversations have, ending in a shop, an inn or a fight if they say so. Once, unless
-  `"once": false`. Map files keep them (one to a line), checked against the map; the map
-  editor's **Write this map's events…** writes them with problems listed as you type. The sample
-  cellar's Rat King taunts you as you come through the door.
+- Rows, limits and new targets ([How battles work out](docs/DAMAGE.md#rows)): fighters stand in
+  the front or back row, and physical blows from or into the back do half (unless they're ranged,
+  like a bow's); **Row** in the battle menu moves a hero, and heroes keep their rows in the save.
+  A limit gauge, shown under the time gauge, fills as a hero is hurt and as they land blows; full,
+  it offers their **Limit**: Hearthfire, Starfall, Sanctuary or Thousand Cuts. Two heroes with full
+  gauges whose jobs go together use a **Combo** (Twin Flame, a warrior's and a mage's), spending
+  both. Abilities can target a whole row of foes, or spread from one foe to the others. Auto
+  battle uses limits and combos. `back_out`, `back_in`, `spread_share`, `limit_hurt` and
+  `limit_hit` are rules an adventure can change; adventure monsters take `"row"` and weapons
+  `"ranged"`.
+- Battles turn by turn: `Battle(mode="turn")` goes in rounds, fastest first (the hasted twice, the
+  slowed every other round), waiting for each hero's command, with the round shown. The pause
+  menu's **Battles** chooses active time, wait or turn by turn, and **Battle speed** slow, normal,
+  fast or fastest; both are saved with the settings.
+- Tutorial 17, [Your own battles](docs/tutorials/17-battles.md) (`examples/t17_arena.py`): a pit fight on the
+  battle engine with your own fighters, abilities, statuses, rules, a foe with tactics, phases and
+  reactions, and your own screen, plus balancing it by simulation. `status()` defines a status in
+  one call, and `hearthglyph.realm` now exports `ability`, `status`, `StatusEffect`, `STATUSES`,
+  `Rules` and `MODES`. `auto_command` uses abilities of your own by what they do (heals, revives,
+  spells and costly blows); the game's own heroes choose as before.
+
+#### Adventures
+
 - An adventure's own items, monsters, quests and encounter tables, in its `adventure.json`
   (`hearthglyph.realm.content`), used by name like the game's own in chests, shops,
   conversations, quests, fights and maps. Monsters borrow a look from the game's or are drawn
@@ -87,9 +104,12 @@ All notable changes are recorded here. The format follows
   quests, shops and encounter tables (`ctrl+p` → **The adventure's shops…** and the rest), with
   problems listed as you type. The sample Lamplighter keeps a cupboard with a Rat Spear for
   whoever deals with the rats.
-- Hollis, in the Ember Mine, talks: his quest, the waystation, and a round for the old miners.
-  The sample adventure's Lamplighter has a conversation too, and thanks you once the Rat King
-  falls.
+- An adventure's own statuses and abilities: `"statuses"` (what they do each turn to HP and MP, to
+  stats, to speed, losing turns until hit, damage taken, and whether they're harmful) and
+  `"abilities"` (the game's ability fields) in `adventure.json`, checked, written in the adventure
+  editor, and usable by its monsters, items and tactics. `{"learn": "ability"}` in a conversation
+  or event teaches it to the party, or to one hero or job with `"who"`. The sample's rats gnaw,
+  and the Lamplighter teaches Lamplight.
 
 ## [0.7.0] - 2026-12-16
 
@@ -766,7 +786,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/EthicSyber/hearthglyph/compare/v0.5.0...v0.5.1
