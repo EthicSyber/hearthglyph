@@ -25,6 +25,7 @@ TARGETS = {
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
     "ip": "addresses, networks and ranges worked out, offline: hearthglyph ip [ADDRESS | NETWORK | RANGE | FILE]",
     "dns": "look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]]",
+    "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
 }
@@ -270,6 +271,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _ip(args, ap)
     if w == "dns":
         return _dns(args, ap)
+    if w == "headers":
+        return _headers(args, ap)
     if w == "colors":
         return _colors(args, ap)
     if w in ("join", "watch"):
@@ -612,6 +615,43 @@ def _dns(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     else:
         sys.stdout.write(("" if args.short else "\n").join(answer_text(a, short=args.short) for a in out))
     return 0 if all(a.rcode == "NOERROR" for a in out) else 1
+
+
+def _headers(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    from .bench.headers import analyse, network_findings
+    if args.format not in (None, "text", "json"):
+        ap.error("headers prints --format text or json")
+    if len(args.args) > 1:
+        ap.error("headers reads one email: a .eml file, or what's piped in")
+    data: bytes | str = ""
+    if args.args:
+        try:
+            data = Path(args.args[0]).read_bytes()
+        except OSError as e:
+            ap.error(f"couldn't read {args.args[0]}: {e.strerror or e}")
+    elif not sys.stdin.isatty():
+        data = sys.stdin.buffer.read()
+    own = [d.strip().lower() for d in (args.own or "").replace(",", " ").split() if "." in d]
+    if not args.format and sys.stdout.isatty():
+        from .bench.headers_ui import run_headers
+        text = data.decode("utf-8", "replace") if isinstance(data, bytes) else data
+        run_headers(text, own, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    if not data:
+        ap.error("give an email: hearthglyph headers message.eml (or pipe its headers in)")
+    a = analyse(data, own)
+    found = network_findings(a, args.server[0] if args.server else None) if args.network else None
+    if args.format == "json":
+        out = a.to_dict()
+        if found is not None:
+            out["sender_checks"] = [{"level": f.level, "text": f.text} for f in found]
+        print(json.dumps(out, indent=2))
+    else:
+        sys.stdout.write(a.text())
+        if found is not None:
+            sys.stdout.write("\nSender checks (DNS)\n" + "".join(f"  {f}\n" for f in found))
+    return 0 if a.score < 50 else 1
 
 
 def _http(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

@@ -49,6 +49,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: DNS](#workbench-dns)
 - [Workbench: mail checks](#workbench-mail-checks)
 - [Workbench: the DNS screen](#workbench-the-dns-screen)
+- [Workbench: email headers](#workbench-email-headers)
+- [Workbench: the headers screen](#workbench-the-headers-screen)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
@@ -3851,6 +3853,112 @@ copies what's shown.
 *function*
 
 Open the DNS screen.
+
+## Workbench: email headers
+
+`hearthglyph.bench.headers` — What ``hearthglyph headers`` uses: an email's route, checks, identities and warning signs, worked out offline.
+
+### `analyse(text: str | bytes, own: Sequence[str] = (), now: datetime | None = None) -> Analysis`
+
+*function*
+
+Read an email's headers (or a whole message) and weigh what they show.
+
+- `own` — your own domains: a sender imitating one of these counts the most
+- `now` — what time it is (to spot dates in the future; tests pass their own)
+:raises HeaderError: there are no headers in it
+
+### `Analysis(headers: list[tuple[str, str]] = <factory>, subject: str = '', from_name: str = '', from_addr: str = '', reply_to: list[str] = <factory>, return_path: str = '', sender: str = '', to: list[str] = <factory>, date: datetime | None = None, message_id: str = '', mailer: str = '', hops: list[Hop] = <factory>, auth: list[AuthResult] = <factory>, all_auth: list[AuthResult] = <factory>, received_spf: str = '', dkim_signatures: list[dict[str, str]] = <factory>, attachments: list[dict[str, Any]] = <factory>, links: list[tuple[str, str]] = <factory>, signs: list[Sign] = <factory>, notes: list[str] = <factory>, has_body: bool = False)`
+
+*class*
+
+Everything `analyse` found. `headers` are every header, decoded, in order;
+`hops` the route, oldest first; `auth` the verdicts of the top `Authentication-Results`
+(`all_auth` from every one); `signs` the warning signs, scored into `score` (0-100).
+
+- `.from_domain`
+- `.score`
+- `.verdict`
+- `.result(method: str) -> AuthResult | None` — The receiving server's verdict for `spf`, `dkim`, `dmarc`... (a pass if any passed).
+- `.total_delay`
+- `.text() -> str`
+- `.to_dict() -> dict[str, Any]`
+
+### `Hop(from_host: str = '', from_rdns: str = '', from_ip: str = '', by_host: str = '', protocol: str = '', id: str = '', recipient: str = '', date: datetime | None = None, tls: bool = False, delay: float | None = None, raw: str = '')`
+
+*class*
+
+One server handing the message on: `from_host` (what the sender called itself),
+`from_rdns` and `from_ip` (who it really was, as the receiver saw), `by_host` (the
+receiver), `protocol` (`ESMTPS` and the like), and when. `delay` is the seconds since the
+hop before (None for the first, or when a date is missing).
+
+- `.to_dict() -> dict[str, Any]`
+
+### `AuthResult(server: str, method: str, result: str, props: dict[str, str] = <factory>, comment: str = '')`
+
+*class*
+
+One verdict in an `Authentication-Results` header: `method` (spf, dkim, dmarc, arc...),
+`result` (pass, fail, softfail, none...), its `props` (`smtp.mailfrom`, `header.d`...),
+and the `server` that reached it.
+
+### `HeaderError`
+
+*exception* · extends `HearthValueError`
+
+Text that isn't an email's headers.
+
+### `parse_received(value: str) -> Hop`
+
+*function*
+
+Read one `Received:` header.
+
+### `parse_auth_results(value: str) -> list[AuthResult]`
+
+*function*
+
+Read an `Authentication-Results` (or `ARC-Authentication-Results`) header.
+
+### `network_findings(a: Analysis, server: str | None = None, ask: Callable[[str, str], Any] | None = None) -> list[Finding]`
+
+*function*
+
+Check the sender over DNS: whether its domain publishes DMARC, and how strong each DKIM
+signature's key is. Only run when asked (it contacts DNS servers).
+
+## Workbench: the headers screen
+
+`hearthglyph.bench.headers_ui`
+
+### `HeadersScene(text: str = '', own: Sequence[str] = (), checker: Callable[[Analysis], list] | None = None)`
+
+*class* · extends `Scene`
+
+Paste an email's headers into the box and press `ctrl+r` (or open a `.eml` with
+`ctrl+o`). Then `tab` goes through Summary, Route, Checks, Headers and Body; `e`
+goes back to the text; `ctrl+n` checks the sender over DNS (after asking); `ctrl+y` copies
+the report.
+
+- `checker` — what runs the DNS checks (`hearthglyph.bench.headers.network_findings`
+    by default; tests pass their own)
+
+- `.run() -> None`
+- `.edit() -> None`
+- `.open() -> None`
+- `.copy() -> None`
+- `.ask_network() -> None`
+- `.run_network() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.lines(width: int) -> list[tuple[str, str]]` — What the current tab shows, as (text, style name) lines.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_headers(text: str = '', own: Sequence[str] = (), **app_options: Any) -> None`
+
+*function*
+
+Open the headers screen (with `text` already read, if given).
 
 ## Workbench: the effects playground
 

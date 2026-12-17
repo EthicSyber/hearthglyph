@@ -34,6 +34,18 @@ All notable changes are recorded here. The format follows
   against 2; DMARC (policy, `pct`, reports and reports sent to another domain, subdomain policy,
   falling back to the organisation's record); DKIM keys found under the usual selectors (and
   yours) with their size read out of the key; MX (and null MX), MTA-STS, TLS reporting and BIMI.
+- `hearthglyph headers` (`hearthglyph.bench.headers`): an email's headers (or a whole `.eml`) read
+  for people, offline. The route, hop by hop, oldest first: who handed it on (the name it gave and
+  the address it really came from), how long each hop waited, whether it was encrypted, and hops
+  dated out of order. What the receiving server concluded (SPF, DKIM, DMARC, ARC, compauth; the
+  top `Authentication-Results`, since lower ones can be forged), the DKIM signatures, and every
+  header decoded. Warning signs, weighed and explained: a name shown that hides another address
+  or uses a brand the sender doesn't own, a look-alike or punycode sender domain (your own, with
+  `--own`, count most), an official-sounding name on a free mail address, replies going elsewhere,
+  failed or missing checks, signatures from another domain or covering only part of the body,
+  dates in the future or long before sending, programs, double extensions, macro and HTML
+  attachments, links whose text shows another site, and links that look suspicious. `--network`
+  (or `ctrl+n`, after asking) checks the sender's DMARC and each signature's key over DNS.
 
 ## [0.8.0] - 2026-12-16
 

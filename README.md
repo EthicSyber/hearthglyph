@@ -8,8 +8,8 @@
 **A terminal toolkit for Python, written from scratch with zero dependencies.** It gives you
 flicker-free rendering, modern input, Unicode that stays aligned, widgets, forms and an app
 framework, plus inline prompts and progress bars for ordinary scripts. Built on top of it are
-**eight workbenches** (for files and logs, encoded data, suspicious links, HTTP requests, IP
-addresses, DNS and mail set-ups, colour, and effects), a **colour library**, **pictures, motion, light and particle effects**, **sprite, map
+**nine workbenches** (for files and logs, encoded data, suspicious links, suspicious emails,
+HTTP requests, IP addresses, DNS and mail set-ups, colour, and effects), a **colour library**, **pictures, motion, light and particle effects**, **sprite, map
 and adventure editors**, a **card-game framework** with online play, and an **RPG and dungeon
 toolkit** for making your own adventures: branching conversations, map events, and a battle
 engine with monster tactics, rows, limit moves and turn-by-turn play.
@@ -240,7 +240,7 @@ def test_menu(pilot, snapshot):
 
 ## Tools
 
-Eight workbenches come with it, built from the same toolkit. Each one has a screen, and a
+Nine workbenches come with it, built from the same toolkit. Each one has a screen, and a
 command-line mode that prints, so it works in pipes and scripts.
 
 ```sh
@@ -251,6 +251,7 @@ hearthglyph url "hxxps://paypa1[.]com/login"   # take a suspicious link apart, o
 hearthglyph http api.http            # write, send and time HTTP requests, kept in .http files
 hearthglyph ip 192.168.10.77/26      # an address and its network: kind, hosts, subnets, your lists
 hearthglyph dns example.com          # records, a domain's SPF/DMARC/DKIM, and what resolvers say
+hearthglyph headers suspicious.eml   # an email's route, its SPF/DKIM/DMARC results, and its warning signs
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
 hearthglyph fx                       # lightning, lasers, explosions, particles: try them, copy the Python
 hearthglyph new my-tool --template tool        # a starter project with a test
@@ -271,6 +272,8 @@ or scripts, domain age). It also defangs whole messages: `hearthglyph url email.
 `hearthglyph ip 10.0.0.0/25 10.0.0.128/25 --merge`, or `hearthglyph ip access.log --lists office.txt`.
 `dns` asks over UDP and TCP with a client of its own: `hearthglyph dns example.com MX --short`,
 `hearthglyph dns example.com --mail` for the mail checks, `--compare` to see if resolvers agree.
+`headers` reads a pasted or saved email offline: `--own yourcompany.com` weighs lookalikes of your
+domain heaviest, and `--network` also checks the sender's DMARC and DKIM keys.
 `colors` prints too: `hearthglyph colors "#e04a1a" --ramp 5 --contrast "#fff"`, or
 `--export gpl` for a palette your pixel-art tool can open.
 See the [cookbook](docs/COOKBOOK.md#decode-something) for more.
@@ -446,7 +449,8 @@ hearthglyph/
               processes, viewing
   testing.py  the pytest plugin (pilot and snapshot fixtures)
     widgets/  basic, controls, data, containers, progress, textarea, viewers, explore, charts
-  bench/      the workbenches: decode, url (and its network checks), http, ip, dns (and mail checks), colors
+  bench/      the workbenches: decode, url (and its network checks), http, ip, dns (and mail checks), headers,
+              colors
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the fourteen built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI,
