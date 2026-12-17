@@ -55,6 +55,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the sockets screen](#workbench-the-sockets-screen)
 - [Workbench: ports](#workbench-ports)
 - [Workbench: the ports screens](#workbench-the-ports-screens)
+- [Workbench: netwatch](#workbench-netwatch)
+- [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
@@ -4228,6 +4230,138 @@ is checked only after you confirm it's yours to test. Up to 1024 ports at a time
 *function*
 
 Open the ports screen (this computer's), or the check screen for `host`.
+
+## Workbench: netwatch
+
+`hearthglyph.bench.netwatch` — What ``hearthglyph netwatch`` uses: hosts' latency and loss round after round, and interface traffic.
+
+### `Watch(targets: Iterable[str] = (), slow_ms: float = 200.0, down_after: int = 3, timeout: float = 2.0, prober: Callable[[str, int, float], tuple[float | None, str]] | None = None)`
+
+*class*
+
+Hosts probed round after round. `slow_ms`: answers slower than this make a host
+`slow`; `down_after`: that many tries in a row with no answer make it `down`.
+
+- `prober` — what probes (`probe` by default; tests pass their own)
+
+- `.add(text: str) -> Target` — Watch another host (`host` or `host:port`).
+- `.remove(target: Target) -> None`
+- `.round() -> list[Target]` — Probe every host once (all at the same time).
+
+### `Target(host: str, port: int = 443, samples: deque = <factory>, error: str = '', state: str = 'waiting', failures: int = 0)`
+
+*class*
+
+One host being watched: its `samples` (milliseconds, None for no answer), newest last.
+
+- `.name`
+- `.answered(window: int = 60) -> list[float]`
+- `.last`
+- `.avg`
+- `.low`
+- `.high`
+- `.jitter` — How much the time varies from one answer to the next (the mean difference).
+- `.loss` — The share of the last 60 tries with no answer, 0 to 100.
+- `.to_dict() -> dict`
+
+### `Alert(t: float, target: str, level: str, text: str)`
+
+*class*
+
+Something worth knowing: `level` `bad` (down), `warn` (slow) or `good` (back).
+
+- `.when() -> str`
+
+### `probe(host: str, port: int = 443, timeout: float = 2.0) -> tuple[float | None, str]`
+
+*function*
+
+How many milliseconds a TCP connection to `host:port` takes to open: `(ms, "")`, or
+`(None, why)` when it can't. A refused connection still answered, so it has a time.
+
+### `parse_target(text: str) -> tuple[str, int]`
+
+*function*
+
+`host`, `host:port` or `[v6]:port` (port 443 unless given).
+
+:raises HearthValueError: it isn't a host, or the port isn't 1 to 65535
+
+### `Counters(reader: Callable[[], dict[str, tuple[int, int]]] | None = None, skip: Sequence[str] = ('lo', 'lo0'))`
+
+*class*
+
+Interface traffic over time: each `rates` gives bytes per second in and out since the
+one before, by interface, and keeps a history of them.
+
+- `reader` — what reads the counters (`read_counters`; tests pass their own)
+- `skip` — interfaces left out (the loopback ones, by default)
+
+- `.rates() -> dict[str, tuple[float, float]]`
+- `.busiest(n: int = 4) -> list[str]` — The interfaces that carried the most lately.
+
+### `read_counters() -> dict[str, tuple[int, int]]`
+
+*function*
+
+Bytes received and sent so far, by network interface (empty if the system won't say).
+
+### `parse_proc_dev(text: str) -> dict[str, tuple[int, int]]`
+
+*function*
+
+Linux's `/proc/net/dev`: bytes received and sent, by interface.
+
+### `parse_netstat_ib(text: str) -> dict[str, tuple[int, int]]`
+
+*function*
+
+macOS's `netstat -ibn`: bytes in and out, by interface (from its `<Link#n>` rows).
+
+### `parse_netstat_e(text: str) -> dict[str, tuple[int, int]]`
+
+*function*
+
+Windows' `netstat -e`: bytes received and sent, all interfaces together.
+
+### `human_rate(bytes_per_s: float) -> str`
+
+*function*
+
+`1.2 MB/s` and the like.
+
+## Workbench: the netwatch screen
+
+`hearthglyph.bench.netwatch_ui`
+
+### `NetwatchScene(targets: Sequence[str] = (), every: float = 2.0, slow_ms: float = 200.0, store: Store | None = None, prober: Callable | None = None, counter_reader: Callable[[], dict] | None = None, keep: bool = True)`
+
+*class* · extends `Scene`
+
+Watch hosts. `↑`/`↓` choose one to chart, `a` adds a host (`host` or `host:port`),
+`d` stops watching it, `space` pauses, `ctrl+s` saves every sample as CSV, `ctrl+y`
+copies a summary. The hosts are kept for next time.
+
+- `prober` — what probes (tests pass their own); `counter_reader`: what reads the
+    interfaces' counters
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.tick() -> None`
+- `.selected`
+- `.add() -> None`
+- `.remove() -> None`
+- `.pause() -> None`
+- `.save() -> None`
+- `.copy() -> None`
+- `.summary() -> str`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_netwatch(targets: Sequence[str] = (), every: float = 2.0, slow_ms: float = 200.0, **app_options: Any) -> None`
+
+*function*
+
+Open the netwatch screen.
 
 ## Workbench: the effects playground
 

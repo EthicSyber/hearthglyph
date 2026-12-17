@@ -63,6 +63,13 @@ All notable changes are recorded here. The format follows
   host by connecting to each port (`22,80`, `8000-8100`, `common`; up to 1024), showing open,
   closed and filtered ports and what a service says first. A host outside this computer and your
   private network is only checked once you say it's yours to test (`--mine`, or confirming on screen).
+- `hearthglyph netwatch` (`hearthglyph.bench.netwatch`): hosts probed every few seconds by timing
+  a TCP connection (no administrator rights needed, unlike ping), each with its last, average,
+  lowest and highest time, jitter and loss, a sparkline and a live chart, and a state (up, slow,
+  down); alerts when a host slows past `--slow`, goes down (three tries with no answer) or comes
+  back. Beside them, each network interface's traffic in and out (from `/proc/net/dev`,
+  `netstat -ibn` on macOS, `netstat -e` on Windows). Hosts are kept for next time; samples save as
+  CSV. `--rounds N` prints that many rounds and a summary (exit 1 if a host is down).
 
 ## [0.8.0] - 2026-12-16
 

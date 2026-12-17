@@ -20,7 +20,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--mail] [--selector NAME] [--compare] [--udp] [--tls]
                    [--listen PORT] [--everywhere] [--echo] [--say TEXT]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
-                   [--timeout SECONDS] [--send] [--pick NAME] [--include]
+                   [--timeout SECONDS] [--every SECONDS] [--slow MS]
+                   [--rounds N] [--send] [--pick NAME] [--include]
                    [--insecure] [--record FILE] [--record-fps N]
                    [--headless WxH] [--keys SCRIPT] [--speed SPEED]
                    [--version]
@@ -32,7 +33,8 @@ positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         adventures, mapedit, spriteedit, join, watch, play,
                         view, new, decode, url, http, ip, dns, sockets, ports,
-                        headers, colors, fx, a card game key, or a Python file
+                        netwatch, headers, colors, fx, a card game key, or a
+                        Python file
   ARG                   a file for play, mapedit, spriteedit or view, a name
                         for new, or arguments for a Python file
 
@@ -160,6 +162,13 @@ ports:
   --timeout SECONDS     how long to wait for each port when checking a host
                         (default 1)
 
+netwatch:
+  With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.
+
+  --every SECONDS       seconds between rounds (default 2)
+  --slow MS             answers slower than this count as slow (default 200)
+  --rounds N            probe N rounds, print them, and stop
+
 http:
   --send                send the request and print the response instead of
                         opening the screen (with a .http file: the first
@@ -207,6 +216,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `dns` | look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]] |
 | `sockets` | talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT |
 | `ports` | what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]] |
+| `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |

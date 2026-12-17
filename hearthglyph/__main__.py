@@ -27,6 +27,7 @@ TARGETS = {
     "dns": "look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]]",
     "sockets": "talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT",
     "ports": "what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]]",
+    "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
@@ -148,6 +149,12 @@ def build_parser() -> argparse.ArgumentParser:
                          "you have permission to test it)")
     pg.add_argument("--timeout", type=float, metavar="SECONDS", default=1.0,
                     help="how long to wait for each port when checking a host (default 1)")
+    nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
+                                           "probes that many rounds and prints them.")
+    nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
+    nw.add_argument("--slow", type=float, metavar="MS", default=200.0,
+                    help="answers slower than this count as slow (default 200)")
+    nw.add_argument("--rounds", type=int, metavar="N", default=None, help="probe N rounds, print them, and stop")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
                      help="send the request and print the response instead of opening the screen (with a .http "
@@ -300,6 +307,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _sockets(args, ap)
     if w == "ports":
         return _ports(args, ap)
+    if w == "netwatch":
+        return _netwatch(args, ap)
     if w == "colors":
         return _colors(args, ap)
     if w in ("join", "watch"):
@@ -780,6 +789,52 @@ def _ports(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         for level, text in findings(found):
             print(("⚠ " if level == "warn" else "· ") + text)
     return 0
+
+
+def _netwatch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    import time as _time
+    from .bench.netwatch import Watch
+    from .errors import HearthglyphException
+    if args.format not in (None, "text", "json"):
+        ap.error("netwatch prints --format text or json")
+    if args.every <= 0 or (args.rounds is not None and args.rounds < 1):
+        ap.error("--every and --rounds must be more than 0")
+    printing = args.rounds is not None or args.format or not sys.stdout.isatty()
+    if not printing:
+        from .bench.netwatch_ui import run_netwatch
+        run_netwatch(args.args, args.every, args.slow, mouse=not args.no_mouse, fps=args.fps, debug=args.debug,
+                     log_file=args.log)
+        return 0
+    if not args.args:
+        ap.error("give hosts to watch, e.g. hearthglyph netwatch github.com 192.168.1.1:80 --rounds 5")
+    try:
+        w = Watch(args.args, slow_ms=args.slow, timeout=min(3.0, args.every))
+    except HearthglyphException as e:
+        ap.error(e.message)
+    rounds = args.rounds or 5
+    for i in range(rounds):
+        start = _time.monotonic()
+        w.round()
+        if args.format != "json":
+            cells = [f"{t.name} " + ("–" if t.last is None else f"{t.last:.1f}ms" if t.last < 10 else f"{t.last:.0f}ms")
+                     for t in w.targets]
+            print(f"{i + 1:>3}  " + "   ".join(cells), flush=True)
+        if i < rounds - 1:
+            _time.sleep(max(0.0, args.every - (_time.monotonic() - start)))
+    if args.format == "json":
+        print(json.dumps({"targets": [t.to_dict() for t in w.targets],
+                          "alerts": [{"target": a.target, "level": a.level, "text": a.text} for a in w.alerts]},
+                         indent=2))
+    else:
+        print()
+        for t in w.targets:
+            d = t.to_dict()
+            print(f"{t.name:<28} {t.state:<7} avg {d['avg'] if d['avg'] is not None else '–'} ms  "
+                  f"loss {d['loss']:.0f}%")
+        for a in w.alerts:
+            print(("✖ " if a.level == "bad" else "⚠ " if a.level == "warn" else "✔ ") + a.text)
+    return 1 if any(t.state == "down" for t in w.targets) else 0
 
 
 def _http(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
