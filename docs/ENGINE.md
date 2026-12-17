@@ -4,6 +4,7 @@
 It grows a piece at a time; each part has its section here and its entry in the [API](API.md).
 
 - [The game loop](#the-game-loop): logic in fixed steps, drawing between them
+- [Entities and parts](#entities-and-parts): things made of parts, systems, prefabs, what's near
 
 ## The game loop
 
@@ -120,4 +121,129 @@ clock = FixedStep(rate=50)
 for tick in clock.steps(seconds_since_last_frame):
     world.step(clock.dt)
 draw(world, clock.alpha)
+```
+
+## Entities and parts
+
+A game has many kinds of thing: the hero, goblins, bats, arrows, sparks, chests. Giving each its
+own class soon tangles: a goblin that carries a lantern, an arrow that burns. Instead, an
+**entity** is a number with **parts** attached, and the kind of thing is whatever parts it has.
+A part is any object, usually a small dataclass; an entity has at most one of each class.
+**Systems** are functions that run every step over the entities with the parts they need.
+
+```python
+from dataclasses import dataclass
+from hearthglyph.engine import GameScene, World, Position, Velocity, Sprite, Health, Brain
+
+
+@dataclass
+class Gold:                                     # a part of your own
+    amount: int = 0
+
+
+def wander(e, world, dt):                       # a brain: shared by every goblin
+    st = e[Brain].state                         # each goblin's own memory
+    st["t"] = st.get("t", 0.0) + dt
+    e[Velocity].dx = -3 if int(st["t"]) % 4 < 2 else 3
+
+
+class Cave(GameScene):
+    def __init__(self):
+        self.world = World()
+        self.world.prefab("goblin", Sprite("g", "#7fbf4f"), Velocity(), Health(5), Gold(3),
+                          Brain(wander), tags=("enemy",))
+        self.hero = self.world.spawn(Position(15, 5), Sprite("@", "bold #ffd27a", depth=1),
+                                     Health(12), Gold(0), name="Kindle")
+        for x in (20, 30, 40):
+            self.world.make("goblin", x=x, y=5)
+        self.world.add_system(self.loot)
+
+    def loot(self, world, dt):                  # a system of your own
+        for goblin in world.near(*self.hero[Position], 1, tag="enemy"):
+            self.hero[Gold].amount += goblin[Gold].amount
+            goblin.destroy()
+
+    def fixed_update(self, dt):
+        self.world.step(dt)
+
+    def draw(self, s):
+        self.world.draw(s, self.alpha)
+```
+
+### Entities
+
+`world.spawn(*parts, tags=(), name="")` makes one; ids count up from 1 and are never reused.
+
+| | |
+|---|---|
+| `e[Health]`, `e.get(Health)`, `Health in e` | a part (KeyError if none), a part or None, ask |
+| `e.add(Gold(3))`, `e.remove(Gold)` | attach (replacing one of the same class), detach |
+| `e.tag("lit")`, `e.untag(...)`, `e.tags`, `e.tagged(...)` | tags: words for grouping |
+| `e.name`, `e.parts`, `e.alive`, `e.destroy()` | |
+
+Destroying an entity during a step takes it out of queries at once and removes it when the step
+ends, so systems can destroy things while looping.
+
+### Asking the world
+
+| | |
+|---|---|
+| `world.query(Position, Velocity, tag="enemy")` | `(entity, position, velocity)` rows, oldest first |
+| `world.first(...)`, `world.tagged("enemy")`, `world.count("enemy")`, `world.named("Kindle")` | |
+| `world.near(x, y, radius, Health, tag=...)` | within a distance, nearest first |
+| `world.within(x, y, w, h, ...)` | overlapping a rectangle (drag-select, on screen) |
+| `world.nearest(x, y, ..., radius=..., exclude=e)` | the closest one |
+| `world.distance(a, b)`, `world.box_of(e)` | the gap between two entities; the space one takes up |
+
+An entity with a `Position` takes one cell (`x` up to `x + 1`) unless it has a `Box(w, h, ox, oy)`.
+
+### Systems
+
+`world.step(dt)` saves every position (for blending), runs the systems in order, removes what
+was destroyed and updates the spatial hash. A system is `fn(world, dt)`:
+
+```python
+world.add_system(gravity, order=-10)            # lower orders run first
+@world.system(order=20)
+def scoring(world, dt): ...
+world.remove_system("scoring")
+world.systems                                   # names, in the order they run
+```
+
+A new world has three: `brains` (order -100) runs each `Brain`'s `think(entity, world, dt)`,
+`movement` (0) adds `Velocity` to `Position`, and `lifetimes` (100) destroys entities whose
+`Lifetime` has run out. `World(systems=False)` starts with none.
+
+### Prefabs
+
+`world.prefab("goblin", *parts, tags=...)` remembers a kind of thing; `world.make("goblin",
+x=..., y=..., *extra_parts)` makes one with fresh copies of the parts, so goblins don't share
+their health. The name defaults to the prefab's.
+
+### Drawing
+
+`world.draw(s, alpha, origin=(0, 0), y_sort=False)` draws every visible `Sprite` at its position
+blended by `alpha`. Higher `depth` draws on top; within a depth, newer entities are on top, or
+with `y_sort=True` lower ones are (so a hero walking behind a tree is hidden by it). `origin` is
+the world point at the top-left of `s`, the start of a camera. A sprite is a glyph with a style,
+or pixel art (`pixels` and `palette`, two pixels a cell); `dx` and `dy` shift it from the position.
+
+### Lots of things at once
+
+The world keeps a spatial hash of everything with a position: space cut into buckets (`World(cell=8)`
+units wide), each holding what's in it, so `near` and `within` look in a few buckets rather than at
+every entity. A thousand moving units, with two hundred of them looking for their nearest enemy
+every step, take a few milliseconds a step. The hash is brought up to date after every step; if
+you move things outside a step and then ask what's near, call `world.reindex()` first.
+
+`SpatialHash` works on its own too, with any keys:
+
+```python
+from hearthglyph.engine import SpatialHash
+
+grid = SpatialHash(cell=8)
+grid.insert("tower", 10, 4, 1, 1)
+grid.insert("orc", 14.5, 6)                     # no size: a point
+grid.near(10, 4, 6)                             # ['tower', 'orc'], nearest first
+grid.pairs()                                    # every two that overlap, for collisions
 ```

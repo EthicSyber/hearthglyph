@@ -82,6 +82,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Cards: saved games and statistics](#cards-saved-games-and-statistics)
 - [Cards: hand evaluation](#cards-hand-evaluation)
 - [Engine: the game loop](#engine-the-game-loop)
+- [Engine: entities and parts](#engine-entities-and-parts)
+- [Engine: the spatial hash](#engine-the-spatial-hash)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -6098,6 +6100,190 @@ It keeps the value from before the latest step (`prev`) and after it (`value`);
 - `.jump(*values: float) -> None` — Set the value with no blending from the old one (teleports, respawns, a new level).
 - `.save() -> None` — Remember the current value as the one before the next step.
 - `.at(alpha: float) -> 'float | tuple[float, ...]'` — The value drawn `alpha` of the way from `prev` to `value` (0 to 1).
+
+## Engine: entities and parts
+
+`hearthglyph.engine.entities` — Things made of parts, systems that run them each step, prefabs, and drawing by depth.
+
+### `World(cell: float = 8.0, systems: bool = True)`
+
+*class*
+
+All the entities of a game (or of one level), their parts, and the systems that run them.
+
+- `cell` — bucket size of the spatial hash, in world units
+- `systems` — start with the built-in systems: `brains` (order -100),
+    `movement` (0) and `lifetimes` (100)
+
+- `.spawn(*parts: Any, tags: Iterable[str] = (), name: str = '') -> Entity` — A new entity with these parts. Ids count up from 1 and are never reused.
+- `.prefab(key: str, *parts: Any, tags: Iterable[str] = ()) -> None` — Remember a kind of thing; `make` copies its parts for each new one.
+- `.prefabs`
+- `.make(key: str, *extra: Any, x: float | None = None, y: float | None = None, tags: Iterable[str] = (), name: str = '') -> Entity` — A new entity from a `prefab`: fresh copies of its parts, then `extra` parts. `x` and `y` give it a `Position` (or move the prefab's).
+- `.get(eid: int) -> Entity | None` — The entity with this id, if it's alive.
+- `.entities`
+- `.named(name: str) -> Entity | None` — The first living entity with this name.
+- `.destroy(e: 'Entity | int') -> None` — Remove an entity. During `step` it goes at the end of the step.
+- `.clear() -> None` — Remove every entity (systems and prefabs stay).
+- `.box_of(e: 'Entity | int') -> tuple[float, float, float, float] | None` — The space an entity takes up: `(x, y, w, h)` from its Position and Box (1 × 1 without one).
+- `.reindex() -> None` — Bring the spatial hash up to date with every position (done after each step for you; call it after moving things outside a step if you then ask what's near).
+- `.query(*kinds: type, tag: str | None = None) -> list[tuple]` — `(entity, part, part, ...)` for every living entity that has all `kinds` (and `tag`).
+- `.first(*kinds: type, tag: str | None = None) -> tuple | None`
+- `.tagged(tag: str) -> list[Entity]` — Living entities with this tag, oldest first.
+- `.count(tag: str | None = None) -> int`
+- `.near(x: float, y: float, radius: float, *kinds: type, tag: str | None = None) -> list[Entity]` — Entities whose space comes within `radius` of `x, y`, nearest first.
+- `.within(x: float, y: float, w: float, h: float, *kinds: type, tag: str | None = None) -> list[Entity]` — Entities whose space overlaps the rectangle (drag-selecting units, what's on screen).
+- `.nearest(x: float, y: float, *kinds: type, tag: str | None = None, radius: float = inf, exclude: 'Entity | None' = None) -> Entity | None` — The nearest entity to `x, y` (with these parts and tag), or None.
+- `.distance(a: Entity, b: Entity) -> float` — Gap between two entities' spaces (0 when they touch or overlap).
+- `.add_system(fn: System, order: int = 0, name: str | None = None) -> System` — Run `fn(world, dt)` every step. Lower `order` runs first; equal orders run in the order they were added. Returns `fn`, so it works as a decorator.
+- `.system(order: int = 0, name: str | None = None) -> Callable[[System], System]` — Decorator form: `@world.system(order=10)`.
+- `.remove_system(fn_or_name: 'System | str') -> bool`
+- `.systems` — System names in the order they run.
+- `.step(dt: float) -> None` — One step: save positions (for blending), run the systems, remove what was destroyed, update the spatial hash.
+- `.draw(s: Surface, alpha: float = 1.0, origin: tuple[float, float] = (0.0, 0.0), y_sort: bool = False) -> int` — Draw every visible sprite, blended `alpha` of the way from the last step.
+
+### `Entity(world: 'World', id: int)`
+
+*class*
+
+One thing in a `World`: an `id` with parts, tags and a name.
+
+`e[Health]` gets a part (KeyError if it has none), `e.get(Health)` gets it or None,
+`Health in e` asks. Handles are cheap; two for the same id are equal.
+
+- `.get(kind: type, default: Any = None) -> Any`
+- `.has(*kinds: type) -> bool`
+- `.add(*parts: Any) -> 'Entity'` — Attach parts (one of a class replaces the one it had). Returns the entity.
+- `.remove(kind: type) -> Any` — Detach the part of class `kind`; returns it (None if there was none).
+- `.parts` — Every part attached, in the order they were first added to the world.
+- `.tags`
+- `.tag(*tags: str) -> 'Entity'`
+- `.untag(*tags: str) -> 'Entity'`
+- `.tagged(tag: str) -> bool`
+- `.name`
+- `.alive` — False once destroyed (or marked to go at the end of this step).
+- `.destroy() -> None`
+
+### `Position(x: float = 0.0, y: float = 0.0)`
+
+*class*
+
+Where an entity is, in world units (one unit is one cell unless the game says otherwise).
+
+Like `hearthglyph.engine.loop.Smooth`, it remembers where it was before the latest
+step, and `at` blends the two for drawing. The world saves it before each step.
+`jump` moves with no blending (teleports).
+
+- `.save() -> None`
+- `.jump(x: float, y: float) -> None`
+- `.move(dx: float, dy: float) -> None`
+- `.at(alpha: float) -> tuple[float, float]`
+- `.distance(other: 'Position | tuple[float, float]') -> float`
+
+### `Velocity(dx: float = 0.0, dy: float = 0.0)`
+
+*class*
+
+Units a second; the movement system adds it to the position every step.
+
+### `Box(w: float = 1.0, h: float = 1.0, ox: float = 0.0, oy: float = 0.0)`
+
+*class*
+
+The space an entity takes up, from its position plus `ox, oy`. Without one an entity with
+a position takes one cell. The spatial hash uses it (and collisions will).
+
+### `Sprite(glyph: str = '@', style: str | None = None, pixels: Sequence[str] | None = None, palette: dict[str, str] | None = None, depth: int = 0, visible: bool = True, dx: int = 0, dy: int = 0)`
+
+*class*
+
+How an entity looks: a glyph (with a style), or pixel art.
+
+- `glyph` — text drawn at the position (may be several characters)
+- `style` — its style (`"bold #ffd27a"`)
+- `pixels` — rows of palette characters instead of a glyph; two pixels a cell, top and
+    bottom (see `hearthglyph.term.pixels.draw_pixels`)
+- `palette` — pixel character → colour
+- `depth` — drawing order: higher draws later, on top
+:param dx, dy: where to draw it from the position, in cells (`dx=-1` centres a 3-wide sprite)
+
+### `Health(hp: float = 10.0, max: float | None = None)`
+
+*class*
+
+Hit points. `damage` and `heal` keep them between 0 and `max`.
+
+- `.dead`
+- `.fraction`
+- `.damage(amount: float) -> float` — Take `amount` off; returns how much was really lost.
+- `.heal(amount: float) -> float` — Add `amount`, up to `max`; returns how much was really gained.
+
+### `Brain(think: Callable[['Entity', 'World', float], Any], state: dict = <factory>)`
+
+*class*
+
+What an entity does on its own: `think(entity, world, dt)` runs every step.
+
+Keep its memory in `state` (a dict), so a brain is a plain function shared by many.
+
+### `Lifetime(seconds: float)`
+
+*class*
+
+The entity is destroyed after this many seconds (sparks, bullets, corpses).
+
+### `brains(world: 'World', dt: float) -> None`
+
+*function*
+
+Runs every `Brain`.
+
+### `movement(world: 'World', dt: float) -> None`
+
+*function*
+
+Adds each `Velocity` to its `Position`.
+
+### `lifetimes(world: 'World', dt: float) -> None`
+
+*function*
+
+Counts down each `Lifetime` and destroys the entity at 0.
+
+## Engine: the spatial hash
+
+`hearthglyph.engine.spatial` — What is near a point or inside an area, without checking everything.
+
+### `SpatialHash(cell: float = 8.0)`
+
+*class*
+
+Things kept in square buckets by where their boxes are.
+
+- `cell` — bucket size in world units. About the size of the things kept, or of the
+    distances usually asked about, works best.
+
+- `.insert(key: Hashable, x: float, y: float, w: float = 0.0, h: float = 0.0) -> None` — Put `key` at the box `x, y, w, h`, or move it there if it's already in.
+- `.update(key: Hashable, x: float, y: float, w: float = 0.0, h: float = 0.0) -> None` — Put `key` at the box `x, y, w, h`, or move it there if it's already in.
+- `.remove(key: Hashable) -> bool` — Take `key` out; False if it wasn't in.
+- `.clear() -> None`
+- `.box(key: Hashable) -> Box | None` — The box `key` was put at, or None.
+- `.buckets` — How many buckets hold something (for the developer overlay and tests).
+- `.query(x: float, y: float, w: float = 0.0, h: float = 0.0) -> list[Hashable]` — Everything whose box overlaps the box `x, y, w, h` (a point when `w` and `h` are 0).
+- `.near(x: float, y: float, radius: float) -> list[Hashable]` — Everything whose box comes within `radius` of the point `x, y`, nearest first.
+- `.nearest(x: float, y: float, radius: float = inf, where=None) -> Hashable | None` — The nearest thing to `x, y` within `radius` (for which `where(key)` is true), or None.
+- `.pairs() -> list[tuple[Hashable, Hashable]]` — Every two things whose boxes overlap, each pair once (the first step of collision checks).
+
+### `overlaps(a: Box, b: Box) -> bool`
+
+*function*
+
+Do two `(x, y, w, h)` boxes overlap? (Sizes of 0 are points.)
+
+### `box_distance(box: Box, x: float, y: float) -> float`
+
+*function*
+
+How far the point `x, y` is from the nearest part of a box (0 inside it).
 
 ## Realm: maps and generation
 

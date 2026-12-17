@@ -18,6 +18,19 @@ All notable changes are recorded here. The format follows
   `app.speed` give pausing, single steps and slow motion. Slow frames run at most `max_steps`
   steps and drop the rest rather than piling up. `FixedStep` is the clock on its own, for loops
   outside a scene.
+- Entities and parts (`hearthglyph.engine.entities`): a `World` of entities, each an id with
+  parts attached (any object, one of each class), tags and a name, so a goblin is a set of parts
+  rather than a class. `query(Position, Velocity, tag="enemy")` finds what systems work on;
+  systems are functions `(world, dt)` run in order by `world.step(dt)`; `prefab` and `make`
+  stamp out kinds of thing from data. Built-in parts: `Position` (blended between steps like
+  `Smooth`), `Velocity`, `Box`, `Sprite` (a glyph or pixel art, with a depth), `Health`,
+  `Brain` and `Lifetime`, with the systems that run them. `world.draw` draws sprites by depth
+  (optionally lower-in-front for top-down games) from a camera origin. Entities destroyed during
+  a step go at its end, so systems can loop safely, and everything runs in a fixed order.
+- A spatial hash (`hearthglyph.engine.spatial.SpatialHash`) for what's near a point, inside an
+  area or overlapping, which the world keeps up to date: `world.near`, `world.within` and
+  `world.nearest` stay quick with hundreds of units (a thousand moving units with two hundred
+  nearest-enemy searches take a few milliseconds a step).
 
 ## [0.9.0] - 2026-12-17
 
