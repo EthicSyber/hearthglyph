@@ -58,6 +58,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
+- [Workbench: live capture](#workbench-live-capture)
 - [Workbench: the pcap screens](#workbench-the-pcap-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
@@ -4446,6 +4447,16 @@ Take a packet apart as far as its link type allows.
 
 Sum packets up into a `Capture`.
 
+### `Summarizer(path: str = '', keep: int = 200000)`
+
+*class*
+
+Sums packets up one at a time (for a capture still being made): `add` each packet,
+`result` for the `Capture` so far. Safe to read from another thread.
+
+- `.add(p: Packet) -> Decoded`
+- `.result() -> Capture` — The capture so far (flows biggest first).
+
 ### `tls_server_name(payload: bytes) -> str`
 
 *function*
@@ -4464,12 +4475,88 @@ The site a TLS ClientHello asks for (its SNI), or `""`.
 
 Write packets (`(time, bytes)`) as a classic pcap file.
 
+### `PcapWriter(path: str | Path, linktype: int = 1, snaplen: int = 65535)`
+
+*class*
+
+Writes packets to a classic pcap file as they come (for a live capture).
+
+- `.write(p: Packet) -> None`
+- `.close() -> None`
+
 ### `build(src: str, dst: str, proto: str = 'tcp', sport: int = 0, dport: int = 0, payload: bytes = b'', flags: str = 'PA', ethernet: bool = True) -> bytes`
 
 *function*
 
 A packet made by hand (IPv4 or IPv6, TCP, UDP or ICMP echo), in an Ethernet frame unless
 `ethernet=False`: for tests, and for making a capture to try things on.
+
+## Workbench: live capture
+
+`hearthglyph.bench.capture` — Packets read live off a network interface (Linux and macOS, as root), in pure Python.
+
+### `capture(iface: str, filter: str | Filter = '', count: int | None = None, seconds: float | None = None, stop: Callable[[], bool] | None = None) -> Iterator[Packet]`
+
+*function*
+
+Packets from `iface` (`any` for every interface, on Linux) as they arrive, those the
+`filter` keeps, until `count` packets or `seconds` have gone by, or `stop()` says so.
+
+:raises CaptureError: it can't capture there (rights, interface, system)
+:raises HearthValueError: the filter can't be read
+
+### `Capturer(iface: str, filter: str = '', write: str | None = None, count: int | None = None, seconds: float | None = None, on_packet: Callable[[], None] | None = None)`
+
+*class*
+
+A capture running in the background, summed up as it goes (`summary`, a
+`hearthglyph.bench.pcap.Summarizer`) and written to `write` (a `.pcap` file) if given.
+
+- `on_packet` — called (from the capturing thread) after each packet
+
+- `.start() -> 'Capturer'` — Start capturing. Errors that stop it at once (rights, interface) are raised here.
+- `.stop(wait: float = 2.0) -> None` — Stop capturing (and finish the file).
+
+### `parse_filter(text: str) -> Filter`
+
+*function*
+
+Read a filter: `host 10.0.0.5 and port 443`, `udp and not port 53`, `arp or icmp`.
+
+:raises HearthValueError: a word it doesn't know, or one missing its value
+
+### `Filter(groups: list[list[_Term]], text: str = '')`
+
+*class*
+
+Which packets to keep: a list of alternatives (`or`), each a list of terms that must all
+hold (`and`). An empty filter keeps everything.
+
+### `interfaces() -> list[str]`
+
+*function*
+
+This computer's network interfaces, by name.
+
+### `can_capture() -> tuple[bool, str]`
+
+*function*
+
+Whether live capture can work here: `(True, "")` or `(False, why)`.
+
+### `parse_bpf_buffer(buf: bytes, linktype: int) -> list[Packet]`
+
+*function*
+
+Packets in a buffer read from a BSD/macOS `/dev/bpf` device: each starts with a
+`bpf_hdr` (seconds and microseconds as 32-bit numbers, captured and original lengths, header
+length), and the next one starts at a 4-byte boundary.
+
+### `CaptureError`
+
+*exception* · extends `HearthOSError`
+
+Capture couldn't start: no permission, no such interface, or a system that can't.
 
 ## Workbench: the pcap screens
 
@@ -4502,11 +4589,33 @@ One packet: what it is, and its bytes (`h` switches the payload between hex and 
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
+### `LiveScene(capturer: Any)`
+
+*class* · extends `Scene`
+
+A live capture as it happens: counts, protocols, the biggest flows, sites and DNS, updated
+twice a second. `s` stops and opens the whole capture (flows, packets and the rest);
+`q` stops and quits.
+
+- `capturer` — a `hearthglyph.bench.capture.Capturer` not yet started
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.finish() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
 ### `run_pcap(path: str, **app_options: Any) -> None`
 
 *function*
 
 Open a capture file.
+
+### `run_live(iface: str, filter: str = '', write: str | None = None, count: int | None = None, seconds: float | None = None, **app_options: Any) -> None`
+
+*function*
+
+Capture live on `iface`, showing it as it happens.
 
 ## Workbench: the effects playground
 

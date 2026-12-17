@@ -81,6 +81,14 @@ All notable changes are recorded here. The format follows
   a flow's packets), Sites, DNS and Packets (enter shows a packet decoded and as a hexdump), all
   filterable; `ctrl+e` exports. `--format text|json|csv` prints. `write_pcap` and `build` make
   captures by hand.
+- Live capture (`hearthglyph.bench.capture`, `hearthglyph pcap --capture IFACE`): packets read
+  straight off an interface in pure Python, on Linux (a raw packet socket; `any` for every
+  interface) and macOS (`/dev/bpf`), with administrator rights (`sudo`); Windows says it needs
+  Npcap. A small filter (`host`, `src`, `dst`, `port`, `src port`, `dst port`, `tcp`, `udp`,
+  `icmp`, `arp`, `ip`, `ip6`, with `and`, `or`, `not`), limits (`--packets`, `--seconds`), and
+  `--write` to save it as a `.pcap` as it goes. On screen it's summed up live (protocols, biggest
+  flows, sites, DNS); `s` stops and opens the whole capture. `--interfaces` lists what can be
+  captured on. `pcap.Summarizer` sums packets up one at a time; `pcap.PcapWriter` writes as it goes.
 
 ## [0.8.0] - 2026-12-16
 

@@ -16,7 +16,7 @@ from ..term.width import truncate
 from .pcap import LINKTYPES, Capture, Decoded, Packet, read
 from .sockets import hexdump, printable
 
-__all__ = ["PcapScene", "PacketScene", "run_pcap", "TABS"]
+__all__ = ["PcapScene", "PacketScene", "LiveScene", "run_pcap", "run_live", "TABS"]
 
 TABS = ("Summary", "Flows", "Sites", "DNS", "Packets")
 
@@ -301,5 +301,96 @@ class PacketScene(Scene):
 def run_pcap(path: str, **app_options: Any) -> None:
     """Open a capture file."""
     app = App(PcapScene(path), title="pcap", **app_options)
+    app.keymap.standard()
+    app.run()
+
+
+class LiveScene(Scene):
+    """A live capture as it happens: counts, protocols, the biggest flows, sites and DNS, updated
+    twice a second. ``s`` stops and opens the whole capture (flows, packets and the rest);
+    ``q`` stops and quits.
+
+    :param capturer: a :class:`~hearthglyph.bench.capture.Capturer` not yet started
+    """
+
+    def __init__(self, capturer: Any):
+        self.capturer = capturer
+        self.error: str | None = None
+        self.keymap = Keymap(name="Live capture")
+        self.keymap.add("Stop and look at it all", self.finish, "s", group="Live capture")
+
+    def on_enter(self) -> None:
+        if self.capturer.running or self.error:
+            return
+        try:
+            self.capturer.start()
+        except Exception as e:                                    # noqa: BLE001 - shown on screen
+            msg = getattr(e, "message", None) or str(e)
+            hint = getattr(e, "hint", None)
+            self.error = msg + (f" ({hint})" if hint else "")
+            return
+        self.app.every(0.5, lambda: None)                         # redraw twice a second
+
+    def on_exit(self) -> None:
+        self.capturer.stop()
+
+    def finish(self) -> None:
+        self.capturer.stop()
+        cap = self.capturer.summary.result()
+        cap.path = self.capturer.write_path or f"live on {self.capturer.iface}"
+        self.app.replace(PcapScene(cap))
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            self.capturer.stop()
+            self.app.quit()
+            return True
+        return False
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        c = self.capturer
+        if self.error:
+            s.text(1, 1, truncate("✖ " + self.error, W - 2), th.bad)
+            key_hints(s, H - 1, [("q", "quit")])
+            return
+        cap = c.summary.result()
+        secs = time.time() - c.started if c.started else 0
+        state = "capturing" if c.running else "stopped"
+        head = (f"{state} on {c.iface} · {cap.count:,} packets · {_human(cap.bytes)} · {secs:.0f}s"
+                + (f" · filter: {c.filter}" if str(c.filter) else "")
+                + (f" · saving to {Path(c.write_path).name}" if c.write_path else ""))
+        s.text(1, 0, truncate(head, W - 2), th.title if c.running else th.muted)
+        if c.error:
+            s.text(1, 1, truncate("✖ " + c.error, W - 2), th.bad)
+        half = W // 2
+        top_h = max(6, (H - 3) // 2)
+        left = panel(s, Rect(0, 2, half, top_h), "Protocols")
+        most = cap.protocols.most_common(left.height)
+        peak = most[0][1] if most else 1
+        for i, (k, v) in enumerate(most):
+            left.text(0, i, truncate(f"{k:<8} {v:>8,}  " + "█" * max(1, int((left.width - 20) * v / peak)),
+                                     left.width), th.text)
+        right = panel(s, Rect(half, 2, W - half, top_h), "Biggest flows")
+        with c.summary.lock:
+            flows = sorted(c.summary._flows.values(), key=lambda f: -f.bytes)[: right.height]
+        for i, f in enumerate(flows):
+            right.text(0, i, truncate(f"{f.a} ↔ {f.b}  {f.app} {_human(f.bytes)}", right.width), th.text)
+        sites = panel(s, Rect(0, 2 + top_h, half, H - 3 - top_h), "Sites")
+        for i, (_t, _c, _s, how, name) in enumerate(reversed(cap.names[-sites.height:])):
+            sites.text(0, i, truncate(f"{how:<4} {name}", sites.width), th.text)
+        dns = panel(s, Rect(half, 2 + top_h, W - half, H - 3 - top_h), "DNS")
+        asked = [q for q in cap.dns if q[4] is not None] or cap.dns
+        for i, (_t, _c, name, ty, ans) in enumerate(reversed(asked[-dns.height:])):
+            dns.text(0, i, truncate(f"{name} {ty} → {', '.join(ans) if ans else '…'}", dns.width), th.text)
+        key_hints(s, H - 1, [("s", "stop and look at it all"), ("q", "stop and quit")])
+
+
+def run_live(iface: str, filter: str = "", write: str | None = None, count: int | None = None,
+             seconds: float | None = None, **app_options: Any) -> None:
+    """Capture live on ``iface``, showing it as it happens."""
+    from .capture import Capturer
+    app = App(LiveScene(Capturer(iface, filter, write, count, seconds)), title="pcap", **app_options)
     app.keymap.standard()
     app.run()

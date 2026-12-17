@@ -28,7 +28,8 @@ from typing import Any, BinaryIO, Iterable, Iterator
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 
 __all__ = ["PcapError", "Packet", "Decoded", "Flow", "Capture", "read", "read_bytes", "packets", "decode",
-           "tls_server_name", "http_request", "write_pcap", "build", "MAX_PACKETS", "LINKTYPES"]
+           "tls_server_name", "http_request", "write_pcap", "build", "MAX_PACKETS", "LINKTYPES", "Summarizer",
+           "summarize", "PcapWriter"]
 
 #: Packets kept for the packet list (flows and counts cover every packet however many there are).
 MAX_PACKETS = 200_000
@@ -407,12 +408,30 @@ class Capture:
         return "\n".join(lines) + "\n"
 
 
-def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS) -> Capture:
-    """Sum packets up into a :class:`Capture`."""
-    from .dns import DnsError, parse_message
-    cap = Capture(path)
-    flows: dict[tuple, Flow] = {}
-    for p in source:
+class Summarizer:
+    """Sums packets up one at a time (for a capture still being made): :meth:`add` each packet,
+    :meth:`result` for the :class:`Capture` so far. Safe to read from another thread."""
+
+    def __init__(self, path: str = "", keep: int = MAX_PACKETS):
+        import threading
+        self.cap = Capture(path)
+        self.keep = keep
+        self._flows: dict[tuple, Flow] = {}
+        self.lock = threading.Lock()
+
+    def add(self, p: Packet) -> Decoded:
+        with self.lock:
+            return self._add(p)
+
+    def result(self) -> Capture:
+        """The capture so far (flows biggest first)."""
+        with self.lock:
+            self.cap.flows = sorted(self._flows.values(), key=lambda f: -f.bytes)
+            return self.cap
+
+    def _add(self, p: Packet) -> Decoded:
+        from .dns import DnsError, parse_message
+        cap, flows = self.cap, self._flows
         cap.count += 1
         cap.bytes += p.length
         cap.linktypes[p.linktype] += 1
@@ -422,19 +441,18 @@ def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS)
             cap.first = p.t if cap.first is None else min(cap.first, p.t)
             cap.last = p.t if cap.last is None else max(cap.last, p.t)
         d = decode(p)
-        if len(cap.packets) < keep:
+        if len(cap.packets) < self.keep:
             cap.packets.append((p, d))
         if not d.proto:
             cap.undecoded += 1
             cap.protocols["other"] += 1
-            continue
+            return d
         cap.protocols[d.proto] += 1
         if d.ip:
             cap.protocols[f"ipv{d.ip}"] += 1
-        if d.src:
-            cap.talkers[d.src] += p.length
         if not d.src:
-            continue
+            return d
+        cap.talkers[d.src] += p.length
         src, dst = _end(d.src, d.sport, d.proto), _end(d.dst, d.dport, d.proto)
         key = (d.proto,) + tuple(sorted((src, dst)))
         f = flows.get(key)
@@ -454,19 +472,18 @@ def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS)
             f.flags.update(c for c in d.flags if c in "SFR")
         pl = d.payload
         if not pl:
-            continue
-        if d.proto == "udp" and 53 in (d.sport, d.dport) or d.proto == "udp" and 5353 in (d.sport, d.dport):
+            return d
+        if d.proto == "udp" and (53 in (d.sport, d.dport) or 5353 in (d.sport, d.dport)):
             try:
                 m = parse_message(pl)
             except DnsError:
-                continue
+                return d
             if m.questions:
                 name, qtype = m.questions[0]
                 if not m.qr:
                     cap.dns.append((p.t, d.src, name.rstrip("."), qtype, None))
                 else:
-                    answers = [r.text for r in m.answers]
-                    cap.dns.append((p.t, d.dst, name.rstrip("."), qtype, answers))
+                    cap.dns.append((p.t, d.dst, name.rstrip("."), qtype, [r.text for r in m.answers]))
             cap.protocols["dns"] += 1
         elif d.proto == "tcp":
             sni = tls_server_name(pl)
@@ -474,15 +491,22 @@ def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS)
                 cap.names.append((p.t, d.src, d.dst, "tls", sni))
                 f.names.add(sni)
                 cap.protocols["tls"] += 1
-                continue
+                return d
             req = http_request(pl)
             if req:
                 cap.names.append((p.t, d.src, d.dst, "http", req[2] + req[1] if req[2] else req[1]))
                 if req[2]:
                     f.names.add(req[2])
                 cap.protocols["http"] += 1
-    cap.flows = sorted(flows.values(), key=lambda f: -f.bytes)
-    return cap
+        return d
+
+
+def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS) -> Capture:
+    """Sum packets up into a :class:`Capture`."""
+    s = Summarizer(path, keep)
+    for p in source:
+        s._add(p)
+    return s.result()
 
 
 def read(path: str | Path, keep: int = MAX_PACKETS) -> Capture:
@@ -508,6 +532,28 @@ def read_bytes(data: bytes, keep: int = MAX_PACKETS) -> Capture:
 
 
 # --------------------------------------------------------------- writing
+class PcapWriter:
+    """Writes packets to a classic pcap file as they come (for a live capture)."""
+
+    def __init__(self, path: str | Path, linktype: int = 1, snaplen: int = 65535):
+        self.path = Path(path)
+        try:
+            self.f = self.path.open("wb")
+        except OSError as e:
+            raise StorageError(f"couldn't write {self.path.name}: {e.strerror or e}", cause=e, path=str(path)) from e
+        self.f.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, snaplen, linktype))
+        self.count = 0
+
+    def write(self, p: Packet) -> None:
+        sec = int(p.t)
+        usec = min(999_999, int(round((p.t - sec) * 1e6)))
+        self.f.write(struct.pack("<IIII", sec, usec, len(p.data), p.length) + p.data)
+        self.count += 1
+
+    def close(self) -> None:
+        self.f.close()
+
+
 def write_pcap(path: str | Path, items: Iterable[tuple[float, bytes]], linktype: int = 1) -> None:
     """Write packets (``(time, bytes)``) as a classic pcap file."""
     out = bytearray(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, linktype))

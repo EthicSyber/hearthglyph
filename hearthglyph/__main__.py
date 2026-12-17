@@ -28,7 +28,7 @@ TARGETS = {
     "sockets": "talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT",
     "ports": "what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
-    "pcap": "read a packet capture (.pcap, .pcapng): flows, protocols, sites, DNS, packets: hearthglyph pcap FILE",
+    "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
@@ -156,6 +156,15 @@ def build_parser() -> argparse.ArgumentParser:
     nw.add_argument("--slow", type=float, metavar="MS", default=200.0,
                     help="answers slower than this count as slow (default 200)")
     nw.add_argument("--rounds", type=int, metavar="N", default=None, help="probe N rounds, print them, and stop")
+    pc = ap.add_argument_group("pcap", "Live capture needs administrator rights (sudo), on Linux or macOS.")
+    pc.add_argument("--capture", metavar="IFACE", default=None,
+                    help="capture live on an interface (en0, eth0; any for all of them on Linux)")
+    pc.add_argument("--interfaces", action="store_true", help="list the network interfaces to capture on")
+    pc.add_argument("--filter", metavar="EXPR", default="",
+                    help='keep only some packets: "host 10.0.0.5 and port 443", "udp and not port 53", "arp or icmp"')
+    pc.add_argument("--write", metavar="FILE", default=None, help="save the live capture to a .pcap file too")
+    pc.add_argument("--packets", type=int, metavar="N", default=None, help="stop after N packets")
+    pc.add_argument("--seconds", type=float, metavar="S", default=None, help="stop after S seconds")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
                      help="send the request and print the response instead of opening the screen (with a .http "
@@ -845,8 +854,14 @@ def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .bench.pcap import read
     if args.format not in (None, "text", "json", "csv"):
         ap.error("pcap prints --format text, json or csv (the flows)")
+    if args.interfaces:
+        from .bench.capture import interfaces
+        print("\n".join(interfaces()))
+        return 0
+    if args.capture:
+        return _capture(args, ap)
     if len(args.args) != 1:
-        ap.error("give one capture file: hearthglyph pcap capture.pcapng")
+        ap.error("give one capture file: hearthglyph pcap capture.pcapng (or --capture IFACE to capture live)")
     if not args.format and sys.stdout.isatty():
         from .bench.pcap_ui import run_pcap
         run_pcap(args.args[0], mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
@@ -860,6 +875,38 @@ def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             d = f.to_dict()
             print(",".join(str(d[k]) for k in ("proto", "a", "b", "app", "packets", "bytes", "a_bytes", "b_bytes",
                                                 "first", "duration", "flags")) + ',"' + " ".join(d["names"]) + '"')
+    else:
+        sys.stdout.write(cap.text())
+    return 0
+
+
+def _capture(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    from .bench.capture import Capturer, parse_filter
+    from .errors import HearthglyphException
+    try:
+        parse_filter(args.filter)
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if not args.format and sys.stdout.isatty():
+        from .bench.pcap_ui import run_live
+        run_live(args.capture, args.filter, args.write, args.packets, args.seconds, mouse=not args.no_mouse,
+                 fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    c = Capturer(args.capture, args.filter, args.write, args.packets, args.seconds)
+    c.start()
+    try:
+        while c.running:
+            import time as _time
+            _time.sleep(0.2)
+    except KeyboardInterrupt:
+        pass
+    c.stop()
+    cap = c.summary.result()
+    if c.error:
+        print(f"hearthglyph: {c.error}", file=sys.stderr)
+    if args.format == "json":
+        print(json.dumps(cap.to_dict(), indent=1))
     else:
         sys.stdout.write(cap.text())
     return 0

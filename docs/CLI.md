@@ -21,10 +21,11 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--listen PORT] [--everywhere] [--echo] [--say TEXT]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
                    [--timeout SECONDS] [--every SECONDS] [--slow MS]
-                   [--rounds N] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--rounds N] [--capture IFACE] [--interfaces]
+                   [--filter EXPR] [--write FILE] [--packets N] [--seconds S]
+                   [--send] [--pick NAME] [--include] [--insecure]
+                   [--record FILE] [--record-fps N] [--headless WxH]
+                   [--keys SCRIPT] [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -169,6 +170,18 @@ netwatch:
   --slow MS             answers slower than this count as slow (default 200)
   --rounds N            probe N rounds, print them, and stop
 
+pcap:
+  Live capture needs administrator rights (sudo), on Linux or macOS.
+
+  --capture IFACE       capture live on an interface (en0, eth0; any for all
+                        of them on Linux)
+  --interfaces          list the network interfaces to capture on
+  --filter EXPR         keep only some packets: "host 10.0.0.5 and port 443",
+                        "udp and not port 53", "arp or icmp"
+  --write FILE          save the live capture to a .pcap file too
+  --packets N           stop after N packets
+  --seconds S           stop after S seconds
+
 http:
   --send                send the request and print the response instead of
                         opening the screen (with a .http file: the first
@@ -217,7 +230,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `sockets` | talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT |
 | `ports` | what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
-| `pcap` | read a packet capture (.pcap, .pcapng): flows, protocols, sites, DNS, packets: hearthglyph pcap FILE |
+| `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |

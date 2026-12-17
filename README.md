@@ -285,7 +285,8 @@ prints a service's banner, and `hearthglyph sockets --listen 9000` shows what a 
 (a host outside your own network needs `--mine`: only check what's yours to test).
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
-`pcap` reads tcpdump and Wireshark captures in pure Python: `--format csv` prints the flows.
+`pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and
+captures live on Linux and macOS: `sudo hearthglyph pcap --capture en0 --filter "port 53" --write dns.pcap`.
 `colors` prints too: `hearthglyph colors "#e04a1a" --ramp 5 --contrast "#fff"`, or
 `--export gpl` for a palette your pixel-art tool can open.
 See the [cookbook](docs/COOKBOOK.md#decode-something) for more.
