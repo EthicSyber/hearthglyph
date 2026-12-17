@@ -6,7 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
+A release for graphics. Pictures: PNG and GIF read and written with no dependencies, sprites
+to and from PNG, images in `hearthglyph view`, real pixels in terminals that can show them and
+dithering in those that can't. Motion that feels physical (bezier easing, springs, paths,
+sprite clips, shake, flash and hit-stop) with a Reduce motion setting everything honours. Light:
+coloured lights with shadows, and dark dungeons seen by them. Particles and effects: embers,
+smoke, rain and a dozen more, lightning, lasers, explosions, auras, portals and dramatic
+entrances, with `hearthglyph fx` to try them all. In the realm, every move in a battle has its
+effect and named foes make an entrance, everyone walks from tile to tile, water and lava join up
+at their edges, and maps can have tiles of their own.
+
 ### Added
+
+#### Pictures
 
 - `hearthglyph.term.image`: pictures with no dependencies. `read_png` reads every kind of PNG
   (grey, colour and palette, 1 to 16 bits, transparency, interlacing); `read_gif` reads GIFs,
@@ -34,6 +48,9 @@ All notable changes are recorded here. The format follows
 - `dither()`: a picture in only the colours a 256- or 16-colour terminal has, by Floyd–Steinberg
   (for still pictures) or an ordered pattern (for animations, so it doesn't crawl). The image
   viewer dithers on such terminals, Apple Terminal included.
+
+#### Motion, light and effects
+
 - `hearthglyph.term.motion`: `cubic_bezier` easing (with CSS's `ease`, `ease_in`, `ease_out`,
   `ease_in_out`, plus `anticipate` and `overshoot`, in `EASINGS`) and `steps`; `Spring` (numbers or
   positions; presets gentle, snappy, bouncy, stiff, slow; retarget or `kick` at any time);
@@ -45,23 +62,11 @@ All notable changes are recorded here. The format follows
   `HEARTHGLYPH_REDUCE_MOTION=1`. With it on, shakes and freezes are off, springs and paths
   arrive at once, flashes are one soft glow instead of a flicker, pop-ups don't fly, and
   transitions fade instead of sliding or wiping.
-- *Ashen Deep*'s battles hit harder: the one hit is knocked back and the attacker lunges in (on
-  springs), flashes take the colour of the element, heavy blows and knockouts stop time for a
-  moment and shake the screen, a hurt party shakes it too, and critical and super-effective hits
-  say so ("-48 CRIT!"). Several numbers on one fighter stack instead of overlapping.
 - `hearthglyph.term.light`: `Light` (colour, radius, intensity, falloff, flicker, pulse, and a
   `cone` for spotlights), `LightMap` (ambient light, lights added up, walls casting shadows
   worked out once per map, beams with `add_ray`, `level`, `lit`, and `shade()` to light a
   `PixelCanvas` smoothly between cells, leaving emissive colours alone) and `shadowcast`.
   Flicker becomes a slow breath with reduced motion.
-- Light in *Ashen Deep*: dark dungeons are lit by Kindle's flame (wider with the lantern),
-  braziers and campfires, and the glow of lava, ember vents and sealed doors, stopped by walls.
-  The party sees what's lit and in its line of sight, so the Ember Mine's waystation can be seen
-  from down the gallery. By day, fires warm the tiles round them. The classic character map is
-  lit too.
-- Things in map files can give off light (`"light": {"radius": 5, "color": "#ffcc66"}`), set in
-  the map editor with **This gives off light…**. The sample adventure's cellar is now dark, lit
-  by the Lamplighter's lamp.
 - `hearthglyph.term.fx`: a particle system in pixels. `Emitter` (rate and bursts, life, speed,
   angle, gravity, drag, wind, colours over life, size, dots, sparks or drifting flakes, glowing
   or mixed in like smoke, an area to be born across) and fourteen `PRESETS` (embers, sparks,
@@ -77,6 +82,13 @@ All notable changes are recorded here. The format follows
 - More effects: `Slash` (a blade's arc), `Projectile` (flies along an arc with a trail and sets
   something off where it lands) and `Delay` (starts an effect later, for blows that land one
   after another). `FX.flash_canvas(scale=)` for a gentler flash.
+
+#### Ashen Deep and adventures
+
+- *Ashen Deep*'s battles hit harder: the one hit is knocked back and the attacker lunges in (on
+  springs), flashes take the colour of the element, heavy blows and knockouts stop time for a
+  moment and shake the screen, a hurt party shakes it too, and critical and super-effective hits
+  say so ("-48 CRIT!"). Several numbers on one fighter stack instead of overlapping.
 - Battles in *Ashen Deep* and adventures show every move (`hearthglyph.realm.battlefx`): attacks
   slash, Power Strike and Maul land with a shockwave, Flurry cuts four times, fire flies and
   bursts (Inferno engulfs, Cinder Storm rains meteors), ice shatters, bolt is lightning, Smite
@@ -86,21 +98,32 @@ All notable changes are recorded here. The format follows
   (enter skips it); Ashmaw's comes with lightning. Abilities without an effect of their own get
   one from what they are, and `ABILITY_FX` names one for any ability. Battle events now say what
   caused them (`BattleEvent.cause`). Calmer with reduced motion.
+- Light in *Ashen Deep*: dark dungeons are lit by Kindle's flame (wider with the lantern),
+  braziers and campfires, and the glow of lava, ember vents and sealed doors, stopped by walls.
+  The party sees what's lit and in its line of sight, so the Ember Mine's waystation can be seen
+  from down the gallery. By day, fires warm the tiles round them. The classic character map is
+  lit too.
 - Walking on the map: Kindle, townsfolk and monsters glide to the next tile instead of jumping,
   lifting one foot and then the other, and the view glides with Kindle
   (`hearthglyph.realm.walking.Walker`). `art.walk_cycle` makes the frames from any standing
   figure (those with no feet hop). With reduced motion they step their feet but arrive at once.
   The sprite editor previews a walk with `w`.
-- Tiles of a map's own: `"tiles"` in a map file draws tiles with sprites (any size; scaled to
-  each zoom), walkable or not, see-through or not, animated when the sprite has frames, standing
-  on a `ground` where the sprite is clear, and joined at their edges with `"joins": true`. The
-  map editor makes them (`b` → A new tile from a sprite…) and lists them first; adventures'
-  areas can draw them with the adventure's shared sprites.
 - Autotiling: water, shallows, lava and bog join up with their own kind and get an edge where
   they meet anything else, with rounded corners: foam that laps along the shore, a dark crust and
   a pulsing rim round lava, a muddy bank round bog.
 - Lava churns: dark crust drifts on it with bright cracks round the plates, and bubbles swell and
   pop. Water catches the light here and there.
+
+#### Map files and the map editor
+
+- Things in map files can give off light (`"light": {"radius": 5, "color": "#ffcc66"}`), set in
+  the map editor with **This gives off light…**. The sample adventure's cellar is now dark, lit
+  by the Lamplighter's lamp.
+- Tiles of a map's own: `"tiles"` in a map file draws tiles with sprites (any size; scaled to
+  each zoom), walkable or not, see-through or not, animated when the sprite has frames, standing
+  on a `ground` where the sprite is clear, and joined at their edges with `"joins": true`. The
+  map editor makes them (`b` → A new tile from a sprite…) and lists them first; adventures'
+  areas can draw them with the adventure's shared sprites.
 
 ## [0.6.0] - 2026-12-16
 
@@ -658,7 +681,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/EthicSyber/hearthglyph/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.4.0...v0.5.0
