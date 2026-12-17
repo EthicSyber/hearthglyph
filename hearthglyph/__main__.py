@@ -26,6 +26,7 @@ TARGETS = {
     "ip": "addresses, networks and ranges worked out, offline: hearthglyph ip [ADDRESS | NETWORK | RANGE | FILE]",
     "dns": "look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]]",
     "sockets": "talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT",
+    "ports": "what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]]",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
@@ -141,6 +142,12 @@ def build_parser() -> argparse.ArgumentParser:
     sk.add_argument("--wait", type=float, metavar="SECONDS", default=None,
                     help="how long a quiet line means it's done (default 2)")
     sk.add_argument("--hex", action="store_true", help="print what comes back as a hexdump")
+    pg = ap.add_argument_group("ports", "With --format (or when the output isn't a terminal) the answer is printed.")
+    pg.add_argument("--mine", action="store_true",
+                    help="checking a host outside this computer and your private network: say it's yours (or that "
+                         "you have permission to test it)")
+    pg.add_argument("--timeout", type=float, metavar="SECONDS", default=1.0,
+                    help="how long to wait for each port when checking a host (default 1)")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
                      help="send the request and print the response instead of opening the screen (with a .http "
@@ -291,6 +298,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _headers(args, ap)
     if w == "sockets":
         return _sockets(args, ap)
+    if w == "ports":
+        return _ports(args, ap)
     if w == "colors":
         return _colors(args, ap)
     if w in ("join", "watch"):
@@ -715,6 +724,61 @@ def _sockets(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         print(t.to_json())
     else:
         sys.stdout.write(t.text("hex" if args.hex else "text"))
+    return 0
+
+
+def _ports(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    from .bench.ports import check, findings, is_own_network, listening, parse_ports
+    from .errors import HearthglyphException
+    if args.format not in (None, "text", "json", "csv"):
+        ap.error("ports prints --format text, json or csv")
+    host = args.args[0] if args.args else ""
+    spec = ",".join(args.args[1:]) or "common"
+    try:
+        ports = parse_ports(spec) if host else []
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if host and not args.mine and not is_own_network(host):
+        ap.error(f"{host} isn't this computer or on your private network: check it only if it's yours, or you "
+                 "have permission to test it, and say so with --mine")
+    printing = args.format or not sys.stdout.isatty()
+    if not printing:
+        from .bench.ports_ui import run_ports
+        run_ports(host, spec if host else "", mouse=not args.no_mouse, fps=args.fps, debug=args.debug,
+                  log_file=args.log)
+        return 0
+    if host:
+        try:
+            results = check(host, ports, timeout=args.timeout)
+        except HearthglyphException as e:
+            ap.error(e.message)
+        shown = [r for r in results if r.state == "open"] if args.format != "json" else results
+        if args.format == "json":
+            print(json.dumps([r.to_dict() for r in shown], indent=2))
+        elif args.format == "csv":
+            print("port,state,service,ms,banner")
+            for r in shown:
+                print(f"{r.port},{r.state},{r.service},{'' if r.ms is None else round(r.ms, 1)},\"{r.banner}\"")
+        else:
+            counts = {k: sum(1 for r in results if r.state == k) for k in ("open", "closed", "filtered")}
+            print(f"{host}: {counts['open']} open, {counts['closed']} closed, {counts['filtered']} filtered")
+            for r in shown:
+                print(f"{r.port:>5}  {r.service:<14} {r.banner}".rstrip())
+        return 0
+    found = listening()
+    if args.format == "json":
+        print(json.dumps([p.to_dict() for p in found], indent=2))
+    elif args.format == "csv":
+        print("port,proto,address,reach,service,process,pid")
+        for p in found:
+            print(f"{p.port},{p.proto},{p.address},{p.reach},{p.service},{p.process},{p.pid or ''}")
+    else:
+        for p in found:
+            print(f"{p.port:>5}  {p.proto:<5} {p.address:<16} {p.reach:<19} {p.service:<14} {p.process}"
+                  + (f" ({p.pid})" if p.pid else ""))
+        for level, text in findings(found):
+            print(("⚠ " if level == "warn" else "· ") + text)
     return 0
 
 

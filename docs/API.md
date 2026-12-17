@@ -53,6 +53,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the headers screen](#workbench-the-headers-screen)
 - [Workbench: sockets](#workbench-sockets)
 - [Workbench: the sockets screen](#workbench-the-sockets-screen)
+- [Workbench: ports](#workbench-ports)
+- [Workbench: the ports screens](#workbench-the-ports-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
@@ -4094,6 +4096,138 @@ answer when listening, `f8` hangs up on them, `ctrl+s` saves the transcript (`.t
 
 Open the sockets screen (`host`, `port`, `proto`, `listen`... as `SocketScene`
 takes them; anything else goes to the `hearthglyph.term.App`).
+
+## Workbench: ports
+
+`hearthglyph.bench.ports` — What ``hearthglyph ports`` uses: this computer's listening ports, and connect checks of hosts you own.
+
+### `listening() -> list[Listening]`
+
+*function*
+
+This computer's listening ports, sorted by port. Empty if the system won't say.
+
+### `Listening(proto: str, address: str, port: int, pid: int | None = None, process: str = '')`
+
+*class*
+
+A port open on this computer: `proto` (`tcp`/`udp`, with `6` for IPv6), the
+`address` it's bound to, the program (when the system says), and who can reach it.
+
+- `.service`
+- `.reach` — Who can reach it: `every network`, `this computer only` or `one address`.
+- `.to_dict() -> dict`
+
+### `findings(ports: Sequence[Listening]) -> list[tuple[str, str]]`
+
+*function*
+
+What's worth knowing about this computer's open ports: `(level, text)`, `warn` for
+services open to every network that shouldn't be.
+
+### `check(host: str, ports: Iterable[int], timeout: float = 1.0, workers: int = 64, banner: bool = True, progress: Callable[[int, int], None] | None = None) -> list[PortResult]`
+
+*function*
+
+Connect to each port of `host` (a TCP connect, then hang up; with `banner`, read
+anything it says first). In port order. Only check hosts you own or may test.
+
+:raises HearthValueError: the host doesn't resolve, or there are too many ports
+
+### `PortResult(port: int, state: str, ms: float | None = None, banner: str = '', error: str = '')`
+
+*class*
+
+What a port did when connected to: `open` (something answered), `closed` (refused) or
+`filtered` (no answer at all: a firewall drops it, or the host is down), and any greeting it sent.
+
+- `.service`
+- `.to_dict() -> dict`
+
+### `parse_ports(text: str) -> list[int]`
+
+*function*
+
+Ports from `22,80,443`, `8000-8010` and `common`, mixed as you like, in order.
+
+:raises HearthValueError: something isn't a port, or there are more than :data:`MAX_PORTS`
+
+### `is_own_network(host: str) -> bool`
+
+*function*
+
+True if `host` is this computer or on a private network (what's yours to check without asking).
+
+### `service_name(port: int, proto: str = 'tcp') -> str`
+
+*function*
+
+What usually listens on a port (empty if nothing well known).
+
+### `parse_proc(tables: dict[str, str], owners: dict[int, tuple[int, str]] | None = None) -> list[Listening]`
+
+*function*
+
+Read Linux's `/proc/net/{tcp,tcp6,udp,udp6}` (given as `{name: text}`). `owners` maps
+socket inodes to `(pid, program)`.
+
+### `parse_lsof(text: str, proto_hint: str = '') -> list[Listening]`
+
+*function*
+
+Read `lsof -nP -F pcPtn` output (macOS and others).
+
+### `parse_netstat(text: str, names: dict[int, str] | None = None) -> list[Listening]`
+
+*function*
+
+Read Windows' `netstat -ano` output (`names`: process names by PID).
+
+## Workbench: the ports screens
+
+`hearthglyph.bench.ports_ui`
+
+### `PortsScene(lister: Callable[[], list[Listening]] | None = None, checker: Callable[..., list[PortResult]] | None = None)`
+
+*class* · extends `Scene`
+
+This computer's listening ports: which program, bound where, and who can reach it. `r`
+looks again; enter talks to the port chosen (in the sockets screen); `c` checks a host's
+ports; `/` filters (`reach ~ every`, `process ~ python`).
+
+- `lister` — what lists the ports (`hearthglyph.bench.ports.listening`; tests pass their own)
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.refresh() -> None`
+- `.talk(row: dict) -> None`
+- `.check_host() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `CheckScene(text: str = '', checker: Callable[..., list[PortResult]] | None = None, timeout: float = 1.0, start: bool = False)`
+
+*class* · extends `Scene`
+
+Check a host's ports: type `host ports` (`192.168.1.10 common`, `nas.local 22,80,443`,
+`10.0.0.5 8000-8100`) and press enter. A host outside this computer and your private network
+is checked only after you confirm it's yours to test. Up to 1024 ports at a time.
+
+- `checker` — what checks (`hearthglyph.bench.ports.check`; tests pass their own)
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.parsed() -> tuple[str, list[int]]`
+- `.run() -> None`
+- `.toggle_all() -> None`
+- `.shown() -> list[PortResult]`
+- `.copy() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_ports(host: str = '', ports: str = '', **app_options: Any) -> None`
+
+*function*
+
+Open the ports screen (this computer's), or the check screen for `host`.
 
 ## Workbench: the effects playground
 

@@ -55,6 +55,14 @@ All notable changes are recorded here. The format follows
   or `--echo`. Transcripts save as text, JSON or the raw bytes received. With `--say` and
   `--wait` it connects, says its piece, prints the replies and hangs up: a service's banner in
   one line.
+- `hearthglyph ports` (`hearthglyph.bench.ports`): what's listening on this computer (from
+  `/proc/net` on Linux, `lsof` on macOS, `netstat` on Windows), each port with its program and
+  process, the service it usually is, and who can reach it (every network, this computer only,
+  or one address), with a warning for databases, Redis, Docker, remote desktop and the like open
+  to every network. Enter talks to a port in the sockets screen. `ports HOST [PORTS]` checks a
+  host by connecting to each port (`22,80`, `8000-8100`, `common`; up to 1024), showing open,
+  closed and filtered ports and what a service says first. A host outside this computer and your
+  private network is only checked once you say it's yours to test (`--mine`, or confirming on screen).
 
 ## [0.8.0] - 2026-12-16
 

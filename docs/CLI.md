@@ -19,10 +19,11 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--lists FILE] [--server ADDRESS] [--tcp] [--short]
                    [--mail] [--selector NAME] [--compare] [--udp] [--tls]
                    [--listen PORT] [--everywhere] [--echo] [--say TEXT]
-                   [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
+                   [--timeout SECONDS] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -30,7 +31,7 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         adventures, mapedit, spriteedit, join, watch, play,
-                        view, new, decode, url, http, ip, dns, sockets,
+                        view, new, decode, url, http, ip, dns, sockets, ports,
                         headers, colors, fx, a card game key, or a Python file
   ARG                   a file for play, mapedit, spriteedit or view, a name
                         for new, or arguments for a Python file
@@ -150,6 +151,15 @@ sockets:
   --wait SECONDS        how long a quiet line means it's done (default 2)
   --hex                 print what comes back as a hexdump
 
+ports:
+  With --format (or when the output isn't a terminal) the answer is printed.
+
+  --mine                checking a host outside this computer and your private
+                        network: say it's yours (or that you have permission
+                        to test it)
+  --timeout SECONDS     how long to wait for each port when checking a host
+                        (default 1)
+
 http:
   --send                send the request and print the response instead of
                         opening the screen (with a .http file: the first
@@ -196,6 +206,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `ip` | addresses, networks and ranges worked out, offline: hearthglyph ip [ADDRESS | NETWORK | RANGE | FILE] |
 | `dns` | look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]] |
 | `sockets` | talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT |
+| `ports` | what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]] |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |
