@@ -214,6 +214,17 @@ class BattleFX:
             self.fx.add(emitter("embers", x, y, rate=30, duration=0.6, area=(s.w * 0.7, s.h * 0.6),
                                 seed=self.seed()))
 
+    def phase(self, c: Combatant) -> None:
+        """A foe reaches a new phase: a ring of light, shafts of it, and embers thrown up."""
+        s = self.spot(c)
+        if s is None:
+            return
+        x, y = s.centre
+        self.fx.add(Shockwave(x, y, radius=max(s.w, s.h) * 1.4, color="#ffb070", duration=0.7))
+        self.fx.add(Rays(x, y, angle=-90, spread=120, length=max(s.w, s.h) * 1.2, count=6, color="#ffd890",
+                         duration=1.0, seed=self.seed()))
+        self.fx.add(emitter("embers", x, y, burst=50, area=(s.w * 0.6, s.h * 0.6), seed=self.seed()))
+
     def make_entrance(self, c: Combatant, title: str, subtitle: str = "", boss: bool = False) -> Entrance | None:
         """A dramatic entrance for ``c`` (darken, spotlight, light, title card). Bosses get
         lightning and a red light too. Shorter and calmer with reduced motion."""

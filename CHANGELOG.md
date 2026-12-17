@@ -30,6 +30,16 @@ All notable changes are recorded here. The format follows
   have accuracy, a critical bonus, several hits, armour-piercing, and fixed or percentage
   damage. The battle menu and the party screen say what each ability does ("Fire · heavy · all
   foes").
+- How monsters fight (`hearthglyph.realm.tactics`): **tactics**, rules tried in order before a
+  random choice (heal an ally below 30%, hit a hero's weakness, screech every third turn), with
+  conditions on HP, the party, statuses and turns, and targets like the weakest hero or the one
+  weak to the ability; a **clever** AI that heals and exploits weaknesses without any; **phases**
+  that change a foe as it's worn down (it says so, gains a status, grows stronger, changes its
+  abilities and tactics, calls for help), shown in battle with a burst of light; and
+  **reactions**, counters and answers to being hit by blows, spells, an element or a type, or to
+  an ally falling, taken at once outside its turn and never setting off another. An adventure's
+  monsters can have all three. Ashmaw has two phases and snaps at whoever freezes him (the
+  finale is a little harder: about 88% instead of 94% for a level-8 party, by simulation).
 - Events in maps (`hearthglyph.realm.events`): when the party steps on a square or into an
   area of squares, arrives, opens a chest, a flag is set, or a named foe falls, and a condition
   holds, actions run in order: lines said a box at a time (with the speaker's portrait), a

@@ -70,6 +70,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: light](#realm-light)
+- [Realm: how monsters fight](#realm-how-monsters-fight)
 - [Realm: events](#realm-events)
 - [Realm: an adventure's own things](#realm-an-adventures-own-things)
 - [Realm: the damage model](#realm-the-damage-model)
@@ -5104,6 +5105,46 @@ Lights carried by things in the area (`entity.data["light"]`).
 
 The light Kindle gives off: a warm flame that flickers a little.
 
+## Realm: how monsters fight
+
+`hearthglyph.realm.tactics` — Tactics, phases and reactions (see docs/ADVENTURES.md).
+
+### `choose(battle: 'Battle', e: 'Combatant') -> 'Command | None'`
+
+*function*
+
+The command `e`'s tactics choose now (None: no rule applies).
+
+### `pick_targets(battle: 'Battle', e: 'Combatant', on: str | None, ab, attacker: 'Combatant | None' = None) -> list['Combatant']`
+
+*function*
+
+The targets `on` names, for `e` using `ab` (empty when there are none).
+
+### `next_phase(e: 'Combatant') -> dict | None`
+
+*function*
+
+The phase `e` has just reached (its HP at or below the next one's `at`), if any.
+
+### `tactics_problems(rules: Any, where: str, abilities: 'list[str] | None' = None) -> list[str]`
+
+*function*
+
+What's wrong with a list of tactics.
+
+### `phases_problems(phases: Any, where: str, known_monsters: 'set[str] | None' = None) -> list[str]`
+
+*function*
+
+What's wrong with a list of phases.
+
+### `reactions_problems(reactions: Any, where: str) -> list[str]`
+
+*function*
+
+What's wrong with a list of reactions.
+
 ## Realm: events
 
 `hearthglyph.realm.events` — What happens when the party steps somewhere, arrives, opens a chest, a flag is set or a foe falls.
@@ -5318,6 +5359,7 @@ The effects on one battle's stage (see the module docs).
 - `.seed() -> int`
 - `.play(cause: str, actor: Combatant | None, targets: list[Combatant]) -> dict[int, float]` — Start the effect for `actor` doing `cause` to `targets`. Returns, by `id` of each target, the seconds until it's hit (0 when there's no effect or no stage yet).
 - `.knocked_out(c: Combatant) -> None` — A fighter falls: a puff of dust and, for monsters, embers drifting up where it stood.
+- `.phase(c: Combatant) -> None` — A foe reaches a new phase: a ring of light, shafts of it, and embers thrown up.
 - `.make_entrance(c: Combatant, title: str, subtitle: str = '', boss: bool = False) -> Entrance | None` — A dramatic entrance for `c` (darken, spotlight, light, title card). Bosses get lightning and a red light too. Shorter and calmer with reduced motion.
 
 ### `style_for(cause: str) -> str | None`
@@ -5736,11 +5778,11 @@ Pack items this shop would buy, in a stable order.
 
 `hearthglyph.realm`
 
-### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, money_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), sprite: str = '', color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, dtype: str = '', atb: float = 0.0, key: str = '')`
+### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, money_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), sprite: str = '', color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, dtype: str = '', tactics: list = <factory>, phases: list = <factory>, reactions: list = <factory>, phase: int = 0, turns: int = 0, atb: float = 0.0, key: str = '')`
 
 *class*
 
-Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, money_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), sprite: 'str' = '', color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, dtype: 'str' = '', atb: 'float' = 0.0, key: 'str' = '')
+Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, money_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), sprite: 'str' = '', color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, dtype: 'str' = '', tactics: 'list' = <factory>, phases: 'list' = <factory>, reactions: 'list' = <factory>, phase: 'int' = 0, turns: 'int' = 0, atb: 'float' = 0.0, key: 'str' = '')
 
 - `.alive` — True while HP > 0.
 - `.stat(name: str) -> int` — A stat including equipment bonuses.

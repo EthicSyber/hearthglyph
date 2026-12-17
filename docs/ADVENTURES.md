@@ -175,7 +175,9 @@ game's (attack, bite, maul, ember_breath…), chosen from at random. `affinities
 `resist`, `immune` or `absorb` for elements, attack types and `physical`
 ([how battles work out](DAMAGE.md)). A monster looks like one of the game's (`"look": "bat"`)
 or is drawn with one of the adventure's `sprites` (`"sprite": "rat"`); `glyph` and `color` are
-how it shows on the character map. `ai` is `basic`, `healer` or `boss`. Drops are
+how it shows on the character map. `ai` is `basic`, `healer`, `boss` or `clever` (heals a badly hurt
+ally, hits a hero's weakness); `tactics`, `phases` and `reactions` say more
+([How monsters fight](#how-monsters-fight)). Drops are
 `[item, chance]`.
 
 **Quests.** The goal is `{"defeat": monster, "count": n}`, `{"slay": "a named foe"}` or
@@ -195,6 +197,56 @@ own fight instead: `{"type": "monster", "x": 13, "y": 2, "look": "goblin", "enco
 
 The names are the adventure's own, so they can't be any of the game's. Everything is checked
 when the adventure loads, and while you edit it.
+
+## How monsters fight
+
+A monster on its turn picks one of its abilities at random, unless its **tactics** say otherwise:
+rules tried in order, the first whose condition holds (and whose `chance` comes up) being used.
+**Phases** change it as it's worn down, and **reactions** answer when it's hit. Ashmaw has two
+phases, and snaps at whoever freezes him.
+
+```json
+"tactics": [
+  {"if": {"ally_hp_below": 0.3}, "use": "dark_mend", "on": "weakest_ally"},
+  {"if": {"hero_weak_to": "ice"}, "use": "night_chill", "on": "weak_hero"},
+  {"if": {"every": 3}, "use": "screech", "on": "random_hero", "chance": 0.7}
+],
+"phases": [
+  {"at": 0.5, "say": "The Foreman's core glows red!", "stats": {"atk": 1.2}, "status": "haste",
+   "abilities": ["attack", "maul"], "tactics": [{"use": "maul", "on": "weakest_hero"}], "summon": ["golem"]}
+],
+"reactions": [
+  {"when": "physical", "use": "attack", "on": "attacker", "chance": 0.3, "say": "Slag sprays back!"},
+  {"when": "ally_down", "use": "maul", "say": "It howls for its fallen kin."}
+]
+```
+
+| Tactics condition | holds when |
+|---|---|
+| `{"hp_below": 0.5}`, `{"hp_above": 0.5}` | its own HP is below or above that share |
+| `{"ally_hp_below": 0.3}` | one of its side (itself too) is that hurt |
+| `{"hero_hp_below": 0.3}` | one of the party is |
+| `{"hero_weak_to": "fire"}` | one of the party is weak to that element or attack type |
+| `{"allies_below": 2}`, `{"heroes_below": 3}` | fewer than that many of its side, or of the party, still stand |
+| `{"hero_lacks": "poison"}` | one of the party doesn't have that status yet |
+| `{"self_has": "haste"}`, `{"self_lacks": "protect"}` | it has, or hasn't, a status |
+| `{"every": 3}`, `{"turn_at_least": 4}` | every third turn of its own; from its fourth on |
+| `{"phase": 1}` | it has reached that phase |
+
+`on` picks the targets: `random_hero`, `weakest_hero` (least HP), `strongest_hero`, `weak_hero`
+(weak to what the ability hits with), `all_heroes`, `self`, `weakest_ally`, `all_allies`; without
+it, the ability's own targeting decides. A rule whose ability it hasn't the MP for, or has no
+target for, is passed over.
+
+A **phase** begins the first time its HP falls to `at` (a share) or below: it says `say`, gains
+`status`, multiplies its `stats` (atk, defense, mag, res, spd, luck), takes the phase's
+`abilities` and `tactics` instead of its own, and `summon`s monsters to its side (up to five in
+all). Phases come in order, each lower than the last.
+
+A **reaction** happens at once, outside its turn and for no MP, when it's hit (`"when": "hit"`),
+hit by a physical blow or a spell (`physical`, `magic`), by an element or attack type (`fire`,
+`blunt`…), or when one of its side falls (`ally_down`). `on` is `attacker` (whoever hit it, or
+felled its ally) or any target above. Reactions never set off other reactions.
 
 ## Events
 

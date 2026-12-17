@@ -1038,7 +1038,7 @@ class BattleScene(Scene):
 
     def _show(self, e: BattleEvent, delay: float) -> None:
         color = {"damage": "#ff6b5a", "heal": "#7ccf6b", "miss": "#8a8178", "status": "#b98cff",
-                 "cure": "#7ccf6b", "ko": "#ff5a4a", "revive": "#ffd27a", "steal": "#ffd24a",
+                 "cure": "#7ccf6b", "ko": "#ff5a4a", "revive": "#ffd27a", "steal": "#ffd24a", "phase": "#ff8c42",
                  "victory": "#ffd24a", "defeat": "#ff5a4a", "fled": "#6fb8ff", "mp": "#6fb8ff"}.get(e.kind, "#e8e0d4")
         if e.element != "none" and e.kind == "damage":
             color = ELEMENT_COLOR.get(e.element, color)
@@ -1064,6 +1064,11 @@ class BattleScene(Scene):
             self.popups.add(e.target, txt, f"bold {color}", big=heavy)
             if e.kind == "damage":
                 self._impact(e, heavy)
+        elif e.kind == "phase" and e.target is not None:
+            self.bfx.phase(e.target)
+            self.popups.add(e.target, "!", "bold #ff8c42", big=True)
+            self.shake.add(0.45)
+            self.hitstop.freeze(0.15)
         elif e.kind == "ko" and e.target is not None:
             self._dying.discard(id(e.target))
             self.bfx.knocked_out(e.target)

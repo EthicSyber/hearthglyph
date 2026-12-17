@@ -308,6 +308,11 @@ class Combatant:
     ai: str = "basic"
     boss: bool = False
     dtype: str = ""               # what a plain attack hits with when no weapon says (see attack_type)
+    tactics: list = field(default_factory=list)     # rules tried before a random choice (realm.tactics)
+    phases: list = field(default_factory=list)      # what it becomes as it's worn down
+    reactions: list = field(default_factory=list)   # counters and answers to being hit
+    phase: int = 0                # phases reached so far
+    turns: int = 0                # turns it has taken this battle
     # battle runtime
     atb: float = 0.0
     key: str = ""

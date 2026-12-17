@@ -30,6 +30,9 @@ class Template:
     ai: str = "basic"
     sprite: str = ""
     dtype: str = "blunt"          # what its plain attack hits with
+    tactics: tuple = ()           # see realm.tactics
+    phases: tuple = ()
+    reactions: tuple = ()
 
 
 BESTIARY: Registry = Registry("monster")
@@ -112,6 +115,12 @@ monster("dragon", name="Ashmaw", glyph="D", color="#ff5a2a", boss=True, ai="boss
         stats=dict(hp=1250, atk=40, defense=16, mag=34, res=14, spd=12, luck=10),
         abilities=("attack", "ember_breath", "tail_sweep", "cinder_storm", "wing_gale"),
         affinities={"fire": ABSORB, "ice": WEAK, "poison": RESIST}, dtype="slash",
+        phases=({"at": 0.6, "say": "Ashmaw roars, and the magma answers. Its scales glow white-hot!",
+                 "stats": {"mag": 1.05}},
+                {"at": 0.3, "say": "Ashmaw rears up, wings beating a storm of cinders!",
+                 "tactics": [{"if": {"every": 4}, "use": "cinder_storm"}]}),
+        reactions=({"when": "ice", "use": "attack", "on": "attacker", "chance": 0.1,
+                    "say": "Steam hisses from Ashmaw's wounds, and it snaps at whoever froze it!"},),
         exp=300, money=400, drops=(("ember_crown", 1.0),),
         art=("   ▄▄▄▄▄   ", " ▄█◣ ◢█▄▄ ", " █▀▀▀▀▀▀█ ", "  ▀▀ ▀▀   "))
 
@@ -126,7 +135,8 @@ def spawn(key: str, level_scale: float = 1.0, suffix: str = "") -> Combatant:
         mag=s["mag"], res=s["res"], spd=s["spd"], luck=s["luck"], affinities=dict(t.affinities),
         abilities=list(t.abilities), exp_reward=int(t.exp * level_scale), money_reward=int(t.money * level_scale),
         drops=list(t.drops), steal=t.steal, art=t.art, sprite=t.sprite, color=t.color, ai=t.ai, boss=t.boss,
-        dtype=t.dtype,
+        dtype=t.dtype, tactics=copy.deepcopy(list(t.tactics)), phases=copy.deepcopy(list(t.phases)),
+        reactions=copy.deepcopy(list(t.reactions)),
     )
 
 

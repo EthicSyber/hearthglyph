@@ -328,7 +328,8 @@ glow, all stopped by walls, so a lit room can be seen from across a dark hall. P
 `v` switches to a classic character map, lit the same way. BSP dungeons and caves where every room is
 reachable. Monsters with AI brains, and named foes that lead their own war bands. A party with
 jobs, items and equipment. Quests with goals, rewards and a quest log. An active-time battle
-engine with elements, statuses and enemy AI, with no UI of its own, and balanced by simulation.
+engine with elements, statuses, enemy tactics, boss phases and counters, with no UI of its own,
+and balanced by simulation.
 On screen every move has its effect: blades slash, fireballs fly and burst, ice shatters,
 lightning comes down, holy light falls and healing rises, and named foes make an entrance.
 Every hero and monster is pixel art, much of it imported from a hand-picked sprite sheet and

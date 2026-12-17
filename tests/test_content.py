@@ -49,7 +49,7 @@ def test_good_content_has_no_problems():
     (("monsters", "rat", {**RAT, "drops": [["cake", 0.5]]}), "a drop is"),
     (("monsters", "rat", {**RAT, "look": "unicorn"}), "isn't one of the game's monsters"),
     (("monsters", "rat", {**RAT, "sprite": "ratty"}), "isn't in \"sprites\""),
-    (("monsters", "rat", {**RAT, "ai": "clever"}), '"ai" is one of'),
+    (("monsters", "rat", {**RAT, "ai": "genius"}), '"ai" is one of'),
     (("quests", "ratting", {"title": "x", "giver": "y", "goal": {"defeat": "dragonfly"}, "offer": "o",
                             "waiting": "w", "thanks": "t", "after": "a"}), "unknown monster 'dragonfly'"),
     (("quests", "ratting", {"title": "x", "giver": "y", "goal": {"find": "oil"}, "offer": "o",

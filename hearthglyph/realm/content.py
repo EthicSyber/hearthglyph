@@ -29,7 +29,9 @@ map and in battles.
 A monster looks like one of the game's (``look``: its battle art, and how it's drawn on the map)
 or is drawn with one of the adventure's ``sprites`` (``sprite``). Its ``abilities`` are any of
 the game's; ``affinities`` say ``weak``, ``resist``, ``immune`` or ``absorb`` (or a number) for
-elements, attack types and ``physical``; ``ai`` is ``basic``, ``healer`` or ``boss``. A quest's
+elements, attack types and ``physical``; ``ai`` is ``basic``, ``healer``, ``boss`` or ``clever``
+(heals a badly hurt ally, hits a hero's weakness). ``tactics``, ``phases`` and ``reactions`` say
+how it fights (:mod:`hearthglyph.realm.tactics`). A quest's
 goal is ``{"defeat": monster, "count": n}``, ``{"slay": "a named foe"}`` or ``{"find": key_item}``.
 An encounter table is a tier a map can name (its ``"tier"``), so its wandering monsters come
 from it. A shop sells its ``stock`` (an item, or ``[item, quest]`` for one held back until that
@@ -61,13 +63,13 @@ ITEM_KINDS = ("consumable", "weapon", "armor", "accessory", "key")
 ITEM_FIELDS = {"name", "kind", "description", "target", "heal", "mp", "revive", "cures", "damage", "element",
                "status", "stats", "price", "glyph", "dtype"}
 MONSTER_FIELDS = {"name", "look", "sprite", "glyph", "color", "stats", "abilities", "affinities", "dtype", "exp",
-                  "money", "drops", "steal", "ai"}
+                  "money", "drops", "steal", "ai", "tactics", "phases", "reactions"}
 QUEST_FIELDS = {"title", "giver", "summary", "goal", "offer", "waiting", "thanks", "after", "money", "exp", "items"}
 SHOP_FIELDS = {"name", "keeper", "greeting", "stock", "buys", "sell_rate", "locked_note"}
 STAT_NAMES = ("hp", "atk", "defense", "mag", "res", "spd", "luck")
 ITEM_STATS = ("hp", "mp", "atk", "defense", "mag", "res", "spd", "luck")
 AFFINITY_WORDS = {"weak": WEAK, "resist": RESIST, "immune": IMMUNE, "absorb": ABSORB}
-AIS = ("basic", "healer", "boss")
+AIS = ("basic", "healer", "boss", "clever")
 TARGETS = ("ally", "allies", "enemy", "enemies", "ally_dead")
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 
@@ -210,6 +212,12 @@ def content_problems(data: dict[str, Any]) -> list[str]:
             err(f"{w} can have an unknown item {m['steal']!r} stolen")
         if "glyph" in m and (not isinstance(m["glyph"], str) or len(m["glyph"]) != 1):
             err(f'{w}: "glyph" is one character')
+        from .tactics import phases_problems, reactions_problems, tactics_problems
+        own = m.get("abilities", ["attack"]) if isinstance(m.get("abilities", ["attack"]), list) else None
+        for p in (tactics_problems(m["tactics"], w, own) if "tactics" in m else []) + \
+                (phases_problems(m["phases"], w, known_monsters) if "phases" in m else []) + \
+                (reactions_problems(m["reactions"], w) if "reactions" in m else []):
+            err(p)
 
     for key, q in quests.items():
         if not named("quest", key, _builtin(QUESTS)):
@@ -336,7 +344,8 @@ def _monster(key: str, m: dict[str, Any], data: dict[str, Any]) -> tuple[Templat
     aff = {k: AFFINITY_WORDS.get(v, v) for k, v in (m.get("affinities") or {}).items()}
     t = Template(m["name"], glyph or "m", color or "#c8a060", dict(m["stats"]), tuple(m.get("abilities", ["attack"])),
                  aff, int(m.get("exp", 5)), int(m.get("money", 5)), tuple(tuple(d) for d in m.get("drops") or ()),
-                 m.get("steal"), tuple(art_rows), False, m.get("ai", "basic"), sprite, m.get("dtype", "blunt"))
+                 m.get("steal"), tuple(art_rows), False, m.get("ai", "basic"), sprite, m.get("dtype", "blunt"),
+                 tuple(m.get("tactics") or ()), tuple(m.get("phases") or ()), tuple(m.get("reactions") or ()))
     return t, (m["name"], glyph or "m", color or "#c8a060")
 
 

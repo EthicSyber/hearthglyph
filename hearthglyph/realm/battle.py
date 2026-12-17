@@ -203,9 +203,97 @@ class Battle:
             e.cause = cause
             if e.actor is None and e.kind != "ko":
                 e.actor = actor
+        ev += self._aftermath(ev)
         if not self.over:
             ev += self._end_turn_statuses(actor)
+            ev += self._aftermath([])                    # poison can wear a foe into its next phase
         self._check_end(ev)
+        return ev
+
+    # ------------------------------------------------- phases and reactions
+    def _aftermath(self, ev: list[BattleEvent]) -> list[BattleEvent]:
+        """What an action sets off: foes reaching a new phase, and reactions to being hit (which
+        never set off reactions of their own)."""
+        from .tactics import next_phase, reaction_matches
+        out: list[BattleEvent] = []
+        for c in list(self.enemies) + list(self.heroes):
+            ph = next_phase(c)
+            while ph is not None:
+                out += self._enter_phase(c, ph)
+                ph = next_phase(c)
+        reacted: set[int] = set()
+        for e in ev:
+            t = e.target
+            if e.kind == "damage" and t is not None and t.alive and t.reactions and id(t) not in reacted \
+                    and e.actor is not None and e.actor is not t and t.is_hero != e.actor.is_hero:
+                kind, _, key = e.cause.partition(":")
+                ab = ABILITIES.get(key) if kind == "ability" else None
+                for r in t.reactions:
+                    if r.get("when") != "ally_down" and reaction_matches(r["when"], e, ab):
+                        if self.rng.random() < r.get("chance", 1.0):
+                            reacted.add(id(t))
+                            out += self._react(t, r, e.actor)
+                        break
+            elif e.kind == "ko" and t is not None:
+                for a in self.allies_of(t):
+                    if a.alive and a is not t and id(a) not in reacted:
+                        r = next((r for r in a.reactions if r.get("when") == "ally_down"), None)
+                        if r is not None and self.rng.random() < r.get("chance", 1.0):
+                            reacted.add(id(a))
+                            killer = next((x.actor for x in reversed(ev) if x.kind == "damage" and x.target is t),
+                                          e.actor)
+                            out += self._react(a, r, killer)
+        if out:
+            for c in list(self.enemies) + list(self.heroes):  # a counter can wear one down too
+                ph = next_phase(c)
+                while ph is not None:
+                    out += self._enter_phase(c, ph)
+                    ph = next_phase(c)
+        return out
+
+    def _react(self, c: Combatant, r: dict, attacker: Combatant | None) -> list[BattleEvent]:
+        """``c`` answers at once with ``r``'s ability, outside its turn and for no MP."""
+        from .tactics import pick_targets
+        if self.over:
+            return []
+        ab = ABILITIES[r["use"]]
+        on = r.get("on") or ("attacker" if ab.target == "enemy" else None)
+        targets = pick_targets(self, c, on, ab, attacker)
+        if not targets and ab.target not in ("enemies", "allies", "self"):
+            return []
+        ev = [BattleEvent("info", r.get("say") or f"{c.name} counters with {ab.name}!", c, actor=c)]
+        if ab.key == "attack":
+            ev += self._physical(c, targets[0], ab)
+        else:
+            ev += self._ability(c, ab, targets)
+        for e in ev:
+            e.cause = f"ability:{ab.key}" if ab.key != "attack" else "attack"
+            if e.actor is None and e.kind != "ko":
+                e.actor = c
+        return ev
+
+    def _enter_phase(self, c: Combatant, ph: dict) -> list[BattleEvent]:
+        """``c`` reaches its next phase: says so, and changes as it says."""
+        from .bestiary import BESTIARY, spawn
+        c.phase += 1
+        ev = [BattleEvent("phase", ph.get("say") or f"{c.name} changes!", c, actor=c)]
+        for k, m in (ph.get("stats") or {}).items():
+            setattr(c, k, max(1, int(round(getattr(c, k) * m))))
+        if ph.get("abilities"):
+            c.abilities = list(ph["abilities"])
+        if "tactics" in ph:
+            c.tactics = list(ph["tactics"])
+        if ph.get("status"):
+            ev += self._inflict(c, ph["status"], 4)
+        for key in ph.get("summon") or []:
+            if len([e for e in self.enemies if e.alive]) >= 5 or key not in BESTIARY:
+                break
+            name = BESTIARY[key].name
+            same = sum(1 for e in self.enemies if e.key == key)
+            new = spawn(key, suffix=f" {chr(65 + same)}" if same else "")
+            new.atb = 0
+            self.enemies.append(new)
+            ev.append(BattleEvent("info", f"{name} joins the fight!", new, actor=c))
         return ev
 
     def _retarget(self, actor: Combatant) -> list[Combatant]:
@@ -432,6 +520,14 @@ class Battle:
         heroes = self.living_heroes
         if not heroes:
             return []
+        from .tactics import choose
+        cmd = choose(self, e) if (e.tactics or e.ai == "clever") else None
+        e.turns += 1
+        if cmd is not None:
+            return self.execute(cmd)
+        return self._default_turn(e, heroes)
+
+    def _default_turn(self, e: Combatant, heroes: list[Combatant]) -> list[BattleEvent]:
         abilities = [ABILITIES[a] for a in e.abilities]
         allies = [x for x in self.enemies if x.alive]
         if e.ai == "healer":
