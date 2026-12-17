@@ -74,6 +74,18 @@ All notable changes are recorded here. The format follows
   for your own.
 - `hearthglyph fx`: a playground for every effect and preset on a little stage, lit by them,
   with colour and size to change, replay, reduced motion to try, and `y` to copy the Python.
+- More effects: `Slash` (a blade's arc), `Projectile` (flies along an arc with a trail and sets
+  something off where it lands) and `Delay` (starts an effect later, for blows that land one
+  after another). `FX.flash_canvas(scale=)` for a gentler flash.
+- Battles in *Ashen Deep* and adventures show every move (`hearthglyph.realm.battlefx`): attacks
+  slash, Power Strike and Maul land with a shockwave, Flurry cuts four times, fire flies and
+  bursts (Inferno engulfs, Cinder Storm rains meteors), ice shatters, bolt is lightning, Smite
+  comes down as light, healing and buffs rise in their colour, and statuses, wails and spores
+  each have theirs; thrown flasks arc. Hits, numbers and knockouts land when the effect arrives,
+  and the fighters catch its light. Elites and bosses make a dramatic entrance with their name
+  (enter skips it); Ashmaw's comes with lightning. Abilities without an effect of their own get
+  one from what they are, and `ABILITY_FX` names one for any ability. Battle events now say what
+  caused them (`BattleEvent.cause`). Calmer with reduced motion.
 
 ## [0.6.0] - 2026-12-16
 

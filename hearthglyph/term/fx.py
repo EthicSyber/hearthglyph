@@ -31,7 +31,7 @@ from .light import Light
 from .motion import reduce_motion
 
 __all__ = ["Emitter", "PRESETS", "emitter", "Effect", "Lightning", "Beam", "Explosion", "Shockwave", "Aura",
-           "Trail", "Portal", "Rays", "Entrance", "FX", "blend", "draw_line", "EFFECTS"]
+           "Trail", "Portal", "Rays", "Entrance", "Slash", "Projectile", "Delay", "FX", "blend", "draw_line", "EFFECTS"]
 
 Point = tuple[float, float]
 RGB = tuple[int, int, int]
@@ -842,6 +842,162 @@ class Entrance(Effect):
         return self.rays.lights() + [Light(self.x, self.y, 30, self.color, 1.2 * spot)]
 
 
+class Slash(Effect):
+    """A blade's arc across ``(x, y)``: a bright crescent drawn quickly at ``angle`` degrees,
+    ``length`` pixels long, that thins and fades (a weapon hit, a claw, a bite)."""
+
+    def __init__(self, x: float, y: float, angle: float = -35, length: float = 18, color: str = "#ffffff",
+                 duration: float = 0.28, width: int = 2, curve: float = 0.18):
+        super().__init__()
+        self.x, self.y, self.angle, self.length = x, y, angle, length
+        self.color, self.duration, self.width, self.curve = color.lower(), duration, width, curve
+
+    def _point(self, u: float) -> Point:
+        a = math.radians(self.angle)
+        dx, dy = math.cos(a), math.sin(a)
+        bend = math.sin(u * math.pi) * self.curve * self.length       # bowed, like a swing
+        along = (u - 0.5) * self.length
+        return self.x + dx * along - dy * bend, self.y + dy * along + dx * bend
+
+    def draw(self, canvas) -> None:
+        if self.done:
+            return
+        k = self.t / self.duration
+        head = min(1.0, k * 3.5)                     # sweeps across in the first part
+        tail = max(0.0, (k - 0.35) / 0.65)           # then the far end catches up
+        fade = 1 - max(0.0, k - 0.5) * 2
+        steps = max(6, int(self.length))
+        prev = None
+        for i in range(steps + 1):
+            u = tail + (head - tail) * i / steps
+            pt = self._point(u)
+            if prev is not None:
+                mid = 1 - abs(u - 0.5) * 2               # thickest in the middle
+                draw_line(canvas, prev, pt, "#ffffff" if mid > 0.5 else self.color, fade * (0.5 + mid * 0.5), "add",
+                          glow=0.35 * self.width * mid, glow_color=self.color)
+            prev = pt
+
+    def lights(self) -> list[Light]:
+        k = 1 - self.t / self.duration
+        return [Light(self.x, self.y, 10, self.color, 0.8 * k)] if k > 0 else []
+
+
+class Projectile(Effect):
+    """Something flying from ``start`` to ``end`` in ``duration`` seconds (a fireball, an ice
+    shard, a thrown flask): a glowing head, a trail of ``particles`` (a :data:`PRESETS` name, or
+    None), along an ``arc`` that many pixels high. When it arrives, ``then(x, y)`` may return
+    effects or emitters to set off there (an :class:`FX` adds them)."""
+
+    def __init__(self, start: Point, end: Point, color: str = "#ffcf5a", duration: float = 0.35,
+                 size: float = 2.0, particles: str | None = "embers", arc: float = 0.0,
+                 then: Callable[[float, float], Sequence[Any]] | None = None, seed: int | None = None):
+        super().__init__()
+        self.start, self.end, self.color = start, end, color.lower()
+        self.flight, self.size, self.arc, self.then = max(0.01, duration), size, arc, then
+        self.duration = self.flight
+        self.spawned: list[Any] = []
+        self.trail = emitter(particles, *start, rate=90, area=(1, 1), seed=seed) if particles else None
+        if self.trail is not None:
+            self.trail.speed = (2.0, 8.0)
+            self.trail.angle = (0.0, 360.0)
+            self.trail.life = (0.15, 0.4)
+        self.streak = Trail(*start, color=self.color, length=0.12, width=int(size))
+        self._landed = False
+
+    @property
+    def pos(self) -> Point:
+        k = min(1.0, self.t / self.flight)
+        k = k * k * (3 - 2 * k) if self.arc else k
+        (x0, y0), (x1, y1) = self.start, self.end
+        return x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - math.sin(k * math.pi) * self.arc
+
+    def update(self, dt: float) -> None:
+        super().update(dt)
+        x, y = self.pos
+        self.streak.move(x, y)
+        self.streak.update(dt)
+        if self.trail is not None:
+            self.trail.move(x, y)
+            self.trail.update(dt)
+        if not self._landed and self.t >= self.flight:
+            self._landed = True
+            if self.trail is not None:
+                self.trail.stop()
+            self.streak.stop()
+            if self.then is not None:
+                self.spawned.extend(self.then(*self.end) or ())
+
+    @property
+    def landed(self) -> bool:
+        return self._landed
+
+    @property
+    def done(self) -> bool:
+        return self._landed and (self.trail is None or self.trail.done) and self.streak.done
+
+    def draw(self, canvas) -> None:
+        if self.trail is not None:
+            self.trail.draw(canvas)
+        self.streak.draw(canvas)
+        if self._landed:
+            return
+        x, y = self.pos
+        r = self.size
+        for dy in range(-int(r) - 1, int(r) + 2):
+            for dx in range(-int(r) - 1, int(r) + 2):
+                d = math.hypot(dx, dy) / (r + 0.5)
+                if d <= 1.0:
+                    _put(canvas, x + dx, y + dy, "#ffffff" if d < 0.45 else self.color, 1.0 - d * 0.4, "add")
+                elif d <= 1.6:
+                    _put(canvas, x + dx, y + dy, self.color, (1.6 - d) * 0.6, "add")
+
+    def lights(self) -> list[Light]:
+        out = self.trail.lights() if self.trail is not None else []
+        if not self._landed:
+            out.append(Light(*self.pos, 12, self.color, 0.9))
+        return out
+
+
+class Delay(Effect):
+    """Starts ``item`` (an effect or emitter) after ``seconds``: for strikes that land one after
+    another. Nothing shows until then."""
+
+    def __init__(self, seconds: float, item: Any):
+        super().__init__()
+        self.wait, self.item = max(0.0, seconds), item
+        self.duration = self.wait
+
+    def update(self, dt: float) -> None:
+        before = self.t
+        super().update(dt)
+        if self.t >= self.wait:
+            self.item.update(self.t - max(before, self.wait))
+            tr = getattr(self.item, "trauma", 0.0)
+            if tr:
+                self.trauma += tr
+                self.item.trauma = 0.0
+            self.spawned = getattr(self.item, "spawned", [])
+
+    @property
+    def started(self) -> bool:
+        return self.t >= self.wait
+
+    @property
+    def done(self) -> bool:
+        return self.started and self.item.done
+
+    @property
+    def flash(self) -> float:
+        return getattr(self.item, "flash", 0.0) if self.started else 0.0
+
+    def draw(self, canvas) -> None:
+        if self.started:
+            self.item.draw(canvas)
+
+    def lights(self) -> list[Light]:
+        return self.item.lights() if self.started else []
+
+
 # ------------------------------------------------------------------------ all of them
 class FX:
     """Runs emitters and effects together and drops the finished ones."""
@@ -862,13 +1018,18 @@ class FX:
         return len(self.items)
 
     def update(self, dt: float) -> None:
+        born: list[Any] = []
         for it in self.items:
             it.update(dt)
             tr = getattr(it, "trauma", 0.0)
             if tr:
                 self._trauma += tr
                 it.trauma = 0.0
-        self.items = [it for it in self.items if not it.done]
+            spawned = getattr(it, "spawned", None)
+            if spawned:                              # a projectile landing sets things off
+                born += spawned
+                spawned.clear()
+        self.items = [it for it in self.items if not it.done] + born
 
     def draw(self, canvas) -> None:
         for it in self.items:
@@ -901,9 +1062,10 @@ class FX:
             lightmap.add(Light((lt.x - ox) / cell - 0.5, (lt.y - oy) / cell - 0.5, max(0.5, lt.radius / cell),
                                lt.color, k, lt.flicker, lt.pulse, lt.speed, lt.cone, lt.falloff, lt.seed), t)
 
-    def flash_canvas(self, canvas, color: str = "#ffffff") -> None:
-        """Wash the whole canvas towards ``color`` by :attr:`flash`."""
-        k = self.flash
+    def flash_canvas(self, canvas, color: str = "#ffffff", scale: float = 1.0) -> None:
+        """Wash the whole canvas towards ``color`` by :attr:`flash` (times ``scale``: lower it
+        where effects come often, like a battle)."""
+        k = min(1.0, self.flash * scale)
         if k <= 0.01:
             return
         px = canvas.px
@@ -920,6 +1082,9 @@ EFFECTS: dict[str, Callable[[int, int, int], Any]] = {
     "laser": lambda w, h, s: Beam((w * 0.1, h * 0.6), (w * 0.6, h * 0.6), "#ff3a5a", seed=s),
     "sweeping laser": lambda w, h, s: Beam((w * 0.08, h * 0.25), (w * 0.4, h * 0.78), "#5ad0ff", width=2,
                                            hold=1.0, sweep_to=(w * 0.92, h * 0.78), seed=s),
+    "slash": lambda w, h, s: Slash(w * 0.62, h * 0.62, -35, length=20),
+    "fireball": lambda w, h, s: Projectile((w * 0.15, h * 0.55), (w * 0.62, h * 0.62), "#ff9a3a", 0.5, 2.0, "fire",
+                                           arc=10, then=lambda x, y: [Explosion(x, y, radius=9, seed=s)], seed=s),
     "explosion": lambda w, h, s: Explosion(w * 0.62, h * 0.62, radius=12, seed=s),
     "shockwave": lambda w, h, s: Shockwave(w * 0.62, h * 0.76, radius=w * 0.45, squash=0.35),
     "aura": lambda w, h, s: Aura(w * 0.62, h * 0.62, radius=13, duration=3.0, seed=s),

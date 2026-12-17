@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from hearthglyph.errors import HearthValueError
-from hearthglyph.term.fx import (EFFECTS, FX, PRESETS, Aura, Beam, Emitter, Entrance, Explosion, Lightning, Portal,
-                                 Rays, Shockwave, Trail, blend, draw_line, emitter)
+from hearthglyph.term.fx import (EFFECTS, FX, PRESETS, Aura, Beam, Delay, Emitter, Entrance, Explosion, Lightning,
+                                 Portal, Projectile, Rays, Shockwave, Slash, Trail, blend, draw_line, emitter)
 from hearthglyph.term.light import LightMap
 from hearthglyph.term.motion import set_reduce_motion
 from hearthglyph.term.pixels import PixelCanvas
@@ -286,3 +286,50 @@ def test_the_playground_repeats_and_shows_the_entrance_title():
 def test_cli_fx_target():
     from hearthglyph.__main__ import TARGETS
     assert "fx" in TARGETS
+
+
+def test_slashes_projectiles_and_delays():
+    cut = Slash(50, 30, -35, length=20)
+    cut.update(0.08)
+    c = _canvas()
+    cut.draw(c)
+    assert _changed(c) > 5 and cut.lights()
+    _run(cut, 0.5)
+    assert cut.done
+
+    landed = []
+    shot = Projectile((10, 30), (90, 30), "#ff9a3a", 0.3, 2.0, "fire", arc=8,
+                      then=lambda x, y: landed.append((x, y)) or [Explosion(x, y, radius=6, seed=1)], seed=1)
+    fx = FX()
+    fx.add(shot)
+    fx.update(0.15)
+    assert 30 < shot.pos[0] < 70 and shot.pos[1] < 30        # half way, up on its arc
+    c = _canvas()
+    fx.draw(c)
+    assert c.get(round(shot.pos[0]), round(shot.pos[1])) != DARK
+    assert not landed
+    fx.update(0.2)
+    assert landed == [(90, 30)] and any(isinstance(x, Explosion) for x in fx.items)
+    _run(fx, 3)
+    assert not len(fx)
+
+    later = Delay(0.5, Lightning((0, 0), (20, 20), seed=1))
+    fx.add(later)
+    fx.update(0.2)
+    c = _canvas()
+    fx.draw(c)
+    assert _changed(c) == 0 and not later.lights() and fx.flash == 0
+    fx.update(0.35)
+    assert later.started and fx.flash > 0 and fx.take_trauma() > 0
+    _run(fx, 2)
+    assert not len(fx)
+
+
+def test_a_gentler_flash():
+    fx = FX()
+    fx.add(Explosion(20, 20))
+    fx.update(0.01)
+    full, soft = _canvas(), _canvas()
+    fx.flash_canvas(full)
+    fx.flash_canvas(soft, scale=0.3)
+    assert soft.get(0, 0) < full.get(0, 0)

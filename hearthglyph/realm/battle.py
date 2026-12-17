@@ -27,6 +27,7 @@ class BattleEvent:
     amount: int = 0
     element: str = "none"
     actor: Combatant | None = None
+    cause: str = ""               # what did it: "attack", "ability:ember", "item:potion", "defend" ("" for ticks)
 
 
 @dataclass
@@ -193,6 +194,12 @@ class Battle:
             ev.append(BattleEvent("status", f"{actor.name} braces for impact.", actor))
         elif cmd.kind == "flee":
             ev += self._flee(actor)
+        cause = {"attack": "attack", "ability": f"ability:{cmd.ability}", "item": f"item:{cmd.item}",
+                 "defend": "defend"}.get(cmd.kind, "")
+        for e in ev:
+            e.cause = cause
+            if e.actor is None and e.kind != "ko":
+                e.actor = actor
         if not self.over:
             ev += self._end_turn_statuses(actor)
         self._check_end(ev)

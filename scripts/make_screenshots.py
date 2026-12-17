@@ -233,7 +233,7 @@ def main() -> None:
     app = App(ExploreScene(Adventure(7)), headless=(96, 28))
     app.step()
     app.push(BattleScene(app.scene.adv, spawn_group(["dragon"])))
-    app.step(dt=0.1, frames=8)
+    app.step(dt=0.1, frames=17)                      # Ashmaw's entrance, title card and all
     (OUT / "realm-dragon.svg").write_text(app.screenshot(title="hearthglyph realm"), encoding="utf-8")
     print("docs/images/realm-dragon.svg")
 

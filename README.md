@@ -327,12 +327,14 @@ glow, all stopped by walls, so a lit room can be seen from across a dark hall. P
 reachable. Monsters with AI brains, and named foes that lead their own war bands. A party with
 jobs, items and equipment. Quests with goals, rewards and a quest log. An active-time battle
 engine with elements, statuses and enemy AI, with no UI of its own, and balanced by simulation.
+On screen every move has its effect: blades slash, fireballs fly and burst, ice shatters,
+lightning comes down, holy light falls and healing rises, and named foes make an entrance.
 Every hero and monster is pixel art, much of it imported from a hand-picked sprite sheet and
 recoloured with `scripts/import_sprites.py`.
 
 | | |
 |---|---|
-| ![Walking through Hearthstead](docs/images/realm-walk.gif) | ![Ashmaw, in battle](docs/images/realm-battle.gif) |
+| ![Walking through Hearthstead](docs/images/realm-walk.gif) | ![The Foreman makes his entrance; then a power strike, a fireball, a lightning storm and a heal](docs/images/realm-battle.gif) |
 | ![Zooming in on Kindle with + and back out with -](docs/images/realm-zoom.gif) | ![Hearthstead](docs/images/realm-explore.svg) |
 | ![Old Bram asks for help](docs/images/realm-quest.svg) | ![The Ashen Deep, lantern lit](docs/images/realm-dungeon.svg) |
 | ![The Drowned Vault](docs/images/realm-vault.svg) | ![Ashmaw, the Cinder Dragon](docs/images/realm-dragon.svg) |

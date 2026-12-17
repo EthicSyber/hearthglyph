@@ -346,15 +346,36 @@ def clip_fx() -> None:
 
 
 def clip_battle() -> None:
+    """The Foreman makes his entrance, then a power strike, a fireball, a lightning storm and a heal."""
+    from hearthglyph.realm.battle import Command
     from hearthglyph.realm.bestiary import spawn_group
+    from hearthglyph.realm.geometry import Vec
     from hearthglyph.realm.ui import Adventure, BattleScene, ExploreScene
+    from hearthglyph.realm.world import Entity
 
     def setup(app: App) -> None:
         app.step()
-        app.push(BattleScene(app.scene.adv, spawn_group(["dragon"])))
+        adv = app.scene.adv
+        for h in adv.party.members:
+            h.mp = h.max_mp = 99
+            h.hp = h.max_hp = h.max_hp * 3                 # nobody falls before the clip is over
+        foreman = Entity("The Foreman", "Q", "#ff8c42", Vec(0, 0), "elite")
+        app.push(BattleScene(adv, spawn_group(["golem", "golem", "shaman"]), foreman))
 
-    record("realm-battle", ExploreScene(Adventure(7)), (96, 28),
-           [("wait", 2.5), "enter", ("wait", 0.4), "enter", ("wait", 2.5)], "hearthglyph realm", fps=12, setup=setup)
+    def cast(who: int, key: str, on: str = "first") -> tuple:
+        def run(app: App) -> None:
+            sc = app.scene
+            b = sc.battle
+            foes = [e for e in b.enemies if e.alive]
+            targets = {"first": foes[:1], "last": foes[-1:], "all": foes, "self": b.heroes[:1]}[on]
+            if key == "mend":
+                b.heroes[0].hp = max(1, b.heroes[0].hp // 3)
+            sc._run(Command("ability", b.heroes[who], targets, ability=key))
+        return ("call", run)
+    record("realm-battle", ExploreScene(Adventure(7)), (110, 30),
+           [("wait", 3.4), cast(0, "power_strike"), ("wait", 1.1), cast(1, "ember", "last"), ("wait", 1.2),
+            cast(1, "tempest", "all"), ("wait", 1.4), cast(2, "mend", "self"), ("wait", 1.4)],
+           "hearthglyph realm", fps=9, setup=setup)
 
 
 def typed(text: str, pause: float = 0.05) -> list:

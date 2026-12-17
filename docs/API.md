@@ -70,6 +70,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: light](#realm-light)
+- [Realm: battle effects](#realm-battle-effects)
 - [Realm: map files](#realm-map-files)
 - [Realm: sprite files](#realm-sprite-files)
 - [Realm: adventures](#realm-adventures)
@@ -1327,6 +1328,46 @@ title card appears (draw `title` and `subtitle` yourself, as much as
 - `.draw(canvas) -> None`
 - `.lights() -> list[Light]`
 
+### `Slash(x: float, y: float, angle: float = -35, length: float = 18, color: str = '#ffffff', duration: float = 0.28, width: int = 2, curve: float = 0.18)`
+
+*class* · extends `Effect`
+
+A blade's arc across `(x, y)`: a bright crescent drawn quickly at `angle` degrees,
+`length` pixels long, that thins and fades (a weapon hit, a claw, a bite).
+
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `Projectile(start: Point, end: Point, color: str = '#ffcf5a', duration: float = 0.35, size: float = 2.0, particles: str | None = 'embers', arc: float = 0.0, then: Callable[[float, float], Sequence[Any]] | None = None, seed: int | None = None)`
+
+*class* · extends `Effect`
+
+Something flying from `start` to `end` in `duration` seconds (a fireball, an ice
+shard, a thrown flask): a glowing head, a trail of `particles` (a :data:`PRESETS` name, or
+None), along an `arc` that many pixels high. When it arrives, `then(x, y)` may return
+effects or emitters to set off there (an `FX` adds them).
+
+- `.pos`
+- `.update(dt: float) -> None`
+- `.landed`
+- `.done`
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
+### `Delay(seconds: float, item: Any)`
+
+*class* · extends `Effect`
+
+Starts `item` (an effect or emitter) after `seconds`: for strikes that land one after
+another. Nothing shows until then.
+
+- `.update(dt: float) -> None`
+- `.started`
+- `.done`
+- `.flash`
+- `.draw(canvas) -> None`
+- `.lights() -> list[Light]`
+
 ### `FX()`
 
 *class*
@@ -1341,7 +1382,7 @@ Runs emitters and effects together and drops the finished ones.
 - `.take_trauma() -> float` — Shake asked for since the last call (none with reduced motion).
 - `.lights() -> list[Light]`
 - `.light(lightmap, cell: float = 1.0, ox: float = 0.0, oy: float = 0.0, t: float = 0.0, strength: float = 0.6) -> None` — Add every effect's light to `lightmap` (its cells `cell` pixels across, its origin at canvas pixel `ox, oy`), at `strength` (lower it in a bright scene).
-- `.flash_canvas(canvas, color: str = '#ffffff') -> None` — Wash the whole canvas towards `color` by `flash`.
+- `.flash_canvas(canvas, color: str = '#ffffff', scale: float = 1.0) -> None` — Wash the whole canvas towards `color` by `flash` (times `scale`: lower it where effects come often, like a battle).
 
 ### `blend(under: str | None, over: str, k: float, mode: str = 'add') -> str`
 
@@ -5058,6 +5099,33 @@ Lights carried by things in the area (`entity.data["light"]`).
 
 The light Kindle gives off: a warm flame that flickers a little.
 
+## Realm: battle effects
+
+`hearthglyph.realm.battlefx` — What every move looks like in a fight, and the entrances of elites and bosses.
+
+### `BattleFX(seed: int | None = None)`
+
+*class*
+
+The effects on one battle's stage (see the module docs).
+
+- `.place(c: Combatant, x: float, y: float, w: float, h: float) -> None` — Say where `c` is drawn now (canvas pixels).
+- `.spot(c: Combatant | None) -> Spot | None`
+- `.update(dt: float) -> None`
+- `.draw(canvas) -> None` — Light the fighters with the effects, then draw the effects and any flash.
+- `.take_trauma() -> float`
+- `.seed() -> int`
+- `.play(cause: str, actor: Combatant | None, targets: list[Combatant]) -> dict[int, float]` — Start the effect for `actor` doing `cause` to `targets`. Returns, by `id` of each target, the seconds until it's hit (0 when there's no effect or no stage yet).
+- `.knocked_out(c: Combatant) -> None` — A fighter falls: a puff of dust and, for monsters, embers drifting up where it stood.
+- `.make_entrance(c: Combatant, title: str, subtitle: str = '', boss: bool = False) -> Entrance | None` — A dramatic entrance for `c` (darken, spotlight, light, title card). Bosses get lightning and a red light too. Shorter and calmer with reduced motion.
+
+### `style_for(cause: str) -> str | None`
+
+*function*
+
+The effect style for an event's cause (`"attack"`, `"ability:ember"`,
+`"item:potion"`, `"defend"`), or None when it has none.
+
 ## Realm: map files
 
 `hearthglyph.realm.maps` — Hand-made areas as JSON files, as the map editor (hearthglyph mapedit) reads and writes them.
@@ -5538,11 +5606,11 @@ One fight between the party and a group of enemies (see the module docs for the 
 
 Command(kind: 'str', actor: 'Combatant', targets: 'list[Combatant]' = <factory>, ability: 'str | None' = None, item: 'str | None' = None)
 
-### `BattleEvent(kind: str, text: str, target: Combatant | None = None, amount: int = 0, element: str = 'none', actor: Combatant | None = None)`
+### `BattleEvent(kind: str, text: str, target: Combatant | None = None, amount: int = 0, element: str = 'none', actor: Combatant | None = None, cause: str = '')`
 
 *class*
 
-BattleEvent(kind: 'str', text: 'str', target: 'Combatant | None' = None, amount: 'int' = 0, element: 'str' = 'none', actor: 'Combatant | None' = None)
+BattleEvent(kind: 'str', text: 'str', target: 'Combatant | None' = None, amount: 'int' = 0, element: 'str' = 'none', actor: 'Combatant | None' = None, cause: 'str' = '')
 
 ### `auto_command(battle: Battle, hero: Combatant) -> Command`
 

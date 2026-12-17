@@ -16,7 +16,8 @@ from typing import Any, Callable
 from ..term import App, Scene, key_hints, panel
 from ..term.buffer import Surface
 from ..term.color import Style
-from ..term.fx import FX, PRESETS, Aura, Beam, Entrance, Explosion, Lightning, Portal, Rays, Shockwave, emitter
+from ..term.fx import (FX, PRESETS, Aura, Beam, Entrance, Explosion, Lightning, Portal, Projectile, Rays, Shockwave,
+                       Slash, emitter)
 from ..term.keys import Key, Mouse
 from ..term.layout import Rect
 from ..term.light import LightMap
@@ -66,6 +67,12 @@ ITEMS: list[Item] = [
     Item("Sweeping laser", "effect", lambda w, h, c, k: ("Beam", dict(
         start=_pt(w * 0.16, h * 0.4), end=_pt(w * 0.45, h * 0.78), color=c, width=max(1, _r(2 * k)), hold=1.0,
         sweep_to=_pt(w * 0.95, h * 0.78))), colour="#5ad0ff"),
+    Item("Slash", "effect", lambda w, h, c, k: ("Slash", dict(
+        x=_r(w * 0.66), y=_r(h * 0.6), angle=-35, length=_r(20 * k), color=c, width=max(1, _r(2 * k)))),
+        colour="#ffffff"),
+    Item("Fireball", "effect", lambda w, h, c, k: ("Projectile", dict(
+        start=_pt(w * 0.2, h * 0.55), end=_pt(w * 0.66, h * 0.6), color=c, duration=0.6, size=round(2 * k, 1),
+        particles="fire", arc=10)), colour="#ff9a3a"),
     Item("Explosion", "effect", lambda w, h, c, k: ("Explosion", dict(x=_r(w * 0.66), y=_r(h * 0.6),
                                                                      radius=_r(12 * k)))),
     Item("Shockwave", "effect", lambda w, h, c, k: ("Shockwave", dict(
@@ -105,7 +112,7 @@ ITEMS += [Item(name.capitalize(), "particles", _particles(name), note="" if PRES
           for name in PRESETS]
 
 CLASSES = {"Lightning": Lightning, "Beam": Beam, "Explosion": Explosion, "Shockwave": Shockwave, "Aura": Aura,
-           "Portal": Portal, "Rays": Rays, "Entrance": Entrance}
+           "Portal": Portal, "Rays": Rays, "Entrance": Entrance, "Slash": Slash, "Projectile": Projectile}
 
 
 def build(item: Item, w: int, h: int) -> tuple[Any, str]:

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import random
+import re
 from pathlib import Path
+from typing import Callable
 from dataclasses import dataclass, field
 
 from ..term import (App, Key, LogView, Menu, MenuItem, Mouse, Pager, PixelCanvas, Rect, Scene, Style, Surface,
@@ -15,6 +17,7 @@ from ..term.dialogs import Command as PaletteCommand
 from ..term.markup import length as mlen
 from . import art, mapart
 from .battle import Battle, BattleEvent, Command, apply_item, auto_command
+from .battlefx import BattleFX
 from .bestiary import TIER_SCALE, roll_encounter, spawn_group
 from .geometry import KEY_DIRS, Vec
 from .rpg import ABILITIES, ELEMENT_COLOR, ITEMS, JOBS, STATUSES, Combatant, Party, default_party, exp_to_next
@@ -724,9 +727,11 @@ def _wrap_words(text: str, width: int) -> list[str]:
 
 # =================================================================== battle
 class BattleScene(Scene):
-    """A fight. Hits land with the effects of :mod:`hearthglyph.term.motion`: numbers pop up, the
-    one hit flashes and is knocked back on a spring, the attacker lunges, heavy blows shake the
-    screen and stop time for a moment. All of it calms down with reduced motion."""
+    """A fight. Every attack, ability and item plays its effect (:mod:`.battlefx`): blades slash,
+    fireballs fly and burst, lightning strikes, healing rises. Hits land with the effects of
+    :mod:`hearthglyph.term.motion` when the effect arrives: numbers pop up, the one hit flashes and
+    is knocked back on a spring, the attacker lunges, heavy blows shake the screen and stop time
+    for a moment. Elites and bosses make an entrance. All of it calms down with reduced motion."""
     animated = True
 
     def __init__(self, adv: Adventure, enemies: list[Combatant], source: Entity | None = None,
@@ -750,12 +755,22 @@ class BattleScene(Scene):
         self.pending: Command | None = None
         self.end_t = 0.0
         self.clock = 0.0
+        self.bfx = BattleFX(seed=adv.rng.randrange(1 << 30))
+        self._later: list[tuple[float, Callable[[], None]]] = []   # hits waiting for their effect to land
+        self._dying: set[int] = set()                  # fallen foes still shown until the blow lands
         boss = any(e.boss for e in enemies)
         names = ", ".join(e.name for e in enemies)
+        self._entrance: tuple[Combatant, str, str, bool] | None = None
         if boss:
             opening = "Ashmaw, the Cinder Dragon, rises from the magma!"
+            lead = next(e for e in enemies if e.boss)
+            self._entrance = (lead, lead.name.upper(), "The Cinder Dragon", True)
         elif source is not None and source.kind == "elite":
             opening = f"{source.name} attacks with {len(enemies) - 1} more!" if len(enemies) > 1 else f"{source.name} attacks!"
+            if enemies:
+                kind = re.sub(r" [A-Z]$", "", enemies[0].name)          # "Slag Golem A" is a Slag Golem
+                sub = kind if kind.lower() != source.name.lower() else ""
+                self._entrance = (enemies[0], source.name.upper(), sub, False)
         else:
             opening = names + " attack!"
         self.say(f"[bold #ff8c42]{opening}[/]")
@@ -834,26 +849,59 @@ class BattleScene(Scene):
 
     # --------------------------------------------------------------- events
     def _events(self, events: list[BattleEvent]) -> None:
-        for e in events:
-            color = {"damage": "#ff6b5a", "heal": "#7ccf6b", "miss": "#8a8178", "status": "#b98cff",
-                     "cure": "#7ccf6b", "ko": "#ff5a4a", "revive": "#ffd27a", "steal": "#ffd24a",
-                     "victory": "#ffd24a", "defeat": "#ff5a4a", "fled": "#6fb8ff", "mp": "#6fb8ff"}.get(e.kind, "#e8e0d4")
-            if e.element != "none" and e.kind == "damage":
-                color = ELEMENT_COLOR.get(e.element, color)
-            self.say(f"[{color}]{e.text}[/]")
-            if e.target is not None and e.kind in ("damage", "heal", "miss", "revive", "mp"):
-                txt = {"damage": f"-{e.amount}", "heal": f"+{e.amount}", "miss": "miss", "revive": "UP!",
-                       "mp": f"+{e.amount} MP"}[e.kind]
-                crit, weak = "Critical!" in e.text, "super effective" in e.text
-                heavy = e.kind == "damage" and (crit or e.amount >= e.target.max_hp * 0.25)
-                if crit or weak:
-                    txt += " CRIT!" if crit else " WEAK!"
-                self.popups.add(e.target, txt, f"bold {color}", big=heavy)
-                if e.kind == "damage":
-                    self._impact(e, heavy)
-            elif e.kind == "ko" and e.target is not None:
-                self.hitstop.freeze(0.12)
-                self.shake.add(0.35)
+        """Log each event at once; play each action's effect and show its hits as they land."""
+        i = 0
+        while i < len(events):
+            e = events[i]
+            j = i + 1
+            if e.cause:                                  # one action's events, played together
+                while j < len(events) and events[j].cause == e.cause and events[j].actor is e.actor:
+                    j += 1
+            group = events[i:j]
+            targets: list[Combatant] = []
+            for g in group:
+                if g.target is not None and g.kind != "info" and g.target not in targets:
+                    targets.append(g.target)
+            if e.cause == "defend":
+                targets = []
+            delays = self.bfx.play(e.cause, e.actor, targets) if e.cause else {}
+            for g in group:
+                self._show(g, delays.get(id(g.target), 0.0) if g.target is not None else 0.0)
+            i = j
+
+    def _show(self, e: BattleEvent, delay: float) -> None:
+        color = {"damage": "#ff6b5a", "heal": "#7ccf6b", "miss": "#8a8178", "status": "#b98cff",
+                 "cure": "#7ccf6b", "ko": "#ff5a4a", "revive": "#ffd27a", "steal": "#ffd24a",
+                 "victory": "#ffd24a", "defeat": "#ff5a4a", "fled": "#6fb8ff", "mp": "#6fb8ff"}.get(e.kind, "#e8e0d4")
+        if e.element != "none" and e.kind == "damage":
+            color = ELEMENT_COLOR.get(e.element, color)
+        self.say(f"[{color}]{e.text}[/]")
+        if e.kind == "ko" and e.target is not None and not e.target.is_hero and delay > 0:
+            self._dying.add(id(e.target))
+        def land(e: BattleEvent = e, color: str = color) -> None:
+            self._land(e, color)
+        if delay > 0:
+            self._later.append((delay, land))
+        else:
+            land()
+
+    def _land(self, e: BattleEvent, color: str) -> None:
+        """An event's blow arrives: its number, flash, knockback, shake."""
+        if e.target is not None and e.kind in ("damage", "heal", "miss", "revive", "mp"):
+            txt = {"damage": f"-{e.amount}", "heal": f"+{e.amount}", "miss": "miss", "revive": "UP!",
+                   "mp": f"+{e.amount} MP"}[e.kind]
+            crit, weak = "Critical!" in e.text, "super effective" in e.text
+            heavy = e.kind == "damage" and (crit or e.amount >= e.target.max_hp * 0.25)
+            if crit or weak:
+                txt += " CRIT!" if crit else " WEAK!"
+            self.popups.add(e.target, txt, f"bold {color}", big=heavy)
+            if e.kind == "damage":
+                self._impact(e, heavy)
+        elif e.kind == "ko" and e.target is not None:
+            self._dying.discard(id(e.target))
+            self.bfx.knocked_out(e.target)
+            self.hitstop.freeze(0.12)
+            self.shake.add(0.35)
 
     def spring(self, c: Combatant) -> Spring:
         """The spring that nudges ``c`` sideways (knockback, a lunge)."""
@@ -885,6 +933,24 @@ class BattleScene(Scene):
             sp.update(dt)
         dt = self.hitstop.scale(dt)                 # a heavy blow stops the fight for a moment
         self.clock += dt
+        self.bfx.update(dt)
+        tr = self.bfx.take_trauma()
+        if tr:
+            self.shake.add(tr * 0.6)
+        if self._later:
+            due = [fn for t, fn in self._later if t <= dt]
+            self._later = [(t - dt, fn) for t, fn in self._later if t > dt]
+            for fn in due:
+                fn()
+        if self._entrance is not None and self.bfx.width:
+            c, title, sub, boss = self._entrance
+            self._entrance = None
+            if self.bfx.make_entrance(c, title, sub, boss) is not None:
+                self.battle.paused = True
+        if self.bfx.entrance is not None:            # nobody moves while a foe makes its entrance
+            return
+        if self.battle.paused and self.stage == "wait":
+            self.battle.paused = False
         b = self.battle
         if b.over:
             if self.stage != "result":
@@ -921,6 +987,11 @@ class BattleScene(Scene):
     # --------------------------------------------------------------- input
     def handle(self, ev) -> bool:
         b = self.battle
+        if self.bfx.entrance is not None:
+            if isinstance(ev, Key) and ev in ("enter", "space", "escape"):
+                ent = self.bfx.entrance
+                ent.t = max(ent.t, ent.duration - 0.3)          # on with the fight
+            return True
         if self.stage == "result":
             if isinstance(ev, Key) and ev in ("enter", "space", "escape") and self.end_t > 0.4:
                 self._finish()
@@ -1041,7 +1112,8 @@ class BattleScene(Scene):
             s.text(x + (w - mlen(text)) // 2, y + p.dy - up, text, self.popups.style(p))
 
     def _draw_enemies(self, s: Surface) -> None:
-        """Monsters on the left (pixel art when it fits), the party's sprites on the right."""
+        """Monsters on the left (pixel art when it fits), the party's sprites on the right, all
+        painted on one pixel canvas with the battle's effects over them."""
         th = theme()
         enemies = self.battle.enemies
         heroes = self.battle.heroes
@@ -1066,7 +1138,11 @@ class BattleScene(Scene):
         sx, sy = self.shake.offset()
         if sx or sy:                                    # the whole stage shakes
             s = s.sub(sx, sy, s.width, s.height)
+        bg = getattr(self, "_bg", None)
+        canvas = PixelCanvas(max(0, s.width), max(0, s.height) * 2, bg)
+        bfx = self.bfx
         targeted = set(id(c) for c in self.targets[self.target_i]) if self.stage == "target" else set()
+        labels: list[Callable[[], None]] = []           # text drawn once the canvas is down
         for i, (e, w) in enumerate(zip(enemies, ws)):
             if pix:
                 sw, h = art.size(e.sprite, large)
@@ -1074,44 +1150,68 @@ class BattleScene(Scene):
                 sw, h = w, len(e.art)
             y = max(1, s.height - h - 3)
             nx = x + self._nudge(e)
-            if e.alive:
+            bfx.place(e, nx + (w - sw) // 2, y * 2, sw, h * 2)
+            if e.alive or id(e) in self._dying:
                 if pix:
                     bob = 1 if int(self.clock * 2 + i) % 2 else 0
-                    draw_pixels(s, nx + (w - sw) // 2, y * 2 + bob,
-                                art.frame(e.sprite, self.clock + i * 0.3, large=large),
-                                self._palette(e, large), bg=getattr(self, "_bg", None))
+                    canvas.blit(nx + (w - sw) // 2, y * 2 + bob, art.frame(e.sprite, self.clock + i * 0.3, large=large),
+                                self._palette(e, large))
                 else:
-                    st = self._sprite_style(e)
-                    for j, line in enumerate(e.art):
-                        s.text(nx + (w - len(line)) // 2, y + j, line, st)
-                name_st = th.accent if id(e) in targeted else th.text
-                s.text(x + (w - mlen(e.name)) // 2, y + h, e.name, name_st)
-                gauge(s, x + max(0, (w - 10) // 2), y + h + 1, min(10, w), e.hp, e.max_hp, fill="#c0392b")
-                if id(e) in targeted and int(self.clock * 4) % 2 == 0:
-                    s.text(x + w // 2, y - 1, "▼", th.accent)
-                ax, ay = s.to_abs(x, y)
-                self._hit[id(e)] = Rect(ax, ay, w, h + 2)
-                self._popups(s, e, nx, w, y - 1)
+                    def text_art(e=e, nx=nx, w=w, y=y) -> None:
+                        st = self._sprite_style(e)
+                        for j, line in enumerate(e.art):
+                            s.text(nx + (w - len(line)) // 2, y + j, line, st)
+                    labels.append(text_art)
+
+                def label(e=e, x=x, w=w, y=y, h=h, nx=nx) -> None:
+                    name_st = th.accent if id(e) in targeted else th.text
+                    s.text(x + (w - mlen(e.name)) // 2, y + h, e.name, name_st)
+                    gauge(s, x + max(0, (w - 10) // 2), y + h + 1, min(10, w), e.hp, e.max_hp, fill="#c0392b")
+                    if id(e) in targeted and int(self.clock * 4) % 2 == 0:
+                        s.text(x + w // 2, y - 1, "▼", th.accent)
+                    ax, ay = s.to_abs(x, y)
+                    self._hit[id(e)] = Rect(ax, ay, w, h + 2)
+                    self._popups(s, e, nx, w, y - 1)
+                labels.append(label)
             x += w + 4
-        if not show_heroes:
-            return
-        hx = s.width - hero_w + 1
-        for h in heroes:
-            if not h.sprite:
-                continue
-            sw, sh = art.size(h.sprite)
-            sw += 2                                            # the outline adds a pixel each side
-            step = -2 if h is self.hero else 0                 # the hero choosing an action hops up a row
-            y = max(1, s.height - sh - 2)
-            rows = art.frame(h.sprite, self.clock) if h.alive else art.SPRITES[h.sprite][0]
-            rows = art.outline(rows, art.GLOW.get(h.sprite, "") if h.alive else "")
-            nx = hx + self._nudge(h)
-            draw_pixels(s, nx, y * 2 - 2 + step + (0 if h.alive else 2), rows,
-                        dict(self._palette(h), **art.OUTLINE_PALETTE), bg=getattr(self, "_bg", None))
-            label_st = th.accent if h is self.hero else (th.text if h.alive else th.bad)
-            s.text(hx + (sw - mlen(h.name)) // 2, y + sh, h.name, label_st)
-            self._popups(s, h, nx, sw, y - 1)
-            hx += sw + 2
+        if show_heroes:
+            hx = s.width - hero_w + 1
+            for h in heroes:
+                if not h.sprite:
+                    continue
+                sw, sh = art.size(h.sprite)
+                sw += 2                                            # the outline adds a pixel each side
+                step = -2 if h is self.hero else 0                 # the hero choosing an action hops up a row
+                y = max(1, s.height - sh - 2)
+                rows = art.frame(h.sprite, self.clock) if h.alive else art.SPRITES[h.sprite][0]
+                rows = art.outline(rows, art.GLOW.get(h.sprite, "") if h.alive else "")
+                nx = hx + self._nudge(h)
+                py = y * 2 - 2 + step + (0 if h.alive else 2)
+                canvas.blit(nx, py, rows, dict(self._palette(h), **art.OUTLINE_PALETTE))
+                bfx.place(h, nx, py, sw, len(rows))
+
+                def hero_label(h=h, hx=hx, sw=sw, sh=sh, y=y, nx=nx) -> None:
+                    label_st = th.accent if h is self.hero else (th.text if h.alive else th.bad)
+                    s.text(hx + (sw - mlen(h.name)) // 2, y + sh, h.name, label_st)
+                    self._popups(s, h, nx, sw, y - 1)
+                labels.append(hero_label)
+                hx += sw + 2
+        bfx.draw(canvas)
+        canvas.draw(s, bg=bg)
+        ent = bfx.entrance
+        if ent is not None and ent.title_shown() > 0:
+            labels = []                                 # just the card while a foe makes its entrance
+            self._title_card(s, ent.title, ent.subtitle, ent.title_shown())
+        for draw in labels:
+            draw()
+
+    def _title_card(self, s: Surface, title: str, subtitle: str, shown: float) -> None:
+        """An entrance's name, centred near the top, fading in."""
+        dim = "" if shown >= 0.6 else " dim"
+        y = max(0, s.height // 5)
+        s.text((s.width - mlen(title)) // 2, y, title, Style.parse(f"bold{dim} #ffd890"))
+        if subtitle:
+            s.text((s.width - mlen(subtitle)) // 2, y + 1, subtitle, Style.parse(f"italic{dim} #c8b8a0"))
 
     def _draw_commands(self, s: Surface, r: Rect) -> None:
         th = theme()
