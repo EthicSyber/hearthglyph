@@ -261,3 +261,61 @@ def test_t16_health():
     app.feed("q")
     app.step()
     assert not app.running
+
+
+def test_t17_arena():
+    import random
+
+    from hearthglyph.realm import ABILITIES, Battle, auto_command
+    from hearthglyph.realm.rpg import STATUS_EFFECTS, STATUSES
+    before = set(ABILITIES)
+    mod = load("t17_arena")
+    assert set(ABILITIES) - before <= {"shield_bash", "brace", "hex", "quickshot", "field_dressing", "tail_lash",
+                                       "bellow", "acid_spit"}
+    try:
+        sc = mod.Arena("wait", seed=3)
+        app = App(sc, headless=(100, 30))
+        for _ in range(60):
+            app.step(dt=0.1)
+            if sc.hero is not None:
+                break
+        assert sc.hero is not None and sc.battle.paused                 # waiting for a command
+        shot = app.step()
+        assert "The Pit Wyrm" in shot and "Quickshot" in shot and "back row" in shot
+        app.feed("enter")                                               # Attack: one foe, no need to ask
+        app.step()
+        assert any("Wyrm takes" in t or "misses" in t.lower() for t in sc.log.lines)
+        app.feed("m")                                                    # turn by turn: a new fight
+        for _ in range(60):
+            app.step(dt=0.1)
+            if sc.hero is not None:
+                break
+        assert sc.battle.mode == "turn" and "Round 1" in app.step() and sc.battle.enemies[0].hp == 420
+        app.feed("m")                                                    # then active time
+        app.step()
+        assert sc.battle.mode == "active"
+        app.feed("tab")                                                  # let it fight
+        for _ in range(4000):
+            app.step(dt=0.1)
+            if sc.battle.over:
+                break
+        assert sc.battle.over and ("enter: fight again" in app.step())
+        app.feed("enter")
+        app.step()
+        assert not sc.battle.over
+
+        def fight(seed):
+            b = Battle(mod.fighters(), [mod.wyrm()], random.Random(seed), rules=mod.RULES)
+            while not b.over:
+                b.tick(0.1)
+                hero = b.next_ready()
+                if hero is not None and not b.over:
+                    b.execute(auto_command(b, hero))
+            return b.outcome == "victory"
+        assert 0.25 < sum(fight(s) for s in range(60)) / 60 < 0.8       # hard, not hopeless
+    finally:
+        for k in ("dazed", "hexed", "braced"):
+            STATUSES.pop(k, None)
+            STATUS_EFFECTS.pop(k, None)
+        for k in set(ABILITIES) - before:
+            ABILITIES.pop(k)

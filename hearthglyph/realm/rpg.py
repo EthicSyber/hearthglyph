@@ -61,6 +61,18 @@ STATUS_EFFECTS: dict[str, StatusEffect] = {}
 HARMFUL = ("poison", "blind", "slow", "sleep")
 
 
+def status(key: str, name: str, color: str = "#c8a0ff", description: str = "", **effect: Any) -> StatusEffect:
+    """Define a status of your own, by what it does (the fields of :class:`StatusEffect`)::
+
+        status("hexed", "Hexed", "#b070ff", "Takes more damage.", taken={"physical": 1.3, "magic": 1.3})
+
+    Abilities and items then give it by its key, like the game's own."""
+    eff = StatusEffect(**effect)
+    STATUSES[key] = (name, color, description)
+    STATUS_EFFECTS[key] = eff
+    return eff
+
+
 def status_effects(statuses: dict[str, int]) -> "list[tuple[str, StatusEffect]]":
     """The data statuses among active ``statuses``."""
     return [(k, STATUS_EFFECTS[k]) for k, n in statuses.items() if n > 0 and k in STATUS_EFFECTS]
@@ -177,6 +189,8 @@ ability("twin_flame", "Twin Flame", "magic", "enemies", 70, element="fire", limi
 LIMITS = {"warrior": "hearthfire", "mage": "starfall", "cleric": "sanctuary", "rogue": "thousand_cuts"}
 #: Combos: two jobs, both charged, and the move they make together.
 COMBOS = {frozenset({"warrior", "mage"}): "twin_flame"}
+#: The game's own abilities (anything added later is someone else's).
+GAME_ABILITIES = frozenset(ABILITIES)
 
 
 # ------------------------------------------------------------------ currency

@@ -325,3 +325,29 @@ def test_learned_abilities_are_kept_in_the_save(content):
     adv.party.members[1].abilities.append("drench")
     again = save.restore(json.loads(json.dumps(save.snapshot(adv))))
     assert "drench" in again.party.members[1].abilities
+
+
+def test_auto_battle_uses_abilities_of_your_own():
+    from hearthglyph.realm import Combatant, Party, ability, auto_command
+    from hearthglyph.realm.rpg import ABILITIES
+    made = [ability("patch", "Patch", "heal", "ally", 30, mp=2), ability("rally_cry", "Rally Cry", "heal", "allies", 20, mp=4),
+            ability("raise", "Raise", "revive", "ally_dead", 0.5, mp=6),
+            ability("haymaker", "Haymaker", "physical", "enemy", 2.0, mp=3, hits=2)]
+    try:
+        a = Combatant("A", max_hp=100, hp=100, max_mp=30, mp=30, is_hero=True,
+                      abilities=["attack", "patch", "rally_cry", "raise", "haymaker"])
+        b_ = Combatant("B", max_hp=100, hp=100, is_hero=True)
+        c = Combatant("C", max_hp=100, hp=100, is_hero=True)
+        b = Battle(Party([a, b_, c]), [spawn("slime")], random.Random(1))
+        assert auto_command(b, a).ability == "haymaker"
+        b_.hp = 20
+        cmd = auto_command(b, a)
+        assert (cmd.ability, cmd.targets) == ("patch", [b_])
+        c.hp = 10
+        assert auto_command(b, a).ability == "rally_cry"
+        c.hp = 0
+        cmd = auto_command(b, a)
+        assert (cmd.ability, cmd.targets) == ("raise", [c])
+    finally:
+        for ab in made:
+            ABILITIES.pop(ab.key)

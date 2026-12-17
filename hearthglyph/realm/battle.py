@@ -776,7 +776,10 @@ def apply_item(it: Item, targets: list[Combatant]) -> list[BattleEvent]:
 
 
 def auto_command(battle: Battle, hero: Combatant) -> Command:
-    """A sensible AI for a hero (used by auto-battle and tests)."""
+    """A sensible AI for a hero (used by auto-battle and tests): a combo or limit when one's ready,
+    raising the fallen, healing the badly hurt, then the strongest attack it can afford. Abilities
+    of your own are used by what they do: heals and revives, spells, and blows that cost MP."""
+    from .rpg import GAME_ABILITIES
     rng = battle.rng
     allies = battle.living_heroes
     dead = [h for h in battle.heroes if not h.alive]
@@ -793,8 +796,12 @@ def auto_command(battle: Battle, hero: Combatant) -> Command:
             return Command("limit", hero, foes if limit.target == "enemies" else [min(foes, key=lambda f: f.hp)],
                            limit.key)
     abil = {a.key: a for a in hero.known_abilities() if battle.can_use(hero, a)}
+    own = [a for a in abil.values() if a.key not in GAME_ABILITIES]
     if dead and "kindle" in abil:
         return Command("ability", hero, [dead[0]], "kindle")
+    revive = next((a for a in own if a.kind == "revive"), None)
+    if dead and revive is not None:
+        return Command("ability", hero, [dead[0]], revive.key)
     if dead and battle.party.inventory.get("phoenix_ash") and rng.random() < 0.5:
         return Command("item", hero, [dead[0]], item="phoenix_ash")
     low = [a for a in allies if a.hp < a.max_hp * 0.4]
@@ -803,6 +810,13 @@ def auto_command(battle: Battle, hero: Combatant) -> Command:
             return Command("ability", hero, allies, "mend_all")
         if "mend" in abil:
             return Command("ability", hero, [min(low, key=lambda a: a.hp)], "mend")
+        heals = [a for a in own if a.kind == "heal" and a.power > 0]
+        group = next((a for a in heals if a.target == "allies"), None)
+        if group is not None and len(low) > 1:
+            return Command("ability", hero, allies, group.key)
+        one = next((a for a in heals if a.target in ("ally", "self")), None)
+        if one is not None and (one.target == "ally" or hero in low):
+            return Command("ability", hero, [hero if one.target == "self" else min(low, key=lambda a: a.hp)], one.key)
         if battle.party.inventory.get("potion") and hero in low:
             return Command("item", hero, [hero], item="potion")
     foes = battle.living_enemies
@@ -813,10 +827,16 @@ def auto_command(battle: Battle, hero: Combatant) -> Command:
             val = a.power * max(0.0, target.affinity(a.element)) * (1.5 if a.target == "enemies" and len(foes) > 1 else 1)
             if val > best_val and hero.mp - a.mp >= hero.max_mp * 0.2:
                 best, best_val = a, val
-        elif a.kind == "physical" and a.key in ("power_strike", "flurry", "cleave") and hero.mp - a.mp >= hero.max_mp * 0.3:
-            val = 15 * a.power * (len(foes) if a.target == "enemies" else 1)
+        elif a.kind == "physical" and (a.key in ("power_strike", "flurry", "cleave") or a.key not in GAME_ABILITIES) \
+                and a.mp and hero.mp - a.mp >= hero.max_mp * 0.3:
+            val = 15 * a.power * a.hits * (len(foes) if a.target == "enemies" else 1)
             if val > best_val:
                 best, best_val = a, val
     if best is not None:
-        return Command("ability", hero, foes if best.target == "enemies" else [target], best.key)
+        if best.target == "enemies":
+            return Command("ability", hero, foes, best.key)
+        if best.target == "enemy_row":
+            rows = battle.target_options(hero, "enemy_row")
+            return Command("ability", hero, next((r for r in rows if target in r), rows[0]), best.key)
+        return Command("ability", hero, [target], best.key)
     return Command("attack", hero, [target])

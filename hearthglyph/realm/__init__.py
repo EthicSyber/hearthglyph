@@ -11,12 +11,14 @@
 * :mod:`.battle` - the Active-Time Battle engine
 * :mod:`.ui` - terminal scenes (explore, battle, inventory, party)
 """
-from .battle import Battle, BattleEvent, Command, auto_command
+from .battle import MODES, Battle, BattleEvent, Command, auto_command
 from .art import SPRITES, sprite
 from .bestiary import BESTIARY, roll_encounter, spawn, spawn_group
 from .dungeon import Dungeon, Room, bsp_dungeon, cave
 from .geometry import KEY_DIRS, Vec
-from .rpg import ABILITIES, CINDERS, GOLD, ITEMS, JOBS, Combatant, Currency, Party, default_party, make_hero
+from .rpg import (ABILITIES, CINDERS, GOLD, ITEMS, JOBS, STATUSES, Combatant, Currency, Party, StatusEffect, ability,
+                  default_party, make_hero, status)
+from .rules import Rules
 from .tilemap import TileMap
 from .quests import QUESTS, Quest, QuestLog, quest
 from .shops import SHOPS, Shop, shop
@@ -28,4 +30,4 @@ __all__ = ["Battle", "BattleEvent", "Command", "auto_command", "BESTIARY", "roll
            "Combatant", "Party", "default_party", "make_hero", "TileMap", "TILES", "Tile", "tile",
            "Area", "Chase", "Entity", "Guard", "Wander", "World", "ashen_deep", "elite", "npc", "spawn_group",
            "SPRITES", "sprite", "QUESTS", "Quest", "QuestLog", "quest", "Currency", "GOLD", "CINDERS",
-           "SHOPS", "Shop", "shop"]
+           "SHOPS", "Shop", "shop", "ability", "status", "StatusEffect", "STATUSES", "Rules", "MODES"]

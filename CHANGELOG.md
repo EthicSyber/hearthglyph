@@ -30,6 +30,12 @@ All notable changes are recorded here. The format follows
   have accuracy, a critical bonus, several hits, armour-piercing, and fixed or percentage
   damage. The battle menu and the party screen say what each ability does ("Fire · heavy · all
   foes").
+- Tutorial 17, [Your own battles](docs/tutorials/17-battles.md) (`examples/t17_arena.py`): a pit fight on the
+  battle engine with your own fighters, abilities, statuses, rules, a foe with tactics, phases and
+  reactions, and your own screen, plus balancing it by simulation. `status()` defines a status in
+  one call, and `hearthglyph.realm` now exports `ability`, `status`, `StatusEffect`, `STATUSES`,
+  `Rules` and `MODES`. `auto_command` uses abilities of your own by what they do (heals, revives,
+  spells and costly blows); the game's own heroes choose as before.
 - Battles turn by turn: `Battle(mode="turn")` goes in rounds, fastest first (the hasted twice, the
   slowed every other round), waiting for each hero's command, with the round shown. The pause
   menu's **Battles** chooses active time, wait or turn by turn, and **Battle speed** slow, normal,

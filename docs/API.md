@@ -5883,7 +5883,9 @@ BattleEvent(kind: 'str', text: 'str', target: 'Combatant | None' = None, amount:
 
 *function*
 
-A sensible AI for a hero (used by auto-battle and tests).
+A sensible AI for a hero (used by auto-battle and tests): a combo or limit when one's ready,
+raising the fallen, healing the badly hurt, then the strongest attack it can afford. Abilities
+of your own are used by what they do: heals and revives, spells, and blows that cost MP.
 
 ### `spawn(key: str, level_scale: float = 1.0, suffix: str = '') -> Combatant`
 

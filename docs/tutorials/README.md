@@ -22,6 +22,7 @@ example is exercised by the test suite, so the code you see here works.
 | 14 | [Making maps](14-maps.md) | a dungeon for Ashen Deep | the map editor, the map file format, `GridEditor`, `ask_text` |
 | 15 | [Background work and networking](15-network.md) | a LAN chat room | `spawn`, `run_in_thread`, timers, `listen`/`connect`, online card games |
 | 16 | [A health dashboard](16-health.md) | a site monitor | `Table` columns, `LineChart`, `sparkline`, worker threads, `bench.http`, testing with fakes |
+| 17 | [Your own battles](17-battles.md) | a pit fight | the battle engine with your own fighters, abilities, statuses, rules, foe tactics and screen; battle modes; balancing by simulation |
 
 Run any finished example with `python examples/<file>.py`. The ones that open a full screen
 quit with `q` (or `ctrl+c`).

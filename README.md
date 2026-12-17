@@ -47,7 +47,7 @@ hearthglyph http         # write, send and time HTTP requests, kept in .http fil
 ```
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes. After that, the
-[tutorials](docs/tutorials/README.md) build sixteen complete programs, from a counter to a roguelike
+[tutorials](docs/tutorials/README.md) build seventeen complete programs, from a counter to a roguelike
 and a health dashboard.
 
 ## A taste
@@ -422,7 +422,7 @@ to shake off), and a board of the five best runs, fewest turns first, for each o
 | | |
 |---|---|
 | [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
-| [Tutorials](docs/tutorials/README.md) | sixteen complete programs, step by step |
+| [Tutorials](docs/tutorials/README.md) | seventeen complete programs, step by step |
 | [Making an adventure](docs/ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 | [Cookbook](docs/COOKBOOK.md) | short answers to "how do I…?" |
 | [Reference](docs/REFERENCE.md) | how it works: rendering, input, scenes, focus, errors, compatibility |
@@ -446,7 +446,7 @@ hearthglyph/
               the map editor and the sprite editor
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t16)
+examples/     the finished tutorial programs (t01–t17)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```
