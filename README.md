@@ -481,7 +481,7 @@ hearthglyph/
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI,
               the map editor and the sprite editor
   engine/     foundations for real-time games: the fixed-timestep loop, entities and parts,
-              the spatial hash
+              the spatial hash, collision and physics
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t17)

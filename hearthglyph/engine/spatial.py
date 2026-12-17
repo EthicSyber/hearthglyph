@@ -49,6 +49,10 @@ def box_distance(box: Box, x: float, y: float) -> float:
 
 
 def _number(v, name: str) -> float:
+    if type(v) is float and v - v == 0.0:              # the usual case, quickly (inf and nan fail)
+        return v
+    if type(v) is int:
+        return float(v)
     if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (math.inf, -math.inf):
         raise HearthValueError(f"{name} must be a number, got {v!r}", value=v)
     return float(v)

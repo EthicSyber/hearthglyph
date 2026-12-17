@@ -5,6 +5,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 
 - [The game loop](#the-game-loop): logic in fixed steps, drawing between them
 - [Entities and parts](#entities-and-parts): things made of parts, systems, prefabs, what's near
+- [Collision and physics](#collision-and-physics): tiles, gravity and jumping, platforms, triggers, rays
 
 ## The game loop
 
@@ -247,3 +248,126 @@ grid.insert("orc", 14.5, 6)                     # no size: a point
 grid.near(10, 4, 6)                             # ['tower', 'orc'], nearest first
 grid.pairs()                                    # every two that overlap, for collisions
 ```
+
+## Collision and physics
+
+`Physics` moves things as boxes that never overlap a wall. Each step a `Body` is pulled by
+gravity, then moves across, then up or down, and stops exactly against the first solid tile or
+`Solid` entity in its way. It can't pass through a wall however fast it goes. What it bumped
+into is kept on the body, so the game can ask whether it's on the ground or against a wall.
+
+```python
+from hearthglyph.engine import (GameScene, World, Position, Velocity, Box, Sprite,
+                                Physics, Tiles, Body, Solid, Patrol, Trigger)
+from hearthglyph.term.keys import Key
+
+LEVEL = [
+    "                                        ",
+    "                ======                  ",
+    "                                        ",
+    "#                            ###       #",
+    "########################   #############",
+]
+
+
+class Level(GameScene):
+    def __init__(self):
+        self.world = World()
+        self.physics = Physics(Tiles(LEVEL), gravity=60, on_touch=self.touch).attach(self.world)
+        self.hero = self.world.spawn(Position(2, 1), Box(1, 2), Body(), Velocity(), Sprite("@"))
+        self.world.spawn(Position(24, 3), Box(3, 1), Solid(),            # a lift over the gap
+                         Patrol([(24, 3), (24, -2)], speed=3, wait=0.5), Sprite("═══"))
+        self.world.spawn(Position(19, 0), Trigger(), Sprite("$"), tags=("coin",))
+        self.held = {}
+
+    def handle(self, ev):
+        if isinstance(ev, Key) and ev in ("left", "right", "up", "down"):
+            self.defer(ev)
+            return True
+        return False
+
+    def on_input(self, ev):
+        if ev == "up":
+            self.physics.jump(self.hero, 22)
+        elif ev == "down":
+            self.physics.drop(self.hero)
+        else:
+            self.held[str(ev)] = 0.15               # keys repeat; treat each as held briefly
+
+    def touch(self, body, other):
+        if other.tagged("coin"):
+            other.destroy()
+
+    def fixed_update(self, dt):
+        for k in list(self.held):
+            self.held[k] -= dt
+            if self.held[k] <= 0:
+                del self.held[k]
+        self.hero[Velocity].dx = 8 * (("right" in self.held) - ("left" in self.held))
+        self.world.step(dt)
+
+    def draw(self, s):
+        self.physics.tiles.draw(s)
+        self.world.draw(s, self.alpha)
+```
+
+(Proper held keys, with real key-up where the terminal sends it, are the next part of the engine.)
+
+### Tiles
+
+`Tiles(rows)` reads rows of text: `#` is solid, `=` is a one-way floor (jump up through it, land on
+it, `drop` down through it), anything else is open. `legend=` changes the characters,
+`size=(w, h)` the size of a tile in world units, and `outside="solid"` closes the edges.
+`Tiles(ask=fn)` asks `fn(column, row)` instead, for worlds made on the fly, and
+`Tiles.from_map(tilemap)` makes what can't be walked on in a realm map solid. `tiles.set(column,
+row, "solid")` changes one (a door opening), `tiles.at(x, y)` says what's under a point, and
+`tiles.draw(s, origin)` draws them.
+
+### Bodies
+
+| `Body(...)` | |
+|---|---|
+| `gravity` | how strongly gravity pulls (1 normal, 0 for top-down games and flying things) |
+| `bounce` | speed kept on hitting something (0 stops dead) |
+| `max_fall` | fastest fall (the Physics setting otherwise) |
+| `solid` | False: a ghost that passes through everything |
+| `coyote`, `buffer` | seconds for coyote time and jump buffering (0.1 each) |
+| `on_ground`, `wall`, `on_ceiling`, `ground` | what it bumped into in the last step (`wall` is -1, 0 or 1; `ground` the id of the solid stood on) |
+| `air_time`, `crushed` | seconds since last on the ground; pinned by a moving platform this step |
+
+A body needs a `Position` (and usually a `Box`); physics adds a `Velocity` if it has none.
+
+`physics.jump(e, speed)` jumps if the body is on the ground, or left it less than `coyote` seconds
+ago without jumping. Otherwise it remembers the jump for `buffer` seconds and jumps on landing,
+so a press a moment early isn't lost. `physics.cut_jump(e)` keeps half the upward speed: call it
+when the jump key is let go, for short and long jumps. `physics.drop(e)` falls through one-way
+floors.
+
+`physics.move(e, dx, dy)` slides any entity with collisions and returns how far it went and what
+stopped it; `physics.blocked(e, dx, dy)` asks without moving.
+
+### Solids and moving platforms
+
+An entity with `Solid()` is a wall to bodies; `Solid(one_way=True)` is a ledge. Give it a
+`Velocity`, or a `Patrol(points, speed, loop=False, wait=0)` that walks it along points (back and
+forth, or round with `loop`), and it becomes a moving platform: bodies standing on it go with it,
+bodies in its way are pushed, and a body pushed into a wall has `crushed` set for that step.
+Moving solids aren't stopped by tiles: they go where they're sent.
+
+### Triggers and touches
+
+An entity with `Trigger()` doesn't block anything but reports bodies that overlap it, every step
+they do (or once ever, with `Trigger(once=True)`): coins, spikes, doors, checkpoints. Two bodies
+that overlap touch too. After each step `physics.touches` holds the pairs (the body first), and
+`physics.touching(e, tag=...)` the things one entity touched; `on_touch=fn` is called for each.
+
+### Rays
+
+`raycast(x, y, dx, dy, reach, tiles=..., world=...)` follows a ray and returns a `Hit` with the
+point, the distance, the side struck (`normal`) and what it struck: a tile's column and row, or an
+entity (by default one with a `Solid`; `kinds=` and `tag=` choose others, `ignore=` skips some).
+One-way floors stop rays only with `one_way=True`, and only from above. `physics.raycast(...)`
+uses the physics' tiles and world, and `physics.line_of_sight(a, b)` says whether two entities or
+points can see each other: for guards, turrets and lights.
+
+Three hundred bodies and twenty moving platforms take about 6 ms a step.

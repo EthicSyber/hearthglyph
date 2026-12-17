@@ -84,6 +84,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: the game loop](#engine-the-game-loop)
 - [Engine: entities and parts](#engine-entities-and-parts)
 - [Engine: the spatial hash](#engine-the-spatial-hash)
+- [Engine: collision and physics](#engine-collision-and-physics)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -6125,6 +6126,7 @@ All the entities of a game (or of one level), their parts, and the systems that 
 - `.destroy(e: 'Entity | int') -> None` — Remove an entity. During `step` it goes at the end of the step.
 - `.clear() -> None` — Remove every entity (systems and prefabs stay).
 - `.box_of(e: 'Entity | int') -> tuple[float, float, float, float] | None` — The space an entity takes up: `(x, y, w, h)` from its Position and Box (1 × 1 without one).
+- `.place(e: 'Entity | int') -> None` — Bring one entity's place in the spatial hash up to date (physics does this as it moves things).
 - `.reindex() -> None` — Bring the spatial hash up to date with every position (done after each step for you; call it after moving things outside a step if you then ask what's near).
 - `.query(*kinds: type, tag: str | None = None) -> list[tuple]` — `(entity, part, part, ...)` for every living entity that has all `kinds` (and `tag`).
 - `.first(*kinds: type, tag: str | None = None) -> tuple | None`
@@ -6284,6 +6286,115 @@ Do two `(x, y, w, h)` boxes overlap? (Sizes of 0 are points.)
 *function*
 
 How far the point `x, y` is from the nearest part of a box (0 inside it).
+
+## Engine: collision and physics
+
+`hearthglyph.engine.physics` — Boxes against tiles and solids, gravity and jumping, moving platforms, triggers and raycasts.
+
+### `Physics(tiles: Tiles | None = None, gravity: float = 60.0, max_fall: float = 50.0, on_touch: Callable[[Entity, Entity], Any] | None = None)`
+
+*class*
+
+The physics system. `attach` it to a world: each step it moves patrols and
+platforms (carrying and pushing bodies), then every `Body` (gravity, then across,
+then up or down, stopping at tiles and solids), then anything else with a Velocity, and
+finally records what bodies touch.
+
+- `tiles` — the level's `Tiles` (or None)
+- `gravity` — units a second, each second, downwards (negative pulls up)
+- `max_fall` — fastest fall, in units a second
+- `on_touch` — `fn(body_entity, other_entity)` for each touch, after each step
+
+- `.attach(world: World, order: int = 0) -> 'Physics'` — Run in `world` from now on, in place of its movement system. Returns itself.
+- `.move(e: Entity, dx: float, dy: float, through: bool = False) -> tuple[float, float, Any, Any]` — Slide `e` by `dx, dy` (across first), stopping at tiles and solids.
+- `.blocked(e: Entity, dx: float, dy: float) -> bool` — Would moving by `dx, dy` bump into something? (Probes; nothing moves.)
+- `.jump(e: Entity, speed: float) -> bool` — Jump at `speed` units a second if on the ground or just off it (coyote time). Otherwise remember it for `buffer` seconds and jump on landing. True if it jumped now.
+- `.cut_jump(e: Entity, keep: float = 0.5) -> None` — The jump key was let go: keep only `keep` of the speed still going up (shorter hops).
+- `.drop(e: Entity, seconds: float = 0.25) -> None` — Fall through one-way floors for a moment.
+- `.raycast(x: float, y: float, dx: float, dy: float, reach: float = 100.0, **kw) -> Hit | None` — `raycast` against this physics' tiles and world.
+- `.line_of_sight(a: 'Entity | tuple[float, float]', b: 'Entity | tuple[float, float]') -> bool` — True if nothing solid lies between two points or the centres of two entities.
+- `.touching(e: Entity, tag: str | None = None) -> list[Entity]` — What `e` touched in the last step (optionally only things with `tag`).
+
+### `Tiles(rows: Sequence[str] | None = None, *, legend: dict[str, str | None] | None = None, size: tuple[float, float] = (1.0, 1.0), outside: str | None = None, ask: Callable[[int, int], str | None] | None = None)`
+
+*class*
+
+A grid of tiles that bodies collide with: each tile is solid, one-way or open.
+
+- `rows` — rows of characters; `legend` says what each means (`#` solid, `=`
+    one-way, anything else open)
+- `size` — a tile's width and height in world units (1 × 1: a tile is a cell)
+- `outside` — what lies beyond the edges: `None` (open, the default) or `"solid"`
+- `ask` — instead of rows, a function `(tx, ty) -> "solid" | "one_way" | None` for
+    tiles worked out on the fly (a generated world, another map type)
+
+- `.from_map(tilemap: Any, size: tuple[float, float] = (1.0, 1.0), outside: str | None = 'solid') -> 'Tiles'` — Tiles from any map with `width`, `height` and `walkable(x, y)` (such as a realm TileMap): what can't be walked on is solid.
+- `.get(tx: int, ty: int) -> str | None` — What the tile at column `tx`, row `ty` is: `"solid"`, `"one_way"` or None.
+- `.set(tx: int, ty: int, kind: str | None) -> None` — Change a tile (a door opening, a block breaking). The grid grows to fit.
+- `.at(x: float, y: float) -> str | None` — The tile under the world point `x, y`.
+- `.solid_at(x: float, y: float) -> bool`
+- `.draw(s: Surface, origin: tuple[float, float] = (0.0, 0.0), look: dict[str, tuple[str, str | None]] | None = None) -> None` — Draw the tiles that are on screen (one cell per tile at size 1 × 1).
+
+### `Body(gravity: float = 1.0, bounce: float = 0.0, max_fall: float | None = None, solid: bool = True, coyote: float = 0.1, buffer: float = 0.1, on_ground: bool = False, on_ceiling: bool = False, wall: int = 0, ground: int | None = None, air_time: float = 0.0, crushed: bool = False, jump_wait: float = 0.0, jump_speed: float = 0.0, jumped: bool = False, dropping: float = 0.0)`
+
+*class*
+
+A thing that moves under physics: falls, lands, bumps into walls, rides platforms.
+
+- `gravity` — how strongly gravity pulls it (1 normal, 0 none: top-down games, flying things)
+- `bounce` — speed kept on hitting something (0 stops dead, 0.8 a lively ball)
+- `max_fall` — fastest fall in units a second (`None`: the Physics setting)
+- `solid` — stopped by tiles and solids (False: a ghost that passes through)
+- `coyote` — seconds after walking off an edge in which a jump still works
+- `buffer` — seconds a jump pressed just before landing is remembered
+
+Physics keeps the rest up to date: `on_ground`, `on_ceiling`, `wall` (-1 left,
+1 right, 0 none), `ground` (the id of the solid stood on), `air_time` and `crushed`.
+
+### `Solid(one_way: bool = False)`
+
+*class*
+
+Bodies can't pass into this entity's box: a wall, a crate, a moving platform.
+
+With `one_way` they can come up through it from below and stand on it.
+Give it a `hearthglyph.engine.entities.Velocity` or a `Patrol` to move it:
+it carries what stands on it and pushes what's in its way.
+
+### `Trigger(once: bool = False)`
+
+*class*
+
+An area that reports bodies touching it (coins, spikes, doors, checkpoints) without blocking them.
+
+### `Patrol(points: list[tuple[float, float]], speed: float = 4.0, loop: bool = False, wait: float = 0.0, index: int = 1, direction: int = 1, resting: float = 0.0)`
+
+*class*
+
+Moves an entity along `points` at `speed` units a second: back and forth, or round
+and round with `loop`, resting `wait` seconds at each point. Moving platforms, guards.
+
+### `Hit(x: float, y: float, distance: float, normal: tuple[int, int], tile: tuple[int, int] | None = None, entity: Entity | None = None)`
+
+*class*
+
+Where a ray stopped: the point, how far along, the side it struck (`normal`) and what
+it struck: a tile's `(column, row)` or an entity.
+
+### `raycast(x: float, y: float, dx: float, dy: float, reach: float = 100.0, *, tiles: Tiles | None = None, world: World | None = None, kinds: Iterable[type] = (<class 'hearthglyph.engine.physics.Solid'>,), tag: str | None = None, ignore: 'Entity | Iterable[Entity] | None' = None, one_way: bool = False) -> Hit | None`
+
+*function*
+
+Follow a ray from `x, y` in direction `dx, dy` (any length) up to `reach` units, and
+say where it first strikes a solid tile or an entity (by default one with a `Solid`;
+`kinds` and `tag` choose others). One-way floors stop it only with `one_way` and only
+from above. None if it strikes nothing.
+
+### `line_of_sight(ax: float, ay: float, bx: float, by: float, *, tiles: Tiles | None = None, world: World | None = None, kinds: Iterable[type] = (<class 'hearthglyph.engine.physics.Solid'>,), ignore: 'Entity | Iterable[Entity] | None' = None) -> bool`
+
+*function*
+
+True if nothing solid lies between the two points.
 
 ## Realm: maps and generation
 

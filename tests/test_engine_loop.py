@@ -221,5 +221,5 @@ def test_recordings_of_a_game_come_out_the_same(tmp_path):
     for name in ("a", "b"):
         path = tmp_path / f"{name}.cast"
         record_script(Faller(), path, "wait:0.5 right wait:0.3 left left wait:0.5", size=(30, 14))
-        casts.append(path.read_text().splitlines()[1:])     # the header has the date
+        casts.append(path.read_text(encoding="utf-8").splitlines()[1:])   # the header has the date
     assert casts[0] == casts[1] and len(casts[0]) > 10

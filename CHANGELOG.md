@@ -31,6 +31,19 @@ All notable changes are recorded here. The format follows
   area or overlapping, which the world keeps up to date: `world.near`, `world.within` and
   `world.nearest` stay quick with hundreds of units (a thousand moving units with two hundred
   nearest-enemy searches take a few milliseconds a step).
+- Collision and physics (`hearthglyph.engine.physics`): `Physics(tiles, gravity)` attached to a
+  world moves every `Body` as a box that stops exactly at the first solid tile or `Solid` entity
+  in its way, however fast it goes, and records `on_ground`, `wall`, `on_ceiling` and the
+  platform stood on. `Tiles` come from rows of text (`#` solid, `=` one-way floors you can jump up
+  through and drop down through), a function, or a realm map. Jumping has coyote time (a jump
+  just after walking off an edge still works), jump buffering (a jump pressed just before landing
+  happens on landing) and `cut_jump` for shorter hops when the key is let go; bodies can bounce,
+  fall at most `max_fall`, or ignore gravity for top-down games. Moving platforms are solids with
+  a `Velocity` or a `Patrol` along points (back and forth or round, resting at each): they carry
+  what stands on them, push what's in their way and say when they crush something. `Trigger`
+  areas report what touches them (once, with `once=True`); `raycast` and `line_of_sight` work
+  against tiles and entities. 300 bodies and 20 moving platforms take about 6 ms a step.
+- `World.place(entity)` brings one entity's place in the spatial hash up to date.
 
 ## [0.9.0] - 2026-12-17
 

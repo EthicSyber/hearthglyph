@@ -460,6 +460,10 @@ class World:
         else:
             self.grid.insert(eid, *box)
 
+    def place(self, e: "Entity | int") -> None:
+        """Bring one entity's place in the spatial hash up to date (physics does this as it moves things)."""
+        self._place(e.id if isinstance(e, Entity) else e)
+
     def reindex(self) -> None:
         """Bring the spatial hash up to date with every position (done after each step for you;
         call it after moving things outside a step if you then ask what's near)."""
