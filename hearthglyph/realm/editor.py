@@ -66,6 +66,8 @@ class MapEditor(Scene):
         self.meta: dict[str, Any] = {}
         self.things: list[dict[str, Any]] = []
         self.sprites: dict[str, Any] = {}          # the map's own sprites: name → file path or sprite data
+        self.tiles: dict[str, Any] = {}            # the map's own tiles: name → what they are
+        self.tile_keys: dict[str, str] = {}        # their names → their keys in TILES (what the grid holds)
         self.clock = 0.0
         if path is not None:
             self.open(Path(path), quiet=True)
@@ -75,19 +77,23 @@ class MapEditor(Scene):
     # ------------------------------------------------------------ data
     def _use(self, data: dict[str, Any], path: Path | None = None) -> None:
         legend, rows = data["legend"], data["rows"]
-        self.grid.load([[legend[ch] for ch in r] for r in rows])
-        self.meta = {k: data.get(k) for k in ("key", "name", "kind", "dark", "tier")}
-        self.start = Vec(*data.get("start", [1, 1]))
-        self.things = [dict(t) for t in data.get("things", [])]
+        self.tiles = dict(data.get("tiles") or {})
         self.sprites = dict(data.get("sprites") or {})
         self.path = path
+        self.meta = {k: data.get(k) for k in ("key", "name", "kind", "dark", "tier")}
+        self._register_tiles()
+        keys = self.tile_keys
+        self.grid.load([[keys.get(legend[ch], legend[ch]) for ch in r] for r in rows])
+        self.start = Vec(*data.get("start", [1, 1]))
+        self.things = [dict(t) for t in data.get("things", [])]
         self.grid.move_to(self.start.x, self.start.y)
         self.grid.history.mark_saved()
         self._check()
 
     def data(self) -> dict[str, Any]:
         """The map as map-file data."""
-        rows_keys = self.grid.rows()
+        names = {k: name for name, k in self.tile_keys.items()}
+        rows_keys = [[names.get(k, k) for k in r] for r in self.grid.rows()]
         legend = maps.legend_for({k for r in rows_keys for k in r})
         char = {k: ch for ch, k in legend.items()}
         out = {"format": maps.FORMAT, "version": maps.VERSION, **self.meta, "legend": legend,
@@ -95,6 +101,8 @@ class MapEditor(Scene):
                "things": [dict(t) for t in self.things]}
         if self.sprites:
             out["sprites"] = dict(self.sprites)
+        if self.tiles:
+            out["tiles"] = dict(self.tiles)
         if self.path is not None:
             out["_dir"] = str(self.path.parent)     # sprite files are found from here (never saved)
         return out
@@ -214,6 +222,89 @@ class MapEditor(Scene):
                 pass
         return str(path)
 
+    # ------------------------------------------------------------ tiles
+    def _register_tiles(self) -> None:
+        """Make the map's own tiles paintable (each one whose sprite can be found)."""
+        self.tile_keys = {}
+        base = {"key": self.meta.get("key") or "untitled", "sprites": self.known_sprites(),
+                "_dir": str(self.path.parent) if self.path is not None else None}
+        for name, spec in self.tiles.items():
+            try:
+                self.tile_keys.update(maps.register_map_tiles({**base, "tiles": {name: spec}}))
+            except (HearthglyphException, KeyError, TypeError):
+                continue                          # a missing or broken sprite: check() says so
+
+    def known_sprites(self) -> dict[str, Any]:
+        """Every sprite the map can use by name (an adventure's area can use its shared ones too)."""
+        return dict(self.sprites)
+
+    def _set_tiles(self, new: dict[str, Any], label: str) -> None:
+        old = dict(self.tiles)
+
+        def put(v):
+            self.tiles = dict(v)
+            self._register_tiles()
+            self._dirty_check = True
+        self.grid.history.do(label, lambda: put(new), lambda: put(old))
+
+    def add_tile(self, name: str, sprite: str, walkable: bool = True, joins: bool = False) -> str:
+        """Add a tile of the map's own, drawn with ``sprite`` (a name in the map's sprites), and
+        paint with it; returns its key."""
+        name = re.sub(r"[^a-z0-9_]+", "_", name.strip().lower()).strip("_") or "tile"
+        if not name[0].isalpha():
+            name = "t_" + name
+        base, n = name, 2
+        while name in self.tiles or name in TILES:
+            name, n = f"{base}_{n}", n + 1
+        spec: dict[str, Any] = {"sprite": sprite, "walkable": walkable}
+        if joins:
+            spec["joins"] = True
+        self._set_tiles({**self.tiles, name: spec}, f"add tile {name}")
+        key = self.tile_keys.get(name)
+        if key is not None:
+            self.grid.brush = key
+        return key or name
+
+    def new_tile(self) -> None:
+        """Ask for a sprite, a name and whether it can be walked on, then paint with the new tile."""
+        def with_sprite(sprite: str) -> None:
+            def named(name: str) -> None:
+                def walk(ok: bool) -> None:
+                    key = self.add_tile(name or sprite, sprite, ok)
+                    self.app.toast(f"Painting with {TILES[key].name}" if key in TILES else "Added", "good", 2)
+                open_palette(self.app, [Command("You can walk on it", lambda: walk(True), group="Tile"),
+                                        Command("It blocks the way (a wall)", lambda: walk(False), group="Tile")],
+                             placeholder="Can you walk on it?")
+            ask_text(self.app, "New tile", "Its name (enter for the sprite's)", named, placeholder=sprite)
+
+        def from_file() -> None:
+            def picked(p):
+                try:
+                    with_sprite(self.add_sprite_file(p))
+                except HearthglyphException as e:
+                    alert(self.app, "Not a sprite", e.message)
+            pick_file(self.app, self.path.parent if self.path else Path.cwd(), patterns=["*.json"], on_pick=picked)
+        if not self.sprites:
+            from_file()
+            return
+        self._choose_from_sprites(with_sprite, [Command("A sprite file…", from_file, group="Sprite")],
+                                  placeholder="Draw the tile with which sprite?")
+
+    def tile_joins(self) -> None:
+        """Turn the edge on or off for the map's own tile being painted with."""
+        names = {k: n for n, k in self.tile_keys.items()}
+        name = names.get(self.grid.brush)
+        if name is None:
+            self.app.toast("Choose one of the map's own tiles first (b)", "warn", 2)
+            return
+        spec = dict(self.tiles[name])
+        if spec.get("joins"):
+            spec.pop("joins")
+        else:
+            spec["joins"] = True
+        self._set_tiles({**self.tiles, name: spec}, f"{name} edges")
+        self.app.toast(f"{TILES[self.grid.brush].name}: edges {'on' if spec.get('joins') else 'off'}", "info", 1.5)
+
     def choose_sprite_file(self) -> None:
         def picked(p):
             try:
@@ -332,8 +423,11 @@ class MapEditor(Scene):
             return Command(f"{t.glyph} {t.name}", lambda: setattr(self.grid, "brush", key),
                            hint=("walkable" if t.walkable else "solid") + (f" · {', '.join(sorted(t.tags))}"
                                                                             if t.tags else ""), group="Tile")
-        order = BRUSH_ORDER + [k for k in TILES if k not in BRUSH_ORDER]
-        open_palette(self.app, [make(k) for k in order if k in TILES], placeholder="Tile to paint with…")
+        own = [k for k in self.tile_keys.values() if k in TILES]
+        order = own + BRUSH_ORDER + [k for k in TILES if k not in BRUSH_ORDER and not TILES[k].has("custom")]
+        open_palette(self.app, [make(k) for k in order if k in TILES] +
+                     [Command("A new tile from a sprite…", self.new_tile, group="Tile")],
+                     placeholder="Tile to paint with…")
 
     def place_chest(self) -> None:
         def put(item):
@@ -519,6 +613,9 @@ class MapEditor(Scene):
             Command("This person keeps an inn…", self.person_inn, group="People", hint="a bed for the night"),
             Command("This gives off light…", self.thing_light, group="Things", hint="radius and colour"),
             Command("Add a sprite file…", self.choose_sprite_file, group="Map", hint="made with spriteedit"),
+            Command("A new tile from a sprite…", self.new_tile, group="Tiles", hint="the map's own"),
+            Command("This tile joins its neighbours", self.tile_joins, group="Tiles",
+                    hint="an edge where it meets other tiles"),
             Command("Rename the map", self.edit_properties, group="Map"),
             Command("Monster tier…", self.choose_tier, group="Map"),
             Command("Dark: " + ("on → off" if self.meta.get("dark") else "off → on"),

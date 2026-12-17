@@ -99,16 +99,93 @@ def _waves(N: int, x: int, y: int, t: float, base: str, mid: str, light: str, sp
     return out
 
 
+def _lava(N: int, x: int, y: int, t: float) -> list[str]:
+    """Molten rock: rolling glow, with dark crust drifting on it, bright cracks round the crust,
+    and now and then a bubble that swells and pops."""
+    out = _waves(N, x, y, t, "#a02000", "#e04a10", "#ffc040", 1.1)
+    s = 8 / N                                         # the same pattern at every zoom
+    for j in range(N):
+        gy = (y * N + j) * s
+        for i in range(N):
+            gx = (x * N + i) * s
+            v = (math.sin(gx * 0.32 + t * 0.35) * math.sin(gy * 0.37 - t * 0.27)
+                 + 0.6 * math.sin((gx - gy) * 0.19 + t * 0.4))
+            if v > 0.95:
+                out[j * N + i] = "#3a1206" if v > 1.15 else "#5a1e0a"
+            elif v > 0.8:
+                out[j * N + i] = "#ffd860"                     # where the crust cracks
+    h = _h(x, y, 7)
+    phase = (t * 0.7 + (h % 100) / 100) % 1.0
+    if h % 3 == 0 and phase > 0.75:                   # a bubble
+        r = 0 if phase < 0.9 else 1
+        cx, cy = N // 2 + (h >> 4) % 2 - 1, N // 2 + (h >> 6) % 2 - 1
+        for dj in range(-r, r + 1):
+            for di in range(-r, r + 1):
+                if 0 <= cx + di < N and 0 <= cy + dj < N:
+                    out[(cy + dj) * N + cx + di] = "#fff0a0" if phase > 0.93 else "#ffb040"
+    return out
+
+
+def _glints(out: list[str], N: int, x: int, y: int, t: float, color: str) -> list[str]:
+    """Sun on water: a pixel here and there catches the light for a moment."""
+    slot = int(t * 3)
+    for k in range(2):
+        h = _h(x, y, slot, k)
+        if h % 5 == 0:
+            out[(h >> 8) % (N * N)] = color
+    return out
+
+
+#: A map's own tiles (see :func:`register_tile`): key → (frames scaled per tile size, fps, ground, joins).
+CUSTOM: dict[str, dict] = {}
+
+
+def register_tile(key: str, sprite: dict, ground_tile: str = "floor", joins: bool = False) -> None:
+    """Draw tile ``key`` with ``sprite`` (sprite-file data; scaled to each tile size, animated
+    when it has frames). Where it's see-through, ``ground_tile`` shows; ``joins`` gives it an
+    edge where it meets other tiles."""
+    CUSTOM[key] = {"sprite": sprite, "fps": float(sprite.get("fps") or 2.5), "ground": ground_tile,
+                   "joins": joins, "sized": {}}
+    if len(sprite["frames"]) > 1:
+        ANIMATED.add(key)
+    else:
+        ANIMATED.discard(key)
+
+
+def _custom_frame(key: str, N: int, f: int) -> tuple["str | None", ...]:
+    spec = CUSTOM[key]
+    got = spec["sized"].get((N, f))
+    if got is None:
+        from .spriteedit import sprite_image
+        img = sprite_image(spec["sprite"], f).resized(N, N)
+        got = tuple(None if a < 128 else f"#{r:02x}{g:02x}{b:02x}" for r, g, b, a in
+                    (img.get(i, j) for j in range(N) for i in range(N)))
+        spec["sized"][(N, f)] = got
+    return got
+
+
+def _custom(key: str, N: int, x: int, y: int, t: float) -> list[str]:
+    spec = CUSTOM[key]
+    n = len(spec["sprite"]["frames"])
+    px = _custom_frame(key, N, int(t * spec["fps"]) % n if n > 1 else 0)
+    if all(c is not None for c in px):
+        return list(px)
+    under = ground(spec["ground"], N, x, y, t)
+    return [c if c is not None else u for c, u in zip(px, under)]
+
+
 def ground(key: str, N: int, x: int, y: int, t: float) -> list[str]:
     """The ground pixels (N×N, row by row) of a tile."""
     if key in GROUND:
         return _cached_ground(key, N, x, y)
+    if key in CUSTOM:
+        return _custom(key, N, x, y, t)
     if key == "water":
-        return _waves(N, x, y, t, "#1e5a8a", "#2a6e9e", "#7fc0f0", 1.6)
+        return _glints(_waves(N, x, y, t, "#1e5a8a", "#2a6e9e", "#7fc0f0", 1.6), N, x, y, t, "#e8f6ff")
     if key == "shallows":
         return _waves(N, x, y, t, "#3a7aa8", "#4a8ab8", "#a8d8ff", 1.3)
     if key == "lava":
-        return _waves(N, x, y, t, "#a02000", "#e04a10", "#ffc040", 1.1)
+        return _lava(N, x, y, t)
     if key == "bog":
         out = _waves(N, x, y, t, "#3e4a22", "#4a5a2a", "#6e7e3a", 0.7, every=5)
         if _h(x, y, 3) % 5 == 0 and math.sin(t * 2 + x) > 0.7:          # a bubble
@@ -864,6 +941,62 @@ def entity_sprite(e, N: int, t: float) -> tuple[list[str] | tuple[str, ...], dic
     return rows, dict(pal, **art.OUTLINE_PALETTE)
 
 
+# ------------------------------------------------------------------ autotiling
+#: Tiles that join their neighbours: which tiles count as the same (no edge between them), and
+#: the edge's colours, outermost first (the first can shimmer: the time and position pick it).
+JOINS: dict[str, tuple[frozenset[str], tuple[str, ...]]] = {
+    "water": (frozenset({"water", "shallows", "bridge"}), ("#d8ecff", "#8ac0e8")),
+    "shallows": (frozenset({"water", "shallows", "bridge"}), ("#cfe4f4", "#9ac8e4")),
+    "lava": (frozenset({"lava"}), ("#2a0e06", "#ff7a20")),
+    "bog": (frozenset({"bog", "reeds", "dead_tree"}), ("#2a3416",)),
+}
+FOAM = {"water", "shallows"}
+
+
+def _edge_colors(key: str) -> tuple[frozenset[str], tuple[str, ...]]:
+    if key in JOINS:
+        return JOINS[key]
+    spec = CUSTOM[key]
+    cols = [c for c in _custom_frame(key, 8, 0) if c is not None] or ["#808080"]
+    avg = "#%02x%02x%02x" % tuple(sum(int(c[k:k + 2], 16) for c in cols) // len(cols) for k in (1, 3, 5))
+    spec.setdefault("edge", (frozenset({key}), (mix(avg, "#000000", 0.55),)))
+    return spec["edge"]
+
+
+def _edges(canvas: PixelCanvas, m, key: str, tx: int, ty: int, bx: int, by: int, N: int, t: float,
+           lit: bool) -> None:
+    """Edge the tile at ``(tx, ty)`` where it meets tiles that aren't its kind: foam at the
+    water's edge, a crust and a glowing rim round lava, a bank round bog, a dark line round a
+    map's own joining tiles. Corners round off, inside and out."""
+    same, colors = _edge_colors(key)
+
+    def other(dx: int, dy: int) -> bool:
+        x, y = tx + dx, ty + dy
+        if not (0 <= x < m.width and 0 <= y < m.height):
+            return False
+        return m.tiles[y * m.width + x] not in same
+    n, s_, w, e = other(0, -1), other(0, 1), other(-1, 0), other(1, 0)
+    corners = [(0, 0, other(-1, -1) and not n and not w), (N - 1, 0, other(1, -1) and not n and not e),
+               (0, N - 1, other(-1, 1) and not s_ and not w), (N - 1, N - 1, other(1, 1) and not s_ and not e)]
+    if not (n or s_ or w or e or any(c for _, _, c in corners)):
+        return
+    foam = key in FOAM
+    depth = len(colors) if N >= 6 else 1
+    for j in range(N):
+        for i in range(N):
+            d = min(j if n else N, N - 1 - j if s_ else N, i if w else N, N - 1 - i if e else N)
+            if d >= depth:
+                if not any(c and abs(i - ci) + abs(j - cj) < depth for ci, cj, c in corners):
+                    continue
+                d = min(abs(i - ci) + abs(j - cj) for ci, cj, c in corners if c)
+            c = colors[d]
+            if foam and d == 0 and math.sin(t * 2.2 + (tx * N + i) * 0.7 + (ty * N + j) * 0.5) < -0.3:
+                c = colors[-1]                                 # the foam laps
+            elif key == "lava" and d == 1 and math.sin(t * 3 + tx + ty) > 0.5:
+                c = "#ffd860"                                  # the rim brightens and dims
+            canvas.set(bx + i, by + j, c if lit else dim(c))
+
+
 # -------------------------------------------------------------------- renderer
 def render(canvas: PixelCanvas, area, cam: Vec, N: int, t: float, visible=None, player: Vec | None = None,
            player_blink: bool = False, ox: int = 0, oy: int = 0,
@@ -910,6 +1043,8 @@ def render(canvas: PixelCanvas, area, cam: Vec, N: int, t: float, visible=None, 
                     if 0 <= xx < W:
                         c = g[j * N + i]
                         px[row + xx] = c if st == 2 else dim(c)
+            if key in JOINS or key in CUSTOM and CUSTOM[key]["joins"]:
+                _edges(canvas, m, key, tx, ty, bx, by, N, t, st == 2)
             if key not in TALL:
                 for dx, dy, c in obj(key, N, tx, ty, t):
                     canvas.set(bx + dx, by + dy, c if st == 2 else dim(c))
@@ -961,4 +1096,4 @@ def render(canvas: PixelCanvas, area, cam: Vec, N: int, t: float, visible=None, 
                 canvas.blit(bx + px_ + (N - len(rows[0])) // 2, by + py_ + N - len(rows) + drop, rows, PLAYER_PAL)
 
 
-__all__ = ["MAP4", "MAP_PAL", "PEOPLE", "ZOOMS", "outlined", "OUTLINE", "render", "ground", "obj", "entity_sprite", "shrink", "mix", "dim", "TALL", "SOLID"]
+__all__ = ["MAP4", "MAP_PAL", "PEOPLE", "ZOOMS", "JOINS", "CUSTOM", "register_tile", "outlined", "OUTLINE", "render", "ground", "obj", "entity_sprite", "shrink", "mix", "dim", "TALL", "SOLID"]

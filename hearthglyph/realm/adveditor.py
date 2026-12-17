@@ -121,6 +121,11 @@ class AdventureEditor(MapEditor):
     def dirty(self) -> bool:
         return self.grid.history.dirty or self.story_dirty
 
+    def known_sprites(self) -> dict[str, Any]:
+        story = getattr(self, "story", None) or {}
+        shared = {k: (str(self.folder / v) if isinstance(v, str) else v) for k, v in (story.get("sprites") or {}).items()}
+        return {**shared, **self.sprites}
+
     def _check(self) -> None:
         story = self._story_with()
         own = self.data()

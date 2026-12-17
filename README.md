@@ -364,8 +364,9 @@ outlined or not, on different grounds. `t` makes light and shadow tones of a col
 pixel artists shade (shadows cool, light warm), and `+` and `-` shade pixels along them. Onion
 skin (`u`) shows the frame before while you animate, and the preview can show the sprite as
 colour-blind players see it. The map editor paints tiles with the same tools, and maps can use
-your sprites: as props (a lamp on the wall), or to draw a monster or person, whose battle it
-leads in that look. "Copy as Python" (ctrl+e) gives you
+your sprites: as props (a lamp on the wall), to draw a monster or person, whose battle it
+leads in that look, or as tiles of the map's own (animated if the sprite is, and joined at their
+edges if you like: water gets foam along the shore and lava a crust and glowing rim the same way). "Copy as Python" (ctrl+e) gives you
 the `sprite(...)` code, and `register_sprite()` loads a saved sprite into a game.
 
 ```sh

@@ -4906,11 +4906,11 @@ World(areas: 'dict[str, Area]', start_area: 'str', start_pos: 'Vec', grid: 'tupl
 - `.screen_at(x: int, y: int) -> Area | None` — The overworld screen at grid x, y.
 - `.link(a: tuple[str, tuple], b: tuple[str, tuple], both: bool = True) -> None` — Connect two (area, position) pairs (both ways by default).
 
-### `Area(key: str, name: str, map: TileMap, entities: list[Entity] = <factory>, kind: str = 'overworld', dark: bool = False, tier: str = 'meadow', screen: Vec | None = None, signs: dict[Vec, str] = <factory>, safe: list[Vec] = <factory>, sprites: dict[str, Any] = <factory>)`
+### `Area(key: str, name: str, map: TileMap, entities: list[Entity] = <factory>, kind: str = 'overworld', dark: bool = False, tier: str = 'meadow', screen: Vec | None = None, signs: dict[Vec, str] = <factory>, safe: list[Vec] = <factory>, sprites: dict[str, Any] = <factory>, tiles: dict[str, Any] = <factory>, tile_names: dict[str, str] = <factory>)`
 
 *class*
 
-Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factory>, kind: 'str' = 'overworld', dark: 'bool' = False, tier: 'str' = 'meadow', screen: 'Vec | None' = None, signs: 'dict[Vec, str]' = <factory>, safe: 'list[Vec]' = <factory>, sprites: 'dict[str, Any]' = <factory>)
+Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factory>, kind: 'str' = 'overworld', dark: 'bool' = False, tier: 'str' = 'meadow', screen: 'Vec | None' = None, signs: 'dict[Vec, str]' = <factory>, safe: 'list[Vec]' = <factory>, sprites: 'dict[str, Any]' = <factory>, tiles: 'dict[str, Any]' = <factory>, tile_names: 'dict[str, str]' = <factory>)
 
 - `.entity_at(p, blocking_only: bool = False) -> Entity | None` — The entity at `p` (only blocking ones if asked).
 - `.blocked_cells(exclude: Entity | None = None) -> set[Vec]` — Cells occupied by blocking entities.
@@ -5197,6 +5197,18 @@ A map file's data for an area (the inverse of `map_to_area`).
 
 Load a map that ships with hearthglyph.
 
+### `register_map_tiles(data: dict[str, Any]) -> dict[str, str]`
+
+*function*
+
+Add a map's own tiles to the game's tiles and art; returns name → tile key.
+
+### `tile_key(map_key: str, name: str) -> str`
+
+*function*
+
+The key a map's own tile is added to the game's tiles under (`tile_vault_moss`).
+
 ## Realm: sprite files
 
 `hearthglyph.realm.spriteedit` — Pixel sprites as JSON files, as the sprite editor (hearthglyph spriteedit) reads and writes them.
@@ -5413,6 +5425,7 @@ True for a folder holding an `adventure.json` (or such a file).
 Edit an adventure folder, one area at a time (`area` picks the first; else its start).
 
 - `.dirty`
+- `.known_sprites() -> dict[str, Any]` — Every sprite the map can use by name (an adventure's area can use its shared ones too).
 - `.areas() -> list[str]`
 - `.switch_area(name: str) -> None` — Edit another area (offering to save this one first).
 - `.step_area(d: int) -> None`

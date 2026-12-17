@@ -44,6 +44,18 @@ battle), and a ``prop`` is a sprite that just stands there: a lamp, a statue, a 
 block the way unless ``"solid": false``, and say their ``text``, if they have one, when bumped.
 Sprites are added to the game's art under the map's name (``map_vault_lamp``), so a map can't
 replace the game's own.
+
+``tiles`` adds tiles of the map's own, drawn with a sprite (best 8×8; it's scaled to the zoom),
+which the legend can then use by name::
+
+      "tiles": {"moss": {"sprite": "moss.json", "name": "Mossy stone", "walkable": true,
+                         "joins": true, "ground": "floor", "glyph": "%", "color": "#6a8a4a"}}
+
+``sprite`` is a name in ``sprites``, a sprite file's path, or the sprite itself; with more than
+one frame the tile is animated, at the sprite's ``fps``. ``walkable`` (default true) says if it can
+be walked on, and ``see_through`` (default: the same) if it blocks sight. ``joins`` draws an edge
+where it meets other tiles, as water, lava and bog do. Where the sprite is see-through, the
+``ground`` tile (default floor) shows. ``glyph`` and ``color`` are for the character map.
 """
 from __future__ import annotations
 
@@ -109,9 +121,10 @@ def legend_for(keys: set[str]) -> dict[str, str]:
 def area_to_map(area: Area, start: Vec | None = None) -> dict[str, Any]:
     """A map file's data for an area (the inverse of :func:`map_to_area`)."""
     m = area.map
-    legend = legend_for(set(m.tiles))
+    names = getattr(area, "tile_names", {}) or {}
+    legend = legend_for({names.get(k, k) for k in set(m.tiles)})
     char = {k: ch for ch, k in legend.items()}
-    rows = ["".join(char[m.key(x, y)] for x in range(m.width)) for y in range(m.height)]
+    rows = ["".join(char[names.get(m.key(x, y), m.key(x, y))] for x in range(m.width)) for y in range(m.height)]
     things: list[dict[str, Any]] = []
     for e in area.entities:
         t = entity_to_thing(e)
@@ -128,6 +141,8 @@ def area_to_map(area: Area, start: Vec | None = None) -> dict[str, Any]:
            "things": things}
     if getattr(area, "sprites", None):
         out["sprites"] = dict(area.sprites)
+    if getattr(area, "tiles", None):
+        out["tiles"] = dict(area.tiles)
     return out
 
 
@@ -293,13 +308,19 @@ def check(data: dict[str, Any]) -> list[str]:
         err(f'"tier" must be one of {", ".join(TIERS)}')
     legend = data.get("legend")
     rows = data.get("rows")
+    custom = data.get("tiles") or {}
+    if not isinstance(custom, dict):
+        err('"tiles" must map names to tiles')
+        custom = {}
+    for name, problem in _tile_problems(custom, data.get("sprites") or {}, data.get("_dir")):
+        err(f"tile {name!r}: {problem}")
     if not isinstance(legend, dict) or not legend:
         err('"legend" must map characters to tile names')
         return out
     for ch, key in legend.items():
         if len(ch) != 1:
             err(f"legend key {ch!r} must be a single character")
-        if key not in TILES:
+        if key not in TILES and key not in custom:
             err(f"legend {ch!r} names an unknown tile {key!r}")
     if not isinstance(rows, list) or not rows or not all(isinstance(r, str) for r in rows):
         err('"rows" must be a non-empty list of strings')
@@ -321,6 +342,11 @@ def check(data: dict[str, Any]) -> list[str]:
     def tile(x: int, y: int) -> str:
         return legend[rows[y][x]]
 
+    def walkable(key: str) -> bool:
+        if key in custom and isinstance(custom[key], dict):
+            return bool(custom[key].get("walkable", True))
+        return TILES[key].walkable
+
     def on_map(t: dict, what: str) -> bool:
         x, y = t.get("x"), t.get("y")
         if not isinstance(x, int) or not isinstance(y, int) or not (0 <= x < width and 0 <= y < len(rows)):
@@ -336,10 +362,10 @@ def check(data: dict[str, Any]) -> list[str]:
     if not (0 <= sx < width and 0 <= sy < len(rows)):
         err("the start is off the map")
         return out
-    if not TILES[tile(sx, sy)].walkable:
+    if not walkable(tile(sx, sy)):
         err(f"the start ({sx}, {sy}) is on {tile(sx, sy)}, which can't be walked on")
         return out
-    reach = _reach(rows, legend, (sx, sy))
+    reach = _reach(rows, legend, (sx, sy), walkable)
     sprites = data.get("sprites") or {}
     if not isinstance(sprites, dict):
         err('"sprites" must map names to sprite files or sprite data')
@@ -359,7 +385,7 @@ def check(data: dict[str, Any]) -> list[str]:
             if pos in occupied:
                 warn(f"{what} at {pos[0]},{pos[1]} is on top of a {occupied[pos]}")
             occupied[pos] = what
-            if not TILES[tile(*pos)].walkable:
+            if not walkable(tile(*pos)):
                 err(f"{what} at {pos[0]},{pos[1]} is inside {tile(*pos)}")
             elif pos not in reach:
                 warn(f"{what} at {pos[0]},{pos[1]} can't be reached from the start")
@@ -406,13 +432,17 @@ def check(data: dict[str, Any]) -> list[str]:
     return out
 
 
-def _reach(rows: list[str], legend: dict[str, str], start: tuple[int, int]) -> set[tuple[int, int]]:
+def _reach(rows: list[str], legend: dict[str, str], start: tuple[int, int],
+           walkable=None) -> set[tuple[int, int]]:
     """Cells reachable from ``start``, counting doors and locks as passable (keys open them)."""
     from collections import deque
     w, h = len(rows[0]), len(rows)
 
     def ok(x: int, y: int) -> bool:
-        t = TILES[legend[rows[y][x]]]
+        key = legend[rows[y][x]]
+        if key not in TILES:
+            return bool(walkable and walkable(key))
+        t = TILES[key]
         return t.walkable or bool(t.tags & {"locked", "door", "bombable"})
     seen = {start}
     q = deque([start])
@@ -446,6 +476,88 @@ def _sprite_problems(sprites: dict, folder: "str | None") -> list[tuple[str, str
     return out
 
 
+TILE_FIELDS = {"sprite", "name", "walkable", "see_through", "joins", "ground", "glyph", "color"}
+
+
+def _tile_problems(tiles: dict, sprites: dict, folder: "str | None") -> list[tuple[str, str]]:
+    import re as _re
+    out: list[tuple[str, str]] = []
+    for name, spec in tiles.items():
+        if not isinstance(name, str) or not _re.fullmatch(r"[a-z][a-z0-9_]*", name):
+            out.append((str(name), "names are lower-case letters, digits and _"))
+            continue
+        if name in TILES:
+            out.append((name, "is one of the game's own tiles: give yours another name"))
+            continue
+        if not isinstance(spec, dict):
+            out.append((name, "should say what the tile is: {\"sprite\": ...}"))
+            continue
+        for k in sorted(set(spec) - TILE_FIELDS):
+            out.append((name, f"unknown field {k!r} (one of {', '.join(sorted(TILE_FIELDS))})"))
+        for k in ("walkable", "see_through", "joins"):
+            if k in spec and not isinstance(spec[k], bool):
+                out.append((name, f'"{k}" must be true or false'))
+        if "name" in spec and (not isinstance(spec["name"], str) or not spec["name"]):
+            out.append((name, '"name" must be some text'))
+        if "glyph" in spec and (not isinstance(spec["glyph"], str) or len(spec["glyph"]) != 1):
+            out.append((name, '"glyph" must be one character'))
+        if "color" in spec and not (isinstance(spec["color"], str) and _re.fullmatch(r"#[0-9a-fA-F]{6}", spec["color"])):
+            out.append((name, '"color" must be like "#6a8a4a"'))
+        if "ground" in spec and (spec["ground"] not in TILES or spec["ground"] in tiles):
+            out.append((name, f"\"ground\" must be one of the game's tiles, not {spec['ground']!r}"))
+        src = spec.get("sprite")
+        if src is None:
+            out.append((name, 'needs a "sprite" to draw it with'))
+        elif isinstance(src, str) and src in sprites:
+            pass
+        elif isinstance(src, dict):
+            from .spriteedit import check_sprite
+            out += [(name, p) for p in check_sprite({"key": "tile", **src})]
+        elif not isinstance(src, str) or not src:
+            out.append((name, '"sprite" is a name in "sprites", a sprite file, or the sprite itself'))
+        elif folder is not None:
+            try:
+                load_sprite_for({"_dir": folder}, src)
+            except HearthErrorGroup as e:
+                out += [(name, f"{src}: {x.message}") for x in e.leaves()]
+            except HearthglyphException as e:
+                out.append((name, e.message))
+    return out
+
+
+def tile_key(map_key: str, name: str) -> str:
+    """The key a map's own tile is added to the game's tiles under (``tile_vault_moss``)."""
+    return "tile_" + sprite_key(map_key, name)[4:]
+
+
+def tile_sprite(data: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
+    """The sprite a map's tile is drawn with."""
+    src = spec["sprite"]
+    if isinstance(src, str) and src in (data.get("sprites") or {}):
+        src = data["sprites"][src]
+    return load_sprite_for(data, src)
+
+
+def register_map_tiles(data: dict[str, Any]) -> dict[str, str]:
+    """Add a map's own tiles to the game's tiles and art; returns name → tile key."""
+    from collections import Counter
+    from . import mapart
+    from .tiles import tile as make_tile
+    keys = {}
+    for name, spec in (data.get("tiles") or {}).items():
+        sprite = tile_sprite(data, spec)
+        key = tile_key(data["key"], name)
+        walk = bool(spec.get("walkable", True))
+        common = Counter(ch for r in sprite["frames"][0] for ch in r if ch not in ". ").most_common(1)
+        color = spec.get("color") or (sprite["palette"][common[0][0]] if common else "#8a8178")
+        make_tile(key, spec.get("name") or name.replace("_", " ").capitalize(), spec.get("glyph") or
+                  ("░" if walk else "▓"), color, walkable=walk, transparent=bool(spec.get("see_through", walk)),
+                  tags=("custom",))
+        mapart.register_tile(key, sprite, spec.get("ground", "floor"), bool(spec.get("joins", False)))
+        keys[name] = key
+    return keys
+
+
 def load_sprite_for(data: dict[str, Any], src: "str | dict") -> dict[str, Any]:
     """A map's sprite: inline data, or a sprite file found from the map file's folder."""
     from .spriteedit import FORMAT as SPRITE_FORMAT, VERSION as SPRITE_VERSION, load_sprite, parse_sprite
@@ -476,13 +588,16 @@ def register_map_sprites(data: dict[str, Any]) -> dict[str, str]:
 def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
     """Build an :class:`Area` (and its start) from checked map data."""
     rows, legend = data["rows"], data["legend"]
+    tkeys = register_map_tiles(data)
     m = TileMap(len(rows[0]), len(rows), "floor")
     for y, r in enumerate(rows):
         for x, ch in enumerate(r):
-            m.tiles[y * m.width + x] = legend[ch]
+            m.tiles[y * m.width + x] = tkeys.get(legend[ch], legend[ch])
     area = Area(data["key"], data["name"], m, kind=data.get("kind", "dungeon"), dark=bool(data.get("dark")),
                 tier=data.get("tier", "deep1"))
     area.sprites = dict(data.get("sprites") or {})
+    area.tiles = dict(data.get("tiles") or {})
+    area.tile_names = {k: name for name, k in tkeys.items()}
     keys = register_map_sprites(data)
 
     def custom(t: dict, e: Entity) -> Entity:
@@ -547,4 +662,5 @@ def builtin(name: str) -> dict[str, Any]:
 
 __all__ = ["load_map", "save_map", "parse", "check", "map_to_area", "area_to_map", "entity_to_thing", "dumps",
            "builtin", "builtin_path", "legend_for", "LOOKS", "TIERS", "THING_TYPES", "DEFAULT_CHARS", "FORMAT",
-           "load_sprite_for", "register_map_sprites", "sprite_key"]
+           "load_sprite_for", "register_map_sprites", "sprite_key", "register_map_tiles", "tile_key", "tile_sprite",
+           "TILE_FIELDS"]

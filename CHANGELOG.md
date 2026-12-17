@@ -91,6 +91,16 @@ All notable changes are recorded here. The format follows
   (`hearthglyph.realm.walking.Walker`). `art.walk_cycle` makes the frames from any standing
   figure (those with no feet hop). With reduced motion they step their feet but arrive at once.
   The sprite editor previews a walk with `w`.
+- Tiles of a map's own: `"tiles"` in a map file draws tiles with sprites (any size; scaled to
+  each zoom), walkable or not, see-through or not, animated when the sprite has frames, standing
+  on a `ground` where the sprite is clear, and joined at their edges with `"joins": true`. The
+  map editor makes them (`b` → A new tile from a sprite…) and lists them first; adventures'
+  areas can draw them with the adventure's shared sprites.
+- Autotiling: water, shallows, lava and bog join up with their own kind and get an edge where
+  they meet anything else, with rounded corners: foam that laps along the shore, a dark crust and
+  a pulsing rim round lava, a muddy bank round bog.
+- Lava churns: dark crust drifts on it with bright cracks round the plates, and bubbles swell and
+  pop. Water catches the light here and there.
 
 ## [0.6.0] - 2026-12-16
 

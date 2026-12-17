@@ -120,6 +120,25 @@ A sprite can also be written into the map itself (`"imp": {"palette": {...}, "fr
 for a map that's one file. The map's sprites join the game's art under the map's name
 (`map_vault_lamp`), so a map can never replace the game's own goblin.
 
+## Your own tiles
+
+A sprite can be a tile, too: mossy stone, a rug, a statue, glowing runes. Draw it 8×8 (it's
+scaled to each zoom), then in the map editor `b` → **A new tile from a sprite…**: pick the
+sprite, name the tile, and say whether it can be walked on. It's at the top of the tile list from
+then on, and paints like any other. **This tile joins its neighbours** gives it a dark edge where
+it meets other tiles, so a patch of moss reads as one patch, its corners rounded.
+
+```json
+"tiles": {"moss": {"sprite": "moss", "name": "Mossy stone", "joins": true},
+          "statue": {"sprite": "statue.json", "walkable": false, "glyph": "&"}}
+```
+
+A sprite with more than one frame is an animated tile, at its `fps`. Where the sprite is
+see-through, its `ground` shows (floor, unless you say otherwise), so a statue stands on the
+floor. `see_through: false` makes a tile block sight, and `glyph` and `color` are how it looks on
+the character map. The game's own water, lava and bog join up the same way: foam along the shore,
+a crust and a glowing rim round lava.
+
 ## The Drowned Vault
 
 Ashen Deep's second dungeon was made this way:
