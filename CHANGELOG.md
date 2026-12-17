@@ -46,6 +46,15 @@ All notable changes are recorded here. The format follows
   dates in the future or long before sending, programs, double extensions, macro and HTML
   attachments, links whose text shows another site, and links that look suspicious. `--network`
   (or `ctrl+n`, after asking) checks the sender's DMARC and each signature's key over DNS.
+- `hearthglyph sockets` (`hearthglyph.bench.sockets`): talk to a network service by hand, like
+  netcat. Connect over TCP, UDP or TLS (with the version, cipher and certificate shown, and
+  `--insecure` to connect to one that isn't trusted, saying why), and see every byte both ways,
+  as readable text with control bytes escaped or as a hexdump. Type escapes (`\r\n`, `\x00`, `\e`)
+  or hex, with the line ending you choose. Or `--listen` on a port (this computer only, unless
+  `--everywhere`) and see who connects and what they send, answer any of them, hang up on them,
+  or `--echo`. Transcripts save as text, JSON or the raw bytes received. With `--say` and
+  `--wait` it connects, says its piece, prints the replies and hangs up: a service's banner in
+  one line.
 
 ## [0.8.0] - 2026-12-16
 

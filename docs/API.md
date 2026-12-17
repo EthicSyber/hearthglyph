@@ -51,6 +51,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the DNS screen](#workbench-the-dns-screen)
 - [Workbench: email headers](#workbench-email-headers)
 - [Workbench: the headers screen](#workbench-the-headers-screen)
+- [Workbench: sockets](#workbench-sockets)
+- [Workbench: the sockets screen](#workbench-the-sockets-screen)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
@@ -3959,6 +3961,139 @@ the report.
 *function*
 
 Open the headers screen (with `text` already read, if given).
+
+## Workbench: sockets
+
+`hearthglyph.bench.sockets` — What ``hearthglyph sockets`` uses: talking to network services by hand, and listening on ports.
+
+### `Connection(host: str, port: int, proto: str = 'tcp', timeout: float = 8.0, verify: bool = True, on_change: Callable[[], None] | None = None, transcript: Transcript | None = None)`
+
+*class*
+
+A connection you talk over by hand. `open` connects (and starts reading in the
+background); `send` sends; everything goes in `transcript`.
+
+- `proto` — `tcp`, `udp` or `tls`
+- `verify` — for TLS, check the certificate (off: connect anyway, and say why it isn't trusted)
+- `on_change` — called (from the reading thread) whenever something arrives or happens
+
+- `.label`
+- `.open() -> 'Connection'` — Connect, and start reading what arrives.
+- `.send(data: bytes) -> None` — Send bytes.
+- `.close() -> None` — Hang up.
+
+### `Listener(port: int, proto: str = 'tcp', host: str = '127.0.0.1', echo: bool = False, on_change: Callable[[], None] | None = None, transcript: Transcript | None = None)`
+
+*class*
+
+Listen on a port and see what arrives. Each TCP peer that connects gets a name
+(`1 127.0.0.1:52011`); over UDP, each address that sends is a peer. `send` answers
+the peer chosen (the latest by default). It listens on this computer only unless
+`host="0.0.0.0"` (or `"::"`) is asked for.
+
+- `echo` — send back whatever arrives (handy for testing a client)
+
+- `.start() -> 'Listener'` — Start listening.
+- `.send(data: bytes, peer: str | None = None) -> None` — Send to a peer (the current one by default).
+- `.kick(peer: str | None = None) -> None` — Hang up on a peer (TCP).
+- `.close() -> None` — Stop listening, and hang up on everyone.
+
+### `talk(host: str, port: int, say: list[bytes] | None = None, proto: str = 'tcp', wait: float = 2.0, verify: bool = True, timeout: float = 8.0) -> Transcript`
+
+*function*
+
+Connect, say each of `say` (pausing for replies in between), and collect what comes back
+until nothing more arrives for `wait` seconds (or the other side hangs up). With nothing to
+say, it just listens: a service's greeting, its banner.
+
+:raises SocketError: it couldn't connect
+
+### `Transcript()`
+
+*class*
+
+Everything sent and received, in order (safe to add to from any thread).
+
+- `.add(way: str, data: bytes = b'', peer: str = '', note: str = '') -> Chunk`
+- `.snapshot() -> list[Chunk]`
+- `.received(peer: str | None = None) -> bytes` — Everything received (from one peer, if given).
+- `.lines(mode: str = 'text', times: bool = False) -> list[tuple[str, str]]` — `(way, line)` pairs: the transcript written out as text (`mode="text"`) or a hexdump.
+- `.text(mode: str = 'text', times: bool = False) -> str`
+- `.to_json() -> str`
+- `.save(path: str | Path) -> None` — Save it: `.json` (everything, with times), `.bin` (the bytes received), or text.
+
+### `Chunk(t: float, way: str, data: bytes = b'', peer: str = '', note: str = '')`
+
+*class*
+
+Something that happened: `way` is `in` (received), `out` (sent) or `note` (a
+connection opened or closed, an error); `t` is seconds since the start.
+
+### `SocketError`
+
+*exception* · extends `HearthOSError`
+
+A connection that couldn't be made, or a port that couldn't be listened on.
+
+### `parse_input(text: str, as_hex: bool = False, ending: str = 'none') -> bytes`
+
+*function*
+
+What you typed as bytes: escapes understood (`\r`, `\n`, `\t`, `\0`, `\e`,
+`\xHH`, `\\`), or, with `as_hex`, hex digits (spaces, `0x` and `:` ignored);
+then the `ending` (`none`, `LF` or `CRLF`).
+
+:raises HearthValueError: the hex isn't hex
+
+### `printable(data: bytes) -> str`
+
+*function*
+
+Bytes as text you can read: UTF-8 where it decodes, line breaks kept, other control bytes
+written as escapes (`\r`, `\x1b`).
+
+### `hexdump(data: bytes, width: int = 16, start: int = 0) -> list[str]`
+
+*function*
+
+Bytes as hexdump lines: offset, hex, and the printable characters.
+
+## Workbench: the sockets screen
+
+`hearthglyph.bench.sockets_ui`
+
+### `SocketScene(host: str = '', port: int = 0, proto: str = 'tcp', listen: bool = False, bind: str = '127.0.0.1', echo: bool = False, verify: bool = True, ending: str = 'LF')`
+
+*class* · extends `Scene`
+
+Talk to `host:port` (or, with `listen`, wait on a port). Type and press enter to send.
+
+`f2` shows the bytes as hex, `f3` takes what you type as hex, `f4` changes the line
+ending sent (none, LF, CRLF), `f5` connects again, `f6` shows times, `tab` picks who to
+answer when listening, `f8` hangs up on them, `ctrl+s` saves the transcript (`.txt`,
+`.json`, or `.bin` for the bytes received).
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.close() -> None`
+- `.reconnect() -> None`
+- `.send() -> None`
+- `.toggle_hex_view() -> None`
+- `.toggle_hex_input() -> None`
+- `.next_ending() -> None`
+- `.toggle_times() -> None`
+- `.kick() -> None`
+- `.save() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.status() -> str`
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_sockets(**options: Any) -> None`
+
+*function*
+
+Open the sockets screen (`host`, `port`, `proto`, `listen`... as `SocketScene`
+takes them; anything else goes to the `hearthglyph.term.App`).
 
 ## Workbench: the effects playground
 

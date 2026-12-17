@@ -17,7 +17,9 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--harmony KIND] [--contrast COLOUR] [--simulate VISION]
                    [--export FORMAT] [--subnets PREFIX] [--count N] [--merge]
                    [--lists FILE] [--server ADDRESS] [--tcp] [--short]
-                   [--mail] [--selector NAME] [--compare] [--send]
+                   [--mail] [--selector NAME] [--compare] [--udp] [--tls]
+                   [--listen PORT] [--everywhere] [--echo] [--say TEXT]
+                   [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--send]
                    [--pick NAME] [--include] [--insecure] [--record FILE]
                    [--record-fps N] [--headless WxH] [--keys SCRIPT]
                    [--speed SPEED] [--version]
@@ -28,8 +30,8 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         adventures, mapedit, spriteedit, join, watch, play,
-                        view, new, decode, url, http, ip, dns, headers,
-                        colors, fx, a card game key, or a Python file
+                        view, new, decode, url, http, ip, dns, sockets,
+                        headers, colors, fx, a card game key, or a Python file
   ARG                   a file for play, mapedit, spriteedit or view, a name
                         for new, or arguments for a Python file
 
@@ -131,6 +133,23 @@ dns:
   --compare             ask this computer's resolvers and the public ones (or
                         each --server) and compare
 
+sockets:
+  With --say, --wait or --format (or when the output isn't a terminal) it connects, says its piece, prints what comes back and hangs up.
+
+  --udp                 talk (or listen) over UDP
+  --tls                 talk over TLS (add --insecure to skip checking the
+                        certificate)
+  --listen PORT         listen on PORT instead of connecting (this computer
+                        only, unless --everywhere)
+  --everywhere          with --listen, accept connections from other computers
+  --echo                with --listen, send back whatever arrives
+  --say TEXT            send TEXT (\r\n and \x00 work; the --ending is added);
+                        more than once for more
+  --ending {none,LF,CRLF}
+                        the line ending sent after what you type (default LF)
+  --wait SECONDS        how long a quiet line means it's done (default 2)
+  --hex                 print what comes back as a hexdump
+
 http:
   --send                send the request and print the response instead of
                         opening the screen (with a .http file: the first
@@ -176,6 +195,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `http` | write, send and save HTTP requests: hearthglyph http [FILE.http | URL] |
 | `ip` | addresses, networks and ranges worked out, offline: hearthglyph ip [ADDRESS | NETWORK | RANGE | FILE] |
 | `dns` | look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]] |
+| `sockets` | talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |

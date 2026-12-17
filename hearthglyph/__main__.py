@@ -25,6 +25,7 @@ TARGETS = {
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
     "ip": "addresses, networks and ranges worked out, offline: hearthglyph ip [ADDRESS | NETWORK | RANGE | FILE]",
     "dns": "look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]]",
+    "sockets": "talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
@@ -125,6 +126,21 @@ def build_parser() -> argparse.ArgumentParser:
                     help="with --mail, a DKIM selector to look for as well as the usual ones")
     dg.add_argument("--compare", action="store_true",
                     help="ask this computer's resolvers and the public ones (or each --server) and compare")
+    sk = ap.add_argument_group("sockets", "With --say, --wait or --format (or when the output isn't a terminal) it "
+                                          "connects, says its piece, prints what comes back and hangs up.")
+    sk.add_argument("--udp", action="store_true", help="talk (or listen) over UDP")
+    sk.add_argument("--tls", action="store_true", help="talk over TLS (add --insecure to skip checking the certificate)")
+    sk.add_argument("--listen", metavar="PORT", type=int, default=None,
+                    help="listen on PORT instead of connecting (this computer only, unless --everywhere)")
+    sk.add_argument("--everywhere", action="store_true", help="with --listen, accept connections from other computers")
+    sk.add_argument("--echo", action="store_true", help="with --listen, send back whatever arrives")
+    sk.add_argument("--say", metavar="TEXT", action="append", default=None,
+                    help="send TEXT (\\r\\n and \\x00 work; the --ending is added); more than once for more")
+    sk.add_argument("--ending", choices=list(("none", "LF", "CRLF")), default="LF",
+                    help="the line ending sent after what you type (default LF)")
+    sk.add_argument("--wait", type=float, metavar="SECONDS", default=None,
+                    help="how long a quiet line means it's done (default 2)")
+    sk.add_argument("--hex", action="store_true", help="print what comes back as a hexdump")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
                      help="send the request and print the response instead of opening the screen (with a .http "
@@ -273,6 +289,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _dns(args, ap)
     if w == "headers":
         return _headers(args, ap)
+    if w == "sockets":
+        return _sockets(args, ap)
     if w == "colors":
         return _colors(args, ap)
     if w in ("join", "watch"):
@@ -652,6 +670,52 @@ def _headers(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if found is not None:
             sys.stdout.write("\nSender checks (DNS)\n" + "".join(f"  {f}\n" for f in found))
     return 0 if a.score < 50 else 1
+
+
+def _sockets(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    from .bench.sockets import Listener, parse_input, talk
+    if args.format not in (None, "text", "json"):
+        ap.error("sockets prints --format text or json")
+    proto = "udp" if args.udp else "tls" if args.tls else "tcp"
+    if args.listen is not None and args.tls:
+        ap.error("--listen takes tcp or udp, not --tls")
+    host, port = "", 0
+    if args.listen is None:
+        target = " ".join(args.args)
+        import re as _re
+        m = (_re.fullmatch(r"\[([^\]]+)\]:(\d+)", target) or _re.fullmatch(r"(\S+?)[: ](\d+)", target.strip()))
+        if not m:
+            ap.error("give a host and port: hearthglyph sockets example.com:80 (or --listen PORT)")
+        host, port = m.group(1), int(m.group(2))
+    printing = args.say or args.wait is not None or args.format or not sys.stdout.isatty()
+    if not printing:
+        from .bench.sockets_ui import run_sockets
+        run_sockets(host=host, port=args.listen if args.listen is not None else port, proto=proto,
+                    listen=args.listen is not None, bind="0.0.0.0" if args.everywhere else "127.0.0.1",
+                    echo=args.echo, verify=not args.insecure, ending=args.ending, mouse=not args.no_mouse,
+                    fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    if args.listen is not None:
+        import time as _time
+        ear = Listener(args.listen, proto, "0.0.0.0" if args.everywhere else "127.0.0.1", args.echo).start()
+        shown = 0
+        try:
+            while True:
+                lines = ear.transcript.lines("hex" if args.hex else "text", times=True)
+                for _way, line in lines[shown:]:
+                    print(line, flush=True)
+                shown = len(lines)
+                _time.sleep(0.1)
+        except KeyboardInterrupt:
+            ear.close()
+        return 0
+    say = [parse_input(t, ending=args.ending) for t in args.say or []]
+    t = talk(host, port, say, proto, 2.0 if args.wait is None else args.wait, verify=not args.insecure)
+    if args.format == "json":
+        print(t.to_json())
+    else:
+        sys.stdout.write(t.text("hex" if args.hex else "text"))
+    return 0
 
 
 def _http(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
