@@ -1,0 +1,89 @@
+# hearthglyph: notes for Claude
+
+A from-scratch terminal toolkit for Python with zero dependencies, plus workbenches, games and
+libraries built on it. Repo: https://github.com/EthicSyber/hearthglyph (MIT, by EthicSyber).
+The release plan lives in the claude.ai project "hearthglyph" (`claude/hearthglyph-roadmap.md`);
+read it before starting work, and record each push there.
+
+## Rules
+
+- **Zero dependencies.** Standard library only, Python 3.10 and newer, on macOS, Linux and
+  Windows. Optional extras (`[gif]` uses Pillow and fontTools) are for tooling, never the package.
+  No compiled extensions: pure Python, using ctypes only for system libraries.
+- **Games and workbenches use only the public API.** Anything one needs goes into the toolkit
+  with docs and tests first.
+- **Each genre or tool:** an engine others can build on, a data format, a workshop of editors
+  with a playtest key, a `hearthglyph new --template`, and a showcase, plus a tutorial and GIFs
+  in its release.
+- **Network and security tools are defensive.** Anything aimed outside your own network asks first
+  (`--mine` on the command line); scans are rate-limited; no exploits and no password guessing.
+  Features that need raw sockets say they need sudo, and fall back where they can.
+- **Words:** never name other terminal UI libraries, and never refer to the author's other
+  projects, anywhere in the repo (code, docs, tests, commit messages). EthicSyber in the licence
+  and URLs is fine. The exact list of names to avoid is in the roadmap.
+- **Writing style** in docs, docstrings and messages: plain, direct British English ("colour"),
+  short sentences, no marketing words.
+
+## Layout
+
+```
+hearthglyph/term/     the toolkit: rendering, input, widgets, layout, app, motion, images, effects,
+                      and the `view` workbench (term/view.py)
+hearthglyph/bench/    workbenches: decode, url (+ netcheck), http, colors, fx, ip, dns, mailauth,
+                      headers, sockets, ports, netwatch, pcap, capture (each x.py + x_ui.py)
+hearthglyph/cards/    card-game framework, its games (cards/games/) and online play
+hearthglyph/realm/    RPG toolkit: maps, dialogue, events, rules, battles, tactics, adventures
+hearthglyph/games/    the launcher, Kindle, Alien Chase, the showcase and shared game options
+hearthglyph/scaffold.py, testing.py   `hearthglyph new` templates; the pytest plugin
+hearthglyph/__main__.py   the `hearthglyph` command: TARGETS, argument groups, one handler each
+docs/                 guides; API.md, CLI.md and GAMES.md are generated (don't edit by hand)
+examples/             tutorials (tNN_*.py) and examples, tested by tests/test_examples.py
+scripts/              make_reference.py, make_screenshots.py, make_gifs.py
+tests/                pytest; headless App and the `pilot`/`snapshot` fixtures
+```
+
+## Commands
+
+```sh
+python -m pytest -q                              # everything (~1650 tests)
+python -m pyflakes hearthglyph tests scripts examples
+PYTHONPATH=. python scripts/make_reference.py    # regenerate docs/API.md, CLI.md, GAMES.md
+PYTHONPATH=. python scripts/make_reference.py --check
+PYTHONPATH=. python scripts/make_screenshots.py  # docs/images/*.svg
+PYTHONPATH=. python scripts/make_gifs.py ip dns  # docs/images/*.gif (needs '.[gif]')
+```
+
+Run the suite on Python 3.10 too before a release. If the environment sets
+`PYTHONUNBUFFERED`, unset it for the suite (`env -u PYTHONUNBUFFERED`).
+
+## Conventions and lessons
+
+- A workbench is `bench/x.py` (logic, printable, tested without a screen) plus `bench/x_ui.py`
+  (Scene). Screens take their sources as arguments (`ask=`, `lister=`, `prober=`...) so tests
+  and GIFs run on made-up data. CLI: printing mode when `--format` is given or output isn't a
+  terminal; the screen gets `mouse=not args.no_mouse, fps=args.fps, debug=args.debug,
+  log_file=args.log`.
+- `App` helpers: `run_in_thread(fn, on_done, on_error, name)`, `call_soon`, `every`, `replace`,
+  `wait_until`, `copy`, `toast`. Headless: `App(scene, headless=(w, h))`, `feed`, `step`.
+- Keymap ctrl keys run before widgets: don't bind TextArea's ctrl+a/e/d/k/z/h or TextInput's
+  ctrl+a/b/d/e/f/k/u/w in a scene keymap.
+- Python 3.10's argparse doesn't take positionals after flags: docs and tests put them first.
+- Windows: use SO_EXCLUSIVEADDRUSE (SO_REUSEADDR shares ports); refusing a closed localhost port
+  takes about 2 s; UDP sockets can raise ConnectionResetError.
+- `Adventure(seed)` unregisters adventure content: register content after making one.
+- GIF clips must be deterministic: seed randomness per thread, fake clocks, and make pretend
+  servers answer after a short delay so frames don't race.
+- Every change gets a CHANGELOG entry under `## [Unreleased]` (Keep a Changelog), and the README
+  when users see it.
+
+## Releasing
+
+1. Version in `pyproject.toml` and `hearthglyph/__init__.py`; CHANGELOG `## [X.Y.Z] - date`
+   with a summary, grouped entries and compare links; README and pyproject description and
+   keywords up to date. The description is PyPI's summary: one line, 512 characters at most
+   (tests/test_docs.py checks).
+2. Full suite (3.13 and 3.10), `make_reference.py --check`, screenshots compared,
+   `python -m build`, `twine check --strict dist/*`, install the wheel in a fresh venv, run the
+   sdist's tests.
+3. Tag `vX.Y.Z` and push the tag: `.github/workflows/release.yml` tests, builds, publishes to
+   PyPI by trusted publishing (approve the `pypi` environment) and makes the GitHub release.

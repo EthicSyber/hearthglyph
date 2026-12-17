@@ -80,3 +80,12 @@ def test_version_matches_pyproject():
     assert version == hearthglyph.__version__
     assert f"## [{version}]" in (ROOT / "CHANGELOG.md").read_text("utf-8")
 
+
+
+def test_summary_fits_pypi():
+    """PyPI refuses an upload whose summary (the description in pyproject.toml) is over 512
+    characters or spans lines; 0.9.0's first upload was refused for exactly that."""
+    text = (ROOT / "pyproject.toml").read_text("utf-8")
+    summary = re.search(r'^description\s*=\s*"([^"\n]*)"\s*$', text, re.M)
+    assert summary, "description must be one line in double quotes"
+    assert len(summary.group(1)) <= 512, f"description is {len(summary.group(1))} characters; PyPI allows 512"
