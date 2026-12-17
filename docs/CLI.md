@@ -15,7 +15,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--format {text,json,csv,markdown}] [--defang] [--refang]
                    [--indicators] [--network] [--allow-private] [--ramp N]
                    [--harmony KIND] [--contrast COLOUR] [--simulate VISION]
-                   [--export FORMAT] [--send] [--pick NAME] [--include]
+                   [--export FORMAT] [--subnets PREFIX] [--count N] [--merge]
+                   [--lists FILE] [--send] [--pick NAME] [--include]
                    [--insecure] [--record FILE] [--record-fps N]
                    [--headless WxH] [--keys SCRIPT] [--speed SPEED]
                    [--version]
@@ -26,8 +27,8 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         adventures, mapedit, spriteedit, join, watch, play,
-                        view, new, decode, url, http, colors, fx, a card game
-                        key, or a Python file
+                        view, new, decode, url, http, ip, colors, fx, a card
+                        game key, or a Python file
   ARG                   a file for play, mapedit, spriteedit or view, a name
                         for new, or arguments for a Python file
 
@@ -102,6 +103,19 @@ colors:
   --export FORMAT       print the colours as a palette: json, css, python, gpl
                         (GIMP/Aseprite) or hex
 
+ip:
+  With any of these (or --format, or when the output isn't a terminal) the answer is printed. A FILE (or piped text) is searched for addresses.
+
+  --subnets PREFIX      split the network into subnets of this size, e.g. 24
+                        or /24
+  --count N             split the network into at least N equal subnets
+  --merge               join the addresses, networks and ranges given (or one
+                        a line in a FILE or piped in) into the fewest networks
+                        that cover them
+  --lists FILE          a list to check against: one address, network or range
+                        a line (named after the file), or JSON of named lists;
+                        give it more than once for more lists
+
 http:
   --send                send the request and print the response instead of
                         opening the screen (with a .http file: the first
@@ -145,6 +159,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `decode` | decode, encode, decompress and hash, step by step: hearthglyph decode [FILE] |
 | `url` | take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE] |
 | `http` | write, send and save HTTP requests: hearthglyph http [FILE.http | URL] |
+| `ip` | addresses, networks and ranges worked out, offline: hearthglyph ip [ADDRESS | NETWORK | RANGE | FILE] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |
 

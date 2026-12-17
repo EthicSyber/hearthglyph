@@ -6,6 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `hearthglyph ip` (`hearthglyph.bench.ip`): addresses, networks and ranges worked out, with no
+  network access. It reads `10.1.2.3/24`, netmasks and wildcard masks, ranges (`10.0.0.5 - 20`),
+  IPv6, defanged addresses and the disguised forms browsers accept (one big number, hex, octal).
+  It says what kind an address is from the IANA special-purpose registries (private, shared,
+  loopback, link-local, documentation, benchmarking, multicast, 6to4, NAT64 and more), with its
+  other forms, the IPv4 address inside an IPv6 one, and its network: mask and wildcard, hosts,
+  broadcast, where the address sits, the networks either side. It splits networks into subnets,
+  finds the blocks that cover a range exactly, merges lists into the fewest networks, and checks
+  addresses against lists of yours (plain files or JSON). On screen it's worked out as you type,
+  with the bits drawn, subnets to step into and back out of, and your lists kept; given a file, it
+  tables every address in it. `--subnets`, `--count`, `--merge`, `--lists` and `--format
+  text|json|csv` print instead.
+
 ## [0.8.0] - 2026-12-16
 
 A release for role-playing. Conversations branch, with answers that depend on what the party has

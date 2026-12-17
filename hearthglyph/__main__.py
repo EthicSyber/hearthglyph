@@ -23,6 +23,7 @@ TARGETS = {
     "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
     "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
+    "ip": "addresses, networks and ranges worked out, offline: hearthglyph ip [ADDRESS | NETWORK | RANGE | FILE]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
 }
@@ -98,6 +99,18 @@ def build_parser() -> argparse.ArgumentParser:
                      help="how it looks with protanopia, deuteranopia, tritanopia or achromatopsia")
     col.add_argument("--export", metavar="FORMAT", default=None,
                      help="print the colours as a palette: json, css, python, gpl (GIMP/Aseprite) or hex")
+    ipg = ap.add_argument_group("ip", "With any of these (or --format, or when the output isn't a terminal) the "
+                                      "answer is printed. A FILE (or piped text) is searched for addresses.")
+    ipg.add_argument("--subnets", metavar="PREFIX", default=None,
+                     help="split the network into subnets of this size, e.g. 24 or /24")
+    ipg.add_argument("--count", type=int, metavar="N", default=None,
+                     help="split the network into at least N equal subnets")
+    ipg.add_argument("--merge", action="store_true",
+                     help="join the addresses, networks and ranges given (or one a line in a FILE or piped in) "
+                          "into the fewest networks that cover them")
+    ipg.add_argument("--lists", metavar="FILE", action="append", default=None,
+                     help="a list to check against: one address, network or range a line (named after the file), "
+                          "or JSON of named lists; give it more than once for more lists")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
                      help="send the request and print the response instead of opening the screen (with a .http "
@@ -240,6 +253,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _url(args, ap)
     if w == "http":
         return _http(args, ap)
+    if w == "ip":
+        return _ip(args, ap)
     if w == "colors":
         return _colors(args, ap)
     if w in ("join", "watch"):
@@ -451,6 +466,82 @@ def _colors(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return 0
     swatches = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
     sys.stdout.write(report(colors, args.ramp, args.harmony, background, args.simulate, swatches=swatches))
+    return 0
+
+
+def _ip(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    from .bench.ip import analyse, find_addresses, kind_of, load_lists, merge, on_lists, report
+    from .errors import HearthglyphException
+    if args.format not in (None, "text", "json", "csv"):
+        ap.error("ip prints --format text, json or csv")
+    prefix = None
+    if args.subnets is not None:
+        try:
+            prefix = int(args.subnets.lstrip("/"))
+        except ValueError:
+            ap.error("--subnets is a prefix length, like 24 or /24")
+    lists = load_lists(*args.lists) if args.lists else None
+    targets = list(args.args)
+    file_text = None
+    if len(targets) == 1 and Path(targets[0]).is_file():
+        file_text = Path(targets[0]).read_text("utf-8", errors="replace")
+    elif not targets and not sys.stdin.isatty():
+        file_text = sys.stdin.read()
+    printing = (args.format or prefix is not None or args.count is not None or args.merge or not sys.stdout.isatty()
+                or len(targets) > 1)
+    if args.merge:
+        items = targets if file_text is None else [ln.split("#", 1)[0].strip() for ln in file_text.splitlines()]
+        nets = merge([i for i in items if i])
+        if args.format == "json":
+            print(json.dumps([str(n) for n in nets]))
+        else:
+            print("\n".join(str(n) for n in nets))
+        return 0
+    if file_text is not None:
+        found = find_addresses(file_text)
+        from .bench.ip_ui import saved_lists
+        lists = lists if lists is not None else saved_lists()
+        if not printing:
+            from .bench.ip_ui import IpListScene
+            from .term import App
+            app = App(IpListScene(file_text, Path(targets[0]).name if targets else "piped in", lists), title="ip",
+                      mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            app.keymap.standard()
+            app.run()
+            return 0
+        rows = [{"address": str(a), "count": n, "kind": kind_of(a)[0],
+                 "lists": [name for name, _ in on_lists(a, lists)]} for a, n in found]
+        if args.format == "json":
+            print(json.dumps(rows, indent=2))
+        elif args.format == "csv":
+            import csv
+            w = csv.writer(sys.stdout)
+            w.writerow(["address", "count", "kind", "lists"])
+            for r in rows:
+                w.writerow([r["address"], r["count"], r["kind"], " ".join(r["lists"])])
+        else:
+            for r in rows:
+                on = ("  on " + ", ".join(r["lists"])) if r["lists"] else ""
+                print(f"{r['address']:<40} {r['count']:>6}  {r['kind']}{on}")
+        return 0
+    if not printing:
+        from .bench.ip_ui import run_ip
+        run_ip(targets[0] if targets else "", lists, mouse=not args.no_mouse, fps=args.fps, debug=args.debug,
+               log_file=args.log)
+        return 0
+    if not targets:
+        ap.error("give an address, a network or a range, e.g. hearthglyph ip 10.1.2.3/24")
+    out = []
+    for t in targets:
+        try:
+            out.append(analyse(t, lists, prefix, args.count))
+        except HearthglyphException as e:
+            ap.error(e.message if not e.hint else f"{e.message} ({e.hint})")
+    if args.format == "json":
+        print(json.dumps(out if len(out) > 1 else out[0], indent=2))
+    else:
+        sys.stdout.write("\n".join(report(f) for f in out))
     return 0
 
 

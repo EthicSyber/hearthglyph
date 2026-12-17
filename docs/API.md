@@ -44,6 +44,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the URL screens](#workbench-the-url-screens)
 - [Workbench: HTTP](#workbench-http)
 - [Workbench: the HTTP screen](#workbench-the-http-screen)
+- [Workbench: IP addresses](#workbench-ip-addresses)
+- [Workbench: the IP screens](#workbench-the-ip-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
@@ -3412,6 +3414,174 @@ the response body.
 *function*
 
 Open the screen: with a `.http` file, a URL (a GET request to start from), or examples.
+
+## Workbench: IP addresses
+
+`hearthglyph.bench.ip` — What ``hearthglyph ip`` uses: addresses, networks and ranges worked out, with no network access.
+
+### `parse(text: str) -> Query`
+
+*function*
+
+Read an address, a network or a range of addresses.
+
+Accepts `10.1.2.3`, `10.0.0.0/8`, `10.1.2.3/24` (an address in its network),
+`10.1.2.3/255.255.255.0` or `10.1.2.3 255.255.255.0`, a wildcard mask
+(`10.0.0.0 0.0.0.255`), `10.0.0.1-10.0.0.50` (or `10.0.0.1 - 50`), IPv6 in any form,
+`[::1]`, defanged addresses (`10[.]0[.]0[.]1`), and the disguised forms browsers accept
+(`3232235777`, `0xC0A80101`, `0300.0250.1.1`).
+
+:raises IpError: it's none of those
+
+### `Query(kind: str, address: Address | None = None, network: Network | None = None, start: Address | None = None, end: Address | None = None, disguised: bool = False, text: str = '')`
+
+*class*
+
+What `parse` made of some text. `kind` is `address` (one address, `network` None),
+`network` (a network, and `address` an address in it when one was given, like
+`10.1.2.3/24`) or `range` (`start` to `end`). `disguised` says the address was
+written in a disguised form (one big number, hex, octal or shortened), as attackers do.
+
+### `IpError`
+
+*exception* · extends `HearthValueError`
+
+Something that isn't an address, a network or a range of addresses.
+
+### `kind_of(addr: Address | Network) -> tuple[str, str]`
+
+*function*
+
+What kind of address (or network) this is, and what that means: `("private", "...")`.
+Anything not in :data:`SPECIAL` is `("public", ...)`.
+
+### `describe_address(addr: Address | str) -> dict[str, Any]`
+
+*function*
+
+Everything about one address: its kind, its other forms (number, hex, binary, the
+reverse-DNS name), and for IPv6 its full form and any IPv4 address inside it.
+
+### `describe_network(net: Network | str, address: Address | str | None = None) -> dict[str, Any]`
+
+*function*
+
+Everything about a network: its mask (and wildcard), first and last addresses, how many
+hosts it holds, the networks either side of it, and where `address` (if given) sits in it.
+
+### `split(net: Network | str, prefix: int | None = None, count: int | None = None) -> tuple[list[Network], int]`
+
+*function*
+
+Cut a network into equal subnets, of a `prefix` length or at least `count` of them.
+Returns the first :data:`MAX_LIST` subnets and how many there are in all.
+
+:raises IpError: the prefix is shorter than the network's, or longer than an address
+
+### `summarize(start: Address | str, end: Address | str) -> list[Network]`
+
+*function*
+
+The fewest CIDR blocks that cover exactly `start` to `end`.
+
+### `merge(items: Iterable[Network | Address | str]) -> list[Network]`
+
+*function*
+
+Addresses and networks joined into the fewest networks that cover the same addresses
+(IPv4 first, then IPv6).
+
+:raises IpError: one of them isn't an address or network
+
+### `on_lists(item: Address | Network | str, lists: dict[str, Sequence[Network]]) -> list[tuple[str, str]]`
+
+*function*
+
+Which of your `lists` an address (or network) is on: `[(list name, the entry it falls
+in)]`. A network is on a list when it's wholly inside one of its entries.
+
+### `load_lists(*paths: str | Path) -> dict[str, list[Network]]`
+
+*function*
+
+Lists of addresses and networks from files. A plain file (one address, network or range a
+line; `#` starts a comment) is one list, named after the file; a JSON file is an object of
+named lists: `{"office": ["10.20.0.0/16"], "vpn": ["10.99.0.0/24"]}`.
+
+:raises StorageError: a file can't be read
+:raises IpError: an entry isn't an address, network or range
+
+### `find_addresses(text: str) -> list[tuple[Address, int]]`
+
+*function*
+
+The IP addresses in some text (logs, emails, defanged reports), each with how many times
+it appears, most frequent first.
+
+### `analyse(text: str, lists: dict[str, Sequence[Network]] | None = None, prefix: int | None = None, count: int | None = None) -> dict[str, Any]`
+
+*function*
+
+All there is to say about one query, as plain data (what `--format json` prints).
+
+### `report(found: dict[str, Any]) -> str`
+
+*function*
+
+`analyse`'s answer as text for people.
+
+## Workbench: the IP screens
+
+`hearthglyph.bench.ip_ui`
+
+### `IpScene(query: str = '', lists: dict[str, Sequence[Network]] | None = None, store: Store | None = None)`
+
+*class* · extends `Scene`
+
+One address, network or range: what it is, the network around it with its bits drawn,
+its subnets, and which of your lists it's on. It's worked out as you type.
+
+`↑`/`↓` choose a subnet and `enter` goes into it (`ctrl+z` comes back);
+`pageup`/`pagedown` make the subnets bigger or smaller; `tab` switches between Subnets
+and Lists; `ctrl+o` adds a list of yours from a file; `ctrl+y` copies the report.
+
+- `.run() -> None`
+- `.network`
+- `.subnets() -> tuple[list[Network], int, int] | None` — The subnets shown: (the first few, how many in all, their prefix).
+- `.go(text: str) -> None` — Look at `text` instead (ctrl+z comes back).
+- `.back() -> None`
+- `.copy_report() -> None`
+- `.add_list() -> None`
+- `.forget_list() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `IpListScene(text: str, title: str = 'addresses', lists: dict[str, Sequence[Network]] | None = None, store: Store | None = None)`
+
+*class* · extends `Scene`
+
+Every address in a file (or some text), with how often it appears, what kind it is and
+which of your lists it's on. Enter opens one; `/` filters (`kind ~ public`, `count > 3`).
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `saved_lists(store: Store | None = None) -> dict[str, list[Network]]`
+
+*function*
+
+Your lists, as kept by the screen (`ctrl+o` adds one from a file).
+
+### `save_lists(lists: dict[str, Sequence[Network]], store: Store | None = None) -> None`
+
+*function*
+
+### `run_ip(target: str = '', lists: dict[str, Sequence[Network]] | None = None, **app_options: Any) -> None`
+
+*function*
+
+Open the IP screen: one address, network or range, or a file's addresses as a table.
 
 ## Workbench: the effects playground
 
