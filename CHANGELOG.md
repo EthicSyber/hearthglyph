@@ -30,6 +30,16 @@ All notable changes are recorded here. The format follows
   have accuracy, a critical bonus, several hits, armour-piercing, and fixed or percentage
   damage. The battle menu and the party screen say what each ability does ("Fire · heavy · all
   foes").
+- Battles turn by turn: `Battle(mode="turn")` goes in rounds, fastest first (the hasted twice, the
+  slowed every other round), waiting for each hero's command, with the round shown. The pause
+  menu's **Battles** chooses active time, wait or turn by turn, and **Battle speed** slow, normal,
+  fast or fastest; both are saved with the settings.
+- An adventure's own statuses and abilities: `"statuses"` (what they do each turn to HP and MP, to
+  stats, to speed, losing turns until hit, damage taken, and whether they're harmful) and
+  `"abilities"` (the game's ability fields) in `adventure.json`, checked, written in the adventure
+  editor, and usable by its monsters, items and tactics. `{"learn": "ability"}` in a conversation
+  or event teaches it to the party, or to one hero or job with `"who"`. The sample's rats gnaw,
+  and the Lamplighter teaches Lamplight.
 - Rows, limits and new targets ([How battles work out](docs/DAMAGE.md#rows)): fighters stand in
   the front or back row, and physical blows from or into the back do half (unless they're ranged,
   like a bow's); **Row** in the battle menu moves a hero, and heroes keep their rows in the save.

@@ -442,7 +442,8 @@ class ExploreScene(Scene):
                     self._recompute()
             if "shake" in act:
                 self.quake.add(float(act["shake"]))
-            rest = {k: v for k, v in act.items() if k not in ("say", "who", "tile", "at", "remove", "teleport", "shake")}
+            rest = {k: v for k, v in act.items()
+                    if k not in ("say", "who", "tile", "at", "remove", "teleport", "shake") or (k == "who" and "learn" in act)}
             if rest:
                 script.run(rest)
         for m in script.messages:
@@ -554,7 +555,8 @@ class ExploreScene(Scene):
         if e.data.get("battle_sprite") in art.SPRITES and enemies:
             enemies[0].sprite = e.data["battle_sprite"]          # a map's own monster leads in its own look
         adv.battles += 1
-        self.app.push(BattleScene(adv, enemies, e))
+        mode, speed = battle_settings(self.prefs)
+        self.app.push(BattleScene(adv, enemies, e, mode=mode, speed=speed))
 
     def on_resume(self) -> None:
         e = self.pending
@@ -902,10 +904,10 @@ class BattleScene(Scene):
     animated = True
 
     def __init__(self, adv: Adventure, enemies: list[Combatant], source: Entity | None = None,
-                 mode: str = "wait"):
+                 mode: str = "wait", speed: float = 1.0):
         self.adv = adv
         self.source = source
-        self.battle = Battle(adv.party, enemies, adv.rng, mode=mode, rules=adv.rules)
+        self.battle = Battle(adv.party, enemies, adv.rng, mode=mode, rules=adv.rules, speed=speed)
         self.log = LogView(200)
         self.popups = Popups(duration=1.0, rise=2)
         self.flash = Flash()
@@ -1433,13 +1435,15 @@ class BattleScene(Scene):
             else:
                 self.menu.draw(inner)
         else:
-            inner = panel(s, r, "Active Time")
-            msg = "Auto-battle" if self.auto else ("Waiting…" if self.battle.mode == "wait" else "")
+            b = self.battle
+            inner = panel(s, r, f"Round {max(1, b.round)}" if b.mode == "turn" else "Active Time")
+            msg = "Auto-battle" if self.auto else ("Waiting…" if b.mode == "wait" else "")
             inner.text(0, 0, msg, th.muted)
 
     def _draw_party(self, s: Surface, r: Rect) -> None:
         th = theme()
-        inner = panel(s, r, "Party")
+        b = self.battle
+        inner = panel(s, r, f"Party · Round {max(1, b.round)}" if b.mode == "turn" else "Party")
         targeted = set(id(c) for c in self.targets[self.target_i]) if self.stage == "target" else set()
         w = inner.width
         for i, m in enumerate(self.battle.heroes):
@@ -2136,10 +2140,14 @@ light it again.
 - Dungeons are dark; you only see what your light reaches. A lantern helps a lot.
 - Locked doors and sealed stairs need a Small Key.
 
-# Battles (Active Time)
+# Battles
 - Each fighter has an ATB gauge that fills over time; faster fighters act more often.
-- When a hero's gauge is full, choose Attack, Skills, Items, Defend or Flee.
+- When a hero's gauge is full, choose Attack, Skills, Items, Defend, Row or Flee.
 - While you browse Skills, Items or pick a target, time stops (wait mode).
+- The pause menu's Battles setting switches to active time (time never stops) or turn by turn
+  (rounds, fastest first); Battle speed makes fights quicker or slower.
+- The back row hits and is hit half as hard by blows (not bows or spells). Being hurt fills a
+  hero's limit gauge; full, they have a Limit, and two charged heroes may have a Combo.
 - Exploit weaknesses: slimes and slag golems hate ice, skeletons hate holy and fire, bats and ogres
   hate bolt.
 - Shades and Wraiths shrug off weapons. Use magic: fire and holy light hurt them most.
@@ -2250,6 +2258,18 @@ def _prefs():
         return settings()
     except HearthglyphException:
         return dict(DEFAULT_SETTINGS)
+
+
+def battle_settings(prefs) -> tuple[str, float]:
+    """The battle mode and speed the settings ask for (the usual ones if they make no sense)."""
+    from .battle import MODES
+    from .save import BATTLE_SPEEDS
+    mode = prefs.get("battle_mode", "wait")
+    return (mode if mode in MODES else "wait"), BATTLE_SPEEDS.get(prefs.get("battle_speed", "normal"), 1.0)
+
+
+#: How the battle modes are named in the menus.
+MODE_NAMES = {"active": "active time", "wait": "wait while choosing", "turn": "turn by turn"}
 
 
 def _set_pref(app, prefs, key: str, value) -> None:
@@ -2404,6 +2424,8 @@ class PauseScene(Scene):
             MenuItem("Map zoom", "zoom", hint={0: "fit the window", 4: "far", 6: "middle", 8: "close"}
                      .get(self.explore.zoom, "fit the window")),
             MenuItem("Autosave", "autosave", hint=on(p.get("autosave", True))),
+            MenuItem("Battles", "battle_mode", hint=MODE_NAMES.get(battle_settings(p)[0], "")),
+            MenuItem("Battle speed", "battle_speed", hint=p.get("battle_speed", "normal")),
             MenuItem("Help", "help"),
             MenuItem("Quit to title", "quit"),
         ], keep=True)
@@ -2426,6 +2448,15 @@ class PauseScene(Scene):
             _set_pref(app, ex.prefs, "map_zoom", ex.zoom)
         elif v == "autosave":
             _set_pref(app, ex.prefs, "autosave", not ex.prefs.get("autosave", True))
+        elif v == "battle_mode":
+            from .battle import MODES
+            mode = battle_settings(ex.prefs)[0]
+            _set_pref(app, ex.prefs, "battle_mode", MODES[(MODES.index(mode) + 1) % len(MODES)])
+        elif v == "battle_speed":
+            from .save import BATTLE_SPEEDS
+            names = list(BATTLE_SPEEDS)
+            now = ex.prefs.get("battle_speed", "normal")
+            _set_pref(app, ex.prefs, "battle_speed", names[(names.index(now) + 1) % len(names)] if now in names else "normal")
         elif v == "help":
             app.push(HelpScene())
         elif v == "quit":
@@ -2455,7 +2486,7 @@ class PauseScene(Scene):
     def draw(self, s: Surface) -> None:
         s.recolor("dim")
         a = self.explore.adv
-        r = Rect(0, 0, s.width, s.height).centered(min(56, s.width - 2), min(s.height - 2, 13))
+        r = Rect(0, 0, s.width, s.height).centered(min(56, s.width - 2), min(s.height - 2, len(self.menu.items) + 4))
         inner = panel(s, r, "Paused", focus=True, footer=f"{a.area.name} · {_clock(a.play_time)} played")
         self.menu.draw(inner.sub(1, 1, inner.width - 2, inner.height - 2))
 

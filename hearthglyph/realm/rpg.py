@@ -34,6 +34,44 @@ STATUSES = {
 }
 
 
+@dataclass
+class StatusEffect:
+    """What a status does, for statuses written as data (an adventure's own): the game's
+    built-in ones are worked by the battle itself.
+
+    ``hp`` and ``mp`` are shares of the maximum gained each turn (negative to lose them),
+    ``stats`` multiplies stats (``{"atk": 1.3}``), ``speed`` multiplies how fast the time gauge
+    fills (and, turn by turn, where they come in the order), ``skip`` loses them their turns
+    (``wake``: until they're hit), ``taken`` multiplies the damage they take
+    (``{"physical": 0.5, "magic": 1.5}``), and ``harmful`` says it's bad for them (it's
+    "afflicted with" rather than "gains", and bosses shrug off ones that ``skip``)."""
+    hp: float = 0.0
+    mp: float = 0.0
+    stats: dict[str, float] = field(default_factory=dict)
+    speed: float = 1.0
+    skip: bool = False
+    wake: bool = False
+    taken: dict[str, float] = field(default_factory=dict)
+    harmful: bool = True
+
+
+#: What the statuses written as data do (an adventure's own, by key; see :class:`StatusEffect`).
+STATUS_EFFECTS: dict[str, StatusEffect] = {}
+#: The built-in statuses that are bad for whoever has them.
+HARMFUL = ("poison", "blind", "slow", "sleep")
+
+
+def status_effects(statuses: dict[str, int]) -> "list[tuple[str, StatusEffect]]":
+    """The data statuses among active ``statuses``."""
+    return [(k, STATUS_EFFECTS[k]) for k, n in statuses.items() if n > 0 and k in STATUS_EFFECTS]
+
+
+def is_harmful(status: str) -> bool:
+    """True for a status that is bad for whoever has it."""
+    eff = STATUS_EFFECTS.get(status)
+    return eff.harmful if eff is not None else status in HARMFUL
+
+
 @dataclass(frozen=True)
 class Ability:
     key: str
@@ -349,7 +387,22 @@ class Combatant:
     def stat(self, name: str) -> int:
         """A stat including equipment bonuses."""
         bonus = sum(ITEMS[k].stats.get(name, 0) for k in self.equipment.values() if k in ITEMS)
-        return getattr(self, name) + bonus
+        value = getattr(self, name) + bonus
+        mult = 1.0
+        for _k, eff in status_effects(self.statuses) if STATUS_EFFECTS else ():
+            mult *= eff.stats.get(name, 1.0)
+        return value if mult == 1.0 else max(1, round(value * mult))
+
+    def cannot_act(self) -> bool:
+        """True while a status (sleep, or one of an adventure's that ``skip``) costs them turns."""
+        return self.has("sleep") or any(eff.skip for _k, eff in status_effects(self.statuses))
+
+    def speed_factor(self) -> float:
+        """How much faster than usual their time comes round (haste, slow and data statuses)."""
+        mult = 1.5 if self.has("haste") else (0.5 if self.has("slow") else 1.0)
+        for _k, eff in status_effects(self.statuses):
+            mult *= eff.speed
+        return mult
 
     def attack_type(self, ability: "Ability | None" = None) -> str:
         """What ``ability`` (a plain attack by default) hits with: the ability's own type, else

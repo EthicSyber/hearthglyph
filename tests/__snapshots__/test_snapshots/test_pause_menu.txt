@@ -12,12 +12,12 @@
       ♣'  ··`` ·'│   Pixel map                                      off │                │
       ♣·,··  ` '╪│   Map zoom                            fit the window │                │
       ♣···` ,····│   Autosave                                        on │                │
-      ♠··  '··,'╪│   Help                                               │                │
-      ♣ ·  ·'· ··│   Quit to title                                      │Battles 0       │
-      ♠·· ,`··,·╪│                                                      │                │
-      ♠ , '' ····│                                                      │yet             │
-      ♠♣♠♣♣♣♣♣♣♣♠╰─ Hearthstead · 0m played ────────────────────────────╯                │
-                                                            │                            │
+      ♠··  '··,'╪│   Battles                        wait while choosing │                │
+      ♣ ·  ·'· ··│   Battle speed                                normal │Battles 0       │
+      ♠·· ,`··,·╪│   Help                                               │                │
+      ♠ , '' ····│   Quit to title                                      │yet             │
+      ♠♣♠♣♣♣♣♣♣♣♠│                                                      │                │
+                 ╰─ Hearthstead · 0m played ────────────────────────────╯                │
                                                             │                            │
                                                             │                            │
                                                             │                            │

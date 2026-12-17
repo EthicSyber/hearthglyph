@@ -31,7 +31,8 @@ to them before), ``{"defeated": "The Rat King"}`` (the party has beaten that nam
 Effects (``do``) — one dict or a list: ``{"set": "flag"}`` or ``{"set": {"flag": value}}``,
 ``{"clear": "flag"}``, ``{"give": "item", "count": 1}``, ``{"take": "item", "count": 1}``,
 ``{"pay": 20}`` (a choice with ``pay`` is only offered when you can afford it), ``{"earn": 20}``,
-``{"heal": true}``, ``{"quest": "key"}`` (accept) or ``{"quest": "key", "do": "turn_in"}``, and
+``{"heal": true}``, ``{"quest": "key"}`` (accept) or ``{"quest": "key", "do": "turn_in"}``,
+``{"learn": "ability"}`` (every hero learns it; ``"who"`` names one hero, or a job), and
 three that close the conversation and open something: ``{"shop": true}`` (theirs, or a shop's key),
 ``{"inn": 25}``, ``{"fight": ["goblin", "goblin"], "won": "flag"}``.
 
@@ -52,8 +53,8 @@ __all__ = ["Conversation", "Context", "PartyContext", "Choice", "check_dialogue"
 #: Every condition key, and every effect.
 CONDITIONS = ("flag", "is", "not", "any", "all", "item", "count", "money", "quest", "level", "seen", "met",
               "defeated")
-EFFECTS = ("set", "clear", "give", "take", "count", "pay", "earn", "heal", "quest", "do", "shop", "inn", "fight",
-           "won")
+EFFECTS = ("set", "clear", "give", "take", "count", "pay", "earn", "heal", "quest", "do", "learn", "who", "shop",
+           "inn", "fight", "won")
 #: Effects that end the conversation and open something else.
 OPENERS = ("shop", "inn", "fight")
 QUEST_STATES = ("new", "active", "ready", "done")
@@ -284,6 +285,8 @@ class Conversation:
             say(c.heal())
         if "quest" in e:
             self.messages += c.quest(e["quest"], e.get("do", "accept"))
+        if "learn" in e and hasattr(c, "learn"):
+            self.messages += c.learn(e["learn"], e.get("who"))
         if "shop" in e:
             self.opened = ("shop", e["shop"])
         elif "inn" in e:
@@ -360,7 +363,7 @@ def check_dialogue(tree: Any, items: "set[str] | None" = None, quests: "set[str]
                 continue
             for k in e:
                 if k not in EFFECTS:
-                    err(f"{where}: unknown effect {k!r} (one of {', '.join(x for x in EFFECTS if x not in ('count', 'do', 'won'))})")
+                    err(f"{where}: unknown effect {k!r} (one of {', '.join(x for x in EFFECTS if x not in ('count', 'do', 'won', 'who'))})")
             for k in ("give", "take"):
                 if k in e and items is not None and e[k] not in items:
                     err(f"{where}: unknown item {e[k]!r}")
@@ -372,6 +375,14 @@ def check_dialogue(tree: Any, items: "set[str] | None" = None, quests: "set[str]
                     err(f"{where}: unknown quest {e['quest']!r}")
                 if e.get("do", "accept") not in ("accept", "turn_in"):
                     err(f"{where}: a quest effect does \"accept\" or \"turn_in\"")
+            if "learn" in e:
+                from .rpg import ABILITIES
+                if e["learn"] not in ABILITIES:
+                    err(f"{where}: unknown ability {e['learn']!r}")
+                elif ABILITIES[e["learn"]].limit:
+                    err(f"{where}: {e['learn']!r} is a limit move, which comes with a hero's job")
+                if "who" in e and not (isinstance(e["who"], str) and e["who"]):
+                    err(f"{where}: \"who\" names a hero or a job")
             if isinstance(e.get("shop"), str) and shops is not None and e["shop"] not in shops:
                 err(f"{where}: unknown shop {e['shop']!r}")
             if "fight" in e:
@@ -490,6 +501,21 @@ class PartyContext:
     def heal(self) -> str:
         self.adv.party.rest()
         return "The party is restored."
+
+    def learn(self, key: str, who: str | None = None) -> list[str]:
+        """Heroes (all, or the one or the job named) learn an ability."""
+        from .rpg import ABILITIES
+        ab = ABILITIES.get(key)
+        if ab is None:
+            return []
+        out = []
+        for h in self.adv.party.members:
+            if who and who.lower() not in (h.name.lower(), (h.job or "").lower()):
+                continue
+            if key not in h.abilities:
+                h.abilities.append(key)
+                out.append(f"{h.name} learns {ab.name}!")
+        return out
 
     def quest(self, key: str, action: str) -> list[str]:
         from .quests import QUESTS

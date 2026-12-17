@@ -39,7 +39,10 @@ AUTOSAVE = "autosave"
 HERO_FIELDS = ("name", "level", "max_hp", "hp", "max_mp", "mp", "atk", "defense", "mag", "res", "spd", "luck",
                "affinities", "statuses", "abilities", "job", "exp", "equipment", "row")
 
-DEFAULT_SETTINGS = {"pixel_map": True, "autosave": True, "map_zoom": 0}     # map_zoom 0: fit the window
+DEFAULT_SETTINGS = {"pixel_map": True, "autosave": True, "map_zoom": 0,    # map_zoom 0: fit the window
+                    "battle_mode": "wait", "battle_speed": "normal"}
+#: How fast battles go, by the name in the settings.
+BATTLE_SPEEDS = {"slow": 0.6, "normal": 1.0, "fast": 1.5, "fastest": 2.2}
 
 
 def saves(folder=None) -> Store:
@@ -299,4 +302,4 @@ def latest(store: Store | None = None, source=None) -> str | None:
 
 
 __all__ = ["saves", "saves_for", "settings", "snapshot", "restore", "meta", "save_game", "load_game", "latest", "SLOTS",
-           "AUTOSAVE", "VERSION", "DEFAULT_SETTINGS"]
+           "AUTOSAVE", "VERSION", "DEFAULT_SETTINGS", "BATTLE_SPEEDS"]

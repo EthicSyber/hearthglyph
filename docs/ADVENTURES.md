@@ -135,10 +135,11 @@ own sake.
 
 An adventure can have things the game doesn't: write them in `adventure.json` and use them by
 name, as you would the game's own, in chests, shops, conversations, quests, fights and maps. In
-the adventure editor, `ctrl+p` → **The adventure's items…** (and monsters, quests, shops and
-encounter tables) writes each part with problems listed as you type. The sample adventure has a
-Cellar Rat drawn in the sprite editor, Lamp Oil it sometimes drops, a quest from the Lamplighter
-to thin the rats out, and his cupboard, which sells a spear once the rats are dealt with.
+the adventure editor, `ctrl+p` → **The adventure's items…** (and statuses, abilities, monsters,
+quests, shops and encounter tables) writes each part with problems listed as you type. The sample
+adventure has a Cellar Rat drawn in the sprite editor that gnaws (a wound that keeps bleeding),
+Lamp Oil it sometimes drops, a quest from the Lamplighter to thin the rats out (he pays, and
+teaches the party Lamplight), and his cupboard, which sells a spear once the rats are dealt with.
 
 ```json
 "items": {
@@ -191,6 +192,36 @@ item in `buys` (`consumable`, `weapon`, `armor`, `accessory`, `key`) at `sell_ra
 price. A person keeps it with `"shop": "lamplighter"` on them in the map (their conversation
 then offers to trade, unless it opens the shop itself), or a conversation or event opens it
 with `{"shop": "lamplighter"}`.
+
+**Statuses and abilities.** Monsters can use the adventure's own abilities, and abilities, items
+and tactics its own statuses:
+
+```json
+"statuses": {
+  "gnawed": {"name": "Gnawed", "color": "#c86a5a", "description": "Bleeding a little each turn.",
+             "hp": -0.04}},
+"abilities": {
+  "gnaw": {"name": "Gnaw", "kind": "physical", "target": "enemy", "scale": "light", "dtype": "pierce",
+           "status": "gnawed", "chance": 0.4, "status_turns": 3},
+  "lamplight": {"name": "Lamplight", "kind": "magic", "target": "enemies", "scale": "light",
+                "element": "holy", "mp": 5, "description": "A lamp's glow, turned on the dark."}}
+```
+
+| A status's field | What it does |
+|---|---|
+| `name`, `color`, `description` | how it shows |
+| `hp`, `mp` | a share of the maximum gained each turn, from −1 to 1 (−0.1 loses a tenth) |
+| `stats` | multiplies stats: `{"atk": 1.3, "defense": 0.7}` (atk, defense, mag, res, spd, luck) |
+| `speed` | multiplies how fast their time comes round (0.5 is as slow as Slow) |
+| `skip` | they lose their turns; with `wake`, until something hits them |
+| `taken` | multiplies the damage they take: `{"physical": 0.5, "magic": 1.5}` |
+| `harmful` | false for a good one (it's "gained", not "afflicted"); bosses shrug off harmful `skip` |
+
+An ability's fields are the game's own (see [what an ability can say](DAMAGE.md#what-an-ability-can-say)):
+`kind` is `physical`, `magic`, `heal`, `revive`, `status` or `steal`, and `target` one of `enemy`,
+`enemies`, `enemy_row`, `enemy_spread`, `ally`, `allies`, `self` or `ally_dead`. Heroes learn one
+in a conversation or an event: `{"learn": "lamplight"}` teaches the whole party, and
+`{"learn": "lamplight", "who": "Wren"}` one hero (or every hero with that job, like `"mage"`).
 
 **Encounters.** A table of groups by weight is a tier: a map whose `"tier"` names it has its
 wandering monsters fight with groups from it, at its `scale`. A monster on the map can name its
@@ -336,7 +367,8 @@ An answer that pays or takes something is only offered when the party can.
 **Effects** (`do`, on an answer or a node; one or a list): `{"set": "flag"}` (or
 `{"set": {"flag": value}}`), `{"clear": "flag"}`, `{"give": "potion", "count": 2}`,
 `{"take": "small_key"}`, `{"pay": 20}`, `{"earn": 20}`, `{"heal": true}`, `{"quest": "foreman"}`
-to take one on and `{"quest": "foreman", "do": "turn_in"}` to hand it in. Three end the
+to take one on and `{"quest": "foreman", "do": "turn_in"}` to hand it in, and `{"learn": "lamplight"}`
+to teach the party an ability (`"who"` for one hero). Three end the
 conversation and open something: `{"shop": true}` (their shop, or a shop's key), `{"inn": 25}`,
 and `{"fight": ["goblin", "goblin"], "won": "flag"}`, which sets the flag if the party wins.
 Flags are kept in the save. Someone who keeps a shop or an inn but whose conversation never opens

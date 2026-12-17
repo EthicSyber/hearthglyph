@@ -371,7 +371,7 @@ def test_pause_menu_save_and_continue_flow():
     app.feed("ctrl+s", "down", "enter")             # quick save into Slot 2
     app.step()
     assert isinstance(app.scene, ExploreScene)
-    app.feed("escape", *["down"] * 7, "enter")      # Quit to title (autosaves)
+    app.feed("escape", *["down"] * 9, "enter")      # Quit to title (autosaves)
     app.step(dt=0.1, frames=3)
     assert not app.stack                            # the start screen was replaced by the game
 

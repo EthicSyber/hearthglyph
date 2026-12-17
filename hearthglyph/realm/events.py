@@ -135,8 +135,8 @@ def check_events(events: Any, data: dict[str, Any]) -> list[str]:
                 said = a["say"]
                 if not (isinstance(said, str) or (isinstance(said, list) and said and all(isinstance(x, str) for x in said))):
                     err(f"{where}: \"say\" is some text or a list of lines")
-            if "who" in a and (not isinstance(a["who"], str) or "say" not in a):
-                err(f'{where}: "who" names who says it, beside a "say"')
+            if "who" in a and (not isinstance(a["who"], str) or ("say" not in a and "learn" not in a)):
+                err(f'{where}: "who" names who says it, beside a "say" (or who learns, beside a "learn")')
             if "tile" in a:
                 if a["tile"] not in tiles:
                     err(f"{where}: unknown tile {a['tile']!r}")
@@ -160,7 +160,7 @@ def check_events(events: Any, data: dict[str, Any]) -> list[str]:
             if "shake" in a and (isinstance(a["shake"], bool) or not isinstance(a["shake"], (int, float))
                                  or not 0 <= a["shake"] <= 1):
                 err(f'{where}: "shake" is from 0 to 1')
-            rest = {k: v for k, v in a.items() if k not in ACTIONS}
+            rest = {k: v for k, v in a.items() if k not in ACTIONS or (k == "who" and "learn" in a)}
             if rest:
                 plain.append(rest)
         # conditions and conversation effects: checked as a conversation would be

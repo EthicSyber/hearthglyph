@@ -500,7 +500,8 @@ class AdventureEditor(MapEditor):
             Command("Check the adventure", self.show_adventure_problems, key="f6", group="Test"),
         ] + [Command(f"The adventure's {label}…", (lambda sec=sec: self.edit_content(sec)), group="Adventure",
                      hint=f"{len(self.story.get(sec) or {})} so far")
-             for sec, label in (("items", "items"), ("monsters", "monsters"), ("quests", "quests"),
+             for sec, label in (("statuses", "statuses"), ("abilities", "abilities"), ("items", "items"),
+                                ("monsters", "monsters"), ("quests", "quests"),
                                 ("shops", "shops"), ("encounters", "encounter tables"))]
         return own + base
 

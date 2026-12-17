@@ -5202,8 +5202,9 @@ then taken out again; anything it can't add is left to `content_problems` to exp
 
 *function*
 
-Everything wrong with an adventure's items, monsters, quests and encounters (as
-`"error: ..."` lines). Names can refer to each other and to the game's own.
+Everything wrong with an adventure's statuses, abilities, items, monsters, quests, shops
+and encounters (as `"error: ..."` lines). Names can refer to each other and to the game's
+own: its statuses and abilities are added while the rest is checked.
 
 ## Realm: the damage model
 
@@ -5308,6 +5309,7 @@ the quest log of an `hearthglyph.realm.ui.Adventure` (anything with `party`,
 - `.pay(n: int) -> bool`
 - `.earn(n: int) -> str`
 - `.heal() -> str`
+- `.learn(key: str, who: str | None = None) -> list[str]` — Heroes (all, or the one or the job named) learn an ability.
 - `.quest(key: str, action: str) -> list[str]`
 - `.words() -> dict[str, str]`
 
@@ -5786,6 +5788,8 @@ Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max
 
 - `.alive` — True while HP > 0.
 - `.stat(name: str) -> int` — A stat including equipment bonuses.
+- `.cannot_act() -> bool` — True while a status (sleep, or one of an adventure's that `skip`) costs them turns.
+- `.speed_factor() -> float` — How much faster than usual their time comes round (haste, slow and data statuses).
 - `.attack_type(ability: 'Ability | None' = None) -> str` — What `ability` (a plain attack by default) hits with: the ability's own type, else the weapon's, else the combatant's, else its job's (slash, pierce or blunt).
 - `.affinity(element: str) -> float` — Damage multiplier for an element (2 weak, 0.5 resist, 0 immune, -1 absorb).
 - `.has(status: str) -> bool` — True if the status is active.

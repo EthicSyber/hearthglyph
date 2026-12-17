@@ -36,6 +36,36 @@
   "lamp": "art/lamp.json",
   "rat": "art/rat.json"
  },
+ "statuses": {
+  "gnawed": {
+   "name": "Gnawed",
+   "color": "#c86a5a",
+   "description": "Bleeding a little each turn.",
+   "hp": -0.04
+  }
+ },
+ "abilities": {
+  "gnaw": {
+   "name": "Gnaw",
+   "kind": "physical",
+   "target": "enemy",
+   "scale": "light",
+   "dtype": "pierce",
+   "status": "gnawed",
+   "chance": 0.4,
+   "status_turns": 3,
+   "description": "Teeth that keep at it."
+  },
+  "lamplight": {
+   "name": "Lamplight",
+   "kind": "magic",
+   "target": "enemies",
+   "scale": "light",
+   "element": "holy",
+   "mp": 5,
+   "description": "A lamp's glow, turned on the dark."
+  }
+ },
  "items": {
   "lamp_oil": {
    "name": "Lamp Oil",
@@ -73,7 +103,7 @@
    "abilities": [
     "attack",
     "attack",
-    "bite"
+    "gnaw"
    ],
    "affinities": {
     "blunt": "weak",

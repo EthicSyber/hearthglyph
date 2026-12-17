@@ -350,7 +350,8 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
              "work": {"say": "Thin out the rats down there, three of them, and I'll pay in pennies and oil.",
                       "choices": [{"text": "Consider it done.", "do": {"quest": "rats"}, "go": "hello"},
                                   {"text": "Maybe later.", "go": "hello"}]},
-             "paid": {"say": "Good riddance. Here, as promised.", "next": "hello"},
+             "paid": {"say": "Good riddance. Here, as promised. And a trick of the trade: how to make a lamp's "
+                             "light bite.", "do": {"learn": "lamplight"}, "next": "hello"},
              "gift": {"say": "A potion. My last one, so come back in one piece, {hero}."},
              "thanks": {"say": "My lamp! Wickmoor will have light tonight. Thank you, all of you."}}}},
         {"type": "prop", "x": 7, "y": 4, "sprite": "lamp", "text": "A lamp, cold. The Lamplighter's spare."},
@@ -384,6 +385,14 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
         "money": 30,
         "goal": {"defeat": "The Rat King"},
         "sprites": {"lamp": "art/lamp.json", "rat": "art/rat.json"},
+        "statuses": {
+            "gnawed": {"name": "Gnawed", "color": "#c86a5a", "description": "Bleeding a little each turn.",
+                       "hp": -0.04}},
+        "abilities": {
+            "gnaw": {"name": "Gnaw", "kind": "physical", "target": "enemy", "scale": "light", "dtype": "pierce",
+                     "status": "gnawed", "chance": 0.4, "status_turns": 3, "description": "Teeth that keep at it."},
+            "lamplight": {"name": "Lamplight", "kind": "magic", "target": "enemies", "scale": "light",
+                          "element": "holy", "mp": 5, "description": "A lamp's glow, turned on the dark."}},
         "items": {
             "lamp_oil": {"name": "Lamp Oil", "kind": "consumable", "description": "Restores 25 HP. Smells of smoke.",
                          "heal": 25, "price": 12},
@@ -392,7 +401,7 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
         "monsters": {
             "cellar_rat": {"name": "Cellar Rat", "sprite": "rat", "glyph": "r", "color": "#a08060",
                            "stats": {"hp": 28, "atk": 11, "defense": 5, "mag": 2, "res": 4, "spd": 14, "luck": 6},
-                           "abilities": ["attack", "attack", "bite"], "affinities": {"blunt": "weak", "fire": "weak"},
+                           "abilities": ["attack", "attack", "gnaw"], "affinities": {"blunt": "weak", "fire": "weak"},
                            "dtype": "pierce", "exp": 7, "money": 3, "drops": [["lamp_oil", 0.3]], "steal": "lamp_oil"}},
         "quests": {
             "rats": {"title": "Rat Catcher", "giver": "The Lamplighter", "summary": "Thin out the cellar's rats.",

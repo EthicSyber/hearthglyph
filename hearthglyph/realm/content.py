@@ -1,8 +1,18 @@
-"""An adventure's own items, monsters, quests and encounter tables, written in its
-``adventure.json`` and used like the game's own: in chests and shops, in conversations, on the
-map and in battles.
+"""An adventure's own statuses, abilities, items, monsters, quests, shops and encounter tables,
+written in its ``adventure.json`` and used like the game's own: in chests and shops, in
+conversations, on the map and in battles.
 
 ::
+
+    "statuses": {
+      "soaked": {"name": "Soaked", "color": "#6fb8ff", "description": "Slower, and lightning hurts.",
+                 "speed": 0.8, "taken": {"magic": 1.25}},
+      "burning": {"name": "Burning", "color": "#ff7a3a", "hp": -0.08}},
+    "abilities": {
+      "rat_bite": {"name": "Rat Bite", "kind": "physical", "target": "enemy", "scale": "light",
+                   "dtype": "pierce", "status": "poison", "chance": 0.3},
+      "drench": {"name": "Drench", "kind": "status", "target": "enemies", "mp": 4, "status": "soaked",
+                 "status_turns": 3, "description": "Soak every foe."}},
 
     "items": {
       "lamp_oil": {"name": "Lamp Oil", "kind": "consumable", "description": "Restores 25 HP.",
@@ -25,6 +35,14 @@ map and in battles.
                       "greeting": "Oil, wicks, and a spear I won't be needing.",
                       "stock": ["potion", "lamp_oil", ["rat_spear", "rats"]], "buys": ["consumable"],
                       "sell_rate": 0.5, "locked_note": "The spear's for whoever deals with the rats."}}
+
+A status says what it does each turn (``hp`` and ``mp``, shares of the maximum, negative to lose
+them), to stats (``stats``, multipliers), to speed (``speed``), whether it loses its holder turns
+(``skip``; ``wake`` to end when hit), what it does to damage taken (``taken``: ``physical`` and
+``magic`` multipliers), and whether it's ``harmful`` (true unless said otherwise). An ability has
+the fields of the game's own (:class:`~hearthglyph.realm.rpg.Ability`; see *How battles work
+out*); monsters use them, and a conversation or event teaches them to the party with
+``{"learn": "drench", "who": "Wren"}``.
 
 A monster looks like one of the game's (``look``: its battle art, and how it's drawn on the map)
 or is drawn with one of the adventure's ``sprites`` (``sprite``). Its ``abilities`` are any of
@@ -51,13 +69,15 @@ from typing import Any, Iterator
 
 from .bestiary import BESTIARY, ENCOUNTERS, TIER_SCALE, Template
 from .quests import QUESTS, Quest
-from .rpg import ABILITIES, ABSORB, ELEMENTS, IMMUNE, ITEMS, RESIST, STATUSES, WEAK, Item
+from .rpg import (ABILITIES, ABSORB, ELEMENTS, IMMUNE, ITEMS, RESIST, STATUS_EFFECTS, STATUSES, WEAK, Ability, Item,
+                  StatusEffect)
+from .rules import SCALE
 
 __all__ = ["register_content", "unregister_content", "borrowed", "content_problems", "ITEM_FIELDS",
-           "MONSTER_FIELDS", "QUEST_FIELDS", "SHOP_FIELDS", "ITEM_KINDS", "AFFINITY_WORDS", "SECTIONS"]
+           "MONSTER_FIELDS", "QUEST_FIELDS", "SHOP_FIELDS", "STATUS_FIELDS", "ABILITY_FIELDS", "ITEM_KINDS", "AFFINITY_WORDS", "SECTIONS"]
 
 #: The parts of an adventure.json this module reads.
-SECTIONS = ("items", "monsters", "quests", "shops", "encounters")
+SECTIONS = ("statuses", "abilities", "items", "monsters", "quests", "shops", "encounters")
 
 ITEM_KINDS = ("consumable", "weapon", "armor", "accessory", "key")
 ITEM_FIELDS = {"name", "kind", "description", "target", "heal", "mp", "revive", "cures", "damage", "element",
@@ -66,6 +86,12 @@ MONSTER_FIELDS = {"name", "look", "sprite", "glyph", "color", "stats", "abilitie
                   "money", "drops", "steal", "ai", "tactics", "phases", "reactions", "row"}
 QUEST_FIELDS = {"title", "giver", "summary", "goal", "offer", "waiting", "thanks", "after", "money", "exp", "items"}
 SHOP_FIELDS = {"name", "keeper", "greeting", "stock", "buys", "sell_rate", "locked_note"}
+STATUS_FIELDS = {"name", "color", "description", "hp", "mp", "stats", "speed", "skip", "wake", "taken", "harmful"}
+ABILITY_FIELDS = {"name", "kind", "target", "power", "scale", "mp", "element", "status", "status_turns", "chance",
+                  "cures", "description", "dtype", "accuracy", "crit", "hits", "pierce", "fixed", "percent", "ranged"}
+ABILITY_KINDS = ("physical", "magic", "heal", "revive", "status", "steal")
+ABILITY_TARGETS = ("enemy", "enemies", "enemy_row", "enemy_spread", "ally", "allies", "self", "ally_dead")
+STATUS_STATS = ("atk", "defense", "mag", "res", "spd", "luck")
 STAT_NAMES = ("hp", "atk", "defense", "mag", "res", "spd", "luck")
 ITEM_STATS = ("hp", "mp", "atk", "defense", "mag", "res", "spd", "luck")
 AFFINITY_WORDS = {"weak": WEAK, "resist": RESIST, "immune": IMMUNE, "absorb": ABSORB}
@@ -87,11 +113,140 @@ def _builtin(reg: dict) -> frozenset[str]:
 
 # ------------------------------------------------------------------- checking
 def content_problems(data: dict[str, Any]) -> list[str]:
-    """Everything wrong with an adventure's items, monsters, quests and encounters (as
-    ``"error: ..."`` lines). Names can refer to each other and to the game's own."""
+    """Everything wrong with an adventure's statuses, abilities, items, monsters, quests, shops
+    and encounters (as ``"error: ..."`` lines). Names can refer to each other and to the game's
+    own: its statuses and abilities are added while the rest is checked."""
+    out = _battle_problems(data)
+    log: list = []
+    try:
+        bad = {key for kind, sec in (("status", "statuses"), ("ability", "abilities"))
+               for key in (data.get(sec) or {} if isinstance(data.get(sec), dict) else {})
+               if any(f"{kind} {key!r}" in p for p in out)}
+        _add_battle(data, log, skip=bad)                 # the good ones, so the rest isn't blamed for them
+        out += _problems(data)
+    finally:
+        _undo(log)
+    return out
+
+
+def _checker(out: list[str]):
+    err = lambda m: out.append("error: " + m)                    # noqa: E731
+
+    def named(kind: str, key: Any, builtin: frozenset[str]) -> bool:
+        if not isinstance(key, str) or not NAME.fullmatch(key):
+            err(f"{kind} {key!r}: names are lower-case letters, digits and _")
+            return False
+        if key in builtin:
+            err(f"{kind} {key!r} is one of the game's own: give yours another name")
+            return False
+        return True
+
+    def number(where: str, v: Any, whole: bool = True, most: float | None = None, least: float = 0) -> None:
+        ok = isinstance(v, int) if whole else isinstance(v, (int, float))
+        if isinstance(v, bool) or not ok or v < least or (most is not None and v > most):
+            err(f"{where} must be {'a whole number' if whole else 'a number'}, {least:g} or more"
+                + (f" (up to {most:g})" if most is not None else ""))
+
+    def fields(where: str, spec: dict, allowed: set[str]) -> None:
+        import difflib
+        for k in sorted(set(spec) - allowed):
+            close = difflib.get_close_matches(k, allowed, 1)
+            err(f"{where}: unknown field {k!r}" + (f" (did you mean {close[0]!r}?)" if close else ""))
+    return err, named, number, fields
+
+
+def _battle_problems(data: dict[str, Any]) -> list[str]:
+    """What's wrong with an adventure's statuses and abilities."""
+    out: list[str] = []
+    err, named, number, fields = _checker(out)
+    statuses = data.get("statuses") or {}
+    abilities = data.get("abilities") or {}
+    for field, got in (("statuses", statuses), ("abilities", abilities)):
+        if not isinstance(got, dict):
+            err(f'"{field}" maps names to what they are')
+    statuses = statuses if isinstance(statuses, dict) else {}
+    abilities = abilities if isinstance(abilities, dict) else {}
+    for key, st in statuses.items():
+        if not named("status", key, _builtin(STATUSES)):
+            continue
+        w = f"status {key!r}"
+        if not isinstance(st, dict):
+            err(f'{w} should say what it does: {{"name": ..., "hp": -0.1}}')
+            continue
+        fields(w, st, STATUS_FIELDS)
+        if not isinstance(st.get("name"), str) or not st["name"]:
+            err(f'{w} needs a "name"')
+        if "color" in st and not (isinstance(st["color"], str) and re.fullmatch(r"#[0-9a-fA-F]{6}", st["color"])):
+            err(f'{w}: "color" is like "#ff7a3a"')
+        for k in ("hp", "mp"):
+            if k in st:
+                number(f"{w}'s {k!r}", st[k], whole=False, most=1, least=-1)
+        if "speed" in st:
+            number(f"{w}'s 'speed'", st["speed"], whole=False, most=4)
+        for k in ("skip", "wake", "harmful"):
+            if k in st and not isinstance(st[k], bool):
+                err(f'{w}: "{k}" is true or false')
+        if st.get("wake") and not st.get("skip"):
+            err(f'{w}: "wake" goes with "skip" (they wake when hit)')
+        stats = st.get("stats", {})
+        if not isinstance(stats, dict) or any(k not in STATUS_STATS or isinstance(v, bool) or
+                                              not isinstance(v, (int, float)) or v < 0 for k, v in stats.items()):
+            err(f'{w}: "stats" multiplies {", ".join(STATUS_STATS)}, like {{"atk": 1.25}}')
+        taken = st.get("taken", {})
+        if not isinstance(taken, dict) or any(k not in ("physical", "magic") or isinstance(v, bool) or
+                                              not isinstance(v, (int, float)) or v < 0 for k, v in taken.items()):
+            err(f'{w}: "taken" multiplies physical and magic damage, like {{"magic": 1.5}}')
+    known_statuses = set(_builtin(STATUSES)) | set(statuses)
+    for key, ab in abilities.items():
+        if not named("ability", key, _builtin(ABILITIES)):
+            continue
+        w = f"ability {key!r}"
+        if not isinstance(ab, dict):
+            err(f'{w} should say what it does: {{"name": ..., "kind": "magic", ...}}')
+            continue
+        fields(w, ab, ABILITY_FIELDS)
+        if not isinstance(ab.get("name"), str) or not ab["name"]:
+            err(f'{w} needs a "name"')
+        if ab.get("kind") not in ABILITY_KINDS:
+            err(f'{w}: "kind" is one of {", ".join(ABILITY_KINDS)}')
+        if ab.get("target") not in ABILITY_TARGETS:
+            err(f'{w}: "target" is one of {", ".join(ABILITY_TARGETS)}')
+        if ab.get("element", "none") not in ELEMENTS:
+            err(f'{w}: "element" is one of {", ".join(ELEMENTS)}')
+        if ab.get("dtype", "") not in ("", "slash", "pierce", "blunt"):
+            err(f'{w}: "dtype" is slash, pierce or blunt')
+        if "scale" in ab and ab["scale"] not in SCALE:
+            err(f'{w}: "scale" is one of {", ".join(SCALE)}')
+        if "power" in ab and "scale" in ab:
+            err(f'{w}: give "power" or "scale", not both')
+        if ab.get("kind") in ("physical", "magic") and not any(k in ab for k in ("power", "scale", "fixed", "percent")):
+            err(f'{w}: say how hard it hits with "scale" (light … massive) or "power"')
+        if ab.get("kind") == "status" and not ab.get("status") and not ab.get("cures"):
+            err(f'{w}: a status ability gives a "status" or "cures" some')
+        if ab.get("status") is not None and ab["status"] not in known_statuses:
+            err(f"{w}: unknown status {ab['status']!r}")
+        cures = ab.get("cures", [])
+        if not isinstance(cures, list) or any(c not in known_statuses for c in cures):
+            err(f'{w}: "cures" lists statuses')
+        for k, most in (("power", None), ("pierce", 1), ("percent", 1), ("chance", 1), ("crit", 1)):
+            if k in ab:
+                number(f"{w}'s {k!r}", ab[k], whole=False, most=most)
+        for k, least in (("mp", 0), ("fixed", 0), ("hits", 1), ("status_turns", 1)):
+            if k in ab:
+                number(f"{w}'s {k!r}", ab[k], least=least)
+        if "accuracy" in ab:
+            number(f"{w}'s 'accuracy'", ab["accuracy"], whole=False, most=2)
+        if "ranged" in ab and not isinstance(ab["ranged"], bool):
+            err(f'{w}: "ranged" is true or false')
+        if "description" in ab and not isinstance(ab["description"], str):
+            err(f'{w}: "description" is text')
+    return out
+
+
+def _problems(data: dict[str, Any]) -> list[str]:
     from .maps import LOOKS
     out: list[str] = []
-    err = lambda m: out.append("error: " + m)                    # noqa: E731
+    err, named, number, fields = _checker(out)
     items = data.get("items") or {}
     monsters = data.get("monsters") or {}
     quests = data.get("quests") or {}
@@ -109,27 +264,6 @@ def content_problems(data: dict[str, Any]) -> list[str]:
     known_items = set(_builtin(ITEMS)) | set(items)
     known_monsters = set(_builtin(BESTIARY)) | set(monsters)
     sprites = data.get("sprites") or {}
-
-    def named(kind: str, key: str, builtin: frozenset[str]) -> bool:
-        if not isinstance(key, str) or not NAME.fullmatch(key):
-            err(f"{kind} {key!r}: names are lower-case letters, digits and _")
-            return False
-        if key in builtin:
-            err(f"{kind} {key!r} is one of the game's own: give yours another name")
-            return False
-        return True
-
-    def number(where: str, v: Any, whole: bool = True, most: float | None = None) -> None:
-        ok = isinstance(v, int) if whole else isinstance(v, (int, float))
-        if isinstance(v, bool) or not ok or v < 0 or (most is not None and v > most):
-            err(f"{where} must be {'a whole number' if whole else 'a number'}, 0 or more"
-                + (f" (up to {most})" if most is not None else ""))
-
-    def fields(where: str, spec: dict, allowed: set[str]) -> None:
-        for k in sorted(set(spec) - allowed):
-            import difflib
-            close = difflib.get_close_matches(k, allowed, 1)
-            err(f"{where}: unknown field {k!r}" + (f" (did you mean {close[0]!r}?)" if close else ""))
 
     for key, it in items.items():
         if not named("item", key, _builtin(ITEMS)):
@@ -369,6 +503,36 @@ def _shop(key: str, sh: dict[str, Any]):
                 float(sh.get("sell_rate", 0.5)), sh.get("locked_note", ""))
 
 
+def _status(st: dict[str, Any]) -> StatusEffect:
+    return StatusEffect(hp=float(st.get("hp", 0.0)), mp=float(st.get("mp", 0.0)), stats=dict(st.get("stats") or {}),
+                        speed=float(st.get("speed", 1.0)), skip=bool(st.get("skip", False)),
+                        wake=bool(st.get("wake", False)), taken=dict(st.get("taken") or {}),
+                        harmful=bool(st.get("harmful", True)))
+
+
+def _ability(key: str, ab: dict[str, Any]) -> Ability:
+    kw = {k: v for k, v in ab.items() if k in ABILITY_FIELDS and k not in ("cures",)}
+    return Ability(key=key, cures=tuple(ab.get("cures") or ()), **kw)
+
+
+def _add_battle(data: dict[str, Any], log: list, skip: "set[str] | frozenset[str]" = frozenset()) -> None:
+    """Add an adventure's statuses and abilities (the rest of its content can use them), but
+    not the ones named in ``skip``."""
+    for reg in (STATUSES, STATUS_EFFECTS, ABILITIES):
+        _builtin(reg)
+    statuses = data.get("statuses") if isinstance(data.get("statuses"), dict) else {}
+    abilities = data.get("abilities") if isinstance(data.get("abilities"), dict) else {}
+    for key, st in statuses.items():
+        if key in skip or key in _builtin(STATUSES) or not isinstance(st, dict):
+            continue
+        _put(STATUSES, key, (st["name"], st.get("color", "#c8a0ff"), st.get("description", "")), log)
+        _put(STATUS_EFFECTS, key, _status(st), log)
+    for key, ab in abilities.items():
+        if key in skip or key in _builtin(ABILITIES) or not isinstance(ab, dict):
+            continue
+        _put(ABILITIES, key, _ability(key, ab), log)
+
+
 def _put(reg: dict, key: str, value: Any, log: list) -> None:
     log.append((reg, key, reg.get(key, _MISSING)))
     reg[key] = value
@@ -382,6 +546,7 @@ def _add(data: dict[str, Any], log: list) -> None:
     from .shops import SHOPS
     for reg in (ITEMS, BESTIARY, QUESTS, ENCOUNTERS, LOOKS, TIER_SCALE, SHOPS):
         _builtin(reg)
+    _add_battle(data, log)
     for key, it in (data.get("items") or {}).items():
         _put(ITEMS, key, _item(key, it), log)
     for key, m in (data.get("monsters") or {}).items():

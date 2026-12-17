@@ -138,6 +138,16 @@ both gauges and the partner's turn: a warrior and a mage make **Twin Flame**, fi
 foe. `LIMITS` and `COMBOS` in `hearthglyph.realm.rpg` say which job has which, and can be added
 to.
 
+## Turn by turn, and battle speed
+
+`Battle(mode=...)` is `"wait"` (the gauges stop while a hero's command is chosen; the default),
+`"active"` (time never stops) or `"turn"`: no gauges, but rounds in which everyone acts once,
+fastest first with a little luck in it, the hasted twice and the slowed every other round, the
+battle waiting for each hero's command. `speed` makes the gauges fill faster or slower, and in
+turn mode shortens or lengthens the pause between turns (`TURN_GAP`, 0.7 seconds at speed 1).
+In Ashen Deep and adventures, the pause menu's **Battles** and **Battle speed** set them (slow
+0.6, normal 1, fast 1.5, fastest 2.2).
+
 ## Changing the rules in an adventure
 
 In `adventure.json`:

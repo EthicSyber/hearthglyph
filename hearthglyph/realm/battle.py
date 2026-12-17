@@ -5,6 +5,11 @@ Enemies act the moment their gauge fills; heroes join the ``ready`` queue and
 wait for a :class:`Command`. In *wait* mode gauges pause while the player is in a
 sub-menu (``battle.paused = True``); in *active* mode time never stops.
 
+In *turn* mode there are no gauges: the fight goes in rounds, everyone acting once in order of
+speed (the hasted twice, the slowed every other round), and the battle waits for each hero's
+command. ``speed`` makes time run faster or slower in every mode (in *turn* mode, the pause
+between one fighter's turn and the next, :data:`TURN_GAP` seconds at speed 1).
+
 Every action returns :class:`BattleEvent` s describing what happened, which the
 UI turns into log lines, damage pop-ups and flashes.
 """
@@ -14,11 +19,16 @@ import random
 from collections import deque
 from dataclasses import dataclass, field
 
-from .rpg import ABILITIES, ABSORB, ITEMS, RESIST, STATUSES, WEAK, Ability, Combatant, Item, Party, gain_exp
+from .rpg import (ABILITIES, ABSORB, ITEMS, RESIST, STATUS_EFFECTS, STATUSES, WEAK, Ability, Combatant, Item, Party,
+                  gain_exp, is_harmful, status_effects)
 from .rules import DEFAULT as DEFAULT_RULES
 from .rules import Rules
 
 ATB_FULL = 100.0
+#: Battle modes: gauges that keep filling, gauges that wait while you choose, and turns in rounds.
+MODES = ("active", "wait", "turn")
+#: Seconds (at speed 1) between one fighter's turn and the next in *turn* mode.
+TURN_GAP = 0.7
 
 
 @dataclass
@@ -63,7 +73,12 @@ class Battle:
         self.heroes = party.members
         self.enemies = enemies
         self.rng = rng or random.Random()
+        if mode not in MODES:
+            raise ValueError(f"battle mode {mode!r}: one of {', '.join(MODES)}")
         self.mode = mode
+        self.round = 0                           # turn mode: the round under way, and who's still to act
+        self.order: deque[Combatant] = deque()
+        self._gap = 0.0
         self.can_flee = can_flee and not any(e.boss for e in enemies)
         self.speed = speed
         self.ready: deque[Combatant] = deque()
@@ -139,7 +154,7 @@ class Battle:
         if not hero.is_hero or hero.charge < 100 or not hero.alive:
             return None
         for other in self.heroes:
-            if other is not hero and other.alive and other.charge >= 100 and not other.has("sleep"):
+            if other is not hero and other.alive and other.charge >= 100 and not other.cannot_act():
                 key = COMBOS.get(frozenset({hero.job, other.job}))
                 if key:
                     return ABILITIES[key], other
@@ -163,18 +178,18 @@ class Battle:
         """Advance time. Enemies whose gauge fills act immediately."""
         if self.over or (self.paused and self.mode == "wait"):
             return []
+        if self.mode == "turn":
+            return self._turn_tick(dt)
         events: list[BattleEvent] = []
         rate = 25.0 * self.speed  # gauge points per second at spd 10
         for c in self.heroes + self.enemies:
             if not c.alive or c.atb >= ATB_FULL:
                 continue
-            mult = 1.5 if c.has("haste") else (0.5 if c.has("slow") else 1.0)
-            c.atb = min(ATB_FULL, c.atb + dt * rate * (0.5 + c.stat("spd") / 20) * mult)
+            c.atb = min(ATB_FULL, c.atb + dt * rate * (0.5 + c.stat("spd") / 20) * c.speed_factor())
             if c.atb >= ATB_FULL:
-                if c.has("sleep"):
+                if c.cannot_act():
                     c.atb = 0
-                    events += self._end_turn_statuses(c)
-                    events.append(BattleEvent("info", f"{c.name} is fast asleep.", c))
+                    events += self._lose_turn(c)
                 elif c.is_hero:
                     if c not in self.ready:
                         self.ready.append(c)
@@ -184,9 +199,55 @@ class Battle:
                     break
         return events
 
+    def _lose_turn(self, c: Combatant) -> list[BattleEvent]:
+        """A turn lost to sleep (or a status that ``skip`` s turns)."""
+        why = "is fast asleep" if c.has("sleep") else "can't move"
+        return self._end_turn_statuses(c) + [BattleEvent("info", f"{c.name} {why}.", c)]
+
+    def _turn_tick(self, dt: float) -> list[BattleEvent]:
+        """Turn mode: the next fighter in the round takes their turn (heroes wait for a command)."""
+        if self.ready:
+            return []
+        self._gap -= dt * self.speed
+        if self._gap > 0:
+            return []
+        c = None
+        for _ in range(3):
+            while self.order and not self.order[0].alive:
+                self.order.popleft()
+            if self.order:
+                c = self.order.popleft()
+                break
+            self._new_round()
+        if c is None:
+            return []
+        self._gap = TURN_GAP
+        if c.cannot_act():
+            return self._lose_turn(c)
+        if c.is_hero:
+            c.atb = ATB_FULL
+            self.ready.append(c)
+            return []
+        return self._enemy_turn(c)
+
+    def _new_round(self) -> None:
+        """Turn mode: who acts this round, fastest first (a little luck in it). The hasted come
+        round again at the end; the slowed act only every other round."""
+        self.round += 1
+        fighters = [c for c in self.heroes + self.enemies if c.alive]
+        if self.round % 2 == 0:
+            fighters = [c for c in fighters if not c.has("slow")]
+        def pace(c: Combatant) -> float:
+            data = 1.0
+            for _k, eff in status_effects(c.statuses):
+                data *= eff.speed
+            return c.stat("spd") * data * self.rng.uniform(0.9, 1.1)
+        order = sorted(fighters, key=pace, reverse=True)
+        self.order = deque(order + [c for c in order if c.has("haste")])
+
     def next_ready(self) -> Combatant | None:
         """The next hero waiting for a command (or None)."""
-        while self.ready and (not self.ready[0].alive or self.ready[0].has("sleep")):
+        while self.ready and (not self.ready[0].alive or self.ready[0].cannot_act()):
             self.ready.popleft()
         return self.ready[0] if self.ready else None
 
@@ -205,6 +266,8 @@ class Battle:
         if actor in self.ready:
             self.ready.remove(actor)
         actor.atb = 0
+        if self.mode == "turn":
+            self._gap = TURN_GAP
         actor.statuses.pop("defend", None)
         self.turns += 1
         ev: list[BattleEvent] = []
@@ -399,6 +462,7 @@ class Battle:
             base *= scale
             if target.has("protect"):
                 base *= r.protect
+            base *= self._taken(target, "physical")
             if target.has("defend"):
                 base *= r.guard
             dmg = max(1, int(base))
@@ -421,9 +485,18 @@ class Battle:
         base *= scale
         if target.has("shell"):
             base *= r.shell
+        base *= self._taken(target, "magic")
         if target.has("defend"):
             base *= r.guard
         return self._apply_damage(actor, target, max(1, int(base)), element)
+
+    @staticmethod
+    def _taken(target: Combatant, kind: str) -> float:
+        """What an adventure's statuses do to the damage ``target`` takes (physical or magic)."""
+        mult = 1.0
+        for _k, eff in status_effects(target.statuses) if STATUS_EFFECTS else ():
+            mult *= eff.taken.get(kind, 1.0)
+        return mult
 
     def affinity(self, target: Combatant, element: str, dtype: str = "") -> float:
         """How ``target`` takes ``element`` (or, for ``"none"``, a physical blow of ``dtype``):
@@ -469,6 +542,10 @@ class Battle:
         if target.has("sleep") and target.alive:
             target.statuses.pop("sleep")
             events.append(BattleEvent("cure", f"{target.name} wakes up!", target))
+        for k, eff in status_effects(target.statuses) if target.alive else ():
+            if eff.wake:
+                target.statuses.pop(k)
+                events.append(BattleEvent("cure", f"{target.name} shakes off {STATUSES[k][0]}!", target))
         if not target.alive:
             events.append(BattleEvent("ko", f"{target.name} {'falls' if target.is_hero else 'is defeated'}!", target))
             if target in self.ready:
@@ -478,12 +555,13 @@ class Battle:
     def _inflict(self, target: Combatant, status: str, turns: int) -> list[BattleEvent]:
         if status == "poison" and target.affinity("poison") == 0:
             return [BattleEvent("miss", f"{target.name} is immune to poison.", target)]
-        if target.boss and status in ("sleep", "slow"):
+        eff = STATUS_EFFECTS.get(status)
+        if target.boss and (status in ("sleep", "slow") or (eff is not None and eff.skip and eff.harmful)):
             return [BattleEvent("miss", f"{target.name} shrugs it off.", target)]
         fresh = not target.has(status)
         target.statuses[status] = max(turns, target.statuses.get(status, 0))
         name = STATUSES[status][0]
-        verb = "is afflicted with" if status in ("poison", "blind", "slow", "sleep") else "gains"
+        verb = "is afflicted with" if is_harmful(status) else "gains"
         return [BattleEvent("status", f"{target.name} {verb} {name}." if fresh else f"{target.name}'s {name} is renewed.",
                             target)]
 
@@ -580,6 +658,18 @@ class Battle:
         if c.has("regen") and c.alive:
             healed = c.heal(max(1, c.max_hp // 12))
             ev.append(BattleEvent("heal", f"{c.name} regenerates {healed} HP.", c, healed))
+        for k, eff in status_effects(c.statuses):
+            name = STATUSES[k][0]
+            if eff.hp < 0 and c.alive:
+                dealt = c.hurt(max(1, round(c.max_hp * -eff.hp)))
+                ev.append(BattleEvent("damage", f"{c.name} takes {dealt} damage from {name}.", c, dealt, "none"))
+                if not c.alive:
+                    ev.append(BattleEvent("ko", f"{c.name} succumbs to {name}!", c))
+            elif eff.hp > 0 and c.alive:
+                healed = c.heal(max(1, round(c.max_hp * eff.hp)))
+                ev.append(BattleEvent("heal", f"{c.name} recovers {healed} HP from {name}.", c, healed))
+            if eff.mp and c.alive and c.max_mp:
+                c.mp = max(0, min(c.max_mp, c.mp + round(c.max_mp * eff.mp) or (1 if eff.mp > 0 else -1)))
         for s in list(c.statuses):
             if s == "defend":
                 continue
@@ -656,7 +746,7 @@ class Battle:
             r.messages.append(self.party.add(k))
         for h in self.heroes:
             h.statuses.pop("defend", None)
-            for s in ("haste", "slow", "protect", "shell", "sleep", "regen"):
+            for s in ("haste", "slow", "protect", "shell", "sleep", "regen", *STATUS_EFFECTS):
                 h.statuses.pop(s, None)
         return r
 
