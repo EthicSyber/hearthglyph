@@ -20,6 +20,20 @@ All notable changes are recorded here. The format follows
   with the bits drawn, subnets to step into and back out of, and your lists kept; given a file, it
   tables every address in it. `--subnets`, `--count`, `--merge`, `--lists` and `--format
   text|json|csv` print instead.
+- `hearthglyph dns` (`hearthglyph.bench.dns`): a DNS client of its own, with no dependencies. It
+  builds queries and reads answers byte by byte, over UDP with EDNS and over TCP when an answer
+  doesn't fit, asking this computer's resolver or any server. It reads A, AAAA, NS, CNAME, PTR,
+  MX, TXT, SOA, SRV, CAA, DS, DNSKEY, SSHFP, TLSA, NAPTR, HTTPS and SVCB records (others as raw
+  bytes), takes international names and addresses (for their PTR), and writes messages too.
+  `compare` asks several resolvers and groups who agrees. The screen shows a name's records, its
+  mail set-up, what resolvers say, and the raw answer as dig shows it; `--short`, `--tcp`,
+  `--server`, `--compare` and `--format json` print instead.
+- Mail checks (`hearthglyph.bench.mailauth`, `hearthglyph dns example.com --mail`): SPF read and
+  weighed (`+all`, `?all`, missing `all`, deprecated `ptr`, several records), followed through its
+  includes and redirect to count the lookups against the limit of 10 and the void lookups
+  against 2; DMARC (policy, `pct`, reports and reports sent to another domain, subdomain policy,
+  falling back to the organisation's record); DKIM keys found under the usual selectors (and
+  yours) with their size read out of the key; MX (and null MX), MTA-STS, TLS reporting and BIMI.
 
 ## [0.8.0] - 2026-12-16
 

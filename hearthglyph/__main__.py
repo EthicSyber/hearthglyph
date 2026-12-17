@@ -24,6 +24,7 @@ TARGETS = {
     "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
     "ip": "addresses, networks and ranges worked out, offline: hearthglyph ip [ADDRESS | NETWORK | RANGE | FILE]",
+    "dns": "look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
 }
@@ -111,6 +112,18 @@ def build_parser() -> argparse.ArgumentParser:
     ipg.add_argument("--lists", metavar="FILE", action="append", default=None,
                      help="a list to check against: one address, network or range a line (named after the file), "
                           "or JSON of named lists; give it more than once for more lists")
+    dg = ap.add_argument_group("dns", "With any of these, record types, --format, or when the output isn't a "
+                                      "terminal, the answer is printed.")
+    dg.add_argument("--server", metavar="ADDRESS", action="append", default=None,
+                    help="the DNS server to ask (address or address:port); more than once with --compare")
+    dg.add_argument("--tcp", action="store_true", help="ask over TCP instead of UDP")
+    dg.add_argument("--short", action="store_true", help="print only the records' data, like dig +short")
+    dg.add_argument("--mail", action="store_true",
+                    help="check the domain's mail set-up: MX, SPF, DMARC, DKIM, MTA-STS, TLS reporting, BIMI")
+    dg.add_argument("--selector", metavar="NAME", action="append", default=None,
+                    help="with --mail, a DKIM selector to look for as well as the usual ones")
+    dg.add_argument("--compare", action="store_true",
+                    help="ask this computer's resolvers and the public ones (or each --server) and compare")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
                      help="send the request and print the response instead of opening the screen (with a .http "
@@ -255,6 +268,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _http(args, ap)
     if w == "ip":
         return _ip(args, ap)
+    if w == "dns":
+        return _dns(args, ap)
     if w == "colors":
         return _colors(args, ap)
     if w in ("join", "watch"):
@@ -543,6 +558,60 @@ def _ip(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     else:
         sys.stdout.write("\n".join(report(f) for f in out))
     return 0
+
+
+def _dns(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    from .bench.dns import (COMMON_TYPES, TYPES, DnsError, agreement, answer_text, compare, query)
+    if args.format not in (None, "text", "json"):
+        ap.error("dns prints --format text or json")
+    name = args.args[0] if args.args else ""
+    types = [t.upper() for t in args.args[1:]]
+    for t in types:
+        if t not in TYPES and not t.startswith("TYPE"):
+            ap.error(f"unknown record type {t} (try {', '.join(COMMON_TYPES)})")
+    server = args.server[0] if args.server else None
+    printing = (args.format or args.mail or args.compare or args.short or args.tcp or types
+                or not sys.stdout.isatty())
+    if not printing:
+        from .bench.dns_ui import run_dns
+        run_dns(name, server, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    if not name:
+        ap.error("give a name to look up, e.g. hearthglyph dns example.com MX")
+    if args.mail:
+        from .bench.mailauth import check_mail
+        rep = check_mail(name, server, selectors=args.selector or ())
+        print(json.dumps(rep.to_dict(), indent=2) if args.format == "json" else rep.text(), end="" if
+              args.format != "json" else "\n")
+        return 1 if rep.worst == "bad" else 0
+    if args.compare:
+        t = types[0] if types else "A"
+        results = compare(name, t, args.server)
+        if args.format == "json":
+            print(json.dumps([{"server": s, **(a.to_dict() if not isinstance(a, DnsError) else {"error": a.message})}
+                              for s, a in results], indent=2))
+            return 0
+        groups = agreement(results)
+        print("They all agree." if len(groups) == 1 else f"They give {len(groups)} different answers.")
+        for answer, servers in groups.items():
+            print(f"\n{answer}")
+            for s in servers:
+                a = dict(results)[s]
+                print(f"  {s}" + (f"  {a.ms:.0f} ms" if not isinstance(a, DnsError) else ""))
+        return 0 if len(groups) == 1 else 1
+    out = []
+    for t in types or (["A", "AAAA"] if not args.short else ["A"]):
+        try:
+            out.append(query(name, t, server, tcp=args.tcp))
+        except DnsError as e:
+            print(f"hearthglyph: {e}", file=sys.stderr)
+            return 1
+    if args.format == "json":
+        print(json.dumps([a.to_dict() for a in out] if len(out) > 1 else out[0].to_dict(), indent=2))
+    else:
+        sys.stdout.write(("" if args.short else "\n").join(answer_text(a, short=args.short) for a in out))
+    return 0 if all(a.rcode == "NOERROR" for a in out) else 1
 
 
 def _http(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

@@ -46,6 +46,9 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the HTTP screen](#workbench-the-http-screen)
 - [Workbench: IP addresses](#workbench-ip-addresses)
 - [Workbench: the IP screens](#workbench-the-ip-screens)
+- [Workbench: DNS](#workbench-dns)
+- [Workbench: mail checks](#workbench-mail-checks)
+- [Workbench: the DNS screen](#workbench-the-dns-screen)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
 - [Running programs](#running-programs)
@@ -3582,6 +3585,272 @@ Your lists, as kept by the screen (`ctrl+o` adds one from a file).
 *function*
 
 Open the IP screen: one address, network or range, or a file's addresses as a table.
+
+## Workbench: DNS
+
+`hearthglyph.bench.dns` — What ``hearthglyph dns`` uses: a DNS client of its own, over UDP and TCP.
+
+### `query(name: str, rtype: str = 'A', server: str | None = None, timeout: float = 3.0, tcp: bool = False, recurse: bool = True, dnssec: bool = False) -> Answer`
+
+*function*
+
+Ask `server` (this computer's resolver by default; `host` or `host:port`) for
+`name`'s `rtype` records. An answer cut short over UDP is asked again over TCP. An
+address as the name asks for its PTR record.
+
+:raises DnsError: no answer in time, or an answer that can't be read
+
+### `Answer(name: str, type: str, server: str, message: Message, ms: float, transport: str = 'udp', size: int = 0)`
+
+*class*
+
+What a server said to one question, and how it went: `ms` taken, over `udp` or `tcp`.
+
+- `.rcode`
+- `.answers`
+- `.records(rtype: str | None = None) -> list[Record]` — The answers of a type (all of them by default; the CNAMEs on the way count for any).
+- `.to_dict() -> dict[str, Any]`
+
+### `Message(id: int = 0, qr: bool = False, opcode: int = 0, aa: bool = False, tc: bool = False, rd: bool = True, ra: bool = False, ad: bool = False, cd: bool = False, rcode: int = 0, questions: list[tuple[str, str]] = <factory>, answers: list[Record] = <factory>, authority: list[Record] = <factory>, additional: list[Record] = <factory>, edns: dict[str, Any] | None = None)`
+
+*class*
+
+A whole DNS message: its header flags, the question, and the three sections.
+
+- `.rcode_name`
+- `.flags() -> list[str]`
+
+### `Record(name: str, type: str, ttl: int, data: Any, cls: int = 1, raw: bytes = b'')`
+
+*class*
+
+One resource record. `data` is what it says (a dict, or an address or name for the
+simple types); `text` writes it the way zone files and `dig` do.
+
+- `.text`
+- `.to_dict() -> dict[str, Any]`
+
+### `DnsError`
+
+*exception* · extends `HearthOSError`
+
+A question couldn't be asked or answered (no server, timeout, a broken answer).
+
+### `lookup_all(name: str, types: Sequence[str] = ('A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'SOA', 'CAA'), server: str | None = None, timeout: float = 3.0) -> dict[str, Answer | DnsError]`
+
+*function*
+
+Ask for each of `types` at once; each comes back as its `Answer`, or the
+`DnsError` that stopped it.
+
+### `compare(name: str, rtype: str = 'A', servers: Iterable[str] | None = None, timeout: float = 3.0) -> list[tuple[str, Answer | DnsError]]`
+
+*function*
+
+Ask several servers the same question (this computer's resolvers and the well-known public
+ones, by default), to see whether they agree and how fast they are.
+
+### `agreement(results: Sequence[tuple[str, Answer | DnsError]]) -> dict[str, list[str]]`
+
+*function*
+
+Which servers gave which answer: `{answer text: [servers]}` (errors by their message).
+
+### `answer_text(a: Answer, short: bool = False) -> str`
+
+*function*
+
+An answer written out the way `dig` does (`short`: just the records' data).
+
+### `build_query(name: str, rtype: str = 'A', qid: int | None = None, recurse: bool = True, edns: int = 1232, dnssec: bool = False) -> bytes`
+
+*function*
+
+A query for `name`'s `rtype` records, ready to send (with EDNS, so big answers fit
+in `edns` bytes; `dnssec` asks for signatures too).
+
+### `parse_message(data: bytes) -> Message`
+
+*function*
+
+Read a DNS message.
+
+:raises DnsError: it's too short or broken
+
+### `encode_message(m: Message) -> bytes`
+
+*function*
+
+Write a DNS message (answers included): the other half of `parse_message`.
+
+### `system_resolvers() -> list[str]`
+
+*function*
+
+The resolvers this computer uses (from `/etc/resolv.conf`; on Windows, from
+`ipconfig /all`). Empty when they can't be found.
+
+### `reverse_name(address: str) -> str`
+
+*function*
+
+The name to look up for an address's PTR record: `1.2.3.4` → `4.3.2.1.in-addr.arpa.`
+
+### `to_ascii(name: str) -> str`
+
+*function*
+
+A name as DNS carries it: international names in punycode (`münchen.de` →
+`xn--mnchen-3ya.de`), ending in a dot.
+
+## Workbench: mail checks
+
+`hearthglyph.bench.mailauth` — SPF, DMARC and DKIM records read and weighed, and a domain's whole mail set-up checked.
+
+### `check_mail(domain: str, server: str | None = None, selectors: Sequence[str] = (), ask: Callable[[str, str], Any] | None = None, timeout: float = 3.0) -> MailReport`
+
+*function*
+
+Check a domain's mail set-up over DNS. `selectors` are DKIM selectors to look for (as
+well as the common ones); `ask(name, type)` returns a `hearthglyph.bench.dns.Answer`
+(tests pass their own).
+
+### `MailReport(domain: str, sections: dict[str, dict[str, Any]] = <factory>)`
+
+*class*
+
+A domain's mail set-up: each part's `records` and `findings`, by section (`MX`,
+`SPF`, `DMARC`, `DKIM`, `MTA-STS`, `TLS-RPT`, `BIMI`).
+
+- `.findings`
+- `.worst`
+- `.text() -> str`
+- `.to_dict() -> dict[str, Any]`
+
+### `Finding(level: str, text: str)`
+
+*class*
+
+One thing a check found: `level` is `good`, `info`, `warn` or `bad`.
+
+### `parse_spf(text: str) -> Spf`
+
+*function*
+
+Take an SPF record apart (it should start `v=spf1`).
+
+### `Spf(text: str, terms: list[tuple[str, str, str]] = <factory>, modifiers: dict[str, str] = <factory>, problems: list[str] = <factory>)`
+
+*class*
+
+An SPF record taken apart: `terms` are `(qualifier, mechanism, value)`, in order;
+`modifiers` like `redirect` and `exp`; `problems` say what's malformed.
+
+- `.lookups` — DNS lookups this record itself costs (includes count one each, not what's in them).
+- `.all` — The qualifier on `all` (`-`, `~`, `?` or `+`), or None without one.
+
+### `spf_findings(spf: Spf, records: int = 1) -> list[Finding]`
+
+*function*
+
+What's good and bad about an SPF record (`records`: how many the domain has).
+
+### `expand_spf(domain: str, ask: Callable[[str, str], list[str]], depth: int = 0, seen: set[str] | None = None) -> dict[str, Any]`
+
+*function*
+
+Follow an SPF record through its includes and redirect, counting the DNS lookups the
+whole thing costs (more than 10 breaks it) and the ones that find nothing (more than 2 breaks
+it). `ask(name, type)` returns the TXT strings (or other answers) for a name.
+
+Returns `{"domain", "record", "lookups", "void", "children": [...], "problems"}`.
+
+### `parse_dmarc(text: str) -> Dmarc`
+
+*function*
+
+Take a DMARC record apart (it should start `v=DMARC1`).
+
+### `Dmarc(text: str, tags: dict[str, str] = <factory>, problems: list[str] = <factory>)`
+
+*class*
+
+A DMARC record: its `tags` (`p`, `sp`, `pct`, `rua`...) and `problems`.
+
+- `.policy`
+
+### `dmarc_findings(dmarc: Dmarc | None, domain: str = '', records: int = 1, inherited: str = '') -> list[Finding]`
+
+*function*
+
+What's good and bad about a DMARC record (None: there isn't one). `inherited` names the
+organisational domain a subdomain's policy came from.
+
+### `parse_dkim(text: str, selector: str = '') -> Dkim`
+
+*function*
+
+Take a DKIM key record apart, and work out how big its key is.
+
+### `Dkim(text: str, selector: str = '', tags: dict[str, str] = <factory>, key_type: str = 'rsa', bits: int | None = None, problems: list[str] = <factory>)`
+
+*class*
+
+A DKIM key record: its `tags`, the key's type and size, and `problems`.
+
+- `.revoked`
+- `.testing`
+
+### `dkim_findings(d: Dkim) -> list[Finding]`
+
+*function*
+
+What's good and bad about a DKIM key.
+
+### `rsa_bits(key: bytes) -> int | None`
+
+*function*
+
+The size of an RSA public key in bits, from its DER bytes (SubjectPublicKeyInfo or a bare
+PKCS#1 key), or None if it isn't one.
+
+### `parse_tags(text: str) -> tuple[dict[str, str], list[str]]`
+
+*function*
+
+`k=v; k=v` tags (DMARC, DKIM, MTA-STS...): the tags, and any problems reading them.
+
+## Workbench: the DNS screen
+
+`hearthglyph.bench.dns_ui`
+
+### `DnsScene(text: str = '', server: str | None = None, ask: Callable[..., Answer] | None = None, resolvers: Sequence[str] | None = None, tab: int = 0)`
+
+*class* · extends `Scene`
+
+Look a name up. Type a name (or an address, for its PTR), optionally followed by record
+types (`example.com MX TXT`), and press enter. `tab` switches between Records, Mail (SPF,
+DMARC, DKIM and the rest), Compare (what other resolvers say) and Raw (the answer, as dig
+shows it); each is asked when you first open it. `ctrl+s` chooses the server, `ctrl+y`
+copies what's shown.
+
+- `ask` — what asks the questions (`hearthglyph.bench.dns.query` by default; tests
+    pass their own, with the same arguments)
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.parsed() -> tuple[str, tuple[str, ...]]`
+- `.run(again: bool = False) -> None` — Ask the current tab's question about what's in the box (once per name, unless `again`).
+- `.choose_server() -> None`
+- `.copy() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.lines(width: int) -> list[tuple[str, str]]` — What the current tab shows, as (text, style name) lines.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_dns(text: str = '', server: str | None = None, tab: int = 0, **app_options: Any) -> None`
+
+*function*
+
+Open the DNS screen.
 
 ## Workbench: the effects playground
 

@@ -16,10 +16,11 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
                    [--indicators] [--network] [--allow-private] [--ramp N]
                    [--harmony KIND] [--contrast COLOUR] [--simulate VISION]
                    [--export FORMAT] [--subnets PREFIX] [--count N] [--merge]
-                   [--lists FILE] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--lists FILE] [--server ADDRESS] [--tcp] [--short]
+                   [--mail] [--selector NAME] [--compare] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -27,8 +28,8 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         adventures, mapedit, spriteedit, join, watch, play,
-                        view, new, decode, url, http, ip, colors, fx, a card
-                        game key, or a Python file
+                        view, new, decode, url, http, ip, dns, colors, fx, a
+                        card game key, or a Python file
   ARG                   a file for play, mapedit, spriteedit or view, a name
                         for new, or arguments for a Python file
 
@@ -116,6 +117,20 @@ ip:
                         a line (named after the file), or JSON of named lists;
                         give it more than once for more lists
 
+dns:
+  With any of these, record types, --format, or when the output isn't a terminal, the answer is printed.
+
+  --server ADDRESS      the DNS server to ask (address or address:port); more
+                        than once with --compare
+  --tcp                 ask over TCP instead of UDP
+  --short               print only the records' data, like dig +short
+  --mail                check the domain's mail set-up: MX, SPF, DMARC, DKIM,
+                        MTA-STS, TLS reporting, BIMI
+  --selector NAME       with --mail, a DKIM selector to look for as well as
+                        the usual ones
+  --compare             ask this computer's resolvers and the public ones (or
+                        each --server) and compare
+
 http:
   --send                send the request and print the response instead of
                         opening the screen (with a .http file: the first
@@ -160,6 +175,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `url` | take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE] |
 | `http` | write, send and save HTTP requests: hearthglyph http [FILE.http | URL] |
 | `ip` | addresses, networks and ranges worked out, offline: hearthglyph ip [ADDRESS | NETWORK | RANGE | FILE] |
+| `dns` | look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |
 
