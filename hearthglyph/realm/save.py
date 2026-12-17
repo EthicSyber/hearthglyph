@@ -37,7 +37,7 @@ SLOTS = ("slot1", "slot2", "slot3")
 AUTOSAVE = "autosave"
 
 HERO_FIELDS = ("name", "level", "max_hp", "hp", "max_mp", "mp", "atk", "defense", "mag", "res", "spd", "luck",
-               "affinities", "statuses", "abilities", "job", "exp", "equipment")
+               "affinities", "statuses", "abilities", "job", "exp", "equipment", "row")
 
 DEFAULT_SETTINGS = {"pixel_map": True, "autosave": True, "map_zoom": 0}     # map_zoom 0: fit the window
 
@@ -208,6 +208,7 @@ def _restore(Adventure, data: dict):
                 setattr(hero, k, md[k])
         hero.equipment = {s: k for s, k in dict(hero.equipment).items() if k in ITEMS}
         hero.abilities = [a for a in hero.abilities if isinstance(a, str)] or ["attack"]
+        hero.row = hero.row if hero.row in ("front", "back") else "front"
         hero.hp = max(0, min(int(hero.hp), int(hero.max_hp)))
         hero.mp = max(0, min(int(hero.mp), int(hero.max_mp)))
         members.append(hero)

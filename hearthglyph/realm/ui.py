@@ -954,7 +954,14 @@ class BattleScene(Scene):
                  MenuItem("Skills", "skill", enabled=bool(hero.known_abilities()), hotkey="s"),
                  MenuItem("Items", "item", enabled=bool(b.usable_items()), hotkey="i"),
                  MenuItem("Defend", "defend", hotkey="d"),
+                 MenuItem("Row", "row", hint="to the " + ("back" if hero.row == "front" else "front"), hotkey="r"),
                  MenuItem("Flee", "flee", enabled=b.can_flee, hotkey="f")]
+        combo = b.combo_for(hero)
+        limit = b.limit_for(hero)
+        if combo is not None:
+            items.insert(0, MenuItem(f"Combo: {combo[0].name}", "combo", hotkey="c"))
+        if limit is not None:
+            items.insert(0, MenuItem(f"Limit: {limit.name}", "limit", hotkey="l"))
         self.menu.set_items(items)
         self.battle.paused = False
 
@@ -977,6 +984,16 @@ class BattleScene(Scene):
             self.battle.paused = True
         elif v == "defend":
             self._run(Command("defend", hero))
+        elif v == "row":
+            self._run(Command("row", hero))
+        elif v == "limit":
+            ab = self.battle.limit_for(hero)
+            if ab is not None:
+                self._choose_target(Command("limit", hero, ability=ab.key), ab.target)
+        elif v == "combo":
+            got = self.battle.combo_for(hero)
+            if got is not None:
+                self._choose_target(Command("combo", hero, ability=got[0].key), got[0].target)
         elif v == "flee":
             self._run(Command("flee", hero))
 
@@ -1027,7 +1044,7 @@ class BattleScene(Scene):
             group = events[i:j]
             targets: list[Combatant] = []
             for g in group:
-                if g.target is not None and g.kind != "info" and g.target not in targets:
+                if g.target is not None and g.kind not in ("info", "limit") and g.target not in targets:
                     targets.append(g.target)
             if e.cause == "defend":
                 targets = []
@@ -1039,6 +1056,7 @@ class BattleScene(Scene):
     def _show(self, e: BattleEvent, delay: float) -> None:
         color = {"damage": "#ff6b5a", "heal": "#7ccf6b", "miss": "#8a8178", "status": "#b98cff",
                  "cure": "#7ccf6b", "ko": "#ff5a4a", "revive": "#ffd27a", "steal": "#ffd24a", "phase": "#ff8c42",
+                 "limit": "#ffd27a",
                  "victory": "#ffd24a", "defeat": "#ff5a4a", "fled": "#6fb8ff", "mp": "#6fb8ff"}.get(e.kind, "#e8e0d4")
         if e.element != "none" and e.kind == "damage":
             color = ELEMENT_COLOR.get(e.element, color)
@@ -1064,6 +1082,10 @@ class BattleScene(Scene):
             self.popups.add(e.target, txt, f"bold {color}", big=heavy)
             if e.kind == "damage":
                 self._impact(e, heavy)
+        elif e.kind == "limit" and e.target is not None:
+            self.bfx.phase(e.target)                       # the gauge breaks: light pours off them
+            self.popups.add(e.target, "LIMIT!", "bold #ffd27a", big=True)
+            self.shake.add(0.3)
         elif e.kind == "phase" and e.target is not None:
             self.bfx.phase(e.target)
             self.popups.add(e.target, "!", "bold #ff8c42", big=True)
@@ -1290,6 +1312,7 @@ class BattleScene(Scene):
         enemies = self.battle.enemies
         heroes = self.battle.heroes
         hero_w = sum(art.size(h.sprite)[0] + 4 for h in heroes if h.sprite) + 2      # +2 for the outline
+        hero_w += 3 if any(h.row == "back" for h in heroes) else 0
         pix = all(e.sprite in art.SPRITES for e in enemies)
 
         def widths(pixels: bool, large: bool = False) -> list[int]:
@@ -1321,7 +1344,7 @@ class BattleScene(Scene):
             else:
                 sw, h = w, len(e.art)
             y = max(1, s.height - h - 3)
-            nx = x + self._nudge(e)
+            nx = max(0, x + self._nudge(e) - (3 if e.row == "back" else 0))      # the back row stands back
             bfx.place(e, nx + (w - sw) // 2, y * 2, sw, h * 2)
             if e.alive or id(e) in self._dying:
                 if pix:
@@ -1357,7 +1380,7 @@ class BattleScene(Scene):
                 y = max(1, s.height - sh - 2)
                 rows = art.frame(h.sprite, self.clock) if h.alive else art.SPRITES[h.sprite][0]
                 rows = art.outline(rows, art.GLOW.get(h.sprite, "") if h.alive else "")
-                nx = hx + self._nudge(h)
+                nx = hx + self._nudge(h) + (3 if h.row == "back" else 0)
                 py = y * 2 - 2 + step + (0 if h.alive else 2)
                 canvas.blit(nx, py, rows, dict(self._palette(h), **art.OUTLINE_PALETTE))
                 bfx.place(h, nx, py, sw, len(rows))
@@ -1438,8 +1461,15 @@ class BattleScene(Scene):
             sts = " ".join(STATUSES[k][0][:4] for k in m.statuses if k != "defend")
             if "defend" in m.statuses:
                 sts = "Guard " + sts
+            if m.row == "back":
+                sts = "Back " + sts
             if sts:
-                inner.markup(1, y + 1, f"[dim]{sts}[/]")
+                inner.markup(1, y + 1, f"[dim]{sts.strip()}[/]")
+            if m.alive and m.charge > 0:                  # the limit gauge, under the time gauge
+                ready = m.charge >= 100
+                gauge(inner, atb_x, y + 1, max(6, w - atb_x - 1), m.charge, 100,
+                      fill="#ff7a3a" if not ready or int(self.clock * 4) % 2 else "#ffd27a",
+                      label="LIMIT" if ready else "")
             ax, ay = inner.to_abs(0, y)
             self._hit[id(m)] = Rect(ax, ay, w, 1)
             for p, up in self.popups.for_key(m)[-1:]:

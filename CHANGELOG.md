@@ -30,6 +30,16 @@ All notable changes are recorded here. The format follows
   have accuracy, a critical bonus, several hits, armour-piercing, and fixed or percentage
   damage. The battle menu and the party screen say what each ability does ("Fire · heavy · all
   foes").
+- Rows, limits and new targets ([How battles work out](docs/DAMAGE.md#rows)): fighters stand in
+  the front or back row, and physical blows from or into the back do half (unless they're ranged,
+  like a bow's); **Row** in the battle menu moves a hero, and heroes keep their rows in the save.
+  A limit gauge, shown under the time gauge, fills as a hero is hurt and as they land blows; full,
+  it offers their **Limit**: Hearthfire, Starfall, Sanctuary or Thousand Cuts. Two heroes with full
+  gauges whose jobs go together use a **Combo** (Twin Flame, a warrior's and a mage's), spending
+  both. Abilities can target a whole row of foes, or spread from one foe to the others. Auto
+  battle uses limits and combos. `back_out`, `back_in`, `spread_share`, `limit_hurt` and
+  `limit_hit` are rules an adventure can change; adventure monsters take `"row"` and weapons
+  `"ranged"`.
 - How monsters fight (`hearthglyph.realm.tactics`): **tactics**, rules tried in order before a
   random choice (heal an ally below 30%, hit a hero's weakness, screech every third turn), with
   conditions on HP, the party, statuses and turns, and targets like the weakest hero or the one

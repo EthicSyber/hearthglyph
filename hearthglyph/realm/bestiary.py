@@ -30,6 +30,7 @@ class Template:
     ai: str = "basic"
     sprite: str = ""
     dtype: str = "blunt"          # what its plain attack hits with
+    row: str = "front"            # front | back
     tactics: tuple = ()           # see realm.tactics
     phases: tuple = ()
     reactions: tuple = ()
@@ -135,7 +136,7 @@ def spawn(key: str, level_scale: float = 1.0, suffix: str = "") -> Combatant:
         mag=s["mag"], res=s["res"], spd=s["spd"], luck=s["luck"], affinities=dict(t.affinities),
         abilities=list(t.abilities), exp_reward=int(t.exp * level_scale), money_reward=int(t.money * level_scale),
         drops=list(t.drops), steal=t.steal, art=t.art, sprite=t.sprite, color=t.color, ai=t.ai, boss=t.boss,
-        dtype=t.dtype, tactics=copy.deepcopy(list(t.tactics)), phases=copy.deepcopy(list(t.phases)),
+        dtype=t.dtype, row=t.row, tactics=copy.deepcopy(list(t.tactics)), phases=copy.deepcopy(list(t.phases)),
         reactions=copy.deepcopy(list(t.reactions)),
     )
 

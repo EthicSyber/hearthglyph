@@ -61,9 +61,9 @@ SECTIONS = ("items", "monsters", "quests", "shops", "encounters")
 
 ITEM_KINDS = ("consumable", "weapon", "armor", "accessory", "key")
 ITEM_FIELDS = {"name", "kind", "description", "target", "heal", "mp", "revive", "cures", "damage", "element",
-               "status", "stats", "price", "glyph", "dtype"}
+               "status", "stats", "price", "glyph", "dtype", "ranged"}
 MONSTER_FIELDS = {"name", "look", "sprite", "glyph", "color", "stats", "abilities", "affinities", "dtype", "exp",
-                  "money", "drops", "steal", "ai", "tactics", "phases", "reactions"}
+                  "money", "drops", "steal", "ai", "tactics", "phases", "reactions", "row"}
 QUEST_FIELDS = {"title", "giver", "summary", "goal", "offer", "waiting", "thanks", "after", "money", "exp", "items"}
 SHOP_FIELDS = {"name", "keeper", "greeting", "stock", "buys", "sell_rate", "locked_note"}
 STAT_NAMES = ("hp", "atk", "defense", "mag", "res", "spd", "luck")
@@ -157,6 +157,8 @@ def content_problems(data: dict[str, Any]) -> list[str]:
         for s in it.get("cures") or []:
             if s not in STATUSES:
                 err(f"{w} cures an unknown status {s!r}")
+        if "ranged" in it and (not isinstance(it["ranged"], bool) or it.get("kind") != "weapon"):
+            err(f'{w}: "ranged" is true or false, on a weapon')
         if it.get("dtype", "slash") not in ("slash", "pierce", "blunt"):
             err(f'{w}: "dtype" is slash, pierce or blunt')
         stats = it.get("stats") or {}
@@ -195,6 +197,8 @@ def content_problems(data: dict[str, Any]) -> list[str]:
                 err(f"{w}: {k} is weak, resist, immune, absorb or a number")
         if m.get("dtype", "blunt") not in ("slash", "pierce", "blunt"):
             err(f'{w}: "dtype" is slash, pierce or blunt')
+        if m.get("row", "front") not in ("front", "back"):
+            err(f'{w}: "row" is front or back')
         if m.get("ai", "basic") not in AIS:
             err(f'{w}: "ai" is one of {", ".join(AIS)}')
         if m.get("look") is not None and m["look"] not in LOOKS and m["look"] not in _builtin(BESTIARY):
@@ -322,7 +326,7 @@ def _item(key: str, it: dict[str, Any]) -> Item:
                 revive=float(it.get("revive", 0.0)), cures=tuple(it.get("cures") or ()),
                 damage=int(it.get("damage", 0)), element=it.get("element", "none"), status=it.get("status"),
                 stats=dict(it.get("stats") or {}), slot=kind if kind in ("weapon", "armor", "accessory") else "",
-                price=int(it.get("price", 0)), dtype=it.get("dtype", ""),
+                price=int(it.get("price", 0)), dtype=it.get("dtype", ""), ranged=bool(it.get("ranged", False)),
                 glyph=it.get("glyph", {"weapon": "/", "armor": "[", "accessory": "=", "key": "♦"}.get(kind, "!")))
 
 
@@ -345,7 +349,8 @@ def _monster(key: str, m: dict[str, Any], data: dict[str, Any]) -> tuple[Templat
     t = Template(m["name"], glyph or "m", color or "#c8a060", dict(m["stats"]), tuple(m.get("abilities", ["attack"])),
                  aff, int(m.get("exp", 5)), int(m.get("money", 5)), tuple(tuple(d) for d in m.get("drops") or ()),
                  m.get("steal"), tuple(art_rows), False, m.get("ai", "basic"), sprite, m.get("dtype", "blunt"),
-                 tuple(m.get("tactics") or ()), tuple(m.get("phases") or ()), tuple(m.get("reactions") or ()))
+                 row=m.get("row", "front"), tactics=tuple(m.get("tactics") or ()), phases=tuple(m.get("phases") or ()),
+                 reactions=tuple(m.get("reactions") or ()))
     return t, (m["name"], glyph or "m", color or "#c8a060")
 
 

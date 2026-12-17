@@ -167,7 +167,8 @@ to thin the rats out, and his cupboard, which sells a spear once the rats are de
 **Items.** `kind` is `consumable`, `weapon`, `armor`, `accessory` or `key`. Things you use can
 `heal`, restore `mp`, `revive` (a share of HP, 0 to 1), cure statuses (`"cures": ["poison"]`),
 do `damage` of an `element`, or cause a `status`, on their `target` (`ally`, `allies`, `enemy`,
-`enemies` or `ally_dead`). Gear has `stats` (`{"atk": 4}`); a weapon's `dtype` is how it hits.
+`enemies` or `ally_dead`). Gear has `stats` (`{"atk": 4}`); a weapon's `dtype` is how it hits,
+and `"ranged": true` makes it reach the back row ([rows](DAMAGE.md#rows)).
 `price` is what a shop asks.
 
 **Monsters.** `stats` gives all of hp, atk, defense, mag, res, spd and luck. `abilities` are the
@@ -176,7 +177,7 @@ game's (attack, bite, maul, ember_breath…), chosen from at random. `affinities
 ([how battles work out](DAMAGE.md)). A monster looks like one of the game's (`"look": "bat"`)
 or is drawn with one of the adventure's `sprites` (`"sprite": "rat"`); `glyph` and `color` are
 how it shows on the character map. `ai` is `basic`, `healer`, `boss` or `clever` (heals a badly hurt
-ally, hits a hero's weakness); `tactics`, `phases` and `reactions` say more
+ally, hits a hero's weakness); `"row": "back"` stands it in the back row; `tactics`, `phases` and `reactions` say more
 ([How monsters fight](#how-monsters-fight)). Drops are
 `[item, chance]`.
 

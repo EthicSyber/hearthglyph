@@ -11,6 +11,8 @@ How a hit works out
     damage  (atk × phys_attack − defense × phys_defense × (1 − pierce))      at least 1
             × (1 + level × phys_level) × power × a roll in 1 ± phys_spread
     crit    chance  crit_base + luck × crit_luck + the ability's crit;  × crit_multiplier
+    rows    × back_out when the attacker stands in the back row, × back_in when the target does
+            (not for ranged blows: a ranged ability, or a ranged weapon's plain attack)
     then    × protect if the target has Protect, × guard if it's guarding,
             × its affinity to the attack's type (slash, pierce or blunt) and to physical
 
@@ -19,6 +21,12 @@ How a hit works out
     damage  (power + mag × mag_magic − res × mag_resist × (1 − pierce))      at least 1
             × (1 + level × mag_level) × a roll in 1 ± mag_spread
     then    × shell if the target has Shell, × guard if it's guarding, × its affinity to the element
+
+**Spread** abilities hit the chosen foe in full and every other foe at ``spread_share``; **row**
+abilities hit every foe in the chosen row.
+
+**Limits**: a hero's charge gauge fills by ``limit_hurt`` for each percent of their HP they lose
+and ``limit_hit`` for each blow or spell they land; at 100 their limit move is ready.
 
 **Fixed and percentage damage** skip the formula: ``fixed`` is that much, ``percent`` that
 share of the target's current HP; affinities, guard, Protect and Shell still apply.
@@ -72,6 +80,11 @@ class Rules:
     resist: float = 0.5
     type_weak: float = 1.5
     type_resist: float = 0.75
+    back_out: float = 0.5
+    back_in: float = 0.5
+    spread_share: float = 0.5
+    limit_hurt: float = 0.6
+    limit_hit: float = 1.5
 
     @classmethod
     def from_dict(cls, data: "dict[str, Any] | None") -> "Rules":
@@ -117,7 +130,8 @@ def scale_power(name: str, magic: bool = False) -> float:
     return (MAGIC_SCALE if magic else SCALE)[name]
 
 
-TARGET_WORDS = {"enemy": "one foe", "enemies": "all foes", "ally": "one ally", "allies": "the party",
+TARGET_WORDS = {"enemy_row": "a row of foes", "enemy_spread": "one foe, splashing the rest",
+                "enemy": "one foe", "enemies": "all foes", "ally": "one ally", "allies": "the party",
                 "self": "self", "ally_dead": "a fallen ally"}
 
 

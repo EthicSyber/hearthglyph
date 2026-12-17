@@ -103,6 +103,40 @@ ability("gravity", "Gravity", "magic", "enemy", mp=10, percent=0.25)
 | `pierce` | the share of defense (or resistance, for spells) it ignores, 0 to 1 |
 | `fixed`, `percent` | that much damage, or that share of the target's HP |
 | `status`, `chance`, `status_turns` | a status it may cause, how likely, for how long |
+| `ranged` | a blow that reaches the back row at full strength |
+| `limit` | a limit move, used only from a full gauge (see below) |
+
+Besides `enemy`, `enemies`, `ally` and the rest, an ability can target `enemy_row`, a whole row of
+foes, front or back, or `enemy_spread`, one foe at full strength with the others splashed at
+`spread_share` of it.
+
+## Rows
+
+Each fighter stands in the front row or the back. Physical blows from the back row do
+`back_out` of their damage (half, by default), and blows at someone in the back row do
+`back_in` of theirs, unless the blow is ranged: an ability that says `ranged`, or a plain
+attack with a ranged weapon (a bow). Spells don't care about rows. In battle, **Row** moves a hero
+to the other row, which takes their turn; heroes keep their rows between fights, and the save
+keeps them. A monster can start in the back row with `"row": "back"`.
+
+## Limits and combos
+
+Every hero has a limit gauge, empty at the start of each fight. Being hurt fills it, by
+`limit_hurt` × the share of their HP lost (so losing a third of it fills a third of the gauge,
+at 1.0), and each blow they land adds `limit_hit`. A limit move's own blows add nothing. When it
+is full, the battle menu offers their **Limit**:
+
+| Job | Limit | What it does |
+| --- | --- | --- |
+| warrior | Hearthfire | a great slash through every foe |
+| mage | Starfall | holy light on every foe |
+| cleric | Sanctuary | a big heal on everyone, curing poison, blindness, sleep and slowness |
+| rogue | Thousand Cuts | six quick stabs at one foe that partly ignore its defense |
+
+When two heroes whose jobs make a **combo** both have full gauges, either can use it, spending
+both gauges and the partner's turn: a warrior and a mage make **Twin Flame**, fire on every
+foe. `LIMITS` and `COMBOS` in `hearthglyph.realm.rpg` say which job has which, and can be added
+to.
 
 ## Changing the rules in an adventure
 
@@ -129,3 +163,6 @@ is pointed out (with the nearest one, if you were close).
 | `protect`, `shell`, `guard` | 0.67, 0.67, 0.5 | damage taken with Protect, Shell, and while guarding |
 | `weak`, `resist` | 2.0, 0.5 | weakness and resistance to elements and physical blows |
 | `type_weak`, `type_resist` | 1.5, 0.75 | weakness and resistance to attack types |
+| `back_out`, `back_in` | 0.5, 0.5 | physical damage done from, and taken in, the back row |
+| `spread_share` | 0.5 | what a spread ability does to the foes around its target |
+| `limit_hurt`, `limit_hit` | 0.6, 1.5 | how fast the limit gauge fills from being hurt and from landing blows (0 for no limits) |

@@ -30,6 +30,8 @@ ABILITY_FX: dict[str, str] = {
     "screech": "wail", "dread_wail": "wail", "wing_gale": "gale", "spores": "spores", "kindle": "rekindle",
     "smite": "holy", "purify": "cleanse", "swipe": "steal", "venom_edge": "venom", "bite": "bite",
     "bone_rattle": "rattle", "dark_mend": "dark_heal",
+    "hearthfire": "meteors", "starfall": "holy", "sanctuary": "rekindle", "thousand_cuts": "flurry",
+    "twin_flame": "inferno",
 }
 
 #: Every style :meth:`BattleFX.play` knows.

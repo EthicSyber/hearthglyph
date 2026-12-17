@@ -5209,7 +5209,7 @@ Everything wrong with an adventure's items, monsters, quests and encounters (as
 
 `hearthglyph.realm.rules` — Every number in the battle maths, the damage scale and attack types (see docs/DAMAGE.md).
 
-### `Rules(phys_attack: float = 1.6, phys_defense: float = 0.7, phys_level: float = 0.04, phys_spread: float = 0.1, mag_magic: float = 1.2, mag_resist: float = 0.6, mag_level: float = 0.05, mag_spread: float = 0.08, crit_base: float = 0.03, crit_luck: float = 0.004, crit_multiplier: float = 1.6, evade_base: float = 0.04, evade_speed: float = 0.006, blind_evade: float = 0.5, protect: float = 0.67, shell: float = 0.67, guard: float = 0.5, weak: float = 2.0, resist: float = 0.5, type_weak: float = 1.5, type_resist: float = 0.75)`
+### `Rules(phys_attack: float = 1.6, phys_defense: float = 0.7, phys_level: float = 0.04, phys_spread: float = 0.1, mag_magic: float = 1.2, mag_resist: float = 0.6, mag_level: float = 0.05, mag_spread: float = 0.08, crit_base: float = 0.03, crit_luck: float = 0.004, crit_multiplier: float = 1.6, evade_base: float = 0.04, evade_speed: float = 0.006, blind_evade: float = 0.5, protect: float = 0.67, shell: float = 0.67, guard: float = 0.5, weak: float = 2.0, resist: float = 0.5, type_weak: float = 1.5, type_resist: float = 0.75, back_out: float = 0.5, back_in: float = 0.5, spread_share: float = 0.5, limit_hurt: float = 0.6, limit_hit: float = 1.5)`
 
 *class*
 
@@ -5778,11 +5778,11 @@ Pack items this shop would buy, in a stable order.
 
 `hearthglyph.realm`
 
-### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, money_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), sprite: str = '', color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, dtype: str = '', tactics: list = <factory>, phases: list = <factory>, reactions: list = <factory>, phase: int = 0, turns: int = 0, atb: float = 0.0, key: str = '')`
+### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, money_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), sprite: str = '', color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, dtype: str = '', tactics: list = <factory>, phases: list = <factory>, reactions: list = <factory>, phase: int = 0, turns: int = 0, row: str = 'front', charge: float = 0.0, atb: float = 0.0, key: str = '')`
 
 *class*
 
-Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, money_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), sprite: 'str' = '', color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, dtype: 'str' = '', tactics: 'list' = <factory>, phases: 'list' = <factory>, reactions: 'list' = <factory>, phase: 'int' = 0, turns: 'int' = 0, atb: 'float' = 0.0, key: 'str' = '')
+Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, money_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), sprite: 'str' = '', color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, dtype: 'str' = '', tactics: 'list' = <factory>, phases: 'list' = <factory>, reactions: 'list' = <factory>, phase: 'int' = 0, turns: 'int' = 0, row: 'str' = 'front', charge: 'float' = 0.0, atb: 'float' = 0.0, key: 'str' = '')
 
 - `.alive` — True while HP > 0.
 - `.stat(name: str) -> int` — A stat including equipment bonuses.
@@ -5791,6 +5791,7 @@ Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max
 - `.has(status: str) -> bool` — True if the status is active.
 - `.heal(amount: int) -> int` — Restore HP (capped); returns the amount healed.
 - `.hurt(amount: int) -> int` — Lose HP; returns the damage taken (statuses clear on KO).
+- `.ranged` — True when its plain attack reaches the back row (a ranged weapon).
 - `.known_abilities() -> list[Ability]` — Abilities other than Attack.
 - `.to_dict() -> dict[str, Any]` — All fields as a dict (for saving).
 
@@ -5852,6 +5853,8 @@ One fight between the party and a group of enemies (see the module docs for the 
 - `.allies_of(c: Combatant) -> list[Combatant]` — The side `c` fights on.
 - `.foes_of(c: Combatant) -> list[Combatant]` — The other side.
 - `.target_options(actor: Combatant, target_type: str) -> list[list[Combatant]]` — Each option is a list of targets (one entry per choice the player can make).
+- `.limit_for(hero: Combatant) -> Ability | None` — The hero's limit move, when their gauge is full.
+- `.combo_for(hero: Combatant) -> tuple[Ability, Combatant] | None` — A combo the hero can make with another charged hero now: the move and the partner.
 - `.can_use(actor: Combatant, ab: Ability) -> bool` — True if `actor` has the MP and a valid target for `ab`.
 - `.usable_items() -> list[tuple[Item, int]]` — `(Item, count)` for consumables in the inventory.
 - `.tick(dt: float) -> list[BattleEvent]` — Advance time. Enemies whose gauge fills act immediately.

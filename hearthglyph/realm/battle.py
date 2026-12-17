@@ -76,6 +76,8 @@ class Battle:
             # a head start proportional to speed, with some luck
             c.atb = 0 if not c.alive else min(ATB_FULL * 0.9, c.stat("spd") * 2.5 + self.rng.uniform(0, 30))
             c.statuses.pop("defend", None)
+            c.charge = 0.0                                # limit gauges fill afresh in each fight
+        self._spending = False
 
     # ------------------------------------------------------------- queries
     @property
@@ -109,6 +111,11 @@ class Battle:
             return [[f] for f in foes]
         if target_type == "enemies":
             return [foes] if foes else []
+        if target_type == "enemy_row":
+            rows = [[f for f in foes if f.row == r] for r in ("front", "back")]
+            return [r for r in rows if r]
+        if target_type == "enemy_spread":
+            return [[f] for f in foes]
         if target_type == "ally":
             return [[a] for a in allies if a.alive]
         if target_type == "allies":
@@ -118,6 +125,29 @@ class Battle:
         if target_type == "self":
             return [[actor]]
         return []
+
+    # ---------------------------------------------------------- limits
+    def limit_for(self, hero: Combatant) -> Ability | None:
+        """The hero's limit move, when their gauge is full."""
+        from .rpg import LIMITS
+        key = LIMITS.get(hero.job or "")
+        return ABILITIES[key] if key and hero.is_hero and hero.charge >= 100 and hero.alive else None
+
+    def combo_for(self, hero: Combatant) -> tuple[Ability, Combatant] | None:
+        """A combo the hero can make with another charged hero now: the move and the partner."""
+        from .rpg import COMBOS
+        if not hero.is_hero or hero.charge < 100 or not hero.alive:
+            return None
+        for other in self.heroes:
+            if other is not hero and other.alive and other.charge >= 100 and not other.has("sleep"):
+                key = COMBOS.get(frozenset({hero.job, other.job}))
+                if key:
+                    return ABILITIES[key], other
+        return None
+
+    def _charge(self, c: Combatant, amount: float) -> None:
+        if c.is_hero and c.alive:
+            c.charge = min(100.0, c.charge + amount)
 
     def can_use(self, actor: Combatant, ab: Ability) -> bool:
         """True if ``actor`` has the MP and a valid target for ``ab``."""
@@ -197,8 +227,36 @@ class Battle:
             ev.append(BattleEvent("status", f"{actor.name} braces for impact.", actor))
         elif cmd.kind == "flee":
             ev += self._flee(actor)
+        elif cmd.kind == "row":
+            actor.row = "back" if actor.row == "front" else "front"
+            ev.append(BattleEvent("status", f"{actor.name} steps to the {actor.row} row.", actor))
+        elif cmd.kind in ("limit", "combo"):
+            ab = ABILITIES[cmd.ability]  # type: ignore[index]
+            partner = None
+            if cmd.kind == "combo":
+                got = self.combo_for(actor)
+                partner = got[1] if got and got[0].key == ab.key else None
+                if partner is None:
+                    return [BattleEvent("info", f"{actor.name} can't make that combo now.", actor)]
+            elif self.limit_for(actor) is None or self.limit_for(actor).key != ab.key:
+                return [BattleEvent("info", f"{actor.name}'s limit isn't ready.", actor)]
+            actor.charge = 0.0
+            who = actor.name
+            if partner is not None:
+                partner.charge = 0.0
+                partner.atb = 0
+                if partner in self.ready:
+                    self.ready.remove(partner)
+                who = f"{actor.name} and {partner.name}"
+            ev.append(BattleEvent("limit", f"{who}: {ab.name}!", actor, actor=actor))
+            self._spending = True                          # a limit's own blows don't refill the gauge
+            try:
+                ev += self._ability(actor, ab, targets)
+            finally:
+                self._spending = False
         cause = {"attack": "attack", "ability": f"ability:{cmd.ability}", "item": f"item:{cmd.item}",
-                 "defend": "defend"}.get(cmd.kind, "")
+                 "defend": "defend", "limit": f"ability:{cmd.ability}",
+                 "combo": f"ability:{cmd.ability}"}.get(cmd.kind, "")
         for e in ev:
             e.cause = cause
             if e.actor is None and e.kind != "ko":
@@ -300,7 +358,7 @@ class Battle:
         foes = [f for f in self.foes_of(actor) if f.alive]
         return [self.rng.choice(foes)] if foes else []
 
-    def _physical(self, actor: Combatant, target: Combatant, ab: Ability) -> list[BattleEvent]:
+    def _physical(self, actor: Combatant, target: Combatant, ab: Ability, scale: float = 1.0) -> list[BattleEvent]:
         """A weapon blow (or claws, or a bite): see :mod:`.rules` for the maths."""
         if not target.alive:
             alt = self._retarget(actor)
@@ -333,6 +391,12 @@ class Battle:
                 crit = self.rng.random() < r.crit_base + actor.stat("luck") * r.crit_luck + ab.crit
                 if crit:
                     base *= r.crit_multiplier
+            if not (ab.ranged or (ab.key == "attack" and actor.ranged)):
+                if actor.row == "back":
+                    base *= r.back_out
+                if target.row == "back":
+                    base *= r.back_in
+            base *= scale
             if target.has("protect"):
                 base *= r.protect
             if target.has("defend"):
@@ -345,7 +409,7 @@ class Battle:
         return events
 
     def _magic_damage(self, actor: Combatant, target: Combatant, power: float, element: str,
-                      ab: Ability | None = None) -> list[BattleEvent]:
+                      ab: Ability | None = None, scale: float = 1.0) -> list[BattleEvent]:
         """A spell's damage: see :mod:`.rules` for the maths."""
         r = self.rules
         if ab is not None and (ab.fixed or ab.percent):
@@ -354,6 +418,7 @@ class Battle:
             res = target.stat("res") * (1 - (ab.pierce if ab is not None else 0.0))
             base = power + actor.stat("mag") * r.mag_magic - res * r.mag_resist
             base = max(1.0, base) * (1 + actor.level * r.mag_level) * self.rng.uniform(1 - r.mag_spread, 1 + r.mag_spread)
+        base *= scale
         if target.has("shell"):
             base *= r.shell
         if target.has("defend"):
@@ -395,6 +460,10 @@ class Battle:
             return [BattleEvent("miss", f"{target.name} is immune to {what}.", target, 0, element, actor)]
         dmg = int(dmg * aff)
         dealt = target.hurt(dmg)
+        if dealt > 0 and self.rules.limit_hurt:
+            self._charge(target, dealt / max(1, target.max_hp) * 100 * self.rules.limit_hurt)
+        if dealt > 0 and actor is not None and actor is not target and not self._spending:
+            self._charge(actor, self.rules.limit_hit)
         note = " Critical!" if crit else (" It's super effective!" if aff > 1 else (" It resists." if aff < 1 else ""))
         events = [BattleEvent("damage", f"{target.name} takes {dealt} damage.{note}", target, dealt, element, actor)]
         if target.has("sleep") and target.alive:
@@ -422,12 +491,18 @@ class Battle:
         ev: list[BattleEvent] = []
         if ab.target in ("enemies", "allies"):
             targets = [t for t in self.target_options(actor, ab.target)[0]] if self.target_options(actor, ab.target) else []
+        scales = {id(t): 1.0 for t in targets}
+        if ab.target == "enemy_spread" and targets:       # the one chosen, and a splash on the rest
+            first = targets[0]
+            targets = [first] + [f for f in self.foes_of(actor) if f.alive and f is not first]
+            scales = {id(t): (1.0 if t is first else self.rules.spread_share) for t in targets}
+        many = len(targets) > 1 and ab.target != "enemy_spread"
         for t in targets:
             if ab.kind == "physical":
-                ev += self._physical(actor, t, ab)
+                ev += self._physical(actor, t, ab, scales[id(t)])
             elif ab.kind == "magic":
                 if t.alive:
-                    ev += self._magic_damage(actor, t, ab.power / (1.4 if len(targets) > 1 else 1), ab.element, ab)
+                    ev += self._magic_damage(actor, t, ab.power / (1.4 if many else 1), ab.element, ab, scales[id(t)])
             elif ab.kind == "heal":
                 if ab.power and t.alive:
                     amt = int((ab.power + actor.stat("mag") * 1.2) * self.rng.uniform(0.95, 1.05))
@@ -615,6 +690,18 @@ def auto_command(battle: Battle, hero: Combatant) -> Command:
     rng = battle.rng
     allies = battle.living_heroes
     dead = [h for h in battle.heroes if not h.alive]
+    combo = battle.combo_for(hero)
+    if combo is not None:
+        return Command("combo", hero, battle.living_enemies, combo[0].key)
+    limit = battle.limit_for(hero)
+    if limit is not None:
+        if limit.kind == "heal":
+            if any(a.hp < a.max_hp * 0.6 for a in allies):
+                return Command("limit", hero, allies, limit.key)
+        else:
+            foes = battle.living_enemies
+            return Command("limit", hero, foes if limit.target == "enemies" else [min(foes, key=lambda f: f.hp)],
+                           limit.key)
     abil = {a.key: a for a in hero.known_abilities() if battle.can_use(hero, a)}
     if dead and "kindle" in abil:
         return Command("ability", hero, [dead[0]], "kindle")

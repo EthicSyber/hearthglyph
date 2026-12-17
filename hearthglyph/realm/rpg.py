@@ -57,6 +57,8 @@ class Ability:
     pierce: float = 0.0  # share of the target's defense (or resistance, for magic) ignored
     fixed: int = 0       # this much damage, whatever the stats
     percent: float = 0.0  # this share of the target's current HP instead
+    ranged: bool = False  # a physical blow that reaches the back row at full strength
+    limit: bool = False  # a limit move: used when the charge gauge is full, not learned
 
     def __post_init__(self) -> None:
         if self.scale:
@@ -120,6 +122,25 @@ ability("dread_wail", "Dread Wail", "status", "enemies", 0, 0, status="slow", st
 ability("wing_gale", "Wing Gale", "status", "enemies", 0, 0, status="slow", status_turns=3, chance=0.5)
 
 
+# ------------------------------------------------------------- limit moves
+# Used when a hero's charge gauge is full (it fills as they're hurt, and as they hit).
+ability("hearthfire", "Hearthfire", "physical", "enemies", 2.2, element="none", dtype="slash", limit=True, crit=0.15,
+        description="Kindle's flame runs the length of her blade and sweeps every foe.")
+ability("starfall", "Starfall", "magic", "enemies", 45, element="holy", limit=True,
+        description="Stars fall on every foe.")
+ability("sanctuary", "Sanctuary", "heal", "allies", 70, limit=True,
+        cures=("poison", "blind", "sleep", "slow"), description="Heals and cleanses the whole party.")
+ability("thousand_cuts", "Thousand Cuts", "physical", "enemy", 0.7, dtype="pierce", hits=6, limit=True,
+        pierce=0.3, description="Six cuts too fast to see.")
+ability("twin_flame", "Twin Flame", "magic", "enemies", 70, element="fire", limit=True,
+        description="Two flames, one fire: a combo for a warrior and a mage.")
+
+#: The limit move of each job.
+LIMITS = {"warrior": "hearthfire", "mage": "starfall", "cleric": "sanctuary", "rogue": "thousand_cuts"}
+#: Combos: two jobs, both charged, and the move they make together.
+COMBOS = {frozenset({"warrior", "mage"}): "twin_flame"}
+
+
 # ------------------------------------------------------------------ currency
 @dataclass(frozen=True)
 class Currency:
@@ -168,6 +189,7 @@ class Item:
     stats: dict[str, int] = field(default_factory=dict)
     slot: str = ""
     dtype: str = ""          # a weapon's attack type: slash, pierce or blunt
+    ranged: bool = False     # a weapon that reaches the back row at full strength (a bow)
     price: int = 0           # what a shop asks; it buys back for less, and 0 means it won't
     glyph: str = "!"
 
@@ -313,6 +335,8 @@ class Combatant:
     reactions: list = field(default_factory=list)   # counters and answers to being hit
     phase: int = 0                # phases reached so far
     turns: int = 0                # turns it has taken this battle
+    row: str = "front"            # front | back: the back row hits and is hit half as hard by blows
+    charge: float = 0.0           # the limit gauge, 0 to 100 (heroes; it fills in a battle)
     # battle runtime
     atb: float = 0.0
     key: str = ""
@@ -360,6 +384,12 @@ class Combatant:
             self.statuses.clear()
             self.atb = 0
         return before - self.hp
+
+    @property
+    def ranged(self) -> bool:
+        """True when its plain attack reaches the back row (a ranged weapon)."""
+        weapon = ITEMS.get(self.equipment.get("weapon", ""))
+        return bool(weapon is not None and weapon.ranged)
 
     def known_abilities(self) -> list[Ability]:
         """Abilities other than Attack."""
