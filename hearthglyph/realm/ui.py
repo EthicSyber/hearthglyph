@@ -19,6 +19,8 @@ from ..term.markup import length as mlen
 from . import art, mapart
 from .battle import Battle, BattleEvent, Command, apply_item, auto_command
 from .battlefx import BattleFX
+from .rules import DEFAULT as DEFAULT_RULES
+from .rules import describe_ability
 from .walking import Walker
 from .bestiary import TIER_SCALE, roll_encounter, spawn_group
 from .geometry import KEY_DIRS, Vec
@@ -79,6 +81,12 @@ class Adventure:
     def goal(self) -> str | None:
         """The foe whose defeat wins an adventure (None in Ashen Deep, where it's Ashmaw)."""
         return ((self.story or {}).get("goal") or {}).get("defeat")
+
+    @property
+    def rules(self):
+        """The damage model's numbers: the usual ones, or as the adventure changes them."""
+        from .rules import Rules
+        return Rules.from_dict((self.story or {}).get("rules")) if self.story else DEFAULT_RULES
 
     @property
     def title(self) -> str:
@@ -780,7 +788,7 @@ class BattleScene(Scene):
                  mode: str = "wait"):
         self.adv = adv
         self.source = source
-        self.battle = Battle(adv.party, enemies, adv.rng, mode=mode)
+        self.battle = Battle(adv.party, enemies, adv.rng, mode=mode, rules=adv.rules)
         self.log = LogView(200)
         self.popups = Popups(duration=1.0, rise=2)
         self.flash = Flash()
@@ -1264,7 +1272,12 @@ class BattleScene(Scene):
                 self.sub.draw(inner)
                 cur = self.sub.current
                 if cur:
-                    desc = ABILITIES[cur.value].description if self.stage == "skill" else ITEMS[cur.value].description
+                    if self.stage == "skill":
+                        ab = ABILITIES[cur.value]
+                        what = describe_ability(ab, self.hero.attack_type(ab) if self.hero else "")
+                        desc = f"{what} — {ab.description}" if ab.description else what
+                    else:
+                        desc = ITEMS[cur.value].description
                     s.text(r.x + 1, r.y - 1, desc[: s.width - 2], th.muted)
             elif self.stage == "target":
                 opt = self.targets[self.target_i]
@@ -1444,7 +1457,7 @@ class PartyScene(Scene):
             if y >= inner.height - 3:
                 break
             inner.markup(0, y, f"[bold]{a.name:<13}[/][#6fb8ff]{(str(a.mp) + ' MP') if a.mp else '':>6}[/]  "
-                         f"[dim]{a.description}[/]")
+                         f"[dim]{describe_ability(a, m.attack_type(a))}[/]")
             y += 1
         upcoming = [x for x in job.abilities if ABILITIES[x].level > m.level]
         if upcoming and y < inner.height - 1:

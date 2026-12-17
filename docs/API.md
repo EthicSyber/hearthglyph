@@ -70,6 +70,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: light](#realm-light)
+- [Realm: the damage model](#realm-the-damage-model)
 - [Realm: conversations](#realm-conversations)
 - [Realm: walking](#realm-walking)
 - [Realm: battle effects](#realm-battle-effects)
@@ -5101,6 +5102,38 @@ Lights carried by things in the area (`entity.data["light"]`).
 
 The light Kindle gives off: a warm flame that flickers a little.
 
+## Realm: the damage model
+
+`hearthglyph.realm.rules` — Every number in the battle maths, the damage scale and attack types (see docs/DAMAGE.md).
+
+### `Rules(phys_attack: float = 1.6, phys_defense: float = 0.7, phys_level: float = 0.04, phys_spread: float = 0.1, mag_magic: float = 1.2, mag_resist: float = 0.6, mag_level: float = 0.05, mag_spread: float = 0.08, crit_base: float = 0.03, crit_luck: float = 0.004, crit_multiplier: float = 1.6, evade_base: float = 0.04, evade_speed: float = 0.006, blind_evade: float = 0.5, protect: float = 0.67, shell: float = 0.67, guard: float = 0.5, weak: float = 2.0, resist: float = 0.5, type_weak: float = 1.5, type_resist: float = 0.75)`
+
+*class*
+
+The numbers in the battle maths (see the module docs for where each one goes).
+
+- `.from_dict(data: 'dict[str, Any] | None') -> 'Rules'` — Rules with `data`'s numbers changed (the rest as usual).
+- `.to_dict() -> dict[str, float]` — Only what differs from the usual rules.
+
+### `scale_name(power: float, magic: bool = False) -> str`
+
+*function*
+
+The tier on the damage scale nearest to `power` (`"heavy"`).
+
+### `describe_ability(ab: Any, attack_type: str = '') -> str`
+
+*function*
+
+A short line saying what an ability does: `Fire · heavy · all foes`,
+`Slash · heavy ×2 · one foe · pierces 50%`, `Heal 30 · one ally`.
+
+### `rules_problems(data: Any) -> list[str]`
+
+*function*
+
+What's wrong with an adventure's `"rules"` (unknown names, numbers that can't be).
+
 ## Realm: conversations
 
 `hearthglyph.realm.dialogue` — Conversations that branch, as people in map files hold them (see docs/ADVENTURES.md).
@@ -5640,14 +5673,15 @@ Pack items this shop would buy, in a stable order.
 
 `hearthglyph.realm`
 
-### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, money_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), sprite: str = '', color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, atb: float = 0.0, key: str = '')`
+### `Combatant(name: str, level: int = 1, max_hp: int = 50, hp: int = 50, max_mp: int = 0, mp: int = 0, atk: int = 10, defense: int = 8, mag: int = 8, res: int = 8, spd: int = 10, luck: int = 5, affinities: dict[str, float] = <factory>, statuses: dict[str, int] = <factory>, abilities: list[str] = <factory>, is_hero: bool = False, job: str | None = None, exp: int = 0, equipment: dict[str, str] = <factory>, exp_reward: int = 0, money_reward: int = 0, drops: list[tuple[str, float]] = <factory>, steal: str | None = None, art: tuple[str, ...] = (), sprite: str = '', color: str = '#e8e0d4', ai: str = 'basic', boss: bool = False, dtype: str = '', atb: float = 0.0, key: str = '')`
 
 *class*
 
-Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, money_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), sprite: 'str' = '', color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, atb: 'float' = 0.0, key: 'str' = '')
+Combatant(name: 'str', level: 'int' = 1, max_hp: 'int' = 50, hp: 'int' = 50, max_mp: 'int' = 0, mp: 'int' = 0, atk: 'int' = 10, defense: 'int' = 8, mag: 'int' = 8, res: 'int' = 8, spd: 'int' = 10, luck: 'int' = 5, affinities: 'dict[str, float]' = <factory>, statuses: 'dict[str, int]' = <factory>, abilities: 'list[str]' = <factory>, is_hero: 'bool' = False, job: 'str | None' = None, exp: 'int' = 0, equipment: 'dict[str, str]' = <factory>, exp_reward: 'int' = 0, money_reward: 'int' = 0, drops: 'list[tuple[str, float]]' = <factory>, steal: 'str | None' = None, art: 'tuple[str, ...]' = (), sprite: 'str' = '', color: 'str' = '#e8e0d4', ai: 'str' = 'basic', boss: 'bool' = False, dtype: 'str' = '', atb: 'float' = 0.0, key: 'str' = '')
 
 - `.alive` — True while HP > 0.
 - `.stat(name: str) -> int` — A stat including equipment bonuses.
+- `.attack_type(ability: 'Ability | None' = None) -> str` — What `ability` (a plain attack by default) hits with: the ability's own type, else the weapon's, else the combatant's, else its job's (slash, pierce or blunt).
 - `.affinity(element: str) -> float` — Damage multiplier for an element (2 weak, 0.5 resist, 0 immune, -1 absorb).
 - `.has(status: str) -> bool` — True if the status is active.
 - `.heal(amount: int) -> int` — Restore HP (capped); returns the amount healed.
@@ -5701,7 +5735,7 @@ Create a hero of a job at a level.
 Ashen Deep's starting party: Kindle (warrior), Wren (mage) and Sera (cleric), with a few
 supplies and 60 cinders.
 
-### `Battle(party: Party, enemies: list[Combatant], rng: random.Random | None = None, mode: str = 'wait', can_flee: bool = True, speed: float = 1.0)`
+### `Battle(party: Party, enemies: list[Combatant], rng: random.Random | None = None, mode: str = 'wait', can_flee: bool = True, speed: float = 1.0, rules: 'Rules | None' = None)`
 
 *class*
 
@@ -5719,6 +5753,7 @@ One fight between the party and a group of enemies (see the module docs for the 
 - `.next_ready() -> Combatant | None` — The next hero waiting for a command (or None).
 - `.skip(hero: Combatant) -> None` — Rotate a ready hero to the back of the queue (pick another hero first).
 - `.execute(cmd: Command) -> list[BattleEvent]` — Carry out a command; returns the events.
+- `.affinity(target: Combatant, element: str, dtype: str = '') -> float` — How `target` takes `element` (or, for `"none"`, a physical blow of `dtype`): a multiplier, 0 for immune, or :data:`ABSORB`. Weak and resist mean what the rules say.
 
 ### `Command(kind: str, actor: Combatant, targets: list[Combatant] = <factory>, ability: str | None = None, item: str | None = None)`
 

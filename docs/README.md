@@ -8,6 +8,7 @@
 | [Tutorials](tutorials/README.md) | ten guides, each building a complete program |
 | [Cookbook](COOKBOOK.md) | short answers to "how do I…?" |
 | [Making an adventure](ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
+| [How battles work out](DAMAGE.md) | the damage maths, attack types, weaknesses and the damage scale |
 
 | Look things up | |
 |---|---|

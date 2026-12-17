@@ -111,6 +111,7 @@ Mine**) has both.
 | `currency`, `money` | what the party calls its money, and how much it starts with |
 | `goal` | defeating this named foe wins the adventure |
 | `sprites` | sprites every area can use (an area's own `sprites` take precedence) |
+| `rules` | numbers in the battle maths to change, like `{"crit_multiplier": 2.0}` ([how battles work out](DAMAGE.md)) |
 
 ### Exits
 

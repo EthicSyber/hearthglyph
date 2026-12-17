@@ -14,7 +14,9 @@ import random
 from collections import deque
 from dataclasses import dataclass, field
 
-from .rpg import ABILITIES, ABSORB, ITEMS, STATUSES, Ability, Combatant, Item, Party, gain_exp
+from .rpg import ABILITIES, ABSORB, ITEMS, RESIST, STATUSES, WEAK, Ability, Combatant, Item, Party, gain_exp
+from .rules import DEFAULT as DEFAULT_RULES
+from .rules import Rules
 
 ATB_FULL = 100.0
 
@@ -55,7 +57,8 @@ class Rewards:
 class Battle:
     """One fight between the party and a group of enemies (see the module docs for the flow)."""
     def __init__(self, party: Party, enemies: list[Combatant], rng: random.Random | None = None,
-                 mode: str = "wait", can_flee: bool = True, speed: float = 1.0):
+                 mode: str = "wait", can_flee: bool = True, speed: float = 1.0, rules: "Rules | None" = None):
+        self.rules = rules or DEFAULT_RULES     # every number in the damage maths (see realm.rules)
         self.party = party
         self.heroes = party.members
         self.enemies = enemies
@@ -210,48 +213,98 @@ class Battle:
         return [self.rng.choice(foes)] if foes else []
 
     def _physical(self, actor: Combatant, target: Combatant, ab: Ability) -> list[BattleEvent]:
+        """A weapon blow (or claws, or a bite): see :mod:`.rules` for the maths."""
         if not target.alive:
             alt = self._retarget(actor)
             if not alt:
                 return []
             target = alt[0]
-        evade = 0.04 + max(0, target.stat("spd") - actor.stat("spd")) * 0.006
-        if actor.has("blind"):
-            evade += 0.5
-        if self.rng.random() < evade:
-            return [BattleEvent("miss", f"{actor.name} misses {target.name}.", target, actor=actor)]
-        base = actor.stat("atk") * 1.6 - target.stat("defense") * 0.7
-        base = max(1.0, base) * (1 + actor.level * 0.04) * ab.power * self.rng.uniform(0.9, 1.1)
-        crit = self.rng.random() < 0.03 + actor.stat("luck") * 0.004
-        if crit:
-            base *= 1.6
-        if target.has("protect"):
-            base *= 0.67
-        if target.has("defend"):
-            base *= 0.5
-        dmg = max(1, int(base))
-        events = self._apply_damage(actor, target, dmg, "none", crit=crit)
-        if ab.status and target.alive and self.rng.random() < ab.chance:
+        r = self.rules
+        dtype = actor.attack_type(ab)
+        events: list[BattleEvent] = []
+        landed = False
+        for _ in range(max(1, ab.hits)):
+            if not target.alive:
+                break
+            evade = r.evade_base + max(0, target.stat("spd") - actor.stat("spd")) * r.evade_speed
+            if actor.has("blind"):
+                evade += r.blind_evade
+            if ab.accuracy != 1.0:
+                evade = 1 - (1 - min(1.0, evade)) * ab.accuracy
+            if self.rng.random() < evade:
+                events.append(BattleEvent("miss", f"{actor.name} misses {target.name}.", target, actor=actor))
+                continue
+            crit = False
+            if ab.fixed or ab.percent:
+                base = float(ab.fixed) if ab.fixed else target.hp * ab.percent
+            else:
+                defense = target.stat("defense") * (1 - ab.pierce)
+                base = actor.stat("atk") * r.phys_attack - defense * r.phys_defense
+                base = (max(1.0, base) * (1 + actor.level * r.phys_level) * ab.power
+                        * self.rng.uniform(1 - r.phys_spread, 1 + r.phys_spread))
+                crit = self.rng.random() < r.crit_base + actor.stat("luck") * r.crit_luck + ab.crit
+                if crit:
+                    base *= r.crit_multiplier
+            if target.has("protect"):
+                base *= r.protect
+            if target.has("defend"):
+                base *= r.guard
+            dmg = max(1, int(base))
+            landed = True
+            events += self._apply_damage(actor, target, dmg, "none", crit=crit, dtype=dtype)
+        if landed and ab.status and target.alive and self.rng.random() < ab.chance:
             events += self._inflict(target, ab.status, ab.status_turns)
         return events
 
-    def _magic_damage(self, actor: Combatant, target: Combatant, power: float, element: str) -> list[BattleEvent]:
-        base = power + actor.stat("mag") * 1.2 - target.stat("res") * 0.6
-        base = max(1.0, base) * (1 + actor.level * 0.05) * self.rng.uniform(0.92, 1.08)
+    def _magic_damage(self, actor: Combatant, target: Combatant, power: float, element: str,
+                      ab: Ability | None = None) -> list[BattleEvent]:
+        """A spell's damage: see :mod:`.rules` for the maths."""
+        r = self.rules
+        if ab is not None and (ab.fixed or ab.percent):
+            base = float(ab.fixed) if ab.fixed else target.hp * ab.percent
+        else:
+            res = target.stat("res") * (1 - (ab.pierce if ab is not None else 0.0))
+            base = power + actor.stat("mag") * r.mag_magic - res * r.mag_resist
+            base = max(1.0, base) * (1 + actor.level * r.mag_level) * self.rng.uniform(1 - r.mag_spread, 1 + r.mag_spread)
         if target.has("shell"):
-            base *= 0.67
+            base *= r.shell
         if target.has("defend"):
-            base *= 0.5
+            base *= r.guard
         return self._apply_damage(actor, target, max(1, int(base)), element)
 
-    def _apply_damage(self, actor, target: Combatant, dmg: int, element: str, crit: bool = False) -> list[BattleEvent]:
-        aff = target.affinity(element) if element != "none" else target.affinities.get("physical", 1.0)
+    def affinity(self, target: Combatant, element: str, dtype: str = "") -> float:
+        """How ``target`` takes ``element`` (or, for ``"none"``, a physical blow of ``dtype``):
+        a multiplier, 0 for immune, or :data:`ABSORB`. Weak and resist mean what the rules say."""
+        r = self.rules
+
+        def scaled(v: float, typed: bool) -> float:
+            if v == WEAK:
+                return r.type_weak if typed else r.weak
+            if v == RESIST:
+                return r.type_resist if typed else r.resist
+            return v
+        if element != "none":
+            return scaled(target.affinity(element), False)
+        parts = [scaled(target.affinities.get("physical", 1.0), False)]
+        if dtype:
+            parts.append(scaled(target.affinities.get(dtype, 1.0), True))
+        if ABSORB in parts:
+            return ABSORB
+        out = 1.0
+        for v in parts:
+            out *= v
+        return out
+
+    def _apply_damage(self, actor, target: Combatant, dmg: int, element: str, crit: bool = False,
+                      dtype: str = "") -> list[BattleEvent]:
+        aff = self.affinity(target, element, dtype)
+        what = element if element != "none" else (dtype or "blow")
         if aff == ABSORB:
             healed = target.heal(dmg)
-            return [BattleEvent("heal", f"{target.name} absorbs the {element} and recovers {healed} HP!",
+            return [BattleEvent("heal", f"{target.name} absorbs the {what} and recovers {healed} HP!",
                                 target, healed, element, actor)]
         if aff == 0:
-            return [BattleEvent("miss", f"{target.name} is immune to {element}.", target, 0, element, actor)]
+            return [BattleEvent("miss", f"{target.name} is immune to {what}.", target, 0, element, actor)]
         dmg = int(dmg * aff)
         dealt = target.hurt(dmg)
         note = " Critical!" if crit else (" It's super effective!" if aff > 1 else (" It resists." if aff < 1 else ""))
@@ -286,7 +339,7 @@ class Battle:
                 ev += self._physical(actor, t, ab)
             elif ab.kind == "magic":
                 if t.alive:
-                    ev += self._magic_damage(actor, t, ab.power / (1.4 if len(targets) > 1 else 1), ab.element)
+                    ev += self._magic_damage(actor, t, ab.power / (1.4 if len(targets) > 1 else 1), ab.element, ab)
             elif ab.kind == "heal":
                 if ab.power and t.alive:
                     amt = int((ab.power + actor.stat("mag") * 1.2) * self.rng.uniform(0.95, 1.05))

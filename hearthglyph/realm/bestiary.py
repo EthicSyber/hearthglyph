@@ -29,6 +29,7 @@ class Template:
     boss: bool = False
     ai: str = "basic"
     sprite: str = ""
+    dtype: str = "blunt"          # what its plain attack hits with
 
 
 BESTIARY: Registry = Registry("monster")
@@ -44,17 +45,17 @@ def monster(key: str, **kw) -> Template:
 
 monster("slime", name="Ember Slime", glyph="o", color="#ff9a5a",
         stats=dict(hp=34, atk=9, defense=5, mag=6, res=4, spd=7, luck=2),
-        abilities=("attack", "attack", "bite"), affinities={"ice": WEAK, "fire": ABSORB},
+        abilities=("attack", "attack", "bite"), affinities={"ice": WEAK, "fire": ABSORB, "pierce": RESIST},
         exp=6, money=5, drops=(("potion", 0.25),), steal="potion",
         art=("  ▄▄▄  ", " ▟▀▀▀▙ ", " █•.•█ ", "▝▀▀▀▀▀▘"))
 monster("bat", name="Cinder Bat", glyph="w", color="#c08aff",
         stats=dict(hp=26, atk=10, defense=4, mag=4, res=6, spd=17, luck=10),
-        abilities=("attack", "bite", "screech"), affinities={"bolt": WEAK},
+        abilities=("attack", "bite", "screech"), affinities={"bolt": WEAK, "pierce": WEAK}, dtype="pierce",
         exp=7, money=6, drops=(("eye_drops", 0.2),), steal="eye_drops",
         art=("╲▁  ▁╱", " ╲▚▞╱ ", "  ▝▘  "))
 monster("goblin", name="Goblin", glyph="g", color="#8fd06a",
         stats=dict(hp=48, atk=13, defense=8, mag=4, res=5, spd=11, luck=8),
-        abilities=("attack", "attack", "attack"), affinities={},
+        abilities=("attack", "attack", "attack"), affinities={}, dtype="slash",
         exp=10, money=14, drops=(("potion", 0.3), ("antidote", 0.2)), steal="potion",
         art=(" ▗▄▖ ", "▐o o▌", " ▝▀▘ ", "▗▛█▜▖", " ▌ ▐ "))
 monster("fungus", name="Spore Cap", glyph="f", color="#d0a0ff",
@@ -65,7 +66,8 @@ monster("fungus", name="Spore Cap", glyph="f", color="#d0a0ff",
 monster("skeleton", name="Ash Skeleton", glyph="z", color="#e8e0d4",
         stats=dict(hp=62, atk=16, defense=10, mag=4, res=6, spd=9, luck=4),
         abilities=("attack", "attack", "bone_rattle"), affinities={"holy": WEAK, "fire": WEAK, "ice": RESIST,
-                                                                   "poison": IMMUNE},
+                                                                   "poison": IMMUNE, "blunt": WEAK,
+                                                                   "pierce": RESIST}, dtype="slash",
         exp=15, money=18, drops=(("hi_potion", 0.15),), steal="ether",
         art=(" ▄▀▀▄ ", " █▪▪█ ", "  ▀▀  ", " ═╬═  ", "  ╨╨  "))
 monster("wisp", name="Will-o'-Wisp", glyph="*", color="#ffe14a",
@@ -102,13 +104,14 @@ monster("abomination", name="Abomination", glyph="A", color="#a8c070",
         art=(" ▄████▄ ", "█◉▀◉▀◉█", "█▄▀▀▀▄█", " █▌  ▐█ "))
 monster("golem", name="Slag Golem", glyph="Q", color="#8a7e74",
         stats=dict(hp=110, atk=18, defense=16, mag=4, res=6, spd=5, luck=2),
-        abilities=("attack", "attack", "maul"), affinities={"fire": ABSORB, "ice": WEAK, "poison": IMMUNE},
+        abilities=("attack", "attack", "maul"), affinities={"fire": ABSORB, "ice": WEAK, "poison": IMMUNE,
+                                                           "blunt": WEAK},
         exp=28, money=30, drops=(("hi_potion", 0.3), ("frost_flask", 0.15)), steal="frost_flask",
         art=(" ▄██▄ ", "█▀◉◉▀█", "▐█▓▓█▌", " █  █ "))
 monster("dragon", name="Ashmaw", glyph="D", color="#ff5a2a", boss=True, ai="boss",
         stats=dict(hp=1250, atk=40, defense=16, mag=34, res=14, spd=12, luck=10),
         abilities=("attack", "ember_breath", "tail_sweep", "cinder_storm", "wing_gale"),
-        affinities={"fire": ABSORB, "ice": WEAK, "poison": RESIST},
+        affinities={"fire": ABSORB, "ice": WEAK, "poison": RESIST}, dtype="slash",
         exp=300, money=400, drops=(("ember_crown", 1.0),),
         art=("   ▄▄▄▄▄   ", " ▄█◣ ◢█▄▄ ", " █▀▀▀▀▀▀█ ", "  ▀▀ ▀▀   "))
 
@@ -123,6 +126,7 @@ def spawn(key: str, level_scale: float = 1.0, suffix: str = "") -> Combatant:
         mag=s["mag"], res=s["res"], spd=s["spd"], luck=s["luck"], affinities=dict(t.affinities),
         abilities=list(t.abilities), exp_reward=int(t.exp * level_scale), money_reward=int(t.money * level_scale),
         drops=list(t.drops), steal=t.steal, art=t.art, sprite=t.sprite, color=t.color, ai=t.ai, boss=t.boss,
+        dtype=t.dtype,
     )
 
 

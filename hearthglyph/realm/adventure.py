@@ -29,6 +29,8 @@ and ``adventure.json`` says how they fit together::
   exit's far end can be anywhere you can stand.
 * ``currency`` and ``money`` are what the party calls its money and how much it starts with.
 * ``goal``: defeating the named foe (an ``elite`` in one of the maps) wins the adventure.
+* ``rules`` changes numbers in the battle maths (:class:`~hearthglyph.realm.rules.Rules`), like
+  ``{"crit_multiplier": 2.0}``.
 * ``sprites`` are shared by every area (an area's own ``sprites`` take precedence).
 
 Play one with ``hearthglyph play my-quest``. :func:`load_adventure` reads and checks a folder,
@@ -220,6 +222,10 @@ def check_adventure(data: dict[str, Any]) -> list[str]:
         err('"currency" should look like {"name": "pennies", "one": "penny", "symbol": "¢"}')
     if "money" in data and (not isinstance(data["money"], int) or data["money"] < 0):
         err('"money" should be a whole number, 0 or more')
+    if "rules" in data:
+        from .rules import rules_problems
+        for problem in rules_problems(data["rules"]):
+            err(problem)
     goal = data.get("goal")
     if goal is not None:
         foe = goal.get("defeat") if isinstance(goal, dict) else None

@@ -49,6 +49,19 @@ class Ability:
     cures: tuple[str, ...] = ()
     description: str = ""
     level: int = 1       # job level at which it is learned
+    dtype: str = ""      # slash | pierce | blunt for physical ones ("" = the attacker's weapon or kind)
+    scale: str = ""      # a tier of the damage scale (light … massive); sets power when given
+    accuracy: float = 1.0  # times the usual chance to hit
+    crit: float = 0.0    # added to the chance of a critical hit
+    hits: int = 1        # strikes in one go
+    pierce: float = 0.0  # share of the target's defense (or resistance, for magic) ignored
+    fixed: int = 0       # this much damage, whatever the stats
+    percent: float = 0.0  # this share of the target's current HP instead
+
+    def __post_init__(self) -> None:
+        if self.scale:
+            from .rules import scale_power
+            object.__setattr__(self, "power", scale_power(self.scale, self.kind == "magic"))
 
 
 ABILITIES: Registry = Registry("ability")
@@ -63,7 +76,7 @@ def ability(*args, **kw) -> Ability:
 ability("attack", "Attack", "physical", "enemy", 1.0, description="A basic weapon strike.")
 # warrior
 ability("power_strike", "Power Strike", "physical", "enemy", 1.7, 4, description="A heavy blow: 170% damage.")
-ability("cleave", "Cleave", "physical", "enemies", 0.75, 6, level=3, description="Sweep every foe for 75% damage.")
+ability("cleave", "Cleave", "physical", "enemies", 0.75, 6, level=3, description="Sweep every foe for 75% damage.", dtype="slash")
 ability("rally", "Rally", "status", "allies", 0, 8, status="protect", status_turns=4, level=5,
         description="Inspire the party: Protect on all allies.")
 # mage
@@ -87,22 +100,22 @@ ability("aegis", "Aegis", "status", "ally", 0, 5, status="shell", status_turns=4
 # rogue
 ability("swipe", "Swipe", "steal", "enemy", 0, 0, description="Try to steal an item or money.")
 ability("venom_edge", "Venom Edge", "physical", "enemy", 0.9, 3, status="poison", status_turns=4, chance=0.8,
-        description="A poisoned cut.")
+        description="A poisoned cut.", dtype="pierce")
 ability("quickstep", "Quickstep", "status", "self", 0, 4, status="haste", status_turns=4, level=2,
         description="Haste yourself.")
-ability("flurry", "Flurry", "physical", "enemy", 2.2, 8, level=4, description="A whirl of blades: 220% damage.")
+ability("flurry", "Flurry", "physical", "enemy", 2.2, 8, level=4, description="A whirl of blades: 220% damage.", dtype="slash")
 # monster-only
-ability("bite", "Bite", "physical", "enemy", 1.1)
+ability("bite", "Bite", "physical", "enemy", 1.1, dtype="pierce")
 ability("spores", "Spores", "status", "enemies", 0, 0, status="poison", status_turns=4, chance=0.6)
 ability("screech", "Screech", "status", "enemy", 0, 0, status="blind", status_turns=3, chance=0.7)
 ability("ember_breath", "Ember Breath", "magic", "enemies", 20, 0, "fire")
 ability("cinder_storm", "Cinder Storm", "magic", "enemies", 30, 0, "fire")
-ability("tail_sweep", "Tail Sweep", "physical", "enemies", 0.8)
+ability("tail_sweep", "Tail Sweep", "physical", "enemies", 0.8, dtype="blunt")
 ability("bone_rattle", "Bone Rattle", "status", "enemy", 0, 0, status="slow", status_turns=3, chance=0.6)
 ability("wisp_flare", "Will-o'-flare", "magic", "enemy", 16, 0, "bolt")
 ability("dark_mend", "Dark Mend", "heal", "ally", 25, 0)
 ability("night_chill", "Night Chill", "magic", "enemy", 15, 0, "ice")
-ability("maul", "Maul", "physical", "enemy", 1.5)
+ability("maul", "Maul", "physical", "enemy", 1.5, dtype="blunt")
 ability("dread_wail", "Dread Wail", "status", "enemies", 0, 0, status="slow", status_turns=3, chance=0.45)
 ability("wing_gale", "Wing Gale", "status", "enemies", 0, 0, status="slow", status_turns=3, chance=0.5)
 
@@ -154,6 +167,7 @@ class Item:
     status: str | None = None
     stats: dict[str, int] = field(default_factory=dict)
     slot: str = ""
+    dtype: str = ""          # a weapon's attack type: slash, pierce or blunt
     price: int = 0           # what a shop asks; it buys back for less, and 0 means it won't
     glyph: str = "!"
 
@@ -191,13 +205,13 @@ item("fire_flask", "Fire Flask", "consumable", "Hurls flame at one foe (40 fire 
 item("frost_flask", "Frost Flask", "consumable", "Shatters ice over all foes (30 ice damage).",
      target="enemies", damage=30, element="ice", price=110)
 # equipment
-item("bronze_sword", "Bronze Sword", "weapon", "+3 ATK", stats={"atk": 3}, slot="weapon", glyph="/", price=70)
-item("iron_sword", "Iron Sword", "weapon", "+5 ATK", stats={"atk": 5}, slot="weapon", glyph="/", price=160)
-item("steel_sword", "Steel Sword", "weapon", "+8 ATK", stats={"atk": 8}, slot="weapon", glyph="/", price=420)
-item("flame_blade", "Flame Blade", "weapon", "+10 ATK", stats={"atk": 10}, slot="weapon", glyph="/", price=900)
-item("ash_wand", "Ash Wand", "weapon", "+3 MAG", stats={"mag": 3}, slot="weapon", glyph="/", price=70)
-item("oak_staff", "Oak Staff", "weapon", "+5 MAG", stats={"mag": 5}, slot="weapon", glyph="/", price=160)
-item("ember_rod", "Ember Rod", "weapon", "+8 MAG", stats={"mag": 8}, slot="weapon", glyph="/", price=420)
+item("bronze_sword", "Bronze Sword", "weapon", "+3 ATK", stats={"atk": 3}, slot="weapon", glyph="/", price=70, dtype="slash")
+item("iron_sword", "Iron Sword", "weapon", "+5 ATK", stats={"atk": 5}, slot="weapon", glyph="/", price=160, dtype="slash")
+item("steel_sword", "Steel Sword", "weapon", "+8 ATK", stats={"atk": 8}, slot="weapon", glyph="/", price=420, dtype="slash")
+item("flame_blade", "Flame Blade", "weapon", "+10 ATK", stats={"atk": 10}, slot="weapon", glyph="/", price=900, dtype="slash")
+item("ash_wand", "Ash Wand", "weapon", "+3 MAG", stats={"mag": 3}, slot="weapon", glyph="/", price=70, dtype="blunt")
+item("oak_staff", "Oak Staff", "weapon", "+5 MAG", stats={"mag": 5}, slot="weapon", glyph="/", price=160, dtype="blunt")
+item("ember_rod", "Ember Rod", "weapon", "+8 MAG", stats={"mag": 8}, slot="weapon", glyph="/", price=420, dtype="blunt")
 item("leather_vest", "Leather Vest", "armor", "+3 DEF", stats={"defense": 3}, slot="armor", glyph="[", price=60)
 item("chain_mail", "Chain Mail", "armor", "+6 DEF", stats={"defense": 6}, slot="armor", glyph="[", price=220)
 item("ember_robe", "Ember Robe", "armor", "+3 DEF, +4 RES", stats={"defense": 3, "res": 4}, slot="armor",
@@ -293,6 +307,7 @@ class Combatant:
     color: str = "#e8e0d4"
     ai: str = "basic"
     boss: bool = False
+    dtype: str = ""               # what a plain attack hits with when no weapon says (see attack_type)
     # battle runtime
     atb: float = 0.0
     key: str = ""
@@ -306,6 +321,17 @@ class Combatant:
         """A stat including equipment bonuses."""
         bonus = sum(ITEMS[k].stats.get(name, 0) for k in self.equipment.values() if k in ITEMS)
         return getattr(self, name) + bonus
+
+    def attack_type(self, ability: "Ability | None" = None) -> str:
+        """What ``ability`` (a plain attack by default) hits with: the ability's own type, else
+        the weapon's, else the combatant's, else its job's (slash, pierce or blunt)."""
+        from .rules import JOB_ATTACK
+        if ability is not None and ability.dtype:
+            return ability.dtype
+        weapon = ITEMS.get(self.equipment.get("weapon", ""))
+        if weapon is not None and weapon.dtype:
+            return weapon.dtype
+        return self.dtype or JOB_ATTACK.get(self.job or "", "blunt")
 
     def affinity(self, element: str) -> float:
         """Damage multiplier for an element (2 weak, 0.5 resist, 0 immune, -1 absorb)."""

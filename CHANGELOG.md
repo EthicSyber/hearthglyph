@@ -19,6 +19,17 @@ All notable changes are recorded here. The format follows
 - Map files: a person's `"dialogue"`, written in them or named from the map's `"dialogues"`
   (written out laid out, so they read well), checked with the map. The map editor's **Write this
   person's conversation…** edits one with its problems listed as you type and `ctrl+t` to try it.
+- The damage model (`hearthglyph.realm.rules`, [How battles work out](docs/DAMAGE.md)): every
+  number in the battle maths in `Rules` (the usual numbers by default, so battles are as they
+  were), which an adventure can change with `"rules"` in its `adventure.json` (checked, with
+  "did you mean"). Physical blows have a type (slash, pierce, blunt) from the ability, the
+  weapon, or the hero's job; fighters can be weak to or resist a type, more gently than an
+  element (×1.5 and ×0.75). Skeletons and Slag Golems crack under blunt blows, bats are weak to
+  piercing ones, and slimes and skeletons let them through. A named damage scale (light,
+  medium, heavy, severe, massive) that abilities can be given instead of a power. Abilities can
+  have accuracy, a critical bonus, several hits, armour-piercing, and fixed or percentage
+  damage. The battle menu and the party screen say what each ability does ("Fire · heavy · all
+  foes").
 - Hollis, in the Ember Mine, talks: his quest, the waystation, and a round for the old miners.
   The sample adventure's Lamplighter has a conversation too, and thanks you once the Rat King
   falls.
