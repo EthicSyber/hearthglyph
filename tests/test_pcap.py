@@ -234,3 +234,34 @@ def test_the_command_line(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["summary"]["packets"] == 9
     with pytest.raises(SystemExit):
         main(["pcap"])
+
+
+# ------------------------------------------------------------ names and times
+def test_icmp_messages_are_named():
+    from hearthglyph.bench.pcap import ICMP6_TYPES
+    v6 = (struct.pack("!IHBB", 6 << 28, 8, 58, 1) + bytes(15) + b"\x01" + bytes(14) + b"\x00\x16"
+          + bytes([131, 0, 0, 0, 0, 0, 0, 0]))
+    d = decode(Packet(0.0, v6, 101, len(v6)))
+    assert d.proto == "icmpv6" and d.info == "multicast listener report"
+    assert ICMP6_TYPES[143] == "multicast listener report v2"
+    v4 = decode(Packet(0.0, build("10.0.0.1", "10.0.0.2", "icmp", ethernet=False), 101, 28))
+    assert v4.info == "echo request"
+
+
+def test_tables_never_show_e_notation():
+    from hearthglyph.term.widgets.viewers import _fmt
+    assert _fmt(1e-05) == "0.00001" and _fmt(0.000123) == "0.000123" and _fmt(0.0) == "0" and _fmt(2.5) == "2.5"
+
+
+def test_a_finished_live_capture_is_named_by_its_interface():
+    from hearthglyph.bench.pcap_ui import PcapScene
+    cap = read_bytes(_ng(sample()))
+    cap.path = "live on en0"
+    sc = PcapScene(cap)
+    app = App(sc, headless=(110, 30))
+    shot = app.step()
+    assert "live on en0" in shot and "capture ·" not in shot
+    for _ in range(4):
+        app.feed("tab")
+    shot = app.step()
+    assert "0.000000" in shot and "e-0" not in shot

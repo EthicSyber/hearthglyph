@@ -29,7 +29,7 @@ from ..errors import CorruptSaveError, HearthValueError, StorageError
 
 __all__ = ["PcapError", "Packet", "Decoded", "Flow", "Capture", "read", "read_bytes", "packets", "decode",
            "tls_server_name", "http_request", "write_pcap", "build", "MAX_PACKETS", "LINKTYPES", "Summarizer",
-           "summarize", "PcapWriter"]
+           "summarize", "PcapWriter", "ICMP_TYPES", "ICMP6_TYPES"]
 
 #: Packets kept for the packet list (flows and counts cover every packet however many there are).
 MAX_PACKETS = 200_000
@@ -172,6 +172,19 @@ class Decoded:
 
 _TCP_FLAGS = ((0x02, "S"), (0x10, "A"), (0x01, "F"), (0x04, "R"), (0x08, "P"), (0x20, "U"))
 
+#: ICMP message types by number (RFC 792 and later)
+ICMP_TYPES = {0: "echo reply", 3: "unreachable", 4: "source quench", 5: "redirect", 8: "echo request",
+              9: "router advertisement", 10: "router solicitation", 11: "time exceeded",
+              12: "parameter problem", 13: "timestamp request", 14: "timestamp reply"}
+#: ICMPv6 message types by number (RFC 4443, 4861, 2710, 3810 and others)
+ICMP6_TYPES = {1: "unreachable", 2: "packet too big", 3: "time exceeded", 4: "parameter problem",
+               128: "echo request", 129: "echo reply", 130: "multicast listener query",
+               131: "multicast listener report", 132: "multicast listener done", 133: "router solicitation",
+               134: "router advertisement", 135: "neighbour solicitation", 136: "neighbour advertisement",
+               137: "redirect", 141: "inverse neighbour solicitation", 142: "inverse neighbour advertisement",
+               143: "multicast listener report v2", 151: "multicast router advertisement",
+               152: "multicast router solicitation", 153: "multicast router termination"}
+
 
 def _ip(data: bytes, d: Decoded) -> None:
     if not data:
@@ -214,14 +227,11 @@ def _ip(data: bytes, d: Decoded) -> None:
     elif proto == 1:
         d.proto = "icmp"
         if body:
-            d.info = {0: "echo reply", 8: "echo request", 3: "unreachable", 11: "time exceeded"}.get(body[0],
-                                                                                                    f"type {body[0]}")
+            d.info = ICMP_TYPES.get(body[0], f"type {body[0]}")
     elif proto == 58:
         d.proto = "icmpv6"
         if body:
-            d.info = {128: "echo request", 129: "echo reply", 135: "neighbour solicitation",
-                      136: "neighbour advertisement", 133: "router solicitation", 134: "router advertisement"
-                      }.get(body[0], f"type {body[0]}")
+            d.info = ICMP6_TYPES.get(body[0], f"type {body[0]}")
     else:
         d.proto = {2: "igmp", 47: "gre", 50: "esp", 89: "ospf", 132: "sctp"}.get(proto, str(proto))
 

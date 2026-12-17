@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hearthglyph"
-version = "0.8.0"
-description = "A from-scratch terminal toolkit for Python with zero dependencies: flicker-free rendering, modern input, widgets, forms and inline prompts, workbenches for logs, encoded data, URLs, HTTP, colour and effects, a colour library, images, motion, light and particle effects, sprite, map and adventure editors, plus card-game and RPG libraries built on top, with branching conversations, map events and a battle engine with tactics, rows, limits and turn-by-turn play."
+version = "0.9.0"
+description = "A from-scratch terminal toolkit for Python with zero dependencies: flicker-free rendering, modern input, widgets, forms and inline prompts, workbenches for logs, encoded data, URLs, HTTP, colour and effects, network tools (IP addresses, DNS and mail checks, email headers, raw sockets, open ports, network health, packet captures and live capture), a colour library, images, motion, light and particle effects, sprite, map and adventure editors, plus card-game and RPG libraries built on top, with branching conversations, map events and a battle engine with tactics, rows, limits and turn-by-turn play."
 dynamic = ["readme"]
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "EthicSyber" }]
-keywords = ["terminal", "tui", "cli", "widgets", "ansi", "console", "log-viewer", "decoder", "http", "color", "pixel-art", "sprite-editor", "png", "particles", "animation", "card-games", "multiplayer", "roguelike", "rpg", "turn-based", "dialogue"]
+keywords = ["terminal", "tui", "cli", "widgets", "ansi", "console", "log-viewer", "decoder", "http", "networking", "dns", "subnet-calculator", "email-headers", "port-scanner", "pcap", "packet-capture", "color", "pixel-art", "sprite-editor", "png", "particles", "animation", "card-games", "multiplayer", "roguelike", "rpg", "turn-based", "dialogue"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",

@@ -173,6 +173,8 @@ def _fmt(v: Any) -> str:
     if v is None:
         return ""
     if isinstance(v, float):
+        if v and abs(v) < 1e-4 and abs(v) >= 1e-9:             # 0.00001, not 1e-05
+            return f"{v:.9f}".rstrip("0")
         return f"{v:g}" if abs(v) < 1e15 else repr(v)
     return escape(str(v)).replace("\n", "⏎")
 

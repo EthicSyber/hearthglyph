@@ -29,6 +29,16 @@ def _human(n: float) -> str:
     return ""
 
 
+def _decimals(view: RecordView, places: int, column: str = "t") -> None:
+    """Show a time column with a steady number of decimals (0.000010, not 1e-05)."""
+    for col in view.table.columns:
+        if col.key == column:
+            col.fmt = lambda v, p=places: "" if v is None else f"{v:.{p}f}"
+            longest = max([len(col.title) + 2] + [len(f"{r.get(column) or 0:.{places}f}") for r in view.table.rows[:1000]])
+            if col.width is not None:
+                col.width = max(col.width, longest)
+
+
 def _info(d: Decoded) -> str:
     if d.proto == "tcp":
         return f"{d.sport} → {d.dport} [{d.flags}]" + (f" {len(d.payload)} B" if d.payload else "")
@@ -47,7 +57,7 @@ class PcapScene(Scene):
     """
 
     def __init__(self, source: str | Path | Capture):
-        self.path = "" if isinstance(source, Capture) else str(source)
+        self.path = source.path if isinstance(source, Capture) else str(source)
         self.cap: Capture | None = source if isinstance(source, Capture) else None
         self.error: str | None = None
         self.tab = 0
@@ -88,10 +98,12 @@ class PcapScene(Scene):
                  for t, c, s, h, n in cap.names]
         self.views["Sites"] = RecordView(["t", "client", "server", "how", "name"], sites, app=self.app,
                                          title=f"Sites · {len(sites):,}")
+        _decimals(self.views["Sites"], 3)
         dns = [{"t": round(self._rel(t), 3), "client": c, "name": n, "type": ty,
                 "answer": "(asked)" if a is None else (", ".join(a) or "(nothing)")} for t, c, n, ty, a in cap.dns]
         self.views["DNS"] = RecordView(["t", "client", "name", "type", "answer"], dns, app=self.app,
                                        title=f"DNS · {len(dns):,}")
+        _decimals(self.views["DNS"], 3)
         self._packets()
         for v in self.views.values():
             v.focused = True
@@ -114,6 +126,7 @@ class PcapScene(Scene):
             title += f" (the first {len(cap.packets):,} of {cap.count:,})"
         self.views["Packets"] = RecordView(["no", "t", "src", "dst", "proto", "len", "info"], rows, app=self.app,
                                            title=title)
+        _decimals(self.views["Packets"], 6)
         self.views["Packets"].table.on_select = lambda row: self.app.push(PacketScene(*row["_p"]))
         self.views["Packets"].focused = True
 
@@ -145,7 +158,8 @@ class PcapScene(Scene):
                 self.app.toast(f"couldn't save it: {e.strerror or e}", "bad")
                 return
             self.app.toast(f"saved {p.name}")
-        stem = Path(self.path).stem or "capture"
+        stem = Path(self.path).stem if self.path and not self.path.startswith("live on ") else \
+            "capture" + self.path[len("live on"):].replace(" ", "-")
         pick_file(self.app, mode="save", patterns=["*.csv", "*.json"], name=f"{stem}-flows.csv", on_pick=done)
 
     # ------------------------------------------------------------------- keys

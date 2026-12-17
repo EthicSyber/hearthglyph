@@ -6,7 +6,19 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
+A release of network tools, all written from scratch with no dependencies, each with a screen
+and a command-line mode that prints. Work out addresses and networks; ask DNS servers with a
+client of its own and check a domain's mail set-up; read an email's route and its warning signs;
+talk to a service byte by byte; see what's listening on this computer and check a host's ports;
+watch latency, loss and traffic; and read packet captures, or capture live on Linux and macOS.
+They are for looking after your own computers and networks: anything that touches a host outside
+your own network asks first.
+
 ### Added
+
+#### Addresses, names and mail
 
 - `hearthglyph ip` (`hearthglyph.bench.ip`): addresses, networks and ranges worked out, with no
   network access. It reads `10.1.2.3/24`, netmasks and wildcard masks, ranges (`10.0.0.5 - 20`),
@@ -46,6 +58,9 @@ All notable changes are recorded here. The format follows
   dates in the future or long before sending, programs, double extensions, macro and HTML
   attachments, links whose text shows another site, and links that look suspicious. `--network`
   (or `ctrl+n`, after asking) checks the sender's DMARC and each signature's key over DNS.
+
+#### Connections
+
 - `hearthglyph sockets` (`hearthglyph.bench.sockets`): talk to a network service by hand, like
   netcat. Connect over TCP, UDP or TLS (with the version, cipher and certificate shown, and
   `--insecure` to connect to one that isn't trusted, saying why), and see every byte both ways,
@@ -70,6 +85,9 @@ All notable changes are recorded here. The format follows
   back. Beside them, each network interface's traffic in and out (from `/proc/net/dev`,
   `netstat -ibn` on macOS, `netstat -e` on Windows). Hosts are kept for next time; samples save as
   CSV. `--rounds N` prints that many rounds and a summary (exit 1 if a host is down).
+
+#### Packets
+
 - `hearthglyph pcap` (`hearthglyph.bench.pcap`): packet captures read in pure Python: classic
   `.pcap` (either byte order, micro- or nanosecond times) and `.pcapng` (sections, interfaces with
   their time resolution, enhanced and simple packets), over Ethernet (with VLAN tags), raw IP,
@@ -89,6 +107,16 @@ All notable changes are recorded here. The format follows
   `--write` to save it as a `.pcap` as it goes. On screen it's summed up live (protocols, biggest
   flows, sites, DNS); `s` stops and opens the whole capture. `--interfaces` lists what can be
   captured on. `pcap.Summarizer` sums packets up one at a time; `pcap.PcapWriter` writes as it goes.
+
+#### Documentation
+
+- GIFs of the seven new workbenches in the README, made by `scripts/make_gifs.py` from made-up
+  data, so they come out the same on any computer.
+
+### Fixed
+
+- Tables of records (`RecordView`, `hearthglyph view` and every workbench) show very small
+  numbers as `0.00001`, not `1e-05`.
 
 ## [0.8.0] - 2026-12-16
 
@@ -870,7 +898,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.5.1...v0.6.0

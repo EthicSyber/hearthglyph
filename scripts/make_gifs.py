@@ -518,10 +518,338 @@ def clip_http() -> None:
     srv.shutdown()
 
 
+# ----------------------------------------------------------------------- network tools
+# Every one of these runs on made-up data (documentation addresses and example.com), never this
+# computer's network, so the GIFs are the same everywhere.
+def settled(test: Callable[[], bool], limit: float = 5.0) -> tuple:
+    """A script step that waits (in real time, unrecorded) for background work to finish."""
+    return ("call", lambda app: app.wait_until(test, limit))
+
+
+def clip_ip() -> None:
+    from hearthglyph.bench.ip import parse
+    from hearthglyph.bench.ip_ui import IpScene
+    from hearthglyph.term import Store
+    store = Store("hearthglyph", folder=Path(tempfile.mkdtemp()))
+    lists = {"office": [parse("192.168.10.0/24").network], "vpn": [parse("10.8.0.0/16").network]}
+    script: list = [("wait", 0.6)] + typed("192.168.10.77/26", 0.06) + [("wait", 2.2)]
+    script += ["pagedown", ("wait", 0.6), "pagedown", ("wait", 0.8), "down", ("wait", 0.3), "down",
+               ("wait", 0.5), "enter", ("wait", 2.0), "ctrl+z", ("wait", 1.0)]
+    script += ["ctrl+a", "ctrl+k", ("wait", 0.3)] + typed("3232238157", 0.05) + [("wait", 2.0), "tab", ("wait", 2.0)]
+    record("ip", IpScene("", lists=lists, store=store), (112, 30), script, "hearthglyph ip", fps=12,
+           setup=lambda app: app.keymap.standard())
+
+
+def _der(tag: int, body: bytes) -> bytes:
+    n = len(body)
+    size = bytes([n]) if n < 128 else bytes([0x80 | ((n.bit_length() + 7) // 8)]) + n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([tag]) + size + body
+
+
+def _rsa_key(bits: int) -> str:
+    """A made-up RSA public key of the right size (DKIM checks read only its size)."""
+    import base64
+    rng = random.Random(bits)
+    n = (1 << (bits - 1)) | rng.getrandbits(bits - 1) | 1
+    to_int = lambda v: _der(0x02, (b"\x00" if v.bit_length() % 8 == 0 else b"") + v.to_bytes((v.bit_length() + 7) // 8, "big"))
+    key = _der(0x30, to_int(n) + to_int(65537))
+    algo = _der(0x30, _der(0x06, bytes.fromhex("2a864886f70d010101")) + b"\x05\x00")
+    return base64.b64encode(_der(0x30, algo + _der(0x03, b"\x00" + key))).decode()
+
+
+def clip_dns() -> None:
+    from hearthglyph.bench.dns import Answer, Message, Record
+    from hearthglyph.bench.dns_ui import DnsScene
+    zone = {
+        ("example.com.", "A"): ["93.184.215.14"],
+        ("example.com.", "AAAA"): ["2606:2800:21f:cb07:6820:80da:af6b:8b2c"],
+        ("example.com.", "MX"): [{"preference": 10, "exchange": "mx1.example.com."},
+                                 {"preference": 20, "exchange": "mx2.example.com."}],
+        ("example.com.", "NS"): ["a.iana-servers.net.", "b.iana-servers.net."],
+        ("example.com.", "TXT"): [{"strings": ["v=spf1 include:_spf.example.net mx ~all"]},
+                                  {"strings": ["site-verification=k1ndl3"]}],
+        ("example.com.", "CAA"): [{"flags": 0, "tag": "issue", "value": "letsencrypt.org"}],
+        ("example.com.", "SOA"): [{"mname": "ns.icann.org.", "rname": "noc.dns.icann.org.", "serial": 2026121701,
+                                   "refresh": 7200, "retry": 3600, "expire": 1209600, "minimum": 3600}],
+        ("mx1.example.com.", "A"): ["192.0.2.25"],
+        ("mx2.example.com.", "A"): ["192.0.2.26"],
+        ("_spf.example.net.", "TXT"): [{"strings": ["v=spf1 ip4:198.51.100.0/24 ip4:203.0.113.0/24 ~all"]}],
+        ("_dmarc.example.com.", "TXT"): [{"strings": ["v=DMARC1; p=quarantine; pct=100; rua=mailto:dmarc@example.com"]}],
+        ("selector1._domainkey.example.com.", "TXT"): [{"strings": [f"v=DKIM1; k=rsa; p={_rsa_key(2048)}"]}],
+        ("s2024._domainkey.example.com.", "TXT"): [{"strings": [f"v=DKIM1; k=rsa; p={_rsa_key(1024)}"]}],
+        ("_smtp._tls.example.com.", "TXT"): [{"strings": ["v=TLSRPTv1; rua=mailto:tls@example.com"]}],
+    }
+
+    def ask(name: str, rtype: str = "A", server: str | None = None, **_: object) -> Answer:
+        key = (name.lower().rstrip(".") + ".", rtype)
+        m = Message(id=7, qr=True, rd=True, ra=True, questions=[(key[0], rtype)], edns={"payload": 1232})
+        if key in zone:
+            m.answers = [Record(key[0], rtype, 3600, d) for d in zone[key]]
+        elif not any(n == key[0] for n, _ in zone):
+            m.rcode = 3
+        ms = 8.0 + sum(map(ord, (server or "") + name + rtype)) % 30
+        return Answer(name, rtype, server or "192.168.1.1", m, ms, "udp", 120)
+
+    scene = DnsScene("", "192.168.1.1", ask=ask, resolvers=["1.1.1.1", "8.8.8.8", "9.9.9.9"])
+    done = settled(lambda: not scene.busy)
+    script: list = [("wait", 0.6)] + typed("example.com", 0.06) + ["enter", done, ("wait", 2.6)]
+    script += ["tab", done, ("wait", 3.2), "tab", done, ("wait", 2.2), "tab", done, ("wait", 2.4)]
+    record("dns", scene, (112, 30), script, "hearthglyph dns", fps=12, setup=lambda app: app.keymap.standard())
+
+
+SUSPICIOUS_EMAIL = """\
+Delivered-To: alex@example.com
+Received: by 2002:a05:6a10:1234 with SMTP id abc123; Tue, 15 Dec 2026 09:14:07 -0800 (PST)
+Authentication-Results: mx.example.com;
+       dkim=none;
+       spf=softfail (example.com: domain of billing@paypa1-secure.top does not designate 203.0.113.9 as permitted sender) smtp.mailfrom=billing@paypa1-secure.top;
+       dmarc=fail (p=NONE sp=NONE dis=NONE) header.from=paypa1-secure.top
+Received: from mail.paypa1-secure.top (unknown [203.0.113.9])
+        by mx.example.com with ESMTP id x9si123
+        for <alex@example.com>; Tue, 15 Dec 2026 09:14:05 -0800 (PST)
+Received: from [192.168.1.20] (helo=localhost)
+        by mail.paypa1-secure.top with esmtpa (Exim 4.96); Tue, 15 Dec 2026 17:13:58 +0000
+From: "service@paypal.com" <billing@paypa1-secure.top>
+Reply-To: paypal.resolution.center@gmail.com
+To: alex@example.com
+Subject: =?UTF-8?Q?Urgent=3A_your_account_is_suspended?=
+Date: Tue, 15 Dec 2026 17:13:50 +0000
+Message-ID: <20261215171350.1234@localhost>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/html; charset=utf-8
+
+<p>Please <a href="http://198.51.100.7/paypal.com/login.php">https://www.paypal.com/signin</a> now.</p>
+--b1
+Content-Type: application/octet-stream; name="invoice.pdf.exe"
+Content-Disposition: attachment; filename="invoice.pdf.exe"
+Content-Transfer-Encoding: base64
+
+TVqQAAMAAAAEAAAA//8AALgAAAA=
+--b1--
+"""
+
+
+def clip_headers() -> None:
+    from hearthglyph.bench.headers_ui import HeadersScene
+    from hearthglyph.term.keys import Paste
+    script: list = [("wait", 1.0), Paste(SUSPICIOUS_EMAIL), ("wait", 1.6), "ctrl+r", ("wait", 4.2)]
+    for pause in (2.4, 2.8, 2.0):
+        script += ["tab", ("wait", pause)]
+    record("headers", HeadersScene("", own=["example.com"]), (112, 30), script,
+           "hearthglyph headers", fps=12, setup=lambda app: app.keymap.standard())
+
+
+def clip_sockets() -> None:
+    import socket
+    import threading
+    from hearthglyph.bench.sockets_ui import SocketScene
+    srv = socket.socket()
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    port = 2525
+    try:
+        srv.bind(("127.0.0.1", port))
+    except OSError:
+        srv.bind(("127.0.0.1", 0))
+        port = srv.getsockname()[1]
+    srv.listen(1)
+    replies = {"EHLO": "250-mail.example.com greets you\r\n250-SIZE 52428800\r\n250-STARTTLS\r\n250 SMTPUTF8\r\n",
+               "NOOP": "250 OK\r\n", "QUIT": "221 Bye\r\n"}
+
+    def serve() -> None:                         # a pretend mail server
+        conn, _ = srv.accept()
+        time.sleep(0.3)                          # answers come a moment later, so every frame is the same each run
+        conn.sendall(b"220 mail.example.com ESMTP ready\r\n")
+        buf = b""
+        while True:
+            data = conn.recv(1024)
+            if not data:
+                break
+            buf += data
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                word = line.decode().strip().split(" ")[0].upper()
+                time.sleep(0.3)
+                conn.sendall(replies.get(word, "502 not here\r\n").encode())
+                if word == "QUIT":
+                    conn.close()
+                    return
+    threading.Thread(target=serve, daemon=True).start()
+    scene = SocketScene("127.0.0.1", port, ending="CRLF")
+    seen = lambda n: settled(lambda: scene.transcript.version >= n)
+    script: list = [settled(lambda: scene.conn is not None), ("wait", 0.3), seen(2), ("wait", 1.4)] + typed("EHLO me", 0.07) + ["enter", seen(4), ("wait", 1.8)]
+    script += typed("NOOP", 0.07) + ["enter", seen(6), ("wait", 1.4), "f2", ("wait", 2.6), "f2", ("wait", 0.4)]
+    script += typed("QUIT", 0.07) + ["enter", ("call", lambda app: app.wait_until(lambda: scene.conn is None or
+                                                                             not scene.conn.open, 2)), ("wait", 2.0)]
+    record("sockets", scene, (112, 26), script, f"hearthglyph sockets localhost:{port}", fps=12,
+           setup=lambda app: app.keymap.standard())
+    srv.close()
+
+
+def clip_ports() -> None:
+    from hearthglyph.bench.ports import Listening, PortResult
+    from hearthglyph.bench.ports_ui import PortsScene
+    mine = [Listening("tcp", "127.0.0.1", 5432, 811, "postgres"), Listening("tcp6", "::", 22, 102, "sshd"),
+            Listening("tcp", "0.0.0.0", 22, 102, "sshd"), Listening("tcp", "0.0.0.0", 3389, 1420, "xrdp"),
+            Listening("tcp", "127.0.0.1", 8000, 2231, "python3"), Listening("tcp", "0.0.0.0", 6379, 977, "redis-server"),
+            Listening("udp", "0.0.0.0", 5353, 640, "mDNSResponder"), Listening("tcp", "192.168.1.20", 8080, 2290, "node"),
+            Listening("udp", "127.0.0.1", 53, 512, "dnsmasq"), Listening("tcp6", "::1", 631, 330, "cupsd")]
+    found = {22: (2.1, "SSH-2.0-OpenSSH_9.6"), 80: (1.4, ""), 139: (1.9, ""), 443: (1.5, ""), 445: (1.8, ""),
+             8080: (2.6, "")}
+
+    def checker(host: str, ports, timeout: float = 1.0, progress=None, **_: object) -> list:
+        ports = list(ports)
+        if progress:
+            progress(len(ports), len(ports))
+        return [PortResult(p, "open", *found[p]) if p in found else PortResult(p, "closed", 0.9) for p in ports]
+
+    scene = PortsScene(lister=lambda: mine, checker=checker)
+    script: list = [("wait", 3.0), "/", ("wait", 0.3)] + typed("reach ~ every", 0.06) + ["enter", ("wait", 2.6)]
+    script += ["escape", ("wait", 0.6), "c", ("wait", 0.6)] + typed("192.168.1.10 common", 0.05)
+    script += ["enter", settled(lambda: not getattr(app_scene(), "busy", False)), ("wait", 3.0)]
+    record("ports", scene, (112, 28), script, "hearthglyph ports", fps=12, setup=keep_app)
+
+
+_app: list = []
+
+
+def keep_app(app: App) -> None:
+    """Remember the app (for steps that wait on whatever screen is on top), with the usual keys."""
+    _app[:] = [app]
+    app.keymap.standard()
+
+
+def app_scene():
+    return _app[0].scene
+
+
+def clip_netwatch() -> None:
+    import types
+    from hearthglyph.bench import netwatch
+    from hearthglyph.bench.netwatch_ui import NetwatchScene
+    from hearthglyph.term import Store
+    clock = [1797325200.0]                                  # 17 Dec 2026, 09:00 UTC: the same every time
+    base = {"1.1.1.1": 9.0, "dns.google": 14.0, "github.com": 38.0, "192.168.1.1": 2.0, "nas.local": 3.5}
+    rnd = [0]
+
+    def prober(host: str, port: int, timeout: float) -> tuple:     # probes run in threads: seed each one
+        rng = random.Random(f"{host} {rnd[0]}")
+        if host == "nas.local" and 14 <= rnd[0] <= 19:
+            return None, "timed out"
+        if host == "github.com" and 7 <= rnd[0] <= 10:
+            return 260.0 + rng.random() * 80, ""
+        return base[host] * (0.8 + rng.random() * 0.5), ""
+
+    traffic = {"en0": [0, 0], "utun4": [0, 0]}
+    rng = random.Random(3)
+
+    def counters() -> dict:
+        traffic["en0"][0] += int(900_000 + rng.random() * 2_400_000)
+        traffic["en0"][1] += int(80_000 + rng.random() * 300_000)
+        traffic["utun4"][0] += int(40_000 + rng.random() * 90_000)
+        traffic["utun4"][1] += int(20_000 + rng.random() * 40_000)
+        return {k: (a, b) for k, (a, b) in traffic.items()}
+
+    real = netwatch.time
+    netwatch.time = types.SimpleNamespace(time=lambda: clock[0], monotonic=lambda: clock[0], sleep=real.sleep,
+                                          perf_counter=real.perf_counter, strftime=real.strftime,
+                                          localtime=real.gmtime)
+    try:
+        scene = NetwatchScene(list(base), every=3600, store=Store("hearthglyph", folder=Path(tempfile.mkdtemp())),
+                              prober=prober, counter_reader=counters, keep=False)
+
+        def rounds(n: int) -> list:
+            out: list = []
+            for _ in range(n):
+                def one(app: App) -> None:
+                    rnd[0] += 1
+                    clock[0] += 2.0
+                    scene.watch.round()
+                    scene.rates = scene.counters.rates()
+                    scene._chart()
+                out += [("call", one), ("wait", 0.25)]
+            return out
+        def start(app: App) -> None:              # its own timer is off (every=3600); say what we play at
+            app.wait_until(lambda: not scene.busy, 5)
+            scene.every = 2.0
+        script: list = [("call", start)]
+        script += rounds(12) + ["down", "down"] + rounds(10) + ["down", "down"] + rounds(10) + [("wait", 1.5)]
+        record("netwatch", scene, (112, 30), script, "hearthglyph netwatch", fps=12,
+               setup=lambda app: app.keymap.standard())
+    finally:
+        netwatch.time = real
+
+
+def _client_hello(name: str) -> bytes:
+    import struct
+    host = name.encode()
+    sni = struct.pack("!HBH", len(host) + 3, 0, len(host)) + host
+    ext = struct.pack("!HH", 0, len(sni)) + sni + struct.pack("!HH", 0x10, 5) + b"\x00\x03\x02h2"
+    body = b"\x03\x03" + bytes(range(32)) + b"\x00" + struct.pack("!H", 2) + b"\x13\x01" + b"\x01\x00"
+    body += struct.pack("!H", len(ext)) + ext
+    hs = b"\x01" + len(body).to_bytes(3, "big") + body
+    return b"\x16\x03\x01" + struct.pack("!H", len(hs)) + hs
+
+
+def sample_capture() -> Path:
+    """A made-up capture: a laptop looking names up, opening a few sites, and some chatter."""
+    from hearthglyph.bench.dns import Message, Record, encode_message
+    from hearthglyph.bench.pcap import build, write_pcap
+    rng = random.Random(11)
+    me, router = "192.168.1.20", "192.168.1.1"
+    sites = [("github.com", "140.82.121.3"), ("docs.python.org", "151.101.0.223"), ("pypi.org", "151.101.64.223"),
+             ("example.com", "93.184.215.14"), ("fonts.gstatic.com", "142.250.74.35")]
+    items: list = []
+    t = 1797325200.0
+    sport = 52100
+    for i, (name, addr) in enumerate(sites):
+        q = Message(id=100 + i, rd=True, questions=[(name, "A")])
+        a = Message(id=100 + i, qr=True, rd=True, ra=True, questions=[(name + ".", "A")],
+                    answers=[Record(name + ".", "A", 300, addr)])
+        items += [(t, build(me, router, "udp", 50300 + i, 53, encode_message(q))),
+                  (t + 0.012, build(router, me, "udp", 53, 50300 + i, encode_message(a)))]
+        t += 0.02
+        sport += 1
+        items += [(t, build(me, addr, "tcp", sport, 443, flags="S")), (t + 0.02, build(addr, me, "tcp", 443, sport, flags="SA")),
+                  (t + 0.021, build(me, addr, "tcp", sport, 443, flags="A")),
+                  (t + 0.022, build(me, addr, "tcp", sport, 443, _client_hello(name)))]
+        t += 0.05
+        for _ in range(rng.randint(6, 40)):
+            t += rng.random() * 0.03
+            items.append((t, build(addr, me, "tcp", 443, sport, bytes(rng.randint(600, 1400)))))
+            if rng.random() < 0.4:
+                items.append((t + 0.001, build(me, addr, "tcp", sport, 443, flags="A")))
+        t += 0.3
+    items.append((t, build(me, "93.184.215.14", "tcp", 52200, 80,
+                           b"GET /index.html HTTP/1.1\r\nHost: example.com\r\nUser-Agent: curl/8.4\r\n\r\n")))
+    for k in range(6):
+        items.append((t + k * 0.5, build("192.168.1.31", "224.0.0.251", "udp", 5353, 5353, bytes(80))))
+        items.append((t + k * 0.5 + 0.1, build(me, "1.1.1.1", "icmp")))
+    items.sort(key=lambda x: x[0])
+    path = Path(tempfile.mkdtemp()) / "laptop.pcap"
+    write_pcap(path, items)
+    return path
+
+
+def clip_pcap() -> None:
+    from hearthglyph.bench.pcap_ui import PcapScene
+    scene = PcapScene(str(sample_capture()))
+    script: list = [settled(lambda: scene.cap is not None or scene.error is not None), ("wait", 3.0),
+                    "tab", ("wait", 1.6), "down", ("wait", 0.3), "enter", ("wait", 1.6)]
+    script += ["down", ("wait", 0.2), "down", ("wait", 0.2), "down", ("wait", 0.3), "enter", ("wait", 2.6),
+               "escape", ("wait", 0.4), "escape", ("wait", 0.6), "tab", ("wait", 2.0), "tab", ("wait", 2.2)]
+    record("pcap", scene, (112, 30), script, "hearthglyph pcap laptop.pcap", fps=12,
+           setup=lambda app: app.keymap.standard())
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
-         "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http}
+         "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http,
+         "ip": clip_ip, "dns": clip_dns, "headers": clip_headers, "sockets": clip_sockets, "ports": clip_ports,
+         "netwatch": clip_netwatch, "pcap": clip_pcap}
 
 
 def main(argv: list[str]) -> None:

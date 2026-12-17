@@ -270,6 +270,17 @@ hearthglyph new my-tool --template tool        # a starter project with a test
 | `url`: lookalikes, disguises and weighted warning signs; network checks only when asked | `http`: `ctrl+r` sends the request under the cursor; curl in and out |
 | ![Turning a red round the hue wheel, then its harmonies, contrast and a theme built round it](docs/images/colors.gif) | ![Lightning, a laser, an explosion, fire and a dramatic entrance in the effects playground](docs/images/fx.gif) |
 | `colors`: ramps, harmonies, WCAG contrast, colour-blindness checks and a theme preview; palettes export to CSS, JSON, Python and GIMP/Aseprite | `fx`: every effect and particle preset on a little stage; change colour and size, light the stage, and `y` copies the Python |
+| ![Working out 192.168.10.77/26, stepping into a /28, then the same address in disguise](docs/images/ip.gif) | ![Looking up example.com: its records, its mail set-up, what three resolvers say, and the raw answer](docs/images/dns.gif) |
+| `ip`: kind, network, bits and subnets as you type; disguised forms caught; your own lists checked | `dns`: a client of its own over UDP and TCP; SPF lookups counted, DMARC, DKIM key sizes, MTA-STS |
+| ![A phishing email pasted in and read: warning signs, route, checks and headers](docs/images/headers.gif) | ![Talking to a mail server by hand, then the same bytes as hex](docs/images/sockets.gif) |
+| `headers`: the route hop by hop, SPF/DKIM/DMARC results and weighted warning signs, offline | `sockets`: TCP, UDP or TLS, every byte both ways; `f2` shows hex; `--listen` waits for clients |
+| ![This computer's listening ports filtered to those open to every network, then a host checked](docs/images/ports.gif) | ![Five hosts watched: a slow spell, a host down and back, and the traffic on each interface](docs/images/netwatch.gif) |
+| `ports`: each listening port's program and who can reach it; `c` checks a host (yours only) | `netwatch`: latency, jitter and loss by TCP connect (no admin rights), with alerts |
+
+![A capture read: flows, one flow's packets, a TLS hello decoded, then the sites and DNS lookups](docs/images/pcap.gif)
+
+`pcap`: tcpdump and Wireshark captures read in pure Python, or captured live on Linux and macOS.
+Enter on a flow shows its packets; enter on a packet shows it decoded and as bytes.
 
 `url` works offline unless you ask for `--network` (DNS, certificate, redirects without cookies
 or scripts, domain age). It also defangs whole messages: `hearthglyph url email.txt --defang`.
