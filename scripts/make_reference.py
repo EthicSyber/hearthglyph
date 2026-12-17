@@ -193,6 +193,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Realm: light", "hearthglyph.realm.lighting",
      ["AreaLight", "TILE_LIGHTS", "EMISSIVE", "ambient", "tile_lights", "thing_lights", "kindle_light"],
      "What glows in the realm, and seeing by light in dark places."),
+    ("Realm: events", "hearthglyph.realm.events", ["check_events", "matches", "event_key", "Script", "TRIGGERS", "ACTIONS"],
+     "What happens when the party steps somewhere, arrives, opens a chest, a flag is set or a foe falls."),
     ("Realm: an adventure's own things", "hearthglyph.realm.content",
      ["register_content", "unregister_content", "borrowed", "content_problems"],
      "Items, monsters, quests and encounter tables written in an adventure.json."),

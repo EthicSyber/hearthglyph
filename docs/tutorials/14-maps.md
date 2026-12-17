@@ -55,7 +55,9 @@ if they fall. In the file these are `"look"`, `"shop"` and `"inn"`:
 
 **Write this person's conversation…** gives them answers that branch and do things (give, take,
 pay, set flags, take on quests, open their shop, start a fight). See
-[Conversations](../ADVENTURES.md#conversations) in the adventures guide.
+[Conversations](../ADVENTURES.md#conversations) in the adventures guide. **Write this map's
+events…** says what happens when the party steps somewhere, arrives, opens a chest, a flag is set
+or a named foe falls: lines said, walls opened, a fight ([Events](../ADVENTURES.md#events)).
 
 `ctrl+z` and `ctrl+y` undo and redo everything: painting, placing, the start, the map's name.
 `ctrl+p` lists every command, including **Open the Drowned Vault**, **Open the Ember Mine** and **Import** for each area

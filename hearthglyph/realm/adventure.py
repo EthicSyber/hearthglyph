@@ -364,6 +364,15 @@ def write_sample(folder: "str | Path", title: str = "The Lamplighter's Cellar") 
         {"type": "elite", "x": 17, "y": 5, "name": "The Rat King", "look": "goblin", "glyph": "R",
          "color": "#c8a060", "encounter": ["goblin", "cellar_rat", "cellar_rat"], "tier": "cellar"},
     ], dark=True)
+    cellar["events"] = [
+        {"when": {"enter": True}, "do": {"say": "Something skitters in the dark. Lots of somethings."}},
+        {"when": {"step": [10, 1, 1, 6]}, "if": {"not": {"defeated": "The Rat King"}},
+         "do": [{"say": ["Who comes? Who comes for my lamp?", "It's MINE. All the light down here is MINE."],
+                 "who": "The Rat King"}, {"shake": 0.4}]},
+        {"when": {"open": [3, 6]}, "do": [{"say": "Under the potions, a scrap of paper: \"He keeps the lamp lit "
+                                                  "to see by. Rats see better in the dark.\""},
+                                          {"set": "read_the_note"}]},
+    ]
     adventure = {
         "format": FORMAT, "version": VERSION, "title": title,
         "intro": ("Wickmoor's Lamplighter has a problem: rats in the cellar, and a Rat King who stole "

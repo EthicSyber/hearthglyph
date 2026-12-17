@@ -199,6 +199,9 @@ class ExploreScene(Scene):
     def __init__(self, adv: Adventure | None = None, prefs=None, intro: str | None = None):
         self._intro = intro                      # shown once the scene is up (an adventure's opening)
         self.walker = Walker()                   # glides and walk frames for whoever steps
+        self.quake = Shake()                     # events can shake the screen
+        self._watching: dict[tuple[str, int], bool] = {}   # flag and foe events: what they last saw
+        self._entered = False
         self.adv = adv or Adventure()
         self.prefs = prefs if prefs is not None else _prefs()
         self.log = LogView()
@@ -255,6 +258,7 @@ class ExploreScene(Scene):
         a = self.adv.area
         self.say(f"[bold #ffb36b]{a.name}[/]" + (" — it is pitch dark." if a.dark and not
                                                self.adv.party.has_key("lantern") else ""))
+        self.fire("enter")
 
     # -------------------------------------------------------------- input
     def handle(self, ev) -> bool:
@@ -358,7 +362,110 @@ class ExploreScene(Scene):
             self._enter_area(link[0], link[1])
             return
         self._recompute()
+        self.fire("step", (new.x, new.y))
         self._check_contact()
+
+    # ------------------------------------------------------------- events
+    def fire(self, trigger: str, pos: "tuple[int, int] | None" = None) -> int:
+        """Run the area's events waiting for ``trigger`` (at ``pos``); returns how many ran."""
+        from .dialogue import flag_store
+        from .events import matches
+        a = self.adv.area
+        ran = 0
+        for i, ev in enumerate(getattr(a, "events", None) or []):
+            when = ev.get("when") or {}
+            if not matches(when, trigger, pos):
+                continue
+            ran += self._happen(a, i, ev, flag_store(self.adv.world.flags))
+        return ran
+
+    def _happen(self, a: Area, i: int, ev: dict, store: dict) -> int:
+        from .dialogue import PartyContext
+        from .events import Script, event_key
+        done = event_key(a.key, i)
+        if ev.get("once", True) and store.get(done):
+            return 0
+        script = Script({"nodes": {}}, PartyContext(self.adv))
+        if not script.holds(ev.get("if")):
+            return 0
+        if ev.get("once", True):
+            store[done] = True
+        self._act(ev.get("do"), script)
+        return 1
+
+    def _watch(self) -> None:
+        """Flag and foe events happen when what they wait for becomes true."""
+        from .dialogue import flag_store
+        a = self.adv.area
+        store = flag_store(self.adv.world.flags)
+        for i, ev in enumerate(getattr(a, "events", None) or []):
+            when = ev.get("when") or {}
+            if "flag" in when:
+                now = bool(store.get(when["flag"]))
+            elif "defeated" in when:
+                now = bool(store.get(f"defeated:{when['defeated']}"))
+            else:
+                continue
+            key = (a.key, i)
+            if now and not self._watching.get(key, False):
+                self._happen(a, i, ev, store)
+            self._watching[key] = now
+
+    def _act(self, actions, script) -> None:
+        """Do an event's actions: changes at once, lines said one box at a time, and then
+        whatever it opens (a shop, a night at the inn, a fight)."""
+        a, adv = self.adv.area, self.adv
+        pages: list[tuple[str, str]] = []
+        for act in actions if isinstance(actions, list) else [actions] if actions else []:
+            if not isinstance(act, dict):
+                continue
+            if "say" in act:
+                lines = act["say"] if isinstance(act["say"], list) else [act["say"]]
+                pages += [(act.get("who", ""), script.say(str(x))) for x in lines]
+            if "tile" in act and "at" in act:
+                p = Vec(*act["at"])
+                if a.map.in_bounds(*p):
+                    a.map[p] = act["tile"]
+                    a._tile_lights = None                # walls changed: light and sight again
+                    self.__dict__.get("_lights", {}).pop(id(a), None)
+                    self._recompute()
+            if "remove" in act:
+                for e in [e for e in a.entities if e.name == act["remove"]]:
+                    a.remove(e)
+            if "teleport" in act:
+                t = act["teleport"]
+                if len(t) == 3 and t[0] in adv.world.areas:
+                    self._enter_area(t[0], Vec(t[1], t[2]))
+                    a = self.adv.area
+                elif len(t) == 2:
+                    adv.pos = Vec(*t)
+                    self._recompute()
+            if "shake" in act:
+                self.quake.add(float(act["shake"]))
+            rest = {k: v for k, v in act.items() if k not in ("say", "who", "tile", "at", "remove", "teleport", "shake")}
+            if rest:
+                script.run(rest)
+        for m in script.messages:
+            self.say(f"[#ffd27a]{m}[/]")
+        script.messages.clear()
+        opened = script.opened
+
+        def then() -> None:
+            if opened is None:
+                return
+            if opened[0] == "shop":
+                key = opened[1] if isinstance(opened[1], str) else None
+                if key in SHOPS:
+                    self.app.push(ShopScene(adv, SHOPS[key]))
+            elif opened[0] == "inn":
+                keeper = Entity("The inn", "☺", "#ffd27a", adv.pos, "npc", data={"inn": opened[1]})
+                self.stay_at_inn(keeper, opened[1])
+            elif opened[0] == "fight":
+                self.start_fight(opened[1], "Foes", opened[2])
+        if pages and self.app is not None:
+            self.app.push(SayScene(pages, self.adv.area, then))
+        else:
+            then()
 
     def _bump(self, msg: str) -> None:
         if msg and msg != self._bump_msg:
@@ -378,6 +485,7 @@ class ExploreScene(Scene):
             msg = adv.party.add(item.key, e.data.get("n", 1))
             self.say(f"[bold #ffd24a]You open the chest.[/] {msg}")
             self.app.toast(f"{item.glyph} {item.name}", "warn")
+            self.fire("open", (e.pos.x, e.pos.y))
             if item.key == "lantern":
                 self._recompute()
                 alert(self.app, "Lantern", "You found Bram's old lantern!\n\nDark places will now be lit "
@@ -563,9 +671,15 @@ class ExploreScene(Scene):
 
     def update(self, dt: float) -> None:
         self.walker.update(dt)
+        self.quake.update(dt)
         if self._intro and self.app and self.app.scene is self:
             text, self._intro = self._intro, None
             alert(self.app, self.adv.title, text)
+        if self.app and self.app.scene is self and not self.trans and not self.pending:
+            if not self._entered:
+                self._entered = True
+                self.fire("enter")
+            self._watch()
         self.clock += dt
         self.adv.play_time += dt
         if self.trans:
@@ -613,7 +727,8 @@ class ExploreScene(Scene):
         side = SIDEBAR if W >= 70 else 0
         log_h = 4
         view = Rect(0, 0, W - side, H - log_h - 1)
-        self._draw_map(s.sub(view))
+        qx, qy = self.quake.offset()
+        self._draw_map(s.sub(view.x + qx, view.y + qy, view.w, view.h))
         if side:
             self._draw_sidebar(s.sub(W - side, 0, side, H - 1))
         lr = Rect(0, H - log_h - 1, W - side, log_h)
@@ -1589,6 +1704,55 @@ def _wearers(party: Party, key: str) -> list[MenuItem]:
         items.append(MenuItem(f"{m.name:<7} {strip(_change_text(party.gear_change(m, key)))}", m,
                               hint=f"has {ITEMS[old].name}" if old in ITEMS else ""))
     return items
+
+
+class SayScene(Scene):
+    """Lines an event says, one box at a time (with the speaker's portrait when they're someone
+    in the area); ``then()`` once the last is read."""
+    opaque = False
+
+    def __init__(self, pages: list[tuple[str, str]], area: "Area | None" = None,
+                 then: Callable[[], None] | None = None):
+        self.pages, self.i, self.then = pages, 0, then
+        self.area = area
+
+    def _next(self) -> None:
+        self.i += 1
+        if self.i >= len(self.pages):
+            self.app.pop(self)
+            if self.then is not None:
+                self.then()
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("enter", "space", "escape", "q"):
+            self._next()
+        elif isinstance(ev, Mouse) and ev.kind == "press":
+            self._next()
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        s.recolor("dim")
+        who, text = self.pages[min(self.i, len(self.pages) - 1)]
+        portrait = None
+        if who and self.area is not None:
+            person = next((e for e in self.area.entities if e.name == who), None)
+            if person is not None:
+                portrait = (person.data.get("portrait") or person.data.get("battle_sprite")
+                            or person.data.get("sprite"))
+        w = min(64, s.width - 2)
+        pw = 12 if portrait in art.SPRITES else 0
+        lines = _wrap_words(text, w - pw - 4) or [""]
+        h = max(5 if pw else 3, len(lines) + 2)
+        r = Rect(0, 0, s.width, s.height).centered(w, min(h + 2, s.height))
+        inner = panel(s, r, who or None, focus=True)
+        if pw:
+            rows = art.SPRITES[portrait][0]
+            draw_pixels(inner, (11 - len(rows[0])) // 2, 0, rows, art.palette(portrait), bg="#1d1815")
+        for i, line in enumerate(lines[: inner.height - 1]):
+            inner.markup(pw, i, line, th.text)
+        more = "▸" if self.i < len(self.pages) - 1 else "■"
+        s.text(r.right - 3, r.bottom - 1, more, th.accent)
 
 
 class TalkScene(Scene):

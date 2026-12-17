@@ -30,9 +30,11 @@ class ConversationEditor(Scene):
     """Edit ``tree`` (a conversation) for ``name``; ``on_save(tree)`` when kept. ``check(tree)``
     lists its problems (the map's, with the game's items, quests and shops)."""
 
-    def __init__(self, name: str, tree: dict[str, Any], on_save: Callable[[dict[str, Any]], Any],
-                 check: Callable[[Any], list[str]], portrait: str | None = None):
+    def __init__(self, name: str, tree: Any, on_save: Callable[[Any], Any],
+                 check: Callable[[Any], list[str]], portrait: str | None = None, title: str = "conversation",
+                 tryable: bool = True):
         self.name, self.on_save, self.check, self.portrait = name, on_save, check, portrait
+        self.title, self.tryable = title, tryable
         self.original = json.dumps(tree, indent=2, ensure_ascii=False)
         self.area = TextArea(self.original, line_numbers=True, tab_size=2, on_change=lambda _t: self._recheck())
         self.area.focused = True
@@ -73,6 +75,8 @@ class ConversationEditor(Scene):
                 yes="Leave it", no="Keep writing")
 
     def try_it(self) -> None:
+        if not self.tryable:
+            return
         if self.errors or not isinstance(self.tree, dict):
             self.app.toast("Fix the problems first", "warn", 2)
             return
@@ -96,13 +100,13 @@ class ConversationEditor(Scene):
         th = theme()
         side = max(28, min(44, s.width // 3))
         left = Rect(0, 0, s.width - side, s.height - 1)
-        inner = panel(s, left, f"{self.name}'s conversation", focus=True)
+        inner = panel(s, left, f"{self.name}'s {self.title}", focus=True)
         self.area.draw(inner)
         right = Rect(s.width - side, 0, side, s.height - 1)
         box = panel(s, right, "Problems" if self.problems else "Ready")
         y = 0
         if not self.problems:
-            box.text(0, 0, "Nothing wrong. ctrl+t to try it.", th.good)
+            box.text(0, 0, "Nothing wrong." + (" ctrl+t to try it." if self.tryable else ""), th.good)
         for p in self.problems:
             kind, _, msg = p.partition(": ")
             style = th.bad if kind == "error" else th.warn
@@ -112,7 +116,7 @@ class ConversationEditor(Scene):
                     break
                 box.text(2, y, line, style)
                 y += 1
-        s.text(0, s.height - 1, " ctrl+s keep · ctrl+t try it · esc back ", th.muted)
+        s.text(0, s.height - 1, " ctrl+s keep · " + ("ctrl+t try it · " if self.tryable else "") + "esc back ", th.muted)
 
 
 def _wrap(text: str, width: int) -> list[str]:

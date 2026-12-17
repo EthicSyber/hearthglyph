@@ -30,6 +30,14 @@ All notable changes are recorded here. The format follows
   have accuracy, a critical bonus, several hits, armour-piercing, and fixed or percentage
   damage. The battle menu and the party screen say what each ability does ("Fire · heavy · all
   foes").
+- Events in maps (`hearthglyph.realm.events`): when the party steps on a square or into an
+  area of squares, arrives, opens a chest, a flag is set, or a named foe falls, and a condition
+  holds, actions run in order: lines said a box at a time (with the speaker's portrait), a
+  square changed (a wall opens), something removed, the party moved, the screen shaken, and every
+  effect conversations have, ending in a shop, an inn or a fight if they say so. Once, unless
+  `"once": false`. Map files keep them (one to a line), checked against the map; the map
+  editor's **Write this map's events…** writes them with problems listed as you type. The sample
+  cellar's Rat King taunts you as you come through the door.
 - An adventure's own items, monsters, quests and encounter tables, in its `adventure.json`
   (`hearthglyph.realm.content`), used by name like the game's own in chests, shops,
   conversations, quests, fights and maps. Monsters borrow a look from the game's or are drawn

@@ -162,12 +162,20 @@ def test_walking_into_the_cave_goes_down_to_the_cellar(quest):
     assert adv.area_key == "cellar" and adv.pos == Vec(1, 1) and "The Cellar" in app.snapshot()
 
 
+def _read_events(app) -> None:
+    from hearthglyph.realm.ui import SayScene
+    while isinstance(app.scene, SayScene):
+        app.feed("enter")
+        app.step()
+
+
 def test_defeating_the_goal_wins(quest):
     from hearthglyph.realm.ui import Adventure, ExploreScene, VictoryScene
     adv = Adventure(3, source=str(quest))
     adv.area_key = "cellar"
     app = App(ExploreScene(adv, prefs={"pixel_map": True, "autosave": False}), headless=(100, 30))
     app.step()
+    _read_events(app)                                    # the cellar has something to say on arrival
     ex = app.scene
     king = next(e for e in adv.area.entities if e.name == "The Rat King")
     goblin = next(e for e in adv.area.entities if e.name == "Goblin")
@@ -212,6 +220,7 @@ def test_continue_and_load_on_the_adventure_start_screen(quest):
     assert app.scene.menu.items[0].label == "Continue"
     app.feed("enter")
     app.step(dt=0.1, frames=8)
+    _read_events(app)
     assert app.running and isinstance(app.scene, ExploreScene) and app.scene.adv.area_key == "cellar"
     app2 = _start(quest)
     app2.feed("down", "down", "enter")                                         # Load game

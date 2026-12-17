@@ -182,6 +182,45 @@ own fight instead: `{"type": "monster", "x": 13, "y": 2, "look": "goblin", "enco
 The names are the adventure's own, so they can't be any of the game's. Everything is checked
 when the adventure loads, and while you edit it.
 
+## Events
+
+Things can happen when the party gets somewhere. In a map file, `"events"` lists them; in the map
+editor, **Write this map's events…** (`ctrl+p`) writes them with problems listed as you type,
+starting from one on the square under the cursor. The sample cellar has three: a line when you
+arrive, the Rat King's taunt when you come through the door (with the screen shaking), and a
+note under the potions in the chest.
+
+```json
+"events": [
+  {"when": {"enter": true}, "do": {"say": "Something skitters in the dark."}},
+  {"when": {"step": [10, 1, 1, 6]}, "if": {"not": {"defeated": "The Rat King"}},
+   "do": [{"say": ["Who comes?", "It's MINE."], "who": "The Rat King"}, {"shake": 0.4}]},
+  {"when": {"open": [3, 6]}, "do": [{"say": "A click, somewhere."}, {"tile": "floor", "at": [9, 7]}]},
+  {"when": {"flag": "lever_pulled"}, "do": {"tile": "door_open", "at": [12, 2]}}
+]
+```
+
+| `when` | happens |
+|---|---|
+| `{"step": [x, y]}` | when the party steps on that square (`[x, y, width, height]` for an area) |
+| `{"enter": true}` | when the party arrives in the area (or starts there) |
+| `{"open": [x, y]}` | when the chest there is opened |
+| `{"flag": "name"}` | when the flag becomes set (by a conversation, or another event) |
+| `{"defeated": "The Rat King"}` | when that named foe falls |
+
+`if` takes the same conditions as conversations. An event happens once, unless it says
+`"once": false`. `do` runs its actions in order; every effect a conversation has works (`set`,
+`give`, `take`, `pay`, `earn`, `heal`, `quest`, and `shop`, `inn` and `fight`, which come after
+the lines are read), and events have these too:
+
+| action | does |
+|---|---|
+| `{"say": "text"}` or a list of lines | shows them, a box at a time; `"who"` names the speaker, whose portrait shows if they're in the area |
+| `{"tile": "floor", "at": [x, y]}` | changes a square: a wall opens, a bridge appears |
+| `{"remove": "name"}` | takes someone or something off the map |
+| `{"teleport": [x, y]}` | moves the party in this area (`["area", x, y]` for another) |
+| `{"shake": 0.5}` | shakes the screen, from 0 to 1 |
+
 ## Conversations
 
 People can do more than say their lines: a **conversation** branches on your answers, and the

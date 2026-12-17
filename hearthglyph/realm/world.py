@@ -140,6 +140,7 @@ class Area:
     tiles: dict[str, Any] = field(default_factory=dict)    # a map file's own tiles (name → what they are)
     tile_names: dict[str, str] = field(default_factory=dict)  # their keys in TILES → their names
     dialogues: dict[str, Any] = field(default_factory=dict)  # a map file's named conversations
+    events: list[Any] = field(default_factory=list)          # a map file's events (realm.events)
 
     def entity_at(self, p, blocking_only: bool = False) -> Entity | None:
         """The entity at ``p`` (only blocking ones if asked)."""

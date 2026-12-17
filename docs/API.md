@@ -70,6 +70,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: light](#realm-light)
+- [Realm: events](#realm-events)
 - [Realm: an adventure's own things](#realm-an-adventures-own-things)
 - [Realm: the damage model](#realm-the-damage-model)
 - [Realm: conversations](#realm-conversations)
@@ -4909,11 +4910,11 @@ World(areas: 'dict[str, Area]', start_area: 'str', start_pos: 'Vec', grid: 'tupl
 - `.screen_at(x: int, y: int) -> Area | None` — The overworld screen at grid x, y.
 - `.link(a: tuple[str, tuple], b: tuple[str, tuple], both: bool = True) -> None` — Connect two (area, position) pairs (both ways by default).
 
-### `Area(key: str, name: str, map: TileMap, entities: list[Entity] = <factory>, kind: str = 'overworld', dark: bool = False, tier: str = 'meadow', screen: Vec | None = None, signs: dict[Vec, str] = <factory>, safe: list[Vec] = <factory>, sprites: dict[str, Any] = <factory>, tiles: dict[str, Any] = <factory>, tile_names: dict[str, str] = <factory>, dialogues: dict[str, Any] = <factory>)`
+### `Area(key: str, name: str, map: TileMap, entities: list[Entity] = <factory>, kind: str = 'overworld', dark: bool = False, tier: str = 'meadow', screen: Vec | None = None, signs: dict[Vec, str] = <factory>, safe: list[Vec] = <factory>, sprites: dict[str, Any] = <factory>, tiles: dict[str, Any] = <factory>, tile_names: dict[str, str] = <factory>, dialogues: dict[str, Any] = <factory>, events: list[Any] = <factory>)`
 
 *class*
 
-Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factory>, kind: 'str' = 'overworld', dark: 'bool' = False, tier: 'str' = 'meadow', screen: 'Vec | None' = None, signs: 'dict[Vec, str]' = <factory>, safe: 'list[Vec]' = <factory>, sprites: 'dict[str, Any]' = <factory>, tiles: 'dict[str, Any]' = <factory>, tile_names: 'dict[str, str]' = <factory>, dialogues: 'dict[str, Any]' = <factory>)
+Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factory>, kind: 'str' = 'overworld', dark: 'bool' = False, tier: 'str' = 'meadow', screen: 'Vec | None' = None, signs: 'dict[Vec, str]' = <factory>, safe: 'list[Vec]' = <factory>, sprites: 'dict[str, Any]' = <factory>, tiles: 'dict[str, Any]' = <factory>, tile_names: 'dict[str, str]' = <factory>, dialogues: 'dict[str, Any]' = <factory>, events: 'list[Any]' = <factory>)
 
 - `.entity_at(p, blocking_only: bool = False) -> Entity | None` — The entity at `p` (only blocking ones if asked).
 - `.blocked_cells(exclude: Entity | None = None) -> set[Vec]` — Cells occupied by blocking entities.
@@ -5102,6 +5103,35 @@ Lights carried by things in the area (`entity.data["light"]`).
 *function*
 
 The light Kindle gives off: a warm flame that flickers a little.
+
+## Realm: events
+
+`hearthglyph.realm.events` — What happens when the party steps somewhere, arrives, opens a chest, a flag is set or a foe falls.
+
+### `check_events(events: Any, data: dict[str, Any]) -> list[str]`
+
+*function*
+
+Everything wrong with a map's `events` (`"error: ..."`/`"warning: ..."` lines),
+against the map `data` they're in.
+
+### `matches(when: dict[str, Any], trigger: str, pos: 'tuple[int, int] | None' = None) -> bool`
+
+*function*
+
+Whether an event's `when` is this `trigger` (at `pos`, for steps and chests).
+
+### `event_key(area: str, index: int) -> str`
+
+*function*
+
+The flag that remembers an event has happened.
+
+### `Script(tree: dict[str, Any], ctx: Any, person: str = '', node: str | None = None, messages: list[str] = <factory>, opened: tuple | None = None, on_effect: Callable[[dict], None] | None = None)`
+
+*class* · extends `Conversation`
+
+A conversation with no nodes: just its conditions and effects, for events.
 
 ## Realm: an adventure's own things
 

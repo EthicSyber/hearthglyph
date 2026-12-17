@@ -30,6 +30,9 @@ A person (``npc``) can hold a ``dialogue``: a conversation that branches
 ``dialogues`` (``"dialogues": {"hollis": {"start": ..., "nodes": {...}}}``, then
 ``"dialogue": "hollis"``).
 
+``events`` say what happens when you step somewhere, arrive, open a chest, a flag is set or a
+named foe falls (:mod:`hearthglyph.realm.events`).
+
 Each character in ``rows`` is a tile through ``legend``. ``start`` is where you arrive, and
 campfires are rest points that monsters keep away from. A person's ``look`` is one of the
 townsfolk (:data:`~hearthglyph.realm.mapart.PEOPLE`: bram, mara, aldric, tobin, wynn, elwen, hask,
@@ -148,6 +151,8 @@ def area_to_map(area: Area, start: Vec | None = None) -> dict[str, Any]:
         out["sprites"] = dict(area.sprites)
     if getattr(area, "dialogues", None):
         out["dialogues"] = dict(area.dialogues)
+    if getattr(area, "events", None):
+        out["events"] = list(area.events)
     if getattr(area, "tiles", None):
         out["tiles"] = dict(area.tiles)
     return out
@@ -242,15 +247,18 @@ def _entity_to_thing(e: Entity) -> dict[str, Any] | None:
 def dumps(data: dict[str, Any]) -> str:
     """Map data as JSON with one row per line, so maps read (and diff) like pictures."""
     head = {k: v for k, v in data.items()
-            if k not in ("rows", "things", "legend", "dialogues") and not k.startswith("_")}
+            if k not in ("rows", "things", "legend", "dialogues", "events") and not k.startswith("_")}
     parts = [json.dumps(head, ensure_ascii=False)[:-1]]
     legend = json.dumps(data["legend"], ensure_ascii=False, sort_keys=True)
     rows = ",\n  ".join(json.dumps(r, ensure_ascii=False) for r in data["rows"])
     things = ",\n  ".join(json.dumps(t, ensure_ascii=False) for t in data.get("things", []))
     tail = ""
+    if data.get("events"):                        # one event to a line
+        evs = ",\n  ".join(json.dumps(e, ensure_ascii=False) for e in data["events"])
+        tail += f',\n "events": [\n  {evs}\n ]'
     if data.get("dialogues"):                     # conversations read better laid out
         talk = json.dumps(data["dialogues"], ensure_ascii=False, indent=2).replace("\n", "\n ")
-        tail = f',\n "dialogues": {talk}'
+        tail += f',\n "dialogues": {talk}'
     return (parts[0] + f',\n "legend": {legend},\n "rows": [\n  {rows}\n ],\n "things": [\n  {things}\n ]{tail}\n}}\n')
 
 
@@ -389,6 +397,9 @@ def check(data: dict[str, Any]) -> list[str]:
         dialogues = {}
     for name, tree in dialogues.items():
         out += [f"{p.split(': ', 1)[0]}: conversation {name!r}: {p.split(': ', 1)[1]}" for p in _check_talk(tree)]
+    if data.get("events") is not None and isinstance(data.get("rows"), list) and data["rows"]:
+        from .events import check_events
+        out += check_events(data["events"], data)
     sprites = data.get("sprites") or {}
     if not isinstance(sprites, dict):
         err('"sprites" must map names to sprite files or sprite data')
@@ -640,6 +651,7 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
                 tier=data.get("tier", "deep1"))
     area.sprites = dict(data.get("sprites") or {})
     area.dialogues = dict(data.get("dialogues") or {})
+    area.events = list(data.get("events") or [])
     area.tiles = dict(data.get("tiles") or {})
     area.tile_names = {k: name for name, k in tkeys.items()}
     keys = register_map_sprites(data)

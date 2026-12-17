@@ -68,6 +68,7 @@ class MapEditor(Scene):
         self.sprites: dict[str, Any] = {}          # the map's own sprites: name → file path or sprite data
         self.tiles: dict[str, Any] = {}            # the map's own tiles: name → what they are
         self.dialogues: dict[str, Any] = {}        # the map's named conversations
+        self.events: list[Any] = []                # what happens where (realm.events)
         self.tile_keys: dict[str, str] = {}        # their names → their keys in TILES (what the grid holds)
         self.clock = 0.0
         if path is not None:
@@ -80,6 +81,7 @@ class MapEditor(Scene):
         legend, rows = data["legend"], data["rows"]
         self.tiles = dict(data.get("tiles") or {})
         self.dialogues = dict(data.get("dialogues") or {})
+        self.events = list(data.get("events") or [])
         self.sprites = dict(data.get("sprites") or {})
         self.path = path
         self.meta = {k: data.get(k) for k in ("key", "name", "kind", "dark", "tier")}
@@ -107,6 +109,8 @@ class MapEditor(Scene):
             out["tiles"] = dict(self.tiles)
         if self.dialogues:
             out["dialogues"] = dict(self.dialogues)
+        if self.events:
+            out["events"] = list(self.events)
         if self.path is not None:
             out["_dir"] = str(self.path.parent)     # sprite files are found from here (never saved)
         return out
@@ -391,6 +395,23 @@ class MapEditor(Scene):
             self.app.toast(f"{t.get('name')}'s conversation kept", "good", 1.5)
         self.app.push(ConversationEditor(t.get("name", "Them"), tree, keep, maps._check_talk, t.get("portrait")))
 
+    def write_events(self) -> None:
+        """Write the map's events (what happens when you step somewhere, arrive, open a chest…),
+        with problems listed as you type."""
+        from .events import check_events
+        from .talkedit import ConversationEditor
+        start = self.events or [{"when": {"step": [self.grid.x, self.grid.y]}, "do": {"say": "Something happens here."}}]
+
+        def keep(new: list) -> None:
+            old = list(self.events)
+
+            def put(v):
+                self.events = list(v)
+            self.grid.history.do("events", lambda: put(new), lambda: put(old))
+            self.app.toast(f"{len(new)} event{'s' * (len(new) != 1)} kept", "good", 1.5)
+        self.app.push(ConversationEditor(self.meta.get("name") or "This map", start, keep,
+                                         lambda evs: check_events(evs, self.data()), title="events", tryable=False))
+
     def person_untalk(self) -> None:
         """The person under the cursor goes back to just saying their lines."""
         t = self._person()
@@ -644,6 +665,8 @@ class MapEditor(Scene):
             Command("Place a prop", self.place_prop, key="p", group="Things", hint="one of the map's sprites"),
             Command("Give this a sprite…", self.give_sprite, key="g", group="Things"),
             Command("This person looks like…", self.person_look, group="People", hint="one of the townsfolk"),
+            Command("Write this map's events…", self.write_events, group="Map",
+                    hint="step here, open that, then…"),
             Command("Write this person's conversation…", self.person_talk, group="People",
                     hint="answers that branch"),
             Command("This person just says their lines", self.person_untalk, group="People",
