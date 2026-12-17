@@ -81,6 +81,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Cards: online play](#cards-online-play)
 - [Cards: saved games and statistics](#cards-saved-games-and-statistics)
 - [Cards: hand evaluation](#cards-hand-evaluation)
+- [Engine: the game loop](#engine-the-game-loop)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -6017,6 +6018,86 @@ Best `size`-card poker hand from any number of cards (e.g. Hold'em's 7).
 *function*
 
 Name of the paying Jacks-or-Better hand, or `None`.
+
+## Engine: the game loop
+
+`hearthglyph.engine.loop` — Game logic in fixed steps whatever the frame rate, drawn smoothly between them (docs/ENGINE.md).
+
+### `GameScene()`
+
+*class* · extends `Scene`
+
+A scene whose game logic runs in fixed steps, drawn smoothly between them.
+
+Override `fixed_update` for the game's logic (called `rate` times a second of game
+time, always with the same `dt`), `draw` to draw using `alpha`, and
+`on_input` for keys and clicks passed to `defer`. Values made with
+`smooth` are saved before every step for you.
+
+Class settings: `rate` (steps a second, default 60) and `max_steps` (most steps for one
+frame, default 8). Set `paused` to stop the steps; drawing carries on.
+
+- `.loop` — The scene's `FixedStep` (its `tick`, `dt`, `alpha`, `dropped`).
+- `.tick` — Steps run so far: the step number the next `fixed_update` will get.
+- `.alpha` — How far the next step has got (0 to below 1): pass it to `Smooth.at` when drawing.
+- `.game_time` — Seconds of game logic run: `tick / rate`. Doesn't move while paused.
+- `.paused`
+- `.smooth(*values: float) -> Smooth` — A `Smooth` value that is saved before every step.
+- `.forget(value: Smooth) -> None` — Stop saving a value made with `smooth` (an entity that's gone).
+- `.defer(event: Event) -> None` — Hold an event back for `on_input` at the start of the next step.
+- `.update(dt: float) -> None` — Runs the steps due for `dt` seconds (already scaled by `app.speed`).
+- `.step_once() -> None` — Run exactly one step now, paused or not (for stepping frame by frame).
+- `.fixed_update(dt: float) -> None` — One step of game logic; `dt` is always `1 / rate`.
+- `.on_input(event: Event) -> None` — An event passed to `defer`, delivered at the start of a step (before `fixed_update`).
+
+### `FixedStep(rate: float = 60, max_steps: int = 8)`
+
+*class*
+
+Turns frame times into whole logic steps of `1 / rate` seconds.
+
+- `rate` — logic steps a second (1 to 1000)
+- `max_steps` — most steps run for one frame. A slow frame (a stall, a breakpoint, the
+    laptop waking up) would otherwise ask for so many steps that the next frame is slow too;
+    time beyond this is dropped (counted in `dropped`) and the game slows down instead.
+
+::
+
+    clock = FixedStep(rate=50)
+    for tick in clock.steps(frame_seconds):
+        world.step(clock.dt)
+    draw(world, clock.alpha)
+
+- `.reset() -> None` — Back to step 0 with nothing carried over.
+- `.time` — Logic time in seconds: `tick` steps of `dt`.
+- `.alpha` — How far the next step has got, from 0 (just stepped) to below 1: the blend for drawing.
+- `.steps(elapsed: float) -> Iterator[int]` — Add `elapsed` seconds and yield the number of each step that is now due.
+- `.run(elapsed: float, step: Callable[[float], Any]) -> int` — Add `elapsed` seconds and call `step(dt)` once for each step due. Returns how many ran.
+
+### `Smooth(*values: float)`
+
+*class*
+
+A value changed in logic steps and drawn between them.
+
+It keeps the value from before the latest step (`prev`) and after it (`value`);
+`at` blends the two. It holds one number or several (a position `x, y`)::
+
+    pos = Smooth(0.0, 0.0)
+    pos.save()                 # at the start of each step (GameScene does this for you)
+    pos.set(1.0, 0.5)          # moved during the step
+    pos.at(0.5)                # (0.5, 0.25) when drawn halfway to the next step
+    pos.jump(40.0, 3.0)        # a teleport: no sliding across the screen
+
+- `.value` — The value after the latest step (a number, or a tuple for several).
+- `.prev` — The value before the latest step.
+- `.x`
+- `.y`
+- `.set(*values: float) -> None` — The new value; drawing slides to it from the value before this step.
+- `.move(*deltas: float) -> None` — Add to the value (`pos.move(dx, dy)`).
+- `.jump(*values: float) -> None` — Set the value with no blending from the old one (teleports, respawns, a new level).
+- `.save() -> None` — Remember the current value as the one before the next step.
+- `.at(alpha: float) -> 'float | tuple[float, ...]'` — The value drawn `alpha` of the way from `prev` to `value` (0 to 1).
 
 ## Realm: maps and generation
 

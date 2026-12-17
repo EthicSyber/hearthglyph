@@ -458,6 +458,7 @@ to shake off), and a board of the five best runs, fewest turns first, for each o
 | [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
 | [Tutorials](docs/tutorials/README.md) | seventeen complete programs, step by step |
 | [Making an adventure](docs/ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
+| [The game engine](docs/ENGINE.md) | real-time games: a steady game loop and smooth drawing |
 | [Cookbook](docs/COOKBOOK.md) | short answers to "how do I…?" |
 | [Reference](docs/REFERENCE.md) | how it works: rendering, input, scenes, focus, errors, compatibility |
 | [API](docs/API.md) · [CLI](docs/CLI.md) · [Games](docs/GAMES.md) | generated references |
@@ -479,6 +480,7 @@ hearthglyph/
     games/    the fourteen built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI,
               the map editor and the sprite editor
+  engine/     foundations for real-time games: the fixed-timestep loop
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t17)

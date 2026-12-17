@@ -9,6 +9,7 @@
 | [Cookbook](COOKBOOK.md) | short answers to "how do I…?" |
 | [Making an adventure](ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 | [How battles work out](DAMAGE.md) | the damage maths, attack types, weaknesses and the damage scale |
+| [The game engine](ENGINE.md) | real-time games: a steady game loop, smooth drawing, input on steps |
 
 | Look things up | |
 |---|---|

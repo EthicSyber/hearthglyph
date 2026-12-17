@@ -6,6 +6,19 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `hearthglyph.engine`, the start of the game engine, with its guide in docs/ENGINE.md. First,
+  the fixed-timestep loop (`hearthglyph.engine.loop`): `GameScene` runs a game's logic in
+  `fixed_update(dt)` at a steady `rate` (60 steps a second unless set) whatever the frame rate,
+  and draws between steps with `alpha`, so a game plays the same at 20 frames a second as at 144.
+  `smooth(x, y)` makes values (`Smooth`) that are saved before each step and blended when drawn,
+  with `jump` for teleports; `defer(event)` holds keys back to the start of the next step, so
+  input lands on a step number (`tick`) and replays can repeat it; `paused`, `step_once()` and
+  `app.speed` give pausing, single steps and slow motion. Slow frames run at most `max_steps`
+  steps and drop the rest rather than piling up. `FixedStep` is the clock on its own, for loops
+  outside a scene.
+
 ## [0.9.0] - 2026-12-17
 
 A release of network tools, all written from scratch with no dependencies, each with a screen

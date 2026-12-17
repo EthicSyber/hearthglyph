@@ -38,7 +38,7 @@ the [reference](REFERENCE.md).
 [convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
 **Games:** [launch one card game](#launch-one-card-game) · [new card game](#a-new-card-game-in-a-few-lines) ·
 [deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon) ·
-[your own money and a shop](#your-own-money-and-a-shop)
+[your own money and a shop](#your-own-money-and-a-shop) · [a steady game loop](#a-steady-game-loop)
 **Testing:** [snapshot test](#snapshot-test-an-app) · [drive an app in a test](#drive-an-app-in-a-test) ·
 [save a screenshot](#save-a-screenshot) · [record a demo](#record-a-demo)
 
@@ -1069,6 +1069,25 @@ sell(party, stall, "potion")    # (True, "Sold Potion for 15 shells.")
 
 Give a person the shop with `npc(..., shop="harbour")`, and `ShopScene` (in
 `hearthglyph.realm.ui`) is the screen for it.
+
+### A steady game loop
+
+Run the logic in fixed steps and draw between them, so the game is the same at any frame rate
+(see [the game engine](ENGINE.md#the-game-loop)):
+
+```python
+from hearthglyph.engine import GameScene
+
+class Runner(GameScene):
+    rate = 60
+    def __init__(self):
+        self.pos = self.smooth(0.0, 5.0)
+    def fixed_update(self, dt):          # always 1/60 s
+        self.pos.move(12 * dt, 0)
+    def draw(self, s):
+        x, y = self.pos.at(self.alpha)
+        s.text(round(x), round(y), "@")
+```
 
 ---
 

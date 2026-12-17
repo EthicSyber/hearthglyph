@@ -225,6 +225,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Unfinished games are saved as their seed and moves, and replayed on resume."),
     ("Cards: hand evaluation", "hearthglyph.cards",
      ["blackjack_total", "rank5", "best_hand", "jacks_or_better"], ""),
+    ("Engine: the game loop", "hearthglyph.engine.loop", ["GameScene", "FixedStep", "Smooth"],
+     "Game logic in fixed steps whatever the frame rate, drawn smoothly between them (docs/ENGINE.md)."),
     ("Realm: maps and generation", "hearthglyph.realm",
      ["Tile", "tile", "TileMap", "Dungeon", "Room", "bsp_dungeon", "cave", "Vec"], ""),
     ("Realm: world", "hearthglyph.realm",
