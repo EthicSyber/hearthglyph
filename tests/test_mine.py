@@ -146,13 +146,14 @@ def test_a_night_at_the_inn_restores_the_party_and_moves_the_respawn():
 
 def test_the_innkeeper_offers_a_room_in_conversation():
     adv, ex, app, people = _in_the_mine()
+    from hearthglyph.realm.ui import TalkScene
     ex._interact(people["Hollis"])
     d = app.stack[-1]
-    assert isinstance(d, DialogueScene)
+    assert isinstance(d, TalkScene)                          # Hollis has a conversation of his own
     labels = [it.label for it in d.menu.items]
-    assert labels[0] == "Accept" and labels[-1] == "Not now" and "Stay the night (✦ 25)" in labels
+    assert labels[0] == "What is this place?" and labels[-1] == "Goodbye." and "Stay the night (✦ 25)" in labels
     out = app.step()
-    assert "The Foreman" in out
+    assert "little flame" in out
     adv.party.members[1].hp = 1
     app.feed("r")                                           # the room's hotkey
     app.step()

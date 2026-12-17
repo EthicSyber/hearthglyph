@@ -129,6 +129,64 @@ Areas no exit leads to get a warning (they're probably a mistake, but the advent
 editor). Beating them shows the victory screen. Without a goal, the adventure is played for its
 own sake.
 
+## Conversations
+
+People can do more than say their lines: a **conversation** branches on your answers, and the
+answers can do things. In the map editor put the cursor on a person and choose **Write this
+person's conversation…** (`ctrl+p`). It opens with what they already say and a question with two
+answers to build on; problems are listed as you type, `ctrl+t` tries it with a fresh party, and
+`ctrl+s` keeps it.
+
+```json
+{"start": "hello",
+ "nodes": {
+   "hello": {"say": "Lost, are you, {hero}? The mine's no place for a little flame.",
+             "choices": [
+               {"text": "What happened down there?", "go": "story"},
+               {"text": "I could use a hand. (20)", "do": [{"pay": 20}, {"give": "potion", "count": 2}],
+                "go": "thanks"},
+               {"text": "Back off!", "do": {"fight": ["goblin", "goblin"], "won": "beat_the_guard"}},
+               {"text": "Goodbye."}]},
+   "story": {"say": ["The Foreman woke.", "Nobody's come up since."], "do": {"set": "heard_story"},
+             "next": "hello"},
+   "thanks": {"say": "Take these. And mind the lava."}}}
+```
+
+A node `say`s a line, or a list of them as paragraphs, then offers its `choices`. A node without
+choices goes on to `next` when you continue, or ends there. An answer goes where its `go` says,
+or ends the conversation without one. `branch` moves you on as soon as you arrive: the first
+entry whose `if` holds wins, so `"branch": [{"if": {"met": true}, "go": "again"}]` greets someone
+coming back differently. `{name}`, `{hero}`, `{money}` and `{currency}` are filled in.
+
+**Conditions** (`if`, on an answer or a branch; a dict whose every key must hold, or a list):
+
+| condition | holds when |
+|---|---|
+| `{"flag": "heard_story"}` | the flag is set (`"is": value` for a particular value) |
+| `{"item": "potion", "count": 2}` | the party has that many |
+| `{"money": 20}` | the party has that much |
+| `{"quest": "foreman", "is": "active"}` | the quest is `new`, `active`, `ready` (to hand in) or `done` |
+| `{"level": 5}` | someone in the party has reached that level |
+| `{"defeated": "The Rat King"}` | the party has beaten that named foe |
+| `{"met": true}` | you've talked to this person before |
+| `{"seen": "story"}` | you've seen that node of theirs before |
+| `{"not": ...}`, `{"any": [...]}`, `{"all": [...]}` | the obvious |
+
+An answer that pays or takes something is only offered when the party can.
+
+**Effects** (`do`, on an answer or a node; one or a list): `{"set": "flag"}` (or
+`{"set": {"flag": value}}`), `{"clear": "flag"}`, `{"give": "potion", "count": 2}`,
+`{"take": "small_key"}`, `{"pay": 20}`, `{"earn": 20}`, `{"heal": true}`, `{"quest": "foreman"}`
+to take one on and `{"quest": "foreman", "do": "turn_in"}` to hand it in. Three end the
+conversation and open something: `{"shop": true}` (their shop, or a shop's key), `{"inn": 25}`,
+and `{"fight": ["goblin", "goblin"], "won": "flag"}`, which sets the flag if the party wins.
+Flags are kept in the save. Someone who keeps a shop or an inn but whose conversation never opens
+it offers it first thing, as people without a conversation do.
+
+A conversation can be written in the person (`"dialogue": {...}`) or once in the map's
+`"dialogues"` and named (`"dialogue": "hollis"`). Hollis, in the Ember Mine, has one: his quest,
+the inn, and a round for the old miners.
+
 ## Playing and saving
 
 ```sh

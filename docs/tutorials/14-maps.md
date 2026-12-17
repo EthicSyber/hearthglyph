@@ -53,6 +53,10 @@ if they fall. In the file these are `"look"`, `"shop"` and `"inn"`:
 {"type": "npc", "x": 9, "y": 2, "name": "Hollis", "look": "hollis", "inn": 25}
 ```
 
+**Write this person's conversation…** gives them answers that branch and do things (give, take,
+pay, set flags, take on quests, open their shop, start a fight). See
+[Conversations](../ADVENTURES.md#conversations) in the adventures guide.
+
 `ctrl+z` and `ctrl+y` undo and redo everything: painting, placing, the start, the map's name.
 `ctrl+p` lists every command, including **Open the Drowned Vault**, **Open the Ember Mine** and **Import** for each area
 of Ashen Deep, so you can take an existing map apart.

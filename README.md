@@ -384,8 +384,10 @@ is `hearthglyph.term.image`, which reads PNG and GIF and writes PNG with no depe
 ![The sprite editor](docs/images/spriteedit.gif)
 
 **Make your own adventure** from maps and sprites like these: a folder with an `adventure.json`
-that names its areas, the exits between them, the money, and the foe whose defeat wins. Each
-adventure keeps its own saves. [Making an adventure](docs/ADVENTURES.md) has the details.
+that names its areas, the exits between them, the money, and the foe whose defeat wins. People
+can hold conversations that branch on your answers and do things: give and take, set flags that
+later answers check, hand out quests, open a shop or start a fight. Each adventure keeps its own
+saves. [Making an adventure](docs/ADVENTURES.md) has the details.
 
 ```sh
 hearthglyph new my-quest --template adventure    # a small one that works, to change

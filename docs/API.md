@@ -70,6 +70,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: light](#realm-light)
+- [Realm: conversations](#realm-conversations)
 - [Realm: walking](#realm-walking)
 - [Realm: battle effects](#realm-battle-effects)
 - [Realm: map files](#realm-map-files)
@@ -4906,11 +4907,11 @@ World(areas: 'dict[str, Area]', start_area: 'str', start_pos: 'Vec', grid: 'tupl
 - `.screen_at(x: int, y: int) -> Area | None` — The overworld screen at grid x, y.
 - `.link(a: tuple[str, tuple], b: tuple[str, tuple], both: bool = True) -> None` — Connect two (area, position) pairs (both ways by default).
 
-### `Area(key: str, name: str, map: TileMap, entities: list[Entity] = <factory>, kind: str = 'overworld', dark: bool = False, tier: str = 'meadow', screen: Vec | None = None, signs: dict[Vec, str] = <factory>, safe: list[Vec] = <factory>, sprites: dict[str, Any] = <factory>, tiles: dict[str, Any] = <factory>, tile_names: dict[str, str] = <factory>)`
+### `Area(key: str, name: str, map: TileMap, entities: list[Entity] = <factory>, kind: str = 'overworld', dark: bool = False, tier: str = 'meadow', screen: Vec | None = None, signs: dict[Vec, str] = <factory>, safe: list[Vec] = <factory>, sprites: dict[str, Any] = <factory>, tiles: dict[str, Any] = <factory>, tile_names: dict[str, str] = <factory>, dialogues: dict[str, Any] = <factory>)`
 
 *class*
 
-Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factory>, kind: 'str' = 'overworld', dark: 'bool' = False, tier: 'str' = 'meadow', screen: 'Vec | None' = None, signs: 'dict[Vec, str]' = <factory>, safe: 'list[Vec]' = <factory>, sprites: 'dict[str, Any]' = <factory>, tiles: 'dict[str, Any]' = <factory>, tile_names: 'dict[str, str]' = <factory>)
+Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factory>, kind: 'str' = 'overworld', dark: 'bool' = False, tier: 'str' = 'meadow', screen: 'Vec | None' = None, signs: 'dict[Vec, str]' = <factory>, safe: 'list[Vec]' = <factory>, sprites: 'dict[str, Any]' = <factory>, tiles: 'dict[str, Any]' = <factory>, tile_names: 'dict[str, str]' = <factory>, dialogues: 'dict[str, Any]' = <factory>)
 
 - `.entity_at(p, blocking_only: bool = False) -> Entity | None` — The entity at `p` (only blocking ones if asked).
 - `.blocked_cells(exclude: Entity | None = None) -> set[Vec]` — Cells occupied by blocking entities.
@@ -5099,6 +5100,94 @@ Lights carried by things in the area (`entity.data["light"]`).
 *function*
 
 The light Kindle gives off: a warm flame that flickers a little.
+
+## Realm: conversations
+
+`hearthglyph.realm.dialogue` — Conversations that branch, as people in map files hold them (see docs/ADVENTURES.md).
+
+### `Conversation(tree: dict[str, Any], ctx: Any, person: str = '', node: str | None = None, messages: list[str] = <factory>, opened: tuple | None = None, on_effect: Callable[[dict], None] | None = None)`
+
+*class*
+
+Walks one person's conversation. `node` is where it is; `text` what they say
+there and `choices` what you can answer; `choose` answers. `messages` gathers
+what happened (items got, money paid), and `opened` what to open when it ends
+(`("shop", key)`, `("inn", price)`, `("fight", monsters, flag)`).
+
+- `.met_key() -> str`
+- `.seen_key(node: str) -> str`
+- `.done`
+- `.holds(cond: Any) -> bool` — Whether a condition holds now.
+- `.say(text: str) -> str` — `text` with `{name}` and the rest filled in.
+- `.text`
+- `.choices` — The answers on offer here (those whose conditions hold and that you can afford).
+- `.ends_here` — True when this node has no answers: it's the last thing they say (or goes on to `next` when you continue).
+- `.goto(name: str | None) -> None` — Arrive at node `name` (None ends): follow its branches, run its effects.
+- `.go_on() -> None` — Continue from a node without answers: on to `next`, or the end.
+- `.choose(choice: 'Choice | int') -> None` — Answer: run the choice's effects and go where it leads.
+- `.run(effects: Any) -> None` — Run one effect or a list of them.
+
+### `Choice(text: str, raw: dict[str, Any], index: int)`
+
+*class*
+
+An answer on offer: its text, and the raw choice it came from.
+
+### `Context(*args, **kwargs)`
+
+*class* · extends `Protocol`
+
+What a conversation needs to know and change (the realm's `Adventure` gives one).
+
+- `.flag(name: str) -> Any`
+- `.set_flag(name: str, value: Any) -> None`
+- `.count(item: str) -> int`
+- `.money() -> int`
+- `.quest_status(key: str) -> str`
+- `.level() -> int`
+- `.give(item: str, n: int) -> str`
+- `.take(item: str, n: int) -> bool`
+- `.pay(n: int) -> bool`
+- `.earn(n: int) -> str`
+- `.heal() -> str`
+- `.quest(key: str, action: str) -> list[str]`
+- `.words() -> dict[str, str]`
+
+### `PartyContext(adv: Any)`
+
+*class*
+
+A `Context` over the realm: the party's items and money, the world's flags and
+the quest log of an `hearthglyph.realm.ui.Adventure` (anything with `party`,
+`world.flags` and `quests`).
+
+- `.flag(name: str) -> Any`
+- `.set_flag(name: str, value: Any) -> None`
+- `.count(item: str) -> int`
+- `.money() -> int`
+- `.quest_status(key: str) -> str`
+- `.level() -> int`
+- `.give(item: str, n: int) -> str`
+- `.take(item: str, n: int) -> bool`
+- `.pay(n: int) -> bool`
+- `.earn(n: int) -> str`
+- `.heal() -> str`
+- `.quest(key: str, action: str) -> list[str]`
+- `.words() -> dict[str, str]`
+
+### `check_dialogue(tree: Any, items: 'set[str] | None' = None, quests: 'set[str] | None' = None, shops: 'set[str] | None' = None, monsters: 'set[str] | None' = None) -> list[str]`
+
+*function*
+
+Everything wrong with a conversation, as `"error: ..."`/`"warning: ..."` lines:
+unknown nodes, effects and conditions, items, quests, shops and monsters it names (when the
+known ones are given), nodes nothing leads to, and answers that lead nowhere.
+
+### `from_lines(lines: list[str]) -> dict[str, Any]`
+
+*function*
+
+A conversation that just says `lines` (how people without one speak).
 
 ## Realm: walking
 

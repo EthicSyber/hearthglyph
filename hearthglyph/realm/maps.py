@@ -25,6 +25,11 @@ files, which the map editor (``hearthglyph mapedit``) reads and writes. A map fi
       "sprites": {"lamp": "lamp.json"}
     }
 
+A person (``npc``) can hold a ``dialogue``: a conversation that branches
+(:mod:`hearthglyph.realm.dialogue`), written in the thing itself or named from the map's
+``dialogues`` (``"dialogues": {"hollis": {"start": ..., "nodes": {...}}}``, then
+``"dialogue": "hollis"``).
+
 Each character in ``rows`` is a tile through ``legend``. ``start`` is where you arrive, and
 campfires are rest points that monsters keep away from. A person's ``look`` is one of the
 townsfolk (:data:`~hearthglyph.realm.mapart.PEOPLE`: bram, mara, aldric, tobin, wynn, elwen, hask,
@@ -141,6 +146,8 @@ def area_to_map(area: Area, start: Vec | None = None) -> dict[str, Any]:
            "things": things}
     if getattr(area, "sprites", None):
         out["sprites"] = dict(area.sprites)
+    if getattr(area, "dialogues", None):
+        out["dialogues"] = dict(area.dialogues)
     if getattr(area, "tiles", None):
         out["tiles"] = dict(area.tiles)
     return out
@@ -215,6 +222,8 @@ def _entity_to_thing(e: Entity) -> dict[str, Any] | None:
                 "encounter": list(e.data.get("encounter", [])), "tier": e.tier, "scale": e.data.get("scale", 1.0)}
     if e.kind == "npc":
         t = {"type": "npc", **base, "name": e.name, "lines": list(e.data.get("lines") or [])}
+        if e.data.get("dialogue"):
+            t["dialogue"] = e.data.get("dialogue_ref") or e.data["dialogue"]
         for k in ("quest", "portrait", "gift", "look", "shop"):
             if e.data.get(k):
                 t[k] = e.data[k]
@@ -230,12 +239,17 @@ def _entity_to_thing(e: Entity) -> dict[str, Any] | None:
 
 def dumps(data: dict[str, Any]) -> str:
     """Map data as JSON with one row per line, so maps read (and diff) like pictures."""
-    head = {k: v for k, v in data.items() if k not in ("rows", "things", "legend") and not k.startswith("_")}
+    head = {k: v for k, v in data.items()
+            if k not in ("rows", "things", "legend", "dialogues") and not k.startswith("_")}
     parts = [json.dumps(head, ensure_ascii=False)[:-1]]
     legend = json.dumps(data["legend"], ensure_ascii=False, sort_keys=True)
     rows = ",\n  ".join(json.dumps(r, ensure_ascii=False) for r in data["rows"])
     things = ",\n  ".join(json.dumps(t, ensure_ascii=False) for t in data.get("things", []))
-    return (parts[0] + f',\n "legend": {legend},\n "rows": [\n  {rows}\n ],\n "things": [\n  {things}\n ]\n}}\n')
+    tail = ""
+    if data.get("dialogues"):                     # conversations read better laid out
+        talk = json.dumps(data["dialogues"], ensure_ascii=False, indent=2).replace("\n", "\n ")
+        tail = f',\n "dialogues": {talk}'
+    return (parts[0] + f',\n "legend": {legend},\n "rows": [\n  {rows}\n ],\n "things": [\n  {things}\n ]{tail}\n}}\n')
 
 
 def save_map(path: "str | Path", data: "dict[str, Any] | Area") -> Path:
@@ -366,6 +380,12 @@ def check(data: dict[str, Any]) -> list[str]:
         err(f"the start ({sx}, {sy}) is on {tile(sx, sy)}, which can't be walked on")
         return out
     reach = _reach(rows, legend, (sx, sy), walkable)
+    dialogues = data.get("dialogues") or {}
+    if not isinstance(dialogues, dict):
+        err('"dialogues" must map names to conversations')
+        dialogues = {}
+    for name, tree in dialogues.items():
+        out += [f"{p.split(': ', 1)[0]}: conversation {name!r}: {p.split(': ', 1)[1]}" for p in _check_talk(tree)]
     sprites = data.get("sprites") or {}
     if not isinstance(sprites, dict):
         err('"sprites" must map names to sprite files or sprite data')
@@ -410,6 +430,13 @@ def check(data: dict[str, Any]) -> list[str]:
             from .quests import QUESTS
             from .shops import SHOPS
             where = f"npc at {pos[0]},{pos[1]}"
+            talk = t.get("dialogue")
+            if isinstance(talk, str):
+                if talk not in dialogues:
+                    err(f"{where} has the conversation {talk!r}, which isn't in \"dialogues\"")
+            elif talk is not None:
+                out += [f"{p.split(': ', 1)[0]}: {where}'s conversation: {p.split(': ', 1)[1]}"
+                        for p in _check_talk(talk)]
             if t.get("shop") is not None and t["shop"] not in SHOPS:
                 err(f"{where} has an unknown shop {t['shop']!r} (one of {', '.join(SHOPS)})")
             if t.get("quest") is not None and t["quest"] not in QUESTS:
@@ -474,6 +501,14 @@ def _sprite_problems(sprites: dict, folder: "str | None") -> list[tuple[str, str
             except HearthglyphException as e:
                 out.append((name, e.message))
     return out
+
+
+def _check_talk(tree: Any) -> list[str]:
+    from .bestiary import BESTIARY
+    from .dialogue import check_dialogue
+    from .quests import QUESTS
+    from .shops import SHOPS
+    return check_dialogue(tree, set(ITEMS), set(QUESTS), set(SHOPS), set(BESTIARY))
 
 
 TILE_FIELDS = {"sprite", "name", "walkable", "see_through", "joins", "ground", "glyph", "color"}
@@ -596,6 +631,7 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
     area = Area(data["key"], data["name"], m, kind=data.get("kind", "dungeon"), dark=bool(data.get("dark")),
                 tier=data.get("tier", "deep1"))
     area.sprites = dict(data.get("sprites") or {})
+    area.dialogues = dict(data.get("dialogues") or {})
     area.tiles = dict(data.get("tiles") or {})
     area.tile_names = {k: name for name, k in tkeys.items()}
     keys = register_map_sprites(data)
@@ -634,6 +670,12 @@ def map_to_area(data: dict[str, Any]) -> tuple[Area, Vec]:
                          shop=t.get("shop"), inn=t.get("inn"))
             if t.get("look"):
                 person.data["look"] = t["look"]
+            talk = t.get("dialogue")
+            if isinstance(talk, str):
+                person.data["dialogue_ref"] = talk
+                talk = (data.get("dialogues") or {}).get(talk)
+            if talk:
+                person.data["dialogue"] = talk
             area.entities.append(custom(t, person))
         elif kind == "sign":
             area.signs[p] = str(t.get("text", ""))

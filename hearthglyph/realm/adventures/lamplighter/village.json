@@ -12,7 +12,7 @@
   "TTTTTTTTTTTTTTTTTTTTTTTT"
  ],
  "things": [
-  {"type": "npc", "x": 8, "y": 5, "name": "The Lamplighter", "look": "bram", "lines": ["Rats! The cellar's full of them, and their king has my good lamp.", "The way down is the cave in the north-east corner. Mind yourselves."]},
+  {"type": "npc", "x": 8, "y": 5, "name": "The Lamplighter", "look": "bram", "lines": ["Rats! The cellar's full of them, and their king has my good lamp.", "The way down is the cave in the north-east corner. Mind yourselves."], "dialogue": {"start": "hello", "nodes": {"hello": {"branch": [{"if": {"defeated": "The Rat King"}, "go": "thanks"}], "say": ["Rats! The cellar's full of them, and their king has my good lamp.", "The way down is the cave in the north-east corner."], "choices": [{"text": "Tell me about this Rat King.", "go": "king"}, {"text": "Got anything for the road?", "if": {"not": {"flag": "lamplighter_gift"}}, "do": [{"give": "potion"}, {"set": "lamplighter_gift"}], "go": "gift"}, {"text": "We'll get your lamp back."}]}, "king": {"say": "Big as a dog and twice as mean. He keeps two goblins and a bat about him.", "next": "hello"}, "gift": {"say": "A potion. My last one, so come back in one piece, {hero}."}, "thanks": {"say": "My lamp! Wickmoor will have light tonight. Thank you, all of you."}}}},
   {"type": "prop", "x": 7, "y": 4, "sprite": "lamp", "text": "A lamp, cold. The Lamplighter's spare."},
   {"type": "monster", "x": 18, "y": 3, "look": "slime", "moves": "wander"}
  ]

@@ -26,7 +26,7 @@
  ],
  "things": [
   {"type": "sign", "x": 1, "y": 4, "text": "THE EMBER MINE\n\nHollis keeps the waystation. Pip sells what the miners left.\nBelow, the slag has started to walk."},
-  {"type": "npc", "x": 9, "y": 2, "name": "Hollis", "look": "hollis", "portrait": "hollis", "color": "#d8d0c4", "quest": "foreman", "inn": 25},
+  {"type": "npc", "x": 9, "y": 2, "name": "Hollis", "look": "hollis", "portrait": "hollis", "color": "#d8d0c4", "quest": "foreman", "inn": 25, "dialogue": "hollis"},
   {"type": "npc", "x": 7, "y": 4, "name": "Pip", "look": "pip", "portrait": "pip", "color": "#7ec05a", "shop": "peddler"},
   {"type": "chest", "x": 1, "y": 20, "item": "hi_potion", "n": 2},
   {"type": "chest", "x": 22, "y": 7, "item": "small_key"},
@@ -43,5 +43,161 @@
   {"type": "monster", "x": 31, "y": 14, "look": "golem"},
   {"type": "monster", "x": 44, "y": 19, "look": "bat", "moves": "wander"},
   {"type": "monster", "x": 6, "y": 17, "look": "golem"}
- ]
+ ],
+ "dialogues": {
+   "hollis": {
+     "start": "hello",
+     "nodes": {
+       "hello": {
+         "branch": [
+           {
+             "if": {
+               "quest": "foreman",
+               "is": "ready"
+             },
+             "go": "thanks"
+           },
+           {
+             "if": {
+               "quest": "foreman",
+               "is": "done"
+             },
+             "go": "after"
+           },
+           {
+             "if": {
+               "quest": "foreman",
+               "is": "active"
+             },
+             "go": "waiting"
+           },
+           {
+             "if": {
+               "met": true
+             },
+             "go": "again"
+           }
+         ],
+         "say": "Well now. A little flame, this deep? Sit by the stove, {hero}. You look like you've walked a long way down.",
+         "choices": [
+           {
+             "text": "What is this place?",
+             "go": "waystation"
+           },
+           {
+             "text": "Where did the miners go?",
+             "go": "offer"
+           },
+           {
+             "text": "Goodbye."
+           }
+         ]
+       },
+       "again": {
+         "say": "Back again. The stove's still warm.",
+         "choices": [
+           {
+             "text": "Tell me about the Foreman.",
+             "go": "offer"
+           },
+           {
+             "text": "Buy the old-timers a round. (10)",
+             "if": {
+               "not": {
+                 "flag": "hollis_round"
+               }
+             },
+             "do": [
+               {
+                 "pay": 10
+               },
+               {
+                 "set": "hollis_round"
+               }
+             ],
+             "go": "round"
+           },
+           {
+             "text": "Goodbye."
+           }
+         ]
+       },
+       "waystation": {
+         "say": [
+           "A waystation. Beds, soup, a stove, and the last lamp before the dark.",
+           "Pip sells what Pip finds. Don't ask where."
+         ],
+         "next": "again"
+       },
+       "offer": {
+         "say": [
+           "I kept this waystation for the miners, back when there were miners. They dug too deep, hit a seam of slag that was still warm, and the slag got up and walked.",
+           "The big one, the one they called the Foreman, keeps the rest of them working. Stop it and the mine goes quiet. Ice cracks them, if you've got any."
+         ],
+         "choices": [
+           {
+             "text": "I'll stop it.",
+             "do": {
+               "quest": "foreman"
+             },
+             "go": "accepted"
+           },
+           {
+             "text": "Not yet."
+           }
+         ]
+       },
+       "accepted": {
+         "say": "Then take my blessing, for what it's worth. The Foreman's past the lava, at the far end of the mine. The bridge holds. Mostly."
+       },
+       "waiting": {
+         "say": "The Foreman's past the lava, at the far end of the mine. The bridge holds. Mostly.",
+         "choices": [
+           {
+             "text": "Any advice?",
+             "go": "advice"
+           },
+           {
+             "text": "I'm on it."
+           }
+         ]
+       },
+       "advice": {
+         "say": [
+           "Golems drink fire. Don't feed them.",
+           "And take a breath before the bridge. The Foreman doesn't come alone."
+         ],
+         "next": "waiting"
+       },
+       "round": {
+         "say": [
+           "Ha! They'll talk about this for a month. Here, one of them wanted you to have these.",
+           "Smelling salts. Clears the head when the fumes get you."
+         ],
+         "do": {
+           "give": "smelling_salts",
+           "count": 2
+         }
+       },
+       "thanks": {
+         "say": [
+           "It's quiet down there. First time in a year. Here, my savings, and a room's always yours."
+         ],
+         "choices": [
+           {
+             "text": "Glad to help.",
+             "do": {
+               "quest": "foreman",
+               "do": "turn_in"
+             },
+             "go": "after"
+           }
+         ]
+       },
+       "after": {
+         "say": "Pip's already talking about opening the smelters again. Rest a while first."
+       }
+     }
+   }
+ }
 }

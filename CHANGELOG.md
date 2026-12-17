@@ -6,6 +6,23 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Conversations that branch (`hearthglyph.realm.dialogue`): nodes that say a line or several,
+  answers that lead to other nodes, branches taken as soon as you arrive, and `next` to go on.
+  Answers and branches can depend on flags, items, money, a quest's state, the party's level,
+  a named foe beaten, having met the person or seen a node before (`not`, `any` and `all` combine
+  them). Answers and nodes can set and clear flags, give and take items, pay and earn, heal, take
+  on and hand in quests, and end by opening a shop, a night at the inn or a fight (which sets a
+  flag if won). `{hero}`, `{name}`, `{money}` and `{currency}` are filled in. Flags are saved.
+  `check_dialogue` explains anything wrong, by node and answer.
+- Map files: a person's `"dialogue"`, written in them or named from the map's `"dialogues"`
+  (written out laid out, so they read well), checked with the map. The map editor's **Write this
+  person's conversation…** edits one with its problems listed as you type and `ctrl+t` to try it.
+- Hollis, in the Ember Mine, talks: his quest, the waystation, and a round for the old miners.
+  The sample adventure's Lamplighter has a conversation too, and thanks you once the Rat King
+  falls.
+
 ## [0.7.0] - 2026-12-16
 
 A release for graphics. Pictures: PNG and GIF read and written with no dependencies, sprites

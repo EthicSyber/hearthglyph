@@ -67,6 +67,7 @@ class MapEditor(Scene):
         self.things: list[dict[str, Any]] = []
         self.sprites: dict[str, Any] = {}          # the map's own sprites: name → file path or sprite data
         self.tiles: dict[str, Any] = {}            # the map's own tiles: name → what they are
+        self.dialogues: dict[str, Any] = {}        # the map's named conversations
         self.tile_keys: dict[str, str] = {}        # their names → their keys in TILES (what the grid holds)
         self.clock = 0.0
         if path is not None:
@@ -78,6 +79,7 @@ class MapEditor(Scene):
     def _use(self, data: dict[str, Any], path: Path | None = None) -> None:
         legend, rows = data["legend"], data["rows"]
         self.tiles = dict(data.get("tiles") or {})
+        self.dialogues = dict(data.get("dialogues") or {})
         self.sprites = dict(data.get("sprites") or {})
         self.path = path
         self.meta = {k: data.get(k) for k in ("key", "name", "kind", "dark", "tier")}
@@ -103,6 +105,8 @@ class MapEditor(Scene):
             out["sprites"] = dict(self.sprites)
         if self.tiles:
             out["tiles"] = dict(self.tiles)
+        if self.dialogues:
+            out["dialogues"] = dict(self.dialogues)
         if self.path is not None:
             out["_dir"] = str(self.path.parent)     # sprite files are found from here (never saved)
         return out
@@ -362,6 +366,37 @@ class MapEditor(Scene):
                 new[k] = v
         self.add_thing(new, label)
 
+    def person_talk(self) -> None:
+        """Write the conversation of the person under the cursor (one is started from what they
+        say if they have none)."""
+        from .talkedit import ConversationEditor, starter
+        t = self._person()
+        if t is None:
+            return
+        ref = t.get("dialogue")
+        named = ref if isinstance(ref, str) else None
+        tree = self.dialogues.get(named) if named else ref
+        if not isinstance(tree, dict):
+            tree = starter(t.get("name", "them"), list(t.get("lines") or []))
+
+        def keep(new: dict) -> None:
+            if named:
+                old = dict(self.dialogues)
+
+                def put(v):
+                    self.dialogues = dict(v)
+                self.grid.history.do(f"{named} conversation", lambda: put({**old, named: new}), lambda: put(old))
+            else:
+                self._change_person(t, "conversation", dialogue=new)
+            self.app.toast(f"{t.get('name')}'s conversation kept", "good", 1.5)
+        self.app.push(ConversationEditor(t.get("name", "Them"), tree, keep, maps._check_talk, t.get("portrait")))
+
+    def person_untalk(self) -> None:
+        """The person under the cursor goes back to just saying their lines."""
+        t = self._person()
+        if t is not None and t.get("dialogue"):
+            self._change_person(t, "no conversation", dialogue=None)
+
     def person_look(self) -> None:
         """Dress the person under the cursor as one of the townsfolk (their portrait too, if there is one)."""
         from .mapart import PEOPLE
@@ -609,6 +644,10 @@ class MapEditor(Scene):
             Command("Place a prop", self.place_prop, key="p", group="Things", hint="one of the map's sprites"),
             Command("Give this a sprite…", self.give_sprite, key="g", group="Things"),
             Command("This person looks like…", self.person_look, group="People", hint="one of the townsfolk"),
+            Command("Write this person's conversation…", self.person_talk, group="People",
+                    hint="answers that branch"),
+            Command("This person just says their lines", self.person_untalk, group="People",
+                    hint="no conversation"),
             Command("This person sells…", self.person_shop, group="People", hint="a shop"),
             Command("This person keeps an inn…", self.person_inn, group="People", hint="a bed for the night"),
             Command("This gives off light…", self.thing_light, group="Things", hint="radius and colour"),
@@ -773,7 +812,7 @@ def _describe_kind(t: dict[str, Any]) -> str:
         return f"foe: {t.get('name')} ({' '.join(t.get('encounter', []))})"
     if kind == "npc":
         extra = [f"sells at {t['shop']}" if t.get("shop") else "", f"inn {t['inn']}" if t.get("inn") is not None
-                 else "", f"quest {t['quest']}" if t.get("quest") else ""]
+                 else "", f"quest {t['quest']}" if t.get("quest") else "", "talks" if t.get("dialogue") else ""]
         return f"person: {t.get('name')}" + "".join(f" · {x}" for x in extra if x)
     return f"sign: {t.get('text', '')}"
 

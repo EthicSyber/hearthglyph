@@ -1,6 +1,7 @@
 """Terminal scenes for the realm: exploration, ATB battles, inventory, party, endings."""
 from __future__ import annotations
 
+import json
 import random
 import re
 from pathlib import Path
@@ -384,6 +385,9 @@ class ExploreScene(Scene):
             else:
                 self._bump(f"{e.name}.")
         elif e.kind == "npc":
+            if e.data.get("dialogue"):
+                self.app.push(TalkScene(self, e))
+                return
             if e.data.get("quest") or e.data.get("inn") is not None:
                 self.app.push(DialogueScene(self, e))
                 return
@@ -412,6 +416,14 @@ class ExploreScene(Scene):
         self.pending = e
         self.flash = 0.45
 
+    def start_fight(self, monsters: list[str], who: str = "", won: str | None = None) -> None:
+        """A fight that doesn't come from bumping into a monster (a conversation that ends in
+        one): ``monsters`` by bestiary key; when the party wins, flag ``won`` is set."""
+        e = Entity(who or "Foes", "!", "#ff5a4a", self.adv.pos, "monster", tier=self.adv.area.tier,
+                   data={"encounter": list(monsters), "won_flag": won, "talked_into": True})
+        self.pending = e
+        self._launch_battle()
+
     def _launch_battle(self) -> None:
         e = self.pending
         assert e is not None
@@ -436,15 +448,24 @@ class ExploreScene(Scene):
         self._last_battle = None
         if outcome == "victory":
             self.adv.area.remove(e)
+            if e.data.get("won_flag"):
+                from .dialogue import flag_store
+                flag_store(self.adv.world.flags)[e.data["won_flag"]] = True
             slain = e.name if e.kind in ("elite", "boss") else None
             for msg in self.adv.quests.record_battle([c.key for c in bs.enemies], slain, self.adv.party):
                 self.say(f"[#ffd24a]◆ {msg}[/]")
                 self.app.toast(f"◆ {msg}", "good" if "done" in msg else "info")
+            if e.kind in ("elite", "boss"):
+                from .dialogue import flag_store
+                flag_store(self.adv.world.flags)[f"defeated:{e.name}"] = True   # people can talk about it
             if e.kind == "elite":
                 self.say(f"[bold #ffb36b]{e.name} is defeated![/]")
             if e.kind == "boss" or (e.kind == "elite" and self.adv.goal == e.name):
                 self.adv.won = True
                 self.app.push(VictoryScene(self.adv))
+        elif outcome == "fled" and e.data.get("talked_into"):
+            self.invuln = 2.0
+            self.say("[dim]You back away.[/]")
         elif outcome == "fled":
             e.stun = 3.0
             self.invuln = 2.0
@@ -452,11 +473,11 @@ class ExploreScene(Scene):
         elif outcome == "defeat":
             self.app.push(GameOverScene(self.adv, self))
 
-    def stay_at_inn(self, keeper: Entity) -> bool:
-        """Pay ``keeper``'s inn price for a night: the party is restored and wakes up here if it
-        falls. False (and nothing paid) when the party can't afford it."""
+    def stay_at_inn(self, keeper: Entity, price: int | None = None) -> bool:
+        """Pay ``keeper``'s inn price (or ``price``) for a night: the party is restored and wakes
+        up here if it falls. False (and nothing paid) when the party can't afford it."""
         adv = self.adv
-        price = int(keeper.data.get("inn") or 0)
+        price = int(keeper.data.get("inn") or 0) if price is None else int(price)
         if not adv.party.spend(price):
             short = price - adv.party.money
             self.say(f"[#ff5a4a]A room is {adv.party.currency.amount(price)}. "
@@ -1553,6 +1574,105 @@ def _wearers(party: Party, key: str) -> list[MenuItem]:
         items.append(MenuItem(f"{m.name:<7} {strip(_change_text(party.gear_change(m, key)))}", m,
                               hint=f"has {ITEMS[old].name}" if old in ITEMS else ""))
     return items
+
+
+class TalkScene(Scene):
+    """A conversation that branches (:mod:`.dialogue`): their portrait and what they say, and
+    your answers; what you pick can give and take, pay, set flags, take on quests, and end in a
+    shop, a night at the inn or a fight. Someone who keeps a shop or an inn but whose
+    conversation never opens it offers it first thing, as people without one do."""
+    opaque = False
+
+    def __init__(self, explore: "ExploreScene", person: Entity, tree: dict | None = None):
+        from .dialogue import Conversation, PartyContext
+        self.explore = explore
+        self.adv = explore.adv
+        self.person = person
+        self.tree = tree or person.data["dialogue"]
+        self.talk = Conversation(self.tree, PartyContext(self.adv), person.name)
+        self.adv.talked.add(person.name)
+        self._extra = self._offers()
+        self._first = True
+        self._build()
+
+    def _offers(self) -> list[MenuItem]:
+        """Trade and inn for people whose conversation doesn't open them itself."""
+        text = json.dumps(self.tree)
+        out = []
+        shop = SHOPS.get(self.person.data.get("shop") or "")
+        if shop is not None and '"shop"' not in text:
+            out.append(MenuItem(f"Let's trade ({shop.name})", ("shop", True), hotkey="t"))
+        inn = self.person.data.get("inn")
+        if inn is not None and '"inn"' not in text:
+            out.append(MenuItem(f"Stay the night ({self.adv.party.currency.symbol} {inn})", ("inn", int(inn)), hotkey="r"))
+        return out
+
+    def _build(self) -> None:
+        t = self.talk
+        self.text = t.text
+        items = [MenuItem(c.text, c) for c in t.choices]
+        if not items:
+            items = [MenuItem("…" if t._node().get("next") else "Goodbye", "on")]
+        if self._first and self._extra:
+            items = items[:-1] + self._extra + items[-1:] if len(items) > 1 else self._extra + items
+        self.menu = Menu(items, on_select=self._pick, marker="▸ ")
+
+    def _pick(self, item: MenuItem) -> None:
+        t, ex = self.talk, self.explore
+        self._first = False
+        if isinstance(item.value, tuple):
+            t.opened = item.value
+        elif item.value == "on":
+            t.go_on()
+        else:
+            t.choose(item.value)
+        for m in t.messages:
+            ex.say(f"[#ffd27a]{m}[/]")
+            if m.startswith("New quest"):
+                self.app.toast(f"◆ {m[len('New quest: '):]}", "warn")
+        t.messages.clear()
+        if not t.done:
+            self._build()
+            return
+        self.app.pop(self)
+        opened = t.opened
+        if opened is None:
+            return
+        if opened[0] == "shop":
+            key = opened[1] if isinstance(opened[1], str) else self.person.data.get("shop")
+            if key in SHOPS:
+                self.app.push(ShopScene(self.adv, SHOPS[key], self.person))
+        elif opened[0] == "inn":
+            ex.stay_at_inn(self.person, opened[1])
+        elif opened[0] == "fight":
+            ex.start_fight(opened[1], self.person.name, opened[2])
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            self.app.pop(self)
+            return True
+        self.menu.handle(ev)
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        s.recolor("dim")
+        w = min(72, s.width - 2)
+        portrait = self.person.data.get("portrait")
+        pw = 12 if portrait in art.SPRITES else 0
+        lines: list[str] = []
+        for para in self.text.split("\n"):
+            lines += _wrap_words(para, w - pw - 4) or [""]
+        h = max(7, len(lines) + 2) + len(self.menu.items) + 2
+        r = Rect(0, 0, s.width, s.height).centered(w, min(h + 2, s.height))
+        inner = panel(s, r, self.person.name, focus=True)
+        if pw:
+            rows = art.SPRITES[portrait][0]
+            inner.fill(" ", "on #1d1815", Rect(0, 0, 11, (len(rows) + 3) // 2))
+            draw_pixels(inner, (11 - len(rows[0])) // 2, 1, rows, art.palette(portrait), bg="#1d1815")
+        for i, line in enumerate(lines[: inner.height - len(self.menu.items) - 1]):
+            inner.markup(pw, i, line, th.text)
+        self.menu.draw(inner.sub(Rect(pw, inner.height - len(self.menu.items), inner.width - pw, len(self.menu.items))))
 
 
 class ShopScene(Scene):

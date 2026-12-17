@@ -139,6 +139,7 @@ class Area:
     sprites: dict[str, Any] = field(default_factory=dict)  # a map file's own sprites (name → file or data)
     tiles: dict[str, Any] = field(default_factory=dict)    # a map file's own tiles (name → what they are)
     tile_names: dict[str, str] = field(default_factory=dict)  # their keys in TILES → their names
+    dialogues: dict[str, Any] = field(default_factory=dict)  # a map file's named conversations
 
     def entity_at(self, p, blocking_only: bool = False) -> Entity | None:
         """The entity at ``p`` (only blocking ones if asked)."""
