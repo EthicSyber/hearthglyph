@@ -414,6 +414,7 @@ Known differences:
 | `HEARTHGLYPH_NOSYNC` | don't use synchronized output |
 | `HEARTHGLYPH_GRAPHICS` | real pixels for pictures: `kitty`, `iterm`, `sixel`, or `off` for half blocks only (otherwise worked out from the terminal; never inside tmux or screen unless set) |
 | `HEARTHGLYPH_REDUCE_MOTION` | `1`: keep movement to a minimum (no shaking or freezing, no flickering, fades instead of slides) |
+| `HEARTHGLYPH_PIXELS` | how a `PixelCanvas` chooses to draw with `pixel_mode()`: `half`, `quadrant`, `sextant`, `octant` or `braille` (otherwise worked out from the terminal) |
 | `HEARTHGLYPH_CELL` | the size of a cell in pixels, like `10x20`, when the terminal doesn't report it (sixel needs it) |
 | `COLUMNS`, `LINES` | the size when it can't be read from the TTY |
 

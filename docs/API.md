@@ -13,6 +13,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Colour, style and markup](#colour-style-and-markup)
 - [Text measurement](#text-measurement)
 - [Drawing](#drawing)
+- [Pixels](#pixels)
 - [Images](#images)
 - [Real pixels](#real-pixels)
 - [Animation](#animation)
@@ -709,26 +710,70 @@ Draw a pixel sprite with its top-left corner at cell column `x` and *pixel* row 
 
 `(width, height)` of a sprite in cells (height rounds up: two pixel rows per cell).
 
-### `PixelCanvas(width: int, height: int, fill: str | None = None)`
+### `PixelCanvas(width: int, height: int, fill: str | None = None, mode: str = 'half')`
 
 *class*
 
-A grid of pixels you paint into, then draw onto a surface two pixels per cell.
+A grid of pixels you paint into, then draw onto a surface in a :data:`MODES` mode.
 
 Pixels hold a colour string (`"#ff8c42"`) or `None` (transparent: the cell's background
 shows through). Useful when many things overlap, like a tile map with characters on it,
 because the whole frame is composed first and turned into cells once::
 
-    c = PixelCanvas(40, 20)
+    c = PixelCanvas.for_cells(40, 10, mode="octant")     # 80 × 40 pixels in 40 × 10 cells
     c.fill("#1b2a17")
+    c.circle(40, 20, 12, "#ffcf5a", fill=True)
+    c.line(0, 39, 79, 0, "#ff8c42")
     c.blit(10, 4, SPRITE, PALETTE)
     c.draw(surface)
 
+- `mode` — how it's drawn (`"half"` by default; change it any time)
+
+- `.mode`
+- `.for_cells(columns: int, rows: int, mode: str = 'half', fill: str | None = None) -> 'PixelCanvas'` — A canvas filling `columns` × `rows` cells in `mode`.
+- `.cells` — How many cells it takes in its mode, `(columns, rows)`.
+- `.aspect` — How tall each pixel looks for its width in this mode (circles allow for it).
 - `.get(x: int, y: int) -> str | None` — The colour at `(x, y)` (None outside the canvas or where transparent).
 - `.set(x: int, y: int, colour: str | None) -> None` — Paint one pixel (ignored outside the canvas).
+- `.clear(colour: str | None = None) -> None` — Every pixel `colour` (transparent by default).
 - `.fill(colour: str | None, x: int = 0, y: int = 0, w: int | None = None, h: int | None = None) -> None` — Fill a rectangle (the whole canvas by default).
-- `.blit(x: int, y: int, pixels: Sequence[str], palette: Mapping[str, str], tint=None) -> None` — Paint a sprite with its top-left at `(x, y)`. `tint` maps each colour (e.g. to dim it).
-- `.draw(s: Surface, x: int = 0, y: int = 0, bg: str | None = None) -> None` — Draw onto `s` with the canvas's top-left at cell `(x, y)`.
+- `.line(x0: float, y0: float, x1: float, y1: float, colour: str | None, width: int = 1) -> None` — A straight line from `(x0, y0)` to `(x1, y1)`, both ends included; `width` > 1 draws a square brush that many pixels across.
+- `.lines(points: Iterable[tuple[float, float]], colour: str | None, closed: bool = False, width: int = 1) -> None` — Lines joining `points` in turn (and back to the first when `closed`).
+- `.rect(x: int, y: int, w: int, h: int, colour: str | None, fill: bool = False) -> None` — A rectangle's outline (or the whole of it, with `fill`).
+- `.ellipse(cx: float, cy: float, rx: float, ry: float, colour: str | None, fill: bool = False) -> None` — An ellipse centred on `(cx, cy)` with radii `rx` across and `ry` down.
+- `.circle(cx: float, cy: float, r: float, colour: str | None, fill: bool = False) -> None` — A circle that looks round in this mode: `r` pixels across, as many as look as tall.
+- `.polygon(points: Sequence[tuple[float, float]], colour: str | None, fill: bool = True) -> None` — A polygon (filled by the even-odd rule, or just its outline).
+- `.flood(x: int, y: int, colour: str | None) -> int` — Fill the area of one colour around `(x, y)` (four ways); returns how many pixels changed.
+- `.blit(x: int, y: int, pixels: Sequence[str], palette: Mapping[str, str], tint: Callable[[str], str] | None = None, scale: int = 1, flip: bool = False) -> None` — Paint a sprite with its top-left at `(x, y)`: `tint` maps each colour (to dim it, say), `scale` makes each pixel a square that many across, `flip` mirrors it.
+- `.image(img: Any, x: int = 0, y: int = 0, min_alpha: int = 128) -> None` — Paint an `hearthglyph.term.image.Image` with its top-left at `(x, y)` (pixels less opaque than `min_alpha` are left alone).
+- `.canvas(other: 'PixelCanvas', x: int = 0, y: int = 0) -> None` — Paint another canvas's opaque pixels with its top-left at `(x, y)`.
+- `.draw(s: Surface, x: int = 0, y: int = 0, bg: str | None = None, mode: str | None = None) -> None` — Draw onto `s` with the canvas's top-left at cell `(x, y)`, in its own mode or `mode`. `bg` is the colour behind transparent pixels sharing a cell with others.
+
+## Pixels
+
+`hearthglyph.term.pixels` — A PixelCanvas draws in half blocks (1×2 pixels a cell), quadrants (2×2), sextants (2×3), octants (2×4) or braille dots (2×4).
+
+### `pixel_mode(env: Mapping[str, str] | None = None) -> str`
+
+*function*
+
+The finest mode this terminal draws well: `HEARTHGLYPH_PIXELS` if set; `octant` in
+terminals that draw block characters themselves (Ghostty, kitty, WezTerm, foot, Contour);
+`sextant` in Windows Terminal; otherwise `quadrant`, which almost every font has.
+
+### `block_char(mode: str, mask: int) -> str`
+
+*function*
+
+The character showing the pixels of `mask` (bit 0 the top-left pixel, then along each row).
+
+### `two_colours(pixels: Sequence[str | None], bg: str | None = None) -> tuple[int, str | None, str | None]`
+
+*function*
+
+Split one cell's pixels into a foreground and a background: `(mask, fg, bg)`, the mask
+holding the pixels shown in `fg`. Transparent pixels (None) take `bg`; with no `bg`
+they stay the terminal's own background, and the rest share one colour (the commonest).
 
 ## Images
 

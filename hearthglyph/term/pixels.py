@@ -1,4 +1,4 @@
-"""Pixel art in the terminal, two pixels per cell.
+"""Pixel art in the terminal: two pixels per cell, or up to eight with block characters.
 
 Each cell shows two vertically stacked pixels with the half-block ``▀``: its foreground colour
 is the top pixel and its background colour is the bottom one. A 20×18 pixel sprite therefore
@@ -15,14 +15,36 @@ colour; ``.`` and space are transparent::
         "...R...",
     ]
     draw_pixels(s, 2, 0, HEART, {"R": "#ff5a4a"})
+
+A :class:`PixelCanvas` is a picture you paint into (pixels, lines, rectangles, circles,
+polygons, flood fills, sprites and images) and then draw in one of :data:`MODES`:
+
+==============  ===============  ==============================================================
+mode            pixels per cell  characters
+==============  ===============  ==============================================================
+``half``        1 × 2            ``▀ ▄``: exact, two colours per cell, in every terminal
+``quadrant``    2 × 2            ``▘ ▚ ▟ …``, in almost every font
+``sextant``     2 × 3            Unicode 13's sextants (``🬀 … 🬻``)
+``octant``      2 × 4            Unicode 16's octants (``𜴀 … 𜷥``): square pixels, 8 to a cell
+``braille``     2 × 4            ``⠁ … ⣿``: dots in one colour on the background
+==============  ===============  ==============================================================
+
+A cell can only show two colours, its foreground and background, so where the pixels of one
+cell hold more, they're split into the two groups of most different colours and each is shown
+as its average. :func:`pixel_mode` picks the finest mode the terminal draws well
+(``HEARTHGLYPH_PIXELS`` overrides it), and ``hearthglyph showcase`` shows each one so you can see
+what yours can do.
 """
 from __future__ import annotations
 
-from typing import Mapping, Sequence
+import math
+import os
+from collections import Counter
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from ..errors import HearthValueError
 from .buffer import Surface
-from .color import Style
+from .color import Color, Style
 
 TRANSPARENT = frozenset(". ")
 
@@ -87,23 +109,229 @@ def draw_pixels(s: Surface, x: int, y: int, pixels: Sequence[str], palette: Mapp
                 s.text(x + col, cy, "▄", _style(bottom, bg))
 
 
+# ------------------------------------------------------------------------------- modes
+#: Each mode's pixels per cell, ``(columns, rows)``.
+MODES: dict[str, tuple[int, int]] = {"half": (1, 2), "quadrant": (2, 2), "sextant": (2, 3), "octant": (2, 4),
+                                     "braille": (2, 4)}
+
+#: How tall a pixel is for its width in each mode, for a cell twice as tall as it is wide.
+ASPECT: dict[str, float] = {"half": 1.0, "quadrant": 2.0, "sextant": 4 / 3, "octant": 1.0, "braille": 1.0}
+
+# A cell's pixels, left to right and top to bottom, are the bits of a mask: bit 0 the top left.
+_QUADRANTS = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"
+
+
+def _bits(*cells: int) -> int:
+    """The mask with these pixels set, numbered from 1 as Unicode numbers sextants and octants."""
+    return sum(1 << (c - 1) for c in cells)
+
+
+def _sextants() -> list[str]:
+    table = [""] * 64
+    table[0], table[63], table[_bits(1, 3, 5)], table[_bits(2, 4, 6)] = " ", "█", "▌", "▐"
+    cp = 0x1FB00                                   # Unicode 13 numbers the rest in order, skipping those
+    for m in range(1, 63):
+        if not table[m]:
+            table[m] = chr(cp)
+            cp += 1
+    return table
+
+
+def _octants() -> list[str]:
+    table = [""] * 256
+    known = {(): " ", (1, 2, 3, 4, 5, 6, 7, 8): "█", (1, 2, 3, 4): "▀", (5, 6, 7, 8): "▄", (1, 3, 5, 7): "▌",
+             (2, 4, 6, 8): "▐", (7, 8): "▂", (3, 4, 5, 6, 7, 8): "▆", (1, 2): "\U0001FB82",
+             (1, 2, 3, 4, 5, 6): "\U0001FB85", (3, 5): "\U0001FBE6", (4, 6): "\U0001FBE7", (1,): "\U0001CEA8",
+             (2,): "\U0001CEAB", (7,): "\U0001CEA3", (8,): "\U0001CEA0"}
+    quarter = {1: (1, 3), 2: (2, 4), 4: (5, 7), 8: (6, 8)}         # a quadrant is two octants
+    for m, ch in enumerate(_QUADRANTS):
+        known.setdefault(tuple(sorted(o for q, cells in quarter.items() if m & q for o in cells)), ch)
+    for cells, ch in known.items():
+        table[_bits(*cells)] = ch
+    cp = 0x1CD00                                   # Unicode 16 numbers the rest in order, skipping those
+    for m in range(1, 255):
+        if not table[m]:
+            table[m] = chr(cp)
+            cp += 1
+    return table
+
+
+_SEXTANTS = _sextants()
+_OCTANTS = _octants()
+_BRAILLE_BITS = (0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80)   # our bit order → braille's dots
+_BRAILLE = [chr(0x2800 + sum(b for i, b in enumerate(_BRAILLE_BITS) if m >> i & 1)) for m in range(256)]
+_CHARS = {"quadrant": _QUADRANTS, "sextant": _SEXTANTS, "octant": _OCTANTS, "braille": _BRAILLE}
+
+
+def block_char(mode: str, mask: int) -> str:
+    """The character showing the pixels of ``mask`` (bit 0 the top-left pixel, then along each row)."""
+    if mode == "half":
+        return " ▀▄█"[mask & 3]
+    try:
+        return _CHARS[mode][mask]
+    except KeyError:
+        raise HearthValueError(f"no pixel mode {mode!r}", hint=", ".join(MODES)) from None
+
+
+#: Terminals that draw sextants and octants themselves, whatever the font.
+_OCTANT_TERMINALS = ("ghostty", "kitty", "wezterm", "foot", "contour")
+
+
+def pixel_mode(env: Mapping[str, str] | None = None) -> str:
+    """The finest mode this terminal draws well: ``HEARTHGLYPH_PIXELS`` if set; ``octant`` in
+    terminals that draw block characters themselves (Ghostty, kitty, WezTerm, foot, Contour);
+    ``sextant`` in Windows Terminal; otherwise ``quadrant``, which almost every font has."""
+    env = os.environ if env is None else env
+    forced = (env.get("HEARTHGLYPH_PIXELS") or "").strip().lower()
+    if forced in MODES:
+        return forced
+    term = env.get("TERM", "").lower()
+    program = env.get("TERM_PROGRAM", "").lower()
+    if env.get("KITTY_WINDOW_ID") or any(n in term or n in program for n in _OCTANT_TERMINALS):
+        return "octant"
+    if env.get("WT_SESSION"):
+        return "sextant"
+    return "quadrant"
+
+
+# ------------------------------------------------------------------------------- colours
+_rgb_cache: dict[str, tuple[int, int, int]] = {}
+
+
+def _rgb(c: str) -> tuple[int, int, int]:
+    v = _rgb_cache.get(c)
+    if v is None:
+        v = _rgb_cache[c] = Color.parse(c).rgb()
+    return v
+
+
+def _hex(r: float, g: float, b: float) -> str:
+    return f"#{round(r):02x}{round(g):02x}{round(b):02x}"
+
+
+def _mean(colours: list[str]) -> str:
+    if len(set(colours)) == 1:
+        return colours[0]
+    rs = [_rgb(c) for c in colours]
+    n = len(rs)
+    return _hex(sum(r for r, _, _ in rs) / n, sum(g for _, g, _ in rs) / n, sum(b for _, _, b in rs) / n)
+
+
+def _dist(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
+    return (a[0] - b[0]) ** 2 * 3 + (a[1] - b[1]) ** 2 * 4 + (a[2] - b[2]) ** 2 * 2
+
+
+def two_colours(pixels: Sequence[str | None], bg: str | None = None) -> tuple[int, str | None, str | None]:
+    """Split one cell's pixels into a foreground and a background: ``(mask, fg, bg)``, the mask
+    holding the pixels shown in ``fg``. Transparent pixels (None) take ``bg``; with no ``bg``
+    they stay the terminal's own background, and the rest share one colour (the commonest)."""
+    if bg is None and None in pixels:
+        shown = [c for c in pixels if c is not None]
+        if not shown:
+            return 0, None, None
+        mask = sum(1 << i for i, c in enumerate(pixels) if c is not None)
+        return mask, Counter(shown).most_common(1)[0][0], None
+    cols = [bg if c is None else c for c in pixels]
+    counts = Counter(cols)
+    if len(counts) == 1:
+        return (1 << len(cols)) - 1, cols[0], bg
+    if len(counts) == 2:
+        a = cols[0] if cols[0] != bg else next(c for c in counts if c != bg)    # the background stays behind
+        b = next(c for c in counts if c != a)
+        return sum(1 << i for i, c in enumerate(cols) if c == a), a, b
+    a = counts.most_common(1)[0][0]                           # the commonest colour, then the one
+    ra = _rgb(a)                                              # that stands out most from it
+    b = max(counts, key=lambda c: counts[c] * _dist(_rgb(c), ra))
+    rb = _rgb(b)
+    mask, fg, back = 0, [], []
+    for i, c in enumerate(cols):
+        rc = _rgb(c)
+        if _dist(rc, ra) <= _dist(rc, rb):
+            mask |= 1 << i
+            fg.append(c)
+        else:
+            back.append(c)
+    return mask, _mean(fg), _mean(back)
+
+
+_cell_cache: dict[tuple, tuple[str, Style]] = {}
+
+
+def _cell(mode: str, pixels: tuple, bg: str | None) -> tuple[str, Style] | None:
+    key = (mode, pixels, bg)
+    got = _cell_cache.get(key)
+    if got is None:
+        if len(_cell_cache) > 50_000:
+            _cell_cache.clear()
+        mask, fg, back = two_colours(pixels, bg)
+        full = (1 << len(pixels)) - 1
+        if fg is None:
+            return None
+        if mode == "braille" and back is not None and 0 < mask < full \
+                and bin(mask).count("1") > len(pixels) // 2:
+            mask, fg, back = full ^ mask, back, fg            # dots for the fewer pixels, on the rest
+        if mask == full:
+            got = (" ", _style(None, fg))                     # a cell of one colour: shown as space
+        else:
+            got = (_CHARS[mode][mask], _style(fg, back))
+        _cell_cache[key] = got
+    return got
+
+
+# ------------------------------------------------------------------------------- canvas
 class PixelCanvas:
-    """A grid of pixels you paint into, then draw onto a surface two pixels per cell.
+    """A grid of pixels you paint into, then draw onto a surface in a :data:`MODES` mode.
 
     Pixels hold a colour string (``"#ff8c42"``) or ``None`` (transparent: the cell's background
     shows through). Useful when many things overlap, like a tile map with characters on it,
     because the whole frame is composed first and turned into cells once::
 
-        c = PixelCanvas(40, 20)
+        c = PixelCanvas.for_cells(40, 10, mode="octant")     # 80 × 40 pixels in 40 × 10 cells
         c.fill("#1b2a17")
+        c.circle(40, 20, 12, "#ffcf5a", fill=True)
+        c.line(0, 39, 79, 0, "#ff8c42")
         c.blit(10, 4, SPRITE, PALETTE)
         c.draw(surface)
+
+    :param mode: how it's drawn (``"half"`` by default; change it any time)
     """
 
-    def __init__(self, width: int, height: int, fill: str | None = None):
+    def __init__(self, width: int, height: int, fill: str | None = None, mode: str = "half"):
+        width, height = max(0, width), max(0, height)          # a window too small draws nothing
         self.width, self.height = width, height
         self.px: list[str | None] = [fill] * (width * height)
+        self.mode = mode
 
+    @property
+    def mode(self) -> str:
+        return self._mode
+
+    @mode.setter
+    def mode(self, mode: str) -> None:
+        if mode not in MODES:
+            raise HearthValueError(f"no pixel mode {mode!r}", hint=", ".join(MODES))
+        self._mode = mode
+
+    @classmethod
+    def for_cells(cls, columns: int, rows: int, mode: str = "half", fill: str | None = None) -> "PixelCanvas":
+        """A canvas filling ``columns`` × ``rows`` cells in ``mode``."""
+        if mode not in MODES:
+            raise HearthValueError(f"no pixel mode {mode!r}", hint=", ".join(MODES))
+        cw, ch = MODES[mode]
+        return cls(columns * cw, rows * ch, fill, mode)
+
+    @property
+    def cells(self) -> tuple[int, int]:
+        """How many cells it takes in its mode, ``(columns, rows)``."""
+        cw, ch = MODES[self._mode]
+        return -(-self.width // cw), -(-self.height // ch)
+
+    @property
+    def aspect(self) -> float:
+        """How tall each pixel looks for its width in this mode (circles allow for it)."""
+        return ASPECT[self._mode]
+
+    # ---------------------------------------------------------------- pixels
     def get(self, x: int, y: int) -> str | None:
         """The colour at ``(x, y)`` (None outside the canvas or where transparent)."""
         if 0 <= x < self.width and 0 <= y < self.height:
@@ -115,34 +343,227 @@ class PixelCanvas:
         if 0 <= x < self.width and 0 <= y < self.height:
             self.px[y * self.width + x] = colour
 
+    def clear(self, colour: str | None = None) -> None:
+        """Every pixel ``colour`` (transparent by default)."""
+        self.px[:] = [colour] * (self.width * self.height)
+
     def fill(self, colour: str | None, x: int = 0, y: int = 0, w: int | None = None, h: int | None = None) -> None:
         """Fill a rectangle (the whole canvas by default)."""
         w = self.width - x if w is None else w
         h = self.height - y if h is None else h
+        x0, x1 = max(0, x), min(self.width, x + w)
+        if x1 <= x0:
+            return
         for yy in range(max(0, y), min(self.height, y + h)):
             row = yy * self.width
-            for xx in range(max(0, x), min(self.width, x + w)):
-                self.px[row + xx] = colour
+            self.px[row + x0:row + x1] = [colour] * (x1 - x0)
 
-    def blit(self, x: int, y: int, pixels: Sequence[str], palette: Mapping[str, str],
-             tint=None) -> None:
-        """Paint a sprite with its top-left at ``(x, y)``. ``tint`` maps each colour (e.g. to dim it)."""
+    def _span(self, y: int, x0: int, x1: int, colour: str | None) -> None:
+        """Pixels ``x0`` to ``x1`` inclusive on row ``y``."""
+        if 0 <= y < self.height:
+            a, b = max(0, min(x0, x1)), min(self.width - 1, max(x0, x1))
+            if a <= b:
+                row = y * self.width
+                self.px[row + a:row + b + 1] = [colour] * (b - a + 1)
+
+    # ---------------------------------------------------------------- shapes
+    def line(self, x0: float, y0: float, x1: float, y1: float, colour: str | None, width: int = 1) -> None:
+        """A straight line from ``(x0, y0)`` to ``(x1, y1)``, both ends included; ``width`` > 1
+        draws a square brush that many pixels across."""
+        x0, y0, x1, y1 = round(x0), round(y0), round(x1), round(y1)
+        dx, dy = abs(x1 - x0), -abs(y1 - y0)
+        sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+        err = dx + dy
+        lo = -(width // 2)
+        while True:
+            if width <= 1:
+                self.set(x0, y0, colour)
+            else:
+                self.fill(colour, x0 + lo, y0 + lo, width, width)
+            if x0 == x1 and y0 == y1:
+                return
+            e2 = 2 * err
+            if e2 >= dy:
+                err += dy
+                x0 += sx
+            if e2 <= dx:
+                err += dx
+                y0 += sy
+
+    def lines(self, points: Iterable[tuple[float, float]], colour: str | None, closed: bool = False,
+              width: int = 1) -> None:
+        """Lines joining ``points`` in turn (and back to the first when ``closed``)."""
+        pts = list(points)
+        for a, b in zip(pts, pts[1:] + (pts[:1] if closed else [])):
+            self.line(a[0], a[1], b[0], b[1], colour, width)
+
+    def rect(self, x: int, y: int, w: int, h: int, colour: str | None, fill: bool = False) -> None:
+        """A rectangle's outline (or the whole of it, with ``fill``)."""
+        if w <= 0 or h <= 0:
+            return
+        if fill:
+            self.fill(colour, x, y, w, h)
+            return
+        self._span(y, x, x + w - 1, colour)
+        self._span(y + h - 1, x, x + w - 1, colour)
+        for yy in range(y + 1, y + h - 1):
+            self.set(x, yy, colour)
+            self.set(x + w - 1, yy, colour)
+
+    def ellipse(self, cx: float, cy: float, rx: float, ry: float, colour: str | None, fill: bool = False) -> None:
+        """An ellipse centred on ``(cx, cy)`` with radii ``rx`` across and ``ry`` down."""
+        if rx < 0 or ry < 0:
+            return
+        rows: dict[int, tuple[int, int]] = {}
+        ex, ey = rx + 0.5, ry + 0.5                 # pixels whose centres fall inside
+        for y in range(math.ceil(cy - ey), math.floor(cy + ey) + 1):
+            k = min(1.0, abs(y - cy) / ey)
+            half = ex * math.sqrt(1 - k * k)
+            a, b = math.ceil(cx - half - 1e-9), math.floor(cx + half + 1e-9)
+            if a <= b:
+                rows[y] = (a, b)
+        if fill:
+            for y, (a, b) in rows.items():
+                self._span(y, a, b, colour)
+            return
+
+        def inside(x: int, y: int) -> bool:
+            r = rows.get(y)
+            return r is not None and r[0] <= x <= r[1]
+        for y, (a, b) in rows.items():           # the edge: pixels inside with a neighbour outside
+            for x in range(a, b + 1):
+                if not (inside(x - 1, y) and inside(x + 1, y) and inside(x, y - 1) and inside(x, y + 1)):
+                    self.set(x, y, colour)
+
+    def circle(self, cx: float, cy: float, r: float, colour: str | None, fill: bool = False) -> None:
+        """A circle that looks round in this mode: ``r`` pixels across, as many as look as tall."""
+        self.ellipse(cx, cy, r, r / self.aspect, colour, fill)
+
+    def polygon(self, points: Sequence[tuple[float, float]], colour: str | None, fill: bool = True) -> None:
+        """A polygon (filled by the even-odd rule, or just its outline)."""
+        pts = [(float(x), float(y)) for x, y in points]
+        if len(pts) < 3 or not fill:
+            self.lines(pts, colour, closed=len(pts) >= 3)
+            return
+        top = max(0, math.floor(min(y for _, y in pts)))
+        bottom = min(self.height - 1, math.ceil(max(y for _, y in pts)))
+        edges = list(zip(pts, pts[1:] + pts[:1]))
+        for y in range(top, bottom + 1):
+            yc = y + 0.5
+            xs = sorted(x0 + (yc - y0) * (x1 - x0) / (y1 - y0)
+                        for (x0, y0), (x1, y1) in edges if (y0 <= yc < y1) or (y1 <= yc < y0))
+            for a, b in zip(xs[::2], xs[1::2]):
+                self._span(y, math.ceil(a - 0.5), math.floor(b - 0.5), colour)
+        self.lines(pts, colour, closed=True)
+
+    def flood(self, x: int, y: int, colour: str | None) -> int:
+        """Fill the area of one colour around ``(x, y)`` (four ways); returns how many pixels changed."""
+        if not (0 <= x < self.width and 0 <= y < self.height):
+            return 0
         W, H, px = self.width, self.height, self.px
-        for r, line in enumerate(pixels):
-            yy = y + r
-            if not 0 <= yy < H:
+        old = px[y * W + x]
+        if old == colour:
+            return 0
+        todo, n = [(x, y)], 0
+        while todo:
+            x, y = todo.pop()
+            row = y * W
+            a = x
+            while a > 0 and px[row + a - 1] == old:
+                a -= 1
+            b = x
+            while b < W - 1 and px[row + b + 1] == old:
+                b += 1
+            if px[row + x] != old:
                 continue
-            row = yy * W
+            px[row + a:row + b + 1] = [colour] * (b - a + 1)
+            n += b - a + 1
+            for ny in (y - 1, y + 1):
+                if 0 <= ny < H:
+                    nrow, i = ny * W, a
+                    while i <= b:
+                        if px[nrow + i] == old:
+                            todo.append((i, ny))
+                            while i <= b and px[nrow + i] == old:
+                                i += 1
+                        i += 1
+        return n
+
+    # ---------------------------------------------------------------- pictures
+    def blit(self, x: int, y: int, pixels: Sequence[str], palette: Mapping[str, str],
+             tint: Callable[[str], str] | None = None, scale: int = 1, flip: bool = False) -> None:
+        """Paint a sprite with its top-left at ``(x, y)``: ``tint`` maps each colour (to dim it,
+        say), ``scale`` makes each pixel a square that many across, ``flip`` mirrors it."""
+        W, H, px = self.width, self.height, self.px
+        scale = max(1, int(scale))
+        for r, line in enumerate(pixels):
+            if flip:
+                line = line[::-1].rjust(max(len(row) for row in pixels), ".")
             for c, ch in enumerate(line):
                 if ch in TRANSPARENT:
                     continue
-                xx = x + c
-                if 0 <= xx < W:
+                try:
                     col = palette[ch]
-                    px[row + xx] = tint(col) if tint else col
+                except KeyError:
+                    raise HearthValueError(f"pixel {ch!r} has no colour in the palette",
+                                           hint="add it to the palette, or use '.' for transparent",
+                                           value=ch) from None
+                col = tint(col) if tint else col
+                if scale == 1:
+                    xx, yy = x + c, y + r
+                    if 0 <= xx < W and 0 <= yy < H:
+                        px[yy * W + xx] = col
+                else:
+                    self.fill(col, x + c * scale, y + r * scale, scale, scale)
 
-    def draw(self, s: Surface, x: int = 0, y: int = 0, bg: str | None = None) -> None:
-        """Draw onto ``s`` with the canvas's top-left at cell ``(x, y)``."""
+    def image(self, img: Any, x: int = 0, y: int = 0, min_alpha: int = 128) -> None:
+        """Paint an :class:`~hearthglyph.term.image.Image` with its top-left at ``(x, y)``
+        (pixels less opaque than ``min_alpha`` are left alone)."""
+        data, iw = img.data, img.width
+        for r in range(max(0, -y), min(img.height, self.height - y)):
+            row = (y + r) * self.width
+            for c in range(max(0, -x), min(iw, self.width - x)):
+                i = (r * iw + c) * 4
+                if data[i + 3] >= min_alpha:
+                    self.px[row + x + c] = f"#{data[i]:02x}{data[i + 1]:02x}{data[i + 2]:02x}"
+
+    def canvas(self, other: "PixelCanvas", x: int = 0, y: int = 0) -> None:
+        """Paint another canvas's opaque pixels with its top-left at ``(x, y)``."""
+        for r in range(max(0, -y), min(other.height, self.height - y)):
+            src = r * other.width
+            row = (y + r) * self.width
+            for c in range(max(0, -x), min(other.width, self.width - x)):
+                v = other.px[src + c]
+                if v is not None:
+                    self.px[row + x + c] = v
+
+    # ---------------------------------------------------------------- drawing
+    def draw(self, s: Surface, x: int = 0, y: int = 0, bg: str | None = None, mode: str | None = None) -> None:
+        """Draw onto ``s`` with the canvas's top-left at cell ``(x, y)``, in its own mode or
+        ``mode``. ``bg`` is the colour behind transparent pixels sharing a cell with others."""
+        mode = mode or self._mode
+        if mode == "half":
+            self._draw_half(s, x, y, bg)
+            return
+        if mode not in MODES:
+            raise HearthValueError(f"no pixel mode {mode!r}", hint=", ".join(MODES))
+        cw, ch = MODES[mode]
+        W, H, px = self.width, self.height, self.px
+        offsets = [(dy, dx) for dy in range(ch) for dx in range(cw)]
+        for cy in range(-(-H // ch)):
+            for cx in range(-(-W // cw)):
+                cell = []
+                for dy, dx in offsets:
+                    xx, yy = cx * cw + dx, cy * ch + dy
+                    cell.append(px[yy * W + xx] if xx < W and yy < H else None)
+                key = tuple(cell)
+                if key.count(None) == len(key):
+                    continue
+                got = _cell(mode, key, bg)
+                if got is not None:
+                    s.text(x + cx, y + cy, got[0], got[1])
+
+    def _draw_half(self, s: Surface, x: int, y: int, bg: str | None) -> None:
         W, px = self.width, self.px
         for cy in range(self.height // 2 + self.height % 2):
             top_row = cy * 2 * W
@@ -160,4 +581,5 @@ class PixelCanvas:
                     s.text(x + cx, y + cy, "▄", _style(bottom, bg))
 
 
-__all__ = ["draw_pixels", "pixel_size", "PixelCanvas", "TRANSPARENT"]
+__all__ = ["draw_pixels", "pixel_size", "PixelCanvas", "TRANSPARENT", "MODES", "ASPECT", "pixel_mode",
+           "block_char", "two_colours"]

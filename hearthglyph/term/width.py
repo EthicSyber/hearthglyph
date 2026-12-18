@@ -48,6 +48,8 @@ def char_width(ch: str) -> int:
         return 0
     if 0x1160 <= cp <= 0x11FF:  # Hangul medial vowels / final consonants
         return 0
+    if 0x1CC00 <= cp <= 0x1CEBF or 0x1FB00 <= cp <= 0x1FBFF:   # legacy computing (sextants, octants):
+        return 1                                               # one cell, whatever Unicode Python knows
     if unicodedata.east_asian_width(ch) in ("W", "F"):
         return 2
     return 1

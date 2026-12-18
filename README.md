@@ -170,6 +170,18 @@ freeze on a heavy blow, and numbers that pop up and drift away. *Ashen Deep*'s b
 of it. **Reduce motion** in Options (or `HEARTHGLYPH_REDUCE_MOTION=1`) keeps things still: no
 shaking, freezing or flickering, and fades instead of slides.
 
+A `PixelCanvas` is a picture to paint into, with pixels, lines, rectangles, circles, polygons,
+flood fills, sprites and images, drawn at up to eight pixels to a cell: half blocks (1×2), quadrants
+(2×2), sextants (2×3), Unicode 16's octants (2×4, square pixels) or braille dots. Each cell keeps
+its two most different colours. `pixel_mode()` picks the finest your terminal draws (octants in
+Ghostty, kitty and WezTerm), and the Colour tab of `hearthglyph showcase` shows all five.
+
+```python
+c = PixelCanvas.for_cells(40, 10, mode=pixel_mode())
+c.circle(60, 20, 12, "#ffcf5a", fill=True)
+c.draw(s)
+```
+
 `hearthglyph.term.light` lights a grid: coloured lights that fall off softly, flicker or pulse,
 aim like spotlights or stream in as beams, are stopped by walls (shadowcasting), and shade a
 pixel canvas smoothly between cells, with flames and lava left glowing.

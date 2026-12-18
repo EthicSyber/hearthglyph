@@ -6,6 +6,30 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `PixelCanvas` draws finer: besides half blocks (1×2 pixels a cell) it draws in quadrants
+  (2×2), Unicode 13's sextants (2×3), Unicode 16's octants (2×4: square pixels, eight to a cell)
+  and braille dots (2×4), with `mode=` or `draw(..., mode=)`. A cell can show two colours, so one
+  whose pixels hold more is split into its two most different groups (`two_colours`), each shown
+  as its average. `PixelCanvas.for_cells(columns, rows, mode)` makes one to fill so many cells;
+  `cells` and `aspect` say how big it is and how tall its pixels look. `pixel_mode()` picks the
+  finest mode the terminal draws well (octants in Ghostty, kitty, WezTerm, foot and Contour,
+  sextants in Windows Terminal, quadrants elsewhere), and `HEARTHGLYPH_PIXELS` overrides it.
+  `MODES`, `ASPECT` and `block_char(mode, mask)` are there for drawing your own.
+- Drawing into a `PixelCanvas`: `line` (with a brush `width`), `lines`, `rect` (outline or filled),
+  `ellipse` and `circle` (round in every mode), `polygon` (filled or outlined), `flood`, `clear`,
+  `blit` with `scale` and `flip`, `image` for an `Image`, and `canvas` for another canvas.
+- The Colour tab of `hearthglyph showcase` draws a small scene in each of the five modes, to see
+  which ones the terminal's font has.
+- The SVG and GIF painters draw quadrants, sextants and octants as shapes, like the other block
+  characters.
+
+### Fixed
+
+- Sextants, octants and the other legacy-computing block characters are one cell wide on every
+  Python. Pythons older than the Unicode that added them counted some of them as two cells.
+
 ## [0.11.0] - 2026-12-18
 
 Effects and sound. Particles are rebuilt in cells: emitters of any shape, behaviours that stack,

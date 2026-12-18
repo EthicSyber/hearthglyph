@@ -387,6 +387,27 @@ c.draw(s)
 Use a canvas rather than many `draw_pixels` calls when things overlap: each cell's two pixels come
 from whatever was painted last. The pixel map in `hearthglyph realm` works this way.
 
+### Draw finer: four, six or eight pixels to a cell
+
+```python
+from hearthglyph.term import PixelCanvas, pixel_mode
+
+c = PixelCanvas.for_cells(s.width, s.height, mode=pixel_mode())   # octants where the terminal draws them
+c.fill("#14202e")
+c.circle(c.width * 0.7, c.height * 0.3, 10, "#ffcf5a", fill=True)  # round, whatever the mode
+c.polygon([(0, c.height), (c.width // 3, c.height // 3), (c.width * 2 // 3, c.height)], "#5a6a7a")
+c.line(0, c.height - 1, c.width - 1, 0, "#ff8c42", width=2)
+c.flood(1, 1, "#1a2a40")                                          # fill the area around a point
+c.blit(4, 4, HEART, {"R": "#ff5a4a"}, scale=2)
+c.draw(s)
+```
+
+`quadrant` is 2×2 pixels to a cell, `sextant` 2×3, `octant` 2×4 (square pixels, eight to a cell)
+and `braille` dots 2×4; `half` is the 1×2 of the recipes above. A cell still has only two colours,
+so a cell whose pixels hold more is split into its two most different groups. `pixel_mode()`
+picks the finest the terminal draws well, and `HEARTHGLYPH_PIXELS=octant` (or any mode) overrides
+it. The Colour tab of `hearthglyph showcase` shows each mode, to see which your font has.
+
 ### Draw a gauge or sparkline
 
 ```python

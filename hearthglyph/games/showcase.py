@@ -21,6 +21,7 @@ from ..term import (BarChart, Checkbox, Column, Field, FocusGroup, Focus, Form, 
                     key_hints, panel, current_theme as theme)
 from ..term import (CodeView, Command, DatePicker, Markdown, alert, open_palette, pick_file, set_theme)
 from ..term.color import TRUECOLOR
+from ..term.pixels import PixelCanvas, pixel_mode
 from ..term.widgets.reader import language_for
 from ..term.widgets import length, matches, number, required
 
@@ -355,6 +356,27 @@ class ShowcaseScene(Scene):
         u.text(0, 2, "vs16:  ♥️ ♠️  vs text: ♥ ♠", th.text)
         u.text(0, 3, "marks: é ñ ä (combining)", th.text)
         u.text(0, 4, "│edge│ ← should be straight:│", th.muted)
+        if u.height > 7:                              # each pixel mode, to see which this font draws
+            u.text(0, 6, f"pixels (PixelCanvas mode; this terminal: {pixel_mode()}):", th.muted)
+            for i, mode in enumerate(("half", "quadrant", "sextant", "octant", "braille")):
+                y = 7 + i * 4
+                if y + 3 > u.height:
+                    break
+                u.text(0, y + 1, f"{mode:<9}", th.muted)
+                self._pixels(u, 10, y, mode)
+
+    def _pixels(self, s: Surface, x: int, y: int, mode: str) -> None:
+        """A small night scene in one pixel mode, three rows of cells high: a moon, a hill and a line."""
+        c = PixelCanvas.for_cells(min(24, max(0, s.width - x)), 3, mode)
+        if c.width == 0:
+            return
+        W, H = c.width, c.height
+        c.fill("#14202e")
+        c.circle(W * 0.78, H * 0.38, H * 0.3, "#ffcf5a", fill=True)
+        c.circle(W * 0.78, H * 0.38, H * 0.3 + 2, "#ffcf5a")
+        c.polygon([(0, H), (W * 0.3, H * 0.25), (W * 0.62, H)], "#6a7a8a")
+        c.line(0, H - 1, W - 1, H * 0.1, "#ff8c42")
+        c.draw(s, x, y)
 
     def _reader(self, s: Surface) -> None:
         a, b = self.reader_split.draw(s)

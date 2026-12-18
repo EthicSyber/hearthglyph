@@ -29,6 +29,33 @@ for _i, _ch in enumerate("▏▎▍▌▋▊▉", start=1):
 for _i, _ch in enumerate("▁▂▃▄▅▆▇", start=1):
     _BLOCKS[_ch] = [(0, 1 - _i / 8, 1, 1)]
 
+
+def _cells(mask: int, columns: int, rows: int) -> list[tuple[float, float, float, float]]:
+    """The rectangles of a block character's pixels, each row's neighbours joined."""
+    out = []
+    for r in range(rows):
+        c = 0
+        while c < columns:
+            if mask >> (r * columns + c) & 1:
+                start = c
+                while c < columns and mask >> (r * columns + c) & 1:
+                    c += 1
+                out.append((start / columns, r / rows, c / columns, (r + 1) / rows))
+            else:
+                c += 1
+    return out
+
+
+def _add_pixel_blocks() -> None:
+    from .pixels import MODES, block_char
+    for mode in ("quadrant", "sextant", "octant"):
+        cols, rows = MODES[mode]
+        for mask in range(1, 1 << (cols * rows)):
+            _BLOCKS.setdefault(block_char(mode, mask), _cells(mask, cols, rows))
+
+
+_add_pixel_blocks()
+
 # box drawing -> arms (up, right, down, left) with weight 1 light, 2 heavy, 3 double
 _L, _H, _D = 1, 2, 3
 _BOX: dict[str, tuple[int, int, int, int]] = {
