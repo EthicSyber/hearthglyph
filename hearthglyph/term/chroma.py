@@ -22,7 +22,8 @@ lowering their chroma, never by clipping, so the hue survives.
 * **Contrast**: :func:`luminance`, :func:`contrast`, :func:`readable`, :func:`meets`.
 * **Palettes**: :class:`Palette`, named colours with nearest-match and ramps.
 * **Seeing it as others do**: :func:`simulate` (protanopia, deuteranopia, tritanopia,
-  achromatopsia) and :func:`confusable`.
+  achromatopsia) and :func:`confusable`; :func:`aid_palette` (and, colour by colour,
+  :func:`daltonize`) and :func:`boost_contrast` make palettes easier to tell apart.
 """
 from __future__ import annotations
 
@@ -423,6 +424,91 @@ def simulate(c: ColorLike, vision: str) -> str:
         raise HearthValueError(f"unknown vision {vision!r}", hint=f"one of {', '.join(VISION)}")
     lin = to_linear(c)
     return to_hex(*(_gam(_clamp01(sum(m * v for m, v in zip(row, lin)))) for row in _SIM[vision]))
+
+
+# How the colour lost to each deficiency is moved into channels that are still seen (Fidaner et al.)
+_SHIFT = {"protanopia": ((0, 0, 0), (0.7, 1, 0), (0.7, 0, 1)),
+          "deuteranopia": ((0, 0, 0), (0.7, 1, 0), (0.7, 0, 1)),
+          "tritanopia": ((1, 0, 0.7), (0, 1, 0.7), (0, 0, 0))}
+
+
+def daltonize(c: ColorLike, vision: str, amount: float = 1.0) -> str:
+    """``c`` changed so that colours a person with ``vision`` (``protanopia``, ``deuteranopia`` or
+    ``tritanopia``) confuses become easier to tell apart: what they can't see is moved into what
+    they can. ``amount`` from 0 (unchanged) to 1. Use it on a game's palette, not on text."""
+    if vision not in _SHIFT:
+        raise HearthValueError(f"daltonize works for {', '.join(_SHIFT)}, not {vision!r}", value=vision)
+    if not 0 <= amount <= 1:
+        raise HearthValueError(f"amount must be 0 to 1, got {amount!r}", value=amount)
+    have = [v / 255 for v in rgb(c)]
+    sim = [v / 255 for v in rgb(simulate(c, vision))]
+    err = [a - b for a, b in zip(have, sim)]
+    out = [_clamp01(v + amount * sum(m * e for m, e in zip(row, err))) for v, row in zip(have, _SHIFT[vision])]
+    return to_hex(*(v * 255 for v in out))
+
+
+def aid_palette(colors: "Mapping[str, ColorLike] | Iterable[ColorLike]", vision: str, threshold: float = 0.08,
+                rounds: int = 4) -> "dict[str, str] | list[str]":
+    """A palette changed so ``vision`` (``protanopia``, ``deuteranopia`` or ``tritanopia``) can
+    tell its colours apart: for each pair that sight confuses (but normal sight doesn't), one of
+    the two is moved, trying :func:`daltonize` at several strengths and lighter and darker
+    shades, and keeping whichever is furthest from every other colour as that sight sees them,
+    so no new pair is made confusable. Colours that weren't confused stay as they were.
+    Returns the same shape it was given (a dict, or a list)."""
+    if vision not in _SHIFT:
+        raise HearthValueError(f"aid_palette works for {', '.join(_SHIFT)}, not {vision!r}", value=vision)
+    as_map = isinstance(colors, Mapping)
+    keys = list(colors) if as_map else list(range(len(list(colors))))
+    orig = [_hex(colors[k]) for k in keys] if as_map else [_hex(c) for c in colors]
+    cur = list(orig)
+    lab = [to_oklab(c) for c in orig]
+    sims = [to_oklab(simulate(c, vision)) for c in cur]
+    n = len(cur)
+
+    def apart(i: int, s: tuple) -> float:
+        """How far a colour seen as ``s`` would be from the others that normal sight tells from ``i``."""
+        return min((math.dist(s, sims[j]) for j in range(n) if j != i and math.dist(lab[i], lab[j]) >= threshold),
+                   default=math.inf)
+
+    for _ in range(max(1, rounds)):
+        pairs = sorted(((math.dist(sims[i], sims[j]), i, j) for i in range(n) for j in range(i + 1, n)
+                        if math.dist(lab[i], lab[j]) >= threshold and math.dist(sims[i], sims[j]) < threshold))
+        if not pairs:
+            break
+        moved = False
+        for _, i, j in pairs:
+            if math.dist(sims[i], sims[j]) >= threshold:
+                continue                                    # fixed by an earlier move
+            best = None
+            for k in (i, j):
+                L, A, B = lab[k]
+                tries = [daltonize(orig[k], vision, a) for a in (0.35, 0.7, 1.0)]
+                tries += [from_oklab(min(1.0, max(0.0, L + d)), A, B) for d in (-0.2, -0.12, 0.12, 0.2)]
+                tries += [from_oklab(min(1.0, max(0.0, to_oklab(c)[0] + d)), *to_oklab(c)[1:])
+                          for c in tries[:3] for d in (-0.1, 0.1)]
+                for c in tries:
+                    s = to_oklab(simulate(c, vision))
+                    gain = apart(k, s)
+                    change = math.dist(to_oklab(c), lab[k])
+                    score = min(gain, threshold * 2) - 0.25 * change
+                    if gain >= threshold and (best is None or score > best[0]):
+                        best = (score, k, c, s)
+            if best is not None:
+                _, k, c, s = best
+                cur[k], sims[k] = c, s
+                moved = True
+        if not moved:
+            break
+    return dict(zip(keys, cur)) if as_map else cur
+
+
+def boost_contrast(c: ColorLike, amount: float = 0.35) -> str:
+    """``c`` pushed away from middle lightness and made more vivid: a high-contrast palette."""
+    if not 0 <= amount <= 1:
+        raise HearthValueError(f"amount must be 0 to 1, got {amount!r}", value=amount)
+    L, C, h = to_oklch(c)
+    L = min(1.0, max(0.0, 0.5 + (L - 0.5) * (1 + amount * 1.5)))
+    return from_oklch(L, min(0.37, C * (1 + amount)), h)
 
 
 def confusable(colors: "Iterable[ColorLike] | Mapping[str, ColorLike]", vision: str = "deuteranopia",

@@ -12,6 +12,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Developer tools](#developer-tools): the overlay (F3), entity boxes (F4), time controls (F5 to F9) and hot reload
 - [Scripted sequences](#scripted-sequences): cutscenes and boss patterns, the event bus, timers
 - [Replays and ghosts](#replays-and-ghosts): playing a game back exactly, and racing your best run
+- [Settings, controls and achievements](#settings-controls-and-achievements): what every game shares
 
 ## The game loop
 
@@ -908,3 +909,84 @@ that follows the track one step per world step. With the character's layers it s
 frames, facing the same way, in a palette faded toward the background (`fade_palette`); without,
 text frames are drawn in `style`. `GhostTrack` saves and loads like a replay (`save`, `load`,
 `to_data`, `from_data`), and `track.seconds` is how long the run took.
+
+## Settings, controls and achievements
+
+### Settings
+
+`GameSettings()` holds what every game shares, kept with hearthglyph's other options so the
+title screen's Options and each game's menu agree:
+
+| | |
+|---|---|
+| `volume`, `effects_volume`, `music_volume` | 0 to 100; `settings.volume("effects")` is the share to play at, 0 to 1 |
+| `color_aid` | `off`, `protanopia` (red-blind), `deuteranopia` (green-blind), `tritanopia` (blue-blind), `high_contrast` |
+| `shake` | `full`, `half` or `off`: `settings.shake_scale` |
+| `flashes` | `on` or `off`: `settings.flashes` says whether full-screen flashes may be shown |
+| `reduce_motion` | `off` or `on`: shared with the whole toolkit (no shakes or freezes, fades for slides) |
+
+`settings["volume"]` reads one; `settings.set("shake", "half")` changes, saves and applies it.
+`settings.apply_to(camera=camera, animation=hero[Animation])` sets a camera's `shake_scale` and
+aids an animation's layers.
+
+**Colour aids.** About one man in twelve has trouble telling some colours apart, most often red
+from green. With a colour aid on, `settings.palette(colors)` returns the palette with the colours
+that sight confuses moved apart (lighter, darker, or shifted toward what that sight sees well),
+checked so that no new pair becomes confusable, and the rest left alone. Pass the colours that must
+be told apart together: a whole sprite's palette, or a game's `{"danger": ..., "safe": ...}`.
+`settings.looks(layers)` aids a character's layers together; `settings.color(c)` and
+`settings.style("bold #c84030")` aid single colours as well as they can on their own. The work is
+done in `hearthglyph.term.chroma`: `aid_palette`, `daltonize`, `boost_contrast`, and `simulate` and
+`confusable` to see a palette as others do.
+
+### Controls
+
+`Controls(game, {"jump": ["up", "space"], ...})` names a game's actions and their keys. Players
+can change them (bindings are kept per game), and the game reads actions, not keys:
+
+```python
+controls = Controls("platformer", {"left": ["left", "a"], "right": ["right", "d"],
+                                   "jump": ["up", "space", "w"], "attack": ["x", "j"]})
+
+def fixed_update(self, dt):
+    act = controls.read(self.keys)
+    self.hero[Velocity].dx = 8 * act.axis("left", "right")
+    if act.tapped("jump"):
+        self.physics.jump(self.hero, 18)
+    if act.let_go("jump"):
+        self.physics.cut_jump(self.hero)
+```
+
+`act.down`, `tapped`, `let_go`, `axis` and `held_for` work as on `self.keys`, for any of an
+action's keys; replays still work, as they come from the step's keys. `controls.bind("jump",
+"k")` sets an action's keys (taking them from any other action that had them), `add_key` adds
+one, `reset()` restores the defaults, and `controls.label("jump")` is `"Jump: ↑ / Space / W"`.
+
+### The menu
+
+`app.push(SettingsScene(settings, controls))` opens the settings menu, usually from a pause menu:
+volume bars and choices change with ←→; choosing an action waits for its new key (Esc keeps the
+old one, Backspace then a key adds a second); Reset puts everything back. Every change applies at
+once and is saved.
+
+### Stats and achievements
+
+```python
+stats = Stats("platformer")
+stats.add("coins")                          # counts, kept between plays
+stats.best("lap", 41.2, lower=True)         # records: True if it's a new best
+
+trophies = Achievements("platformer", stats, [
+    Achievement("first-coin", "Shiny", "Pick up a coin", stat="coins", goal=1),
+    Achievement("hoard", "Hoarder", "Pick up 500 coins", stat="coins", goal=500),
+    Achievement("well", "Down the well", "Find the well", hidden=True),
+], app=app)
+trophies.unlock("well")                     # from the game's own code
+app.push(AchievementsScene(trophies))
+```
+
+An achievement with a `stat` unlocks when that stat reaches its `goal`, and shows its progress
+until then; one without is unlocked from code. Hidden ones show as `???` until they're earned.
+Unlocking shows a toast (`on_unlock=` for your own fanfare) and is kept; ones already earned by
+saved stats unlock quietly when the game starts. Stats save as they change, at most every
+couple of seconds (`stats.save()` writes at once, at the end of a level).

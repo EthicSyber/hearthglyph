@@ -86,6 +86,21 @@ All notable changes are recorded here. The format follows
   was (with a toast) when a file fails to load. `Tiles.load`, `Tiles.read` and `tiles.replace`
   read level files (rows of text, or JSON with a legend); `load_look` and `save_look` read and
   write sprite-editor files, so a character can be edited while the game runs.
+- Settings, controls and achievements for every game (`hearthglyph.engine.settings`):
+  `GameSettings` keeps volume (overall, effects, music), a colour aid, screen shake, flashes and
+  reduced motion with hearthglyph's other options (so the title screen's Options agree), applies
+  them (`shake_scale`, `flashes`, `volume("effects")`, `apply_to(camera=..., animation=...)`), and
+  aids colours for red-, green- or blue-blind sight or with stronger contrast. `Controls` names a
+  game's actions and their keys, which players can rebind (kept per game); `controls.read(self.keys)`
+  gives `down`, `tapped`, `let_go`, `axis` and `held_for` by action, and replays still work.
+  `SettingsScene` is the menu for both, with "press the new key". `Stats` counts and keeps records
+  (`add`, `best`, `most`); `Achievements` unlock when a stat reaches a goal or from code, with
+  progress, hidden ones and a toast, listed by `AchievementsScene`.
+- Colour aids in `chroma`: `aid_palette(colors, vision)` moves apart the colours a colour-blind
+  sight confuses without making new pairs confusable (on random palettes it clears nearly every
+  confused pair, where correcting colour by colour clears few), `daltonize` corrects one colour,
+  and `boost_contrast` strengthens one.
+- `Camera.shake_scale` scales every shake (the player's setting).
 - Replays and ghosts (`hearthglyph.engine.replay`): `scene.record()` keeps the keys of every step,
   the events deferred and the random seed in a `Replay`, and `scene.play(replay)` plays a fresh
   game back exactly, at any frame rate, then hands the keys back (`on_replay_end`). Game scenes

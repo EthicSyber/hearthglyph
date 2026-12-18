@@ -92,6 +92,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: developer tools](#engine-developer-tools)
 - [Engine: scripted sequences](#engine-scripted-sequences)
 - [Engine: replays and ghosts](#engine-replays-and-ghosts)
+- [Engine: settings, controls and achievements](#engine-settings-controls-and-achievements)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -1709,6 +1710,31 @@ How `c` looks with a colour-vision deficiency: `protanopia` (no red cones),
 *function*
 
 Pairs of colours that look nearly the same with `vision` (but not with normal sight).
+
+### `aid_palette(colors: 'Mapping[str, ColorLike] | Iterable[ColorLike]', vision: str, threshold: float = 0.08, rounds: int = 4) -> 'dict[str, str] | list[str]'`
+
+*function*
+
+A palette changed so `vision` (`protanopia`, `deuteranopia` or `tritanopia`) can
+tell its colours apart: for each pair that sight confuses (but normal sight doesn't), one of
+the two is moved, trying `daltonize` at several strengths and lighter and darker
+shades, and keeping whichever is furthest from every other colour as that sight sees them,
+so no new pair is made confusable. Colours that weren't confused stay as they were.
+Returns the same shape it was given (a dict, or a list).
+
+### `daltonize(c: ColorLike, vision: str, amount: float = 1.0) -> str`
+
+*function*
+
+`c` changed so that colours a person with `vision` (`protanopia`, `deuteranopia` or
+`tritanopia`) confuses become easier to tell apart: what they can't see is moved into what
+they can. `amount` from 0 (unchanged) to 1. Use it on a game's palette, not on text.
+
+### `boost_contrast(c: ColorLike, amount: float = 0.35) -> str`
+
+*function*
+
+`c` pushed away from middle lightness and made more vivid: a high-contrast palette.
 
 ### `Palette(colors: 'Mapping[str, ColorLike] | Iterable[ColorLike] | None' = None)`
 
@@ -6535,7 +6561,7 @@ A view of the world that follows a target.
 - `.pan_to_entity(e: Entity, seconds: float = 1.0, **kw) -> None` — Glide to an entity's centre (then hold, or `then="follow"` the old target).
 - `.panning` — True during a pan, and while holding after one (until `release` or `follow`).
 - `.release() -> None` — End a pan or hold: follow the target again (easing back).
-- `.shake(amount: float = 0.5) -> None` — Shake the view (0 to 1: a hit is 0.3, an explosion 0.8). Off with reduced motion.
+- `.shake(amount: float = 0.5) -> None` — Shake the view (0 to 1: a hit is 0.3, an explosion 0.8), times `shake_scale`. Off with reduced motion.
 - `.update(dt: float) -> None` — Move one step towards where the camera should be. Call it each step, after the world.
 - `.resize(width: int, height: int) -> None` — The view's size in cells (done for you by `origin` with a surface).
 - `.origin(alpha: float = 1.0, s: Surface | None = None) -> tuple[int, int]` — The world point to draw at the view's top-left: blended between steps by `alpha`, shaken, and rounded to whole cells so tiles and sprites line up. Passing the surface keeps the view size up to date.
@@ -7044,6 +7070,130 @@ than the one kept there (or there's none). True if it was saved.
 *function*
 
 A palette blended `amount` of the way toward `toward` (the background): ghostly.
+
+## Engine: settings, controls and achievements
+
+`hearthglyph.engine.settings` — Settings every game shares (volume, colour aids, shake, flashes, reduced motion), controls players can rebind, the settings menu, stats and achievements.
+
+### `GameSettings(folder: Any = None)`
+
+*class*
+
+Settings every game shares, saved with hearthglyph's options.
+
+Each change is written at once, read fresh first, so the title screen's Options (which
+share the file) never lose a change made here, or the other way round.
+
+- `folder` — where to keep them (tests); hearthglyph's data folder by default
+
+- `.get(key: str, default: Any = None) -> Any`
+- `.set(key: str, value: Any) -> None` — Change a setting, save it, and apply it.
+- `.step(key: str, by: int) -> Any` — Move a setting on: volumes by `by` × 10, choices round by `by`. Returns the new value.
+- `.reset() -> None` — Every game setting back to its default (the title screen's options stay).
+- `.reload() -> None` — Read the saved settings again (changed elsewhere).
+- `.apply() -> None` — Make reduced motion take effect (it's shared with the whole toolkit).
+- `.volume(kind: str = 'effects') -> float` — How loud, 0 to 1: the volume times the `"effects"` or `"music"` share (or the volume alone with `"master"`).
+- `.shake_scale` — How much of a shake to show: 1, 0.5 or 0 (and 0 with reduced motion).
+- `.flashes` — Whether full-screen flashes may be shown (off with reduced motion too).
+- `.color_aid`
+- `.color(c: str) -> str` — A colour on its own as the colour aid shows it (unchanged when it's off). Colours that must be told apart are better aided together, with `palette`.
+- `.palette(palette: Mapping[Any, str]) -> dict[Any, str]` — A palette as the colour aid shows it: the colours that sight would confuse are moved apart, without making new pairs confusable (see `hearthglyph.term.chroma.aid_palette`), and the rest are left alone. With high contrast, every colour is strengthened.
+- `.style(style: str | None) -> str | None` — A style string (`"bold #c84030 on #101418"`) with its colours aided.
+- `.look(look: Any) -> Any` — A `hearthglyph.engine.animation.Look` layer with its palette aided.
+- `.looks(looks: Sequence[Any]) -> list[Any]` — Layers with their palettes aided together, so a sword and a tunic don't end up looking alike either.
+- `.apply_to(*, camera: Any = None, animation: Any = None) -> None` — Bring a camera's shake and an animation's layers in line with the settings. (Keep the original layers yourself if the colour aid may be turned off again.)
+
+### `Controls(game: str, actions: Mapping[str, Sequence[str]], *, labels: Mapping[str, str] | None = None, folder: Any = None, save: bool = True)`
+
+*class*
+
+A game's actions and the keys for each, which players can change.
+
+- `game` — the game's name (bindings are kept per game)
+- `actions` — action → its default keys, in the order the menu lists them
+- `labels` — how actions are shown (`{"jump": "Jump"}`; default: the name, capitalised)
+- `folder` — where to keep bindings (tests); `save=False` keeps them in memory only
+
+- `.actions`
+- `.keys(action: str) -> tuple[str, ...]`
+- `.label(action: str) -> str` — `"Jump: ↑ / Space / W"`.
+- `.action_for(key: str) -> str | None` — The action a key does, if any.
+- `.bind(action: str, *keys: str) -> list[tuple[str, str]]` — Set an action's keys. A key another action had is taken from it. Returns `[(key, action it was taken from)]`; saved straight away.
+- `.add_key(action: str, key: str) -> list[tuple[str, str]]` — Add a key to an action's keys (taking it from another if needed).
+- `.reset(action: str | None = None) -> None` — Back to the default keys (one action, or all).
+- `.read(frame: KeyFrame) -> ActionFrame` — A step's keys (`self.keys` in a game scene) read as actions.
+
+### `ActionFrame(controls: 'Controls', frame: KeyFrame)`
+
+*class*
+
+A step's keys read as actions: `down("jump")`, `tapped`, `let_go`, `axis`, `held_for`.
+
+- `.down(*actions: str) -> bool`
+- `.tapped(*actions: str) -> bool`
+- `.let_go(*actions: str) -> bool` — True if one of the action's keys went up and none of its keys is still down.
+- `.held_for(action: str) -> float`
+- `.axis(negative: str, positive: str) -> int` — -1, 0 or 1 from two actions; with both held, the one pressed last wins.
+
+### `SettingsScene(settings: GameSettings | None = None, controls: Controls | None = None, title: str = 'Settings')`
+
+*class* · extends `Scene`
+
+The settings menu: volume, colour aid, shake, flashes, reduced motion, and the game's
+controls (choose one, then press its new key), with a reset. Changes apply at once and are
+saved. Open it from a pause menu: `app.push(SettingsScene(settings, controls))`.
+
+- `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `Stats(game: str, *, folder: Any = None, save: bool = True, save_every: float = 2.0)`
+
+*class*
+
+A game's counters and records, kept between plays: `add("coins")`, `best("lap",
+41.2, lower=True)`, `most("combo", 12)`. Saved as they change (at most every
+`save_every` seconds; `save` writes now).
+
+- `.get(name: str, default: float | None = None) -> float | None`
+- `.add(name: str, amount: float = 1) -> float` — Count up (`add("jumps")`). Returns the new total.
+- `.set(name: str, value: float) -> None`
+- `.best(name: str, value: float, lower: bool = False) -> bool` — Keep `value` if it beats the record (higher, or `lower` for times). True if it did.
+- `.most(name: str, value: float) -> bool`
+- `.save() -> None`
+- `.reset() -> None`
+
+### `Achievement(id: str, name: str, description: str = '', stat: str | None = None, goal: float = 1, hidden: bool = False, icon: str = '★')`
+
+*class*
+
+Something to earn.
+
+- `stat` — earned when this stat reaches `goal` (shown as progress), or without, by
+    `Achievements.unlock` from the game's own code
+- `hidden` — its name and description stay secret until it's earned
+
+### `Achievements(game: str, stats: Stats | None, achievements: Iterable[Achievement], *, app: Any = None, on_unlock: Callable[[Achievement], Any] | None = None, folder: Any = None, save: bool = True)`
+
+*class*
+
+A game's achievements: unlocked when a stat reaches its goal or by `unlock`, kept
+between plays, announced with a toast (and `on_unlock`).
+
+- `.has(id: str) -> bool`
+- `.unlock(id: str, quiet: bool = False) -> bool` — Earn an achievement. True if it's new. `quiet` skips the toast and `on_unlock`.
+- `.progress(id: str) -> float` — 0 to 1: done, or how far its stat has got.
+- `.count` — `(earned, total)`.
+- `.reset() -> None`
+
+### `AchievementsScene(achievements: Achievements, title: str = 'Achievements')`
+
+*class* · extends `Scene`
+
+The list of a game's achievements: earned ones with when, the rest with their progress,
+hidden ones as `???` until earned.
+
+- `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Realm: maps and generation
 

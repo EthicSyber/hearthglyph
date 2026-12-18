@@ -79,6 +79,7 @@ class Camera:
         self.bounds = self._check_bounds(bounds)
         self.view = DEFAULT_VIEW if view is None else (int(view[0]), int(view[1]))
         self.shaker = shake or Shake()
+        self.shake_scale = 1.0              # the player's screen-shake setting (0 to 1)
         self.target = follow
         self.x = self.y = 0.0               # top-left of the view, in world units
         self.px = self.py = 0.0             # before the latest update (for blending)
@@ -214,8 +215,10 @@ class Camera:
         self._pan = None
 
     def shake(self, amount: float = 0.5) -> None:
-        """Shake the view (0 to 1: a hit is 0.3, an explosion 0.8). Off with reduced motion."""
-        self.shaker.add(amount)
+        """Shake the view (0 to 1: a hit is 0.3, an explosion 0.8), times :attr:`shake_scale`.
+        Off with reduced motion."""
+        if self.shake_scale > 0:
+            self.shaker.add(amount * self.shake_scale)
 
     # ------------------------------------------------------------------- step
     def update(self, dt: float) -> None:

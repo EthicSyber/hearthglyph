@@ -69,7 +69,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Colour library", "hearthglyph.term.chroma",
      ["mix", "gradient", "distance", "nearest", "lighten", "darken", "saturate", "desaturate", "rotate", "warm",
       "cool", "grayscale", "invert", "ramp", "tones", "Tones", "harmony", "luminance", "contrast", "meets", "readable",
-      "simulate", "confusable", "Palette", "rgb", "to_hex", "to_oklab", "from_oklab", "to_oklch", "from_oklch",
+      "simulate", "confusable", "aid_palette", "daltonize", "boost_contrast", "Palette", "rgb", "to_hex", "to_oklab", "from_oklab", "to_oklch", "from_oklch",
       "to_hsl", "from_hsl", "to_hsv", "from_hsv"],
      "Colour maths in perceptual OKLab and OKLCH: mixing, adjusting, painter's shading ramps, harmonies, "
      "WCAG contrast, palettes and colour-blindness previews. Every function returns `#rrggbb`."),
@@ -259,6 +259,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Engine: replays and ghosts", "hearthglyph.engine.replay",
      ["Replay", "GhostTrack", "Ghost", "spawn_ghost", "ghosts", "keep_best", "fade_palette"],
      "A game played back exactly from the keys of each step and its seed; ghosts of a best run."),
+    ("Engine: settings, controls and achievements", "hearthglyph.engine.settings",
+     ["GameSettings", "Controls", "ActionFrame", "SettingsScene", "Stats", "Achievement", "Achievements",
+      "AchievementsScene", "COLOR_AIDS", "SHAKES"],
+     "Settings every game shares (volume, colour aids, shake, flashes, reduced motion), controls players "
+     "can rebind, the settings menu, stats and achievements."),
     ("Realm: maps and generation", "hearthglyph.realm",
      ["Tile", "tile", "TileMap", "Dungeon", "Room", "bsp_dungeon", "cave", "Vec"], ""),
     ("Realm: world", "hearthglyph.realm",
