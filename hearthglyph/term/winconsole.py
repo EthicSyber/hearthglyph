@@ -20,7 +20,7 @@ from __future__ import annotations
 import ctypes
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, NamedTuple, Union
 
 from ..errors import TerminalError
@@ -127,6 +127,29 @@ def _mods_param(state: int) -> int:
     return m + 1
 
 
+# Virtual keys with a kitty protocol code of their own.
+_VK_KITTY = {VK_BACK: 127, VK_TAB: 9, VK_RETURN: 13, VK_ESCAPE: 27, VK_SPACE: 32,
+             0x10: 57441, 0x11: 57442, 0x12: 57443, 0xA0: 57441, 0xA1: 57447, 0xA2: 57442, 0xA3: 57448,
+             0xA4: 57443, 0xA5: 57449, 0x5B: 57444, 0x5C: 57450, 0x14: 57358, 0x90: 57360, 0x91: 57359}
+
+
+def _vk_code(rec: KeyRecord) -> int | None:
+    """The kitty protocol code of a key record's key, without Shift: ``a`` for A, ``1`` for !."""
+    vk = rec.vk
+    if vk in _VK_KITTY:
+        return _VK_KITTY[vk]
+    if 0x41 <= vk <= 0x5A:
+        return vk + 32                           # a to z
+    if 0x30 <= vk <= 0x39:
+        return vk                                # 0 to 9
+    if 0x60 <= vk <= 0x69:
+        return 57399 + vk - 0x60                 # keypad 0 to 9
+    ch = rec.char
+    if ch and ch != "\x00" and ch.isprintable():
+        return ord(ch.lower())                   # punctuation: its own character
+    return None
+
+
 def _is_altgr(state: int) -> bool:
     """AltGr is reported as right Alt plus left Ctrl; its characters are plain text."""
     return bool(state & RIGHT_ALT_PRESSED and state & LEFT_CTRL_PRESSED)
@@ -143,13 +166,19 @@ class RecordDecoder:
     ``mouse`` is the reporting mode the app asked for (``None``, ``"click"``, ``"drag"``
     or ``"all"``), and ``focus`` whether focus reports were asked for. ``origin`` gives
     the buffer row and column of the window's top-left corner, because legacy mouse
-    records use buffer coordinates."""
+    records use buffer coordinates.
+
+    ``keyboard=True`` (with ``vt=False``) turns key records into the kitty keyboard
+    protocol's sequences, with presses, repeats and releases and the text each key types,
+    so held keys work as in terminals that speak it."""
     vt: bool = True
     mouse: str | None = None
     focus: bool = False
     origin: Callable[[], tuple[int, int]] = lambda: (0, 0)
+    keyboard: bool = False
     _high: str = ""
     _buttons: int = 0
+    _down: set = field(default_factory=set)
 
     def decode(self, records: "list[Record]") -> tuple[str, bool]:
         """Returns ``(text, resized)``: the text for the parser and whether a resize was seen."""
@@ -187,6 +216,8 @@ class RecordDecoder:
         return ch * max(1, count)
 
     def _key(self, rec: KeyRecord) -> str:
+        if self.keyboard and not self.vt:
+            return self._kitty_key(rec)
         if not rec.down:
             # Alt+numpad codes arrive with the release of Alt.
             if rec.vk == VK_MENU and rec.char and rec.char != "\x00":
@@ -195,6 +226,40 @@ class RecordDecoder:
         if self.vt:
             return self._text(rec.char, rec.repeat) if rec.char else ""
         return self._legacy_key(rec)
+
+    def _kitty_key(self, rec: KeyRecord) -> str:
+        """A key record as the kitty protocol sends it: ``CSI code ; mods : event ; text u``,
+        or the legacy form with an event type for arrows, function and editing keys."""
+        if not rec.down and rec.vk == VK_MENU and rec.char and rec.char != "\x00":
+            return self._text(rec.char, 1)            # an Alt+numpad character
+        code = _vk_code(rec)
+        seq = _VK_SEQ.get(rec.vk)
+        if code is None and seq is None:
+            return ""
+        mods = _mods_param(rec.state)
+        if _is_altgr(rec.state):
+            mods = 1 + (mods - 1 & 1)                 # AltGr characters are plain text
+        out = []
+        if not rec.down:
+            self._down.discard(rec.vk)
+            events = [3]
+        else:
+            first = 2 if rec.vk in self._down else 1
+            self._down.add(rec.vk)
+            events = [first] + [2] * (max(1, rec.repeat) - 1)
+        for ev in events:
+            if seq is not None:
+                if isinstance(seq, int):
+                    out.append(f"\x1b[{seq};{mods}:{ev}~")
+                else:
+                    out.append(f"\x1b[1;{mods}:{ev}{seq}")
+                continue
+            text = ""
+            ch = rec.char if rec.char and rec.char != "\x00" else ""
+            if ev != 3 and ch.isprintable() and ch and not (mods - 1) & 6:     # no Ctrl or Alt
+                text = ";" + ":".join(str(ord(c)) for c in ch)
+            out.append(f"\x1b[{code};{mods}:{ev}{text}u")
+        return "".join(out)
 
     def _legacy_key(self, rec: KeyRecord) -> str:
         count = max(1, rec.repeat)
@@ -443,10 +508,13 @@ class WindowsConsole:
         except Exception:
             pass
 
-    def set_raw(self, signals: bool = True, mouse: str | None = None, focus: bool = False) -> None:
+    def set_raw(self, signals: bool = True, mouse: str | None = None, focus: bool = False,
+                keyboard: bool = False) -> None:
         """Unbuffered, no-echo input, with input sequences when the console supports them.
 
-        ``signals=False`` delivers Ctrl+C as a key instead of interrupting."""
+        ``signals=False`` delivers Ctrl+C as a key instead of interrupting. ``keyboard=True``
+        reads key records directly (not the console's sequences), so key repeats and releases
+        can be reported as the kitty keyboard protocol would."""
         base = self._get(self.hin)
         if base is None:
             raise TerminalError("could not read the console mode")
@@ -456,14 +524,15 @@ class WindowsConsole:
         if signals:
             mode |= ENABLE_PROCESSED_INPUT
         self.vt_input = False
-        if not self.prefer_legacy:
+        if not self.prefer_legacy and not keyboard:
             self.vt_input = self._set(self.hin, mode | ENABLE_VIRTUAL_TERMINAL_INPUT)
         if not self.vt_input:
             legacy = mode | (ENABLE_MOUSE_INPUT if mouse else 0)
             if not self._set(self.hin, legacy):
                 raise TerminalError("could not switch the console to raw mode")
         self.enable_vt_output()
-        self.decoder = RecordDecoder(vt=self.vt_input, mouse=mouse, focus=focus, origin=self.window_origin)
+        self.decoder = RecordDecoder(vt=self.vt_input, mouse=mouse, focus=focus, origin=self.window_origin,
+                                     keyboard=keyboard)
 
     # -- input ---------------------------------------------------------------
     def wait(self, timeout: float | None) -> bool:

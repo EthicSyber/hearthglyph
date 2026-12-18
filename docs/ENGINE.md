@@ -6,6 +6,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [The game loop](#the-game-loop): logic in fixed steps, drawing between them
 - [Entities and parts](#entities-and-parts): things made of parts, systems, prefabs, what's near
 - [Collision and physics](#collision-and-physics): tiles, gravity and jumping, platforms, triggers, rays
+- [Held keys](#held-keys): what's held, for how long, and what went down or up each step
 
 ## The game loop
 
@@ -259,7 +260,6 @@ into is kept on the body, so the game can ask whether it's on the ground or agai
 ```python
 from hearthglyph.engine import (GameScene, World, Position, Velocity, Box, Sprite,
                                 Physics, Tiles, Body, Solid, Patrol, Trigger)
-from hearthglyph.term.keys import Key
 
 LEVEL = [
     "                                        ",
@@ -278,40 +278,26 @@ class Level(GameScene):
         self.world.spawn(Position(24, 3), Box(3, 1), Solid(),            # a lift over the gap
                          Patrol([(24, 3), (24, -2)], speed=3, wait=0.5), Sprite("═══"))
         self.world.spawn(Position(19, 0), Trigger(), Sprite("$"), tags=("coin",))
-        self.held = {}
-
-    def handle(self, ev):
-        if isinstance(ev, Key) and ev in ("left", "right", "up", "down"):
-            self.defer(ev)
-            return True
-        return False
-
-    def on_input(self, ev):
-        if ev == "up":
-            self.physics.jump(self.hero, 22)
-        elif ev == "down":
-            self.physics.drop(self.hero)
-        else:
-            self.held[str(ev)] = 0.15               # keys repeat; treat each as held briefly
 
     def touch(self, body, other):
         if other.tagged("coin"):
             other.destroy()
 
     def fixed_update(self, dt):
-        for k in list(self.held):
-            self.held[k] -= dt
-            if self.held[k] <= 0:
-                del self.held[k]
-        self.hero[Velocity].dx = 8 * (("right" in self.held) - ("left" in self.held))
+        keys = self.keys                            # held, pressed and released this step
+        self.hero[Velocity].dx = 8 * keys.axis("left", "right")
+        if keys.tapped("up", "space"):
+            self.physics.jump(self.hero, 22)
+        if keys.let_go("up", "space"):
+            self.physics.cut_jump(self.hero)        # let go early: a shorter jump
+        if keys.tapped("down"):
+            self.physics.drop(self.hero)
         self.world.step(dt)
 
     def draw(self, s):
         self.physics.tiles.draw(s)
         self.world.draw(s, self.alpha)
 ```
-
-(Proper held keys, with real key-up where the terminal sends it, are the next part of the engine.)
 
 ### Tiles
 
@@ -371,3 +357,54 @@ uses the physics' tiles and world, and `physics.line_of_sight(a, b)` says whethe
 points can see each other: for guards, turrets and lights.
 
 Three hundred bodies and twenty moving platforms take about 6 ms a step.
+
+## Held keys
+
+Games need to know which keys are *held*: run while right is down, charge while space is down,
+jump higher the longer up is held. Terminals were made for typing. They send a key when it's
+pressed and again as it repeats, and most never say when it's let go.
+
+A `GameScene` asks the terminal for more when it opens. Terminals that speak the kitty keyboard
+protocol (kitty, Ghostty, WezTerm, iTerm2, foot) then send a release for every key, and say
+which presses are repeats; on Windows the console's own key-up records do the same. There, held
+keys are exact, and several at once (up and right for a diagonal, shift to run) work.
+
+Elsewhere (Apple Terminal, the Linux console, tmux) a key counts as held from its press until
+its repeats stop: half a second after a press with no repeat yet (longer than the usual pause
+before keys start repeating), or 0.15 s after the last repeat. That works for most games, with
+two catches: a quick tap counts as held for half a second, and only the last key pressed
+repeats, so holding left and then pressing up looks like holding up alone. Games that need exact
+control play best in a terminal with releases; the rest work everywhere. The first real release
+turns timing out off for good.
+
+### Each step
+
+At the start of every step a game scene takes `self.keys`, a `KeyFrame`:
+
+| | |
+|---|---|
+| `"right" in self.keys`, `self.keys.down("left", "a")` | held now |
+| `self.keys.tapped("space")` | went down since the step before |
+| `self.keys.let_go("space")` | went up since the step before |
+| `self.keys.axis("left", "right")` | -1, 0 or 1 (both held cancel out) |
+| `self.keys.held_for("space")` | seconds it has been held |
+| `self.keys.held`, `.pressed`, `.released` | the sets themselves |
+
+A key pressed and let go between two steps is in both `pressed` and `released`, so a tap is never
+lost however low the logic rate. Taking keys per step is also what will let replays repeat a game
+exactly.
+
+Keys are named without Shift and without modifiers: `"a"` whether or not Shift is down, `"1"` for
+the key that types `!` (where the terminal says which key it was), `"left"` for ctrl+left. With
+releases, the modifier keys are keys too: `"left_shift"`, `"right_ctrl"`, `"left_alt"`, and
+`"shift"`, `"ctrl"` and `"alt"` for either side. Without releases, modifiers count as held while a
+key pressed with them is.
+
+### Outside a game scene
+
+Every `App` has `app.held` (a `HeldKeys`), up to date for any scene: `app.held.is_held("left")`,
+`app.held.all_held("ctrl", "s")`, `app.held.axis("left", "right")`, `app.held.held_for("space")`,
+and `app.held.frame(previous)` for a `KeyFrame` of your own. `app.held.releases` says whether real
+releases have arrived. A scene of your own can ask for releases with `key_releases = True`, and
+its `handle` then gets `KeyRelease` events too (other scenes don't, so menus and forms behave as
+before); `App(..., key_releases=True)` asks from the start.

@@ -26,7 +26,8 @@ from ..errors import HearthglyphException, HearthTypeError, HearthValueError, Re
 
 from .theme import current as _current_theme, set_theme as _set_theme
 from .buffer import Screen, Surface
-from .keys import Event, Key, Mouse, Resize
+from .held import HeldKeys
+from .keys import Event, Key, KeyboardMode, KeyRelease, Mouse, Resize
 from .layout import Rect
 from .markup import length as mlen
 from .terminal import Terminal
@@ -44,6 +45,7 @@ class Scene:
     opaque = True      # False: the scene below is drawn first (dialogs, overlays)
     animated = False   # True: redraw every tick even without input
     app_keys = True    # False: app.keymap's actions don't run while this scene is on top (dialogs)
+    key_releases = False   # True: ask the terminal for key releases; handle() gets KeyRelease events
     app: "App"
 
     def on_enter(self) -> None:
@@ -86,12 +88,16 @@ class App:
         * ``"log"``: write it to the log file and keep running
     :param log_file: path for a debug log (stdout belongs to the screen)
     :param debug: enable the F12 debug overlay
+    :param key_releases: ask the terminal for key repeats and releases from the start (a scene
+        with ``key_releases = True`` asks when it opens). ``app.held`` knows which keys are
+        held either way; see :mod:`hearthglyph.term.held`.
     """
 
     def __init__(self, root: Scene | None = None, *, term: Terminal | None = None, fps: int = 30,
                  mouse: "bool | str" = True, title: str | None = None,
                  headless: tuple[int, int] | None = None, theme: str | None = None,
-                 on_error: str = "raise", log_file: str | None = None, debug: bool = False):
+                 on_error: str = "raise", log_file: str | None = None, debug: bool = False,
+                 key_releases: bool = False):
         if not isinstance(fps, int) or isinstance(fps, bool) or not 1 <= fps <= 240:
             raise HearthValueError(f"fps must be an int from 1 to 240, got {fps!r}", value=fps)
         if on_error not in ERROR_POLICIES:
@@ -112,6 +118,8 @@ class App:
         self.keymap = Keymap(name="App")      # actions that work in every scene; see keymap.py
         self.keymap._app_ref = self
         self._speed = 1.0
+        self.key_releases = bool(key_releases)
+        self.held = HeldKeys()             # which keys are down; see term/held.py
         self.fps = fps
         self.mouse = mouse
         self.title = title
@@ -156,9 +164,14 @@ class App:
             raise HearthTypeError(f"push() needs a Scene, got {type(scene).__name__}", value=scene)
         scene.app = self
         self.stack.append(scene)
+        self._ask_releases(scene)
         self._guard(scene, "on_enter", scene.on_enter)
         self.dirty = True
         return scene
+
+    def _ask_releases(self, scene: Scene) -> None:
+        if scene.key_releases and not self.headless and self.term.in_session:
+            self.term.enable_key_releases()
 
     def pop(self, scene: Scene | None = None) -> None:
         """Close the top scene (or ``scene`` and everything above it). Popping twice is harmless."""
@@ -336,6 +349,14 @@ class App:
         """Route one event: resize, ctrl+c, global keys, then the top scene."""
         self.dirty = True
         self._last_event = ev
+        self.held.feed(ev, self.time)
+        if isinstance(ev, KeyboardMode):
+            return
+        if isinstance(ev, KeyRelease):
+            scene = self.scene
+            if scene is not None and scene.key_releases:
+                self._guard(scene, "handle", scene.handle, ev)
+            return
         if isinstance(ev, Resize):
             if self.screen:
                 self.screen.resize(max(1, ev.width), max(1, ev.height))
@@ -383,6 +404,7 @@ class App:
     def update(self, dt: float) -> None:
         """Advance the top scene by ``dt × speed`` seconds and toasts by ``dt``."""
         self.time += dt
+        self.held.update(self.time)
         if self.scene is not None:
             self._guard(self.scene, "update", self.scene.update, dt * self._speed)
         if self.toasts:
@@ -456,7 +478,8 @@ class App:
         self.term.require_tty()
         self.running = True
         tick = 1.0 / self.fps
-        with self.term.session(mouse=self.mouse, title=self.title):
+        releases = self.key_releases or any(s.key_releases for s in self.stack)
+        with self.term.session(mouse=self.mouse, title=self.title, key_releases=releases):
             self.screen = Screen(self.term)
             self.term.on_resume = self.screen.invalidate
             last = time.monotonic()

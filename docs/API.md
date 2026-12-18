@@ -9,6 +9,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 
 - [Errors](#errors)
 - [Terminal and input](#terminal-and-input)
+- [Held keys](#held-keys)
 - [Colour, style and markup](#colour-style-and-markup)
 - [Text measurement](#text-measurement)
 - [Drawing](#drawing)
@@ -385,19 +386,26 @@ attribute styles like `term.bold_red("text")` for formatted output.
 - `.bracketed_paste()` — Context manager enabling bracketed paste.
 - `.focus_events()` — Context manager enabling focus in/out reports.
 - `.require_tty() -> None` — Raise `NotATerminalError` unless input and output are a terminal.
-- `.session(*, mouse: 'bool | str' = False, paste: bool = True, focus: bool = False, signals: bool = True, title: str | None = None) -> Iterator['Terminal']` — Full-screen app mode: raw input, alternate screen, hidden cursor, no autowrap, bracketed paste, optional mouse/focus reporting, live resize events, and correct Ctrl-Z suspend/resume. Everything is restored on exit.
+- `.session(*, mouse: 'bool | str' = False, paste: bool = True, focus: bool = False, signals: bool = True, title: str | None = None, key_releases: bool = False) -> Iterator['Terminal']` — Full-screen app mode: raw input, alternate screen, hidden cursor, no autowrap, bracketed paste, optional mouse/focus reporting, live resize events, and correct Ctrl-Z suspend/resume. Everything is restored on exit.
+- `.in_session` — True inside `session` (full-screen app mode).
+- `.key_releases` — True once key releases have been asked for in this session.
+- `.enable_key_releases() -> None` — Ask for key repeats and releases for the rest of the session (games that need to know which keys are held). Terminals that speak the kitty keyboard protocol (kitty, Ghostty, WezTerm, iTerm2, foot and others) then send `.keys.KeyRelease` events, and answer with a `.keys.KeyboardMode`; others ignore the request. On Windows the console's own key-up records are used. Undone when the session ends, and redone after Ctrl-Z and `fg`.
 - `.push_event(event: Event | str) -> None` — Inject an event (strings like `"ctrl+s"` become keys). Useful for tests/macros.
 - `.read_line(prompt: str = '') -> str` — Plain line input (outside a session). Raises NotATerminalError at end of input.
 - `.feed(data: bytes | str) -> None` — Feed raw input bytes through the parser (tests, recorded sessions).
 - `.inkey(timeout: float | None = None) -> Event | None` — Wait up to `timeout` seconds (`None` = forever) for the next event.
 - `.kbhit(timeout: float = 0) -> bool` — True if input is waiting (within `timeout` seconds).
 
-### `Key(name: str, mods: int = 0, text: str = '')`
+### `Key(name: str, mods: int = 0, text: str = '', repeat: bool = False, base: str = '')`
 
 *class*
 
 A key press. `name` is the character (`"a"`, `"A"`, `"?"`) or a
 key name (`"up"`, `"enter"`, `"f5"`); `text` is what it would type.
+
+`repeat` is True for a key held down and repeating, when the terminal says so; `base`
+is the key itself without Shift (`"1"` for `"!"`), when the terminal says that. Neither
+changes what a key compares equal to.
 
 - `.is_printable` — True if the key types text.
 - `.ctrl` — True if Ctrl was held.
@@ -433,6 +441,24 @@ Resize(width: 'int', height: 'int')
 
 Focus(gained: 'bool')
 
+### `KeyRelease(name: str, mods: int = 0)`
+
+*class*
+
+A key let go. Only terminals that speak the kitty keyboard protocol send these (kitty,
+Ghostty, WezTerm, iTerm2, foot and others), and Windows, and only when an app asks
+(`Scene.key_releases <hearthglyph.term.app.Scene.key_releases>`). `name` is the key
+without Shift: `"a"` for A, `"1"` for !, `"left_shift"` for the left Shift key.
+
+### `KeyboardMode(flags: int)`
+
+*class*
+
+The terminal's answer to "which kitty keyboard features are on?": `flags` is a bit
+set (2 means key releases will be reported).
+
+- `.releases`
+
 ### `InputParser()`
 
 *class*
@@ -443,6 +469,58 @@ to resolve a pending lone ESC into the `escape` key.
 - `.pending` — True while bytes are waiting (e.g. a lone ESC that may start a sequence).
 - `.feed(data: bytes | str) -> list[Event]` — Parse raw input bytes; returns complete events.
 - `.flush() -> list[Event]` — Resolve anything pending (a lone ESC becomes the escape key).
+
+## Held keys
+
+`hearthglyph.term.held` — Which keys are down and for how long: from real key releases where the terminal sends them, from repeats elsewhere. Every App has one as `app.held`.
+
+### `HeldKeys(hold: float = 0.5, gap: float = 0.15)`
+
+*class*
+
+What's held, worked out from key presses, repeats and releases.
+
+- `hold` — seconds a press counts as held before its first repeat (timing out only)
+- `gap` — seconds after a repeat that a key still counts as held (timing out only)
+
+- `.feed(event: object, now: float | None = None) -> bool` — Take in an event; True if it was about keys.
+- `.press(name: str, repeat: bool = False) -> None` — A key went down (or repeated: a press of a key already held is a repeat).
+- `.release(name: str) -> None` — A key went up.
+- `.update(now: float) -> None` — Move the clock on, letting go of keys that stopped repeating (when timing out).
+- `.clear() -> None` — Let go of everything (the window lost focus, a menu opened).
+- `.held` — Every key held now, with aliases (`"shift"` while either Shift key is).
+- `.is_held(*names: str) -> bool` — True if any of these keys is held (`is_held("left", "a")`).
+- `.all_held(*names: str) -> bool` — True if every one of these is held at once (chords: `all_held("ctrl", "s")`).
+- `.held_for(name: str) -> float` — Seconds the key has been held (0 if it isn't). For an alias, the longest of its keys.
+- `.axis(negative: str, positive: str) -> int` — -1, 0 or 1 from two keys; both held cancel out.
+- `.frame(previous: KeyFrame | None = None) -> KeyFrame` — The keys now, with what went down and up since `previous` (from this same HeldKeys).
+
+### `KeyFrame(held: frozenset[str] = frozenset(), pressed: frozenset[str] = frozenset(), released: frozenset[str] = frozenset(), times: tuple[tuple[str, float], ...] = (), counts: tuple[tuple[str, int, int], ...] = ())`
+
+*class*
+
+The keys at one moment (one step of a game): `held`, and what was `pressed` and
+`released` since the frame before. A key tapped between two frames is in both
+`pressed` and `released` but not `held`. Names include `"shift"`-style aliases.
+
+- `.down(*names: str) -> bool` — True if any of these keys is held.
+- `.tapped(*names: str) -> bool` — True if any of these went down since the frame before.
+- `.let_go(*names: str) -> bool` — True if any of these went up since the frame before.
+- `.axis(negative: str, positive: str) -> int` — -1, 0 or 1 from two keys (`axis("left", "right")`); both held cancel out.
+- `.held_for(name: str) -> float` — Seconds the key had been held at this frame (0 if it wasn't).
+
+### `key_name(event: 'Key | KeyRelease | str') -> str`
+
+*function*
+
+The name a key is held under: the key itself, without Shift (`"a"` for A, `"1"` for !
+when the terminal says so), and without modifiers (`"left"` for ctrl+left).
+
+### `names(keys: Iterable[str]) -> frozenset[str]`
+
+*function*
+
+Key specs as the names they are held under (`["A", "ctrl+left"]` → `{"a", "left"}`).
 
 ## Colour, style and markup
 
@@ -1832,7 +1910,7 @@ An undo/redo stack.
 
 `hearthglyph.term` — A scene stack with a fixed-tick loop, error policies and a headless mode.
 
-### `App(root: Scene | None = None, *, term: Terminal | None = None, fps: int = 30, mouse: 'bool | str' = True, title: str | None = None, headless: tuple[int, int] | None = None, theme: str | None = None, on_error: str = 'raise', log_file: str | None = None, debug: bool = False)`
+### `App(root: Scene | None = None, *, term: Terminal | None = None, fps: int = 30, mouse: 'bool | str' = True, title: str | None = None, headless: tuple[int, int] | None = None, theme: str | None = None, on_error: str = 'raise', log_file: str | None = None, debug: bool = False, key_releases: bool = False)`
 
 *class*
 
@@ -1851,6 +1929,9 @@ Owns the terminal session, the screen and the scene stack.
     * `"log"`: write it to the log file and keep running
 - `log_file` — path for a debug log (stdout belongs to the screen)
 - `debug` — enable the F12 debug overlay
+- `key_releases` — ask the terminal for key repeats and releases from the start (a scene
+    with `key_releases = True` asks when it opens). `app.held` knows which keys are
+    held either way; see :mod:`hearthglyph.term.held`.
 
 - `.scene` — The scene on top of the stack (or None).
 - `.push(scene: Scene, transition: str | None = None, duration: float = 0.4) -> Scene` — Open a scene on top of the stack and return it.
@@ -6037,9 +6118,14 @@ time, always with the same `dt`), `draw` to draw using `alpha`, and
 `on_input` for keys and clicks passed to `defer`. Values made with
 `smooth` are saved before every step for you.
 
+Each step starts by taking `keys`: a `hearthglyph.term.held.KeyFrame` of
+the keys held, and those pressed and released since the step before (so a tap between two
+steps still counts). Opening a game scene asks the terminal for key releases.
+
 Class settings: `rate` (steps a second, default 60) and `max_steps` (most steps for one
 frame, default 8). Set `paused` to stop the steps; drawing carries on.
 
+- `.keys` — The keys at the start of this step: `"right" in self.keys`, `self.keys.tapped("up")`, `self.keys.axis("left", "right")`, `self.keys.let_go("space")`.
 - `.loop` — The scene's `FixedStep` (its `tick`, `dt`, `alpha`, `dropped`).
 - `.tick` — Steps run so far: the step number the next `fixed_update` will get.
 - `.alpha` — How far the next step has got (0 to below 1): pass it to `Smooth.at` when drawing.

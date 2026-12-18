@@ -359,11 +359,15 @@ class Terminal:
             seq += ansi.FOCUS_ON
         if c.get("title"):
             seq += ansi.title(c["title"])
+        if c.get("key_releases") and self._win is None:
+            seq += ansi.KEYS_PUSH + ansi.KEYS_QUERY
         return seq
 
     def _leave_seq(self) -> str:
         c = self._session_cfg
         seq = ansi.RESET
+        if c.get("key_releases") and self._win is None:
+            seq += ansi.KEYS_POP
         if c.get("focus"):
             seq += ansi.FOCUS_OFF
         if c.get("mouse"):
@@ -376,7 +380,8 @@ class Terminal:
         if self._win is not None:
             c = self._session_cfg
             self._win_saved = self._win.save()
-            self._win.set_raw(c.get("signals", True), mouse=c.get("mouse"), focus=bool(c.get("focus")))
+            self._win.set_raw(c.get("signals", True), mouse=c.get("mouse"), focus=bool(c.get("focus")),
+                              keyboard=bool(c.get("key_releases")))
             self._last_size = self.size
         elif self._require_tty():
             try:
@@ -409,12 +414,16 @@ class Terminal:
 
     @contextmanager
     def session(self, *, mouse: "bool | str" = False, paste: bool = True, focus: bool = False,
-                signals: bool = True, title: str | None = None) -> Iterator["Terminal"]:
+                signals: bool = True, title: str | None = None,
+                key_releases: bool = False) -> Iterator["Terminal"]:
         """Full-screen app mode: raw input, alternate screen, hidden cursor, no
         autowrap, bracketed paste, optional mouse/focus reporting, live resize
-        events, and correct Ctrl-Z suspend/resume. Everything is restored on exit."""
+        events, and correct Ctrl-Z suspend/resume. Everything is restored on exit.
+
+        ``key_releases=True`` asks for key repeats and releases too (see
+        :meth:`enable_key_releases`)."""
         self._session_cfg = dict(mouse="click" if mouse is True else (mouse or None), paste=paste,
-                                 focus=focus, signals=signals, title=title)
+                                 focus=focus, signals=signals, title=title, key_releases=key_releases)
         self._in_session = True
         self._enter()
         atexit.register(self._emergency_restore)
@@ -482,6 +491,36 @@ class Terminal:
         if self.on_resume:
             self.on_resume()
         self._wake()
+
+    @property
+    def in_session(self) -> bool:
+        """True inside :meth:`session` (full-screen app mode)."""
+        return self._in_session
+
+    @property
+    def key_releases(self) -> bool:
+        """True once key releases have been asked for in this session."""
+        return bool(self._session_cfg.get("key_releases")) if self._session_cfg else False
+
+    def enable_key_releases(self) -> None:
+        """Ask for key repeats and releases for the rest of the session (games that need to
+        know which keys are held). Terminals that speak the kitty keyboard protocol (kitty,
+        Ghostty, WezTerm, iTerm2, foot and others) then send :class:`~.keys.KeyRelease` events,
+        and answer with a :class:`~.keys.KeyboardMode`; others ignore the request. On Windows
+        the console's own key-up records are used. Undone when the session ends, and redone
+        after Ctrl-Z and ``fg``."""
+        if self._session_cfg.get("key_releases"):
+            return
+        self._session_cfg["key_releases"] = True
+        if not self._in_session:
+            return
+        if self._win is not None:
+            c = self._session_cfg
+            self._win.set_raw(c.get("signals", True), mouse=c.get("mouse"), focus=bool(c.get("focus")),
+                              keyboard=True)
+        else:
+            self.write(ansi.KEYS_PUSH + ansi.KEYS_QUERY)
+            self.flush()
 
     # ------------------------------------------------------------------ input
     def push_event(self, event: Event | str) -> None:

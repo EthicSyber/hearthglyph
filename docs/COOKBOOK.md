@@ -38,7 +38,8 @@ the [reference](REFERENCE.md).
 [convert at a boundary](#convert-errors-at-a-boundary) · [validate several things](#validate-several-things-at-once)
 **Games:** [launch one card game](#launch-one-card-game) · [new card game](#a-new-card-game-in-a-few-lines) ·
 [deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon) ·
-[your own money and a shop](#your-own-money-and-a-shop) · [a steady game loop](#a-steady-game-loop)
+[your own money and a shop](#your-own-money-and-a-shop) · [a steady game loop](#a-steady-game-loop) ·
+[know which keys are held](#know-which-keys-are-held)
 **Testing:** [snapshot test](#snapshot-test-an-app) · [drive an app in a test](#drive-an-app-in-a-test) ·
 [save a screenshot](#save-a-screenshot) · [record a demo](#record-a-demo)
 
@@ -1088,6 +1089,21 @@ class Runner(GameScene):
         x, y = self.pos.at(self.alpha)
         s.text(round(x), round(y), "@")
 ```
+
+### Know which keys are held
+
+In a game scene, `self.keys` each step (see [held keys](ENGINE.md#held-keys)):
+
+```python
+def fixed_update(self, dt):
+    self.vx = 8 * self.keys.axis("left", "right")
+    if self.keys.tapped("space"):
+        self.jump()
+```
+
+Anywhere else, `app.held.is_held("right")` and `app.held.held_for("space")`. Real releases come
+from kitty, Ghostty, WezTerm, iTerm2, foot and Windows; elsewhere a key is held until it stops
+repeating.
 
 ---
 

@@ -25,6 +25,11 @@ PASTE_ON = "\x1b[?2004h"
 PASTE_OFF = "\x1b[?2004l"
 FOCUS_ON = "\x1b[?1004h"
 FOCUS_OFF = "\x1b[?1004l"
+# kitty keyboard protocol: push flags 1 (disambiguate) + 2 (presses, repeats and releases) +
+# 8 (every key as a sequence) + 16 (with the text it types); ask what's on; pop them again.
+KEYS_PUSH = "\x1b[>27u"
+KEYS_QUERY = "\x1b[?u"
+KEYS_POP = "\x1b[<u"
 SYNC_BEGIN = "\x1b[?2026h"  # synchronized output: terminal paints the frame atomically
 SYNC_END = "\x1b[?2026l"
 SAVE_CURSOR = "\x1b7"

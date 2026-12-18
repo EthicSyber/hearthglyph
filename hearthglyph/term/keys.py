@@ -5,7 +5,9 @@ The parser understands:
 * UTF-8 text and control keys (``ctrl+a`` … ``ctrl+z``, tab, enter, backspace)
 * CSI and SS3 cursor/function keys with xterm modifier encoding (``ctrl+shift+up``)
 * ``CSI … ~`` editing keys (insert/delete/home/end/page up/page down/F5-F12)
-* the kitty keyboard protocol ``CSI code ; mods u``
+* the kitty keyboard protocol ``CSI code ; mods : event ; text u``, with presses, repeats and
+  releases (:class:`KeyRelease`) when an app asks for them, and the terminal's answer to the
+  question whether it supports them (:class:`KeyboardMode`)
 * SGR (1006) mouse reports: press, release, drag, move and wheel
 * bracketed paste (delivered as one :class:`Paste` event, never as keystrokes)
 * focus in/out reports
@@ -30,10 +32,16 @@ _MOD_BY_NAME = {"ctrl": CTRL, "control": CTRL, "c": CTRL, "alt": ALT, "option": 
 @dataclass(frozen=True, slots=True, eq=False)
 class Key:
     """A key press. ``name`` is the character (``"a"``, ``"A"``, ``"?"``) or a
-    key name (``"up"``, ``"enter"``, ``"f5"``); ``text`` is what it would type."""
+    key name (``"up"``, ``"enter"``, ``"f5"``); ``text`` is what it would type.
+
+    ``repeat`` is True for a key held down and repeating, when the terminal says so; ``base``
+    is the key itself without Shift (``"1"`` for ``"!"``), when the terminal says that. Neither
+    changes what a key compares equal to."""
     name: str
     mods: int = 0
     text: str = ""
+    repeat: bool = False
+    base: str = ""
 
     def __str__(self) -> str:
         prefix = "".join(f"{label}+" for bit, label in _MOD_ORDER if self.mods & bit)
@@ -136,7 +144,31 @@ class Focus:
     gained: bool
 
 
-Event = Key | Mouse | Paste | Resize | Focus
+@dataclass(frozen=True, slots=True)
+class KeyRelease:
+    """A key let go. Only terminals that speak the kitty keyboard protocol send these (kitty,
+    Ghostty, WezTerm, iTerm2, foot and others), and Windows, and only when an app asks
+    (:attr:`Scene.key_releases <hearthglyph.term.app.Scene.key_releases>`). ``name`` is the key
+    without Shift: ``"a"`` for A, ``"1"`` for !, ``"left_shift"`` for the left Shift key."""
+    name: str
+    mods: int = 0
+
+    def __str__(self) -> str:
+        return f"release {self.name}"
+
+
+@dataclass(frozen=True, slots=True)
+class KeyboardMode:
+    """The terminal's answer to "which kitty keyboard features are on?": ``flags`` is a bit
+    set (2 means key releases will be reported)."""
+    flags: int
+
+    @property
+    def releases(self) -> bool:
+        return bool(self.flags & 2)
+
+
+Event = Key | Mouse | Paste | Resize | Focus | KeyRelease | KeyboardMode
 
 _PASTE_START = object()
 _PASTE_END = "\x1b[201~"
@@ -148,16 +180,46 @@ _CSI_TILDE = {1: "home", 2: "insert", 3: "delete", 4: "end", 5: "pageup", 6: "pa
               17: "f6", 18: "f7", 19: "f8", 20: "f9", 21: "f10", 23: "f11", 24: "f12"}
 _KITTY_SPECIAL = {13: "enter", 9: "tab", 27: "escape", 127: "backspace", 8: "backspace", 32: "space",
                   57399: "0", 57400: "1", 57401: "2", 57402: "3", 57403: "4", 57404: "5",
-                  57405: "6", 57406: "7", 57407: "8", 57408: "9", 57414: "enter"}
+                  57405: "6", 57406: "7", 57407: "8", 57408: "9", 57414: "enter",
+                  57409: ".", 57410: "/", 57411: "*", 57412: "-", 57413: "+",
+                  57417: "left", 57418: "right", 57419: "up", 57420: "down", 57421: "pageup",
+                  57422: "pagedown", 57423: "home", 57424: "end", 57425: "insert", 57426: "delete",
+                  57358: "caps_lock", 57359: "scroll_lock", 57360: "num_lock", 57361: "print_screen",
+                  57362: "pause", 57363: "menu",
+                  57441: "left_shift", 57442: "left_ctrl", 57443: "left_alt", 57444: "left_super",
+                  57445: "left_hyper", 57446: "left_meta", 57447: "right_shift", 57448: "right_ctrl",
+                  57449: "right_alt", 57450: "right_super", 57451: "right_hyper", 57452: "right_meta"}
+_KITTY_F = {57376 + i: f"f{13 + i}" for i in range(23)}          # F13 to F35
+_KITTY_SPECIAL.update(_KITTY_F)
+_TYPES = {"space": " ", "enter": "\n", "tab": "\t"}       # what these type, as without the protocol
+#: Keys named in the kitty protocol that type nothing (modifiers and the like).
+SILENT_KEYS = frozenset(n for c, n in _KITTY_SPECIAL.items() if c >= 57358 and not (57399 <= c <= 57413))
 
 
 def _xterm_mods(param: str | None) -> int:
     if not param:
         return 0
     try:
-        return max(0, int(param.split(":")[0]) - 1)
+        return max(0, int(param.split(":")[0]) - 1) & ~(64 | 128)    # drop caps lock and num lock
     except ValueError:
         return 0
+
+
+def _event_type(param: str | None) -> int:
+    """The kitty protocol's event type after the modifiers: 1 press, 2 repeat, 3 release."""
+    if param and ":" in param:
+        try:
+            return int(param.split(":")[1] or 1)
+        except ValueError:
+            return 1
+    return 1
+
+
+def _named(name: str, mods: int, event: int):
+    """A named key (up, f5, delete...) as a press, a repeat or a release."""
+    if event == 3:
+        return KeyRelease(name, mods)
+    return Key(name, mods, repeat=event == 2)
 
 
 def char_key(ch: str) -> Key:
@@ -301,9 +363,13 @@ class InputParser:
             if code == 201:
                 return None
             name = _CSI_TILDE.get(code)
-            return Key(name, _xterm_mods(parts[1] if len(parts) > 1 else None)) if name else None
+            if not name:
+                return None
+            m = parts[1] if len(parts) > 1 else None
+            return _named(name, _xterm_mods(m), _event_type(m))
         if final in _CSI_LETTER:
-            return Key(_CSI_LETTER[final], _xterm_mods(parts[1] if len(parts) > 1 else None))
+            m = parts[1] if len(parts) > 1 else None
+            return _named(_CSI_LETTER[final], _xterm_mods(m), _event_type(m))
         if final == "Z":
             return Key("tab", SHIFT)
         if final == "I" and not params:
@@ -311,16 +377,49 @@ class InputParser:
         if final == "O" and not params:
             return Focus(False)
         if final == "u":
-            try:
-                code = int(parts[0].split(":")[0])
-            except (ValueError, IndexError):
-                return None
-            mods = _xterm_mods(parts[1] if len(parts) > 1 else None)
-            if code in _KITTY_SPECIAL:
-                name = _KITTY_SPECIAL[code]
-                return Key(name, mods, (" " if name == "space" else "") if not mods & (CTRL | ALT) else "")
-            ch = chr(code)
-            if mods & SHIFT and ch.isalpha() and not mods & (CTRL | ALT):
-                return Key(ch.upper(), 0, ch.upper())
-            return Key(ch, mods, ch if not mods & (CTRL | ALT) else "")
+            if params.startswith("?"):
+                try:
+                    return KeyboardMode(int(params[1:] or 0))
+                except ValueError:
+                    return None
+            return _kitty_key(parts)
         return None
+
+
+def _kitty_key(parts: list[str]):
+    """``CSI code[:shifted[:base]] ; mods[:event] ; text u``: a press, repeat or release."""
+    try:
+        code = int(parts[0].split(":")[0])
+    except (ValueError, IndexError):
+        return None
+    m = parts[1] if len(parts) > 1 else None
+    mods, event = _xterm_mods(m), _event_type(m)
+    if code in _KITTY_SPECIAL:
+        base = _KITTY_SPECIAL[code]
+    else:
+        try:
+            base = chr(code)
+        except (ValueError, OverflowError):
+            return None
+        if base.isalpha():
+            base = base.lower()
+        base = "space" if base == " " else base
+    if event == 3:
+        return KeyRelease(base, mods)
+    repeat = event == 2
+    text = ""
+    if len(parts) > 2 and parts[2]:
+        try:
+            text = "".join(chr(int(c)) for c in parts[2].split(":") if c)
+        except (ValueError, OverflowError):
+            text = ""
+    plain = not mods & (CTRL | ALT)
+    if code in _KITTY_SPECIAL:
+        own = _TYPES.get(base, "" if base in SILENT_KEYS or len(base) > 1 else base)
+        return Key(base, mods, own if plain else "", repeat, base)
+    if text and plain:
+        # what the key typed: "A" for shift+a, "!" for shift+1 (Shift is in the character)
+        return Key("space" if text == " " else text, mods & ~SHIFT if len(text) == 1 else mods, text, repeat, base)
+    if mods & SHIFT and base.isalpha() and plain:
+        return Key(base.upper(), mods & ~SHIFT, base.upper(), repeat, base)
+    return Key(base, mods, base if plain else "", repeat, base)

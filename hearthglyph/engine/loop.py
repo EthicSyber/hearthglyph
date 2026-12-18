@@ -37,7 +37,10 @@ from typing import Any, Callable, Iterator
 
 from ..errors import HearthValueError
 from ..term.app import Scene
+from ..term.held import KeyFrame
 from ..term.keys import Event
+
+NO_KEYS = KeyFrame()
 
 EPSILON = 1e-9         # seconds: a step that is due within this is due (1/30 + 1/30 is two 1/60 steps)
 MAX_RATE = 1000
@@ -216,6 +219,10 @@ class GameScene(Scene):
     :meth:`on_input` for keys and clicks passed to :meth:`defer`. Values made with
     :meth:`smooth` are saved before every step for you.
 
+    Each step starts by taking :attr:`keys`: a :class:`~hearthglyph.term.held.KeyFrame` of
+    the keys held, and those pressed and released since the step before (so a tap between two
+    steps still counts). Opening a game scene asks the terminal for key releases.
+
     Class settings: ``rate`` (steps a second, default 60) and ``max_steps`` (most steps for one
     frame, default 8). Set :attr:`paused` to stop the steps; drawing carries on.
     """
@@ -223,14 +230,22 @@ class GameScene(Scene):
     rate: float = 60
     max_steps: int = 8
     animated = True
+    key_releases = True
 
     # State is made on first use, so subclasses needn't call super().__init__().
     def _state(self) -> dict:
         st = self.__dict__.get("_game_state")
         if st is None:
             st = self.__dict__["_game_state"] = {
-                "loop": FixedStep(self.rate, self.max_steps), "smooth": [], "pending": [], "paused": False}
+                "loop": FixedStep(self.rate, self.max_steps), "smooth": [], "pending": [], "paused": False,
+                "keys": NO_KEYS}
         return st
+
+    @property
+    def keys(self) -> KeyFrame:
+        """The keys at the start of this step: ``"right" in self.keys``, ``self.keys.tapped("up")``,
+        ``self.keys.axis("left", "right")``, ``self.keys.let_go("space")``."""
+        return self._state()["keys"]
 
     @property
     def loop(self) -> FixedStep:
@@ -281,7 +296,10 @@ class GameScene(Scene):
         st = self._state()
         if st["paused"]:
             return
+        held = getattr(getattr(self, "app", None), "held", None)
         for _ in st["loop"].steps(dt):
+            if held is not None:
+                st["keys"] = held.frame(st["keys"])
             for sm in st["smooth"]:
                 sm.save()
             if st["pending"]:

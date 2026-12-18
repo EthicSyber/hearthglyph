@@ -21,7 +21,8 @@ All errors derive from :class:`hearthglyph.errors.HearthglyphException`.
 from .app import App, Dialog, Scene, alert, confirm, mouse_in
 from .buffer import Buffer, Screen, Surface, BORDERS
 from .color import Color, Style, style
-from .keys import Event, Focus, InputParser, Key, Mouse, Paste, Resize
+from .keys import Event, Focus, InputParser, Key, KeyboardMode, KeyRelease, Mouse, Paste, Resize
+from .held import HeldKeys, KeyFrame
 from .layout import Rect
 from .pixels import PixelCanvas, draw_pixels, pixel_size
 from .anim import Animator, Frames, Gradient, Particles, Timeline, Tween, transition
@@ -51,6 +52,7 @@ __all__ = [
     "motion",
     "App", "Dialog", "Scene", "alert", "confirm", "mouse_in", "Buffer", "Screen", "Surface", "BORDERS",
     "Color", "Style", "style", "Event", "Focus", "InputParser", "Key", "Mouse", "Paste", "Resize", "Rect",
+    "KeyRelease", "KeyboardMode", "HeldKeys", "KeyFrame",
     "escape_markup", "markup_length", "parse_markup", "Terminal", "Theme", "current_theme", "set_theme",
     "LogView", "Menu", "MenuItem", "Pager", "TextInput", "gauge", "key_hints", "panel", "scrollbar",
     "Widget", "BarChart", "Button", "Checkbox", "Column", "Field", "FocusGroup", "Form", "ProgressBar", "RadioGroup",

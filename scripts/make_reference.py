@@ -27,8 +27,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Every error derives from `HearthglyphException` with single inheritance. See "
      "[REFERENCE.md](REFERENCE.md#errors) for the design."),
     ("Terminal and input", "hearthglyph.term",
-     ["Terminal", "Key", "Mouse", "Paste", "Resize", "Focus", "InputParser"],
+     ["Terminal", "Key", "Mouse", "Paste", "Resize", "Focus", "KeyRelease", "KeyboardMode", "InputParser"],
      "The terminal itself and the events it produces."),
+    ("Held keys", "hearthglyph.term.held", ["HeldKeys", "KeyFrame", "key_name", "names", "ALIASES"],
+     "Which keys are down and for how long: from real key releases where the terminal sends them, "
+     "from repeats elsewhere. Every App has one as `app.held`."),
     ("Colour, style and markup", "hearthglyph.term",
      ["Color", "Style", "style", "parse_markup", "markup_length", "escape_markup"],
      "Colours downsample automatically to the terminal's depth. Markup is `[bold red]text[/]`."),
