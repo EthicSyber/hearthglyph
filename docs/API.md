@@ -2483,7 +2483,9 @@ Owns the terminal session, the screen and the scene stack.
 
 - `root` — first scene
 - `fps` — update/redraw rate for animated scenes (1-240)
-- `mouse` — `True`/`"click"`, `"drag"`, `"all"` or `False`
+- `mouse` — `True`/`"drag"` (clicks, the wheel, and moves while a button is held, so
+    dividers, sliders and painting can be dragged), `"click"` (no drags), `"all"` (every
+    move, for hover) or `False`
 - `headless` — `(width, height)` to run without a terminal (tests, tooling)
 - `on_error` — what to do when a scene raises -
 

@@ -398,3 +398,25 @@ def test_file_picker_rejects_impossible_names(tmp_path):
     fp.name.value = "two\nlines"
     app.feed("enter")
     assert "line breaks" in app.step() and picked == []
+
+
+def test_the_showcase_layout_dividers_drag():
+    from hearthglyph.games.showcase import ShowcaseScene
+    from hearthglyph.term.keys import Mouse
+    sc = ShowcaseScene()
+    app = App(sc, headless=(100, 30))
+    app.step()
+    app.feed("alt+3")
+    app.step()
+    d = sc.outer._divider
+    for ev in (Mouse(d.x, d.y + 5, "left", "press"), Mouse(d.x + 10, d.y + 5, "left", "drag"),
+               Mouse(d.x + 10, d.y + 5, "left", "release")):
+        app.feed(ev)
+        app.step()
+    assert abs(sc.outer.ratio - 0.4) < 1e-9
+    d = sc.inner._divider
+    for ev in (Mouse(d.x + 5, d.y, "left", "press"), Mouse(d.x + 5, d.y + 4, "left", "drag"),
+               Mouse(d.x + 5, d.y + 4, "left", "release")):
+        app.feed(ev)
+        app.step()
+    assert sc.inner.ratio > 0.55

@@ -25,6 +25,13 @@ All notable changes are recorded here. The format follows
 - The SVG and GIF painters draw quadrants, sextants and octants as shapes, like the other block
   characters.
 
+### Changed
+
+- Apps ask the terminal for drags by default (`mouse=True` is now `"drag"`, mode 1002, rather
+  than `"click"`), so dividers, sliders and painting follow the mouse in a real terminal. They
+  only did in tests before, which feed drag events directly. `mouse="click"` still asks for
+  clicks alone.
+
 ### Fixed
 
 - Sextants, octants and the other legacy-computing block characters are one cell wide on every

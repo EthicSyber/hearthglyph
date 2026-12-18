@@ -312,3 +312,15 @@ def test_a_game_reads_keys_each_step_and_never_misses_a_tap():
     app.term.feed("\x1b[1;1:3C")
     app.step(frames=3)
     assert scene.x == 6 and scene.log[-1] == (8, [])
+
+
+def test_mouse_sessions_report_drags_by_default():
+    """Dividers, sliders and painting need the moves while a button is held (mode 1002)."""
+    for asked, mode in ((True, "drag"), ("click", "click"), ("all", "all")):
+        out = io.StringIO()
+        t = Terminal(stream=out, infile=io.StringIO(), size=(20, 5))
+        t._require_tty = lambda: False
+        with t.session(mouse=asked):
+            pass
+        s = out.getvalue()
+        assert ansi.mouse_on(mode) in s and s.index(ansi.mouse_off(mode)) > s.index(ansi.mouse_on(mode))

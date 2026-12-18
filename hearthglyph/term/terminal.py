@@ -422,7 +422,7 @@ class Terminal:
 
         ``key_releases=True`` asks for key repeats and releases too (see
         :meth:`enable_key_releases`)."""
-        self._session_cfg = dict(mouse="click" if mouse is True else (mouse or None), paste=paste,
+        self._session_cfg = dict(mouse="drag" if mouse is True else (mouse or None), paste=paste,
                                  focus=focus, signals=signals, title=title, key_releases=key_releases)
         self._in_session = True
         self._enter()

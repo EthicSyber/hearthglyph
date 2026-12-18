@@ -77,7 +77,9 @@ class App:
 
     :param root: first scene
     :param fps: update/redraw rate for animated scenes (1-240)
-    :param mouse: ``True``/``"click"``, ``"drag"``, ``"all"`` or ``False``
+    :param mouse: ``True``/``"drag"`` (clicks, the wheel, and moves while a button is held, so
+        dividers, sliders and painting can be dragged), ``"click"`` (no drags), ``"all"`` (every
+        move, for hover) or ``False``
     :param headless: ``(width, height)`` to run without a terminal (tests, tooling)
     :param on_error: what to do when a scene raises -
 

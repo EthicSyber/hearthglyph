@@ -144,8 +144,9 @@ arrive, and elsewhere by timing out a key once its repeats stop (half a second a
 0.15 s after a repeat, 0.75 s for a key silenced by another key pressed after it). See [the game engine](ENGINE.md#held-keys).
 
 **Mouse** coordinates are 0-based cells. `action` is `press`, `release`, `drag`, `move`,
-`scroll_up` or `scroll_down`. The `mouse=` setting chooses what's reported: `"click"` (also
-`True`), `"drag"`, `"all"` (motion too) or `False`.
+`scroll_up` or `scroll_down`. The `mouse=` setting chooses what's reported: `"drag"` (also
+`True`, the default: clicks, the wheel, and moves while a button is held), `"click"` (no drags),
+`"all"` (every move, for hover) or `False`.
 
 **Suspend and resume:** ctrl+Z restores the terminal before stopping, and `fg` puts the app back
 and redraws. The terminal is restored on normal exit, on exceptions and through `atexit`.
