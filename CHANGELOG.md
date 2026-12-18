@@ -6,7 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-17
+
+The start of the game engine, `hearthglyph.engine`, for real-time games in the terminal. It
+has a game loop with fixed steps and entities made of parts, plus physics with gravity, ledges,
+lifts and raycasts. It can tell which keys are held and for how long, in any terminal. On top
+of that come a camera with parallax, animation driven by rules, cutscenes and boss patterns
+written as scripts, and replays with ghosts of your best run. Settings, rebindable controls and
+achievements are shared by every game, and a developer overlay lets you slow time and step
+through it. With it come a platformer template (`hearthglyph new --template platformer`), a
+level editor that plays a level where you are, Ember Climb (a platformer in three levels with a
+boss, built only on the engine) and a tutorial that builds one from nothing.
+
 ### Added
+
+#### The game loop and the world
 
 - `hearthglyph.engine`, the start of the game engine, with its guide in docs/ENGINE.md. First,
   the fixed-timestep loop (`hearthglyph.engine.loop`): `GameScene` runs a game's logic in
@@ -31,19 +45,10 @@ All notable changes are recorded here. The format follows
   area or overlapping, which the world keeps up to date: `world.near`, `world.within` and
   `world.nearest` stay quick with hundreds of units (a thousand moving units with two hundred
   nearest-enemy searches take a few milliseconds a step).
-- Collision and physics (`hearthglyph.engine.physics`): `Physics(tiles, gravity)` attached to a
-  world moves every `Body` as a box that stops exactly at the first solid tile or `Solid` entity
-  in its way, however fast it goes, and records `on_ground`, `wall`, `on_ceiling` and the
-  platform stood on. `Tiles` come from rows of text (`#` solid, `=` one-way floors you can jump up
-  through and drop down through), a function, or a realm map. Jumping has coyote time (a jump
-  just after walking off an edge still works), jump buffering (a jump pressed just before landing
-  happens on landing) and `cut_jump` for shorter hops when the key is let go; bodies can bounce,
-  fall at most `max_fall`, or ignore gravity for top-down games. Moving platforms are solids with
-  a `Velocity` or a `Patrol` along points (back and forth or round, resting at each): they carry
-  what stands on them, push what's in their way and say when they crush something. `Trigger`
-  areas report what touches them (once, with `once=True`); `raycast` and `line_of_sight` work
-  against tiles and entities. 300 bodies and 20 moving platforms take about 6 ms a step.
 - `World.place(entity)` brings one entity's place in the spatial hash up to date.
+
+#### Input, physics and cameras
+
 - Held keys (`hearthglyph.term.held`): every `App` keeps `app.held`, a `HeldKeys` that knows
   which keys are down and for how long, with chords (`all_held("ctrl", "s")`), axes
   (`axis("left", "right")`) and `"shift"`-style names for either side. A scene with
@@ -60,6 +65,18 @@ All notable changes are recorded here. The format follows
   terminal says. The parser reads the kitty protocol's event types and typed text, the modifier
   keys themselves, keypad keys and F13 to F35. `Terminal.session(key_releases=True)`,
   `Terminal.enable_key_releases()` and `App(key_releases=True)`.
+- Collision and physics (`hearthglyph.engine.physics`): `Physics(tiles, gravity)` attached to a
+  world moves every `Body` as a box that stops exactly at the first solid tile or `Solid` entity
+  in its way, however fast it goes, and records `on_ground`, `wall`, `on_ceiling` and the
+  platform stood on. `Tiles` come from rows of text (`#` solid, `=` one-way floors you can jump up
+  through and drop down through), a function, or a realm map. Jumping has coyote time (a jump
+  just after walking off an edge still works), jump buffering (a jump pressed just before landing
+  happens on landing) and `cut_jump` for shorter hops when the key is let go; bodies can bounce,
+  fall at most `max_fall`, or ignore gravity for top-down games. Moving platforms are solids with
+  a `Velocity` or a `Patrol` along points (back and forth or round, resting at each): they carry
+  what stands on them, push what's in their way and say when they crush something. `Trigger`
+  areas report what touches them (once, with `once=True`); `raycast` and `line_of_sight` work
+  against tiles and entities. 300 bodies and 20 moving platforms take about 6 ms a step.
 - Cameras (`hearthglyph.engine.camera`): a `Camera` follows an entity, a position or a function
   through a level bigger than the screen. The target roams a deadzone in the middle of the view
   without the camera moving; past it the camera eases after it, looks ahead the way it's moving,
@@ -69,6 +86,10 @@ All notable changes are recorded here. The format follows
   view's size up to date; `to_screen`, `to_world` and `sees` convert and test points. `Layer`
   draws parallax backgrounds that move slower than the world (`draw_layers`), and `split` cuts a
   surface into views for split screen, a camera each.
+- `Camera.shake_scale` scales every shake (the player's setting).
+
+#### Animation, scripts and developer tools
+
 - Animation (`hearthglyph.engine.animation`): an `Animation` part plays named clips (the
   toolkit's `Clip`, with frame events, priorities and a next clip) and picks between them by
   `Transition` rules written as data (`{"speed>": 0.5, "ground": True}`), one-off triggers
@@ -78,6 +99,8 @@ All notable changes are recorded here. The format follows
   frames, so a sword follows the swing and a helmet can be taken off (`equip`, `unequip`, palette
   swaps with `recolor`). The `animations` system is part of every world. Text sprites may now have
   several lines, with see-through spaces.
+- `hearthglyph.engine.sample.kindle()`: Kindle as a runner with idle, run, jump, fall, attack and
+  hurt clips, a sword and a helmet, to start games from.
 - Developer tools (`hearthglyph.engine.devtools`): `DevOverlay` shows, on F3, frames a second,
   frame time, cells redrawn and bytes sent, logic steps a second against the scene's rate, dropped
   time, entities and the time each system takes, the camera, held keys and values you `watch`;
@@ -86,38 +109,9 @@ All notable changes are recorded here. The format follows
   was (with a toast) when a file fails to load. `Tiles.load`, `Tiles.read` and `tiles.replace`
   read level files (rows of text, or JSON with a legend); `load_look` and `save_look` read and
   write sprite-editor files, so a character can be edited while the game runs.
-- `hearthglyph new NAME --template platformer`: a complete platformer on the engine to play and
-  change. A level edited as text (ground, ledges, coins, walkers, spikes, a lift, a checkpoint and
-  the flag), the hero in a sprite file for the sprite editor, physics with coyote time and a
-  narrower body than the art, a following camera with parallax, a sword, a pause menu with the
-  shared settings and rebindable controls, achievements and stats, a replay of the last run
-  (`--replay`), a ghost of the best, and `--dev` for the overlay, time controls and hot reload of
-  the level and the hero. Every jump in the level was checked to be makeable. It comes with 8
-  tests. Templates kept as folders live in `hearthglyph/templates`.
-- Settings, controls and achievements for every game (`hearthglyph.engine.settings`):
-  `GameSettings` keeps volume (overall, effects, music), a colour aid, screen shake, flashes and
-  reduced motion with hearthglyph's other options (so the title screen's Options agree), applies
-  them (`shake_scale`, `flashes`, `volume("effects")`, `apply_to(camera=..., animation=...)`), and
-  aids colours for red-, green- or blue-blind sight or with stronger contrast. `Controls` names a
-  game's actions and their keys, which players can rebind (kept per game); `controls.read(self.keys)`
-  gives `down`, `tapped`, `let_go`, `axis` and `held_for` by action, and replays still work.
-  `SettingsScene` is the menu for both, with "press the new key". `Stats` counts and keeps records
-  (`add`, `best`, `most`); `Achievements` unlock when a stat reaches a goal or from code, with
-  progress, hidden ones and a toast, listed by `AchievementsScene`.
-- Colour aids in `chroma`: `aid_palette(colors, vision)` moves apart the colours a colour-blind
-  sight confuses without making new pairs confusable (on random palettes it clears nearly every
-  confused pair, where correcting colour by colour clears few), `daltonize` corrects one colour,
-  and `boost_contrast` strengthens one.
-- `Camera.shake_scale` scales every shake (the player's setting).
-- Replays and ghosts (`hearthglyph.engine.replay`): `scene.record()` keeps the keys of every step,
-  the events deferred and the random seed in a `Replay`, and `scene.play(replay)` plays a fresh
-  game back exactly, at any frame rate, then hands the keys back (`on_replay_end`). Game scenes
-  have `seed` and `rng` for randomness that replays, and an optional `digest()` that replays
-  check every second (`desync` says where a game went its own way). Replays save as small JSON.
-  `GhostTrack` records where a character was and how it looked each step; `spawn_ghost` races it
-  alongside the player in a faded palette, and `keep_best` keeps a run in a store only when it's
-  faster.
-- In a game scene `self.keys.held_for(...)` counts steps, so held times replay the same.
+- `App.overlays` (functions drawn over every scene) and `App.frame_ms`; the screen counts the
+  cells (`last_cells`) and bytes (`last_bytes`) each frame writes; `World.profile` times each
+  system into `World.timings`.
 - Time controls for tuning (`TimeControls`): F5 pauses, F6 runs one step, F7 and F8 go slower and
   faster (×1/16 to ×4), F9 goes back to normal, with a note in the corner while time isn't
   running normally; the keys can be changed. `GameScene.time_scale` slows or speeds one scene
@@ -132,19 +126,45 @@ All notable changes are recorded here. The format follows
   pause with the game and play the same at any frame rate, with `after` and `every` timers,
   `running` and `stop`, `advance` for speech and `draw_speech`. `Bus` is the event bus: `on`,
   `once`, `emit`, a `"*"` wildcard, and `post` to deliver at the next step.
-- `App.overlays` (functions drawn over every scene) and `App.frame_ms`; the screen counts the
-  cells (`last_cells`) and bytes (`last_bytes`) each frame writes; `World.profile` times each
-  system into `World.timings`.
-- `hearthglyph.engine.sample.kindle()`: Kindle as a runner with idle, run, jump, fall, attack and
-  hurt clips, a sword and a helmet, to start games from.
-- docs/ENGINE.md's examples are tested by running them, and its physics example has room above
-  the ledge and draws the hero at his feet in a colour that stands out (he used to vanish off the
-  top of the screen when standing on the ledge).
 - `walk_to`, `move_to` and `play` end, and their script carries on, when their entity is
   destroyed on the way, like a foe struck down in the middle of a swoop.
-- Tutorial 18, "A platformer of your own" (`examples/t18_lanterns.py`): Lantern Run, built from
-  nothing on the engine, with three lanterns that open a gate in a scripted moment, a best time
-  with a ghost, and `--edit` for the level editor.
+
+#### Replays, settings and achievements
+
+- Replays and ghosts (`hearthglyph.engine.replay`): `scene.record()` keeps the keys of every step,
+  the events deferred and the random seed in a `Replay`, and `scene.play(replay)` plays a fresh
+  game back exactly, at any frame rate, then hands the keys back (`on_replay_end`). Game scenes
+  have `seed` and `rng` for randomness that replays, and an optional `digest()` that replays
+  check every second (`desync` says where a game went its own way). Replays save as small JSON.
+  `GhostTrack` records where a character was and how it looked each step; `spawn_ghost` races it
+  alongside the player in a faded palette, and `keep_best` keeps a run in a store only when it's
+  faster.
+- In a game scene `self.keys.held_for(...)` counts steps, so held times replay the same.
+- Settings, controls and achievements for every game (`hearthglyph.engine.settings`):
+  `GameSettings` keeps volume (overall, effects, music), a colour aid, screen shake, flashes and
+  reduced motion with hearthglyph's other options (so the title screen's Options agree), applies
+  them (`shake_scale`, `flashes`, `volume("effects")`, `apply_to(camera=..., animation=...)`), and
+  aids colours for red-, green- or blue-blind sight or with stronger contrast. `Controls` names a
+  game's actions and their keys, which players can rebind (kept per game); `controls.read(self.keys)`
+  gives `down`, `tapped`, `let_go`, `axis` and `held_for` by action, and replays still work.
+  `SettingsScene` is the menu for both, with "press the new key". `Stats` counts and keeps records
+  (`add`, `best`, `most`); `Achievements` unlock when a stat reaches a goal or from code, with
+  progress, hidden ones and a toast, listed by `AchievementsScene`.
+- Colour aids in `chroma`: `aid_palette(colors, vision)` moves apart the colours a colour-blind
+  sight confuses without making new pairs confusable (on random palettes it clears nearly every
+  confused pair, where correcting colour by colour clears few), `daltonize` corrects one colour,
+  and `boost_contrast` strengthens one.
+
+#### Making games
+
+- `hearthglyph new NAME --template platformer`: a complete platformer on the engine to play and
+  change. A level edited as text (ground, ledges, coins, walkers, spikes, a lift, a checkpoint and
+  the flag), the hero in a sprite file for the sprite editor, physics with coyote time and a
+  narrower body than the art, a following camera with parallax, a sword, a pause menu with the
+  shared settings and rebindable controls, achievements and stats, a replay of the last run
+  (`--replay`), a ghost of the best, and `--dev` for the overlay, time controls and hot reload of
+  the level and the hero. Every jump in the level was checked to be makeable. It comes with 8
+  tests. Templates kept as folders live in `hearthglyph/templates`.
 - The level editor (`hearthglyph.engine.leveledit`, `hearthglyph leveledit [FILE.txt]`, "Make a
   level" in Ember Climb, and `python game.py --edit` in the platformer template): paint a text
   level with every `GridEditor` tool and the mouse, set its details, see its problems as you go,
@@ -153,17 +173,29 @@ All notable changes are recorded here. The format follows
   character (`unique` ones like the start move when painted), `check_level` lists what's wrong,
   `blank_level` makes a new one, and `PLATFORMER_BRUSHES` are the template's characters.
   `Tiles.read` skips a level's details. `hearthglyph climb FILE.txt` plays a level of your own;
-  playtests keep no times, ghosts or achievements. `GridEditor.busy` says whether a shape or a
+  playtests skip the opening lines and keep no times, ghosts or achievements. `GridEditor.busy` says whether a shape or a
   mouse stroke is in progress.
 - Ember Climb (`hearthglyph climb`, and on the title menu), the engine's showcase: a platformer
   in three levels, the Hearth, the Ember Mine and Ash Peak, built only on `hearthglyph.engine`'s
   public API. Walkers, bats, lifts that go across and up, spikes, hearts and checkpoints; a short
   scene to open each level; and at the top the Cinder Warden, a boss whose patterns are scripts:
-  it spits fans of sparks, swoops, then rests on the ground, the only time the sword can reach it.
+  it spits sparks (one at you, two either side of you, then a fan of three), swoops, then rests
+  on the ground, the only time the sword can reach it.
   Levels open one after another, with best times, a ghost of your best run in each, par times and
   14 achievements, and the shared settings and controls. The levels are text files beside the
   code (`; name:`, `; sky:`, `; par:` and `; intro:` lines, then the rows), and the tests finish
   each one from a replay of a run found by search.
+
+#### Documentation
+
+- docs/ENGINE.md's examples are tested by running them, and its physics example has room above
+  the ledge and draws the hero at his feet in a colour that stands out (he used to vanish off the
+  top of the screen when standing on the ledge).
+- Tutorial 18, "A platformer of your own" (`examples/t18_lanterns.py`): Lantern Run, built from
+  nothing on the engine, with three lanterns that open a gate in a scripted moment, a best time
+  with a ghost, and `--edit` for the level editor.
+- GIFs of Ember Climb (a run through the Hearth, and the Cinder Warden put out) and of the level
+  editor, made by `scripts/make_gifs.py` from replayed and scripted play.
 
 ## [0.9.0] - 2026-12-17
 
@@ -1057,7 +1089,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.6.0...v0.7.0

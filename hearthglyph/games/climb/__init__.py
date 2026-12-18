@@ -270,7 +270,8 @@ class Climb(GameScene):
     # ------------------------------------------------------------------- scenes
     def on_enter(self) -> None:
         self.trophies = trophies(self.stats, self.app)
-        self.director.start(self.intro, name="intro")
+        if not self.practice:                    # a playtest goes straight to playing
+            self.director.start(self.intro, name="intro")
 
     def on_resume(self) -> None:
         self.apply_settings()
@@ -467,9 +468,9 @@ class Warden:
         hx, hy = self.home
         floor_y = hy + 6
         while e.alive:
-            for _ in range(3):                                    # spit sparks at the hero
+            for volley in range(3):                               # spit sparks at the hero
                 yield move_to(e, hx + game.rng.uniform(-9, 9), hy, seconds=0.8)
-                self.spit()
+                self.spit(volley)
                 yield wait(0.5)
             side = 1 if game.rng.random() < 0.5 else -1           # swoop across the arena
             yield move_to(e, hx - 11 * side, hy, seconds=0.6)
@@ -481,17 +482,24 @@ class Warden:
             self.resting = False
             e[Animation].play("hover")
             e[Sprite].style = "bold #ff8c42"
-            yield move_to(e, hx, hy, seconds=1.0)
+            yield move_to(e, e[Position].x, hy, seconds=0.7)       # straight up first, then home
+            yield move_to(e, hx, hy, seconds=0.6)
 
-    def spit(self) -> None:
+    #: Each volley's sparks, as angles from straight at the hero: one at him, two either side of
+    #: him (standing still is safe), then a fan of three.
+    VOLLEYS = ((0.0,), (-0.4, 0.4), (-0.45, 0.0, 0.45))
+    SPARK_SPEED = 8.0
+
+    def spit(self, volley: int = 2) -> None:
         game = self.game
         x, y, w, h = game.world.box_of(self.entity)
         hx, hy, hw, hh = game.world.box_of(game.hero)
         dx, dy = hx + hw / 2 - (x + w / 2), hy + hh / 2 - (y + h)
         ang = math.atan2(dy, dx)
-        for spread in (-0.45, 0.0, 0.45):              # a fan with gaps: keep moving and they miss
-            game.world.spawn(Position(x + w / 2, y + h), Velocity(math.cos(ang + spread) * 11,
-                             math.sin(ang + spread) * 11), Box(1, 1), Trigger(), Lifetime(2.5),
+        speed = self.SPARK_SPEED
+        for spread in self.VOLLEYS[volley % len(self.VOLLEYS)]:
+            game.world.spawn(Position(x + w / 2, y + h), Velocity(math.cos(ang + spread) * speed,
+                             math.sin(ang + spread) * speed), Box(1, 1), Trigger(), Lifetime(3.0),
                              Sprite("•", "bold #ffcf5a"), tags=("spark",))
 
     def struck(self) -> None:
@@ -525,7 +533,8 @@ class Warden:
         e = self.entity
         e[Animation].play("hover")
         e[Sprite].style = "bold #ff8c42"
-        yield move_to(e, *self.home, seconds=0.8)
+        yield move_to(e, e[Position].x, self.home[1], seconds=0.6)
+        yield move_to(e, *self.home, seconds=0.5)
         yield from self.pattern(d)
 
 

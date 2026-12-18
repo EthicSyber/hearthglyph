@@ -11,9 +11,10 @@ framework, plus inline prompts and progress bars for ordinary scripts. Built on 
 **thirteen workbenches** (for files and logs, encoded data, suspicious links, suspicious emails,
 HTTP requests, raw sockets, open ports, network health, packet captures, IP addresses, DNS and mail
 set-ups, colour, and effects), a **colour library**, **pictures, motion, light and particle effects**, **sprite, map
-and adventure editors**, a **card-game framework** with online play, and an **RPG and dungeon
-toolkit** for making your own adventures: branching conversations, map events, and a battle
-engine with monster tactics, rows, limit moves and turn-by-turn play.
+and adventure editors**, a **card-game framework** with online play, an **RPG and dungeon
+toolkit** for making your own adventures (branching conversations, map events, and a battle
+engine with monster tactics, rows, limit moves and turn-by-turn play), and a **game engine** for
+real-time games, with a platformer, a template to start your own and a level editor.
 
 ![The widget gallery](docs/images/showcase-data.svg)
 
@@ -51,8 +52,8 @@ hearthglyph http         # write, send and time HTTP requests, kept in .http fil
 ```
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes. After that, the
-[tutorials](docs/tutorials/README.md) build seventeen complete programs, from a counter to a roguelike
-and a health dashboard.
+[tutorials](docs/tutorials/README.md) build eighteen complete programs, from a counter to a roguelike,
+a health dashboard and a platformer.
 
 ## A taste
 
@@ -454,14 +455,39 @@ to shake off), and a board of the five best runs, fewest turns first, for each o
 | ![The UFO beams the aliens down, then the chase is on](docs/images/chase.gif) | ![Kindle against the aliens](docs/images/chase-play.svg) |
 | ![Difficulties and the best runs](docs/images/chase-menu.svg) | |
 
+## Ember Climb
+
+A platformer in three levels, made only with the game engine. The beacon on Ash Peak has gone
+out, and Kindle climbs up from the hearth to light it. The way goes past walkers and spikes,
+through the old ember mine (bats, lifts across the shafts, a lift up over a wall), to the Cinder
+Warden at the top. It spits sparks at you and swoops down, then rests, glowing, on the ground,
+and that's the only time your sword can reach it. Each level has a best time with a ghost of
+your best run, a par time and achievements. The settings and controls are the ones every game
+shares, and you rebind keys from the menu.
+
+```sh
+hearthglyph climb                   # play
+hearthglyph leveledit my-level.txt  # make a level: F5 plays it, F6 from the cursor
+hearthglyph climb my-level.txt      # play it
+```
+
+| | |
+|---|---|
+| ![A run through the Hearth](docs/images/climb.gif) | ![The Cinder Warden](docs/images/climb-warden.gif) |
+| ![The level editor: paint, then play from the cursor](docs/images/leveledit.gif) | |
+
+To make your own, `hearthglyph new my-game --template platformer` gives you a complete
+platformer to change ([the engine's guide](docs/ENGINE.md)), and
+[tutorial 18](docs/tutorials/18-platformer.md) builds one from nothing.
+
 ## Documentation
 
 | | |
 |---|---|
 | [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
-| [Tutorials](docs/tutorials/README.md) | seventeen complete programs, step by step |
+| [Tutorials](docs/tutorials/README.md) | eighteen complete programs, step by step |
 | [Making an adventure](docs/ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
-| [The game engine](docs/ENGINE.md) | real-time games: a steady game loop and smooth drawing |
+| [The game engine](docs/ENGINE.md) | real-time games: the loop, entities, physics, cameras, animation, scripts, replays, the level editor |
 | [Cookbook](docs/COOKBOOK.md) | short answers to "how do I…?" |
 | [Reference](docs/REFERENCE.md) | how it works: rendering, input, scenes, focus, errors, compatibility |
 | [API](docs/API.md) · [CLI](docs/CLI.md) · [Games](docs/GAMES.md) | generated references |
@@ -485,8 +511,9 @@ hearthglyph/
               the map editor and the sprite editor
   engine/     foundations for real-time games: the fixed-timestep loop, entities and parts,
               the spatial hash, collision and physics, cameras, animation, developer tools,
-              scripted sequences, replays and ghosts, settings, controls and achievements
-  games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
+              scripted sequences, replays and ghosts, settings, controls and achievements,
+              the level editor
+  games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t18)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py

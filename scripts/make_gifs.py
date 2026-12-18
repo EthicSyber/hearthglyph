@@ -32,11 +32,13 @@ Step = "str | tuple[str, float]"
 
 
 def record(name: str, scene: Scene | Callable[[App], None], size: tuple[int, int], script: list,
-           title: str, fps: float = 15.0, seed: int = 7, setup: Callable[[App], None] | None = None) -> Path:
+           title: str, fps: float = 15.0, seed: int = 7, setup: Callable[[App], None] | None = None,
+           until: Callable[[], bool] | None = None) -> Path:
     """Run ``script`` and save every frame.
 
     Script items: ``("wait", seconds)`` records that long; a key spec presses a key and records
-    one frame; ``("call", fn)`` runs ``fn(app)`` without recording.
+    one frame; ``("call", fn)`` runs ``fn(app)`` without recording. With ``until``, the
+    recording ends a second after it first comes true.
     """
     random.seed(seed)
     app = App(scene, headless=size)
@@ -46,10 +48,18 @@ def record(name: str, scene: Scene | Callable[[App], None], size: tuple[int, int
     dt = 1.0 / fps
     frames: list = []
 
+    left = [None]
+
     def shoot(n: int) -> None:
         for _ in range(n):
+            if left[0] == 0:
+                return
             app.step(dt=dt)
             frames.append(painter.paint(app.screen.front))
+            if left[0] is not None:
+                left[0] -= 1
+            elif until is not None and until():
+                left[0] = round(fps)
 
     app.step(dt=dt)
     for item in script:
@@ -844,12 +854,139 @@ def clip_pcap() -> None:
            setup=lambda app: app.keymap.standard())
 
 
+def _replay_of_chunks(run: str, chunk: int = 9):
+    """A Replay from runs written in chunks of steps (as in tests/test_climb.py)."""
+    from hearthglyph.engine import Replay
+    from hearthglyph.term.held import KeyFrame
+    hold = {"R": {"right"}, "RJ": {"right", "up"}, "Rj": {"right", "up"}, "N": set(), "L": {"left"},
+            "LJ": {"left", "up"}, "J": {"up"}, "RX": {"right"}}
+    rep, prev, tick = Replay(seed=1), set(), 0
+    for c in run.split():
+        for i in range(chunk):
+            held = set(hold[c]) - ({"up"} if c == "Rj" and i >= 3 else set()) | ({"x"} if c == "RX" and i == 0 else set())
+            rep.add(tick, KeyFrame(frozenset(held), frozenset(held - prev), frozenset(prev - held)))
+            prev, tick = held, tick + 1
+    return rep
+
+
+def clip_climb() -> None:
+    """The Hearth, run through by the search that the tests use (its keys played back)."""
+    spec = importlib.util.spec_from_file_location("test_climb", ROOT / "tests" / "test_climb.py")
+    tests = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tests)  # type: ignore[union-attr]
+    from hearthglyph.games import climb
+    game = climb.Climb(climb.levels()[0])
+    script: list = [("wait", 1.2), "enter", ("wait", 1.0), "enter", ("wait", 1.0), "enter", ("wait", 0.4),
+                    "enter", ("call", lambda app: game.play(_replay_of_chunks(tests.RUNS["1-hearth"]))),
+                    ("wait", 12.0)]
+    record("climb", game, (84, 20), script, "hearthglyph climb", fps=15)
+
+
+class WardenPolicy:
+    """Keys for a fight with the Cinder Warden: keep moving under it, strike while it rests."""
+
+    def __init__(self, game):
+        self.g, self.prev, self.way, self.tick = game, frozenset(), 1, 0
+
+    def keys(self):
+        from hearthglyph.engine import Velocity
+        from hearthglyph.term.held import KeyFrame
+        g, held = self.g, set()
+        hx = g.world.box_of(g.hero)[0]
+        w = g.warden.entity if g.warden is not None else None
+        if w is not None and w.alive:
+            wx, _, ww, _ = g.world.box_of(w)
+            if g.warden.resting:
+                spot = wx - 3 if hx < wx else wx + ww + 1
+                if abs(hx - spot) > 0.6:
+                    held.add("right" if spot > hx else "left")
+                elif self.tick % 16 == 0:
+                    held.add("x")
+            else:
+                self.way = -1 if hx > 74 else 1 if hx < 50 else self.way
+                me, top = hx + 1, g.world.box_of(g.hero)[1]
+                for s in g.world.tagged("spark"):                # will it reach him, and where?
+                    sx, sy, _, _ = g.world.box_of(s)
+                    v = s[Velocity]
+                    if abs(v.dx) < 0.1 or (sx - me) * v.dx > 0:
+                        continue
+                    when = (me - sx) / v.dx
+                    at = sy + v.dy * when
+                    if when < 0.8 and top - 1 < at < top + 3:
+                        self.way = 1 if v.dx > 0 else -1          # run ahead of it
+                low = g.world.box_of(w)[1] > 4.5                 # swooping: keep well away
+                if low and abs(wx + ww / 2 - me) < 8:
+                    self.way = 1 if wx + ww / 2 < me else -1
+                if (hx > 76 and self.way > 0) or (hx < 47 and self.way < 0):
+                    self.way = 0
+                if self.way:
+                    held.add("right" if self.way > 0 else "left")
+                else:
+                    self.way = 1 if hx < 60 else -1
+        else:
+            held.add("right")
+        self.tick += 1
+        held = frozenset(held)
+        frame = KeyFrame(held, held - self.prev, self.prev - held)
+        self.prev = held
+        return frame
+
+
+def warden_game(seed: int):
+    """Ash Peak at the Warden's arena, played by :class:`WardenPolicy` (the keys of each step are
+    the policy's)."""
+    from hearthglyph.engine import Animation, Position
+    from hearthglyph.games import climb
+    g = climb.Climb(climb.levels()[2])
+    g.seed = seed
+    g.hero[Position].jump(g.warden.arena + 3, 9)
+    g.checkpoint = (g.warden.arena + 3, 9)                        # as if it had come this far
+    policy, original = WardenPolicy(g), g.fixed_update
+
+    def step(dt):
+        frame = policy.keys()
+        if "x" in frame.pressed:                                 # face it, then swing
+            w = g.warden.entity
+            g.hero[Animation].face(1 if g.world.box_of(w)[0] > g.world.box_of(g.hero)[0] else -1)
+        g._state()["keys"] = frame
+        original(dt)
+    g.fixed_update = step
+    return g
+
+
+def clip_warden(seed: int = 2) -> None:
+    game = warden_game(seed)
+    record("climb-warden", game, (84, 20), [("wait", 40.0)], "hearthglyph climb", fps=15,
+           setup=lambda app: game.director.stop("intro"), until=lambda: game.won)
+
+
+def clip_leveledit() -> None:
+    from hearthglyph.games import climb
+    ed = climb.editor(Path(tempfile.mkdtemp()) / "my-level.txt")
+    script: list = [("wait", 0.6), "ctrl+p", ("wait", 0.4)] + typed("hearth", 0.08) + [("wait", 0.4), "enter",
+                                                                                       ("wait", 0.8)]
+    for k in ["up"] * 3 + ["right"] * 9:
+        script += [k, ("wait", 0.05)]
+    script += ["2", ("wait", 0.3), "r", ("wait", 0.2)] + [k for k in ["right"] * 5] + ["space", ("wait", 0.5),
+                                                                                       "up", "5", "space"]
+    for k in ["right"] * 2:
+        script += [k, "space", ("wait", 0.15)]
+    script += [("wait", 0.4), "down", "down", "left", "left", "left", "left", ("wait", 0.4), "f6", ("wait", 0.5)]
+    for _ in range(10):
+        script += ["right", ("wait", 0.1)]
+    script += ["up", ("wait", 0.1), "right", ("wait", 0.1), "right", ("wait", 0.1), "right", ("wait", 1.0),
+               "escape", ("wait", 0.5), "down", ("wait", 0.2), "down", ("wait", 0.2), "down", ("wait", 0.3), "enter",
+               ("wait", 1.2)]
+    record("leveledit", ed, (100, 24), script, "hearthglyph leveledit my-level.txt", fps=12)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http,
          "ip": clip_ip, "dns": clip_dns, "headers": clip_headers, "sockets": clip_sockets, "ports": clip_ports,
-         "netwatch": clip_netwatch, "pcap": clip_pcap}
+         "netwatch": clip_netwatch, "pcap": clip_pcap, "climb": clip_climb, "warden": clip_warden,
+         "leveledit": clip_leveledit}
 
 
 def main(argv: list[str]) -> None:
