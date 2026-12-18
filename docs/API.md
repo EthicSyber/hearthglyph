@@ -22,6 +22,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Particles](#particles)
 - [Ability effects](#ability-effects)
 - [Sound](#sound)
+- [Field of view](#field-of-view)
 - [Light](#light)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
@@ -2041,6 +2042,55 @@ How this system plays a WAV file: a command (`["afplay"]`), `"winsound"`, or Non
 
 False when `HEARTHGLYPH_SOUND` is `0`/`off`/`no` (or the tests are running).
 
+## Field of view
+
+`hearthglyph.term.fov` — What can be seen from a cell (symmetric shadowcasting) and what has been seen before, for fog of war.
+
+### `fov(x: int, y: int, radius: float, opaque: Opaque, width: int | None = None, height: int | None = None, shape: str = 'circle', cone: tuple[float, float] | None = None) -> set[tuple[int, int]]`
+
+*function*
+
+Every cell seen from `(x, y)`, itself included, out to `radius`.
+
+- `opaque` — `opaque(x, y)` is True for cells that block sight (they're seen themselves)
+- `width` — with `height`, the grid's size (cells outside it block sight and aren't seen)
+- `shape` — `"circle"`, `"square"` or `"diamond"`
+- `cone` — `(direction, width)` in degrees (0 east, 90 south, as on screen): only cells
+    within that angle are seen, plus the viewer's own
+
+### `line_of_sight(a: tuple[int, int], b: tuple[int, int], opaque: Opaque) -> bool`
+
+*function*
+
+True when nothing opaque lies strictly between `a` and `b` along a straight line, going
+either way (so it's the same answer from both ends). A cell can always see itself.
+
+### `Vision(width: int, height: int, fade: float = 0.55)`
+
+*class*
+
+What's in view now (`visible`) and what's been seen (`seen`), on a
+`width` × `height` grid, with what each remembered cell looked like when last seen.
+
+- `fade` — how faded remembered cells are drawn by `tint` and `shade` (0 to 1)
+
+- `.look(x: int, y: int, radius: float, opaque: Opaque, add: bool = False, shape: str = 'circle', cone: tuple[float, float] | None = None) -> set[tuple[int, int]]` — See from `(x, y)` (see `fov`): what's in view now becomes that, or, with `add`, that as well (for several viewers, or a lantern on top of a torch). Everything in view is marked seen. Returns what's in view.
+- `.reveal(cells: Iterable[tuple[int, int]]) -> None` — Mark cells seen without seeing them now (a map, a scroll of magic mapping).
+- `.reveal_all() -> None` — Every cell seen.
+- `.forget(cells: Iterable[tuple[int, int]] | None = None) -> None` — Forget cells (all of them by default), and what they looked like.
+- `.is_visible(x: int, y: int) -> bool`
+- `.is_seen(x: int, y: int) -> bool` — Seen now or before.
+- `.state(x: int, y: int) -> int` — :data:`VISIBLE`, :data:`REMEMBERED` or :data:`UNKNOWN`.
+- `.seen() -> Iterator[tuple[int, int]]` — Every cell seen, now or before, row by row.
+- `.count() -> int` — How many cells have been seen (for an explored-so-far percentage).
+- `.remember(x: int, y: int, what: Any) -> None` — Keep what a cell looked like (a tile, a glyph, a monster last seen there).
+- `.recall(x: int, y: int, default: Any = None) -> Any` — What `remember` kept for a cell.
+- `.remember_visible(what: Callable[[int, int], Any]) -> None` — Remember `what(x, y)` for every cell in view (call after `look`).
+- `.tint(color: str, x: int, y: int) -> str | None` — `color` as a cell should be drawn: as it is in view, faded (darker and greyer) when only remembered, None when never seen.
+- `.shade(canvas: Any, cell: int = 1, ox: int = 0, oy: int = 0, fog: str | None = None) -> None` — Shade a `hearthglyph.term.pixels.PixelCanvas` drawn `cell` pixels to a grid cell, grid cell `(x, y)` starting at pixel `(x * cell + ox, y * cell + oy)`: remembered cells faded, unseen ones `fog` (transparent by default), cells in view left alone.
+- `.to_data() -> dict` — What's been seen (packed), and what was remembered when it's plain data.
+- `.from_data(data: dict, fade: float = 0.55) -> 'Vision'` — :raises CorruptSaveError: it isn't what `to_data` gave
+
 ## Light
 
 `hearthglyph.term.light` — Coloured light on a grid, with shadows, spotlights and beams, shading a pixel canvas.
@@ -2085,7 +2135,8 @@ any source is added: a number (0 dark, 1 daylight) or a colour (`"#202838"`, moo
 *function*
 
 Every cell within `radius` that can be seen from `(ox, oy)` past `opaque` cells
-(which are themselves seen, so walls get lit). Recursive shadowcasting, eight octants.
+(which are themselves seen, so walls get lit): `hearthglyph.term.fov.fov`, symmetric
+shadowcasting, so a light reaches a cell exactly when that cell can see the light.
 
 ## Colour library
 

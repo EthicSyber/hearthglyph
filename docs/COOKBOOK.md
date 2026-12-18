@@ -387,6 +387,34 @@ c.draw(s)
 Use a canvas rather than many `draw_pixels` calls when things overlap: each cell's two pixels come
 from whatever was painted last. The pixel map in `hearthglyph realm` works this way.
 
+### See only what's in view, and remember the rest
+
+```python
+from hearthglyph.term.fov import Vision, fov, line_of_sight
+
+def wall(x, y):
+    return level[y][x] == "#"
+
+vision = Vision(width, height)
+vision.look(px, py, 8, wall)                          # after every move
+vision.remember_visible(lambda x, y: level[y][x])     # what each cell looked like
+
+for y in range(height):
+    for x in range(width):
+        ch = level[y][x] if vision.is_visible(x, y) else vision.recall(x, y)
+        color = vision.tint("#c8b090", x, y)          # faded when only remembered
+        if ch is not None and color is not None:
+            s.text(x, y, ch, color)
+
+torch = fov(gx, gy, 10, wall, width, height, cone=(facing, 70))   # a guard's torch, 70° wide
+if (px, py) in torch:
+    ...                                               # seen
+```
+
+Sight is symmetric: if the guard's cell is in yours, yours is in the guard's. `line_of_sight(a,
+b, wall)` answers one pair. `vision.to_data()` goes in a save, and `vision.shade(canvas, cell=8)`
+fades a pixel map the same way.
+
 ### Draw finer: four, six or eight pixels to a cell
 
 ```python

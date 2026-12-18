@@ -182,6 +182,11 @@ c.circle(60, 20, 12, "#ffcf5a", fill=True)
 c.draw(s)
 ```
 
+`hearthglyph.term.fov` is field of view on any grid: symmetric shadowcasting (whoever you see can
+see you, and walls show without gaps), a radius as a circle, square or diamond, cones for a
+guard's torch, and line of sight. `Vision` remembers what's been seen and what it looked like,
+for fog of war: in view as it is, remembered faded, the rest dark, saved with the game.
+
 `hearthglyph.term.light` lights a grid: coloured lights that fall off softly, flicker or pulse,
 aim like spotlights or stream in as beams, are stopped by walls (shadowcasting), and shade a
 pixel canvas smoothly between cells, with flames and lava left glowing.

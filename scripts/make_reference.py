@@ -83,6 +83,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "random_sound", "mutate", "RANDOM_KINDS", "find_player", "sound_on"],
      "A synthesiser in pure Python writing WAV files, played by the computer's own player without "
      "waiting; silent where there isn't one."),
+    ("Field of view", "hearthglyph.term.fov", ["fov", "line_of_sight", "Vision", "SHAPES", "UNKNOWN", "REMEMBERED",
+                                                "VISIBLE"],
+     "What can be seen from a cell (symmetric shadowcasting) and what has been seen before, for fog of war."),
     ("Light", "hearthglyph.term.light", ["Light", "LightMap", "shadowcast", "FALLOFFS"],
      "Coloured light on a grid, with shadows, spotlights and beams, shading a pixel canvas."),
     ("Colour library", "hearthglyph.term.chroma",

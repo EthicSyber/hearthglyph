@@ -21,7 +21,7 @@ from ..term import (BarChart, Checkbox, Column, Field, FocusGroup, Focus, Form, 
                     key_hints, panel, current_theme as theme)
 from ..term import (CodeView, Command, DatePicker, Markdown, alert, open_palette, pick_file, set_theme)
 from ..term.color import TRUECOLOR
-from ..term.pixels import PixelCanvas, pixel_mode
+from ..term.pixels import MODES, PixelCanvas, pixel_mode
 from ..term.widgets.reader import language_for
 from ..term.widgets import length, matches, number, required
 
@@ -366,16 +366,22 @@ class ShowcaseScene(Scene):
                 self._pixels(u, 10, y, mode)
 
     def _pixels(self, s: Surface, x: int, y: int, mode: str) -> None:
-        """A small night scene in one pixel mode, three rows of cells high: a moon, a hill and a line."""
-        c = PixelCanvas.for_cells(min(24, max(0, s.width - x)), 3, mode)
+        """A small night scene in one pixel mode, three rows of cells high: a moon, a hill and a
+        line. It's laid out in cells, so every mode shows the same picture, only finer."""
+        cols = min(24, max(0, s.width - x))
+        c = PixelCanvas.for_cells(cols, 3, mode)
         if c.width == 0:
             return
-        W, H = c.width, c.height
+        cw, ch = MODES[mode]
+
+        def at(cx: float, cy: float) -> tuple[float, float]:              # cells → this mode's pixels
+            return cx * cw, cy * ch
         c.fill("#14202e")
-        c.circle(W * 0.78, H * 0.38, H * 0.3, "#ffcf5a", fill=True)
-        c.circle(W * 0.78, H * 0.38, H * 0.3 + 2, "#ffcf5a")
-        c.polygon([(0, H), (W * 0.3, H * 0.25), (W * 0.62, H)], "#6a7a8a")
-        c.line(0, H - 1, W - 1, H * 0.1, "#ff8c42")
+        mx, my = at(cols * 0.78, 1.2)
+        c.circle(mx, my, 1.6 * cw, "#ffcf5a", fill=True)                   # 1.6 cells across, round
+        c.circle(mx, my, 2.3 * cw, "#ffcf5a")
+        c.polygon([at(0, 3), at(cols * 0.3, 0.7), at(cols * 0.62, 3)], "#6a7a8a")
+        c.line(*at(0, 2.9), *at(cols - 0.5, 0.3), "#ff8c42")
         c.draw(s, x, y)
 
     def _reader(self, s: Surface) -> None:

@@ -120,46 +120,10 @@ class Light:
 
 def shadowcast(ox: int, oy: int, radius: int, opaque: Opaque, width: int, height: int) -> set[tuple[int, int]]:
     """Every cell within ``radius`` that can be seen from ``(ox, oy)`` past ``opaque`` cells
-    (which are themselves seen, so walls get lit). Recursive shadowcasting, eight octants."""
-    seen = {(ox, oy)}
-    r2 = radius * radius
-
-    def cast(row: int, start: float, end: float, xx: int, xy: int, yx: int, yy: int) -> None:
-        if start < end:
-            return
-        new_start = start
-        for dist in range(row, radius + 1):
-            blocked = False
-            dy = -dist
-            for dx in range(-dist, 1):
-                l_slope = (dx - 0.5) / (dy + 0.5)
-                r_slope = (dx + 0.5) / (dy - 0.5)
-                if start < r_slope:
-                    continue
-                if end > l_slope:
-                    break
-                mx, my = ox + dx * xx + dy * xy, oy + dx * yx + dy * yy
-                inside = 0 <= mx < width and 0 <= my < height
-                if dx * dx + dy * dy <= r2 and inside:
-                    seen.add((mx, my))
-                wall = not inside or opaque(mx, my)
-                if blocked:
-                    if wall:
-                        new_start = r_slope
-                    else:
-                        blocked = False
-                        start = new_start
-                elif wall and dist < radius:
-                    blocked = True
-                    cast(dist + 1, start, l_slope, xx, xy, yx, yy)
-                    new_start = r_slope
-            if blocked:
-                break
-
-    for xx, xy, yx, yy in ((1, 0, 0, 1), (0, 1, 1, 0), (0, -1, 1, 0), (-1, 0, 0, 1),
-                           (-1, 0, 0, -1), (0, -1, -1, 0), (0, 1, -1, 0), (1, 0, 0, -1)):
-        cast(1, 1.0, 0.0, xx, xy, yx, yy)
-    return seen
+    (which are themselves seen, so walls get lit): :func:`hearthglyph.term.fov.fov`, symmetric
+    shadowcasting, so a light reaches a cell exactly when that cell can see the light."""
+    from .fov import fov
+    return fov(ox, oy, radius, opaque, width, height)
 
 
 class LightMap:

@@ -20,13 +20,24 @@ All notable changes are recorded here. The format follows
 - Drawing into a `PixelCanvas`: `line` (with a brush `width`), `lines`, `rect` (outline or filled),
   `ellipse` and `circle` (round in every mode), `polygon` (filled or outlined), `flood`, `clear`,
   `blit` with `scale` and `flip`, `image` for an `Image`, and `canvas` for another canvas.
-- The Colour tab of `hearthglyph showcase` draws a small scene in each of the five modes, to see
-  which ones the terminal's font has.
+- The Colour tab of `hearthglyph showcase` draws a small scene in each of the five modes, laid
+  out in cells so each shows the same picture, to see which ones the terminal's font has.
+- Field of view (`hearthglyph.term.fov`): `fov(x, y, radius, opaque, width, height)` is symmetric
+  shadowcasting (a cell sees another exactly when that one sees it back; walls show whole), with
+  a radius `shape` (circle, square or diamond) and a `cone` (direction and width in degrees) for
+  torches and guards. `line_of_sight(a, b, opaque)` gives the same answer from either end.
+  `Vision` keeps what's in view now and what has been seen, for fog of war: `look` (with `add`
+  for several viewers), `reveal`, `forget`, `state` (visible, remembered or unknown), `remember`
+  and `recall` what a cell looked like, `tint` a colour faded for remembered cells, `shade` a
+  pixel canvas, and `to_data` / `from_data` for saves.
 - The SVG and GIF painters draw quadrants, sextants and octants as shapes, like the other block
   characters.
 
 ### Changed
 
+- Lights cast their shadows with the new field of view (`shadowcast` uses `fov`), so a light
+  reaches a cell exactly when that cell can see it. Lighting looks much as before, a little
+  darker in a few corners behind walls.
 - Apps ask the terminal for drags by default (`mouse=True` is now `"drag"`, mode 1002, rather
   than `"click"`), so dividers, sliders and painting follow the mouse in a real terminal. They
   only did in tests before, which feed drag events directly. `mouse="click"` still asks for
