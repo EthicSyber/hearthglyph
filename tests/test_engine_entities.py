@@ -177,7 +177,7 @@ def test_systems_run_in_order_and_destroying_waits_for_the_end_of_the_step():
         if world.steps == 2:
             e.destroy()
 
-    assert w.systems == ["early", "brains", "movement", "late", "lifetimes"]
+    assert w.systems == ["early", "brains", "movement", "late", "animations", "lifetimes"]
     w.step(0.1)
     assert e[Position].x == 1.0 and not spark.alive and ran == ["early", "late"]
     w.step(0.1)

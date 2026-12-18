@@ -69,6 +69,17 @@ All notable changes are recorded here. The format follows
   view's size up to date; `to_screen`, `to_world` and `sees` convert and test points. `Layer`
   draws parallax backgrounds that move slower than the world (`draw_layers`), and `split` cuts a
   surface into views for split screen, a camera each.
+- Animation (`hearthglyph.engine.animation`): an `Animation` part plays named clips (the
+  toolkit's `Clip`, with frame events, priorities and a next clip) and picks between them by
+  `Transition` rules written as data (`{"speed>": 0.5, "ground": True}`), one-off triggers
+  (`"hurt"`, `"attack"`) and parameters read from the entity's velocity and body. Art faces the way
+  the entity moves (text art is mirrored with `/` and `(` turned round), frame events such as
+  `"hit"` and `"step"` go to `on_event`, and sprites come in `Look` layers that follow the same
+  frames, so a sword follows the swing and a helmet can be taken off (`equip`, `unequip`, palette
+  swaps with `recolor`). The `animations` system is part of every world. Text sprites may now have
+  several lines, with see-through spaces.
+- `hearthglyph.engine.sample.kindle()`: Kindle as a runner with idle, run, jump, fall, attack and
+  hurt clips, a sword and a helmet, to start games from.
 - docs/ENGINE.md's examples are tested by running them, and its physics example has room above
   the ledge and draws the hero at his feet in a colour that stands out (he used to vanish off the
   top of the screen when standing on the ledge).

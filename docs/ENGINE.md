@@ -8,6 +8,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Collision and physics](#collision-and-physics): tiles, gravity and jumping, platforms, triggers, rays
 - [Held keys](#held-keys): what's held, for how long, and what went down or up each step
 - [Cameras](#cameras): following the hero, level bounds, parallax, pans, shake, split screen
+- [Animation](#animation): clips chosen by rules, facing, frame events, equipment in layers
 
 ## The game loop
 
@@ -536,3 +537,116 @@ def draw(self, s):
         self.physics.tiles.draw(view, origin)
         self.world.draw(view, self.alpha, origin=origin)
 ```
+
+## Animation
+
+An `Animation` part decides what an entity looks like each step. It holds named **clips** (runs
+of frames: idle, run, jump, attack, hurt) and **transitions**, rules that say when to change clip.
+The rules read **parameters**: most fill themselves in from the entity (`vx`, `vy`, `speed`, and
+from a `Body` `ground`, `wall`, `ceiling`, `air_time`), and the game adds its own with
+`anim.set(charging=True)` or fires one-off **triggers** with `anim.trigger("hurt")`. Clips can
+mark frames with **events**, such as `"hit"` on the frame a sword lands or `"step"` when a foot
+touches the ground, for damage and sounds. The art faces the way the entity is moving.
+
+Art comes in **layers**: a body, then a sword, then a helmet, each its own sheet of frames.
+Frame 9 of a clip shows frame 9 of every layer, so the sword follows the body through the swing,
+and taking the helmet off is one call. `hearthglyph.engine.sample.kindle()` is a ready-made
+character to start from.
+
+```python
+from hearthglyph.engine import (GameScene, World, Position, Velocity, Box, Sprite, Physics, Tiles,
+                                Body, Health, Animation, Transition)
+from hearthglyph.engine.sample import kindle, helmet_look
+from hearthglyph.term.motion import Clip
+
+DUMMY = Animation(
+    {"stand": Clip([" O \n/|\\\n/ \\"]),
+     "hit": Clip([" O \n\\|/\n/ \\", "  O\n /|\n/ \\"], fps=8, loop=False, next="stand")},
+    transitions=[Transition("hit", trigger="hurt", force=True)], flip=False)
+
+
+class Training(GameScene):
+    def __init__(self):
+        self.world = World()
+        self.physics = Physics(Tiles(["        ", "        ", "        ", "        ", "#" * 40])).attach(self.world)
+        self.hero = self.world.spawn(Position(4, 1), Box(4, 3), Body(), Velocity(),
+                                     kindle(on_event=self.event))
+        self.dummy = self.world.spawn(Position(16, 1), Box(3, 3), DUMMY, Health(5),
+                                      Sprite(style="#c8a060"), tags=("dummy",))
+
+    def event(self, hero, name):
+        if name == "hit":                                   # the frame the blade lands
+            x, y, w, h = self.world.box_of(hero)
+            reach = x + w + 1 if hero[Animation].facing > 0 else x - 2
+            for target in self.world.within(reach, y, 2, h, tag="dummy"):
+                target[Health].damage(1)
+                target[Animation].trigger("hurt")
+
+    def fixed_update(self, dt):
+        keys, anim = self.keys, self.hero[Animation]
+        busy = anim.state == "attack"
+        self.hero[Velocity].dx = 0 if busy else 8 * keys.axis("left", "right")
+        if keys.tapped("up"):
+            self.physics.jump(self.hero, 18)
+        if keys.tapped("x"):
+            anim.trigger("attack")
+        if keys.tapped("h"):                                # helmet off and on again
+            if anim.unequip("helmet") is None:
+                anim.equip(helmet_look())
+        self.world.step(dt)
+
+    def draw(self, s):
+        self.physics.tiles.draw(s)
+        self.world.draw(s, self.alpha)
+        s.text(0, 0, f"dummy {self.dummy[Health].hp:g}/5 · {self.hero[Animation].state}")
+```
+
+### Clips and rules
+
+A clip is the toolkit's `Clip(frames, fps=8, loop=True, events={}, next=None, priority=0)`. One
+that doesn't loop goes on to `next` when it ends, and while it plays only a clip of the same or
+higher `priority` can interrupt it, so an attack plays out unless something more important, like
+getting hurt, cuts in.
+
+`Transition(to, when=None, source="*", trigger=None, after=False, force=False)` is one rule. The
+rules are checked every step in order, and the first that applies wins, unless it can't interrupt
+the clip playing; then the next rule is tried.
+
+| | |
+|---|---|
+| `when` | conditions on parameters: `{"speed>": 0.5, "ground": True}` (`>`, `>=`, `<`, `<=`, `==`, `!=` after the name; none means equal), or a function `fn(anim) -> bool` |
+| `source` | the clip it starts from: a name, a list of names, or `"*"` for any |
+| `trigger` | only when this trigger was fired since the step before |
+| `after` | only once the current one-off clip has finished (land, then stand) |
+| `force` | interrupt a clip of higher priority |
+
+Conditions are plain data, so a character can live in a file: `Transition.from_data({"to": "run",
+"when": {"speed>": 0.5}, "from": "idle"})` reads one. A parameter that isn't set fails its
+condition.
+
+### The Animation part
+
+`Animation(clips, layers=None, transitions=(), start=None, auto=True, flip=True, on_event=None)`.
+`anim.state` is the clip playing and `anim.frame` the frame, `anim.finished` says a one-off clip
+has ended, and `anim.events` holds what happened in the last step (`on_event(entity, name)` gets
+each too, with `"end:attack"` when a one-off clip ends). `anim.play(name)` switches at once,
+past the rules. `anim.facing` is 1 for right and -1 for left: it follows `vx` (with `flip`), or
+`anim.face(-1)` sets it.
+
+The `animations` system (part of every world, after movement and physics) steps each animation
+and puts its frame on the entity's `Sprite`, making one if there's none.
+
+### Layers
+
+A `Look(sheet, palette, name="", dx=0, dy=0, visible=True)` is one layer: `sheet` is a list of
+frames, each rows of palette characters (`.` and space are see-through), two pixels to a cell.
+`dx` shifts it across in cells and `dy` down in pixels. Layers paint bottom first.
+
+`anim.equip(look)` puts a layer on top (or in place of one with the same name, or `above="body"`),
+`anim.unequip("sword")` takes it off, and `anim.layer("helmet")` finds one. After changing a
+layer in place (its palette, or `visible`), call `anim.changed()`. `recolor(palette, {"#d8501c":
+"#3050c0"})` makes palette swaps: a second player in blue, a hero tinted green by poison.
+
+Frames are painted together once and remembered, so a crowd of the same character costs little.
+Without layers, a clip's frames are the text to show, and multi-line text works (its spaces are
+see-through); mirrored text turns `/`, `(`, `<` and the like round.

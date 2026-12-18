@@ -110,7 +110,8 @@ class Box:
 class Sprite:
     """How an entity looks: a glyph (with a style), or pixel art.
 
-    :param glyph: text drawn at the position (may be several characters)
+    :param glyph: text drawn at the position (may be several characters, and several lines,
+        whose spaces are see-through)
     :param style: its style (``"bold #ffd27a"``)
     :param pixels: rows of palette characters instead of a glyph; two pixels a cell, top and
         bottom (see :func:`~hearthglyph.term.pixels.draw_pixels`)
@@ -285,7 +286,13 @@ def lifetimes(world: "World", dt: float) -> None:
             e.destroy()
 
 
-DEFAULT_SYSTEMS = ((brains, -100), (movement, 0), (lifetimes, 100))
+def animations(world: "World", dt: float) -> None:
+    """Steps each :class:`~hearthglyph.engine.animation.Animation` and shows its frame."""
+    from .animation import animate
+    animate(world, dt)
+
+
+DEFAULT_SYSTEMS = ((brains, -100), (movement, 0), (animations, 90), (lifetimes, 100))
 
 
 class World:
@@ -293,7 +300,7 @@ class World:
 
     :param cell: bucket size of the spatial hash, in world units
     :param systems: start with the built-in systems: :func:`brains` (order -100),
-        :func:`movement` (0) and :func:`lifetimes` (100)
+        :func:`movement` (0), :func:`animations` (90) and :func:`lifetimes` (100)
     """
 
     def __init__(self, cell: float = DEFAULT_CELL, systems: bool = True):
@@ -619,6 +626,15 @@ class World:
                 if cx + w <= 0 or cy + h <= 0 or cx >= s.width or cy >= s.height:
                     continue
                 draw_pixels(s, cx, cy * 2, sp.pixels, sp.palette or {})
+            elif "\n" in sp.glyph:
+                lines = sp.glyph.split("\n")
+                if cy + len(lines) <= 0 or cy >= s.height or cx >= s.width:
+                    continue
+                for i, line in enumerate(lines):
+                    if 0 <= cy + i < s.height:
+                        for j, ch in enumerate(line):
+                            if ch != " ":
+                                s.text(cx + j, cy + i, ch, sp.style)
             else:
                 if cy < 0 or cy >= s.height or cx >= s.width or cx + len(sp.glyph) <= 0:
                     continue

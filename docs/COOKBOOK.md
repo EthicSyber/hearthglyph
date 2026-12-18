@@ -39,7 +39,7 @@ the [reference](REFERENCE.md).
 **Games:** [launch one card game](#launch-one-card-game) · [new card game](#a-new-card-game-in-a-few-lines) ·
 [deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon) ·
 [your own money and a shop](#your-own-money-and-a-shop) · [a steady game loop](#a-steady-game-loop) ·
-[know which keys are held](#know-which-keys-are-held) · [follow the hero with a camera](#follow-the-hero-with-a-camera)
+[know which keys are held](#know-which-keys-are-held) · [follow the hero with a camera](#follow-the-hero-with-a-camera) · [an animated hero](#an-animated-hero)
 **Testing:** [snapshot test](#snapshot-test-an-app) · [drive an app in a test](#drive-an-app-in-a-test) ·
 [save a screenshot](#save-a-screenshot) · [record a demo](#record-a-demo)
 
@@ -1120,6 +1120,19 @@ self.world.draw(s, self.alpha, origin=origin)
 ```
 
 See [cameras](ENGINE.md#cameras) for pans, shake, parallax and split screen.
+
+### An animated hero
+
+```python
+from hearthglyph.engine.sample import kindle
+
+hero = world.spawn(Position(2, 4), Box(4, 3), Body(), Velocity(), kindle(on_event=on_event))
+hero[Animation].trigger("attack")     # on_event(hero, "hit") when the blade lands
+hero[Animation].unequip("helmet")
+```
+
+It runs, jumps, falls and stands by itself, from its velocity and body. See
+[animation](ENGINE.md#animation) to make your own clips, rules and layers.
 
 ---
 

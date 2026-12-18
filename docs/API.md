@@ -87,6 +87,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: the spatial hash](#engine-the-spatial-hash)
 - [Engine: collision and physics](#engine-collision-and-physics)
 - [Engine: cameras](#engine-cameras)
+- [Engine: animation](#engine-animation)
+- [Engine: the sample character](#engine-the-sample-character)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -6202,7 +6204,7 @@ All the entities of a game (or of one level), their parts, and the systems that 
 
 - `cell` — bucket size of the spatial hash, in world units
 - `systems` — start with the built-in systems: `brains` (order -100),
-    `movement` (0) and `lifetimes` (100)
+    `movement` (0), `animations` (90) and `lifetimes` (100)
 
 - `.spawn(*parts: Any, tags: Iterable[str] = (), name: str = '') -> Entity` — A new entity with these parts. Ids count up from 1 and are never reused.
 - `.prefab(key: str, *parts: Any, tags: Iterable[str] = ()) -> None` — Remember a kind of thing; `make` copies its parts for each new one.
@@ -6288,7 +6290,8 @@ a position takes one cell. The spatial hash uses it (and collisions will).
 
 How an entity looks: a glyph (with a style), or pixel art.
 
-- `glyph` — text drawn at the position (may be several characters)
+- `glyph` — text drawn at the position (may be several characters, and several lines,
+    whose spaces are see-through)
 - `style` — its style (`"bold #ffd27a"`)
 - `pixels` — rows of palette characters instead of a glyph; two pixels a cell, top and
     bottom (see `hearthglyph.term.pixels.draw_pixels`)
@@ -6554,6 +6557,138 @@ between them (where `divider` is drawn). Each gets a camera of its own::
     for view, cam in ((left, cam1), (right, cam2)):
         o = cam.origin(alpha, view)
         world.draw(view, alpha, origin=o)
+
+## Engine: animation
+
+`hearthglyph.engine.animation` — Clips chosen by rules over parameters, facing, frame events, and sprites in layers so equipment shows.
+
+### `Animation(clips: dict[str, Clip], *, layers: Iterable[Look] | None = None, transitions: Iterable['Transition | dict'] = (), start: str | None = None, auto: bool = True, flip: bool = True, on_event: Callable[[Any, str], Any] | None = None)`
+
+*class*
+
+Which clip an entity shows, chosen by rules, with its layers of art.
+
+- `clips` — name → `hearthglyph.term.motion.Clip`. With `layers`, a clip's
+    frames are numbers into the layers' sheets; without, they're the text to show.
+- `layers` — `Look` layers, bottom first
+- `transitions` — `Transition` rules (or their data as dicts), checked in order;
+    the first that applies and can interrupt the clip playing wins
+- `start` — the first clip (default: the first one given)
+- `auto` — fill in parameters from the entity each step: `vx`, `vy`, `speed` (across),
+    and with a Body `ground`, `wall`, `ceiling`, `air_time`
+- `flip` — face the way the entity moves across, mirroring the art
+- `on_event` — `fn(entity, name)` for each frame event and `"end:CLIP"`
+
+- `.state` — The clip playing.
+- `.frame` — The frame showing: a number into the sheets (or the text, without layers).
+- `.finished` — True once a one-off clip has played to its end.
+- `.set(**params: Any) -> 'Animation'` — Set parameters the transitions check (`anim.set(charging=True)`).
+- `.trigger(name: str) -> None` — Fire a one-off trigger for the next step's transitions (`"attack"`, `"hurt"`).
+- `.play(name: str, restart: bool = False, force: bool = False) -> bool` — Switch clip straight away, bypassing the rules (see `ClipPlayer.play`).
+- `.face(direction: int) -> None` — Face right (1) or left (-1).
+- `.layer(name: str) -> Look | None` — The layer called `name`, or None.
+- `.equip(look: Look, above: str | None = None) -> None` — Put a layer on (replacing one of the same name in its place), on top or just `above` the layer named.
+- `.unequip(name: str) -> Look | None` — Take a layer off; returns it (None if there was none).
+- `.changed() -> None` — Say a layer's palette, sheet or visibility was changed in place (for the cache).
+- `.art() -> tuple[list[str], dict[str, str]]` — The current frame's pixel rows and palette, layers painted in order and facing right or left. Cached, so drawing many of the same costs little.
+- `.text() -> str` — The current frame as text (clips without layers), facing the right way.
+- `.step(entity: Any, dt: float) -> list[str]` — Read the entity, apply the rules, move the clip on: what `animate` does each step.
+
+### `Transition(to: str, when: 'dict[str, Any] | Callable[[Animation], bool] | None' = None, source: 'str | Sequence[str]' = '*', trigger: str | None = None, after: bool = False, force: bool = False)`
+
+*class*
+
+A rule for changing clip: go to `to` when every condition in `when` holds.
+
+- `when` — parameter conditions, as data: `{"speed>": 0.5, "ground": True}` (operators
+    `>`, `>=`, `<`, `<=`, `==`, `!=` after the name; none means equal), or a
+    function `fn(animation) -> bool`
+- `source` — the clip(s) it starts from: a name, a list of names, or `"*"` for any
+- `trigger` — only when this trigger was fired since the step before (`"hurt"`)
+- `after` — only once the current one-off clip has finished
+- `force` — interrupt even a clip of higher priority (getting hurt mid-attack)
+
+- `.from_data(data: dict) -> 'Transition'` — A transition from JSON-style data: `{"to": "run", "when": {...}, "from": "idle"}`.
+- `.applies(anim: 'Animation', current: str, finished: bool, triggers: set[str]) -> bool`
+
+### `Look(sheet: Sequence[Sequence[str]], palette: dict[str, str], name: str = '', dx: int = 0, dy: int = 0, visible: bool = True)`
+
+*class*
+
+One layer of a sprite: frames of pixel art (rows of palette characters, `.` and space
+see-through), drawn over the layers before it.
+
+- `sheet` — the frames, in the order clips number them
+- `palette` — character → colour
+- `name` — what to call it (`"body"`, `"sword"`), for `Animation.equip`
+- `dx` — shift in cells across; `dy` in pixel rows down (two to a cell)
+- `visible` — False hides it without taking it off
+
+### `animate(world: Any, dt: float) -> None`
+
+*function*
+
+The animation system: steps every `Animation` and puts its frame on the entity's
+Sprite (made if it has none). Part of every World unless made with `systems=False`.
+
+### `compose(layers: Sequence[Look], index: int, mirrored: bool = False) -> tuple[list[str], dict[str, str]]`
+
+*function*
+
+The layers' frame `index` painted one over another: `(rows, palette)` ready for a
+`hearthglyph.engine.entities.Sprite`. A layer without that frame shows its last.
+
+### `recolor(palette: dict[str, str], swaps: dict[str, str]) -> dict[str, str]`
+
+*function*
+
+A copy of `palette` with colours swapped (`{"#c03020": "#3050c0"}`: a red tunic made
+blue). Colours are compared without regard to case.
+
+### `mirror_rows(rows: Sequence[str]) -> list[str]`
+
+*function*
+
+Pixel rows facing the other way (every row reversed, padded to the widest).
+
+### `mirror_text(text: str) -> str`
+
+*function*
+
+Text art facing the other way: each line reversed, with `/`, `(`, `<` and the like
+turned round.
+
+## Engine: the sample character
+
+`hearthglyph.engine.sample` — Kindle as a runner, with a sword and a helmet as layers: a character to start from.
+
+### `kindle(tunic: str | None = None, sword: bool = True, helmet: bool = True, on_event: Callable[[Any, str], Any] | None = None) -> Animation`
+
+*function*
+
+Kindle's animation: body, then sword and helmet layers. `tunic` recolours the tunic
+(`"#3050c0"` for a blue second player).
+
+### `clips() -> dict[str, Clip]`
+
+*function*
+
+The clips: frame numbers into the sheets above, with `step` and `hit` events.
+
+### `rules() -> list[Transition]`
+
+*function*
+
+Getting hurt beats everything; an attack on request; then jumping, falling, running and
+standing by what the body is doing.
+
+### `sword_look() -> Look`
+
+*function*
+
+### `helmet_look() -> Look`
+
+*function*
 
 ## Realm: maps and generation
 
