@@ -22,6 +22,7 @@ from typing import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 os.environ["HEARTHGLYPH_DATA_DIR"] = tempfile.mkdtemp(prefix="hearthglyph-shots-")   # never touch real saves
+os.environ["HEARTHGLYPH_SOUND"] = "0"                                                  # GIFs are silent
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "docs" / "images"
 
@@ -980,13 +981,98 @@ def clip_leveledit() -> None:
     record("leveledit", ed, (100, 24), script, "hearthglyph leveledit my-level.txt", fps=12)
 
 
+def clip_particles() -> None:
+    """The particle gallery: a few of the ready-made particles, then abilities (tab)."""
+    from hearthglyph.bench.particles_ui import ParticlesScene
+    sc = ParticlesScene(seed=1)
+
+    def pick(name: str, abilities: bool = False) -> list:
+        names = sc.ability_names if abilities else sc.particle_names
+        return [("call", lambda app, n=name: sc.indexes.__setitem__(int(abilities), names.index(n) - 1)), "down"]
+    steps: list = [("wait", 1.0)]
+    for name in ("flame", "snowflake", "rune", "energy_arc"):
+        steps += pick(name) + [("wait", 1.3)]
+    steps += ["tab", ("wait", 0.2)]
+    for name in ("fire bolt", "lightning beam", "ice burst", "shadow beam"):
+        steps += pick(name, True) + [("wait", 2.2)]
+    record("particles", sc, (100, 26), steps, "hearthglyph particles", fps=12)
+
+
+def clip_fxedit() -> None:
+    """The FX editor: Ember Lance from tutorial 19 plays, then its bolt gets an arc."""
+    from hearthglyph.bench.fxeditor import FXEditor
+    from hearthglyph.term.sound import Player
+    path = Path(tempfile.mkdtemp()) / "ember-lance.json"
+    example("t19_spells").EMBER_LANCE.save(path)
+    steps: list = [("wait", 2.6)]
+    for _ in range(5):
+        steps += ["down", ("wait", 0.12)]
+    steps += [("wait", 0.4), "enter", ("wait", 0.4), "down", ("wait", 0.2), "down", ("wait", 0.2), "down",
+              ("wait", 0.4)]
+    for _ in range(4):
+        steps += ["right", ("wait", 0.15)]
+    steps += [("wait", 0.3), "space", ("wait", 2.8)]
+    record("fxedit", FXEditor(path, player=Player(enabled=False)), (100, 26), steps,
+           "hearthglyph fxedit ember-lance.json", fps=12)
+
+
+def arena_bot(sc) -> None:
+    """Plays Ember Arena well enough to watch: heal low, burn crowds, hit weaknesses."""
+    if sc.stage != "play" or sc.cooldown > 0:
+        return
+    foes = [f for f in sc.foes if f.alive]
+    if sc.hp < 60 and sc.mp >= 4:
+        sc.cast(5)
+        return
+    if len(foes) >= 4 and sc.mp >= 10:
+        sc.cast(4)
+        return
+    if not foes:
+        return
+    f = min(foes, key=lambda f: f.x)
+    if sc.mp < 14 and f.x > sc.wall + 25:                     # save MP while they're far off
+        return
+    if f.lane != sc.mage.lane:
+        sc.mage.lane += 1 if f.lane > sc.mage.lane else -1
+        sc.cooldown = 0.12
+        return
+
+    def worth(i: int) -> float:
+        sp = sc.spells[i]
+        k = sc.affinity(f, sp.element) * (2 if sp.element == "holy" and f.key in ("skeleton", "shade", "wraith")
+                                          else 1)
+        return k - sp.mp * 0.01
+    best = max(range(4), key=worth)
+    if sc.mp >= sc.spells[best].mp:
+        sc.cast(best)
+
+
+def clip_arena() -> None:
+    """Ember Arena in wave three, played by a bot."""
+    from hearthglyph.games.arena import MAX_MP, ArenaScene
+    from hearthglyph.term.sound import Player
+    sc = ArenaScene(seed=5, scores=None, sounds=Player(enabled=False))
+    update = sc.update
+
+    def playing(dt: float) -> None:
+        arena_bot(sc)
+        update(dt)
+    sc.update = playing                                       # type: ignore[method-assign]
+
+    def warm_up(app: App) -> None:                            # waves one and two, unrecorded
+        while (sc.wave < 3 or len(sc.foes) < 5) and sc.stage == "play":
+            app.step(dt=1 / 12)
+        sc.mp = MAX_MP
+    record("arena", sc, (90, 24), [("wait", 12.0)], "hearthglyph arena", fps=12, setup=warm_up)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http,
          "ip": clip_ip, "dns": clip_dns, "headers": clip_headers, "sockets": clip_sockets, "ports": clip_ports,
          "netwatch": clip_netwatch, "pcap": clip_pcap, "climb": clip_climb, "warden": clip_warden,
-         "leveledit": clip_leveledit}
+         "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena}
 
 
 def main(argv: list[str]) -> None:

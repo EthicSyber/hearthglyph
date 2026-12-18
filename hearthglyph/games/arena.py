@@ -417,12 +417,12 @@ class ArenaScene(Scene):
             col = "#8fd8ff" if f.slow > 0 else "#ffe14a" if f.stun > 0 else f.color
             s.text(x, y, f.glyph, "bold " + self.flash.tint(f, col))
             s.text(x + 1, y, " ▁▂▃▄▅▆▇█"[max(1, math.ceil(8 * f.hp / f.max_hp))], "#7ccf6b" if f.hp > f.max_hp / 3 else "#ff6b5a")
-        mx, my = int(self.mage.x) + dx, int(self.mage.y) + dy
-        s.text(mx, my, "@", "bold " + self.flash.tint(self.mage, "#ffd27a"))
-        s.text(mx - 1, my, "▸" if self.target_in_lane() else " ", "#ffd27a")
         for c in self.casts:
             c.draw(s, (-dx, -dy))
         self.fx.draw(s, origin=(-dx, -dy))
+        mx, my = int(self.mage.x) + dx, int(self.mage.y) + dy      # the mage stays in sight through it all
+        s.text(mx, my, "@", "bold " + self.flash.tint(self.mage, "#ffd27a"))
+        s.text(mx - 1, my, "▸" if self.target_in_lane() else " ", "#ffd27a")
         for key in [self.mage, *self.foes]:
             for p, up in self.popups.for_key(key):
                 s.text(int(key.x) - len(p.text) // 2 + dx, int(key.y) - 1 + p.dy - up, p.text, self.popups.style(p))

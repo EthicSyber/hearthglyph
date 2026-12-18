@@ -10,7 +10,7 @@ flicker-free rendering, modern input, Unicode that stays aligned, widgets, forms
 framework, plus inline prompts and progress bars for ordinary scripts. Built on top of it are
 **thirteen workbenches** (for files and logs, encoded data, suspicious links, suspicious emails,
 HTTP requests, raw sockets, open ports, network health, packet captures, IP addresses, DNS and mail
-set-ups, colour, and effects), a **colour library**, **pictures, motion, light and particle effects**, **sprite, map
+set-ups, colour, and effects), a **colour library**, **pictures, motion, light, particles, ability effects and sound**, **sprite, map
 and adventure editors**, a **card-game framework** with online play, an **RPG and dungeon
 toolkit** for making your own adventures (branching conversations, map events, and a battle
 engine with monster tactics, rows, limit moves and turn-by-turn play), and a **game engine** for
@@ -233,6 +233,10 @@ player = ClipPlayer({"idle": Clip([0, 1], fps=2),
 ```
 
 ![The motion playground from tutorial 11](docs/images/motion.gif)
+
+| | |
+|---|---|
+| ![Flame, snow, runes and energy arcs in the particle gallery, then a fire bolt, a lightning beam, an ice burst and a shadow beam](docs/images/particles.gif) | ![Ember Lance in the FX editor, then its bolt given an arc and played again](docs/images/fxedit.gif) |
 
 ## Colour
 
@@ -533,6 +537,8 @@ hearthglyph arena                       # play: ↑↓ picks a lane, 1–6 cast
 hearthglyph arena my-looks              # writes my-looks/ember.json and the rest, then plays with them
 hearthglyph fxedit my-looks/ember.json  # change Ember's look, then play again
 ```
+
+![Wave five of Ember Arena: frost, lightning, an inferno across every lane and holy light](docs/images/arena.gif)
 
 [Tutorial 19](docs/tutorials/19-spells.md) builds a spell of your own from the same pieces.
 

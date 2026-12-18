@@ -6,7 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-18
+
+Effects and sound. Particles are rebuilt in cells: emitters of any shape, behaviours that stack,
+colour and glyph ramps, trails and particles that set off more particles, in a pool that keeps
+thousands quick, with twenty-one ready-made ones. An ability's look is data: phases of cues
+(particles, projectiles, beams, shake, hit-stop, flashes, tints, sounds and events), with nine
+elements in five kinds ready to use. Sound comes from a synthesiser in pure Python, played by the
+computer's own player without waiting, with panning, tunes and your own recordings. Every game
+has sound now, with a shared volume. Three workshops come with it: the particle gallery, the
+sound maker and the FX editor. The showcase is Ember Arena, where Ashen Deep's own spells are
+cast on the new core, and tutorial 19 builds an ability of your own.
+
 ### Added
+
+#### Particles
 
 - Particles 2.0 (`hearthglyph.term.particles`), in cells. A `ParticleSystem` updates and draws
   every `Emitter` of a scene, with a camera's `origin` and by `layer`. Particles are born on a
@@ -28,6 +42,14 @@ All notable changes are recorded here. The format follows
   (with splashes where it lands), `magic_mote`, `rune`, `energy_arc`, `shockwave`, `hit_spark`
   and `heal_glow`. `preset(name, at, **changes)` makes one by name. `hearthglyph particles` shows
   them on a stage and copies the Python for each.
+- Shapes and behaviours as data: `SHAPES`, `BEHAVIOURS`, `shape_from_data`,
+  `behaviour_from_data` and `changes_from_data`. An ability's particle cue can give its emitter a
+  `"shape"`, `"behaviours"` (in place of the preset's) or `"add_behaviours"` (on top), and a
+  behaviour's `"target"` can be `"caster"`, `"target"` or `"projectile"`, which follow them as
+  they move.
+
+#### Ability effects
+
 - Ability effects as data (`hearthglyph.term.abilityfx`). An `AbilityFX` is `Phase`s in order,
   usually wind-up, cast, travel, impact and linger. Each phase holds cues: `particles` (any
   preset, at the caster, the target, the projectile or between them, following whatever moves),
@@ -40,6 +62,16 @@ All notable changes are recorded here. The format follows
   `element_fx(element, kind)` and `ELEMENT_FX` give nine elements (fire, ice, lightning, earth,
   wind, water, light, shadow, poison) in five kinds (`bolt`, `beam`, `burst`, `strike`, `aura`).
   `tab` in `hearthglyph particles` casts them.
+- `AbilityFX.recolor(colors, tint=None)`: a copy of an ability effect in other colours.
+- Ashen Deep's abilities as ability effects (`hearthglyph.realm.looks`): `look_for(ability,
+  folder=None)` gives any ability a look, from a folder's `<key>.json`, then `LOOKS` (looks made by
+  hand), then one worked out from what it is (`look_kind`: fire flies and bursts, bolt comes down
+  as a beam, holy strikes as light, blows strike in steel, healing glows green, buffs glow in their
+  status's colour). Every look sends a `"hit"` event when it lands. `save_looks(abilities, folder)`
+  writes them out to edit, leaving ones already there.
+
+#### Sound
+
 - Sound, with no dependencies (`hearthglyph.term.sound`). A `Sound` is data: a wave (`sine`,
   `square`, `triangle`, `saw`, `pulse` with its `duty`, `noise`), a pitch with `slide`, `jump`
   and `vibrato`, an envelope (attack, sustain, release, `punch`), `lowpass` and `highpass`
@@ -62,43 +94,13 @@ All notable changes are recorded here. The format follows
   files play as they are.
 - `random_sound(kind, seed)` makes a new coin, laser, explosion, powerup, hit, jump or blip each
   time, and `mutate(sound, amount)` makes one a little different, sfxr-style.
-- The sound maker, `hearthglyph sounds [FILE.json]`. It has a slider for every setting (wave,
-  pitch, slide, jump, vibrato, pulse width, envelope, punch, volume, filters, crush) and plays
-  the sound as you change it. Its window shows the sound's shape and the Python that makes it.
-  The number keys 1–7 make new random sounds by kind, `r` makes another of the same kind, `m`
-  makes it a little different, and `l` starts from a ready-made one. It has undo and copies the
-  Python, and it saves and opens sounds as JSON.
-- Sound in the games:
-  - Menus make a small blip as the highlight moves and a click when something is chosen, but
-    only in games (`set_ui_sounds`, `ui_sound`); the tools stay quiet.
-  - Alien Chase steps, bumps, catches, wins and loses.
-  - The card table deals and plays its cards and greets the result.
-  - In Ashen Deep's battles each blow lands with its element's sound (heavy ones with a thud),
-    from the foes' side or the heroes'; heals chime, and victory and defeat have their tunes.
-  - Ember Climb and the platformer template jump, collect, strike, get hurt and celebrate, and
-    the Cinder Warden has its own sounds.
-  - Options has a Volume setting (0–100, shared with every game's settings).
-- `GameSettings.sounds` is a `Player` that follows the effects volume, and
-  `GameSettings.play(name)` plays through it.
 - `TUNES` holds five ready-made tunes: fanfare, victory, defeat, level_up and start.
 - `SOUNDS` adds card, step and bump.
-- Ember Arena (`hearthglyph arena [FOLDER]`, and on the title screen), the showcase for effects and
-  sound: hold the hearth against waves of Ashen Deep's monsters with six of its spells (Ember,
-  Frost, Spark, Smite, Inferno and Mend). Foes keep their weaknesses (fire feeds an Ember Slime,
-  holy burns the dead); frost slows and lightning stops a foe for a moment. Every spell is an
-  `AbilityFX` played by a `Cast` with shake, hit-stop, flashes and sound. Given a folder, it writes
-  the spells' looks there the first time and plays with them after, to change in
-  `hearthglyph fxedit`. The best run (waves held, foes beaten) is kept.
-- Ashen Deep's abilities as ability effects (`hearthglyph.realm.looks`): `look_for(ability,
-  folder=None)` gives any ability a look, from a folder's `<key>.json`, then `LOOKS` (looks made by
-  hand), then one worked out from what it is (`look_kind`: fire flies and bursts, bolt comes down
-  as a beam, holy strikes as light, blows strike in steel, healing glows green, buffs glow in their
-  status's colour). Every look sends a `"hit"` event when it lands. `save_looks(abilities, folder)`
-  writes them out to edit, leaving ones already there.
-- `AbilityFX.recolor(colors, tint=None)`: a copy of an ability effect in other colours.
-- Tutorial 19, "An ability of your own" (`examples/t19_spells.py`): Ember Lance, built from a sound
-  made by ear, ready-made particles with new shapes and behaviours, and phases of cues, cast at
-  a training dummy; Frost Nova as it comes; and Drain, a ready-made one changed.
+- `GameSettings.sounds` is a `Player` that follows the effects volume, and
+  `GameSettings.play(name)` plays through it.
+
+#### Workshops
+
 - The FX editor, `hearthglyph fxedit [FILE.json]`:
   - The timeline lists an ability's phases and their cues: add, remove and move them, even
     from one phase into the next.
@@ -109,11 +111,38 @@ All notable changes are recorded here. The format follows
   - A stage plays the ability from a caster to a target with its shake, flashes and sounds, and
     can loop.
   - It has undo, saves and opens JSON, and copies the Python.
-- Shapes and behaviours as data: `SHAPES`, `BEHAVIOURS`, `shape_from_data`,
-  `behaviour_from_data` and `changes_from_data`. An ability's particle cue can give its emitter a
-  `"shape"`, `"behaviours"` (in place of the preset's) or `"add_behaviours"` (on top), and a
-  behaviour's `"target"` can be `"caster"`, `"target"` or `"projectile"`, which follow them as
-  they move.
+- The sound maker, `hearthglyph sounds [FILE.json]`. It has a slider for every setting (wave,
+  pitch, slide, jump, vibrato, pulse width, envelope, punch, volume, filters, crush) and plays
+  the sound as you change it. Its window shows the sound's shape and the Python that makes it.
+  The number keys 1–7 make new random sounds by kind, `r` makes another of the same kind, `m`
+  makes it a little different, and `l` starts from a ready-made one. It has undo and copies the
+  Python, and it saves and opens sounds as JSON.
+
+#### In the games
+
+- Sound in the games:
+  - Menus make a small blip as the highlight moves and a click when something is chosen, but
+    only in games (`set_ui_sounds`, `ui_sound`); the tools stay quiet.
+  - Alien Chase steps, bumps, catches, wins and loses.
+  - The card table deals and plays its cards and greets the result.
+  - In Ashen Deep's battles each blow lands with its element's sound (heavy ones with a thud),
+    from the foes' side or the heroes'; heals chime, and victory and defeat have their tunes.
+  - Ember Climb and the platformer template jump, collect, strike, get hurt and celebrate, and
+    the Cinder Warden has its own sounds.
+  - Options has a Volume setting (0–100, shared with every game's settings).
+- Ember Arena (`hearthglyph arena [FOLDER]`, and on the title screen), the showcase for effects and
+  sound: hold the hearth against waves of Ashen Deep's monsters with six of its spells (Ember,
+  Frost, Spark, Smite, Inferno and Mend). Foes keep their weaknesses (fire feeds an Ember Slime,
+  holy burns the dead); frost slows and lightning stops a foe for a moment. Every spell is an
+  `AbilityFX` played by a `Cast` with shake, hit-stop, flashes and sound. Given a folder, it writes
+  the spells' looks there the first time and plays with them after, to change in
+  `hearthglyph fxedit`. The best run (waves held, foes beaten) is kept.
+
+#### Documentation
+
+- Tutorial 19, "An ability of your own" (`examples/t19_spells.py`): Ember Lance, built from a sound
+  made by ear, ready-made particles with new shapes and behaviours, and phases of cues, cast at
+  a training dummy; Frost Nova as it comes; and Drain, a ready-made one changed.
 
 ## [0.10.0] - 2026-12-17
 
@@ -1198,7 +1227,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.7.0...v0.8.0
