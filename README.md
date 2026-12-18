@@ -210,6 +210,11 @@ and frames with a halo and a dead letter, HUD brackets and a radar sweep, a boot
 hacker typer. `[glitch]` does it to text, the `cyber` theme dresses the widgets in neon, and
 `hearthglyph cyber` shows them all.
 
+`hearthglyph.term.retro` draws synthwave (a striped sun, wire mountains and a grid floor
+scrolling to the horizon) and the demoscene's classics, a starfield with warp streaks, a
+tunnel, plasma, fire and a rotozoomer, into a pixel canvas in any mode. `hearthglyph retro`
+shows them all, and `m` switches the pixel mode to compare.
+
 `hearthglyph.term.post` runs passes over a finished frame, on the screen or a pixel canvas:
 scanlines and a flicker like an old monitor, a vignette, fog that drifts (or thickens beyond a
 lantern), fades to any colour, a tint for any hour of the day (`day_night(19.5)`), a palette of
@@ -351,6 +356,7 @@ hearthglyph sounds                   # make sound effects by ear: sliders, rando
 hearthglyph fxedit                   # build an ability's look phase by phase, and watch it play
 hearthglyph weather                  # rain, storms, snow, leaves, embers and fog over animated tiles
 hearthglyph cyber                    # digital rain, glitches, neon signs, a HUD, holograms, a boot log
+hearthglyph retro                    # synthwave, a starfield, warp, tunnel, plasma, fire, a rotozoomer
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

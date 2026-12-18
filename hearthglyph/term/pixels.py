@@ -55,6 +55,8 @@ def _style(fg: str | None, bg: str | None) -> Style:
     key = (fg, bg)
     st = _cache.get(key)
     if st is None:
+        if len(_cache) > 20_000:                     # animated pictures make new colours every frame
+            _cache.clear()
         spec = " ".join(p for p in (fg, f"on {bg}" if bg else None) if p)
         st = _cache[key] = Style.parse(spec) if spec else Style()
     return st
@@ -217,6 +219,15 @@ def _mean(colours: list[str]) -> str:
     return _hex(sum(r for r, _, _ in rs) / n, sum(g for _, g, _ in rs) / n, sum(b for _, _, b in rs) / n)
 
 
+def _avg(rgbs: list[tuple[int, int, int]]) -> str:
+    """The average colour, rounded a little so that neighbouring cells share styles."""
+    n = len(rgbs)
+    r = sum(c[0] for c in rgbs) / n
+    g = sum(c[1] for c in rgbs) / n
+    b = sum(c[2] for c in rgbs) / n
+    return "#%02x%02x%02x" % (min(255, round(r / 4) * 4), min(255, round(g / 4) * 4), min(255, round(b / 4) * 4))
+
+
 def _dist(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
     return (a[0] - b[0]) ** 2 * 3 + (a[1] - b[1]) ** 2 * 4 + (a[2] - b[2]) ** 2 * 2
 
@@ -239,19 +250,20 @@ def two_colours(pixels: Sequence[str | None], bg: str | None = None) -> tuple[in
         a = cols[0] if cols[0] != bg else next(c for c in counts if c != bg)    # the background stays behind
         b = next(c for c in counts if c != a)
         return sum(1 << i for i, c in enumerate(cols) if c == a), a, b
-    a = counts.most_common(1)[0][0]                           # the commonest colour, then the one
-    ra = _rgb(a)                                              # that stands out most from it
-    b = max(counts, key=lambda c: counts[c] * _dist(_rgb(c), ra))
-    rb = _rgb(b)
-    mask, fg, back = 0, [], []
-    for i, c in enumerate(cols):
-        rc = _rgb(c)
-        if _dist(rc, ra) <= _dist(rc, rb):
+    rgbs = [_rgb(c) for c in cols]                            # brighter ones in front, darker behind
+    lums = [r * 3 + g * 6 + b for r, g, b in rgbs]
+    lo, hi = min(lums), max(lums)
+    if hi - lo < 30:                                          # all much alike: one colour
+        return (1 << len(cols)) - 1, _avg(rgbs), None if bg is None else _avg(rgbs)
+    mid = (lo + hi) / 2
+    mask, front, behind = 0, [], []
+    for i, (rgb, lum) in enumerate(zip(rgbs, lums)):
+        if lum >= mid:
             mask |= 1 << i
-            fg.append(c)
+            front.append(rgb)
         else:
-            back.append(c)
-    return mask, _mean(fg), _mean(back)
+            behind.append(rgb)
+    return mask, _avg(front), _avg(behind)
 
 
 _cell_cache: dict[tuple, tuple[str, Style]] = {}

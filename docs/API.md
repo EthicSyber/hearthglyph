@@ -23,6 +23,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Ability effects](#ability-effects)
 - [Sound](#sound)
 - [Cyber](#cyber)
+- [Retro](#retro)
 - [Weather](#weather)
 - [Text effects](#text-effects)
 - [Post-processing](#post-processing)
@@ -2144,6 +2145,69 @@ characters of `source` (round and round), or `update` types at `cps` on its own.
 - `.update(dt: float) -> None`
 - `.text() -> str` — Everything typed so far.
 - `.draw(s: Surface, x: int, y: int, cols: int, rows: int, color: str = '#3aff8a') -> None`
+
+## Retro
+
+`hearthglyph.term.retro` — Synthwave and the demoscene's classics, drawn into a pixel canvas.
+
+### `Synthwave(horizon: float = 0.58, speed: float = 1.0, sky: Sequence[str] = ('#0a0420', '#3a0a5a', '#c02a8a', '#ff7a5a'), sun: Sequence[str] = ('#ffe83a', '#ff8c42', '#ff3aa0'), grid: str = '#ff3aa0', floor: str = '#0a0418', mountains: str = '#140828', seed: int = 3)`
+
+*class*
+
+A neon sunset over a grid: `speed` is how fast the floor scrolls, `horizon` where
+the sky meets it (0 to 1 down), and the colours can all change.
+
+- `.draw(c: Any, t: float = 0.0) -> None`
+
+### `Starfield(count: int = 300, speed: float = 1.0, color: str = '#ffffff', seed: int = 0)`
+
+*class*
+
+Flying through `count` stars; `speed` how fast (past 3 they stretch into warp
+streaks), `color` the brightest of them.
+
+- `.update(dt: float) -> None`
+- `.draw(c: Any, bg: str = '#02030a') -> None`
+
+### `Plasma(palette: Sequence[str] = ('#000010', '#2a0a6a', '#c02ad4', '#ff3aa0', '#ffe83a', '#ffffff'), scale: float = 1.0)`
+
+*class*
+
+Swirling sine-wave colour, through `palette` (`ramp` colours).
+
+- `.draw(c: Any, t: float = 0.0) -> None`
+
+### `Tunnel(palette: Sequence[str] = ('#02061a', '#0a2a6a', '#1a78c0', '#3ae8ff', '#e0ffff'), twist: float = 0.4)`
+
+*class*
+
+Flying down a tunnel of rings and stripes, through `palette`.
+
+- `.draw(c: Any, t: float = 0.0) -> None`
+
+### `Fire(palette: Sequence[str] = ('#000000', '#3a0a04', '#a02000', '#e04a1a', '#ff8c42', '#ffcf5a', '#fff6c8'), seed: int = 0, cooling: float = 1.0)`
+
+*class*
+
+The old flame effect: heat rising from the bottom row, cooling as it climbs.
+
+- `.update(W: int, H: int) -> None`
+- `.draw(c: Any, t: float = 0.0) -> None`
+
+### `Rotozoom(texture: Any = None, palette: dict[str, str] | None = None, speed: float = 1.0)`
+
+*class*
+
+A picture turning and zooming, tiled forever: `texture` is rows of palette letters
+(a sprite) or an `hearthglyph.term.image.Image`. A checkerboard if none.
+
+- `.draw(c: Any, t: float = 0.0) -> None`
+
+### `ramp(colors: Sequence[str], n: int = 64) -> list[str]`
+
+*function*
+
+`n` colours running smoothly through `colors`.
 
 ## Weather
 

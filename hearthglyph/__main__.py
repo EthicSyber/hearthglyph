@@ -37,6 +37,7 @@ TARGETS = {
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
     "cyber": "digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log",
+    "retro": "synthwave, a starfield and warp, and the demoscene: tunnel, plasma, fire and a rotozoomer",
     "weather": "rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day",
     "sounds": "the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json]",
     "fxedit": "the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json]",
@@ -276,6 +277,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "cyber":
         from .bench.cyber_ui import CyberScene
         return CyberScene(), "cyber"
+    if w == "retro":
+        from .bench.retro_ui import RetroScene
+        return RetroScene(), "retro"
     if w == "weather":
         from .bench.weather_ui import WeatherScene
         return WeatherScene(), "weather"

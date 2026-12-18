@@ -35,7 +35,7 @@ positional arguments:
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
-                        headers, colors, fx, particles, cyber, weather,
+                        headers, colors, fx, particles, cyber, retro, weather,
                         sounds, fxedit, a card game key, or a Python file
   ARG                   a file for play, climb, mapedit, leveledit,
                         spriteedit, sounds, fxedit or view, a folder for
@@ -244,6 +244,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |
 | `particles` | the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python |
 | `cyber` | digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log |
+| `retro` | synthwave, a starfield and warp, and the demoscene: tunnel, plasma, fire and a rotozoomer |
 | `weather` | rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day |
 | `sounds` | the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json] |
 | `fxedit` | the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json] |

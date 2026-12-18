@@ -416,6 +416,32 @@ class Den(Scene):
 cols, rows)` sweeps, `BootLog` and `HackerTyper` scroll and type, and `"[glitch]DENIED[/]"`
 tears words in text effects. `hearthglyph --theme cyber` puts any app in neon.
 
+### A synthwave sunset, plasma and a tunnel
+
+```python
+from hearthglyph.term import PixelCanvas, pixel_mode
+from hearthglyph.term.retro import Plasma, Starfield, Synthwave, Tunnel
+
+class Intro(Scene):
+    animated = True
+
+    def __init__(self):
+        self.sky = Synthwave(speed=1.5)
+        self.t = 0.0
+
+    def update(self, dt):
+        self.t += dt
+
+    def draw(self, s):
+        c = PixelCanvas.for_cells(s.width, s.height, pixel_mode())
+        self.sky.draw(c, self.t)                  # or Plasma(), Tunnel(), Fire(), Rotozoom(sprite, palette)
+        c.draw(s)
+```
+
+`Starfield(speed=6)` streaks into warp (call its `update(dt)`), and `ramp(colours, n)` makes
+palettes for them all. Octants show the most detail; a whole 100 × 30 screen of plasma draws in
+about 30 ms.
+
 ### Rain, snow, storms and tiles that move
 
 ```python

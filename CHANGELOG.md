@@ -48,6 +48,13 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Synthwave and the demoscene (`hearthglyph.term.retro`), drawn into a `PixelCanvas` in any
+  mode: `Synthwave` (a sky fading to pink, a striped sun, wire mountains and a grid floor
+  scrolling to the horizon, every colour changeable), `Starfield` (flying through stars,
+  stretching into warp streaks at speed), `Plasma`, `Tunnel`, `Fire` and `Rotozoom` (any sprite
+  or picture, turning and zooming). `ramp(colours, n)` makes their palettes (`SUNSET`, `NEON`,
+  `FIRE`, `OCEAN`). They hold still with reduced motion.
+- The retro gallery, `hearthglyph retro`, with `m` to switch the pixel mode.
 - Cyber looks (`hearthglyph.term.cyber`): `DigitalRain` (columns of half-width katakana, digits
   and symbols, or `HEX` or `BINARY`, falling or rising at their own speeds with a bright head and
   a fading tail, glyphs flipping as they fall; `GREEN`, `AMBER`, `ICE`, `VIOLET` or your own;
@@ -62,6 +69,9 @@ All notable changes are recorded here. The format follows
 - The `cyber` theme (neon on near-black), for `--theme cyber` and the options.
 - The cyber gallery, `hearthglyph cyber`: digital rain, glitch, neon, HUD, hologram and boot.
 - Post-processing passes can move characters, not only colours (`on_cells`, `on_pixels`).
+- A `PixelCanvas` cell whose pixels hold more than two colours is split into brighter and
+  darker, which is quicker, and its averages are rounded a little so that cells share styles:
+  a full screen of plasma in octants draws in about half the time.
 - Highlights in text effects: `[mark]` draws a highlighter stroke in behind the words just after
   they're typed (`[mark=#colour]`), `[shine]` sweeps a bright band across them now and then, and
   `[glow]` makes their background breathe (`[glow=#colour]`). Spaces inside them are marked
