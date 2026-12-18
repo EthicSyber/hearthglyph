@@ -21,6 +21,7 @@ from ..term import (BarChart, Checkbox, Column, Field, FocusGroup, Focus, Form, 
                     key_hints, panel, current_theme as theme)
 from ..term import (CodeView, Command, DatePicker, Markdown, alert, open_palette, pick_file, set_theme)
 from ..term.color import TRUECOLOR
+from ..term.textfx import EffectText
 from ..term.pixels import MODES, PixelCanvas, pixel_mode
 from ..term.widgets.reader import language_for
 from ..term.widgets import length, matches, number, required
@@ -146,6 +147,9 @@ class ShowcaseScene(Scene):
         self.code = CodeView(_source("term/anim.py"), path="anim.py")
         self.code_name = "hearthglyph/term/anim.py"
         self.reader_split = SplitPane(vertical=True, ratio=0.45)
+        self.fxline = EffectText("Effects in markup: [wave]waving[/], [shake]shaking[/], "
+                                 "[bold][pulse=#ff5a4a]pulsing[/][/], [rainbow]rainbow[/] and "
+                                 "[scramble]scrambled[/].", cps=18)
         self.reader_focus = FocusGroup(self.doc, self.code, self.reader_split)
         # --- inspector
         self.events = LogView(300)
@@ -408,6 +412,10 @@ class ShowcaseScene(Scene):
         q.text(0, 1, scramble("decoding the signal", self.t % 4, 1.5, seed=5), th.text)
         q.text(0, 2, typewriter("typed as you watch…", self.t % 4, cps=12), th.text)
         draw_wave(q, 0, 4, "~ ripple ~", self.t, style="#6fb8ff")
+        if q.height > 9:                                  # effect markup (hearthglyph.term.textfx)
+            line = self.fxline
+            line.t = self.t % (line.length + 3)
+            line.draw(q, 0, 6, width=max(10, q.width), spacing=2)
         self.sparks.x, self.sparks.y = q.width // 2, q.height - 2
         self.sparks.draw(q)
 

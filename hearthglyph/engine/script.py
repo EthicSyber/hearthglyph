@@ -38,10 +38,9 @@ from typing import Any, Callable, Generator
 
 from ..errors import HearthValueError, StateError
 from ..term.anim import ease as _ease
-from ..term.anim import typewriter
+from ..term.textfx import EffectText, parse_effects
 from ..term.buffer import Surface
 from ..term.layout import Rect
-from ..term.width import wrap
 
 MAX_CHAIN = 1000           # commands finished in one step before a script is thought stuck
 
@@ -418,20 +417,38 @@ class _Say(Command):
             director.speech.remove(self.line)
 
 
+def _styled(fx: "EffectText", style: str) -> None:
+    """Give a line's letters the bubble's colours under their own markup (once per style)."""
+    if getattr(fx, "_base", None) != style:
+        fx.glyphs = parse_effects(fx.text, style, fx.cps or 1000.0)
+        fx._base = style                                 # type: ignore[attr-defined]
+        fx._layout = None
+
+
 class Speech:
-    """A line being said: its text, who says it, and how far it has been typed out."""
+    """A line being said: its text (with style and effect markup, see
+    :mod:`hearthglyph.term.textfx`), who says it, and how far it has been typed out."""
 
     def __init__(self, text: str, who: Any, cps: float):
         self.text, self.who, self.cps = text, who, cps
+        self.fx = EffectText(text, cps)
         self.t = 0.0
         self.advanced = False
 
     @property
     def typed(self) -> bool:
-        return self.t * self.cps >= len(self.text)
+        self.fx.t = self.t
+        return self.fx.done
+
+    @property
+    def length(self) -> float:
+        """Seconds until the whole line is typed."""
+        return self.fx.length
 
     def shown(self) -> str:
-        return typewriter(self.text, self.t, self.cps, cursor="")
+        """The plain text typed so far."""
+        self.fx.t = self.t
+        return self.fx.typed()
 
 
 def say(text: str, who: Any = None, seconds: float | None = None, cps: float = 40.0) -> Command:
@@ -697,7 +714,7 @@ class Director:
             return False
         line = self.speech[-1]
         if not line.typed:
-            line.t = len(line.text) / line.cps
+            line.t = line.length
         else:
             line.advanced = True
         return True
@@ -712,26 +729,28 @@ class Director:
         ``origin`` as the world), or captions along the bottom for lines with nobody."""
         captions = []
         for line in self.speech:
-            text = line.shown() or " "
+            line.fx.t = line.t
             if line.who is not None and self.world is not None and line.who.alive:
                 box = self.world.box_of(line.who)
                 if box is not None:
-                    self._bubble(s, text, box, origin, style, width)
+                    self._bubble(s, line.fx, box, origin, style, width)
                     continue
-            captions.append(text)
+            captions.append(line.fx)
         y = s.height
-        for text in reversed(captions):
-            rows = wrap(text, max(4, s.width - 4))
-            y -= len(rows) + 2
-            r = Rect(1, max(0, y), s.width - 2, len(rows) + 2)
+        for fx in reversed(captions):
+            wide = max(4, s.width - 4)
+            rows = max(1, len(fx.lines(wide)))
+            y -= rows + 2
+            r = Rect(1, max(0, y), s.width - 2, rows + 2)
             s.fill(" ", style, r)
             s.box(r, style=style)
-            for i, row in enumerate(rows):
-                s.text(r.x + 2, r.y + 1 + i, row, style)
+            _styled(fx, style)
+            fx.draw(s, r.x + 2, r.y + 1, wide, room=0)
 
     @staticmethod
-    def _bubble(s: Surface, text: str, box, origin, style: str, width: int) -> None:
-        rows = wrap(text, max(4, min(width, s.width - 4)))
+    def _bubble(s: Surface, fx: "EffectText", box, origin, style: str, width: int) -> None:
+        wide = max(4, min(width, s.width - 4))
+        rows = fx.lines(wide) or [""]                  # sized for the whole line, so it doesn't grow
         w = max(len(r) for r in rows) + 2
         h = len(rows)
         cx = round(box[0] + box[2] / 2 - origin[0])
@@ -739,8 +758,8 @@ class Director:
         x = min(max(0, cx - w // 2), max(0, s.width - w))
         y = max(0, top - h - 1)
         s.fill(" ", style, Rect(x, y, w, h))
-        for i, row in enumerate(rows):
-            s.text(x + 1, y + i, row, style)
+        _styled(fx, style)
+        fx.draw(s, x + 1, y, wide, room=0)
         if y + h < s.height and 0 <= cx < s.width:
             s.text(cx, y + h, "▼", style.split(" on ")[-1] if " on " in style else style)
 

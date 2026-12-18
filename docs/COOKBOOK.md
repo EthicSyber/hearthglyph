@@ -387,6 +387,38 @@ c.draw(s)
 Use a canvas rather than many `draw_pixels` calls when things overlap: each cell's two pixels come
 from whatever was painted last. The pixel map in `hearthglyph realm` works this way.
 
+### Dialogue that types out, waves and shakes
+
+```python
+from hearthglyph.term.textfx import EffectText, draw_effects
+
+line = EffectText("Hello, traveller! [wave]Welcome[/] to [bold #ffcf5a][pulse]Hearthstead[/][/]. "
+                  "[pause=0.5][shake]Something's wrong in the deep...[/]",
+                  cps=40, on_char=lambda ch: play("blip", volume=0.3))
+
+def update(self, dt):
+    line.update(dt)                    # types on, and moves the effects
+
+def handle(self, ev):
+    if ev == "enter":
+        if line.done:
+            self.next_line()
+        else:
+            line.skip()                # the first press finishes the typing
+
+def draw(self, s):
+    s.box(box)
+    line.draw(s, box.x + 2, box.y + 1, width=box.w - 4, room=0)   # room=0: waves stay inside the box
+
+draw_effects(s, 2, 0, "[bold #ff8c42][wave]EMBER ARENA[/][/]", self.t)   # a title, fully typed
+```
+
+The tags are `wave`, `shake`, `pulse` (`[pulse=#ff5a4a]` for a colour), `rainbow`, `scramble`,
+`pause=seconds` and `speed=factor`, mixed with style tags as usual. Letters move by whole
+cells, so a wave drops letters into the row below a one-line title, or between lines drawn with
+`spacing=2`; in a packed paragraph it ripples their brightness instead. Reduced motion keeps
+the letters still. The engine's `say(...)` takes the same markup.
+
 ### Scanlines, a vignette, fog and the time of day
 
 ```python

@@ -846,7 +846,7 @@ class Gatehouse(GameScene):
 | `wait_for("name", where=None, timeout=None)` | an event on the bus (its data comes back as a dict) |
 | `walk_to(entity, x, speed=6)` | walk across under physics, animated; True on arrival, False if stuck against a wall |
 | `move_to(entity, x, y, seconds= or speed=)` | glide straight there, through anything (flying things, cutscene props) |
-| `say(text, who=None, seconds=None)` | a speech bubble over `who` (a caption without), until `director.advance()` or `seconds` |
+| `say(text, who=None, seconds=None)` | a speech bubble over `who` (a caption without), until `director.advance()` or `seconds`; the text takes style and effect markup (`[shake]Halt![/]`, see `hearthglyph.term.textfx`) |
 | `pan_to(camera, x, y, seconds)` | a camera pan, until it arrives (`then="hold"` keeps it there until `camera.release()`) |
 | `play(entity, "clip", wait=True)` | an animation clip, to its end |
 | `call(fn, ...)`, `emit("name", ...)` | do something and carry on at once |

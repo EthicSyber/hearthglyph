@@ -40,6 +40,17 @@ All notable changes are recorded here. The format follows
   passes, t)` runs them over a buffer, a surface's area or a canvas. A `Scene`'s `post` list runs
   right after the scene is drawn (a dialog above stays untouched), and `App.post` over the
   whole frame. `bayer`, `BAYER` and `wipe_at` are there for your own patterns.
+- Text effects (`hearthglyph.term.textfx`): `EffectText(markup, cps)` types dialogue out letter
+  by letter, pausing after commas and full stops (`PAUSES`), with effect tags in the markup
+  alongside style tags: `[wave]`, `[shake]`, `[pulse]` (or `[pulse=#colour]`), `[rainbow]`,
+  `[scramble]`, `[pause=seconds]` and `[speed=factor]`. `update`, `skip` (finish typing),
+  `done`, `typed()`, `on_char` for a typing sound, a short fade-in for each letter, and `draw`
+  wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
+  ripple in brightness in packed text; shaking words move together; reduced motion keeps them
+  still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- The engine's `say(...)` takes text-effect markup, and its bubbles and captions are sized for
+  the whole line from the start rather than growing as it types.
+- The Motion tab of `hearthglyph showcase` types out a line with every effect.
 - Transitions `"dither"`, `"iris"` and `"diamond"`: the new scene shows through a dithered
   pattern (with reduced motion, `iris` and `diamond` become a fade).
 - The SVG and GIF painters draw quadrants, sextants and octants as shapes, like the other block

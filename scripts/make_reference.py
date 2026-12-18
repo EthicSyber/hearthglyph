@@ -83,6 +83,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "random_sound", "mutate", "RANDOM_KINDS", "find_player", "sound_on"],
      "A synthesiser in pure Python writing WAV files, played by the computer's own player without "
      "waiting; silent where there isn't one."),
+    ("Text effects", "hearthglyph.term.textfx",
+     ["EffectText", "Glyph", "parse_effects", "layout", "draw_effects", "EFFECTS", "PAUSES"],
+     "Dialogue typed out with pauses, and letters that wave, shake, pulse, cycle colours or decode "
+     "themselves, written as markup."),
     ("Post-processing", "hearthglyph.term.post",
      ["Pass", "Tint", "Fade", "Vignette", "Scanlines", "Fog", "Palette", "Wipe", "day_night", "apply", "wipe_at",
       "bayer", "BAYER", "GAMEBOY", "WIPES"],

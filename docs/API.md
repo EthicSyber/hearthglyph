@@ -22,6 +22,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Particles](#particles)
 - [Ability effects](#ability-effects)
 - [Sound](#sound)
+- [Text effects](#text-effects)
 - [Post-processing](#post-processing)
 - [Field of view](#field-of-view)
 - [Light](#light)
@@ -2044,6 +2045,60 @@ How this system plays a WAV file: a command (`["afplay"]`), `"winsound"`, or Non
 *function*
 
 False when `HEARTHGLYPH_SOUND` is `0`/`off`/`no` (or the tests are running).
+
+## Text effects
+
+`hearthglyph.term.textfx` — Dialogue typed out with pauses, and letters that wave, shake, pulse, cycle colours or decode themselves, written as markup.
+
+### `EffectText(text: str, cps: float | None = 40.0, base: 'Style | str | None' = None, on_char: Callable[[str], Any] | None = None, fade_in: float = 0.12, seed: int = 0, pauses: 'dict[str, float] | None' = None)`
+
+*class*
+
+Effect markup typed out over time (see the module's notes for the tags).
+
+- `cps` — letters a second (`None`: all there at once)
+- `base` — the style under everything
+- `on_char` — `fn(char)` as each letter (not space) appears, for a typing sound
+- `fade_in` — seconds each letter takes to come up from dim, as it's typed
+- `seed` — for the shaking and scrambling
+
+- `.length` — Seconds until the last letter is out.
+- `.shown` — How many glyphs are out.
+- `.done`
+- `.plain` — The text without its tags.
+- `.typed() -> str` — The plain text typed so far.
+- `.update(dt: float) -> None` — Move on `dt` seconds: type on, and tell `on_char` about new letters.
+- `.skip() -> None` — Every letter out now (effects carry on).
+- `.restart() -> None`
+- `.size(width: int | None = None) -> tuple[int, int]` — `(columns, rows)` it takes, wrapped at `width`.
+- `.lines(width: int | None = None) -> list[str]` — The whole text as plain rows, wrapped at `width` (for sizing a box around it).
+- `.draw(s: Surface, x: int = 0, y: int = 0, width: int | None = None, spacing: int = 1, room: int | None = None) -> int` — Draw what's typed so far at `(x, y)`, wrapped at `width`, a line every `spacing` rows (2 leaves room for waving between them); returns the rows used. `room` is how many rows a waving letter may drop (by default the gap between lines, or one below a single line; 0 inside a box keeps letters off its border).
+
+### `Glyph(char: str, style: Style, effects: tuple[tuple[str, Any], ...], at: float = 0.0, width: int = 1, run: int = 0)`
+
+*class*
+
+One character: its style, its effects (name → value), and when it appears.
+
+### `parse_effects(text: str, base: 'Style | str | None' = None, cps: float = 40.0, pauses: 'dict[str, float] | None' = None) -> list[Glyph]`
+
+*function*
+
+Turn effect markup into `Glyph` s, each with the moment it's typed (at `cps`
+characters a second, slowed and paused as the markup and `pauses` say).
+
+### `layout(glyphs: list[Glyph], width: int | None = None) -> list[tuple[int, int]]`
+
+*function*
+
+`(column, row)` for each glyph, wrapping between words at `width` columns.
+
+### `draw_effects(s: Surface, x: int, y: int, text: str, t: float, width: int | None = None, base: 'Style | str | None' = None, seed: int = 0, spacing: int = 1) -> int`
+
+*function*
+
+Draw effect markup fully typed, its effects at `t` seconds (for titles and labels; a
+one-line title waves down into the row below it); returns the rows used.
 
 ## Post-processing
 
@@ -7598,10 +7653,12 @@ its own work first.
 
 *class*
 
-A line being said: its text, who says it, and how far it has been typed out.
+A line being said: its text (with style and effect markup, see
+:mod:`hearthglyph.term.textfx`), who says it, and how far it has been typed out.
 
 - `.typed`
-- `.shown() -> str`
+- `.length` — Seconds until the whole line is typed.
+- `.shown() -> str` — The plain text typed so far.
 
 ### `wait(seconds: float) -> Command`
 

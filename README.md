@@ -187,6 +187,12 @@ see you, and walls show without gaps), a radius as a circle, square or diamond, 
 guard's torch, and line of sight. `Vision` remembers what's been seen and what it looked like,
 for fog of war: in view as it is, remembered faded, the rest dark, saved with the game.
 
+`hearthglyph.term.textfx` types dialogue out letter by letter, pausing after commas and full
+stops, with effects written as markup: `"[wave]Welcome[/] to [pulse]Hearthstead[/].
+[pause=0.5][shake]Something's wrong...[/]"`. Letters can wave, shake, pulse, cycle through a
+rainbow or decode themselves, and `[speed=0.5]` slows the typing. Speech in the engine's
+cutscenes uses it, and `on_char` hears each letter for a typing blip.
+
 `hearthglyph.term.post` runs passes over a finished frame, on the screen or a pixel canvas:
 scanlines and a flicker like an old monitor, a vignette, fog that drifts (or thickens beyond a
 lantern), fades to any colour, a tint for any hour of the day (`day_night(19.5)`), a palette of
