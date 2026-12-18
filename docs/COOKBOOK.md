@@ -387,6 +387,35 @@ c.draw(s)
 Use a canvas rather than many `draw_pixels` calls when things overlap: each cell's two pixels come
 from whatever was painted last. The pixel map in `hearthglyph realm` works this way.
 
+### Digital rain, glitches and neon
+
+```python
+from hearthglyph.term.cyber import AMBER, DigitalRain, Glitch, Hologram, brackets, draw_neon, neon_box
+
+class Den(Scene):
+    animated = True
+
+    def __init__(self):
+        self.rain = DigitalRain(colors=AMBER, density=0.5)
+        self.rain.message("FOLLOW THE EMBER", 30, 10)     # lit where the rain has passed
+        self.t = 0.0
+
+    def update(self, dt):
+        self.t += dt
+        self.rain.update(dt, self.app.screen.width, self.app.screen.height)
+
+    def draw(self, s):
+        self.rain.draw(s, bg="#05060c")
+        draw_neon(s, 4, 2, "OPEN 24H", "#ff3aa0", self.t, flicker=0.4)
+        neon_box(s, Rect(40, 2, 24, 6), "#3ae8ff", self.t)
+        brackets(s, Rect(10, 8, 20, 6), "#3ae8ff", size=3)
+        self.post = [Glitch(0.3)]                         # now and then the screen tears
+```
+
+`Hologram("#3ae8ff")` turns a frame into a flickering projection, `Radar(blips).draw(s, x, y,
+cols, rows)` sweeps, `BootLog` and `HackerTyper` scroll and type, and `"[glitch]DENIED[/]"`
+tears words in text effects. `hearthglyph --theme cyber` puts any app in neon.
+
 ### Rain, snow, storms and tiles that move
 
 ```python

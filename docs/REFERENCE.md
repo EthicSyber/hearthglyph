@@ -95,7 +95,7 @@ as it's written out:
 | none | `NO_COLOR`, not a TTY, `TERM=dumb` | attributes only (bold, reverse…) |
 
 **Themes** are sets of styles for named roles (`accent`, `panel`, `border`, `muted`, `good`, `bad`…). Three are
-built in: `ember` (the default), `frost` and `mono`. `App(theme="frost")` or `set_theme()` switches
+built in: `ember` (the default), `frost`, `mono` and `cyber` (neon on near-black). `App(theme="frost")` or `set_theme()` switches
 theme, and `Theme(...)` defines your own.
 
 ## Markup

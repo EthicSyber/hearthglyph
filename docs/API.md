@@ -22,6 +22,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Particles](#particles)
 - [Ability effects](#ability-effects)
 - [Sound](#sound)
+- [Cyber](#cyber)
 - [Weather](#weather)
 - [Text effects](#text-effects)
 - [Post-processing](#post-processing)
@@ -2047,6 +2048,103 @@ How this system plays a WAV file: a command (`["afplay"]`), `"winsound"`, or Non
 
 False when `HEARTHGLYPH_SOUND` is `0`/`off`/`no` (or the tests are running).
 
+## Cyber
+
+`hearthglyph.term.cyber` — Digital rain, glitches, holograms, neon, HUD pieces, boot logs and hacker typing.
+
+### `DigitalRain(width: int = 80, height: int = 24, chars: str = 'ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789:.=*+-<>¦|"\'', colors: Sequence[str] = ('#e8ffe8', '#7aff7a', '#2ad42a', '#14801a', '#0a3a0e'), density: float = 0.6, speed: float = 1.0, direction: str = 'down', seed: int = 0)`
+
+*class*
+
+Falling code over a `width` × `height` screen.
+
+- `chars` — what falls (:data:`RAIN_CHARS`, :data:`HEX`, :data:`BINARY`, your own)
+- `colors` — head to tail (:data:`GREEN`, :data:`AMBER`, :data:`ICE`, :data:`VIOLET`)
+- `density` — 0 to 1, how many columns are falling at once
+- `speed` — how fast (1 is the usual pace)
+- `direction` — `"down"` or `"up"` (a data stream rising)
+
+- `.resize(width: int, height: int) -> None` — Fit a new screen size (the falling carries on).
+- `.message(text: str, x: int, y: int) -> None` — Letters at `(x, y)` that light up as the rain passes over them, and stay.
+- `.clear_message() -> None`
+- `.update(dt: float, width: int | None = None, height: int | None = None) -> None` — Move on `dt` seconds (on a screen resized to `width` × `height` if given).
+- `.draw(s: Surface, x: int = 0, y: int = 0, bg: str | None = None) -> None` — Draw the rain with its top-left at `(x, y)` (over what's there, or on `bg`).
+
+### `Glitch(amount: float = 0.5, rate: float = 12.0, seed: int = 0)`
+
+*class* · extends `Pass`
+
+Bursts of digital damage: rows torn sideways, colours split red and cyan, blocks of
+corrupted characters, the odd frame frozen dark. `amount` 0 to 1 is how often and how much;
+`rate` how many times a second it can change. Still with reduced motion.
+
+- `.on_cells(buf: Buffer, t: float, region) -> None` — Glitch the cells of `region` for time `t`.
+- `.on_pixels(canvas: Any, t: float, region) -> None` — Tear rows of a pixel canvas sideways for time `t`.
+
+### `Hologram(color: str = '#3ae8ff', strength: float = 0.8, seed: int = 0)`
+
+*class* · extends `Pass`
+
+The frame as a projection: everything in `color`'s light by brightness, bands of
+interference rolling down, a flicker, and the odd row slipping sideways.
+
+- `.on_cells(buf: Buffer, t: float, region) -> None` — Project the cells of `region` for time `t`.
+
+### `draw_neon(s: Surface, x: int, y: int, text: str, color: str = '#ff3aa0', t: float = 0.0, flicker: float = 0.0, halo: bool = True, seed: int = 0) -> int`
+
+*function*
+
+Text lit like a neon tube: bright, with a halo of its light on the cells around it. With
+`flicker` (0 to 1), a dead letter stutters and now and then the whole sign blinks. Returns
+its width.
+
+### `neon_box(s: Surface, rect: Rect, color: str = '#3ae8ff', t: float = 0.0, flicker: float = 0.0, seed: int = 0) -> None`
+
+*function*
+
+A rounded frame lit like a tube, with its glow just inside.
+
+### `brackets(s: Surface, rect: Rect, color: str = '#3ae8ff', size: int = 2, heavy: bool = False) -> None`
+
+*function*
+
+Corner brackets round `rect`, as a targeting frame or a HUD panel.
+
+### `Radar(blips: Iterable[tuple[float, float]] = (), color: str = '#3aff8a', speed: float = 0.4)`
+
+*class*
+
+A radar sweep: a line turning round, lighting `blips` (points 0 to 1 across and down)
+as it passes, and leaving them to fade.
+
+- `.update(dt: float) -> None`
+- `.angle`
+- `.draw(s: Surface, x: int, y: int, cols: int, rows: int, mode: str | None = None) -> None` — Draw it in `cols` × `rows` cells (a pixel canvas in `mode`, the finest the terminal draws by default).
+
+### `BootLog(lines: Sequence[str] = ('[ [#3aff8a]OK[/] ] Mounting the hearth filesystem', '[ [#3aff8a]OK[/] ] Starting network manager', '[ [#3aff8a]OK[/] ] Reached target encrypted volumes', '[ [#e8c14c]WAIT[/] ] Negotiating with the ember daemon', '[ [#3aff8a]OK[/] ] Ember daemon listening on port 2525', '[ [#3aff8a]OK[/] ] Loading kernel modules: glyph, flame, ash', '[ [#ff5a4a]FAIL[/] ] Mounting /dev/coffee: no such device', '[ [#3aff8a]OK[/] ] Starting display manager', '[ [#3aff8a]OK[/] ] Reached target graphical interface'), rate: float = 6.0, seed: int = 0)`
+
+*class*
+
+Lines of a start-up log appearing one after another, `rate` a second on average, the
+newest at the bottom (markup allowed).
+
+- `.update(dt: float) -> None`
+- `.shown`
+- `.done`
+- `.draw(s: Surface, x: int, y: int, rows: int, width: int | None = None) -> None`
+
+### `HackerTyper(source: str, per_key: int = 4, cps: float = 0.0)`
+
+*class*
+
+Code typed as fast as keys are pressed: each `key` reveals `per_key` more
+characters of `source` (round and round), or `update` types at `cps` on its own.
+
+- `.key() -> None`
+- `.update(dt: float) -> None`
+- `.text() -> str` — Everything typed so far.
+- `.draw(s: Surface, x: int, y: int, cols: int, rows: int, color: str = '#3aff8a') -> None`
+
 ## Weather
 
 `hearthglyph.term.weather` — Rain, storms, snow, leaves, embers, ash and fog over a scene, and tiles that ripple, glow and flicker.
@@ -2144,7 +2242,9 @@ one-line title waves down into the row below it); returns the rows used.
 *class*
 
 A post-processing pass. `factor` says how strongly it falls on a spot (None: not
-at all), `apply` changes a colour by that much. Subclasses set those two.
+at all), `apply` changes a colour by that much. Subclasses set those two; a pass that
+moves characters about (a glitch) sets `on_cells(buf, t, region)` and
+`on_pixels(canvas, t, region)` instead.
 
 - `.factor(x: int, y: int, w: int, h: int, t: float, aspect: float) -> float | None`
 - `.apply(rgb: RGB, k: float) -> RGB`

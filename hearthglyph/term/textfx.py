@@ -17,7 +17,8 @@ Effect tags sit alongside the usual style tags and close the same way::
 ``[scramble]``     letters arrive as noise and settle
 ``[mark]``         a highlighter stroke drawn in behind the words (``[mark=#2a5a2a]`` its colour)
 ``[shine]``        a bright band sweeps across the words now and then
-``[glow]``         the background breathes softly (``[glow=#5a2a8a]`` its colour)
+``[glow]``         the background breathes softly (``[glow=#5a3a8a]`` its colour)
+``[glitch]``       now and then the words tear: letters turn to noise, split red and cyan, jump
 ``[pause=0.5]``    typing stops for half a second here
 ``[speed=0.5]``    types at half speed until it closes (``[speed=2]`` twice as fast)
 =================  ==============================================================
@@ -49,7 +50,7 @@ _TAG = re.compile(r"\[\[|\[(/?)([^\[\]\n]*)\]")
 
 #: The effect tags, and the value each takes when none is given.
 EFFECTS: dict[str, float | str] = {"wave": 1.0, "shake": 1.0, "pulse": "#ffffff", "rainbow": 1.0, "scramble": 1.0,
-                                   "mark": "#6a5a1a", "shine": 1.0, "glow": "#5a3a8a"}
+                                   "mark": "#6a5a1a", "shine": 1.0, "glow": "#5a3a8a", "glitch": 1.0}
 
 #: Effects that colour the background, so spaces inside them are drawn too.
 _BACKED = ("mark", "glow")
@@ -370,6 +371,14 @@ class EffectText:
                     d = abs(k_run - head)
                     if d < 2.5:
                         st = Style(_mix(st.fg, "#ffffff", (1 - d / 2.5) * 0.9), st.bg, st.attrs | 1, st.link)
+                elif name == "glitch" and not still:
+                    frame = int(t * 12)
+                    if _hash(g.run, frame, self.seed) < 0.12 * min(4.0, float(value)):   # a burst on this run
+                        dx += (-1, 1)[frame % 2]
+                        if _hash(i, frame, self.seed + 1) < 0.35:
+                            ch = _NOISE[int(_hash(i, frame, self.seed + 2) * len(_NOISE))]
+                        tone = "#ff3a5a" if (i + frame) % 2 else "#3ae8ff"
+                        st = Style(_mix(st.fg, tone, 0.7), st.bg, st.attrs, st.link)
                 elif name == "glow":
                     k = 0.5 if still else (1 - math.cos(t * 2 * math.pi * 0.6)) / 2
                     under = st.bg if st.bg is not None else Color("rgb", (0, 0, 0))

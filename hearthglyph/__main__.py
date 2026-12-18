@@ -36,6 +36,7 @@ TARGETS = {
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
+    "cyber": "digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log",
     "weather": "rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day",
     "sounds": "the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json]",
     "fxedit": "the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json]",
@@ -62,7 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="a file for play, climb, mapedit, leveledit, spriteedit, sounds, fxedit or view, a folder for arena, "
                          "a name for new, "
                          "or arguments for a Python file")
-    ap.add_argument("--theme", choices=["ember", "frost", "mono"], default=None,
+    ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber"], default=None,
                     help="colour theme for every screen (default: ember)")
     ap.add_argument("--seed", type=int, default=None,
                     help="random seed, for repeatable card deals and worlds")
@@ -272,6 +273,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "fx":
         from .bench.fx_ui import FXScene
         return FXScene(), "fx"
+    if w == "cyber":
+        from .bench.cyber_ui import CyberScene
+        return CyberScene(), "cyber"
     if w == "weather":
         from .bench.weather_ui import WeatherScene
         return WeatherScene(), "weather"

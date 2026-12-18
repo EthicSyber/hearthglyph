@@ -6,7 +6,7 @@
 Installing hearthglyph adds a `hearthglyph` command (the same as `python -m hearthglyph`).
 
 ```text
-usage: hearthglyph [-h] [--theme {ember,frost,mono}] [--seed SEED]
+usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber}] [--seed SEED]
                    [--no-mouse] [--fps FPS] [--debug] [--log FILE] [--host]
                    [--players PLAYERS] [--port PORT] [--name NAME] [--as VIEW]
                    [--follow] [--template {app,tool,adventure,platformer}]
@@ -35,15 +35,15 @@ positional arguments:
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
-                        headers, colors, fx, particles, weather, sounds,
-                        fxedit, a card game key, or a Python file
+                        headers, colors, fx, particles, cyber, weather,
+                        sounds, fxedit, a card game key, or a Python file
   ARG                   a file for play, climb, mapedit, leveledit,
                         spriteedit, sounds, fxedit or view, a folder for
                         arena, a name for new, or arguments for a Python file
 
 options:
   -h, --help            show this help message and exit
-  --theme {ember,frost,mono}
+  --theme {ember,frost,mono,cyber}
                         colour theme for every screen (default: ember)
   --seed SEED           random seed, for repeatable card deals and worlds
   --no-mouse            don't turn on mouse reporting
@@ -243,6 +243,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |
 | `particles` | the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python |
+| `cyber` | digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log |
 | `weather` | rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day |
 | `sounds` | the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json] |
 | `fxedit` | the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json] |

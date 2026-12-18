@@ -48,6 +48,20 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Cyber looks (`hearthglyph.term.cyber`): `DigitalRain` (columns of half-width katakana, digits
+  and symbols, or `HEX` or `BINARY`, falling or rising at their own speeds with a bright head and
+  a fading tail, glyphs flipping as they fall; `GREEN`, `AMBER`, `ICE`, `VIOLET` or your own;
+  `message()` lights letters where the rain passes and keeps them), the `Glitch` and `Hologram`
+  post-processing passes (tearing rows, splitting colours red and cyan, corrupting blocks; a
+  tinted projection with rolling interference, flicker and slipping rows), `draw_neon` and
+  `neon_box` (lit text and frames with a halo, a dead letter and the odd blink), `brackets` and
+  `Radar` for a HUD, `BootLog` and `HackerTyper`. Glitches and flicker keep still with reduced
+  motion.
+- `[glitch]` in text effects: now and then the words tear, letters turning to noise, split red
+  and cyan, jumping a cell.
+- The `cyber` theme (neon on near-black), for `--theme cyber` and the options.
+- The cyber gallery, `hearthglyph cyber`: digital rain, glitch, neon, HUD, hologram and boot.
+- Post-processing passes can move characters, not only colours (`on_cells`, `on_pixels`).
 - Highlights in text effects: `[mark]` draws a highlighter stroke in behind the words just after
   they're typed (`[mark=#colour]`), `[shine]` sweeps a bright band across them now and then, and
   `[glow]` makes their background breathe (`[glow=#colour]`). Spaces inside them are marked

@@ -63,7 +63,12 @@ def _hex(c: RGB) -> str:
 
 class Pass:
     """A post-processing pass. :meth:`factor` says how strongly it falls on a spot (None: not
-    at all), :meth:`apply` changes a colour by that much. Subclasses set those two."""
+    at all), :meth:`apply` changes a colour by that much. Subclasses set those two; a pass that
+    moves characters about (a glitch) sets ``on_cells(buf, t, region)`` and
+    ``on_pixels(canvas, t, region)`` instead."""
+
+    on_cells: Any = None
+    on_pixels: Any = None
 
     def factor(self, x: int, y: int, w: int, h: int, t: float, aspect: float) -> float | None:
         return 1.0
@@ -302,6 +307,9 @@ def apply(target: Any, passes: Iterable[Pass], t: float = 0.0, region: tuple[int
 
 
 def _cells(buf: Buffer, p: Pass, t: float, region) -> None:
+    if p.on_cells is not None:
+        p.on_cells(buf, t, region if region is not None else (0, 0, buf.width, buf.height))
+        return
     W, H = buf.width, buf.height
     x0, y0, w, h = region if region is not None else (0, 0, W, H)
     cache: dict[tuple, tuple[str, Style]] = {}
@@ -378,6 +386,9 @@ def _restyle(st: Style, p: Pass, kf: float, kb: float) -> Style:
 
 
 def _pixels(canvas: Any, p: Pass, t: float, region) -> None:
+    if p.on_pixels is not None:
+        p.on_pixels(canvas, t, region if region is not None else (0, 0, canvas.width, canvas.height))
+        return
     W, H, px = canvas.width, canvas.height, canvas.px
     x0, y0, w, h = region if region is not None else (0, 0, W, H)
     aspect = canvas.aspect

@@ -83,6 +83,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "random_sound", "mutate", "RANDOM_KINDS", "find_player", "sound_on"],
      "A synthesiser in pure Python writing WAV files, played by the computer's own player without "
      "waiting; silent where there isn't one."),
+    ("Cyber", "hearthglyph.term.cyber",
+     ["DigitalRain", "Glitch", "Hologram", "draw_neon", "neon_box", "brackets", "Radar", "BootLog", "HackerTyper",
+      "RAIN_CHARS", "KATAKANA", "HEX", "BINARY", "RAIN_COLORS", "GREEN", "AMBER", "ICE", "VIOLET"],
+     "Digital rain, glitches, holograms, neon, HUD pieces, boot logs and hacker typing."),
     ("Weather", "hearthglyph.term.weather", ["Weather", "WEATHER", "TileAnim", "TILE_ANIMS"],
      "Rain, storms, snow, leaves, embers, ash and fog over a scene, and tiles that ripple, glow and flicker."),
     ("Text effects", "hearthglyph.term.textfx",

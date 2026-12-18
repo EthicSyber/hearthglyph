@@ -112,7 +112,7 @@ class ShowcaseScene(Scene):
             Field("password", "Password", TextInput(mask="•"), [length(8)], help="8 characters or more"),
             Field("age", "Age", TextInput(placeholder="optional"), [lambda v: number(13, 120, True)(v) if v else None]),
             Field("plan", "Plan", Select(["Free", "Pro", "Team", "Enterprise"])),
-            Field("theme", "Theme", RadioGroup(["ember", "frost", "mono"], horizontal=True)),
+            Field("theme", "Theme", RadioGroup(["ember", "frost", "mono", "cyber"], horizontal=True)),
             Field("alerts", "Alerts", Switch("email me", True)),
             Field("volume", "Volume", Slider(0, 100, 60, step=5)),
             Field("terms", "Terms", Checkbox("I accept the terms"),
@@ -184,7 +184,7 @@ class ShowcaseScene(Scene):
         """What ctrl+p offers."""
         cmds = [Command(f"Go to {name}", (lambda i=i: self.tabs.select(i)), key=f"alt+{i + 1}", group="Tab")
                 for i, name in enumerate(self.tabs.titles)]
-        cmds += [Command(f"Theme: {name}", (lambda n=name: set_theme(n)), group="View") for name in ("ember", "frost", "mono")]
+        cmds += [Command(f"Theme: {name}", (lambda n=name: set_theme(n)), group="View") for name in ("ember", "frost", "mono", "cyber")]
         cmds += [
             Command("Open a file in the Reader…", self.open_file, hint="file picker", group="File"),
             Command("Submit the form", lambda: self.form.submit(), key="ctrl+s", group="Form"),

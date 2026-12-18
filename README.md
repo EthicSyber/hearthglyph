@@ -203,6 +203,13 @@ than blinking it all at once, and glow lava, flicker torches and fire, sway gras
 waterfall; an engine `Tiles` draws them as they are. `hearthglyph weather` shows every kind
 over a small landscape, through the day and night.
 
+`hearthglyph.term.cyber` has the cyber looks: digital rain (half-width katakana, hex or binary,
+in green, amber, ice or violet, lighting up a message where it passes), glitches that tear rows,
+split colours red and cyan and corrupt blocks, holograms with rolling interference, neon signs
+and frames with a halo and a dead letter, HUD brackets and a radar sweep, a boot log and a
+hacker typer. `[glitch]` does it to text, the `cyber` theme dresses the widgets in neon, and
+`hearthglyph cyber` shows them all.
+
 `hearthglyph.term.post` runs passes over a finished frame, on the screen or a pixel canvas:
 scanlines and a flicker like an old monitor, a vignette, fog that drifts (or thickens beyond a
 lantern), fades to any colour, a tint for any hour of the day (`day_night(19.5)`), a palette of
@@ -343,6 +350,7 @@ hearthglyph particles                # 21 ready-made particles in cells: fire, s
 hearthglyph sounds                   # make sound effects by ear: sliders, random, save as JSON
 hearthglyph fxedit                   # build an ability's look phase by phase, and watch it play
 hearthglyph weather                  # rain, storms, snow, leaves, embers and fog over animated tiles
+hearthglyph cyber                    # digital rain, glitches, neon signs, a HUD, holograms, a boot log
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

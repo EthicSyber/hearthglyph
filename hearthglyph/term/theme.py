@@ -53,7 +53,18 @@ MONO = Theme(
     magic=Style(), gauge_bg=Style.parse("dim"), hp=Style(), mp=Style(), atb=Style(),
 )
 
-THEMES = Registry("theme", {t.name: t for t in (EMBER, FROST, MONO)})
+CYBER = Theme(
+    name="cyber",
+    base=Style.parse("#c8f0ff on #07080f"), panel=Style.parse("#c8f0ff on #0c0e1a"),
+    border=Style.parse("#2a4a7a"), border_focus=Style.parse("#3ae8ff"), title=Style.parse("bold #ff3aa0"),
+    text=Style.parse("#c8f0ff"), muted=Style.parse("#5a6a8a"), accent=Style.parse("bold #3ae8ff"),
+    highlight=Style.parse("bold #07080f on #3ae8ff"), highlight_dim=Style.parse("#c8f0ff on #1a2a4a"),
+    good=Style.parse("#3aff8a"), warn=Style.parse("#ffe83a"), bad=Style.parse("#ff3a5a"), info=Style.parse("#3ae8ff"),
+    magic=Style.parse("#ff3aa0"), gauge_bg=Style.parse("#1a2034"), hp=Style.parse("#3aff8a"), mp=Style.parse("#3ae8ff"),
+    atb=Style.parse("#ff3aa0"),
+)
+
+THEMES = Registry("theme", {t.name: t for t in (EMBER, FROST, MONO, CYBER)})
 THEME = EMBER
 
 
