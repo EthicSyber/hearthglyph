@@ -39,7 +39,7 @@ the [reference](REFERENCE.md).
 **Games:** [launch one card game](#launch-one-card-game) · [new card game](#a-new-card-game-in-a-few-lines) ·
 [deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon) ·
 [your own money and a shop](#your-own-money-and-a-shop) · [a steady game loop](#a-steady-game-loop) ·
-[know which keys are held](#know-which-keys-are-held)
+[know which keys are held](#know-which-keys-are-held) · [follow the hero with a camera](#follow-the-hero-with-a-camera)
 **Testing:** [snapshot test](#snapshot-test-an-app) · [drive an app in a test](#drive-an-app-in-a-test) ·
 [save a screenshot](#save-a-screenshot) · [record a demo](#record-a-demo)
 
@@ -1104,6 +1104,22 @@ def fixed_update(self, dt):
 Anywhere else, `app.held.is_held("right")` and `app.held.held_for("space")`. Real releases come
 from kitty, Ghostty, WezTerm, iTerm2, foot and Windows; elsewhere a key is held until it stops
 repeating.
+
+### Follow the hero with a camera
+
+```python
+from hearthglyph.engine import Camera
+
+self.camera = Camera(self.hero, deadzone=(10, 4), bounds=Camera.bounds_of(tiles))
+# each step, after the world moves:
+self.camera.update(dt)
+# when drawing:
+origin = self.camera.origin(self.alpha, s)
+tiles.draw(s, origin)
+self.world.draw(s, self.alpha, origin=origin)
+```
+
+See [cameras](ENGINE.md#cameras) for pans, shake, parallax and split screen.
 
 ---
 

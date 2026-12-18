@@ -58,6 +58,18 @@ All notable changes are recorded here. The format follows
   terminal says. The parser reads the kitty protocol's event types and typed text, the modifier
   keys themselves, keypad keys and F13 to F35. `Terminal.session(key_releases=True)`,
   `Terminal.enable_key_releases()` and `App(key_releases=True)`.
+- Cameras (`hearthglyph.engine.camera`): a `Camera` follows an entity, a position or a function
+  through a level bigger than the screen. The target roams a deadzone in the middle of the view
+  without the camera moving; past it the camera eases after it, looks ahead the way it's moving,
+  and stays inside the level's bounds (`Camera.bounds_of(tiles)`), centring levels smaller than
+  the view. `pan_to` and `pan_to_entity` glide for cutscenes, then hold or go back to following;
+  `shake` uses the toolkit's trauma shake; `origin(alpha, s)` blends between steps and keeps the
+  view's size up to date; `to_screen`, `to_world` and `sees` convert and test points. `Layer`
+  draws parallax backgrounds that move slower than the world (`draw_layers`), and `split` cuts a
+  surface into views for split screen, a camera each.
+- docs/ENGINE.md's examples are tested by running them, and its physics example has room above
+  the ledge and draws the hero at his feet in a colour that stands out (he used to vanish off the
+  top of the screen when standing on the ledge).
 
 ## [0.9.0] - 2026-12-17
 

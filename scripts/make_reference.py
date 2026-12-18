@@ -239,6 +239,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Engine: collision and physics", "hearthglyph.engine.physics",
      ["Physics", "Tiles", "Body", "Solid", "Trigger", "Patrol", "Hit", "raycast", "line_of_sight"],
      "Boxes against tiles and solids, gravity and jumping, moving platforms, triggers and raycasts."),
+    ("Engine: cameras", "hearthglyph.engine.camera", ["Camera", "Layer", "draw_layers", "split"],
+     "Following a target with a deadzone, easing, look-ahead and bounds; pans and shake; parallax; split screen."),
     ("Realm: maps and generation", "hearthglyph.realm",
      ["Tile", "tile", "TileMap", "Dungeon", "Room", "bsp_dungeon", "cave", "Vec"], ""),
     ("Realm: world", "hearthglyph.realm",

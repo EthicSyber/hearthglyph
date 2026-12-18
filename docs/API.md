@@ -86,6 +86,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: entities and parts](#engine-entities-and-parts)
 - [Engine: the spatial hash](#engine-the-spatial-hash)
 - [Engine: collision and physics](#engine-collision-and-physics)
+- [Engine: cameras](#engine-cameras)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -6481,6 +6482,77 @@ from above. None if it strikes nothing.
 *function*
 
 True if nothing solid lies between the two points.
+
+## Engine: cameras
+
+`hearthglyph.engine.camera` — Following a target with a deadzone, easing, look-ahead and bounds; pans and shake; parallax; split screen.
+
+### `Camera(follow: Any = None, *, deadzone: tuple[float, float] = (0, 0), smoothing: float = 0.15, lookahead: float = 0.0, bounds: Bounds | None = None, offset: tuple[float, float] = (0, 0), view: tuple[int, int] | None = None, shake: Shake | None = None)`
+
+*class*
+
+A view of the world that follows a target.
+
+- `follow` — what to keep in view: an entity (its box's centre), a
+    `hearthglyph.engine.entities.Position`, a function returning `(x, y)`, or None
+- `deadzone` — width and height of the area in the middle of the view where the target can
+    move without the camera moving
+- `smoothing` — seconds to cover most of the way to where it should be (0: no easing)
+- `lookahead` — seconds of the target's velocity to look ahead by (0: none)
+- `bounds` — `(left, top, right, bottom)` of the world the camera may show, or None for
+    no limit; `bounds_of` makes them from tiles
+- `offset` — where in the view the target sits, from the centre (`(0, 4)`: lower down)
+
+- `.bounds_of(tiles: Any) -> Bounds` — The bounds of a `hearthglyph.engine.physics.Tiles` grid (or anything with `width`, `height` and optionally `tw`, `th`).
+- `.follow(target: Any, snap: bool = False) -> None` — Follow something else (or None to stay put). `snap=True` jumps there at once.
+- `.wanted() -> tuple[float, float]` — Where the camera would like to be now (its top-left), before easing.
+- `.snap() -> None` — Jump straight to the target (the start of a level, after a teleport).
+- `.look_at(x: float, y: float) -> None` — Put the point `x, y` in the middle of the view at once (within the bounds).
+- `.pan_to(x: float, y: float, seconds: float = 1.0, ease: 'str | Callable' = 'in_out_sine', then: str = 'hold', on_done: Callable[[], Any] | None = None) -> None` — Glide so the point `x, y` is in the middle of the view, over `seconds` (cutscenes).
+- `.pan_to_entity(e: Entity, seconds: float = 1.0, **kw) -> None` — Glide to an entity's centre (then hold, or `then="follow"` the old target).
+- `.panning` — True during a pan, and while holding after one (until `release` or `follow`).
+- `.release() -> None` — End a pan or hold: follow the target again (easing back).
+- `.shake(amount: float = 0.5) -> None` — Shake the view (0 to 1: a hit is 0.3, an explosion 0.8). Off with reduced motion.
+- `.update(dt: float) -> None` — Move one step towards where the camera should be. Call it each step, after the world.
+- `.resize(width: int, height: int) -> None` — The view's size in cells (done for you by `origin` with a surface).
+- `.origin(alpha: float = 1.0, s: Surface | None = None) -> tuple[int, int]` — The world point to draw at the view's top-left: blended between steps by `alpha`, shaken, and rounded to whole cells so tiles and sprites line up. Passing the surface keeps the view size up to date.
+- `.to_screen(x: float, y: float, alpha: float = 1.0) -> tuple[int, int]` — Where a world point is drawn in the view.
+- `.to_world(sx: int, sy: int, alpha: float = 1.0) -> tuple[float, float]` — The world point under a cell of the view (a mouse click).
+- `.sees(x: float, y: float, w: float = 0.0, h: float = 0.0, margin: float = 0.0) -> bool` — Is any of the box `x, y, w, h` in view (within `margin` cells)?
+- `.area` — The world rectangle in view: `(x, y, w, h)`.
+
+### `Layer(rows: Sequence[str], style: 'str | dict[str, str] | None' = None, factor: 'float | tuple[float, float]' = 0.5, repeat: 'bool | str' = True, at: tuple[float, float] = (0.0, 0.0))`
+
+*class*
+
+A background drawn behind the world, moving at `factor` of the camera's speed: 0 stays
+still (a sky), 0.3 is far away (mountains), 1 moves with the world.
+
+- `rows` — lines of text; spaces are see-through
+- `style` — the style to draw them in (`"#4a5a7a"`), or a dict of character → style
+- `factor` — `(across, down)` speeds, or one number for across (down then 0)
+- `repeat` — tile the rows across (and `"both"` down too) to fill the view
+- `at` — where the rows' top-left sits in the world when the camera is at 0, 0
+
+- `.draw(s: Surface, origin: tuple[float, float]) -> None` — Draw the part of the layer that shows from a camera at `origin`.
+
+### `draw_layers(s: Surface, layers: Sequence[Layer], origin: tuple[float, float]) -> None`
+
+*function*
+
+Draw parallax layers far to near (in the order given).
+
+### `split(s: Surface, parts: int = 2, across: bool = True, gap: int = 1, divider: str | None = '│', style: str | None = '#555555') -> list[Surface]`
+
+*function*
+
+Cut a surface into `parts` views side by side (`across`) or stacked, with a `gap`
+between them (where `divider` is drawn). Each gets a camera of its own::
+
+    left, right = split(s)
+    for view, cam in ((left, cam1), (right, cam2)):
+        o = cam.origin(alpha, view)
+        world.draw(view, alpha, origin=o)
 
 ## Realm: maps and generation
 

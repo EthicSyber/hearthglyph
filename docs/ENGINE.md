@@ -7,6 +7,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Entities and parts](#entities-and-parts): things made of parts, systems, prefabs, what's near
 - [Collision and physics](#collision-and-physics): tiles, gravity and jumping, platforms, triggers, rays
 - [Held keys](#held-keys): what's held, for how long, and what went down or up each step
+- [Cameras](#cameras): following the hero, level bounds, parallax, pans, shake, split screen
 
 ## The game loop
 
@@ -263,6 +264,9 @@ from hearthglyph.engine import (GameScene, World, Position, Velocity, Box, Sprit
 
 LEVEL = [
     "                                        ",
+    "                                        ",
+    "                                        ",
+    "                                        ",
     "                ======                  ",
     "                                        ",
     "#                            ###       #",
@@ -274,10 +278,11 @@ class Level(GameScene):
     def __init__(self):
         self.world = World()
         self.physics = Physics(Tiles(LEVEL), gravity=60, on_touch=self.touch).attach(self.world)
-        self.hero = self.world.spawn(Position(2, 1), Box(1, 2), Body(), Velocity(), Sprite("@"))
-        self.world.spawn(Position(24, 3), Box(3, 1), Solid(),            # a lift over the gap
-                         Patrol([(24, 3), (24, -2)], speed=3, wait=0.5), Sprite("═══"))
-        self.world.spawn(Position(19, 0), Trigger(), Sprite("$"), tags=("coin",))
+        self.hero = self.world.spawn(Position(2, 4), Box(1, 2), Body(), Velocity(),
+                                     Sprite("@", "bold #ffd27a", depth=1, dy=1))   # drawn at his feet
+        self.world.spawn(Position(24, 6), Box(3, 1), Solid(),            # a lift over the gap
+                         Patrol([(24, 6), (24, 1)], speed=3, wait=0.5), Sprite("═══", "#c8a060"))
+        self.world.spawn(Position(19, 3), Trigger(), Sprite("$", "bold #ffd24a"), tags=("coin",))
 
     def touch(self, body, other):
         if other.tagged("coin"):
@@ -322,6 +327,8 @@ row, "solid")` changes one (a door opening), `tiles.at(x, y)` says what's under 
 | `air_time`, `crushed` | seconds since last on the ground; pinned by a moving platform this step |
 
 A body needs a `Position` (and usually a `Box`); physics adds a `Velocity` if it has none.
+A sprite is drawn at its entity's position, the top-left of its box. For a hero two cells tall
+drawn as one character, `Sprite("@", dy=1)` puts it at the feet, where it stands.
 
 `physics.jump(e, speed)` jumps if the body is on the ground, or left it less than `coyote` seconds
 ago without jumping. Otherwise it remembers the jump for `buffer` seconds and jumps on landing,
@@ -408,3 +415,115 @@ and `app.held.frame(previous)` for a `KeyFrame` of your own. `app.held.releases`
 releases have arrived. A scene of your own can ask for releases with `key_releases = True`, and
 its `handle` then gets `KeyRelease` events too (other scenes don't, so menus and forms behave as
 before); `App(..., key_releases=True)` asks from the start.
+
+## Cameras
+
+A level is usually bigger than the screen. A `Camera` decides which part shows: it is the world
+point drawn at the view's top-left, and it follows a target (usually the hero) through the level.
+
+It doesn't follow rigidly. The target can move about a **deadzone** in the middle of the view
+without the camera moving, so small steps don't slide the whole screen; once it crosses the
+deadzone's edge, the camera **eases** after it (`smoothing` is roughly how many seconds it takes),
+**looks ahead** the way the target is moving (`lookahead` seconds of its velocity), and stays
+inside the level's **bounds**, so the void beyond the edges never shows.
+
+```python
+from hearthglyph.engine import (GameScene, World, Position, Velocity, Box, Sprite, Physics, Tiles,
+                                Body, Trigger, Camera, Layer, draw_layers)
+
+GROUND = "#" * 40 + "    " + "#" * 60 + "   " + "#" * 97
+LEVEL = [" " * 200] * 9 + ["#" + " " * 198 + "#", GROUND]
+
+MOUNTAINS = Layer(["      /\\             ", "  /\\ /  \\    /\\       ", " /  \\    \\__/  \\  /\\  "],
+                  style="#3a4a6a", factor=0.3, at=(0, 5))
+CLOUDS = Layer(["   ~~~           ~~      "], style="#556677", factor=0.1, at=(0, 1))
+
+
+class Scroller(GameScene):
+    def __init__(self):
+        self.world = World()
+        self.physics = Physics(Tiles(LEVEL), on_touch=self.touch).attach(self.world)
+        self.hero = self.world.spawn(Position(3, 7), Box(1, 2), Body(), Velocity(),
+                                     Sprite("@", "bold #ffd27a", depth=1, dy=1))
+        self.world.spawn(Position(120, 8), Trigger(), Sprite("⚷", "bold #ffd24a"), tags=("key",))
+        self.door = self.world.spawn(Position(190, 8), Box(1, 2), Sprite("▌", "#a06030", dy=1))
+        self.camera = Camera(self.hero, deadzone=(10, 4), lookahead=0.25,
+                             bounds=Camera.bounds_of(self.physics.tiles))
+
+    def touch(self, body, other):
+        if other.tagged("key"):
+            other.destroy()
+            self.camera.shake(0.3)
+            self.camera.pan_to_entity(self.door, 2.0, then="follow")   # show where it opens
+
+    def fixed_update(self, dt):
+        keys = self.keys
+        moving = not self.camera.panning                # hold still while the camera shows the door
+        self.hero[Velocity].dx = 12 * keys.axis("left", "right") * moving
+        if moving and keys.tapped("up", "space"):
+            self.physics.jump(self.hero, 22)
+        if keys.let_go("up", "space"):
+            self.physics.cut_jump(self.hero)
+        self.world.step(dt)
+        self.camera.update(dt)                          # after things have moved
+
+    def draw(self, s):
+        origin = self.camera.origin(self.alpha, s)      # blended, shaken, whole cells
+        draw_layers(s, [CLOUDS, MOUNTAINS], origin)     # far to near
+        self.physics.tiles.draw(s, origin)
+        self.world.draw(s, self.alpha, origin=origin)
+```
+
+Call `camera.update(dt)` every step after the world moves, and draw everything with the same
+`camera.origin(alpha, s)`: passing the surface keeps the camera's idea of the view's size up to
+date (so it works when the terminal is resized), and the origin is rounded to whole cells so tiles
+and sprites stay lined up.
+
+| `Camera(...)` | |
+|---|---|
+| `follow` | an entity (its box's centre), a `Position`, a function giving `(x, y)`, or None |
+| `deadzone=(w, h)` | the free area in the middle of the view (0, 0: always centred) |
+| `smoothing` | seconds to ease most of the way (0.15; 0 follows exactly) |
+| `lookahead` | seconds of the target's velocity to look ahead by |
+| `bounds=(left, top, right, bottom)` | what the camera may show; `Camera.bounds_of(tiles)` gives a level's |
+| `offset=(x, y)` | where the target sits from the view's centre (`(0, 3)`: lower, showing more sky) |
+
+`camera.follow(other, snap=True)` switches target (jumping straight there with `snap`);
+`camera.snap()` jumps to the target, and `camera.look_at(x, y)` centres a point at once.
+`camera.to_screen(x, y)` and `camera.to_world(column, row)` convert between the world and the view
+(for mouse clicks), `camera.sees(x, y, w, h)` says whether a box is in view, and `camera.area` is
+the world rectangle on screen.
+
+### Pans and shake
+
+`camera.pan_to(x, y, seconds, ease="in_out_sine", then="hold", on_done=None)` glides to a point,
+for cutscenes: showing the door a lever opened, a boss arriving. With `then="hold"` it stays there
+until `camera.release()` (or `follow`); with `then="follow"` it eases back to the target.
+`camera.pan_to_entity(e, seconds)` glides to an entity. `camera.panning` is true meanwhile, so the
+game can hold the hero still.
+
+`camera.shake(amount)` shakes the view: 0.3 for a hit, 0.8 for an explosion; shakes add up and
+die away, and reduced motion turns them off. It uses the same `Shake` as the rest of the toolkit.
+
+### Parallax
+
+A `Layer` is a background that moves slower than the world, which gives a sense of depth: hills
+far away barely move as the hero runs past them. `factor` is its speed against the camera's (0
+for a sky that never moves, 0.3 for far mountains, 1 for something on the world's own plane;
+`(across, down)` for both directions), `rows` are lines of text whose spaces are see-through,
+`style` colours them (one style, or a dict of character to style), `repeat` tiles them across
+(`"both"` down as well), and `at` places them. Draw them before the world, far to near, with
+`draw_layers(s, layers, origin)`.
+
+### Split screen
+
+`split(s, parts=2, across=True)` cuts a surface into views side by side (or stacked with
+`across=False`), with a divider between them. Give each view a camera of its own:
+
+```python
+def draw(self, s):
+    for view, camera in zip(split(s), (self.camera1, self.camera2)):
+        origin = camera.origin(self.alpha, view)
+        self.physics.tiles.draw(view, origin)
+        self.world.draw(view, self.alpha, origin=origin)
+```
