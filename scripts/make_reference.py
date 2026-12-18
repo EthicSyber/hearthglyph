@@ -248,9 +248,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Engine: the sample character", "hearthglyph.engine.sample",
      ["kindle", "clips", "rules", "sword_look", "helmet_look"],
      "Kindle as a runner, with a sword and a helmet as layers: a character to start from."),
-    ("Engine: developer tools", "hearthglyph.engine.devtools", ["DevOverlay", "HotReload", "draw_box"],
-     "The overlay (F3: frame rate, redraws, logic steps, entities, systems, camera, keys; F4: boxes) "
-     "and hot reload of levels and sprites."),
+    ("Engine: developer tools", "hearthglyph.engine.devtools",
+     ["DevOverlay", "TimeControls", "SPEEDS", "HotReload", "draw_box"],
+     "The overlay (F3: frame rate, redraws, logic steps, entities, systems, camera, keys; F4: boxes), "
+     "time controls (F5 pause, F6 step, F7/F8 speed, F9 normal) and hot reload of levels and sprites."),
     ("Engine: scripted sequences", "hearthglyph.engine.script",
      ["Director", "Task", "Command", "Bus", "Speech", "wait", "next_step", "wait_until", "wait_for", "call", "emit",
       "move_to", "walk_to", "pan_to", "play", "say", "together", "race"],

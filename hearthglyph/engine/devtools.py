@@ -1,5 +1,6 @@
-"""Tools for making games: a developer overlay with the numbers that matter, and hot reload, so a
-level or sprite edited in another window changes in the running game.
+"""Tools for making games: a developer overlay with the numbers that matter, time controls
+(pause, one step at a time, slow motion), and hot reload, so a level or sprite edited in another
+window changes in the running game.
 
 ::
 
@@ -7,6 +8,7 @@ level or sprite edited in another window changes in the running game.
 
     def on_enter(self):
         DevOverlay(world=self.world, camera=self.camera, scene=self).attach(self.app)   # F3, F4
+        TimeControls(self).attach(self.app)                     # F5 pause, F6 step, F7/F8 speed, F9
         reload = HotReload().attach(self.app)
         reload.tiles(self.physics.tiles, "level.txt")
         reload.look(self.hero[Animation], "body", "kindle.json")
@@ -130,8 +132,11 @@ class DevOverlay:
         if loop is not None:
             sps = self.steps_per_second
             paused = " · paused" if getattr(scene, "paused", False) else ""
-            out.append((f"logic {sps:5.1f}/{loop.rate:g} a second · tick {loop.tick}{paused}",
-                        GOOD if not sps or sps >= loop.rate * 0.95 else WARN))
+            scale = getattr(scene, "time_scale", 1.0)
+            speed = f" · ×{scale:g}" if scale != 1.0 else ""
+            want = loop.rate * scale
+            out.append((f"logic {sps:5.1f}/{want:g} a second · tick {loop.tick}{speed}{paused}",
+                        GOOD if not sps or sps >= want * 0.95 else WARN))
             if loop.dropped:
                 out.append((f"dropped {loop.dropped:.2f} s of slow frames", WARN))
         world = self.world
@@ -211,6 +216,97 @@ def draw_box(s: Surface, x: int, y: int, w: int, h: int, style: str = BOX_STYLE)
     for yy in range(y + 1, bottom):
         s.text(x, yy, "┆", style)
         s.text(right, yy, "┆", style)
+
+
+#: Speeds the time controls step through.
+SPEEDS = (1 / 16, 1 / 8, 1 / 4, 1 / 2, 1.0, 2.0, 4.0)
+
+
+class TimeControls:
+    """Pause, step one frame, slow motion and fast forward for a
+    :class:`~hearthglyph.engine.loop.GameScene`, on keys, with a note in the corner of the screen
+    while time isn't running normally. For tuning: frame data in a fighter, a jump's arc, a boss's
+    pattern.
+
+    Keys (``None`` leaves one out): ``pause`` (F5) pauses and resumes, ``step`` (F6) runs one step
+    (pausing first), ``slower`` (F7) and ``faster`` (F8) go through :data:`SPEEDS`, ``normal`` (F9)
+    goes back to full speed. On a Mac the F-keys usually need fn held.
+    """
+
+    def __init__(self, scene: Any, *, pause: str | None = "f5", step: str | None = "f6",
+                 slower: str | None = "f7", faster: str | None = "f8", normal: str | None = "f9",
+                 speeds: tuple[float, ...] = SPEEDS):
+        if not speeds or 1.0 not in speeds or sorted(speeds) != list(speeds):
+            raise HearthValueError("speeds must be in order and include 1.0", value=speeds)
+        self.scene = scene
+        self.speeds = tuple(float(s) for s in speeds)
+        self.keys = {"pause": pause, "step": step, "slower": slower, "faster": faster, "normal": normal}
+        self.app: Any = None
+        self.stepped = 0                        # steps taken one at a time
+
+    def attach(self, app: Any) -> "TimeControls":
+        if self.app is not None:
+            raise StateError("these time controls are already attached", hint="detach() them first")
+        self.app = app
+        actions = {"pause": self.toggle, "step": self.step, "slower": self.slower, "faster": self.faster,
+                   "normal": self.normal}
+        for what, key in self.keys.items():
+            if key:
+                app.global_keys[key] = actions[what]
+        app.overlays.append(self.draw)
+        return self
+
+    def detach(self) -> None:
+        if self.app is None:
+            return
+        for key in self.keys.values():
+            if key:
+                self.app.global_keys.pop(key, None)
+        if self.draw in self.app.overlays:
+            self.app.overlays.remove(self.draw)
+        self.app = None
+
+    def toggle(self) -> None:
+        """Pause, or carry on."""
+        self.scene.paused = not self.scene.paused
+
+    def step(self, steps: int = 1) -> None:
+        """Run ``steps`` steps, pausing first if running."""
+        self.scene.paused = True
+        for _ in range(steps):
+            self.scene.step_once()
+            self.stepped += 1
+
+    def _move(self, by: int) -> None:
+        now = self.scene.time_scale
+        i = min(range(len(self.speeds)), key=lambda k: abs(self.speeds[k] - now))
+        self.scene.time_scale = self.speeds[max(0, min(len(self.speeds) - 1, i + by))]
+
+    def slower(self) -> None:
+        self._move(-1)
+
+    def faster(self) -> None:
+        self._move(1)
+
+    def normal(self) -> None:
+        """Full speed, not paused."""
+        self.scene.time_scale = 1.0
+        self.scene.paused = False
+
+    @property
+    def label(self) -> str:
+        """What the corner says: empty while time runs normally."""
+        scene = self.scene
+        scale = scene.time_scale
+        speed = "" if scale == 1.0 else (f"×1/{round(1 / scale)}" if scale < 1 else f"×{scale:g}")
+        if scene.paused:
+            return f"⏸ paused · tick {scene.tick}" + (f" · {speed}" if speed else "")
+        return f"▶ {speed}" if speed else ""
+
+    def draw(self, s: Surface) -> None:
+        text = self.label
+        if text:
+            s.text(0, 0, f" {text} ", f"bold #101418 on {WARN}")
 
 
 class HotReload:

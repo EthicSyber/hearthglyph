@@ -6135,13 +6135,14 @@ frame, default 8). Set `paused` to stop the steps; drawing carries on.
 - `.keys` — The keys at the start of this step: `"right" in self.keys`, `self.keys.tapped("up")`, `self.keys.axis("left", "right")`, `self.keys.let_go("space")`.
 - `.loop` — The scene's `FixedStep` (its `tick`, `dt`, `alpha`, `dropped`).
 - `.tick` — Steps run so far: the step number the next `fixed_update` will get.
-- `.alpha` — How far the next step has got (0 to below 1): pass it to `Smooth.at` when drawing.
+- `.alpha` — How far the next step has got (0 to below 1): pass it to `Smooth.at` when drawing. While paused it's 1, so drawing shows the latest step exactly (stepping frame by frame).
+- `.time_scale` — How fast game time runs against real time: 1 normal, 0.25 slow motion, 2 double. The steps stay the same size, so slow motion plays exactly the same game; only this scene is affected (`app.speed` changes the whole app).
 - `.game_time` — Seconds of game logic run: `tick / rate`. Doesn't move while paused.
 - `.paused`
 - `.smooth(*values: float) -> Smooth` — A `Smooth` value that is saved before every step.
 - `.forget(value: Smooth) -> None` — Stop saving a value made with `smooth` (an entity that's gone).
 - `.defer(event: Event) -> None` — Hold an event back for `on_input` at the start of the next step.
-- `.update(dt: float) -> None` — Runs the steps due for `dt` seconds (already scaled by `app.speed`).
+- `.update(dt: float) -> None` — Runs the steps due for `dt` seconds (already scaled by `app.speed`, and scaled again by `time_scale`).
 - `.step_once() -> None` — Run exactly one step now, paused or not (for stepping frame by frame).
 - `.fixed_update(dt: float) -> None` — One step of game logic; `dt` is always `1 / rate`.
 - `.on_input(event: Event) -> None` — An event passed to `defer`, delivered at the start of a step (before `fixed_update`).
@@ -6721,7 +6722,7 @@ standing by what the body is doing.
 
 ## Engine: developer tools
 
-`hearthglyph.engine.devtools` — The overlay (F3: frame rate, redraws, logic steps, entities, systems, camera, keys; F4: boxes) and hot reload of levels and sprites.
+`hearthglyph.engine.devtools` — The overlay (F3: frame rate, redraws, logic steps, entities, systems, camera, keys; F4: boxes), time controls (F5 pause, F6 step, F7/F8 speed, F9 normal) and hot reload of levels and sprites.
 
 ### `DevOverlay(world: Any = None, camera: Any = None, scene: Any = None, *, key: str = 'f3', boxes_key: str = 'f4', shown: bool = False)`
 
@@ -6744,6 +6745,29 @@ A panel of numbers over the game, and outlines of entity boxes.
 - `.steps_per_second` — The scene's logic steps a second, measured.
 - `.lines() -> list[tuple[str, str]]` — What the panel says: `(text, style)` lines.
 - `.draw(s: Surface) -> None` — Note the frame, and draw the panel and boxes if they're showing.
+
+### `TimeControls(scene: Any, *, pause: str | None = 'f5', step: str | None = 'f6', slower: str | None = 'f7', faster: str | None = 'f8', normal: str | None = 'f9', speeds: tuple[float, ...] = (0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0))`
+
+*class*
+
+Pause, step one frame, slow motion and fast forward for a
+`hearthglyph.engine.loop.GameScene`, on keys, with a note in the corner of the screen
+while time isn't running normally. For tuning: frame data in a fighter, a jump's arc, a boss's
+pattern.
+
+Keys (`None` leaves one out): `pause` (F5) pauses and resumes, `step` (F6) runs one step
+(pausing first), `slower` (F7) and `faster` (F8) go through :data:`SPEEDS`, `normal` (F9)
+goes back to full speed. On a Mac the F-keys usually need fn held.
+
+- `.attach(app: Any) -> 'TimeControls'`
+- `.detach() -> None`
+- `.toggle() -> None` — Pause, or carry on.
+- `.step(steps: int = 1) -> None` — Run `steps` steps, pausing first if running.
+- `.slower() -> None`
+- `.faster() -> None`
+- `.normal() -> None` — Full speed, not paused.
+- `.label` — What the corner says: empty while time runs normally.
+- `.draw(s: Surface) -> None`
 
 ### `HotReload(interval: float = 0.5)`
 

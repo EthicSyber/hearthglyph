@@ -1137,14 +1137,16 @@ It runs, jumps, falls and stands by itself, from its velocity and body. See
 ### See what the game is doing
 
 ```python
-from hearthglyph.engine import DevOverlay, HotReload
+from hearthglyph.engine import DevOverlay, HotReload, TimeControls
 
 def on_enter(self):
     DevOverlay(world=self.world, camera=self.camera, scene=self).attach(self.app)   # F3, F4
+    TimeControls(self).attach(self.app)            # F5 pause, F6 step, F7/F8 slower/faster
     HotReload().attach(self.app).tiles(self.physics.tiles, "level.txt")
 ```
 
-F3 shows frame rate, redraws, logic steps and system times; F4 outlines entity boxes; saving
+F3 shows frame rate, redraws, logic steps and system times; F4 outlines entity boxes; F5 to F9
+pause, step and change the speed; saving
 `level.txt` changes the level in the running game. See [developer tools](ENGINE.md#developer-tools).
 
 ### A cutscene

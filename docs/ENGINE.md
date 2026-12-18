@@ -9,7 +9,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Held keys](#held-keys): what's held, for how long, and what went down or up each step
 - [Cameras](#cameras): following the hero, level bounds, parallax, pans, shake, split screen
 - [Animation](#animation): clips chosen by rules, facing, frame events, equipment in layers
-- [Developer tools](#developer-tools): the overlay (F3), entity boxes (F4) and hot reload
+- [Developer tools](#developer-tools): the overlay (F3), entity boxes (F4), time controls (F5 to F9) and hot reload
 - [Scripted sequences](#scripted-sequences): cutscenes and boss patterns, the event bus, timers
 
 ## The game loop
@@ -94,9 +94,11 @@ with no blending, for teleports and respawns, so the drawing doesn't slide acros
 
 ### Speed, pauses and slow frames
 
-`app.speed` scales time before it reaches the loop, so `app.speed = 0.5` runs half as many steps
-a second: slow motion with the same logic. While `paused` is set no steps run; `step_once()`
-runs one, for looking at a game a step at a time.
+`scene.time_scale = 0.25` runs a quarter as many steps a second: slow motion with exactly the
+same logic, since the steps stay the same size. (`app.speed` does the same for the whole app.)
+While `paused` is set no steps run, and `alpha` is 1, so drawing shows the latest step exactly;
+`step_once()` runs one, for looking at a game a step at a time. The
+[time controls](#time-controls) put these on keys.
 
 If a frame takes very long (the computer slept, a debugger stopped the program), running every
 missed step at once would make the next frame long too. At most `max_steps` steps run for one
@@ -672,6 +674,23 @@ hidden with **F3**:
 **F4** outlines every entity's box where it's drawn (boxes too thin to outline are tinted): the
 quickest way to see why something collides or doesn't. Attaching an overlay turns on the world's
 `profile`, so `world.timings` holds each system's milliseconds. `detach()` takes it away.
+
+### Time controls
+
+`TimeControls(scene).attach(app)` puts time on keys, for tuning a jump's arc, a fighter's frames
+or a boss's pattern:
+
+| | |
+|---|---|
+| **F5** | pause, and carry on |
+| **F6** | one step (pausing first) |
+| **F7**, **F8** | slower and faster: ×1/16, ×1/8, ×1/4, ×1/2, ×1, ×2, ×4 |
+| **F9** | back to full speed, running |
+
+While time isn't running normally a note in the top-left corner says so (`⏸ paused · tick 1204`,
+`▶ ×1/4`), and the overlay's logic line shows the speed. Keys are chosen with
+`TimeControls(scene, pause="p", step=".", slower="[", faster="]", normal="0")`; on a Mac the
+F-keys usually need fn held. `controls.step(10)` runs ten steps from code.
 
 ### Hot reload
 

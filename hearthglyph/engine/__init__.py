@@ -14,7 +14,7 @@ The platformer, fighter, RTS and other genres build on these. See docs/ENGINE.md
 from .animation import (Animation, Look, Transition, animate, compose, load_look, look_from_sprite, mirror_rows,
                         mirror_text, recolor, save_look)
 from .camera import Camera, Layer, draw_layers, split
-from .devtools import DevOverlay, HotReload, draw_box
+from .devtools import SPEEDS, DevOverlay, HotReload, TimeControls, draw_box
 from .entities import (Box, Brain, Entity, Health, Lifetime, Position, Sprite, Velocity, World, animations, brains,
                        lifetimes, movement)
 from .loop import FixedStep, GameScene, Smooth
@@ -28,5 +28,5 @@ __all__ = ["FixedStep", "GameScene", "Smooth", "World", "Entity", "Position", "V
            "Physics", "Tiles", "Body", "Solid", "Trigger", "Patrol", "Hit", "raycast", "line_of_sight",
            "Camera", "Layer", "draw_layers", "split", "Animation", "Look", "Transition", "animate", "animations",
            "compose", "recolor", "mirror_rows", "mirror_text", "load_look", "save_look", "look_from_sprite",
-           "DevOverlay", "HotReload", "draw_box", "Director", "Task", "Bus", "Command", "Speech", "wait", "next_step",
+           "DevOverlay", "HotReload", "TimeControls", "SPEEDS", "draw_box", "Director", "Task", "Bus", "Command", "Speech", "wait", "next_step",
            "wait_until", "wait_for", "call", "emit", "move_to", "walk_to", "pan_to", "play", "say", "together", "race"]

@@ -238,7 +238,7 @@ class GameScene(Scene):
         if st is None:
             st = self.__dict__["_game_state"] = {
                 "loop": FixedStep(self.rate, self.max_steps), "smooth": [], "pending": [], "paused": False,
-                "keys": NO_KEYS}
+                "keys": NO_KEYS, "scale": 1.0}
         return st
 
     @property
@@ -259,8 +259,22 @@ class GameScene(Scene):
 
     @property
     def alpha(self) -> float:
-        """How far the next step has got (0 to below 1): pass it to :meth:`Smooth.at` when drawing."""
-        return self.loop.alpha
+        """How far the next step has got (0 to below 1): pass it to :meth:`Smooth.at` when drawing.
+        While paused it's 1, so drawing shows the latest step exactly (stepping frame by frame)."""
+        return 1.0 if self.paused else self.loop.alpha
+
+    @property
+    def time_scale(self) -> float:
+        """How fast game time runs against real time: 1 normal, 0.25 slow motion, 2 double.
+        The steps stay the same size, so slow motion plays exactly the same game; only this scene
+        is affected (``app.speed`` changes the whole app)."""
+        return self._state()["scale"]
+
+    @time_scale.setter
+    def time_scale(self, value: float) -> None:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= 16:
+            raise HearthValueError(f"time_scale must be above 0 and at most 16, got {value!r}", value=value)
+        self._state()["scale"] = float(value)
 
     @property
     def game_time(self) -> float:
@@ -292,12 +306,13 @@ class GameScene(Scene):
         self._state()["pending"].append(event)
 
     def update(self, dt: float) -> None:
-        """Runs the steps due for ``dt`` seconds (already scaled by ``app.speed``)."""
+        """Runs the steps due for ``dt`` seconds (already scaled by ``app.speed``, and scaled again
+        by :attr:`time_scale`)."""
         st = self._state()
         if st["paused"]:
             return
         held = getattr(getattr(self, "app", None), "held", None)
-        for _ in st["loop"].steps(dt):
+        for _ in st["loop"].steps(dt * st["scale"]):
             if held is not None:
                 st["keys"] = held.frame(st["keys"])
             for sm in st["smooth"]:
@@ -312,14 +327,14 @@ class GameScene(Scene):
         """Run exactly one step now, paused or not (for stepping frame by frame)."""
         st = self._state()
         loop = st["loop"]
-        carry, paused = loop.carry, st["paused"]
-        st["paused"] = False
+        carry, paused, scale = loop.carry, st["paused"], st["scale"]
+        st["paused"], st["scale"] = False, 1.0
         loop.carry = loop.dt
         try:
             self.update(0.0)
         finally:
             loop.carry = carry
-            st["paused"] = paused
+            st["paused"], st["scale"] = paused, scale
 
     def fixed_update(self, dt: float) -> None:
         """One step of game logic; ``dt`` is always ``1 / rate``."""

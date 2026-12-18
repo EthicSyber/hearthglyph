@@ -86,6 +86,11 @@ All notable changes are recorded here. The format follows
   was (with a toast) when a file fails to load. `Tiles.load`, `Tiles.read` and `tiles.replace`
   read level files (rows of text, or JSON with a legend); `load_look` and `save_look` read and
   write sprite-editor files, so a character can be edited while the game runs.
+- Time controls for tuning (`TimeControls`): F5 pauses, F6 runs one step, F7 and F8 go slower and
+  faster (×1/16 to ×4), F9 goes back to normal, with a note in the corner while time isn't
+  running normally; the keys can be changed. `GameScene.time_scale` slows or speeds one scene
+  with the same steps (so slow motion plays exactly the same game), and while paused a game
+  scene's `alpha` is 1, so drawing shows the latest step exactly.
 - Scripted sequences (`hearthglyph.engine.script`): cutscenes and boss patterns are generator
   functions where each `yield` says what to wait for: `wait` (or a number of seconds), the next
   step, `wait_until`, `wait_for` an event, `walk_to` (under physics, animated), `move_to` (a glide),
