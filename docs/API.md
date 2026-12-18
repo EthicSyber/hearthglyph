@@ -18,6 +18,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Animation](#animation)
 - [Motion](#motion)
 - [Effects](#effects)
+- [Particles](#particles)
 - [Light](#light)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
@@ -1509,6 +1510,247 @@ sparks), `"mix"` covers it partly (smoke, dust), `"solid"` replaces it.
 *function*
 
 A line of pixels from `a` to `b` (with `glow`, a fainter edge beside it).
+
+## Particles
+
+`hearthglyph.term.particles` — Particles in cells: emitters of any shape, behaviours that stack, colour and glyph ramps, trails, particles that set off particles, layers and blending, in a pool that keeps thousands quick.
+
+### `ParticleSystem(max_particles: int = 6000, seed: int | None = None)`
+
+*class*
+
+Every emitter of a scene, updated and drawn together.
+
+- `max_particles` — the most alive at once across every emitter (new ones wait for room)
+- `seed` — makes everything random repeatable (each emitter gets its own stream from it)
+
+- `.count` — Particles alive.
+- `.room`
+- `.add(emitter: Emitter) -> Emitter` — Start an emitter (it gets its own random stream from the system's seed). Returns it.
+- `.remove(emitter: Emitter) -> None` — Take an emitter away at once, particles and all.
+- `.spawn(template: Emitter, n: int, x: float, y: float) -> Emitter` — A one-off burst of `n` of `template`'s particles at `x, y` (an explosion, a puff where a spark lands). Returns the emitter, which goes when they're gone.
+- `.clear() -> None` — Every emitter and particle gone.
+- `.update(dt: float) -> None` — Move everything on by `dt` seconds; finished emitters are dropped.
+- `.draw(s, origin: tuple[float, float] = (0, 0), layer: int | None = None) -> int` — Draw the particles (of one `layer`, or all) onto a surface, with the world's `origin` (a camera's) at the surface's top-left. Returns how many cells were drawn.
+
+### `Emitter(shape: Shape | None = None, rate: float = 20.0, burst: int = 0, duration: float | None = None, life: tuple[float, float] = (0.6, 1.2), speed: tuple[float, float] = (2.0, 6.0), angle: 'tuple[float, float] | str' = (0.0, 360.0), spread: float = 0.0, behaviours: Iterable[Behaviour] = (), colors: Sequence[str] = ('#fff0b0', '#ffcf5a', '#ff8c42', '#e04a1a', '#5a2a14'), glyphs: str = '✦*·', glyph_by: str = 'life', fast: float = 20.0, trail: int = 0, mode: str = 'over', layer: int = 0, on_death: 'tuple[Emitter, int] | None' = None, on_hit: 'tuple[Emitter, int] | None' = None, at: tuple[float, float] = (0.0, 0.0), aspect: float = 0.5, inherit: float = 0.0, max_particles: int = 2000, name: str = '')`
+
+*class*
+
+A source of particles and how they behave.
+
+- `shape` — where they're born (a `Shape`; `Point` unless given)
+- `rate` — particles a second while it runs
+- `burst` — particles all at once when it starts
+- `duration` — seconds it runs (None: until `stop`; 0: just the burst)
+- `life` — `(shortest, longest)` seconds each lives
+- `speed` — `(slowest, fastest)` cells a second they set off at
+- `angle` — `(from, to)` degrees, or `"out"` / `"in"` (from the shape), with
+    `spread` degrees either side
+- `behaviours` — `Behaviour` s, applied in order each step
+- `colors` — colours over each particle's life, first to last
+- `glyphs` — characters, chosen along the life (or see `glyph_by`)
+- `glyph_by` — `"life"`, `"speed"` (slowest first, up to `fast` cells a second),
+    `"direction"` (the way it's going, from `"─╲│╱"` unless `glyphs` has four) or
+    `"random"` (each keeps one)
+- `trail` — cells of fading trail behind each (0: none)
+- `mode` — `"over"`, `"add"` or `"glow"` (see :data:`MODES`)
+- `layer` — which `ParticleSystem.draw` call draws them (0 unless given)
+- `on_death` — `(emitter, n)`: `n` of that emitter's particles where each one dies
+- `on_hit` — `(emitter, n)`: where each one hits something (with `Bounce`)
+- `at` — where the emitter is, `(x, y)`
+- `aspect` — how much the up-and-down part of the starting speed is squashed (cells are
+    taller than wide)
+- `inherit` — the share of the emitter's own movement each new particle starts with
+- `max_particles` — the most alive at once
+
+- `.done` — Stopped, and every particle gone.
+- `.stop() -> None` — No new particles; the ones flying live out their lives.
+- `.move(x: float, y: float) -> None` — Put the emitter somewhere else (`inherit` passes its movement on to new particles).
+- `.clone(**changes: Any) -> 'Emitter'` — A fresh emitter like this one (behaviours shared), with `changes` to its settings.
+- `.emit(n: int, x: float | None = None, y: float | None = None, vx: float = 0.0, vy: float = 0.0) -> int` — `n` particles now (from the emitter, or born around `x, y`), starting with `vx, vy` on top of their own speed. Returns how many there was room for.
+- `.update(dt: float) -> None` — Emit, run the behaviours, move, age, and retire the dead (setting off `on_death`).
+- `.glyph(i: int) -> str` — The glyph particle `i` shows now.
+- `.color(i: int) -> RGB` — The colour particle `i` is now.
+
+### `Shape()`
+
+*class*
+
+Where particles are born, relative to the emitter. `sample` gives a spot and the
+way out from the shape there (a unit vector), or None where there's no "out".
+
+- `.sample(rng: random.Random) -> tuple[float, float, tuple[float, float] | None]`
+
+### `Point()`
+
+*class* · extends `Shape`
+
+One spot.
+
+### `Line(x0: float, y0: float, x1: float, y1: float)`
+
+*class* · extends `Shape`
+
+A line from `(x0, y0)` to `(x1, y1)`; "out" is square to it (to the right going
+from the first end to the second: up, for a line drawn left to right).
+
+- `.sample(rng)`
+
+### `Circle(radius: float, aspect: float = 0.5)`
+
+*class* · extends `Shape`
+
+A filled circle of `radius` cells (squashed by `aspect` up and down); "out" is away
+from the middle.
+
+- `.sample(rng)`
+
+### `Ring(radius: float, width: float = 0.0, aspect: float = 0.5)`
+
+*class* · extends `Circle`
+
+The rim of a circle, `width` cells thick.
+
+- `.sample(rng)`
+
+### `Rect(w: float, h: float, edge: bool = False)`
+
+*class* · extends `Shape`
+
+A `w` × `h` rectangle centred on the emitter, filled or just its `edge`; "out" is
+away from the middle (straight out of the nearest side, along the edge).
+
+- `.sample(rng)`
+
+### `Cone(direction: float = 270.0, width: float = 30.0)`
+
+*class* · extends `Shape`
+
+One spot, with "out" anywhere within `width` degrees of `direction`: a jet, a spray,
+a muzzle flash.
+
+- `.sample(rng)`
+
+### `Path(points: Sequence[tuple[float, float]])`
+
+*class* · extends `Shape`
+
+Anywhere along a line through `points` (each part as likely as its length); "out" is
+square to the line where it's born.
+
+- `.sample(rng)`
+
+### `Outline(rows: Sequence[str])`
+
+*class* · extends `Shape`
+
+The edge of a sprite drawn as text (`rows`, spaces see-through): particles are born on
+its outermost cells and fly away from its middle. `(0, 0)` is the sprite's top-left, so put
+the emitter where the sprite is drawn.
+
+- `.sample(rng)`
+
+### `Behaviour()`
+
+*class*
+
+Acts on an emitter's particles each step: `apply(emitter, dt)`. Ones of your own read and
+change the lists `emitter.xs`, `.ys`, `.vx`, `.vy`, `.age` and `.lives` for the
+first `emitter.n` particles (setting `age` to `lives` ends one).
+
+- `.apply(e: 'Emitter', dt: float) -> None`
+
+### `Gravity(strength: float = 10.0, angle: float = 90.0)`
+
+*class* · extends `Behaviour`
+
+A pull of `strength` cells a second², downwards (or at `angle` degrees).
+
+- `.apply(e, dt)`
+
+### `Drag(amount: float = 1.0)`
+
+*class* · extends `Behaviour`
+
+Slows them: `amount` 0 not at all, 1 a little, 5 a lot.
+
+- `.apply(e, dt)`
+
+### `Wind(x: float = 6.0, y: float = 0.0, gusts: float = 0.0, seed: int = 0)`
+
+*class* · extends `Behaviour`
+
+A push of `x, y` cells a second², with `gusts` (0 to 1) that come and go.
+
+- `.apply(e, dt)`
+
+### `Attract(target: Target, strength: float = 20.0, radius: float | None = None)`
+
+*class* · extends `Behaviour`
+
+Pulls them towards `target` (a point, something with `x` and `y`, or a function),
+harder up close, within `radius` (None: everywhere). A negative `strength` pushes away.
+
+- `.apply(e, dt)`
+
+### `Vortex(target: Target, strength: float = 20.0, radius: float = 12.0)`
+
+*class* · extends `Behaviour`
+
+Swirls them round `target`: positive `strength` clockwise (on screen), fading out
+by `radius`.
+
+- `.apply(e, dt)`
+
+### `Turbulence(strength: float = 8.0, scale: float = 6.0, speed: float = 0.5, seed: int = 0)`
+
+*class* · extends `Behaviour`
+
+Pushes them about along a smooth field that drifts over time: smoke curling, embers
+wandering. `scale` is how many cells a swirl spans.
+
+- `.apply(e, dt)`
+
+### `Orbit(target: Target, speed: float = 0.5)`
+
+*class* · extends `Behaviour`
+
+Carries them round `target` at `speed` turns a second (on top of their own motion):
+motes round a mage, shields round a ship.
+
+- `.apply(e, dt)`
+
+### `Homing(target: Target, speed: float = 20.0, turn: float = 4.0, reach: float = 0.8)`
+
+*class* · extends `Behaviour`
+
+Steers them to `target` at `speed` cells a second, turning by `turn` (0 to 1: how
+quickly they swing round). Ones that reach it (within `reach`) die there, setting off
+`on_death`.
+
+- `.apply(e, dt)`
+
+### `Bounce(floor: float | None = None, walls: tuple[float, float] | None = None, solid: 'Callable[[float, float], bool] | Any' = None, bounce: float = 0.4, friction: float = 0.8, kill: bool = False)`
+
+*class* · extends `Behaviour`
+
+Stops them going through things: a `floor` (a row), `walls` (`(left, right)`
+columns) and `solid` (`fn(x, y) -> bool`, or a game's tiles: anything with
+`solid_at`). They bounce with `bounce` of their speed (0: they stop dead) and keep
+`friction` of it along the surface; with `kill` they die where they hit. Each hit can set
+off the emitter's `on_hit`.
+
+Put it last: it checks where the others have sent them.
+
+- `.hit(x: float, y: float) -> bool`
+- `.collide(e: 'Emitter', i: int, ox: float, oy: float) -> bool` — Particle `i` moved from `ox, oy` to where it is: if that's inside something, put it back and bounce it. True if it hit.
+
+### `noise(x: float, y: float, seed: int = 0) -> float`
+
+*function*
+
+Smooth value noise in 0..1: nearby points give nearby values (for turbulence, flicker).
 
 ## Light
 

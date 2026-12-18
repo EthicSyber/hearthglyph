@@ -6,6 +6,23 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Particles 2.0 (`hearthglyph.term.particles`), in cells. A `ParticleSystem` updates and draws
+  every `Emitter` of a scene, with a camera's `origin` and by `layer`. Particles are born on a
+  `Shape`: `Point`, `Line`, `Circle`, `Ring`, `Rect` (filled or its edge), `Cone`, `Path` or
+  `Outline` (the edge of a sprite drawn as text), heading off at angles or `"out"` / `"in"` from
+  the shape. `Behaviour`s stack, in order: `Gravity`, `Drag`, `Wind` (with gusts), `Attract`
+  (negative to push away), `Vortex`, `Turbulence` (a drifting field of smooth `noise`), `Orbit`,
+  `Homing` and `Bounce` (off a floor, walls, or anything with `solid_at`, such as an engine
+  `Tiles`). Colour follows a ramp over each particle's life, and the glyph follows its life, its
+  speed, the way it's going (`─╲│╱`) or a random pick. There are fading `trail`s, three ways to
+  meet what's already drawn (`over`, `add` brightening it, `glow` lighting the cell), `on_death`
+  and `on_hit` sub-emitters, `inherit` to carry a moving emitter's speed, and one seed for
+  everything. Particles live in a pool (dead ones are swapped out and their slots reused) with
+  limits for each emitter and for the system: about 6,000 particles with four behaviours take
+  around 11 ms a step in CPython.
+
 ## [0.10.0] - 2026-12-17
 
 The start of the game engine, `hearthglyph.engine`, for real-time games in the terminal. It

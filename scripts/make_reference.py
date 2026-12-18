@@ -64,6 +64,12 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["Emitter", "emitter", "PRESETS", "Effect", "Lightning", "Beam", "Explosion", "Shockwave", "Aura", "Trail",
       "Portal", "Rays", "Entrance", "Slash", "Projectile", "Delay", "FX", "blend", "draw_line"],
      "Particles and effects in pixels, blended, lighting their surroundings. Try them all with hearthglyph fx."),
+    ("Particles", "hearthglyph.term.particles",
+     ["ParticleSystem", "Emitter", "Shape", "Point", "Line", "Circle", "Ring", "Rect", "Cone", "Path", "Outline",
+      "Behaviour", "Gravity", "Drag", "Wind", "Attract", "Vortex", "Turbulence", "Orbit", "Homing", "Bounce",
+      "noise", "MODES", "DIRECTION_GLYPHS"],
+     "Particles in cells: emitters of any shape, behaviours that stack, colour and glyph ramps, trails, "
+     "particles that set off particles, layers and blending, in a pool that keeps thousands quick."),
     ("Light", "hearthglyph.term.light", ["Light", "LightMap", "shadowcast", "FALLOFFS"],
      "Coloured light on a grid, with shadows, spotlights and beams, shading a pixel canvas."),
     ("Colour library", "hearthglyph.term.chroma",

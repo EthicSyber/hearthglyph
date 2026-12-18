@@ -180,6 +180,13 @@ sweep and spark where they hit, explosions with a shockwave, auras, trails, port
 light and dramatic entrances. They light their surroundings and ask for screen flashes and
 shakes, all calmer with reduced motion.
 
+`hearthglyph.term.particles` is particles in cells, for games and anything else: emitters of
+any shape (a point, a line, a ring, a cone, a path, the outline of a sprite), behaviours that
+stack (gravity, drag, wind, pulling and pushing, swirls, turbulence, orbits, homing, bouncing off
+a floor or a game's tiles), colours and glyphs that change over a particle's life, trails,
+particles that set off particles where they land or die, layers and blending, all in a pool that
+keeps thousands quick, and repeatable from one seed.
+
 ```python
 fx.add(Lightning((10, 0), (70, 58), branches=3))
 fx.add(Beam((8, 30), (90, 30), color="#ff3a5a"))

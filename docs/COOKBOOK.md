@@ -122,6 +122,24 @@ self.sparks.draw(s)                                    # in draw
 self.sparks.burst(50)                                  # an explosion
 ```
 
+For more, `hearthglyph.term.particles` has emitters of any shape (a ring, a line, a cone, a
+path, the outline of a sprite), behaviours that stack, trails, layers and particles that set off
+more particles where they land or die:
+
+```python
+from hearthglyph.term.particles import (Bounce, Drag, Emitter, Gravity, ParticleSystem, Ring,
+                                        Turbulence)
+
+fx = ParticleSystem(seed=1)
+puff = Emitter(rate=0, life=(0.3, 0.6), speed=(1, 3), glyphs="°·", colors=("#a09080", "#403830"))
+fx.add(Emitter(Ring(2), rate=0, burst=80, speed=(8, 16), angle="out", life=(0.8, 1.6),
+               behaviours=[Gravity(25), Drag(1), Turbulence(4), Bounce(floor=20, bounce=0.3)],
+               colors=("#ffffff", "#ffcf5a", "#ff8c42", "#5a1a0a"), glyphs="✦*·", trail=2,
+               mode="glow", on_hit=(puff, 2), at=(40, 12)))
+fx.update(dt)                                          # in update
+fx.draw(s, origin=camera_origin)                       # in draw; layer=0 or 1 to split them
+```
+
 ### Change scene with a transition
 
 ```python
