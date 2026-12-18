@@ -82,6 +82,20 @@ All notable changes are recorded here. The format follows
   `GameSettings.play(name)` plays through it.
 - `TUNES` holds five ready-made tunes: fanfare, victory, defeat, level_up and start.
 - `SOUNDS` adds card, step and bump.
+- Ember Arena (`hearthglyph arena [FOLDER]`, and on the title screen), the showcase for effects and
+  sound: hold the hearth against waves of Ashen Deep's monsters with six of its spells (Ember,
+  Frost, Spark, Smite, Inferno and Mend). Foes keep their weaknesses (fire feeds an Ember Slime,
+  holy burns the dead); frost slows and lightning stops a foe for a moment. Every spell is an
+  `AbilityFX` played by a `Cast` with shake, hit-stop, flashes and sound. Given a folder, it writes
+  the spells' looks there the first time and plays with them after, to change in
+  `hearthglyph fxedit`. The best run (waves held, foes beaten) is kept.
+- Ashen Deep's abilities as ability effects (`hearthglyph.realm.looks`): `look_for(ability,
+  folder=None)` gives any ability a look, from a folder's `<key>.json`, then `LOOKS` (looks made by
+  hand), then one worked out from what it is (`look_kind`: fire flies and bursts, bolt comes down
+  as a beam, holy strikes as light, blows strike in steel, healing glows green, buffs glow in their
+  status's colour). Every look sends a `"hit"` event when it lands. `save_looks(abilities, folder)`
+  writes them out to edit, leaving ones already there.
+- `AbilityFX.recolor(colors, tint=None)`: a copy of an ability effect in other colours.
 - Tutorial 19, "An ability of your own" (`examples/t19_spells.py`): Ember Lance, built from a sound
   made by ear, ready-made particles with new shapes and behaviours, and phases of cues, cast at
   a training dummy; Frost Nova as it comes; and Drain, a ready-made one changed.

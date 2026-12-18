@@ -295,6 +295,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Realm: light", "hearthglyph.realm.lighting",
      ["AreaLight", "TILE_LIGHTS", "EMISSIVE", "ambient", "tile_lights", "thing_lights", "kindle_light"],
      "What glows in the realm, and seeing by light in dark places."),
+    ("Realm: how abilities look", "hearthglyph.realm.looks",
+     ["look_for", "look_kind", "worked_out", "save_looks", "LOOKS", "ELEMENT_OF", "STATUS_ELEMENT", "STEEL", "HEALING"],
+     "Every ability as an ability effect (see hearthglyph.term.abilityfx): worked out from what it is, "
+     "made by hand, or edited in hearthglyph fxedit and kept in a folder."),
     ("Realm: how monsters fight", "hearthglyph.realm.tactics",
      ["choose", "pick_targets", "next_phase", "tactics_problems", "phases_problems", "reactions_problems",
       "CONDITIONS", "TARGETS", "WHEN"],

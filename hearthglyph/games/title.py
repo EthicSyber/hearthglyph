@@ -27,6 +27,7 @@ class TitleScene(Scene):
             MenuItem("Card Table", "cards", hint="blackjack · poker · solitaire · more"),
             MenuItem("Alien Chase", "chase", hint="UFO invasion · turn-based chase"),
             MenuItem("Ember Climb", "climb", hint="platformer · three levels · a boss"),
+            MenuItem("Ember Arena", "arena", hint="spells · waves from the deep"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
             MenuItem("Options", "options", hint="theme · speed"),
             MenuItem("Quit", "quit"),
@@ -49,6 +50,9 @@ class TitleScene(Scene):
         elif v == "climb":
             from .climb import LevelSelect
             self.app.push(LevelSelect())
+        elif v == "arena":
+            from .arena import ArenaScene
+            self.app.push(ArenaScene())
         elif v == "options":
             from .options import OptionsScene
             self.app.push(OptionsScene())

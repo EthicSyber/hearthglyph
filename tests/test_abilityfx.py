@@ -147,3 +147,26 @@ def test_the_gallery_casts_them():
     app.feed("tab")
     app.step()
     assert sc.name == "spark" and not sc.casts
+
+
+def test_recolor_changes_every_colour_but_white_flashes():
+    from hearthglyph.term.abilityfx import ELEMENT_FX
+    cols = ["#f0fff0", "#a8f0a0", "#5ac86a", "#1a5a2a"]
+    for kind in ("bolt", "beam", "burst", "strike", "aura"):
+        look = ELEMENT_FX["fire"][kind].recolor(cols)
+        for ph in look.phases:
+            for c in ph.cues:
+                if "changes" in c and "colors" in c["changes"]:
+                    assert c["changes"]["colors"] == cols
+                if "projectile" in c:
+                    assert c["projectile"]["color"] == cols[1]
+                if "beam" in c:
+                    assert set(c["beam"]["colors"]) <= set(cols)
+                if "tint" in c:
+                    assert c["tint"]["color"] == cols[2]
+                if "flash" in c and c["flash"]["who"] == "target":
+                    assert c["flash"]["color"] == "#ffffff" and c["flash"]["alt"] == cols[2]
+        assert ELEMENT_FX["fire"][kind].to_data() != look.to_data()          # the original is left alone
+    assert ELEMENT_FX["ice"]["aura"].recolor(cols, tint="#123456").phases[-1].cues[-1]["tint"]["color"] == "#123456"
+    with pytest.raises(HearthValueError):
+        ELEMENT_FX["ice"]["bolt"].recolor(["#ffffff"])

@@ -139,6 +139,36 @@ class AbilityFX:
     def copy(self) -> "AbilityFX":
         return AbilityFX.from_data(self.to_data())
 
+    def recolor(self, colors: Sequence[str], tint: str | None = None) -> "AbilityFX":
+        """A copy in other colours: ``colors`` bright to dark (as in :data:`ELEMENTS`) for every
+        particle, projectile and beam and the caster's flash, and ``tint`` (``colors[2]`` if not
+        given) for tints and the coloured half of a target's flash. White flashes stay white."""
+        cols = [str(c) for c in colors]
+        if len(cols) < 4:
+            raise HearthValueError("recolor needs four colours, bright to dark", value=cols)
+        tint = tint or cols[2]
+        out = self.copy()
+        for ph in out.phases:
+            for c in ph.cues:
+                if isinstance(c.get("changes"), dict) and "colors" in c["changes"]:
+                    c["changes"]["colors"] = list(cols)
+                if isinstance(c.get("projectile"), dict):
+                    c["projectile"]["color"] = cols[1]
+                if isinstance(c.get("beam"), dict):
+                    n = len(c["beam"].get("colors") or cols[:3])
+                    c["beam"]["colors"] = (cols[2:] if n == 2 else cols[:3])[:n]
+                if isinstance(c.get("tint"), dict):
+                    c["tint"]["color"] = tint
+                f = c.get("flash")
+                if isinstance(f, dict):
+                    if f.get("who") == "caster":
+                        f["color"] = cols[1]
+                    elif str(f.get("color", "")).lower() != "#ffffff":
+                        f["color"] = cols[0]
+                    if "alt" in f:
+                        f["alt"] = tint
+        return out
+
 
 # ------------------------------------------------------------------------------ playing
 class Cast:

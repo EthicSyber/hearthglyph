@@ -44,6 +44,7 @@ hearthglyph realm        # a short dungeon adventure with active-time battles
 hearthglyph chase        # Alien Chase: a UFO drops the aliens, then it's Kindle against them
 hearthglyph climb        # Ember Climb: run and jump up to Ash Peak, and put out the Cinder Warden
 hearthglyph leveledit    # paint a platformer level, F5 to play it in Ember Climb
+hearthglyph arena        # Ember Arena: hold the hearth with six spells against waves from the deep
 hearthglyph view FILE    # any file in the right viewer: logs as columns, JSON, CSV, Markdown, hex
 hearthglyph new my-app   # a starter project with a test
 hearthglyph decode       # Base64, hex, XOR, gzip, JWTs, timestamps...: step by step, or worked out for you
@@ -515,6 +516,26 @@ To make your own, `hearthglyph new my-game --template platformer` gives you a co
 platformer to change ([the engine's guide](docs/ENGINE.md)), and
 [tutorial 18](docs/tutorials/18-platformer.md) builds one from nothing.
 
+## Ember Arena
+
+Hold the hearth against waves from the deep. The spells are Ashen Deep's own (Ember, Frost,
+Spark, Smite, Inferno and Mend, with their MP and power), and so are the foes, weaknesses and
+all: fire feeds an Ember Slime, frost slows, lightning stops a foe where it stands, and holy
+light burns the dead. Every spell is an ability effect played on the new particles, with shake,
+hit-stop, flashes and sound, and every wave held brings bigger things up the lanes.
+
+Each look comes from `look_for(ability)` (`hearthglyph.realm.looks`), which gives any of the
+RPG's abilities a look worked out from what it is. Give the arena a folder and the six looks are
+written there to change in the FX editor:
+
+```sh
+hearthglyph arena                       # play: ↑↓ picks a lane, 1–6 cast
+hearthglyph arena my-looks              # writes my-looks/ember.json and the rest, then plays with them
+hearthglyph fxedit my-looks/ember.json  # change Ember's look, then play again
+```
+
+[Tutorial 19](docs/tutorials/19-spells.md) builds a spell of your own from the same pieces.
+
 ## Documentation
 
 | | |
@@ -548,7 +569,8 @@ hearthglyph/
               the spatial hash, collision and physics, cameras, animation, developer tools,
               scripted sequences, replays and ghosts, settings, controls and achievements,
               the level editor
-  games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb
+  games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
+              Ember Arena
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t19)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py

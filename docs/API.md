@@ -102,6 +102,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Realm: quests and art](#realm-quests-and-art)
 - [Realm: saving](#realm-saving)
 - [Realm: light](#realm-light)
+- [Realm: how abilities look](#realm-how-abilities-look)
 - [Realm: how monsters fight](#realm-how-monsters-fight)
 - [Realm: events](#realm-events)
 - [Realm: an adventure's own things](#realm-an-adventures-own-things)
@@ -1800,6 +1801,7 @@ What an ability looks like: a `name`, an `element` (for grouping) and its
 - `.save(path: Any) -> Path`
 - `.load(path: Any) -> 'AbilityFX'`
 - `.copy() -> 'AbilityFX'`
+- `.recolor(colors: Sequence[str], tint: str | None = None) -> 'AbilityFX'` — A copy in other colours: `colors` bright to dark (as in :data:`ELEMENTS`) for every particle, projectile and beam and the caster's flash, and `tint` (`colors[2]` if not given) for tints and the coloured half of a target's flash. White flashes stay white.
 
 ### `Phase(name: str, seconds: float = 0.3, cues: Sequence[dict] = ())`
 
@@ -8063,6 +8065,41 @@ Lights carried by things in the area (`entity.data["light"]`).
 *function*
 
 The light Kindle gives off: a warm flame that flickers a little.
+
+## Realm: how abilities look
+
+`hearthglyph.realm.looks` — Every ability as an ability effect (see hearthglyph.term.abilityfx): worked out from what it is, made by hand, or edited in hearthglyph fxedit and kept in a folder.
+
+### `look_for(ability: Ability | str, folder: Any = None) -> AbilityFX`
+
+*function*
+
+The look of an ability (a key or an `hearthglyph.realm.rpg.Ability`): `folder`'s
+`<key>.json` when there is one, then :data:`LOOKS`, then `worked_out`. Always a copy,
+to change as you like.
+
+:raises CorruptSaveError: the folder's file isn't an ability effect
+
+### `look_kind(ability: Ability | str) -> tuple[str, str]`
+
+*function*
+
+`(element, kind)` for an ability: an element of
+:data:`~hearthglyph.term.abilityfx.ELEMENTS` (or `"steel"`, `"healing"`, `"drain"`) and
+a kind of :data:`~hearthglyph.term.abilityfx.KINDS`.
+
+### `worked_out(ability: Ability | str) -> AbilityFX`
+
+*function*
+
+The look `look_for` works out for an ability (ignoring :data:`LOOKS` and folders).
+
+### `save_looks(abilities: Iterable[Ability | str], folder: Any, replace: bool = False) -> list[Path]`
+
+*function*
+
+Write each ability's look to `folder/<key>.json` (leaving ones already there, unless
+`replace`), to edit in `hearthglyph fxedit`. Returns the files written.
 
 ## Realm: how monsters fight
 

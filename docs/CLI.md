@@ -32,14 +32,14 @@ hearthglyph: a terminal toolkit, with card games and an RPG built on it.
 
 positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
-                        climb, leveledit, adventures, mapedit, spriteedit,
-                        join, watch, play, view, new, decode, url, http, ip,
-                        dns, sockets, ports, netwatch, pcap, headers, colors,
-                        fx, particles, sounds, fxedit, a card game key, or a
-                        Python file
+                        arena, climb, leveledit, adventures, mapedit,
+                        spriteedit, join, watch, play, view, new, decode, url,
+                        http, ip, dns, sockets, ports, netwatch, pcap,
+                        headers, colors, fx, particles, sounds, fxedit, a card
+                        game key, or a Python file
   ARG                   a file for play, climb, mapedit, leveledit,
-                        spriteedit, sounds, fxedit or view, a name for new, or
-                        arguments for a Python file
+                        spriteedit, sounds, fxedit or view, a folder for
+                        arena, a name for new, or arguments for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -219,6 +219,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `cards` | the card table: pick any registered game |
 | `realm` | Ashen Deep: overworld, dark dungeon, active-time battles |
 | `chase` | Alien Chase: Kindle against the aliens a UFO beams down |
+| `arena` | Ember Arena: hold the hearth with Ashen Deep's spells; a folder keeps their looks: hearthglyph arena [FOLDER] |
 | `climb` | Ember Climb: a platformer, from the hearth to the beacon on Ash Peak; or play a level: climb FILE.txt |
 | `leveledit` | the platformer level editor, played in Ember Climb: hearthglyph leveledit [FILE.txt] |
 | `adventures` | your adventures: play, edit and make them |

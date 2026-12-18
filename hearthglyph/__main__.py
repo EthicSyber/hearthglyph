@@ -12,6 +12,7 @@ TARGETS = {
     "cards": "the card table: pick any registered game",
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
     "chase": "Alien Chase: Kindle against the aliens a UFO beams down",
+    "arena": "Ember Arena: hold the hearth with Ashen Deep's spells; a folder keeps their looks: hearthglyph arena [FOLDER]",
     "climb": "Ember Climb: a platformer, from the hearth to the beacon on Ash Peak; or play a level: climb FILE.txt",
     "leveledit": "the platformer level editor, played in Ember Climb: hearthglyph leveledit [FILE.txt]",
     "adventures": "your adventures: play, edit and make them",
@@ -41,7 +42,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "climb", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -57,7 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, mapedit, leveledit, spriteedit, sounds, fxedit or view, a name for new, "
+                    help="a file for play, climb, mapedit, leveledit, spriteedit, sounds, fxedit or view, a folder for arena, "
+                         "a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono"], default=None,
                     help="colour theme for every screen (default: ember)")
@@ -240,6 +242,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "chase":
         from .games.chase import ChaseMenu
         return ChaseMenu(seed=args.seed), "Alien Chase"
+    if w == "arena":
+        from .games.arena import arena
+        return arena(args.args[0] if args.args else None, seed=args.seed), "Ember Arena"
     if w == "climb":
         from .games.climb import Climb, LevelSelect, load_level
         if args.args:
