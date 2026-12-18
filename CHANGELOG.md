@@ -82,6 +82,21 @@ All notable changes are recorded here. The format follows
   `GameSettings.play(name)` plays through it.
 - `TUNES` holds five ready-made tunes: fanfare, victory, defeat, level_up and start.
 - `SOUNDS` adds card, step and bump.
+- The FX editor, `hearthglyph fxedit [FILE.json]`:
+  - The timeline lists an ability's phases and their cues: add, remove and move them, even
+    from one phase into the next.
+  - An inspector edits the chosen one. Numbers and choices change with ← →, and Enter types or
+    picks; a particles cue's changes are edited as JSON.
+  - The command palette adds behaviours and shapes to particles and starts from any of the 45
+    ready-made abilities.
+  - A stage plays the ability from a caster to a target with its shake, flashes and sounds, and
+    can loop.
+  - It has undo, saves and opens JSON, and copies the Python.
+- Shapes and behaviours as data: `SHAPES`, `BEHAVIOURS`, `shape_from_data`,
+  `behaviour_from_data` and `changes_from_data`. An ability's particle cue can give its emitter a
+  `"shape"`, `"behaviours"` (in place of the preset's) or `"add_behaviours"` (on top), and a
+  behaviour's `"target"` can be `"caster"`, `"target"` or `"projectile"`, which follow them as
+  they move.
 
 ## [0.10.0] - 2026-12-17
 

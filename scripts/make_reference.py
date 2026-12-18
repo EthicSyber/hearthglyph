@@ -67,7 +67,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Particles", "hearthglyph.term.particles",
      ["ParticleSystem", "Emitter", "Shape", "Point", "Line", "Circle", "Ring", "Rect", "Cone", "Path", "Outline",
       "Behaviour", "Gravity", "Drag", "Wind", "Attract", "Vortex", "Turbulence", "Orbit", "Homing", "Bounce",
-      "noise", "MODES", "DIRECTION_GLYPHS", "PRESETS", "preset"],
+      "noise", "MODES", "DIRECTION_GLYPHS", "PRESETS", "preset", "SHAPES", "BEHAVIOURS", "shape_from_data",
+      "behaviour_from_data", "changes_from_data"],
      "Particles in cells: emitters of any shape, behaviours that stack, colour and glyph ramps, trails, "
      "particles that set off particles, layers and blending, in a pool that keeps thousands quick."),
     ("Ability effects", "hearthglyph.term.abilityfx",

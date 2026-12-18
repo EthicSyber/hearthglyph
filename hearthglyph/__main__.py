@@ -36,6 +36,7 @@ TARGETS = {
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
     "sounds": "the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json]",
+    "fxedit": "the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json]",
 }
 
 
@@ -56,7 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, mapedit, leveledit, spriteedit, sounds or view, a name for new, "
+                    help="a file for play, climb, mapedit, leveledit, spriteedit, sounds, fxedit or view, a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono"], default=None,
                     help="colour theme for every screen (default: ember)")
@@ -268,6 +269,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "particles":
         from .bench.particles_ui import ParticlesScene
         return ParticlesScene(), "particles"
+    if w == "fxedit":
+        from .bench.fxeditor import FXEditor
+        return FXEditor(args.args[0] if args.args else None), "FX editor"
     if w == "sounds":
         from .bench.soundmaker import SoundMaker
         return SoundMaker(args.args[0] if args.args else None), "sound maker"

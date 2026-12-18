@@ -193,7 +193,7 @@ def cue(self, name, cast):
 Each step, `self.cast.update(dt)` before `self.fx.update(dt)`; each frame, draw the particles and
 then `self.cast.draw(s, origin)` for its projectile or beam. `flash.tint(wolf, colour)` gives the
 target's colour while it's flashing or frozen blue. `look.save("frostbolt.json")` keeps your
-changes as data.
+changes as data, and `hearthglyph fxedit frostbolt.json` edits it while you watch.
 
 ### Change scene with a transition
 

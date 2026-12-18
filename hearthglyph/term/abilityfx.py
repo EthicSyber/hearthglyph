@@ -6,7 +6,10 @@ lasting a while and holding cues that fire as it starts (or ``after`` a moment):
 
 * ``{"particles": "flame", "at": "caster", "changes": {"width": 3}}``: a ready-made particle
   (:data:`~hearthglyph.term.particles.PRESETS`) at the caster, the target, the projectile or
-  between them; ``"keep": true`` lets it outlive its phase
+  between them; ``"keep": true`` lets it outlive its phase. ``changes`` can change any emitter
+  setting, give it a ``"shape"`` (``{"Ring": {"radius": 3}}``) and ``"behaviours"`` (in place
+  of the preset's) or ``"add_behaviours"`` (on top), such as ``{"Attract": {"target":
+  "caster", "strength": 30}}``
 * ``{"projectile": {"glyph": "●", "color": "#ffcf5a", "speed": 30, "arc": 2}}``: something flying
   from caster to target (the phase lasts as long as the flight)
 * ``{"beam": {"colors": ["#ffffff", "#5aa8ff"], "glyph": null}}``: a line from caster to target
@@ -43,7 +46,7 @@ from typing import Any, Callable, Sequence
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 from .color import Color, Style
 from .motion import Flash, HitStop, Shake, reduce_motion
-from .particles import PRESETS, Emitter, ParticleSystem, _target
+from .particles import PRESETS, Emitter, ParticleSystem, _target, changes_from_data
 
 __all__ = ["AbilityFX", "Phase", "Cast", "ELEMENTS", "KINDS", "ELEMENT_FX", "element_fx", "CUE_KINDS", "PLACES"]
 
@@ -246,7 +249,7 @@ class Cast:
             place = c.get("at", "caster")
             x, y = self.where(place)
             dx, dy = c.get("offset", (0, 0))
-            changes = dict(c.get("changes", {}))
+            changes = changes_from_data(dict(c.get("changes", {})), self.where)
             if c["particles"] == "energy_arc" and "to" not in changes and place != "between":
                 a, b = _target(self.caster), _target(self.target)
                 changes["to"] = (b[0] - a[0], b[1] - a[1])

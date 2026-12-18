@@ -251,10 +251,11 @@ def _s(**kw: Any) -> Sound:
 
 #: Ready-made sounds, by name. The ability effects' sound cues use these names.
 SOUNDS: dict[str, Sound] = {
-    "blip": _s(wave="square", freq=880, sustain=0.03, release=0.04, volume=0.4),
-    "select": _s(wave="square", freq=660, jump=(0.04, 1.5), sustain=0.06, release=0.05, volume=0.4),
-    "coin": _s(wave="square", freq=988, jump=(0.06, 1.335), sustain=0.12, release=0.18, punch=0.4, volume=0.45),
-    "jump": _s(wave="square", freq=300, slide=1600, sustain=0.1, release=0.08, duty=0.3, volume=0.4),
+    "blip": _s(wave="square", freq=880, sustain=0.03, release=0.04, volume=0.32, lowpass=2600),
+    "select": _s(wave="square", freq=660, jump=(0.04, 1.5), sustain=0.06, release=0.05, volume=0.32, lowpass=2800),
+    "coin": _s(wave="square", freq=988, jump=(0.06, 1.335), sustain=0.12, release=0.2, punch=0.15, volume=0.36,
+               lowpass=3000),
+    "jump": _s(wave="square", freq=300, slide=1600, sustain=0.1, release=0.08, volume=0.34, lowpass=3200),
     "hit": _s(wave="noise", freq=2400, slide=-9000, sustain=0.05, release=0.1, punch=0.6, volume=0.6),
     "hurt": _s(wave="saw", freq=420, slide=-1400, sustain=0.08, release=0.12, punch=0.4, volume=0.5, lowpass=3000),
     "explosion": _s(wave="noise", freq=600, slide=-700, sustain=0.2, release=0.6, punch=0.8, volume=0.8,

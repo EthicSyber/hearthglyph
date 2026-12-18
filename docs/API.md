@@ -1760,6 +1760,28 @@ Smooth value noise in 0..1: nearby points give nearby values (for turbulence, fl
 
 A ready-made emitter from :data:`PRESETS` by name.
 
+### `shape_from_data(spec: dict) -> Shape`
+
+*function*
+
+A shape from data: `{"Ring": {"radius": 3, "width": 1}}`.
+
+### `behaviour_from_data(spec: dict, places: Callable[[str], Any] | None = None) -> Behaviour`
+
+*function*
+
+A behaviour from data: `{"Attract": {"target": "caster", "strength": 30}}`. A
+`target` that's a name is looked up with `places(name)` (a `hearthglyph.term.
+abilityfx.Cast` turns `"caster"` into wherever the caster is).
+
+### `changes_from_data(changes: dict, places: Callable[[str], Any] | None = None) -> dict`
+
+*function*
+
+Emitter settings from data, as an ability's cues hold them: `"shape"` and
+`"behaviours"` (replacing the preset's) or `"add_behaviours"` (on top of them) become
+objects, and lists become the pairs emitters take.
+
 ## Ability effects
 
 `hearthglyph.term.abilityfx` — What a spell or a blow looks like, as data: phases of cues (particles, projectiles, beams, shake, hit-stop, flashes, tints, sounds, events) played between a caster and a target.

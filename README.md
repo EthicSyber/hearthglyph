@@ -193,7 +193,9 @@ rain, magic motes, runes, energy arcs, shockwaves, hit sparks and a healing glow
 can save and edit: phases (wind-up, cast, travel, impact, linger) of particles, projectiles,
 beams, shake, hit-stop, flashes, tints, sounds and your game's own events, played between a
 caster and a target. Nine elements come ready in five kinds each, from a fire bolt to a shadow
-aura (`tab` in `hearthglyph particles` casts them).
+aura (`tab` in `hearthglyph particles` casts them). `hearthglyph fxedit` is the FX editor: the
+phases and their cues on a timeline, an inspector for each, behaviours and shapes to add to any
+particles, the ready-made ones to start from, and a stage that plays it as you work.
 
 `hearthglyph.term.sound` makes sound with no dependencies: a small synthesiser in pure Python
 (sine, square, triangle, saw, pulse and noise; slides, jumps and vibrato; an envelope with
@@ -294,6 +296,7 @@ hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and 
 hearthglyph fx                       # lightning, lasers, explosions, particles: try them, copy the Python
 hearthglyph particles                # 21 ready-made particles in cells: fire, smoke, rain, runes…
 hearthglyph sounds                   # make sound effects by ear: sliders, random, save as JSON
+hearthglyph fxedit                   # build an ability's look phase by phase, and watch it play
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

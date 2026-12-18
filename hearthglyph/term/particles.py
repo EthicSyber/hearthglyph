@@ -38,7 +38,8 @@ __all__ = ["ParticleSystem", "Emitter", "Shape", "Point", "Line", "Circle", "Rin
            "Outline", "Behaviour", "Gravity", "Drag", "Wind", "Attract", "Vortex", "Turbulence", "Orbit", "Homing",
            "Bounce", "noise", "MODES", "DIRECTION_GLYPHS", "PRESETS", "preset", "spark", "ember", "flame", "smoke",
            "dust", "debris", "ash", "splash", "bubble", "ice_shard", "frost_mist", "leaf", "petal", "snowflake",
-           "raindrop", "magic_mote", "rune", "energy_arc", "shockwave", "hit_spark", "heal_glow"]
+           "raindrop", "magic_mote", "rune", "energy_arc", "shockwave", "hit_spark", "heal_glow", "SHAPES",
+           "BEHAVIOURS", "shape_from_data", "behaviour_from_data", "changes_from_data"]
 
 RGB = tuple[int, int, int]
 Target = Any            # (x, y), something with .x and .y, or a function returning (x, y)
@@ -836,7 +837,10 @@ class ParticleSystem:
 
 # ------------------------------------------------------------------------- ready-made
 def _make(defaults: dict[str, Any], at: tuple[float, float], changes: dict[str, Any]) -> Emitter:
+    more = changes.pop("add_behaviours", None)
     kw = {**defaults, **changes}
+    if more:
+        kw["behaviours"] = list(kw.get("behaviours", ())) + list(more)
     kw["at"] = at
     return Emitter(**kw)
 
@@ -1020,3 +1024,72 @@ def preset(name: str, at: tuple[float, float] = (0.0, 0.0), **changes: Any) -> E
         raise HearthValueError(f"no particles called {name!r}",
                                hint=f"did you mean {close[0]!r}?" if close else ", ".join(PRESETS))
     return PRESETS[name](at, **changes)
+
+
+# ------------------------------------------------------------------------ shapes and behaviours as data
+#: Shapes by name, for describing an emitter as data: ``{"Ring": {"radius": 3}}``.
+SHAPES: dict[str, type] = {c.__name__: c for c in (Point, Line, Circle, Ring, Rect, Cone, Path, Outline)}
+#: Behaviours by name, for data: ``{"Gravity": {"strength": 12}}``. Ones that act towards
+#: something take ``"target": [x, y]`` (or a name a caller resolves, such as ``"target"``).
+BEHAVIOURS: dict[str, type] = {c.__name__: c for c in (Gravity, Drag, Wind, Attract, Vortex, Turbulence, Orbit,
+                                                         Homing, Bounce)}
+
+
+def _one(spec: dict, table: dict[str, type], what: str) -> tuple[type, dict]:
+    if not isinstance(spec, dict) or len(spec) != 1:
+        raise HearthValueError(f"a {what} is {{name: {{settings}}}}, not {spec!r}", value=spec)
+    (name, kw), = spec.items()
+    if name not in table:
+        raise HearthValueError(f"no {what} called {name!r}", hint=", ".join(table), value=spec)
+    if not isinstance(kw, dict):
+        raise HearthValueError(f"a {what}'s settings are a dict, not {kw!r}", value=spec)
+    return table[name], kw
+
+
+def shape_from_data(spec: dict) -> Shape:
+    """A shape from data: ``{"Ring": {"radius": 3, "width": 1}}``."""
+    cls, kw = _one(spec, SHAPES, "shape")
+    try:
+        return cls(**kw)
+    except TypeError as e:
+        raise HearthValueError(f"{cls.__name__} doesn't take those settings: {e}", value=spec) from e
+
+
+def behaviour_from_data(spec: dict, places: Callable[[str], Any] | None = None) -> Behaviour:
+    """A behaviour from data: ``{"Attract": {"target": "caster", "strength": 30}}``. A
+    ``target`` that's a name is looked up with ``places(name)`` (a :class:`~hearthglyph.term.
+    abilityfx.Cast` turns ``"caster"`` into wherever the caster is)."""
+    cls, kw = _one(spec, BEHAVIOURS, "behaviour")
+    kw = dict(kw)
+    t = kw.get("target")
+    if isinstance(t, str):
+        if places is None:
+            raise HearthValueError(f"nothing to say where {t!r} is", value=spec)
+        name = t
+        kw["target"] = lambda: places(name)
+    elif isinstance(t, list):
+        kw["target"] = tuple(t)
+    if isinstance(kw.get("walls"), list):
+        kw["walls"] = tuple(kw["walls"])
+    try:
+        return cls(**kw)
+    except TypeError as e:
+        raise HearthValueError(f"{cls.__name__} doesn't take those settings: {e}", value=spec) from e
+
+
+def changes_from_data(changes: dict, places: Callable[[str], Any] | None = None) -> dict:
+    """Emitter settings from data, as an ability's cues hold them: ``"shape"`` and
+    ``"behaviours"`` (replacing the preset's) or ``"add_behaviours"`` (on top of them) become
+    objects, and lists become the pairs emitters take."""
+    out = dict(changes)
+    if "shape" in out:
+        out["shape"] = shape_from_data(out["shape"])
+    for key in ("behaviours", "add_behaviours"):
+        if key in out:
+            if not isinstance(out[key], list):
+                raise HearthValueError(f"{key} is a list of behaviours", value=out[key])
+            out[key] = [behaviour_from_data(b, places) for b in out[key]]
+    for key in ("life", "speed", "at"):
+        if isinstance(out.get(key), list):
+            out[key] = tuple(out[key])
+    return out
