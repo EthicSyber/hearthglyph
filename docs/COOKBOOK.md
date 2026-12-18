@@ -39,7 +39,7 @@ the [reference](REFERENCE.md).
 **Games:** [launch one card game](#launch-one-card-game) · [new card game](#a-new-card-game-in-a-few-lines) ·
 [deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon) ·
 [your own money and a shop](#your-own-money-and-a-shop) · [a steady game loop](#a-steady-game-loop) ·
-[know which keys are held](#know-which-keys-are-held) · [follow the hero with a camera](#follow-the-hero-with-a-camera) · [an animated hero](#an-animated-hero)
+[know which keys are held](#know-which-keys-are-held) · [follow the hero with a camera](#follow-the-hero-with-a-camera) · [an animated hero](#an-animated-hero) · [see what the game is doing](#see-what-the-game-is-doing)
 **Testing:** [snapshot test](#snapshot-test-an-app) · [drive an app in a test](#drive-an-app-in-a-test) ·
 [save a screenshot](#save-a-screenshot) · [record a demo](#record-a-demo)
 
@@ -1133,6 +1133,19 @@ hero[Animation].unequip("helmet")
 
 It runs, jumps, falls and stands by itself, from its velocity and body. See
 [animation](ENGINE.md#animation) to make your own clips, rules and layers.
+
+### See what the game is doing
+
+```python
+from hearthglyph.engine import DevOverlay, HotReload
+
+def on_enter(self):
+    DevOverlay(world=self.world, camera=self.camera, scene=self).attach(self.app)   # F3, F4
+    HotReload().attach(self.app).tiles(self.physics.tiles, "level.txt")
+```
+
+F3 shows frame rate, redraws, logic steps and system times; F4 outlines entity boxes; saving
+`level.txt` changes the level in the running game. See [developer tools](ENGINE.md#developer-tools).
 
 ---
 

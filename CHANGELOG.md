@@ -78,6 +78,17 @@ All notable changes are recorded here. The format follows
   frames, so a sword follows the swing and a helmet can be taken off (`equip`, `unequip`, palette
   swaps with `recolor`). The `animations` system is part of every world. Text sprites may now have
   several lines, with see-through spaces.
+- Developer tools (`hearthglyph.engine.devtools`): `DevOverlay` shows, on F3, frames a second,
+  frame time, cells redrawn and bytes sent, logic steps a second against the scene's rate, dropped
+  time, entities and the time each system takes, the camera, held keys and values you `watch`;
+  F4 outlines every entity's box. `HotReload` watches files and reloads levels (`tiles`), sprite
+  layers (`look`) or anything else (`watch`) when they change, in place, keeping the game as it
+  was (with a toast) when a file fails to load. `Tiles.load`, `Tiles.read` and `tiles.replace`
+  read level files (rows of text, or JSON with a legend); `load_look` and `save_look` read and
+  write sprite-editor files, so a character can be edited while the game runs.
+- `App.overlays` (functions drawn over every scene) and `App.frame_ms`; the screen counts the
+  cells (`last_cells`) and bytes (`last_bytes`) each frame writes; `World.profile` times each
+  system into `World.timings`.
 - `hearthglyph.engine.sample.kindle()`: Kindle as a runner with idle, run, jump, fall, attack and
   hurt clips, a sword and a helmet, to start games from.
 - docs/ENGINE.md's examples are tested by running them, and its physics example has room above

@@ -89,6 +89,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: cameras](#engine-cameras)
 - [Engine: animation](#engine-animation)
 - [Engine: the sample character](#engine-the-sample-character)
+- [Engine: developer tools](#engine-developer-tools)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -1958,6 +1959,7 @@ Owns the terminal session, the screen and the scene stack.
 - `.speed` — How fast scene time runs: 1.0 normally, 2.0 twice as fast, 0.5 half. Animations, intros and computer players all follow it; toasts and the frame rate don't.
 - `.update(dt: float) -> None` — Advance the top scene by `dt × speed` seconds and toasts by `dt`.
 - `.draw() -> None` — Draw every visible scene and render the frame.
+- `.frame_ms` — How long the latest frame took to draw and write, in milliseconds.
 - `.run() -> None` — Run until the stack is empty or `quit` is called.
 - `.record(path, fps: int = 15, max_seconds: float = 600.0, title: str | None = None)` — Start recording to `path` (`.cast` for asciicast, `.gif` for an animated GIF).
 - `.stop_recording()` — Stop recording and save the file; returns its path (`None` if nothing was recording).
@@ -6420,6 +6422,9 @@ A grid of tiles that bodies collide with: each tile is solid, one-way or open.
     tiles worked out on the fly (a generated world, another map type)
 
 - `.from_map(tilemap: Any, size: tuple[float, float] = (1.0, 1.0), outside: str | None = 'solid') -> 'Tiles'` — Tiles from any map with `width`, `height` and `walkable(x, y)` (such as a realm TileMap): what can't be walked on is solid.
+- `.read(path: Any) -> tuple[list[str], dict[str, str | None] | None]` — Rows (and a legend, if the file has one) from a level file: plain text, one row a line, or JSON `{"rows": [...], "legend": {"#": "solid", "=": "one_way"}}`.
+- `.load(path: Any, **kw: Any) -> 'Tiles'` — Tiles from a level file (see `read`); `kw` as for `Tiles`. A legend in the file is used unless `legend=` is given.
+- `.replace(rows: Sequence[str], legend: dict[str, str | None] | None = None) -> None` — New rows in place (a level edited while the game runs): everything holding these tiles sees the change.
 - `.get(tx: int, ty: int) -> str | None` — What the tile at column `tx`, row `ty` is: `"solid"`, `"one_way"` or None.
 - `.set(tx: int, ty: int, kind: str | None) -> None` — Change a tile (a door opening, a block breaking). The grid grows to fit.
 - `.at(x: float, y: float) -> str | None` — The tile under the world point `x, y`.
@@ -6658,6 +6663,29 @@ Pixel rows facing the other way (every row reversed, padded to the widest).
 Text art facing the other way: each line reversed, with `/`, `(`, `<` and the like
 turned round.
 
+### `load_look(path: Any, name: str = '', dx: int = 0, dy: int = 0) -> Look`
+
+*function*
+
+A layer from a sprite file, checked as the sprite editor checks it.
+
+:raises StorageError: it can't be read
+:raises CorruptSaveError: it isn't a sprite file
+:raises HearthErrorGroup: it has problems
+
+### `save_look(look: Look, path: Any, key: str | None = None, fps: float = 8.0) -> Any`
+
+*function*
+
+Write a layer as a sprite file, to open in `hearthglyph spriteedit`. Frames are padded
+to one size with see-through pixels. Returns the path.
+
+### `look_from_sprite(data: dict, name: str = '', dx: int = 0, dy: int = 0) -> Look`
+
+*function*
+
+A layer from sprite-file data (the format of `hearthglyph spriteedit`).
+
 ## Engine: the sample character
 
 `hearthglyph.engine.sample` — Kindle as a runner, with a sword and a helmet as layers: a character to start from.
@@ -6689,6 +6717,57 @@ standing by what the body is doing.
 ### `helmet_look() -> Look`
 
 *function*
+
+## Engine: developer tools
+
+`hearthglyph.engine.devtools` — The overlay (F3: frame rate, redraws, logic steps, entities, systems, camera, keys; F4: boxes) and hot reload of levels and sprites.
+
+### `DevOverlay(world: Any = None, camera: Any = None, scene: Any = None, *, key: str = 'f3', boxes_key: str = 'f4', shown: bool = False)`
+
+*class*
+
+A panel of numbers over the game, and outlines of entity boxes.
+
+- `world` — the `hearthglyph.engine.entities.World` to report on (and time)
+- `camera` — the `hearthglyph.engine.camera.Camera` the world is drawn with
+- `scene` — a `hearthglyph.engine.loop.GameScene`, for its logic steps and blending
+- `key` — toggles the panel; `boxes_key` toggles the outlines
+- `shown` — start with the panel showing
+
+- `.attach(app: Any) -> 'DevOverlay'` — Draw over every scene of `app`, with the keys to show and hide. Returns itself.
+- `.detach() -> None`
+- `.toggle() -> None`
+- `.toggle_boxes() -> None`
+- `.watch(label: str, fn: Callable[[], Any]) -> 'DevOverlay'` — Show `label: fn()` in the panel every frame (`watch("hero", lambda: hero[Position])`).
+- `.fps` — Frames drawn a second, over the last second or so.
+- `.steps_per_second` — The scene's logic steps a second, measured.
+- `.lines() -> list[tuple[str, str]]` — What the panel says: `(text, style)` lines.
+- `.draw(s: Surface) -> None` — Note the frame, and draw the panel and boxes if they're showing.
+
+### `HotReload(interval: float = 0.5)`
+
+*class*
+
+Watches files and calls a function when one changes (checked every `interval` seconds
+once `attach`\ ed to an app, or whenever you call `check`).
+
+A function that raises leaves things as they were: the error is kept in `errors`, shown
+as a toast when attached, and the file is tried again when it next changes.
+
+- `.watch(path: Any, on_change: Callable[[Path], Any]) -> Path` — Call `on_change(path)` whenever the file changes. Returns the path.
+- `.unwatch(path: Any) -> None`
+- `.files`
+- `.check() -> list[Path]` — Look at every file; reload those that changed. Returns them.
+- `.attach(app: Any) -> 'HotReload'` — Check every `interval` seconds on `app`'s clock, with toasts. Returns itself.
+- `.detach() -> None`
+- `.tiles(tiles: Any, path: Any) -> Any` — Keep `tiles` (a `hearthglyph.engine.physics.Tiles`) in step with a level file (plain rows, or JSON with `rows` and a `legend`). Returns the tiles.
+- `.look(animation: Any, name: str, path: Any, dx: int | None = None, dy: int | None = None) -> Any` — Keep the layer `name` of an `hearthglyph.engine.animation.Animation` in step with a sprite file (the sprite editor's format). Returns the animation.
+
+### `draw_box(s: Surface, x: int, y: int, w: int, h: int, style: str = '#ff5ad0') -> None`
+
+*function*
+
+Outline a box of cells with dashes (or tint it, when it's too thin to outline).
 
 ## Realm: maps and generation
 

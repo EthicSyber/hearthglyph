@@ -6,11 +6,14 @@
 * :mod:`.physics` - collisions with tiles and solids, gravity and jumping, platforms, raycasts
 * :mod:`.camera` - cameras that follow, parallax layers, pans, shake and split screen
 * :mod:`.animation` - clips chosen by rules, facing, frame events, sprites in layers
+* :mod:`.devtools` - the developer overlay and hot reload
 
 The platformer, fighter, RTS and other genres build on these. See docs/ENGINE.md.
 """
-from .animation import Animation, Look, Transition, animate, compose, mirror_rows, mirror_text, recolor
+from .animation import (Animation, Look, Transition, animate, compose, load_look, look_from_sprite, mirror_rows,
+                        mirror_text, recolor, save_look)
 from .camera import Camera, Layer, draw_layers, split
+from .devtools import DevOverlay, HotReload, draw_box
 from .entities import (Box, Brain, Entity, Health, Lifetime, Position, Sprite, Velocity, World, animations, brains,
                        lifetimes, movement)
 from .loop import FixedStep, GameScene, Smooth
@@ -21,4 +24,5 @@ __all__ = ["FixedStep", "GameScene", "Smooth", "World", "Entity", "Position", "V
            "Health", "Brain", "Lifetime", "brains", "movement", "lifetimes", "SpatialHash",
            "Physics", "Tiles", "Body", "Solid", "Trigger", "Patrol", "Hit", "raycast", "line_of_sight",
            "Camera", "Layer", "draw_layers", "split", "Animation", "Look", "Transition", "animate", "animations",
-           "compose", "recolor", "mirror_rows", "mirror_text"]
+           "compose", "recolor", "mirror_rows", "mirror_text", "load_look", "save_look", "look_from_sprite",
+           "DevOverlay", "HotReload", "draw_box"]

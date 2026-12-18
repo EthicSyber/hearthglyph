@@ -148,6 +148,35 @@ class Look:
                                                hint="add it to the palette, or use '.' for see-through")
 
 
+def look_from_sprite(data: dict, name: str = "", dx: int = 0, dy: int = 0) -> Look:
+    """A layer from sprite-file data (the format of ``hearthglyph spriteedit``)."""
+    return Look([list(f) for f in data["frames"]], dict(data["palette"]), name=name or str(data.get("key", "")),
+                dx=dx, dy=dy)
+
+
+def load_look(path: Any, name: str = "", dx: int = 0, dy: int = 0) -> Look:
+    """A layer from a sprite file, checked as the sprite editor checks it.
+
+    :raises StorageError: it can't be read
+    :raises CorruptSaveError: it isn't a sprite file
+    :raises HearthErrorGroup: it has problems
+    """
+    from ..realm.spriteedit import load_sprite
+    return look_from_sprite(load_sprite(path), name, dx, dy)
+
+
+def save_look(look: Look, path: Any, key: str | None = None, fps: float = 8.0) -> Any:
+    """Write a layer as a sprite file, to open in ``hearthglyph spriteedit``. Frames are padded
+    to one size with see-through pixels. Returns the path."""
+    from ..realm.spriteedit import FORMAT, VERSION, save_sprite
+    w = max(len(r) for f in look.sheet for r in f)
+    h = max(len(f) for f in look.sheet)
+    frames = [[r.replace(" ", ".").ljust(w, ".") for r in f] + ["." * w] * (h - len(f)) for f in look.sheet]
+    key = key or (look.name or "layer").lower().replace(" ", "_")
+    return save_sprite(path, {"format": FORMAT, "version": VERSION, "key": key, "name": key.replace("_", " ").title(),
+                              "fps": fps, "glow": "", "palette": dict(look.palette), "frames": frames})
+
+
 def recolor(palette: dict[str, str], swaps: dict[str, str]) -> dict[str, str]:
     """A copy of ``palette`` with colours swapped (``{"#c03020": "#3050c0"}``: a red tunic made
     blue). Colours are compared without regard to case."""

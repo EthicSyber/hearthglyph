@@ -328,6 +328,8 @@ class Screen:
         self._full = True
         self.frames = 0
         self.bytes_written = 0
+        self.last_cells = 0                    # cells written by the latest frame
+        self.last_bytes = 0                    # bytes written by the latest frame
         self.graphics = None                   # a graphics.GraphicsLayer when real pixels can be shown
         protocol = getattr(term, "graphics", None)
         if protocol:
@@ -387,6 +389,7 @@ class Screen:
         bc, bs, fc, fs = back.chars, back.styles, front.chars, front.styles
         full = self._full
         written: dict[int, tuple[int, int]] | None = {} if self.graphics is not None else None
+        count = 0
         for y in range(h):
             row = y * w
             x = 0
@@ -414,6 +417,7 @@ class Screen:
                     out.append(st.sgr(depth))
                     cur = st
                 out.append(ch)
+                count += 1
                 if written is not None:
                     lo_hi = written.get(y)
                     written[y] = (x, x + (1 if wide else 0)) if lo_hi is None else (lo_hi[0], x + (1 if wide else 0))
@@ -440,6 +444,7 @@ class Screen:
         self.term.flush()
         self.bytes_written += len(data)
         self.frames += 1
+        self.last_cells, self.last_bytes = count, len(data)
         self.front, self.back = back, front
         self._full = False
         return data

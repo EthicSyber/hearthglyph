@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import copy
 import math
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Sequence
 
@@ -317,6 +318,8 @@ class World:
         self.stepping = False
         self.time = 0.0
         self.steps = 0
+        self.profile = False                   # True: time each system (the developer overlay does)
+        self.timings: dict[str, float] = {}    # system name -> milliseconds, smoothed
         self.grid = SpatialHash(cell)
         if systems:
             for fn, order in DEFAULT_SYSTEMS:
@@ -589,8 +592,16 @@ class World:
             pos.save()
         self.stepping = True
         try:
-            for _, _, _, fn in list(self._systems):
-                fn(self, dt)
+            if self.profile:
+                for _, _, name, fn in list(self._systems):
+                    t0 = time.perf_counter()
+                    fn(self, dt)
+                    ms = (time.perf_counter() - t0) * 1000
+                    old = self.timings.get(name)
+                    self.timings[name] = ms if old is None else old * 0.9 + ms * 0.1
+            else:
+                for _, _, _, fn in list(self._systems):
+                    fn(self, dt)
         finally:
             self.stepping = False
             for eid in list(self._doomed):

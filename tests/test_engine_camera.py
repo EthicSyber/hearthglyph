@@ -243,10 +243,12 @@ def _examples() -> list[str]:
     return re.findall(r"```python\n(.*?)```", ENGINE_MD.read_text(encoding="utf-8"), re.S)
 
 
-def test_every_example_in_the_engine_guide_runs():
+def test_every_example_in_the_engine_guide_runs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)                                 # some write files
     ran = 0
     for code in _examples():
-        if code.startswith("def ") or "seconds_since_last_frame" in code or code.startswith("world.add_system"):
+        if code.startswith("def ") or "seconds_since_last_frame" in code or code.startswith("world.add_system") \
+                or ("self." in code and "class " not in code):
             continue                                            # fragments of a class, not programs
         code = re.sub(r"^App\(.*\)\.run\(\)$", "", code, flags=re.M)
         exec(compile(code, "ENGINE.md", "exec"), {})

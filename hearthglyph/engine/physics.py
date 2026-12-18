@@ -85,6 +85,55 @@ class Tiles:
         t._cells = [[None if tilemap.walkable(x, y) else SOLID for x in range(t.width)] for y in range(t.height)]
         return t
 
+    @staticmethod
+    def read(path: Any) -> tuple[list[str], dict[str, str | None] | None]:
+        """Rows (and a legend, if the file has one) from a level file: plain text, one row a
+        line, or JSON ``{"rows": [...], "legend": {"#": "solid", "=": "one_way"}}``.
+
+        :raises StorageError: the file can't be read
+        :raises CorruptSaveError: JSON that isn't a level
+        """
+        import json
+        from pathlib import Path
+        from ..errors import CorruptSaveError, StorageError
+        path = Path(path)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as e:
+            raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
+        if path.suffix.lower() != ".json":
+            return text.rstrip("\n").split("\n") if text.strip() else [], None
+        try:
+            data = json.loads(text)
+        except ValueError as e:
+            raise CorruptSaveError(f"{path.name} isn't valid JSON", cause=e, path=str(path)) from e
+        rows = data.get("rows") if isinstance(data, dict) else None
+        if not isinstance(rows, list) or not all(isinstance(r, str) for r in rows):
+            raise CorruptSaveError(f"{path.name} has no rows", hint='a level is {"rows": ["#  #", "####"]}',
+                                   path=str(path))
+        legend = data.get("legend")
+        if legend is not None and not isinstance(legend, dict):
+            raise CorruptSaveError(f"{path.name}: the legend should map characters to kinds", path=str(path))
+        return rows, legend
+
+    @classmethod
+    def load(cls, path: Any, **kw: Any) -> "Tiles":
+        """Tiles from a level file (see :meth:`read`); ``kw`` as for :class:`Tiles`. A legend in
+        the file is used unless ``legend=`` is given."""
+        rows, legend = cls.read(path)
+        if legend is not None and "legend" not in kw:
+            kw["legend"] = legend
+        return cls(rows, **kw)
+
+    def replace(self, rows: Sequence[str], legend: dict[str, str | None] | None = None) -> None:
+        """New rows in place (a level edited while the game runs): everything holding these
+        tiles sees the change."""
+        if self._ask is not None:
+            raise StateError("these tiles come from a function: change what it returns")
+        new = Tiles(rows, legend=legend if legend is not None else self.legend, size=(self.tw, self.th),
+                    outside=self.outside)
+        self.legend, self.width, self.height, self._cells = new.legend, new.width, new.height, new._cells
+
     def get(self, tx: int, ty: int) -> str | None:
         """What the tile at column ``tx``, row ``ty`` is: ``"solid"``, ``"one_way"`` or None."""
         if self._ask is not None:

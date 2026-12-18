@@ -134,6 +134,7 @@ class App:
         self.time = 0.0
         self.errors: list[SceneError] = []
         self.global_keys: dict[str, Callable[[], None]] = {}
+        self.overlays: list[Callable[[Surface], Any]] = []   # drawn over every scene (developer tools)
         self._last_event: Event | None = None
         self._frame_ms = 0.0
         self._logger = _make_logger(log_file)
@@ -427,6 +428,8 @@ class App:
         for scene in list(self.stack[max(0, start):]):
             self._guard(scene, "draw", scene.draw, s)
         self._draw_toasts(s)
+        for overlay in list(self.overlays):
+            self._guarded_call(overlay, s)
         if self.show_debug:
             self._draw_debug(s)
         try:
@@ -437,6 +440,11 @@ class App:
         self.dirty = False
         if self.recorder is not None:
             self.recorder.capture(self)
+
+    @property
+    def frame_ms(self) -> float:
+        """How long the latest frame took to draw and write, in milliseconds."""
+        return self._frame_ms
 
     def _draw_toasts(self, s: Surface) -> None:
         th = _current_theme()

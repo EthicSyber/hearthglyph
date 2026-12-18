@@ -9,6 +9,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Held keys](#held-keys): what's held, for how long, and what went down or up each step
 - [Cameras](#cameras): following the hero, level bounds, parallax, pans, shake, split screen
 - [Animation](#animation): clips chosen by rules, facing, frame events, equipment in layers
+- [Developer tools](#developer-tools): the overlay (F3), entity boxes (F4) and hot reload
 
 ## The game loop
 
@@ -650,3 +651,58 @@ layer in place (its palette, or `visible`), call `anim.changed()`. `recolor(pale
 Frames are painted together once and remembered, so a crowd of the same character costs little.
 Without layers, a clip's frames are the text to show, and multi-line text works (its spaces are
 see-through); mirrored text turns `/`, `(`, `<` and the like round.
+
+## Developer tools
+
+### The overlay
+
+`DevOverlay(world=..., camera=..., scene=...).attach(app)` puts a panel over the game, shown and
+hidden with **F3**:
+
+- frames a second (green when the app keeps up with its `fps`, yellow, then red) and how long a
+  frame takes to draw
+- how many cells the last frame redrew and how many bytes it sent: the terminal's real cost
+- logic steps a second against the scene's `rate`, the step number, whether it's paused, and time
+  dropped by slow frames
+- the number of entities, the time a world step takes, and the slowest systems
+- the camera's position, the keys held (and whether the terminal sends releases or they're timed)
+- anything you add with `overlay.watch("hero", lambda: hero[Position])`
+
+**F4** outlines every entity's box where it's drawn (boxes too thin to outline are tinted): the
+quickest way to see why something collides or doesn't. Attaching an overlay turns on the world's
+`profile`, so `world.timings` holds each system's milliseconds. `detach()` takes it away.
+
+### Hot reload
+
+`HotReload().attach(app)` checks files twice a second on the app's clock and reloads those that
+change, so you can edit a level or a sprite in another window and see it in the running game:
+
+```python
+reload = HotReload().attach(self.app)
+reload.tiles(self.physics.tiles, "level.txt")       # rows of # and =, or JSON with a legend
+reload.look(self.hero[Animation], "body", "kindle.json")   # a sprite file: the sprite editor's
+reload.watch("enemies.json", lambda path: self.load_enemies(path))   # anything else
+```
+
+Tiles are changed in place, so physics and the camera carry on with them; a layer keeps its place
+and offset. A file that fails to load, half-saved or with a mistake in it, leaves the game as it
+was: the error is shown as a toast and kept in `reload.errors`, and the file is tried again when
+it next changes.
+
+`Tiles.load(path)` and `Tiles.read(path)` read level files: plain text, one row a line, or JSON
+`{"rows": [...], "legend": {"#": "solid", "=": "one_way"}}`. `load_look(path, name)` reads a
+sprite file into a `Look`, and `save_look(look, path)` writes one, so a layer can be opened in
+the sprite editor.
+
+### Editing Kindle while the game runs
+
+```python
+from hearthglyph.engine import save_look
+from hearthglyph.engine.sample import kindle
+
+save_look(kindle().layer("body"), "kindle.json", key="kindle")
+```
+
+Then run the game with `reload.look(hero[Animation], "body", "kindle.json")` in one window, and
+`hearthglyph spriteedit kindle.json` in another. Each time you save in the editor, Kindle changes
+in the game.
