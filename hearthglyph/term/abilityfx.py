@@ -12,7 +12,8 @@ lasting a while and holding cues that fire as it starts (or ``after`` a moment):
 * ``{"beam": {"colors": ["#ffffff", "#5aa8ff"], "glyph": null}}``: a line from caster to target
 * ``{"shake": 0.4}``, ``{"hitstop": 0.06}``, ``{"flash": {"who": "screen", "color": "#ffffff",
   "seconds": 0.1}}``, ``{"tint": {"who": "target", "color": "#6ab8ff", "seconds": 1.2}}`` (a
-  longer wash: frozen, burning), ``{"sound": "zap"}`` and ``{"event": "hit"}`` (your game's
+  longer wash: frozen, burning), ``{"sound": "zap"}`` (one of :data:`~hearthglyph.term.sound.SOUNDS`, played by the cast's
+  ``sounds`` player) and ``{"event": "hit"}`` (your game's
   callback, for the damage)
 
 A :class:`Cast` plays one::
@@ -146,12 +147,14 @@ class Cast:
         caster or target objects themselves as keys (and ``"screen"``)
     :param hitstop: a :class:`~hearthglyph.term.motion.HitStop` for ``hitstop`` cues
     :param on_event: ``fn(name, cast)`` for ``event`` and ``sound`` cues (sounds as ``"sound:zap"``)
+    :param sounds: a :class:`~hearthglyph.term.sound.Player` that plays the ``sound`` cues by name
     :param speed: how fast it plays (2: twice as fast)
     """
 
     def __init__(self, fx: AbilityFX, caster: Any, target: Any = None, particles: ParticleSystem | None = None,
                  shake: Shake | None = None, flash: Flash | None = None, hitstop: HitStop | None = None,
-                 on_event: Callable[[str, "Cast"], Any] | None = None, speed: float = 1.0, seed: int = 0):
+                 on_event: Callable[[str, "Cast"], Any] | None = None, speed: float = 1.0, seed: int = 0,
+                 sounds: Any = None):
         if speed <= 0:
             raise HearthValueError("speed must be more than 0", value=speed)
         self.fx, self.caster, self.target = fx, caster, target if target is not None else caster
@@ -159,7 +162,7 @@ class Cast:
         self.shake = shake if shake is not None else Shake()
         self.flash = flash if flash is not None else Flash()
         self.hitstop = hitstop if hitstop is not None else HitStop()
-        self.on_event, self.speed = on_event, float(speed)
+        self.on_event, self.speed, self.sounds = on_event, float(speed), sounds
         self.rng = random.Random(seed)
         self.index = -1
         self.t = 0.0
@@ -268,6 +271,8 @@ class Cast:
             seconds = float(f.get("seconds", 0.12 if kind == "flash" else 1.0))
             self.flash.hit(key, f.get("color", "#ffffff"), seconds, f.get("alt") if kind == "flash" else None)
         elif "sound" in c:
+            if self.sounds is not None:
+                self.sounds.play(str(c["sound"]), float(c.get("volume", 1.0)))
             self._event("sound:" + str(c["sound"]))
         elif "event" in c:
             self._event(str(c["event"]))

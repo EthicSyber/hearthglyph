@@ -195,6 +195,13 @@ beams, shake, hit-stop, flashes, tints, sounds and your game's own events, playe
 caster and a target. Nine elements come ready in five kinds each, from a fire bolt to a shadow
 aura (`tab` in `hearthglyph particles` casts them).
 
+`hearthglyph.term.sound` makes sound with no dependencies: a small synthesiser in pure Python
+(sine, square, triangle, saw, pulse and noise; slides, jumps and vibrato; an envelope with
+punch; filters; a bit-crusher) writes WAV files, and the player the computer already has plays
+them (`afplay` on macOS, `paplay`, `pw-play` or `aplay` on Linux, `winsound` on Windows), several
+at once, without waiting. Where there's no player, or `HEARTHGLYPH_SOUND=0`, it stays quiet.
+`player.play("coin")`; an ability's sound cues play through it.
+
 ```python
 fx.add(Lightning((10, 0), (70, 58), branches=3))
 fx.add(Beam((8, 30), (90, 30), color="#ff3a5a"))

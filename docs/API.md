@@ -20,6 +20,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Effects](#effects)
 - [Particles](#particles)
 - [Ability effects](#ability-effects)
+- [Sound](#sound)
 - [Light](#light)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
@@ -1786,7 +1787,7 @@ One part of an ability: `name`, `seconds` it lasts, and its `cues` (dicts).
 
 - `.to_data() -> dict`
 
-### `Cast(fx: AbilityFX, caster: Any, target: Any = None, particles: ParticleSystem | None = None, shake: Shake | None = None, flash: Flash | None = None, hitstop: HitStop | None = None, on_event: Callable[[str, 'Cast'], Any] | None = None, speed: float = 1.0, seed: int = 0)`
+### `Cast(fx: AbilityFX, caster: Any, target: Any = None, particles: ParticleSystem | None = None, shake: Shake | None = None, flash: Flash | None = None, hitstop: HitStop | None = None, on_event: Callable[[str, 'Cast'], Any] | None = None, speed: float = 1.0, seed: int = 0, sounds: Any = None)`
 
 *class*
 
@@ -1798,6 +1799,7 @@ One ability effect playing out between `caster` and `target`.
     caster or target objects themselves as keys (and `"screen"`)
 - `hitstop` — a `hearthglyph.term.motion.HitStop` for `hitstop` cues
 - `on_event` — `fn(name, cast)` for `event` and `sound` cues (sounds as `"sound:zap"`)
+- `sounds` — a `hearthglyph.term.sound.Player` that plays the `sound` cues by name
 - `speed` — how fast it plays (2: twice as fast)
 
 - `.where(place: str) -> tuple[float, float]` — The point `"caster"`, `"target"`, `"projectile"` or `"between"` stands for now.
@@ -1814,6 +1816,88 @@ One ability effect playing out between `caster` and `target`.
 
 A ready-made ability effect: `element` from :data:`ELEMENTS`, `kind` from :data:`KINDS`.
 The result is plain data: change it, save it, load it.
+
+## Sound
+
+`hearthglyph.term.sound` — A synthesiser in pure Python writing WAV files, played by the computer's own player without waiting; silent where there isn't one.
+
+### `Sound(wave: str = 'square', freq: float = 440.0, slide: float = 0.0, jump: tuple[float, float] | None = None, vibrato: tuple[float, float] = (0.0, 0.0), duty: float = 0.5, attack: float = 0.0, sustain: float = 0.12, release: float = 0.12, punch: float = 0.0, volume: float = 0.6, lowpass: float = 0.0, highpass: float = 0.0, crush: float = 0.0, min_freq: float = 20.0, seed: int = 1, name: str = '')`
+
+*class*
+
+One sound effect, described.
+
+- `wave` — the oscillator, one of :data:`WAVES`
+- `freq` — starting pitch in Hz
+- `slide` — how the pitch moves, in Hz a second (negative falls)
+- `jump` — `(seconds, factor)`: the pitch is multiplied by `factor` at that moment
+    (a coin's two notes)
+- `vibrato` — `(depth, speed)`: the pitch wobbles by `depth` (0-1) `speed` times a second
+- `duty` — for `pulse`, how much of each cycle is high (0.5 is a square)
+- `attack` — seconds to rise to full volume
+- `sustain` — seconds held
+- `release` — seconds to fade away
+- `punch` — extra loudness at the start of the sustain, fading (0-1)
+- `volume` — 0-1
+- `lowpass` — cut highs above this many Hz (0: off)
+- `highpass` — cut lows below this many Hz (0: off)
+- `crush` — 0-1, fewer levels for a rougher sound
+- `min_freq` — the pitch stops sliding here
+- `seed` — for `noise`, which noise
+
+- `.length` — Seconds, start to finish.
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Sound'` — :raises CorruptSaveError: it isn't a sound
+- `.key() -> str` — A short name for exactly this sound (for caching).
+
+### `Player(volume: float = 1.0, voices: int = 6, command: 'list[str] | str | Callable | None' = None, enabled: bool | None = None, folder: 'str | Path | None' = None)`
+
+*class*
+
+Plays sounds without waiting for them.
+
+- `volume` — 0 to 1, for everything it plays (a game's setting: `settings.volume("effects")`)
+- `voices` — the most playing at once (the oldest stops for a new one)
+- `command` — how to play a WAV (found by `find_player` unless given); a function
+    `fn(path)` works too, which is how tests listen in
+- `enabled` — False for silence (`HEARTHGLYPH_SOUND=0` also turns it off)
+
+- `.command` — How it plays a WAV (looked for the first time it's needed).
+- `.available` — Whether it can make a sound at all here.
+- `.add(name: str, sound: Sound) -> None` — Make `sound` playable by `name` (replacing one already called that).
+- `.file(sound: Sound, volume: float = 1.0) -> Path` — The WAV file for `sound` at `volume` (made once, kept).
+- `.play(sound: 'Sound | str', volume: float = 1.0) -> bool` — Start a sound (by name from the library, or a `Sound`) and return at once. False if nothing played: sound off, no player here, a name it doesn't know, or the volume at 0.
+- `.stop() -> None` — Stop everything playing.
+
+### `render(s: Sound, rate: int = 22050) -> array.array`
+
+*function*
+
+The sound's samples, floats from -1 to 1.
+
+### `wav(samples: Sequence[float], rate: int = 22050, volume: float = 1.0) -> bytes`
+
+*function*
+
+A WAV file (16-bit, mono) of `samples`, at `volume`.
+
+### `mix(parts: Sequence[tuple[Sequence[float], float]], rate: int = 22050) -> array.array`
+
+*function*
+
+Several sounds into one: `[(samples, start_seconds), ...]`, clipped to -1..1.
+
+### `find_player() -> list[str] | str | None`
+
+*function*
+
+How this system plays a WAV file: a command (`["afplay"]`), `"winsound"`, or None.
+
+### `sound_on() -> bool`
+
+*function*
+
+False when `HEARTHGLYPH_SOUND` is `0`/`off`/`no` (or the tests are running).
 
 ## Light
 

@@ -4,7 +4,8 @@ stage, with the Python to make it.
     hearthglyph particles
 
 ↑↓ choose · enter plays it (again) · space pauses · a: all at once · c copies the Python ·
-x clears · tab: the ability effects (every element in every kind, cast from left to right) ·
+x clears · tab: the ability effects (every element in every kind, cast from left to right,
+with sound where the computer can play it; m turns it off and on) ·
 q quits. Particles that keep going (fire, snow...) run until you choose another.
 """
 from __future__ import annotations
@@ -14,6 +15,7 @@ from ..term import current_theme as theme
 from ..term.abilityfx import ELEMENT_FX, KINDS, Cast
 from ..term.motion import Flash, Shake
 from ..term.particles import PRESETS, Emitter, ParticleSystem, preset
+from ..term.sound import Player
 from ..term.width import truncate
 
 #: What each looks like best at, and the keywords the gallery passes (the stage is 0-1 across
@@ -61,6 +63,7 @@ class ParticlesScene(Scene):
         self.current: Emitter | None = None
         self.casts: list[Cast] = []
         self.shake, self.flash = Shake(max_x=2, max_y=1), Flash()
+        self.sounds = Player(volume=0.6)                   # the abilities' sounds, where it can
 
     @property
     def names(self) -> list[str]:
@@ -89,7 +92,8 @@ class ParticlesScene(Scene):
         if self.abilities:
             el, kind = name.split(" ")
             caster, target = self.spots()
-            cast = Cast(ELEMENT_FX[el][kind], caster, target, particles=self.fx, shake=self.shake, flash=self.flash)
+            cast = Cast(ELEMENT_FX[el][kind], caster, target, particles=self.fx, shake=self.shake, flash=self.flash,
+                        sounds=self.sounds)
             self.casts.append(cast)
             return cast
         if not keep and self.current is not None:
@@ -142,7 +146,12 @@ class ParticlesScene(Scene):
             self.fx.clear()
             self.casts.clear()
             self.current = None
+        elif k == "m":
+            self.sounds.enabled = not self.sounds.enabled
+            self.app.toast("Sound " + ("on" if self.sounds.available else "off" if not self.sounds.enabled
+                                       else "on, but this computer has no player"), "info", 2)
         elif k in ("q", "escape"):
+            self.sounds.stop()
             self.app.quit()
         else:
             return False

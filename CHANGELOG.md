@@ -40,6 +40,18 @@ All notable changes are recorded here. The format follows
   `element_fx(element, kind)` and `ELEMENT_FX` give nine elements (fire, ice, lightning, earth,
   wind, water, light, shadow, poison) in five kinds (`bolt`, `beam`, `burst`, `strike`, `aura`).
   `tab` in `hearthglyph particles` casts them.
+- Sound, with no dependencies (`hearthglyph.term.sound`). A `Sound` is data: a wave (`sine`,
+  `square`, `triangle`, `saw`, `pulse` with its `duty`, `noise`), a pitch with `slide`, `jump`
+  and `vibrato`, an envelope (attack, sustain, release, `punch`), `lowpass` and `highpass`
+  filters and a `crush`. `render` makes the samples in pure Python (a few milliseconds a
+  sound), `wav` makes a 16-bit WAV file and `mix` puts sounds together. A `Player` plays them
+  with the computer's own player (`afplay`, `paplay`, `pw-play`, `aplay`, `ffplay` or `winsound`)
+  without waiting, several at once (`voices`, the oldest making way), at a `volume`. It keeps
+  each WAV file once made, and is silent where there's no player, with `HEARTHGLYPH_SOUND=0`, or
+  under pytest unless that's `1`. `SOUNDS` holds 18 ready-made ones: blip, select, coin, jump,
+  hit, hurt, explosion, laser and powerup, plus the abilities' charge, cast, whoosh, chime, zap,
+  thud, splash, hum and hiss. A `Cast`'s `sounds=` player plays its sound cues, and so does the
+  abilities tab of `hearthglyph particles` (`m` turns them off).
 
 ## [0.10.0] - 2026-12-17
 

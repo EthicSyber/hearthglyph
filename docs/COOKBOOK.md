@@ -151,6 +151,20 @@ fx.add(preset("raindrop", at=(40, 0), width=80, floor=23))      # splashes where
 fx.add(preset("hit_spark", at=(x, y), colors=("#ffffff", "#8ac8ff")))
 ```
 
+### Play a sound
+
+```python
+from hearthglyph.term.sound import Player, Sound
+
+self.sounds = Player(volume=0.8)                       # silent where the computer has no player
+self.sounds.play("coin")                               # returns at once
+self.sounds.play(Sound(wave="square", freq=300, slide=1600, sustain=0.1))   # your own
+```
+
+The ready-made ones are in `SOUNDS` (blip, select, coin, jump, hit, hurt, explosion, laser,
+powerup, and the abilities' charge, cast, whoosh, chime, zap, thud, splash, hum and hiss).
+`HEARTHGLYPH_SOUND=0` silences everything; tests are silent unless it's `1`.
+
 ### Give an ability its look
 
 ```python
@@ -159,7 +173,7 @@ from hearthglyph.term.abilityfx import Cast, ELEMENT_FX, AbilityFX
 look = ELEMENT_FX["ice"]["bolt"].copy()                # or AbilityFX.load("frostbolt.json")
 look.phase("travel").cues[0]["projectile"]["speed"] = 45
 self.cast = Cast(look, caster=hero, target=wolf, particles=self.fx, shake=self.shake,
-                 flash=self.flash, hitstop=self.hitstop, on_event=self.cue)
+                 flash=self.flash, hitstop=self.hitstop, sounds=self.sounds, on_event=self.cue)
 
 def cue(self, name, cast):
     if name == "hit":                                  # the moment it lands

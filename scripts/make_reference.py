@@ -74,6 +74,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["AbilityFX", "Phase", "Cast", "element_fx", "ELEMENT_FX", "ELEMENTS", "KINDS", "CUE_KINDS", "PLACES"],
      "What a spell or a blow looks like, as data: phases of cues (particles, projectiles, beams, shake, "
      "hit-stop, flashes, tints, sounds, events) played between a caster and a target."),
+    ("Sound", "hearthglyph.term.sound",
+     ["Sound", "Player", "SOUNDS", "WAVES", "render", "wav", "mix", "find_player", "sound_on"],
+     "A synthesiser in pure Python writing WAV files, played by the computer's own player without "
+     "waiting; silent where there isn't one."),
     ("Light", "hearthglyph.term.light", ["Light", "LightMap", "shadowcast", "FALLOFFS"],
      "Coloured light on a grid, with shadows, spotlights and beams, shading a pixel canvas."),
     ("Colour library", "hearthglyph.term.chroma",
