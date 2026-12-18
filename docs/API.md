@@ -90,6 +90,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: animation](#engine-animation)
 - [Engine: the sample character](#engine-the-sample-character)
 - [Engine: developer tools](#engine-developer-tools)
+- [Engine: scripted sequences](#engine-scripted-sequences)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -6768,6 +6769,167 @@ as a toast when attached, and the file is tried again when it next changes.
 *function*
 
 Outline a box of cells with dashes (or tint it, when it's too thin to outline).
+
+## Engine: scripted sequences
+
+`hearthglyph.engine.script` — Cutscenes and boss patterns as generator functions that wait; the event bus; timers on game time.
+
+### `Director()`
+
+*class*
+
+Runs scripts and timers on game time, and owns the event bus and the speech showing.
+
+Step it once per logic step: `attach` it to a world (it then runs inside every world
+step), or call `step` from `fixed_update`.
+
+- `.start(script: Any, *args: Any, name: str = '', **kw: Any) -> Task` — Start a script: a generator function (called with this director first, then `args`) or a generator. Returns its `Task`; it takes its first step at the next step.
+- `.after(seconds: float, fn: Callable[[], Any], name: str = '') -> Task` — Call `fn()` once, `seconds` of game time from now.
+- `.every(seconds: float, fn: Callable[[], Any], times: int | None = None, name: str = '') -> Task` — Call `fn()` every `seconds` of game time (`times` times, or until cancelled).
+- `.running(name: str | None = None) -> bool` — Is a script with this name running (any script, without a name)?
+- `.stop(which: 'Task | str') -> int` — Stop a task, or every task with that name. Returns how many.
+- `.stop_all() -> None`
+- `.step(dt: float) -> None` — Deliver posted events, then move every running script on by `dt`.
+- `.attach(world: Any, order: int = -50) -> 'Director'` — Run inside every step of `world` (after brains, before movement). Returns itself.
+- `.advance() -> bool` — The player pressed on: finish typing the newest line, or move past it. True if there was a line to press on.
+- `.talking`
+- `.draw_speech(s: Surface, origin: tuple[float, float] = (0, 0), style: str = '#f0e8d8 on #2a2420', width: int = 32) -> None` — Draw the lines being said: a bubble above each speaker (drawn with the same camera `origin` as the world), or captions along the bottom for lines with nobody.
+
+### `Task(director: 'Director', gen: Generator, name: str = '')`
+
+*class*
+
+A running script. `done`, `result` (its `return` value), `cancel()`, `paused`.
+
+- `.step(dt: float) -> None` — Move the script on by `dt` seconds.
+- `.cancel() -> None` — Stop the script (its current command is stopped, and the generator closed).
+
+### `Command()`
+
+*class*
+
+Something a script waits for. `start` once, then `update` each step until it
+returns True; `result` is what the `yield` gives back; `stop` if cancelled.
+
+- `.start(director: 'Director') -> None`
+- `.update(director: 'Director', dt: float) -> bool`
+- `.stop(director: 'Director') -> None`
+
+### `Bus()`
+
+*class*
+
+Named events between parts of a game that don't know each other.
+
+`on("coin", fn)` calls `fn(**data)` for every `emit("coin", value=5)`; `on("*", fn)`
+hears everything as `fn(name, data)`. `post` queues an event for the next
+`flush` (the director flushes at the start of each step), so whatever posts it finishes
+its own work first.
+
+- `.on(name: str, fn: Callable) -> Callable[[], None]` — Call `fn` on each `name` event. Returns a function that stops it.
+- `.once(name: str, fn: Callable) -> Callable[[], None]` — Call `fn` on the next `name` event only.
+- `.off(name: str, fn: Callable) -> bool` — Stop calling `fn` for `name`; False if it wasn't.
+- `.emit(name: str, **data: Any) -> int` — Call every handler for `name` now, in the order they were added. Returns how many.
+- `.post(name: str, **data: Any) -> None` — Queue an event for the next `flush`.
+- `.flush() -> int` — Deliver queued events (including any posted while delivering). Returns how many.
+- `.handlers(name: str) -> int`
+
+### `Speech(text: str, who: Any, cps: float)`
+
+*class*
+
+A line being said: its text, who says it, and how far it has been typed out.
+
+- `.typed`
+- `.shown() -> str`
+
+### `wait(seconds: float) -> Command`
+
+*function*
+
+Wait this many seconds of game time.
+
+### `next_step() -> Command`
+
+*function*
+
+Wait until the next step (`yield None` does the same).
+
+### `wait_until(test: Callable[[], Any], timeout: float | None = None) -> Command`
+
+*function*
+
+Wait until `test()` is true (its value comes back), or `timeout` seconds (then None).
+
+### `wait_for(name: str, where: Callable[..., bool] | None = None, timeout: float | None = None) -> Command`
+
+*function*
+
+Wait for an event (heard from the moment of waiting); the yield gives its data as a dict.
+`where(**data)` picks which; after `timeout` seconds the yield gives None.
+
+### `call(fn: Callable, *args: Any, **kw: Any) -> Command`
+
+*function*
+
+Call `fn(*args, **kw)` and carry on at once (its return value comes back).
+
+### `emit(name: str, **data: Any) -> Command`
+
+*function*
+
+Send an event on the director's bus and carry on at once.
+
+### `move_to(entity: Any, x: float, y: float, seconds: float | None = None, speed: float | None = None, ease: 'str | Callable' = 'in_out_sine') -> Command`
+
+*function*
+
+Glide an entity's position to `x, y` over `seconds` (or at `speed` units a second),
+straight there through anything: flying things, objects in cutscenes. For characters that walk
+under physics, use `walk_to`.
+
+### `walk_to(entity: Any, x: float, speed: float = 6.0, stuck: float = 0.5) -> Command`
+
+*function*
+
+Walk an entity across to `x` by setting its velocity, so physics, collisions and its
+animation all carry on as usual; it stops exactly there. Gives True when it arrives, False
+if it was stuck (against a wall) for `stuck` seconds.
+
+### `pan_to(camera: Any, x: float, y: float, seconds: float = 1.0, ease: 'str | Callable' = 'in_out_sine', then: str = 'hold') -> Command`
+
+*function*
+
+Pan a `hearthglyph.engine.camera.Camera` to centre `x, y` and wait until it
+arrives. With `then="hold"` it stays there until `camera.release()`.
+
+### `play(target: Any, clip: str, wait: bool = True) -> Command`
+
+*function*
+
+Play an animation clip (on an entity or an `hearthglyph.engine.animation.Animation`)
+and wait for it to finish (a looping clip: until something else replaces it).
+
+### `say(text: str, who: Any = None, seconds: float | None = None, cps: float = 40.0) -> Command`
+
+*function*
+
+Show a line of speech: a bubble over `who` (an entity), or a caption when there's nobody.
+It types out at `cps` characters a second and stays until `Director.advance` (the
+first press finishes the typing, the next goes on), or for `seconds` if given.
+
+### `together(*items: Any) -> Command`
+
+*function*
+
+Run several at once and wait for all of them; gives their results as a list.
+
+### `race(*items: Any) -> Command`
+
+*function*
+
+Run several at once until the first finishes; the rest are stopped. Gives the results
+(None for those that didn't finish).
 
 ## Realm: maps and generation
 

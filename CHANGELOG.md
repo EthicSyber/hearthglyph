@@ -86,6 +86,15 @@ All notable changes are recorded here. The format follows
   was (with a toast) when a file fails to load. `Tiles.load`, `Tiles.read` and `tiles.replace`
   read level files (rows of text, or JSON with a legend); `load_look` and `save_look` read and
   write sprite-editor files, so a character can be edited while the game runs.
+- Scripted sequences (`hearthglyph.engine.script`): cutscenes and boss patterns are generator
+  functions where each `yield` says what to wait for: `wait` (or a number of seconds), the next
+  step, `wait_until`, `wait_for` an event, `walk_to` (under physics, animated), `move_to` (a glide),
+  `say` (a speech bubble over the speaker, typed out, until a key or for some seconds), `pan_to`
+  (a camera pan), `play` (an animation clip), `together` and `race`, another script, or a
+  `Command` of your own. A `Director` runs them inside every world step on game time, so they
+  pause with the game and play the same at any frame rate, with `after` and `every` timers,
+  `running` and `stop`, `advance` for speech and `draw_speech`. `Bus` is the event bus: `on`,
+  `once`, `emit`, a `"*"` wildcard, and `post` to deliver at the next step.
 - `App.overlays` (functions drawn over every scene) and `App.frame_ms`; the screen counts the
   cells (`last_cells`) and bytes (`last_bytes`) each frame writes; `World.profile` times each
   system into `World.timings`.

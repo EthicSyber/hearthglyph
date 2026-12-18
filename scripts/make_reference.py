@@ -251,6 +251,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Engine: developer tools", "hearthglyph.engine.devtools", ["DevOverlay", "HotReload", "draw_box"],
      "The overlay (F3: frame rate, redraws, logic steps, entities, systems, camera, keys; F4: boxes) "
      "and hot reload of levels and sprites."),
+    ("Engine: scripted sequences", "hearthglyph.engine.script",
+     ["Director", "Task", "Command", "Bus", "Speech", "wait", "next_step", "wait_until", "wait_for", "call", "emit",
+      "move_to", "walk_to", "pan_to", "play", "say", "together", "race"],
+     "Cutscenes and boss patterns as generator functions that wait; the event bus; timers on game time."),
     ("Realm: maps and generation", "hearthglyph.realm",
      ["Tile", "tile", "TileMap", "Dungeon", "Room", "bsp_dungeon", "cave", "Vec"], ""),
     ("Realm: world", "hearthglyph.realm",

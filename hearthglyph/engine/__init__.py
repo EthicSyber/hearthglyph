@@ -7,6 +7,7 @@
 * :mod:`.camera` - cameras that follow, parallax layers, pans, shake and split screen
 * :mod:`.animation` - clips chosen by rules, facing, frame events, sprites in layers
 * :mod:`.devtools` - the developer overlay and hot reload
+* :mod:`.script` - scripted sequences (cutscenes, boss patterns), the event bus and game-time timers
 
 The platformer, fighter, RTS and other genres build on these. See docs/ENGINE.md.
 """
@@ -18,6 +19,8 @@ from .entities import (Box, Brain, Entity, Health, Lifetime, Position, Sprite, V
                        lifetimes, movement)
 from .loop import FixedStep, GameScene, Smooth
 from .physics import Body, Hit, Patrol, Physics, Solid, Tiles, Trigger, line_of_sight, raycast
+from .script import (Bus, Command, Director, Speech, Task, call, emit, move_to, next_step, pan_to, play, race, say,
+                     together, wait, wait_for, wait_until, walk_to)
 from .spatial import SpatialHash
 
 __all__ = ["FixedStep", "GameScene", "Smooth", "World", "Entity", "Position", "Velocity", "Box", "Sprite",
@@ -25,4 +28,5 @@ __all__ = ["FixedStep", "GameScene", "Smooth", "World", "Entity", "Position", "V
            "Physics", "Tiles", "Body", "Solid", "Trigger", "Patrol", "Hit", "raycast", "line_of_sight",
            "Camera", "Layer", "draw_layers", "split", "Animation", "Look", "Transition", "animate", "animations",
            "compose", "recolor", "mirror_rows", "mirror_text", "load_look", "save_look", "look_from_sprite",
-           "DevOverlay", "HotReload", "draw_box"]
+           "DevOverlay", "HotReload", "draw_box", "Director", "Task", "Bus", "Command", "Speech", "wait", "next_step",
+           "wait_until", "wait_for", "call", "emit", "move_to", "walk_to", "pan_to", "play", "say", "together", "race"]

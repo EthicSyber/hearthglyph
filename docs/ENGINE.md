@@ -10,6 +10,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Cameras](#cameras): following the hero, level bounds, parallax, pans, shake, split screen
 - [Animation](#animation): clips chosen by rules, facing, frame events, equipment in layers
 - [Developer tools](#developer-tools): the overlay (F3), entity boxes (F4) and hot reload
+- [Scripted sequences](#scripted-sequences): cutscenes and boss patterns, the event bus, timers
 
 ## The game loop
 
@@ -706,3 +707,125 @@ save_look(kindle().layer("body"), "kindle.json", key="kindle")
 Then run the game with `reload.look(hero[Animation], "body", "kindle.json")` in one window, and
 `hearthglyph spriteedit kindle.json` in another. Each time you save in the editor, Kindle changes
 in the game.
+
+## Scripted sequences
+
+Cutscenes and boss patterns are sequences: walk here, say this, wait, pan over there, fire eight
+times, pause, again. Written as code that runs every step they become a tangle of timers and
+flags. Written as a **script** they read top to bottom: a generator function where each `yield`
+says what to wait for, and the script carries on from there when it's done.
+
+A `Director` runs the scripts. Attach it to the world and it runs inside every world step, on the
+game's own time: scripts pause when the game pauses, and play the same way at any frame rate.
+
+```python
+from hearthglyph.engine import (GameScene, World, Position, Velocity, Box, Sprite, Physics, Tiles, Body,
+                                Solid, Trigger, Lifetime, Camera, Director, wait, walk_to, say, pan_to,
+                                wait_for)
+from hearthglyph.engine.sample import kindle
+
+LEVEL = [" " * 60] * 6 + ["#" * 60]
+
+
+class Gatehouse(GameScene):
+    def __init__(self):
+        self.world = World()
+        self.physics = Physics(Tiles(LEVEL), on_touch=self.touch).attach(self.world)
+        self.director = Director().attach(self.world)
+        self.hero = self.world.spawn(Position(2, 3), Box(4, 3), Body(), Velocity(), kindle())
+        self.warden = self.world.spawn(Position(24, 4), Box(1, 2), Sprite("W", "bold #c8a060", dy=1))
+        self.gate = self.world.spawn(Position(30, 2), Box(1, 4), Solid(), Sprite("█\n█\n█\n█", "#8a6a40"))
+        self.turret = self.world.spawn(Position(50, 1), Sprite("◘", "#e07060"))
+        self.camera = Camera(self.hero, bounds=Camera.bounds_of(self.physics.tiles))
+        self.hits = 0
+        self.director.events.on("gate_opens", self.gate.destroy)
+        self.director.start(self.opening, name="cutscene")
+
+    def opening(self, d):
+        yield walk_to(self.hero, 16)                         # walks in, animated, under physics
+        yield say("Halt! Who goes there?", who=self.warden)  # waits for a key
+        yield say("Kindle, from the hearth.", who=self.hero)
+        yield pan_to(self.camera, 31, 4, 1.2)                # show the gate
+        d.events.emit("gate_opens")
+        yield wait(0.6)
+        yield pan_to(self.camera, 50, 4, 1.0)                # and what waits beyond it
+        yield say("Mind the turret.", who=self.warden, seconds=1.5)
+        self.camera.release()
+        d.start(self.turret_pattern, name="turret")
+
+    def turret_pattern(self, d):
+        while True:                                          # until the turret is stopped
+            for dx, dy in ((-8, 0), (-7, 3), (-6, 5), (-7, -3)):
+                self.world.spawn(Position(50, 1), Velocity(dx, dy), Box(1, 1), Trigger(),
+                                 Lifetime(4), Sprite("•", "#ffcf5a"), tags=("spark",))
+                yield wait(0.15)
+            yield wait(1.0)
+
+    def touch(self, body, other):
+        if body == self.hero and other.tagged("spark"):
+            other.destroy()
+            self.hits += 1
+            self.camera.shake(0.3)
+
+    def handle(self, ev):
+        if ev in ("enter", "space") and self.director.advance():   # on with the speech
+            return True
+        return False
+
+    def fixed_update(self, dt):
+        if not self.director.running("cutscene"):            # the player has control again
+            self.hero[Velocity].dx = 8 * self.keys.axis("left", "right")
+            if self.keys.tapped("up"):
+                self.physics.jump(self.hero, 18)
+        self.world.step(dt)
+        self.camera.update(dt)
+
+    def draw(self, s):
+        origin = self.camera.origin(self.alpha, s)
+        self.physics.tiles.draw(s, origin)
+        self.world.draw(s, self.alpha, origin=origin)
+        self.director.draw_speech(s, origin)
+```
+
+### What a script can wait for
+
+| | |
+|---|---|
+| `wait(seconds)`, or just `yield seconds` | game time |
+| `yield None`, `next_step()` | the next step |
+| `wait_until(test, timeout=None)` | until `test()` is true (its value comes back) |
+| `wait_for("name", where=None, timeout=None)` | an event on the bus (its data comes back as a dict) |
+| `walk_to(entity, x, speed=6)` | walk across under physics, animated; True on arrival, False if stuck against a wall |
+| `move_to(entity, x, y, seconds= or speed=)` | glide straight there, through anything (flying things, cutscene props) |
+| `say(text, who=None, seconds=None)` | a speech bubble over `who` (a caption without), until `director.advance()` or `seconds` |
+| `pan_to(camera, x, y, seconds)` | a camera pan, until it arrives (`then="hold"` keeps it there until `camera.release()`) |
+| `play(entity, "clip", wait=True)` | an animation clip, to its end |
+| `call(fn, ...)`, `emit("name", ...)` | do something and carry on at once |
+| `together(a, b, ...)`, `race(a, b, ...)` | several at once: all of them, or the first (the rest are stopped) |
+| a generator, or a `Task` | another script, to its end (its `return` value comes back) |
+
+A command of your own is a `Command` with `start(director)`, `update(director, dt) -> done`,
+`result`, and `stop(director)` for when it's cancelled.
+
+### The director
+
+`director.start(script, *args, name="")` starts a generator function (called with the director
+first) or a generator, and returns its `Task`: `task.done`, `task.result`, `task.paused`,
+`task.cancel()`. `director.running("cutscene")` says whether one is still going (handy for
+taking control from the player), `director.stop("turret")` stops every task with a name, and
+`director.stop_all()` stops everything. A script whose loop never waits is stopped with an error
+rather than freezing the game.
+
+**Timers** run on game time too: `director.after(2.0, fn)` and `director.every(0.5, fn, times=3)`
+return tasks to cancel.
+
+**Speech**: `director.advance()` finishes typing the newest line, then moves past it; bind it to a
+key. `director.draw_speech(s, origin)` draws bubbles over the speakers (with the camera's origin)
+and captions along the bottom.
+
+### The event bus
+
+`director.events` is a `Bus`: parts of a game that don't know each other talk through it.
+`on("coin", fn)` calls `fn(**data)` for every `emit("coin", value=5)` and returns a function that
+stops it; `once` is for one time only; `on("*", fn)` hears everything as `fn(name, data)`.
+`post` queues an event until the director's next step, so whatever sent it finishes first.
