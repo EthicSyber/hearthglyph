@@ -256,14 +256,19 @@ class _MoveTo(Command):
 
     def start(self, director):
         from .entities import Position
+        self.t = 0.0
+        if _gone(self.e):
+            self.sx = self.sy = self.length = 0.0
+            return
         pos = self.e[Position]
         self.sx, self.sy = pos.x, pos.y
         dist = math.hypot(self.x - self.sx, self.y - self.sy)
         self.length = self.seconds if self.seconds is not None else dist / self.speed
-        self.t = 0.0
 
     def update(self, director, dt):
         from .entities import Position
+        if _gone(self.e):                             # destroyed on the way: the move ends there
+            return True
         pos = self.e[Position]
         self.t += dt
         k = 1.0 if self.length <= 0 else min(1.0, self.t / self.length)
@@ -279,8 +284,13 @@ def move_to(entity: Any, x: float, y: float, seconds: float | None = None, speed
             ease: "str | Callable" = "in_out_sine") -> Command:
     """Glide an entity's position to ``x, y`` over ``seconds`` (or at ``speed`` units a second),
     straight there through anything: flying things, objects in cutscenes. For characters that walk
-    under physics, use :func:`walk_to`."""
+    under physics, use :func:`walk_to`. If the entity is destroyed on the way, the move ends."""
     return _MoveTo(entity, x, y, seconds, speed, ease if seconds is not None else "linear")
+
+
+def _gone(entity: Any) -> bool:
+    """An entity that has been destroyed (things without ``alive`` never are)."""
+    return getattr(entity, "alive", True) is False
 
 
 class _WalkTo(Command):
@@ -295,6 +305,9 @@ class _WalkTo(Command):
 
     def update(self, director, dt):
         from .entities import Position, Velocity
+        if _gone(self.e):
+            self.result = False
+            return True
         pos = self.e[Position]
         vel = self.e.get(Velocity) or self.e.add(Velocity()).get(Velocity)
         gap = self.x - pos.x
@@ -318,6 +331,8 @@ class _WalkTo(Command):
 
     def stop(self, director):
         from .entities import Velocity
+        if _gone(self.e):
+            return
         vel = self.e.get(Velocity)
         if vel is not None:
             vel.dx = 0.0
@@ -326,7 +341,7 @@ class _WalkTo(Command):
 def walk_to(entity: Any, x: float, speed: float = 6.0, stuck: float = 0.5) -> Command:
     """Walk an entity across to ``x`` by setting its velocity, so physics, collisions and its
     animation all carry on as usual; it stops exactly there. Gives True when it arrives, False
-    if it was stuck (against a wall) for ``stuck`` seconds."""
+    if it was stuck (against a wall) for ``stuck`` seconds or was destroyed on the way."""
     return _WalkTo(entity, x, speed, stuck)
 
 
@@ -359,12 +374,15 @@ class _Play(Command):
 
     def start(self, director):
         from .animation import Animation
+        if _gone(self.target):
+            self.anim = None
+            return
         anim = self.target if isinstance(self.target, Animation) else self.target[Animation]
         self.anim = anim
         anim.play(self.clip, restart=True, force=True)
 
     def update(self, director, dt):
-        if not self.wait:
+        if not self.wait or self.anim is None or _gone(self.target):
             return True
         return self.anim.state != self.clip or self.anim.finished
 

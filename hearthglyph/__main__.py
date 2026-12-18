@@ -12,6 +12,7 @@ TARGETS = {
     "cards": "the card table: pick any registered game",
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
     "chase": "Alien Chase: Kindle against the aliens a UFO beams down",
+    "climb": "Ember Climb: a platformer, from the hearth to the beacon on Ash Peak",
     "adventures": "your adventures: play, edit and make them",
     "mapedit": "the map editor, or the adventure editor for a folder: hearthglyph mapedit [FILE.json | FOLDER]",
     "spriteedit": "draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE | PICTURE.png]",
@@ -230,6 +231,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "chase":
         from .games.chase import ChaseMenu
         return ChaseMenu(seed=args.seed), "Alien Chase"
+    if w == "climb":
+        from .games.climb import LevelSelect
+        return LevelSelect(), "Ember Climb"
     if w == "showcase":
         from .games.showcase import ShowcaseScene
         return ShowcaseScene(), "Showcase"

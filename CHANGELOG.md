@@ -140,6 +140,17 @@ All notable changes are recorded here. The format follows
 - docs/ENGINE.md's examples are tested by running them, and its physics example has room above
   the ledge and draws the hero at his feet in a colour that stands out (he used to vanish off the
   top of the screen when standing on the ledge).
+- `walk_to`, `move_to` and `play` end, and their script carries on, when their entity is
+  destroyed on the way, like a foe struck down in the middle of a swoop.
+- Ember Climb (`hearthglyph climb`, and on the title menu), the engine's showcase: a platformer
+  in three levels, the Hearth, the Ember Mine and Ash Peak, built only on `hearthglyph.engine`'s
+  public API. Walkers, bats, lifts that go across and up, spikes, hearts and checkpoints; a short
+  scene to open each level; and at the top the Cinder Warden, a boss whose patterns are scripts:
+  it spits fans of sparks, swoops, then rests on the ground, the only time the sword can reach it.
+  Levels open one after another, with best times, a ghost of your best run in each, par times and
+  14 achievements, and the shared settings and controls. The levels are text files beside the
+  code (`; name:`, `; sky:`, `; par:` and `; intro:` lines, then the rows), and the tests finish
+  each one from a replay of a run found by search.
 
 ## [0.9.0] - 2026-12-17
 

@@ -15,6 +15,10 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Replays and ghosts](#replays-and-ghosts): playing a game back exactly, and racing your best run
 - [Settings, controls and achievements](#settings-controls-and-achievements): what every game shares
 
+To see it all in one game, play Ember Climb (`hearthglyph climb`): three levels and a boss, made
+only with what this guide describes. Its code is in `hearthglyph/games/climb`, its levels are the
+text files beside it, and its tests (`tests/test_climb.py`) finish every level from a replay.
+
 ## Start a game
 
 ```sh
@@ -846,6 +850,9 @@ class Gatehouse(GameScene):
 
 A command of your own is a `Command` with `start(director)`, `update(director, dt) -> done`,
 `result`, and `stop(director)` for when it's cancelled.
+
+When the entity of a `walk_to`, `move_to` or `play` is destroyed (a foe struck down in the middle
+of its swoop), the command ends there and the script carries on; `walk_to` gives False.
 
 ### The director
 

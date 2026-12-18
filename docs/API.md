@@ -6948,7 +6948,7 @@ Send an event on the director's bus and carry on at once.
 
 Glide an entity's position to `x, y` over `seconds` (or at `speed` units a second),
 straight there through anything: flying things, objects in cutscenes. For characters that walk
-under physics, use `walk_to`.
+under physics, use `walk_to`. If the entity is destroyed on the way, the move ends.
 
 ### `walk_to(entity: Any, x: float, speed: float = 6.0, stuck: float = 0.5) -> Command`
 
@@ -6956,7 +6956,7 @@ under physics, use `walk_to`.
 
 Walk an entity across to `x` by setting its velocity, so physics, collisions and its
 animation all carry on as usual; it stops exactly there. Gives True when it arrives, False
-if it was stuck (against a wall) for `stuck` seconds.
+if it was stuck (against a wall) for `stuck` seconds or was destroyed on the way.
 
 ### `pan_to(camera: Any, x: float, y: float, seconds: float = 1.0, ease: 'str | Callable' = 'in_out_sine', then: str = 'hold') -> Command`
 

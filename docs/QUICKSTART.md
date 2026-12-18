@@ -41,6 +41,7 @@ This opens the title screen, where Kindle, the hearthglyph mascot, flickers besi
 | `hearthglyph cards` | The card table with fourteen games. Press `?` in any game for its full rules. |
 | `hearthglyph realm` | *Ashen Deep*: an overworld, a dark dungeon and active-time battles. |
 | `hearthglyph chase` | A small turn-based grid game, with three difficulties and a high-score board. |
+| `hearthglyph climb` | Ember Climb, a platformer in three levels with a boss at the top, made only with the game engine. |
 
 ![The widget gallery](images/showcase-data.svg)
 

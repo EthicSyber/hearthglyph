@@ -224,6 +224,33 @@ def test_move_to_at_a_speed_exactly():
     assert tuple(thing[Position]) == (3.0, 4.0)
 
 
+def test_a_thing_destroyed_mid_move_ends_its_commands():
+    d = Director()
+    w = World(systems=False)
+    bat, walker, ghost = w.spawn(Position(0, 0)), w.spawn(Position(0, 0)), w.spawn(Position(0, 0), kindle())
+    seen = []
+
+    def fly(d):
+        yield move_to(bat, 10, 0, seconds=1)
+        seen.append("flown")
+
+    def walk(d):
+        seen.append((yield walk_to(walker, 10)))
+
+    def fade(d):
+        yield play(ghost, "attack")
+        seen.append("played")
+    d.start(fly), d.start(walk), d.start(fade)
+    run(d, 0.2)
+    bat.destroy(), walker.destroy(), ghost.destroy()
+    w.step(0)                                                  # the destroyed are cleared away
+    run(d, 0.1)
+    assert sorted(map(str, seen)) == ["False", "flown", "played"] and not d.running()
+    d.start(fly)                                               # and one that starts on a gone thing
+    run(d, 0.1)
+    assert seen[-1] == "flown"
+
+
 def test_speech_advances_on_a_key_or_by_itself():
     w, d = level()
     warden = w.spawn(Position(10, 2), Box(1, 3), Sprite("W"))
