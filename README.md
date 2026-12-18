@@ -200,7 +200,10 @@ aura (`tab` in `hearthglyph particles` casts them).
 punch; filters; a bit-crusher) writes WAV files, and the player the computer already has plays
 them (`afplay` on macOS, `paplay`, `pw-play` or `aplay` on Linux, `winsound` on Windows), several
 at once, without waiting. Where there's no player, or `HEARTHGLYPH_SOUND=0`, it stays quiet.
-`player.play("coin")`; an ability's sound cues play through it. Sounds can be panned left and
+`player.play("coin")`; an ability's sound cues play through it. The games have sound now: menus
+click as you move through them, Alien Chase steps, catches and wins, the card table deals and
+plays its cards, Ashen Deep's blows land with their element's sound from their side of the
+screen, and Ember Climb jumps, collects, strikes and celebrates. Options has the volume. Sounds can be panned left and
 right by where things are, short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
 C6:1.5")`, chords with `+`), and `play_file` plays your own recordings. `hearthglyph sounds` is
 the sound maker: sliders for every setting, playing as you change them, random coins, lasers,

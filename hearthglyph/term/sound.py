@@ -37,7 +37,7 @@ from typing import Any, Callable, Sequence
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 
-__all__ = ["Sound", "Tune", "Player", "SOUNDS", "WAVES", "render", "wav", "mix", "find_player", "sound_on",
+__all__ = ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "WAVES", "set_ui_sounds", "ui_sound", "render", "wav", "mix", "find_player", "sound_on",
            "note_freq", "random_sound", "mutate", "RANDOM_KINDS", "pan_for", "read_wav"]
 
 WAVES = ("sine", "square", "triangle", "saw", "noise", "pulse")
@@ -276,6 +276,10 @@ SOUNDS: dict[str, Sound] = {
     "hum": _s(wave="saw", freq=90, vibrato=(0.03, 6), attack=0.08, sustain=0.3, release=0.25, volume=0.4,
               lowpass=900),
     "hiss": _s(wave="noise", freq=9000, attack=0.05, sustain=0.2, release=0.25, volume=0.35, highpass=2500),
+    # the games' sounds
+    "card": _s(wave="noise", freq=7000, slide=-20000, sustain=0.015, release=0.05, volume=0.35, highpass=1800),
+    "step": _s(wave="triangle", freq=180, slide=-300, sustain=0.02, release=0.04, volume=0.3),
+    "bump": _s(wave="square", freq=110, sustain=0.03, release=0.05, volume=0.25, lowpass=900),
 }
 for _name, _sound in SOUNDS.items():
     _sound.name = _name
@@ -382,6 +386,22 @@ class Tune:
 
     def key(self) -> str:
         return hashlib.sha1(json.dumps(self.to_data(), sort_keys=True).encode()).hexdigest()[:16]
+
+
+_BELL = Sound(wave="triangle", attack=0.005, release=0.25, volume=0.5)
+_LEAD = Sound(wave="pulse", duty=0.35, attack=0.005, release=0.08, volume=0.45)
+_LOW = Sound(wave="triangle", attack=0.01, release=0.35, volume=0.5, lowpass=2000)
+
+#: Ready-made tunes, by name (a :class:`Player` plays them by name too).
+TUNES: dict[str, "Tune"] = {
+    "fanfare": Tune("C5:0.5 E5:0.5 G5:0.5 C6:1.5", _LEAD, tempo=168),
+    "victory": Tune("G4:0.5 G4:0.5 G4:0.5 C5:1 | G4+C5+E5:2", _LEAD, tempo=150),
+    "defeat": Tune("E4:1 Eb4:1 D4:1 Db4:2", _LOW, tempo=110),
+    "level_up": Tune("C5:0.25 E5:0.25 G5:0.25 C6:0.25 E6:0.25 G6:1", _BELL, tempo=200),
+    "start": Tune("G4:0.5 C5:0.5 E5:1", _BELL, tempo=180),
+}
+for _name, _tune in TUNES.items():
+    _tune.name = _name
 
 
 # ------------------------------------------------------------------------------ random
@@ -509,7 +529,7 @@ class Player:
         self.enabled = sound_on() if enabled is None else enabled
         self._command, self._looked = command, command is not None
         self.folder = Path(folder) if folder else Path(tempfile.gettempdir()) / "hearthglyph-sounds"
-        self.library: dict[str, Sound] = dict(SOUNDS)
+        self.library: dict[str, "Sound | Tune"] = {**SOUNDS, **TUNES}
         self.playing: list[Any] = []
         self.played: list[str] = []                 # names (or keys) of what was asked for, newest last
         self.errors = 0
@@ -527,8 +547,8 @@ class Player:
         """Whether it can make a sound at all here."""
         return bool(self.enabled and self.command)
 
-    def add(self, name: str, sound: Sound) -> None:
-        """Make ``sound`` playable by ``name`` (replacing one already called that)."""
+    def add(self, name: str, sound: "Sound | Tune") -> None:
+        """Make ``sound`` (or a :class:`Tune`) playable by ``name`` (replacing one already called that)."""
         sound.name = name
         self.library[name] = sound
 
@@ -639,3 +659,27 @@ class Player:
         if self.command == "winsound":                  # pragma: no cover - Windows only
             import winsound
             winsound.PlaySound(None, 0)
+
+
+# ----------------------------------------------------------------------------- the UI's
+_ui: "Callable[[], Player | None] | None" = None
+
+
+def set_ui_sounds(source: "Player | Callable[[], Player | None] | None") -> None:
+    """Let menus and the like make small sounds (a blip as the highlight moves, a click when
+    something's chosen) through ``source``: a :class:`Player`, or a function giving one (so a
+    changed volume is heard at once). None turns them off. Games turn them on; tools leave them
+    off."""
+    global _ui
+    if source is None or callable(source) and not isinstance(source, Player):
+        _ui = source
+    else:
+        _ui = lambda: source            # noqa: E731
+
+
+def ui_sound(name: str) -> bool:
+    """Play one of the UI's sounds, if :func:`set_ui_sounds` turned them on."""
+    if _ui is None:
+        return False
+    player = _ui()
+    return bool(player is not None and player.play(name, 0.5))

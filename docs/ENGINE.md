@@ -950,7 +950,7 @@ title screen's Options and each game's menu agree:
 
 | | |
 |---|---|
-| `volume`, `effects_volume`, `music_volume` | 0 to 100; `settings.volume("effects")` is the share to play at, 0 to 1 (`Player(volume=settings.volume("effects"))`) |
+| `volume`, `effects_volume`, `music_volume` | 0 to 100; `settings.volume("effects")` is the share to play at, 0 to 1. `settings.play("jump")` plays a sound at that volume through `settings.sounds`, a `hearthglyph.term.sound.Player` (silent where the computer can't play sound) |
 | `color_aid` | `off`, `protanopia` (red-blind), `deuteranopia` (green-blind), `tritanopia` (blue-blind), `high_contrast` |
 | `shake` | `full`, `half` or `off`: `settings.shake_scale` |
 | `flashes` | `on` or `off`: `settings.flashes` says whether full-screen flashes may be shown |

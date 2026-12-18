@@ -232,6 +232,7 @@ class TableScene(Scene):
             self.game.play(self.state, action)
         else:
             self.game.apply(self.state, action)
+        _play("card")
         if self.record is not None:
             self.record.add(index_of(legal, action), human)
             if human and self.keeps_history and not self.state.over:
@@ -262,6 +263,7 @@ class TableScene(Scene):
             pass
 
     def _show_result(self) -> None:
+        _play("victory" if self.viewer in self.state.winners else "defeat")
         text = self.game.result_text(self.state)
         if self.state.message and self.state.message not in text:
             text += "\n" + self.state.message
@@ -728,3 +730,9 @@ def run(game: CardGame | str | None = None, **kw) -> None:
     if isinstance(game, str):
         game = REGISTRY[game]
     App(TableScene(game, resume=True), title=f"hearthglyph · {game.name}", **kw).run()
+
+
+def _play(name: str) -> None:
+    """A sound at the table, at the games' volume (nothing where there's no sound)."""
+    from ..games.options import play
+    play(name)

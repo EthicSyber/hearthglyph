@@ -75,7 +75,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "What a spell or a blow looks like, as data: phases of cues (particles, projectiles, beams, shake, "
      "hit-stop, flashes, tints, sounds, events) played between a caster and a target."),
     ("Sound", "hearthglyph.term.sound",
-     ["Sound", "Tune", "Player", "SOUNDS", "WAVES", "render", "wav", "mix", "read_wav", "note_freq", "pan_for",
+     ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "set_ui_sounds", "ui_sound", "WAVES", "render", "wav", "mix", "read_wav", "note_freq", "pan_for",
       "random_sound", "mutate", "RANDOM_KINDS", "find_player", "sound_on"],
      "A synthesiser in pure Python writing WAV files, played by the computer's own player without "
      "waiting; silent where there isn't one."),

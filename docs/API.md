@@ -1885,11 +1885,26 @@ Plays sounds without waiting for them.
 
 - `.command` — How it plays a WAV (looked for the first time it's needed).
 - `.available` — Whether it can make a sound at all here.
-- `.add(name: str, sound: Sound) -> None` — Make `sound` playable by `name` (replacing one already called that).
+- `.add(name: str, sound: 'Sound | Tune') -> None` — Make `sound` (or a `Tune`) playable by `name` (replacing one already called that).
 - `.file(sound: 'Sound | Tune', volume: float = 1.0, pan: float | None = None) -> Path` — The WAV file for `sound` (or a `Tune`) at `volume` and `pan` (made once, kept).
 - `.play(sound: 'Sound | Tune | str', volume: float = 1.0, pan: float | None = None) -> bool` — Start a sound or a `Tune` (or one from the library by name) and return at once, `pan` -1 (left) to 1 (right) if given (`pan_for` works it out from a position). False if nothing played: sound off, no player here, a name it doesn't know, or the volume at 0.
 - `.play_file(path: 'str | Path', volume: float = 1.0, pan: float | None = None) -> bool` — Play an audio file of your own (anything the system's player can: WAV, and on macOS also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other files play as they are.
 - `.stop() -> None` — Stop everything playing.
+
+### `set_ui_sounds(source: 'Player | Callable[[], Player | None] | None') -> None`
+
+*function*
+
+Let menus and the like make small sounds (a blip as the highlight moves, a click when
+something's chosen) through `source`: a `Player`, or a function giving one (so a
+changed volume is heard at once). None turns them off. Games turn them on; tools leave them
+off.
+
+### `ui_sound(name: str) -> bool`
+
+*function*
+
+Play one of the UI's sounds, if `set_ui_sounds` turned them on.
 
 ### `render(s: Sound, rate: int = 22050) -> array.array`
 
@@ -7542,6 +7557,8 @@ share the file) never lose a change made here, or the other way round.
 - `.reload() -> None` — Read the saved settings again (changed elsewhere).
 - `.apply() -> None` — Make reduced motion take effect (it's shared with the whole toolkit).
 - `.volume(kind: str = 'effects') -> float` — How loud, 0 to 1: the volume times the `"effects"` or `"music"` share (or the volume alone with `"master"`).
+- `.sounds` — A `hearthglyph.term.sound.Player` at the effects volume (kept, and its volume following the setting): `settings.sounds.play("coin")`.
+- `.play(sound: Any, **kw: Any) -> bool` — Play a sound at the effects volume (`settings.play("jump")`); False if silent.
 - `.shake_scale` — How much of a shake to show: 1, 0.5 or 0 (and 0 with reduced motion).
 - `.flashes` — Whether full-screen flashes may be shown (off with reduced motion too).
 - `.color_aid`

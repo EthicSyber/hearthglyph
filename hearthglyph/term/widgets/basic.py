@@ -189,13 +189,16 @@ class Menu(Widget):
             if self.items[i].enabled:
                 break
         self.index = i
-        if self.index != old and self.on_change:
-            self.on_change(self.current)
+        if self.index != old:
+            _ui_sound("blip")
+            if self.on_change:
+                self.on_change(self.current)
 
     def select(self) -> None:
         """Activate the highlighted item."""
         it = self.current
         if it and it.enabled and self.on_select:
+            _ui_sound("select")
             self.on_select(it)
 
     def handle(self, ev) -> bool:
@@ -617,3 +620,9 @@ class Toast:
     ttl: float = 2.5
     style: str = "info"
     age: float = field(default=0.0)
+
+
+def _ui_sound(name: str) -> None:
+    """The menus' little sounds, when a game has turned them on (see ``sound.set_ui_sounds``)."""
+    from ..sound import ui_sound
+    ui_sound(name)

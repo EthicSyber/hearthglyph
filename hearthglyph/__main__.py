@@ -39,6 +39,10 @@ TARGETS = {
 }
 
 
+#: The targets that are games: their menus make small sounds.
+GAMES = {"title", "cards", "realm", "chase", "climb", "adventures", "join", "watch", "play"}
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The argument parser (also used to generate docs/CLI.md)."""
     from .cards.game import REGISTRY
@@ -381,7 +385,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return 0
     app = App(scene, title=title, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
     from .games.options import apply
-    apply(app)                                 # the saved theme and speed
+    from .cards.game import REGISTRY
+    apply(app, sound=w in GAMES or w in REGISTRY)    # the saved theme and speed; menus' sounds in games
     if args.record:
         app.record(args.record, fps=args.record_fps)
     app.run()

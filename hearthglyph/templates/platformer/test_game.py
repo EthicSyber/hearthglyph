@@ -1,6 +1,7 @@
 """Tests for __TITLE__. Run them with: pytest"""
 from hearthglyph.engine import Animation, Health, Position, Replay
 from hearthglyph.term import App
+from hearthglyph.term.sound import Player
 
 import game
 
@@ -28,6 +29,16 @@ def test_running_right_picks_up_the_first_coins():
     app.term.feed("\x1b[1;1:1C")                   # hold right
     app.step(frames=40)
     assert g.hero[Position].x > 8 and g.coins >= 1 and g.stats["coins"] >= 1
+
+
+def test_jumping_and_coins_make_sounds(tmp_path):
+    g, app = start()
+    heard = []
+    g.settings.sounds = Player(command=heard.append, enabled=True, folder=tmp_path)   # listens, plays nothing
+    press(app, 32)                                  # space: jump
+    app.term.feed("\x1b[1;1:1C")                    # hold right
+    app.step(frames=30)
+    assert "jump" in g.settings.sounds.played and "coin" in g.settings.sounds.played and heard
 
 
 def test_spikes_hurt_and_the_checkpoint_brings_you_back():

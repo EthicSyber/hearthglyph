@@ -224,6 +224,7 @@ class ChaseScene(Scene):
         new = self.player + d
         if not self._free(new):
             self.message = "Bump."
+            _play("bump")
             return
         self.player_prev, self.aliens_prev = self.player, list(self.aliens)
         self.moved_at = self.t
@@ -234,8 +235,10 @@ class ChaseScene(Scene):
             self.sparkles.append((new, self.t))
             self.caught += 1
             self.message = f"Caught one! {len(self.aliens)} left."
+            _play("coin")
             if not self.aliens:
                 self.state, self.ended_at = "won", self.t
+                _play("fanfare")
                 self.message = f"You caught them all in {self.turn} turns!"
                 if self.scores is not None:
                     best = self.scores.best(self.difficulty)
@@ -250,12 +253,15 @@ class ChaseScene(Scene):
             nxt = self._alien_step(a, set(moved) | set(self.aliens) - {a})
             if nxt == self.player and self.state != "lost":
                 self.state, self.ended_at = "lost", self.t
+                _play("defeat")
                 self.message = f"An alien got you on turn {self.turn}."
                 if self.scores is not None:
                     self.scores.lost(self.difficulty)
             moved.append(nxt)
         self.aliens = moved
         self.turn += 1
+        if self.state == "play":
+            _play("step")
 
     # --- input and time -------------------------------------------------------
     def handle(self, ev) -> bool:
@@ -615,3 +621,9 @@ def _wrap(text: str, width: int) -> list[str]:
         else:
             line = f"{line} {word}" if line else word
     return out + ([line] if line else [])
+
+
+def _play(name: str) -> None:
+    """A sound for the chase, at the games' volume (nothing where there's no sound)."""
+    from .options import play
+    play(name)

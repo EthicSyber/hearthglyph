@@ -301,10 +301,13 @@ class Climb(GameScene):
             other.destroy()
             self.coins += 1
             self.count("coins")
+            self.settings.play("coin")
         elif other.tagged("heart"):
             if self.hero[Health].heal(1):
                 other.destroy()
+                self.settings.play("powerup")
         elif other.tagged("checkpoint"):
+            self.settings.play("select")
             self.checkpoint = (other[Position].x - 1, other[Position].y - 1)
             self.message = "Checkpoint."
         elif other.tagged("goal") and not self.won:
@@ -325,6 +328,7 @@ class Climb(GameScene):
                 foe.destroy()
                 self.count("foes")
                 self.camera.shake(0.2)
+                self.settings.play("hit")
             elif foe.tagged("warden") and self.warden is not None:
                 self.warden.struck()
 
@@ -333,6 +337,7 @@ class Climb(GameScene):
             return
         self.hits += 1
         self.hurt_for = 1.0
+        self.settings.play("hurt")
         self.hero[Animation].trigger("hurt")
         self.camera.shake(0.4)
         hx = self.world.box_of(self.hero)[0]
@@ -352,6 +357,7 @@ class Climb(GameScene):
 
     def finish(self) -> None:
         self.won = True
+        self.settings.play("fanfare")
         key = self.level.key
         self.ghost_track.stop()
         if self.practice:
@@ -392,8 +398,8 @@ class Climb(GameScene):
         elif self.hurt_for <= 0.7:
             busy = hero[Animation].state == "attack" and body.on_ground
             hero[Velocity].dx = 0 if busy else RUN_SPEED * act.axis("left", "right")
-            if act.tapped("jump"):
-                self.physics.jump(hero, JUMP_SPEED)
+            if act.tapped("jump") and self.physics.jump(hero, JUMP_SPEED):
+                self.settings.play("jump")
             if act.let_go("jump"):
                 self.physics.cut_jump(hero)
             if act.tapped("drop"):
@@ -460,6 +466,7 @@ class Warden:
         self.game.director.start(self.taunt, name="warden")
 
     def taunt(self, d):
+        self.game.settings.play("hum")
         yield say("No flame climbs my peak.", who=self.entity, seconds=2.0)
         yield from self.pattern(d)
 
@@ -497,6 +504,7 @@ class Warden:
         dx, dy = hx + hw / 2 - (x + w / 2), hy + hh / 2 - (y + h)
         ang = math.atan2(dy, dx)
         speed = self.SPARK_SPEED
+        game.settings.play("zap", volume=0.5)
         for spread in self.VOLLEYS[volley % len(self.VOLLEYS)]:
             game.world.spawn(Position(x + w / 2, y + h), Velocity(math.cos(ang + spread) * speed,
                              math.sin(ang + spread) * speed), Box(1, 1), Trigger(), Lifetime(3.0),
@@ -509,8 +517,10 @@ class Warden:
         hp = self.entity[Health]
         hp.damage(1)
         game.camera.shake(0.6)
+        game.settings.play("thud")
         self.resting = False
         if hp.dead:
+            game.settings.play("explosion")
             self.entity.destroy()
             game.director.stop("warden")
             if not game.practice:

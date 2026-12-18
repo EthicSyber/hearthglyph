@@ -1,5 +1,5 @@
-"""Options shared by every game: the colour theme, how fast things move, and whether to keep
-movement to a minimum.
+"""Options shared by every game: the colour theme, how fast things move, whether to keep
+movement to a minimum, and how loud the sound is.
 
 They're saved in hearthglyph's data folder and applied to every app the ``hearthglyph`` command
 opens, and they can be changed from the title screen's Options.
@@ -14,7 +14,8 @@ from ..term.theme import THEMES, set_theme
 
 #: Speed names and how fast scene time runs for each.
 SPEEDS = {"slow": 0.6, "normal": 1.0, "fast": 1.5, "fastest": 2.5}
-DEFAULTS = {"theme": "ember", "speed": "normal", "reduce_motion": "off"}
+DEFAULTS = {"theme": "ember", "speed": "normal", "reduce_motion": "off", "volume": 80}
+VOLUMES = list(range(0, 101, 10))
 ON_OFF = ["off", "on"]
 
 
@@ -31,9 +32,37 @@ def _load(folder=None) -> Settings | None:
         return None
 
 
-def apply(app=None, opts: Settings | None = None) -> None:
+_shared = None
+
+
+def game_settings():
+    """The games' shared :class:`~hearthglyph.engine.GameSettings` (made once)."""
+    global _shared
+    if _shared is None:
+        from ..engine.settings import GameSettings
+        _shared = GameSettings()
+    return _shared
+
+
+def sounds():
+    """The games' sound player, at the saved volume."""
+    return game_settings().sounds
+
+
+def play(sound, **kw) -> bool:
+    """Play a sound for a game (quietly does nothing where there's no sound)."""
+    try:
+        return game_settings().play(sound, **kw)
+    except HearthglyphException:
+        return False
+
+
+def apply(app=None, opts: Settings | None = None, sound: bool = False) -> None:
     """Make the saved theme and reduced motion current, and set ``app``'s speed from the saved
-    options. Unknown or damaged values fall back to the defaults."""
+    options; with ``sound``, menus make their little sounds (games, not tools). Unknown or
+    damaged values fall back to the defaults."""
+    from ..term.sound import set_ui_sounds
+    set_ui_sounds(sounds if sound else None)
     opts = opts if opts is not None else _load()
     name = opts.get("theme", "ember") if opts is not None else "ember"
     set_theme(name if name in THEMES else "ember")
@@ -76,12 +105,18 @@ class OptionsScene(Scene):
             MenuItem(f"Theme   ‹ {self._get('theme')} ›", "theme", hint="←→ change"),
             MenuItem(f"Speed   ‹ {self._get('speed')} ›", "speed", hint="←→ change"),
             MenuItem(f"Reduce motion ‹ {self._get('reduce_motion')} ›", "reduce_motion", hint="←→ change"),
+            MenuItem(f"Volume  ‹ {self._get('volume')} ›", "volume", hint="←→ change"),
             MenuItem("Back", "back"),
         ], keep=True)
 
     def _change(self, key: str, step: int) -> None:
-        values = list(THEMES) if key == "theme" else ON_OFF if key == "reduce_motion" else list(SPEEDS)
-        value = _cycle(values, self._get(key), step)
+        if key == "volume":
+            cur = self._get("volume")
+            cur = cur if isinstance(cur, int) and 0 <= cur <= 100 else DEFAULTS["volume"]
+            value = max(0, min(100, cur + 10 * step))
+        else:
+            values = list(THEMES) if key == "theme" else ON_OFF if key == "reduce_motion" else list(SPEEDS)
+            value = _cycle(values, self._get(key), step)
         if self.opts is not None:
             try:
                 self.opts[key] = value
@@ -91,6 +126,9 @@ class OptionsScene(Scene):
             set_theme(value)
         elif key == "reduce_motion":
             set_reduce_motion(value == "on")
+        elif key == "volume":
+            game_settings().reload()
+            play("coin")                       # hear how loud
         else:
             self.app.speed = SPEEDS[value]
         self._load()
@@ -107,7 +145,8 @@ class OptionsScene(Scene):
                 self.app.pop(self)
                 return True
             cur = self.menu.current
-            if ev in ("left", "right", "h", "l", "a", "d") and cur and cur.value in ("theme", "speed", "reduce_motion"):
+            if ev in ("left", "right", "h", "l", "a", "d") and cur and cur.value in ("theme", "speed", "reduce_motion",
+                                                                                     "volume"):
                 self._change(cur.value, -1 if ev in ("left", "h", "a") else 1)
                 return True
         return self.menu.handle(ev)
@@ -117,8 +156,8 @@ class OptionsScene(Scene):
         r = Rect(0, 0, s.width, s.height).centered(min(60, s.width), min(18, s.height))
         inner = panel(s, r, "Options", focus=True)
         inner.text(0, 0, "For every game. Changes apply at once and are saved.", th.muted)
-        self.menu.draw(inner.sub(0, 2, inner.width, 4))
-        y = 7
+        self.menu.draw(inner.sub(0, 2, inner.width, 5))
+        y = 8
         if y + 4 <= inner.height:
             inner.text(0, y, "Theme preview", th.title)
             inner.text(0, y + 1, "Text", th.text)

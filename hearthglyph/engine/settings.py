@@ -163,6 +163,26 @@ class GameSettings:
         return master * self[f"{kind}_volume"] / 100
 
     @property
+    def sounds(self):
+        """A :class:`~hearthglyph.term.sound.Player` at the effects volume (kept, and its volume
+        following the setting): ``settings.sounds.play("coin")``."""
+        from ..term.sound import Player
+        player = self.__dict__.get("_player")
+        if player is None:
+            player = self.__dict__["_player"] = Player()
+        player.volume = self.volume("effects")
+        return player
+
+    @sounds.setter
+    def sounds(self, player) -> None:
+        """Use another player (one that only listens, in tests)."""
+        self.__dict__["_player"] = player
+
+    def play(self, sound: Any, **kw: Any) -> bool:
+        """Play a sound at the effects volume (``settings.play("jump")``); False if silent."""
+        return self.sounds.play(sound, **kw)
+
+    @property
     def shake_scale(self) -> float:
         """How much of a shake to show: 1, 0.5 or 0 (and 0 with reduced motion)."""
         return 0.0 if self["reduce_motion"] == "on" else SHAKES[self["shake"]]

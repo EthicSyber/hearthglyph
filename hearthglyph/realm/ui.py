@@ -1063,6 +1063,10 @@ class BattleScene(Scene):
         if e.element != "none" and e.kind == "damage":
             color = ELEMENT_COLOR.get(e.element, color)
         self.say(f"[{color}]{e.text}[/]")
+        if e.kind in ("victory", "defeat"):
+            _play(e.kind)
+        elif e.kind == "fled":
+            _play("jump")
         if e.kind == "ko" and e.target is not None and not e.target.is_hero and delay > 0:
             self._dying.add(id(e.target))
         def land(e: BattleEvent = e, color: str = color) -> None:
@@ -1073,7 +1077,8 @@ class BattleScene(Scene):
             land()
 
     def _land(self, e: BattleEvent, color: str) -> None:
-        """An event's blow arrives: its number, flash, knockback, shake."""
+        """An event's blow arrives: its number, flash, knockback, shake, sound."""
+        _play_event(e)
         if e.target is not None and e.kind in ("damage", "heal", "miss", "revive", "mp"):
             txt = {"damage": f"-{e.amount}", "heal": f"+{e.amount}", "miss": "miss", "revive": "UP!",
                    "mp": f"+{e.amount} MP"}[e.kind]
@@ -2581,3 +2586,30 @@ def run(seed: int | None = None, source: str | None = None, **kw) -> None:
     """Play Ashen Deep, or the adventure folder ``source``."""
     start = RealmStartScene(seed, source)
     App(start, title=f"hearthglyph · {start.story['title'] if start.story else 'Ashen Deep'}", **kw).run()
+
+
+#: Each element's sound when it lands (the ability effects' sounds).
+ELEMENT_SOUND = {"fire": "whoosh", "ice": "chime", "bolt": "zap", "holy": "chime", "poison": "hiss"}
+
+
+def _play(name: str, **kw) -> None:
+    """A sound in Ashen Deep, at the games' volume (nothing where there's no sound)."""
+    from ..games.options import play
+    play(name, **kw)
+
+
+def _play_event(e: BattleEvent) -> None:
+    """The sound of a battle event landing: from the foes' side (left) or the heroes' (right)."""
+    t = e.target
+    pan = None if t is None else (0.4 if t.is_hero else -0.4)
+    if e.kind == "damage":
+        heavy = t is not None and ("Critical!" in e.text or e.amount >= t.max_hp * 0.25)
+        _play(ELEMENT_SOUND.get(e.element, "hit"), pan=pan)
+        if heavy:
+            _play("thud", pan=pan)
+    else:
+        name = {"heal": "chime", "miss": "bump", "revive": "powerup", "mp": "select", "limit": "powerup",
+                "phase": "explosion", "status": "hiss", "cure": "chime", "steal": "coin",
+                "ko": "hurt" if t is not None and t.is_hero else "thud"}.get(e.kind)
+        if name:
+            _play(name, pan=pan)

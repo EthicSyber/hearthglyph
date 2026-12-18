@@ -91,6 +91,9 @@ def test_options_screen_changes_and_saves(tmp_path):
     app.feed("left")
     app.step()
     assert not reduce_motion() and settings(tmp_path)["reduce_motion"] == "off"
+    app.feed("down", "right")                           # Volume: 80 → 90
+    screen = app.step()
+    assert "‹ 90 ›" in screen and settings(tmp_path)["volume"] == 90
     app.feed("down", "enter")                           # Back
     app.step()
     assert not app.stack

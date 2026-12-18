@@ -197,7 +197,10 @@ class Game(GameScene):
             other.destroy()
             self.coins += 1
             self.stats.add("coins")
+            self.settings.play("coin")
         elif other.tagged("checkpoint"):
+            if self.checkpoint != tuple(other[Position]):
+                self.settings.play("select")
             self.checkpoint = tuple(other[Position])
             self.message = "Checkpoint."
         elif other.tagged("goal") and not self.won:
@@ -213,12 +216,14 @@ class Game(GameScene):
                 foe.destroy()
                 self.stats.add("foes")
                 self.camera.shake(0.2)
+                self.settings.play("hit")
 
     def hurt(self, by) -> None:
         if self.hurt_for > 0 or self.won:
             return
         self.hits += 1
         self.hurt_for = 1.0
+        self.settings.play("hurt")
         anim = self.hero[Animation]
         anim.trigger("hurt")
         self.camera.shake(0.4)
@@ -240,6 +245,7 @@ class Game(GameScene):
 
     def finish(self) -> None:
         self.won = True
+        self.settings.play("fanfare")
         self.stats.add("finishes")
         best = self.stats.best("best_time", round(self.elapsed, 2), lower=True)
         if self.replaying or self.back is not None:          # replays and playtests keep nothing
@@ -279,7 +285,8 @@ class Game(GameScene):
             busy = hero[Animation].state == "attack" and body.on_ground
             hero[Velocity].dx = 0 if busy else RUN_SPEED * act.axis("left", "right")
             if act.tapped("jump"):
-                self.physics.jump(hero, JUMP_SPEED)
+                if self.physics.jump(hero, JUMP_SPEED):
+                    self.settings.play("jump")
             if act.let_go("jump"):
                 self.physics.cut_jump(hero)
             if act.tapped("drop"):

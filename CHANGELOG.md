@@ -68,6 +68,20 @@ All notable changes are recorded here. The format follows
   The number keys 1–7 make new random sounds by kind, `r` makes another of the same kind, `m`
   makes it a little different, and `l` starts from a ready-made one. It has undo and copies the
   Python, and it saves and opens sounds as JSON.
+- Sound in the games:
+  - Menus make a small blip as the highlight moves and a click when something is chosen, but
+    only in games (`set_ui_sounds`, `ui_sound`); the tools stay quiet.
+  - Alien Chase steps, bumps, catches, wins and loses.
+  - The card table deals and plays its cards and greets the result.
+  - In Ashen Deep's battles each blow lands with its element's sound (heavy ones with a thud),
+    from the foes' side or the heroes'; heals chime, and victory and defeat have their tunes.
+  - Ember Climb and the platformer template jump, collect, strike, get hurt and celebrate, and
+    the Cinder Warden has its own sounds.
+  - Options has a Volume setting (0–100, shared with every game's settings).
+- `GameSettings.sounds` is a `Player` that follows the effects volume, and
+  `GameSettings.play(name)` plays through it.
+- `TUNES` holds five ready-made tunes: fanfare, victory, defeat, level_up and start.
+- `SOUNDS` adds card, step and bump.
 
 ## [0.10.0] - 2026-12-17
 

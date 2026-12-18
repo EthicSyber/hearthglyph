@@ -24,6 +24,9 @@ are, the better your ghost.
   draws, `r` and `f` draw rectangles and fill, Ctrl+Z undoes, F5 plays the level and F6 plays it
   from the cursor (the menu's "Back to the editor" comes back), and Ctrl+S saves. A new kind of
   thing needs a `Brush` in the `editor` function so the editor offers it.
+- **Sounds** play through `self.settings.play("coin")` at the player's volume. Make new ones by
+  ear with `hearthglyph sounds` (it copies the Python), and `self.settings.sounds.add("boing",
+  Sound(...))` makes them playable by name.
 - **The hero** is `art/hero.json`: open it with `hearthglyph spriteedit art/hero.json`. Its 12
   frames are idle (0-1), running (2-5), jumping (6), falling (7), the sword swing (8-10) and
   getting hurt (11).
