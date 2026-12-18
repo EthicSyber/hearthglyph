@@ -86,6 +86,14 @@ All notable changes are recorded here. The format follows
   was (with a toast) when a file fails to load. `Tiles.load`, `Tiles.read` and `tiles.replace`
   read level files (rows of text, or JSON with a legend); `load_look` and `save_look` read and
   write sprite-editor files, so a character can be edited while the game runs.
+- `hearthglyph new NAME --template platformer`: a complete platformer on the engine to play and
+  change. A level edited as text (ground, ledges, coins, walkers, spikes, a lift, a checkpoint and
+  the flag), the hero in a sprite file for the sprite editor, physics with coyote time and a
+  narrower body than the art, a following camera with parallax, a sword, a pause menu with the
+  shared settings and rebindable controls, achievements and stats, a replay of the last run
+  (`--replay`), a ghost of the best, and `--dev` for the overlay, time controls and hot reload of
+  the level and the hero. Every jump in the level was checked to be makeable. It comes with 8
+  tests. Templates kept as folders live in `hearthglyph/templates`.
 - Settings, controls and achievements for every game (`hearthglyph.engine.settings`):
   `GameSettings` keeps volume (overall, effects, music), a colour aid, screen shake, flashes and
   reduced motion with hearthglyph's other options (so the title screen's Options agree), applies

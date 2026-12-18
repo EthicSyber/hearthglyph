@@ -3,6 +3,7 @@
 `hearthglyph.engine` is for real-time games: platformers, fighters, strategy games and the like.
 It grows a piece at a time; each part has its section here and its entry in the [API](API.md).
 
+- [Start a game](#start-a-game): a platformer to play and change, made in one command
 - [The game loop](#the-game-loop): logic in fixed steps, drawing between them
 - [Entities and parts](#entities-and-parts): things made of parts, systems, prefabs, what's near
 - [Collision and physics](#collision-and-physics): tiles, gravity and jumping, platforms, triggers, rays
@@ -13,6 +14,24 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Scripted sequences](#scripted-sequences): cutscenes and boss patterns, the event bus, timers
 - [Replays and ghosts](#replays-and-ghosts): playing a game back exactly, and racing your best run
 - [Settings, controls and achievements](#settings-controls-and-achievements): what every game shares
+
+## Start a game
+
+```sh
+hearthglyph new my-game --template platformer
+cd my-game
+python game.py            # play: ←→ run, ↑ jump, X sword, Esc for the menu
+python game.py --dev      # F3 numbers, F4 boxes, F5-F9 time, and edits reloaded as you save
+pytest                    # its tests
+```
+
+That's a complete game built on everything in this guide: a level you edit as text
+(`level.txt`: `#` ground, `=` ledges, `@` start, `$` coins, `e` walkers, `^` spikes, `M` a lift,
+`C` a checkpoint, `G` the flag), a hero you edit in the sprite editor (`art/hero.json`), physics,
+a following camera and parallax, animation with a sword, a pause menu with the shared settings and
+controls players can rebind, achievements and stats, a replay of your last run
+(`--replay replays/last.replay`) and a ghost of your best. `game.py` is a few hundred lines of
+the engine's public API, meant to be read and changed.
 
 ## The game loop
 

@@ -175,7 +175,7 @@ def test_cli_view_errors(files, capsys):
 
 
 # ------------------------------------------------------------------ new
-@pytest.mark.parametrize("template", [t for t in TEMPLATES if t != "adventure"])    # adventures: test_adventures
+@pytest.mark.parametrize("template", ["app", "tool"])    # adventures: test_adventures; platformer: below
 def test_new_projects_work_and_their_tests_pass(tmp_path, template):
     folder = tmp_path / "My Thing"
     files = new_project(folder, template)
@@ -194,6 +194,30 @@ def test_new_projects_work_and_their_tests_pass(tmp_path, template):
                          capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr
     assert " passed" in run.stdout
+
+
+def test_a_new_platformer_plays_and_its_tests_pass(tmp_path, capsys):
+    folder = tmp_path / "kindle run"
+    assert main(["new", str(folder), "--template", "platformer"]) == 0
+    out = capsys.readouterr().out
+    assert "python game.py --dev" in out and "art/hero.json" in out and "level.txt" in out
+    names = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+    assert names == {"game.py", "test_game.py", "conftest.py", "README.md", "requirements.txt", "pyproject.toml",
+                     "level.txt", "art/hero.json"}
+    for name in ("game.py", "test_game.py", "README.md", "requirements.txt"):
+        text = (folder / name).read_text("utf-8")
+        assert "__TITLE__" not in text and "__SLUG__" not in text and "__VERSION__" not in text
+    game = (folder / "game.py").read_text("utf-8")
+    assert 'TITLE = "Kindle run"' in game and 'GAME = "kindle-run"' in game
+    from hearthglyph import __version__
+    assert (folder / "requirements.txt").read_text("utf-8") == f"hearthglyph>={__version__}\n"
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(root)}
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
+                         capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "8 passed" in run.stdout
+    assert "platformer" in TEMPLATES
 
 
 def test_new_refuses_to_overwrite(tmp_path, capsys):

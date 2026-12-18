@@ -20,7 +20,13 @@ TEMPLATES = {
     "app": "a task list: table, changeable keys, palette, saving and a remembered layout",
     "tool": "a command-line tool: a form from argparse, background work and a filterable table",
     "adventure": "an adventure for the realm: two maps joined by a cave, a person, a sprite and a foe to beat",
+    "platformer": "a platformer on the game engine: a level you edit as text, a hero to edit in the sprite editor, "
+                  "coins, walkers, a lift, settings, achievements, replays and ghosts",
 }
+
+#: Templates kept as real folders in hearthglyph/templates (copied, with placeholders filled in).
+FOLDER_TEMPLATES = ("platformer",)
+_FILLED = (".py", ".md", ".txt", ".toml")
 
 _ADVENTURE_README = """# {title}
 
@@ -347,6 +353,8 @@ def new_project(where: "str | Path", template: str = "app") -> list[Path]:
         except OSError as e:
             raise StorageError(f"couldn't write the adventure in {folder}", cause=e, hint=str(e)) from e
         return written + [folder / "README.md"]
+    if template in FOLDER_TEMPLATES:
+        return _copy_template(template, folder, {"__TITLE__": title, "__SLUG__": slug, "__VERSION__": __version__})
     if template == "app":
         files = {"app.py": _APP, "test_app.py": _APP_TEST}
         main, example, kind = "app.py", "", "small app"
@@ -368,6 +376,30 @@ def new_project(where: "str | Path", template: str = "app") -> list[Path]:
             path = folder / name
             path.write_text(body, "utf-8")
             written.append(path)
+    except OSError as e:
+        raise StorageError(f"couldn't write the project in {folder}", cause=e, hint=str(e)) from e
+    return written
+
+
+def _copy_template(template: str, folder: Path, values: dict[str, str]) -> list[Path]:
+    """Copy a folder template, filling in ``__TITLE__``, ``__SLUG__`` and ``__VERSION__``."""
+    source = Path(__file__).resolve().parent / "templates" / template
+    written = []
+    try:
+        for src in sorted(source.rglob("*")):
+            rel = src.relative_to(source)
+            if src.is_dir() or "__pycache__" in rel.parts or src.suffix in (".pyc", ".pyo"):
+                continue
+            dest = folder / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if src.suffix in _FILLED:
+                text = src.read_text("utf-8")
+                for key, value in values.items():
+                    text = text.replace(key, value)
+                dest.write_text(text, "utf-8")
+            else:
+                dest.write_bytes(src.read_bytes())
+            written.append(dest)
     except OSError as e:
         raise StorageError(f"couldn't write the project in {folder}", cause=e, hint=str(e)) from e
     return written

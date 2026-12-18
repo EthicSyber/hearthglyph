@@ -260,6 +260,7 @@ hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
 hearthglyph fx                       # lightning, lasers, explosions, particles: try them, copy the Python
 hearthglyph new my-tool --template tool        # a starter project with a test
+hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```
 
 | | |
