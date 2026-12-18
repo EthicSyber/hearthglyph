@@ -165,6 +165,16 @@ The ready-made ones are in `SOUNDS` (blip, select, coin, jump, hit, hurt, explos
 powerup, and the abilities' charge, cast, whoosh, chime, zap, thud, splash, hum and hiss).
 `HEARTHGLYPH_SOUND=0` silences everything; tests are silent unless it's `1`.
 
+```python
+from hearthglyph.term.sound import Sound, Tune, pan_for
+
+self.sounds.play("hit", pan=pan_for(foe.x - camera_x, view_width))     # from where it happened
+self.sounds.play(Tune("C5:0.5 E5:0.5 G5:0.5 C6:1.5", tempo=160))        # a little fanfare
+self.sounds.play(Tune("C4+E4+G4:2 | F4+A4+C5:2", instrument=Sound(wave="triangle", release=0.3)))
+self.sounds.play_file("sounds/door.wav", volume=0.7)                     # a recording of your own
+self.sounds.add("boom", Sound.from_data(json.loads(Path("boom.json").read_text(encoding="utf-8"))))
+```
+
 ### Give an ability its look
 
 ```python

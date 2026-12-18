@@ -35,10 +35,11 @@ positional arguments:
                         climb, leveledit, adventures, mapedit, spriteedit,
                         join, watch, play, view, new, decode, url, http, ip,
                         dns, sockets, ports, netwatch, pcap, headers, colors,
-                        fx, particles, a card game key, or a Python file
-  ARG                   a file for play, climb, mapedit, leveledit, spriteedit
-                        or view, a name for new, or arguments for a Python
+                        fx, particles, sounds, a card game key, or a Python
                         file
+  ARG                   a file for play, climb, mapedit, leveledit,
+                        spriteedit, sounds or view, a name for new, or
+                        arguments for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -241,6 +242,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |
 | `particles` | the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python |
+| `sounds` | the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json] |
 
 ## Card games by key
 

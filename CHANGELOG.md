@@ -52,6 +52,22 @@ All notable changes are recorded here. The format follows
   hit, hurt, explosion, laser and powerup, plus the abilities' charge, cast, whoosh, chime, zap,
   thud, splash, hum and hiss. A `Cast`'s `sounds=` player plays its sound cues, and so does the
   abilities tab of `hearthglyph particles` (`m` turns them off).
+- Panning: `player.play(sound, pan=…)` from -1 (left) to 1 (right) writes stereo, as loud
+  anywhere across (`wav(samples, pan=…)`); `pan_for(x, width)` works it out from a position.
+- Tunes: `Tune("C5:0.5 E5:0.5 | R G5 C4+E4+G4:2", tempo=…, instrument=Sound(…))`, with notes,
+  `:beats`, `R` rests, `+` chords and `|` bars, played like any sound and saved as data;
+  `note_freq("C#4")` gives a note's pitch.
+- Your own recordings: `player.play_file(path, volume, pan)` plays any file the system's player
+  can. The volume and pan apply to 8- and 16-bit WAV files (`read_wav` reads them), and other
+  files play as they are.
+- `random_sound(kind, seed)` makes a new coin, laser, explosion, powerup, hit, jump or blip each
+  time, and `mutate(sound, amount)` makes one a little different, sfxr-style.
+- The sound maker, `hearthglyph sounds [FILE.json]`. It has a slider for every setting (wave,
+  pitch, slide, jump, vibrato, pulse width, envelope, punch, volume, filters, crush) and plays
+  the sound as you change it. Its window shows the sound's shape and the Python that makes it.
+  The number keys 1–7 make new random sounds by kind, `r` makes another of the same kind, `m`
+  makes it a little different, and `l` starts from a ready-made one. It has undo and copies the
+  Python, and it saves and opens sounds as JSON.
 
 ## [0.10.0] - 2026-12-17
 

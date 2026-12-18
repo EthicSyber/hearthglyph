@@ -1,0 +1,382 @@
+"""The sound maker: make a sound effect by ear, sfxr-style.
+
+    hearthglyph sounds [FILE.json]
+
+↑↓ choose a setting · ←→ change it (shift for big steps, or [ and ]) · space plays it ·
+1-7 a new random coin, laser, explosion, powerup, hit, jump or blip · r another of the same
+kind · m a little different · l a ready-made sound to start from · ctrl+z undoes ·
+ctrl+s saves (JSON) · ctrl+o opens · c copies the Python · a plays on every change (on) · q quits.
+"""
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from ..errors import HearthglyphException
+from ..term import Command, Key, Rect, Scene, Surface, alert, confirm, key_hints, open_palette, panel, pick_file
+from ..term import current_theme as theme
+from ..term.sound import RANDOM_KINDS, SOUNDS, WAVES, Player, Sound, mutate, random_sound
+from ..term.store import atomic_write
+from ..term.width import truncate
+
+
+@dataclass(frozen=True)
+class Knob:
+    """One setting on the panel: its label, its range, its step, and how it's read and set."""
+    key: str
+    label: str
+    lo: float
+    hi: float
+    step: float
+    unit: str = ""
+    log: bool = False
+    off_at_zero: bool = False
+
+
+KNOBS = (
+    Knob("wave", "Wave", 0, len(WAVES) - 1, 1),
+    Knob("freq", "Pitch", 20, 4000, 0.03, "Hz", log=True),
+    Knob("slide", "Slide", -12000, 12000, 100, "Hz/s"),
+    Knob("min_freq", "Lowest pitch", 20, 2000, 10, "Hz"),
+    Knob("jump_at", "Jump at", 0, 1, 0.01, "s", off_at_zero=True),
+    Knob("jump_by", "Jump by", 0.25, 4, 0.05, "×"),
+    Knob("vib_depth", "Vibrato", 0, 1, 0.01, off_at_zero=True),
+    Knob("vib_speed", "Vibrato speed", 0, 80, 1, "/s"),
+    Knob("duty", "Pulse width", 0.05, 0.95, 0.05),
+    Knob("attack", "Attack", 0, 2, 0.01, "s"),
+    Knob("sustain", "Sustain", 0, 3, 0.01, "s"),
+    Knob("release", "Release", 0, 3, 0.01, "s"),
+    Knob("punch", "Punch", 0, 1, 0.05),
+    Knob("volume", "Volume", 0, 1, 0.05),
+    Knob("lowpass", "Low-pass", 0, 10000, 100, "Hz", off_at_zero=True),
+    Knob("highpass", "High-pass", 0, 6000, 50, "Hz", off_at_zero=True),
+    Knob("crush", "Crush", 0, 1, 0.05, off_at_zero=True),
+)
+
+
+def get(s: Sound, key: str) -> float:
+    """A knob's value on a sound."""
+    if key == "wave":
+        return float(WAVES.index(s.wave))
+    if key == "jump_at":
+        return s.jump[0] if s.jump else 0.0
+    if key == "jump_by":
+        return s.jump[1] if s.jump else 1.5
+    if key == "vib_depth":
+        return s.vibrato[0]
+    if key == "vib_speed":
+        return s.vibrato[1]
+    return float(getattr(s, key))
+
+
+def put(s: Sound, key: str, v: float) -> Sound:
+    """The sound with a knob set to ``v``."""
+    if key == "wave":
+        return s.with_(wave=WAVES[int(v) % len(WAVES)])
+    if key in ("jump_at", "jump_by"):
+        at, by = get(s, "jump_at"), get(s, "jump_by")
+        at, by = (v, by) if key == "jump_at" else (at, v)
+        return s.with_(jump=[at, by] if at > 0 else None)
+    if key in ("vib_depth", "vib_speed"):
+        d, sp = s.vibrato
+        return s.with_(vibrato=[v, sp] if key == "vib_depth" else [d, v])
+    return s.with_(**{key: v})
+
+
+def turn(s: Sound, knob: Knob, by: float) -> Sound:
+    """The sound with ``knob`` moved ``by`` steps (and kept in its range and below 10 seconds)."""
+    v = get(s, knob.key)
+    if knob.key == "wave":
+        return put(s, "wave", (v + (1 if by > 0 else -1)) % len(WAVES))
+    if knob.log:
+        v = v * math.exp(knob.step * by)
+    else:
+        v = round((v + knob.step * by) / knob.step) * knob.step
+    v = min(knob.hi, max(knob.lo, v))
+    out = put(s, knob.key, round(v, 4))
+    if out.length > 10:
+        return s
+    return out
+
+
+def shown(s: Sound, knob: Knob) -> str:
+    """A knob's value as text."""
+    v = get(s, knob.key)
+    if knob.key == "wave":
+        return WAVES[int(v)]
+    if knob.off_at_zero and v == 0:
+        return "off"
+    if knob.key == "jump_by" and not s.jump:
+        return "—"
+    if abs(v) >= 100:
+        text = f"{v:,.0f}"
+    elif abs(v) >= 10:
+        text = f"{v:.1f}"
+    else:
+        text = f"{v:.2f}"
+    return f"{text} {knob.unit}".strip()
+
+
+def _tidy(v: float) -> float:
+    """A number rounded the way a person would write it."""
+    return float(round(v)) if abs(v) >= 100 else round(v, 1) if abs(v) >= 10 else round(v, 3)
+
+
+def python(s: Sound) -> str:
+    """The Python that makes ``s`` (only what differs from a plain Sound)."""
+    plain = Sound().to_data()
+    parts = []
+    for k, v in s.to_data().items():
+        if k in ("name", "seed") or v == plain.get(k):
+            continue
+        if isinstance(v, float):
+            v = _tidy(v)
+        if isinstance(v, list):
+            v = tuple(_tidy(x) for x in v)
+        parts.append(f"{k}={v!r}")
+    return "Sound(" + ", ".join(parts) + ")"
+
+
+class SoundMaker(Scene):
+    """Make a sound effect by ear."""
+
+    def __init__(self, path: "str | Path | None" = None, player: Player | None = None, seed: int | None = None):
+        self.player = player if player is not None else Player()
+        self.path = Path(path) if path is not None else None
+        self.sound = SOUNDS["coin"].with_()
+        self.kind = "coin"
+        self.index = 1
+        self.autoplay = True
+        self.undo_stack: list[Sound] = []
+        self.dirty = False
+        self.seed = seed
+        self._rolls = 0
+        self.open_error: str | None = None
+        if self.path is not None and self.path.exists():
+            try:
+                self.sound = self.load(self.path)
+            except HearthglyphException as e:
+                self.open_error = e.describe()
+
+    # ------------------------------------------------------------------ edits
+    @property
+    def knob(self) -> Knob:
+        return KNOBS[self.index]
+
+    def set(self, sound: Sound, play: bool = True) -> None:
+        """Change to ``sound`` (undoable), and play it if playing on every change is on."""
+        if sound == self.sound:
+            return
+        self.undo_stack.append(self.sound)
+        del self.undo_stack[:-100]
+        self.sound = sound
+        self.dirty = True
+        if play and self.autoplay:
+            self.play()
+
+    def play(self) -> bool:
+        return self.player.play(self.sound)
+
+    def undo(self) -> None:
+        if self.undo_stack:
+            self.sound = self.undo_stack.pop()
+            self.dirty = True
+            if self.autoplay:
+                self.play()
+
+    def adjust(self, steps: float) -> None:
+        self.set(turn(self.sound, self.knob, steps))
+
+    def roll(self, kind: str | None = None) -> None:
+        """A new random sound (of ``kind``, or the same kind as last time)."""
+        self.kind = kind or self.kind
+        self._rolls += 1
+        seed = None if self.seed is None else self.seed * 1000 + self._rolls
+        self.set(random_sound(self.kind, seed))
+
+    def nudge(self) -> None:
+        self._rolls += 1
+        self.set(mutate(self.sound, 0.15, None if self.seed is None else self.seed * 7 + self._rolls))
+
+    # ------------------------------------------------------------------ files
+    @staticmethod
+    def load(path: Path) -> Sound:
+        from ..errors import CorruptSaveError, StorageError
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except OSError as e:
+            raise StorageError(f"couldn't read {Path(path).name}", cause=e, path=str(path)) from e
+        except ValueError as e:
+            raise CorruptSaveError(f"{Path(path).name} isn't a sound", cause=e, path=str(path)) from e
+        return Sound.from_data(data)
+
+    def save(self, then: Callable[[], Any] | None = None) -> None:
+        if self.path is None:
+            pick_file(self.app, Path.cwd(), mode="save", name=f"{self.kind}.json",
+                      on_pick=lambda p: (setattr(self, "path", Path(p)), self.save(then)))
+            return
+        try:
+            atomic_write(self.path, json.dumps(self.sound.to_data(), indent=2) + "\n")
+        except OSError as e:
+            alert(self.app, "Not saved", str(e))
+            return
+        self.dirty = False
+        self.app.toast(f"Saved {self.path.name}", "good", 2)
+        if then:
+            then()
+
+    def open(self, path: Path) -> None:
+        try:
+            self.set(self.load(path))
+            self.path, self.dirty = Path(path), False
+        except HearthglyphException as e:
+            alert(self.app, "Couldn't open", e.describe())
+
+    def _unless_dirty(self, action: Callable[[], Any]) -> None:
+        if self.dirty:
+            confirm(self.app, "Unsaved sound", "Discard this sound?", action, yes="Discard", no="Keep it")
+        else:
+            action()
+
+    def quit(self) -> None:
+        self._unless_dirty(self._leave)
+
+    def _leave(self) -> None:
+        self.player.stop()
+        if self.app.stack[0] is self:
+            self.app.quit()
+        else:
+            self.app.pop(self)
+
+    def library(self) -> None:
+        open_palette(self.app, [Command(n, (lambda n=n: (self.set(SOUNDS[n].with_()), setattr(self, "kind", n))),
+                                        group="Ready-made", hint=f"{SOUNDS[n].length:.2f} s") for n in SOUNDS])
+
+    def commands(self) -> list[Command]:
+        c = [Command("Play", self.play, key="space", group="Sound"),
+             Command("A little different", self.nudge, key="m", group="Sound"),
+             Command("Another of the same kind", lambda: self.roll(), key="r", group="Sound"),
+             Command("Undo", self.undo, key="ctrl+z", group="Sound", enabled=bool(self.undo_stack)),
+             Command("Start from a ready-made sound…", self.library, key="l", group="Sound"),
+             Command("Play on every change", lambda: setattr(self, "autoplay", not self.autoplay), key="a",
+                     group="Sound", hint="on" if self.autoplay else "off"),
+             Command("Save", self.save, key="ctrl+s", group="File"),
+             Command("Open…", lambda: self._unless_dirty(lambda: pick_file(
+                 self.app, Path.cwd(), patterns=["*.json"], on_pick=self.open)), key="ctrl+o", group="File"),
+             Command("Copy the Python", self.copy, key="c", group="File"),
+             Command("Quit", self.quit, key="q", group="File")]
+        c += [Command(f"New random {k}", (lambda k=k: self.roll(k)), key=str(i + 1), group="Random")
+              for i, k in enumerate(RANDOM_KINDS)]
+        return c
+
+    def copy(self) -> None:
+        self.app.copy(python(self.sound))
+        self.app.toast("Copied the Python", "good", 2)
+
+    # ------------------------------------------------------------------ input
+    def handle(self, ev) -> bool:
+        if not isinstance(ev, Key):
+            return False
+        k = str(ev)
+        if k in ("up", "k"):
+            self.index = (self.index - 1) % len(KNOBS)
+        elif k in ("down", "j"):
+            self.index = (self.index + 1) % len(KNOBS)
+        elif k in ("left", "right", "shift+left", "shift+right", "[", "]"):
+            big = k.startswith("shift") or k in "[]"
+            self.adjust((-1 if k in ("left", "shift+left", "[") else 1) * (10 if big else 1))
+        elif k in ("space", "enter"):
+            self.play()
+        elif len(k) == 1 and k.isdigit() and 1 <= int(k) <= len(RANDOM_KINDS):
+            self.roll(RANDOM_KINDS[int(k) - 1])
+        elif k == "r":
+            self.roll()
+        elif k == "m":
+            self.nudge()
+        elif k == "l":
+            self.library()
+        elif k == "a":
+            self.autoplay = not self.autoplay
+            self.app.toast("Plays on every change" if self.autoplay else "Plays when you press space", "info", 2)
+        elif k == "c":
+            self.copy()
+        elif k == "ctrl+z":
+            self.undo()
+        elif k == "ctrl+s":
+            self.save()
+        elif k == "ctrl+o":
+            self._unless_dirty(lambda: pick_file(self.app, Path.cwd(), patterns=["*.json"], on_pick=self.open))
+        elif k == "ctrl+p":
+            open_palette(self.app, self.commands)
+        elif k in ("q", "escape"):
+            self.quit()
+        else:
+            return False
+        return True
+
+    def update(self, dt: float) -> None:
+        if self.open_error and self.app is not None:
+            msg, self.open_error = self.open_error, None
+            alert(self.app, "Couldn't open", msg)
+
+    # ------------------------------------------------------------------ draw
+    def draw(self, s: Surface) -> None:
+        th = theme()
+        W, H = s.width, s.height
+        left_w = min(46, max(30, W // 2))
+        name = (self.path.name if self.path else self.kind) + (" *" if self.dirty else "")
+        knobs = panel(s, Rect(0, 0, left_w, H - 1), f"Sound · {name}", focus=True)
+        bar_w = max(6, knobs.width - 26)
+        for i, kn in enumerate(KNOBS):
+            if i >= knobs.height:
+                break
+            on = i == self.index
+            knobs.text(0, i, ("▶ " if on else "  ") + kn.label, th.accent if on else th.text)
+            v = get(self.sound, kn.key)
+            if kn.log:
+                k = math.log(v / kn.lo) / math.log(kn.hi / kn.lo)
+            else:
+                k = (v - kn.lo) / (kn.hi - kn.lo) if kn.hi > kn.lo else 0
+            fill = round(max(0.0, min(1.0, k)) * bar_w)
+            knobs.text(16, i, "━" * fill, th.accent if on else th.muted)
+            knobs.text(16 + fill, i, "─" * (bar_w - fill), th.faint if hasattr(th, "faint") else th.muted)
+            knobs.text(17 + bar_w, i, truncate(shown(self.sound, kn), knobs.width - 17 - bar_w), th.text)
+        right = panel(s, Rect(left_w, 0, W - left_w, H - 1),
+                      f"{self.sound.length:.2f} s" + ("" if self.player.available else " · no sound here"),
+                      focus=False)
+        self._wave(right.sub(0, 0, right.width, max(3, right.height - 3)))
+        right.text(0, right.height - 2, truncate(python(self.sound), right.width), th.muted)
+        key_hints(s, H - 1, [("↑↓", "choose"), ("←→", "change"), ("space", "play"), ("1-7", "random"),
+                             ("r", "again"), ("m", "nudge"), ("l", "ready-made"), ("ctrl+s", "save"),
+                             ("c", "copy"), ("q", "quit")], 1)
+
+    def _wave(self, s: Surface) -> None:
+        """The sound's shape: how loud it is along its length (an outline, top and bottom)."""
+        th = theme()
+        smp = self.sound.render()
+        w, h = s.width, s.height
+        if w <= 0 or h <= 0 or not smp:
+            return
+        mid = (h - 1) / 2
+        per = max(1, len(smp) // w)
+        blocks = " ▁▂▃▄▅▆▇█"
+        for x in range(w):
+            chunk = smp[x * per:(x + 1) * per]
+            if not chunk:
+                break
+            peak = max(abs(v) for v in chunk)
+            rows = peak * (h / 2)
+            for y in range(h):
+                d = abs(y - mid)
+                fill = max(0.0, min(1.0, rows - d + 0.5))
+                if fill > 0:
+                    ch = blocks[min(8, max(1, round(fill * 8)))] if fill < 1 else "█"
+                    s.text(x, y, ch, th.accent)
+
+
+def run_soundmaker(path: "str | None" = None, **app_options: Any) -> None:
+    from ..term import App
+    App(SoundMaker(path), **app_options).run()

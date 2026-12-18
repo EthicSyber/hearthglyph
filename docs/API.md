@@ -1849,6 +1849,27 @@ One sound effect, described.
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'Sound'` — :raises CorruptSaveError: it isn't a sound
 - `.key() -> str` — A short name for exactly this sound (for caching).
+- `.render(rate: int = 22050) -> array.array` — The samples (see `render`).
+- `.with_(**changes: Any) -> 'Sound'` — A copy with `changes`.
+
+### `Tune(notes: str, instrument: Sound = <factory>, tempo: float = 120.0, legato: float = 0.9, name: str = '')`
+
+*class*
+
+A short tune: notes played one after another on an `instrument` (a `Sound`).
+
+`notes` is text: notes like `C4` or `F#5`, `R` for a rest, `:2` after one for two
+beats (`:0.5` for half a beat), `+` between notes played together (`C4+E4+G4`), and
+`|` between bars, which is just for reading. A jingle::
+
+    Tune("C5:0.5 E5:0.5 G5:0.5 C6:1.5", tempo=160)
+
+- `.events() -> list[tuple[float, float, list[float]]]` — `(start_beat, beats, [pitches])` for each note or chord (rests have no pitches).
+- `.length` — Seconds, start to finish: to the end of the last beat, or of the last note's fade.
+- `.render(rate: int = 22050) -> array.array`
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Tune'`
+- `.key() -> str`
 
 ### `Player(volume: float = 1.0, voices: int = 6, command: 'list[str] | str | Callable | None' = None, enabled: bool | None = None, folder: 'str | Path | None' = None)`
 
@@ -1865,8 +1886,9 @@ Plays sounds without waiting for them.
 - `.command` — How it plays a WAV (looked for the first time it's needed).
 - `.available` — Whether it can make a sound at all here.
 - `.add(name: str, sound: Sound) -> None` — Make `sound` playable by `name` (replacing one already called that).
-- `.file(sound: Sound, volume: float = 1.0) -> Path` — The WAV file for `sound` at `volume` (made once, kept).
-- `.play(sound: 'Sound | str', volume: float = 1.0) -> bool` — Start a sound (by name from the library, or a `Sound`) and return at once. False if nothing played: sound off, no player here, a name it doesn't know, or the volume at 0.
+- `.file(sound: 'Sound | Tune', volume: float = 1.0, pan: float | None = None) -> Path` — The WAV file for `sound` (or a `Tune`) at `volume` and `pan` (made once, kept).
+- `.play(sound: 'Sound | Tune | str', volume: float = 1.0, pan: float | None = None) -> bool` — Start a sound or a `Tune` (or one from the library by name) and return at once, `pan` -1 (left) to 1 (right) if given (`pan_for` works it out from a position). False if nothing played: sound off, no player here, a name it doesn't know, or the volume at 0.
+- `.play_file(path: 'str | Path', volume: float = 1.0, pan: float | None = None) -> bool` — Play an audio file of your own (anything the system's player can: WAV, and on macOS also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other files play as they are.
 - `.stop() -> None` — Stop everything playing.
 
 ### `render(s: Sound, rate: int = 22050) -> array.array`
@@ -1875,17 +1897,53 @@ Plays sounds without waiting for them.
 
 The sound's samples, floats from -1 to 1.
 
-### `wav(samples: Sequence[float], rate: int = 22050, volume: float = 1.0) -> bytes`
+### `wav(samples: Sequence[float], rate: int = 22050, volume: float = 1.0, pan: float | None = None) -> bytes`
 
 *function*
 
-A WAV file (16-bit, mono) of `samples`, at `volume`.
+A WAV file (16-bit) of `samples` at `volume`: mono, or stereo with `pan` from -1
+(all left) to 1 (all right), 0 being the middle.
 
 ### `mix(parts: Sequence[tuple[Sequence[float], float]], rate: int = 22050) -> array.array`
 
 *function*
 
 Several sounds into one: `[(samples, start_seconds), ...]`, clipped to -1..1.
+
+### `read_wav(path: 'str | Path') -> tuple[array.array, int, int]`
+
+*function*
+
+A WAV file's samples (floats, channels interleaved), its rate and how many channels.
+8- and 16-bit PCM.
+
+:raises StorageError: it can't be read
+:raises CorruptSaveError: it isn't a WAV this can read
+
+### `note_freq(note: str) -> float`
+
+*function*
+
+The pitch of a note like `"A4"` (440 Hz), `"C#5"`, `"Eb3"` (octaves 0 to 8).
+
+### `pan_for(x: float, width: float) -> float`
+
+*function*
+
+The pan (-1 left to 1 right) for something at `x` across a `width`: on the screen, or
+in the camera's view.
+
+### `random_sound(kind: str = 'coin', seed: int | None = None) -> Sound`
+
+*function*
+
+A new sound of a `kind` from :data:`RANDOM_KINDS`, different each time (or each `seed`).
+
+### `mutate(s: Sound, amount: float = 0.1, seed: int | None = None) -> Sound`
+
+*function*
+
+A sound a little like `s`: each number nudged by up to `amount` of itself.
 
 ### `find_player() -> list[str] | str | None`
 

@@ -200,7 +200,12 @@ aura (`tab` in `hearthglyph particles` casts them).
 punch; filters; a bit-crusher) writes WAV files, and the player the computer already has plays
 them (`afplay` on macOS, `paplay`, `pw-play` or `aplay` on Linux, `winsound` on Windows), several
 at once, without waiting. Where there's no player, or `HEARTHGLYPH_SOUND=0`, it stays quiet.
-`player.play("coin")`; an ability's sound cues play through it.
+`player.play("coin")`; an ability's sound cues play through it. Sounds can be panned left and
+right by where things are, short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
+C6:1.5")`, chords with `+`), and `play_file` plays your own recordings. `hearthglyph sounds` is
+the sound maker: sliders for every setting, playing as you change them, random coins, lasers,
+explosions, power-ups, hits, jumps and blips, a nudge for "a little different", and saving as
+JSON.
 
 ```python
 fx.add(Lightning((10, 0), (70, 58), branches=3))
@@ -285,6 +290,7 @@ hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
 hearthglyph fx                       # lightning, lasers, explosions, particles: try them, copy the Python
 hearthglyph particles                # 21 ready-made particles in cells: fire, smoke, rain, runes…
+hearthglyph sounds                   # make sound effects by ear: sliders, random, save as JSON
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

@@ -35,9 +35,10 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from ..errors import CorruptSaveError, HearthValueError
+from ..errors import CorruptSaveError, HearthValueError, StorageError
 
-__all__ = ["Sound", "Player", "SOUNDS", "WAVES", "render", "wav", "mix", "find_player", "sound_on"]
+__all__ = ["Sound", "Tune", "Player", "SOUNDS", "WAVES", "render", "wav", "mix", "find_player", "sound_on",
+           "note_freq", "random_sound", "mutate", "RANDOM_KINDS", "pan_for", "read_wav"]
 
 WAVES = ("sine", "square", "triangle", "saw", "noise", "pulse")
 RATE = 22050                                       # samples a second: plenty for game sounds
@@ -84,6 +85,9 @@ class Sound:
     name: str = field(default="", compare=False)
 
     def __post_init__(self):
+        for f in ("freq", "slide", "duty", "attack", "sustain", "release", "punch", "volume", "lowpass", "highpass",
+                  "crush", "min_freq"):
+            setattr(self, f, float(getattr(self, f)))           # 440 and 440.0 are the same sound
         if self.wave not in WAVES:
             raise HearthValueError(f"unknown wave {self.wave!r}", hint=", ".join(WAVES), value=self.wave)
         for k in ("attack", "sustain", "release"):
@@ -123,6 +127,14 @@ class Sound:
     def key(self) -> str:
         """A short name for exactly this sound (for caching)."""
         return hashlib.sha1(json.dumps(self.to_data(), sort_keys=True).encode()).hexdigest()[:16]
+
+    def render(self, rate: int = RATE) -> array.array:
+        """The samples (see :func:`render`)."""
+        return render(self, rate)
+
+    def with_(self, **changes: Any) -> "Sound":
+        """A copy with ``changes``."""
+        return Sound.from_data({**self.to_data(), **changes})
 
 
 # ------------------------------------------------------------------------------- synth
@@ -208,14 +220,24 @@ def mix(parts: Sequence[tuple[Sequence[float], float]], rate: int = RATE) -> arr
     return out
 
 
-def wav(samples: Sequence[float], rate: int = RATE, volume: float = 1.0) -> bytes:
-    """A WAV file (16-bit, mono) of ``samples``, at ``volume``."""
-    pcm = array.array("h", (int(max(-1.0, min(1.0, v * volume)) * 32767) for v in samples))
+def wav(samples: Sequence[float], rate: int = RATE, volume: float = 1.0, pan: float | None = None) -> bytes:
+    """A WAV file (16-bit) of ``samples`` at ``volume``: mono, or stereo with ``pan`` from -1
+    (all left) to 1 (all right), 0 being the middle."""
+    if pan is None:
+        pcm = array.array("h", (int(max(-1.0, min(1.0, v * volume)) * 32767) for v in samples))
+    else:
+        a = (max(-1.0, min(1.0, pan)) + 1) * math.pi / 4             # equal power: as loud anywhere
+        left, right = math.cos(a) * volume * 32767, math.sin(a) * volume * 32767
+        pcm = array.array("h", bytes(4 * len(samples)))
+        for i, v in enumerate(samples):
+            v = max(-1.0, min(1.0, v))
+            pcm[2 * i] = int(v * left)
+            pcm[2 * i + 1] = int(v * right)
     if sys.byteorder == "big":                          # pragma: no cover - WAV is little-endian
         pcm.byteswap()
     buf = io.BytesIO()
     with wavemod.open(buf, "wb") as w:
-        w.setnchannels(1)
+        w.setnchannels(1 if pan is None else 2)
         w.setsampwidth(2)
         w.setframerate(rate)
         w.writeframes(pcm.tobytes())
@@ -259,7 +281,197 @@ for _name, _sound in SOUNDS.items():
     _sound.name = _name
 
 
+# ------------------------------------------------------------------------------- tunes
+_SEMITONES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def note_freq(note: str) -> float:
+    """The pitch of a note like ``"A4"`` (440 Hz), ``"C#5"``, ``"Eb3"`` (octaves 0 to 8)."""
+    n = note.strip()
+    if len(n) < 2 or n[0].upper() not in _SEMITONES:
+        raise HearthValueError(f"not a note: {note!r}", hint="a letter A-G, then # or b, then an octave: C#4")
+    semi = _SEMITONES[n[0].upper()]
+    rest = n[1:]
+    while rest and rest[0] in "#b":
+        semi += 1 if rest[0] == "#" else -1
+        rest = rest[1:]
+    if not rest.isdigit() or not 0 <= int(rest) <= 8:
+        raise HearthValueError(f"not a note: {note!r}", hint="the octave is 0 to 8: C#4")
+    midi = (int(rest) + 1) * 12 + semi
+    return 440.0 * 2 ** ((midi - 69) / 12)
+
+
+@dataclass
+class Tune:
+    """A short tune: notes played one after another on an ``instrument`` (a :class:`Sound`).
+
+    ``notes`` is text: notes like ``C4`` or ``F#5``, ``R`` for a rest, ``:2`` after one for two
+    beats (``:0.5`` for half a beat), ``+`` between notes played together (``C4+E4+G4``), and
+    ``|`` between bars, which is just for reading. A jingle::
+
+        Tune("C5:0.5 E5:0.5 G5:0.5 C6:1.5", tempo=160)
+    """
+    notes: str
+    instrument: Sound = field(default_factory=lambda: Sound(wave="pulse", duty=0.35, attack=0.005, release=0.06,
+                                                            volume=0.5))
+    tempo: float = 120.0
+    legato: float = 0.9
+    name: str = field(default="", compare=False)
+
+    def __post_init__(self):
+        self.tempo, self.legato = float(self.tempo), float(self.legato)
+        if self.tempo <= 0:
+            raise HearthValueError("the tempo is beats a minute, above 0", value=self.tempo)
+        self.events()                                   # checks the notes now
+
+    def events(self) -> list[tuple[float, float, list[float]]]:
+        """``(start_beat, beats, [pitches])`` for each note or chord (rests have no pitches)."""
+        out, beat = [], 0.0
+        for tok in self.notes.replace("|", " ").split():
+            name, _, length = tok.partition(":")
+            try:
+                beats = float(length) if length else 1.0
+            except ValueError:
+                raise HearthValueError(f"not a length: {tok!r}", hint="like C4:2 or C4:0.5") from None
+            if beats <= 0:
+                raise HearthValueError(f"a note lasts more than 0 beats: {tok!r}")
+            pitches = [] if name.upper() == "R" else [note_freq(n) for n in name.split("+")]
+            out.append((beat, beats, pitches))
+            beat += beats
+        if beat * 60 / self.tempo > 60:
+            raise HearthValueError("a tune lasts a minute at most")
+        return out
+
+    @property
+    def length(self) -> float:
+        """Seconds, start to finish: to the end of the last beat, or of the last note's fade."""
+        spb, ins = 60 / self.tempo, self.instrument
+        ends = [0.0]
+        for start, beats, pitches in self.events():
+            ends.append((start + beats) * spb)
+            if pitches:
+                ends.append(start * spb + max(beats * spb * self.legato, ins.attack) + ins.release)
+        return max(ends)
+
+    def render(self, rate: int = RATE) -> array.array:
+        spb = 60 / self.tempo
+        ins = self.instrument
+        parts = []
+        for start, beats, pitches in self.events():
+            hold = max(0.0, beats * spb * self.legato - ins.attack)
+            for f in pitches:
+                note = ins.with_(freq=f, sustain=hold, volume=ins.volume / max(1, len(pitches)) ** 0.5)
+                parts.append((render(note, rate), start * spb))
+        out = mix(parts, rate) if parts else array.array("f")
+        n = int(self.length * rate)
+        if len(out) < n:                                    # a rest at the end is still time
+            out.extend(array.array("f", bytes(4 * (n - len(out)))))
+        return out
+
+    def to_data(self) -> dict:
+        return {"notes": self.notes, "instrument": self.instrument.to_data(), "tempo": self.tempo,
+                "legato": self.legato, "name": self.name}
+
+    @classmethod
+    def from_data(cls, data: dict) -> "Tune":
+        try:
+            return cls(str(data["notes"]), Sound.from_data(data.get("instrument", {})),
+                       float(data.get("tempo", 120)), float(data.get("legato", 0.9)), str(data.get("name", "")))
+        except (KeyError, TypeError, ValueError, HearthValueError) as e:
+            raise CorruptSaveError(f"not a tune: {e}", cause=e) from e
+
+    def key(self) -> str:
+        return hashlib.sha1(json.dumps(self.to_data(), sort_keys=True).encode()).hexdigest()[:16]
+
+
+# ------------------------------------------------------------------------------ random
+#: The kinds :func:`random_sound` makes, as in sfxr.
+RANDOM_KINDS = ("coin", "laser", "explosion", "powerup", "hit", "jump", "blip")
+
+
+def random_sound(kind: str = "coin", seed: int | None = None) -> Sound:
+    """A new sound of a ``kind`` from :data:`RANDOM_KINDS`, different each time (or each ``seed``)."""
+    if kind not in RANDOM_KINDS:
+        raise HearthValueError(f"no kind of sound {kind!r}", hint=", ".join(RANDOM_KINDS))
+    r = random.Random(seed)
+    u = r.uniform
+    if kind == "coin":
+        return Sound(wave=r.choice(["square", "pulse", "triangle"]), freq=u(600, 1400), duty=u(0.2, 0.5),
+                     jump=(u(0.03, 0.09), r.choice([1.25, 1.335, 1.5, 2.0])), sustain=u(0.05, 0.14),
+                     release=u(0.1, 0.3), punch=u(0.2, 0.6), volume=0.45, seed=r.randrange(1000))
+    if kind == "laser":
+        return Sound(wave=r.choice(["square", "pulse", "saw", "sine"]), freq=u(700, 2400), slide=-u(2000, 9000),
+                     duty=u(0.1, 0.5), sustain=u(0.04, 0.12), release=u(0.05, 0.2), volume=0.4,
+                     vibrato=(r.choice([0.0, u(0.05, 0.3)]), u(10, 60)), min_freq=u(80, 300))
+    if kind == "explosion":
+        return Sound(wave="noise", freq=u(200, 1200), slide=-u(100, 1200), sustain=u(0.1, 0.35),
+                     release=u(0.3, 0.9), punch=u(0.4, 1.0), volume=0.8, lowpass=u(800, 4000),
+                     crush=r.choice([0.0, u(0.1, 0.5)]), seed=r.randrange(1000))
+    if kind == "powerup":
+        return Sound(wave=r.choice(["square", "triangle", "pulse"]), freq=u(200, 600), slide=u(300, 1600),
+                     duty=u(0.2, 0.5), vibrato=(r.choice([0.0, u(0.02, 0.1)]), u(8, 20)), sustain=u(0.2, 0.4),
+                     release=u(0.1, 0.3), volume=0.45,
+                     jump=(u(0.1, 0.2), 1.5) if r.random() < 0.4 else None)
+    if kind == "hit":
+        return Sound(wave=r.choice(["noise", "square", "saw"]), freq=u(200, 2500), slide=-u(1000, 8000),
+                     sustain=u(0.02, 0.08), release=u(0.05, 0.2), punch=u(0.3, 0.9), volume=0.55,
+                     lowpass=r.choice([0.0, u(1500, 6000)]), seed=r.randrange(1000))
+    if kind == "jump":
+        return Sound(wave=r.choice(["square", "pulse"]), freq=u(200, 500), slide=u(800, 2400), duty=u(0.2, 0.5),
+                     sustain=u(0.06, 0.14), release=u(0.05, 0.15), volume=0.4)
+    return Sound(wave=r.choice(["square", "pulse", "sine"]), freq=u(400, 1600), duty=u(0.2, 0.5),
+                 sustain=u(0.02, 0.06), release=u(0.02, 0.06), volume=0.4)
+
+
+def mutate(s: Sound, amount: float = 0.1, seed: int | None = None) -> Sound:
+    """A sound a little like ``s``: each number nudged by up to ``amount`` of itself."""
+    r = random.Random(seed)
+
+    def nudge(v: float, lo: float = 0.0, hi: float | None = None) -> float:
+        v = v * (1 + r.uniform(-amount, amount)) + r.uniform(-amount, amount) * (0.01 if abs(v) < 0.05 else 0)
+        v = max(lo, v)
+        return v if hi is None else min(hi, v)
+    return s.with_(freq=nudge(s.freq, 20, 8000), slide=s.slide * (1 + r.uniform(-amount, amount)),
+                   attack=nudge(s.attack), sustain=nudge(s.sustain), release=nudge(s.release),
+                   punch=nudge(s.punch, 0, 1), duty=nudge(s.duty, 0.05, 0.95),
+                   lowpass=nudge(s.lowpass) if s.lowpass else 0.0, highpass=nudge(s.highpass) if s.highpass else 0.0)
+
+
 # ------------------------------------------------------------------------------- playing
+def pan_for(x: float, width: float) -> float:
+    """The pan (-1 left to 1 right) for something at ``x`` across a ``width``: on the screen, or
+    in the camera's view."""
+    if width <= 0:
+        return 0.0
+    return max(-1.0, min(1.0, 2 * x / width - 1))
+
+
+def read_wav(path: "str | Path") -> tuple[array.array, int, int]:
+    """A WAV file's samples (floats, channels interleaved), its rate and how many channels.
+    8- and 16-bit PCM.
+
+    :raises StorageError: it can't be read
+    :raises CorruptSaveError: it isn't a WAV this can read
+    """
+    path = Path(path)
+    try:
+        with wavemod.open(str(path), "rb") as w:
+            ch, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
+            raw = w.readframes(w.getnframes())
+    except OSError as e:
+        raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
+    except (wavemod.Error, EOFError) as e:
+        raise CorruptSaveError(f"{path.name} isn't a WAV file this can read", cause=e, path=str(path)) from e
+    if width == 2:
+        pcm = array.array("h", raw)
+        if sys.byteorder == "big":                      # pragma: no cover
+            pcm.byteswap()
+        return array.array("f", (v / 32768 for v in pcm)), rate, ch
+    if width == 1:
+        return array.array("f", ((v - 128) / 128 for v in raw)), rate, ch
+    raise CorruptSaveError(f"{path.name} is {width * 8}-bit; 8 and 16 are what can be changed", path=str(path))
+
+
 def sound_on() -> bool:
     """False when ``HEARTHGLYPH_SOUND`` is ``0``/``off``/``no`` (or the tests are running)."""
     v = os.environ.get("HEARTHGLYPH_SOUND", "").strip().lower()
@@ -320,25 +532,35 @@ class Player:
         sound.name = name
         self.library[name] = sound
 
-    def file(self, sound: Sound, volume: float = 1.0) -> Path:
-        """The WAV file for ``sound`` at ``volume`` (made once, kept)."""
-        vol = round(max(0.0, min(1.0, volume)), 2)
-        key = f"{sound.key()}-{int(vol * 100)}"
+    def _cached(self, key: str, make: Callable[[], bytes]) -> Path:
         path = self._files.get(key)
         if path is None or not path.exists():
             self.folder.mkdir(parents=True, exist_ok=True)
             path = self.folder / f"{key}.wav"
             if not path.exists():
                 tmp = path.with_suffix(".tmp")
-                tmp.write_bytes(wav(render(sound), volume=vol))
+                tmp.write_bytes(make())
                 os.replace(tmp, path)
             self._files[key] = path
         return path
 
-    def play(self, sound: "Sound | str", volume: float = 1.0) -> bool:
-        """Start a sound (by name from the library, or a :class:`Sound`) and return at once.
-        False if nothing played: sound off, no player here, a name it doesn't know, or the
-        volume at 0."""
+    @staticmethod
+    def _levels(volume: float, pan: float | None) -> tuple[float, float | None, str]:
+        vol = round(max(0.0, min(1.0, volume)), 2)
+        p = None if pan is None else round(max(-1.0, min(1.0, pan)), 1)
+        return vol, p, f"{int(vol * 100)}" + ("" if p is None else f"p{int(p * 10):+d}")
+
+    def file(self, sound: "Sound | Tune", volume: float = 1.0, pan: float | None = None) -> Path:
+        """The WAV file for ``sound`` (or a :class:`Tune`) at ``volume`` and ``pan`` (made once,
+        kept)."""
+        vol, p, tag = self._levels(volume, pan)
+        return self._cached(f"{sound.key()}-{tag}", lambda: wav(sound.render(), volume=vol, pan=p))
+
+    def play(self, sound: "Sound | Tune | str", volume: float = 1.0, pan: float | None = None) -> bool:
+        """Start a sound or a :class:`Tune` (or one from the library by name) and return at
+        once, ``pan`` -1 (left) to 1 (right) if given (:func:`pan_for` works it out from a
+        position). False if nothing played: sound off, no player here, a name it doesn't know,
+        or the volume at 0."""
         if isinstance(sound, str):
             found = self.library.get(sound)
             self.played.append(sound)
@@ -351,9 +573,43 @@ class Player:
         if not self.available or vol <= 0:
             return False
         try:
-            path = self.file(sound, vol)
-            return self._start(path)
+            return self._start(self.file(sound, vol, pan))
         except OSError:
+            self.errors += 1
+            return False
+
+    def play_file(self, path: "str | Path", volume: float = 1.0, pan: float | None = None) -> bool:
+        """Play an audio file of your own (anything the system's player can: WAV, and on macOS
+        also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other
+        files play as they are.
+
+        :raises StorageError: there's no such file
+        """
+        path = Path(path)
+        if not path.is_file():
+            raise StorageError(f"there's no sound file {path.name}", path=str(path))
+        self.played.append(path.name)
+        vol = self.volume * volume
+        if not self.available or vol <= 0:
+            return False
+        try:
+            target = path
+            if path.suffix.lower() == ".wav" and (vol != 1 or pan is not None):
+                v, p, tag = self._levels(vol, pan)
+                st = path.stat()
+                key = hashlib.sha1(f"{path.resolve()}:{st.st_mtime_ns}:{st.st_size}".encode()).hexdigest()[:16]
+
+                def make() -> bytes:
+                    samples, rate, ch = read_wav(path)
+                    if ch == 2:                                     # to mono, then panned again
+                        samples = array.array("f", ((samples[i] + samples[i + 1]) / 2
+                                                    for i in range(0, len(samples) - 1, 2)))
+                    elif ch != 1:
+                        raise CorruptSaveError(f"{path.name} has {ch} channels")
+                    return wav(samples, rate, volume=v, pan=p)
+                target = self._cached(f"{key}-{tag}", make)
+            return self._start(target)
+        except (OSError, CorruptSaveError):
             self.errors += 1
             return False
 
