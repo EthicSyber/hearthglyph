@@ -387,6 +387,33 @@ c.draw(s)
 Use a canvas rather than many `draw_pixels` calls when things overlap: each cell's two pixels come
 from whatever was painted last. The pixel map in `hearthglyph realm` works this way.
 
+### Scanlines, a vignette, fog and the time of day
+
+```python
+from hearthglyph.term.post import Fog, GAMEBOY, Palette, Scanlines, Vignette, Wipe, apply, day_night
+
+class Game(Scene):
+    animated = True
+
+    def __init__(self):
+        self.hour = 17.0
+        self.post = [Vignette(0.5), day_night(self.hour)]   # run over this scene after it's drawn
+
+    def update(self, dt):
+        self.hour = (self.hour + dt * 0.1) % 24               # a day goes by in four minutes
+        self.post[1] = day_night(self.hour)
+
+self.post.append(Fog(around=(px, py), radius=8))           # clear round the lantern, thick beyond
+self.app.post = [Scanlines(0.3, flicker=0.05)]              # over everything, toasts too
+apply(canvas, [Palette(GAMEBOY, dither=True)])              # a pixel canvas, four greens
+transition(self.app, NextLevel(), "iris")                   # or "dither", "diamond"
+```
+
+On the screen, passes work in half-cell rows, the way half-block pixel art is drawn, so
+scanlines fall between pixel rows and dithering is as fine as the pixels. `Wipe(kind,
+progress)` covers the frame in a dithered pattern, to animate yourself. Reduced motion stops the
+fog drifting and the scanlines flickering.
+
 ### See only what's in view, and remember the rest
 
 ```python

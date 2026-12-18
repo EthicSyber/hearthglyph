@@ -155,6 +155,9 @@ and redraws. The terminal is restored on normal exit, on exceptions and through 
 
 An `App` runs a **stack of scenes**. The top scene gets input. Scenes are drawn from the topmost
 *opaque* scene upwards, so a dialog (`opaque = False`) draws over the scene beneath it.
+A scene's `post` list of passes (`hearthglyph.term.post`: a vignette, scanlines, a day/night tint)
+runs over the frame right after that scene is drawn, so a dialog above it isn't touched;
+`app.post` runs over the whole frame, toasts and all.
 
 Each loop iteration:
 

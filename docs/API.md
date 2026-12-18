@@ -22,6 +22,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Particles](#particles)
 - [Ability effects](#ability-effects)
 - [Sound](#sound)
+- [Post-processing](#post-processing)
 - [Field of view](#field-of-view)
 - [Light](#light)
 - [Colour library](#colour-library)
@@ -1154,8 +1155,10 @@ does the glyph, through `glyphs`. Angles are in degrees, 0 to the right and 90 d
 
 Switch to `scene` with an animated transition.
 
-- `kind` — `"fade"` (through black), `"dissolve"`, `"wipe"`, or `"slide_left"` /
-    `"slide_right"` / `"slide_up"` / `"slide_down"`
+- `kind` — `"fade"` (through black), `"dissolve"`, `"wipe"`, `"slide_left"` /
+    `"slide_right"` / `"slide_up"` / `"slide_down"`, or a dithered pattern from
+    :mod:`hearthglyph.term.post`: `"dither"` (an even dissolve), `"iris"` (a circle opening
+    from the middle) or `"diamond"`
 - `replace` — replace the current scene instead of opening `scene` on top of it
     (with `hearthglyph.term.motion.reduce_motion` on, slides and wipes become fades)
 :returns: the transition scene (input is ignored until it finishes)
@@ -2041,6 +2044,115 @@ How this system plays a WAV file: a command (`["afplay"]`), `"winsound"`, or Non
 *function*
 
 False when `HEARTHGLYPH_SOUND` is `0`/`off`/`no` (or the tests are running).
+
+## Post-processing
+
+`hearthglyph.term.post` — Passes over a finished frame, on the screen's cells or a pixel canvas. A scene runs its own with `post = [...]`; `app.post` runs over everything.
+
+### `Pass()`
+
+*class*
+
+A post-processing pass. `factor` says how strongly it falls on a spot (None: not
+at all), `apply` changes a colour by that much. Subclasses set those two.
+
+- `.factor(x: int, y: int, w: int, h: int, t: float, aspect: float) -> float | None`
+- `.apply(rgb: RGB, k: float) -> RGB`
+
+### `Tint(color: str = '#6a80c0', amount: float = 0.5)`
+
+*class* · extends `Pass`
+
+Wash everything with `color` (multiplied in, so whites take its colour and darks stay
+dark), `amount` of the way.
+
+- `.apply(rgb: RGB, k: float) -> RGB`
+
+### `Fade(amount: float = 0.5, color: str = '#000000')`
+
+*class* · extends `Pass`
+
+Every colour `amount` of the way to `color` (black: fade out; white: a flash).
+
+- `.apply(rgb: RGB, k: float) -> RGB`
+
+### `Vignette(strength: float = 0.5, inner: float = 0.45, color: str = '#000000')`
+
+*class* · extends `Pass`
+
+Darken towards the edges: `strength` at the corners, nothing inside `inner` of the
+way out (cells count as twice as tall as wide, so it stays round).
+
+- `.factor(x, y, w, h, t, aspect)`
+- `.apply(rgb, k)`
+
+### `Scanlines(strength: float = 0.25, flicker: float = 0.0)`
+
+*class* · extends `Pass`
+
+Dim every other row by `strength`, like a CRT (on a pixel canvas: every other pixel
+row). `flicker` makes the whole frame shimmer a little.
+
+- `.factor(x, y, w, h, t, aspect)`
+- `.apply(rgb, k)`
+
+### `Fog(color: str = '#8a96a8', density: float = 0.5, around: tuple[float, float] | None = None, radius: float = 8.0, drift: float = 0.35, depth: Callable[[int, int], float] | None = None, seed: int = 0)`
+
+*class* · extends `Pass`
+
+A colour drifting over the frame: `density` everywhere, or, given `around` (a point)
+and `radius`, clear near it and thickening beyond, like a lantern's reach. `drift`
+swirls it with noise as time passes; `depth(x, y) -> 0..1` sets it per spot instead.
+
+- `.factor(x, y, w, h, t, aspect)`
+- `.apply(rgb, k)`
+
+### `Palette(colors: Sequence[str] = ('#0f380f', '#306230', '#8bac0f', '#9bbc0f'), dither: bool = False)`
+
+*class* · extends `Pass`
+
+Keep only `colors`: each colour becomes the nearest of them. With `dither`, colours
+between two are mixed by ordered dithering, as old consoles drew gradients.
+
+- `.factor(x, y, w, h, t, aspect)`
+- `.apply(rgb, k)`
+
+### `Wipe(kind: str = 'dissolve', progress: float = 0.5, color: str = '#000000', soft: float = 0.35)`
+
+*class* · extends `Pass`
+
+Cover the frame with `color` in a dithered pattern, `progress` of the way (0 nothing,
+1 all of it): `kind` is one of :data:`WIPES`. `soft` is how wide the dithered edge is.
+
+- `.covered(x: int, y: int, w: int, h: int, aspect: float = 2.0) -> bool` — Whether the wipe has reached this spot yet.
+- `.factor(x, y, w, h, t, aspect)`
+- `.apply(rgb, k)`
+
+### `day_night(hour: float, strength: float = 1.0) -> Tint`
+
+*function*
+
+The tint for `hour` (0 to 24): deep blue at night, warm at dawn and dusk, nothing at noon.
+
+### `apply(target: Any, passes: Iterable[Pass], t: float = 0.0, region: tuple[int, int, int, int] | None = None) -> None`
+
+*function*
+
+Run `passes` in order over `target`: a `hearthglyph.term.buffer.Buffer` (the
+screen's cells), a `hearthglyph.term.buffer.Surface` (just its area) or a
+`hearthglyph.term.pixels.PixelCanvas`. `region` limits it to `(x, y, w, h)`.
+
+### `wipe_at(kind: str, x: int, y: int, w: int, h: int, aspect: float = 2.0, soft: float = 0.35) -> float`
+
+*function*
+
+When a `Wipe` of `kind` reaches a spot: 0 (first) to 1 (last).
+
+### `bayer(x: int, y: int) -> float`
+
+*function*
+
+The ordered-dithering threshold for a cell or pixel, 0 to 1.
 
 ## Field of view
 

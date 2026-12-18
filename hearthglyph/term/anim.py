@@ -766,7 +766,8 @@ class Particles:
 
 
 # ====================================================================== transitions
-TRANSITIONS = ("fade", "dissolve", "wipe", "slide_left", "slide_right", "slide_up", "slide_down")
+TRANSITIONS = ("fade", "dissolve", "wipe", "slide_left", "slide_right", "slide_up", "slide_down", "dither", "iris",
+               "diamond")
 
 
 def _render(scene, w: int, h: int, app) -> Buffer:
@@ -855,6 +856,12 @@ class TransitionScene(Scene):
             for y in range(h):
                 for x in range(w):
                     put(x, y, src, x, y, lambda st: _fade_style(st, amount, (0, 0, 0)))
+        elif kind in ("dither", "iris", "diamond"):    # the new scene shows through a dithered pattern
+            from .post import wipe_at
+            pattern = "dissolve" if kind == "dither" else kind
+            for y in range(h):
+                for x in range(w):
+                    put(x, y, b if wipe_at(pattern, x, y, w, h) < k else a, x, y)
         elif kind in ("dissolve", "wipe"):
             for y in range(h):
                 for x in range(w):
@@ -876,8 +883,10 @@ def transition(app, scene, kind: str = "fade", duration: float = 0.4, replace: b
                ease: str = "in_out_cubic"):
     """Switch to ``scene`` with an animated transition.
 
-    :param kind: ``"fade"`` (through black), ``"dissolve"``, ``"wipe"``, or ``"slide_left"`` /
-        ``"slide_right"`` / ``"slide_up"`` / ``"slide_down"``
+    :param kind: ``"fade"`` (through black), ``"dissolve"``, ``"wipe"``, ``"slide_left"`` /
+        ``"slide_right"`` / ``"slide_up"`` / ``"slide_down"``, or a dithered pattern from
+        :mod:`hearthglyph.term.post`: ``"dither"`` (an even dissolve), ``"iris"`` (a circle opening
+        from the middle) or ``"diamond"``
     :param replace: replace the current scene instead of opening ``scene`` on top of it
         (with :func:`~hearthglyph.term.motion.reduce_motion` on, slides and wipes become fades)
     :returns: the transition scene (input is ignored until it finishes)
@@ -886,7 +895,7 @@ def transition(app, scene, kind: str = "fade", duration: float = 0.4, replace: b
     if not isinstance(scene, Scene):
         raise HearthTypeError(f"transition() needs a Scene, got {type(scene).__name__}", value=scene)
     from .motion import reduce_motion
-    if reduce_motion() and kind not in ("fade", "dissolve"):
+    if reduce_motion() and kind not in ("fade", "dissolve", "dither"):
         kind = "fade"                          # slides and wipes move the whole screen; a fade doesn't
     if app.stack and isinstance(app.stack[-1], TransitionScene):
         app.stack[-1].finish()                 # one at a time: land the previous switch first

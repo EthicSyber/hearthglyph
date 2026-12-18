@@ -187,6 +187,13 @@ see you, and walls show without gaps), a radius as a circle, square or diamond, 
 guard's torch, and line of sight. `Vision` remembers what's been seen and what it looked like,
 for fog of war: in view as it is, remembered faded, the rest dark, saved with the game.
 
+`hearthglyph.term.post` runs passes over a finished frame, on the screen or a pixel canvas:
+scanlines and a flicker like an old monitor, a vignette, fog that drifts (or thickens beyond a
+lantern), fades to any colour, a tint for any hour of the day (`day_night(19.5)`), a palette of
+a few colours with ordered dithering (the Game Boy's greens come with it), and dithered wipes
+across, from the middle, in a diamond or dissolving. A scene lists its passes in `post`, and
+`transition(app, scene, "iris")` (or `"dither"`, `"diamond"`) switches scenes through them.
+
 `hearthglyph.term.light` lights a grid: coloured lights that fall off softly, flicker or pulse,
 aim like spotlights or stream in as beams, are stopped by walls (shadowcasting), and shade a
 pixel canvas smoothly between cells, with flames and lava left glowing.

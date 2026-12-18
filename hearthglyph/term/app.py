@@ -20,7 +20,7 @@ import os
 import threading
 import time
 import traceback
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 from ..errors import HearthglyphException, HearthTypeError, HearthValueError, RenderError, SceneError, StateError
 
@@ -46,6 +46,7 @@ class Scene:
     animated = False   # True: redraw every tick even without input
     app_keys = True    # False: app.keymap's actions don't run while this scene is on top (dialogs)
     key_releases = False   # True: ask the terminal for key releases; handle() gets KeyRelease events
+    post: "Sequence[Any]" = ()  # post-processing passes (hearthglyph.term.post) run over this scene once drawn
     app: "App"
 
     def on_enter(self) -> None:
@@ -137,6 +138,7 @@ class App:
         self.errors: list[SceneError] = []
         self.global_keys: dict[str, Callable[[], None]] = {}
         self.overlays: list[Callable[[Surface], Any]] = []   # drawn over every scene (developer tools)
+        self.post: list[Any] = []          # post-processing passes over the whole frame (hearthglyph.term.post)
         self._last_event: Event | None = None
         self._frame_ms = 0.0
         self._logger = _make_logger(log_file)
@@ -429,9 +431,13 @@ class App:
             start -= 1
         for scene in list(self.stack[max(0, start):]):
             self._guard(scene, "draw", scene.draw, s)
+            if scene.post:                    # its passes, before anything above it is drawn
+                self._guard(scene, "post", self._post, scene.post)
         self._draw_toasts(s)
         for overlay in list(self.overlays):
             self._guarded_call(overlay, s)
+        if self.post:
+            self._post(self.post)
         if self.show_debug:
             self._draw_debug(s)
         try:
@@ -442,6 +448,10 @@ class App:
         self.dirty = False
         if self.recorder is not None:
             self.recorder.capture(self)
+
+    def _post(self, passes) -> None:
+        from .post import apply
+        apply(self.screen.back, passes, self.time)
 
     @property
     def frame_ms(self) -> float:

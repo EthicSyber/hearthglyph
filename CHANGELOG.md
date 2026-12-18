@@ -30,6 +30,18 @@ All notable changes are recorded here. The format follows
   for several viewers), `reveal`, `forget`, `state` (visible, remembered or unknown), `remember`
   and `recall` what a cell looked like, `tint` a colour faded for remembered cells, `shade` a
   pixel canvas, and `to_data` / `from_data` for saves.
+- Post-processing (`hearthglyph.term.post`): passes over a finished frame, on the screen or a
+  `PixelCanvas`. `Scanlines` (with `flicker`), `Vignette`, `Fog` (all over, beyond a point
+  `around` a lantern, or by `depth`, drifting with noise), `Fade` to any colour, `Tint`,
+  `day_night(hour)` (the tint for any hour), `Palette` (the nearest of a few colours, ordered
+  dithering between them with `dither`; `GAMEBOY` has the four greens) and `Wipe` (a dithered
+  cover: `dissolve`, `left`, `right`, `up`, `down`, `iris`, `diamond`). On the screen they work
+  in half-cell rows, so scanlines and dithering are as fine as half-block pixels. `apply(target,
+  passes, t)` runs them over a buffer, a surface's area or a canvas. A `Scene`'s `post` list runs
+  right after the scene is drawn (a dialog above stays untouched), and `App.post` over the
+  whole frame. `bayer`, `BAYER` and `wipe_at` are there for your own patterns.
+- Transitions `"dither"`, `"iris"` and `"diamond"`: the new scene shows through a dithered
+  pattern (with reduced motion, `iris` and `diamond` become a fade).
 - The SVG and GIF painters draw quadrants, sextants and octants as shapes, like the other block
   characters.
 
