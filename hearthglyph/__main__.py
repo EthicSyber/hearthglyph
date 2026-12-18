@@ -34,6 +34,7 @@ TARGETS = {
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
+    "particles": "the ready-made particles (sparks, embers, flame, smoke, snow, runes…) and the Python for each",
 }
 
 
@@ -259,6 +260,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "fx":
         from .bench.fx_ui import FXScene
         return FXScene(), "fx"
+    if w == "particles":
+        from .bench.particles_ui import ParticlesScene
+        return ParticlesScene(), "particles"
     return None
 
 

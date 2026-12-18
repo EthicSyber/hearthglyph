@@ -1752,6 +1752,12 @@ Put it last: it checks where the others have sent them.
 
 Smooth value noise in 0..1: nearby points give nearby values (for turbulence, flicker).
 
+### `preset(name: str, at: tuple[float, float] = (0.0, 0.0), **changes: Any) -> Emitter`
+
+*function*
+
+A ready-made emitter from :data:`PRESETS` by name.
+
 ## Light
 
 `hearthglyph.term.light` — Coloured light on a grid, with shadows, spotlights and beams, shading a pixel canvas.

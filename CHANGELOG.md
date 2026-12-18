@@ -22,6 +22,12 @@ All notable changes are recorded here. The format follows
   everything. Particles live in a pool (dead ones are swapped out and their slots reused) with
   limits for each emitter and for the system: about 6,000 particles with four behaviours take
   around 11 ms a step in CPython.
+- Twenty-one ready-made particles, each a function that makes a fresh `Emitter` (with keywords to
+  change anything) and in `PRESETS` by name: `spark`, `ember`, `flame`, `smoke`, `dust`, `debris`,
+  `ash`, `splash`, `bubble`, `ice_shard`, `frost_mist`, `leaf`, `petal`, `snowflake`, `raindrop`
+  (with splashes where it lands), `magic_mote`, `rune`, `energy_arc`, `shockwave`, `hit_spark`
+  and `heal_glow`. `preset(name, at, **changes)` makes one by name. `hearthglyph particles` shows
+  them on a stage and copies the Python for each.
 
 ## [0.10.0] - 2026-12-17
 

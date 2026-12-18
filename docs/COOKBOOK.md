@@ -140,6 +140,17 @@ fx.update(dt)                                          # in update
 fx.draw(s, origin=camera_origin)                       # in draw; layer=0 or 1 to split them
 ```
 
+Or start from one of the 21 ready-made ones (`hearthglyph particles` shows them all and copies
+the Python), changing what you like:
+
+```python
+from hearthglyph.term.particles import preset
+
+fx.add(preset("flame", at=(20, 18), width=6))
+fx.add(preset("raindrop", at=(40, 0), width=80, floor=23))      # splashes where it lands
+fx.add(preset("hit_spark", at=(x, y), colors=("#ffffff", "#8ac8ff")))
+```
+
 ### Change scene with a transition
 
 ```python

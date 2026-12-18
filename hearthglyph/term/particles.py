@@ -36,7 +36,9 @@ from .color import Color, Style
 
 __all__ = ["ParticleSystem", "Emitter", "Shape", "Point", "Line", "Circle", "Ring", "Rect", "Cone", "Path",
            "Outline", "Behaviour", "Gravity", "Drag", "Wind", "Attract", "Vortex", "Turbulence", "Orbit", "Homing",
-           "Bounce", "noise", "MODES", "DIRECTION_GLYPHS"]
+           "Bounce", "noise", "MODES", "DIRECTION_GLYPHS", "PRESETS", "preset", "spark", "ember", "flame", "smoke",
+           "dust", "debris", "ash", "splash", "bubble", "ice_shard", "frost_mist", "leaf", "petal", "snowflake",
+           "raindrop", "magic_mote", "rune", "energy_arc", "shockwave", "hit_spark", "heal_glow"]
 
 RGB = tuple[int, int, int]
 Target = Any            # (x, y), something with .x and .y, or a function returning (x, y)
@@ -830,3 +832,191 @@ class ParticleSystem:
             buf._set(ay * buf.width + ax, ax, "·", e._style(dim))
             drawn += 1
         return drawn
+
+
+# ------------------------------------------------------------------------- ready-made
+def _make(defaults: dict[str, Any], at: tuple[float, float], changes: dict[str, Any]) -> Emitter:
+    kw = {**defaults, **changes}
+    kw["at"] = at
+    return Emitter(**kw)
+
+
+def spark(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """A shower of bright sparks that fall and bounce (give ``floor``: the row they land on)."""
+    floor = changes.pop("floor", None)
+    return _make(dict(rate=0, burst=40, life=(0.4, 0.9), speed=(8, 22), angle=(200, 340), glyph_by="direction",
+                      behaviours=[Gravity(30), Drag(1.2)] + ([Bounce(floor=floor, bounce=0.35)] if floor else []),
+                      colors=("#ffffff", "#ffe08a", "#ff9a3a", "#a03000"), mode="add", name="spark"), at, changes)
+
+
+def ember(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Embers drifting up and wandering, from a ``width`` of fire."""
+    w = changes.pop("width", 6)
+    return _make(dict(shape=Rect(w, 0.5), rate=10, life=(1.5, 3.0), speed=(1, 3), angle=(250, 290),
+                      behaviours=[Gravity(-1.5), Turbulence(5, scale=4, seed=1), Drag(0.6)], glyphs="•·",
+                      colors=("#fff0b0", "#ffb040", "#e04a1a", "#5a1a0a"), mode="glow", name="ember"), at, changes)
+
+
+def flame(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """A fire ``width`` cells across, licking upwards."""
+    w = changes.pop("width", 4)
+    return _make(dict(shape=Rect(w, 0.5), rate=50 * max(1, w / 4), life=(0.4, 0.9), speed=(3, 7), angle=(255, 285),
+                      behaviours=[Gravity(-6), Turbulence(6, scale=2, speed=2, seed=2), Drag(1.5)],
+                      glyphs="▲^'·", colors=("#fff6c8", "#ffcf5a", "#ff8c42", "#e04a1a", "#5a1a0a"),
+                      mode="glow", name="flame"), at, changes)
+
+
+def smoke(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Smoke rising, curling and spreading as it thins."""
+    return _make(dict(shape=Rect(2, 0.5), rate=6, life=(2.0, 4.0), speed=(0.5, 1.5), angle=(260, 280),
+                      behaviours=[Gravity(-1.2), Turbulence(3, scale=6, speed=0.4, seed=3), Wind(0.6), Drag(0.8)],
+                      glyphs="@Oo°·", colors=("#8a827a", "#5a5450", "#33302e"), name="smoke"), at, changes)
+
+
+def dust(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """A puff of dust (a landing, a footstep, a hit on stone), settling low."""
+    return _make(dict(shape=Rect(2, 0), rate=0, burst=14, life=(0.3, 0.8), speed=(2, 6), angle=(190, 350),
+                      behaviours=[Gravity(6), Drag(4)], glyphs="°·", colors=("#c8b08a", "#8a7a5a", "#4a4030"),
+                      name="dust"), at, changes)
+
+
+def debris(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Chunks thrown out that fall and tumble (give ``floor`` to have them land)."""
+    floor = changes.pop("floor", None)
+    return _make(dict(rate=0, burst=16, life=(0.8, 1.6), speed=(6, 16), angle=(200, 340), glyph_by="random",
+                      behaviours=[Gravity(35)] + ([Bounce(floor=floor, bounce=0.3, friction=0.5)] if floor else []),
+                      glyphs="▪▫▴▘▝", colors=("#b0a090", "#7a6a5a", "#4a4038"), name="debris"), at, changes)
+
+
+def ash(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Grey ash drifting down over a ``width``."""
+    w = changes.pop("width", 60)
+    return _make(dict(shape=Rect(w, 0), rate=w / 6, life=(4, 7), speed=(0.5, 1.5), angle=(80, 100),
+                      behaviours=[Turbulence(1.5, scale=8, seed=4), Wind(0.4, gusts=0.6, seed=4)], glyphs="·˙",
+                      colors=("#9a9490", "#6a6460", "#3a3634"), name="ash"), at, changes)
+
+
+def splash(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Water thrown up where something lands in it, falling back (``floor``: the water's top)."""
+    floor = changes.pop("floor", None)
+    return _make(dict(shape=Rect(2, 0), rate=0, burst=24, life=(0.5, 1.0), speed=(6, 14), angle=(220, 320),
+                      behaviours=[Gravity(30)] + ([Bounce(floor=floor, kill=True)] if floor else []),
+                      glyphs="°'.", colors=("#e0f4ff", "#8ac8f0", "#3a78b0"), mode="add", name="splash"), at, changes)
+
+
+def bubble(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Bubbles rising and wobbling."""
+    return _make(dict(shape=Rect(4, 0), rate=3, life=(2, 4), speed=(1, 2), angle=(265, 275),
+                      behaviours=[Gravity(-1), Turbulence(2, scale=2, speed=1, seed=5)], glyphs="oO°",
+                      glyph_by="random", colors=("#c8f0ff", "#8ac8e8", "#4a88b0"), name="bubble"), at, changes)
+
+
+def ice_shard(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Shards of ice bursting outwards and slowing hard."""
+    return _make(dict(shape=Ring(1), rate=0, burst=24, life=(0.4, 0.9), speed=(10, 24), angle="out",
+                      behaviours=[Drag(4)], glyph_by="direction",
+                      colors=("#ffffff", "#c8f0ff", "#6ab8ff", "#1a3a6a"), mode="add", name="ice_shard"), at, changes)
+
+
+def frost_mist(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Cold mist spreading low and slowly over a ``width``."""
+    w = changes.pop("width", 10)
+    return _make(dict(shape=Rect(w, 1), rate=w, life=(1.5, 3.0), speed=(0.3, 1.5), angle=(160, 200), spread=180,
+                      behaviours=[Turbulence(1.5, scale=5, speed=0.3, seed=6), Drag(1)], glyphs="░·",
+                      colors=("#e8f8ff", "#a8d8f0", "#5a88a8"), mode="glow", name="frost_mist"), at, changes)
+
+
+def leaf(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Autumn leaves tumbling down across a ``width``, blown about."""
+    w = changes.pop("width", 60)
+    return _make(dict(shape=Rect(w, 0), rate=w / 20, life=(5, 8), speed=(1, 2), angle=(80, 100), glyph_by="random",
+                      behaviours=[Gravity(0.6), Wind(1.5, gusts=0.8, seed=7), Turbulence(3, scale=5, seed=7),
+                                  Drag(0.8)],
+                      glyphs="❦❧♣⁎", colors=("#e8a040", "#c86a2a", "#8a4a1a"), name="leaf"), at, changes)
+
+
+def petal(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Blossom petals drifting on the wind across a ``width``."""
+    w = changes.pop("width", 60)
+    return _make(dict(shape=Rect(w, 0), rate=w / 12, life=(5, 8), speed=(1, 2), angle=(70, 110), glyph_by="random",
+                      behaviours=[Gravity(0.3), Wind(2, gusts=0.7, seed=8), Turbulence(2.5, scale=4, seed=8),
+                                  Drag(0.8)],
+                      glyphs="✿❀·", colors=("#ffe0ec", "#ffb0cc", "#e07aa0"), name="petal"), at, changes)
+
+
+def snowflake(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Snow falling softly across a ``width``."""
+    w = changes.pop("width", 60)
+    return _make(dict(shape=Rect(w, 0), rate=w / 3, life=(6, 10), speed=(1, 2), angle=(85, 95), glyph_by="random",
+                      behaviours=[Turbulence(1.5, scale=6, seed=9), Wind(0.3, gusts=0.5, seed=9)], glyphs="*·❄",
+                      colors=("#ffffff", "#e0ecff", "#a8c0e0"), name="snowflake"), at, changes)
+
+
+def raindrop(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Rain across a ``width``, slanting with ``wind``; give ``floor`` for little splashes."""
+    w, floor, wind = changes.pop("width", 60), changes.pop("floor", None), changes.pop("wind", 4.0)
+    hit = (splash(burst=0, life=(0.15, 0.3), speed=(2, 4)), 2) if floor else None
+    return _make(dict(shape=Rect(w, 0), rate=w * 1.5, life=(1, 1.6), speed=(26, 30), angle=(88, 92),
+                      behaviours=[Wind(wind)] + ([Bounce(floor=floor, kill=True)] if floor else []),
+                      glyph_by="direction", colors=("#a8c8f0", "#5a7aa8"), on_hit=hit, name="raindrop"), at, changes)
+
+
+def magic_mote(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Twinkling motes swirling round a point (a spell, a shrine, a fairy)."""
+    return _make(dict(shape=Circle(4), rate=12, life=(1, 2), speed=(0, 1),
+                      behaviours=[Orbit(at, 0.3), Turbulence(1.5, scale=2, speed=1, seed=10)], glyphs="✦✧·",
+                      colors=("#ffffff", "#c8a0ff", "#7a5aff", "#2a1a6a"), mode="glow", name="magic_mote"), at, changes)
+
+
+def rune(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Runes rising slowly from a circle on the ground and fading."""
+    return _make(dict(shape=Ring(4, aspect=0.4), rate=8, life=(1.2, 2.0), speed=(0.5, 1), angle=(268, 272),
+                      glyph_by="random", glyphs="ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾ", colors=("#e0d0ff", "#a080ff", "#4a2a9a"), mode="glow",
+                      name="rune"), at, changes)
+
+
+def energy_arc(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Crackling energy along a line from ``at`` to ``to`` (relative to ``at``)."""
+    tx, ty = changes.pop("to", (12.0, 0.0))
+    return _make(dict(shape=Line(0, 0, tx, ty), rate=50, life=(0.05, 0.15), speed=(0, 3), glyph_by="random",
+                      glyphs="╱╲─│⚡", colors=("#ffffff", "#c8e8ff", "#5aa8ff"), mode="glow", name="energy_arc"),
+                 at, changes)
+
+
+def shockwave(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """A ring blasting outwards from a point and fading."""
+    r = changes.pop("radius", 1.0)
+    return _make(dict(shape=Ring(r), rate=0, burst=72, life=(0.35, 0.45), speed=(22, 24), angle="out",
+                      behaviours=[Drag(2.5)], glyph_by="direction", colors=("#ffffff", "#ffe0a0", "#a06030"),
+                      mode="add", name="shockwave"), at, changes)
+
+
+def hit_spark(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """The quick flash of a blow landing: a few sharp streaks, gone in a moment."""
+    return _make(dict(rate=0, burst=10, life=(0.08, 0.2), speed=(10, 20), glyph_by="direction",
+                      colors=("#ffffff", "#ffe08a", "#ff7a3a"), mode="add", name="hit_spark"), at, changes)
+
+
+def heal_glow(at=(0.0, 0.0), **changes: Any) -> Emitter:
+    """Soft green motes rising round someone being healed."""
+    return _make(dict(shape=Rect(4, 2), rate=14, life=(0.8, 1.6), speed=(1, 2.5), angle=(262, 278),
+                      behaviours=[Gravity(-2), Drag(0.5)], glyphs="+✚·", colors=("#ffffff", "#c8ffb0", "#5acf6a",
+                                                                                 "#1a5a2a"),
+                      mode="glow", name="heal_glow"), at, changes)
+
+
+#: The ready-made particles, by name: ``PRESETS["flame"](at=(x, y), width=6)``. Each call makes
+#: a fresh emitter (with its own behaviours); keywords change any :class:`Emitter` setting.
+PRESETS: dict[str, Callable[..., Emitter]] = {f.__name__: f for f in (
+    spark, ember, flame, smoke, dust, debris, ash, splash, bubble, ice_shard, frost_mist, leaf, petal, snowflake,
+    raindrop, magic_mote, rune, energy_arc, shockwave, hit_spark, heal_glow)}
+
+
+def preset(name: str, at: tuple[float, float] = (0.0, 0.0), **changes: Any) -> Emitter:
+    """A ready-made emitter from :data:`PRESETS` by name."""
+    if name not in PRESETS:
+        from difflib import get_close_matches
+        close = get_close_matches(name, PRESETS, 1)
+        raise HearthValueError(f"no particles called {name!r}",
+                               hint=f"did you mean {close[0]!r}?" if close else ", ".join(PRESETS))
+    return PRESETS[name](at, **changes)

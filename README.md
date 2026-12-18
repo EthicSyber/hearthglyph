@@ -185,7 +185,10 @@ any shape (a point, a line, a ring, a cone, a path, the outline of a sprite), be
 stack (gravity, drag, wind, pulling and pushing, swirls, turbulence, orbits, homing, bouncing off
 a floor or a game's tiles), colours and glyphs that change over a particle's life, trails,
 particles that set off particles where they land or die, layers and blending, all in a pool that
-keeps thousands quick, and repeatable from one seed.
+keeps thousands quick, and repeatable from one seed. Twenty-one come ready-made (sparks, embers,
+flame, smoke, dust, debris, ash, splashes, bubbles, ice shards, frost mist, leaves, petals, snow,
+rain, magic motes, runes, energy arcs, shockwaves, hit sparks and a healing glow):
+`fx.add(preset("flame", at=(x, y), width=6))`, and `hearthglyph particles` shows them all.
 
 ```python
 fx.add(Lightning((10, 0), (70, 58), branches=3))
@@ -269,6 +272,7 @@ hearthglyph netwatch github.com 192.168.1.1:80   # live latency, loss and traffi
 hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites, DNS, every packet
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
 hearthglyph fx                       # lightning, lasers, explosions, particles: try them, copy the Python
+hearthglyph particles                # 21 ready-made particles in cells: fire, smoke, rain, runes…
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```
