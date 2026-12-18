@@ -386,7 +386,7 @@ def _copy_template(template: str, folder: Path, values: dict[str, str]) -> list[
     source = Path(__file__).resolve().parent / "templates" / template
     written = []
     try:
-        for src in sorted(source.rglob("*")):
+        for src in sorted(source.rglob("*"), key=lambda p: p.relative_to(source).as_posix()):  # the same everywhere
             rel = src.relative_to(source)
             if src.is_dir() or "__pycache__" in rel.parts or src.suffix in (".pyc", ".pyo"):
                 continue

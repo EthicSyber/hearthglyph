@@ -488,7 +488,7 @@ hearthglyph/
               scripted sequences, replays and ghosts, settings, controls and achievements
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t17)
+examples/     the finished tutorial programs (t01–t18)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

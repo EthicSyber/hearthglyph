@@ -20,6 +20,9 @@ To see it all in one game, play Ember Climb (`hearthglyph climb`): three levels 
 only with what this guide describes. Its code is in `hearthglyph/games/climb`, its levels are the
 text files beside it, and its tests (`tests/test_climb.py`) finish every level from a replay.
 
+To build one yourself, a piece at a time, follow
+[tutorial 18, A platformer of your own](tutorials/18-platformer.md).
+
 ## Start a game
 
 ```sh

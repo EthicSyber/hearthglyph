@@ -196,6 +196,15 @@ def test_new_projects_work_and_their_tests_pass(tmp_path, template):
     assert " passed" in run.stdout
 
 
+def test_new_names_the_project_folder_whatever_order_the_files_come_in(tmp_path, capsys, monkeypatch):
+    folder = tmp_path / "proj"
+    files = [folder / "art" / "hero.json", folder / "conftest.py", folder / "README.md"]   # Windows sorts art first
+    monkeypatch.setattr("hearthglyph.scaffold.new_project", lambda name, template: files)
+    assert main(["new", str(folder), "--template", "platformer"]) == 0
+    out = capsys.readouterr().out
+    assert f"made {folder}:" in out and "  art/hero.json" in out and "  conftest.py" in out
+
+
 def test_a_new_platformer_plays_and_its_tests_pass(tmp_path, capsys):
     folder = tmp_path / "kindle run"
     assert main(["new", str(folder), "--template", "platformer"]) == 0

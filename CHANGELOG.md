@@ -142,6 +142,9 @@ All notable changes are recorded here. The format follows
   top of the screen when standing on the ledge).
 - `walk_to`, `move_to` and `play` end, and their script carries on, when their entity is
   destroyed on the way, like a foe struck down in the middle of a swoop.
+- Tutorial 18, "A platformer of your own" (`examples/t18_lanterns.py`): Lantern Run, built from
+  nothing on the engine, with three lanterns that open a gate in a scripted moment, a best time
+  with a ghost, and `--edit` for the level editor.
 - The level editor (`hearthglyph.engine.leveledit`, `hearthglyph leveledit [FILE.txt]`, "Make a
   level" in Ember Climb, and `python game.py --edit` in the platformer template): paint a text
   level with every `GridEditor` tool and the mouse, set its details, see its problems as you go,

@@ -319,3 +319,38 @@ def test_t17_arena():
             STATUS_EFFECTS.pop(k, None)
         for k in set(ABILITIES) - before:
             ABILITIES.pop(k)
+
+
+def test_t18_lanterns(tmp_path, monkeypatch):
+    from hearthglyph.engine import LevelEditor, LevelFile, Position
+    mod = load("t18_lanterns")
+    g = mod.LanternRun()
+    app = App(g, headless=(80, 16), fps=60)
+    app.term.feed("\x1b[?27u\x1b[1;1:1C")                     # hold right (with key releases)
+    app.step(frames=40)
+    assert g.hero[Position].x > 6 and g.stats["coins"] >= 1
+    gate = list(g.gate)
+    for lantern in g.lanterns:                                 # light them all: the gate opens
+        g.hero[Position].jump(lantern[Position].x - 1, lantern[Position].y - 2)
+        app.step(frames=2)
+    assert "3 of 3 lanterns lit" in app.snapshot() and g.director.running("cutscene")
+    app.step(frames=300)
+    assert not any(b.alive for b in gate) and not g.director.running("cutscene")
+    flag = g.world.tagged("goal")[0]
+    g.hero[Position].jump(flag[Position].x - 4, flag[Position].y - 1)
+    app.step(frames=40)
+    assert g.won and g.stats.get("time") is not None and g.store.load("ghost")
+    monkeypatch.chdir(tmp_path)                                # the editor, and playing from it
+    ed = mod.editor()
+    assert isinstance(ed, LevelEditor) and not ed.problems and ed.meta["name"] == "Lantern Run"
+    app = App(ed, headless=(100, 24))
+    app.step()
+    app.feed("f5")
+    app.step()
+    assert isinstance(app.scene, mod.LanternRun) and app.scene.back is not None
+    app.feed("escape")
+    app.step()
+    assert app.scene is ed
+    app.feed("ctrl+s")
+    app.step()
+    assert LevelFile.load(tmp_path / "lantern-run.txt").find("L")

@@ -302,7 +302,7 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             ap.error("new needs a name: hearthglyph new my-app")
         from .scaffold import new_project
         files = new_project(args.args[0], args.template)
-        folder = files[0].parent
+        folder = min((f.parent for f in files), key=lambda p: len(p.parts))   # the project's own folder
         print(f"made {folder}:")
         for f in files:
             print(f"  {f.relative_to(folder).as_posix()}")
