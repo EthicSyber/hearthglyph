@@ -22,6 +22,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Particles](#particles)
 - [Ability effects](#ability-effects)
 - [Sound](#sound)
+- [Weather](#weather)
 - [Text effects](#text-effects)
 - [Post-processing](#post-processing)
 - [Field of view](#field-of-view)
@@ -2045,6 +2046,40 @@ How this system plays a WAV file: a command (`["afplay"]`), `"winsound"`, or Non
 *function*
 
 False when `HEARTHGLYPH_SOUND` is `0`/`off`/`no` (or the tests are running).
+
+## Weather
+
+`hearthglyph.term.weather` — Rain, storms, snow, leaves, embers, ash and fog over a scene, and tiles that ripple, glow and flicker.
+
+### `Weather(kind: str = 'clear', intensity: float = 1.0, wind: float = 0.0, floor: float | None = None, seed: int = 0)`
+
+*class*
+
+Weather over a `width` × `height` screen (given to `update` as it changes).
+
+- `kind` — one of :data:`WEATHER`
+- `intensity` — 0 to 2 (1 is a steady shower, 2 a downpour)
+- `wind` — cells a second² pushing everything sideways (negative: to the left)
+- `floor` — the screen row rain splashes on (the bottom by default)
+- `seed` — for repeatable weather
+
+- `.set(kind: str, intensity: float | None = None, wind: float | None = None, fade: float = 2.0) -> None` — Change to `kind` over `fade` seconds: what's falling now eases off as it comes in.
+- `.update(dt: float, width: int | None = None, height: int | None = None) -> None` — Move on `dt` seconds over a screen of `width` × `height` cells.
+- `.draw(s: Surface, origin: tuple[float, float] = (0, 0)) -> None` — Draw the weather over `s`.
+- `.passes() -> list` — :mod:`hearthglyph.term.post` passes for the light this weather brings.
+- `.particles` — How many particles are falling (for a status line).
+
+### `TileAnim(glyphs: str, colors: Sequence[str], speed: float = 1.0, wave: float = 0.35, flicker: bool = False, bg: str | None = None, bold: bool = False)`
+
+*class*
+
+A tile whose look changes with time: `glyphs` and `colors` cycle at `speed`, offset
+across the map so neighbours aren't in step (`wave`: a slow ripple travelling across;
+`flicker`: each tile on its own, quickly).
+
+`look(x, y, t)` gives `(glyph, style)`; `bg` colours behind it, if any.
+
+- `.look(x: int, y: int, t: float) -> tuple[str, str]`
 
 ## Text effects
 
@@ -7222,7 +7257,7 @@ A grid of tiles that bodies collide with: each tile is solid, one-way or open.
 - `.set(tx: int, ty: int, kind: str | None) -> None` — Change a tile (a door opening, a block breaking). The grid grows to fit.
 - `.at(x: float, y: float) -> str | None` — The tile under the world point `x, y`.
 - `.solid_at(x: float, y: float) -> bool`
-- `.draw(s: Surface, origin: tuple[float, float] = (0.0, 0.0), look: dict[str, tuple[str, str | None]] | None = None) -> None` — Draw the tiles that are on screen (one cell per tile at size 1 × 1).
+- `.draw(s: Surface, origin: tuple[float, float] = (0.0, 0.0), look: dict[str, Any] | None = None, t: float = 0.0) -> None` — Draw the tiles that are on screen (one cell per tile at size 1 × 1). `look` maps a kind to `(glyph, style)`, or to something animated (a `hearthglyph.term.weather.TileAnim`, or any `fn(x, y, t)`) drawn at `t`.
 
 ### `Body(gravity: float = 1.0, bounce: float = 0.0, max_fall: float | None = None, solid: bool = True, coyote: float = 0.1, buffer: float = 0.1, on_ground: bool = False, on_ceiling: bool = False, wall: int = 0, ground: int | None = None, air_time: float = 0.0, crushed: bool = False, jump_wait: float = 0.0, jump_speed: float = 0.0, jumped: bool = False, dropping: float = 0.0)`
 

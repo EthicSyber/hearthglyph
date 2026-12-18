@@ -169,15 +169,18 @@ class Tiles:
         return self.at(x, y) == SOLID
 
     def draw(self, s: Surface, origin: tuple[float, float] = (0.0, 0.0),
-             look: dict[str, tuple[str, str | None]] | None = None) -> None:
-        """Draw the tiles that are on screen (one cell per tile at size 1 × 1)."""
+             look: dict[str, Any] | None = None, t: float = 0.0) -> None:
+        """Draw the tiles that are on screen (one cell per tile at size 1 × 1). ``look`` maps a
+        kind to ``(glyph, style)``, or to something animated (a
+        :class:`~hearthglyph.term.weather.TileAnim`, or any ``fn(x, y, t)``) drawn at ``t``."""
         look = look or {SOLID: ("█", "#5a4c43"), ONE_WAY: ("▔", "#c8a060")}
         ox, oy = origin
         for cy in range(s.height):
             for cx in range(s.width):
                 kind = self.at(cx + ox, cy + oy)
                 if kind in look:
-                    ch, st = look[kind]
+                    got = look[kind]
+                    ch, st = got(int(cx + ox), int(cy + oy), t) if callable(got) else got
                     s.text(cx, cy, ch, st)
 
     def __repr__(self) -> str:

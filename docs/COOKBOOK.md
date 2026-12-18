@@ -387,6 +387,38 @@ c.draw(s)
 Use a canvas rather than many `draw_pixels` calls when things overlap: each cell's two pixels come
 from whatever was painted last. The pixel map in `hearthglyph realm` works this way.
 
+### Rain, snow, storms and tiles that move
+
+```python
+from hearthglyph.term.post import apply, day_night
+from hearthglyph.term.weather import TILE_ANIMS, Weather
+
+class Game(Scene):
+    animated = True
+
+    def __init__(self):
+        self.weather = Weather("rain", intensity=0.8, wind=2)
+        self.weather.on_event = lambda name: play("explosion", volume=0.3) if name == "thunder" else None
+        self.t = 0.0
+
+    def update(self, dt):
+        self.t += dt
+        self.weather.update(dt, self.app.screen.width, self.app.screen.height)
+
+    def draw(self, s):
+        tiles.draw(s, origin, look={"solid": ("█", "#5a4c43"), "one_way": TILE_ANIMS["lava"]}, t=self.t)
+        glyph, style = TILE_ANIMS["water"].look(x, y, self.t)        # any cell, anywhere
+        self.weather.draw(s)
+        apply(s, [*self.weather.passes(), day_night(self.hour)], self.t)
+
+self.weather.set("storm", intensity=1.5, fade=3)    # the rain thickens into a storm
+```
+
+The kinds are `clear`, `rain`, `storm`, `snow`, `blizzard`, `leaves`, `petals`, `embers`, `ash`
+and `fog`. A storm's lightning comes as an `on_event("lightning")` with a flash in `passes()`,
+and `"thunder"` follows a moment later. `TileAnim(glyphs, colors, speed, wave, flicker, bg)`
+makes your own.
+
 ### Dialogue that types out, waves and shakes
 
 ```python
@@ -414,6 +446,7 @@ draw_effects(s, 2, 0, "[bold #ff8c42][wave]EMBER ARENA[/][/]", self.t)   # a tit
 ```
 
 The tags are `wave`, `shake`, `pulse` (`[pulse=#ff5a4a]` for a colour), `rainbow`, `scramble`,
+`mark` (a highlighter stroke behind the words, `[mark=#2a5a2a]`), `shine`, `glow` (`[glow=#5a3a8a]`),
 `pause=seconds` and `speed=factor`, mixed with style tags as usual. Letters move by whole
 cells, so a wave drops letters into the row below a one-line title, or between lines drawn with
 `spacing=2`; in a packed paragraph it ripples their brightness instead. Reduced motion keeps

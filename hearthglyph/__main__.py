@@ -36,6 +36,7 @@ TARGETS = {
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
+    "weather": "rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day",
     "sounds": "the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json]",
     "fxedit": "the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json]",
 }
@@ -271,6 +272,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "fx":
         from .bench.fx_ui import FXScene
         return FXScene(), "fx"
+    if w == "weather":
+        from .bench.weather_ui import WeatherScene
+        return WeatherScene(), "weather"
     if w == "particles":
         from .bench.particles_ui import ParticlesScene
         return ParticlesScene(), "particles"

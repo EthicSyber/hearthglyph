@@ -48,6 +48,23 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Highlights in text effects: `[mark]` draws a highlighter stroke in behind the words just after
+  they're typed (`[mark=#colour]`), `[shine]` sweeps a bright band across them now and then, and
+  `[glow]` makes their background breathe (`[glow=#colour]`). Spaces inside them are marked
+  too; with reduced motion, marks appear at once and shine and glow hold still.
+- Weather (`hearthglyph.term.weather`): `Weather(kind, intensity, wind)` fills a screen with
+  `rain`, a `storm` (lightning and thunder through `on_event`, with flashes), `snow`, a
+  `blizzard`, `leaves`, `petals`, `embers`, `ash` or `fog`, from the ready-made particles.
+  `set(kind, intensity, wind, fade)` fades one into the next; rain splashes on the bottom row
+  (or `floor`) and follows the screen as it's resized. `passes()` gives the post-processing for
+  its light: rain and storms darken, fog and blizzards thicken, lightning flashes.
+- Animated tiles: `TileAnim(glyphs, colors, speed, wave, flicker, bg)` gives a tile a look that
+  changes with time and place (`look(x, y, t)`): a slow ripple travelling across, or each tile
+  flickering on its own. `TILE_ANIMS` has water, deep water, lava, a torch, fire, grass, a
+  waterfall and sparkles, and they stay still with reduced motion. An engine `Tiles.draw` takes
+  them (or any `fn(x, y, t)`) in its `look`, with a `t`.
+- The weather gallery, `hearthglyph weather`: every kind over a small landscape of animated
+  tiles, with wind, heaviness, the time of day (or day and night going round) and thunder.
 - The engine's `say(...)` takes text-effect markup, and its bubbles and captions are sized for
   the whole line from the start rather than growing as it types.
 - The Motion tab of `hearthglyph showcase` types out a line with every effect.

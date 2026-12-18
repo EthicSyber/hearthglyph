@@ -162,3 +162,35 @@ def test_draw_effects_and_speech():
     app.step(dt=0.1, frames=30)
     shot = app.snapshot()
     assert "Who goes there?" in shot and "[" not in shot                 # in a box, waves ripple instead
+
+
+def test_mark_shine_and_glow():
+    marked = EffectText("a [mark=#2a5a2a]big deal[/] b", cps=20, fade_in=0)
+    marked.update(0.3)                                                    # typed to "big", stroke behind it
+    buf = drawn(marked)
+    bgs = [buf.get(x, 0)[1].bg for x in range(12)]
+    assert bgs[2] is not None and bgs[2].rgb() == (42, 90, 42) and bgs[0] is None
+    marked.skip()
+    marked.update(1.0)
+    buf = drawn(marked)
+    assert all(buf.get(x, 0)[1].bg.rgb() == (42, 90, 42) for x in range(2, 10))   # the space inside too
+    assert buf.get(10, 0)[1].bg is None
+    shine = EffectText("[shine]legendary[/]", cps=None)
+    seen = set()
+    for k in range(60):
+        shine.t = k / 15
+        b = drawn(shine)
+        seen.update(b.get(x, 0)[1].fg.rgb() if b.get(x, 0)[1].fg else None for x in range(9))
+    assert len(seen) > 3                                                  # the band sweeps across
+    glow = EffectText("[glow=#5a3a8a]sealed[/]", cps=None)
+    tones = set()
+    for k in range(10):
+        glow.t = k * 0.15
+        tones.add(drawn(glow).get(0, 0)[1].bg.rgb())
+    assert len(tones) > 3
+    set_reduce_motion(True)
+    try:
+        fresh = EffectText("[mark]now[/]", cps=10, fade_in=0)
+        assert drawn(fresh).get(0, 0)[1].bg is not None                  # no stroke to wait for
+    finally:
+        set_reduce_motion(False)

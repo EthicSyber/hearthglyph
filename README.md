@@ -190,8 +190,18 @@ for fog of war: in view as it is, remembered faded, the rest dark, saved with th
 `hearthglyph.term.textfx` types dialogue out letter by letter, pausing after commas and full
 stops, with effects written as markup: `"[wave]Welcome[/] to [pulse]Hearthstead[/].
 [pause=0.5][shake]Something's wrong...[/]"`. Letters can wave, shake, pulse, cycle through a
-rainbow or decode themselves, and `[speed=0.5]` slows the typing. Speech in the engine's
+rainbow or decode themselves; `[mark]` draws a highlighter stroke behind words as they're typed,
+`[shine]` sweeps a glint across them and `[glow]` makes their background breathe; and
+`[speed=0.5]` slows the typing. Speech in the engine's
 cutscenes uses it, and `on_char` hears each letter for a typing blip.
+
+`hearthglyph.term.weather` fills a scene with rain, a storm (lightning, and thunder for your
+sound), snow, a blizzard, falling leaves or petals, rising embers, ash or fog. One kind fades
+into the next, wind leans it all one way, and it hands over the post-processing passes for the
+light (a storm's gloom, fog thickening). Its animated tiles ripple water across a lake rather
+than blinking it all at once, and glow lava, flicker torches and fire, sway grass and run a
+waterfall; an engine `Tiles` draws them as they are. `hearthglyph weather` shows every kind
+over a small landscape, through the day and night.
 
 `hearthglyph.term.post` runs passes over a finished frame, on the screen or a pixel canvas:
 scanlines and a flicker like an old monitor, a vignette, fog that drifts (or thickens beyond a
@@ -332,6 +342,7 @@ hearthglyph fx                       # lightning, lasers, explosions, particles:
 hearthglyph particles                # 21 ready-made particles in cells: fire, smoke, rain, runes…
 hearthglyph sounds                   # make sound effects by ear: sliders, random, save as JSON
 hearthglyph fxedit                   # build an ability's look phase by phase, and watch it play
+hearthglyph weather                  # rain, storms, snow, leaves, embers and fog over animated tiles
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

@@ -15,6 +15,9 @@ Effect tags sit alongside the usual style tags and close the same way::
 ``[pulse]``        the colour throbs towards white (``[pulse=#ff5a4a]`` another colour)
 ``[rainbow]``      letters cycle through the hues
 ``[scramble]``     letters arrive as noise and settle
+``[mark]``         a highlighter stroke drawn in behind the words (``[mark=#2a5a2a]`` its colour)
+``[shine]``        a bright band sweeps across the words now and then
+``[glow]``         the background breathes softly (``[glow=#5a2a8a]`` its colour)
 ``[pause=0.5]``    typing stops for half a second here
 ``[speed=0.5]``    types at half speed until it closes (``[speed=2]`` twice as fast)
 =================  ==============================================================
@@ -45,7 +48,11 @@ from .width import char_width
 _TAG = re.compile(r"\[\[|\[(/?)([^\[\]\n]*)\]")
 
 #: The effect tags, and the value each takes when none is given.
-EFFECTS: dict[str, float | str] = {"wave": 1.0, "shake": 1.0, "pulse": "#ffffff", "rainbow": 1.0, "scramble": 1.0}
+EFFECTS: dict[str, float | str] = {"wave": 1.0, "shake": 1.0, "pulse": "#ffffff", "rainbow": 1.0, "scramble": 1.0,
+                                   "mark": "#6a5a1a", "shine": 1.0, "glow": "#5a3a8a"}
+
+#: Effects that colour the background, so spaces inside them are drawn too.
+_BACKED = ("mark", "glow")
 
 #: How long typing waits after these characters (when a space or the end follows), in seconds.
 PAUSES: dict[str, float] = {".": 0.28, "!": 0.28, "?": 0.28, "…": 0.35, ",": 0.12, ";": 0.16, ":": 0.16,
@@ -295,6 +302,17 @@ class EffectText:
                 row.append(g.char)
         return ["".join(rows.get(r, [])).rstrip() for r in range(max(rows, default=-1) + 1)]
 
+    def _runs(self) -> tuple[dict[int, int], dict[int, int]]:
+        """Where each run of the same effects starts, and how long it is."""
+        if getattr(self, "_run_cache", None) is None or self._run_cache[0] is not self.glyphs:
+            starts: dict[int, int] = {}
+            lengths: dict[int, int] = {}
+            for i, g in enumerate(self.glyphs):
+                starts.setdefault(g.run, i)
+                lengths[g.run] = lengths.get(g.run, 0) + 1
+            self._run_cache = (self.glyphs, starts, lengths)
+        return self._run_cache[1], self._run_cache[2]
+
     def _positions(self, width: int | None) -> list[tuple[int, int]]:
         if self._layout is None or self._layout[0] != width:
             self._layout = (width, layout(self.glyphs, width))
@@ -315,13 +333,15 @@ class EffectText:
         if room is None:                                                 # rows a letter may drop
             room = max(0, spacing - 1) if rows > 1 else max(1, spacing - 1)
         moved = []
+        starts, lengths = self._runs()
         for i, (g, (c, r)) in enumerate(zip(self.glyphs, pos)):
             if i >= n:
                 break
-            if g.char in ("\n", " "):
+            if g.char == "\n" or (g.char == " " and not any(name in _BACKED for name, _ in g.effects)):
                 continue
             ch, st, dx, dy = g.char, g.style, 0, 0
             age = t - g.at
+            k_run = i - starts[g.run]                          # place in its run of the same effects
             for name, value in g.effects:
                 if name == "wave":
                     phase = (1 - math.cos(t * 6.0 - i * 0.55)) / 2              # 0 to 1
@@ -341,6 +361,19 @@ class EffectText:
                     st = Style(Color("rgb", (int(r_ * 255), int(g_ * 255), int(b_ * 255))), st.bg, st.attrs, st.link)
                 elif name == "scramble" and not still and age < 0.45 * float(value):
                     ch = _NOISE[int(_hash(i, int(t * 20), self.seed) * len(_NOISE))]
+                elif name == "mark":                           # the stroke follows the typing, left to right
+                    if still or age >= 0.08 + k_run * 0.025:
+                        st = Style(st.fg, Color.parse(str(value)), st.attrs, st.link)
+                elif name == "shine" and not still:
+                    span = lengths[g.run] + 8
+                    head = (t * 14 * float(value)) % (span + 20) - 4  # sweeps across, then rests a while
+                    d = abs(k_run - head)
+                    if d < 2.5:
+                        st = Style(_mix(st.fg, "#ffffff", (1 - d / 2.5) * 0.9), st.bg, st.attrs | 1, st.link)
+                elif name == "glow":
+                    k = 0.5 if still else (1 - math.cos(t * 2 * math.pi * 0.6)) / 2
+                    under = st.bg if st.bg is not None else Color("rgb", (0, 0, 0))
+                    st = Style(st.fg, _mix(under, str(value), 0.35 + 0.65 * k), st.attrs, st.link)
             if self.fade_in > 0 and age < self.fade_in and self.cps:
                 st = Style(_mix(st.fg, "#000000", (1 - age / self.fade_in) * 0.7), st.bg, st.attrs, st.link)
             cell = (x + c + dx, y + r * spacing + dy, ch, st)
