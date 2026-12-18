@@ -52,8 +52,8 @@ hearthglyph http         # write, send and time HTTP requests, kept in .http fil
 ```
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes. After that, the
-[tutorials](docs/tutorials/README.md) build eighteen complete programs, from a counter to a roguelike,
-a health dashboard and a platformer.
+[tutorials](docs/tutorials/README.md) build nineteen complete programs, from a counter to a roguelike,
+a health dashboard, a platformer and a spell of your own.
 
 ## A taste
 
@@ -520,7 +520,7 @@ platformer to change ([the engine's guide](docs/ENGINE.md)), and
 | | |
 |---|---|
 | [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
-| [Tutorials](docs/tutorials/README.md) | eighteen complete programs, step by step |
+| [Tutorials](docs/tutorials/README.md) | nineteen complete programs, step by step |
 | [Making an adventure](docs/ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 | [The game engine](docs/ENGINE.md) | real-time games: the loop, entities, physics, cameras, animation, scripts, replays, the level editor |
 | [Cookbook](docs/COOKBOOK.md) | short answers to "how do I…?" |
@@ -550,7 +550,7 @@ hearthglyph/
               the level editor
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t18)
+examples/     the finished tutorial programs (t01–t19)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

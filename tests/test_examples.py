@@ -354,3 +354,25 @@ def test_t18_lanterns(tmp_path, monkeypatch):
     app.feed("ctrl+s")
     app.step()
     assert LevelFile.load(tmp_path / "lantern-run.txt").find("L")
+
+
+def test_t19_spells(tmp_path, monkeypatch):
+    from hearthglyph.term.abilityfx import AbilityFX
+    mod = load("t19_spells")
+    sc = mod.Training()
+    app = App(sc, headless=(64, 16))
+    app.step()
+    cast = sc.cast("1")
+    while not cast.done:
+        cast.update(1 / 30)
+        sc.fx.update(1 / 30)
+    assert sc.dummy_hp == 100 - 12 - 2 and cast.events == ["sound:lance", "hit", "sound:sizzle", "sound:thud", "burn"]
+    app.feed("2")
+    app.step(frames=60)
+    assert sc.dummy_hp == 86 - 8 and "Frost Nova hits" in app.snapshot()
+    look = mod.drain()
+    assert look.phase("linger").cues[0]["changes"]["add_behaviours"][0]["Attract"]["target"] == "caster"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["t19_spells.py", "--save"])
+    mod.main()
+    assert AbilityFX.load(tmp_path / "ember-lance.json").to_data() == mod.EMBER_LANCE.to_data()

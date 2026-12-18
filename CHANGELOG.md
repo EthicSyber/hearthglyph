@@ -82,6 +82,9 @@ All notable changes are recorded here. The format follows
   `GameSettings.play(name)` plays through it.
 - `TUNES` holds five ready-made tunes: fanfare, victory, defeat, level_up and start.
 - `SOUNDS` adds card, step and bump.
+- Tutorial 19, "An ability of your own" (`examples/t19_spells.py`): Ember Lance, built from a sound
+  made by ear, ready-made particles with new shapes and behaviours, and phases of cues, cast at
+  a training dummy; Frost Nova as it comes; and Drain, a ready-made one changed.
 - The FX editor, `hearthglyph fxedit [FILE.json]`:
   - The timeline lists an ability's phases and their cues: add, remove and move them, even
     from one phase into the next.

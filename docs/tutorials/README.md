@@ -24,6 +24,7 @@ example is exercised by the test suite, so the code you see here works.
 | 16 | [A health dashboard](16-health.md) | a site monitor | `Table` columns, `LineChart`, `sparkline`, worker threads, `bench.http`, testing with fakes |
 | 17 | [Your own battles](17-battles.md) | a pit fight | the battle engine with your own fighters, abilities, statuses, rules, foe tactics and screen; battle modes; balancing by simulation |
 | 18 | [A platformer of your own](18-platformer.md) | Lantern Run | `GameScene`, entities and physics, `Controls`, brains, a scripted gate, the camera and parallax, a ghost of your best run, the level editor, testing a game |
+| 19 | [An ability of your own](19-spells.md) | Ember Lance | a sound made by ear, ready-made particles changed and given behaviours, an ability as phases of cues, `Cast` with shake, hit-stop, flashes and sound, changing a ready-made ability, the FX editor |
 
 Run any finished example with `python examples/<file>.py`. The ones that open a full screen
 quit with `q` (or `ctrl+c`).
