@@ -28,6 +28,18 @@ All notable changes are recorded here. The format follows
   (with splashes where it lands), `magic_mote`, `rune`, `energy_arc`, `shockwave`, `hit_spark`
   and `heal_glow`. `preset(name, at, **changes)` makes one by name. `hearthglyph particles` shows
   them on a stage and copies the Python for each.
+- Ability effects as data (`hearthglyph.term.abilityfx`). An `AbilityFX` is `Phase`s in order,
+  usually wind-up, cast, travel, impact and linger. Each phase holds cues: `particles` (any
+  preset, at the caster, the target, the projectile or between them, following whatever moves),
+  `projectile` (flying from caster to target in an arc, the phase lasting the flight), `beam`,
+  `shake`, `hitstop`, `flash` and `tint` (on the caster, the target or the screen), `sound` and
+  `event` (your game's callback, such as the moment of the hit). A cue can come `after` a moment
+  into its phase. A `Cast` plays one between a caster and a target (points, things with `x` and
+  `y`, or functions) with your `Shake`, `Flash` and `HitStop`, at any `speed`; reduced motion
+  turns off the shake, hit-stop and screen flashes. Abilities are saved and loaded as JSON.
+  `element_fx(element, kind)` and `ELEMENT_FX` give nine elements (fire, ice, lightning, earth,
+  wind, water, light, shadow, poison) in five kinds (`bolt`, `beam`, `burst`, `strike`, `aura`).
+  `tab` in `hearthglyph particles` casts them.
 
 ## [0.10.0] - 2026-12-17
 

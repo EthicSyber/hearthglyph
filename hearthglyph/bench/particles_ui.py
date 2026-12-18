@@ -4,12 +4,15 @@ stage, with the Python to make it.
     hearthglyph particles
 
 ↑↓ choose · enter plays it (again) · space pauses · a: all at once · c copies the Python ·
-x clears · q quits. Particles that keep going (fire, snow...) run until you choose another.
+x clears · tab: the ability effects (every element in every kind, cast from left to right) ·
+q quits. Particles that keep going (fire, snow...) run until you choose another.
 """
 from __future__ import annotations
 
 from ..term import Key, Rect, Scene, Surface, key_hints, panel
 from ..term import current_theme as theme
+from ..term.abilityfx import ELEMENT_FX, KINDS, Cast
+from ..term.motion import Flash, Shake
 from ..term.particles import PRESETS, Emitter, ParticleSystem, preset
 from ..term.width import truncate
 
@@ -48,26 +51,62 @@ class ParticlesScene(Scene):
     animated = True
 
     def __init__(self, seed: int | None = 1):
-        self.names = list(PRESETS)
-        self.index = 0
+        self.particle_names = list(PRESETS)
+        self.ability_names = [f"{el} {k}" for el in ELEMENT_FX for k in KINDS]
+        self.abilities = False
+        self.indexes = [0, 0]
         self.fx = ParticleSystem(seed=seed)
         self.paused = False
         self.stage = (60, 20)
         self.current: Emitter | None = None
+        self.casts: list[Cast] = []
+        self.shake, self.flash = Shake(max_x=2, max_y=1), Flash()
+
+    @property
+    def names(self) -> list[str]:
+        return self.ability_names if self.abilities else self.particle_names
+
+    @property
+    def index(self) -> int:
+        return self.indexes[self.abilities]
+
+    @index.setter
+    def index(self, i: int) -> None:
+        self.indexes[self.abilities] = i
 
     @property
     def name(self) -> str:
         return self.names[self.index]
 
-    def play(self, name: str | None = None, keep: bool = False) -> Emitter:
+    def spots(self) -> tuple[tuple[int, int], tuple[int, int]]:
+        """Where the caster and the target stand on the stage."""
+        w, h = self.stage
+        return (max(2, w // 6), h - 4), (w - max(3, w // 6), h - 4)
+
+    def play(self, name: str | None = None, keep: bool = False) -> Emitter | Cast:
         """Start ``name`` (the chosen one), stopping what's running unless ``keep``."""
+        name = name or self.name
+        if self.abilities:
+            el, kind = name.split(" ")
+            caster, target = self.spots()
+            cast = Cast(ELEMENT_FX[el][kind], caster, target, particles=self.fx, shake=self.shake, flash=self.flash)
+            self.casts.append(cast)
+            return cast
         if not keep and self.current is not None:
             self.current.stop()
-        e, _ = make(name or self.name, *self.stage)
+        e, _ = make(name, *self.stage)
         self.current = self.fx.add(e)
         return e
 
     def code(self) -> str:
+        if self.abilities:
+            el, kind = self.name.split(" ")
+            caster, target = self.spots()
+            return ("from hearthglyph.term.abilityfx import Cast, ELEMENT_FX\n"
+                    "from hearthglyph.term.particles import ParticleSystem\n\nfx = ParticleSystem()\n"
+                    f"cast = Cast(ELEMENT_FX[{el!r}][{kind!r}], caster={caster}, target={target}, particles=fx)\n"
+                    "cast.update(dt); fx.update(dt)            # each step\n"
+                    "fx.draw(surface); cast.draw(surface)       # each frame")
         return ("from hearthglyph.term.particles import ParticleSystem, preset\n\nfx = ParticleSystem()\n"
                 + make(self.name, *self.stage)[1] + "\nfx.update(dt)          # each step\nfx.draw(surface)       # each frame")
 
@@ -90,11 +129,18 @@ class ParticlesScene(Scene):
         elif k == "a":
             for n in self.names:
                 self.play(n, keep=True)
+        elif k == "tab":
+            self.abilities = not self.abilities
+            self.fx.clear()
+            self.casts.clear()
+            self.current = None
+            self.play()
         elif k == "c":
             self.app.copy(self.code())
             self.app.toast("Copied the Python", "good", 2)
         elif k == "x":
             self.fx.clear()
+            self.casts.clear()
             self.current = None
         elif k in ("q", "escape"):
             self.app.quit()
@@ -107,28 +153,45 @@ class ParticlesScene(Scene):
 
     def update(self, dt: float) -> None:
         if not self.paused:
+            for c in self.casts:
+                c.update(dt)
+            self.casts = [c for c in self.casts if not c.done]
             self.fx.update(dt)
+            self.shake.update(dt)
+            self.flash.update(dt)
 
     def draw(self, s: Surface) -> None:
         th = theme()
         W, H = s.width, s.height
         side = min(24, W // 3)
-        lst = panel(s, Rect(0, 0, side, H - 1), "Particles", focus=True)
+        lst = panel(s, Rect(0, 0, side, H - 1), "Abilities" if self.abilities else "Particles", focus=True)
         top = max(0, min(self.index - lst.height // 2, len(self.names) - lst.height))
         for row, n in enumerate(self.names[top:top + lst.height]):
             i = top + row
             on = i == self.index
             lst.text(0, row, truncate(("▶ " if on else "  ") + n.replace("_", " "), lst.width),
                      th.accent if on else th.text)
+        dx, dy = self.shake.offset()
         stage = panel(s, Rect(side, 0, W - side, H - 1), f"{self.name.replace('_', ' ')} · {len(self.fx)} particles"
                       + (" · paused" if self.paused else ""), focus=False)
         if (stage.width, stage.height) != self.stage:
             self.stage = (stage.width, stage.height)
-        self.fx.draw(stage)
-        doc = " ".join((PRESETS[self.name].__doc__ or "").split()).replace("``", "")
+        if self.abilities:
+            caster, target = self.spots()
+            for who, glyph, base in ((caster, "@", "#ffd27a"), (target, "W", "#c070e0")):
+                stage.text(who[0] + dx, who[1] + dy, glyph, "bold " + self.flash.tint(who, base))
+            for c in self.casts:
+                c.draw(stage, (-dx, -dy))
+            self.fx.draw(stage, origin=(-dx, -dy))
+            doc = "phases: " + " → ".join(p.name for p in ELEMENT_FX[self.name.split(" ")[0]][
+                self.name.split(" ")[1]].phases)
+        else:
+            self.fx.draw(stage)
+            doc = " ".join((PRESETS[self.name].__doc__ or "").split()).replace("``", "")
         stage.text(0, 0, truncate(doc, stage.width), th.muted)
-        key_hints(s, H - 1, [("↑↓", "choose"), ("enter", "again"), ("space", "pause"), ("a", "all"),
-                             ("c", "copy Python"), ("x", "clear"), ("q", "quit")], 1)
+        key_hints(s, H - 1, [("↑↓", "choose"), ("enter", "again"), ("tab", "particles" if self.abilities
+                                                                         else "abilities"),
+                             ("space", "pause"), ("a", "all"), ("c", "copy Python"), ("x", "clear"), ("q", "quit")], 1)
 
 
 def run_particles(**app_options) -> None:

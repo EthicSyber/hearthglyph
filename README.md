@@ -189,6 +189,11 @@ keeps thousands quick, and repeatable from one seed. Twenty-one come ready-made 
 flame, smoke, dust, debris, ash, splashes, bubbles, ice shards, frost mist, leaves, petals, snow,
 rain, magic motes, runes, energy arcs, shockwaves, hit sparks and a healing glow):
 `fx.add(preset("flame", at=(x, y), width=6))`, and `hearthglyph particles` shows them all.
+`hearthglyph.term.abilityfx` puts them together into what an ability looks like, as data you
+can save and edit: phases (wind-up, cast, travel, impact, linger) of particles, projectiles,
+beams, shake, hit-stop, flashes, tints, sounds and your game's own events, played between a
+caster and a target. Nine elements come ready in five kinds each, from a fire bolt to a shadow
+aura (`tab` in `hearthglyph particles` casts them).
 
 ```python
 fx.add(Lightning((10, 0), (70, 58), branches=3))

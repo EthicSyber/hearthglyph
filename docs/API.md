@@ -19,6 +19,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Motion](#motion)
 - [Effects](#effects)
 - [Particles](#particles)
+- [Ability effects](#ability-effects)
 - [Light](#light)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
@@ -1757,6 +1758,62 @@ Smooth value noise in 0..1: nearby points give nearby values (for turbulence, fl
 *function*
 
 A ready-made emitter from :data:`PRESETS` by name.
+
+## Ability effects
+
+`hearthglyph.term.abilityfx` — What a spell or a blow looks like, as data: phases of cues (particles, projectiles, beams, shake, hit-stop, flashes, tints, sounds, events) played between a caster and a target.
+
+### `AbilityFX(name: str, phases: Sequence[Phase], element: str = '')`
+
+*class*
+
+What an ability looks like: a `name`, an `element` (for grouping) and its
+`Phase` s in order.
+
+- `.seconds` — How long the phases last (a flight takes as long as it takes).
+- `.phase(name: str) -> Phase`
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'AbilityFX'` — :raises CorruptSaveError: it isn't an ability effect
+- `.save(path: Any) -> Path`
+- `.load(path: Any) -> 'AbilityFX'`
+- `.copy() -> 'AbilityFX'`
+
+### `Phase(name: str, seconds: float = 0.3, cues: Sequence[dict] = ())`
+
+*class*
+
+One part of an ability: `name`, `seconds` it lasts, and its `cues` (dicts).
+
+- `.to_data() -> dict`
+
+### `Cast(fx: AbilityFX, caster: Any, target: Any = None, particles: ParticleSystem | None = None, shake: Shake | None = None, flash: Flash | None = None, hitstop: HitStop | None = None, on_event: Callable[[str, 'Cast'], Any] | None = None, speed: float = 1.0, seed: int = 0)`
+
+*class*
+
+One ability effect playing out between `caster` and `target`.
+
+- `particles` — the `hearthglyph.term.particles.ParticleSystem` its particles go into
+- `shake` — a `hearthglyph.term.motion.Shake` for `shake` cues (its own if not)
+- `flash` — a `hearthglyph.term.motion.Flash`; `flash` and `tint` cues light the
+    caster or target objects themselves as keys (and `"screen"`)
+- `hitstop` — a `hearthglyph.term.motion.HitStop` for `hitstop` cues
+- `on_event` — `fn(name, cast)` for `event` and `sound` cues (sounds as `"sound:zap"`)
+- `speed` — how fast it plays (2: twice as fast)
+
+- `.where(place: str) -> tuple[float, float]` — The point `"caster"`, `"target"`, `"projectile"` or `"between"` stands for now.
+- `.projectile_at() -> tuple[float, float]` — Where the projectile is (the caster before it flies, the target after).
+- `.phase`
+- `.phase_name`
+- `.done` — Every phase played and its particles gone.
+- `.update(dt: float) -> None` — Move the effect on (call it each step, before updating the particles).
+- `.draw(s, origin: tuple[float, float] = (0, 0)) -> None` — Draw the projectile and beam (the particles are the system's to draw).
+
+### `element_fx(element: str, kind: str = 'bolt') -> AbilityFX`
+
+*function*
+
+A ready-made ability effect: `element` from :data:`ELEMENTS`, `kind` from :data:`KINDS`.
+The result is plain data: change it, save it, load it.
 
 ## Light
 

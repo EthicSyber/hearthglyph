@@ -240,7 +240,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |
-| `particles` | the ready-made particles (sparks, embers, flame, smoke, snow, runes…) and the Python for each |
+| `particles` | the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python |
 
 ## Card games by key
 

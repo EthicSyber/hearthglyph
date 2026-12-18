@@ -151,6 +151,26 @@ fx.add(preset("raindrop", at=(40, 0), width=80, floor=23))      # splashes where
 fx.add(preset("hit_spark", at=(x, y), colors=("#ffffff", "#8ac8ff")))
 ```
 
+### Give an ability its look
+
+```python
+from hearthglyph.term.abilityfx import Cast, ELEMENT_FX, AbilityFX
+
+look = ELEMENT_FX["ice"]["bolt"].copy()                # or AbilityFX.load("frostbolt.json")
+look.phase("travel").cues[0]["projectile"]["speed"] = 45
+self.cast = Cast(look, caster=hero, target=wolf, particles=self.fx, shake=self.shake,
+                 flash=self.flash, hitstop=self.hitstop, on_event=self.cue)
+
+def cue(self, name, cast):
+    if name == "hit":                                  # the moment it lands
+        wolf.hp -= 12
+```
+
+Each step, `self.cast.update(dt)` before `self.fx.update(dt)`; each frame, draw the particles and
+then `self.cast.draw(s, origin)` for its projectile or beam. `flash.tint(wolf, colour)` gives the
+target's colour while it's flashing or frozen blue. `look.save("frostbolt.json")` keeps your
+changes as data.
+
 ### Change scene with a transition
 
 ```python

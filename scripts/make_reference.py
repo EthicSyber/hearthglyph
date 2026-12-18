@@ -70,6 +70,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "noise", "MODES", "DIRECTION_GLYPHS", "PRESETS", "preset"],
      "Particles in cells: emitters of any shape, behaviours that stack, colour and glyph ramps, trails, "
      "particles that set off particles, layers and blending, in a pool that keeps thousands quick."),
+    ("Ability effects", "hearthglyph.term.abilityfx",
+     ["AbilityFX", "Phase", "Cast", "element_fx", "ELEMENT_FX", "ELEMENTS", "KINDS", "CUE_KINDS", "PLACES"],
+     "What a spell or a blow looks like, as data: phases of cues (particles, projectiles, beams, shake, "
+     "hit-stop, flashes, tints, sounds, events) played between a caster and a target."),
     ("Light", "hearthglyph.term.light", ["Light", "LightMap", "shadowcast", "FALLOFFS"],
      "Coloured light on a grid, with shadows, spotlights and beams, shading a pixel canvas."),
     ("Colour library", "hearthglyph.term.chroma",
