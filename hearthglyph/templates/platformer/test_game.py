@@ -91,3 +91,18 @@ def test_the_hero_art_can_be_edited():
     from hearthglyph.engine import load_look
     look = load_look(game.HERO_ART, name="body")
     assert len(look.sheet) == 12                    # every frame the clips use
+
+
+def test_the_level_editor_plays_the_level_and_comes_back():
+    ed = game.editor()
+    app = App(ed, headless=(100, 24), fps=30)
+    app.step()
+    assert not ed.problems                         # level.txt has a start and a flag
+    app.feed("f5")
+    app.step()
+    assert isinstance(app.scene, game.Game)
+    app.feed("escape")
+    app.step()
+    app.feed("down", "down", "down", "enter")      # Carry on, Play again, Settings, Back to the editor
+    app.step()
+    assert app.scene is ed

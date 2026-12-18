@@ -10,6 +10,7 @@
 * :mod:`.script` - scripted sequences (cutscenes, boss patterns), the event bus and game-time timers
 * :mod:`.replay` - replays that play a game back exactly, and ghosts of a best run
 * :mod:`.settings` - shared game settings, controls players can rebind, achievements and stats
+* :mod:`.leveledit` - text level files and the level editor, with playtesting in place
 
 The platformer, fighter, RTS and other genres build on these. See docs/ENGINE.md.
 """
@@ -19,6 +20,7 @@ from .camera import Camera, Layer, draw_layers, split
 from .devtools import SPEEDS, DevOverlay, HotReload, TimeControls, draw_box
 from .entities import (Box, Brain, Entity, Health, Lifetime, Position, Sprite, Velocity, World, animations, brains,
                        lifetimes, movement)
+from .leveledit import PLATFORMER_BRUSHES, Brush, LevelEditor, LevelFile, blank_level, check_level
 from .loop import FixedStep, GameScene, Smooth
 from .physics import Body, Hit, Patrol, Physics, Solid, Tiles, Trigger, line_of_sight, raycast
 from .replay import Ghost, GhostTrack, Replay, fade_palette, ghosts, keep_best, spawn_ghost
@@ -37,4 +39,5 @@ __all__ = ["FixedStep", "GameScene", "Smooth", "World", "Entity", "Position", "V
            "wait_until", "wait_for", "call", "emit", "move_to", "walk_to", "pan_to", "play", "say", "together", "race",
            "Replay", "GhostTrack", "Ghost", "ghosts", "spawn_ghost", "keep_best", "fade_palette",
            "GameSettings", "Controls", "ActionFrame", "SettingsScene", "Stats", "Achievement", "Achievements",
-           "AchievementsScene"]
+           "AchievementsScene", "Brush", "PLATFORMER_BRUSHES", "LevelFile", "LevelEditor", "blank_level",
+           "check_level"]

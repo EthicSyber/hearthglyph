@@ -359,6 +359,11 @@ class GridEditor(Widget):
         self.mirror = MIRRORS[(MIRRORS.index(self.mirror) + 1) % len(MIRRORS)]
         return self.mirror
 
+    @property
+    def busy(self) -> bool:
+        """True while a shape is being drawn or the mouse is painting a stroke."""
+        return self.anchor is not None or bool(getattr(self, "_dragging", False))
+
     def rows(self) -> list[list[Any]]:
         """A copy of every cell."""
         return [r[:] for r in self.cells]

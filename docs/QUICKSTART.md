@@ -42,6 +42,7 @@ This opens the title screen, where Kindle, the hearthglyph mascot, flickers besi
 | `hearthglyph realm` | *Ashen Deep*: an overworld, a dark dungeon and active-time battles. |
 | `hearthglyph chase` | A small turn-based grid game, with three difficulties and a high-score board. |
 | `hearthglyph climb` | Ember Climb, a platformer in three levels with a boss at the top, made only with the game engine. |
+| `hearthglyph leveledit` | The platformer level editor: paint a level, play it with F5 (or from the cursor with F6), then `hearthglyph climb my-level.txt`. |
 
 ![The widget gallery](images/showcase-data.svg)
 

@@ -7,6 +7,7 @@ spikes, to the flag. Everything is the engine's public API, so it's a place to s
     python game.py --dev         # with the developer tools: F3 numbers, F4 boxes, F5-F9 time,
                                  #   and level.txt or art/hero.json reloaded when you save them
     python game.py --replay replays/last.replay      # watch your last run again
+    python game.py --edit        # the level editor: paint level.txt, F5 plays it, F6 from the cursor
 
 The level's characters: # ground, = a ledge you can jump up through, @ where you start,
 $ a coin, e a walker, ^ spikes, M a lift, C a checkpoint, G the flag.
@@ -17,11 +18,11 @@ import argparse
 import sys
 from pathlib import Path
 
-from hearthglyph.engine import (Achievement, Achievements, AchievementsScene, Animation, Body, Box, Brain, Camera,
-                                Controls, DevOverlay, Director, GameScene, GameSettings, GhostTrack, Health,
-                                HotReload, Layer, Patrol, Physics, Position, Replay, SettingsScene, Solid, Sprite,
-                                Stats, Tiles, TimeControls, Trigger, Velocity, World, draw_layers, keep_best,
-                                load_look, say, spawn_ghost, wait)
+from hearthglyph.engine import (PLATFORMER_BRUSHES, Achievement, Achievements, AchievementsScene, Animation, Body,
+                                Box, Brain, Camera, Controls, DevOverlay, Director, GameScene, GameSettings,
+                                GhostTrack, Health, HotReload, Layer, LevelEditor, LevelFile, Patrol, Physics,
+                                Position, Replay, SettingsScene, Solid, Sprite, Stats, Tiles, TimeControls, Trigger,
+                                Velocity, World, draw_layers, keep_best, load_look, say, spawn_ghost, wait)
 from hearthglyph.engine.sample import kindle
 from hearthglyph.errors import HearthglyphException
 from hearthglyph.term import App, Key, Menu, MenuItem, Rect, Scene, Surface, key_hints, panel
@@ -48,9 +49,10 @@ HILLS = Layer(["        ▁▂▃▂▁                 ▁▂▄▅▄▂▁   
 STARS = Layer(["  .        *         .      .          *        .     "], style="#556070", factor=0.05, at=(0, 1))
 
 
-def read_level(path: Path = LEVEL) -> tuple[Tiles, list[tuple[str, int, int]]]:
-    """The level's tiles, and the things placed in it as ``(character, column, row)``."""
-    rows, _ = Tiles.read(path)
+def read_level(path: Path = LEVEL, text: str | None = None) -> tuple[Tiles, list[tuple[str, int, int]]]:
+    """The level's tiles, and the things placed in it as ``(character, column, row)``, from the
+    file (or from ``text``: the level editor's playtests)."""
+    rows = (LevelFile.parse(text) if text is not None else LevelFile.load(path)).rows
     things = [(ch, x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch not in LEGEND and ch != " "]
     return Tiles(rows, legend=LEGEND), things
 
@@ -70,9 +72,12 @@ def walker(e, world, dt):
 class Game(GameScene):
     rate = 60
 
-    def __init__(self, dev: bool = False, replay: Replay | None = None):
+    def __init__(self, dev: bool = False, replay: Replay | None = None, level_text: str | None = None,
+                 back=None):
         self.dev = dev
         self.replay_file = replay
+        self.level_text = level_text           # a playtest from the level editor ...
+        self.back = back                       # ... and how to go back to it
         self.settings = GameSettings()
         self.controls = Controls(GAME, CONTROLS)
         self.stats = Stats(GAME)
@@ -86,7 +91,7 @@ class Game(GameScene):
     def build(self, keep_hero: bool = False) -> None:
         """Make the world from level.txt (again, when it's edited with --dev)."""
         where = tuple(self.hero[Position]) if keep_hero and getattr(self, "hero", None) else None
-        self.tiles, things = read_level()
+        self.tiles, things = read_level(text=self.level_text)
         self.world = World()
         self.physics = Physics(self.tiles, gravity=60, on_touch=self.touch).attach(self.world)
         self.director = Director().attach(self.world)
@@ -156,7 +161,7 @@ class Game(GameScene):
         ], app=self.app)
         if self.replay_file is not None:
             self.play(self.replay_file)
-        else:
+        elif self.back is None:
             self.recording_now = self.record(meta={"game": GAME})
         if self.dev:
             self.overlay = DevOverlay(world=self.world, camera=self.camera, scene=self).attach(self.app)
@@ -237,7 +242,8 @@ class Game(GameScene):
         self.won = True
         self.stats.add("finishes")
         best = self.stats.best("best_time", round(self.elapsed, 2), lower=True)
-        if self.replaying:
+        if self.replaying or self.back is not None:          # replays and playtests keep nothing
+            self.director.start(self.celebrate, False)
             return
         self.trophies.unlock("finish")
         if self.coins == self.coins_total:
@@ -323,16 +329,21 @@ class PauseScene(Scene):
         self.game = game
         self.finished = finished
         items = [] if finished else [MenuItem("Carry on", "resume")]
-        items += [MenuItem("Play again", "again"), MenuItem("Settings", "settings"),
-                  MenuItem("Achievements", "trophies"), MenuItem("Quit", "quit")]
+        items += [MenuItem("Play again", "again"), MenuItem("Settings", "settings")]
+        if game.back is not None:
+            items.append(MenuItem("Back to the editor", "editor"))
+        else:
+            items += [MenuItem("Achievements", "trophies"), MenuItem("Quit", "quit")]
         self.menu = Menu(items, on_select=self.choose)
 
     def choose(self, item: MenuItem) -> None:
         if item.value == "resume":
             self.app.pop(self)
+        elif item.value == "editor":
+            self.game.back()
         elif item.value == "again":
             self.app.pop(self)
-            self.app.replace(Game(dev=self.game.dev))
+            self.app.replace(Game(dev=self.game.dev, level_text=self.game.level_text, back=self.game.back))
         elif item.value == "settings":
             self.app.push(SettingsScene(self.game.settings, self.game.controls))
         elif item.value == "trophies":
@@ -354,11 +365,22 @@ class PauseScene(Scene):
         self.menu.draw(inner)
 
 
+def editor() -> LevelEditor:
+    """The level editor on level.txt, playing it in this game. Add a Brush to
+    PLATFORMER_BRUSHES for each new thing your levels hold."""
+    return LevelEditor(LEVEL, brushes=PLATFORMER_BRUSHES,
+                       playtest=lambda text, back: Game(level_text=text, back=back), title=TITLE)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=TITLE)
     ap.add_argument("--dev", action="store_true", help="the developer tools, and reloading edited files")
     ap.add_argument("--replay", metavar="FILE", help="watch a saved run")
+    ap.add_argument("--edit", action="store_true", help="edit level.txt in the level editor")
     args = ap.parse_args(argv)
+    if args.edit:
+        App(editor(), title=f"{TITLE} · level editor").run()
+        return 0
     replay = None
     if args.replay:
         try:

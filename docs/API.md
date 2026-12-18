@@ -93,6 +93,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: scripted sequences](#engine-scripted-sequences)
 - [Engine: replays and ghosts](#engine-replays-and-ghosts)
 - [Engine: settings, controls and achievements](#engine-settings-controls-and-achievements)
+- [Engine: the level editor](#engine-the-level-editor)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -5327,6 +5328,7 @@ A grid of values you can draw on.
 - `.status() -> str` — A short line for a footer: the mouse tool, a shape in progress and mirroring.
 - `.paint_commands(group: str = 'Paint') -> list` — Commands for every painting tool, for an editor's command palette.
 - `.next_mirror() -> str | None` — Step the mirror mode: off, left-right, top-bottom, both, off.
+- `.busy` — True while a shape is being drawn or the mouse is painting a stroke.
 - `.rows() -> list[list[Any]]` — A copy of every cell.
 - `.move_to(x: int, y: int) -> None` — Put the cursor at `(x, y)` (clamped), scrolling it into view.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
@@ -6462,7 +6464,7 @@ A grid of tiles that bodies collide with: each tile is solid, one-way or open.
     tiles worked out on the fly (a generated world, another map type)
 
 - `.from_map(tilemap: Any, size: tuple[float, float] = (1.0, 1.0), outside: str | None = 'solid') -> 'Tiles'` — Tiles from any map with `width`, `height` and `walkable(x, y)` (such as a realm TileMap): what can't be walked on is solid.
-- `.read(path: Any) -> tuple[list[str], dict[str, str | None] | None]` — Rows (and a legend, if the file has one) from a level file: plain text, one row a line, or JSON `{"rows": [...], "legend": {"#": "solid", "=": "one_way"}}`.
+- `.read(path: Any) -> tuple[list[str], dict[str, str | None] | None]` — Rows (and a legend, if the file has one) from a level file: plain text, one row a line (after any `; key: value` detail lines, see `.leveledit.LevelFile`), or JSON `{"rows": [...], "legend": {"#": "solid", "=": "one_way"}}`.
 - `.load(path: Any, **kw: Any) -> 'Tiles'` — Tiles from a level file (see `read`); `kw` as for `Tiles`. A legend in the file is used unless `legend=` is given.
 - `.replace(rows: Sequence[str], legend: dict[str, str | None] | None = None) -> None` — New rows in place (a level edited while the game runs): everything holding these tiles sees the change.
 - `.get(tx: int, ty: int) -> str | None` — What the tile at column `tx`, row `ty` is: `"solid"`, `"one_way"` or None.
@@ -7194,6 +7196,96 @@ hidden ones as `???` until earned.
 
 - `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+## Engine: the level editor
+
+`hearthglyph.engine.leveledit` — Text levels (details, then rows) and the editor that paints them and plays them in place.
+
+### `LevelEditor(path: 'str | Path | None' = None, brushes: Sequence[Brush] | None = None, playtest: Playtest | None = None, fields: Sequence[tuple] = (('name', 'Name'),), starters: dict[str, str] | None = None, level: LevelFile | None = None, title: str = 'Level editor')`
+
+*class* · extends `Scene`
+
+Edit one text level.
+
+- `path` — the file to open (a new level if it doesn't exist yet, or with None)
+- `brushes` — the characters on offer (the first ten are on the number keys);
+    :data:`PLATFORMER_BRUSHES` unless given
+- `playtest` — `fn(text, back) -> Scene`: a scene playing the level's text, which calls
+    `back()` to come back to the editor
+- `fields` — details the editor offers, as `(key, label)` or `(key, label, choices)`
+- `starters` — levels to start from, `{name: text}` ("Start from The Hearth")
+- `level` — a `LevelFile` to start with instead of the file
+
+- `.use(level: LevelFile, path: Path | None | bool = False) -> None` — Edit `level` (and, given `path`, save to it from now on).
+- `.level() -> LevelFile` — The level as it is now.
+- `.text() -> str`
+- `.check() -> list[str]`
+- `.errors`
+- `.dirty`
+- `.brush`
+- `.choose(char: str) -> None` — Paint with this character from now on.
+- `.cycle(by: int) -> None`
+- `.paint(x: int | None = None, y: int | None = None) -> int` — Paint the brush at a cell (the cursor's). A one-of-a-kind brush moves there, as one change to undo.
+- `.set_detail(key: str, value: str) -> None` — Set one of the level's details (undoable); an empty value removes it.
+- `.edit_field(key: str, label: str, choices: Sequence[str] = ()) -> None`
+- `.resize() -> None`
+- `.resize_to(width: int, height: int) -> None` — Change the size (undoable). Columns come and go at the right, rows at the top, so the ground stays where it is.
+- `.save(then: Callable[[], Any] | None = None) -> None`
+- `.open(path: Path) -> None`
+- `.choose_file() -> None`
+- `.new() -> None`
+- `.start_from(name: str) -> None`
+- `.quit() -> None`
+- `.playtest(here: bool = False) -> bool` — Play the level (from the cursor with `here`: the start moves there for this run). False if it can't be played yet.
+- `.back() -> None` — Come back from a playtest (whatever it pushed on top).
+- `.commands() -> list[Command]`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.pick_brush() -> None`
+- `.details() -> None`
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.on_resume() -> None` — Called when a scene above this one was popped.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `LevelFile(rows: list[str] = <factory>, meta: dict[str, str] = <factory>)`
+
+*class*
+
+A text level: `meta` (the `; key: value` lines at the top, in order) and `rows`.
+
+- `.parse(text: str) -> 'LevelFile'` — Read a level's text. Detail lines come first; blank rows at the end are dropped.
+- `.load(path: Any) -> 'LevelFile'` — :raises StorageError: the file can't be read
+- `.text() -> str` — The level as text (rows without trailing spaces).
+- `.save(path: Any) -> Path` — Write it safely (a crash leaves the old file).
+- `.width`
+- `.grid() -> list[list[str]]` — The rows padded to one width, as lists of characters.
+- `.find(char: str) -> list[tuple[int, int]]` — Where `char` is, as `(column, row)`, row by row.
+
+### `Brush(char: str, name: str, glyph: str | None = None, style: str | None = None, unique: bool = False, required: bool = False)`
+
+*class*
+
+One character a level can hold.
+
+- `char` — the character in the file
+- `name` — what it is ("ground", "a walker")
+- `glyph` — how the editor shows it (the character itself unless given)
+- `style` — its colour
+- `unique` — there's only one (the start): painting it moves it
+- `required` — a level needs at least one (the start, the flag)
+
+- `.shown`
+
+### `blank_level(width: int = 100, height: int = 14) -> LevelFile`
+
+*function*
+
+A level with two rows of ground, the start at the left and the flag at the right.
+
+### `check_level(level: LevelFile, brushes: Sequence[Brush]) -> list[str]`
+
+*function*
+
+What's wrong with a level: `"error: ..."` (it can't be played) and `"warning: ..."`.
 
 ## Realm: maps and generation
 

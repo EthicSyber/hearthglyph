@@ -6,7 +6,8 @@ spikes, hearts, checkpoints, a cutscene to open each level, and the Cinder Warde
 boss whose patterns are scripts. Best times, ghosts and achievements are kept; the settings and
 controls are the shared ones every game has.
 
-``hearthglyph climb`` opens the level select. A level file is rows of text after a few ``; key:
+``hearthglyph climb`` opens the level select, ``hearthglyph climb FILE.txt`` plays a level of
+your own, and ``hearthglyph leveledit`` (or "Make a level") edits levels with :func:`editor`. A level file is rows of text after a few ``; key:
 value`` lines (name, sky, par time in seconds, and the intro lines, ``Who: what`` split by ``|``):
 ``#`` ground, ``=`` a ledge, ``@`` the start, ``$`` a coin, ``h`` a heart, ``e`` a walker, ``b`` a
 bat, ``^`` spikes, ``M`` a lift that goes across, ``V`` one that goes up, ``C`` a checkpoint, ``G``
@@ -18,9 +19,10 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ...engine import (Achievement, Achievements, AchievementsScene, Animation, Body, Box, Brain, Camera, Controls,
+from ...engine import (PLATFORMER_BRUSHES, Achievement, Achievements, AchievementsScene, Animation, Body, Box, Brain, Camera, Controls,
                        Director, GameScene, GameSettings, GhostTrack, Health, Layer, Lifetime, Patrol, Physics, Position,
                        SettingsScene, Solid, Sprite, Stats, Tiles, Trigger, Velocity, World, draw_layers, keep_best,
+                       Brush, LevelEditor, LevelFile,
                        move_to, say, spawn_ghost, wait)
 from ...engine.sample import kindle
 from ...errors import CorruptSaveError, HearthglyphException, StorageError
@@ -78,16 +80,8 @@ def parse_level(text: str, key: str = "level") -> Level:
 
     :raises CorruptSaveError: it has no start or no flag
     """
-    meta: dict[str, str] = {}
-    rows = []
-    for line in text.split("\n"):
-        if line.startswith(";"):
-            k, _, v = line[1:].partition(":")
-            meta[k.strip()] = v.strip()
-        else:
-            rows.append(line.rstrip())
-    while rows and not rows[-1]:
-        rows.pop()
+    lf = LevelFile.parse(text)
+    meta, rows = lf.meta, lf.rows
     joined = "".join(rows)
     if "@" not in joined or "G" not in joined:
         raise CorruptSaveError(f"level {key} needs a start (@) and a flag (G)")
@@ -101,6 +95,49 @@ def parse_level(text: str, key: str = "level") -> Level:
     except ValueError:
         par = 60.0
     return Level(key, meta.get("name", key), rows, meta.get("sky", "night"), par, intro)
+
+
+def load_level(path: "str | Path") -> Level:
+    """A level of your own from its file (its key is ``custom-`` and the file's name).
+
+    :raises StorageError: it can't be read
+    :raises CorruptSaveError: it has no start or no flag
+    """
+    path = Path(path)
+    return parse_level(LevelFile.load(path).text(), f"custom-{path.stem}")
+
+
+#: The characters Ember Climb's levels hold, for the level editor.
+BRUSHES = PLATFORMER_BRUSHES + (
+    Brush("h", "a heart", "♥", "bold #e05050"),
+    Brush("b", "a bat", "ʌ", "#b08ad0"),
+    Brush("V", "a lift that goes up", "▀", "#e0b070"),
+    Brush("W", "the Cinder Warden", "W", "bold #ff8c42", unique=True),
+    Brush("X", "the Warden's gate", "▓", "#8a6a40"),
+)
+#: The details the level editor offers.
+FIELDS = (("name", "Name"), ("sky", "Sky", tuple(SKIES)), ("par", "Par time in seconds"),
+          ("intro", "Opening lines (Who: what | Who: what)"))
+
+
+def playtest(text: str, back) -> "Climb":
+    """A scene playing a level's text, for the level editor: nothing is saved, and the menu goes
+    ``back`` to the editor."""
+    return Climb(parse_level(text, "playtest"), back=back)
+
+
+def editor(path: "str | Path | None" = None) -> LevelEditor:
+    """The level editor, set up for Ember Climb: its characters, its details, playing in place,
+    and its own levels to start from."""
+    starters = {}
+    for p in sorted(HERE.glob("*.txt")):
+        try:
+            text = p.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        starters[LevelFile.parse(text).meta.get("name", p.stem)] = text
+    return LevelEditor(path, brushes=BRUSHES, playtest=playtest, fields=FIELDS, starters=starters,
+                       title="Ember Climb levels")
 
 
 def levels() -> list[Level]:
@@ -143,8 +180,10 @@ class Climb(GameScene):
     rate = 60
 
     def __init__(self, level: Level, store: Store | None = None, settings: GameSettings | None = None,
-                 controls: Controls | None = None, stats: Stats | None = None):
+                 controls: Controls | None = None, stats: Stats | None = None, back=None):
         self.level = level
+        self.back = back                       # from the level editor: nothing is kept, the menu goes back
+        self.practice = back is not None
         self.store = store if store is not None else Store(GAME)
         self.settings = settings if settings is not None else GameSettings()
         self.controls = controls if controls is not None else Controls(GAME, CONTROLS)
@@ -209,13 +248,18 @@ class Climb(GameScene):
         self.hero = self.world.spawn(Position(*start), Box(2, 3, ox=1), Body(), Velocity(), anim, Health(3))
         self.camera = Camera(self.hero, deadzone=(10, 4), lookahead=0.2, bounds=Camera.bounds_of(self.tiles))
         self.ghost_track = GhostTrack.recording(self.world, self.hero, self.rate)
-        kept = self.store.load(f"ghost-{self.level.key}", default=None)
+        kept = None if self.practice else self.store.load(f"ghost-{self.level.key}", default=None)
         if kept:
             try:
                 spawn_ghost(self.world, GhostTrack.from_data(kept), layers=self.hero_layers)
             except HearthglyphException:
                 pass
         self.apply_settings()
+
+    def count(self, stat: str) -> None:
+        """Add one to a stat (not in a playtest: those don't count)."""
+        if not self.practice:
+            self.stats.add(stat)
 
     def apply_settings(self) -> None:
         self.settings.reload()
@@ -255,7 +299,7 @@ class Climb(GameScene):
         if other.tagged("coin"):
             other.destroy()
             self.coins += 1
-            self.stats.add("coins")
+            self.count("coins")
         elif other.tagged("heart"):
             if self.hero[Health].heal(1):
                 other.destroy()
@@ -278,7 +322,7 @@ class Climb(GameScene):
         for foe in self.world.within(reach, y - 1, 3, h + 1):
             if foe.tagged("foe"):
                 foe.destroy()
-                self.stats.add("foes")
+                self.count("foes")
                 self.camera.shake(0.2)
             elif foe.tagged("warden") and self.warden is not None:
                 self.warden.struck()
@@ -301,26 +345,30 @@ class Climb(GameScene):
         self.hero[Velocity].dx = self.hero[Velocity].dy = 0
         if heal:
             self.hero[Health].heal(3)
-            self.stats.add("falls")
+            self.count("falls")
         self.camera.snap()
         self.message = "Back to the checkpoint."
 
     def finish(self) -> None:
         self.won = True
         key = self.level.key
+        self.ghost_track.stop()
+        if self.practice:
+            self.director.start(self.celebrate, False)
+            return
         self.stats.add("finishes")
         best = self.stats.best(f"time-{key}", round(self.elapsed, 2), lower=True)
-        self.trophies.unlock(f"done-{key}")
-        if self.coins == self.coins_total:
-            self.trophies.unlock(f"coins-{key}")
-        if self.elapsed <= self.level.par:
-            self.trophies.unlock(f"par-{key}")
+        if key in {lv.key for lv in levels()}:             # the game's own levels have achievements
+            self.trophies.unlock(f"done-{key}")
+            if self.coins == self.coins_total:
+                self.trophies.unlock(f"coins-{key}")
+            if self.elapsed <= self.level.par:
+                self.trophies.unlock(f"par-{key}")
+            done = set(self.store.load("finished", default=[]) or [])
+            self.store.save("finished", sorted(done | {key}))
         if self.hits == 0:
             self.trophies.unlock("unhurt")
-        self.ghost_track.stop()
         keep_best(self.store, f"ghost-{key}", self.ghost_track)
-        done = set(self.store.load("finished", default=[]) or [])
-        self.store.save("finished", sorted(done | {key}))
         self.director.start(self.celebrate, best)
 
     def celebrate(self, d, best: bool):
@@ -457,10 +505,11 @@ class Warden:
         if hp.dead:
             self.entity.destroy()
             game.director.stop("warden")
-            game.stats.add("wardens")
-            if game.hits == 0:
-                game.trophies.unlock("flawless")
-            game.trophies.unlock("warden")
+            if not game.practice:
+                game.stats.add("wardens")
+                if game.hits == 0:
+                    game.trophies.unlock("flawless")
+                game.trophies.unlock("warden")
             if game.gate is not None:
                 game.gate.destroy()
             game.director.start(self.fall)
@@ -507,20 +556,26 @@ class PauseScene(Scene):
         self.finished = finished
         items = [] if finished else [MenuItem("Carry on", "resume")]
         nxt = next_level(game.level.key)
-        if finished and nxt is not None:
-            items.append(MenuItem(f"On to {nxt.name}", "next"))
-        items += [MenuItem("Play again", "again"), MenuItem("Levels", "levels"), MenuItem("Settings", "settings"),
-                  MenuItem("Achievements", "trophies"), MenuItem("Quit", "quit")]
+        if game.back is not None:
+            items += [MenuItem("Play again", "again"), MenuItem("Settings", "settings"),
+                      MenuItem("Back to the editor", "editor")]
+        else:
+            if finished and nxt is not None:
+                items.append(MenuItem(f"On to {nxt.name}", "next"))
+            items += [MenuItem("Play again", "again"), MenuItem("Levels", "levels"), MenuItem("Settings", "settings"),
+                      MenuItem("Achievements", "trophies"), MenuItem("Quit", "quit")]
         self.menu = Menu(items, on_select=self.choose)
 
     def choose(self, item: MenuItem) -> None:
         g = self.game
         if item.value == "resume":
             self.app.pop(self)
+        elif item.value == "editor":
+            g.back()
         elif item.value in ("again", "next"):
             level = g.level if item.value == "again" else next_level(g.level.key)
             self.app.pop(self)
-            self.app.replace(Climb(level, g.store, g.settings, g.controls, g.stats))
+            self.app.replace(Climb(level, g.store, g.settings, g.controls, g.stats, back=g.back))
         elif item.value == "levels":
             g.stats.save()
             self.app.pop(self)
@@ -578,7 +633,8 @@ class LevelSelect(Scene):
             best = self.stats.get(f"time-{lv.key}")
             note = f"best {best:.1f} s" if best is not None else ("locked" if not self.open(i) else "new")
             items.append(MenuItem(f"{i + 1}. {lv.name}", ("level", i), hint=note, enabled=self.open(i)))
-        items += [MenuItem("Settings", ("settings", None)), MenuItem("Achievements", ("trophies", None)),
+        items += [MenuItem("Make a level", ("editor", None), hint="the level editor"),
+                  MenuItem("Settings", ("settings", None)), MenuItem("Achievements", ("trophies", None)),
                   MenuItem("Quit", ("quit", None))]
         self.menu.set_items(items, keep=True)
 
@@ -586,6 +642,8 @@ class LevelSelect(Scene):
         kind, i = item.value
         if kind == "level":
             self.app.replace(Climb(self.levels[i], self.store, self.settings, self.controls, self.stats))
+        elif kind == "editor":
+            self.app.push(editor())
         elif kind == "settings":
             self.app.push(SettingsScene(self.settings, self.controls, title="Ember Climb · Settings"))
         elif kind == "trophies":
@@ -606,7 +664,7 @@ class LevelSelect(Scene):
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        r = Rect(0, 0, s.width, s.height).centered(min(54, s.width), min(len(self.levels) + 12, s.height))
+        r = Rect(0, 0, s.width, s.height).centered(min(54, s.width), min(len(self.levels) + 13, s.height))
         inner = panel(s, r, "Ember Climb", focus=True)
         inner.text(0, 0, "The beacon on Ash Peak has gone out.", th.muted)
         inner.text(0, 1, "Climb up and light it.", th.muted)

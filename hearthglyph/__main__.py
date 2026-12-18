@@ -12,7 +12,8 @@ TARGETS = {
     "cards": "the card table: pick any registered game",
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
     "chase": "Alien Chase: Kindle against the aliens a UFO beams down",
-    "climb": "Ember Climb: a platformer, from the hearth to the beacon on Ash Peak",
+    "climb": "Ember Climb: a platformer, from the hearth to the beacon on Ash Peak; or play a level: climb FILE.txt",
+    "leveledit": "the platformer level editor, played in Ember Climb: hearthglyph leveledit [FILE.txt]",
     "adventures": "your adventures: play, edit and make them",
     "mapedit": "the map editor, or the adventure editor for a folder: hearthglyph mapedit [FILE.json | FOLDER]",
     "spriteedit": "draw and animate pixel sprites: hearthglyph spriteedit [FILE.json | SPRITE | PICTURE.png]",
@@ -49,7 +50,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, mapedit, spriteedit or view, a name for new, or arguments for a Python file")
+                    help="a file for play, climb, mapedit, leveledit, spriteedit or view, a name for new, "
+                         "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono"], default=None,
                     help="colour theme for every screen (default: ember)")
     ap.add_argument("--seed", type=int, default=None,
@@ -232,8 +234,13 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.chase import ChaseMenu
         return ChaseMenu(seed=args.seed), "Alien Chase"
     if w == "climb":
-        from .games.climb import LevelSelect
+        from .games.climb import Climb, LevelSelect, load_level
+        if args.args:
+            return Climb(load_level(args.args[0])), "Ember Climb"
         return LevelSelect(), "Ember Climb"
+    if w == "leveledit":
+        from .games.climb import editor
+        return editor(args.args[0] if args.args else None), "level editor"
     if w == "showcase":
         from .games.showcase import ShowcaseScene
         return ShowcaseScene(), "Showcase"
@@ -303,7 +310,7 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             print(f"\nnext:\n  hearthglyph play {folder}\n  hearthglyph mapedit {folder}")
             return 0
         if args.template == "platformer":
-            print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --dev\n  pytest")
+            print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --dev\n  python game.py --edit\n  pytest")
             return 0
         main_file = "app.py" if args.template == "app" else "tool.py"
         print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")
@@ -349,7 +356,12 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--headless only makes sense with --record FILE")
     if w.endswith(".py"):
         return _run_file(Path(w), args, ap)
-    found = found or _scene(w, args)
+    if found is None:
+        from .errors import HearthglyphException
+        try:
+            found = _scene(w, args)
+        except HearthglyphException as e:
+            ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     if found is None:
         ap.error(f"unknown target {w!r} (try: {', '.join(TARGETS)}, a card game key, or a .py file)")
     scene, title = found

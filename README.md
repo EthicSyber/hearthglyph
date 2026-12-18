@@ -42,6 +42,7 @@ hearthglyph cards        # fourteen card games
 hearthglyph realm        # a short dungeon adventure with active-time battles
 hearthglyph chase        # Alien Chase: a UFO drops the aliens, then it's Kindle against them
 hearthglyph climb        # Ember Climb: run and jump up to Ash Peak, and put out the Cinder Warden
+hearthglyph leveledit    # paint a platformer level, F5 to play it in Ember Climb
 hearthglyph view FILE    # any file in the right viewer: logs as columns, JSON, CSV, Markdown, hex
 hearthglyph new my-app   # a starter project with a test
 hearthglyph decode       # Base64, hex, XOR, gzip, JWTs, timestamps...: step by step, or worked out for you

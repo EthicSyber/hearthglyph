@@ -88,7 +88,8 @@ class Tiles:
     @staticmethod
     def read(path: Any) -> tuple[list[str], dict[str, str | None] | None]:
         """Rows (and a legend, if the file has one) from a level file: plain text, one row a
-        line, or JSON ``{"rows": [...], "legend": {"#": "solid", "=": "one_way"}}``.
+        line (after any ``; key: value`` detail lines, see :class:`~.leveledit.LevelFile`), or
+        JSON ``{"rows": [...], "legend": {"#": "solid", "=": "one_way"}}``.
 
         :raises StorageError: the file can't be read
         :raises CorruptSaveError: JSON that isn't a level
@@ -102,7 +103,8 @@ class Tiles:
         except OSError as e:
             raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
         if path.suffix.lower() != ".json":
-            return text.rstrip("\n").split("\n") if text.strip() else [], None
+            from .leveledit import LevelFile
+            return LevelFile.parse(text).rows, None
         try:
             data = json.loads(text)
         except ValueError as e:

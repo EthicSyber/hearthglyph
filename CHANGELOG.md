@@ -142,6 +142,16 @@ All notable changes are recorded here. The format follows
   top of the screen when standing on the ledge).
 - `walk_to`, `move_to` and `play` end, and their script carries on, when their entity is
   destroyed on the way, like a foe struck down in the middle of a swoop.
+- The level editor (`hearthglyph.engine.leveledit`, `hearthglyph leveledit [FILE.txt]`, "Make a
+  level" in Ember Climb, and `python game.py --edit` in the platformer template): paint a text
+  level with every `GridEditor` tool and the mouse, set its details, see its problems as you go,
+  and play it with F5, or from the cursor with F6, coming back from the game's menu. `LevelFile`
+  reads and writes the format (`; key: value` details, then rows), `Brush` describes one
+  character (`unique` ones like the start move when painted), `check_level` lists what's wrong,
+  `blank_level` makes a new one, and `PLATFORMER_BRUSHES` are the template's characters.
+  `Tiles.read` skips a level's details. `hearthglyph climb FILE.txt` plays a level of your own;
+  playtests keep no times, ghosts or achievements. `GridEditor.busy` says whether a shape or a
+  mouse stroke is in progress.
 - Ember Climb (`hearthglyph climb`, and on the title menu), the engine's showcase: a platformer
   in three levels, the Hearth, the Ember Mine and Ash Peak, built only on `hearthglyph.engine`'s
   public API. Walkers, bats, lifts that go across and up, spikes, hearts and checkpoints; a short

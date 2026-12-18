@@ -14,6 +14,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Scripted sequences](#scripted-sequences): cutscenes and boss patterns, the event bus, timers
 - [Replays and ghosts](#replays-and-ghosts): playing a game back exactly, and racing your best run
 - [Settings, controls and achievements](#settings-controls-and-achievements): what every game shares
+- [The level editor](#the-level-editor): paint a text level and play it where you are
 
 To see it all in one game, play Ember Climb (`hearthglyph climb`): three levels and a boss, made
 only with what this guide describes. Its code is in `hearthglyph/games/climb`, its levels are the
@@ -26,6 +27,7 @@ hearthglyph new my-game --template platformer
 cd my-game
 python game.py            # play: ←→ run, ↑ jump, X sword, Esc for the menu
 python game.py --dev      # F3 numbers, F4 boxes, F5-F9 time, and edits reloaded as you save
+python game.py --edit     # the level editor: paint level.txt, F5 plays it
 pytest                    # its tests
 ```
 
@@ -1016,3 +1018,59 @@ until then; one without is unlocked from code. Hidden ones show as `???` until t
 Unlocking shows a toast (`on_unlock=` for your own fanfare) and is kept; ones already earned by
 saved stats unlock quietly when the game starts. Stats save as they change, at most every
 couple of seconds (`stats.save()` writes at once, at the end of a level).
+
+## The level editor
+
+```sh
+hearthglyph leveledit my-level.txt      # Ember Climb's editor (its levels to start from too)
+hearthglyph climb my-level.txt          # play the level in Ember Climb
+```
+
+A text level is rows of characters under a few detail lines. `LevelFile` reads and writes it;
+`Tiles.read` and the platformer template skip the details:
+
+```text
+; name: The Ember Mine
+; par: 35
+  @     $       e          G
+#########   ###############
+```
+
+`LevelEditor` edits one, built on the toolkit's `GridEditor`, so every painting tool is there:
+the number keys choose a brush (`[` and `]` step through them, `b` lists them all), space paints,
+`x` erases, `r` `l` `c` draw rectangles, lines and ellipses, `f` fills, `m` mirrors, the mouse
+draws, Ctrl+Z undoes. `p` edits the level's details. The sidebar checks the level as you paint
+(a start, a flag, characters the game doesn't know). **F5 plays it, and F6 plays it from the
+cursor**, which is the quick way to try one jump; the game's menu has "Back to the editor".
+
+A game gives the editor its characters, its details and a way to play a level:
+
+```python
+from hearthglyph.engine import PLATFORMER_BRUSHES, Brush, LevelEditor, LevelFile, check_level
+from hearthglyph.term import App, Scene
+
+BRUSHES = PLATFORMER_BRUSHES + (Brush("h", "a heart", "♥", "bold #e05050"),)
+
+
+class Playtest(Scene):                          # your game, given the level's text
+    def __init__(self, text, back):
+        self.level = LevelFile.parse(text)
+        self.back = back                        # call it to go back to the editor
+
+    def handle(self, ev):
+        self.back()
+        return True
+
+
+editor = LevelEditor("level.txt", brushes=BRUSHES, playtest=Playtest,
+                     fields=[("name", "Name"), ("sky", "Sky", ("night", "mine"))])
+assert check_level(editor.level(), BRUSHES) == []      # a new level has a start and a flag
+App(editor).run()
+```
+
+A `Brush` is one character: its name, how the editor shows it, and whether there's only one
+(`unique`: painting it moves it) or a level must have one (`required`). `playtest(text, back)`
+returns the scene to push; nothing it plays should be saved as a real run (Ember Climb's
+playtests keep no times, ghosts or achievements). `starters={"The Hearth": text}` adds levels to
+start from to the command palette (Ctrl+P), and `blank_level(width, height)` is a new level with
+ground, a start and a flag.

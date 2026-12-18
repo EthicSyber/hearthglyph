@@ -264,6 +264,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "AchievementsScene", "COLOR_AIDS", "SHAKES"],
      "Settings every game shares (volume, colour aids, shake, flashes, reduced motion), controls players "
      "can rebind, the settings menu, stats and achievements."),
+    ("Engine: the level editor", "hearthglyph.engine.leveledit",
+     ["LevelEditor", "LevelFile", "Brush", "PLATFORMER_BRUSHES", "blank_level", "check_level"],
+     "Text levels (details, then rows) and the editor that paints them and plays them in place."),
     ("Realm: maps and generation", "hearthglyph.realm",
      ["Tile", "tile", "TileMap", "Dungeon", "Room", "bsp_dungeon", "cave", "Vec"], ""),
     ("Realm: world", "hearthglyph.realm",

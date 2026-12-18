@@ -216,7 +216,7 @@ def test_a_new_platformer_plays_and_its_tests_pass(tmp_path, capsys):
     run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
                          capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr
-    assert "8 passed" in run.stdout
+    assert "9 passed" in run.stdout
     assert "platformer" in TEMPLATES
 
 
