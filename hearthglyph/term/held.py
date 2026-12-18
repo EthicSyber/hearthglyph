@@ -4,21 +4,26 @@ Terminals were made for typing, not for games: most send a key when it is presse
 repeats, and never say when it is let go. :class:`HeldKeys` works with what the terminal gives:
 
 * **Real releases.** Terminals that speak the kitty keyboard protocol (kitty, Ghostty, WezTerm,
-  iTerm2, foot and others) send a :class:`~.keys.KeyRelease` when a key is let go, and Windows
+  Alacritty, iTerm2, foot and others) send a :class:`~.keys.KeyRelease` when a key is let go, and Windows
   has key-up records; hearthglyph asks for them when a scene sets ``key_releases = True``. Then
   held keys are exact, and several at once (up and right for a diagonal) just work.
 * **Timing out.** Elsewhere (Apple Terminal, the Linux console, most others) a key counts as held
   from its press until its repeats stop: ``hold`` seconds (0.5) after a press with no repeat
   yet, which is longer than the usual delay before keys start repeating, or ``gap`` seconds
-  (0.15) after the last repeat. A tap therefore looks like a half-second hold, and only the last
-  key pressed repeats, so holding two keys at once looks like holding the second. Games that need
-  exact control are best played in a terminal with releases; the rest work everywhere.
+  (0.15) after the last repeat. A tap therefore looks like a half-second hold.
+
+  Only the last key pressed repeats, so pressing jump while running silences the run key though
+  it's still held. A key that was repeating when another key interrupted it is therefore
+  *latched*: it stays held while other keys keep coming, and for ``latch`` seconds (0.75) after
+  the last of them, or until it's pressed again. Running and jumping works; the cost is that
+  letting go of the run key during the jump isn't noticed until the latch runs out. Games that
+  need exact control are best played in a terminal with releases; the rest work everywhere.
 
 The first real release switches timing out off for good. Each app has one, as ``app.held``::
 
     if app.held.is_held("right"):
         hero.x += speed * dt
-    dx = app.held.axis("left", "right")            # -1, 0 or 1
+    dx = app.held.axis("left", "right")            # -1, 0 or 1 (the last pressed wins)
     if app.held.held_for("space") > 0.5: charge()
 
 and a :class:`~hearthglyph.engine.loop.GameScene` gets a :class:`KeyFrame` every step, with what
@@ -80,8 +85,13 @@ class KeyFrame:
         return any(n in self.released for n in names)
 
     def axis(self, negative: str, positive: str) -> int:
-        """-1, 0 or 1 from two keys (``axis("left", "right")``); both held cancel out."""
-        return (positive in self.held) - (negative in self.held)
+        """-1, 0 or 1 from two keys (``axis("left", "right")``). With both held, the one pressed
+        last wins (turning round never leaves you standing still)."""
+        pos, neg = positive in self.held, negative in self.held
+        if pos and neg:
+            tp, tn = self.held_for(positive), self.held_for(negative)
+            return 0 if tp == tn else (1 if tp < tn else -1)
+        return int(pos) - int(neg)
 
     def held_for(self, name: str) -> float:
         """Seconds the key had been held at this frame (0 if it wasn't)."""
@@ -93,19 +103,22 @@ class HeldKeys:
 
     :param hold: seconds a press counts as held before its first repeat (timing out only)
     :param gap: seconds after a repeat that a key still counts as held (timing out only)
+    :param latch: seconds an interrupted key stays held after the last key event (timing out only)
     """
 
-    def __init__(self, hold: float = 0.5, gap: float = 0.15):
-        for value, label in ((hold, "hold"), (gap, "gap")):
+    def __init__(self, hold: float = 0.5, gap: float = 0.15, latch: float = 0.75):
+        for value, label in ((hold, "hold"), (gap, "gap"), (latch, "latch")):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= 5:
                 raise HearthValueError(f"{label} must be seconds from 0 to 5, got {value!r}", value=value)
         self.hold = float(hold)
         self.gap = float(gap)
+        self.latch = float(latch)
         self.releases = False           # True once the terminal has sent a real release
         self.now = 0.0
         self._since: dict[str, float] = {}       # held name -> when it went down
         self._last: dict[str, float] = {}        # held name -> last press or repeat
         self._repeated: set[str] = set()
+        self._latched: set[str] = set()              # held, but silenced by another key (timing out)
         self._presses: dict[str, int] = {}
         self._ups: dict[str, int] = {}
 
@@ -137,6 +150,13 @@ class HeldKeys:
 
     def press(self, name: str, repeat: bool = False) -> None:
         """A key went down (or repeated: a press of a key already held is a repeat)."""
+        if not self.releases:
+            if name not in self._since:
+                # keys that were repeating go quiet now, though they're still held: latch them
+                self._latched.update(k for k in self._repeated if k != name and k in self._since)
+            self._latched.discard(name)                  # its own repeats are back
+            for k in self._latched:
+                self._last[k] = self.now                 # other keys keep coming: still held
         if name in self._since:
             self._repeated.add(name)
         else:
@@ -152,6 +172,7 @@ class HeldKeys:
             self._ups[name] = self._ups.get(name, 0) + 1
         self._last.pop(name, None)
         self._repeated.discard(name)
+        self._latched.discard(name)
 
     def update(self, now: float) -> None:
         """Move the clock on, letting go of keys that stopped repeating (when timing out)."""
@@ -159,7 +180,10 @@ class HeldKeys:
         if self.releases:
             return
         for name, last in list(self._last.items()):
-            limit = self.gap if name in self._repeated else self.hold
+            if name in self._latched:
+                limit = self.latch
+            else:
+                limit = self.gap if name in self._repeated else self.hold
             if now - last > limit + 1e-9:
                 self.release(name)
 
@@ -198,8 +222,12 @@ class HeldKeys:
         return 0.0 if t is None else self.now - t
 
     def axis(self, negative: str, positive: str) -> int:
-        """-1, 0 or 1 from two keys; both held cancel out."""
-        return int(self.is_held(positive)) - int(self.is_held(negative))
+        """-1, 0 or 1 from two keys; with both held, the one pressed last wins."""
+        pos, neg = self.is_held(positive), self.is_held(negative)
+        if pos and neg:
+            tp, tn = self.held_for(positive), self.held_for(negative)
+            return 0 if tp == tn else (1 if tp < tn else -1)
+        return int(pos) - int(neg)
 
     def frame(self, previous: KeyFrame | None = None) -> KeyFrame:
         """The keys now, with what went down and up since ``previous`` (from this same HeldKeys)."""

@@ -132,6 +132,62 @@ def test_timing_out_where_there_are_no_releases():
     assert "timing out" in repr(h)
 
 
+def test_a_key_silenced_by_another_is_latched():
+    h = HeldKeys(latch=0.75)
+    t = 0.0
+    h.feed(Key.parse("right"), t)
+    for _ in range(8):                                                 # running: right repeats
+        t += 0.09
+        h.feed(Key.parse("right"), t)
+    t += 0.05
+    h.feed(Key.parse("up"), t)                                         # jump: right goes quiet
+    jump = t
+    h.update(jump + 0.4)
+    assert h.all_held("right", "up") and h.axis("left", "right") == 1
+    h.update(jump + 0.74)
+    assert h.is_held("right") and not h.is_held("up")                  # the tap has timed out
+    h.update(jump + 0.76)
+    assert not h.is_held("right")                                      # the latch has run out
+    h.feed(Key.parse("right"), jump + 1.0)                             # pressing it again: as new
+    assert h.is_held("right")
+
+
+def test_other_keys_keep_a_latched_key_held_and_its_own_repeats_unlatch_it():
+    h = HeldKeys()
+    h.feed(Key.parse("right"), 0.0)
+    h.feed(Key.parse("right"), 0.4)
+    h.feed(Key.parse("space"), 0.5)                                    # right latched
+    for t in (0.9, 1.3, 1.7):                                          # space repeats on and on
+        h.feed(Key.parse("space"), t)
+    h.update(2.3)
+    assert h.is_held("right")                                          # 0.6 after the last event
+    h.feed(Key.parse("right"), 2.35)                                   # its own repeats are back...
+    h.update(2.6)
+    assert not h.is_held("right")                                      # ...so the usual gap applies
+    tap = HeldKeys()
+    tap.feed(Key.parse("right"), 0.0)                                  # a tap, not a hold
+    tap.feed(Key.parse("up"), 0.1)
+    tap.update(0.55)
+    assert not tap.is_held("right")                                    # never repeated: not latched
+
+
+def test_turning_round_goes_the_way_of_the_last_key():
+    h = HeldKeys()
+    h.releases = True
+    h.feed(Key.parse("right"), 0.0)
+    h.feed(Key.parse("left"), 0.5)
+    assert h.axis("left", "right") == -1 and h.frame().axis("left", "right") == -1
+    h.feed(KeyRelease("left"), 0.6)
+    assert h.axis("left", "right") == 1
+    both = HeldKeys()
+    both.releases = True
+    both.feed(Key.parse("left"), 1.0)
+    both.feed(Key.parse("right"), 1.0)                                 # the very same moment
+    assert both.axis("left", "right") == 0
+    with pytest.raises(HearthValueError):
+        HeldKeys(latch=0)
+
+
 def test_modifiers_and_letters_without_releases():
     h = HeldKeys()
     h.feed(Key.parse("ctrl+left"), 0)

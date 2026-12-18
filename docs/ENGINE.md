@@ -372,17 +372,26 @@ jump higher the longer up is held. Terminals were made for typing. They send a k
 pressed and again as it repeats, and most never say when it's let go.
 
 A `GameScene` asks the terminal for more when it opens. Terminals that speak the kitty keyboard
-protocol (kitty, Ghostty, WezTerm, iTerm2, foot) then send a release for every key, and say
+protocol (kitty, Ghostty, WezTerm, Alacritty, iTerm2, foot) then send a release for every key, and say
 which presses are repeats; on Windows the console's own key-up records do the same. There, held
 keys are exact, and several at once (up and right for a diagonal, shift to run) work.
 
 Elsewhere (Apple Terminal, the Linux console, tmux) a key counts as held from its press until
 its repeats stop: half a second after a press with no repeat yet (longer than the usual pause
-before keys start repeating), or 0.15 s after the last repeat. That works for most games, with
-two catches: a quick tap counts as held for half a second, and only the last key pressed
-repeats, so holding left and then pressing up looks like holding up alone. Games that need exact
-control play best in a terminal with releases; the rest work everywhere. The first real release
-turns timing out off for good.
+before keys start repeating), or 0.15 s after the last repeat. So a quick tap counts as held for
+half a second.
+
+There's a second catch: only the last key pressed repeats. Hold right to run, press up to jump,
+and right goes quiet though your finger is still on it. So a key that was repeating when another
+key interrupted it is *latched*: it stays held while other keys keep coming, and for 0.75 s after
+the last of them, or until it's pressed again. Running jumps work; letting go of right during the
+jump isn't noticed until the latch runs out, and after landing, keep running by pressing right
+again. Games that need exact control play best in a terminal with releases (on a Mac, Ghostty,
+kitty, WezTerm or Alacritty; iTerm2 too, with its setting that lets apps change how keys are
+reported); the rest work everywhere. The first real release turns timing out off for good.
+
+With two opposite keys held, `axis` goes the way of the one pressed last, so turning round never
+leaves the hero standing still. `HeldKeys(hold=0.5, gap=0.15, latch=0.75)` changes the timings.
 
 ### Each step
 
@@ -393,7 +402,7 @@ At the start of every step a game scene takes `self.keys`, a `KeyFrame`:
 | `"right" in self.keys`, `self.keys.down("left", "a")` | held now |
 | `self.keys.tapped("space")` | went down since the step before |
 | `self.keys.let_go("space")` | went up since the step before |
-| `self.keys.axis("left", "right")` | -1, 0 or 1 (both held cancel out) |
+| `self.keys.axis("left", "right")` | -1, 0 or 1 (with both held, the one pressed last wins) |
 | `self.keys.held_for("space")` | seconds it has been held |
 | `self.keys.held`, `.pressed`, `.released` | the sets themselves |
 

@@ -50,7 +50,9 @@ All notable changes are recorded here. The format follows
   `key_releases = True` asks the terminal for key repeats and releases through the kitty keyboard
   protocol (kitty, Ghostty, WezTerm, iTerm2, foot), and on Windows the console's key-up records
   are used, so held keys are exact and several can be held at once. Where releases never come
-  (Apple Terminal, the Linux console, tmux), a key counts as held until its repeats stop. Every
+  (Apple Terminal, the Linux console, tmux), a key counts as held until its repeats stop, and a
+  key silenced by another pressed after it (running, then jumping) is latched for a moment, so
+  running jumps work. With two opposite keys held, `axis` goes the way of the last pressed. Every
   `GameScene` asks for releases and takes `self.keys` each step, a `KeyFrame` of what's held and
   what was pressed and released since the step before, so a tap between two steps is never lost.
 - New events: `KeyRelease` (a key let go, sent only to scenes that ask) and `KeyboardMode` (the

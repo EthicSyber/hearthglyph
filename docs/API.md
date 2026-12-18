@@ -475,7 +475,7 @@ to resolve a pending lone ESC into the `escape` key.
 
 `hearthglyph.term.held` — Which keys are down and for how long: from real key releases where the terminal sends them, from repeats elsewhere. Every App has one as `app.held`.
 
-### `HeldKeys(hold: float = 0.5, gap: float = 0.15)`
+### `HeldKeys(hold: float = 0.5, gap: float = 0.15, latch: float = 0.75)`
 
 *class*
 
@@ -483,6 +483,7 @@ What's held, worked out from key presses, repeats and releases.
 
 - `hold` — seconds a press counts as held before its first repeat (timing out only)
 - `gap` — seconds after a repeat that a key still counts as held (timing out only)
+- `latch` — seconds an interrupted key stays held after the last key event (timing out only)
 
 - `.feed(event: object, now: float | None = None) -> bool` — Take in an event; True if it was about keys.
 - `.press(name: str, repeat: bool = False) -> None` — A key went down (or repeated: a press of a key already held is a repeat).
@@ -493,7 +494,7 @@ What's held, worked out from key presses, repeats and releases.
 - `.is_held(*names: str) -> bool` — True if any of these keys is held (`is_held("left", "a")`).
 - `.all_held(*names: str) -> bool` — True if every one of these is held at once (chords: `all_held("ctrl", "s")`).
 - `.held_for(name: str) -> float` — Seconds the key has been held (0 if it isn't). For an alias, the longest of its keys.
-- `.axis(negative: str, positive: str) -> int` — -1, 0 or 1 from two keys; both held cancel out.
+- `.axis(negative: str, positive: str) -> int` — -1, 0 or 1 from two keys; with both held, the one pressed last wins.
 - `.frame(previous: KeyFrame | None = None) -> KeyFrame` — The keys now, with what went down and up since `previous` (from this same HeldKeys).
 
 ### `KeyFrame(held: frozenset[str] = frozenset(), pressed: frozenset[str] = frozenset(), released: frozenset[str] = frozenset(), times: tuple[tuple[str, float], ...] = (), counts: tuple[tuple[str, int, int], ...] = ())`
@@ -507,7 +508,7 @@ The keys at one moment (one step of a game): `held`, and what was `pressed` and
 - `.down(*names: str) -> bool` — True if any of these keys is held.
 - `.tapped(*names: str) -> bool` — True if any of these went down since the frame before.
 - `.let_go(*names: str) -> bool` — True if any of these went up since the frame before.
-- `.axis(negative: str, positive: str) -> int` — -1, 0 or 1 from two keys (`axis("left", "right")`); both held cancel out.
+- `.axis(negative: str, positive: str) -> int` — -1, 0 or 1 from two keys (`axis("left", "right")`). With both held, the one pressed last wins (turning round never leaves you standing still).
 - `.held_for(name: str) -> float` — Seconds the key had been held at this frame (0 if it wasn't).
 
 ### `key_name(event: 'Key | KeyRelease | str') -> str`

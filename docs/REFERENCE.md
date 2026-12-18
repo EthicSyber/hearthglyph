@@ -136,12 +136,12 @@ told apart from the start of a sequence by a short timeout (`escdelay`, 30 ms).
 
 **Held keys.** Terminals send a key when it's pressed and as it repeats; most never say when it's
 let go. A scene with `key_releases = True` (every `GameScene`) asks for more: terminals that speak
-the kitty keyboard protocol (kitty, Ghostty, WezTerm, iTerm2, foot) then mark repeats
+the kitty keyboard protocol (kitty, Ghostty, WezTerm, Alacritty, iTerm2, foot) then mark repeats
 (`Key.repeat`) and send a `KeyRelease` when a key goes up, and on Windows the console's key-up
 records are used. Releases go only to scenes that asked; other scenes see presses and repeats as
 before. `app.held` (`HeldKeys`) keeps track of what's down either way: exactly where releases
 arrive, and elsewhere by timing out a key once its repeats stop (half a second after a press,
-0.15 s after a repeat). See [the game engine](ENGINE.md#held-keys).
+0.15 s after a repeat, 0.75 s for a key silenced by another key pressed after it). See [the game engine](ENGINE.md#held-keys).
 
 **Mouse** coordinates are 0-based cells. `action` is `press`, `release`, `drag`, `move`,
 `scroll_up` or `scroll_down`. The `mouse=` setting chooses what's reported: `"click"` (also
@@ -399,9 +399,11 @@ Known differences:
   drawn over a picture (a dialog) shows over its half blocks, and the picture comes back after.
 - Some terminals draw certain emoji wider or narrower than Unicode says. The Colour tab of the showcase shows how yours behaves.
 - Under tmux, set `set -g extended-keys on` for ctrl+shift combinations and `set -as terminal-features ',*:RGB'` for truecolor.
-- Key releases (for games) come from kitty, Ghostty, WezTerm, iTerm2, foot and Windows. Apple
-  Terminal, the Linux console and tmux don't send them, so held keys are worked out from repeats:
-  a tap counts as held for half a second, and only the last key pressed repeats.
+- Key releases (for games) come from kitty, Ghostty, WezTerm, Alacritty, iTerm2 (with its
+  setting that lets apps change how keys are reported), foot and Windows. Apple Terminal, the
+  Linux console and tmux don't send them, so held keys are worked out from repeats: a tap counts
+  as held for half a second, and a key silenced by another (running, then jumping) is latched
+  for 0.75 s after the last key event.
 
 ## Environment variables
 

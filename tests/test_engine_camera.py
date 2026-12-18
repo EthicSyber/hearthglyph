@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from hearthglyph.engine import Box, Camera, Layer, Position, Velocity, World, draw_layers, split
+from hearthglyph.engine import Body, Box, Camera, Layer, Position, Velocity, World, draw_layers, split
 from hearthglyph.errors import HearthValueError, StateError
 from hearthglyph.term import App, Scene, motion
 
@@ -295,3 +295,18 @@ def test_the_guides_scroller_pans_to_the_door_and_reaches_the_end():
             unseen += 1                                         # easing back from the door
     assert unseen < 15 and panned and scene.world.count("key") == 0 and scene.hero[Position].x == 198
     assert "/\\" in app.snapshot() and "~~" in app.snapshot()
+
+
+def test_a_running_jump_carries_on_without_key_releases():
+    scene = _scene("Level")
+    app = App(scene, headless=(40, 8), fps=30)
+    for i in range(30):                                         # run right: the key repeats
+        if i % 3 == 0:
+            app.feed("right")
+        app.step()
+    x0 = scene.hero[Position].x
+    app.feed("up")                                              # jump; right goes quiet
+    for _ in range(15):                                         # half a second in the air
+        app.step()
+    assert scene.hero[Position].x >= x0 + 3.5                   # still running forwards
+    assert not scene.hero[Body].on_ground or scene.hero[Position].y < 4
