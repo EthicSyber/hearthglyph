@@ -48,6 +48,19 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Steampunk (`hearthglyph.term.steampunk`): `Gear` (teeth, spokes and a hub, lit from the top
+  left, in `brass`, `copper`, `iron` or `verdigris`) and `mesh` / `mesh_on` to set one against
+  another so their teeth interlock, sized to match and turning the other way at the speed their
+  teeth set; `Gauge` (a needle on a spring that trembles, a red zone, a face that blushes when
+  redlined), `Pendulum`, `steam` (a puff of steam for a valve), `riveted_panel` and
+  `ornate_frame`, `draw_nixie` (digits glowing in tubes, the unlit ones faint behind), `SplitFlap`
+  (letters flipping through the alphabet to the next destination), `Ticker` (a telegraph tape
+  in Morse, with `morse()`), the `Sepia` and `Gaslight` passes, `Airship`, `parchment` and
+  `blueprint`.
+- The `brass` theme (polished brass on dark wood).
+- The steampunk gallery, `hearthglyph steampunk`: a workshop (gears, gauges and a safety valve
+  that vents when the pressure redlines), a station (a Nixie clock, the departures board and a
+  telegraph), the sky with airships, a blueprint and a gaslit parlour.
 - Synthwave and the demoscene (`hearthglyph.term.retro`), drawn into a `PixelCanvas` in any
   mode: `Synthwave` (a sky fading to pink, a striped sun, wire mountains and a grid floor
   scrolling to the horizon, every colour changeable), `Starfield` (flying through stars,

@@ -76,7 +76,7 @@ def test_options_screen_changes_and_saves(tmp_path):
     assert "‹ frost ›" in app.step() and current().name == "frost" and settings(tmp_path)["theme"] == "frost"
     app.feed("left", "left")
     app.step()
-    assert current().name == "cyber"                    # past ember, round to the last theme
+    assert current().name == "brass"                    # past ember, round to the last theme
     app.feed("down", "right")
     screen = app.step()
     assert "‹ fast ›" in screen and app.speed == SPEEDS["fast"] and settings(tmp_path)["speed"] == "fast"

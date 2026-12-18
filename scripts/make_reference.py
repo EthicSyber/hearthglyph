@@ -90,6 +90,12 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Retro", "hearthglyph.term.retro", ["Synthwave", "Starfield", "Plasma", "Tunnel", "Fire", "Rotozoom", "ramp",
                                          "SUNSET", "NEON", "FIRE", "OCEAN"],
      "Synthwave and the demoscene's classics, drawn into a pixel canvas."),
+    ("Steampunk", "hearthglyph.term.steampunk",
+     ["Gear", "mesh", "mesh_on", "Gauge", "Pendulum", "steam", "riveted_panel", "ornate_frame", "draw_nixie",
+      "SplitFlap", "Ticker", "morse", "MORSE", "Sepia", "Gaslight", "parchment", "blueprint", "Airship", "METALS",
+      "BRASS", "COPPER", "IRON", "VERDIGRIS"],
+     "Brass gears that mesh, gauges, pendulums, riveted panels, Nixie tubes, split-flap boards, a Morse "
+     "ticker, gaslight, airships and paper."),
     ("Weather", "hearthglyph.term.weather", ["Weather", "WEATHER", "TileAnim", "TILE_ANIMS"],
      "Rain, storms, snow, leaves, embers, ash and fog over a scene, and tiles that ripple, glow and flicker."),
     ("Text effects", "hearthglyph.term.textfx",

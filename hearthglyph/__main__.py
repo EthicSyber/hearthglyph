@@ -38,6 +38,7 @@ TARGETS = {
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
     "cyber": "digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log",
     "retro": "synthwave, a starfield and warp, and the demoscene: tunnel, plasma, fire and a rotozoomer",
+    "steampunk": "brass gears, steam and gauges, a station board with Nixie clock and telegraph, airships, blueprints",
     "weather": "rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day",
     "sounds": "the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json]",
     "fxedit": "the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json]",
@@ -64,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="a file for play, climb, mapedit, leveledit, spriteedit, sounds, fxedit or view, a folder for arena, "
                          "a name for new, "
                          "or arguments for a Python file")
-    ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber"], default=None,
+    ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
                     help="colour theme for every screen (default: ember)")
     ap.add_argument("--seed", type=int, default=None,
                     help="random seed, for repeatable card deals and worlds")
@@ -280,6 +281,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "retro":
         from .bench.retro_ui import RetroScene
         return RetroScene(), "retro"
+    if w == "steampunk":
+        from .bench.steampunk_ui import SteampunkScene
+        return SteampunkScene(), "steampunk"
     if w == "weather":
         from .bench.weather_ui import WeatherScene
         return WeatherScene(), "weather"

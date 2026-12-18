@@ -24,6 +24,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Sound](#sound)
 - [Cyber](#cyber)
 - [Retro](#retro)
+- [Steampunk](#steampunk)
 - [Weather](#weather)
 - [Text effects](#text-effects)
 - [Post-processing](#post-processing)
@@ -2208,6 +2209,153 @@ A picture turning and zooming, tiled forever: `texture` is rows of palette lette
 *function*
 
 `n` colours running smoothly through `colors`.
+
+## Steampunk
+
+`hearthglyph.term.steampunk` — Brass gears that mesh, gauges, pendulums, riveted panels, Nixie tubes, split-flap boards, a Morse ticker, gaslight, airships and paper.
+
+### `Gear(teeth: int = 12, radius: float = 10, x: float = 0, y: float = 0, speed: float = 0.25, metal: 'str | Sequence[str]' = 'brass', spokes: int = 5, phase: float = 0.0)`
+
+*class*
+
+A gear of `teeth` teeth, `radius` pixels to the tips of its teeth, centred at
+`(x, y)`, turning `speed` turns a second (negative: the other way), in a `metal`.
+
+- `.pitch` — The radius where teeth meet another gear's (a little inside the tips).
+- `.depth`
+- `.angle(t: float) -> float` — How far it has turned at `t`, in turns.
+- `.draw(c: Any, t: float = 0.0) -> None` — Paint it into a canvas at time `t`: teeth, rim, spokes and hub, lit from the top left.
+
+### `mesh(driver: Gear, gear: Gear, angle: float = 0.0) -> Gear`
+
+*function*
+
+Place `gear` against `driver` at `angle` degrees (0 to the right, 90 below) so
+their teeth interlock, turning the other way at the speed their teeth set. Its radius is
+set so its teeth are the size of the driver's (gears only mesh when they are). Returns `gear`.
+
+### `mesh_on(c: Any, driver: Gear, gear: Gear, angle: float = 0.0) -> Gear`
+
+*function*
+
+`mesh`, for a canvas whose pixels aren't square: places `gear` so it touches on
+screen.
+
+### `Gauge(value: float = 0.0, low: float = 0.0, high: float = 100.0, red: float | None = 80.0, label: str = 'PSI', metal: 'str | Sequence[str]' = 'brass', tremble: float = 0.6, seed: int = 0)`
+
+*class*
+
+A pressure gauge: its needle swings to `value` (`low` to `high`) on a spring,
+trembles a little, and the dial turns red past `red`.
+
+- `.update(dt: float) -> None`
+- `.redlined`
+- `.draw(c: Any, cx: float, cy: float, r: float) -> None` — Paint it into a canvas centred at `(cx, cy)`, `r` pixels across the face.
+
+### `Pendulum(x: float, y: float, length: float = 12, period: float = 2.0, swing: float = 25, metal: 'str | Sequence[str]' = 'brass')`
+
+*class*
+
+A pendulum swinging from `(x, y)`: `length` pixels, `period` seconds a swing and
+back, `swing` degrees each way.
+
+- `.angle(t: float) -> float` — Degrees from hanging straight down at `t`.
+- `.draw(c: Any, t: float = 0.0) -> None`
+
+### `steam(at: tuple[float, float] = (0.0, 0.0), **changes: Any) -> Any`
+
+*function*
+
+Puffs of steam rising and spreading from `at` (a particle emitter; keywords change it).
+
+### `riveted_panel(s: Surface, rect: Rect, metal: 'str | Sequence[str]' = 'brass', title: str | None = None, rivets: int = 6) -> Rect`
+
+*function*
+
+A plate of metal with rivets round its edge and a stamped `title`; returns the space
+inside for its contents.
+
+### `ornate_frame(s: Surface, rect: Rect, color: str = '#c89a3a', title: str | None = None) -> Rect`
+
+*function*
+
+A Victorian frame: double lines with flourishes at the corners and the middles; returns
+the space inside.
+
+### `draw_nixie(s: Surface, x: int, y: int, text: str, t: float = 0.0, mode: str = 'half', glow: str = '#ff8a2a') -> int`
+
+*function*
+
+Digits glowing in Nixie tubes (each tube 5 cells across), with the unlit digits faint
+behind; returns the width used. Characters other than digits, `:` and `-` are blank.
+
+### `SplitFlap(text: str = '', width: int | None = None, rate: float = 18.0, seed: int = 0)`
+
+*class*
+
+A split-flap board (a railway station's): each letter flips through the alphabet until it
+shows what `set` asks, at `rate` flips a second.
+
+- `.set(text: str) -> None` — Flip to `text` (upper case; anything not on a flap shows as a space).
+- `.settled`
+- `.update(dt: float) -> None`
+- `.draw(s: Surface, x: int, y: int, color: str = '#f0e8d0') -> int` — Each letter on its own dark flap with the split across its middle; returns the width.
+
+### `Ticker(text: str, speed: float = 8.0)`
+
+*class*
+
+A telegraph tape: `text` running past in Morse at `speed` cells a second, the letters
+printed beneath as their code goes by.
+
+- `.update(dt: float) -> None`
+- `.draw(s: Surface, x: int, y: int, width: int, paper: str = '#e8dcb8', ink: str = '#2a1a10') -> None` — The tape across `width` cells at `(x, y)`, the letters on the row beneath.
+
+### `morse(text: str) -> str`
+
+*function*
+
+`text` in Morse: letters apart by a space, words by ` / ` (unknown characters dropped).
+
+### `Sepia(amount: float = 0.7)`
+
+*class* · extends `Pass`
+
+Everything in the browns of an old photograph, `amount` of the way.
+
+- `.apply(rgb, k)`
+
+### `Gaslight(strength: float = 0.35, color: str = '#ffb060')`
+
+*class* · extends `Pass`
+
+The warm, unsteady light of gas lamps: a golden wash that brightens and dims as the
+flames flicker (still with reduced motion).
+
+- `.factor(x, y, w, h, t, aspect)`
+- `.apply(rgb, k)`
+
+### `parchment(c: Any, seed: int = 0, color: str = '#e8dcb8') -> None`
+
+*function*
+
+Fill a canvas with old paper: blotched, browning towards its edges.
+
+### `blueprint(c: Any, cell: int = 6, color: str = '#1a4a8a', lines: str = '#6a9ad0') -> None`
+
+*function*
+
+Fill a canvas with blueprint paper: blue, with a fine grid and a heavier one every five.
+
+### `Airship(x: float = 0.0, y: float = 0.0, speed: float = 3.0, scale: int = 1, flip: bool = False)`
+
+*class*
+
+An airship drifting across, bobbing gently: `speed` pixels a second, `scale` times
+the size of :data:`AIRSHIP`.
+
+- `.update(dt: float, width: float) -> None`
+- `.draw(c: Any, t: float = 0.0) -> None`
 
 ## Weather
 

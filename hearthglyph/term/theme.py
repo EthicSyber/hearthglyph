@@ -64,7 +64,18 @@ CYBER = Theme(
     atb=Style.parse("#ff3aa0"),
 )
 
-THEMES = Registry("theme", {t.name: t for t in (EMBER, FROST, MONO, CYBER)})
+BRASS = Theme(
+    name="brass",
+    base=Style.parse("#f0e2c0 on #1c140c"), panel=Style.parse("#f0e2c0 on #261b10"),
+    border=Style.parse("#8a6420"), border_focus=Style.parse("#e8c060"), title=Style.parse("bold #e8c060"),
+    text=Style.parse("#f0e2c0"), muted=Style.parse("#9a8462"), accent=Style.parse("bold #e0904a"),
+    highlight=Style.parse("bold #1c140c on #e8c060"), highlight_dim=Style.parse("#f0e2c0 on #4a3418"),
+    good=Style.parse("#8ac86a"), warn=Style.parse("#e8c060"), bad=Style.parse("#d04a2a"), info=Style.parse("#6ac8a0"),
+    magic=Style.parse("#c88ad0"), gauge_bg=Style.parse("#3a2a14"), hp=Style.parse("#8ac86a"), mp=Style.parse("#6ac8a0"),
+    atb=Style.parse("#e8c060"),
+)
+
+THEMES = Registry("theme", {t.name: t for t in (EMBER, FROST, MONO, CYBER, BRASS)})
 THEME = EMBER
 
 

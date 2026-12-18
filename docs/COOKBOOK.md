@@ -416,6 +416,40 @@ class Den(Scene):
 cols, rows)` sweeps, `BootLog` and `HackerTyper` scroll and type, and `"[glitch]DENIED[/]"`
 tears words in text effects. `hearthglyph --theme cyber` puts any app in neon.
 
+### Brass gears, gauges and a station board
+
+```python
+from hearthglyph.term.steampunk import (Gauge, Gear, SplitFlap, Ticker, draw_nixie, mesh_on, riveted_panel,
+                                        Sepia, Gaslight)
+
+c = PixelCanvas.for_cells(40, 14, pixel_mode())
+big = Gear(teeth=18, radius=20, x=24, y=30, speed=0.15)
+small = mesh_on(c, big, Gear(teeth=9, metal="copper"), angle=-15)   # interlocked, twice as fast
+gauge = Gauge(40, red=80, label="PSI")
+
+def update(self, dt):
+    gauge.value = boiler.pressure            # the needle swings there on a spring, and trembles
+    gauge.update(dt)
+    board.update(dt)                          # flips letter by letter
+
+def draw(self, s):
+    c.fill("#1c140c")
+    for gear in (big, small):
+        gear.draw(c, self.t)
+    gauge.draw(c, 70, 20, 10)
+    c.draw(s)
+    inner = riveted_panel(s, Rect(42, 0, 30, 6), title="BOILER No. 3")
+    draw_nixie(s, inner.x, inner.y, "1886", self.t)
+    self.post = [Sepia(0.4), Gaslight()]
+
+board = SplitFlap("10:15  HEARTHSTEAD")
+board.set("10:42  ASH PEAK")
+```
+
+`Ticker("ARRIVING STOP", speed=8)` runs a Morse tape, `steam(at)` is a puff of steam for a
+valve, `Pendulum`, `Airship`, `parchment(canvas)`, `blueprint(canvas)` and `ornate_frame`
+are there too, and `hearthglyph --theme brass` puts any app in brass.
+
 ### A synthwave sunset, plasma and a tunnel
 
 ```python
