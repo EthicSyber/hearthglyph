@@ -11,6 +11,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Animation](#animation): clips chosen by rules, facing, frame events, equipment in layers
 - [Developer tools](#developer-tools): the overlay (F3), entity boxes (F4), time controls (F5 to F9) and hot reload
 - [Scripted sequences](#scripted-sequences): cutscenes and boss patterns, the event bus, timers
+- [Replays and ghosts](#replays-and-ghosts): playing a game back exactly, and racing your best run
 
 ## The game loop
 
@@ -412,8 +413,8 @@ At the start of every step a game scene takes `self.keys`, a `KeyFrame`:
 | `self.keys.held`, `.pressed`, `.released` | the sets themselves |
 
 A key pressed and let go between two steps is in both `pressed` and `released`, so a tap is never
-lost however low the logic rate. Taking keys per step is also what will let replays repeat a game
-exactly.
+lost however low the logic rate. In a game scene `held_for` counts steps (a key held for 30 steps
+at 60 a second has been held 0.5 s), so it's the same live and in a [replay](#replays-and-ghosts).
 
 Keys are named without Shift and without modifiers: `"a"` whether or not Shift is down, `"1"` for
 the key that types `!` (where the terminal says which key it was), `"left"` for ctrl+left. With
@@ -848,3 +849,62 @@ and captions along the bottom.
 `on("coin", fn)` calls `fn(**data)` for every `emit("coin", value=5)` and returns a function that
 stops it; `once` is for one time only; `on("*", fn)` hears everything as `fn(name, data)`.
 `post` queues an event until the director's next step, so whatever sent it finishes first.
+
+## Replays and ghosts
+
+### Replays
+
+A game scene's logic runs in fixed steps, and each step starts from `self.keys`. So if the keys
+of every step are kept, and the game's random numbers come from a known seed, the whole game can
+be played again exactly: for watching a good run, sharing one, or finding a bug that happened
+once. That's a `Replay`:
+
+```python
+replay = scene.record(meta={"level": 1})       # from the next step
+...                                            # the player plays
+scene.stop_recording().save("best.replay")
+
+again = MyGame()                               # a fresh game, as at the start of the recording
+again.play(Replay.load("best.replay"))
+```
+
+While a replay plays, the scene's keys and deferred events come from it, and the player's are
+set aside; when it runs out, `on_replay_end()` is called and the player has the keys again
+(`scene.stop_replay()` ends it early, `scene.replaying` says whether one is playing). It plays
+back the same at any frame rate.
+
+For a game to replay exactly, three things matter:
+
+- take input from `self.keys` and `defer` (`on_input`), not straight from `handle`
+- take random numbers from `self.rng` (seeded by `self.seed`), never from the `random` module
+- start the replay on a fresh game, as the recording was
+
+A replay stores only what changed, so a minute of play is a few kilobytes of JSON. It also keeps
+`seed`, `rate`, `length` (in steps) and your `meta`.
+
+**Checking it**: give the scene a `digest()` that sums up its state (the hero's position, the
+score) as a short string. A recording keeps one every second, and playback compares them:
+`scene.desync` is the first step where the game went its own way, usually a random number not
+taken from `self.rng`, or input read outside `self.keys`.
+
+### Ghosts
+
+A ghost is lighter than a replay: just where a character was at each step and how it looked,
+drawn faded beside the player: your best lap, a friend's run.
+
+```python
+track = GhostTrack.recording(world, hero)          # records after every world step
+...
+track.stop()
+if keep_best(store, "ghost-level1", track):        # kept if it's faster than the one saved
+    app.toast("A new best!")
+
+best = GhostTrack.from_data(store.load("ghost-level1"))
+spawn_ghost(world, best, layers=hero[Animation].layers)   # races alongside, faded
+```
+
+`spawn_ghost(world, track, layers=(), fade=0.6, style="#6a7480", loop=False)` makes an entity
+that follows the track one step per world step. With the character's layers it shows the same
+frames, facing the same way, in a palette faded toward the background (`fade_palette`); without,
+text frames are drawn in `style`. `GhostTrack` saves and loads like a replay (`save`, `load`,
+`to_data`, `from_data`), and `track.seconds` is how long the run took.

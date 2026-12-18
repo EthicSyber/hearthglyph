@@ -8,6 +8,7 @@
 * :mod:`.animation` - clips chosen by rules, facing, frame events, sprites in layers
 * :mod:`.devtools` - the developer overlay and hot reload
 * :mod:`.script` - scripted sequences (cutscenes, boss patterns), the event bus and game-time timers
+* :mod:`.replay` - replays that play a game back exactly, and ghosts of a best run
 
 The platformer, fighter, RTS and other genres build on these. See docs/ENGINE.md.
 """
@@ -19,6 +20,7 @@ from .entities import (Box, Brain, Entity, Health, Lifetime, Position, Sprite, V
                        lifetimes, movement)
 from .loop import FixedStep, GameScene, Smooth
 from .physics import Body, Hit, Patrol, Physics, Solid, Tiles, Trigger, line_of_sight, raycast
+from .replay import Ghost, GhostTrack, Replay, fade_palette, ghosts, keep_best, spawn_ghost
 from .script import (Bus, Command, Director, Speech, Task, call, emit, move_to, next_step, pan_to, play, race, say,
                      together, wait, wait_for, wait_until, walk_to)
 from .spatial import SpatialHash
@@ -29,4 +31,5 @@ __all__ = ["FixedStep", "GameScene", "Smooth", "World", "Entity", "Position", "V
            "Camera", "Layer", "draw_layers", "split", "Animation", "Look", "Transition", "animate", "animations",
            "compose", "recolor", "mirror_rows", "mirror_text", "load_look", "save_look", "look_from_sprite",
            "DevOverlay", "HotReload", "TimeControls", "SPEEDS", "draw_box", "Director", "Task", "Bus", "Command", "Speech", "wait", "next_step",
-           "wait_until", "wait_for", "call", "emit", "move_to", "walk_to", "pan_to", "play", "say", "together", "race"]
+           "wait_until", "wait_for", "call", "emit", "move_to", "walk_to", "pan_to", "play", "say", "together", "race",
+           "Replay", "GhostTrack", "Ghost", "ghosts", "spawn_ghost", "keep_best", "fade_palette"]

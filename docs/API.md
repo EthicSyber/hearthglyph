@@ -91,6 +91,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: the sample character](#engine-the-sample-character)
 - [Engine: developer tools](#engine-developer-tools)
 - [Engine: scripted sequences](#engine-scripted-sequences)
+- [Engine: replays and ghosts](#engine-replays-and-ghosts)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -6132,6 +6133,17 @@ steps still counts). Opening a game scene asks the terminal for key releases.
 Class settings: `rate` (steps a second, default 60) and `max_steps` (most steps for one
 frame, default 8). Set `paused` to stop the steps; drawing carries on.
 
+- `.seed` — The seed of `rng` (chosen at random the first time it's needed, unless set).
+- `.rng` — The game's random numbers, from `seed`. Use it (not the `random` module) for anything that changes the game, so replays play back the same.
+- `.record(meta: dict | None = None) -> Any` — Start recording a `hearthglyph.engine.replay.Replay` from the next step. Returns it; it fills as the game runs.
+- `.stop_recording(replay: Any = None) -> Any` — Stop recording (the latest replay, or the one given) and return it.
+- `.recording`
+- `.play(replay: Any) -> None` — Play `replay` back: from the next step, keys and deferred events come from it instead of the player, and `rng` starts again from its seed. Start it on a fresh game, as the recording was. `on_replay_end` is called when it runs out.
+- `.replaying` — True while a replay is playing back.
+- `.desync` — The first step (of the replay) where `digest` didn't match the recording, if any.
+- `.stop_replay() -> None` — Stop playing back; the player has the keys again.
+- `.digest() -> str | None` — A short summary of the game's state (positions, health, score) for checking that a replay plays back the same. None (the default) skips the check.
+- `.on_replay_end() -> None` — Called when a replay has played to its end (or was stopped).
 - `.keys` — The keys at the start of this step: `"right" in self.keys`, `self.keys.tapped("up")`, `self.keys.axis("left", "right")`, `self.keys.let_go("space")`.
 - `.loop` — The scene's `FixedStep` (its `tick`, `dt`, `alpha`, `dropped`).
 - `.tick` — Steps run so far: the step number the next `fixed_update` will get.
@@ -6954,6 +6966,84 @@ Run several at once and wait for all of them; gives their results as a list.
 
 Run several at once until the first finishes; the rest are stopped. Gives the results
 (None for those that didn't finish).
+
+## Engine: replays and ghosts
+
+`hearthglyph.engine.replay` — A game played back exactly from the keys of each step and its seed; ghosts of a best run.
+
+### `Replay(seed: int = 0, rate: float = 60.0, meta: dict | None = None)`
+
+*class*
+
+The input a game scene saw, step by step.
+
+- `seed` — the scene's random seed when recording began
+- `rate` — the scene's steps a second (a replay plays back only at the same rate)
+- `meta` — anything else worth keeping (level, player, version of the game, the score)
+
+- `.add(tick: int, frame: KeyFrame, events: Sequence[Any] = (), digest: str | None = None) -> None` — Record step `tick` (counted from the start of the replay).
+- `.frame(tick: int) -> KeyFrame` — The keys at step `tick` (held, pressed and released; held times are the scene's).
+- `.events(tick: int) -> list[Any]` — The events deferred at step `tick`.
+- `.seconds`
+- `.to_data() -> dict`
+- `.from_data(data: Any) -> 'Replay'`
+- `.save(path: Any) -> Path`
+- `.load(path: Any) -> 'Replay'` — :raises StorageError: it can't be read  :raises CorruptSaveError: it isn't a replay
+
+### `GhostTrack(rate: float = 60.0, meta: dict | None = None)`
+
+*class*
+
+Where a character was at each step, and how it looked: its position, its animation frame
+(a number into its layers, or its text) and which way it faced.
+
+- `rate` — steps a second of the world it was recorded in
+
+- `.recording(world: Any, entity: Any, rate: float = 60.0, meta: dict | None = None) -> 'GhostTrack'` — A track that records `entity` after every step of `world` (stop with `stop`).
+- `.stop() -> 'GhostTrack'` — Stop recording (after `recording`). Returns itself.
+- `.record(entity: Any) -> None` — Add one step: where `entity` is and how it looks now.
+- `.seconds` — How long the run took.
+- `.at(step: int) -> tuple[float, float, Any, int]` — `(x, y, frame, facing)` at a step (the last one after the end).
+- `.faster_than(other: 'GhostTrack | None') -> bool` — True if this run took fewer steps than `other` (or there is no other).
+- `.to_data() -> dict`
+- `.from_data(data: Any) -> 'GhostTrack'`
+- `.save(path: Any) -> Path`
+- `.load(path: Any) -> 'GhostTrack'`
+
+### `Ghost(track: GhostTrack, layers: Sequence[Any] = (), loop: bool = False)`
+
+*class*
+
+The part that makes an entity follow a `GhostTrack` (see `spawn_ghost`).
+
+### `spawn_ghost(world: Any, track: GhostTrack, layers: Sequence[Any] = (), *, fade: float = 0.6, style: str = '#6a7480', loop: bool = False, depth: int = -1) -> Any`
+
+*function*
+
+An entity that replays `track`, drawn faded behind the live characters.
+
+- `layers` — the character's `hearthglyph.engine.animation.Look` layers (their
+    palettes are faded); without, text frames are drawn in `style`
+- `loop` — start again from the beginning when the run ends
+
+### `ghosts(world: Any, dt: float) -> None`
+
+*function*
+
+The ghost system: moves each ghost one step along its track and shows its frame.
+
+### `keep_best(store: Any, name: str, track: GhostTrack) -> bool`
+
+*function*
+
+Save `track` in a `hearthglyph.term.store.Store` under `name` if it's faster
+than the one kept there (or there's none). True if it was saved.
+
+### `fade_palette(palette: dict[str, str], amount: float = 0.6, toward: str = '#101418') -> dict[str, str]`
+
+*function*
+
+A palette blended `amount` of the way toward `toward` (the background): ghostly.
 
 ## Realm: maps and generation
 

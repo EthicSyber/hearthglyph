@@ -33,14 +33,16 @@ that is what lets a replay put the same input on the same step. ``app.speed`` an
 """
 from __future__ import annotations
 
+import random as _random
 from typing import Any, Callable, Iterator
 
-from ..errors import HearthValueError
+from ..errors import HearthValueError, StateError
 from ..term.app import Scene
 from ..term.held import KeyFrame
 from ..term.keys import Event
 
 NO_KEYS = KeyFrame()
+_DIGEST_EVERY = 60
 
 EPSILON = 1e-9         # seconds: a step that is due within this is due (1/30 + 1/30 is two 1/60 steps)
 MAX_RATE = 1000
@@ -238,8 +240,107 @@ class GameScene(Scene):
         if st is None:
             st = self.__dict__["_game_state"] = {
                 "loop": FixedStep(self.rate, self.max_steps), "smooth": [], "pending": [], "paused": False,
-                "keys": NO_KEYS, "scale": 1.0}
+                "keys": NO_KEYS, "scale": 1.0, "raw": NO_KEYS, "since": {}, "seed": None, "rng": None,
+                "recording": [], "replay": None, "replay_start": 0, "desync": None}
         return st
+
+    # ------------------------------------------------------------ randomness
+    @property
+    def seed(self) -> int:
+        """The seed of :attr:`rng` (chosen at random the first time it's needed, unless set)."""
+        st = self._state()
+        if st["seed"] is None:
+            st["seed"] = _random.SystemRandom().randrange(2 ** 31)
+        return st["seed"]
+
+    @seed.setter
+    def seed(self, value: int) -> None:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise HearthValueError(f"a seed is a whole number, got {value!r}", value=value)
+        st = self._state()
+        st["seed"], st["rng"] = value, None
+
+    @property
+    def rng(self) -> _random.Random:
+        """The game's random numbers, from :attr:`seed`. Use it (not the ``random`` module) for
+        anything that changes the game, so replays play back the same."""
+        st = self._state()
+        if st["rng"] is None:
+            st["rng"] = _random.Random(self.seed)
+        return st["rng"]
+
+    # --------------------------------------------------------------- replays
+    def record(self, meta: dict | None = None) -> Any:
+        """Start recording a :class:`~hearthglyph.engine.replay.Replay` from the next step.
+        Returns it; it fills as the game runs."""
+        from .replay import Replay
+        rep = Replay(self.seed, self.loop.rate, meta)
+        rep._start = self.loop.tick
+        self._state()["recording"].append(rep)
+        return rep
+
+    def stop_recording(self, replay: Any = None) -> Any:
+        """Stop recording (the latest replay, or the one given) and return it."""
+        recs = self._state()["recording"]
+        if not recs:
+            raise StateError("nothing is being recorded", hint="scene.record() starts a replay")
+        rep = replay if replay is not None else recs[-1]
+        recs.remove(rep)
+        return rep
+
+    @property
+    def recording(self) -> bool:
+        return bool(self._state()["recording"])
+
+    def play(self, replay: Any) -> None:
+        """Play ``replay`` back: from the next step, keys and deferred events come from it
+        instead of the player, and :attr:`rng` starts again from its seed. Start it on a fresh
+        game, as the recording was. :meth:`on_replay_end` is called when it runs out."""
+        st = self._state()
+        if abs(replay.rate - self.loop.rate) > 1e-9:
+            raise HearthValueError(f"this replay was recorded at {replay.rate:g} steps a second, the game runs at "
+                                   f"{self.loop.rate:g}", value=replay.rate)
+        self.seed = replay.seed
+        st["replay"], st["replay_start"], st["desync"] = replay, self.loop.tick, None
+        st["raw"], st["since"], st["pending"] = NO_KEYS, {}, []
+
+    @property
+    def replaying(self) -> bool:
+        """True while a replay is playing back."""
+        return self._state()["replay"] is not None
+
+    @property
+    def desync(self) -> int | None:
+        """The first step (of the replay) where :meth:`digest` didn't match the recording, if any."""
+        return self._state()["desync"]
+
+    def stop_replay(self) -> None:
+        """Stop playing back; the player has the keys again."""
+        st = self._state()
+        if st["replay"] is not None:
+            st["replay"] = None
+            self.on_replay_end()
+
+    def digest(self) -> str | None:
+        """A short summary of the game's state (positions, health, score) for checking that a
+        replay plays back the same. None (the default) skips the check."""
+        return None
+
+    def on_replay_end(self) -> None:
+        """Called when a replay has played to its end (or was stopped)."""
+
+    def _keys_for_step(self, raw: KeyFrame) -> KeyFrame:
+        """The step's keys, with held times counted in steps (the same live and in a replay)."""
+        st = self._state()
+        tick, since = st["loop"].tick, st["since"]
+        for n in list(since):
+            if n not in raw.held:
+                del since[n]
+        for n in raw.held:
+            since.setdefault(n, tick)
+        dt = st["loop"].dt
+        times = tuple(sorted((n, (tick - since[n]) * dt) for n in raw.held))
+        return KeyFrame(raw.held, raw.pressed, raw.released, times)
 
     @property
     def keys(self) -> KeyFrame:
@@ -312,16 +413,40 @@ class GameScene(Scene):
         if st["paused"]:
             return
         held = getattr(getattr(self, "app", None), "held", None)
-        for _ in st["loop"].steps(dt * st["scale"]):
-            if held is not None:
-                st["keys"] = held.frame(st["keys"])
+        for tick in st["loop"].steps(dt * st["scale"]):
+            replay = st["replay"]
+            if replay is not None:
+                at = tick - st["replay_start"]
+                raw, events = replay.frame(at), replay.events(at)
+                st["pending"] = []                            # the player's keys wait
+            else:
+                if held is not None:
+                    st["raw"] = held.frame(st["raw"])
+                raw, events = st["raw"], st["pending"]
+                st["pending"] = []
+            st["keys"] = self._keys_for_step(raw)
             for sm in st["smooth"]:
                 sm.save()
-            if st["pending"]:
-                events, st["pending"] = st["pending"], []
-                for ev in events:
-                    self.on_input(ev)
+            for ev in events:
+                self.on_input(ev)
             self.fixed_update(st["loop"].dt)
+            self._after_step(tick, events)
+
+    def _after_step(self, tick: int, events: list) -> None:
+        st = self._state()
+        recs, replay = st["recording"], st["replay"]
+        if recs:
+            for rep in recs:
+                at = tick - rep._start
+                digest = self.digest() if at % _DIGEST_EVERY == 0 else None
+                rep.add(at, st["keys"], events, digest)
+        if replay is not None:
+            at = tick - st["replay_start"]
+            want = replay.digests.get(at)
+            if want is not None and st["desync"] is None and self.digest() != want:
+                st["desync"] = at
+            if at + 1 >= replay.length:
+                self.stop_replay()
 
     def step_once(self) -> None:
         """Run exactly one step now, paused or not (for stepping frame by frame)."""

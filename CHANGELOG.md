@@ -86,6 +86,15 @@ All notable changes are recorded here. The format follows
   was (with a toast) when a file fails to load. `Tiles.load`, `Tiles.read` and `tiles.replace`
   read level files (rows of text, or JSON with a legend); `load_look` and `save_look` read and
   write sprite-editor files, so a character can be edited while the game runs.
+- Replays and ghosts (`hearthglyph.engine.replay`): `scene.record()` keeps the keys of every step,
+  the events deferred and the random seed in a `Replay`, and `scene.play(replay)` plays a fresh
+  game back exactly, at any frame rate, then hands the keys back (`on_replay_end`). Game scenes
+  have `seed` and `rng` for randomness that replays, and an optional `digest()` that replays
+  check every second (`desync` says where a game went its own way). Replays save as small JSON.
+  `GhostTrack` records where a character was and how it looked each step; `spawn_ghost` races it
+  alongside the player in a faded palette, and `keep_best` keeps a run in a store only when it's
+  faster.
+- In a game scene `self.keys.held_for(...)` counts steps, so held times replay the same.
 - Time controls for tuning (`TimeControls`): F5 pauses, F6 runs one step, F7 and F8 go slower and
   faster (×1/16 to ×4), F9 goes back to normal, with a note in the corner while time isn't
   running normally; the keys can be changed. `GameScene.time_scale` slows or speeds one scene

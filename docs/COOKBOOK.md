@@ -39,7 +39,7 @@ the [reference](REFERENCE.md).
 **Games:** [launch one card game](#launch-one-card-game) · [new card game](#a-new-card-game-in-a-few-lines) ·
 [deterministic deals](#deterministic-deals) · [a dungeon](#generate-a-dungeon) ·
 [your own money and a shop](#your-own-money-and-a-shop) · [a steady game loop](#a-steady-game-loop) ·
-[know which keys are held](#know-which-keys-are-held) · [follow the hero with a camera](#follow-the-hero-with-a-camera) · [an animated hero](#an-animated-hero) · [see what the game is doing](#see-what-the-game-is-doing) · [a cutscene](#a-cutscene)
+[know which keys are held](#know-which-keys-are-held) · [follow the hero with a camera](#follow-the-hero-with-a-camera) · [an animated hero](#an-animated-hero) · [see what the game is doing](#see-what-the-game-is-doing) · [a cutscene](#a-cutscene) · [replay a run](#replay-a-run)
 **Testing:** [snapshot test](#snapshot-test-an-app) · [drive an app in a test](#drive-an-app-in-a-test) ·
 [save a screenshot](#save-a-screenshot) · [record a demo](#record-a-demo)
 
@@ -1165,6 +1165,20 @@ director.start(opening, name="cutscene")
 
 Draw the speech with `director.draw_speech(s, origin)` and call `director.advance()` on a key.
 See [scripted sequences](ENGINE.md#scripted-sequences) for pans, events, timers and boss patterns.
+
+### Replay a run
+
+```python
+replay = scene.record()
+# ... later
+scene.stop_recording().save("run.replay")
+
+again = MyGame()
+again.play(Replay.load("run.replay"))     # plays back exactly
+```
+
+Use `self.keys` for input and `self.rng` for random numbers, and it replays the same. See
+[replays and ghosts](ENGINE.md#replays-and-ghosts) for checking and for ghosts of a best run.
 
 ---
 
