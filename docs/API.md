@@ -3679,6 +3679,7 @@ Single-line editor: cursor movement, word delete, history, paste.
 Selecting: drag with the mouse, double-click a word, triple-click for everything,
 shift+click, or shift with ←→, home/end and ctrl+←→. Typing, pasting, backspace and delete
 act on the selection; `cut` and `copy` give its text (nothing when masked).
+Ctrl+L selects everything.
 
 - `.validate() -> None` — Run the validator; stores and re-raises a ValidationError.
 - `.selection` — The selected stretch as `(start, end)` indexes, or None.
@@ -4138,7 +4139,7 @@ ctrl+k deletes to end of line, undo with ctrl+z. Optional line numbers.
 Selecting: drag with the mouse, double-click a word, triple-click a line, shift+click to
 stretch, or hold shift with the moving keys. Typing, pasting, backspace and delete act on
 the selection; `cut` and `copy` give its text (put it on the clipboard with
-`app.copy`). Escape drops it.
+`app.copy`). Ctrl+L selects everything; escape drops the selection.
 
 - `.text` — The whole text (lines joined with newlines).
 - `.value` — Same as `text` (for forms).

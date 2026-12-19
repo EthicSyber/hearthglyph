@@ -49,7 +49,7 @@ class TextArea(Widget):
     Selecting: drag with the mouse, double-click a word, triple-click a line, shift+click to
     stretch, or hold shift with the moving keys. Typing, pasting, backspace and delete act on
     the selection; :meth:`cut` and :meth:`copy` give its text (put it on the clipboard with
-    ``app.copy``). Escape drops it."""
+    ``app.copy``). Ctrl+L selects everything; escape drops the selection."""
     can_focus = True
     DOUBLE_CLICK = 0.4
     """Seconds between clicks on the same cell that make a double (or triple) click."""
@@ -379,6 +379,9 @@ class TextArea(Widget):
             return True
         if self._move(k):
             self.anchor = None
+            return True
+        if k == "ctrl+l":
+            self.select_all()
             return True
         if k == "escape":
             if sel is None:

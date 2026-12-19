@@ -128,11 +128,11 @@ class NotepadScene(Scene):
               when=lambda: bool(self.area._undo))
         k.add("Cut", self.cut, "ctrl+x", id="edit.cut", group="Edit", icon="✂",
               hint="the selection, or the line when nothing is selected")
-        k.add("Copy", self.copy, id="edit.copy", group="Edit", icon="◫",
+        k.add("Copy", self.copy, "ctrl+g", "ctrl+insert", id="edit.copy", group="Edit", icon="◫",
               hint="the selection, or the line when nothing is selected")
         k.add("Paste", self.paste, "ctrl+v", id="edit.paste", group="Edit", icon="▣",
               when=lambda: bool(self.app and self.app.clipboard))
-        k.add("Select all", lambda: self.area.select_all(), id="edit.all", group="Edit", when=self.has_note)
+        k.add("Select all", lambda: self.area.select_all(), "ctrl+l", id="edit.all", group="Edit", when=self.has_note)
         k.add("Line numbers", self.toggle_numbers, id="view.numbers", group="View", icon="#",
               checked=lambda: self.area.line_numbers)
         for n in (1, 2, 3):

@@ -68,13 +68,13 @@ All notable changes are recorded here. The format follows
 - Selecting text in `TextArea` and `TextInput`: drag with the mouse (a drag past the top or
   bottom scrolls a line at a time), double-click a word, triple-click a line (all of a
   `TextInput`), shift+click to stretch, or shift with the moving keys (←→↑↓, home/end, page
-  up/down, ctrl+←→, ctrl+home/end). Typing, pasting, enter, backspace and delete replace it; ←→
+  up/down, ctrl+←→, ctrl+home/end); ctrl+l selects everything. Typing, pasting, enter, backspace and delete replace it; ←→
   land at its edges and escape drops it; a right-click inside keeps it. New `selection`,
   `selected_text`, `select`, `select_all`, `select_word`, `select_line`, `clear_selection`,
   `delete_selection`, `cut` and `copy` (the last two give the text for `app.copy`; a masked
   `TextInput` gives nothing), `word_span`, and a `selection` style in every theme. The notepad
-  (`hearthglyph ui`) cuts (ctrl+x) and copies the selection, or the line when nothing is
-  selected, has Edit ▸ Select all, and shows how much is selected in the status bar.
+  (`hearthglyph ui`) cuts (ctrl+x) and copies (ctrl+g, for grab, or ctrl+insert; ctrl+c still
+  quits) the selection, or the line when nothing is selected, has Edit ▸ Select all (ctrl+l), and shows how much is selected in the status bar.
 - More controls (`hearthglyph.term.widgets.extras`, also from `hearthglyph.term`): `NumberBox`
   (− and + buttons, ↑↓, pgup/pgdn, the wheel, home/end for its limits, or type a number;
   `low`, `high`, `step`, `decimals`, `unit`), `ComboBox` (a text box whose suggestions narrow

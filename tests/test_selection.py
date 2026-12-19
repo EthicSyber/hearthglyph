@@ -49,6 +49,10 @@ def test_shift_keys_select_and_typing_replaces():
     keys(a, "escape")
     assert a.selection is None
     assert a.handle(Key.parse("escape")) is False                  # nothing left to drop
+    keys(a, "ctrl+l")
+    assert a.selected_text == a.text
+    keys(a, "ctrl+a")                                              # still the start of the line
+    assert a.selection is None and a.col == 0
 
 
 def test_backspace_cut_copy_and_undo():
@@ -142,7 +146,9 @@ def test_text_input_selection():
     t = TextInput("ember glow")
     t.focused = True
     t.draw(Surface(Buffer(20, 1)))
-    keys(t, "home", "shift+end")
+    keys(t, "ctrl+l")
+    assert t.selected_text == "ember glow"
+    keys(t, "end", "home", "shift+end")
     assert t.selected_text == "ember glow"
     keys(t, "x")
     assert t.value == "x" and t.cursor == 1
@@ -187,9 +193,9 @@ def test_the_notepad_cuts_and_copies_the_selection():
     assert app.clipboard == word and a.lines[0] == first[len(word):]
     sc.keymap.trigger("edit.paste")
     assert a.lines[0] == first
-    sc.keymap.trigger("edit.all")
-    sc.keymap.trigger("edit.copy")
-    assert app.clipboard == a.text and "lines" in sc.status
+    app.feed("ctrl+l", "ctrl+g")                                     # select all, then grab it
+    app.step(dt=0)
+    assert app.clipboard == a.text and "lines" in sc.status and app.running
     a.clear_selection()
     sc.keymap.trigger("edit.copy")                                  # nothing selected: the line
     assert app.clipboard == a.lines[a.row] and sc.status == "copied a line"

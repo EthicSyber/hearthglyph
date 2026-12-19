@@ -852,14 +852,17 @@ It supports arrows, home/end, page up/down, ctrl+arrow word jumps, the mouse, pa
 (`ctrl+z`). `editor.value` is the text.
 
 Text is selected by dragging, double-clicking a word, triple-clicking a line, shift+clicking, or
-holding shift with the moving keys. Typing, pasting, backspace and delete replace the selection.
-Wire up cut and copy yourself, as the app owns the clipboard:
+holding shift with the moving keys; ctrl+l selects everything. Typing, pasting, backspace and
+delete replace the selection. Wire up cut and copy yourself, as the app owns the clipboard:
 
 ```python
-self.keymap.add("Cut", lambda: self.app.copy(editor.cut()), "ctrl+x")      # ctrl+c quits
-self.keymap.add("Copy", lambda: self.app.copy(editor.copy()))
-self.keymap.add("Select all", editor.select_all)
+self.keymap.add("Cut", lambda: self.app.copy(editor.cut()), "ctrl+x")
+self.keymap.add("Copy", lambda: self.app.copy(editor.copy()), "ctrl+g")   # g for grab: ctrl+c quits
 ```
+
+Terminals can't send Cmd+C, and Ctrl+Shift+C arrives as Ctrl+C, so the notepad (`hearthglyph ui`)
+copies with ctrl+g (or ctrl+insert) and selects all with ctrl+l, keeping ctrl+a and ctrl+e for
+the start and end of a line.
 
 `editor.selection` is `((row, col), (row, col))` or None, `editor.selected_text` its text, and
 `editor.select((0, 4), (2, 0))` sets it. `TextInput` selects the same way, with `select(4, 9)`.

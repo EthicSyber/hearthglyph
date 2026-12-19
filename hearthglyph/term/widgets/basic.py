@@ -453,7 +453,8 @@ class TextInput(Widget):
 
     Selecting: drag with the mouse, double-click a word, triple-click for everything,
     shift+click, or shift with ←→, home/end and ctrl+←→. Typing, pasting, backspace and delete
-    act on the selection; :meth:`cut` and :meth:`copy` give its text (nothing when masked)."""
+    act on the selection; :meth:`cut` and :meth:`copy` give its text (nothing when masked).
+    Ctrl+L selects everything."""
 
     can_focus = True
     DOUBLE_CLICK = 0.4
@@ -647,6 +648,9 @@ class TextInput(Widget):
         if k in ("left", "right") and sel is not None:                # land at its edge
             self.cursor = sel[0] if k == "left" else sel[1]
             self.anchor = None
+            return True
+        if k == "ctrl+l":
+            self.select_all()
             return True
         if k == "escape" and sel is not None:
             self.anchor = None
