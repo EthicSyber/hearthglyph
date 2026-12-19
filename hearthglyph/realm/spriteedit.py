@@ -41,6 +41,7 @@ from ..errors import (CorruptSaveError, HearthErrorGroup, HearthglyphException, 
 from ..term import (App, Command, GridEditor, Key, Rect, Scene, Style, Surface, alert, ask_text, confirm,
                     draw_pixels, key_hints, open_palette, panel, pick_file, current_theme as theme)
 from ..term import chroma
+from ..term.chrome import Chrome
 from ..term.store import atomic_write
 from ..term.width import truncate
 from . import art
@@ -371,6 +372,7 @@ def _colour(text: str) -> tuple[str | None, str]:
 class SpriteEditor(Scene):
     """Edit one sprite. Give a ``path`` (a sprite file), the ``key`` of one of the game's sprites,
     or ``data``; a new sprite otherwise."""
+    mouse_moves = True                         # the toolbar's tooltips follow the mouse
 
     def __init__(self, path: "str | Path | None" = None, data: dict[str, Any] | None = None,
                  key: str | None = None):
@@ -378,6 +380,15 @@ class SpriteEditor(Scene):
         self.open_error: str | None = None
         self.grid = GridEditor(1, 1, CLEAR, render=self._render, cell_width=2)
         self.grid.focused = True
+        self.chrome = Chrome(self.commands,
+                             order=["File", "Edit", "Paint", "Colours", "Shading", "Frames", "Change", "Preview"],
+                             tools=[("Open…", "⌂"), ("Save", "↓"), "|", ("Undo", "↶"), ("Redo", "↷"), "|",
+                                    ("Choose a colour", "◧"), "|", ("Previous frame", "◂"), ("Next frame", "▸"),
+                                    ("Copy this frame", "⧉"), ("Onion skin", "◐"), "|",
+                                    ("Flip left-right", "⇋"), ("Flip upside down", "⇵"), "|",
+                                    ("Play / pause", "▶"), ("Walk in the preview", "♙"),
+                                    ("Outline in the preview", "▢")],
+                             context=self._context)
         self.palette: dict[str, str] = {}
         self.frames: list[list[str]] = []
         self.cur = 0
@@ -878,11 +889,14 @@ class SpriteEditor(Scene):
             Command("Shift down", lambda: self.shift(0, 1), key="alt+down", group="Change"),
             Command("Resize…", self.ask_resize, group="Change"),
             Command("Name and glow…", self.ask_properties, group="Change"),
-            Command("Play / pause the preview", self.toggle_play, key="p", group="Preview"),
-            Command("Outline in the preview", self.toggle_outline, key="o", group="Preview"),
+            Command("Play / pause the preview", self.toggle_play, key="p", group="Preview",
+                    checked=bool(self.playing)),
+            Command("Outline in the preview", self.toggle_outline, key="o", group="Preview",
+                    checked=bool(self.outline)),
             Command("Next ground", self.next_ground, key="g", group="Preview"),
-            Command("Walk in the preview", self.toggle_walk, key="w", group="Preview"),
-            Command("Onion skin (the frame before, faintly)", self.toggle_onion, key="u", group="Frames"),
+            Command("Walk in the preview", self.toggle_walk, key="w", group="Preview", checked=bool(self.walk)),
+            Command("Onion skin (the frame before, faintly)", self.toggle_onion, key="u", group="Frames",
+                    checked=bool(self.onion)),
             Command("Preview as: " + (self.vision or "everyone sees it"), self.next_vision, group="Preview",
                     hint="colour-blindness"),
             *self.grid.paint_commands("Paint"),
@@ -909,7 +923,16 @@ class SpriteEditor(Scene):
     def next_ground(self) -> None:
         self.ground = (self.ground + 1) % len(GROUNDS)
 
+    def _context(self, x: int, y: int):
+        """Right-click off the canvas: frames and the usual few (on it, it picks up the colour)."""
+        if self.grid.contains(x, y):
+            return None
+        return self.chrome.entries(where=lambda c: c.group == "Frames"
+                                   or c.label.split(" ")[0] in ("Undo", "Redo", "Save"))
+
     def handle(self, ev) -> bool:
+        if self.chrome.handle(ev, self.app):
+            return True
         if isinstance(ev, Key):
             k = str(ev)
             if k == "ctrl+p":
@@ -926,6 +949,8 @@ class SpriteEditor(Scene):
         return self.grid.handle(ev)
 
     def update(self, dt: float) -> None:
+        if self.chrome.update(dt) and self.app:
+            self.app.dirty = True
         if self.playing:
             self.clock += dt
         if self.open_error and self.app:
@@ -953,6 +978,8 @@ class SpriteEditor(Scene):
         return list(art.outline(rows, self.meta.get("glow", "")) if self.outline else rows)
 
     def draw(self, s: Surface) -> None:
+        full = s
+        s = self.chrome.draw(s)
         W, H = s.width, s.height
         side = min(34, max(0, W - 20))
         title = (self.path.name if self.path else "new sprite") + (" *" if self.dirty else "")
@@ -966,7 +993,9 @@ class SpriteEditor(Scene):
         if side >= 16:
             self._sidebar(panel(s, Rect(W - side, 0, side, H - 1), "Sprite", focus=False))
         key_hints(s, H - 1, [("space", "paint"), ("x", "erase"), ("b", "colour"), ("r l c", "shapes"),
-                             ("m", "mirror"), ("[ ]", "frame"), ("d", "copy"), ("ctrl+p", "all")], 1)
+                             ("m", "mirror"), ("[ ]", "frame"), ("d", "copy"), ("f10", "menus"),
+                             ("ctrl+p", "all")], 1)
+        self.chrome.draw_tips(full)
 
     def _sidebar(self, b: Surface) -> None:
         th = theme()

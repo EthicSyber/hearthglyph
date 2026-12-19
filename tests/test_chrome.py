@@ -169,3 +169,49 @@ def test_scenes_can_ask_for_every_mouse_move():
     from hearthglyph.engine.leveledit import LevelEditor
     from hearthglyph.bench.ui_ui import NotepadScene
     assert MapEditor.mouse_moves and LevelEditor.mouse_moves and NotepadScene.mouse_moves
+
+
+def test_the_sprite_editor_wears_them():
+    from hearthglyph.realm.spriteedit import SpriteEditor
+    ed = SpriteEditor()
+    app = App(ed, headless=(110, 32))
+    app.step(dt=0)
+    assert [m.label for m in ed.chrome.menubar.menus] == ["File", "Edit", "Paint", "Colours", "Shading",
+                                                           "Frames", "Change", "Preview"]
+    play = next(t for t in ed.chrome.toolbar.items if getattr(t, "icon", "") == "▶")
+    assert play.checked is True                                       # the preview plays: pressed
+    ed.toggle_play()
+    app.dirty = True
+    app.step(dt=0)
+    assert next(t for t in ed.chrome.toolbar.items if getattr(t, "icon", "") == "▶").checked is False
+    g = ed.grid._surface.rect
+    assert g.y >= 2
+    app.feed(Mouse(0, 20, "right", "press"))                         # off the canvas: frames and the usual
+    app.step(dt=0)
+    assert isinstance(app.scene, MenuScene)
+    labels = [i.label for i in app.scene.levels[0]["items"]]
+    assert "Copy this frame" in labels and "Save" in labels
+
+
+def test_the_fx_editor_wears_them():
+    from hearthglyph.bench.fxeditor import FXEditor
+    from hearthglyph.term.sound import Player
+    ed = FXEditor(player=Player(enabled=False))
+    app = App(ed, headless=(110, 32))
+    app.step(dt=0)
+    labels = [m.label for m in ed.chrome.menubar.menus]
+    assert labels[:4] == ["File", "Ability", "Timeline", "Add a cue"] and "Start from" not in labels
+    ed.chrome.find("Start from an element").action()                 # the 45 starts, in the palette
+    app.step(dt=0)
+    assert type(app.scene).__name__ == "CommandPalette"
+    app.feed("escape")
+    app.step(dt=0)
+    loop = next(t for t in ed.chrome.toolbar.items if getattr(t, "icon", "") == "↻")
+    assert loop.checked is False
+    app.feed(Mouse(loop and ed.chrome.toolbar.where_is(ed.chrome.toolbar.items.index(loop))[0], 1, "left", "press"))
+    app.step(dt=0)
+    assert ed.loop is True
+    app.feed(Mouse(5, 10, "right", "press"))
+    app.step(dt=0)
+    assert isinstance(app.scene, MenuScene)
+    assert "Add a phase…" in [i.label for i in app.scene.levels[0]["items"]]

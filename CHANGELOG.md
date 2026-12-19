@@ -76,7 +76,11 @@ All notable changes are recorded here. The format follows
   picked so they don't clash), a toolbar (`(label, icon)` pairs matched to commands) with
   tooltips, and right-click menus (`context(x, y)` gives the items, or None to let the click
   through), all worked out again as they're drawn. The map editor (and so the adventure
-  editor) and the level editor wear them: F10 or a click opens the menus, the toolbar has
+  editor), the level editor, the sprite editor and the FX editor wear them. In the sprite
+  editor the toolbar's play, walk, outline and onion-skin buttons show pressed while on, and a
+  right-click off the canvas offers the frames; in the FX editor the 45 "Start from" looks are
+  one "Start from an element…" item, and a right-click offers the timeline and cues. In the
+  map and level editors: F10 or a click opens the menus, the toolbar has
   open, save, undo, redo, play and check, and in the map editor a right-click among things
   offers what to put on that cell (among tiles it still picks the tile up).
 - Drag and drop (`hearthglyph.term.dragdrop`, also from `hearthglyph.term`): a `DragDrop` in

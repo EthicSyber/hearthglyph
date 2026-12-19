@@ -25,6 +25,7 @@ from ..term import Command, Key, Rect, Scene, Surface, alert, ask_text, confirm,
     pick_file
 from ..term import current_theme as theme
 from ..term.abilityfx import CUE_KINDS, ELEMENT_FX, KINDS, PLACES, AbilityFX, Cast, Phase
+from ..term.chrome import Chrome
 from ..term.motion import Flash, HitStop, Shake
 from ..term.particles import BEHAVIOURS, PRESETS, SHAPES, ParticleSystem
 from ..term.sound import SOUNDS, TUNES, Player
@@ -262,6 +263,7 @@ def blank() -> AbilityFX:
 class FXEditor(Scene):
     """Edit an ability's look, with a stage to watch it on."""
     animated = True
+    mouse_moves = True                         # the toolbar's tooltips follow the mouse
 
     def __init__(self, path: "str | Path | None" = None, player: Player | None = None, seed: int = 1):
         self.path = Path(path) if path is not None else None
@@ -282,6 +284,13 @@ class FXEditor(Scene):
         self.cast: Cast | None = None
         self.stage = (50, 14)
         self.seed = seed
+        self.chrome = Chrome(self.commands,
+                             order=["File", "Ability", "Timeline", "Add a cue", "Behaviours", "Shape"],
+                             hide=["Start from"],
+                             tools=[("Open…", "⌂"), ("Save", "↓"), ("New", "+"), "|", ("Undo", "↶"), "|",
+                                    ("Play", "▶"), ("Loop", "↻"), ("Sound on/off", "♪"), "|",
+                                    ("Add a phase", "⊞"), ("Remove", "✕"), "|", ("Copy the Python", "⧉")],
+                             context=lambda x, y: self.chrome.entries("Timeline", "Add a cue"))
 
     # ---------------------------------------------------------------- rows
     @property
@@ -475,7 +484,9 @@ class FXEditor(Scene):
         row = self.row
         c = [Command("Play", self.play, key="space", group="Ability"),
              Command("Loop", lambda: setattr(self, "loop", not self.loop), key="l", group="Ability",
-                     hint="on" if self.loop else "off"),
+                     hint="on" if self.loop else "off", checked=self.loop),
+             Command("Start from an element…", self.choose_start, group="Ability",
+                     hint="fire, ice, lightning… as a bolt, beam, burst…"),
              Command("Name…", lambda: ask_text(self.app, "Name", "The ability's name",
                                                lambda t: self.edit(lambda: self.doc.change(
                                                    lambda d: d.__setitem__("name", t.strip() or "ability"))),
@@ -496,9 +507,12 @@ class FXEditor(Scene):
                   self.app, Path.cwd(), patterns=["*.json"], on_pick=self.open)), key="ctrl+o", group="File"),
               Command("New", self.new, key="ctrl+n", group="File"),
               Command("Copy the Python", self.copy, key="c", group="File"),
-              Command("Sound on/off", self.toggle_sound, key="m", group="File"),
+              Command("Sound on/off", self.toggle_sound, key="m", group="File", checked=self.sounds.enabled),
               Command("Quit", self.quit, key="q", group="File")]
         return c
+
+    def choose_start(self) -> None:
+        open_palette(self.app, [c for c in self.commands() if c.group == "Start from"])
 
     def toggle_sound(self) -> None:
         self.sounds.enabled = not self.sounds.enabled
@@ -506,6 +520,8 @@ class FXEditor(Scene):
 
     # ---------------------------------------------------------------- input
     def handle(self, ev) -> bool:
+        if self.chrome.handle(ev, self.app):
+            return True
         if not isinstance(ev, Key):
             return False
         k = str(ev)
@@ -561,6 +577,7 @@ class FXEditor(Scene):
         self.play()
 
     def update(self, dt: float) -> None:
+        self.chrome.update(dt)                                # animated: redrawn every frame anyway
         if self.open_error and self.app is not None:
             msg, self.open_error = self.open_error, None
             alert(self.app, "Couldn't open", msg)
@@ -576,6 +593,8 @@ class FXEditor(Scene):
     # ---------------------------------------------------------------- draw
     def draw(self, s: Surface) -> None:
         th = theme()
+        full = s
+        s = self.chrome.draw(s)
         W, H = s.width, s.height
         left_w = min(44, max(28, W * 2 // 5))
         dirty = " *" if self.doc.dirty else ""
@@ -634,7 +653,8 @@ class FXEditor(Scene):
         hints = ([("↑↓", "choose"), ("a", "add cue"), ("n", "phase"), ("x", "remove"), ("[ ]", "move"),
                   ("tab", "inspect")] if self.focus == "timeline"
                  else [("↑↓", "choose"), ("←→", "change"), ("enter", "type/pick"), ("tab", "timeline")])
-        key_hints(s, H - 1, hints + [("space", "play"), ("ctrl+s", "save"), ("ctrl+p", "all")], 1)
+        key_hints(s, H - 1, hints + [("space", "play"), ("ctrl+s", "save"), ("f10", "menus"), ("ctrl+p", "all")], 1)
+        self.chrome.draw_tips(full)
 
 
 def run_fxeditor(path: "str | None" = None, **app_options: Any) -> None:

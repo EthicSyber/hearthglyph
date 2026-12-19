@@ -1090,7 +1090,9 @@ def draw(self, s):
 
 It's all worked out again as it's drawn, so a command named "Undo paint" or greyed out with
 `enabled=False` shows that way in the menu and on the toolbar. `context(x, y)` returning None
-lets a right-click through to the widgets. The map and level editors are built this way.
+lets a right-click through to the widgets, and `hide=[...]` keeps a long group off the bar
+(it stays in the palette). The map, level, sprite and FX editors are built this way. Give the
+scene `mouse_moves = True` so the toolbar's tooltips follow the mouse.
 
 ### Drag and drop
 
