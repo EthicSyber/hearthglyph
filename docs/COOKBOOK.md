@@ -416,6 +416,38 @@ class Den(Scene):
 cols, rows)` sweeps, `BootLog` and `HackerTyper` scroll and type, and `"[glitch]DENIED[/]"`
 tears words in text effects. `hearthglyph --theme cyber` puts any app in neon.
 
+### A racing road and a Mode 7 floor
+
+```python
+from hearthglyph.term.mode7 import Billboard, Mode7, Texture
+from hearthglyph.term.road import Road, RoadView
+
+road = Road()
+road.straight(30).curve(60, 4).hill(60, 25).curve(80, -4).level(30)    # bends right, then left
+road.scenery(TREE, TREE_PALETTE, every=4, side=-1.7, width=1100)
+view = RoadView(road, fog="#a8d0f8")
+
+def update(self, dt):
+    self.z = (self.z + self.speed * dt) % road.length
+    self.x -= dt * road.segment_at(self.z).curve * 0.3 * self.speed / 12000   # bends push outward
+
+def draw(self, s):
+    c = PixelCanvas.for_cells(s.width, s.height, pixel_mode())
+    view.draw(c, self.z, self.x)                       # x: −1 the left edge, 1 the right
+    c.draw(s)
+
+track = Mode7(Texture(TRACK, TRACK_PALETTE, scale=1.5), x=72, y=100, angle=90, fog="#b8d8f8")
+track.turn(45 * dt)
+track.move(20 * dt)
+track.draw(canvas)
+track.billboards(canvas, [Billboard(80, 96, CONE, CONE_PALETTE, width=1)])
+```
+
+`view.draw(..., traffic=[(z, Sprite(x, CAR, PALETTE))])` puts other cars on the road, and
+`view.sprite_at(x, z)` says what you'd hit off the road. `Mode7.project` and `unproject` turn
+floor points into pixels and back (where the mouse is pointing on a map), and
+`canvas.blit_scaled` stretches pixel art to any size, cheaply.
+
 ### Shockwaves, heat haze and underwater
 
 ```python

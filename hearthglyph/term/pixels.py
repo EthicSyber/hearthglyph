@@ -572,6 +572,38 @@ class PixelCanvas:
         if rows:
             self.blit(round(x - px), round(y - py), rows, palette, tint=tint)
 
+    def blit_scaled(self, x: float, y: float, pixels: Sequence[str], palette: Mapping[str, str], width: float,
+                    height: float, bottom: float | None = None) -> None:
+        """Paint a sprite stretched to ``width`` × ``height`` canvas pixels (any size, nearest
+        pixel), its top left at ``(x, y)``, cut off at row ``bottom`` if given (behind a hill).
+        Only the pixels that show are visited, so a huge sprite mostly off the canvas is cheap.
+        For turning as well, see :meth:`blit_transformed`."""
+        w = max((len(r) for r in pixels), default=0)
+        h = len(pixels)
+        tw, th = round(width), round(height)
+        if not w or not h or tw <= 0 or th <= 0:
+            return
+        left, top = round(x), round(y)
+        W, H = self.width, self.height
+        x0, x1 = max(0, left), min(W, left + tw)
+        y1 = min(H, top + th) if bottom is None else min(H, top + th, math.floor(bottom))
+        y0 = max(0, top)
+        if x0 >= x1 or y0 >= y1:
+            return
+        cols = [(i - left) * w // tw for i in range(x0, x1)]
+        px = self.px
+        for yy in range(y0, y1):
+            row = pixels[(yy - top) * h // th]
+            base = yy * W
+            n = len(row)
+            for i, sx in zip(range(x0, x1), cols):
+                if sx < n:
+                    ch = row[sx]
+                    if ch not in TRANSPARENT:
+                        c = palette.get(ch)
+                        if c is not None:
+                            px[base + i] = c
+
     def recolor(self, mapping: Mapping[str, str | None]) -> int:
         """Change every pixel of each colour in ``mapping`` to the colour it maps to, all at once
         (so colours can swap round); returns how many changed. For palette swaps and

@@ -24,6 +24,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Sound](#sound)
 - [Cyber](#cyber)
 - [Retro](#retro)
+- [Pseudo-3D roads](#pseudo-3d-roads)
+- [Mode 7](#mode-7)
 - [Distortion](#distortion)
 - [Sprites](#sprites)
 - [Isometric maps](#isometric-maps)
@@ -756,6 +758,7 @@ because the whole frame is composed first and turned into cells once::
 - `.flood(x: int, y: int, colour: str | None) -> int` — Fill the area of one colour around `(x, y)` (four ways); returns how many pixels changed.
 - `.blit(x: int, y: int, pixels: Sequence[str], palette: Mapping[str, str], tint: Callable[[str], str] | None = None, scale: int = 1, flip: bool = False) -> None` — Paint a sprite with its top-left at `(x, y)`: `tint` maps each colour (to dim it, say), `scale` makes each pixel a square that many across, `flip` mirrors it.
 - `.blit_transformed(x: float, y: float, pixels: Sequence[str], palette: Mapping[str, str], angle: float = 0.0, scale: 'float | tuple[float, float]' = 1.0, smooth: bool = False, flip: bool = False, pivot: tuple[float, float] | None = None, tint: Callable[[str], str] | None = None, square: bool = False) -> None` — Paint a sprite turned `angle` degrees clockwise and scaled (any size, one number or across and down), with its `pivot` (its middle by default) at `(x, y)`. The canvas's pixel aspect is allowed for, so the sprite keeps its shape on screen. `smooth` gives cleaner edges when turned (see `hearthglyph.term.sprites.transform`). `square` is for art drawn with square pixels: it keeps its proportions on a canvas whose pixels are taller than they are wide (quadrants, sextants).
+- `.blit_scaled(x: float, y: float, pixels: Sequence[str], palette: Mapping[str, str], width: float, height: float, bottom: float | None = None) -> None` — Paint a sprite stretched to `width` × `height` canvas pixels (any size, nearest pixel), its top left at `(x, y)`, cut off at row `bottom` if given (behind a hill). Only the pixels that show are visited, so a huge sprite mostly off the canvas is cheap. For turning as well, see `blit_transformed`.
 - `.recolor(mapping: Mapping[str, str | None]) -> int` — Change every pixel of each colour in `mapping` to the colour it maps to, all at once (so colours can swap round); returns how many changed. For palette swaps and `hearthglyph.term.sprites.cycle_colours`.
 - `.image(img: Any, x: int = 0, y: int = 0, min_alpha: int = 128) -> None` — Paint an `hearthglyph.term.image.Image` with its top-left at `(x, y)` (pixels less opaque than `min_alpha` are left alone).
 - `.canvas(other: 'PixelCanvas', x: int = 0, y: int = 0) -> None` — Paint another canvas's opaque pixels with its top-left at `(x, y)`.
@@ -2223,6 +2226,112 @@ A picture turning and zooming, tiled forever: `texture` is rows of palette lette
 *function*
 
 `n` colours running smoothly through `colors`.
+
+## Pseudo-3D roads
+
+`hearthglyph.term.road` — Arcade racing roads: segments with curves and hills, kerbs and lanes, scenery and traffic.
+
+### `Road(segment_length: float = 200.0, width: float = 2000.0, lanes: int = 3)`
+
+*class*
+
+A road, built a piece at a time.
+
+- `segment_length` — how long each segment is
+- `width` — half the road's width (the middle to an edge)
+- `lanes` — how many lanes (lines between them)
+
+- `.length` — How long it is, start to end (it loops round after).
+- `.add(enter: int, hold: int, leave: int, curve: float = 0.0, hill: float = 0.0) -> 'Road'` — A piece of road: `enter` segments easing into the bend and climb, `hold` at full bend, `leave` easing out. `hill` is how far it climbs in all, in segment lengths (negative goes down).
+- `.straight(n: int = 25) -> 'Road'` — A straight, level piece.
+- `.curve(n: int = 50, amount: float = 4.0, hill: float = 0.0) -> 'Road'` — A bend (to the right; negative bends left), easing in and out.
+- `.hill(n: int = 50, height: float = 20.0) -> 'Road'` — Up `height` segment lengths and back down (negative: a dip).
+- `.level(n: int = 30) -> 'Road'` — Back down (or up) to height 0 over `n` segments, so the road can loop.
+- `.scenery(pixels: Sequence[str], palette: Mapping[str, str], every: int = 8, side: float = -1.5, width: float = 600.0, start: int = 0, both: bool = False, name: str = '') -> 'Road'` — Put a sprite beside the road every `every` segments, `side` across (beyond ±1 is off the road), on both sides with `both`.
+- `.segment_at(z: float) -> Segment` — The segment at distance `z` (looping round).
+- `.height_at(z: float) -> float` — How high the road is at distance `z`.
+
+### `RoadView(road: Road, height: float = 1000.0, fov: float = 100.0, distance: int = 200, colours: Mapping[str, object] | None = None, fog: str | None = None)`
+
+*class*
+
+The camera on a `Road`.
+
+- `height` — how high the camera is
+- `fov` — how wide it sees, in degrees
+- `distance` — how many segments ahead to draw
+- `colours` — as :data:`COLOURS` (some or all)
+- `fog` — a colour far segments fade into (or None)
+
+- `.draw(canvas: PixelCanvas, z: float, x: float = 0.0, sky: bool = True, traffic: Sequence[tuple[float, Sprite]] = ()) -> None` — Draw the road as seen from distance `z` along it and `x` across it (−1 to 1), then the things beside it, far ones first. `traffic` is things that move, as `(distance along the road, Sprite)` (other cars), drawn with the scenery.
+- `.sprite_at(x: float, z: float, reach: float = 0.3) -> Sprite | None` — A sprite within `reach` (in road widths) of `x` across in the segment at `z` (for hitting a tree when off the road).
+
+### `Segment(index: int, z: float, y1: float, y2: float, curve: float, sprites: list[Sprite] = <factory>)`
+
+*class*
+
+One short stretch of road: where it starts (`z`), how high its ends are, how much it
+bends, and what stands beside it.
+
+- `.light` — Whether it's one of the lighter bands.
+
+### `Sprite(offset: float, pixels: Sequence[str], palette: Mapping[str, str], width: float = 600.0, name: str = '')`
+
+*class*
+
+Something beside (or on) the road: pixel art `width` world units wide at `offset`
+across the road (−1 the left edge, 1 the right, beyond for the verges).
+
+## Mode 7
+
+`hearthglyph.term.mode7` — A texture laid flat and seen in perspective from a moving, turning camera, with things on it.
+
+### `Mode7(floor: 'Texture | Callable[[float, float], str | None]', x: float = 0.0, y: float = 0.0, angle: float = 0.0, height: float = 6.0, horizon: float = 0.35, fov: float = 70.0, fog: str | None = None, fog_start: float = 20.0, fog_end: float = 120.0, sky: Sequence[str] | None = None)`
+
+*class*
+
+A camera over a floor.
+
+- `floor` — a `Texture`, or a function `(x, y) → colour`
+:param x, y: where the camera is, in world units
+- `angle` — which way it faces, in degrees clockwise from up the texture
+- `height` — how high it is above the floor
+- `horizon` — where the horizon is, as a share of the canvas's height
+- `fov` — how wide it sees, in degrees across
+- `fog` — a colour the floor fades into towards the horizon (or None)
+:param fog_start, fog_end: where the fade starts and where it is complete, in world units
+- `sky` — colours from the top of the canvas down to the horizon (or None to leave it)
+
+- `.facing` — A unit step forward, in world units.
+- `.move(forward: float, right: float = 0.0) -> None` — Move `forward` along where it faces and `right` across.
+- `.turn(degrees: float) -> None` — Turn clockwise (negative: anticlockwise).
+- `.project(canvas: PixelCanvas, x: float, y: float, z: float = 0.0) -> tuple[float, float, float] | None` — Where world point `(x, y)`, `z` above the floor, is on the canvas, and how many pixels across a world unit there is: `(px, py, scale)`, or None behind the camera.
+- `.unproject(canvas: PixelCanvas, px: float, py: float) -> tuple[float, float] | None` — The floor point under canvas pixel `(px, py)` (None above the horizon).
+- `.draw(canvas: PixelCanvas) -> None` — Paint the sky (if any) and the floor.
+- `.billboards(canvas: PixelCanvas, things: Sequence[Billboard], near: float = 0.5, far: float | None = None) -> None` — Draw things standing on the floor, far ones first, sized for their distance (closer than `near` or further than `far` world units: not drawn).
+
+### `Texture(rows: Sequence[str], palette: Mapping[str, str], scale: float = 1.0, wrap: bool = True, void: str | None = None)`
+
+*class*
+
+A floor: rows of palette letters, each letter `scale` world units across, repeating
+for ever when `wrap` (else `void` past its edges, None to show nothing there).
+
+- `.size` — How big it is in world units.
+- `.sample(x: float, y: float) -> str | None` — The colour at world point `(x, y)`.
+
+### `Billboard(x: float, y: float, pixels: Sequence[str] = (), palette: Mapping[str, str] = <factory>, width: float = 2.0, z: float = 0.0)`
+
+*class*
+
+Something standing on the floor, always facing the camera: pixel art `width` world
+units wide (its height in proportion), its bottom middle at `(x, y)`, `z` above the floor.
+
+### `checker(a: str = '#4a7a3a', b: str = '#5a8a44', size: int = 4) -> Texture`
+
+*function*
+
+A checkerboard floor, squares `size` world units across.
 
 ## Distortion
 

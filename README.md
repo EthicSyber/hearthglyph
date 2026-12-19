@@ -243,6 +243,13 @@ a few colours with ordered dithering (the Game Boy's greens come with it), and d
 across, from the middle, in a diamond or dissolving. A scene lists its passes in `post`, and
 `transition(app, scene, "iris")` (or `"dither"`, `"diamond"`) switches scenes through them.
 
+`hearthglyph.term.road` draws the roads of the old arcade racers: segments with curves and
+hills that ease in and out, kerbs, lane lines, trees and signs shrinking into the distance,
+hills that hide what's past them, and other cars. `hearthglyph.term.mode7` lays a texture flat
+and flies a camera over it, the Mode 7 trick for kart tracks and overworld maps, with fog
+towards the horizon and things standing on the floor. `hearthglyph road` has a race, a kart
+track and a flight over an island.
+
 `hearthglyph.term.distort` has passes that move things rather than recolour them: shockwave
 rings that push outward and fade, ripples from a drop in a pond, heat haze over a fire, an
 underwater sway, a swirl for portals and a lens that magnifies or pinches. They work on a pixel
@@ -388,6 +395,7 @@ hearthglyph steampunk                # brass gears, steam, gauges, a station boa
 hearthglyph iso                      # isometric tiles: an island, a castle, pieces to walk about
 hearthglyph sprites                  # sprites turned and scaled, tumbling asteroids, colour cycling
 hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
+hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

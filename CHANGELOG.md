@@ -48,6 +48,19 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Pseudo-3D roads (`hearthglyph.term.road`): a `Road` built a piece at a time (`straight`,
+  `curve`, `hill`, `add` with easing in and out, `level` to loop, `scenery` every so many
+  segments) and a `RoadView` that draws it from any distance and place across: grass, kerb,
+  road and lane bands alternating, bends and hills (what's past a hilltop hidden), an optional
+  fog, scenery and `traffic` sized for distance and cut off behind hills, and `sprite_at` for
+  hitting things. Mode 7 floors (`hearthglyph.term.mode7`): `Mode7` lays a `Texture` (or any
+  function) flat and sees it from a camera that `move`s and `turn`s, with a horizon, a field of
+  view, fog and a sky; `project`/`unproject` between floor and pixels; `billboards` stands
+  things up on it, far ones first. `PixelCanvas.blit_scaled` stretches pixel art to any size,
+  visiting only the pixels that show.
+- The pseudo-3D gallery, `hearthglyph road`: an arcade road race (bends, hills, trees, palms,
+  signs, other cars, laps; the throttle stays on by itself, as Apple Terminal can't say when a
+  key is let go), a Mode 7 kart track with cones and trees, and a flight over an island.
 - Distortion (`hearthglyph.term.distort`): post-processing passes that move pixels, or whole
   characters on the screen, rather than recolour them. `Shockwave` (a ring spreading from a
   spot, pushing outward and fading; `done` says when it's gone), `Ripple` (rings rolling out of
