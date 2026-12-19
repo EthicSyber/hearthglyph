@@ -416,6 +416,27 @@ class Den(Scene):
 cols, rows)` sweeps, `BootLog` and `HackerTyper` scroll and type, and `"[glitch]DENIED[/]"`
 tears words in text effects. `hearthglyph --theme cyber` puts any app in neon.
 
+### Big titles and an announcer
+
+```python
+from hearthglyph.term.bigtext import FIRE, Announcer, draw_big, draw_big_cells
+
+def draw(self, s):
+    c = PixelCanvas.for_cells(s.width, s.height, pixel_mode())
+    draw_big(c, None, 6, "EMBER QUEST", scale=3, colors=FIRE, outline="#1a0a04",
+             shadow="#000000", wave=1, t=self.t, shine="#ffffff")       # None: centred across
+    self.calls.draw(c)
+    c.draw(s)
+    draw_big_cells(s, 2, s.height - 4, f"SCORE {self.score}", font="small")   # onto the cells
+
+self.calls = Announcer(on_slam=lambda text: self.shake())
+self.calls.say("ROUND 1")
+self.calls.say("FIGHT!", colors=("#ffffff", "#ff3a3a"), style="slam")   # or "drop", "slide"
+```
+
+Call `self.calls.update(dt)` each frame. `measure(text)` and `cells_size(text)` say how big
+it will be, and `text_rows(text)` gives the letters as a sprite to turn or scale.
+
 ### A racing road and a Mode 7 floor
 
 ```python

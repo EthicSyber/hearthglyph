@@ -38,6 +38,7 @@ TARGETS = {
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
     "cyber": "digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log",
     "retro": "synthwave, a starfield and warp, and the demoscene: tunnel, plasma, fire and a rotozoomer",
+    "bigtext": "big text from pixel fonts: a title screen, an announcer, the fonts, and your own words",
     "road": "pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island",
     "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",
     "sprites": "sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling",
@@ -285,6 +286,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "retro":
         from .bench.retro_ui import RetroScene
         return RetroScene(), "retro"
+    if w == "bigtext":
+        from .bench.bigtext_ui import BigTextScene
+        return BigTextScene(), "bigtext"
     if w == "road":
         from .bench.road_ui import RoadScene
         return RoadScene(), "road"

@@ -35,9 +35,9 @@ positional arguments:
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
-                        headers, colors, fx, particles, cyber, retro, road,
-                        distort, sprites, iso, steampunk, weather, sounds,
-                        fxedit, a card game key, or a Python file
+                        headers, colors, fx, particles, cyber, retro, bigtext,
+                        road, distort, sprites, iso, steampunk, weather,
+                        sounds, fxedit, a card game key, or a Python file
   ARG                   a file for play, climb, mapedit, leveledit,
                         spriteedit, sounds, fxedit or view, a folder for
                         arena, a name for new, or arguments for a Python file
@@ -246,6 +246,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `particles` | the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python |
 | `cyber` | digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log |
 | `retro` | synthwave, a starfield and warp, and the demoscene: tunnel, plasma, fire and a rotozoomer |
+| `bigtext` | big text from pixel fonts: a title screen, an announcer, the fonts, and your own words |
 | `road` | pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island |
 | `distort` | distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers |
 | `sprites` | sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling |

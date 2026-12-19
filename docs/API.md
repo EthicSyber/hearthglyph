@@ -24,6 +24,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Sound](#sound)
 - [Cyber](#cyber)
 - [Retro](#retro)
+- [Big text](#big-text)
 - [Pseudo-3D roads](#pseudo-3d-roads)
 - [Mode 7](#mode-7)
 - [Distortion](#distortion)
@@ -2226,6 +2227,83 @@ A picture turning and zooming, tiled forever: `texture` is rows of palette lette
 *function*
 
 `n` colours running smoothly through `colors`.
+
+## Big text
+
+`hearthglyph.term.bigtext` — Big text from pixel fonts for titles, scores and announcers.
+
+### `draw_big(canvas: PixelCanvas, x: float | None, y: float | None, text: str, font: 'str | Mapping[str, Sequence[str]]' = 'block', scale: float = 1.0, colors: Sequence[str] = ('#ffffff',), outline: str | None = None, shadow: str | None = None, wave: float = 0.0, t: float = 0.0, shine: str | None = None, spacing: int = 1, line_gap: int = 2, square: bool = True) -> tuple[int, int, int, int]`
+
+*function*
+
+Draw `text` big on a pixel canvas, its top left at `(x, y)` (None for either: centred).
+
+- `scale` — canvas pixels across for each font pixel (rounded to whole pixels: `units`)
+- `colors` — one colour, or several for a gradient from top to bottom
+- `outline` — a colour all round the letters
+- `shadow` — a colour for a shadow down and to the right
+- `wave` — how far letters bob up and down, in font pixels (with `t`)
+- `shine` — a colour for a band of light sweeping across (with `t`)
+- `square` — keep font pixels square on screen (False: one canvas pixel down each)
+:returns: the box drawn in, `(x, y, width, height)` in canvas pixels
+
+### `draw_big_cells(s, x: int, y: int, text: str, font: 'str | Mapping[str, Sequence[str]]' = 'block', scale: float = 1.0, colors: Sequence[str] = ('#ffffff',), mode: str = 'half', **look) -> tuple[int, int]`
+
+*function*
+
+Draw big text straight onto a surface at cell `(x, y)`, leaving the cells around the
+letters as they were (`look`: anything `draw_big` takes). Returns its size in cells.
+
+### `Announcer(font: str = 'block', scale: float | None = None, colors: Sequence[str] = ('#fff8d0', '#ffe070', '#e8b030', '#b07818', '#6a4008'), outline: str | None = '#1a0e04', shadow: str | None = '#000000', on_slam: Callable[[str], None] | None = None)`
+
+*class*
+
+Calls that slam onto the screen one after another: "ROUND 1", "FIGHT!", "K.O.".
+
+- `scale` — the size of a call once it has landed (canvas pixels a font pixel; None:
+    as big as fits across a third of the canvas's width, at most 6)
+- `on_slam` — called with the text as each call lands (shake the screen, play a sound)
+
+- `.say(text: str, colors: Sequence[str] | None = None, hold: float = 0.9, style: str = 'slam') -> None` — Queue a call: it comes in, stays for `hold` seconds and goes.
+- `.showing` — The call on screen now, if any.
+- `.done` — Whether every call has come and gone.
+- `.clear() -> None` — Drop every call, the one showing too.
+- `.update(dt: float) -> None` — Move the calls on by `dt` seconds.
+- `.draw(canvas: PixelCanvas) -> None` — Draw the call that's showing, if any.
+
+### `measure(text: str, font: 'str | Mapping[str, Sequence[str]]' = 'block', spacing: int = 1, line_gap: int = 2) -> tuple[int, int]`
+
+*function*
+
+How big `text` is in font pixels, across and down.
+
+### `cells_size(text: str, font: 'str | Mapping[str, Sequence[str]]' = 'block', scale: float = 1.0, mode: str = 'half', spacing: int = 1, line_gap: int = 2) -> tuple[int, int]`
+
+*function*
+
+How many terminal cells `text` takes when drawn with `draw_big_cells`.
+
+### `units(canvas: PixelCanvas, scale: float = 1.0, square: bool = True) -> tuple[int, int]`
+
+*function*
+
+How many canvas pixels across and down one font pixel takes at `scale`: whole pixels,
+so every letter comes out the same (a scale of 2.7 would make some strokes 2 wide and some
+3), and about square on screen when `square`.
+
+### `text_rows(text: str, font: 'str | Mapping[str, Sequence[str]]' = 'block', spacing: int = 1, line_gap: int = 2, ink: str = '#') -> list[str]`
+
+*function*
+
+`text` as sprite rows (`ink` for set pixels, `.` for the rest), to blit, turn or
+scale like any sprite.
+
+### `layout(text: str, font: 'str | Mapping[str, Sequence[str]]' = 'block', spacing: int = 1, line_gap: int = 2) -> list[tuple[Sequence[str], int, int]]`
+
+*function*
+
+Where each letter goes, in font pixels: `(rows, x, y)` for each one (spaces too).
+Lines (`\n`) are each centred under the widest.
 
 ## Pseudo-3D roads
 

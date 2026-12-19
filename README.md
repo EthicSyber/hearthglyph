@@ -243,6 +243,12 @@ a few colours with ordered dithering (the Game Boy's greens come with it), and d
 across, from the middle, in a diamond or dissolving. A scene lists its passes in `post`, and
 `transition(app, scene, "iris")` (or `"dither"`, `"diamond"`) switches scenes through them.
 
+`hearthglyph.term.bigtext` writes big text in two pixel fonts (bold 5×7 and small 3×5) for
+title screens, scores and announcers: gradients, outlines, shadows, a wave and a shine, on a
+pixel canvas or straight onto the screen. An `Announcer` slams calls like "ROUND 1" and
+"FIGHT!" onto the screen one after another. `hearthglyph bigtext` shows it all and draws
+whatever you type.
+
 `hearthglyph.term.road` draws the roads of the old arcade racers: segments with curves and
 hills that ease in and out, kerbs, lane lines, trees and signs shrinking into the distance,
 hills that hide what's past them, and other cars. A `RoadCar` drives on it: bends push it
@@ -398,6 +404,7 @@ hearthglyph iso                      # isometric tiles: an island, a castle, pie
 hearthglyph sprites                  # sprites turned and scaled, tumbling asteroids, colour cycling
 hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
+hearthglyph bigtext                  # big title text, an announcer, two pixel fonts
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

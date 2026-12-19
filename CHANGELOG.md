@@ -48,6 +48,17 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Big text (`hearthglyph.term.bigtext`): two pixel fonts, `block` (bold, 5×7) and `small`
+  (3×5), with letters, numbers and punctuation; `draw_big` writes on a pixel canvas at any
+  whole-pixel scale (`units` keeps letters square and every stroke the same width) with a
+  gradient, outline, shadow, a wave and a shine, centred when `x` or `y` is None, and several
+  lines centred under each other; `draw_big_cells` writes straight onto the screen, leaving
+  the cells round the letters alone; `measure`, `cells_size`, `layout` and `text_rows` (the
+  letters as a sprite). An `Announcer` queues calls that `slam`, `drop` or `slide` in, hold
+  and go, calling `on_slam` as each lands. Gradients `FIRE`, `ICE`, `GOLD`, `NEON`. Reduced
+  motion keeps the letters still.
+- The big text gallery, `hearthglyph bigtext`: a title screen, an announcer calling a fight,
+  both fonts in full, and a page that draws whatever you type.
 - Pseudo-3D roads (`hearthglyph.term.road`): a `Road` built a piece at a time (`straight`,
   `curve`, `hill`, `add` with easing in and out, `level` to loop, `scenery` every so many
   segments) and a `RoadView` that draws it from any distance and place across: grass, kerb,
