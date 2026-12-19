@@ -20,7 +20,7 @@ the [reference](REFERENCE.md).
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
 [text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget) ·
 [command palette](#a-command-palette) · [keys people can change](#keys-people-can-change) ·
-[menu bars](#a-menu-bar-and-right-click-menus) · [toolbars](#a-toolbar-a-status-bar-and-tooltips) ·
+[menu bars](#a-menu-bar-and-right-click-menus) · [toolbars](#a-toolbar-a-status-bar-and-tooltips) · [windows](#windows-inside-an-app) ·
 [show logging in the app](#show-python-logging-in-the-app) · [open or save a file](#let-people-pick-a-file) ·
 [show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
 [ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
@@ -999,6 +999,32 @@ Buttons named by action id take the action's icon, tooltip (label, key and hint)
 enabled state; toggles and radio choices show pressed while ticked. With `focus_keys`, that
 key puts the keyboard on the toolbar: ←→ move, enter presses, esc leaves, and the tooltip
 shows at once.
+
+### Windows inside an app
+
+```python
+from hearthglyph.term.windows import Desktop, Window
+
+self.desk = Desktop()
+notes = self.desk.add(Window("Notes", TextArea(text), x=2, y=1, w=40, h=12,
+                             on_close=lambda w: not self.unsaved))     # False keeps it open
+self.desk.add(Window(lambda: f"Log ({len(self.lines)})", LogView(), x=20, y=6, w=50, h=10))
+
+self.keymap.add("Next window", self.desk.next, "f7")
+self.keymap.add("Tile", self.desk.tile)
+self.keymap.add("Move with keys", self.desk.move_mode, "f4")   # arrows, shift+arrows, enter
+
+def handle(self, ev):
+    return self.desk.handle(ev)
+
+def draw(self, s):
+    self.desk.draw(s.sub(0, 1, s.width, s.height - 2))
+```
+
+Drag a window by its title, resize it by the ◢ in its corner, and use the ─ □ × buttons to
+minimise (to a taskbar along the bottom), maximise or close it. The window on top has the
+keys, and only its widget is `focused`. `desk.minimise()`, `maximise()`, `close()` and
+`cascade()` work on the focused window or one you pass.
 
 ### Show Python logging in the app
 

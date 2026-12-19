@@ -254,6 +254,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Menu bars, dropdowns, submenus and right-click menus whose items are actions."),
     ("Toolbars and status bars", "hearthglyph.term.toolbar", ["Toolbar", "Tool", "Tooltip", "StatusBar", "Section"],
      "Toolbars of action buttons, tooltips on hover and focus, and status bars of clickable sections."),
+    ("Windows", "hearthglyph.term.windows", ["Desktop", "Window"],
+     "Windows inside an app: drag, resize, stack, focus, minimise, maximise, close, tile and cascade."),
     ("Running programs", "hearthglyph.term.process",
      ["run_command", "Process", "ProcessPanel", "Jobs", "Job", "JobsPanel", "strip_ansi", "command_text"],
      "Output arrives line by line on the app's thread; anything still running when the app closes is stopped."),

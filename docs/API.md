@@ -82,6 +82,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Keys and commands](#keys-and-commands)
 - [Menus](#menus)
 - [Toolbars and status bars](#toolbars-and-status-bars)
+- [Windows](#windows)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
 - [Comparing text and JSON](#comparing-text-and-json)
@@ -6569,6 +6570,47 @@ A row of `Section`\s, split by thin lines, along the bottom of a scene.
 A part of a status bar: `text` (or a function giving it), `width` cells (None: a
 share of what's left), `align` `"left"`, `"right"` or `"center"`, a `tip` for the
 tooltip and an `on_click`.
+
+## Windows
+
+`hearthglyph.term.windows` — Windows inside an app: drag, resize, stack, focus, minimise, maximise, close, tile and cascade.
+
+### `Desktop(taskbar: bool = True)`
+
+*class*
+
+A window manager: windows stacked bottom to top, the top one focused.
+
+- `taskbar` — keep a row at the bottom for minimised windows (shown when there are some)
+
+- `.focused` — The window on top that isn't minimised.
+- `.add(win: Window, focus: bool = True) -> Window` — Put a window on the desktop (on top, focused, unless `focus` is False).
+- `.focus(win: Window) -> None` — Bring a window to the top (and back from minimised).
+- `.next(back: bool = False) -> Window | None` — Focus the next window (the one under the top, or the bottom one with `back`).
+- `.close(win: Window | None = None) -> bool` — Close a window (the focused one by default) unless its `on_close` says no.
+- `.minimise(win: Window | None = None) -> None` — Send a window (the focused one by default) to the taskbar.
+- `.maximise(win: Window | None = None) -> None` — Fill the desktop with a window, or put it back if it already does.
+- `.tile() -> None` — Lay the open windows side by side in a grid filling the desktop.
+- `.cascade() -> None` — Stack the open windows down and to the right of each other.
+- `.move_mode(win: Window | None = None) -> None` — Move and resize a window (the focused one) with the keys: arrows move it, shift+arrows resize it, enter or esc when done.
+- `.window_at(x: int, y: int) -> Window | None` — The window on top at screen cell `(x, y)`, if any.
+- `.handle(ev: Any) -> bool` — Clicks, drags and the taskbar; keys for the focused window (or for moving it).
+- `.draw(s: Surface) -> None` — Draw the windows (bottom first) and the taskbar.
+
+### `Window(title: Any, content: Any = None, x: int = 2, y: int = 1, w: int = 40, h: int = 12, min_w: int = 16, min_h: int = 5, closable: bool = True, resizable: bool = True, on_close: Callable[['Window'], Any] | None = None, data: dict = <factory>, minimised: bool = False, maximised: bool = False, restore: tuple[int, int, int, int] | None = None)`
+
+*class*
+
+A window: a `title` (or a function giving it), its `content`, where it is and how big
+(the frame included), and the smallest it may be.
+
+- `closable` — has a × button (and `Desktop.close` works on it)
+- `resizable` — can be resized (a grip in its corner) and maximised
+- `on_close` — called when it closes; return False to keep it open (unsaved work)
+- `data` — anything the app wants to keep with it
+
+- `.label` — The title as it shows now.
+- `.rect` — Where it is on the desktop, frame included.
 
 ## Running programs
 

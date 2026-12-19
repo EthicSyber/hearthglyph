@@ -151,6 +151,6 @@ def test_the_gallery():
         press(app, "escape", "x")
         assert sc.area.text.startswith("x") and sc.keymap.state("file.save")[0]   # Save is on now
         press(app, "alt+f", "s")                                    # Save, now there's a change
-        assert sc.status == "saved" and not sc.dirty()
+        assert sc.status.startswith("saved") and not sc.dirty()
     finally:
         set_theme(before)

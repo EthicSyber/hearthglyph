@@ -144,7 +144,7 @@ def test_the_notepad_has_them():
         app.feed(Mouse(last[0] + 1, 1, "left", "press"))
         app.step(dt=0)
         assert sc.zoom == 3
-        x0, _x1 = sc.statusbar.spans[4]
+        x0, _x1 = sc.statusbar.spans[5]                                   # the theme section
         app.feed(Mouse(x0 + 2, 18, "none", "move"))
         app.step(dt=0.3, frames=3)
         assert sc.tips.showing and "next theme" in app.snapshot()
