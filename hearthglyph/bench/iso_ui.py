@@ -14,9 +14,8 @@ from ..term import Key, Scene, Surface, key_hints
 from ..term.iso import (DIRT, GRASS, SAND, STONE, WATER, IsoMap, IsoPawn, IsoTile, IsoTree, IsoView, rippling)
 from ..term.keys import Mouse
 from ..term.particles import noise
-from ..term.pixels import PixelCanvas, pixel_mode
+from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
 
-MODES = ("half", "quadrant", "sextant", "octant")
 ZOOMS = (4, 6, 8, 10, 12, 16)
 MOVE = 5                                                        # tiles a piece walks in one move
 SPEED = 3.5                                                     # tiles a second
@@ -46,11 +45,15 @@ def island(size: int = 26, seed: int = 3) -> IsoMap:
     rows = [["~"] * size for _ in range(size)]
     heights = [[0] * size for _ in range(size)]
     mid = (size - 1) / 2
+    raw = [[noise(x * 0.22, y * 0.22, seed) * 0.6 + noise(x * 0.5, y * 0.5, seed + 1) * 0.25 + 0.45
+            - (((x - mid) / mid) ** 2 + ((y - mid) / mid) ** 2) ** 0.5 * 0.75 for x in range(size)] for y in range(size)]
+    field = [[sum(raw[j][i] for j in range(max(0, y - 1), min(size, y + 2)) for i in range(max(0, x - 1), min(size, x + 2)))
+              / ((min(size, y + 2) - max(0, y - 1)) * (min(size, x + 2) - max(0, x - 1)))
+              for x in range(size)] for y in range(size)]           # smoothed, so ledges are long, not specks
     for y in range(size):
         for x in range(size):
-            d = (((x - mid) / mid) ** 2 + ((y - mid) / mid) ** 2) ** 0.5
-            v = noise(x * 0.22, y * 0.22, seed) * 0.6 + noise(x * 0.5, y * 0.5, seed + 1) * 0.25 + 0.45 - d * 0.75
-            if v < 0.3:
+            v = field[y][x]
+            if v < 0.3 or min(x, y, size - 1 - x, size - 1 - y) < 2:       # open sea all round
                 continue
             if v < 0.36:
                 rows[y][x] = "s"
@@ -58,6 +61,12 @@ def island(size: int = 26, seed: int = 3) -> IsoMap:
                 rows[y][x], heights[y][x] = ".", 1 + (v > 0.5)
             else:
                 rows[y][x], heights[y][x] = "r", 3 + (v > 0.72)
+    for y in range(size):                                    # a tile unlike all four neighbours joins them
+        for x in range(size):
+            around = [(rows[j][i], heights[j][i]) for i, j in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+                      if 0 <= i < size and 0 <= j < size]
+            if len(around) == 4 and len(set(around)) == 1 and around[0] != (rows[y][x], heights[y][x]):
+                rows[y][x], heights[y][x] = around[0]
     cx, cy = size // 2 - 3, size // 2 - 4
     for j, line in enumerate(CASTLE):                       # the castle on a level hilltop
         for i, ch in enumerate(line):
@@ -83,8 +92,10 @@ class IsoScene(Scene):
         self.t = 0.0
         self.paused = False
         self.map = m = island(seed=seed)
-        mode = mode or pixel_mode()
-        self.mode = mode if mode in MODES else "quadrant"
+        self.modes = pixel_modes()
+        self.mode = mode or pixel_mode()
+        if self.mode not in self.modes:
+            self.modes += (self.mode,)
         self.canvas: PixelCanvas | None = None
         self.hover: tuple[int, int] | None = None
         self.follow = False
@@ -170,7 +181,7 @@ class IsoScene(Scene):
             self.choose(self.blue[(i + 1) % len(self.blue)])
             m.look_at(self.chosen.x, self.chosen.y)
         elif k == "m":
-            self.mode = MODES[(MODES.index(self.mode) + 1) % len(MODES)]
+            self.mode = self.modes[(self.modes.index(self.mode) + 1) % len(self.modes)]
             self.app.toast(f"pixel mode: {self.mode}", "info", 1.2)
         elif k == "space":
             self.paused = not self.paused

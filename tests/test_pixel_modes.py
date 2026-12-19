@@ -2,7 +2,7 @@
 import pytest
 
 from hearthglyph.errors import HearthValueError
-from hearthglyph.term import App, PixelCanvas, Scene, pixel_mode
+from hearthglyph.term import App, PixelCanvas, Scene, pixel_mode, pixel_modes
 from hearthglyph.term.buffer import Buffer, Surface
 from hearthglyph.term.color import Color
 from hearthglyph.term.image import Image
@@ -197,6 +197,18 @@ def test_pixel_mode_follows_the_terminal():
     assert pixel_mode({"WT_SESSION": "1"}) == "sextant"
     assert pixel_mode({"HEARTHGLYPH_PIXELS": "Half", "TERM_PROGRAM": "ghostty"}) == "half"
     assert pixel_mode({"HEARTHGLYPH_PIXELS": "nonsense"}) == "quadrant"
+
+
+def test_pixel_modes_leave_out_octants_where_fonts_lack_them():
+    every = ("half", "quadrant", "sextant", "octant")
+    assert pixel_modes({"TERM_PROGRAM": "Apple_Terminal"}) == every[:3]          # boxes with ? marks there
+    assert pixel_modes({}) == pixel_modes({"WT_SESSION": "1"}) == every[:3]
+    assert pixel_modes({"TERM_PROGRAM": "ghostty"}) == every
+    assert pixel_modes({"TERM_PROGRAM": "Apple_Terminal", "HEARTHGLYPH_PIXELS": "octant"}) == every
+    from hearthglyph.bench.iso_ui import IsoScene
+    from hearthglyph.bench.retro_ui import RetroScene
+    for scene in (IsoScene, RetroScene):
+        assert scene(mode="octant").modes[-1] == "octant"                      # asked for, so kept
 
 
 def test_the_showcase_shows_each_mode():

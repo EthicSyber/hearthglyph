@@ -24,7 +24,7 @@ from .color import Color, Style, style
 from .keys import Event, Focus, InputParser, Key, KeyboardMode, KeyRelease, Mouse, Paste, Resize
 from .held import HeldKeys, KeyFrame
 from .layout import Rect
-from .pixels import PixelCanvas, draw_pixels, pixel_mode, pixel_size
+from .pixels import PixelCanvas, draw_pixels, pixel_mode, pixel_modes, pixel_size
 from .anim import Animator, Frames, Gradient, Particles, Timeline, Tween, transition
 from . import motion             # also registers the bezier easings ("ease", "overshoot"…)
 from .history import History
@@ -58,7 +58,7 @@ __all__ = [
     "Widget", "BarChart", "Button", "Checkbox", "Column", "Field", "FocusGroup", "Form", "ProgressBar", "RadioGroup",
     "ScrollView", "Select", "Slider", "Sparkline", "Spinner", "SplitPane", "Switch", "Table", "Tabs", "TextArea",
     "Tree", "TreeNode", "sparkline",
-    "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size", "PixelCanvas", "pixel_mode",
+    "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size", "PixelCanvas", "pixel_mode", "pixel_modes",
     "Animator", "Frames", "Gradient", "Particles", "Timeline", "Tween", "transition",
     "History", "Settings", "Store", "atomic_write", "config_dir", "data_dir",
     "Command", "CommandPalette", "FilePicker", "open_palette", "pick_file", "TextPrompt", "ask_text", "GridEditor", "fuzzy_filter", "fuzzy_match",

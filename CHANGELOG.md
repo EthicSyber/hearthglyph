@@ -136,6 +136,11 @@ All notable changes are recorded here. The format follows
 
 - Sextants, octants and the other legacy-computing block characters are one cell wide on every
   Python. Pythons older than the Unicode that added them counted some of them as two cells.
+- The isometric gallery's grass, sand, stone and water have quieter shades, and its island
+  smoother hills: on tiles a couple of rows deep, shades far apart streaked like weaving.
+- The galleries' pixel-mode key (`m` in `hearthglyph iso` and `hearthglyph retro`) skips
+  octant in terminals whose fonts don't have the octant characters, like Apple Terminal, where
+  each one showed as a box with a question mark. `pixel_modes()` says which modes to offer.
 - Pixel cells no longer leave thin dark lines through bright shapes in terminals that don't
   stretch block characters to the cell's edge, like Apple Terminal. A cell's glyph now draws
   the fewer of its pixels on a background of the rest, so any sliver shows the colour around it.

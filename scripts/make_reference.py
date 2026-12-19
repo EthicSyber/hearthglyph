@@ -40,7 +40,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Every width calculation goes through these, so wide characters and emoji stay aligned."),
     ("Drawing", "hearthglyph.term", ["Buffer", "Surface", "Screen", "Rect", "draw_pixels", "pixel_size", "PixelCanvas"],
      "Surfaces are clipped, translated views of a buffer. The Screen diffs frames. Pixel art uses two pixels per cell."),
-    ("Pixels", "hearthglyph.term.pixels", ["MODES", "ASPECT", "pixel_mode", "block_char", "two_colours"],
+    ("Pixels", "hearthglyph.term.pixels", ["MODES", "ASPECT", "pixel_mode", "pixel_modes", "block_char", "two_colours"],
      "A PixelCanvas draws in half blocks (1×2 pixels a cell), quadrants (2×2), sextants (2×3), octants (2×4) "
      "or braille dots (2×4)."),
     ("Images", "hearthglyph.term.image",

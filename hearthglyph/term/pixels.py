@@ -196,6 +196,17 @@ def pixel_mode(env: Mapping[str, str] | None = None) -> str:
     return "quadrant"
 
 
+def pixel_modes(env: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """The modes worth offering in this terminal, coarsest first (for a key that switches
+    between them): all of half, quadrant, sextant and octant where octants are drawn (or
+    ``HEARTHGLYPH_PIXELS`` is set); without octant elsewhere, as most fonts don't have the
+    octant characters yet (Unicode 16) and show a box with a question mark for each."""
+    env = os.environ if env is None else env
+    if (env.get("HEARTHGLYPH_PIXELS") or "").strip().lower() in MODES or pixel_mode(env) == "octant":
+        return ("half", "quadrant", "sextant", "octant")
+    return ("half", "quadrant", "sextant")
+
+
 # ------------------------------------------------------------------------------- colours
 _rgb_cache: dict[str, tuple[int, int, int]] = {}
 
@@ -594,5 +605,5 @@ class PixelCanvas:
                     s.text(x + cx, y + cy, "▄", _style(bottom, bg))
 
 
-__all__ = ["draw_pixels", "pixel_size", "PixelCanvas", "TRANSPARENT", "MODES", "ASPECT", "pixel_mode",
+__all__ = ["draw_pixels", "pixel_size", "PixelCanvas", "TRANSPARENT", "MODES", "ASPECT", "pixel_mode", "pixel_modes",
            "block_char", "two_colours"]

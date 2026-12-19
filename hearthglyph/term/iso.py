@@ -33,13 +33,14 @@ from functools import lru_cache
 from . import chroma
 from .pixels import MODES, PixelCanvas
 
-#: Ready colours for tops.
-GRASS = ("#5f9b4a", "#5a9446", "#66a450", "#5c984a")
-SAND = ("#d8c48a", "#d2bd82", "#dccb94")
-STONE = ("#8e8e94", "#86868c", "#96969c")
+#: Ready colours for tops. The shades of each are close: a tile is only a few pixels deep, so
+#: shades far apart look like streaks rather than texture.
+GRASS = ("#5f9b4a", "#5d984a", "#619d4c")
+SAND = ("#d8c48a", "#d5c187", "#dac78d")
+STONE = ("#8e8e94", "#8b8b91", "#919197")
 DIRT = "#6b4a2a"
-WATER = ("#2a5e9a", "#3170b0", "#3a80c4", "#3170b0")
-LAVA = ("#c8300a", "#e05010", "#f88a1a", "#e05010")
+WATER = ("#2e66a6", "#316cac", "#3472b2", "#316cac")
+LAVA = ("#d03a0c", "#dc4a10", "#e85c16", "#dc4a10")
 
 
 @lru_cache(maxsize=4096)

@@ -769,6 +769,15 @@ The finest mode this terminal draws well: `HEARTHGLYPH_PIXELS` if set; `octant` 
 terminals that draw block characters themselves (Ghostty, kitty, WezTerm, foot, Contour);
 `sextant` in Windows Terminal; otherwise `quadrant`, which almost every font has.
 
+### `pixel_modes(env: Mapping[str, str] | None = None) -> tuple[str, ...]`
+
+*function*
+
+The modes worth offering in this terminal, coarsest first (for a key that switches
+between them): all of half, quadrant, sextant and octant where octants are drawn (or
+`HEARTHGLYPH_PIXELS` is set); without octant elsewhere, as most fonts don't have the
+octant characters yet (Unicode 16) and show a box with a question mark for each.
+
 ### `block_char(mode: str, mask: int) -> str`
 
 *function*

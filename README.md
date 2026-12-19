@@ -174,7 +174,9 @@ A `PixelCanvas` is a picture to paint into, with pixels, lines, rectangles, circ
 flood fills, sprites and images, drawn at up to eight pixels to a cell: half blocks (1×2), quadrants
 (2×2), sextants (2×3), Unicode 16's octants (2×4, square pixels) or braille dots. Each cell keeps
 its two most different colours. `pixel_mode()` picks the finest your terminal draws (octants in
-Ghostty, kitty and WezTerm), and the Colour tab of `hearthglyph showcase` shows all five.
+Ghostty, kitty and WezTerm; quadrants in Apple Terminal, whose fonts show octants as boxes with
+question marks), `pixel_modes()` lists the ones worth offering, and the Colour tab of
+`hearthglyph showcase` shows all five.
 
 ```python
 c = PixelCanvas.for_cells(40, 10, mode=pixel_mode())

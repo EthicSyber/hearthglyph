@@ -8,12 +8,11 @@
 from __future__ import annotations
 
 from ..term import Key, Scene, Surface, key_hints
-from ..term.pixels import PixelCanvas, pixel_mode
+from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
 from ..term.retro import Fire, Plasma, Rotozoom, Starfield, Synthwave, Tunnel
 from ..term.textfx import draw_effects
 
 PAGES = ("synthwave", "stars", "warp", "tunnel", "plasma", "fire", "rotozoom")
-MODES = ("half", "quadrant", "sextant", "octant")
 
 
 class RetroScene(Scene):
@@ -25,8 +24,10 @@ class RetroScene(Scene):
         self.t = 0.0
         self.paused = False
         self.speed = 1.0
-        mode = mode or pixel_mode()
-        self.mode = mode if mode in MODES else "quadrant"
+        self.modes = pixel_modes()
+        self.mode = mode or pixel_mode()
+        if self.mode not in self.modes:
+            self.modes += (self.mode,)
         self.synth = Synthwave()
         self.stars = Starfield(speed=1.0, seed=seed)
         self.warp = Starfield(count=220, speed=6.0, color="#c8e8ff", seed=seed + 1)
@@ -39,7 +40,7 @@ class RetroScene(Scene):
         if len(k) == 1 and k.isdigit() and 1 <= int(k) <= len(PAGES):
             self.page = int(k) - 1
         elif k == "m":
-            self.mode = MODES[(MODES.index(self.mode) + 1) % len(MODES)]
+            self.mode = self.modes[(self.modes.index(self.mode) + 1) % len(self.modes)]
             self.app.toast(f"pixel mode: {self.mode}", "info", 1.2)
         elif k in ("up", "down"):
             self.speed = max(0.25, min(4.0, self.speed * (1.25 if k == "up" else 0.8)))
