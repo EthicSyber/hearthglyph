@@ -60,7 +60,7 @@ def island(size: int = 26, seed: int = 3) -> IsoMap:
             elif v < 0.62:
                 rows[y][x], heights[y][x] = ".", 1 + (v > 0.5)
             else:
-                rows[y][x], heights[y][x] = "r", 3 + (v > 0.72)
+                rows[y][x], heights[y][x] = "r", 3 + (v > 0.8)
     for y in range(size):                                    # a tile unlike all four neighbours joins them
         for x in range(size):
             around = [(rows[j][i], heights[j][i]) for i, j in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))

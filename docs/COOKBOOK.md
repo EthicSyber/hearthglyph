@@ -416,6 +416,25 @@ class Den(Scene):
 cols, rows)` sweeps, `BootLog` and `HackerTyper` scroll and type, and `"[glitch]DENIED[/]"`
 tears words in text effects. `hearthglyph --theme cyber` puts any app in neon.
 
+### Turn, scale and colour-cycle sprites
+
+```python
+from hearthglyph.term.sprites import PaletteCycle
+
+def draw(self, s):
+    c = PixelCanvas.for_cells(s.width, s.height, pixel_mode())
+    c.blit_transformed(40, 20, SHIP, PALETTE, angle=self.heading, scale=2, smooth=True, square=True)
+    c.blit(0, 30, WATERFALL, FALLS.palette(PALETTE, self.t))      # the water runs, nothing redrawn
+    c.draw(s)
+
+FALLS = PaletteCycle(("1234", 10), ("xyz", 7))       # letters 1–4 step round 10 times a second
+```
+
+Angles are clockwise degrees, `scale` is any size (or `(across, down)`), the sprite turns about
+its middle or a `pivot`, and `square=True` keeps art drawn with square pixels in proportion on
+quadrants and sextants. `transform()` gives the turned rows to keep, `cycle_colours()` and
+`canvas.recolor()` cycle colours already painted on a canvas.
+
 ### An isometric map you can click
 
 ```python

@@ -184,6 +184,11 @@ c.circle(60, 20, 12, "#ffcf5a", fill=True)
 c.draw(s)
 ```
 
+Sprites turn and scale to any angle and size on the canvas (`blit_transformed`), keeping their
+shape whatever the pixels' proportions, with a smooth mode (RotSprite's trick) for clean edges.
+`hearthglyph.term.sprites` also has colour cycling, the old way to make water run and torches
+flicker by stepping colours round instead of redrawing. `hearthglyph sprites` shows them.
+
 `hearthglyph.term.fov` is field of view on any grid: symmetric shadowcasting (whoever you see can
 see you, and walls show without gaps), a radius as a circle, square or diamond, cones for a
 guard's torch, and line of sight. `Vision` remembers what's been seen and what it looked like,
@@ -375,6 +380,7 @@ hearthglyph cyber                    # digital rain, glitches, neon signs, a HUD
 hearthglyph retro                    # synthwave, a starfield, warp, tunnel, plasma, fire, a rotozoomer
 hearthglyph steampunk                # brass gears, steam, gauges, a station board, airships, blueprints
 hearthglyph iso                      # isometric tiles: an island, a castle, pieces to walk about
+hearthglyph sprites                  # sprites turned and scaled, tumbling asteroids, colour cycling
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

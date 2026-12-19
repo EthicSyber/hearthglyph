@@ -48,6 +48,19 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Sprites that turn and scale (`hearthglyph.term.sprites`): `transform` turns a sprite any
+  number of degrees and scales it to any size (or across and down apart), about its middle or
+  a pivot, allowing for the canvas's pixel aspect so it keeps its shape on screen (quarter turns
+  exact); `smooth` blows it up with `scale2x` first and samples that (RotSprite's way) for clean
+  edges without new colours. `PixelCanvas.blit_transformed` draws one in place, with `square`
+  for art drawn with square pixels. Colour cycling: `PaletteCycle` steps runs of palette letters
+  round, each at its own rate (backwards when negative); `cycle_colours` and
+  `PixelCanvas.recolor` do it to a painted canvas. Reduced motion keeps them still.
+- `PixelCanvas.polygon(outline=False)` fills only the pixels inside, so polygons sharing edges
+  fit together exactly.
+- The sprite gallery, `hearthglyph sprites`: a ship turning plainly and smoothly side by side,
+  tumbling asteroids, a zoom from tiny to huge, and a waterfall, pool and torches run by colour
+  cycling.
 - Isometric tile maps (`hearthglyph.term.iso`): `IsoMap` from rows of letters and a legend of
   `IsoTile`s (a top in one colour, a few or animated with `rippling`; sides lit from the left;
   a height; walkable or not; a pyramid roof), with extra heights per tile. Drawn back to front
@@ -136,6 +149,10 @@ All notable changes are recorded here. The format follows
 
 - Sextants, octants and the other legacy-computing block characters are one cell wide on every
   Python. Pythons older than the Unicode that added them counted some of them as two cells.
+- Isometric tiles are filled without outlines, so their edges meet cleanly instead of in small
+  ticks, and a cell whose two colours are nearly the same is drawn in one (in terminals that
+  don't fill the cell with block characters, such a cell showed a hairline); the rocky hill in
+  `hearthglyph iso` has fewer steps.
 - The isometric gallery's grass, sand, stone and water have quieter shades, and its island
   smoother hills: on tiles a couple of rows deep, shades far apart streaked like weaving.
 - The galleries' pixel-mode key (`m` in `hearthglyph iso` and `hearthglyph retro`) skips

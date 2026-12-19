@@ -410,10 +410,10 @@ class IsoMap:
                     colour = mix(colour, marks[(x, y)], mark_amount)
                 lc, rc = tile.sides(x, y)
                 if left:
-                    canvas.polygon(left, lc)
+                    canvas.polygon(left, lc, outline=False)
                 if right:
-                    canvas.polygon(right, rc)
-                canvas.polygon(top, colour)
+                    canvas.polygon(right, rc, outline=False)
+                canvas.polygon(top, colour, outline=False)
                 if grid:
                     canvas.lines(top, grid, closed=True)
                 if tile.roof:
@@ -427,10 +427,10 @@ class IsoMap:
     def _roof(self, canvas: PixelCanvas, p: _Proj, a: int, b: int, h: float, colour: str) -> None:
         T, R, B, L = self._corners(p, a, b, h)
         apex = self._at(p, a + 0.5, b + 0.5, h + 2.2)
-        canvas.polygon([T, R, apex], lighten(colour, 0.06))
-        canvas.polygon([L, T, apex], lighten(colour, 0.12))
-        canvas.polygon([L, B, apex], colour)
-        canvas.polygon([B, R, apex], darken(colour, 0.14))
+        canvas.polygon([T, R, apex], lighten(colour, 0.06), outline=False)
+        canvas.polygon([L, T, apex], lighten(colour, 0.12), outline=False)
+        canvas.polygon([L, B, apex], colour, outline=False)
+        canvas.polygon([B, R, apex], darken(colour, 0.14), outline=False)
 
     def outline(self, canvas: PixelCanvas, x: int, y: int, colour: str = "#ffffff") -> None:
         """Outline the top of tile ``(x, y)`` (the one under the mouse, say)."""

@@ -24,6 +24,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Sound](#sound)
 - [Cyber](#cyber)
 - [Retro](#retro)
+- [Sprites](#sprites)
 - [Isometric maps](#isometric-maps)
 - [Steampunk](#steampunk)
 - [Weather](#weather)
@@ -750,9 +751,11 @@ because the whole frame is composed first and turned into cells once::
 - `.rect(x: int, y: int, w: int, h: int, colour: str | None, fill: bool = False) -> None` — A rectangle's outline (or the whole of it, with `fill`).
 - `.ellipse(cx: float, cy: float, rx: float, ry: float, colour: str | None, fill: bool = False) -> None` — An ellipse centred on `(cx, cy)` with radii `rx` across and `ry` down.
 - `.circle(cx: float, cy: float, r: float, colour: str | None, fill: bool = False) -> None` — A circle that looks round in this mode: `r` pixels across, as many as look as tall.
-- `.polygon(points: Sequence[tuple[float, float]], colour: str | None, fill: bool = True) -> None` — A polygon (filled by the even-odd rule, or just its outline).
+- `.polygon(points: Sequence[tuple[float, float]], colour: str | None, fill: bool = True, outline: bool = True) -> None` — A polygon (filled by the even-odd rule, or just its outline). `outline=False` fills only the pixels whose middles are inside, so polygons sharing edges (tiles) fit together exactly, without an outline's staircase poking into the next one.
 - `.flood(x: int, y: int, colour: str | None) -> int` — Fill the area of one colour around `(x, y)` (four ways); returns how many pixels changed.
 - `.blit(x: int, y: int, pixels: Sequence[str], palette: Mapping[str, str], tint: Callable[[str], str] | None = None, scale: int = 1, flip: bool = False) -> None` — Paint a sprite with its top-left at `(x, y)`: `tint` maps each colour (to dim it, say), `scale` makes each pixel a square that many across, `flip` mirrors it.
+- `.blit_transformed(x: float, y: float, pixels: Sequence[str], palette: Mapping[str, str], angle: float = 0.0, scale: 'float | tuple[float, float]' = 1.0, smooth: bool = False, flip: bool = False, pivot: tuple[float, float] | None = None, tint: Callable[[str], str] | None = None, square: bool = False) -> None` — Paint a sprite turned `angle` degrees clockwise and scaled (any size, one number or across and down), with its `pivot` (its middle by default) at `(x, y)`. The canvas's pixel aspect is allowed for, so the sprite keeps its shape on screen. `smooth` gives cleaner edges when turned (see `hearthglyph.term.sprites.transform`). `square` is for art drawn with square pixels: it keeps its proportions on a canvas whose pixels are taller than they are wide (quadrants, sextants).
+- `.recolor(mapping: Mapping[str, str | None]) -> int` — Change every pixel of each colour in `mapping` to the colour it maps to, all at once (so colours can swap round); returns how many changed. For palette swaps and `hearthglyph.term.sprites.cycle_colours`.
 - `.image(img: Any, x: int = 0, y: int = 0, min_alpha: int = 128) -> None` — Paint an `hearthglyph.term.image.Image` with its top-left at `(x, y)` (pixels less opaque than `min_alpha` are left alone).
 - `.canvas(other: 'PixelCanvas', x: int = 0, y: int = 0) -> None` — Paint another canvas's opaque pixels with its top-left at `(x, y)`.
 - `.draw(s: Surface, x: int = 0, y: int = 0, bg: str | None = None, mode: str | None = None) -> None` — Draw onto `s` with the canvas's top-left at cell `(x, y)`, in its own mode or `mode`. `bg` is the colour behind transparent pixels sharing a cell with others.
@@ -2219,6 +2222,50 @@ A picture turning and zooming, tiled forever: `texture` is rows of palette lette
 *function*
 
 `n` colours running smoothly through `colors`.
+
+## Sprites
+
+`hearthglyph.term.sprites` — Turning and scaling pixel sprites (plainly or smoothly), and colour cycling.
+
+### `transform(pixels: Sequence[str], angle: float = 0.0, scale: 'float | tuple[float, float]' = 1.0, aspect: float = 1.0, smooth: bool = False, flip: bool = False, pivot: tuple[float, float] | None = None) -> tuple[list[str], tuple[float, float]]`
+
+*function*
+
+A sprite turned `angle` degrees clockwise and scaled (one number, or across and down).
+
+- `aspect` — how tall a pixel is for its width (the canvas's `aspect`)
+- `smooth` — blow the sprite up ×8 with `scale2x` first and sample that (RotSprite's
+    trick), for cleaner edges when turned; no new colours are made
+- `flip` — mirror it first
+- `pivot` — the point to turn about, in the sprite's pixels (its middle by default)
+:returns: the new rows (`.` for transparent) and where the pivot is in them
+
+### `scale2x(pixels: Sequence[str]) -> list[str]`
+
+*function*
+
+Twice the size, with Scale2x (EPX) smoothing: diagonal steps are filled in where two
+neighbours agree, so edges come out smoother than plain doubling.
+
+### `PaletteCycle(*runs: tuple[str, float])`
+
+*class*
+
+Colour cycling, the old way to make water run and fire flicker without redrawing: runs
+of palette letters whose colours step round, each at its own rate.
+
+- `runs` — `(letters, steps a second)`; a negative rate runs backwards
+
+- `.steps(t: float) -> list[int]` — How far round each run is at time `t`.
+- `.palette(palette: Mapping[str, str], t: float) -> dict[str, str]` — `palette` with its runs stepped round for time `t`.
+
+### `cycle_colours(colours: Sequence[str], t: float, rate: float) -> dict[str, str]`
+
+*function*
+
+Colour cycling for a canvas rather than a sprite: which colour each of `colours`
+becomes at time `t`, stepping round `rate` times a second (for
+`hearthglyph.term.pixels.PixelCanvas.recolor`).
 
 ## Isometric maps
 

@@ -239,6 +239,12 @@ def _avg(rgbs: list[tuple[int, int, int]]) -> str:
     return "#%02x%02x%02x" % (min(255, round(r / 4) * 4), min(255, round(g / 4) * 4), min(255, round(b / 4) * 4))
 
 
+#: Two colours closer than this (weighted squared RGB, as :func:`_dist`) share a cell as one: a
+#: block character that splits a cell between them shows nothing but, in some terminals, a
+#: hairline where the character falls short of the cell's edge.
+ALIKE = 300
+
+
 def _dist(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
     return (a[0] - b[0]) ** 2 * 3 + (a[1] - b[1]) ** 2 * 4 + (a[2] - b[2]) ** 2 * 2
 
@@ -260,6 +266,9 @@ def two_colours(pixels: Sequence[str | None], bg: str | None = None) -> tuple[in
     if len(counts) == 2:
         a = cols[0] if cols[0] != bg else next(c for c in counts if c != bg)    # the background stays behind
         b = next(c for c in counts if c != a)
+        if _dist(_rgb(a), _rgb(b)) < ALIKE:                     # no one could tell them apart: one colour
+            rgbs = [_rgb(c) for c in cols]
+            return (1 << len(cols)) - 1, _avg(rgbs), None if bg is None else _avg(rgbs)
         return sum(1 << i for i, c in enumerate(cols) if c == a), a, b
     rgbs = [_rgb(c) for c in cols]                            # brighter ones in front, darker behind
     lums = [r * 3 + g * 6 + b for r, g, b in rgbs]
@@ -463,8 +472,11 @@ class PixelCanvas:
         """A circle that looks round in this mode: ``r`` pixels across, as many as look as tall."""
         self.ellipse(cx, cy, r, r / self.aspect, colour, fill)
 
-    def polygon(self, points: Sequence[tuple[float, float]], colour: str | None, fill: bool = True) -> None:
-        """A polygon (filled by the even-odd rule, or just its outline)."""
+    def polygon(self, points: Sequence[tuple[float, float]], colour: str | None, fill: bool = True,
+                outline: bool = True) -> None:
+        """A polygon (filled by the even-odd rule, or just its outline). ``outline=False`` fills
+        only the pixels whose middles are inside, so polygons sharing edges (tiles) fit together
+        exactly, without an outline's staircase poking into the next one."""
         pts = [(float(x), float(y)) for x, y in points]
         if len(pts) < 3 or not fill:
             self.lines(pts, colour, closed=len(pts) >= 3)
@@ -477,8 +489,10 @@ class PixelCanvas:
             xs = sorted(x0 + (yc - y0) * (x1 - x0) / (y1 - y0)
                         for (x0, y0), (x1, y1) in edges if (y0 <= yc < y1) or (y1 <= yc < y0))
             for a, b in zip(xs[::2], xs[1::2]):
-                self._span(y, math.ceil(a - 0.5), math.floor(b - 0.5), colour)
-        self.lines(pts, colour, closed=True)
+                if math.ceil(a - 0.5) <= math.floor(b - 0.5):
+                    self._span(y, math.ceil(a - 0.5), math.floor(b - 0.5), colour)
+        if outline:
+            self.lines(pts, colour, closed=True)
 
     def flood(self, x: int, y: int, colour: str | None) -> int:
         """Fill the area of one colour around ``(x, y)`` (four ways); returns how many pixels changed."""
@@ -539,6 +553,38 @@ class PixelCanvas:
                         px[yy * W + xx] = col
                 else:
                     self.fill(col, x + c * scale, y + r * scale, scale, scale)
+
+    def blit_transformed(self, x: float, y: float, pixels: Sequence[str], palette: Mapping[str, str],
+                         angle: float = 0.0, scale: "float | tuple[float, float]" = 1.0, smooth: bool = False,
+                         flip: bool = False, pivot: tuple[float, float] | None = None,
+                         tint: Callable[[str], str] | None = None, square: bool = False) -> None:
+        """Paint a sprite turned ``angle`` degrees clockwise and scaled (any size, one number or
+        across and down), with its ``pivot`` (its middle by default) at ``(x, y)``. The
+        canvas's pixel aspect is allowed for, so the sprite keeps its shape on screen.
+        ``smooth`` gives cleaner edges when turned (see :func:`hearthglyph.term.sprites.transform`).
+        ``square`` is for art drawn with square pixels: it keeps its proportions on a canvas
+        whose pixels are taller than they are wide (quadrants, sextants)."""
+        from .sprites import transform
+        if square:
+            sx, sy = (scale, scale) if isinstance(scale, (int, float)) else scale
+            scale = (sx, sy / self.aspect)
+        rows, (px, py) = transform(pixels, angle, scale, self.aspect, smooth, flip, pivot)
+        if rows:
+            self.blit(round(x - px), round(y - py), rows, palette, tint=tint)
+
+    def recolor(self, mapping: Mapping[str, str | None]) -> int:
+        """Change every pixel of each colour in ``mapping`` to the colour it maps to, all at once
+        (so colours can swap round); returns how many changed. For palette swaps and
+        :func:`~hearthglyph.term.sprites.cycle_colours`."""
+        if not mapping:
+            return 0
+        n = 0
+        px = self.px
+        for i, c in enumerate(px):
+            if c in mapping:
+                px[i] = mapping[c]
+                n += 1
+        return n
 
     def image(self, img: Any, x: int = 0, y: int = 0, min_alpha: int = 128) -> None:
         """Paint an :class:`~hearthglyph.term.image.Image` with its top-left at ``(x, y)``
