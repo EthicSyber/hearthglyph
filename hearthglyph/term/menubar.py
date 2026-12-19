@@ -24,7 +24,8 @@ for something that isn't an action, a :class:`Dropdown` for a submenu, or ``"-"`
 
 Menus open with F10, with a click on their title, or with Alt and the letter after ``&`` in a
 title (Apple Terminal sends Alt only with "Use Option as Meta key" ticked, so the others are
-always there). Inside: ↑↓ move, → opens a submenu or the next menu, ← goes back, enter runs,
+always there). Inside: ↑↓ move, → opens a submenu or the next menu, ← goes back, tab and
+shift+tab go to the next and previous menu (or up and down a right-click menu), enter runs,
 a letter jumps to the item starting with it, esc closes one menu; the mouse highlights as it
 moves and a click outside closes them all.
 """
@@ -318,6 +319,13 @@ class MenuScene(Scene):
             self._move(1)
         elif k == "up":
             self._move(-1)
+        elif k in ("tab", "shift+tab"):                    # along the bar; in a right-click menu, down
+            step = -1 if k == "shift+tab" else 1
+            if self.bar is not None:
+                del self.levels[1:]
+                self._switch(step)
+            else:
+                self._move(step)
         elif k == "right":
             if not self._open_sub():
                 self._switch(1)

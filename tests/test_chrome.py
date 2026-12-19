@@ -128,3 +128,44 @@ def test_the_level_editor_wears_them():
     assert isinstance(app.scene, MenuScene)
     names = [i.label.split(" ")[0] for i in app.scene.levels[0]["items"]]
     assert set(names) <= {"Undo", "Redo", "Save", "Play"} and "Save" in names
+
+
+def test_tab_moves_along_the_menus():
+    pad = Pad()
+    app = App(pad, headless=(60, 12))
+    app.step(dt=0)
+    app.feed("f10", "tab")
+    app.step(dt=0)
+    assert app.scene.bar_index == 1                                               # File → Edit
+    app.feed("shift+tab", "shift+tab")
+    app.step(dt=0)
+    assert app.scene.bar_index == 3                                               # back past File: More
+    app.feed("escape")
+    app.step(dt=0)
+    from hearthglyph.term.menubar import Entry, open_context_menu
+    menu = open_context_menu(app, [Entry("a", lambda: None), Entry("b", lambda: pad.ran.append("b"))], 5, 5)
+    app.step(dt=0)
+    app.feed("tab", "enter")                                                      # down a right-click menu
+    app.step(dt=0)
+    assert pad.ran == ["b"] and app.scene is pad and menu is not app.scene
+
+
+def test_scenes_can_ask_for_every_mouse_move():
+    import io
+    from hearthglyph.term.terminal import Terminal
+    out = io.StringIO()
+    term = Terminal(stream=out)
+    term._session_cfg = {"mouse": "drag"}
+    term._in_session = True
+    term.enable_mouse_moves()
+    assert term.mouse_moves and "\x1b[?1002l" in out.getvalue() and "\x1b[?1003h" in out.getvalue()
+    out.truncate(0)
+    term.enable_mouse_moves()                                                     # already: nothing more
+    assert out.getvalue() == ""
+    term._session_cfg = {"mouse": "click"}
+    term.enable_mouse_moves()
+    assert not term.mouse_moves                                                   # clicks only stay so
+    from hearthglyph.realm.editor import MapEditor
+    from hearthglyph.engine.leveledit import LevelEditor
+    from hearthglyph.bench.ui_ui import NotepadScene
+    assert MapEditor.mouse_moves and LevelEditor.mouse_moves and NotepadScene.mouse_moves

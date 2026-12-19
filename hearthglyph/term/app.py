@@ -49,6 +49,7 @@ class Scene:
     animated = False   # True: redraw every tick even without input
     app_keys = True    # False: app.keymap's actions don't run while this scene is on top (dialogs)
     key_releases = False   # True: ask the terminal for key releases; handle() gets KeyRelease events
+    mouse_moves = False    # True: ask for every mouse move, not only drags (hover and tooltips)
     post: "Sequence[Any]" = ()  # post-processing passes (hearthglyph.term.post) run over this scene once drawn
     app: "App"
 
@@ -195,8 +196,12 @@ class App:
         return scene
 
     def _ask_releases(self, scene: Scene) -> None:
-        if scene.key_releases and not self.headless and self.term.in_session:
+        if self.headless or not self.term.in_session:
+            return
+        if scene.key_releases:
             self.term.enable_key_releases()
+        if getattr(scene, "mouse_moves", False):
+            self.term.enable_mouse_moves()
 
     def pop(self, scene: Scene | None = None) -> None:
         """Close the top scene (or ``scene`` and everything above it). Popping twice is harmless."""
@@ -524,6 +529,8 @@ class App:
         tick = 1.0 / self.fps
         releases = self.key_releases or any(s.key_releases for s in self.stack)
         with self.term.session(mouse=self.mouse, title=self.title, key_releases=releases):
+            if any(getattr(s, "mouse_moves", False) for s in self.stack):
+                self.term.enable_mouse_moves()
             self.screen = Screen(self.term)
             self.term.on_resume = self.screen.invalidate
             last = time.monotonic()

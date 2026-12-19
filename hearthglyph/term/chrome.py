@@ -24,6 +24,9 @@ right-click menu. Everything is worked out afresh as it's drawn or opened, so la
         ...
         self.chrome.draw_tips()                  # last
 
+Give the scene ``mouse_moves = True`` so the terminal reports the mouse passing over the
+toolbar (by default it only reports drags), or the tooltips only come for the keyboard.
+
 ``tools`` holds ``(label, icon)`` pairs, matched to commands whose label is or starts with
 ``label``, and ``"|"`` for a gap. ``context(x, y)`` gives the items for a right-click there
 (:class:`~hearthglyph.term.menubar.Entry`\\s, made with :meth:`Chrome.entries`), or None to let

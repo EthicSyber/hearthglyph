@@ -151,6 +151,7 @@ def _count(text: str) -> str:
 
 class NotepadScene(Scene):
     """The gallery."""
+    mouse_moves = True                         # tooltips and hover follow the mouse
 
     def __init__(self):
         self.desk = Desktop()

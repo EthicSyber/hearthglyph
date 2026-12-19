@@ -65,6 +65,7 @@ def _example_areas() -> list[tuple[str, str]]:
 
 class MapEditor(Scene):
     """Edit one map. ``path`` is opened if given (a new map otherwise)."""
+    mouse_moves = True                         # the toolbar's tooltips follow the mouse
 
     def __init__(self, path: "str | Path | None" = None, data: dict[str, Any] | None = None):
         self.path: Path | None = None

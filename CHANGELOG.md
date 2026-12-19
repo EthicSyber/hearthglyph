@@ -65,6 +65,12 @@ All notable changes are recorded here. The format follows
   screen (`update` says when it came or went, for scenes that aren't animated); a `StatusBar`
   of `Section`s, fixed or sharing the room left, aligned left, right or centred, each with its
   own text (or function), tooltip and `on_click`.
+- `Scene.mouse_moves`: a scene with it set asks the terminal for every move of the mouse, not
+  only drags (`Terminal.enable_mouse_moves`, mode 1003), so hovering works. The notepad and
+  the map, adventure and level editors use it, so their toolbar tooltips appear; before, a
+  real terminal never told them where the mouse was.
+- Menus: tab and shift+tab go to the next and previous menu along the bar (and down and up
+  a right-click menu).
 - Menus from commands (`hearthglyph.term.chrome`): `Chrome(commands, order, tools, context)`
   gives a scene that lists its palette commands a menu bar (one menu per group, Alt letters
   picked so they don't clash), a toolbar (`(label, icon)` pairs matched to commands) with

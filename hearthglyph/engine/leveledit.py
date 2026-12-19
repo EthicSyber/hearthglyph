@@ -183,6 +183,7 @@ class LevelEditor(Scene):
     :param starters: levels to start from, ``{name: text}`` ("Start from The Hearth")
     :param level: a :class:`LevelFile` to start with instead of the file
     """
+    mouse_moves = True                         # the toolbar's tooltips follow the mouse
 
     def __init__(self, path: "str | Path | None" = None, brushes: Sequence[Brush] | None = None,
                  playtest: Playtest | None = None, fields: Sequence[tuple] = (("name", "Name"),),

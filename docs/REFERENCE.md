@@ -147,7 +147,8 @@ arrive, and elsewhere by timing out a key once its repeats stop (half a second a
 **Mouse** coordinates are 0-based cells. `action` is `press`, `release`, `drag`, `move`,
 `scroll_up` or `scroll_down`. The `mouse=` setting chooses what's reported: `"drag"` (also
 `True`, the default: clicks, the wheel, and moves while a button is held), `"click"` (no drags),
-`"all"` (every move, for hover) or `False`.
+`"all"` (every move, for hover) or `False`. A scene with `mouse_moves = True` switches a
+`"drag"` session to every move while it runs, for tooltips and hover.
 
 **Suspend and resume:** ctrl+Z restores the terminal before stopping, and `fg` puts the app back
 and redraws. The terminal is restored on normal exit, on exceptions and through `atexit`.

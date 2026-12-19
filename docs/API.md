@@ -422,6 +422,8 @@ attribute styles like `term.bold_red("text")` for formatted output.
 - `.in_session` — True inside `session` (full-screen app mode).
 - `.key_releases` — True once key releases have been asked for in this session.
 - `.enable_key_releases() -> None` — Ask for key repeats and releases for the rest of the session (games that need to know which keys are held). Terminals that speak the kitty keyboard protocol (kitty, Ghostty, WezTerm, iTerm2, foot and others) then send `.keys.KeyRelease` events, and answer with a `.keys.KeyboardMode`; others ignore the request. On Windows the console's own key-up records are used. Undone when the session ends, and redone after Ctrl-Z and `fg`.
+- `.enable_mouse_moves() -> None` — Ask for the mouse's every move, not only drags (mode 1003), for the rest of the session, so hover effects and tooltips work. Does nothing when the session has no mouse or only asked for clicks.
+- `.mouse_moves` — True when the session reports every move of the mouse.
 - `.push_event(event: Event | str) -> None` — Inject an event (strings like `"ctrl+s"` become keys). Useful for tests/macros.
 - `.read_line(prompt: str = '') -> str` — Plain line input (outside a session). Raises NotATerminalError at end of input.
 - `.feed(data: bytes | str) -> None` — Feed raw input bytes through the parser (tests, recorded sessions).

@@ -522,6 +522,28 @@ class Terminal:
             self.write(ansi.KEYS_PUSH + ansi.KEYS_QUERY)
             self.flush()
 
+    def enable_mouse_moves(self) -> None:
+        """Ask for the mouse's every move, not only drags (mode 1003), for the rest of the
+        session, so hover effects and tooltips work. Does nothing when the session has no mouse
+        or only asked for clicks."""
+        c = self._session_cfg
+        if not c or c.get("mouse") in (None, "click", "all"):
+            return
+        old, c["mouse"] = c["mouse"], "all"
+        if not self._in_session:
+            return
+        if self._win is not None:
+            self._win.set_raw(c.get("signals", True), mouse="all", focus=bool(c.get("focus")),
+                              keyboard=bool(c.get("key_releases")))
+        else:
+            self.write(ansi.mouse_off(old) + ansi.mouse_on("all"))
+            self.flush()
+
+    @property
+    def mouse_moves(self) -> bool:
+        """True when the session reports every move of the mouse."""
+        return bool(self._session_cfg) and self._session_cfg.get("mouse") == "all"
+
     # ------------------------------------------------------------------ input
     def push_event(self, event: Event | str) -> None:
         """Inject an event (strings like ``"ctrl+s"`` become keys). Useful for tests/macros."""
