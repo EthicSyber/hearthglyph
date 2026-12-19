@@ -48,6 +48,17 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Distortion (`hearthglyph.term.distort`): post-processing passes that move pixels, or whole
+  characters on the screen, rather than recolour them. `Shockwave` (a ring spreading from a
+  spot, pushing outward and fading; `done` says when it's gone), `Ripple` (rings rolling out of
+  a spot), `HeatHaze` (rows shimmering over an area, strongest at its bottom), `Underwater`
+  (rows sway and columns bob; on text only the rows, so words hold together), `Swirl` (a twist
+  for portals, turning as it goes) and `Lens` (magnifies, or pinches below 0). Places are shares
+  of the area and sizes are cells across, so they look alike in every pixel mode; `Warp` is the
+  base for your own. Reduced motion keeps them still.
+- The distortion gallery, `hearthglyph distort`: shockwaves over a synthwave sunset, ripples in
+  the waterfall's pool, haze over a bonfire, the isometric island under water, a portal swirling
+  plasma, a lens that follows the mouse, and a page of text wavering.
 - Sprites that turn and scale (`hearthglyph.term.sprites`): `transform` turns a sprite any
   number of degrees and scales it to any size (or across and down apart), about its middle or
   a pivot, allowing for the canvas's pixel aspect so it keeps its shape on screen (quarter turns

@@ -416,6 +416,28 @@ class Den(Scene):
 cols, rows)` sweeps, `BootLog` and `HackerTyper` scroll and type, and `"[glitch]DENIED[/]"`
 tears words in text effects. `hearthglyph --theme cyber` puts any app in neon.
 
+### Shockwaves, heat haze and underwater
+
+```python
+from hearthglyph.term.distort import HeatHaze, Shockwave, Underwater
+from hearthglyph.term.post import apply
+
+def explode(self, x, y):                          # where, as shares of the screen: 0.5 is the middle
+    self.waves.append(Shockwave(x, y, start=self.t))
+
+def draw(self, s):
+    c = PixelCanvas.for_cells(s.width, s.height, pixel_mode())
+    self.level.draw(c)
+    self.waves = [w for w in self.waves if not w.done(self.t)]
+    apply(c, self.waves + [HeatHaze(area=(0.4, 0.3, 0.2, 0.5))], self.t)   # over the forge
+    c.draw(s)
+```
+
+Sizes are in cells across, so an effect looks the same in every pixel mode. `Underwater()`
+sways a whole scene (put it in a scene's `post` list to sway text too), `Ripple(x, y)` rolls
+rings out of a spot, `Swirl(x, y)` twists for a portal, and `Lens(x, y, power=0.6)` magnifies
+(below 0 it pinches).
+
 ### Turn, scale and colour-cycle sprites
 
 ```python

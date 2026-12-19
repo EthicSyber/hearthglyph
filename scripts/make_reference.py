@@ -90,6 +90,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Retro", "hearthglyph.term.retro", ["Synthwave", "Starfield", "Plasma", "Tunnel", "Fire", "Rotozoom", "ramp",
                                          "SUNSET", "NEON", "FIRE", "OCEAN"],
      "Synthwave and the demoscene's classics, drawn into a pixel canvas."),
+    ("Distortion", "hearthglyph.term.distort", ["Warp", "Shockwave", "Ripple", "HeatHaze", "Underwater", "Swirl", "Lens"],
+     "Passes that move pixels or characters: shockwaves, ripples, heat haze, underwater, a swirl and a lens."),
     ("Sprites", "hearthglyph.term.sprites", ["transform", "scale2x", "PaletteCycle", "cycle_colours"],
      "Turning and scaling pixel sprites (plainly or smoothly), and colour cycling."),
     ("Isometric maps", "hearthglyph.term.iso",

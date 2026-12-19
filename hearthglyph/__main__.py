@@ -38,6 +38,7 @@ TARGETS = {
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
     "cyber": "digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log",
     "retro": "synthwave, a starfield and warp, and the demoscene: tunnel, plasma, fire and a rotozoomer",
+    "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",
     "sprites": "sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling",
     "iso": "isometric tiles: an island with a castle, pieces to walk about, turning and zooming",
     "steampunk": "brass gears, steam and gauges, a station board with Nixie clock and telegraph, airships, blueprints",
@@ -283,6 +284,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "retro":
         from .bench.retro_ui import RetroScene
         return RetroScene(), "retro"
+    if w == "distort":
+        from .bench.distort_ui import DistortScene
+        return DistortScene(), "distort"
     if w == "sprites":
         from .bench.sprites_ui import SpritesScene
         return SpritesScene(), "sprites"

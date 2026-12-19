@@ -243,6 +243,12 @@ a few colours with ordered dithering (the Game Boy's greens come with it), and d
 across, from the middle, in a diamond or dissolving. A scene lists its passes in `post`, and
 `transition(app, scene, "iris")` (or `"dither"`, `"diamond"`) switches scenes through them.
 
+`hearthglyph.term.distort` has passes that move things rather than recolour them: shockwave
+rings that push outward and fade, ripples from a drop in a pond, heat haze over a fire, an
+underwater sway, a swirl for portals and a lens that magnifies or pinches. They work on a pixel
+canvas in any mode and on plain text, where whole characters move. `hearthglyph distort` has
+them all; click to set one off.
+
 `hearthglyph.term.light` lights a grid: coloured lights that fall off softly, flicker or pulse,
 aim like spotlights or stream in as beams, are stopped by walls (shadowcasting), and shade a
 pixel canvas smoothly between cells, with flames and lava left glowing.
@@ -381,6 +387,7 @@ hearthglyph retro                    # synthwave, a starfield, warp, tunnel, pla
 hearthglyph steampunk                # brass gears, steam, gauges, a station board, airships, blueprints
 hearthglyph iso                      # isometric tiles: an island, a castle, pieces to walk about
 hearthglyph sprites                  # sprites turned and scaled, tumbling asteroids, colour cycling
+hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

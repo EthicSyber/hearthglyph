@@ -24,6 +24,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Sound](#sound)
 - [Cyber](#cyber)
 - [Retro](#retro)
+- [Distortion](#distortion)
 - [Sprites](#sprites)
 - [Isometric maps](#isometric-maps)
 - [Steampunk](#steampunk)
@@ -2222,6 +2223,93 @@ A picture turning and zooming, tiled forever: `texture` is rows of palette lette
 *function*
 
 `n` colours running smoothly through `colors`.
+
+## Distortion
+
+`hearthglyph.term.distort` — Passes that move pixels or characters: shockwaves, ripples, heat haze, underwater, a swirl and a lens.
+
+### `Warp()`
+
+*class* · extends `Pass`
+
+A pass that moves things about. A warp says, for a point `(u, v)` of an area `W`
+across and `H` down (in cells across, half-cells down), where to take what shows there
+from: `warp(u, v, W, H, t) → (du, dv)`. `bounds` limits the work to a box, and warps
+that shift whole rows or columns give `row_shift`/`col_shift` instead, which is quicker.
+On cells (text) only the rows of those move, as columns moving up and down break up words.
+
+- `.warp(u: float, v: float, W: float, H: float, t: float) -> tuple[float, float] | None` — Where to look from point `(u, v)`: an offset, or None to leave it.
+- `.bounds(W: float, H: float, t: float) -> tuple[float, float, float, float] | None` — The box `(u0, v0, u1, v1)` the warp can touch at time `t` (None: nothing).
+- `.done(t: float) -> bool` — Whether it has finished (a shockwave that has spread out); a pass can then be dropped.
+- `.on_pixels(canvas: Any, t: float, region) -> None` — Move the pixels of `region` for time `t`.
+- `.on_cells(buf: Any, t: float, region) -> None` — Move whole characters of `region` for time `t` (coarser, for text and widgets).
+
+### `Shockwave(x: float = 0.5, y: float = 0.5, start: float = 0.0, speed: float = 30.0, width: float = 3.0, strength: float = 1.5, life: float = 1.2)`
+
+*class* · extends `Warp`
+
+A ring that spreads from `(x, y)` (shares of the area) from time `start`, pushing
+what it passes outward, and fades.
+
+- `speed` — cells a second it spreads
+- `width` — how thick the ring is, in cells
+- `strength` — how far it pushes, in cells
+- `life` — seconds until it has gone
+
+- `.done(t: float) -> bool` — Whether the ring has faded away.
+- `.bounds(W, H, t)` — The ring's box.
+- `.warp(u, v, W, H, t)` — Pushed outward where the ring is.
+
+### `Ripple(x: float = 0.5, y: float = 0.5, radius: float = 14.0, wavelength: float = 4.0, speed: float = 6.0, strength: float = 0.7)`
+
+*class* · extends `Warp`
+
+Rings rolling out of `(x, y)` for as long as it lasts (a stone in a pond, a drip),
+`wavelength` cells apart, out to `radius` cells.
+
+- `.bounds(W, H, t)` — A box round the rings.
+- `.warp(u, v, W, H, t)` — Pushed in and out along the rings.
+
+### `HeatHaze(strength: float = 0.8, area: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0), speed: float = 9.0, scale: float = 1.3, seed: int = 0)`
+
+*class* · extends `Warp`
+
+Air shimmering over something hot: rows wavering side to side, strongest at the bottom
+of `area` (shares of the region: x, y, width, height) and fading upward.
+
+- `.row_shift(v: float, W: float, H: float, t: float) -> float` — How far row `v` slides across.
+- `.on_pixels(canvas: Any, t: float, region) -> None` — Shimmer the rows of `area` within `region`.
+- `.on_cells(buf: Any, t: float, region) -> None` — Shimmer whole characters (rows sliding by a cell at a time).
+
+### `Underwater(strength: float = 0.9, wavelength: float = 12.0, speed: float = 2.2)`
+
+*class* · extends `Warp`
+
+Everything wavering as if seen through water: rows sway side to side and columns bob up
+and down, in slow waves `wavelength` cells long (on text, only the rows sway).
+
+- `.row_shift(v: float, W: float, H: float, t: float) -> float` — How far row `v` sways.
+- `.col_shift(u: float, W: float, H: float, t: float) -> float` — How far column `u` bobs.
+
+### `Swirl(x: float = 0.5, y: float = 0.5, radius: float = 12.0, angle: float = 120.0, spin: float = 0.0)`
+
+*class* · extends `Warp`
+
+A twist about `(x, y)`, `angle` degrees at the middle and none at `radius` cells
+(a portal, a whirlpool, a spell going off); `spin` turns it further each second.
+
+- `.bounds(W, H, t)` — The swirl's box.
+- `.warp(u, v, W, H, t)` — Turned about the middle, more the nearer it is.
+
+### `Lens(x: float = 0.5, y: float = 0.5, radius: float = 8.0, power: float = 0.6)`
+
+*class* · extends `Warp`
+
+A round lens at `(x, y)`, `radius` cells across: `power` above 0 magnifies (a
+magnifying glass, a bubble), below 0 pinches (a black hole).
+
+- `.bounds(W, H, t)` — The lens's box.
+- `.warp(u, v, W, H, t)` — Drawn in towards the middle (or pushed out).
 
 ## Sprites
 
