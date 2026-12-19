@@ -2229,7 +2229,7 @@ A picture turning and zooming, tiled forever: `texture` is rows of palette lette
 
 ## Pseudo-3D roads
 
-`hearthglyph.term.road` — Arcade racing roads: segments with curves and hills, kerbs and lanes, scenery and traffic.
+`hearthglyph.term.road` — Arcade racing roads: segments with curves and hills, kerbs and lanes, scenery and traffic, and cars that drive, crash and bump.
 
 ### `Road(segment_length: float = 200.0, width: float = 2000.0, lanes: int = 3)`
 
@@ -2265,6 +2265,28 @@ The camera on a `Road`.
 
 - `.draw(canvas: PixelCanvas, z: float, x: float = 0.0, sky: bool = True, traffic: Sequence[tuple[float, Sprite]] = ()) -> None` — Draw the road as seen from distance `z` along it and `x` across it (−1 to 1), then the things beside it, far ones first. `traffic` is things that move, as `(distance along the road, Sprite)` (other cars), drawn with the scenery.
 - `.sprite_at(x: float, z: float, reach: float = 0.3) -> Sprite | None` — A sprite within `reach` (in road widths) of `x` across in the segment at `z` (for hitting a tree when off the road).
+
+### `RoadCar(road: Road, z: float = 0.0, x: float = 0.0, max_speed: float = 12000.0, grip: float = 2.2, centrifugal: float = 0.3, width: float = 0.45, spin: float = 1.1, name: str = '')`
+
+*class*
+
+A car on a `Road`: speed and steering, bends pushing it outward, grass slowing it,
+and crashes. Hit something beside the road and it spins out, slides back to the road's edge
+and can go again a moment later; run into the back of another car and it's bumped aside
+and slowed. `update` returns what happened: `"crash"`, `"bump"`, `"grass"` (just
+left the road), `"road"` (back on it) and `"lap"`.
+
+- `max_speed` — top speed, in road units a second
+- `grip` — how quickly it steers across (road widths a second at top speed)
+- `centrifugal` — how hard bends push it outward (0 for cars that keep to their lane)
+- `width` — how wide it is, in road widths (−1 to 1 is the road)
+- `spin` — how long a crash lasts, in seconds
+
+- `.off_road` — Whether it's on the grass.
+- `.crashed` — Whether it's spinning out after a crash (and can't be driven).
+- `.hit(ahead: float = 1.0) -> Sprite | None` — Scenery it's touching, within `ahead` segments in front.
+- `.crash(toward: float | None = None) -> None` — Spin out now, ending up `toward` across the road (its nearer edge by default).
+- `.update(dt: float, steer: float = 0.0, gas: bool = False, brake: bool = False, traffic: 'Sequence[RoadCar]' = ()) -> list[str]` — Drive for `dt` seconds: `steer` −1 to 1, `gas` and `brake` held or not; `traffic` is the other cars, which it can run into the back of.
 
 ### `Segment(index: int, z: float, y1: float, y2: float, curve: float, sprites: list[Sprite] = <factory>)`
 

@@ -90,8 +90,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Retro", "hearthglyph.term.retro", ["Synthwave", "Starfield", "Plasma", "Tunnel", "Fire", "Rotozoom", "ramp",
                                          "SUNSET", "NEON", "FIRE", "OCEAN"],
      "Synthwave and the demoscene's classics, drawn into a pixel canvas."),
-    ("Pseudo-3D roads", "hearthglyph.term.road", ["Road", "RoadView", "Segment", "Sprite", "COLOURS"],
-     "Arcade racing roads: segments with curves and hills, kerbs and lanes, scenery and traffic."),
+    ("Pseudo-3D roads", "hearthglyph.term.road", ["Road", "RoadView", "RoadCar", "Segment", "Sprite", "COLOURS"],
+     "Arcade racing roads: segments with curves and hills, kerbs and lanes, scenery and traffic, "
+     "and cars that drive, crash and bump."),
     ("Mode 7", "hearthglyph.term.mode7", ["Mode7", "Texture", "Billboard", "checker"],
      "A texture laid flat and seen in perspective from a moving, turning camera, with things on it."),
     ("Distortion", "hearthglyph.term.distort", ["Warp", "Shockwave", "Ripple", "HeatHaze", "Underwater", "Swirl", "Lens"],

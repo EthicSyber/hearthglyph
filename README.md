@@ -245,7 +245,9 @@ across, from the middle, in a diamond or dissolving. A scene lists its passes in
 
 `hearthglyph.term.road` draws the roads of the old arcade racers: segments with curves and
 hills that ease in and out, kerbs, lane lines, trees and signs shrinking into the distance,
-hills that hide what's past them, and other cars. `hearthglyph.term.mode7` lays a texture flat
+hills that hide what's past them, and other cars. A `RoadCar` drives on it: bends push it
+outward, the grass slows it, running into scenery spins it out and back to the road's edge,
+and running into another car bumps it aside. `hearthglyph.term.mode7` lays a texture flat
 and flies a camera over it, the Mode 7 trick for kart tracks and overworld maps, with fog
 towards the horizon and things standing on the floor. `hearthglyph road` has a race, a kart
 track and a flight over an island.

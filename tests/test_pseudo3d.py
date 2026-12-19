@@ -9,7 +9,7 @@ from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.errors import HearthValueError
 from hearthglyph.term import App, PixelCanvas
 from hearthglyph.term.mode7 import Billboard, Mode7, Texture, checker
-from hearthglyph.term.road import Road, RoadView, Sprite
+from hearthglyph.term.road import Road, RoadCar, RoadView, Sprite
 
 RED, BLUE = "#ff0000", "#0000ff"
 
@@ -143,6 +143,69 @@ def test_scenery_traffic_and_hills_hiding_things():
     assert RED not in hc.px                                  # behind the hill
 
 
+def run(car, seconds, **drive):
+    events = []
+    for _ in range(round(seconds * 30)):
+        events += car.update(1 / 30, **drive)
+    return events
+
+
+def test_cars_crash_spin_out_and_get_going_again():
+    r = Road(segment_length=100, width=1000)
+    r.straight(100)
+    r.scenery(["aa"], {"a": RED}, every=1, side=-1.6, width=600, name="tree")
+    car = RoadCar(r, x=-1.6, spin=1.0)
+    car.speed = car.max_speed
+    events = car.update(1 / 30, gas=True)
+    assert events == ["crash"] and car.crashed and car.speed == 0
+    angles = []
+    for _ in range(29):
+        car.update(1 / 30, steer=-1, gas=True)               # no driving while it spins
+        angles.append(car.angle)
+    assert max(abs(a) for a in angles) > 360 and car.x == pytest.approx(-0.8, abs=0.05)
+    car.update(1 / 30, gas=True)
+    assert car.state == "recovering" and car.angle == 0 and not car.off_road
+    z = car.z
+    assert "crash" not in run(car, 2.0, gas=True) and car.state == "driving" and car.z > z + 1000
+    assert car.speed > 0                                      # going again, not stuck
+
+
+def test_cars_steer_bump_feel_the_grass_and_count_laps():
+    r = Road(segment_length=100, width=1000)
+    r.straight(50)
+    car = RoadCar(r)
+    run(car, 0.5, steer=1)                                    # crawling, it still steers
+    assert car.x > 0.3
+    car.x = 0.9
+    car.speed = car.max_speed
+    events = run(car, 0.3, steer=1, gas=True)
+    assert "grass" in events and car.off_road and car.rumble in (-1, 1)
+    slow = car.speed
+    assert slow < car.max_speed
+    assert "road" in run(car, 1.0, steer=-1, gas=True) and car.rumble == 0
+    ahead = RoadCar(r, z=car.z + 50, x=car.x, max_speed=4000)
+    ahead.speed = 4000
+    car.speed = car.max_speed
+    events = car.update(1 / 30, gas=True, traffic=[ahead, car])
+    assert events == ["bump"] and car.speed == pytest.approx(2800) and abs(car.x - ahead.x) > 0.1
+    car.update(1 / 30)
+    assert car.angle != 0                                      # a wobble
+    lap = RoadCar(r, z=r.length - 10)
+    lap.speed = lap.max_speed
+    assert "lap" in lap.update(1 / 30, gas=True) and lap.lap == 2 and lap.best is not None
+    bend = Road(segment_length=100, width=1000)
+    bend.add(0, 60, 0, curve=5)
+    drift = RoadCar(bend)
+    drift.speed = drift.max_speed
+    run(drift, 0.5, gas=True)
+    assert drift.x < -0.2                                     # a right bend pushes it left
+    keeps = RoadCar(bend, centrifugal=0.0)
+    keeps.speed = keeps.max_speed
+    run(keeps, 0.5, gas=True)
+    assert keeps.x == 0.0
+    assert RoadCar(Road()).update(0.1) == []
+
+
 def test_scaled_blits():
     c = PixelCanvas(20, 20)
     c.blit_scaled(2, 3, ["ab", "c."], {"a": RED, "b": BLUE, "c": "#00ff00"}, 6, 4)
@@ -165,17 +228,28 @@ def test_the_gallery():
     assert track().segments[-1].y2 == pytest.approx(0, abs=1e-6)               # loops back to level
     assert kart_texture().sample(48 * 1.5, 48 * 1.5) in ("#4a8a3a", "#42803a")  # grass in the middle
     assert world_texture().sample(-5, -5) == "#2e66a6"                          # sea all round
-    sc = RoadScene(mode="quadrant")
+    played = []
+
+    class Sounds:
+        def play(self, name, volume=1.0):
+            played.append(name)
+    sc = RoadScene(mode="quadrant", sounds=Sounds())
     app = App(sc, headless=(80, 24))
     app.step(dt=1 / 15, frames=30)
-    assert sc.speed > 0 and sc.z > 0                          # the throttle is on by itself
-    x0 = sc.x
+    car = sc.car
+    assert car.speed > 0 and car.z > 0                        # the throttle is on by itself
+    x0 = car.x
     app.feed("right")
     app.step(dt=1 / 15, frames=3)
-    assert sc.x > x0                                          # steered
-    sc.z = sc.road.length - 50
+    assert car.x > x0                                         # steered
+    car.z = sc.road.length - 50
     app.step(dt=1 / 15, frames=2)
-    assert sc.lap == 2 and sc.best is not None
+    assert car.lap == 2 and car.best is not None and "coin" in played
+    car.x, car.state = -1.7, "driving"
+    while car.hit() is None:
+        car.z += 50
+    app.step(dt=1 / 15, frames=2)
+    assert car.crashed and "thud" in played and sc.shake > 0
     app.feed("2")
     app.step(dt=1 / 15, frames=20)
     k = sc.kart

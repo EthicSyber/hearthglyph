@@ -304,4 +304,138 @@ class RoadView:
         return None
 
 
-__all__ = ["Road", "RoadView", "Segment", "Sprite", "COLOURS"]
+class RoadCar:
+    """A car on a :class:`Road`: speed and steering, bends pushing it outward, grass slowing it,
+    and crashes. Hit something beside the road and it spins out, slides back to the road's edge
+    and can go again a moment later; run into the back of another car and it's bumped aside
+    and slowed. ``update`` returns what happened: ``"crash"``, ``"bump"``, ``"grass"`` (just
+    left the road), ``"road"`` (back on it) and ``"lap"``.
+
+    :param max_speed: top speed, in road units a second
+    :param grip: how quickly it steers across (road widths a second at top speed)
+    :param centrifugal: how hard bends push it outward (0 for cars that keep to their lane)
+    :param width: how wide it is, in road widths (−1 to 1 is the road)
+    :param spin: how long a crash lasts, in seconds
+    """
+
+    def __init__(self, road: Road, z: float = 0.0, x: float = 0.0, max_speed: float = 12000.0, grip: float = 2.2,
+                 centrifugal: float = 0.3, width: float = 0.45, spin: float = 1.1, name: str = ""):
+        self.road, self.z, self.x, self.speed = road, float(z), float(x), 0.0
+        self.max_speed, self.grip, self.centrifugal, self.width = float(max_speed), grip, centrifugal, width
+        self.spin_time = spin
+        self.name = name
+        self.state = "driving"                      # driving, spinning or recovering
+        self.timer = 0.0
+        self.angle = 0.0                            # how far it has spun (or wobbles), in degrees, for drawing
+        self.rumble = 0                             # −1, 0 or 1: a pixel of judder on the grass
+        self.lap, self.lap_time, self.best = 1, 0.0, None
+        self._from = self._to = 0.0
+        self._dir = 1
+        self._wobble = 0.0
+        self._clock = 0.0
+
+    @property
+    def off_road(self) -> bool:
+        """Whether it's on the grass."""
+        return abs(self.x) > 1.0
+
+    @property
+    def crashed(self) -> bool:
+        """Whether it's spinning out after a crash (and can't be driven)."""
+        return self.state == "spinning"
+
+    def hit(self, ahead: float = 1.0) -> Sprite | None:
+        """Scenery it's touching, within ``ahead`` segments in front."""
+        road = self.road
+        for n in range(int(ahead) + 1):
+            for sp in road.segment_at(self.z + n * road.segment_length).sprites:
+                if abs(sp.offset - self.x) < sp.width / road.width / 2 * 0.7 + self.width / 2:
+                    return sp
+        return None
+
+    def crash(self, toward: float | None = None) -> None:
+        """Spin out now, ending up ``toward`` across the road (its nearer edge by default)."""
+        side = 1 if self.x >= 0 else -1
+        self.state, self.timer = "spinning", self.spin_time
+        self.speed = 0.0
+        self._from = self.x
+        self._to = side * 0.8 if toward is None else toward
+        self._dir = -side
+
+    def update(self, dt: float, steer: float = 0.0, gas: bool = False, brake: bool = False,
+               traffic: "Sequence[RoadCar]" = ()) -> list[str]:
+        """Drive for ``dt`` seconds: ``steer`` −1 to 1, ``gas`` and ``brake`` held or not;
+        ``traffic`` is the other cars, which it can run into the back of."""
+        events: list[str] = []
+        road = self.road
+        if not road.segments:
+            return events
+        self._clock += dt
+        was_off = self.off_road
+        if self.state == "spinning":
+            self.timer -= dt
+            k = 1 - max(0.0, self.timer) / self.spin_time
+            ease = 1 - (1 - k) ** 3
+            self.x = self._from + (self._to - self._from) * ease
+            self.angle = self._dir * 720 * ease
+            if self.timer <= 1e-9:                               # (sums of dt don't land on 0 exactly)
+                self.state, self.timer, self.angle = "recovering", 0.8, 0.0
+            self._lap(0.0, dt, events)
+            return events
+        if self.state == "recovering":
+            self.timer -= dt
+            if self.timer <= 1e-9:
+                self.state = "driving"
+        pct = self.speed / self.max_speed
+        turn = dt * self.grip * max(0.35, pct)                    # always some steering, even crawling
+        seg = road.segment_at(self.z)
+        self.x += steer * turn - dt * self.grip * pct * pct * seg.curve * self.centrifugal
+        if brake:
+            self.speed -= self.max_speed * dt
+        elif gas:
+            self.speed += self.max_speed / 5 * dt
+        else:
+            self.speed -= self.max_speed / 5 * dt
+        if self.off_road and self.speed > self.max_speed / 4:      # the grass slows it
+            self.speed -= self.max_speed / 2 * dt
+        self.x = max(-2.5, min(2.5, self.x))
+        self.speed = max(0.0, min(self.max_speed, self.speed))
+        if self.state == "driving" and self.off_road and self.hit() is not None:
+            self.crash()
+            events.append("crash")
+            self._lap(0.0, dt, events)
+            return events
+        for other in traffic:
+            if other is self:
+                continue
+            gap = (other.z - self.z) % road.length
+            if gap < road.segment_length * 1.5 and abs(other.x - self.x) < (self.width + other.width) / 2 \
+                    and self.speed > other.speed:
+                self.speed = other.speed * 0.7
+                self.x += (0.18 if self.x >= other.x else -0.18)
+                self._wobble = 0.4
+                events.append("bump")
+                break
+        if self._wobble > 0:
+            self._wobble = max(0.0, self._wobble - dt)
+            self.angle = math.sin(self._wobble * 40) * 14 * self._wobble / 0.4
+        else:
+            self.angle = 0.0
+        self.rumble = (1 if int(self._clock * 24) % 2 else -1) if self.off_road and self.speed > 0 else 0
+        if self.off_road != was_off:
+            events.append("grass" if self.off_road else "road")
+        self._lap(self.speed * dt, dt, events)
+        return events
+
+    def _lap(self, move: float, dt: float, events: list[str]) -> None:
+        before = self.z
+        self.z = (self.z + move) % self.road.length
+        self.lap_time += dt
+        if self.z < before:
+            self.best = self.lap_time if self.best is None else min(self.best, self.lap_time)
+            self.lap += 1
+            self.lap_time = 0.0
+            events.append("lap")
+
+
+__all__ = ["Road", "RoadView", "RoadCar", "Segment", "Sprite", "COLOURS"]

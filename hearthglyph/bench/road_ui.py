@@ -15,7 +15,8 @@ import random
 from ..term import Key, Scene, Surface, key_hints
 from ..term.mode7 import Billboard, Mode7, Texture
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
-from ..term.road import Road, RoadView, Sprite
+from ..term.road import Road, RoadCar, RoadView, Sprite
+from ..term.sound import Player
 
 PAGES = ("race", "kart", "flight")
 
@@ -85,7 +86,7 @@ class RoadScene(Scene):
     """The gallery."""
     animated = True
 
-    def __init__(self, mode: str | None = None, seed: int = 4):
+    def __init__(self, mode: str | None = None, seed: int = 4, sounds: Player | None = None):
         self.page = 0
         self.t = 0.0
         self.paused = False
@@ -97,12 +98,16 @@ class RoadScene(Scene):
         rnd = random.Random(seed)
         self.road = track()
         self.view = RoadView(self.road, fog="#a8d0f8")
-        self.z, self.x, self.speed = 0.0, 0.0, 0.0
-        self.lap, self.lap_time, self.best = 1, 0.0, None
-        self.bump = 0.0
-        self.rivals = [{"z": rnd.uniform(2000, self.road.length * 0.6), "x": rnd.choice((-0.5, 0.0, 0.5)),
-                        "speed": rnd.uniform(0.45, 0.7) * MAX_SPEED,
-                        "sprite": Sprite(0, CAR, {**CAR_PALETTE, "a": c}, width=700)} for c in RIVAL_COLOURS]
+        self.car = RoadCar(self.road, max_speed=MAX_SPEED, name="you")
+        self.rivals = []
+        for c in RIVAL_COLOURS:                                   # they keep to their lanes
+            rival = RoadCar(self.road, z=rnd.uniform(2000, self.road.length * 0.6), x=rnd.choice((-0.5, 0.0, 0.5)),
+                            max_speed=rnd.uniform(0.45, 0.7) * MAX_SPEED, centrifugal=0.0, name=c)
+            rival.speed = rival.max_speed
+            rival.sprite = Sprite(0, CAR, {**CAR_PALETTE, "a": c}, width=700)
+            self.rivals.append(rival)
+        self.sounds = sounds if sounds is not None else Player(0.5)
+        self.shake = 0.0
         self.kart = Mode7(kart_texture(), angle=90, height=4.0, horizon=0.38, fov=75, fog="#b8d8f8",
                           fog_start=30, fog_end=110, sky=("#3a6ac8", "#b8d8f8"))
         tex = self.kart.floor
@@ -173,38 +178,19 @@ class RoadScene(Scene):
             f.x, f.y = f.x % w, f.y % h
 
     def race(self, dt: float, steer: int, gas: bool, brake: bool) -> None:
-        road = self.road
-        seg = road.segment_at(self.z)
-        pct = self.speed / MAX_SPEED
-        dx = dt * 2.2 * pct
-        self.x += steer * dx - dx * pct * seg.curve * 0.3           # bends push you outward
-        if brake:
-            self.speed -= MAX_SPEED * dt
-        elif gas:
-            self.speed += MAX_SPEED / 5 * dt
-        else:
-            self.speed -= MAX_SPEED / 5 * dt
-        if abs(self.x) > 1 and self.speed > MAX_SPEED / 4:          # off the road: grass slows you
-            self.speed -= MAX_SPEED / 2 * dt
-        if abs(self.x) > 1.2 and self.view.sprite_at(self.x, self.z + 400, reach=0.15):
-            self.speed = MAX_SPEED / 8                                # hit something
-            self.bump = 0.4
-        for r in self.rivals:
-            r["z"] = (r["z"] + r["speed"] * dt) % road.length
-            gap = (r["z"] - self.z) % road.length
-            if gap < 300 and abs(r["x"] - self.x) < 0.45:            # ran into the back of one
-                self.speed = min(self.speed, r["speed"] * 0.8)
-                self.bump = 0.25
-        self.x = max(-2.5, min(2.5, self.x))
-        self.speed = max(0.0, min(MAX_SPEED, self.speed))
-        self.bump = max(0.0, self.bump - dt)
-        before = self.z
-        self.z = (self.z + self.speed * dt) % road.length
-        self.lap_time += dt
-        if self.z < before:                                          # round again
-            self.best = self.lap_time if self.best is None else min(self.best, self.lap_time)
-            self.lap += 1
-            self.lap_time = 0.0
+        for rival in self.rivals:
+            rival.update(dt, gas=True)
+        for event in self.car.update(dt, steer, gas, brake, traffic=self.rivals):
+            if event == "crash":
+                self.sounds.play("thud")
+                self.sounds.play("hit", 0.6)
+                self.shake = 0.5
+            elif event == "bump":
+                self.sounds.play("bump")
+                self.shake = 0.2
+            elif event == "lap":
+                self.sounds.play("coin")
+        self.shake = max(0.0, self.shake - dt)
 
     def drive_kart(self, dt: float, steer: int, gas: bool, brake: bool) -> None:
         k = self.kart
@@ -234,16 +220,19 @@ class RoadScene(Scene):
         c = PixelCanvas.for_cells(W, H, self.mode, fill="#000000")
         name = PAGES[self.page]
         if name == "race":
-            traffic = [(r["z"], Sprite(r["x"], r["sprite"].pixels, r["sprite"].palette, r["sprite"].width))
-                       for r in self.rivals]
-            self.view.draw(c, self.z, self.x, traffic=traffic)
-            shake = (1 if int(self.t * 30) % 2 else -1) if self.bump else 0
+            car = self.car
+            traffic = [(r.z, Sprite(r.x, r.sprite.pixels, r.sprite.palette, r.sprite.width)) for r in self.rivals]
+            self.view.draw(c, car.z, car.x, traffic=traffic)
+            shake = (1 if int(self.t * 30) % 2 else -1) * round(self.shake * 6)
             k = c.width / 3.2 / len(CAR[0])
-            lean = (1 if self.held("right") else 0) - (1 if self.held("left") else 0)
-            c.blit_transformed(c.width / 2 + shake, c.height - 1, CAR, CAR_PALETTE, angle=lean * 4, scale=k,
-                               square=True, pivot=(len(CAR[0]) / 2, len(CAR)))
-            info = f" lap {self.lap} · {self.lap_time:5.1f}s" + (f" · best {self.best:5.1f}s" if self.best else "")
-            speed = f" {int(self.speed / MAX_SPEED * 240):3d} km/h "
+            lean = 0 if car.crashed else (1 if self.held("right") else 0) - (1 if self.held("left") else 0)
+            half = len(CAR) * k / c.aspect / 2                       # spins about its middle
+            c.blit_transformed(c.width / 2 + shake, c.height - half + car.rumble, CAR, CAR_PALETTE,
+                               angle=car.angle + lean * 4, scale=k, square=True)
+            info = f" lap {car.lap} · {car.lap_time:5.1f}s" + (f" · best {car.best:5.1f}s" if car.best else "")
+            if car.crashed:
+                info += " · crashed!"
+            speed = f" {int(car.speed / MAX_SPEED * 240):3d} km/h "
         elif name == "kart":
             k = self.kart
             k.draw(c)

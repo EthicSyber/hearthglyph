@@ -53,14 +53,19 @@ All notable changes are recorded here. The format follows
   segments) and a `RoadView` that draws it from any distance and place across: grass, kerb,
   road and lane bands alternating, bends and hills (what's past a hilltop hidden), an optional
   fog, scenery and `traffic` sized for distance and cut off behind hills, and `sprite_at` for
-  hitting things. Mode 7 floors (`hearthglyph.term.mode7`): `Mode7` lays a `Texture` (or any
+  hitting things. `RoadCar` drives on a road: steering (some even when crawling), throttle and
+  brake, bends pushing it outward, the grass slowing it (with a `rumble` to judder by); running
+  into scenery spins it out (`angle`) and slides it back to the road's edge, with a moment's
+  grace before it can crash again; running into the back of another car slows it and bumps it
+  aside with a wobble; it counts laps and keeps the best. `update` returns what happened:
+  `crash`, `bump`, `grass`, `road`, `lap`. Mode 7 floors (`hearthglyph.term.mode7`): `Mode7` lays a `Texture` (or any
   function) flat and sees it from a camera that `move`s and `turn`s, with a horizon, a field of
   view, fog and a sky; `project`/`unproject` between floor and pixels; `billboards` stands
   things up on it, far ones first. `PixelCanvas.blit_scaled` stretches pixel art to any size,
   visiting only the pixels that show.
 - The pseudo-3D gallery, `hearthglyph road`: an arcade road race (bends, hills, trees, palms,
-  signs, other cars, laps; the throttle stays on by itself, as Apple Terminal can't say when a
-  key is let go), a Mode 7 kart track with cones and trees, and a flight over an island.
+  signs, other cars, laps, spinning out with a crunch when you hit something; the throttle stays
+  on by itself, as Apple Terminal can't say when a key is let go), a Mode 7 kart track with cones and trees, and a flight over an island.
 - Distortion (`hearthglyph.term.distort`): post-processing passes that move pixels, or whole
   characters on the screen, rather than recolour them. `Shockwave` (a ring spreading from a
   spot, pushing outward and fading; `done` says when it's gone), `Ripple` (rings rolling out of
