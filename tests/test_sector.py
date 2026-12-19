@@ -152,3 +152,22 @@ def test_the_gallery():
     app.feed("c")
     app.step(dt=0)
     assert sc.you.pitch == 0 and math.isfinite(sc.you.x)
+
+
+def test_nothing_is_left_undrawn_on_a_line_or_in_a_doorway():
+    """Standing exactly on the line between two cells (seen on a Mac: half the screen black), or
+    passing through an opening, every column still gets drawn."""
+    from hearthglyph.bench.sectors_ui import dungeon
+    lv = dungeon()
+    view = SectorView(lv, fog="#06060a")
+    c = PixelCanvas(120, 48, fill="#000000", mode="quadrant")
+    s = lv.sector_at(6.5, 17)
+    for x, y in ((6.0, 17.0), (6.0, 16.0), (6.02, 17.0), (5.99, 17.0), (6.0, 17.0001)):
+        for angle in range(0, 360, 15):
+            view.draw(c, Camera(x, y, 1.6, angle, 0, 75, s))
+            assert "#000000" not in c.px, (x, y, angle)
+    lonely = Level()
+    lonely.add_sector([(0, 0), (4, 0), (4, 4), (0, 4)], wall="#806040")
+    view = SectorView(lonely, fog=None)
+    view.draw(c, Camera(2, 0.01, 1.6, 0, 0, 75, 0))         # nose to the wall
+    assert set(c.px) == {"#806040"} and view.depth[60] == pytest.approx(0.05)

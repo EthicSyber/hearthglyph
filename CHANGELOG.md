@@ -441,7 +441,9 @@ cast on the new core, and tutorial 19 builds an ability of your own.
   steps, windows, ledges, sky, fog by distance, light, side shading and looking up and down by
   shearing; it keeps each column's depth and projects points, for things to stand in it later.
   A `Mover` walks it: walls stop it and it slides along them, it climbs steps, won't pass under
-  low ceilings, and falls off ledges. New gallery `hearthglyph sectors`: a keep and a dungeon.
+  low ceilings, and falls off ledges. New gallery `hearthglyph sectors`: a keep and a dungeon. Columns
+  are drawn by meeting each one's ray with the wall, so standing exactly on the line between
+  two rooms or stepping through an opening never leaves part of the view undrawn.
 - Tutorial 20, "A desktop-style app" (`examples/t20_desk.py`): the Lamp Office, two windows on
   a desktop (the night's rounds, dragged lamp by lamp from To light to Lit, and a log) with a
   menu bar, toolbar, tooltips, right-click menus and a status bar from one list of commands,

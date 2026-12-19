@@ -371,6 +371,10 @@ class SectorView:
         sky = self._sky_column(H)
         shade = self.shade
         start = cam.sector if 0 <= cam.sector < len(lv.sectors) else lv.sector_at(cx, cy)
+        if start is not None and not lv.contains(start, cx, cy):
+            start = lv.sector_at(cx, cy, near=start) if lv.sector_at(cx, cy, near=start) is not None else start
+        if start is not None:
+            cx, cy = self._inside(start, cx, cy)
         if start is None:
             for x in range(W):
                 px[x:W * H:W] = sky if self.fog is None else [self.fog] * H
@@ -396,38 +400,51 @@ class SectorView:
                 dx1, dy1, dx2, dy2 = ax - cx, ay - cy, bx - cx, by - cy
                 r1, z1 = dx1 * cos_a + dy1 * sin_a, dx1 * sin_a - dy1 * cos_a
                 r2, z2 = dx2 * cos_a + dy2 * sin_a, dx2 * sin_a - dy2 * cos_a
+                ex, ey = bx - ax, by - ay
+                if dy1 * ex - dx1 * ey > 1e-9:                # the camera is behind this wall: it faces away
+                    continue
                 if z1 <= NEAR and z2 <= NEAR:
+                    ll = ex * ex + ey * ey or 1e-12
+                    tt = max(0.0, min(1.0, -(dx1 * ex + dy1 * ey) / ll))
+                    if math.hypot(dx1 + ex * tt, dy1 + ey * tt) >= 2 * NEAR:
+                        continue
+                    if w.portal is not None:                  # stepping through an opening: what's beyond
+                        queue.append((w.portal, sx1, sx2, hop + 1))     # fills what this room leaves
+                        continue
+                    flat = shade(w.color, NEAR, light)        # nose to a wall: it's all there is
+                    for x in range(sx1, sx2 + 1):
+                        if ytop[x] <= ybot[x]:
+                            px[ytop[x] * W + x:(ybot[x] + 1) * W + x:W] = [flat] * (ybot[x] + 1 - ytop[x])
+                            ytop[x], ybot[x] = H, -1
+                            depth[x] = NEAR
                     continue
-                if z1 < NEAR or z2 < NEAR:                    # cut at the near plane
-                    t = (NEAR - z1) / (z2 - z1)
-                    rn, zn = r1 + (r2 - r1) * t, NEAR
-                    if z1 < NEAR:
-                        r1, z1 = rn, zn
-                    else:
-                        r2, z2 = rn, zn
-                x1 = W / 2 + r1 * fx / z1
-                x2 = W / 2 + r2 * fx / z2
-                if x1 >= x2 or x2 < sx1 or x1 > sx2 + 1:      # facing away, or outside the window
+                # where it is on screen; an end at or behind the eye runs off that edge of the screen
+                x1 = W / 2 + r1 * fx / z1 if z1 > NEAR else -math.inf
+                x2 = W / 2 + r2 * fx / z2 if z2 > NEAR else math.inf
+                if x1 >= x2 or x2 < sx1 or x1 > sx2 + 1:      # edge-on, or outside the window
                     continue
-                bx0 = max(sx1, math.ceil(x1 - 0.5))
-                bx1 = min(sx2, math.ceil(x2 - 0.5) - 1)
+                bx0 = max(sx1, math.ceil(x1 - 0.5)) if x1 > -math.inf else sx1
+                bx1 = min(sx2, math.ceil(x2 - 0.5) - 1) if x2 < math.inf else sx2
                 if bx0 > bx1:
                     continue
                 nb = lv.sectors[w.portal] if w.portal is not None else None
-                iz1, iz2 = 1 / z1, 1 / z2
-                span = x2 - x1
+                dr, dz = r2 - r1, z2 - z1
                 wall_c, up_c, low_c = w.color, w.upper or w.color, w.lower or w.color
                 # side lighting: walls running north-south a touch darker
-                ex, ey = bx - ax, by - ay
                 side = 0.82 + 0.18 * abs(ex) / (math.hypot(ex, ey) or 1)
                 lit = light * side
                 if nb is not None:
                     n_ceil, n_floor = nb.ceil - cz, nb.floor - cz
                     sky_join = sec.sky and nb.sky
                 for x in range(bx0, bx1 + 1):
-                    t = (x + 0.5 - x1) / span
-                    iz = iz1 + (iz2 - iz1) * t
-                    z = 1 / iz
+                    rx = (x + 0.5 - W / 2) / fx                  # this column's ray: (rx, 1) in view space
+                    den = dz * rx - dr
+                    if abs(den) < 1e-12:
+                        continue
+                    z = z1 + (r1 - z1 * rx) / den * dz           # how far along the ray it meets the wall
+                    if z < NEAR:
+                        z = NEAR
+                    iz = 1 / z
                     top, bot = ytop[x], ybot[x]
                     if top > bot:
                         continue
@@ -474,6 +491,24 @@ class SectorView:
                 if nb is not None:
                     queue.append((w.portal, bx0, bx1, hop + 1))
         self.drawn = drawn
+
+    EDGE = 1e-4
+
+    def _inside(self, s: int, x: float, y: float) -> tuple[float, float]:
+        """The point moved a hair into sector ``s`` when it sits on one of its walls (seen
+        edge-on from there, the wall would hide the room beyond it)."""
+        lv = self.level
+        for wi in lv.sectors[s].walls:
+            w = lv.walls[wi]
+            (ax, ay), (bx, by) = lv.vertices[w.a], lv.vertices[w.b]
+            ex, ey = bx - ax, by - ay
+            ll = math.hypot(ex, ey)
+            if ll < 1e-12:
+                continue
+            t = max(0.0, min(1.0, ((x - ax) * ex + (y - ay) * ey) / (ll * ll)))
+            if math.hypot(x - ax - ex * t, y - ay - ey * t) < self.EDGE:
+                x, y = x - ey / ll * 2 * self.EDGE, y + ex / ll * 2 * self.EDGE   # inward, for clockwise walls
+        return x, y
 
     def project(self, canvas, cam: Camera, x: float, y: float, z: float) -> tuple[float, float, float] | None:
         """Where world point ``(x, y, z)`` lands on ``canvas``: ``(px, py, distance)``, or None
