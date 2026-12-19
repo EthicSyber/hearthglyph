@@ -20,7 +20,7 @@ the [reference](REFERENCE.md).
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
 [text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget) ·
 [command palette](#a-command-palette) · [keys people can change](#keys-people-can-change) ·
-[menu bars](#a-menu-bar-and-right-click-menus) ·
+[menu bars](#a-menu-bar-and-right-click-menus) · [toolbars](#a-toolbar-a-status-bar-and-tooltips) ·
 [show logging in the app](#show-python-logging-in-the-app) · [open or save a file](#let-people-pick-a-file) ·
 [show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
 [ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
@@ -966,6 +966,39 @@ Menu items are action ids, so a menu shows each action's label, keys, icon and t
 greys it out when the action is off; `Entry` is for one-off items and `"-"` draws a line.
 While a menu is open, ↑↓ move, → opens a submenu or the next menu, a letter runs the item it
 starts, and a click outside closes it.
+
+### A toolbar, a status bar and tooltips
+
+```python
+from hearthglyph.term.toolbar import Section, StatusBar, Tool, Toolbar, Tooltip
+
+self.toolbar = Toolbar(["file.new", "file.save", "|", "view.grid", "|", "view.zoom-1", "view.zoom-2",
+                        Tool("?", self.help, "Help", tip="what everything does")], focus_keys=("f6",))
+self.status = StatusBar([
+    Section(lambda: self.message),                                      # takes the room left
+    Section(lambda: f"Ln {self.row + 1}", width=10, align="right", tip="where the cursor is"),
+    Section(lambda: self.theme, width=8, on_click=self.next_theme, tip="click for the next theme"),
+])
+self.tips = Tooltip()
+
+def handle(self, ev):
+    if self.toolbar.handle(ev, self.app) or self.status.handle(ev):
+        return True
+
+def update(self, dt):
+    if self.tips.update(dt, self.toolbar.tip() or self.status.tip()):
+        self.app.dirty = True                         # a tooltip came or went
+
+def draw(self, s):
+    self.toolbar.draw(s.sub(0, 1, s.width, 1))
+    self.status.draw(s.sub(0, s.height - 1, s.width, 1))
+    self.tips.draw(s)                                 # last, over everything
+```
+
+Buttons named by action id take the action's icon, tooltip (label, key and hint) and
+enabled state; toggles and radio choices show pressed while ticked. With `focus_keys`, that
+key puts the keyboard on the toolbar: ←→ move, enter presses, esc leaves, and the tooltip
+shows at once.
 
 ### Show Python logging in the app
 

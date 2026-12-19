@@ -57,9 +57,18 @@ All notable changes are recorded here. The format follows
   kept on the screen. While open: ↑↓, ← and → (submenus, and along the bar), enter, a
   letter for the item it starts, esc one level; the mouse highlights as it moves, opens
   submenus, slides along the bar, and a click outside closes them.
+- Toolbars, tooltips and status bars (`hearthglyph.term.toolbar`): a `Toolbar` of buttons
+  given as action ids (icon, tooltip and enabled state from the action; toggles and radio
+  choices shown pressed), `Tool`s and `"|"` gaps, lit as the mouse passes, with `focus_keys`
+  to reach it from the keyboard (←→, enter, esc); a `Tooltip` that shows after the mouse rests
+  (`delay`) or at once for the keyboard's button, goes on a click or key, and keeps on the
+  screen (`update` says when it came or went, for scenes that aren't animated); a `StatusBar`
+  of `Section`s, fixed or sharing the room left, aligned left, right or centred, each with its
+  own text (or function), tooltip and `on_click`.
 - The UI 2.0 gallery, `hearthglyph ui`: a notepad with a menu bar (File, Edit, View with Zoom
-  and Theme submenus, Help), a right-click menu in the text, the key help on f1 and the
-  palette on ctrl+p, all from the same actions.
+  and Theme submenus, Help), a toolbar (f6 to reach it with the keys), a status bar whose
+  saved, zoom and theme sections can be clicked, tooltips on both, a right-click menu in the
+  text, the key help on f1 and the palette on ctrl+p, all from the same actions.
 - Actions for UI 2.0: a `keymap.Action` is now the one place a command lives, for the menu
   bar, right-click menus and toolbars to come as well as the palette and the key help. It
   takes an `icon`, a `checked` state (True, False or a function; `radio` for one of several)

@@ -252,6 +252,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "toolbars; changeable and remembered."),
     ("Menus", "hearthglyph.term.menubar", ["MenuBar", "Dropdown", "Entry", "open_context_menu", "MenuScene"],
      "Menu bars, dropdowns, submenus and right-click menus whose items are actions."),
+    ("Toolbars and status bars", "hearthglyph.term.toolbar", ["Toolbar", "Tool", "Tooltip", "StatusBar", "Section"],
+     "Toolbars of action buttons, tooltips on hover and focus, and status bars of clickable sections."),
     ("Running programs", "hearthglyph.term.process",
      ["run_command", "Process", "ProcessPanel", "Jobs", "Job", "JobsPanel", "strip_ansi", "command_text"],
      "Output arrives line by line on the app's thread; anything still running when the app closes is stopped."),

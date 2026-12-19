@@ -81,6 +81,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
 - [Menus](#menus)
+- [Toolbars and status bars](#toolbars-and-status-bars)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
 - [Comparing text and JSON](#comparing-text-and-json)
@@ -6505,6 +6506,69 @@ outside.
 - `.close() -> None` — Close every open menu.
 - `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+## Toolbars and status bars
+
+`hearthglyph.term.toolbar` — Toolbars of action buttons, tooltips on hover and focus, and status bars of clickable sections.
+
+### `Toolbar(items: Sequence[Any], labels: bool = False, focus_keys: Sequence[str] = ())`
+
+*class*
+
+A row of buttons.
+
+- `items` — action ids, `Tool`\s, and `"|"` for gaps
+- `labels` — show each button's label after its icon (`"↓ Save"`)
+- `focus_keys` — keys that put the keyboard on the toolbar (none by default)
+
+- `.buttons() -> list[_Button | None]` — What each item shows now (None for gaps).
+- `.draw(s: Surface) -> None` — Draw the buttons on a one-row surface.
+- `.at(x: int, y: int) -> int | None` — Which item is at screen cell `(x, y)`, if any.
+- `.where_is(index: int) -> tuple[int, int]` — The screen cell just under button `index` (for its tooltip).
+- `.press(index: int) -> bool` — Press button `index`: run it if it's enabled; returns whether it ran.
+- `.handle(ev: Any, app: Any = None) -> bool` — Clicks on buttons, the mouse passing over them, and the keyboard when focused.
+- `.tip() -> tuple[str, int, int, bool] | None` — The tooltip for the button the mouse is over (shown after a moment) or the keyboard is on (shown at once): `(text, x, y, now)`, or None.
+
+### `Tool(icon: str, run: Callable[[], Any], label: str = '', tip: str = '', checked: Any = None, enabled: Any = True)`
+
+*class*
+
+A toolbar button that isn't a keymap action: an `icon` (or short text), what it
+`run`\s, its `label` and `tip` for the tooltip, and optionally `checked` and
+`enabled` (True/False or functions).
+
+### `Tooltip(delay: float = 0.5)`
+
+*class*
+
+A small box of help that shows when the mouse rests on something (after `delay`
+seconds) or at once for what the keyboard is on, and goes when the pointer moves off.
+
+Each frame, tell it what's under the pointer with `update` (the `tip` of a toolbar
+or status bar, or your own `(text, x, y, now)`), and `draw` it last.
+
+- `.update(dt: float, tip: 'tuple[str, int, int, bool] | None') -> bool` — Move time on by `dt` with `tip` being what's pointed at now. Returns True when it has just appeared or gone (a scene that isn't animated should redraw then: `self.app.dirty = True`).
+- `.hide() -> None` — Hide it until the pointer moves onto something else (after a click or a key).
+- `.draw(s: Surface) -> None` — Draw it, if it's showing (call this after everything else).
+
+### `StatusBar(sections: Sequence[Section])`
+
+*class*
+
+A row of `Section`\s, split by thin lines, along the bottom of a scene.
+
+- `.draw(s: Surface) -> None` — Draw the sections on a one-row surface.
+- `.at(x: int, y: int) -> int | None` — Which section is at screen cell `(x, y)`, if any.
+- `.handle(ev: Any) -> bool` — Clicks on sections (running their `on_click`) and the mouse passing over them.
+- `.tip() -> tuple[str, int, int, bool] | None` — The tooltip for the section the mouse is over: `(text, x, y, now)`, or None.
+
+### `Section(text: Any, width: int | None = None, align: str = 'left', tip: str = '', on_click: Callable[[], Any] | None = None, style: str = '')`
+
+*class*
+
+A part of a status bar: `text` (or a function giving it), `width` cells (None: a
+share of what's left), `align` `"left"`, `"right"` or `"center"`, a `tip` for the
+tooltip and an `on_click`.
 
 ## Running programs
 

@@ -243,10 +243,12 @@ a few colours with ordered dithering (the Game Boy's greens come with it), and d
 across, from the middle, in a diamond or dissolving. A scene lists its passes in `post`, and
 `transition(app, scene, "iris")` (or `"dither"`, `"diamond"`) switches scenes through them.
 
-Menu bars, dropdowns, submenus and right-click menus come from `hearthglyph.term.menubar`.
+Menu bars, dropdowns, submenus and right-click menus come from `hearthglyph.term.menubar`, and
+toolbars, tooltips and status bars from `hearthglyph.term.toolbar`.
 Items are actions, so the menus, the command palette and the key help show the same names,
 keys, icons and ticks, and an action turned off is greyed out in all of them. Menus open
-with F10, a click or Alt and a letter; `hearthglyph ui` is a small notepad with them.
+with F10, a click or Alt and a letter, toggles show pressed on the toolbar, and status bar
+sections can be clicked; `hearthglyph ui` is a small notepad with all of them.
 
 `hearthglyph.term.bigtext` writes big text in two pixel fonts (bold 5×7 and small 3×5) for
 title screens, scores and announcers: gradients, outlines, shadows, a wave and a shine, on a
@@ -410,7 +412,7 @@ hearthglyph sprites                  # sprites turned and scaled, tumbling aster
 hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
 hearthglyph bigtext                  # big title text, an announcer, two pixel fonts
-hearthglyph ui                       # a notepad with a menu bar, submenus and right-click menus
+hearthglyph ui                       # a notepad with menus, a toolbar, a status bar and tooltips
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```
