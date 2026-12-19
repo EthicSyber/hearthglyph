@@ -438,6 +438,36 @@ self.calls.say("FIGHT!", colors=("#ffffff", "#ff3a3a"), style="slam")   # or "dr
 Call `self.calls.update(dt)` each frame. `measure(text)` and `cells_size(text)` say how big
 it will be, and `text_rows(text)` gives the letters as a sprite to turn or scale.
 
+### Walk round in first person
+
+```python
+from hearthglyph.engine.sector import Level, Mover, SectorView
+
+level = Level()
+level.add_sector([(0, 0), (12, 0), (12, 8), (0, 8)], floor=0, ceil=4, wall="#8a7a64", name="hall")
+level.add_sector([(12, 2), (13, 2), (13, 6), (12, 6)], floor=0.5, ceil=4, name="step")
+level.add_sector([(13, 0), (24, 0), (24, 8), (13, 8)], floor=1.0, ceil=6, sky=True, name="yard")
+level.link()                                     # shared edges become openings
+
+you = Mover(level, 3, 4, angle=90)              # angles are clockwise from north: 90 is east
+view = SectorView(level, fog="#101018")
+
+def update(self, dt):
+    you.walk(forward=4 * dt * self.ahead, right=0)   # walls stop you, steps are climbed
+    you.turn(90 * dt * self.turning)
+    you.update(dt)                                    # climbing and falling
+
+def draw(self, s):
+    c = PixelCanvas.for_cells(s.width, s.height, pixel_mode())
+    view.draw(c, you.camera)
+    c.draw(s)
+```
+
+`you.look(degrees)` looks up and down by shearing the view. `Level.from_grid(rows, legend)` makes
+a level from characters (one sector a cell, `{"#": {"wall": "#7a6a5a"}, ".": {"floor": 0, "ceil":
+3}}`): a raycaster's world. `view.depth` holds each column's nearest wall after a draw, and
+`view.project(canvas, camera, x, y, z)` puts a point on the screen, for things standing about.
+
 ### A racing road and a Mode 7 floor
 
 ```python

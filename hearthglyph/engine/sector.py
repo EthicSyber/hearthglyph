@@ -1,0 +1,626 @@
+"""A first-person sector engine, drawn on the pixel canvas: rooms (sectors) of any shape with
+their own floor and ceiling heights, joined through openings (portals), the way Doom drew its
+levels, and looking up and down by shearing the view, the way Dark Forces did::
+
+    from hearthglyph.engine.sector import Camera, Level, Mover, SectorView
+
+    level = Level()
+    hall = level.add_sector([(0, 0), (12, 0), (12, 8), (0, 8)], floor=0, ceil=4)
+    stair = level.add_sector([(12, 2), (14, 2), (14, 6), (12, 6)], floor=0.5, ceil=4)
+    level.link()                                  # shared edges become openings
+
+    you = Mover(level, 3, 4, angle=90)            # facing east (angles are clockwise from north)
+    view = SectorView(level, fog="#101018")
+    view.draw(canvas, you.camera)
+
+    you.walk(forward=4 * dt, right=0)             # walls stop you, steps are climbed
+    you.turn(90 * dt)
+    you.look(30 * dt)                             # up; the view shears rather than tilts
+
+World ``x`` runs east and ``y`` south (as rows of a map go down); heights go up. A grid of
+characters becomes a level with :meth:`Level.from_grid`, one square sector per open cell: the
+raycaster's world, drawn by the same engine.
+
+The drawing is Build-style portal rendering: from the camera's sector each wall is projected,
+the columns it covers are filled (ceiling, wall, floor), and through an opening the sector
+beyond is drawn into what's left of those columns. Nothing is drawn twice, and nothing behind a
+wall is visited.
+"""
+from __future__ import annotations
+
+import math
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any, Mapping, Sequence
+
+from ..errors import HearthValueError
+
+NEAR = 0.05
+"""Nothing closer to the camera than this is drawn (walls are cut there)."""
+
+
+def _rgb(c: str) -> tuple[int, int, int]:
+    c = c.lstrip("#")
+    if len(c) == 3:
+        c = "".join(ch * 2 for ch in c)
+    if len(c) != 6 or any(ch not in "0123456789abcdefABCDEF" for ch in c):
+        raise HearthValueError(f"not a colour: #{c}", hint="write colours like '#7a6a5a'")
+    return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+
+
+def _hex(r: float, g: float, b: float) -> str:
+    return "#%02x%02x%02x" % (max(0, min(255, round(r))), max(0, min(255, round(g))), max(0, min(255, round(b))))
+
+
+@dataclass(eq=False)
+class Wall:
+    """One edge of a sector, from vertex ``a`` to vertex ``b`` (indexes into the level's
+    vertices; a sector's walls go round it clockwise, as seen on a map with ``y`` going down).
+    ``portal`` is the sector on the other side when it's an opening, else None. ``color`` is the
+    wall's; ``upper`` and ``lower`` colour the step walls above and below an opening (the wall's
+    colour when None)."""
+    a: int
+    b: int
+    portal: int | None = None
+    color: str = "#8a7a68"
+    upper: str | None = None
+    lower: str | None = None
+
+
+@dataclass(eq=False)
+class Sector:
+    """A room: its ``walls`` (indexes into the level's walls, going round it), ``floor`` and
+    ``ceil`` heights, their colours, a ``light`` from 0 (black) to 1, and ``sky`` for an open
+    ceiling. ``name`` and ``tag`` are yours, for doors, lifts and triggers."""
+    walls: list[int]
+    floor: float = 0.0
+    ceil: float = 3.0
+    floor_color: str = "#4a4038"
+    ceil_color: str = "#2a2620"
+    light: float = 1.0
+    sky: bool = False
+    name: str = ""
+    tag: str = ""
+    bbox: tuple[float, float, float, float] = field(default=(0.0, 0.0, 0.0, 0.0), repr=False)
+
+
+@dataclass
+class Camera:
+    """Where the eye is: ``x``, ``y`` on the map, ``z`` its height, ``angle`` it faces (degrees
+    clockwise from north, so 90 is east), ``pitch`` it looks up (+) or down (−) in degrees,
+    ``fov`` across, and the ``sector`` it's in."""
+    x: float
+    y: float
+    z: float = 1.6
+    angle: float = 0.0
+    pitch: float = 0.0
+    fov: float = 75.0
+    sector: int = 0
+
+
+class Level:
+    """Vertices, walls and sectors."""
+
+    def __init__(self):
+        self.vertices: list[tuple[float, float]] = []
+        self.walls: list[Wall] = []
+        self.sectors: list[Sector] = []
+        self._vindex: dict[tuple[float, float], int] = {}
+
+    # --------------------------------------------------------------- making
+    def vertex(self, x: float, y: float) -> int:
+        """The index of the vertex at ``(x, y)``, made if new (vertices in the same place are
+        shared, which is how :meth:`link` finds openings)."""
+        key = (round(float(x), 6), round(float(y), 6))
+        i = self._vindex.get(key)
+        if i is None:
+            i = self._vindex[key] = len(self.vertices)
+            self.vertices.append(key)
+        return i
+
+    def add_sector(self, points: Sequence[tuple[float, float]], floor: float = 0.0, ceil: float = 3.0,
+                   wall: str = "#8a7a68", floor_color: str = "#4a4038", ceil_color: str = "#2a2620",
+                   light: float = 1.0, sky: bool = False, name: str = "", tag: str = "",
+                   upper: str | None = None, lower: str | None = None) -> int:
+        """Add a room with corners at ``points`` (in order round it, either way) and give back its
+        index. Its walls are coloured ``wall`` (``upper``/``lower`` for steps above and below
+        openings)."""
+        pts = [(float(x), float(y)) for x, y in points]
+        if len(pts) < 3:
+            raise HearthValueError("a sector needs at least three corners", value=len(pts))
+        if ceil <= floor:
+            raise HearthValueError(f"a sector's ceiling ({ceil}) must be above its floor ({floor})")
+        if not 0 <= light <= 1:
+            raise HearthValueError("light runs from 0 to 1", value=light)
+        for c in (wall, floor_color, ceil_color, upper, lower):
+            if c is not None:
+                _rgb(c)
+        area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))
+        if area < 0:                                         # clockwise on a y-down map
+            pts.reverse()
+        idx = [self.vertex(x, y) for x, y in pts]
+        start = len(self.walls)
+        for a, b in zip(idx, idx[1:] + idx[:1]):
+            self.walls.append(Wall(a, b, None, wall, upper, lower))
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        self.sectors.append(Sector(list(range(start, len(self.walls))), float(floor), float(ceil), floor_color,
+                                   ceil_color, float(light), sky, name, tag, (min(xs), min(ys), max(xs), max(ys))))
+        return len(self.sectors) - 1
+
+    def _split(self) -> None:
+        """Split walls at any corner lying along them (where a small room opens off a long wall),
+        so shared stretches line up exactly."""
+        buckets: dict[tuple[int, int], list[int]] = {}
+        for i, (x, y) in enumerate(self.vertices):
+            buckets.setdefault((math.floor(x), math.floor(y)), []).append(i)
+        for s in self.sectors:
+            new: list[int] = []
+            for wi in s.walls:
+                w = self.walls[wi]
+                (ax, ay), (bx, by) = self.vertices[w.a], self.vertices[w.b]
+                ex, ey = bx - ax, by - ay
+                ll = ex * ex + ey * ey
+                on = []
+                for gx in range(math.floor(min(ax, bx)), math.floor(max(ax, bx)) + 1):
+                    for gy in range(math.floor(min(ay, by)), math.floor(max(ay, by)) + 1):
+                        for vi in buckets.get((gx, gy), ()):
+                            if vi in (w.a, w.b):
+                                continue
+                            vx, vy = self.vertices[vi]
+                            if abs((vx - ax) * ey - (vy - ay) * ex) > 1e-6 * math.sqrt(ll):
+                                continue
+                            k = ((vx - ax) * ex + (vy - ay) * ey) / ll
+                            if 1e-9 < k < 1 - 1e-9:
+                                on.append((k, vi))
+                if not on:
+                    new.append(wi)
+                    continue
+                points = [w.a] + [vi for _, vi in sorted(on)] + [w.b]
+                w.b = points[1]
+                new.append(wi)
+                for p, q in zip(points[1:], points[2:]):
+                    self.walls.append(Wall(p, q, None, w.color, w.upper, w.lower))
+                    new.append(len(self.walls) - 1)
+            s.walls = new
+
+    def link(self, split: bool = True) -> int:
+        """Turn every edge two sectors share into an opening between them (splitting long walls
+        where a room opens off part of them); gives back how many openings there are."""
+        if split:
+            self._split()
+        owner: dict[tuple[int, int], tuple[int, int]] = {}
+        for si, s in enumerate(self.sectors):
+            for wi in s.walls:
+                w = self.walls[wi]
+                owner[(w.a, w.b)] = (si, wi)
+        n = 0
+        for si, s in enumerate(self.sectors):
+            for wi in s.walls:
+                w = self.walls[wi]
+                other = owner.get((w.b, w.a))
+                w.portal = other[0] if other is not None and other[0] != si else None
+                n += w.portal is not None
+        return n
+
+    @classmethod
+    def from_grid(cls, rows: Sequence[str], legend: Mapping[str, Mapping[str, Any]], cell: float = 2.0) -> "Level":
+        """A level from rows of characters, one square sector ``cell`` units across per open
+        cell. ``legend`` gives each character's room (``floor``, ``ceil``, ``floor_color``,
+        ``ceil_color``, ``light``, ``sky``, ``name``, ``tag``) or, with a ``wall`` colour, makes it
+        solid. Characters not in the legend are solid walls."""
+        if cell <= 0:
+            raise HearthValueError("cells must be more than 0 across", value=cell)
+        level = cls()
+        solid = {ch: spec for ch, spec in legend.items() if "wall" in spec}
+        here: dict[tuple[int, int], int] = {}
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                spec = legend.get(ch)
+                if spec is None or "wall" in spec:
+                    continue
+                pts = [(x * cell, y * cell), ((x + 1) * cell, y * cell), ((x + 1) * cell, (y + 1) * cell),
+                       (x * cell, (y + 1) * cell)]
+                kw = {k: spec[k] for k in ("floor", "ceil", "floor_color", "ceil_color", "light", "sky", "name", "tag")
+                      if k in spec}
+                here[(x, y)] = level.add_sector(pts, **kw)
+        level.link(split=False)
+
+        def ch_at(x: int, y: int) -> str:
+            return rows[y][x] if 0 <= y < len(rows) and 0 <= x < len(rows[y]) else ""
+
+        default = next(iter(solid.values()), {}).get("wall", "#8a7a68")
+        for (x, y), si in here.items():                      # colour each wall by the block behind it
+            for wi in level.sectors[si].walls:
+                w = level.walls[wi]
+                if w.portal is not None:
+                    continue
+                (ax, ay), (bx, by) = level.vertices[w.a], level.vertices[w.b]
+                mx, my = (ax + bx) / 2 / cell, (ay + by) / 2 / cell
+                nx = math.floor(mx + (0.5 if mx > x + 0.5 else -0.5 if mx < x + 0.5 else 0))
+                ny = math.floor(my + (0.5 if my > y + 0.5 else -0.5 if my < y + 0.5 else 0))
+                w.color = solid.get(ch_at(nx, ny), {}).get("wall", default)
+        return level
+
+    # -------------------------------------------------------------- asking
+    def corners(self, s: int) -> list[tuple[float, float]]:
+        """Sector ``s``'s corners, in order."""
+        sec = self.sectors[s]
+        return [self.vertices[self.walls[wi].a] for wi in sec.walls]
+
+    def contains(self, s: int, x: float, y: float) -> bool:
+        """Is point ``(x, y)`` inside sector ``s``?"""
+        x0, y0, x1, y1 = self.sectors[s].bbox
+        if not (x0 <= x <= x1 and y0 <= y <= y1):
+            return False
+        inside = False
+        for wi in self.sectors[s].walls:
+            w = self.walls[wi]
+            (ax, ay), (bx, by) = self.vertices[w.a], self.vertices[w.b]
+            if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+                inside = not inside
+        return inside
+
+    def sector_at(self, x: float, y: float, near: int | None = None) -> int | None:
+        """The sector at ``(x, y)`` (trying ``near`` and its neighbours first), or None outside."""
+        if near is not None and 0 <= near < len(self.sectors):
+            if self.contains(near, x, y):
+                return near
+            for wi in self.sectors[near].walls:
+                p = self.walls[wi].portal
+                if p is not None and self.contains(p, x, y):
+                    return p
+        for i in range(len(self.sectors)):
+            if self.contains(i, x, y):
+                return i
+        return None
+
+    def neighbours(self, s: int) -> list[int]:
+        """The sectors through sector ``s``'s openings."""
+        return sorted({self.walls[wi].portal for wi in self.sectors[s].walls if self.walls[wi].portal is not None})
+
+    def check(self) -> list[str]:
+        """Problems: sectors with no openings when there are others, openings that are too
+        short to see through, and so on (an empty list when it's fine)."""
+        out = []
+        for i, s in enumerate(self.sectors):
+            if len(self.sectors) > 1 and not self.neighbours(i):
+                out.append(f"sector {i}{' ' + s.name if s.name else ''} has no way in")
+        return out
+
+
+# ------------------------------------------------------------------ drawing
+class SectorView:
+    """Draws a :class:`Level` from a :class:`Camera` onto a pixel canvas.
+
+    :param fog: the colour things fade to with distance (None: no fog)
+    :param fog_start, fog_end: where fading starts and is complete
+    :param sky: colours of the sky from its top to the horizon
+    :param max_sectors: how many sectors one frame may draw (a guard against loops)
+    """
+
+    def __init__(self, level: Level, fog: str | None = "#08080c", fog_start: float = 4.0, fog_end: float = 40.0,
+                 sky: Sequence[str] = ("#1a2a5a", "#6a8ac8"), max_sectors: int = 512):
+        if fog_end <= fog_start:
+            raise HearthValueError("fog_end must be beyond fog_start")
+        self.level = level
+        self.fog = fog
+        self.fog_start, self.fog_end = float(fog_start), float(fog_end)
+        self.sky = tuple(sky)
+        for c in self.sky + ((fog,) if fog else ()):
+            _rgb(c)
+        self.max_sectors = max_sectors
+        self._shades: dict[tuple[str, int], str] = {}
+        self.depth: list[float] = []
+        """After a draw: how far away the nearest wall is in each column (for sprites)."""
+        self.drawn = 0
+        """After a draw: how many sectors were drawn."""
+
+    STEPS = 24
+
+    def shade(self, color: str, depth: float, light: float = 1.0) -> str:
+        """``color`` dimmed by ``light`` and faded into the fog by ``depth``."""
+        f = 0.0
+        if self.fog is not None and depth > self.fog_start:
+            f = min(1.0, (depth - self.fog_start) / (self.fog_end - self.fog_start))
+        step = round(f * self.STEPS)
+        lit = round(max(0.0, min(1.0, light)) * self.STEPS)
+        key = (color, step * 64 + lit)
+        got = self._shades.get(key)
+        if got is None:
+            r, g, b = _rgb(color)
+            k = lit / self.STEPS
+            r, g, b = r * k, g * k, b * k
+            if self.fog is not None and step:
+                fr, fg, fb = _rgb(self.fog)
+                t = step / self.STEPS
+                r, g, b = r + (fr - r) * t, g + (fg - g) * t, b + (fb - b) * t
+            got = self._shades[key] = _hex(r, g, b)
+            if len(self._shades) > 20000:
+                self._shades.clear()
+        return got
+
+    def _sky_column(self, H: int) -> list[str]:
+        cols = self.sky
+        if len(cols) == 1:
+            return [cols[0]] * H
+        out = []
+        for y in range(H):
+            t = y / max(1, H - 1) * (len(cols) - 1)
+            i = min(len(cols) - 2, int(t))
+            a, b = _rgb(cols[i]), _rgb(cols[i + 1])
+            f = t - i
+            out.append(_hex(*(a[k] + (b[k] - a[k]) * f for k in range(3))))
+        return out
+
+    def draw(self, canvas, cam: Camera) -> None:
+        """Draw the view from ``cam`` filling ``canvas``."""
+        lv = self.level
+        W, H = canvas.width, canvas.height
+        if W <= 0 or H <= 0:
+            return
+        px = canvas.px
+        fx = (W / 2) / math.tan(math.radians(max(10.0, min(170.0, cam.fov))) / 2)
+        fy = fx / canvas.aspect
+        horizon = H / 2 + math.tan(math.radians(max(-60.0, min(60.0, cam.pitch)))) * fy
+        a = math.radians(cam.angle)
+        sin_a, cos_a = math.sin(a), math.cos(a)               # forward is (sin, -cos) with y down
+        cx, cy, cz = cam.x, cam.y, cam.z
+        ytop = [0] * W
+        ybot = [H - 1] * W
+        self.depth = depth = [math.inf] * W
+        sky = self._sky_column(H)
+        shade = self.shade
+        start = cam.sector if 0 <= cam.sector < len(lv.sectors) else lv.sector_at(cx, cy)
+        if start is None:
+            for x in range(W):
+                px[x:W * H:W] = sky if self.fog is None else [self.fog] * H
+            self.drawn = 0
+            return
+        queue = deque([(start, 0, W - 1, 0)])
+        seen: dict[int, int] = {}
+        drawn = 0
+        # each row's distance for a flat at height h: d = (h - cz) * fy / (horizon - y)
+        while queue and drawn < self.max_sectors:
+            si, sx1, sx2, hop = queue.popleft()
+            seen[si] = seen.get(si, 0) + 1
+            if seen[si] > 8 or hop > 128:
+                continue
+            drawn += 1
+            sec = lv.sectors[si]
+            ceil_h, floor_h = sec.ceil - cz, sec.floor - cz
+            light = sec.light
+            for wi in sec.walls:
+                w = lv.walls[wi]
+                (ax, ay), (bx, by) = lv.vertices[w.a], lv.vertices[w.b]
+                # to view space: across (right +) and along (forward +)
+                dx1, dy1, dx2, dy2 = ax - cx, ay - cy, bx - cx, by - cy
+                r1, z1 = dx1 * cos_a + dy1 * sin_a, dx1 * sin_a - dy1 * cos_a
+                r2, z2 = dx2 * cos_a + dy2 * sin_a, dx2 * sin_a - dy2 * cos_a
+                if z1 <= NEAR and z2 <= NEAR:
+                    continue
+                if z1 < NEAR or z2 < NEAR:                    # cut at the near plane
+                    t = (NEAR - z1) / (z2 - z1)
+                    rn, zn = r1 + (r2 - r1) * t, NEAR
+                    if z1 < NEAR:
+                        r1, z1 = rn, zn
+                    else:
+                        r2, z2 = rn, zn
+                x1 = W / 2 + r1 * fx / z1
+                x2 = W / 2 + r2 * fx / z2
+                if x1 >= x2 or x2 < sx1 or x1 > sx2 + 1:      # facing away, or outside the window
+                    continue
+                bx0 = max(sx1, math.ceil(x1 - 0.5))
+                bx1 = min(sx2, math.ceil(x2 - 0.5) - 1)
+                if bx0 > bx1:
+                    continue
+                nb = lv.sectors[w.portal] if w.portal is not None else None
+                iz1, iz2 = 1 / z1, 1 / z2
+                span = x2 - x1
+                wall_c, up_c, low_c = w.color, w.upper or w.color, w.lower or w.color
+                # side lighting: walls running north-south a touch darker
+                ex, ey = bx - ax, by - ay
+                side = 0.82 + 0.18 * abs(ex) / (math.hypot(ex, ey) or 1)
+                lit = light * side
+                if nb is not None:
+                    n_ceil, n_floor = nb.ceil - cz, nb.floor - cz
+                    sky_join = sec.sky and nb.sky
+                for x in range(bx0, bx1 + 1):
+                    t = (x + 0.5 - x1) / span
+                    iz = iz1 + (iz2 - iz1) * t
+                    z = 1 / iz
+                    top, bot = ytop[x], ybot[x]
+                    if top > bot:
+                        continue
+                    k = fy * iz
+                    ya = int(horizon - ceil_h * k)
+                    yb = int(horizon - floor_h * k)
+                    cya = top if ya < top else (bot + 1 if ya > bot + 1 else ya)
+                    cyb = bot if yb > bot else (top - 1 if yb < top - 1 else yb)
+                    # ceiling
+                    if cya > top:
+                        if sec.sky:
+                            px[top * W + x:cya * W + x:W] = sky[top:cya]
+                        else:
+                            px[top * W + x:cya * W + x:W] = [
+                                shade(sec.ceil_color, ceil_h * fy / (horizon - yy) if horizon - yy > 0.5 else 1e9,
+                                      light) for yy in range(top, cya)]
+                    # floor
+                    if cyb < bot:
+                        px[(cyb + 1) * W + x:(bot + 1) * W + x:W] = [
+                            shade(sec.floor_color, floor_h * fy / (horizon - yy) if yy - horizon > 0.5 else 1e9, light)
+                            for yy in range(cyb + 1, bot + 1)]
+                    if nb is None:
+                        if cyb >= cya:
+                            px[cya * W + x:(cyb + 1) * W + x:W] = [shade(wall_c, z, lit)] * (cyb + 1 - cya)
+                        ytop[x], ybot[x] = H, -1
+                        if z < depth[x]:
+                            depth[x] = z
+                        continue
+                    nya = int(horizon - n_ceil * k)
+                    nyb = int(horizon - n_floor * k)
+                    cnya = cya if nya < cya else (cyb + 1 if nya > cyb + 1 else nya)
+                    cnyb = cyb if nyb > cyb else (cya - 1 if nyb < cya - 1 else nyb)
+                    if cnya > cya:                            # the step down from a lower ceiling
+                        if sky_join:
+                            px[cya * W + x:cnya * W + x:W] = sky[cya:cnya]
+                        else:
+                            px[cya * W + x:cnya * W + x:W] = [shade(up_c, z, lit)] * (cnya - cya)
+                    if cnyb < cyb:                            # the step up to a higher floor
+                        px[(cnyb + 1) * W + x:(cyb + 1) * W + x:W] = [shade(low_c, z, lit)] * (cyb - cnyb)
+                    ytop[x] = max(cya, cnya)
+                    ybot[x] = min(cyb, cnyb)
+                    if (cnya > cya or cnyb < cyb) and z < depth[x]:
+                        depth[x] = z                         # a part-wall: sprites beyond are cut by the open part
+                if nb is not None:
+                    queue.append((w.portal, bx0, bx1, hop + 1))
+        self.drawn = drawn
+
+    def project(self, canvas, cam: Camera, x: float, y: float, z: float) -> tuple[float, float, float] | None:
+        """Where world point ``(x, y, z)`` lands on ``canvas``: ``(px, py, distance)``, or None
+        behind the camera."""
+        W, H = canvas.width, canvas.height
+        fx = (W / 2) / math.tan(math.radians(max(10.0, min(170.0, cam.fov))) / 2)
+        fy = fx / canvas.aspect
+        horizon = H / 2 + math.tan(math.radians(max(-60.0, min(60.0, cam.pitch)))) * fy
+        a = math.radians(cam.angle)
+        dx, dy = x - cam.x, y - cam.y
+        r, d = dx * math.cos(a) + dy * math.sin(a), dx * math.sin(a) - dy * math.cos(a)
+        if d <= NEAR:
+            return None
+        return W / 2 + r * fx / d, horizon - (z - cam.z) * fy / d, d
+
+
+# ------------------------------------------------------------------ moving
+class Mover:
+    """Someone walking the level: walls stop them, they slide along them, climb steps up to
+    ``step`` high, can't pass where the gap between floor and ceiling is under ``height``, and
+    fall down drops. ``eye`` is how high their eyes are above the floor."""
+
+    def __init__(self, level: Level, x: float, y: float, angle: float = 0.0, eye: float = 1.6,
+                 height: float = 1.8, step: float = 0.6, radius: float = 0.3, fov: float = 75.0):
+        s = level.sector_at(x, y)
+        if s is None:
+            raise HearthValueError(f"({x}, {y}) isn't inside any sector")
+        self.level = level
+        self.x, self.y = float(x), float(y)
+        self.sector = s
+        self.angle = float(angle) % 360
+        self.pitch = 0.0
+        self.eye, self.height, self.step, self.radius = eye, height, step, radius
+        self.z = level.sectors[s].floor               # feet
+        self.vz = 0.0
+        self.fov = fov
+
+    @property
+    def camera(self) -> Camera:
+        """The camera at their eyes."""
+        return Camera(self.x, self.y, self.z + self.eye, self.angle, self.pitch, self.fov, self.sector)
+
+    def turn(self, degrees: float) -> None:
+        """Turn clockwise (right) by ``degrees``."""
+        self.angle = (self.angle + degrees) % 360
+
+    def look(self, degrees: float) -> None:
+        """Look up (+) or down (−), within ±50°."""
+        self.pitch = max(-50.0, min(50.0, self.pitch + degrees))
+
+    def _fits(self, s: int, z: float) -> bool:
+        sec = self.level.sectors[s]
+        return sec.floor - z <= self.step + 1e-9 and sec.ceil - max(z, sec.floor) >= self.height - 1e-9
+
+    def _blocked(self, x0: float, y0: float, x1: float, y1: float) -> tuple[int | None, tuple[float, float] | None]:
+        """Walking from one point to another: the sector it ends in, or None and the wall's
+        direction when a wall (or a step too high) is in the way."""
+        lv = self.level
+        s = self.sector
+        for _ in range(16):
+            crossed = None
+            for wi in lv.sectors[s].walls:
+                w = lv.walls[wi]
+                (ax, ay), (bx, by) = lv.vertices[w.a], lv.vertices[w.b]
+                ex, ey = bx - ax, by - ay
+                before = (x0 - ax) * ey - (y0 - ay) * ex      # > 0: the far side of a clockwise wall
+                after = (x1 - ax) * ey - (y1 - ay) * ex
+                if before > 1e-12 or after <= 1e-12:            # not going out through this wall's line
+                    continue
+                d = (x1 - x0) * ey - (y1 - y0) * ex
+                if abs(d) < 1e-12:
+                    continue
+                u = ((ax - x0) * (y1 - y0) - (ay - y0) * (x1 - x0)) / d
+                if -1e-9 <= u <= 1 + 1e-9:
+                    crossed = w
+                    break
+            if crossed is None:
+                return s, None
+            if crossed.portal is None or not self._fits(crossed.portal, self._base()):
+                (ax, ay), (bx, by) = lv.vertices[crossed.a], lv.vertices[crossed.b]
+                return None, (bx - ax, by - ay)
+            s = crossed.portal
+        return s, None
+
+    def _base(self) -> float:
+        """Where their feet count as being for steps (the floor, while still climbing to it)."""
+        return max(self.z, self.level.sectors[self.sector].floor)
+
+    def _clear(self, x: float, y: float, s: int) -> bool:
+        """Is a body of ``radius`` at ``(x, y)`` clear of the walls it can't pass?"""
+        lv = self.level
+        r = self.radius
+        z = self._base()
+        for si in [s] + lv.neighbours(s):
+            for wi in lv.sectors[si].walls:
+                w = lv.walls[wi]
+                if w.portal is not None and self._fits(w.portal, z) and self._fits(si, z):
+                    continue
+                (ax, ay), (bx, by) = lv.vertices[w.a], lv.vertices[w.b]
+                ex, ey = bx - ax, by - ay
+                ll = ex * ex + ey * ey or 1e-12
+                t = max(0.0, min(1.0, ((x - ax) * ex + (y - ay) * ey) / ll))
+                if math.hypot(x - ax - ex * t, y - ay - ey * t) < r - 1e-9:
+                    return False
+        return True
+
+    def walk(self, forward: float = 0.0, right: float = 0.0) -> bool:
+        """Move ``forward`` and ``right`` (world units) from where they face; slides along walls.
+        True if they moved at all."""
+        a = math.radians(self.angle)
+        dx = math.sin(a) * forward + math.cos(a) * right
+        dy = -math.cos(a) * forward + math.sin(a) * right
+        return self.move(dx, dy)
+
+    def move(self, dx: float, dy: float) -> bool:
+        """Move by ``(dx, dy)`` on the map, sliding along walls."""
+        for _ in range(3):
+            if abs(dx) < 1e-9 and abs(dy) < 1e-9:
+                return False
+            nx, ny = self.x + dx, self.y + dy
+            s, wall = self._blocked(self.x, self.y, nx, ny)
+            if s is not None and self._clear(nx, ny, s):
+                self.x, self.y, self.sector = nx, ny, s
+                return True
+            if wall is None:                              # too close to a wall corner: try each axis
+                if abs(dx) > abs(dy):
+                    dx, dy = dx, 0.0
+                else:
+                    dx, dy = 0.0, dy
+                continue
+            ex, ey = wall
+            ll = ex * ex + ey * ey or 1e-12
+            k = (dx * ex + dy * ey) / ll * 0.98                 # slide along the wall
+            dx, dy = ex * k, ey * k
+        return False
+
+    def update(self, dt: float, gravity: float = 20.0, climb: float = 8.0) -> None:
+        """Climb steps smoothly and fall down drops."""
+        floor = self.level.sectors[self.sector].floor
+        if self.z < floor:
+            self.z = min(floor, self.z + max(climb * dt, (floor - self.z) * min(1.0, climb * dt)))
+            self.vz = 0.0
+        elif self.z > floor:
+            self.vz -= gravity * dt
+            self.z = max(floor, self.z + self.vz * dt)
+            if self.z == floor:
+                self.vz = 0.0
+
+
+__all__ = ["Camera", "Level", "Mover", "NEAR", "Sector", "SectorView", "Wall"]

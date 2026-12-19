@@ -117,6 +117,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: replays and ghosts](#engine-replays-and-ghosts)
 - [Engine: settings, controls and achievements](#engine-settings-controls-and-achievements)
 - [Engine: the level editor](#engine-the-level-editor)
+- [Engine: first person (sectors)](#engine-first-person-sectors)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -9291,6 +9292,82 @@ A level with two rows of ground, the start at the left and the flag at the right
 *function*
 
 What's wrong with a level: `"error: ..."` (it can't be played) and `"warning: ..."`.
+
+## Engine: first person (sectors)
+
+`hearthglyph.engine.sector` — Doom-style sectors with floor and ceiling heights, drawn through their openings onto a pixel canvas, and someone to walk them.
+
+### `Level()`
+
+*class*
+
+Vertices, walls and sectors.
+
+- `.vertex(x: float, y: float) -> int` — The index of the vertex at `(x, y)`, made if new (vertices in the same place are shared, which is how `link` finds openings).
+- `.add_sector(points: Sequence[tuple[float, float]], floor: float = 0.0, ceil: float = 3.0, wall: str = '#8a7a68', floor_color: str = '#4a4038', ceil_color: str = '#2a2620', light: float = 1.0, sky: bool = False, name: str = '', tag: str = '', upper: str | None = None, lower: str | None = None) -> int` — Add a room with corners at `points` (in order round it, either way) and give back its index. Its walls are coloured `wall` (`upper`/`lower` for steps above and below openings).
+- `.link(split: bool = True) -> int` — Turn every edge two sectors share into an opening between them (splitting long walls where a room opens off part of them); gives back how many openings there are.
+- `.from_grid(rows: Sequence[str], legend: Mapping[str, Mapping[str, Any]], cell: float = 2.0) -> 'Level'` — A level from rows of characters, one square sector `cell` units across per open cell. `legend` gives each character's room (`floor`, `ceil`, `floor_color`, `ceil_color`, `light`, `sky`, `name`, `tag`) or, with a `wall` colour, makes it solid. Characters not in the legend are solid walls.
+- `.corners(s: int) -> list[tuple[float, float]]` — Sector `s`'s corners, in order.
+- `.contains(s: int, x: float, y: float) -> bool` — Is point `(x, y)` inside sector `s`?
+- `.sector_at(x: float, y: float, near: int | None = None) -> int | None` — The sector at `(x, y)` (trying `near` and its neighbours first), or None outside.
+- `.neighbours(s: int) -> list[int]` — The sectors through sector `s`'s openings.
+- `.check() -> list[str]` — Problems: sectors with no openings when there are others, openings that are too short to see through, and so on (an empty list when it's fine).
+
+### `Sector(walls: list[int], floor: float = 0.0, ceil: float = 3.0, floor_color: str = '#4a4038', ceil_color: str = '#2a2620', light: float = 1.0, sky: bool = False, name: str = '', tag: str = '', bbox: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0))`
+
+*class*
+
+A room: its `walls` (indexes into the level's walls, going round it), `floor` and
+`ceil` heights, their colours, a `light` from 0 (black) to 1, and `sky` for an open
+ceiling. `name` and `tag` are yours, for doors, lifts and triggers.
+
+### `Wall(a: int, b: int, portal: int | None = None, color: str = '#8a7a68', upper: str | None = None, lower: str | None = None)`
+
+*class*
+
+One edge of a sector, from vertex `a` to vertex `b` (indexes into the level's
+vertices; a sector's walls go round it clockwise, as seen on a map with `y` going down).
+`portal` is the sector on the other side when it's an opening, else None. `color` is the
+wall's; `upper` and `lower` colour the step walls above and below an opening (the wall's
+colour when None).
+
+### `Camera(x: float, y: float, z: float = 1.6, angle: float = 0.0, pitch: float = 0.0, fov: float = 75.0, sector: int = 0)`
+
+*class*
+
+Where the eye is: `x`, `y` on the map, `z` its height, `angle` it faces (degrees
+clockwise from north, so 90 is east), `pitch` it looks up (+) or down (−) in degrees,
+`fov` across, and the `sector` it's in.
+
+### `SectorView(level: Level, fog: str | None = '#08080c', fog_start: float = 4.0, fog_end: float = 40.0, sky: Sequence[str] = ('#1a2a5a', '#6a8ac8'), max_sectors: int = 512)`
+
+*class*
+
+Draws a `Level` from a `Camera` onto a pixel canvas.
+
+- `fog` — the colour things fade to with distance (None: no fog)
+:param fog_start, fog_end: where fading starts and is complete
+- `sky` — colours of the sky from its top to the horizon
+- `max_sectors` — how many sectors one frame may draw (a guard against loops)
+
+- `.shade(color: str, depth: float, light: float = 1.0) -> str` — `color` dimmed by `light` and faded into the fog by `depth`.
+- `.draw(canvas, cam: Camera) -> None` — Draw the view from `cam` filling `canvas`.
+- `.project(canvas, cam: Camera, x: float, y: float, z: float) -> tuple[float, float, float] | None` — Where world point `(x, y, z)` lands on `canvas`: `(px, py, distance)`, or None behind the camera.
+
+### `Mover(level: Level, x: float, y: float, angle: float = 0.0, eye: float = 1.6, height: float = 1.8, step: float = 0.6, radius: float = 0.3, fov: float = 75.0)`
+
+*class*
+
+Someone walking the level: walls stop them, they slide along them, climb steps up to
+`step` high, can't pass where the gap between floor and ceiling is under `height`, and
+fall down drops. `eye` is how high their eyes are above the floor.
+
+- `.camera` — The camera at their eyes.
+- `.turn(degrees: float) -> None` — Turn clockwise (right) by `degrees`.
+- `.look(degrees: float) -> None` — Look up (+) or down (−), within ±50°.
+- `.walk(forward: float = 0.0, right: float = 0.0) -> bool` — Move `forward` and `right` (world units) from where they face; slides along walls. True if they moved at all.
+- `.move(dx: float, dy: float) -> bool` — Move by `(dx, dy)` on the map, sliding along walls.
+- `.update(dt: float, gravity: float = 20.0, climb: float = 8.0) -> None` — Climb steps smoothly and fall down drops.
 
 ## Realm: maps and generation
 

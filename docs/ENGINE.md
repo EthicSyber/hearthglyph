@@ -1077,3 +1077,38 @@ returns the scene to push; nothing it plays should be saved as a real run (Ember
 playtests keep no times, ghosts or achievements). `starters={"The Hearth": text}` adds levels to
 start from to the command palette (Ctrl+P), and `blank_level(width, height)` is a new level with
 ground, a start and a flag.
+
+## First person: sectors
+
+`hearthglyph.engine.sector` draws levels the way Doom did: each room is a sector, a shape of
+any number of corners with its own floor and ceiling heights, colours and light, and rooms
+meet through openings. Steps are small sectors one above the other, a window is a sector whose
+floor is too high to step onto, a courtyard has a sky for a ceiling. Looking up and down shears
+the view, as Dark Forces did, so walls stay upright.
+
+```python
+from hearthglyph.engine.sector import Level, Mover, SectorView
+
+level = Level()
+hall = level.add_sector([(0, 0), (12, 0), (12, 8), (0, 8)], floor=0, ceil=4, name="hall")
+for i in range(3):                                           # steps
+    level.add_sector([(12 + i, 2), (13 + i, 2), (13 + i, 6), (12 + i, 6)], floor=0.5 * (i + 1), ceil=4)
+level.add_sector([(15, -2), (26, -2), (26, 10), (15, 10)], floor=1.5, ceil=6, sky=True, name="yard")
+level.link()
+```
+
+Corners go round either way; `link()` finds the edges two sectors share (splitting a long wall
+where a small room opens off part of it) and makes them openings. `Level.from_grid` makes one
+sector per open cell of a grid of characters, which is the raycaster's world drawn by the same
+engine.
+
+A `Mover` walks the level: walls stop it and it slides along them, it climbs steps up to `step`
+(0.6) high, it won't pass where floor and ceiling are closer than its `height` (1.8), and it
+falls off ledges (`update(dt)` does the climbing and falling). Its `camera` is at its eyes,
+`eye` (1.6) above the floor. `SectorView(level, fog, fog_start, fog_end, sky)` draws a camera's
+view onto a pixel canvas, fading into the fog with distance and dimming by each sector's light.
+
+`hearthglyph sectors` walks round a keep (a hall with a window onto a garden, steps up to a
+landing, a courtyard and pool open to the sky, a low passage and a dark crypt) and a grid
+dungeon: ↑↓ walk, ←→ turn, a and d step aside, r and f look up and down, tab shows the map.
+Textures, things standing about, doors and lifts, and a dungeon editor come next.

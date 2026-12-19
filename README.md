@@ -271,6 +271,13 @@ and flies a camera over it, the Mode 7 trick for kart tracks and overworld maps,
 towards the horizon and things standing on the floor. `hearthglyph road` has a race, a kart
 track and a flight over an island.
 
+`hearthglyph.engine.sector` is a first-person engine in the style of Doom and Dark Forces:
+rooms of any shape (sectors) with their own floor and ceiling heights, joined by openings, so
+there are steps, ledges, windows, pits and courtyards open to the sky, with fog and light, and
+looking up and down. Walking climbs steps, slides along walls and falls off ledges. A grid of
+characters becomes a level too, which makes it a raycaster as well. `hearthglyph sectors` walks
+round a keep and a dungeon.
+
 `hearthglyph.term.distort` has passes that move things rather than recolour them: shockwave
 rings that push outward and fade, ripples from a drop in a pond, heat haze over a fire, an
 underwater sway, a swirl for portals and a lens that magnifies or pinches. They work on a pixel
@@ -417,6 +424,7 @@ hearthglyph iso                      # isometric tiles: an island, a castle, pie
 hearthglyph sprites                  # sprites turned and scaled, tumbling asteroids, colour cycling
 hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
+hearthglyph sectors                  # first person: a keep of sectors and a grid dungeon
 hearthglyph bigtext                  # big title text, an announcer, two pixel fonts
 hearthglyph ui                       # a notepad: menus, a toolbar, a status bar, tooltips, windows
 hearthglyph new my-tool --template tool        # a starter project with a test
