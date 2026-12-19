@@ -14,6 +14,9 @@ from ..term.keys import Mouse
 from ..term.menubar import Dropdown, MenuBar, open_context_menu
 from ..term.toolbar import Section, StatusBar, Toolbar, Tooltip
 from ..term.theme import THEMES, current, set_theme
+from ..term.buffer import Surface as _Surface
+from ..term.widgets import FocusGroup, Widget
+from ..term.widgets.extras import Accordion, Breadcrumbs, ComboBox, Fold, MultiSelect, NumberBox, ToggleGroup
 from ..term.widgets.textarea import TextArea
 from ..term.windows import Desktop, Window
 
@@ -34,6 +37,54 @@ TODO = """To do
 - ask Hollis about the cracked glass"""
 
 
+TOWNS = ("Hearthstead", "Ash Peak", "Ember Mine", "Lantern Cross", "Mill Ford", "North Bridge", "Old Kiln",
+         "Riverside", "Stonegate", "Willow Hollow")
+
+
+class Sampler(Widget):
+    """The smaller widgets in one window: tab moves between them."""
+    can_focus = True
+
+    def __init__(self, say: "callable"):
+        super().__init__()
+        self.say = say
+        self.crumbs = Breadcrumbs(["Road", "Hearthstead", "Bridge", "North post"],
+                                  on_pick=lambda i, v: say(f"back to {v}"))
+        self.flame = ToggleGroup(["Low", "Mid", "High"], value="Mid", on_change=lambda v: say(f"flame {v.lower()}"))
+        self.style = ToggleGroup(["Bold", "Italic", "Underline"], multiple=True,
+                                 on_change=lambda v: say(f"style {', '.join(v) or 'plain'}"))
+        self.wick = NumberBox(2.5, low=0, high=10, step=0.5, decimals=1, unit="cm",
+                              on_change=lambda v: say(f"wick {v} cm"))
+        self.town = ComboBox(TOWNS, placeholder="type a town…", free=False, on_pick=lambda v: say(f"to {v}"))
+        self.jobs = MultiSelect(["trim wicks", "fill oil", "clean glass", "check posts", "log hours"],
+                                values=["fill oil"], on_change=lambda v: say(f"{len(v)} jobs ticked"))
+        self.folds = Accordion([Fold("What these are", "The smaller widgets of UI 2.0:\ntab moves between them."),
+                                Fold("Keys", "←→ toggles · ↑↓ number · type in the town\nspace ticks · a: all"),
+                                Fold("Mouse", "click, and the wheel on the number")], single=True)
+        self.group = FocusGroup(self.crumbs, self.flame, self.style, self.wick, self.town, self.jobs, self.folds)
+
+    def handle(self, ev) -> bool:
+        return self.group.handle(ev)
+
+    def draw(self, s) -> None:
+        super().draw(s)
+        from ..term.theme import current
+        th = current()
+        cur = self.group.current
+        for w in self.group.widgets:
+            w.focused = self.focused and w is cur
+        rows = [("path", self.crumbs, 1), ("flame", self.flame, 1), ("style", self.style, 1), ("wick", self.wick, 1),
+                ("town", self.town, 1), ("jobs", self.jobs, 5), ("notes", self.folds, 6)]
+        y = 0
+        for label, w, h in rows:
+            if y >= s.height:
+                break
+            s.text(0, y, f"{label:>6} ", th.muted)
+            w.draw(s.sub(7, y, max(1, min(s.width - 7, 34)), min(h, s.height - y)))
+            y += h + (1 if h == 1 else 0)
+        self.group.draw_overlays(_Surface(s.buffer))          # the town suggestions, over everything
+
+
 class NotepadScene(Scene):
     """The gallery."""
 
@@ -46,7 +97,7 @@ class NotepadScene(Scene):
         self.open_note("Lamplighter", NOTE, 1, 0, 64, 14)
         self.open_note("To do", TODO, 40, 7, 36, 9)
         self.keymap = k = Keymap(name="Notepad")
-        k.add("Clear", self.new, id="file.new", group="File", icon="+", when=self.has_window,
+        k.add("Clear", self.new, id="file.new", group="File", icon="+", when=self.has_note,
               hint="empty the note")
         k.add("Save", self.save, "ctrl+s", id="file.save", group="File", icon="↓", when=self.dirty)
         k.add("Revert", self.revert, id="file.revert", group="File", when=self.dirty, hint="back to the last save")
@@ -62,6 +113,8 @@ class NotepadScene(Scene):
               when=has, hint="arrows move, shift+arrows resize, enter when done")
         k.add("Close window", lambda: self.window("close"), "ctrl+w", id="window.close", group="Window", when=has)
         k.add("Tile", lambda: self.window("tile"), id="window.tile", group="Window", icon="▦", when=has)
+        k.add("Widget sampler", self.open_sampler, id="window.sampler", group="Window", icon="◈",
+              hint="the smaller widgets")
         k.add("Cascade", lambda: self.window("cascade"), id="window.cascade", group="Window", icon="◩", when=has)
         k.add("Undo", lambda: self.send("ctrl+z"), id="edit.undo", group="Edit", icon="↶",
               when=lambda: bool(self.area._undo))
@@ -83,8 +136,8 @@ class NotepadScene(Scene):
             Dropdown("&Edit", ["edit.undo", "-", "edit.cut", "edit.copy", "edit.paste"]),
             Dropdown("&View", ["view.numbers", Dropdown("Zoom", ["view.zoom-1", "view.zoom-2", "view.zoom-3"]),
                                Dropdown("Theme", [f"view.theme-{n}" for n in THEMES])]),
-            Dropdown("&Window", ["window.new", "window.next", "-", "window.min", "window.max", "window.move",
-                                 "window.close", "-", "window.tile", "window.cascade"]),
+            Dropdown("&Window", ["window.new", "window.sampler", "window.next", "-", "window.min", "window.max",
+                                 "window.move", "window.close", "-", "window.tile", "window.cascade"]),
             Dropdown("&Help", ["app.keys", "help.about"]),
         ])
         self.toolbar = Toolbar(["window.new", "file.save", "|", "edit.undo", "edit.cut", "edit.copy", "edit.paste",
@@ -115,12 +168,15 @@ class NotepadScene(Scene):
     # -------------------------------------------------------------- windows
     @property
     def area(self) -> TextArea:
-        """The focused note's text (an empty, read-only one with no window open)."""
+        """The focused note's text (an empty, read-only one with no note in front)."""
         win = self.desk.focused
-        return win.content if win is not None else self.blank
+        return win.content if win is not None and isinstance(win.content, TextArea) else self.blank
 
     def has_window(self) -> bool:
         return self.desk.focused is not None
+
+    def has_note(self) -> bool:
+        return self.desk.focused is not None and isinstance(self.desk.focused.content, TextArea)
 
     def open_note(self, title: str | None = None, text: str = "", x: int | None = None, y: int | None = None,
                   w: int = 44, h: int = 12) -> Window:
@@ -134,7 +190,20 @@ class NotepadScene(Scene):
         self.did(f"opened {name}")
         return win
 
+    def open_sampler(self) -> Window:
+        for win in self.desk.windows:                          # one is enough
+            if win.data.get("sampler"):
+                self.desk.focus(win)
+                return win
+        win = Window("Widget sampler", Sampler(self.did), 6, 2, 46, 24, min_w=30, min_h=10,
+                     data={"sampler": True, "name": "Widget sampler"})
+        self.desk.add(win)
+        self.did("the widget sampler")
+        return win
+
     def closing(self, win: Window) -> bool:
+        if win.data.get("sampler"):
+            return True
         if self.dirty(win) and not win.data.get("warned"):
             win.data["warned"] = True
             self.app.toast(f"{win.data['name']} has changes: close again to lose them", "warn", 2.5)
@@ -155,7 +224,7 @@ class NotepadScene(Scene):
 
     def dirty(self, win: Window | None = None) -> bool:
         win = win or self.desk.focused
-        return win is not None and win.content.text != win.data["saved"]
+        return win is not None and "saved" in win.data and win.content.text != win.data["saved"]
 
     def send(self, key: str) -> None:
         self.area.handle(Key.parse(key))

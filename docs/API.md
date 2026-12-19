@@ -42,6 +42,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Apps and scenes](#apps-and-scenes)
 - [Widgets: basics](#widgets-basics)
 - [Widgets: controls](#widgets-controls)
+- [Widgets: more controls](#widgets-more-controls)
 - [Widgets: data](#widgets-data)
 - [Widgets: layout and forms](#widgets-layout-and-forms)
 - [Widgets: feedback and editing](#widgets-feedback-and-editing)
@@ -3793,6 +3794,114 @@ the area below (call `draw_overlay` after everything else, as `Form` does).
 A numeric slider: left/right (shift for ×10), home/end, mouse click or drag.
 
 - `.set(value: float) -> None` — Set the value (snapped to the step and clamped) and call `on_change`.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+## Widgets: more controls
+
+`hearthglyph.term.widgets.extras` — A number box, a combo box that suggests as you type, a multi-select list, toggle-button groups, collapsible sections and breadcrumbs.
+
+### `NumberBox(value: float = 0, low: float | None = None, high: float | None = None, step: float = 1, decimals: int = 0, on_change: Callable[[float], Any] | None = None, unit: str = '')`
+
+*class* · extends `Widget`
+
+A number with − and + buttons: ↑↓ (or + and −, or the wheel) change it by `step`,
+pgup/pgdn by ten steps, home/end go to `low`/`high`; type digits to enter one (enter
+keeps it, esc puts it back).
+
+- `decimals` — how many places after the point (0: whole numbers)
+
+- `.value` — The number.
+- `.nudge(steps: float) -> None` — Change it by so many steps.
+- `.text` — The number as it's shown.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `ComboBox(options: Iterable[Any], value: str = '', placeholder: str = '', free: bool = True, on_change: Callable[[str], Any] | None = None, on_pick: Callable[[Any], Any] | None = None, max_visible: int = 6)`
+
+*class* · extends `Widget`
+
+A text box that suggests as you type: the options that match are listed under it
+(best first); ↑↓ choose one, enter or tab takes it, esc closes the list.
+
+- `options` — what it suggests (strings or `(label, value)` pairs)
+- `free` — anything typed is allowed (False: only the options; anything else goes back
+    to the last good one when you leave it)
+- `on_pick` — called with the value when a suggestion is taken
+
+- `.value` — What's in the box.
+- `.take(i: int) -> None` — Take suggestion `i` (of those showing).
+- `.leave() -> None` — What happens as focus moves away: close the list, and if only the options are allowed, put back the last good one.
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+- `.draw_overlay(screen: Surface) -> None` — Draw the suggestions under the box (call after drawing everything else).
+
+### `MultiSelect(options: Iterable[Any], values: Iterable[Any] = (), on_change: Callable[[list], Any] | None = None)`
+
+*class* · extends `Widget`
+
+A list of choices, any number of them ticked: ↑↓ move, space ticks or unticks,
+`a` ticks them all (or none, if all are), a click ticks the one clicked.
+
+`value` is the ticked values, in the options' order.
+
+- `.value` — The ticked values.
+- `.tick(i: int, on: bool | None = None) -> None` — Tick or untick option `i` (flip it, unless `on` says which).
+- `.all(on: bool = True) -> None` — Tick every option (or none).
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `ToggleGroup(options: Iterable[Any], value: Any = None, multiple: bool = False, on_change: Callable[[Any], Any] | None = None, allow_none: bool = False)`
+
+*class* · extends `Widget`
+
+A row of buttons that stay pressed: one at a time (`multiple=False`, like a radio
+group) or any number (Bold, Italic, Underline). ←→ move, space or enter presses, a click
+presses the one clicked.
+
+`value` is the pressed value (or None), or with `multiple` the pressed values in order.
+
+- `.value` — The pressed value (or values, with `multiple`).
+- `.press(i: int) -> None` — Press button `i` (with `multiple`, or `allow_none`, pressing a pressed one lets it up).
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `Accordion(folds: Sequence[Any], single: bool = False, on_change: Callable[[int, bool], Any] | None = None)`
+
+*class* · extends `Widget`
+
+Sections that open and close under their titles.
+
+- `folds` — the `Fold`\s (or `(title, content)` pairs)
+- `single` — opening one closes the others
+
+- `.toggle(i: int, open: bool | None = None) -> None` — Open or close section `i` (flip it, unless `open` says which).
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `Fold(title: str, content: Any = '', height: int | None = None, open: bool = False)`
+
+*class*
+
+One section of an `Accordion`: a `title`, its `content` (text, or a widget),
+how many rows it takes open (`height`; text takes as many as it has lines), and whether
+it starts `open`.
+
+- `.rows() -> int` — How many rows its content takes when open.
+
+### `Breadcrumbs(parts: Iterable[Any] = (), on_pick: Callable[[int, Any], Any] | None = None, separator: str = ' › ')`
+
+*class* · extends `Widget`
+
+Where you are, a step at a time (`Home › Docs › API`); click a step (or choose it
+with ←→ and enter) to go back to it. Too long for its room, the first steps give way to …
+
+- `parts` — the steps, strings or `(label, value)` pairs, first to last
+- `on_pick` — called with the step's index and value when one is chosen
+
+- `.value` — The last step's value (where you are), or None.
+- `.push(label: str, value: Any = None) -> None` — Go a step further.
+- `.pick(i: int) -> None` — Go back to step `i` (the steps after it go).
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 

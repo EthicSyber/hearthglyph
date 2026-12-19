@@ -20,7 +20,7 @@ the [reference](REFERENCE.md).
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
 [text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget) ·
 [command palette](#a-command-palette) · [keys people can change](#keys-people-can-change) ·
-[menu bars](#a-menu-bar-and-right-click-menus) · [toolbars](#a-toolbar-a-status-bar-and-tooltips) · [windows](#windows-inside-an-app) ·
+[menu bars](#a-menu-bar-and-right-click-menus) · [toolbars](#a-toolbar-a-status-bar-and-tooltips) · [windows](#windows-inside-an-app) · [more controls](#numbers-suggestions-toggles-and-folds) ·
 [show logging in the app](#show-python-logging-in-the-app) · [open or save a file](#let-people-pick-a-file) ·
 [show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
 [ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
@@ -1025,6 +1025,29 @@ Drag a window by its title, resize it by the ◢ in its corner, and use the ─ 
 minimise (to a taskbar along the bottom), maximise or close it. The window on top has the
 keys, and only its widget is `focused`. `desk.minimise()`, `maximise()`, `close()` and
 `cascade()` work on the focused window or one you pass.
+
+### Numbers, suggestions, toggles and folds
+
+```python
+from hearthglyph.term import Accordion, Breadcrumbs, ComboBox, FocusGroup, MultiSelect, NumberBox, ToggleGroup
+
+wick = NumberBox(2.5, low=0, high=10, step=0.5, decimals=1, unit="cm")    # ↑↓, wheel, − +, or type it
+town = ComboBox(TOWNS, placeholder="type a town…", free=False)            # suggests as you type
+jobs = MultiSelect(["trim wicks", "fill oil", "clean glass"], values=["fill oil"])
+flame = ToggleGroup(["Low", "Mid", "High"], value="Mid")                    # one at a time
+style = ToggleGroup(["Bold", "Italic", "Underline"], multiple=True)         # any number
+where = Breadcrumbs(["Road", "Hearthstead", "Bridge"], on_pick=self.go_back)
+help = Accordion([("Keys", KEYS_TEXT), ("Mouse", MOUSE_TEXT)], single=True)
+self.group = FocusGroup(wick, town, jobs, flame, style, where, help)      # tab between them
+
+def draw(self, s):
+    ...                                    # draw each into its place
+    self.group.draw_overlays(s)            # last: the town suggestions over everything
+```
+
+Each has `value` (`jobs.value` is a list, `style.value` too) and `on_change`, like the other
+controls, and works in a `Form`. `where.push("North post")` goes a step further, and the
+breadcrumbs give way to … at the left when they don't fit.
 
 ### Show Python logging in the app
 

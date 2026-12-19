@@ -151,6 +151,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Widgets: controls", "hearthglyph.term",
      ["Button", "Checkbox", "Switch", "RadioGroup", "Select", "Slider"],
      "Focusable form controls (`can_focus = True`)."),
+    ("Widgets: more controls", "hearthglyph.term.widgets.extras",
+     ["NumberBox", "ComboBox", "MultiSelect", "ToggleGroup", "Accordion", "Fold", "Breadcrumbs"],
+     "A number box, a combo box that suggests as you type, a multi-select list, toggle-button groups, "
+     "collapsible sections and breadcrumbs."),
     ("Widgets: data", "hearthglyph.term",
      ["Table", "Column", "Tree", "TreeNode", "Sparkline", "sparkline", "BarChart"], ""),
     ("Widgets: layout and forms", "hearthglyph.term",

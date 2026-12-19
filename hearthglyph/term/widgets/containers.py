@@ -100,8 +100,8 @@ class FocusGroup:
 
     def draw_overlays(self, screen: Surface) -> None:
         """Draw open dropdowns on top of everything (call after drawing)."""
-        for w in self.widgets:
-            if isinstance(w, Select):
+        for w in self.widgets:                           # open lists: dropdowns, a combo box's suggestions
+            if hasattr(w, "draw_overlay"):
                 w.draw_overlay(screen)
 
 

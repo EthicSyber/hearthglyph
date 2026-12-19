@@ -65,6 +65,15 @@ All notable changes are recorded here. The format follows
   screen (`update` says when it came or went, for scenes that aren't animated); a `StatusBar`
   of `Section`s, fixed or sharing the room left, aligned left, right or centred, each with its
   own text (or function), tooltip and `on_click`.
+- More controls (`hearthglyph.term.widgets.extras`, also from `hearthglyph.term`): `NumberBox`
+  (− and + buttons, ↑↓, pgup/pgdn, the wheel, home/end for its limits, or type a number;
+  `low`, `high`, `step`, `decimals`, `unit`), `ComboBox` (a text box whose suggestions narrow
+  as you type, best match first; `free=False` keeps it to its options), `MultiSelect` (ticked
+  choices; `a` for all or none), `ToggleGroup` (a row of buttons that stay pressed, one at a
+  time or `multiple`), `Accordion` of `Fold`s (sections that open and close, `single` for one
+  at a time; text or a widget inside) and `Breadcrumbs` (click a step to go back; … when it
+  doesn't fit). `FocusGroup.draw_overlays` now draws any widget's overlay, not only a
+  `Select`'s.
 - Windows inside an app (`hearthglyph.term.windows`): a `Desktop` of `Window`s stacked bottom
   to top, the top one focused (keys go to it, and only its widget is `focused`). Each window
   has a title (or a function), content (any widget), a size no smaller than its least, and
@@ -77,8 +86,8 @@ All notable changes are recorded here. The format follows
   and Theme submenus, Help), a toolbar (f6 to reach it with the keys), a status bar whose
   saved, zoom and theme sections can be clicked, tooltips on both, notes in windows (a Window
   menu: new, next, minimise, maximise, move with keys, close, tile, cascade; closing a note
-  with changes warns first), a right-click menu in the text, the key help on f1 and the
-  palette on ctrl+p, all from the same actions.
+  with changes warns first), a widget sampler window with the new controls, a right-click menu
+  in the text, the key help on f1 and the palette on ctrl+p, all from the same actions.
 - Actions for UI 2.0: a `keymap.Action` is now the one place a command lives, for the menu
   bar, right-click menus and toolbars to come as well as the palette and the key help. It
   takes an `icon`, a `checked` state (True, False or a function; `radio` for one of several)

@@ -37,7 +37,8 @@ from .widgets import (BarChart, Button, Checkbox, Column, Field, FocusGroup, For
                       ProgressBar, RadioGroup, ScrollView, Select, Slider, Sparkline, Spinner, SplitPane, Switch,
                       Table, Tabs, TextArea, TextInput, Tree, TreeNode, Widget, gauge, key_hints, panel, scrollbar,
                       sparkline, CodeView, DatePicker, GridEditor, Markdown, highlight, HexView, JsonView, LogViewer,
-                      follow_file, read_csv, read_records, table_for, RecordView, DiffView)
+                      follow_file, read_csv, read_records, table_for, RecordView, DiffView, Accordion, Fold,
+                      Breadcrumbs, NumberBox, ComboBox, MultiSelect, ToggleGroup)
 from .width import display_width, graphemes, truncate, wrap
 from .dialogs import Command, CommandPalette, FilePicker, TextPrompt, ask_text, open_palette, pick_file  # noqa: E402
 from .process import Jobs, JobsPanel, Process, ProcessPanel, run_command  # noqa: E402
@@ -57,7 +58,8 @@ __all__ = [
     "LogView", "Menu", "MenuItem", "Pager", "TextInput", "gauge", "key_hints", "panel", "scrollbar",
     "Widget", "BarChart", "Button", "Checkbox", "Column", "Field", "FocusGroup", "Form", "ProgressBar", "RadioGroup",
     "ScrollView", "Select", "Slider", "Sparkline", "Spinner", "SplitPane", "Switch", "Table", "Tabs", "TextArea",
-    "Tree", "TreeNode", "sparkline",
+    "Tree", "TreeNode", "sparkline", "Accordion", "Fold", "Breadcrumbs", "NumberBox", "ComboBox", "MultiSelect",
+    "ToggleGroup",
     "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size", "PixelCanvas", "pixel_mode", "pixel_modes",
     "Animator", "Frames", "Gradient", "Particles", "Timeline", "Tween", "transition",
     "History", "Settings", "Store", "atomic_write", "config_dir", "data_dir",
