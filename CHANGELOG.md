@@ -48,6 +48,18 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Isometric tile maps (`hearthglyph.term.iso`): `IsoMap` from rows of letters and a legend of
+  `IsoTile`s (a top in one colour, a few or animated with `rippling`; sides lit from the left;
+  a height; walkable or not; a pyramid roof), with extra heights per tile. Drawn back to front
+  on a pixel canvas with cliffs cut to what stands in front and a slab under the edges; things
+  stand among the tiles (`IsoPawn`, `IsoTree`, `IsoSprite`, or anything that draws itself)
+  and climb smoothly. `IsoView` holds the zoom, the height of a level, four turns, the camera
+  (`scroll`, `look_at`) and a grid. `pick` and `pick_cell` find the tile under a pixel or a
+  mouse click, front ones first; `project` and `cell_of` go the other way; `marks` tint tiles,
+  `outline` rings one; `neighbours`, `reach` and `path` for walking with a climb limit.
+- The isometric gallery, `hearthglyph iso`: a generated island with a castle on its hill and a
+  road down to the shore, knights to choose and walk (the tiles they reach tinted, the way
+  there shown) and raiders roaming; the camera pans (keys or a right drag), turns and zooms.
 - Steampunk (`hearthglyph.term.steampunk`): `Gear` (teeth, spokes and a hub, lit from the top
   left, in `brass`, `copper`, `iron` or `verdigris`) and `mesh` / `mesh_on` to set one against
   another so their teeth interlock, sized to match and turning the other way at the speed their

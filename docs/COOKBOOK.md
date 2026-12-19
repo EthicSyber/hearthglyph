@@ -416,6 +416,34 @@ class Den(Scene):
 cols, rows)` sweeps, `BootLog` and `HackerTyper` scroll and type, and `"[glitch]DENIED[/]"`
 tears words in text effects. `hearthglyph --theme cyber` puts any app in neon.
 
+### An isometric map you can click
+
+```python
+from hearthglyph.term.iso import DIRT, GRASS, STONE, WATER, IsoMap, IsoPawn, IsoTile, IsoTree, rippling
+
+LEGEND = {".": IsoTile(GRASS, DIRT), "~": IsoTile(rippling(WATER), walkable=False),
+          "#": IsoTile(STONE, height=2, walkable=False), "^": IsoTile(STONE, height=3, roof="#a8402a")}
+m = IsoMap(["~~~~~~", "~..#^~", "~....~", "~~~~~~"], LEGEND,
+           heights=["000000", "001000", "000000", "000000"])          # one tile a level up
+hero = IsoPawn(1.5, 2.5, "#4a8ae0", ring="#ffe070")
+
+def draw(self, s):
+    self.canvas = c = PixelCanvas.for_cells(s.width, s.height, pixel_mode())
+    reach = m.reach(int(hero.x), int(hero.y), 4)                     # where it can get to in 4
+    m.draw(c, things=[hero, IsoTree(4.5, 2.5)], t=self.t, marks={p: "#a8e0ff" for p in reach})
+    c.draw(s)
+
+def handle(self, ev):
+    if isinstance(ev, Mouse) and ev.action == "press":
+        tile = m.pick_cell(self.canvas, ev.x, ev.y)                   # the tile under the click
+        walk = tile and m.path((int(hero.x), int(hero.y)), tile)      # [(1, 2), (2, 2), ...]
+```
+
+`m.view.turn = 1` turns the map a quarter, `m.scroll(dx, dy)` and `m.look_at(x, y)` move the
+camera, `m.view.tile` zooms (a tile's width in cells), `m.cell_of(canvas, x, y, z)` says where
+to write a name over a piece, and anything with `x`, `y` and `draw(canvas, sx, sy, look)` can
+stand on the map.
+
 ### Brass gears, gauges and a station board
 
 ```python

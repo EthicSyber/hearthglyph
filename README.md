@@ -222,6 +222,13 @@ telegraph tape in Morse, gaslight and sepia passes, airships, parchment and blue
 and a `brass` theme. `hearthglyph steampunk` puts them in a workshop, a station, the sky, a
 blueprint and a parlour.
 
+`hearthglyph.term.iso` draws isometric tile maps on a pixel canvas: diamond tiles with
+heights, cliffs and walls, towers with roofs, animated water, and pieces, trees and sprites
+standing among them, all drawn back to front. The map turns four ways, pans and zooms, tints
+the tiles a piece can reach, finds the walk there, and turns a mouse click into the tile under
+it, even with a tall wall in front. `hearthglyph iso` has an island with a castle to walk
+about.
+
 `hearthglyph.term.post` runs passes over a finished frame, on the screen or a pixel canvas:
 scanlines and a flicker like an old monitor, a vignette, fog that drifts (or thickens beyond a
 lantern), fades to any colour, a tint for any hour of the day (`day_night(19.5)`), a palette of
@@ -365,6 +372,7 @@ hearthglyph weather                  # rain, storms, snow, leaves, embers and fo
 hearthglyph cyber                    # digital rain, glitches, neon signs, a HUD, holograms, a boot log
 hearthglyph retro                    # synthwave, a starfield, warp, tunnel, plasma, fire, a rotozoomer
 hearthglyph steampunk                # brass gears, steam, gauges, a station board, airships, blueprints
+hearthglyph iso                      # isometric tiles: an island, a castle, pieces to walk about
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 ```

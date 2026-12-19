@@ -24,6 +24,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Sound](#sound)
 - [Cyber](#cyber)
 - [Retro](#retro)
+- [Isometric maps](#isometric-maps)
 - [Steampunk](#steampunk)
 - [Weather](#weather)
 - [Text effects](#text-effects)
@@ -2209,6 +2210,118 @@ A picture turning and zooming, tiled forever: `texture` is rows of palette lette
 *function*
 
 `n` colours running smoothly through `colors`.
+
+## Isometric maps
+
+`hearthglyph.term.iso` — Isometric tile maps on the pixel canvas: heights, walls and roofs, things standing on the tiles, turning, and picking the tile under the mouse.
+
+### `IsoMap(rows: Sequence[str], legend: Mapping[str, IsoTile], heights: 'Sequence[str] | Sequence[Sequence[int]] | None' = None, view: IsoView | None = None)`
+
+*class*
+
+A map of `IsoTile` drawn isometrically on a `hearthglyph.term.pixels.PixelCanvas`.
+
+- `rows` — one string per row, one letter per tile; a space is no tile (a hole)
+- `legend` — letter → `IsoTile`
+- `heights` — extra height per tile, as rows of digits (`0`–`9`, then `a`–`z` for
+    10–35) or rows of numbers; missing ones are 0
+- `view` — an `IsoView` (a new one when not given)
+
+- `.tile(x: int, y: int) -> IsoTile | None` — The tile at `(x, y)` (None outside the map or in a hole).
+- `.set(x: int, y: int, ch: str) -> None` — Change the tile at `(x, y)` to the legend's `ch` (a space for none).
+- `.level(x: float, y: float) -> int` — The height of the ground at map point `(x, y)` in levels (0 off the map).
+- `.raise_(x: int, y: int, by: int = 1) -> None` — Raise (or lower, with a negative `by`) the ground at `(x, y)`.
+- `.walkable(x: int, y: int) -> bool` — Whether a thing may stand on `(x, y)`.
+- `.neighbours(x: int, y: int, climb: int = 1) -> list[tuple[int, int]]` — The walkable tiles next to `(x, y)` (four ways) no more than `climb` levels up or down.
+- `.reach(x: int, y: int, steps: int, climb: int = 1, blocked: Iterable[tuple[int, int]] = ()) -> dict[tuple[int, int], int]` — Every tile within `steps` moves of `(x, y)`, with how many moves it takes.
+- `.path(start: tuple[int, int], goal: tuple[int, int], climb: int = 1, blocked: Iterable[tuple[int, int]] = ()) -> list[tuple[int, int]] | None` — The shortest walk from `start` to `goal` (both included), or None (breadth first; the A* and flow fields of a later release are for big maps).
+- `.turned_size` — The map's width and height as seen, after the view's turn.
+- `.turn(x: float, y: float) -> tuple[float, float]` — Map point → the point as seen after the view's turn.
+- `.unturn(u: float, v: float) -> tuple[float, float]` — The other way from `turn`.
+- `.project(canvas: PixelCanvas, x: float, y: float, z: float | None = None) -> tuple[float, float]` — The canvas pixel of map point `(x, y)` at height `z` levels (the ground there when None).
+- `.cell_of(canvas: PixelCanvas, x: float, y: float, z: float | None = None) -> tuple[int, int]` — The terminal cell (relative to where the canvas is drawn) over map point `(x, y, z)`: where to put a name or a health bar.
+- `.scroll(dx: float, dy: float) -> None` — Move the camera by `dx` tiles across the screen and `dy` down it, whatever the turn.
+- `.look_at(x: float, y: float) -> None` — Put map point `(x, y)` in the middle of the canvas.
+- `.draw(canvas: PixelCanvas, things: Iterable[Any] = (), t: float = 0.0, marks: Mapping[tuple[int, int], str] | None = None, mark_amount: float = 0.45) -> None` — Draw the map and `things` onto `canvas`, back to front.
+- `.outline(canvas: PixelCanvas, x: int, y: int, colour: str = '#ffffff') -> None` — Outline the top of tile `(x, y)` (the one under the mouse, say).
+- `.pick(canvas: PixelCanvas, px: float, py: float) -> tuple[int, int] | None` — The tile whose top or sides are under canvas pixel `(px, py)`, front ones first.
+- `.pick_cell(canvas: PixelCanvas, col: int, row: int, left: int = 0, top: int = 0) -> tuple[int, int] | None` — The tile under terminal cell `(col, row)`, for a canvas drawn at cell `(left, top)` (a mouse event's `x` and `y`).
+
+### `IsoTile(top: Any = '#5f9b4a', side: str | None = None, height: int = 0, walkable: bool = True, roof: str | None = None, name: str = '')`
+
+*class*
+
+One kind of tile.
+
+- `top` — the colour of its top: one colour, a list (each tile picks one, the same every
+    frame) or a function `(x, y, t) → colour` for animated tops (`rippling`)
+- `side` — the colour of its sides (the left side is drawn a little lighter than the
+    right, as if lit from the left); a darker top colour when not given
+- `height` — its height in levels (added to the map's own heights)
+- `walkable` — whether things may stand on it (for `IsoMap.walkable`)
+- `roof` — a pyramid roof in this colour on top (towers, tents)
+- `name` — what to call it
+
+- `.colour(x: int, y: int, t: float = 0.0) -> str` — The top's colour at tile `(x, y)` and time `t`.
+- `.sides(x: int, y: int) -> tuple[str, str]` — The left and right side colours.
+
+### `IsoView(tile: float = 8, level: float = 0.75, turn: int = 0, x: float | None = None, y: float | None = None, grid: str | None = None, base: float = 1.0)`
+
+*class*
+
+How a map is seen: the camera, the zoom, the turn.
+
+- `tile` — a tile's width in cells (its height follows, so it looks twice as wide as deep)
+- `level` — how tall a level is, as a share of a tile's height on screen
+- `turn` — 0–3, quarter turns of the map clockwise
+:param x, y: the map point at the middle of the canvas (the map's middle when not set)
+- `grid` — a colour to outline every top in (or None)
+- `base` — how far the map's edges go down, in levels (a slab under the map)
+
+### `IsoLook(width: float, depth: float, level: float, aspect: float)`
+
+*class*
+
+What a thing needs to know to draw itself at the right size: a tile's `width` and
+`depth` in pixels, a `level` in pixels, and the canvas's pixel `aspect` (how tall a
+pixel is for its width).
+
+- `.up(tiles: float) -> float` — How many pixels tall something `tiles` tile-widths tall looks.
+
+### `IsoPawn(x: float, y: float, color: str = '#4a8ae0', ring: str | None = None, size: float = 0.3, tall: float = 0.55, z: float | None = None, name: str = '')`
+
+*class*
+
+A game piece standing on the map: a body and a head in `color`, a shadow, and a ring
+round its feet when `ring` is a colour (to show it's chosen).
+
+- `size` — its width as a share of a tile's width
+- `tall` — its height in tile widths
+
+- `.draw(canvas: PixelCanvas, sx: float, sy: float, look: IsoLook) -> None` — Draw it with its feet at pixel `(sx, sy)`.
+
+### `IsoTree(x: float, y: float, color: str = '#3f7a34', tall: float = 0.7, trunk: str = '#5a3a1e', z: float | None = None)`
+
+*class*
+
+A tree: a trunk and a round crown in `color`, `tall` tile widths high.
+
+- `.draw(canvas: PixelCanvas, sx: float, sy: float, look: IsoLook) -> None` — Draw it standing at pixel `(sx, sy)`.
+
+### `IsoSprite(x: float, y: float, pixels: Sequence[str] = (), palette: Mapping[str, str] = <factory>, scale: int = 1, flip: bool = False, shadow: bool = True, z: float | None = None)`
+
+*class*
+
+Pixel art standing on the map, its bottom middle on the spot (`pixels` and `palette`
+as for `PixelCanvas.blit`).
+
+- `.draw(canvas: PixelCanvas, sx: float, sy: float, look: IsoLook) -> None` — Draw it with its bottom middle at pixel `(sx, sy)`.
+
+### `rippling(colors: Sequence[str], speed: float = 1.2, scale: float = 0.8) -> Callable[[int, int, float], str]`
+
+*function*
+
+A top whose colour runs through `colors` in waves across the map (water, lava).
 
 ## Steampunk
 

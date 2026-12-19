@@ -38,6 +38,7 @@ TARGETS = {
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
     "cyber": "digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log",
     "retro": "synthwave, a starfield and warp, and the demoscene: tunnel, plasma, fire and a rotozoomer",
+    "iso": "isometric tiles: an island with a castle, pieces to walk about, turning and zooming",
     "steampunk": "brass gears, steam and gauges, a station board with Nixie clock and telegraph, airships, blueprints",
     "weather": "rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day",
     "sounds": "the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json]",
@@ -281,6 +282,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "retro":
         from .bench.retro_ui import RetroScene
         return RetroScene(), "retro"
+    if w == "iso":
+        from .bench.iso_ui import IsoScene
+        return IsoScene(), "iso"
     if w == "steampunk":
         from .bench.steampunk_ui import SteampunkScene
         return SteampunkScene(), "steampunk"

@@ -90,6 +90,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Retro", "hearthglyph.term.retro", ["Synthwave", "Starfield", "Plasma", "Tunnel", "Fire", "Rotozoom", "ramp",
                                          "SUNSET", "NEON", "FIRE", "OCEAN"],
      "Synthwave and the demoscene's classics, drawn into a pixel canvas."),
+    ("Isometric maps", "hearthglyph.term.iso",
+     ["IsoMap", "IsoTile", "IsoView", "IsoLook", "IsoPawn", "IsoTree", "IsoSprite", "rippling",
+      "GRASS", "SAND", "STONE", "DIRT", "WATER", "LAVA"],
+     "Isometric tile maps on the pixel canvas: heights, walls and roofs, things standing on the "
+     "tiles, turning, and picking the tile under the mouse."),
     ("Steampunk", "hearthglyph.term.steampunk",
      ["Gear", "mesh", "mesh_on", "Gauge", "Pendulum", "steam", "riveted_panel", "ornate_frame", "draw_nixie",
       "SplitFlap", "Ticker", "morse", "MORSE", "Sepia", "Gaslight", "parchment", "blueprint", "Airship", "METALS",
