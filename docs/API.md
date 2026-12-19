@@ -3890,7 +3890,7 @@ chosen one. `on_change(items)` is told after every reorder, arrival or departure
 - `.drop_accepts(data) -> bool`
 - `.drop_at(y: int) -> int` — Where a drop at screen row `y` would put an item.
 - `.drop(data, x: int, y: int) -> bool` — Put the dragged item where it was let go.
-- `.drag_done(data, target) -> None` — The item went to another list: let it go here.
+- `.drag_done(data, target) -> None` — The item went to another list: let it go here. (Dropped on something else, a text editor say, it's only copied there, and stays.)
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 

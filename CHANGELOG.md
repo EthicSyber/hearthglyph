@@ -89,7 +89,8 @@ All notable changes are recorded here. The format follows
   takes it. Widgets join in with `drag_from`, `drop_accepts`, `drop` and `drag_done`, and see
   `drop_hover` while a drop would land. `DragData(kind, value, label, source, effect, extra)`.
   New `SortableList` (in `widgets.extras`): drag items into order, or shift+↑↓ / `[` `]`;
-  lists sharing a `group` swap items, and a gap opens where one will land. Selected text in a
+  lists sharing a `group` swap items (an item dropped on something else, a text editor say, is
+  copied there and stays), and a gap opens where one will land. Selected text in a
   `TextArea` drags (within it, it moves, as one undo step; into another editor or a
   `TextInput`, it's copied), and a click inside a selection still puts the cursor there.
   `dropped_paths(text)` reads the paths a terminal pastes when files are dropped on it
@@ -432,6 +433,13 @@ cast on the new core, and tutorial 19 builds an ability of your own.
 
 #### Documentation
 
+- Tutorial 20, "A desktop-style app" (`examples/t20_desk.py`): the Lamp Office, two windows on
+  a desktop (the night's rounds, dragged lamp by lamp from To light to Lit, and a log) with a
+  menu bar, toolbar, tooltips, right-click menus and a status bar from one list of commands,
+  selection and the clipboard, and files dropped on the terminal opened in windows.
+- The showcase has a UI 2.0 tab (alt+9): a menu bar and toolbar from commands, three windows (a
+  note to select and drag text in, a board of cards to drag, the smaller controls), drag and
+  drop between them, and right-click menus.
 - Tutorial 19, "An ability of your own" (`examples/t19_spells.py`): Ember Lance, built from a sound
   made by ear, ready-made particles with new shapes and behaviours, and phases of cues, cast at
   a training dummy; Frost Nova as it comes; and Drain, a ready-made one changed.

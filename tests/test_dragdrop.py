@@ -101,6 +101,11 @@ def test_dragging_text_within_and_between_editors():
     one.select((0, 5), (0, 8))                             # "oil"
     drag(dnd, [(6, 0), (33, 0)])                           # another editor: copied
     assert two.text == "glaoilss" and one.text == "lamp oil wick"
+    lst = SortableList(["wick"])
+    lst.draw(Surface(buf).sub(30, 0, 30, 3))
+    dnd.widgets = [one, lst]
+    drag(dnd, [(31, 0), (2, 1)])                           # an item dropped in text: copied, kept
+    assert "wick" in one.text and lst.items == ["wick"]
     t = TextInput("lit")
     t.draw(Surface(buf).sub(0, 3, 20, 1))
     dnd.widgets = [one, t]

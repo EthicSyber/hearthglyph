@@ -25,6 +25,7 @@ example is exercised by the test suite, so the code you see here works.
 | 17 | [Your own battles](17-battles.md) | a pit fight | the battle engine with your own fighters, abilities, statuses, rules, foe tactics and screen; battle modes; balancing by simulation |
 | 18 | [A platformer of your own](18-platformer.md) | Lantern Run | `GameScene`, entities and physics, `Controls`, brains, a scripted gate, the camera and parallax, a ghost of your best run, the level editor, testing a game |
 | 19 | [An ability of your own](19-spells.md) | Ember Lance | a sound made by ear, ready-made particles changed and given behaviours, an ability as phases of cues, `Cast` with shake, hit-stop, flashes and sound, changing a ready-made ability, the FX editor |
+| 20 | [A desktop-style app](20-desk.md) | the Lamp Office | menus, a toolbar, tooltips and right-click menus from one list of commands (`Chrome`), windows on a `Desktop`, `SortableList` and `DragDrop`, selection and the clipboard, files dropped on the terminal, a status bar, testing drags |
 
 Run any finished example with `python examples/<file>.py`. The ones that open a full screen
 quit with `q` (or `ctrl+c`).

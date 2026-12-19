@@ -420,3 +420,27 @@ def test_the_showcase_layout_dividers_drag():
         app.feed(ev)
         app.step()
     assert sc.inner.ratio > 0.55
+
+
+def test_the_showcase_ui_tab():
+    from hearthglyph.games.showcase import ShowcaseScene
+    from hearthglyph.term.menubar import MenuScene
+    sc = ShowcaseScene()
+    app = App(sc, headless=(100, 30))
+    app.step(dt=0)
+    app.feed("alt+9")
+    app.step(dt=0)
+    assert sc.tabs.index == 8 and "UI 2.0" in app.snapshot()
+    ui = sc.ui
+    todo, done = ui.board.todo._rows, ui.board.done._rows
+    app.feed(Mouse(todo.x + 2, todo.y, "left", "press"), Mouse(todo.x + 2, todo.y + 2, "left", "drag"),
+             Mouse(done.x + 2, done.y, "left", "drag"), Mouse(done.x + 2, done.y, "left", "release"))
+    app.step(dt=0)
+    assert ui.board.done.items == ["trim the wicks"] and app.scene is sc
+    ui.note.select_word(0, 0)
+    app.feed("escape")                                      # drops the selection, not the showcase
+    app.step(dt=0)
+    assert app.scene is sc and ui.note.selection is None
+    app.feed("f10")
+    app.step(dt=0)
+    assert isinstance(app.scene, MenuScene)

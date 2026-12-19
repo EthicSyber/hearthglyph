@@ -3,8 +3,9 @@
 Tabs: Controls (a validated form), Data (live table, tree, charts), Layout
 (split panes and scrolling), Editor (TextArea), Inspector (every input event),
 Colour & Unicode, Motion (easing, particles, text effects), Reader (Markdown, highlighted code
-and a file picker). Switch tabs with the mouse, alt+1..8 or ctrl+pageup/pagedown; ctrl+p opens
-the command palette.
+and a file picker), UI 2.0 (a menu bar, toolbar and right-click menus, windows, drag and drop,
+the smaller controls). Switch tabs with the mouse, alt+1..9 or ctrl+pageup/pagedown; ctrl+p
+opens the command palette.
 """
 from __future__ import annotations
 
@@ -25,6 +26,130 @@ from ..term.textfx import EffectText
 from ..term.pixels import MODES, PixelCanvas, pixel_mode
 from ..term.widgets.reader import language_for
 from ..term.widgets import length, matches, number, required
+from ..term import (Breadcrumbs, DragDrop, NumberBox, SortableList, ToggleGroup, Widget)
+from ..term.chrome import Chrome
+from ..term.windows import Desktop, Window
+
+UI_NOTE = """UI 2.0, in one tab
+
+Select text by dragging, double-click a word,
+or shift+arrows. Ctrl+X cuts, Ctrl+G copies,
+Ctrl+V pastes, Ctrl+L selects all.
+Drag selected text to move it, or drag a card
+from the board in here.
+Right-click for the editing menu; F10 or a
+click opens the menus above."""
+
+
+class _Board(Widget):
+    """Two sortable lists side by side, sharing a group."""
+    can_focus = True
+
+    def __init__(self):
+        super().__init__()
+        self.todo = SortableList(["trim the wicks", "fill the oil", "clean the glass", "check the posts"],
+                                 group="ui")
+        self.done = SortableList([], group="ui", empty="drop cards here")
+        self.lists = [self.todo, self.done]
+
+    def handle(self, ev) -> bool:
+        return self.todo.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        super().draw(s)
+        th = theme()
+        half = (s.width - 1) // 2
+        s.text(0, 0, f" To do ({len(self.todo.items)})", th.title)
+        s.text(half + 1, 0, f" Done ({len(self.done.items)})", th.title)
+        self.todo.focused = self.focused
+        self.todo.draw(s.sub(0, 1, half, max(1, s.height - 1)))
+        self.done.draw(s.sub(half + 1, 1, max(1, s.width - half - 1), max(1, s.height - 1)))
+        for y in range(s.height):
+            s.text(half, y, "│", th.border)
+
+
+class _Controls(Widget):
+    """The smaller controls, tab between them."""
+    can_focus = True
+
+    def __init__(self):
+        super().__init__()
+        self.path = Breadcrumbs(["Road", "Hearthstead", "Bridge"])
+        self.flame = ToggleGroup(["Low", "Mid", "High"], value="Mid")
+        self.wick = NumberBox(2.5, low=0, high=10, step=0.5, decimals=1, unit="cm")
+        self.group = FocusGroup(self.path, self.flame, self.wick)
+
+    def handle(self, ev) -> bool:
+        return self.group.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        super().draw(s)
+        th = theme()
+        for w in self.group.widgets:
+            w.focused = self.focused and w is self.group.current
+        for y, (label, w) in enumerate((("path", self.path), ("flame", self.flame), ("wick", self.wick))):
+            if 2 * y < s.height:
+                s.text(0, 2 * y, f"{label:>5} ", th.muted)
+                w.draw(s.sub(6, 2 * y, max(1, s.width - 6), 1))
+
+
+class UiTab:
+    """The UI 2.0 tab: menus and a toolbar from commands, windows, drag and drop, selection."""
+
+    def __init__(self):
+        self.app = None
+        self.note = TextArea(UI_NOTE)
+        self.board = _Board()
+        self.controls = _Controls()
+        self.desk = Desktop()
+        self.desk.add(Window("Board", self.board, 47, 0, 42, 10))
+        self.desk.add(Window("Controls", self.controls, 47, 10, 42, 8))
+        self.desk.add(Window("Note", self.note, 1, 0, 45, 13))
+        self.dnd = DragDrop(at=self._under)
+        self.chrome = Chrome(self.commands, order=["Edit", "Window"],
+                             tools=[("Cut", "✂"), ("Copy", "◫"), ("Paste", "▣"), "|", ("Next window", "⇄"),
+                                    ("Tile", "▦"), ("Cascade", "◩")],
+                             context=lambda x, y: self.chrome.entries("Edit") if self.note.contains(x, y) else None)
+
+    def commands(self) -> list[Command]:
+        sel = self.note.selection is not None
+        app = self.app
+        return [Command("Undo", lambda: self.note.handle(Key.parse("ctrl+z")), key="ctrl+z", group="Edit"),
+                Command("Cut", lambda: app.copy(self.note.cut()), key="ctrl+x", group="Edit", enabled=sel),
+                Command("Copy", lambda: app.copy(self.note.copy()), key="ctrl+g", group="Edit", enabled=sel),
+                Command("Paste", lambda: self.note.insert(app.clipboard), key="ctrl+v", group="Edit",
+                        enabled=bool(app and app.clipboard)),
+                Command("Select all", self.note.select_all, key="ctrl+l", group="Edit"),
+                Command("Next window", lambda: self.desk.next(), key="f7", group="Window"),
+                Command("Tile", self.desk.tile, group="Window"),
+                Command("Cascade", self.desk.cascade, group="Window")]
+
+    def _under(self, x: int, y: int) -> list:
+        win = self.desk.window_at(x, y)
+        return [] if win is None else list(getattr(win.content, "lists", [win.content]))
+
+    def handle(self, ev, app) -> bool:
+        self.app = app
+        if self.dnd.handle(ev):
+            self.desk.let_go()
+            return True
+        if self.chrome.handle(ev, app):
+            return True
+        if isinstance(ev, Key) and ev == "escape" and self.note.selection is not None:
+            self.note.clear_selection()                     # escape drops the selection first
+            return True
+        if isinstance(ev, Key):
+            for c in self.commands():
+                if c.key == str(ev) and c.enabled:
+                    c.action()
+                    return True
+        return self.desk.handle(ev)
+
+    def draw(self, s: Surface, full: Surface) -> None:
+        body = self.chrome.draw(s)
+        self.desk.draw(body)
+        self.dnd.draw(full)
+        self.chrome.draw_tips(full)
 
 SAMPLE_CODE = '''from hearthglyph.term import App, Scene, Menu, panel
 
@@ -100,9 +225,10 @@ EASE_DEMO = ["linear", "in_quad", "out_cubic", "in_out_sine", "out_back", "out_e
 
 class ShowcaseScene(Scene):
     animated = True
+    mouse_moves = True                     # the UI 2.0 tab's tooltips follow the mouse
 
     def __init__(self):
-        self.tabs = Tabs(["Controls", "Data", "Layout", "Editor", "Inspector", "Colour", "Motion", "Reader"])
+        self.tabs = Tabs(["Controls", "Data", "Layout", "Editor", "Inspector", "Colour", "Motion", "Reader", "UI 2.0"])
         # --- controls tab: a form with validation
         self.result = LogView(50)
         self.form = Form([
@@ -151,6 +277,8 @@ class ShowcaseScene(Scene):
                                  "[bold][pulse=#ff5a4a]pulsing[/][/], [rainbow]rainbow[/] and "
                                  "[scramble]scrambled[/].", cps=18)
         self.reader_focus = FocusGroup(self.doc, self.code, self.reader_split)
+        # --- UI 2.0 tab
+        self.ui = UiTab()
         # --- inspector
         self.events = LogView(300)
         self.t = 0.0
@@ -218,11 +346,14 @@ class ShowcaseScene(Scene):
         if isinstance(ev, Key) and ev == "ctrl+p":
             open_palette(self.app, self.commands)
             return True
-        if isinstance(ev, Key) and ev == "escape" and not (self.tabs.index == 0 and self._select_open()):
+        if (isinstance(ev, Key) and ev == "escape" and not (self.tabs.index == 0 and self._select_open())
+                and not (self.tabs.index == 8 and (self.ui.dnd.dragging or self.ui.note.selection))):
             self.app.pop(self)
             return True
         if self.tabs.handle(ev):
             return True
+        if self.tabs.index == 8:
+            return self.ui.handle(ev, self.app)
         if self.tabs.index == 0:
             before = self.form.errors
             handled = self.form.handle(ev)
@@ -253,6 +384,8 @@ class ShowcaseScene(Scene):
 
     def update(self, dt: float) -> None:
         self.t += dt
+        if self.tabs.index == 8:
+            self.ui.chrome.update(dt)
         self.frames += 1
         now = time.monotonic()
         if now - self._fps_t >= 1:
@@ -274,9 +407,16 @@ class ShowcaseScene(Scene):
     def draw(self, s: Surface) -> None:
         W, H = s.width, s.height
         body = self.tabs.draw(s.sub(0, 0, W, H - 1))
-        [self._controls, self._data, self._layout, self._editor, self._inspector, self._colour,
-         self._motion, self._reader][self.tabs.index](body)
-        hints = [("ctrl+p", "commands"), ("alt+1..8", "tabs"), ("tab", "next field"), ("esc", "back")]
+        if self.tabs.index == 8:
+            self.ui.app = self.app
+            self.ui.draw(body, s)
+        else:
+            [self._controls, self._data, self._layout, self._editor, self._inspector, self._colour,
+             self._motion, self._reader][self.tabs.index](body)
+        hints = [("ctrl+p", "commands"), ("alt+1..9", "tabs"), ("tab", "next field"), ("esc", "back")]
+        if self.tabs.index == 8:
+            hints = [("f10", "menus"), ("f7", "next window"), ("ctrl+g", "copy"), ("ctrl+v", "paste"),
+                     ("esc", "back")]
         if self.tabs.index == 0:
             hints = [("ctrl+p", "commands"), ("tab", "next field"), ("ctrl+s", "submit"), ("esc", "back")]
         key_hints(s, H - 1, hints, 1)

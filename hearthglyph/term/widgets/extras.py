@@ -724,7 +724,10 @@ class SortableList(Widget):
         return True
 
     def drag_done(self, data, target) -> None:
-        """The item went to another list: let it go here."""
+        """The item went to another list: let it go here. (Dropped on something else, a text
+        editor say, it's only copied there, and stays.)"""
+        if not isinstance(target, SortableList):
+            return
         i = data.extra.get("index", -1)
         if 0 <= i < len(self.items) and self.items[i] is data.value:
             self.remove(i)

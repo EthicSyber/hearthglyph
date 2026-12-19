@@ -1156,6 +1156,7 @@
 <text x="425.6" y="58.2" fill="#554f49" textLength="50.4" lengthAdjust="spacingAndGlyphs">Colour</text>
 <text x="501.2" y="58.2" fill="#554f49" textLength="50.4" lengthAdjust="spacingAndGlyphs">Motion</text>
 <text x="576.8" y="58.2" fill="#554f49" textLength="50.4" lengthAdjust="spacingAndGlyphs">Reader</text>
+<text x="652.4" y="58.2" fill="#554f49" textLength="50.4" lengthAdjust="spacingAndGlyphs">UI 2.0</text>
 <text x="39.2" y="94.6" fill="#996d44" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">Sign up</text>
 <text x="106.4" y="94.6" fill="#996d44" font-weight="bold">—</text>
 <text x="123.2" y="94.6" fill="#996d44" font-weight="bold" textLength="201.6" lengthAdjust="spacingAndGlyphs">every field is validated</text>
@@ -1185,7 +1186,7 @@
 <text x="182.0" y="240.2" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">View:</text>
 <text x="232.4" y="240.2" fill="#e8e0d4" font-weight="bold" text-decoration="underline" textLength="42.0" lengthAdjust="spacingAndGlyphs">Theme</text>
 <text x="274.4" y="240.2" fill="#e8e0d4" textLength="58.8" lengthAdjust="spacingAndGlyphs">: brass</text>
-<text x="190.4" y="258.4" fill="#ffb36b" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">5 of 18</text>
+<text x="190.4" y="258.4" fill="#ffb36b" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">5 of 19</text>
 <text x="30.8" y="276.6" fill="#8d867e" textLength="33.6" lengthAdjust="spacingAndGlyphs">Plan</text>
 <text x="123.2" y="276.6" fill="#a19386" textLength="33.6" lengthAdjust="spacingAndGlyphs">Free</text>
 <text x="476.0" y="276.6" fill="#a19386">▾</text>

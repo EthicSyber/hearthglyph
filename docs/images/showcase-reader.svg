@@ -1247,6 +1247,7 @@
 <text x="425.6" y="58.2" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">Colour</text>
 <text x="501.2" y="58.2" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">Motion</text>
 <text x="576.8" y="58.2" fill="#ffb36b" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">Reader</text>
+<text x="652.4" y="58.2" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">UI 2.0</text>
 <text x="39.2" y="94.6" fill="#ffb36b" font-weight="bold" textLength="67.2" lengthAdjust="spacingAndGlyphs">Markdown</text>
 <text x="114.8" y="94.6" fill="#ffb36b" font-weight="bold">·</text>
 <text x="131.6" y="94.6" fill="#ffb36b" font-weight="bold" textLength="117.6" lengthAdjust="spacingAndGlyphs">] next heading</text>
@@ -1412,7 +1413,7 @@
 <text x="526.4" y="622.4" fill="#8a8178" font-style="italic" textLength="478.8" lengthAdjust="spacingAndGlyphs"># =======================================================</text>
 <text x="30.8" y="658.8" fill="#e8e0d4" textLength="50.4" lengthAdjust="spacingAndGlyphs">ctrl+p</text>
 <text x="98.0" y="658.8" fill="#8a8178" textLength="67.2" lengthAdjust="spacingAndGlyphs">commands</text>
-<text x="190.4" y="658.8" fill="#e8e0d4" textLength="67.2" lengthAdjust="spacingAndGlyphs">alt+1..8</text>
+<text x="190.4" y="658.8" fill="#e8e0d4" textLength="67.2" lengthAdjust="spacingAndGlyphs">alt+1..9</text>
 <text x="274.4" y="658.8" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">tabs</text>
 <text x="333.2" y="658.8" fill="#e8e0d4" textLength="25.2" lengthAdjust="spacingAndGlyphs">tab</text>
 <text x="375.2" y="658.8" fill="#8a8178" textLength="84.0" lengthAdjust="spacingAndGlyphs">next field</text>

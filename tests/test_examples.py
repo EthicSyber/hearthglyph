@@ -376,3 +376,41 @@ def test_t19_spells(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["t19_spells.py", "--save"])
     mod.main()
     assert AbilityFX.load(tmp_path / "ember-lance.json").to_data() == mod.EMBER_LANCE.to_data()
+
+
+def test_t20_desk(tmp_path):
+    from hearthglyph.term.keys import Mouse, Paste
+    from hearthglyph.term.menubar import MenuScene
+    mod = load("t20_desk")
+    sc = mod.Office(tmp_path / "log.txt")
+    app = App(sc, headless=(80, 24))
+    app.step(dt=0)
+    dark, lit = sc.rounds.dark._rows, sc.rounds.lit._rows
+    app.feed(Mouse(dark.x + 2, dark.y, "left", "press"), Mouse(dark.x + 2, dark.y + 2, "left", "drag"),
+             Mouse(lit.x + 2, lit.y, "left", "drag"), Mouse(lit.x + 2, lit.y, "left", "release"))
+    app.step(dt=0)
+    assert sc.rounds.lit.items == ["North Bridge"] and "lit North Bridge" in sc.log.text
+    app.feed("f5", "f7")                                     # light the next; bring the log up
+    app.step(dt=0)
+    assert sc.rounds.lit.items == ["North Bridge", "Mill Ford"] and sc.desk.focused.content is sc.log
+    log = sc.log._surface.rect
+    dark = sc.rounds.dark._rows
+    app.feed(Mouse(dark.x + 2, dark.y, "left", "press"), Mouse(dark.x + 2, dark.y + 2, "left", "drag"),
+             Mouse(log.x + 2, log.y + log.h - 1, "left", "drag"), Mouse(log.x + 2, log.y + log.h - 1, "left", "release"))
+    app.step(dt=0)
+    assert "Old Kiln" in sc.log.text and "Old Kiln" in sc.rounds.dark.items      # copied into the log, kept
+    sc.log.select_all()
+    app.feed("ctrl+g")
+    app.step(dt=0)
+    assert app.clipboard == sc.log.text
+    app.feed(Mouse(log.x + 2, log.y + 1, "right", "press"))
+    app.step(dt=0)
+    assert isinstance(app.scene, MenuScene) and "Copy" in [i.label for i in app.scene.levels[0]["items"]]
+    app.feed("escape", "f10", "enter")                       # File ▸ Save the log
+    app.step(dt=0)
+    assert (tmp_path / "log.txt").read_text(encoding="utf-8").startswith("Lamp log")
+    f = tmp_path / "route.txt"
+    f.write_text("past the mill", encoding="utf-8")
+    app.feed(Paste(f'"{f}"'))
+    app.step(dt=0)
+    assert sc.desk.focused.label == "route.txt" and sc.message == "opened route.txt"
