@@ -248,7 +248,8 @@ Menu bars, dropdowns, submenus and right-click menus come from `hearthglyph.term
 toolbars, tooltips and status bars from `hearthglyph.term.toolbar`, and windows to drag,
 resize, stack, minimise, maximise, tile and cascade from `hearthglyph.term.windows`, and drag
 and drop between widgets (cards between lists, text between editors, files dropped on the
-terminal) from `hearthglyph.term.dragdrop`.
+terminal) from `hearthglyph.term.dragdrop`. `hearthglyph.term.chrome` makes the menu bar,
+toolbar and right-click menus from a scene's command list, as the map and level editors do.
 Items are actions, so the menus, the command palette and the key help show the same names,
 keys, icons and ticks, and an action turned off is greyed out in all of them. Menus open
 with F10, a click or Alt and a letter, toggles show pressed on the toolbar, and status bar

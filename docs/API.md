@@ -84,6 +84,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Menus](#menus)
 - [Toolbars and status bars](#toolbars-and-status-bars)
 - [Windows](#windows)
+- [Menus from commands](#menus-from-commands)
 - [Drag and drop](#drag-and-drop)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
@@ -6780,6 +6781,36 @@ A window: a `title` (or a function giving it), its `content`, where it is and ho
 
 - `.label` — The title as it shows now.
 - `.rect` — Where it is on the desktop, frame included.
+
+## Menus from commands
+
+`hearthglyph.term.chrome` — A menu bar, toolbar and right-click menus made from a scene's palette commands.
+
+### `Chrome(commands: 'Callable[[], Iterable[Any]] | Iterable[Any]', order: Sequence[str] = (), tools: Sequence[Any] = (), context: Callable[[int, int], Any] | None = None, other: str = 'More', hide: Sequence[str] = (), keys: Sequence[str] = ('f10',))`
+
+*class*
+
+A menu bar (and a toolbar, if `tools` are given) and right-click menus for a scene,
+from its `commands` (a list, or a function giving one). `order` lists the groups to
+show first, in order; the rest follow as they first appear, and commands with no group go
+in `other`. `hide` names groups left off the bar (they're still in the palette).
+
+- `.list() -> list` — The commands, now.
+- `.groups() -> dict[str, list]` — The commands by menu, in menu order.
+- `.entries(*groups: str, where: Callable[[Any], bool] | None = None) -> list[Entry]` — Menu entries for the commands in `groups` (all of them when none are named), optionally only those `where` says yes to; for right-click menus.
+- `.find(label: str) -> Any` — The command whose label is `label` or starts with it (None if there's none).
+- `.refresh() -> None` — Rebuild the menus and toolbar from the commands (drawing and opening do this).
+- `.rows` — Rows the bars take at the top (1, or 2 with a toolbar).
+- `.handle(ev: Any, app: Any) -> bool` — Menus, toolbar and right-clicks; True when the event was theirs.
+- `.update(dt: float) -> bool` — Move the tooltip's clock; True when it came or went (redraw).
+- `.draw(s: Surface) -> Surface` — Draw the bars at the top of `s` and give back the surface below them.
+- `.draw_tips(s: Surface | None = None) -> None` — Draw the toolbar's tooltip, over everything (call last).
+
+### `entry(c: Any) -> Entry`
+
+*function*
+
+A menu `hearthglyph.term.menubar.Entry` for a palette `Command`.
 
 ## Drag and drop
 

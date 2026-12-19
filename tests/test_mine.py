@@ -224,6 +224,10 @@ def test_the_editor_makes_shopkeepers_innkeepers_and_dresses_people(tmp_path):
     ed = MapEditor(tmp_path / "inn.json")
     app = App(ed, headless=(110, 32))
     app.step()
+    if app.scene is not ed:                    # "Couldn't open" a file not made yet: as wide as its
+        app.feed("enter")                      # path, so on a Mac it covered the sidebar's lines
+        app.step()
+    assert app.scene is ed
     ed._use(_small_map())
     ed.mode = "things"
     ed.grid.x, ed.grid.y = 3, 2

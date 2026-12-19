@@ -260,6 +260,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Toolbars of action buttons, tooltips on hover and focus, and status bars of clickable sections."),
     ("Windows", "hearthglyph.term.windows", ["Desktop", "Window"],
      "Windows inside an app: drag, resize, stack, focus, minimise, maximise, close, tile and cascade."),
+    ("Menus from commands", "hearthglyph.term.chrome", ["Chrome", "entry"],
+     "A menu bar, toolbar and right-click menus made from a scene's palette commands."),
     ("Drag and drop", "hearthglyph.term.dragdrop", ["DragData", "DragDrop", "dropped_paths", "EFFECTS"],
      "Drags between widgets (any widget with drag_from / drop_accepts / drop), and paths of files "
      "dropped on the terminal."),

@@ -20,7 +20,7 @@ the [reference](REFERENCE.md).
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
 [text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget) ·
 [command palette](#a-command-palette) · [keys people can change](#keys-people-can-change) ·
-[menu bars](#a-menu-bar-and-right-click-menus) · [toolbars](#a-toolbar-a-status-bar-and-tooltips) · [windows](#windows-inside-an-app) · [more controls](#numbers-suggestions-toggles-and-folds) · [drag and drop](#drag-and-drop) ·
+[menu bars](#a-menu-bar-and-right-click-menus) · [toolbars](#a-toolbar-a-status-bar-and-tooltips) · [windows](#windows-inside-an-app) · [more controls](#numbers-suggestions-toggles-and-folds) · [drag and drop](#drag-and-drop) · [menus from commands](#menus-and-a-toolbar-from-a-command-list) ·
 [show logging in the app](#show-python-logging-in-the-app) · [open or save a file](#let-people-pick-a-file) ·
 [show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
 [ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
@@ -1064,6 +1064,33 @@ def draw(self, s):
 Each has `value` (`jobs.value` is a list, `style.value` too) and `on_change`, like the other
 controls, and works in a `Form`. `where.push("North post")` goes a step further, and the
 breadcrumbs give way to … at the left when they don't fit.
+
+### Menus and a toolbar from a command list
+
+A scene that already lists its commands for the palette gets a menu bar, a toolbar and
+right-click menus from the same list, one menu per `group`:
+
+```python
+from hearthglyph.term.chrome import Chrome
+
+self.chrome = Chrome(self.commands, order=["File", "Edit", "View"],
+                     tools=[("Save", "↓"), "|", ("Undo", "↶"), ("Redo", "↷")],
+                     context=lambda x, y: self.chrome.entries("Edit"))
+
+def handle(self, ev):
+    if self.chrome.handle(ev, self.app):
+        return True
+    ...
+
+def draw(self, s):
+    s = self.chrome.draw(s)          # the bars on top; lay the rest out in what's left
+    ...
+    self.chrome.draw_tips()
+```
+
+It's all worked out again as it's drawn, so a command named "Undo paint" or greyed out with
+`enabled=False` shows that way in the menu and on the toolbar. `context(x, y)` returning None
+lets a right-click through to the widgets. The map and level editors are built this way.
 
 ### Drag and drop
 

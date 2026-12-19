@@ -126,20 +126,26 @@ def test_a_click_inside_a_selection_lands_there():
 
 
 def test_dropped_paths(tmp_path):
+    import os
+    from pathlib import Path
+    # how Apple Terminal and iTerm2 give them (escaped, with a space after), quoted, and as URLs
+    assert dropped_paths("/Users/me/My\\ Notes.txt ", windows=False, must_exist=False) == [Path("/Users/me/My Notes.txt")]
+    assert dropped_paths("'/tmp/a b.txt' /tmp/b.txt", windows=False, must_exist=False) == [
+        Path("/tmp/a b.txt"), Path("/tmp/b.txt")]
+    assert dropped_paths("file:///tmp/a%20b.txt", windows=False, must_exist=False) == [Path("/tmp/a b.txt")]
+    assert dropped_paths("hello there", windows=False) is None
+    assert dropped_paths("notes.txt", windows=False, must_exist=False) is None                  # not absolute
+    assert dropped_paths('"C:\\My Files\\a.txt" D:\\b.txt', windows=True, must_exist=False) == [
+        Path("C:\\My Files\\a.txt"), Path("D:\\b.txt")]
+    assert dropped_paths("file:///C:/a%20b.txt", windows=True, must_exist=False) == [Path("C:/a b.txt")]
+    assert dropped_paths("", windows=False) is None and dropped_paths("'unclosed", windows=False) is None
+    # real files, the way this system's terminals give them
     f = tmp_path / "My Notes.txt"
     f.write_text("x", encoding="utf-8")
-    g = tmp_path / "b.txt"
-    g.write_text("y", encoding="utf-8")
-    escaped = str(f).replace(" ", "\\ ")
-    assert dropped_paths(escaped + " ", windows=False) == [f]            # Apple Terminal adds a space
-    assert dropped_paths(f"'{f}' {g}", windows=False) == [f, g]
-    assert dropped_paths("file://" + str(f).replace(" ", "%20"), windows=False) == [f]
-    assert dropped_paths("hello there", windows=False) is None
-    assert dropped_paths(str(tmp_path / "missing.txt"), windows=False) is None
-    assert dropped_paths("/nowhere/x.txt", windows=False, must_exist=False) == [__import__("pathlib").Path("/nowhere/x.txt")]
-    assert dropped_paths('"C:\\My Files\\a.txt" D:\\b.txt', windows=True, must_exist=False) == [
-        __import__("pathlib").Path("C:\\My Files\\a.txt"), __import__("pathlib").Path("D:\\b.txt")]
-    assert dropped_paths("", windows=False) is None and dropped_paths("'unclosed", windows=False) is None
+    shown = f'"{f}"' if os.name == "nt" else str(f).replace(" ", "\\ ")
+    assert dropped_paths(shown + " ") == [f]
+    missing = tmp_path / "missing.txt"
+    assert dropped_paths(f'"{missing}"' if os.name == "nt" else str(missing)) is None
 
 
 def test_the_notepad_board_and_notes():

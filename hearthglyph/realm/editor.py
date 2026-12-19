@@ -14,6 +14,8 @@ from typing import Any
 from ..errors import HearthglyphException, HearthValueError
 from ..term import (App, Command, GridEditor, Key, Rect, Scene, Style, Surface, alert, ask_text, confirm,
                     key_hints, open_palette, panel, pick_file, current_theme as theme)
+from ..term.chrome import Chrome
+from ..term.keys import Mouse
 from ..term.widgets.grid import PAINT_KEYS
 from ..term.width import truncate
 from . import art, maps
@@ -49,6 +51,18 @@ def _size(text: str) -> tuple[int, int]:
     return w, h
 
 
+_EXAMPLES: list[tuple[str, str]] = []
+
+
+def _example_areas() -> list[tuple[str, str]]:
+    """The Ashen Deep's areas that can be imported, as ``(key, name)`` (worked out once: making
+    the world takes a while, and the menus ask for the commands each time they're drawn)."""
+    if not _EXAMPLES:
+        from .world import ashen_deep
+        _EXAMPLES.extend((key, a.name) for key, a in ashen_deep(7).areas.items() if key not in ("vault", "mine"))
+    return list(_EXAMPLES)
+
+
 class MapEditor(Scene):
     """Edit one map. ``path`` is opened if given (a new map otherwise)."""
 
@@ -63,6 +77,11 @@ class MapEditor(Scene):
         self.grid.focused = True
         self.grid.overlay = self._overlay
         self.grid.brush = "wall"
+        self.chrome = Chrome(self.commands, order=["File", "Edit", "Tiles", "Things", "People", "Map", "Test"],
+                             tools=[("Open", "⌂"), ("Save", "↓"), "|", ("Undo", "↶"), ("Redo", "↷"), "|",
+                                    ("Choose a tile", "▦"), ("Switch tiles", "⇄"), "|", ("Play it", "▶"),
+                                    ("Check for problems", "✓")],
+                             context=self._context)
         self.meta: dict[str, Any] = {}
         self.things: list[dict[str, Any]] = []
         self.sprites: dict[str, Any] = {}          # the map's own sprites: name → file path or sprite data
@@ -696,10 +715,8 @@ class MapEditor(Scene):
                 lambda: self._use(maps.builtin("mine"))), group="Examples"),
             Command("Quit", self.quit, key="q", group="File"),
         ]
-        from .world import ashen_deep
-        for key, a in ashen_deep(7).areas.items():
-            if key not in ("vault", "mine"):
-                c.append(Command(f"Import {a.name}", (lambda k=key: self.import_area(k)), group="Examples"))
+        for key, name in _example_areas():
+            c.append(Command(f"Import {name}", (lambda k=key: self.import_area(k)), group="Examples"))
         return c
 
     def toggle_mode(self) -> None:
@@ -714,7 +731,21 @@ class MapEditor(Scene):
                                                for p in self.problems[:14])
                   + (f"\n… and {len(self.problems) - 14} more" if len(self.problems) > 14 else ""))
 
+    def _context(self, x: int, y: int):
+        """Right-click: among things, what to put or change on the cell clicked; elsewhere the
+        usual few. Among tiles a right-click on the map still picks up that tile."""
+        cell = self.grid._cell_at(Mouse(x, y, "right", "press"))
+        if cell is not None:
+            if self.mode == "tiles":
+                return None
+            self.grid.move_to(*cell)
+            return self.chrome.entries("Things", "People")
+        return self.chrome.entries(where=lambda c: c.label.split(" ")[0] in ("Undo", "Redo", "Save", "Play")
+                                   or c.label.startswith("Switch tiles"))
+
     def handle(self, ev) -> bool:
+        if self.chrome.handle(ev, self.app):
+            return True
         if isinstance(ev, Key):
             k = str(ev)
             glob = {"ctrl+p": lambda: open_palette(self.app, self.commands), "ctrl+s": self.save,
@@ -739,6 +770,8 @@ class MapEditor(Scene):
         return self.grid.handle(ev)
 
     def update(self, dt: float) -> None:
+        if self.chrome.update(dt) and self.app:
+            self.app.dirty = True
         self.clock += dt
         if self._dirty_check:
             self._check()
@@ -747,6 +780,8 @@ class MapEditor(Scene):
             alert(self.app, "Couldn't open", msg)
 
     def draw(self, s: Surface) -> None:
+        full = s
+        s = self.chrome.draw(s)
         W, H = s.width, s.height
         side = min(SIDEBAR, max(0, W - 24))
         title = (self.path.name if self.path else "new map") + (" *" if self.dirty else "")
@@ -762,7 +797,8 @@ class MapEditor(Scene):
                  if self.mode == "tiles" else
                  [("tab", "tiles"), ("c", "chest"), ("m", "monster"), ("e", "foe"), ("n", "person"), ("t", "sign"),
                   ("p", "prop"), ("g", "sprite"), ("s", "start"), ("x", "remove")])
-        key_hints(s, H - 1, hints + [("f5", "play"), ("ctrl+p", "all")], 1)
+        key_hints(s, H - 1, hints + [("f5", "play"), ("f10", "menus"), ("ctrl+p", "all")], 1)
+        self.chrome.draw_tips(full)
 
     def _sidebar(self, b: Surface) -> None:
         th = theme()

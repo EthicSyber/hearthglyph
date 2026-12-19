@@ -22,6 +22,7 @@ from ..errors import CorruptSaveError, HearthglyphException, HearthValueError, S
 from ..term import (Command, GridEditor, Key, Rect, Scene, Surface, alert, ask_text, confirm, key_hints,
                     open_palette, panel, pick_file)
 from ..term import current_theme as theme
+from ..term.chrome import Chrome
 from ..term.store import atomic_write
 from ..term.width import truncate
 
@@ -198,6 +199,10 @@ class LevelEditor(Scene):
         self.title = title
         self.path: Path | None = Path(path) if path is not None else None
         self.meta: dict[str, str] = {}
+        self.chrome = Chrome(self.commands, order=["File", "Edit", "Brushes", "Paint", "Level", "Test"],
+                             tools=[("Open", "⌂"), ("Save", "↓"), "|", ("Undo", "↶"), ("Redo", "↷"), "|",
+                                    ("Play it from here", "▷"), ("Play it", "▶"), ("Check for problems", "✓")],
+                             context=self._context)
         self.problems: list[str] = []
         self.open_error: str | None = None
         self.playing = False
@@ -471,7 +476,15 @@ class LevelEditor(Scene):
         body = "\n".join("• " + p.replace("error: ", "✖ ").replace("warning: ", "⚠ ") for p in self.problems)
         alert(self.app, "Check", body or "No problems found.")
 
+    def _context(self, x: int, y: int):
+        """Right-click off the level: the usual few (on it, a right-click picks up that brush)."""
+        if self.grid.contains(x, y):
+            return None
+        return self.chrome.entries(where=lambda c: c.label.split(" ")[0] in ("Undo", "Redo", "Save", "Play"))
+
     def handle(self, ev) -> bool:
+        if self.chrome.handle(ev, self.app):
+            return True
         if isinstance(ev, Key):
             k = str(ev)
             keys = {"ctrl+p": lambda: open_palette(self.app, self.commands), "ctrl+s": self.save,
@@ -503,6 +516,8 @@ class LevelEditor(Scene):
                                         hint=truncate(self.meta.get(f[0], ""), 30)) for f in self.fields])
 
     def update(self, dt: float) -> None:
+        if self.chrome.update(dt) and self.app is not None:
+            self.app.dirty = True
         if not self.grid.busy:
             self._keep_unique()
         if self.open_error and self.app is not None:
@@ -514,6 +529,8 @@ class LevelEditor(Scene):
 
     # ---------------------------------------------------------------- draw
     def draw(self, s: Surface) -> None:
+        full = s
+        s = self.chrome.draw(s)
         W, H = s.width, s.height
         side = min(30, max(0, W - 30))
         name = (self.path.name if self.path else "new level") + (" *" if self.dirty else "")
@@ -524,7 +541,8 @@ class LevelEditor(Scene):
             self._sidebar(panel(s, Rect(W - side, 0, side, H - 1), self.meta.get("name") or "Level", focus=False))
         key_hints(s, H - 1, [("1-9", "brush"), ("space", "paint"), ("x", "erase"), ("r", "rect"), ("f", "fill"),
                              ("p", "details"), ("f5", "play"), ("f6", "from here"), ("ctrl+s", "save"),
-                             ("ctrl+p", "all")], 1)
+                             ("f10", "menus"), ("ctrl+p", "all")], 1)
+        self.chrome.draw_tips(full)
 
     def _sidebar(self, b: Surface) -> None:
         th = theme()

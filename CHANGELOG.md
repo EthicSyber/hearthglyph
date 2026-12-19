@@ -65,6 +65,14 @@ All notable changes are recorded here. The format follows
   screen (`update` says when it came or went, for scenes that aren't animated); a `StatusBar`
   of `Section`s, fixed or sharing the room left, aligned left, right or centred, each with its
   own text (or function), tooltip and `on_click`.
+- Menus from commands (`hearthglyph.term.chrome`): `Chrome(commands, order, tools, context)`
+  gives a scene that lists its palette commands a menu bar (one menu per group, Alt letters
+  picked so they don't clash), a toolbar (`(label, icon)` pairs matched to commands) with
+  tooltips, and right-click menus (`context(x, y)` gives the items, or None to let the click
+  through), all worked out again as they're drawn. The map editor (and so the adventure
+  editor) and the level editor wear them: F10 or a click opens the menus, the toolbar has
+  open, save, undo, redo, play and check, and in the map editor a right-click among things
+  offers what to put on that cell (among tiles it still picks the tile up).
 - Drag and drop (`hearthglyph.term.dragdrop`, also from `hearthglyph.term`): a `DragDrop` in
   front of a scene's widgets turns a press and a move into a drag (two cells across or a row;
   escape cancels), shows what's dragged by the mouse, and drops it on the widget under it that
@@ -263,6 +271,8 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- The test for dropped file paths ran the Mac's escaped-path form against Windows paths on
+  Windows CI; it now checks each system's own form.
 - Sextants, octants and the other legacy-computing block characters are one cell wide on every
   Python. Pythons older than the Unicode that added them counted some of them as two cells.
 - Isometric tiles are filled without outlines, so their edges meet cleanly instead of in small
