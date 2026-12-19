@@ -77,6 +77,14 @@ class Action:
     :param hint: a short description
     :param when: if given, the action only runs (and shows as available) while this returns True
     :param palette: list it in the command palette
+    :param icon: a character or two for toolbars and menus (``"💾"``, ``"⎘"``, ``"+"``)
+    :param checked: for something that's on or off (or one of a set): ``True``/``False``, or a
+        function saying which; menus, toolbars and the palette show a tick (or a dot, ``radio``)
+    :param radio: it's one choice of several (shown ● or ○ rather than ✓)
+    :param off: turned off by :meth:`Keymap.enable` (as well as anything ``when`` says)
+
+    One action is the single place a command lives: the menu bar, right-click menus, toolbars,
+    the command palette and the key help all show it, enabled, ticked and labelled the same.
     """
     id: str
     label: str
@@ -87,14 +95,49 @@ class Action:
     when: Callable[[], bool] | None = None
     palette: bool = True
     default_keys: tuple[str, ...] = field(default=(), repr=False)
+    icon: str = ""
+    checked: "Callable[[], bool] | bool | None" = None
+    radio: bool = False
+    off: bool = False
 
     @property
     def enabled(self) -> bool:
         """Whether it can run now."""
+        if self.off:
+            return False
         try:
             return self.when is None or bool(self.when())
         except Exception:                    # noqa: BLE001 - a broken check means "not now"
             return False
+
+    @property
+    def is_checked(self) -> bool | None:
+        """Whether it's ticked now (None for actions that aren't on or off)."""
+        c = self.checked
+        if c is None:
+            return None
+        try:
+            return bool(c()) if callable(c) else bool(c)
+        except Exception:                    # noqa: BLE001 - a broken check shows unticked
+            return False
+
+    @property
+    def mark(self) -> str:
+        """What menus show before its label: ✓ or ● when on, ○ for a choice that's off, a space
+        for a toggle that's off, nothing otherwise."""
+        on = self.is_checked
+        if on is None:
+            return ""
+        if self.radio:
+            return "●" if on else "○"
+        return "✓" if on else " "
+
+    def trigger(self) -> bool:
+        """Run it if it's enabled; returns whether it ran."""
+        if not self.enabled:
+            return False
+        self.run()
+        return True
 
     @property
     def changed(self) -> bool:
@@ -130,7 +173,8 @@ class Keymap:
 
     # ------------------------------------------------------------ actions
     def add(self, label: str, run: Callable[[], Any], *keys: str, id: str | None = None, group: str = "",
-            hint: str = "", when: Callable[[], bool] | None = None, palette: bool = True) -> Action:
+            hint: str = "", when: Callable[[], bool] | None = None, palette: bool = True, icon: str = "",
+            checked: "Callable[[], bool] | bool | None" = None, radio: bool = False) -> Action:
         """Add an action (replacing one with the same id). Returns it.
 
         :raises KeySpecError: for a key that can't be read
@@ -139,7 +183,7 @@ class Keymap:
             raise HearthTypeError(f"the action for {label!r} must be callable", value=run)
         aid = id or (f"{_slug(group)}.{_slug(label)}" if group else _slug(label))
         norm = tuple(dict.fromkeys(_norm(k) for k in keys))
-        act = Action(aid, label, run, norm, group, hint, when, palette, norm)
+        act = Action(aid, label, run, norm, group, hint, when, palette, norm, icon, checked, radio)
         if aid in self._saved:
             act.keys = tuple(self._saved[aid])
         self.actions[aid] = act
@@ -155,6 +199,19 @@ class Keymap:
     def remove(self, id: str) -> None:
         """Take an action out."""
         self.actions.pop(id, None)
+
+    def trigger(self, id: str) -> bool:
+        """Run action ``id`` if it's enabled; returns whether it ran."""
+        return self[id].trigger()
+
+    def enable(self, id: str, on: bool = True) -> None:
+        """Turn action ``id`` on or off everywhere it shows (menus, toolbars, palette, keys)."""
+        self[id].off = not on
+
+    def state(self, id: str) -> tuple[bool, bool | None]:
+        """Whether action ``id`` is enabled, and whether it's ticked (None if it isn't on or off)."""
+        a = self[id]
+        return a.enabled, a.is_checked
 
     def __getitem__(self, id: str) -> Action:
         try:
@@ -314,7 +371,8 @@ class Keymap:
     def commands(self) -> list:
         """The actions as palette :class:`~hearthglyph.term.dialogs.Command` objects."""
         from .dialogs import Command
-        return [Command(a.label, a.run, a.hint, key_label(a.keys[0]) if a.keys else "", a.group, a.enabled)
+        return [Command(a.label, a.run, a.hint, key_label(a.keys[0]) if a.keys else "", a.group, a.enabled,
+                        a.icon, a.is_checked, a.radio)
                 for a in self.actions.values() if a.palette]
 
     def standard(self, help_keys: Iterable[str] = ("?", "f1"), palette_keys: Iterable[str] = ("ctrl+p",)) -> "Keymap":
@@ -347,6 +405,27 @@ def keymaps_for(app: Any) -> list[Keymap]:
     if getattr(scene, "app_keys", True) and isinstance(getattr(app, "keymap", None), Keymap):
         out.append(app.keymap)
     return out
+
+
+def _prefix(mark: str, icon: str) -> str:
+    """What goes before a label in lists: the tick or dot, then the icon."""
+    parts = [p for p in (mark, icon) if p]
+    return " ".join(parts) + " " if parts else ""
+
+
+def find_action(app: Any, id: str) -> Action | None:
+    """Action ``id`` from the keymaps active now (the scene's first, then the app's), or None."""
+    for km in keymaps_for(app) + [getattr(app, "keymap", None)]:
+        if isinstance(km, Keymap) and id in km:
+            return km[id]
+    return None
+
+
+def run_action(app: Any, id: str) -> bool:
+    """Run action ``id`` (found as :func:`find_action` finds it) if it's there and enabled;
+    returns whether it ran. Menus and toolbars call this."""
+    a = find_action(app, id)
+    return a.trigger() if a is not None else False
 
 
 def all_commands(app: Any) -> list:
@@ -529,7 +608,7 @@ class KeyHelp(Scene):
             if sel and self.capturing:
                 keys = "press a key…"
             lst.text(2, row, truncate(keys, keys_w - 1), base if sel else (th.accent if a.keys else th.muted))
-            label = a.label + (" •" if a.changed else "")
+            label = _prefix(a.mark, a.icon) + a.label + (" •" if a.changed else "")
             x = lst.text(2 + keys_w, row, truncate(label, max(0, lst.width - keys_w - 4)), base)
             if a.hint and x + 3 + display_width(a.hint) < lst.width - 1:
                 lst.text(x + 2, row, truncate(a.hint, lst.width - x - 3), base if sel else th.muted)

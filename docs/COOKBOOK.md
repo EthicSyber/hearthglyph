@@ -899,7 +899,7 @@ every action, plus a scene's own `commands`.
 ### Keys people can change
 
 ```python
-from hearthglyph.term import App, Keymap, Scene
+from hearthglyph.term import App, Keymap, Scene, run_action
 
 class Editor(Scene):
     def __init__(self):
@@ -918,6 +918,22 @@ help, enter gives the chosen action a new key, `ctrl+a` adds one, `ctrl+d` clear
 Ctrl and Alt keys and function keys run their action before the scene sees them. Plain keys go
 to the scene first and run an action only if the scene didn't use them, so typing into a text
 box never sets one off. Actions in `app.keymap` work in every scene except dialogs.
+
+An action is the one place a command lives, so give it everything menus and toolbars need:
+
+```python
+self.keymap.add("Save", self.save, "ctrl+s", group="File", icon="💾",
+                when=lambda: self.dirty)                       # greyed out until there's a change
+self.keymap.add("Show grid", self.toggle_grid, "g", group="View",
+                checked=lambda: self.grid)                     # ticked while it's on
+self.keymap.add("Zoom 100%", lambda: self.zoom(1), id="view.zoom-1", group="View",
+                checked=lambda: self.scale == 1, radio=True)   # one of several: ● or ○
+self.keymap.enable("file.save", False)                         # off everywhere at once
+run_action(self.app, "view.zoom-1")                            # what a menu item or button does
+```
+
+The palette and the key help show the icon and the tick, and the menu bar, right-click
+menus and toolbars do the same.
 
 ### Show Python logging in the app
 

@@ -6330,7 +6330,7 @@ Open the effects playground in the terminal.
 
 ## Keys and commands
 
-`hearthglyph.term.keymap` — Named actions with keys, shared by the ? help and the command palette, changeable and remembered.
+`hearthglyph.term.keymap` — Named actions with keys, icons and ticks, shared by the ? help, the command palette, menus and toolbars; changeable and remembered.
 
 ### `Keymap(path: 'str | os.PathLike[str] | None' = None, name: str = '')`
 
@@ -6342,9 +6342,12 @@ A set of actions and their keys.
 - `name` — shown as the heading for these actions in the help (`"Editor"`)
 
 - `.for_app(app_name: str, file: str = 'keys.json', name: str = '') -> 'Keymap'` — A keymap remembered in the app's config folder (`config_dir(app_name)/file`).
-- `.add(label: str, run: Callable[[], Any], *keys: str, id: str | None = None, group: str = '', hint: str = '', when: Callable[[], bool] | None = None, palette: bool = True) -> Action` — Add an action (replacing one with the same id). Returns it.
+- `.add(label: str, run: Callable[[], Any], *keys: str, id: str | None = None, group: str = '', hint: str = '', when: Callable[[], bool] | None = None, palette: bool = True, icon: str = '', checked: 'Callable[[], bool] | bool | None' = None, radio: bool = False) -> Action` — Add an action (replacing one with the same id). Returns it.
 - `.action(label: str, *keys: str, **kw: Any) -> Callable[[Callable[[], Any]], Callable[[], Any]]` — Decorator form of `add`: `@keys.action("Save", "ctrl+s")`.
 - `.remove(id: str) -> None` — Take an action out.
+- `.trigger(id: str) -> bool` — Run action `id` if it's enabled; returns whether it ran.
+- `.enable(id: str, on: bool = True) -> None` — Turn action `id` on or off everywhere it shows (menus, toolbars, palette, keys).
+- `.state(id: str) -> tuple[bool, bool | None]` — Whether action `id` is enabled, and whether it's ticked (None if it isn't on or off).
 - `.find(key: 'str | Key') -> Action | None` — The action a key runs (the first one that's enabled), or None.
 - `.keys_for(id: str) -> tuple[str, ...]` — The keys bound to an action.
 - `.match(ev: Any, early: bool | None = None) -> Action | None` — The action a key event would run, or None.
@@ -6359,7 +6362,7 @@ A set of actions and their keys.
 - `.commands() -> list` — The actions as palette `hearthglyph.term.dialogs.Command` objects.
 - `.standard(help_keys: Iterable[str] = ('?', 'f1'), palette_keys: Iterable[str] = ('ctrl+p',)) -> 'Keymap'` — Add the key help and the command palette as actions (for `app.keymap`).
 
-### `Action(id: str, label: str, run: Callable[[], Any], keys: tuple[str, ...] = (), group: str = '', hint: str = '', when: Callable[[], bool] | None = None, palette: bool = True, default_keys: tuple[str, ...] = ())`
+### `Action(id: str, label: str, run: Callable[[], Any], keys: tuple[str, ...] = (), group: str = '', hint: str = '', when: Callable[[], bool] | None = None, palette: bool = True, default_keys: tuple[str, ...] = (), icon: str = '', checked: 'Callable[[], bool] | bool | None' = None, radio: bool = False, off: bool = False)`
 
 *class*
 
@@ -6373,9 +6376,33 @@ Something to do, with the keys that do it.
 - `hint` — a short description
 - `when` — if given, the action only runs (and shows as available) while this returns True
 - `palette` — list it in the command palette
+- `icon` — a character or two for toolbars and menus (`"💾"`, `"⎘"`, `"+"`)
+- `checked` — for something that's on or off (or one of a set): `True`/`False`, or a
+    function saying which; menus, toolbars and the palette show a tick (or a dot, `radio`)
+- `radio` — it's one choice of several (shown ● or ○ rather than ✓)
+- `off` — turned off by `Keymap.enable` (as well as anything `when` says)
+
+One action is the single place a command lives: the menu bar, right-click menus, toolbars,
+the command palette and the key help all show it, enabled, ticked and labelled the same.
 
 - `.enabled` — Whether it can run now.
+- `.is_checked` — Whether it's ticked now (None for actions that aren't on or off).
+- `.mark` — What menus show before its label: ✓ or ● when on, ○ for a choice that's off, a space for a toggle that's off, nothing otherwise.
+- `.trigger() -> bool` — Run it if it's enabled; returns whether it ran.
 - `.changed` — True if its keys differ from the ones it started with.
+
+### `find_action(app: Any, id: str) -> Action | None`
+
+*function*
+
+Action `id` from the keymaps active now (the scene's first, then the app's), or None.
+
+### `run_action(app: Any, id: str) -> bool`
+
+*function*
+
+Run action `id` (found as `find_action` finds it) if it's there and enabled;
+returns whether it ran. Menus and toolbars call this.
 
 ### `is_early(spec: 'str | Key') -> bool`
 
@@ -6902,7 +6929,7 @@ A grid of values you can draw on.
 
 `hearthglyph.term.dialogs` — A fuzzy command palette and a file picker that open over the current scene.
 
-### `Command(label: str, action: Callable[[], object], hint: str = '', key: str = '', group: str = '', enabled: bool = True)`
+### `Command(label: str, action: Callable[[], object], hint: str = '', key: str = '', group: str = '', enabled: bool = True, icon: str = '', checked: bool | None = None, radio: bool = False)`
 
 *class*
 
@@ -6914,7 +6941,11 @@ Something the palette can run.
 - `key` — the shortcut, if it has one, shown for reference
 - `group` — a category shown before the label ("File", "View")
 - `enabled` — show it greyed out and don't run it when False
+- `icon` — a character or two shown before it
+- `checked` — True or False for something that's on or off (shown ✓, or ● and ○ with
+    `radio`); None for the rest
 
+- `.prefix` — The tick or dot and the icon shown before the title (empty for plain commands).
 - `.title` — `"Group: Label"` (what's matched against).
 
 ### `CommandPalette(commands: 'Sequence[Command] | Callable[[], Sequence[Command]]', placeholder: str = 'Type a command…', width: int = 64, max_rows: int = 12)`

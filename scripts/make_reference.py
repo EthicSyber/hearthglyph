@@ -246,8 +246,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["PcapScene", "PacketScene", "LiveScene", "run_pcap", "run_live"], ""),
     ("Workbench: the effects playground", "hearthglyph.bench.fx_ui", ["FXScene", "run_fx"], ""),
     ("Keys and commands", "hearthglyph.term.keymap",
-     ["Keymap", "Action", "is_early", "key_label", "keymaps_for", "all_commands", "show_keys", "KeyHelp"],
-     "Named actions with keys, shared by the ? help and the command palette, changeable and remembered."),
+     ["Keymap", "Action", "find_action", "run_action", "is_early", "key_label", "keymaps_for", "all_commands",
+      "show_keys", "KeyHelp"],
+     "Named actions with keys, icons and ticks, shared by the ? help, the command palette, menus and "
+     "toolbars; changeable and remembered."),
     ("Running programs", "hearthglyph.term.process",
      ["run_command", "Process", "ProcessPanel", "Jobs", "Job", "JobsPanel", "strip_ansi", "command_text"],
      "Output arrives line by line on the app's thread; anything still running when the app closes is stopped."),

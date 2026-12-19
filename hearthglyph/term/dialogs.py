@@ -43,6 +43,9 @@ class Command:
     :param key: the shortcut, if it has one, shown for reference
     :param group: a category shown before the label ("File", "View")
     :param enabled: show it greyed out and don't run it when False
+    :param icon: a character or two shown before it
+    :param checked: True or False for something that's on or off (shown ✓, or ● and ○ with
+        ``radio``); None for the rest
     """
     label: str
     action: Callable[[], object]
@@ -50,6 +53,17 @@ class Command:
     key: str = ""
     group: str = ""
     enabled: bool = True
+    icon: str = ""
+    checked: bool | None = None
+    radio: bool = False
+
+    @property
+    def prefix(self) -> str:
+        """The tick or dot and the icon shown before the title (empty for plain commands)."""
+        mark = "" if self.checked is None else (("●" if self.checked else "○") if self.radio
+                                                else ("✓" if self.checked else " "))
+        parts = [p for p in (mark, self.icon) if p]
+        return " ".join(parts) + " " if parts else ""
 
     @property
     def title(self) -> str:
@@ -202,9 +216,12 @@ class CommandPalette(Scene):
             base = th.highlight if sel else (th.text if cmd.enabled else th.muted)
             lst.text(0, row, " " * (lst.width - 1), base)
             x = 1
-            for chunk, matched in highlight_spans(truncate(cmd.title, lst.width - 3), pos):
+            if cmd.prefix:
+                x = lst.text(x, row, cmd.prefix, base if sel else (th.accent if cmd.enabled else th.muted))
+            start = x
+            for chunk, matched in highlight_spans(truncate(cmd.title, lst.width - 2 - x), pos):
                 st = base + ("bold underline" if matched else "")
-                if cmd.group and x - 1 < len(cmd.group) + 2 and not sel and not matched:
+                if cmd.group and x - start < len(cmd.group) + 2 and not sel and not matched:
                     st = th.muted
                 x = lst.text(x, row, chunk, st)
             right = " ".join(p for p in (cmd.hint, f"[{cmd.key}]" if cmd.key else "") if p)

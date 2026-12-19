@@ -48,6 +48,14 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Actions for UI 2.0: a `keymap.Action` is now the one place a command lives, for the menu
+  bar, right-click menus and toolbars to come as well as the palette and the key help. It
+  takes an `icon`, a `checked` state (True, False or a function; `radio` for one of several)
+  shown as ✓, ● or ○, and can be turned off with `Keymap.enable(id, False)` as well as by
+  `when`. `Keymap.trigger(id)` runs one if it's enabled and `Keymap.state(id)` says whether
+  it's enabled and ticked; `find_action(app, id)` and `run_action(app, id)` look on the
+  scene's keymap, then the app's. `Command` (the palette's) takes `icon`, `checked` and
+  `radio`, and the palette and the key help show them.
 - Big text (`hearthglyph.term.bigtext`): two pixel fonts, `block` (bold, 5×7) and `small`
   (3×5), with letters, numbers and punctuation; `draw_big` writes on a pixel canvas at any
   whole-pixel scale (`units` keeps letters square and every stroke the same width) with a
