@@ -17,6 +17,9 @@ from __future__ import annotations
 import base64
 import io
 import os
+import shutil
+import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -71,6 +74,23 @@ class Scene:
 
 ERROR_POLICIES = ("raise", "dialog", "log")
 RECORD_ENV = "HEARTHGLYPH_RECORD"   # a live App records to this file when it is set
+
+
+def system_copy(text: str) -> bool:
+    """Put ``text`` on a Mac's clipboard with ``pbcopy`` (False elsewhere, over SSH, or when
+    it fails). :meth:`App.copy` calls this as well as sending OSC 52."""
+    if sys.platform != "darwin" or os.environ.get("SSH_TTY") or os.environ.get("SSH_CONNECTION"):
+        return False
+    exe = shutil.which("pbcopy")
+    if exe is None:
+        return False
+    env = dict(os.environ, LANG="en_US.UTF-8", LC_CTYPE="UTF-8")   # or pbcopy mangles non-ASCII
+    try:
+        done = subprocess.run([exe], input=str(text).encode("utf-8"), env=env, timeout=2,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
 
 
 class App:
@@ -223,12 +243,16 @@ class App:
         It's sent to the terminal as an OSC 52 request, which works over SSH too. Most modern
         terminals (iTerm2, kitty, WezTerm, Windows Terminal, foot, Alacritty) accept it; some
         need it switched on, tmux needs ``set -g set-clipboard on``, and macOS Terminal ignores
-        it. Returns False when nothing was sent (headless, or over 75 KB, which terminals refuse).
+        it, so on a Mac (not over SSH) the text also goes through ``pbcopy``. Returns False when
+        nothing was sent (headless, or over 75 KB for OSC 52 with no ``pbcopy`` to fall back on).
         """
         self.clipboard = str(text)
-        data = base64.b64encode(self.clipboard.encode("utf-8")).decode("ascii")
-        if self.headless or len(data) > 100_000:
+        if self.headless:
             return False
+        local = system_copy(self.clipboard)
+        data = base64.b64encode(self.clipboard.encode("utf-8")).decode("ascii")
+        if len(data) > 100_000:
+            return local
         seq = f"\x1b]52;c;{data}\x07"
         if os.environ.get("TMUX"):
             seq = "\x1bPtmux;" + seq.replace("\x1b", "\x1b\x1b") + "\x1b\\"

@@ -65,6 +65,16 @@ All notable changes are recorded here. The format follows
   screen (`update` says when it came or went, for scenes that aren't animated); a `StatusBar`
   of `Section`s, fixed or sharing the room left, aligned left, right or centred, each with its
   own text (or function), tooltip and `on_click`.
+- Selecting text in `TextArea` and `TextInput`: drag with the mouse (a drag past the top or
+  bottom scrolls a line at a time), double-click a word, triple-click a line (all of a
+  `TextInput`), shift+click to stretch, or shift with the moving keys (←→↑↓, home/end, page
+  up/down, ctrl+←→, ctrl+home/end). Typing, pasting, enter, backspace and delete replace it; ←→
+  land at its edges and escape drops it; a right-click inside keeps it. New `selection`,
+  `selected_text`, `select`, `select_all`, `select_word`, `select_line`, `clear_selection`,
+  `delete_selection`, `cut` and `copy` (the last two give the text for `app.copy`; a masked
+  `TextInput` gives nothing), `word_span`, and a `selection` style in every theme. The notepad
+  (`hearthglyph ui`) cuts (ctrl+x) and copies the selection, or the line when nothing is
+  selected, has Edit ▸ Select all, and shows how much is selected in the status bar.
 - More controls (`hearthglyph.term.widgets.extras`, also from `hearthglyph.term`): `NumberBox`
   (− and + buttons, ↑↓, pgup/pgdn, the wheel, home/end for its limits, or type a number;
   `low`, `high`, `step`, `decimals`, `unit`), `ComboBox` (a text box whose suggestions narrow
@@ -232,6 +242,10 @@ All notable changes are recorded here. The format follows
   than `"click"`), so dividers, sliders and painting follow the mouse in a real terminal. They
   only did in tests before, which feed drag events directly. `mouse="click"` still asks for
   clicks alone.
+- `App.copy` also puts the text on a Mac's clipboard through `pbcopy` when not over SSH, since
+  macOS Terminal ignores OSC 52 (`system_copy` in `hearthglyph.term.app`).
+- A drag that starts in a window's content stays with that window until the button is let go,
+  even when the mouse leaves it.
 
 ### Fixed
 

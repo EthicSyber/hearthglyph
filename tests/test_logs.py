@@ -396,9 +396,31 @@ def test_app_copy_sends_osc_52(monkeypatch):
     assert app.copy("hi") is False and app.clipboard == "hi"           # headless: kept, not sent
     app.headless = False
     monkeypatch.delenv("TMUX", raising=False)
+    monkeypatch.setattr("hearthglyph.term.app.system_copy", lambda text: False)   # leave a Mac's clipboard be
     assert app.copy("hello") is True
     assert "\x1b]52;c;aGVsbG8=\x07" in app.term.stream.getvalue()
     monkeypatch.setenv("TMUX", "/tmp/tmux-1/default,1,0")
     app.copy("x")
     assert "\x1bPtmux;\x1b\x1b]52;c;eA==\x07\x1b\\" in app.term.stream.getvalue()
     assert app.copy("x" * 80_000) is False
+    monkeypatch.setattr("hearthglyph.term.app.system_copy", lambda text: True)
+    assert app.copy("x" * 80_000) is True                                 # too big for OSC 52, but pbcopy took it
+
+
+def test_system_copy_only_on_a_local_mac(monkeypatch):
+    import subprocess
+    from hearthglyph.term import app as app_mod
+    seen = []
+    monkeypatch.setattr(app_mod.shutil, "which", lambda name: "/usr/bin/pbcopy")
+    monkeypatch.setattr(app_mod.subprocess, "run",
+                        lambda cmd, **kw: seen.append((cmd, kw["input"], kw["env"]["LANG"]))
+                        or subprocess.CompletedProcess(cmd, 0))
+    monkeypatch.delenv("SSH_TTY", raising=False)
+    monkeypatch.delenv("SSH_CONNECTION", raising=False)
+    monkeypatch.setattr(app_mod.sys, "platform", "linux")
+    assert app_mod.system_copy("hi") is False and seen == []
+    monkeypatch.setattr(app_mod.sys, "platform", "darwin")
+    assert app_mod.system_copy("héllo") is True
+    assert seen == [(["/usr/bin/pbcopy"], "héllo".encode("utf-8"), "en_US.UTF-8")]
+    monkeypatch.setenv("SSH_TTY", "/dev/ttys001")
+    assert app_mod.system_copy("hi") is False and len(seen) == 1

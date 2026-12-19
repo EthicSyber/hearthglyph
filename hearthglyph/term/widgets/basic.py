@@ -3,6 +3,7 @@ handles :mod:`keys` events; mouse events are hit-tested against the surface the
 widget was last drawn into, so clicking and scrolling work automatically."""
 from __future__ import annotations
 
+import time
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable
@@ -10,7 +11,7 @@ from typing import Any, Callable, Iterable
 from ..theme import current as _current_theme
 from ..buffer import Surface
 from ..color import Style, style as to_style
-from ..keys import Key, Mouse, Paste
+from ..keys import SHIFT, Key, Mouse, Paste
 from ..layout import Rect
 from ..markup import length as mlen, strip as mstrip
 from ..width import display_width, graphemes, truncate, wrap as wrap_plain
@@ -448,9 +449,15 @@ class Pager(Widget):
 
 # ----------------------------------------------------------------- text input
 class TextInput(Widget):
-    """Single-line editor: cursor movement, word delete, history, paste."""
+    """Single-line editor: cursor movement, word delete, history, paste.
+
+    Selecting: drag with the mouse, double-click a word, triple-click for everything,
+    shift+click, or shift with ←→, home/end and ctrl+←→. Typing, pasting, backspace and delete
+    act on the selection; :meth:`cut` and :meth:`copy` give its text (nothing when masked)."""
 
     can_focus = True
+    DOUBLE_CLICK = 0.4
+    _clock = staticmethod(time.monotonic)   # swapped in tests
 
     def __init__(self, value: str = "", placeholder: str = "", on_submit: Callable | None = None,
                  max_length: int | None = None, mask: str | None = None,
@@ -470,6 +477,10 @@ class TextInput(Widget):
         self.error: str | None = None
         self.history: list[str] = []
         self._hist_i = 0
+        self.anchor: int | None = None
+        """Where the selection started (the cursor is its other end), or None."""
+        self._dragging = False
+        self._clicks = (-1.0, -1, -1, 0)
 
     def validate(self) -> None:
         """Run the validator; stores and re-raises a ValidationError."""
@@ -487,7 +498,117 @@ class TextInput(Widget):
             self.error = err.message
             raise ValidationError(err.message, cause=e, value=self.value) from e
 
+    # ----------------------------------------------------------- selection
+    @property
+    def selection(self) -> tuple[int, int] | None:
+        """The selected stretch as ``(start, end)`` indexes, or None."""
+        if self.anchor is None:
+            return None
+        a = max(0, min(self.anchor, len(self.value)))
+        if a == self.cursor:
+            return None
+        return (a, self.cursor) if a < self.cursor else (self.cursor, a)
+
+    @property
+    def selected_text(self) -> str:
+        """The selected text ("" when nothing is selected)."""
+        sel = self.selection
+        return self.value[sel[0]:sel[1]] if sel else ""
+
+    def select(self, start: int, end: int) -> None:
+        """Select from ``start`` to ``end``; the cursor goes to ``end``."""
+        n = len(self.value)
+        self.anchor = max(0, min(int(start), n))
+        self.cursor = max(0, min(int(end), n))
+
+    def select_all(self) -> None:
+        """Select the whole value."""
+        self.select(0, len(self.value))
+
+    def clear_selection(self) -> None:
+        """Select nothing."""
+        self.anchor = None
+
+    def _remove_selection(self) -> str:
+        sel = self.selection
+        self.anchor = None
+        if sel is None:
+            return ""
+        text = self.value[sel[0]:sel[1]]
+        self.value = self.value[:sel[0]] + self.value[sel[1]:]
+        self.cursor = sel[0]
+        return text
+
+    def cut(self) -> str:
+        """Delete the selection and give its text ("" when masked or nothing is selected)."""
+        if self.mask or self.selection is None:
+            return ""
+        before = self.value
+        text = self._remove_selection()
+        self.error = None
+        if self.on_change and self.value != before:
+            self.on_change(self.value)
+        return text
+
+    def copy(self) -> str:
+        """The selection's text ("" when masked or nothing is selected)."""
+        return "" if self.mask else self.selected_text
+
+    def _at(self, x: int) -> int:
+        """The index under display column ``x`` (scroll included)."""
+        shown = self.mask * len(self.value) if self.mask else self.value
+        acc = i = 0
+        for ch in graphemes(shown):
+            cw = display_width(ch)
+            if acc + cw > x:
+                return i
+            acc += cw
+            i += len(ch)
+        return i
+
+    def _mouse(self, ev: Mouse) -> bool:
+        s = self._surface
+        if self._dragging and ev.action in ("drag", "move", "release") and s is not None:
+            if ev.action == "release":
+                self._dragging = False
+                if self.selection is None:
+                    self.anchor = None
+            else:
+                self.cursor = self._at(max(0, s.to_local(ev.x, ev.y)[0] + getattr(self, "_scroll", 0)))
+            return True
+        pos = self._local_mouse(ev)
+        if pos is None or ev.action != "press":
+            return False
+        at = self._at(max(0, pos[0] + getattr(self, "_scroll", 0)))
+        if ev.button != "left":
+            sel = self.selection
+            if sel is None or not sel[0] <= at <= sel[1]:
+                self.anchor, self.cursor = None, at
+            return True
+        now = self._clock()
+        t, x, y, n = self._clicks
+        n = n + 1 if now - t <= self.DOUBLE_CLICK and (x, y) == (ev.x, ev.y) else 1
+        self._clicks = (now, ev.x, ev.y, n)
+        if n == 1 and ev.mods & SHIFT:
+            if self.anchor is None:
+                self.anchor = self.cursor
+            self.cursor = at
+            self._dragging = True
+        elif n == 2:
+            from .textarea import word_span
+            if self.mask:
+                self.select_all()
+            else:
+                self.select(*word_span(self.value, at))
+        elif n >= 3:
+            self.select_all()
+        else:
+            self.cursor = self.anchor = at
+            self._dragging = True
+        return True
+
     def _insert(self, text: str) -> None:
+        self._remove_selection()
         text = text.replace("\n", " ")
         if self.max_length is not None:
             text = text[: max(0, self.max_length - len(self.value))]
@@ -503,18 +624,38 @@ class TextInput(Widget):
                 self.on_change(self.value)
         return handled
 
+    _MOVES = {"left": "left", "right": "right", "home": "home", "end": "end",
+              "ctrl+left": "ctrl+left", "ctrl+right": "ctrl+right"}
+
     def _handle(self, ev) -> bool:
         if isinstance(ev, Mouse):
-            pos = self._local_mouse(ev)
-            if pos is None or ev.action != "press":
-                return False
-            self.cursor = min(len(self.value), max(0, pos[0] + getattr(self, "_scroll", 0)))
-            return True
+            return self._mouse(ev)
         if isinstance(ev, Paste):
             self._insert(ev.text)
             return True
         if not isinstance(ev, Key):
             return False
+        k = str(ev)
+        sel = self.selection
+        if "shift+" in k and k.replace("shift+", "") in self._MOVES:    # stretch the selection
+            if self.anchor is None:
+                self.anchor = self.cursor
+            self.anchor, keep = None, self.anchor
+            self._handle(Key.parse(k.replace("shift+", "")))
+            self.anchor = keep
+            return True
+        if k in ("left", "right") and sel is not None:                # land at its edge
+            self.cursor = sel[0] if k == "left" else sel[1]
+            self.anchor = None
+            return True
+        if k == "escape" and sel is not None:
+            self.anchor = None
+            return True
+        if k in ("backspace", "delete", "ctrl+d") and sel is not None:
+            self._remove_selection()
+            return True
+        if not (ev.text and ev.text not in "\n\t") and k != "enter":
+            self.anchor = None                            # any other key drops the selection
         v, c = self.value, self.cursor
         if ev == "enter":
             if self.on_submit:
@@ -588,11 +729,14 @@ class TextInput(Widget):
                 s.set_cursor(0, 0)
             return
         x = -scroll
+        sel = self.selection
+        i = 0
         for ch in graphemes(shown):
             cw = display_width(ch)
             if x >= 0:
-                s.text(x, 0, ch, st)
+                s.text(x, 0, ch, T().selection if sel and sel[0] <= i < sel[1] else st)
             x += cw
+            i += len(ch)
         if self.focused or not hasattr(self, "_group"):
             s.set_cursor(before - scroll, 0)
 

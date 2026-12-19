@@ -85,6 +85,14 @@ class Sampler(Widget):
         self.group.draw_overlays(_Surface(s.buffer))          # the town suggestions, over everything
 
 
+def _count(text: str) -> str:
+    """'12 characters' or '3 lines' for the status line."""
+    lines = text.count("\n")
+    if lines:
+        return f"{lines + (0 if text.endswith(chr(10)) else 1)} lines"
+    return f"{len(text)} character{'' if len(text) == 1 else 's'}"
+
+
 class NotepadScene(Scene):
     """The gallery."""
 
@@ -118,10 +126,13 @@ class NotepadScene(Scene):
         k.add("Cascade", lambda: self.window("cascade"), id="window.cascade", group="Window", icon="◩", when=has)
         k.add("Undo", lambda: self.send("ctrl+z"), id="edit.undo", group="Edit", icon="↶",
               when=lambda: bool(self.area._undo))
-        k.add("Cut line", self.cut, id="edit.cut", group="Edit", icon="✂")
-        k.add("Copy line", self.copy, id="edit.copy", group="Edit", icon="◫")
+        k.add("Cut", self.cut, "ctrl+x", id="edit.cut", group="Edit", icon="✂",
+              hint="the selection, or the line when nothing is selected")
+        k.add("Copy", self.copy, id="edit.copy", group="Edit", icon="◫",
+              hint="the selection, or the line when nothing is selected")
         k.add("Paste", self.paste, "ctrl+v", id="edit.paste", group="Edit", icon="▣",
               when=lambda: bool(self.app and self.app.clipboard))
+        k.add("Select all", lambda: self.area.select_all(), id="edit.all", group="Edit", when=self.has_note)
         k.add("Line numbers", self.toggle_numbers, id="view.numbers", group="View", icon="#",
               checked=lambda: self.area.line_numbers)
         for n in (1, 2, 3):
@@ -133,7 +144,7 @@ class NotepadScene(Scene):
         k.add("About", self.about, id="help.about", group="Help")
         self.menubar = MenuBar([
             Dropdown("&File", ["window.new", "file.save", "file.revert", "file.new", "-", "app.quit"]),
-            Dropdown("&Edit", ["edit.undo", "-", "edit.cut", "edit.copy", "edit.paste"]),
+            Dropdown("&Edit", ["edit.undo", "-", "edit.cut", "edit.copy", "edit.paste", "-", "edit.all"]),
             Dropdown("&View", ["view.numbers", Dropdown("Zoom", ["view.zoom-1", "view.zoom-2", "view.zoom-3"]),
                                Dropdown("Theme", [f"view.theme-{n}" for n in THEMES])]),
             Dropdown("&Window", ["window.new", "window.sampler", "window.next", "-", "window.min", "window.max",
@@ -149,8 +160,8 @@ class NotepadScene(Scene):
             Section(lambda: ("edited" if self.dirty() else "saved") if self.has_window() else "", width=8,
                     align="center",
                     tip="click to save", on_click=lambda: self.keymap.trigger("file.save")),
-            Section(lambda: f"Ln {self.area.row + 1}, Col {self.area.col + 1}" if self.has_window() else "",
-                    width=16, align="right", tip="where the cursor is"),
+            Section(self.where,
+                    width=20, align="right", tip="where the cursor is, or how much is selected"),
             Section(lambda: f"{len(self.desk.windows)} window{'' if len(self.desk.windows) == 1 else 's'}",
                     width=11, align="center", tip="click for the next one", on_click=lambda: self.window("next")),
             Section(lambda: f"{self.zoom}×", width=5, align="center", tip="click to zoom",
@@ -171,6 +182,14 @@ class NotepadScene(Scene):
         """The focused note's text (an empty, read-only one with no note in front)."""
         win = self.desk.focused
         return win.content if win is not None and isinstance(win.content, TextArea) else self.blank
+
+    def where(self) -> str:
+        if not self.has_window():
+            return ""
+        text = self.area.selected_text
+        if text:
+            return f"{_count(text).replace('character', 'char')} selected"
+        return f"Ln {self.area.row + 1}, Col {self.area.col + 1}"
 
     def has_window(self) -> bool:
         return self.desk.focused is not None
@@ -248,6 +267,11 @@ class NotepadScene(Scene):
 
     def cut(self) -> None:
         a = self.area
+        if a.selection is not None:
+            text = a.cut()
+            self.app.copy(text)
+            self.did(f"cut {_count(text)}")
+            return
         self.app.copy(a.lines[a.row])
         a._snapshot()
         del a.lines[a.row]
@@ -258,6 +282,11 @@ class NotepadScene(Scene):
         self.did("cut a line")
 
     def copy(self) -> None:
+        if self.area.selection is not None:
+            text = self.area.copy()
+            self.app.copy(text)
+            self.did(f"copied {_count(text)}")
+            return
         self.app.copy(self.area.lines[self.area.row])
         self.did("copied a line")
 
@@ -293,8 +322,8 @@ class NotepadScene(Scene):
             win = self.desk.window_at(ev.x, ev.y)
             if win is not None:
                 self.desk.focus(win)
-                open_context_menu(self.app, ["edit.undo", "-", "edit.cut", "edit.copy", "edit.paste", "-",
-                                             "window.max", "window.close"], ev.x, ev.y)
+                open_context_menu(self.app, ["edit.undo", "-", "edit.cut", "edit.copy", "edit.paste",
+                                             "edit.all", "-", "window.max", "window.close"], ev.x, ev.y)
                 return True
         return self.desk.handle(ev)
 

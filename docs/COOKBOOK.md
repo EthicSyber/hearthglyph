@@ -851,6 +851,19 @@ editor = TextArea(open("notes.txt").read(), line_numbers=True)
 It supports arrows, home/end, page up/down, ctrl+arrow word jumps, the mouse, paste and undo
 (`ctrl+z`). `editor.value` is the text.
 
+Text is selected by dragging, double-clicking a word, triple-clicking a line, shift+clicking, or
+holding shift with the moving keys. Typing, pasting, backspace and delete replace the selection.
+Wire up cut and copy yourself, as the app owns the clipboard:
+
+```python
+self.keymap.add("Cut", lambda: self.app.copy(editor.cut()), "ctrl+x")      # ctrl+c quits
+self.keymap.add("Copy", lambda: self.app.copy(editor.copy()))
+self.keymap.add("Select all", editor.select_all)
+```
+
+`editor.selection` is `((row, col), (row, col))` or None, `editor.selected_text` its text, and
+`editor.select((0, 4), (2, 0))` sets it. `TextInput` selects the same way, with `select(4, 9)`.
+
 ### Write your own widget
 
 ```python
@@ -1311,7 +1324,8 @@ self.app.copy(text)                      # also kept in self.app.clipboard
 ```
 
 This asks the terminal to do it (OSC 52), which works over SSH too. Most modern terminals accept
-it; tmux needs `set -g set-clipboard on`, and macOS Terminal ignores it.
+it; tmux needs `set -g set-clipboard on`. macOS Terminal ignores it, so on a Mac (when not over
+SSH) the text goes through `pbcopy` as well.
 
 ---
 

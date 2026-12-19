@@ -122,7 +122,7 @@ working in CI.
 
 | Group | Widgets |
 |---|---|
-| Input | `TextInput` (validation, masking, history, word motions, paste), `TextArea` (multi-line editor with undo) |
+| Input | `TextInput` (validation, masking, history, word motions, paste), `TextArea` (multi-line editor with undo; both select with the mouse or shift+keys) |
 | Controls | `Button`, `Checkbox`, `Switch`, `RadioGroup`, `Select`, `Slider`, `NumberBox`, `ComboBox` (suggests as you type), `MultiSelect`, `ToggleGroup` |
 | Getting about | `Accordion` (sections that fold), `Breadcrumbs`, menu bars and right-click menus, toolbars and status bars, windows |
 | Data | `Table` (sort, filter, formatters, 100k+ rows), `Tree` (lazy loading), `JsonView`, `HexView`, `Sparkline`, `BarChart`, `gauge` |

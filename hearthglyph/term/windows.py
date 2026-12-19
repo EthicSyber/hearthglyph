@@ -86,6 +86,7 @@ class Desktop:
         self.taskbar = taskbar
         self.area = Rect(0, 0, 80, 24)                   # where the desktop was last drawn
         self._drag: tuple[str, Window, int, int, Rect] | None = None
+        self._grab: Window | None = None
         self._chips: list[tuple[int, int, Window]] = []
         self.moving: Window | None = None                # the window in keyboard move mode
         self.on_focus: Callable[[Window | None], Any] | None = None
@@ -308,6 +309,13 @@ class Desktop:
                 win.maximised = False
                 self._keep(win)
                 return True
+        grab = self._grab
+        if grab is not None and ev.action in ("drag", "move", "release"):
+            if ev.action == "release":                   # a drag that began in a window's content
+                self._grab = None                        # stays with it, even outside the window
+            if grab in self.windows and hasattr(grab.content, "handle"):
+                grab.content.handle(ev)
+            return True
         if ev.action == "press" and ev.button == "left":
             for a, b, win in self._chips:                   # the taskbar
                 if ev.y == self.area.y + self.area.h - 1 and a <= ev.x < b:
@@ -336,6 +344,8 @@ class Desktop:
             self.focus(win)
         if hasattr(win.content, "handle"):
             win.content.handle(ev)
+            if ev.action == "press" and ev.button == "left":
+                self._grab = win
         return True                                        # a window takes what falls on it
 
     # -------------------------------------------------------------- drawing
