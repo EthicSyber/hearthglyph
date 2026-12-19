@@ -84,6 +84,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Menus](#menus)
 - [Toolbars and status bars](#toolbars-and-status-bars)
 - [Windows](#windows)
+- [Drag and drop](#drag-and-drop)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
 - [Comparing text and JSON](#comparing-text-and-json)
@@ -3689,6 +3690,8 @@ Ctrl+L selects everything.
 - `.clear_selection() -> None` — Select nothing.
 - `.cut() -> str` — Delete the selection and give its text ("" when masked or nothing is selected).
 - `.copy() -> str` — The selection's text ("" when masked or nothing is selected).
+- `.drop_accepts(data) -> bool` — Takes dragged text (see `hearthglyph.term.dragdrop`).
+- `.drop(data, x: int, y: int) -> bool` — Put dragged text where it was let go (newlines become spaces).
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 
@@ -3811,7 +3814,7 @@ A numeric slider: left/right (shift for ×10), home/end, mouse click or drag.
 
 ## Widgets: more controls
 
-`hearthglyph.term.widgets.extras` — A number box, a combo box that suggests as you type, a multi-select list, toggle-button groups, collapsible sections and breadcrumbs.
+`hearthglyph.term.widgets.extras` — A number box, a combo box that suggests as you type, a multi-select list, a list to sort by dragging, toggle-button groups, collapsible sections and breadcrumbs.
 
 ### `NumberBox(value: float = 0, low: float | None = None, high: float | None = None, step: float = 1, decimals: int = 0, on_change: Callable[[float], Any] | None = None, unit: str = '')`
 
@@ -3860,6 +3863,31 @@ A list of choices, any number of them ticked: ↑↓ move, space ticks or untick
 - `.value` — The ticked values.
 - `.tick(i: int, on: bool | None = None) -> None` — Tick or untick option `i` (flip it, unless `on` says which).
 - `.all(on: bool = True) -> None` — Tick every option (or none).
+- `.handle(ev) -> bool` — Handle an event; return True if it was used.
+- `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
+
+### `SortableList(items: Iterable[Any] = (), group: str | None = None, label: Callable[[Any], str] = str, on_change: Callable[[list], Any] | None = None, on_pick: Callable[[Any], Any] | None = None, empty: str = '(nothing here)')`
+
+*class* · extends `Widget`
+
+A list whose items can be put in order: drag one to where it should go (with a
+`DragDrop` in front), or shift+↑↓ (also `[` and `]`) moves the chosen one. Lists that
+share a `group` take each other's items, like the columns of a task board.
+
+`items` is any objects, shown by `label(item)` (`str` by default); `index` is the
+chosen one. `on_change(items)` is told after every reorder, arrival or departure, and
+`on_pick(item)` after enter.
+
+- `.value` — The items, in order.
+- `.current` — The chosen item (None when the list is empty).
+- `.move(i: int, to: int) -> None` — Move item `i` so it ends up at position `to`; it stays chosen.
+- `.insert(item: Any, at: int | None = None) -> None` — Add `item` at position `at` (the end when left out) and choose it.
+- `.remove(i: int) -> Any` — Take item `i` out and give it back.
+- `.drag_from(x: int, y: int)` — A press on an item can drag it (see `hearthglyph.term.dragdrop`).
+- `.drop_accepts(data) -> bool`
+- `.drop_at(y: int) -> int` — Where a drop at screen row `y` would put an item.
+- `.drop(data, x: int, y: int) -> bool` — Put the dragged item where it was let go.
+- `.drag_done(data, target) -> None` — The item went to another list: let it go here.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 
@@ -4155,6 +4183,10 @@ the selection; `cut` and `copy` give its text (put it on the clipboard with
 - `.cut() -> str` — Delete the selection and give its text (for `app.copy`); "" when there is none.
 - `.copy() -> str` — The selection's text (for `app.copy`); "" when there is none.
 - `.insert(text: str) -> None` — Insert text at the cursor (newlines split lines; undoable).
+- `.drag_from(x: int, y: int)` — A press inside the selection can drag its text (see `hearthglyph.term.dragdrop`).
+- `.drag_started(data) -> None`
+- `.drop_accepts(data) -> bool`
+- `.drop(data, x: int, y: int) -> bool` — Put dragged text where it was let go and select it. Text dragged within this editor moves (one undo step); from elsewhere it's copied.
 - `.handle(ev) -> bool` — Handle an event; return True if it was used.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 
@@ -6731,6 +6763,7 @@ A window manager: windows stacked bottom to top, the top one focused.
 - `.move_mode(win: Window | None = None) -> None` — Move and resize a window (the focused one) with the keys: arrows move it, shift+arrows resize it, enter or esc when done.
 - `.window_at(x: int, y: int) -> Window | None` — The window on top at screen cell `(x, y)`, if any.
 - `.handle(ev: Any) -> bool` — Clicks, drags and the taskbar; keys for the focused window (or for moving it).
+- `.let_go() -> None` — Forget a drag in progress (for a scene whose drag-and-drop took the release).
 - `.draw(s: Surface) -> None` — Draw the windows (bottom first) and the taskbar.
 
 ### `Window(title: Any, content: Any = None, x: int = 2, y: int = 1, w: int = 40, h: int = 12, min_w: int = 16, min_h: int = 5, closable: bool = True, resizable: bool = True, on_close: Callable[['Window'], Any] | None = None, data: dict = <factory>, minimised: bool = False, maximised: bool = False, restore: tuple[int, int, int, int] | None = None)`
@@ -6747,6 +6780,48 @@ A window: a `title` (or a function giving it), its `content`, where it is and ho
 
 - `.label` — The title as it shows now.
 - `.rect` — Where it is on the desktop, frame included.
+
+## Drag and drop
+
+`hearthglyph.term.dragdrop` — Drags between widgets (any widget with drag_from / drop_accepts / drop), and paths of files dropped on the terminal.
+
+### `DragData(kind: str, value: Any, label: str = '', source: Any = None, effect: str = 'move', extra: dict = <factory>)`
+
+*class*
+
+What is being dragged: a `kind` (`"text"`, `"item"`, or your own), its `value`,
+a short `label` to show by the mouse, the `source` widget, the `effect` a drop on
+another widget has on the source (`"move"` or `"copy"`) and `extra` details.
+
+### `DragDrop(widgets: 'Iterable[Any] | Callable[[], Iterable[Any]]' = (), at: Callable[[int, int], Iterable[Any]] | None = None, on_drop: Callable[[DragData, Any], Any] | None = None, threshold: int = 2)`
+
+*class*
+
+Drags between widgets. `widgets` is a list of the widgets taking part, or a function
+giving them (topmost first, for widgets that overlap); `at(x, y)`, if given, gives the
+widgets that may be under a point instead, for a scene that knows better (the window
+there, say). `on_drop(data,
+target)` runs after each drop. `threshold` is how many cells across the mouse must move
+before a press becomes a drag (moving to another row always does).
+
+- `.dragging` — True while something is being dragged.
+- `.start(data: DragData, x: int = 0, y: int = 0) -> None` — Start dragging `data` (from the keyboard, say) with the mouse at `x`, `y`.
+- `.cancel() -> None` — Stop dragging without dropping.
+- `.drop() -> bool` — Drop on the widget under the mouse; True when it took it.
+- `.handle(ev: Any) -> bool` — Watch the mouse; True when the event was used by a drag (don't pass it on).
+- `.draw(s: Surface) -> None` — Draw the dragged thing by the mouse (call last).
+
+### `dropped_paths(text: str, windows: bool | None = None, must_exist: bool = True) -> list[Path] | None`
+
+*function*
+
+The paths in text a terminal typed or pasted when files were dropped on it, or None when
+the text isn't (only) that.
+
+Handles shell-escaped paths (`/Users/me/My\ Notes.txt`, as Apple Terminal and iTerm2
+give them), quoted ones (`'/tmp/a b.txt'`, or `"C:\a b.txt"` on Windows), `file://`
+URLs and `~`. Every path must be absolute and, unless `must_exist` is False, exist.
+`windows` picks Windows quoting (the default follows the system).
 
 ## Running programs
 

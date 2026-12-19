@@ -276,6 +276,11 @@ class Desktop:
             return bool(top.content.handle(ev))
         return False
 
+    def let_go(self) -> None:
+        """Forget a drag in progress (for a scene whose drag-and-drop took the release)."""
+        self._grab = None
+        self._drag = None
+
     def _move_key(self, k: str) -> bool:
         win = self.moving
         steps = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}

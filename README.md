@@ -124,7 +124,7 @@ working in CI.
 |---|---|
 | Input | `TextInput` (validation, masking, history, word motions, paste), `TextArea` (multi-line editor with undo; both select with the mouse or shift+keys) |
 | Controls | `Button`, `Checkbox`, `Switch`, `RadioGroup`, `Select`, `Slider`, `NumberBox`, `ComboBox` (suggests as you type), `MultiSelect`, `ToggleGroup` |
-| Getting about | `Accordion` (sections that fold), `Breadcrumbs`, menu bars and right-click menus, toolbars and status bars, windows |
+| Getting about | `Accordion` (sections that fold), `Breadcrumbs`, menu bars and right-click menus, toolbars and status bars, windows, `SortableList` and drag and drop |
 | Data | `Table` (sort, filter, formatters, 100k+ rows), `Tree` (lazy loading), `JsonView`, `HexView`, `Sparkline`, `BarChart`, `gauge` |
 | Logs and records | `LogViewer` (levels, follow a file, Python `logging`), `RecordView` (filters like `status >= 400`, summaries, export), `DiffView` |
 | Charts | `LineChart` (braille-smooth, live), `Histogram` |
@@ -246,7 +246,9 @@ across, from the middle, in a diamond or dissolving. A scene lists its passes in
 
 Menu bars, dropdowns, submenus and right-click menus come from `hearthglyph.term.menubar`,
 toolbars, tooltips and status bars from `hearthglyph.term.toolbar`, and windows to drag,
-resize, stack, minimise, maximise, tile and cascade from `hearthglyph.term.windows`.
+resize, stack, minimise, maximise, tile and cascade from `hearthglyph.term.windows`, and drag
+and drop between widgets (cards between lists, text between editors, files dropped on the
+terminal) from `hearthglyph.term.dragdrop`.
 Items are actions, so the menus, the command palette and the key help show the same names,
 keys, icons and ticks, and an action turned off is greyed out in all of them. Menus open
 with F10, a click or Alt and a letter, toggles show pressed on the toolbar, and status bar

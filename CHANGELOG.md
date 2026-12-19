@@ -65,6 +65,20 @@ All notable changes are recorded here. The format follows
   screen (`update` says when it came or went, for scenes that aren't animated); a `StatusBar`
   of `Section`s, fixed or sharing the room left, aligned left, right or centred, each with its
   own text (or function), tooltip and `on_click`.
+- Drag and drop (`hearthglyph.term.dragdrop`, also from `hearthglyph.term`): a `DragDrop` in
+  front of a scene's widgets turns a press and a move into a drag (two cells across or a row;
+  escape cancels), shows what's dragged by the mouse, and drops it on the widget under it that
+  takes it. Widgets join in with `drag_from`, `drop_accepts`, `drop` and `drag_done`, and see
+  `drop_hover` while a drop would land. `DragData(kind, value, label, source, effect, extra)`.
+  New `SortableList` (in `widgets.extras`): drag items into order, or shift+↑↓ / `[` `]`;
+  lists sharing a `group` swap items, and a gap opens where one will land. Selected text in a
+  `TextArea` drags (within it, it moves, as one undo step; into another editor or a
+  `TextInput`, it's copied), and a click inside a selection still puts the cursor there.
+  `dropped_paths(text)` reads the paths a terminal pastes when files are dropped on it
+  (shell-escaped, quoted, `file://`, Windows quoting). The notepad (`hearthglyph ui`) has a task
+  board (Window ▸ Task board) whose cards drag between columns, drags text between notes, opens
+  files dropped on the terminal or chosen with File ▸ Open (ctrl+o) and saves them back
+  (ctrl+s). `Desktop.let_go()` forgets a drag when something else took the release.
 - Selecting text in `TextArea` and `TextInput`: drag with the mouse (a drag past the top or
   bottom scrolls a line at a time), double-click a word, triple-click a line (all of a
   `TextInput`), shift+click to stretch, or shift with the moving keys (←→↑↓, home/end, page

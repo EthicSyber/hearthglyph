@@ -38,13 +38,14 @@ from .widgets import (BarChart, Button, Checkbox, Column, Field, FocusGroup, For
                       Table, Tabs, TextArea, TextInput, Tree, TreeNode, Widget, gauge, key_hints, panel, scrollbar,
                       sparkline, CodeView, DatePicker, GridEditor, Markdown, highlight, HexView, JsonView, LogViewer,
                       follow_file, read_csv, read_records, table_for, RecordView, DiffView, Accordion, Fold,
-                      Breadcrumbs, NumberBox, ComboBox, MultiSelect, ToggleGroup)
+                      Breadcrumbs, NumberBox, ComboBox, MultiSelect, SortableList, ToggleGroup)
 from .width import display_width, graphemes, truncate, wrap
 from .dialogs import Command, CommandPalette, FilePicker, TextPrompt, ask_text, open_palette, pick_file  # noqa: E402
 from .process import Jobs, JobsPanel, Process, ProcessPanel, run_command  # noqa: E402
 from .logs import compile_query, parse_log, read_log  # noqa: E402
 from .diff import diff_json, diff_lines, unified  # noqa: E402
 from .keymap import Action, KeyHelp, Keymap, all_commands, find_action, run_action, show_keys  # noqa: E402
+from .dragdrop import DragData, DragDrop, dropped_paths  # noqa: E402
 from .layouts import Layouts  # noqa: E402
 from .argform import ArgsScene, ask_args, form_for  # noqa: E402
 from .widgets.charts import Histogram, LineChart, histogram  # noqa: E402
@@ -59,7 +60,7 @@ __all__ = [
     "Widget", "BarChart", "Button", "Checkbox", "Column", "Field", "FocusGroup", "Form", "ProgressBar", "RadioGroup",
     "ScrollView", "Select", "Slider", "Sparkline", "Spinner", "SplitPane", "Switch", "Table", "Tabs", "TextArea",
     "Tree", "TreeNode", "sparkline", "Accordion", "Fold", "Breadcrumbs", "NumberBox", "ComboBox", "MultiSelect",
-    "ToggleGroup",
+    "SortableList", "ToggleGroup", "DragData", "DragDrop", "dropped_paths",
     "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size", "PixelCanvas", "pixel_mode", "pixel_modes",
     "Animator", "Frames", "Gradient", "Particles", "Timeline", "Tween", "transition",
     "History", "Settings", "Store", "atomic_write", "config_dir", "data_dir",

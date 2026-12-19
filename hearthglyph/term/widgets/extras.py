@@ -1,5 +1,5 @@
 """Smaller widgets: collapsible sections, breadcrumbs, a number box, a combo box that
-suggests as you type, a multi-select list and toggle-button groups.
+suggests as you type, a multi-select list, a list to sort by dragging and toggle-button groups.
 
 They follow the other controls: options are strings or ``(label, value)`` pairs, ``value``
 holds what's chosen, ``on_change`` is told when it changes, keys work while ``focused`` and
@@ -613,6 +613,196 @@ class MultiSelect(Widget):
         scrollbar(s, s.width - 1, 0, h, self.top, h, len(self.options))
 
 
+# --------------------------------------------------------------- sortable list
+class SortableList(Widget):
+    """A list whose items can be put in order: drag one to where it should go (with a
+    ``DragDrop`` in front), or shift+↑↓ (also ``[`` and ``]``) moves the chosen one. Lists that
+    share a ``group`` take each other's items, like the columns of a task board.
+
+    ``items`` is any objects, shown by ``label(item)`` (``str`` by default); ``index`` is the
+    chosen one. ``on_change(items)`` is told after every reorder, arrival or departure, and
+    ``on_pick(item)`` after enter.
+    """
+    can_focus = True
+
+    def __init__(self, items: Iterable[Any] = (), group: str | None = None,
+                 label: Callable[[Any], str] = str, on_change: Callable[[list], Any] | None = None,
+                 on_pick: Callable[[Any], Any] | None = None, empty: str = "(nothing here)"):
+        super().__init__()
+        self.items = list(items)
+        self.group = group
+        self.label = label
+        self.on_change = on_change
+        self.on_pick = on_pick
+        self.empty = empty
+        self.index = 0
+        self.top = 0
+        self._rows: Rect | None = None
+
+    @property
+    def value(self) -> list:
+        """The items, in order."""
+        return list(self.items)
+
+    @property
+    def current(self) -> Any:
+        """The chosen item (None when the list is empty)."""
+        return self.items[self.index] if 0 <= self.index < len(self.items) else None
+
+    def _changed(self) -> None:
+        if self.on_change:
+            self.on_change(list(self.items))
+
+    def move(self, i: int, to: int) -> None:
+        """Move item ``i`` so it ends up at position ``to``; it stays chosen."""
+        if not 0 <= i < len(self.items):
+            raise HearthIndexError(f"item {i} out of range (0-{len(self.items) - 1})")
+        to = max(0, min(int(to), len(self.items) - 1))
+        if to != i:
+            self.items.insert(to, self.items.pop(i))
+            self._changed()
+        self.index = to
+
+    def insert(self, item: Any, at: int | None = None) -> None:
+        """Add ``item`` at position ``at`` (the end when left out) and choose it."""
+        at = len(self.items) if at is None else max(0, min(int(at), len(self.items)))
+        self.items.insert(at, item)
+        self.index = at
+        self._changed()
+
+    def remove(self, i: int) -> Any:
+        """Take item ``i`` out and give it back."""
+        if not 0 <= i < len(self.items):
+            raise HearthIndexError(f"item {i} out of range (0-{len(self.items) - 1})")
+        item = self.items.pop(i)
+        if self.index > i or self.index >= len(self.items):
+            self.index = max(0, self.index - 1)
+        self._changed()
+        return item
+
+    def _row_at(self, y: int) -> int | None:
+        r = self._rows
+        if r is None:
+            return None
+        return self.top + y - r.y
+
+    # -------------------------------------------------------- drag and drop
+    def drag_from(self, x: int, y: int):
+        """A press on an item can drag it (see ``hearthglyph.term.dragdrop``)."""
+        r = self._rows
+        if r is None or not r.contains(x, y):
+            return None
+        i = self._row_at(y)
+        if i is None or not 0 <= i < len(self.items):
+            return None
+        from ..dragdrop import DragData
+        return DragData("item", self.items[i], label=self.label(self.items[i]), source=self,
+                        extra={"index": i, "group": self.group})
+
+    def drop_accepts(self, data) -> bool:
+        if data.kind != "item":
+            return False
+        return data.source is self or (self.group is not None and data.extra.get("group") == self.group)
+
+    def drop_at(self, y: int) -> int:
+        """Where a drop at screen row ``y`` would put an item."""
+        i = self._row_at(y)
+        return len(self.items) if i is None else max(0, min(i, len(self.items)))
+
+    def drop(self, data, x: int, y: int) -> bool:
+        """Put the dragged item where it was let go."""
+        if not self.drop_accepts(data):
+            return False
+        at = self.drop_at(y)
+        if data.source is self:
+            i = data.extra.get("index", -1)
+            if not (0 <= i < len(self.items) and self.items[i] is data.value):
+                return False
+            self.move(i, at - 1 if at > i else at)
+        else:
+            self.insert(data.value, at)
+        return True
+
+    def drag_done(self, data, target) -> None:
+        """The item went to another list: let it go here."""
+        i = data.extra.get("index", -1)
+        if 0 <= i < len(self.items) and self.items[i] is data.value:
+            self.remove(i)
+
+    # --------------------------------------------------------------- input
+    def handle(self, ev) -> bool:
+        if self.disabled:
+            return False
+        if isinstance(ev, Mouse):
+            r = self._rows
+            if r is None or not r.contains(ev.x, ev.y):
+                return False
+            if ev.action == "scroll_up":
+                self.top = max(0, self.top - 1)
+            elif ev.action == "scroll_down":
+                self.top = min(max(0, len(self.items) - r.h), self.top + 1)
+            elif ev.action == "press":
+                i = self._row_at(ev.y)
+                if i is not None and 0 <= i < len(self.items):
+                    self.index = i
+            return True
+        if not (self.focused and isinstance(ev, Key)) or not self.items:
+            return False
+        n = len(self.items)
+        k = str(ev)
+        if k in ("up", "k"):
+            self.index = max(0, self.index - 1)
+        elif k in ("down", "j"):
+            self.index = min(n - 1, self.index + 1)
+        elif k == "home":
+            self.index = 0
+        elif k == "end":
+            self.index = n - 1
+        elif k in ("shift+up", "["):
+            self.move(self.index, self.index - 1)
+        elif k in ("shift+down", "]"):
+            self.move(self.index, self.index + 1)
+        elif k == "enter" and self.on_pick:
+            self.on_pick(self.items[self.index])
+        else:
+            return False
+        return True
+
+    def draw(self, s: Surface) -> None:
+        super().draw(s)
+        th = T()
+        h = max(1, s.height)
+        self.index = max(0, min(self.index, len(self.items) - 1))
+        if self.index < self.top:
+            self.top = self.index
+        elif self.index >= self.top + h:
+            self.top = self.index - h + 1
+        self._rows = Rect(*s.to_abs(0, 0), s.width, h)
+        rows: list[Any] = list(range(len(self.items)))
+        gap = None
+        if self.drop_hover is not None:                       # open a gap where it would land
+            gap = self.drop_at(self.drop_hover[2])
+            rows.insert(gap, None)
+        if not self.items and gap is None:
+            s.text(1, 0, truncate(self.empty, max(0, s.width - 2)), th.muted)
+            return
+        w = max(0, s.width - 1)
+        for row in range(h):
+            k = self.top + row
+            if k >= len(rows):
+                break
+            i = rows[k]
+            if i is None:
+                s.text(0, row, "▸" + "╌" * max(0, w - 1), th.accent)
+                continue
+            chosen = i == self.index
+            st = th.muted if self.disabled else (th.highlight if chosen and self.focused else
+                                                 th.highlight_dim if chosen else th.text)
+            s.text(0, row, " " * w, st)
+            s.text(1, row, truncate(self.label(self.items[i]), max(0, w - 2)), st)
+        scrollbar(s, s.width - 1, 0, h, self.top, h, len(rows))
+
+
 # --------------------------------------------------------------- toggle group
 class ToggleGroup(Widget):
     """A row of buttons that stay pressed: one at a time (``multiple=False``, like a radio
@@ -716,4 +906,5 @@ class ToggleGroup(Widget):
                 break
 
 
-__all__ = ["Accordion", "Fold", "Breadcrumbs", "NumberBox", "ComboBox", "MultiSelect", "ToggleGroup"]
+__all__ = ["Accordion", "Fold", "Breadcrumbs", "NumberBox", "ComboBox", "MultiSelect", "SortableList",
+           "ToggleGroup"]

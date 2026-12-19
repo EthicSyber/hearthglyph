@@ -5,18 +5,27 @@
 A menu bar (F10, a click, or Alt and the underlined letter), a toolbar (f6 to reach it with
 the keys), a status bar whose sections can be clicked, tooltips, notes in windows to drag,
 resize, stack, minimise, tile and cascade, right-click menus in the text, and every item an
-action, so the command palette (ctrl+p) and the key help (f1) list them too.
+action, so the command palette (ctrl+p) and the key help (f1) list them too. Selected text
+drags to another place or another note, cards drag between the task board's columns, and a
+file dropped on the terminal from the desktop opens in a note.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
+from ..errors import HearthglyphException
 from ..term import Key, Keymap, Scene, Surface, key_hints
-from ..term.keys import Mouse
+from ..term.dialogs import pick_file
+from ..term.dragdrop import DragDrop, dropped_paths
+from ..term.keys import Mouse, Paste
+from ..term.store import atomic_write
 from ..term.menubar import Dropdown, MenuBar, open_context_menu
 from ..term.toolbar import Section, StatusBar, Toolbar, Tooltip
 from ..term.theme import THEMES, current, set_theme
 from ..term.buffer import Surface as _Surface
 from ..term.widgets import FocusGroup, Widget
-from ..term.widgets.extras import Accordion, Breadcrumbs, ComboBox, Fold, MultiSelect, NumberBox, ToggleGroup
+from ..term.widgets.extras import (Accordion, Breadcrumbs, ComboBox, Fold, MultiSelect, NumberBox, SortableList,
+                                   ToggleGroup)
 from ..term.widgets.textarea import TextArea
 from ..term.windows import Desktop, Window
 
@@ -85,6 +94,53 @@ class Sampler(Widget):
         self.group.draw_overlays(_Surface(s.buffer))          # the town suggestions, over everything
 
 
+MAX_FILE = 1_000_000
+"""The biggest file a note opens (bytes)."""
+
+BOARD = {"To do": ["trim the wicks", "more oil for the bridge lamps", "ask Hollis about the glass",
+                   "sweep the bell tower"],
+         "Doing": ["mend the north post lamp"],
+         "Done": ["light the square"]}
+
+
+class Board(Widget):
+    """A task board: cards drag between the columns (or shift+↑↓ / [ ] within one; tab moves
+    between columns)."""
+    can_focus = True
+
+    def __init__(self, say: "callable"):
+        super().__init__()
+        self.say = say
+        self.titles = list(BOARD)
+        self.lists = [SortableList(BOARD[t], group="board", empty="drop cards here",
+                                   on_change=lambda items, t=t: say(f"{t}: {len(items)} card"
+                                                                    f"{'' if len(items) == 1 else 's'}"))
+                      for t in self.titles]
+        self.group = FocusGroup(*self.lists)
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Mouse) and ev.action == "press":
+            for lst in self.lists:                              # a click chooses the column too
+                if lst.contains(ev.x, ev.y):
+                    self.group.focus(lst)
+        return self.group.handle(ev)
+
+    def draw(self, s) -> None:
+        super().draw(s)
+        th = current()
+        n = len(self.lists)
+        w = max(6, (s.width - (n - 1)) // n)
+        cur = self.group.current
+        for i, (title, lst) in enumerate(zip(self.titles, self.lists)):
+            x = i * (w + 1)
+            lst.focused = self.focused and lst is cur
+            s.text(x, 0, f" {title} ({len(lst.items)}) "[:w], th.accent if lst.focused else th.title)
+            lst.draw(s.sub(x, 1, w, max(1, s.height - 1)))
+            if i:
+                for y in range(s.height):
+                    s.text(x - 1, y, "│", th.border)
+
+
 def _count(text: str) -> str:
     """'12 characters' or '3 lines' for the status line."""
     lines = text.count("\n")
@@ -102,6 +158,7 @@ class NotepadScene(Scene):
         self.count = 0
         self.zoom = 1
         self.status = "ready"
+        self.dnd = DragDrop(at=self._under, on_drop=self._dropped)
         self.open_note("Lamplighter", NOTE, 1, 0, 64, 14)
         self.open_note("To do", TODO, 40, 7, 36, 9)
         self.keymap = k = Keymap(name="Notepad")
@@ -123,6 +180,10 @@ class NotepadScene(Scene):
         k.add("Tile", lambda: self.window("tile"), id="window.tile", group="Window", icon="▦", when=has)
         k.add("Widget sampler", self.open_sampler, id="window.sampler", group="Window", icon="◈",
               hint="the smaller widgets")
+        k.add("Task board", self.open_board, id="window.board", group="Window", icon="▤",
+              hint="drag cards between the columns")
+        k.add("Open file…", self.choose_file, "ctrl+o", id="file.open", group="File", icon="⌂",
+              hint="or drop a file on the terminal")
         k.add("Cascade", lambda: self.window("cascade"), id="window.cascade", group="Window", icon="◩", when=has)
         k.add("Undo", lambda: self.send("ctrl+z"), id="edit.undo", group="Edit", icon="↶",
               when=lambda: bool(self.area._undo))
@@ -143,11 +204,11 @@ class NotepadScene(Scene):
                   group="Theme", checked=lambda name=name: current().name == name, radio=True)
         k.add("About", self.about, id="help.about", group="Help")
         self.menubar = MenuBar([
-            Dropdown("&File", ["window.new", "file.save", "file.revert", "file.new", "-", "app.quit"]),
+            Dropdown("&File", ["window.new", "file.open", "file.save", "file.revert", "file.new", "-", "app.quit"]),
             Dropdown("&Edit", ["edit.undo", "-", "edit.cut", "edit.copy", "edit.paste", "-", "edit.all"]),
             Dropdown("&View", ["view.numbers", Dropdown("Zoom", ["view.zoom-1", "view.zoom-2", "view.zoom-3"]),
                                Dropdown("Theme", [f"view.theme-{n}" for n in THEMES])]),
-            Dropdown("&Window", ["window.new", "window.sampler", "window.next", "-", "window.min", "window.max",
+            Dropdown("&Window", ["window.new", "window.sampler", "window.board", "window.next", "-", "window.min", "window.max",
                                  "window.move", "window.close", "-", "window.tile", "window.cascade"]),
             Dropdown("&Help", ["app.keys", "help.about"]),
         ])
@@ -220,8 +281,46 @@ class NotepadScene(Scene):
         self.did("the widget sampler")
         return win
 
+    def open_board(self) -> Window:
+        for win in self.desk.windows:
+            if win.data.get("board"):
+                self.desk.focus(win)
+                return win
+        win = Window("Task board", Board(self.did), 10, 3, 60, 14, min_w=36, min_h=6,
+                     data={"board": True, "name": "Task board"})
+        self.desk.add(win)
+        self.did("the task board: drag the cards")
+        return win
+
+    def choose_file(self) -> None:
+        pick_file(self.app, Path.cwd(), on_pick=self.open_file)
+
+    def open_file(self, path: "Path | str") -> Window | None:
+        """Open a text file in a note (or bring its note to the front)."""
+        path = Path(path)
+        for win in self.desk.windows:
+            if win.data.get("path") == path:
+                self.desk.focus(win)
+                return win
+        try:
+            if path.stat().st_size > MAX_FILE:
+                self.app.toast(f"{path.name} is too big for a note", "warn")
+                return None
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as e:
+            self.app.toast(f"can't open {path.name}: {e.strerror or e}", "bad")
+            return None
+        if "\x00" in text:
+            self.app.toast(f"{path.name} isn't a text file", "warn")
+            return None
+        text = text.replace("\r\n", "\n")
+        win = self.open_note(path.name, text.removesuffix("\n"))
+        win.data["path"] = path
+        win.data["newline"] = text.endswith("\n")
+        return win
+
     def closing(self, win: Window) -> bool:
-        if win.data.get("sampler"):
+        if win.data.get("sampler") or win.data.get("board"):
             return True
         if self.dirty(win) and not win.data.get("warned"):
             win.data["warned"] = True
@@ -256,9 +355,16 @@ class NotepadScene(Scene):
 
     def save(self) -> None:
         win = self.desk.focused
+        path = win.data.get("path")
+        if path is not None:                                  # a note from a file goes back to it
+            try:
+                atomic_write(path, win.content.text + ("\n" if win.data.get("newline") else ""))
+            except (OSError, HearthglyphException) as e:
+                self.app.toast(f"not saved: {e}", "bad")
+                return
         win.data["saved"] = win.content.text
         win.data.pop("warned", None)
-        self.did(f"saved {win.data['name']}")
+        self.did(f"saved {win.data['name']}" + (f" to {path}" if path is not None else ""))
 
     def revert(self) -> None:
         win = self.desk.focused
@@ -310,10 +416,38 @@ class NotepadScene(Scene):
         self.app.toast("hearthglyph · UI 2.0 notepad", "info", 2.0)
         self.did("about")
 
+    # -------------------------------------------------------- drag and drop
+    def _under(self, x: int, y: int) -> list:
+        """The widgets under a point that take part in drags: those of the window there."""
+        win = self.desk.window_at(x, y)
+        if win is None or win.minimised:
+            return []
+        return list(getattr(win.content, "lists", [win.content]))
+
+    def _dropped(self, data, target) -> None:
+        for win in self.desk.windows:
+            if target is win.content or target in getattr(win.content, "lists", ()):
+                self.desk.focus(win)
+                if isinstance(win.content, Board):
+                    win.content.group.focus(target)
+                break
+        self.did(f"dropped “{data.label}”")
+
     # -------------------------------------------------------------- input
     def handle(self, ev) -> bool:
         if isinstance(ev, Key) or (isinstance(ev, Mouse) and ev.action == "press"):
             self.tips.hide()
+        if self.dnd.handle(ev):
+            if isinstance(ev, Mouse) and ev.action == "release":
+                self.desk.let_go()
+            return True
+        if isinstance(ev, Paste):
+            paths = dropped_paths(ev.text)
+            if paths:                                         # files dropped on the terminal
+                opened = [p for p in paths if p.is_file() and self.open_file(p)]
+                if opened:
+                    self.did(f"opened {', '.join(p.name for p in opened)}")
+                return True
         if self.menubar.handle(ev, self.app):
             return True
         if self.toolbar.handle(ev, self.app) or self.statusbar.handle(ev):
@@ -350,6 +484,7 @@ class NotepadScene(Scene):
         self.statusbar.draw(s.sub(0, s.height - 2, s.width, 1))
         key_hints(s, s.height - 1, [("f10", "menu"), ("f6", "toolbar"), ("f7", "next window"), ("f4", "move"),
                                     ("ctrl+p", "palette"), ("f1", "keys"), ("ctrl+q", "quit")], 1)
+        self.dnd.draw(s)
         self.tips.draw(s)
 
 

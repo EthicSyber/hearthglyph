@@ -35,6 +35,8 @@ class Widget:
     can_focus = False
     focused = False
     disabled = False
+    drop_hover = None
+    """Set by a ``DragDrop`` to ``(data, x, y)`` while a drop here would land (else None)."""
     _surface: "Surface | None" = None
 
     def __init__(self):
@@ -606,6 +608,25 @@ class TextInput(Widget):
         else:
             self.cursor = self.anchor = at
             self._dragging = True
+        return True
+
+    def drop_accepts(self, data) -> bool:
+        """Takes dragged text (see ``hearthglyph.term.dragdrop``)."""
+        return isinstance(data.value, str) and data.kind in ("text", "item")
+
+    def drop(self, data, x: int, y: int) -> bool:
+        """Put dragged text where it was let go (newlines become spaces)."""
+        s = self._surface
+        if s is None or not self.drop_accepts(data):
+            return False
+        before = self.value
+        self.anchor = None
+        self.cursor = self._at(max(0, s.to_local(x, y)[0] + getattr(self, "_scroll", 0)))
+        self._insert(str(data.value))
+        if self.value != before:
+            self.error = None
+            if self.on_change:
+                self.on_change(self.value)
         return True
 
     def _insert(self, text: str) -> None:

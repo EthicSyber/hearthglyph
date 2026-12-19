@@ -20,7 +20,7 @@ the [reference](REFERENCE.md).
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
 [text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget) ·
 [command palette](#a-command-palette) · [keys people can change](#keys-people-can-change) ·
-[menu bars](#a-menu-bar-and-right-click-menus) · [toolbars](#a-toolbar-a-status-bar-and-tooltips) · [windows](#windows-inside-an-app) · [more controls](#numbers-suggestions-toggles-and-folds) ·
+[menu bars](#a-menu-bar-and-right-click-menus) · [toolbars](#a-toolbar-a-status-bar-and-tooltips) · [windows](#windows-inside-an-app) · [more controls](#numbers-suggestions-toggles-and-folds) · [drag and drop](#drag-and-drop) ·
 [show logging in the app](#show-python-logging-in-the-app) · [open or save a file](#let-people-pick-a-file) ·
 [show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
 [ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
@@ -1064,6 +1064,45 @@ def draw(self, s):
 Each has `value` (`jobs.value` is a list, `style.value` too) and `on_change`, like the other
 controls, and works in a `Form`. `where.push("North post")` goes a step further, and the
 breadcrumbs give way to … at the left when they don't fit.
+
+### Drag and drop
+
+```python
+from hearthglyph.term import DragDrop, SortableList, TextArea
+
+todo = SortableList(["trim the wicks", "fill the oil"], group="board")   # same group: cards move
+done = SortableList([], group="board", empty="drop cards here")         # between them
+notes = TextArea("")                                                    # takes dragged text
+self.dnd = DragDrop([todo, done, notes], on_drop=lambda data, target: self.app.toast(data.label))
+
+def handle(self, ev):
+    if self.dnd.handle(ev):        # first: once a drag starts, it takes the mouse
+        return True
+    ...
+
+def draw(self, s):
+    ...
+    self.dnd.draw(s)               # last: the dragged thing follows the mouse
+```
+
+A press becomes a drag once the mouse moves two cells (or a row), so clicks still work, and
+escape cancels it. Lists open a gap where the card will land; shift+↑↓ (or `[` `]`) reorders
+with the keys. Selected text in a `TextArea` drags too: within the editor it moves, into
+another editor or a `TextInput` it's copied.
+
+Your own widgets take part with up to four methods: `drag_from(x, y)` returns a
+`DragData(kind, value, label, effect="move")` or None, `drop_accepts(data)` and `drop(data, x,
+y)` take one, and `drag_done(data, target)` lets the source give up what moved. While a drop
+would land, `widget.drop_hover` is `(data, x, y)`, for drawing where.
+
+Terminals can't pass on files dragged from the desktop; they paste the paths instead.
+`dropped_paths(ev.text)` on a `Paste` gives them back as `Path`s (or None for ordinary text):
+
+```python
+if isinstance(ev, Paste) and (paths := dropped_paths(ev.text)):
+    for path in paths:
+        self.open(path)
+```
 
 ### Show Python logging in the app
 

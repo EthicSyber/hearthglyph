@@ -38,7 +38,7 @@ TARGETS = {
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
     "cyber": "digital rain, glitches, neon signs, a HUD with radar, holograms and a boot log",
     "retro": "synthwave, a starfield and warp, and the demoscene: tunnel, plasma, fire and a rotozoomer",
-    "ui": "UI 2.0: a notepad with a menu bar (F10, a click or Alt), submenus and right-click menus",
+    "ui": "UI 2.0: a notepad with menus, a toolbar, windows, a task board to drag cards on, and dropped files",
     "bigtext": "big text from pixel fonts: a title screen, an announcer, the fonts, and your own words",
     "road": "pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island",
     "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",

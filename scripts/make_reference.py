@@ -152,9 +152,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["Button", "Checkbox", "Switch", "RadioGroup", "Select", "Slider"],
      "Focusable form controls (`can_focus = True`)."),
     ("Widgets: more controls", "hearthglyph.term.widgets.extras",
-     ["NumberBox", "ComboBox", "MultiSelect", "ToggleGroup", "Accordion", "Fold", "Breadcrumbs"],
-     "A number box, a combo box that suggests as you type, a multi-select list, toggle-button groups, "
-     "collapsible sections and breadcrumbs."),
+     ["NumberBox", "ComboBox", "MultiSelect", "SortableList", "ToggleGroup", "Accordion", "Fold", "Breadcrumbs"],
+     "A number box, a combo box that suggests as you type, a multi-select list, a list to sort by "
+     "dragging, toggle-button groups, collapsible sections and breadcrumbs."),
     ("Widgets: data", "hearthglyph.term",
      ["Table", "Column", "Tree", "TreeNode", "Sparkline", "sparkline", "BarChart"], ""),
     ("Widgets: layout and forms", "hearthglyph.term",
@@ -260,6 +260,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Toolbars of action buttons, tooltips on hover and focus, and status bars of clickable sections."),
     ("Windows", "hearthglyph.term.windows", ["Desktop", "Window"],
      "Windows inside an app: drag, resize, stack, focus, minimise, maximise, close, tile and cascade."),
+    ("Drag and drop", "hearthglyph.term.dragdrop", ["DragData", "DragDrop", "dropped_paths", "EFFECTS"],
+     "Drags between widgets (any widget with drag_from / drop_accepts / drop), and paths of files "
+     "dropped on the terminal."),
     ("Running programs", "hearthglyph.term.process",
      ["run_command", "Process", "ProcessPanel", "Jobs", "Job", "JobsPanel", "strip_ansi", "command_text"],
      "Output arrives line by line on the app's thread; anything still running when the app closes is stopped."),

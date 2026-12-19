@@ -74,6 +74,7 @@ class TextArea(Widget):
         self.anchor: Spot | None = None
         """Where the selection started (the cursor is its other end), or None."""
         self._dragging = False
+        self._press_in: Spot | None = None
         self._clicks = (-1.0, -1, -1, 0)
 
     # ---------------------------------------------------------------- text
@@ -198,6 +199,9 @@ class TextArea(Widget):
             return
         self._snapshot()
         self._remove_selection()
+        self._put(text)
+
+    def _put(self, text: str) -> None:
         text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " " * self.tab_size)
         line = self.lines[self.row]
         before, after = line[:self.col], line[self.col:]
@@ -217,6 +221,63 @@ class TextArea(Widget):
     def _changed(self) -> None:
         if self.on_change:
             self.on_change(self.text)
+
+    # -------------------------------------------------------- drag and drop
+    def _offset(self, spot: Spot) -> int:
+        r, c = self._clamp(spot)
+        return sum(len(line) + 1 for line in self.lines[:r]) + c
+
+    def _spot_of(self, offset: int) -> Spot:
+        for r, line in enumerate(self.lines):
+            if offset <= len(line):
+                return r, max(0, offset)
+            offset -= len(line) + 1
+        return len(self.lines) - 1, len(self.lines[-1])
+
+    def drag_from(self, x: int, y: int):
+        """A press inside the selection can drag its text (see ``hearthglyph.term.dragdrop``)."""
+        sel = self.selection
+        if sel is None or self._surface is None or not self.contains(x, y):
+            return None
+        spot = self._spot_at(x, y)
+        if not sel[0] <= spot < sel[1]:
+            return None
+        from ..dragdrop import DragData
+        return DragData("text", self.selected_text, source=self, effect="copy")
+
+    def drag_started(self, data) -> None:
+        self._press_in = None
+        self._dragging = False
+
+    def drop_accepts(self, data) -> bool:
+        return not self.read_only and isinstance(data.value, str) and data.kind in ("text", "item")
+
+    def drop(self, data, x: int, y: int) -> bool:
+        """Put dragged text where it was let go and select it. Text dragged within this editor
+        moves (one undo step); from elsewhere it's copied."""
+        if not self.drop_accepts(data) or self._surface is None:
+            return False
+        spot = self._spot_at(x, y, drag=True)
+        text = str(data.value)
+        self._snapshot()
+        if data.source is self and self.selection is not None:
+            (a, b) = self.selection
+            if a <= spot <= b:                                   # onto itself: nothing to do
+                self._undo.pop()
+                return True
+            at = self._offset(spot)
+            cut = self._offset(b) - self._offset(a)
+            self._remove_selection()
+            if at > self._offset(a):
+                at -= cut
+            spot = self._spot_of(at)
+        self.anchor = None
+        self.row, self.col = spot
+        start = spot
+        self._put(text)
+        self.anchor = start
+        self._dragging = False
+        return True
 
     def _col_at(self, row: int, x: int) -> int:
         """The character index under display column ``x`` of a line."""
@@ -250,6 +311,13 @@ class TextArea(Widget):
         return n
 
     def _mouse(self, ev: Mouse) -> bool:
+        if self._press_in is not None and ev.action in ("drag", "release"):
+            spot, self._press_in = self._press_in, None
+            if ev.action == "release":                   # a click inside the selection
+                self.anchor = None
+                self.row, self.col = spot
+                return True
+            self.anchor, self._dragging = spot, True     # nobody dragged it off: select instead
         if self._dragging and ev.action in ("drag", "move", "release"):
             if ev.action == "release":
                 self._dragging = False
@@ -273,6 +341,11 @@ class TextArea(Widget):
                     self.row, self.col = spot
                 return True
             n = self._count_click(ev)
+            sel = self.selection
+            if n == 1 and not ev.mods and sel is not None and sel[0] <= spot < sel[1]:
+                self._press_in = spot                    # a drag may carry it off; a click lands here
+                return True
+            self._press_in = None
             if n == 1 and ev.mods & SHIFT:
                 if self.anchor is None:
                     self.anchor = (self.row, self.col)
@@ -456,6 +529,9 @@ class TextArea(Widget):
             self.left = cur_x - w + 1
         sel = self.selection
         picked = th.selection
+        hover = None
+        if self.drop_hover is not None and self._surface is not None:
+            hover = self._spot_at(self.drop_hover[1], self.drop_hover[2], drag=True)
         for r in range(h):
             n = self.top + r
             if n >= len(self.lines):
@@ -473,13 +549,15 @@ class TextArea(Widget):
                 cw = display_width(ch)
                 if 0 <= x < w:
                     inside = sel is not None and sel[0] <= (n, i) < sel[1]
-                    s.text(gutter + x, r, ch, picked if inside else plain)
+                    s.text(gutter + x, r, ch, th.highlight if hover == (n, i) else picked if inside else plain)
                 x += cw
                 i += len(ch)
                 if x >= w:
                     break
             if sel is not None and sel[0] <= (n, len(self.lines[n])) < sel[1] and 0 <= x < w:
                 s.text(gutter + x, r, " ", picked)              # the line break is selected too
+            if hover == (n, len(self.lines[n])) and 0 <= x < w:
+                s.text(gutter + x, r, " ", th.highlight)        # where a drop would land
         scrollbar(s, s.width - 1, 0, h, self.top, h, len(self.lines))
         if self.focused:
             s.set_cursor(gutter + cur_x - self.left, self.row - self.top)
