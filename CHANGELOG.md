@@ -124,6 +124,9 @@ All notable changes are recorded here. The format follows
 
 - Sextants, octants and the other legacy-computing block characters are one cell wide on every
   Python. Pythons older than the Unicode that added them counted some of them as two cells.
+- Pixel cells no longer leave thin dark lines through bright shapes in terminals that don't
+  stretch block characters to the cell's edge, like Apple Terminal. A cell's glyph now draws
+  the fewer of its pixels on a background of the rest, so any sliver shows the colour around it.
 
 ## [0.11.0] - 2026-12-18
 

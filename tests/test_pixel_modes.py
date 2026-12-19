@@ -4,6 +4,7 @@ import pytest
 from hearthglyph.errors import HearthValueError
 from hearthglyph.term import App, PixelCanvas, Scene, pixel_mode
 from hearthglyph.term.buffer import Buffer, Surface
+from hearthglyph.term.color import Color
 from hearthglyph.term.image import Image
 from hearthglyph.term.pixels import ASPECT, MODES, block_char, two_colours
 
@@ -67,6 +68,21 @@ def test_two_colours_per_cell():
     mask, fg, back = two_colours([a, c, b, b, a, c])                       # three colours: the reds go together
     assert mask == 0b110011 and back == b and fg not in (a, b, c) and fg.startswith("#f")
     assert two_colours([None, None]) == (0, None, None)
+
+
+def test_the_larger_share_of_a_cell_is_its_background():
+    # a mostly-brass cell is a small dark glyph on brass, so a terminal that doesn't fill the
+    # whole cell with block characters leaves no dark seam through the brass
+    brass, dark = "#e8c060", "#1c140c"
+    for mode, n in (("quadrant", 4), ("sextant", 6), ("octant", 8), ("braille", 8)):
+        c = PixelCanvas(2, n // 2, fill=brass, mode=mode)
+        c.set(0, 0, dark)
+        ch, st = drawn(c, mode).get(0, 0)
+        assert st.bg == Color.parse(brass) and st.fg == Color.parse(dark), mode
+        assert ch == {"quadrant": "▘", "braille": "⠁"}.get(mode, ch)
+    c = PixelCanvas(2, 2, fill=dark, mode="half")                             # half blocks: no majority
+    c.set(0, 0, brass)
+    assert drawn(c, "half").get(0, 0)[0] == "▀"
 
 
 def test_drawing_in_each_mode():

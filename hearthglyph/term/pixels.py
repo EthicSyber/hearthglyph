@@ -279,9 +279,10 @@ def _cell(mode: str, pixels: tuple, bg: str | None) -> tuple[str, Style] | None:
         full = (1 << len(pixels)) - 1
         if fg is None:
             return None
-        if mode == "braille" and back is not None and 0 < mask < full \
-                and bin(mask).count("1") > len(pixels) // 2:
-            mask, fg, back = full ^ mask, back, fg            # dots for the fewer pixels, on the rest
+        if back is not None and 0 < mask < full and bin(mask).count("1") > len(pixels) // 2:
+            # the glyph draws the fewer pixels on the rest: terminals that leave a sliver at the
+            # cell's edge then show the colour around it there, not a thin line of the other one
+            mask, fg, back = full ^ mask, back, fg
         if mask == full:
             got = (" ", _style(None, fg))                     # a cell of one colour: shown as space
         else:
