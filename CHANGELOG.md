@@ -48,6 +48,18 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
+- Menus (`hearthglyph.term.menubar`): a `MenuBar` of `Dropdown`s, opened with F10, a click on
+  a title or Alt and the `&` letter (Apple Terminal sends Alt only with "Use Option as Meta
+  key", so the others are always there), with submenus (a `Dropdown` inside a `Dropdown`),
+  lines (`"-"`) and `Entry` items for things that aren't actions; items given as action ids
+  show the action's label, keys, icon and tick and are greyed out when it's off.
+  `open_context_menu(app, items, x, y)` opens the same kind of menu where a right-click was,
+  kept on the screen. While open: ↑↓, ← and → (submenus, and along the bar), enter, a
+  letter for the item it starts, esc one level; the mouse highlights as it moves, opens
+  submenus, slides along the bar, and a click outside closes them.
+- The UI 2.0 gallery, `hearthglyph ui`: a notepad with a menu bar (File, Edit, View with Zoom
+  and Theme submenus, Help), a right-click menu in the text, the key help on f1 and the
+  palette on ctrl+p, all from the same actions.
 - Actions for UI 2.0: a `keymap.Action` is now the one place a command lives, for the menu
   bar, right-click menus and toolbars to come as well as the palette and the key help. It
   takes an `icon`, a `checked` state (True, False or a function; `radio` for one of several)

@@ -250,6 +250,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "show_keys", "KeyHelp"],
      "Named actions with keys, icons and ticks, shared by the ? help, the command palette, menus and "
      "toolbars; changeable and remembered."),
+    ("Menus", "hearthglyph.term.menubar", ["MenuBar", "Dropdown", "Entry", "open_context_menu", "MenuScene"],
+     "Menu bars, dropdowns, submenus and right-click menus whose items are actions."),
     ("Running programs", "hearthglyph.term.process",
      ["run_command", "Process", "ProcessPanel", "Jobs", "Job", "JobsPanel", "strip_ansi", "command_text"],
      "Output arrives line by line on the app's thread; anything still running when the app closes is stopped."),

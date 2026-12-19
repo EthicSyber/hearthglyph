@@ -20,6 +20,7 @@ the [reference](REFERENCE.md).
 [global shortcuts](#a-shortcut-that-works-anywhere) · [progress in an app](#progress-inside-an-app) ·
 [text editor](#a-text-editor) · [a widget of your own](#write-your-own-widget) ·
 [command palette](#a-command-palette) · [keys people can change](#keys-people-can-change) ·
+[menu bars](#a-menu-bar-and-right-click-menus) ·
 [show logging in the app](#show-python-logging-in-the-app) · [open or save a file](#let-people-pick-a-file) ·
 [show Markdown](#show-markdown) · [show code](#show-highlighted-code) · [pick a date](#pick-a-date) ·
 [ask for a line of text](#ask-for-a-line-of-text) · [an editable grid](#an-editable-grid)
@@ -934,6 +935,37 @@ run_action(self.app, "view.zoom-1")                            # what a menu ite
 
 The palette and the key help show the icon and the tick, and the menu bar, right-click
 menus and toolbars do the same.
+
+### A menu bar and right-click menus
+
+```python
+from hearthglyph.term.menubar import Dropdown, Entry, MenuBar, open_context_menu
+
+class Editor(Scene):
+    def __init__(self):
+        self.keymap = Keymap(name="Editor")
+        self.keymap.add("Save", self.save, "ctrl+s", id="file.save", icon="↓", when=self.dirty)
+        self.keymap.add("Show grid", self.grid, "g", id="view.grid", checked=lambda: self.show_grid)
+        self.menubar = MenuBar([
+            Dropdown("&File", ["file.save", "-", Entry("Quit", self.app_quit, key="Ctrl+Q")]),
+            Dropdown("&View", ["view.grid", Dropdown("Zoom", ["view.zoom-1", "view.zoom-2"])]),
+        ])
+
+    def handle(self, ev):
+        if self.menubar.handle(ev, self.app):          # F10, a click on a title, or Alt+F / Alt+V
+            return True
+        if isinstance(ev, Mouse) and ev.button == "right" and ev.action == "press":
+            open_context_menu(self.app, ["edit.cut", "edit.copy", "edit.paste"], ev.x, ev.y)
+            return True
+
+    def draw(self, s):
+        self.menubar.draw(s.sub(0, 0, s.width, 1))
+```
+
+Menu items are action ids, so a menu shows each action's label, keys, icon and tick, and
+greys it out when the action is off; `Entry` is for one-off items and `"-"` draws a line.
+While a menu is open, ↑↓ move, → opens a submenu or the next menu, a letter runs the item it
+starts, and a click outside closes it.
 
 ### Show Python logging in the app
 

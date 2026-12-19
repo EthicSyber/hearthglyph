@@ -80,6 +80,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the pcap screens](#workbench-the-pcap-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
+- [Menus](#menus)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
 - [Comparing text and JSON](#comparing-text-and-json)
@@ -6448,6 +6449,61 @@ Changes are remembered when the keymap has a file.
 
 - `.current` — The chosen `(keymap, action)`.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+## Menus
+
+`hearthglyph.term.menubar` — Menu bars, dropdowns, submenus and right-click menus whose items are actions.
+
+### `MenuBar(menus: Sequence[Dropdown], keys: Sequence[str] = ('f10',))`
+
+*class*
+
+A row of menus across the top of a scene.
+
+- `menus` — the `Dropdown`\s, left to right
+- `keys` — keys that open the first menu (F10 by default)
+
+- `.draw(s: Surface) -> None` — Draw the bar on a one-row surface.
+- `.at(x: int, y: int) -> int | None` — Which menu's title is at screen cell `(x, y)`, if any.
+- `.handle(ev: Any, app: Any = None) -> bool` — Open a menu for F10, Alt+letter or a click on a title; True if it did.
+- `.open(index: int, app: Any = None) -> bool` — Open menu `index` (as if its title were clicked).
+
+### `Dropdown(title: str, items: Sequence[Any] = <factory>)`
+
+*class*
+
+A menu: a `title` (`&` before its Alt letter) and its `items`.
+
+- `.label` — The title without its `&`.
+- `.letter` — Its Alt letter (lower case), or the first letter of its title.
+
+### `Entry(label: str, run: Callable[[], Any], key: str = '', icon: str = '', checked: Any = None, radio: bool = False, enabled: Any = True)`
+
+*class*
+
+A menu item that isn't a keymap action: a `label`, what it `run`\s, and optionally a
+`key` to show, an `icon`, a `checked` state (a function or True/False) and `enabled`
+(a function or True/False).
+
+### `open_context_menu(app: Any, items: Sequence[Any], x: int, y: int) -> MenuScene`
+
+*function*
+
+Open a menu of `items` at screen cell `(x, y)` (where the right-click was), kept on
+the screen. Returns its scene.
+
+### `MenuScene(items: Sequence[Any], x: int, y: int, bar: MenuBar | None = None, index: int = 0)`
+
+*class* · extends `Scene`
+
+Open menus over the scene below: the dropdown from a menu bar or a right-click menu,
+and any submenus opened from it. Closes itself when an item runs or on esc or a click
+outside.
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.close() -> None` — Close every open menu.
+- `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Running programs
