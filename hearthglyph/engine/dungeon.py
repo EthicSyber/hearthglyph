@@ -407,6 +407,7 @@ class DungeonWalk(Scene):
     """
     animated = True
     key_releases = True
+    key_latch = 0.4                    # without releases, walking stops soon after you turn
 
     def __init__(self, dungeon: "Dungeon | str | LevelFile", back: Callable[[], None] | None = None,
                  on_finish: Callable[[float], Any] | None = None, sounds=None, mode: str | None = None,

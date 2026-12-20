@@ -16,8 +16,11 @@ repeats, and never say when it is let go. :class:`HeldKeys` works with what the 
   it's still held. A key that was repeating when another key interrupted it is therefore
   *latched*: it stays held while other keys keep coming, and for ``latch`` seconds (0.75) after
   the last of them, or until it's pressed again. Running and jumping works; the cost is that
-  letting go of the run key during the jump isn't noticed until the latch runs out. Games that
-  need exact control are best played in a terminal with releases; the rest work everywhere.
+  letting go of the run key during the jump isn't noticed until the latch runs out. A scene where
+  that would carry you on too long (walking in first person while you turn) sets ``key_latch``
+  to the most seconds a key may stay latched (``latch_max`` here): past that, it's let go even
+  while other keys keep coming. Games that need exact control are best played in a terminal with
+  releases; the rest work everywhere.
 
 The first real release switches timing out off for good. Each app has one, as ``app.held``::
 
@@ -104,21 +107,29 @@ class HeldKeys:
     :param hold: seconds a press counts as held before its first repeat (timing out only)
     :param gap: seconds after a repeat that a key still counts as held (timing out only)
     :param latch: seconds an interrupted key stays held after the last key event (timing out only)
+    :param latch_max: the most seconds a key stays latched at all, or None for as long as other
+        keys keep coming (timing out only)
     """
 
-    def __init__(self, hold: float = 0.5, gap: float = 0.15, latch: float = 0.75):
+    def __init__(self, hold: float = 0.5, gap: float = 0.15, latch: float = 0.75,
+                 latch_max: float | None = None):
         for value, label in ((hold, "hold"), (gap, "gap"), (latch, "latch")):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= 5:
                 raise HearthValueError(f"{label} must be seconds from 0 to 5, got {value!r}", value=value)
         self.hold = float(hold)
         self.gap = float(gap)
         self.latch = float(latch)
+        if latch_max is not None and (isinstance(latch_max, bool) or not isinstance(latch_max, (int, float))
+                                      or latch_max < 0):
+            raise HearthValueError(f"latch_max must be seconds (or None), got {latch_max!r}", value=latch_max)
+        self.latch_max = latch_max
         self.releases = False           # True once the terminal has sent a real release
         self.now = 0.0
         self._since: dict[str, float] = {}       # held name -> when it went down
         self._last: dict[str, float] = {}        # held name -> last press or repeat
         self._repeated: set[str] = set()
         self._latched: set[str] = set()              # held, but silenced by another key (timing out)
+        self._latched_at: dict[str, float] = {}
         self._presses: dict[str, int] = {}
         self._ups: dict[str, int] = {}
 
@@ -153,7 +164,10 @@ class HeldKeys:
         if not self.releases:
             if name not in self._since:
                 # keys that were repeating go quiet now, though they're still held: latch them
-                self._latched.update(k for k in self._repeated if k != name and k in self._since)
+                for k in self._repeated:
+                    if k != name and k in self._since and k not in self._latched:
+                        self._latched.add(k)
+                        self._latched_at[k] = self.now
             self._latched.discard(name)                  # its own repeats are back
             for k in self._latched:
                 self._last[k] = self.now                 # other keys keep coming: still held
@@ -173,6 +187,7 @@ class HeldKeys:
         self._last.pop(name, None)
         self._repeated.discard(name)
         self._latched.discard(name)
+        self._latched_at.pop(name, None)
 
     def update(self, now: float) -> None:
         """Move the clock on, letting go of keys that stopped repeating (when timing out)."""
@@ -182,6 +197,9 @@ class HeldKeys:
         for name, last in list(self._last.items()):
             if name in self._latched:
                 limit = self.latch
+                if self.latch_max is not None and now - self._latched_at.get(name, now) > self.latch_max + 1e-9:
+                    self.release(name)
+                    continue
             else:
                 limit = self.gap if name in self._repeated else self.hold
             if now - last > limit + 1e-9:

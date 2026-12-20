@@ -148,6 +148,7 @@ class SectorsScene(Scene):
     """The gallery."""
     animated = True
     key_releases = True
+    key_latch = 0.4                    # without releases, walking stops soon after you turn
 
     def __init__(self, mode: str | None = None):
         self.page = 0

@@ -511,7 +511,7 @@ to resolve a pending lone ESC into the `escape` key.
 
 `hearthglyph.term.held` — Which keys are down and for how long: from real key releases where the terminal sends them, from repeats elsewhere. Every App has one as `app.held`.
 
-### `HeldKeys(hold: float = 0.5, gap: float = 0.15, latch: float = 0.75)`
+### `HeldKeys(hold: float = 0.5, gap: float = 0.15, latch: float = 0.75, latch_max: float | None = None)`
 
 *class*
 
@@ -520,6 +520,8 @@ What's held, worked out from key presses, repeats and releases.
 - `hold` — seconds a press counts as held before its first repeat (timing out only)
 - `gap` — seconds after a repeat that a key still counts as held (timing out only)
 - `latch` — seconds an interrupted key stays held after the last key event (timing out only)
+- `latch_max` — the most seconds a key stays latched at all, or None for as long as other
+    keys keep coming (timing out only)
 
 - `.feed(event: object, now: float | None = None) -> bool` — Take in an event; True if it was about keys.
 - `.press(name: str, repeat: bool = False) -> None` — A key went down (or repeated: a press of a key already held is a repeat).

@@ -50,6 +50,7 @@ class Scene:
     app_keys = True    # False: app.keymap's actions don't run while this scene is on top (dialogs)
     key_releases = False   # True: ask the terminal for key releases; handle() gets KeyRelease events
     mouse_moves = False    # True: ask for every mouse move, not only drags (hover and tooltips)
+    key_latch: "float | None" = None   # without key releases: the longest an interrupted key stays held
     post: "Sequence[Any]" = ()  # post-processing passes (hearthglyph.term.post) run over this scene once drawn
     app: "App"
 
@@ -438,6 +439,8 @@ class App:
     def update(self, dt: float) -> None:
         """Advance the top scene by ``dt × speed`` seconds and toasts by ``dt``."""
         self.time += dt
+        if self.scene is not None:
+            self.held.latch_max = getattr(self.scene, "key_latch", None)
         self.held.update(self.time)
         if self.scene is not None:
             self._guard(self.scene, "update", self.scene.update, dt * self._speed)

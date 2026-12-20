@@ -289,6 +289,10 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- Without key releases (Apple Terminal), walking in first person carried on while you turned
+  after letting go of up, as up stayed latched for as long as the turn key repeated. A scene's
+  `key_latch` (and `HeldKeys(latch_max=)`) now caps how long a key stays latched; the dungeons
+  and the sectors gallery use 0.4 s.
 - The test for dropped file paths ran the Mac's escaped-path form against Windows paths on
   Windows CI; it now checks each system's own form.
 - Sextants, octants and the other legacy-computing block characters are one cell wide on every

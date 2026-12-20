@@ -428,6 +428,11 @@ reported); the rest work everywhere. The first real release turns timing out off
 With two opposite keys held, `axis` goes the way of the one pressed last, so turning round never
 leaves the hero standing still. `HeldKeys(hold=0.5, gap=0.15, latch=0.75)` changes the timings.
 
+Latching suits running and jumping, but in first person it means walking on while you turn after
+letting go of up. A scene sets `key_latch = 0.4` (seconds) to let go of a latched key that soon
+whatever else is still coming; the dungeons and `hearthglyph sectors` do. Walking then stops a
+moment after you start turning, so press up again to walk on.
+
 ### Each step
 
 At the start of every step a game scene takes `self.keys`, a `KeyFrame`:

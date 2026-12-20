@@ -324,3 +324,38 @@ def test_mouse_sessions_report_drags_by_default():
             pass
         s = out.getvalue()
         assert ansi.mouse_on(mode) in s and s.index(ansi.mouse_off(mode)) > s.index(ansi.mouse_on(mode))
+
+
+def test_a_latch_can_be_cut_short_for_first_person_walking():
+    """Apple Terminal: walk (up repeating), then turn (left) after letting go of up. Latched, up
+    would walk on as long as left repeats; with latch_max it's let go soon after."""
+    def turn_after_walking(latch_max):
+        h = HeldKeys(latch_max=latch_max)
+        t = 0.0
+        h.feed(Key("up"), t)
+        while t < 1.0:                                   # up repeats for a second
+            t += 0.05
+            h.feed(Key("up", repeat=True), t)
+            h.update(t)
+        h.feed(Key("left"), t)                           # up let go, left held
+        walked = 0.0
+        while t < 3.0:
+            t += 0.05
+            h.feed(Key("left", repeat=True), t)
+            h.update(t)
+            if h.is_held("up"):
+                walked = t - 1.0
+        return walked
+
+    assert turn_after_walking(None) >= 2.0                 # on and on
+    assert turn_after_walking(0.4) == pytest.approx(0.4, abs=0.06)
+    with pytest.raises(HearthValueError):
+        HeldKeys(latch_max=-1)
+
+
+def test_first_person_scenes_cut_the_latch_short():
+    from hearthglyph.engine.dungeon import EMBER_CELLAR, DungeonWalk
+    sc = DungeonWalk(EMBER_CELLAR, mode="quadrant")
+    app = App(sc, headless=(60, 20))
+    app.step(dt=0)
+    assert app.held.latch_max == 0.4
