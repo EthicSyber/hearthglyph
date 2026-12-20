@@ -44,6 +44,7 @@ TARGETS = {
     "crypt": "Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt",
     "dungeon": "first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt]",
     "dungeonedit": "the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt]",
+    "stageedit": "the stage editor: a fighting stage's sky, floor and layers: stageedit [STAGE.json | NAME]",
     "fighteredit": "the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json]",
     "moveedit": "the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json]",
     "versus": "a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]]",
@@ -76,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, crypt, frames, moveedit, fighteredit, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena, "
+                    help="a file for play, climb, crypt, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena, "
                          "a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
@@ -200,6 +201,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="the computer's level, 1 (easy) to 8 (hard); default 4")
     vs.add_argument("--two", action="store_true",
                     help="two players on one keyboard (best in a terminal that sends key releases)")
+    vs.add_argument("--stage", metavar="STAGE", default=None,
+                    help="the stage: dusk, shrine, harbour, peak, village, or a stage file")
     vs.add_argument("--watch-cpu", action="store_true", help="watch the computer fight itself")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
@@ -320,7 +323,7 @@ def _scene(w: str, args: argparse.Namespace):
         kw = {} if p1 is None else {"p1": p1}
         return VersusScene(p2=p2, level=None if args.two else args.level,
                            left_level=args.level if args.watch_cpu else None, sounds=sounds(),
-                           seed=args.seed, **kw), "versus"
+                           seed=args.seed, stage=args.stage, **kw), "versus"
     if w == "crypt":
         from .games.crypt import crypt
         from .games.options import sounds
@@ -334,6 +337,9 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.crypt import editor
         from .games.options import sounds
         return editor(args.args[0] if args.args else None, sounds=sounds()), "dungeon editor"
+    if w == "stageedit":
+        from .bench.stageedit import StageEditor
+        return StageEditor(args.args[0] if args.args else None), "stage editor"
     if w == "fighteredit":
         from .bench.fighteredit import FighterEditor
         return FighterEditor(args.args[0] if args.args else None), "fighter editor"

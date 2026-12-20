@@ -8,6 +8,17 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Fighting stages (`hearthglyph.engine.stage`): a `Stage` is a sky, a floor (colours and a pattern:
+  boards, tiles, stone, grass) and `Layer`s that scroll at their own depth: a sun or moon, stars
+  that twinkle, hills, bands across the stage (water with waves, planks, paper screens, bricks)
+  and props from `PROPS` (lantern, gate, tree, house, boat, banner) that can repeat; as data
+  (`to_data`, `save`, `load`, `stage(name or file)`). Five built in (`STAGES`): Dusk Road, Lantern
+  Shrine, Night Harbour, Snow Peak, Ember Village. `hearthglyph versus --stage NAME|FILE`, and
+  `VersusScene(stage=)` (the match is as wide as the stage). The stage editor,
+  `hearthglyph stageedit [STAGE.json | NAME]` (`bench.stageedit.StageEditor`): the layers back
+  to front and each one's settings, colours turned or typed, layers added, removed and
+  reordered, the view scrolled to see the parallax, a fighter standing in for scale, start from
+  a built-in stage, F5 to fight on it, undo, save.
 - Versus (`hearthglyph.engine.versus`, `hearthglyph versus [P1.json [P2.json]]` with `--level 1-8`,
   `--two` for two players on one keyboard, `--watch-cpu`): `Match` runs rounds with a timer
   (calls between them, the round to whoever has more health at time up, draws give both a

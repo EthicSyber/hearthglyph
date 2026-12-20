@@ -24,10 +24,10 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--seed SEED]
                    [--timeout SECONDS] [--every SECONDS] [--slow MS]
                    [--rounds N] [--capture IFACE] [--interfaces]
                    [--filter EXPR] [--write FILE] [--packets N] [--seconds S]
-                   [--level N] [--two] [--watch-cpu] [--send] [--pick NAME]
-                   [--include] [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--level N] [--two] [--stage STAGE] [--watch-cpu] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -38,14 +38,15 @@ positional arguments:
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
-                        bigtext, road, crypt, dungeon, dungeonedit,
+                        bigtext, road, crypt, dungeon, dungeonedit, stageedit,
                         fighteredit, moveedit, versus, frames, sectors,
                         distort, sprites, iso, steampunk, weather, sounds,
                         fxedit, a card game key, or a Python file
   ARG                   a file for play, climb, crypt, frames, moveedit,
-                        fighteredit, mapedit, leveledit, dungeon, dungeonedit,
-                        spriteedit, sounds, fxedit or view, a folder for
-                        arena, a name for new, or arguments for a Python file
+                        fighteredit, stageedit, mapedit, leveledit, dungeon,
+                        dungeonedit, spriteedit, sounds, fxedit or view, a
+                        folder for arena, a name for new, or arguments for a
+                        Python file
 
 options:
   -h, --help            show this help message and exit
@@ -201,6 +202,8 @@ versus:
   --level N             the computer's level, 1 (easy) to 8 (hard); default 4
   --two                 two players on one keyboard (best in a terminal that
                         sends key releases)
+  --stage STAGE         the stage: dusk, shrine, harbour, peak, village, or a
+                        stage file
   --watch-cpu           watch the computer fight itself
 
 http:
@@ -267,6 +270,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `crypt` | Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt |
 | `dungeon` | first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt] |
 | `dungeonedit` | the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt] |
+| `stageedit` | the stage editor: a fighting stage's sky, floor and layers: stageedit [STAGE.json | NAME] |
 | `fighteredit` | the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json] |
 | `moveedit` | the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json] |
 | `versus` | a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]] |

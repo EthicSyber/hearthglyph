@@ -45,10 +45,10 @@ Done:
 - the move editor: frame by frame, with every number, the boxes and the pictures
 - the fighter editor: body, colours and build, poses, buttons and costumes
 - versus against the computer (eight levels) or a friend: rounds, a timer, meter and supers
+- stages with parallax (five built in) and a stage editor
 
 Still to do:
 
-- stages with parallax, and a stage editor
 - a sidestep lane for 3D-style play
 - a training mode
 - character select, costumes, an arcade ladder and replays

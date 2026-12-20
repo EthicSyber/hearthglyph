@@ -13,7 +13,6 @@ Announcer`, sparks where blows land, a shake for the heavy ones, and sounds.
 """
 from __future__ import annotations
 
-import math
 import random
 from dataclasses import dataclass, replace
 from typing import Any, Callable
@@ -24,9 +23,12 @@ from ..term.bigtext import Announcer
 from ..term.particles import ParticleSystem, hit_spark, spark
 from ..term.pixels import PixelCanvas, pixel_mode
 from .fight import DOWN, FPS, METER, PROXIMITY, TRAINEE, Character, Fight, Fighter, Intent, Move, overlap
+from .stage import Stage, stage as _stage
 
 #: The stage's width in pixels, and how much of it is seen at once.
 STAGE, VIEW = 320.0, 200.0
+#: The sky while a super starts.
+FLASH = ("#200818", "#601018", "#a02818")
 #: Frames for the calls before a round, and after a knockout or time up.
 INTRO, OUTRO = 120, 150
 
@@ -294,6 +296,7 @@ class VersusScene(Scene):
     :param level: the computer's level for the right side (None: two players)
     :param left_level: the computer for the left side too (watch two computers)
     :param rounds: wins needed; ``seconds`` the timer
+    :param stage: a :class:`~hearthglyph.engine.stage.Stage`, a built-in stage's key or a stage file
     :param back: called with the winner (0, 1 or None) when leaving, instead of quitting
     :param sounds: a sound player (``play(name)``), or None
     """
@@ -303,11 +306,13 @@ class VersusScene(Scene):
     def __init__(self, p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 4,
                  left_level: int | None = None, rounds: int = 2, seconds: int | None = 99,
                  mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None,
-                 seed: int | None = None):
+                 seed: int | None = None, stage: "Stage | str | None" = None):
         p2 = p2 if p2 is not None else p1
         if p2 is p1 or p2.to_data() == p1.to_data():
             p2 = _second_look(p1)
-        self.match = Match(p1, p2, rounds, seconds)
+        self.stage = _stage(stage)
+        self.match = Match(p1, p2, rounds, seconds, self.stage.width)
+        self.time = 0.0
         self.cpus: list[Cpu | None] = [Cpu(0, left_level, seed) if left_level else None,
                                        Cpu(1, level, None if seed is None else seed + 1) if level else None]
         self.keys = {(False, True): (ONE, None), (False, False): TWO, (True, False): (None, ONE),
@@ -354,7 +359,7 @@ class VersusScene(Scene):
 
     def rematch(self) -> None:
         a, b = self.match.characters
-        self.match = Match(a, b, self.match.rounds, self.match.seconds)
+        self.match = Match(a, b, self.match.rounds, self.match.seconds, self.stage.width)
         self.cpus = [Cpu(c.me, c.level) if c else None for c in self.cpus]
         self.announcer.clear()
 
@@ -375,6 +380,7 @@ class VersusScene(Scene):
     # --------------------------------------------------------------- time
     def update(self, dt: float) -> None:
         dt = min(dt, 0.1)
+        self.time += dt
         self.particles.update(dt)
         self.announcer.update(dt)
         if self.paused:
@@ -505,21 +511,7 @@ class VersusScene(Scene):
 
         def px(x: float, y: float) -> tuple[int, int]:
             return int((x - ox) * k), int(floor - y * k / c.aspect)
-        sky = _sky(floor, self.flash > 0)
-        for y, col in enumerate(sky):                    # dusk, or red while a super starts
-            c.line(0, y, c.width - 1, y, col)
-        sun = (int(c.width * 0.7 - ox * 0.1 * k), int(floor * 0.55))
-        c.circle(sun[0], sun[1], max(2, int(10 * k)), "#f0a050", fill=True)
-        for depth, colour, tall in ((0.25, "#4a2440", 34.0), (0.55, "#2a1428", 22.0)):   # hills, far then near
-            for x in range(c.width):
-                h = _hill(ox * depth + x / k, tall)
-                top = int(floor - h * k / c.aspect)
-                c.line(x, top, x, floor, colour)
-        c.rect(0, floor + 1, c.width, c.height - floor, "#3a2a24", fill=True)
-        for i in range(-1, int(view / 20) + 2):          # floor boards, moving with the stage
-            x = int((i * 20 - ox % 20) * k)
-            c.line(x, floor + 1, x - 6, c.height - 1, "#2a1c18")
-        c.line(0, floor + 1, c.width - 1, floor + 1, "#6a5048")
+        self.stage.draw(c, ox, k, floor, self.time, sky=FLASH if self.flash else None)
         for i in (1, 0) if m.fighters[0].state == "attack" else (0, 1):
             self.draw_fighter(c, m.fighters[i], px)
         return px, ox, k
@@ -586,24 +578,6 @@ class VersusScene(Scene):
 
 
 
-def _hill(x: float, tall: float) -> float:
-    """A hill line's height at ``x``: a few waves added together."""
-    return tall * (0.55 + 0.25 * math.sin(x * 0.031) + 0.15 * math.sin(x * 0.083 + 1.7)
-                   + 0.08 * math.sin(x * 0.19 + 0.4))
-
-
-_SKIES: dict = {}
-
-
-def _sky(rows: int, red: bool) -> list[str]:
-    key = (rows, red)
-    if key not in _SKIES:
-        from ..term.chroma import gradient
-        stops = ("#200818", "#601018", "#a02818") if red else ("#140c28", "#3a1a48", "#8a3448", "#e07850")
-        _SKIES[key] = gradient(stops, max(2, rows + 1))
-    return _SKIES[key]
-
-
 def _second_look(ch: Character) -> Character:
     """The same fighter in other colours (its first costume, or a tint), so the two can be told apart."""
     if ch.art is None:
@@ -617,5 +591,5 @@ def _second_look(ch: Character) -> Character:
     return replace(ch, art=art)
 
 
-__all__ = ["Cpu", "INTRO", "LEVELS", "Level", "Match", "ONE", "OUTRO", "STAGE", "TWO", "VIEW", "VersusScene",
+__all__ = ["Cpu", "FLASH", "INTRO", "LEVELS", "Level", "Match", "ONE", "OUTRO", "STAGE", "TWO", "VIEW", "VersusScene",
            "reach"]

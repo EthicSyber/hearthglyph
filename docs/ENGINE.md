@@ -1439,6 +1439,33 @@ and v; the right one the arrows and `j` `k` `l` `i`. Two people holding keys at 
 terminal that says when keys are let go (Ghostty, kitty, WezTerm, iTerm2 with its setting):
 Apple Terminal only repeats the last key pressed.
 
+### Stages
+
+A fight happens on a `Stage`: a sky, a floor and layers drawn back to front, each scrolling at
+its own `depth` (1 moves with the fighters, 0 stays put). `hearthglyph versus --stage shrine`
+picks a built-in one (`dusk`, `shrine`, `harbour`, `peak`, `village`), or give a stage file.
+
+```python
+from hearthglyph.engine.stage import Layer, Stage
+
+cave = Stage("Ember Cave", sky=("#0a0608", "#2a1410", "#5a2a18"), floor="#3a2a24", pattern="stone",
+             layers=[Layer("hills", 0.2, "#1a0c0c", size=50, seed=4),           # far rock
+                     Layer("band", 0.7, "#4a2a1a", y=0, size=12, style="bricks"),  # a wall
+                     Layer("prop", 0.9, prop="lantern", x=40, y=46, size=24, gap=90)])
+cave.save("ember-cave.json")
+```
+
+Layers: `sun` (a disc at `x`, `y`, radius `size`), `stars` (`count` of them), `hills`
+(`size` tall, `seed` for their shape), `band` (from `y` up, `size` tall, `style` plain, waves,
+planks, paper or bricks) and `prop` (a picture from `PROPS` at `x`, `y`, `size` ÷ 20 times its
+size, again every `gap`). Positions are in the fighters' pixels, the floor at `y = 0`.
+
+`hearthglyph stageedit shrine` edits a stage: the list on the right is the stage (name, width,
+sky colours, floor) and its layers back to front; tab goes to the chosen one's settings, ←→
+change them (colours turn, shift lighter or darker, enter types one), `,` and `.` scroll the
+view, `n` adds a layer, `x` removes it, `[` `]` move it back or forward, F5 fights the computer
+there, ctrl+s saves.
+
 ### The fighter editor
 
 `hearthglyph fighteredit fighter.json` edits the rest of a fighter, in five tabs (1–5 or tab):
