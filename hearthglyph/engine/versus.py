@@ -313,6 +313,7 @@ class VersusScene(Scene):
     """
     animated = True
     key_latch = 0.4
+    rounds_shown = True                                   # the round dots and number in the HUD
 
     def __init__(self, p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 4,
                  left_level: int | None = None, rounds: int = 2, seconds: int | None = 99,
@@ -488,7 +489,6 @@ class VersusScene(Scene):
     # --------------------------------------------------------------- draw
     def draw(self, s: Surface) -> None:
         W, H = s.width, s.height
-        m = self.match
         rows = max(6, H - 4)
         c = PixelCanvas.for_cells(W, rows, self.mode, fill="#0c0e14")
         px, ox, k = self.draw_stage(c)
@@ -506,22 +506,24 @@ class VersusScene(Scene):
         if self.paused:
             msg = " paused · esc carries on · q leaves "
             s.text(max(0, (W - len(msg)) // 2), H // 2, msg, "bold #10141c on #ffd27a")
-        if m.over:
-            key_hints(s, H - 1, [("enter", "rematch"), ("q", "leave")], 1)
-        else:
-            hints = []
-            for i, keys in enumerate(self.keys):
-                if keys:
-                    b = keys["buttons"]
-                    who = "" if self.keys[1 - i] is None else f"P{i + 1} "
-                    hints.append((f"{who}{keys['left']}/{keys['right']}/{keys['down']}", "move"))
-                    hints.append((" ".join(b), "attack"))
-                    if self.match.lanes:
-                        up = "↑" if keys["up"] == "up" else keys["up"]
-                        down = "↓↓" if keys["down"] == "down" else keys["down"] * 2
-                        hints.append((f"{up} / {down}", "sidestep"))
-            hints += [("esc", "pause")]
-            key_hints(s, H - 1, hints, 1)
+        key_hints(s, H - 1, self.hints(), 1)
+
+    def hints(self) -> list[tuple[str, str]]:
+        """The keys shown along the bottom."""
+        if self.match.over:
+            return [("enter", "rematch"), ("q", "leave")]
+        hints = []
+        for i, keys in enumerate(self.keys):
+            if keys:
+                b = keys["buttons"]
+                who = "" if self.keys[1 - i] is None else f"P{i + 1} "
+                hints.append((f"{who}{keys['left']}/{keys['right']}/{keys['down']}", "move"))
+                hints.append((" ".join(b), "attack"))
+                if self.match.lanes:
+                    up = "↑" if keys["up"] == "up" else keys["up"]
+                    down = "↓↓" if keys["down"] == "down" else keys["down"] * 2
+                    hints.append((f"{up} / {down}", "sidestep"))
+        return hints + [("esc", "pause")]
 
     def draw_stage(self, c: PixelCanvas):
         m = self.match
@@ -589,14 +591,16 @@ class VersusScene(Scene):
                 s.text(x, 0, bar, colour)
                 name = f.character.name.upper()
                 s.text(1, 1, name[: half - 8], "bold #f0e0c0")
-                s.text(half - 6, 1, " ".join("●" if j < m.wins[0] else "○" for j in range(m.rounds)), "#ffd27a")
+                if self.rounds_shown:
+                    s.text(half - 6, 1, " ".join("●" if j < m.wins[0] else "○" for j in range(m.rounds)), "#ffd27a")
             else:
                 x = W - half + 1
                 s.text(x, 0, "▁" * (half - 2), "#5a2a2a")
                 s.text(x + (half - 2 - n), 0, bar, colour)
                 name = f.character.name.upper()
                 s.text(W - 1 - len(name[: half - 8]), 1, name[: half - 8], "bold #f0e0c0")
-                s.text(x, 1, " ".join("●" if j < m.wins[1] else "○" for j in range(m.rounds)), "#ffd27a")
+                if self.rounds_shown:
+                    s.text(x, 1, " ".join("●" if j < m.wins[1] else "○" for j in range(m.rounds)), "#ffd27a")
             meter = round(f.meter / METER * 10)
             full = f.meter >= METER
             text = ("SUPER " if full else "meter ") + "▰" * meter + "▱" * (10 - meter)
@@ -605,7 +609,8 @@ class VersusScene(Scene):
             if self.combo_t[i]:
                 s.text(1 if i == 0 else W - 1 - len(self.combo[i]), 4, self.combo[i], "bold #ffd27a")
         s.text((W - len(mid)) // 2, 0, mid, "bold #f0e0c0 on #0c0e14")
-        s.text((W - 7) // 2, 1, f"round {m.round}", "#a8a090 on #0c0e14")
+        if self.rounds_shown:
+            s.text((W - 7) // 2, 1, f"round {m.round}", "#a8a090 on #0c0e14")
 
 
 

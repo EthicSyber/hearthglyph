@@ -39,9 +39,9 @@ positional arguments:
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
                         bigtext, road, crypt, dungeon, dungeonedit, stageedit,
-                        fighteredit, moveedit, versus, frames, sectors,
-                        distort, sprites, iso, steampunk, weather, sounds,
-                        fxedit, a card game key, or a Python file
+                        fighteredit, moveedit, training, versus, frames,
+                        sectors, distort, sprites, iso, steampunk, weather,
+                        sounds, fxedit, a card game key, or a Python file
   ARG                   a file for play, climb, crypt, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, dungeon,
                         dungeonedit, spriteedit, sounds, fxedit or view, a
@@ -275,6 +275,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `stageedit` | the stage editor: a fighting stage's sky, floor and layers: stageedit [STAGE.json | NAME] |
 | `fighteredit` | the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json] |
 | `moveedit` | the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json] |
+| `training` | fighting-game training: a dummy you set up, frame data, boxes and recordings: training [FIGHTER.json] |
 | `versus` | a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]] |
 | `frames` | fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json] |
 | `sectors` | first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon |

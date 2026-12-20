@@ -47,10 +47,10 @@ Done:
 - versus against the computer (eight levels) or a friend: rounds, a timer, meter and supers
 - stages with parallax (five built in) and a stage editor
 - a sidestep lane for 3D-style fights, and moves that track
+- a training mode: a dummy to set up, recordings, frame data and boxes on screen
 
 Still to do:
 
-- a training mode
 - character select, costumes, an arcade ladder and replays
 - a showcase game and tutorial
 - later, online versus with rollback

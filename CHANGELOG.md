@@ -8,6 +8,15 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Training mode, `hearthglyph training [FIGHTER.json]` (with `--stage`, `--lanes`;
+  `engine.training.TrainingScene`): a fight with no timer, rounds or knockouts against a dummy
+  that stands, crouches, blocks everything, blocks low, blocks after the first hit, blocks now
+  and then, or fights back; throws broken or taken; health that comes back once a combo's over
+  (or stays down), meter kept full (or as earned); hit and hurt boxes over the pictures; the
+  dummy recorded while you drive it and played back over and over; reset to the middle or the
+  corner. Shown: your last move's advantage played out (and the book's if they differ), your
+  combo and its damage, and your inputs. `VersusScene.hints()` and `rounds_shown` for scenes
+  built on it.
 - A sidestep lane for 3D-style fights: `Fight(..., lanes=True)` (and `Match`, `VersusScene`,
   `hearthglyph versus --lanes`) lets fighters step into the screen (`Intent(side=1)`, up) or
   out of it (`side=-1`, or down tapped twice). Each fighter has a depth `z`; a move is aimed

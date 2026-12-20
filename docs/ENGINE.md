@@ -1446,6 +1446,27 @@ and v; the right one the arrows and `j` `k` `l` `i` (with lanes, `w` and up side
 terminal that says when keys are let go (Ghostty, kitty, WezTerm, iTerm2 with its setting):
 Apple Terminal only repeats the last key pressed.
 
+### Training mode
+
+`hearthglyph training` (a fighter file to train with it; `--stage`, `--lanes`) is a fight with
+nothing at stake against a dummy you set up:
+
+| key | what |
+|-----|------|
+| `1` | what the dummy does: stand, crouch, block, block low, block after a hit, block now and then, fight back |
+| `2` | whether it breaks throws |
+| `3` | whether health comes back once a combo's over |
+| `4` | whether your meter stays full |
+| `b` | hit and hurt boxes over the pictures |
+| `7` | drive the dummy yourself and record it; `7` again stops |
+| `8` | play the recording back, over and over; `8` again stops |
+| `r`, `R` | back to the middle; into the corner |
+
+It shows what your last move did once both can act again (`kick hit: +1`, with the book's
+number too if they differ), your combo and its damage, and your inputs, newest first, with the
+frames each was held. Nobody is knocked out. `TrainingScene` is a `VersusScene`, so a game can
+put it on its menu: `TrainingScene(p1, p2, stage="shrine", back=...)`.
+
 ### Stages
 
 A fight happens on a `Stage`: a sky, a floor and layers drawn back to front, each scrolling at

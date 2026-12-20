@@ -364,6 +364,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "with_moves", "frame_bar", "overlap", "numpad", "GUARDS", "FPS", "DOWN", "PROXIMITY", "BUFFER", "WINDOW",
       "CHARGE", "SCALING", "JUGGLES", "GRAVITY", "BREAK", "METER", "METER_GAIN", "LANE", "SIDE_FRAMES", "SIDE_SPEED", "SQUARE", "ARROWS"],
      "Moves made of frames, boxes that hit and get hit, and two fighters stepped a frame at a time."),
+    ("Engine: training mode", "hearthglyph.engine.training", ["TrainingScene", "DUMMY", "REFILL"],
+     "A fight with nothing at stake: a dummy to set up, recordings, and frame data on screen."),
     ("Engine: fighting stages", "hearthglyph.engine.stage",
      ["Stage", "Layer", "stage", "STAGES", "PROPS", "KINDS", "USES", "BAND_STYLES", "FLOORS"],
      "A sky, a floor and layers that scroll at their own depth, as data."),
