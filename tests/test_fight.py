@@ -168,3 +168,19 @@ def test_the_frame_lab():
     assert "active" in sc.strips[0] and "freeze" in sc.strips[0] and "blockstun" in sc.strips[1]
     screen = app.screen.front.text()
     assert "kick blocked: -4" in screen and "sweep" in screen
+
+
+def test_the_lab_keeps_short_hit_boxes_in_view():
+    from hearthglyph.bench.frames_ui import FramesScene
+    sc = FramesScene(mode="quadrant")
+    App(sc, headless=(100, 26)).step(dt=0)
+    assert sc.key_latch == 0.4
+    sc.queued = "jab"                                          # two active frames: easily missed at 30 fps
+    seen = []
+    for _ in range(30):
+        sc.step()
+        seen.append(bool(sc.glow[0]))
+        if sc.fight.hitstop:
+            assert sc.glow[0] and sc.glow[0][0][2]             # held through the freeze, marked as a hit
+    first = seen.index(True)
+    assert sum(seen) >= sc.GLOW + 2 and not any(seen[first + sum(seen):])

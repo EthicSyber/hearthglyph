@@ -29,6 +29,8 @@ class FramesScene(Scene):
     """The lab."""
     animated = True
     key_releases = True
+    key_latch = 0.4                    # without key releases, walking stops soon after you attack
+    GLOW = 6                           # frames a hit box stays drawn after it's gone (it may be out for 2)
 
     def __init__(self, character: Character = TRAINEE, mode: str | None = None):
         self.character = character
@@ -41,7 +43,7 @@ class FramesScene(Scene):
 
     def reset(self) -> None:
         """Both back to the middle, the strips cleared."""
-        self.fight = Fight(Fighter(self.character, STAGE / 2 - 17), Fighter(self.character, STAGE / 2 + 17),
+        self.fight = Fight(Fighter(self.character, STAGE / 2 - 15), Fighter(self.character, STAGE / 2 + 15),
                            width=STAGE)
         self.strips: list[list[str]] = [[], []]
         self.queued: str | None = None
@@ -49,6 +51,7 @@ class FramesScene(Scene):
         self.result = ""
         self.last_move = None
         self._watch: dict | None = None
+        self.glow: list[list] = [[], []]           # recent hit boxes, with frames left to show
 
     # -------------------------------------------------------------------- input
     def handle(self, ev) -> bool:
@@ -126,6 +129,10 @@ class FramesScene(Scene):
                 code = f.state
             self.strips[i].append(code)
             del self.strips[i][:-HISTORY]
+        for i, f in enumerate(fight.fighters):          # keep this frame's hit boxes in view for a moment
+            self.glow[i] = [[box, left - 1, hit] for box, left, hit in self.glow[i] if left > 1]
+            if f.phase == "active" and f.move is not None:
+                self.glow[i] = [[b.at(f.x, f.y, f.facing), self.GLOW, f.connected] for b in f.move.hit]
         for kind, *rest in events:
             if kind in ("hit", "block"):
                 c = rest[0]
@@ -195,10 +202,13 @@ class FramesScene(Scene):
                 ax, ay = px(x0, y1)
                 bx, by = px(x1, y0)
                 c.line(ax, by, bx, by, "#5ad06a")
-            for (x0, y0, x1, y1) in f.hitboxes():
+        for i, f in enumerate(self.fight.fighters):
+            live = f.phase == "active"
+            for (x0, y0, x1, y1), left, hit in self.glow[i]:   # out now: bright; just gone: fading
                 ax, ay = px(x0, y1)
                 bx, by = px(x1, y0)
-                c.rect(ax, ay, max(1, bx - ax), max(1, by - ay), "#ff4a3a", fill=True)
+                colour = ("#ffd040" if hit else "#ff4a3a") if live else ("#8a6a20" if hit else "#7a2a24")
+                c.rect(ax, ay, max(1, bx - ax), max(1, by - ay), colour, fill=True)
             hx, hy = px(f.x, 0)                              # which way they face
             c.set(hx + 3 * f.facing, hy - int(46 * k / c.aspect), "#ffffff")
 

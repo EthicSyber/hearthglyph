@@ -22,7 +22,9 @@ All notable changes are recorded here. The format follows
   fighter with a jab, a kick, a low sweep, an overhead and a heavy.
 - The frame-data lab, `hearthglyph frames`: attack a dummy that stands, crouches or guards, with
   the boxes drawn, each fighter's frames in a strip, and the advantage played out beside the
-  move's own numbers; pause and step a frame at a time.
+  move's own numbers; pause and step a frame at a time. A hit box stays drawn for a few frames
+  after it's gone (a jab's is out for only two, less than a frame of the screen at 30 a second),
+  yellow once it has connected, and through the hit-stop.
 
 ## [0.12.0] - 2026-12-19
 
