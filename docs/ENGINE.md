@@ -1446,6 +1446,25 @@ and v; the right one the arrows and `j` `k` `l` `i` (with lanes, `w` and up side
 terminal that says when keys are let go (Ghostty, kitty, WezTerm, iTerm2 with its setting):
 Apple Terminal only repeats the last key pressed.
 
+### Character select
+
+`hearthglyph fight` opens a character select over the sample roster (add fighter files to it:
+`hearthglyph fight me.json`): choose your fighter, then who you face, then a stage, and fight;
+when it's over you're back to choose again. `c` changes costume, `v` picks at random, `x` takes
+a choice back. With `--two` each player chooses with their own keys (`a d w s` and `f g h t`;
+the arrows and `j k l i`).
+
+```python
+from hearthglyph.engine.roster import ROSTER, portrait
+from hearthglyph.engine.select import SelectScene
+
+scene = SelectScene(ROSTER, level=5, start=lambda p1, p2, stage: print(p1.name, "v", p2.name, "at", stage.name))
+rows = portrait(ROSTER[1])                    # Swift's head and shoulders, 18 × 18
+```
+
+Without `start`, choosing the stage starts a `VersusScene`. The fighters handed over are
+already in their costumes (`art.costume(name)`).
+
 ### Training mode
 
 `hearthglyph training` (a fighter file to train with it; `--stage`, `--lanes`) is a fight with

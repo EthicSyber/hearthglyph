@@ -8,6 +8,13 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Character select, `hearthglyph fight [FIGHTER.json ...]` (`--two`, `--level`, `--lanes`;
+  `engine.select.SelectScene`): the roster as portraits, your fighter then who you face (or each
+  player their own with `--two`), a costume each (the same fighter in the same costume comes
+  out in its next), random picks, then a stage with a picture of it, then the fight, and back
+  to choose again. A sample roster (`engine.roster.ROSTER`): the Trainee, Swift (quick and
+  light) and Bulwark (slow and heavy), each with two costumes; `portrait(fighter)` crops a
+  fighter's head and shoulders for menus.
 - Training mode, `hearthglyph training [FIGHTER.json]` (with `--stage`, `--lanes`;
   `engine.training.TrainingScene`): a fight with no timer, rounds or knockouts against a dummy
   that stands, crouches, blocks everything, blocks low, blocks after the first hit, blocks now

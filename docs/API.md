@@ -120,6 +120,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: first person (sectors)](#engine-first-person-sectors)
 - [Engine: dungeons](#engine-dungeons)
 - [Engine: fighting (frame data)](#engine-fighting-frame-data)
+- [Engine: character select](#engine-character-select)
+- [Engine: a sample roster](#engine-a-sample-roster)
 - [Engine: training mode](#engine-training-mode)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
@@ -9709,6 +9711,52 @@ Do two placed boxes (`(left, bottom, right, top)`) overlap? Touching edges don't
 *function*
 
 A direction in numpad notation from the fighter's side: 6 forward, 4 back, 2 down...
+
+## Engine: character select
+
+`hearthglyph.engine.select` — Portraits in a grid, a costume each, then a stage, then the fight.
+
+### `SelectScene(roster: Sequence[Character] | None = None, two: bool = False, level: int = 4, stages: Sequence[Stage] | None = None, lanes: bool = False, mode: str | None = None, start: Callable[[Character, Character, Stage], Any] | None = None, back: Callable[[], Any] | None = None, sounds=None, seed: int | None = None)`
+
+*class* · extends `Scene`
+
+Choose fighters, costumes and a stage, then fight.
+
+- `roster` — the fighters to choose from (the sample roster if not given)
+- `two` — two players; otherwise you against the computer at `level`
+- `stages` — stages to choose from (the built-in ones if not given)
+- `start` — called with `(p1, p2, stage)` (fighters already in their costumes) instead of
+    starting a `VersusScene`
+- `back` — called when leaving from the first choice, instead of quitting
+
+- `.reset() -> None` — Back to the first choice.
+- `.keys_for(side: int) -> dict`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.columns() -> int`
+- `.move(side: int, k: str, keys: dict) -> None`
+- `.act(side: int, action: str) -> None`
+- `.undo(side: int | None = None) -> None` — Take back a choice (`side`'s, or the last one made).
+- `.dressed(side: int) -> Character` — The fighter chosen on `side` in the costume chosen.
+- `.go() -> None` — Start the fight (or hand the choices to `start`).
+- `.after(scene: Scene) -> None` — Back from a fight: choose again (the fighters kept, to change or confirm).
+- `.leave() -> None`
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.hints() -> list[tuple[str, str]]`
+- `.draw_fighter(c: PixelCanvas, side: int, x: int, width: int, rows: int) -> None` — The fighter on `side`, big, standing (facing the middle), in cells `x` to `x + width`.
+- `.draw_grid(c: PixelCanvas, x: int, y: int, width: int, rows: int) -> int` — The portraits, from cell `x`, row `y`; returns the row below them.
+- `.draw_stage_preview(c: PixelCanvas, x: int, y: int, width: int, rows: int) -> None` — The stage being chosen, small, in cells from `x`, row `y`.
+
+## Engine: a sample roster
+
+`hearthglyph.engine.roster` — Three fighters to try things with, and their portraits.
+
+### `portrait(character: Character, size: int = 18) -> list[str] | None`
+
+*function*
+
+The head and shoulders from the fighter's standing picture: `size` pixels square, the
+head near the top (None without pictures).
 
 ## Engine: training mode
 

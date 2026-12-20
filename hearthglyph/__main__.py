@@ -47,6 +47,7 @@ TARGETS = {
     "stageedit": "the stage editor: a fighting stage's sky, floor and layers: stageedit [STAGE.json | NAME]",
     "fighteredit": "the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json]",
     "moveedit": "the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json]",
+    "fight": "choose fighters, costumes and a stage, then fight (the computer, or a friend with --two): fight [FIGHTER.json ...]",
     "training": "fighting-game training: a dummy you set up, frame data, boxes and recordings: training [FIGHTER.json]",
     "versus": "a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]]",
     "frames": "fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json]",
@@ -62,7 +63,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "versus", "training", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "versus", "training", "fight", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -327,6 +328,14 @@ def _scene(w: str, args: argparse.Namespace):
         return VersusScene(p2=p2, level=None if args.two else args.level,
                            left_level=args.level if args.watch_cpu else None, sounds=sounds(),
                            seed=args.seed, stage=args.stage, lanes=args.lanes, **kw), "versus"
+    if w == "fight":
+        from .engine.fight import Character
+        from .engine.roster import ROSTER
+        from .engine.select import SelectScene
+        from .games.options import sounds
+        roster = [*ROSTER, *(Character.load(p) for p in args.args)]
+        return SelectScene(roster, two=args.two, level=args.level, lanes=args.lanes, sounds=sounds(),
+                           seed=args.seed), "fight"
     if w == "training":
         from .engine.fight import Character
         from .engine.training import TrainingScene
