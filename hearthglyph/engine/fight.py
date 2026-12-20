@@ -62,6 +62,13 @@ METER = 100
 #: How a hit builds meter: the attacker gains its damage ÷ this (÷ twice this when blocked), and
 #: the one hit gains damage ÷ twice this. Moves that cost meter build none.
 METER_GAIN = 8
+#: Sidestepping (a fight with ``lanes``): how many frames a step takes, pixels a frame into or
+#: out of the screen, how far apart in depth a move that doesn't track misses, and how fast
+#: fighters square up again (pixels a frame back towards the line).
+SIDE_FRAMES = 12
+SIDE_SPEED = 1.2
+LANE = 8.0
+SQUARE = 0.4
 ARROWS = {1: "↙", 2: "↓", 3: "↘", 4: "←", 5: "·", 6: "→", 7: "↖", 8: "↑", 9: "↗"}
 #: How an attack must be blocked: ``mid`` either way, ``low`` crouching, ``overhead`` standing,
 #: ``unblockable`` not at all.
@@ -135,6 +142,8 @@ class Move:
     :param cancels: moves it can be cancelled into once it has connected (``"specials"`` for
         every move that comes from a command)
     :param meter: meter it costs (a super: up to :data:`METER`); it can't be done without
+    :param tracks: in a fight with lanes, it hits someone who has sidestepped (a sweeping
+        swing); a move that doesn't track misses anyone more than :data:`LANE` out of line
     """
     name: str
     startup: int
@@ -158,6 +167,7 @@ class Move:
     invuln: int = 0
     cancels: tuple[str, ...] = ()
     meter: int = 0
+    tracks: bool = False
 
     def __post_init__(self):
         if not 0 <= self.meter <= METER:
@@ -210,7 +220,7 @@ class Move:
                                 "recovery": self.recovery}
         default = Move("x", 1, 1, 1, hit=(Box(0, 0, 1, 1),))
         for key in ("damage", "chip", "hitstun", "blockstun", "pushback", "block_push", "hitstop", "guard",
-                    "crouching", "knockdown", "advance", "launch", "throw", "invuln", "meter"):
+                    "crouching", "knockdown", "advance", "launch", "throw", "invuln", "meter", "tracks"):
             if getattr(self, key) != getattr(default, key):
                 data[key] = getattr(self, key)
         if self.cancels:
@@ -362,12 +372,14 @@ class Character:
 @dataclass
 class Intent:
     """What a player wants this frame: ``dx`` along the stage (-1 left, 0, 1 right), crouching,
-    a ``button`` pressed this frame (the character turns it into a move), or an ``attack`` to
-    start by name."""
+    a ``button`` pressed this frame (the character turns it into a move), an ``attack`` to
+    start by name, or (in a fight with lanes) a ``side`` step: 1 into the screen, -1 out of it
+    (down tapped twice also steps out)."""
     dx: int = 0
     crouch: bool = False
     attack: str | None = None
     button: str | None = None
+    side: int = 0
 
 
 def numpad(dx: int, crouch: bool, facing: int) -> int:
@@ -509,6 +521,9 @@ class Fighter:
         self.grabbed_at = 0                       # (when they were grabbed)
         self.clock = 0                            # frames since they appeared (for cycling pictures)
         self.meter = 0                            # up to METER, spent on supers
+        self.z = 0.0                              # how far into the screen (a fight with lanes)
+        self.aim = 0.0                            # where in depth their move is aimed
+        self.side = 0                             # the way they're sidestepping
         self.inputs = InputLog()
 
     @property
@@ -630,14 +645,20 @@ class Fight:
     After each :meth:`step`, ``events`` holds what happened that frame: ``("hit", Contact)``,
     ``("block", Contact)``, ``("whiff", fighter index, move)`` when a move ends without connecting,
     ``("grab", fighter index)``, ``("throw", Contact)``, ``("tech", fighter index)`` for a broken
-    throw, ``("super", fighter index)`` when a move that costs meter starts, and
-    ``("ko", loser index)``."""
+    throw, ``("super", fighter index)`` when a move that costs meter starts, ``("side", fighter
+    index)`` when someone sidesteps, and ``("ko", loser index)``.
 
-    def __init__(self, a: Fighter, b: Fighter, width: float = 320.0):
+    With ``lanes``, fighters can sidestep (``Intent(side=...)``, or down tapped twice): each has
+    a depth ``z``, a move is aimed where the other one was as it started, and one that doesn't
+    track misses if they're more than :data:`LANE` out of line by then. Fighters not attacking
+    square up again a little each frame."""
+
+    def __init__(self, a: Fighter, b: Fighter, width: float = 320.0, lanes: bool = False):
         if width <= 0:
             raise HearthValueError("a stage needs a width", value=width)
         self.fighters = [a, b]
         self.width = float(width)
+        self.lanes = lanes
         self.frame = 0
         self.tick = 0                                 # frames that moved (not frozen by hit-stop)
         self.events: list[tuple] = []
@@ -665,8 +686,12 @@ class Fight:
         self.tick += 1
         for i, (f, want) in enumerate(zip(self.fighters, intents)):
             self._act(f, want, self.fighters[1 - i])
+            if f.state == "attack" and f.frame == 0:      # aimed where the other one is now
+                f.aim = self.fighters[1 - i].z
         for i, f in enumerate(self.fighters):
             self._advance(i, f)
+            if f.state not in ("side", "attack") and f.z:      # squaring up again
+                f.z = 0.0 if abs(f.z) <= SQUARE else f.z - SQUARE * (1 if f.z > 0 else -1)
         self._push()
         self._face()
         self._hits()
@@ -685,6 +710,16 @@ class Fight:
                 f.inputs.use(press[0])
                 self._tech(f, other)
             return
+        if self.lanes and f.actionable:
+            frames = f.inputs.frames
+            twice = len(frames) > 1 and frames[-1][1] == 2 and frames[-2][1] != 2 \
+                and f.inputs.motion("22", len(frames) - 1)
+            side = want.side or (-1 if twice else 0)
+            if side:
+                f.side, f.crouching = (1 if side > 0 else -1), False
+                f._to("side")
+                self.events.append(("side", self.fighters.index(f)))
+                return
         if want.attack and (f.actionable or f.can_cancel(want.attack)):
             if f.start(want.attack) and f.move.meter:
                 self.events.append(("super", self.fighters.index(f)))
@@ -745,6 +780,10 @@ class Fight:
                 f.y, f.vy = 0.0, 0.0
                 f.stun = DOWN
                 f._to("down")
+        elif f.state == "side":
+            f.z += f.side * SIDE_SPEED
+            if f.frame >= SIDE_FRAMES:
+                f._to("idle")
         elif f.state == "grabbed" and f.frame > BREAK:
             self._thrown(1 - i)
 
@@ -779,6 +818,8 @@ class Fight:
                 continue                              # nothing to grab: in stun, down or in the air
             if f.move is not None and f.move.throw and other.state == "attack" and other.phase != "startup":
                 continue
+            if boxes and self.lanes and not f.move.tracks and abs(other.z - f.aim) > LANE:
+                continue                              # they stepped out of its way
             if boxes and any(overlap(h, u) for h in boxes for u in other.hurtboxes()):
                 landed.append((i, f.move, f.frame))
         for i, move, frame in landed:                 # both at once: a trade
@@ -899,18 +940,19 @@ def _moves(*moves: Move) -> dict[str, Move]:
 #: A sample fighter to try moves on. Buttons: ``z`` jab, ``x`` kick (crouching: a low sweep),
 #: ``c`` heavy (with forward: an overhead), ``v`` throw. Specials: ``236 z`` Ember Rush, ``623 x``
 #: Rising Ember (a launcher, untouchable as it starts), ``[4]6 c`` Coal Charge; ``66`` and ``44``
-#: dash; with a full meter, ``236236 c`` Inferno. The jab cancels into the kick and specials, the kick and heavy into specials.
+#: dash; with a full meter, ``236236 c`` Inferno. The sweep, the heavy and Inferno track (they
+#: catch someone sidestepping). The jab cancels into the kick and specials, the kick and heavy into specials.
 TRAINEE = Character("Trainee", _moves(
     Move("jab", 4, 2, 7, damage=30, chip=0, hitstun=12, blockstun=9, hitstop=6, pushback=4,
          hit=(Box(6, 30, 20, 8),), cancels=("jab", "kick", "specials")),
     Move("kick", 8, 3, 14, damage=60, chip=5, hitstun=17, blockstun=12, hitstop=9, pushback=7,
          hit=(Box(6, 16, 26, 10),), cancels=("specials",)),
     Move("sweep", 9, 3, 20, damage=70, chip=6, guard="low", crouching=True, knockdown=True, blockstun=11,
-         hitstop=9, hit=(Box(4, 0, 30, 8),)),
+         hitstop=9, tracks=True, hit=(Box(4, 0, 30, 8),)),
     Move("overhead", 18, 2, 16, damage=60, chip=5, guard="overhead", hitstun=16, blockstun=10, hitstop=10,
          advance=0.6, hit=(Box(4, 26, 22, 18),)),
     Move("heavy", 14, 4, 24, damage=110, chip=10, hitstun=21, blockstun=14, hitstop=12, pushback=10,
-         block_push=12, advance=0.4, hit=(Box(6, 22, 30, 14),), cancels=("specials",)),
+         block_push=12, advance=0.4, tracks=True, hit=(Box(6, 22, 30, 14),), cancels=("specials",)),
     Move("rush", 10, 4, 18, damage=90, chip=12, hitstun=18, blockstun=12, hitstop=10, pushback=12, block_push=14,
          advance=2.2, hit=(Box(4, 14, 24, 22),)),
     Move("rising", 3, 6, 10, damage=100, chip=10, blockstun=10, hitstop=12, launch=7.0, invuln=5, pushback=2,
@@ -922,7 +964,7 @@ TRAINEE = Character("Trainee", _moves(
     Move("dash", 0, 14, 4, advance=3.0),
     Move("backdash", 0, 16, 6, advance=-2.6, invuln=6),
     Move("inferno", 6, 10, 30, damage=260, chip=40, meter=METER, knockdown=True, invuln=8, hitstop=16,
-         pushback=16, block_push=18, blockstun=16, advance=2.6, hit=(Box(0, 4, 36, 42),)),
+         pushback=16, block_push=18, blockstun=16, advance=2.6, tracks=True, hit=(Box(0, 4, 36, 42),)),
 ), normals={"z": "jab", "x": "kick", "c": "heavy"}, crouch_normals={"x": "sweep"},
     commands=(Command("236", "z", "rush"), Command("623", "x", "rising"), Command("[4]6", "c", "charge"),
               Command("236236", "c", "inferno"), Command("6", "c", "overhead"), Command("66", None, "dash"), Command("44", None, "backdash")),
@@ -939,6 +981,6 @@ def frame_bar(move: Move) -> str:
     return "s" * move.startup + "A" * move.active + "r" * move.recovery
 
 
-__all__ = ["Box", "Character", "ARROWS", "BREAK", "BUFFER", "CHARGE", "Command", "Contact", "DOWN", "FPS", "GRAVITY", "InputLog", "JUGGLES", "METER", "METER_GAIN",
+__all__ = ["Box", "Character", "ARROWS", "BREAK", "BUFFER", "CHARGE", "Command", "Contact", "DOWN", "FPS", "GRAVITY", "InputLog", "JUGGLES", "LANE", "METER", "METER_GAIN", "SIDE_FRAMES", "SIDE_SPEED", "SQUARE",
            "PROXIMITY", "SCALING", "WINDOW", "numpad", "Fight", "Fighter", "GUARDS", "Intent", "Move", "TRAINEE",
            "frame_bar", "overlap", "with_moves"]

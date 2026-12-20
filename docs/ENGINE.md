@@ -1434,8 +1434,15 @@ it sees coming and guesses high or low, punishes what it blocked, keeps to the r
 moves (`reach(move)`), combos off a hit, throws someone who keeps blocking, breaks throws and
 spends a full meter; `LEVELS` holds the numbers for each level.
 
+With `--lanes` (`Match(lanes=True)`, `VersusScene(lanes=True)`) the fight is 3D-style: up
+sidesteps into the screen and down twice out of it (`Intent(side=1)` / `side=-1`). A step takes
+`SIDE_FRAMES` frames; an attack is aimed where the other fighter was as it started, so a slow,
+straight one misses someone who stepped away (more than `LANE` out of line), while a move with
+`tracks=True` (a sweeping swing) catches them. Fighters square up again when they're not
+attacking. A quick jab is too fast to step away from once it's coming.
+
 With `--two`, the left player uses `a` `d` to move, `s` to crouch and `f` `g` `h` `t` as z, x, c
-and v; the right one the arrows and `j` `k` `l` `i`. Two people holding keys at once needs a
+and v; the right one the arrows and `j` `k` `l` `i` (with lanes, `w` and up sidestep). Two people holding keys at once needs a
 terminal that says when keys are let go (Ghostty, kitty, WezTerm, iTerm2 with its setting):
 Apple Terminal only repeats the last key pressed.
 

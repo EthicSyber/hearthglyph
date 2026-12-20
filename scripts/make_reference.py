@@ -362,7 +362,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Engine: fighting (frame data)", "hearthglyph.engine.fight",
      ["Move", "Box", "Character", "Command", "Fighter", "Intent", "InputLog", "Fight", "Contact", "TRAINEE",
       "with_moves", "frame_bar", "overlap", "numpad", "GUARDS", "FPS", "DOWN", "PROXIMITY", "BUFFER", "WINDOW",
-      "CHARGE", "SCALING", "JUGGLES", "GRAVITY", "BREAK", "METER", "METER_GAIN", "ARROWS"],
+      "CHARGE", "SCALING", "JUGGLES", "GRAVITY", "BREAK", "METER", "METER_GAIN", "LANE", "SIDE_FRAMES", "SIDE_SPEED", "SQUARE", "ARROWS"],
      "Moves made of frames, boxes that hit and get hit, and two fighters stepped a frame at a time."),
     ("Engine: fighting stages", "hearthglyph.engine.stage",
      ["Stage", "Layer", "stage", "STAGES", "PROPS", "KINDS", "USES", "BAND_STYLES", "FLOORS"],

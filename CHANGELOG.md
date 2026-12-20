@@ -8,6 +8,15 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- A sidestep lane for 3D-style fights: `Fight(..., lanes=True)` (and `Match`, `VersusScene`,
+  `hearthglyph versus --lanes`) lets fighters step into the screen (`Intent(side=1)`, up) or
+  out of it (`side=-1`, or down tapped twice). Each fighter has a depth `z`; a move is aimed
+  where the other one was as it started, and misses if they're more than `LANE` out of line by
+  the time it lands, unless it `tracks` (`Move.tracks`: the sample fighter's sweep, heavy and
+  Inferno do). Fighters square up again when they're not attacking. The computer steps away from
+  slow straight attacks it sees coming, now and then on its own, and answers a sidestep with a
+  move that tracks. The one further in is drawn higher, with a shadow at their feet. The move
+  editor has the tracks setting.
 - Fighting stages (`hearthglyph.engine.stage`): a `Stage` is a sky, a floor (colours and a pattern:
   boards, tiles, stone, grass) and `Layer`s that scroll at their own depth: a sun or moon, stars
   that twinkle, hills, bands across the stage (water with waves, planks, paper screens, bricks)

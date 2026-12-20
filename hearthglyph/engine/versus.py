@@ -22,7 +22,7 @@ from ..term import Key, Scene, Surface, key_hints
 from ..term.bigtext import Announcer
 from ..term.particles import ParticleSystem, hit_spark, spark
 from ..term.pixels import PixelCanvas, pixel_mode
-from .fight import DOWN, FPS, METER, PROXIMITY, TRAINEE, Character, Fight, Fighter, Intent, Move, overlap
+from .fight import DOWN, FPS, LANE, METER, PROXIMITY, SIDE_SPEED, TRAINEE, Character, Fight, Fighter, Intent, Move, overlap
 from .stage import Stage, stage as _stage
 
 #: The stage's width in pixels, and how much of it is seen at once.
@@ -40,6 +40,7 @@ class Match:
     :param rounds: wins needed
     :param seconds: each round's timer (None: no timer)
     :param width: the stage's width
+    :param lanes: fighters can sidestep (see :class:`~hearthglyph.engine.fight.Fight`)
 
     ``phase`` is ``"intro"`` (the calls; nobody moves), ``"fight"``, ``"ko"`` or ``"time"``
     (the round's over; the fight plays out with nobody pressing anything), then ``"over"``.
@@ -49,13 +50,13 @@ class Match:
     """
 
     def __init__(self, p1: Character = TRAINEE, p2: Character = TRAINEE, rounds: int = 2,
-                 seconds: int | None = 99, width: float = STAGE):
+                 seconds: int | None = 99, width: float = STAGE, lanes: bool = False):
         if rounds < 1:
             raise HearthValueError("a match needs at least one round to win", value=rounds)
         if seconds is not None and seconds < 1:
             raise HearthValueError("a timer needs at least a second", value=seconds)
         self.characters = (p1, p2)
-        self.rounds, self.seconds, self.width = rounds, seconds, float(width)
+        self.rounds, self.seconds, self.width, self.lanes = rounds, seconds, float(width), lanes
         self.wins = [0, 0]
         self.round = 0
         self.winner: int | None = None
@@ -69,7 +70,7 @@ class Match:
         a = Fighter(self.characters[0], self.width / 2 - 40, 1)
         b = Fighter(self.characters[1], self.width / 2 + 40, -1)
         a.meter, b.meter = self.meters
-        self.fight = Fight(a, b, self.width)
+        self.fight = Fight(a, b, self.width, lanes=self.lanes)
         self.phase = "intro"
         self.frame = 0
         self.timer = (self.seconds or 0) * FPS
@@ -215,6 +216,11 @@ class Cpu:
             key = id(move) ^ (other.clock - frame)
             if self.guard is None or self.guard[0] != key:
                 self.guard = (key, self.rng.random() < self.skill.block)
+            if fight.lanes and me.actionable and not move.tracks \
+                    and move.startup - frame - self.skill.react >= LANE / SIDE_SPEED \
+                    and self.rng.random() < self.skill.read * 0.5:
+                self.guard = (key, False)
+                return Intent(side=self.rng.choice((-1, 1)))     # step out of its way
             if self.guard[1] and me.actionable:
                 right = self.rng.random() < self.skill.read
                 low = (move.guard == "low") == right
@@ -225,7 +231,7 @@ class Cpu:
             return self._held(me)
         if other.state == "attack" and phase == "recovery" and move is not None:   # punish
             left = move.total - frame
-            fast = self._best(me, dist, within=left - 1)
+            fast = self._best(me, dist, within=left - 1, out_of_line=abs(other.z - me.z) > LANE)
             if fast and self.rng.random() < self.skill.punish:
                 return Intent(attack=fast)
         if self.plan:
@@ -239,7 +245,7 @@ class Cpu:
                 return Intent(attack=sup[0])
         if other.state in ("down",) and other.frame > DOWN - 20:
             return Intent()                              # let them get up
-        best = self._best(me, dist)
+        best = self._best(me, dist, out_of_line=abs(other.z - me.z) > LANE)
         if best and self.rng.random() < self.skill.keen * 8:
             if blocking and "throw" in ch.moves and dist < reach(ch.moves["throw"]) + 6 and self.rng.random() < 0.4:
                 return Intent(attack="throw")
@@ -254,6 +260,8 @@ class Cpu:
             self.plan = [Intent(dx=back)] * self.rng.randint(4, 14)
             return self.plan.pop(0)
         roll = self.rng.random()
+        if fight.lanes and roll < 0.012 + 0.002 * self.level:  # a step to the side, to see what comes
+            return Intent(side=self.rng.choice((-1, 1)))
         if roll < 0.03:
             self.wait = self.rng.randint(5, 25)
             return Intent()
@@ -264,12 +272,13 @@ class Cpu:
     def _held(self, me: Fighter) -> Intent:
         return Intent(dx=-me.facing, crouch=me.crouching) if me.state == "blockstun" else Intent()
 
-    def _best(self, me: Fighter, dist: float, within: int | None = None) -> str | None:
+    def _best(self, me: Fighter, dist: float, within: int | None = None, out_of_line: bool = False) -> str | None:
         """A move that would reach from here (and comes out within ``within`` frames, if given),
-        cheap ones (no meter) only; a little randomness in which."""
+        cheap ones (no meter) only, tracking ones if the other is ``out_of_line``; a little
+        randomness in which."""
         ok = []
         for name, m in me.character.moves.items():
-            if not m.hit or m.meter or m.throw:
+            if not m.hit or m.meter or m.throw or (out_of_line and not m.tracks):
                 continue
             if within is not None and m.startup > within:
                 continue
@@ -284,9 +293,10 @@ class Cpu:
 
 # ------------------------------------------------------------------------ the scene
 #: Keys for one player (arrows and z x c v), and for two on one keyboard.
-ONE = {"left": "left", "right": "right", "down": "down", "buttons": ("z", "x", "c", "v")}
-TWO = ({"left": "a", "right": "d", "down": "s", "buttons": ("f", "g", "h", "t")},
-       {"left": "left", "right": "right", "down": "down", "buttons": ("j", "k", "l", "i")})
+#: (Up sidesteps into the screen when the match has lanes; down twice steps out.)
+ONE = {"left": "left", "right": "right", "down": "down", "up": "up", "buttons": ("z", "x", "c", "v")}
+TWO = ({"left": "a", "right": "d", "down": "s", "up": "w", "buttons": ("f", "g", "h", "t")},
+       {"left": "left", "right": "right", "down": "down", "up": "up", "buttons": ("j", "k", "l", "i")})
 
 
 class VersusScene(Scene):
@@ -297,6 +307,7 @@ class VersusScene(Scene):
     :param left_level: the computer for the left side too (watch two computers)
     :param rounds: wins needed; ``seconds`` the timer
     :param stage: a :class:`~hearthglyph.engine.stage.Stage`, a built-in stage's key or a stage file
+    :param lanes: fighters can sidestep (up into the screen, down twice out of it)
     :param back: called with the winner (0, 1 or None) when leaving, instead of quitting
     :param sounds: a sound player (``play(name)``), or None
     """
@@ -306,12 +317,12 @@ class VersusScene(Scene):
     def __init__(self, p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 4,
                  left_level: int | None = None, rounds: int = 2, seconds: int | None = 99,
                  mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None,
-                 seed: int | None = None, stage: "Stage | str | None" = None):
+                 seed: int | None = None, stage: "Stage | str | None" = None, lanes: bool = False):
         p2 = p2 if p2 is not None else p1
         if p2 is p1 or p2.to_data() == p1.to_data():
             p2 = _second_look(p1)
         self.stage = _stage(stage)
-        self.match = Match(p1, p2, rounds, seconds, self.stage.width)
+        self.match = Match(p1, p2, rounds, seconds, self.stage.width, lanes)
         self.time = 0.0
         self.cpus: list[Cpu | None] = [Cpu(0, left_level, seed) if left_level else None,
                                        Cpu(1, level, None if seed is None else seed + 1) if level else None]
@@ -320,6 +331,7 @@ class VersusScene(Scene):
         self.mode = mode or pixel_mode()
         self.back, self.sounds = back, sounds
         self.pressed: list[list[str]] = [[], []]
+        self.sidestep = [0, 0]
         self.clock = 0.0
         self.paused = False
         self.shake = 0
@@ -349,6 +361,9 @@ class VersusScene(Scene):
             if keys and k in keys["buttons"]:
                 self.pressed[i].append(k)
                 return True
+            if keys and k == keys["up"] and self.match.lanes and not ev.repeat:
+                self.sidestep[i] = 1
+                return True
         return k in ("left", "right", "down", "up", "a", "d", "s", "w")
 
     def leave(self) -> None:
@@ -359,7 +374,7 @@ class VersusScene(Scene):
 
     def rematch(self) -> None:
         a, b = self.match.characters
-        self.match = Match(a, b, self.match.rounds, self.match.seconds, self.stage.width)
+        self.match = Match(a, b, self.match.rounds, self.match.seconds, self.stage.width, self.match.lanes)
         self.cpus = [Cpu(c.me, c.level) if c else None for c in self.cpus]
         self.announcer.clear()
 
@@ -375,7 +390,8 @@ class VersusScene(Scene):
         button = None
         if self.pressed[i]:                            # the player's buttons, as theirs
             button = ("z", "x", "c", "v")[keys["buttons"].index(self.pressed[i].pop(0))]
-        return Intent(dx=dx, crouch=held.is_held(keys["down"]), button=button)
+        side, self.sidestep[i] = self.sidestep[i], 0
+        return Intent(dx=dx, crouch=held.is_held(keys["down"]), button=button, side=side)
 
     # --------------------------------------------------------------- time
     def update(self, dt: float) -> None:
@@ -416,6 +432,8 @@ class VersusScene(Scene):
                 self._play("bump" if kind == "block" else ("thud" if c.damage >= 90 else "hit"))
                 if c.damage >= 90 and kind != "block":
                     self.shake = 8
+            elif kind == "side":
+                self._play("whoosh")
             elif kind == "super":
                 self.flash = 18
                 self._play("powerup")
@@ -498,6 +516,10 @@ class VersusScene(Scene):
                     who = "" if self.keys[1 - i] is None else f"P{i + 1} "
                     hints.append((f"{who}{keys['left']}/{keys['right']}/{keys['down']}", "move"))
                     hints.append((" ".join(b), "attack"))
+                    if self.match.lanes:
+                        up = "↑" if keys["up"] == "up" else keys["up"]
+                        down = "↓↓" if keys["down"] == "down" else keys["down"] * 2
+                        hints.append((f"{up} / {down}", "sidestep"))
             hints += [("esc", "pause")]
             key_hints(s, H - 1, hints, 1)
 
@@ -512,7 +534,11 @@ class VersusScene(Scene):
         def px(x: float, y: float) -> tuple[int, int]:
             return int((x - ox) * k), int(floor - y * k / c.aspect)
         self.stage.draw(c, ox, k, floor, self.time, sky=FLASH if self.flash else None)
-        for i in (1, 0) if m.fighters[0].state == "attack" else (0, 1):
+        a, b = m.fighters
+        order = (1, 0) if a.state == "attack" else (0, 1)
+        if a.z != b.z:                                   # the one further in first
+            order = (0, 1) if a.z > b.z else (1, 0)
+        for i in order:
             self.draw_fighter(c, m.fighters[i], px)
         return px, ox, k
 
@@ -536,8 +562,13 @@ class VersusScene(Scene):
         if f.state == "hitstun" and f.frame <= 2:
             palette = {k: "#ffffff" for k in palette}
         w, h = len(rows[0]), len(rows)
-        left, top = px(f.x - w / 2, f.y + h)
-        right, bottom = px(f.x + w / 2, f.y)
+        lift = f.z * 0.5                                 # further in: higher up, a shadow beneath
+        if f.z:
+            sx, sy = px(f.x, lift)
+            rx = max(1, (px(f.x + 10, 0)[0] - px(f.x, 0)[0]))
+            c.ellipse(sx, sy, rx, max(1, rx // 4), "#1a1014", fill=True)
+        left, top = px(f.x - w / 2, f.y + h + lift)
+        right, bottom = px(f.x + w / 2, f.y + lift)
         c.blit_scaled(left, top + 1, rows, palette, right - left, bottom - top)
 
     def draw_hud(self, s: Surface, W: int) -> None:

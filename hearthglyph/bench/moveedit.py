@@ -32,7 +32,7 @@ FIELDS = (("startup", "startup", "int", 1), ("active", "active", "int", 1), ("re
           ("advance", "advance", "float", 0.2), ("launch", "launch", "float", 0.5),
           ("invuln", "untouchable", "int", 1), ("guard", "guard", "choice", 0),
           ("knockdown", "knockdown", "bool", 0), ("crouching", "crouching", "bool", 0),
-          ("throw", "throw", "bool", 0), ("cancels", "cancels into", "text", 0))
+          ("throw", "throw", "bool", 0), ("tracks", "tracks", "bool", 0), ("cancels", "cancels into", "text", 0))
 PANES = ("moves", "numbers", "boxes")
 HISTORY = 200
 

@@ -281,7 +281,8 @@ class Art:
 def sample_art(look: Look = Look()) -> Art:
     """The sample fighter's art: every pose in :data:`POSES` drawn in ``look``."""
     return Art({name: draw_pose(p, look) for name, p in POSES.items()}, look.palette, poses=dict(POSES), look=look,
-               states={"idle": ["idle", "idle2"], "walk": ["walk", "walk2"], "crouch": ["crouch"],
+               states={"idle": ["idle", "idle2"], "walk": ["walk", "walk2"], "side": ["walk2", "walk"],
+                       "crouch": ["crouch"],
                        "hitstun": ["hit"], "blockstun": ["block"], "crouch_blockstun": ["crouch_block"],
                        "air": ["air"], "down": ["down"], "grabbed": ["hit"]},
                moves={"jab": {"startup": ["jab_ready"], "active": ["jab"], "recovery": ["jab", "jab_ready"]},

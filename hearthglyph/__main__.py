@@ -203,6 +203,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="two players on one keyboard (best in a terminal that sends key releases)")
     vs.add_argument("--stage", metavar="STAGE", default=None,
                     help="the stage: dusk, shrine, harbour, peak, village, or a stage file")
+    vs.add_argument("--lanes", action="store_true",
+                    help="3D-style: sidestep with up (into the screen) or down twice (out of it)")
     vs.add_argument("--watch-cpu", action="store_true", help="watch the computer fight itself")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
@@ -323,7 +325,7 @@ def _scene(w: str, args: argparse.Namespace):
         kw = {} if p1 is None else {"p1": p1}
         return VersusScene(p2=p2, level=None if args.two else args.level,
                            left_level=args.level if args.watch_cpu else None, sounds=sounds(),
-                           seed=args.seed, stage=args.stage, **kw), "versus"
+                           seed=args.seed, stage=args.stage, lanes=args.lanes, **kw), "versus"
     if w == "crypt":
         from .games.crypt import crypt
         from .games.options import sounds

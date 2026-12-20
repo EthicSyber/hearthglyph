@@ -134,3 +134,48 @@ def test_versus_from_the_command_line(tmp_path):
     assert isinstance(scene, VersusScene) and scene.cpus[1].level == 7 and scene.cpus[0] is None
     scene, _ = _scene("versus", build_parser().parse_args(["versus", "--two"]))
     assert scene.cpus == [None, None]
+
+
+def test_sidestepping_in_a_fight_with_lanes():
+    from hearthglyph.engine.fight import LANE, SIDE_FRAMES, SIDE_SPEED
+
+    def whiffs(move: str, **kw) -> bool:
+        a, b = Fighter(TRAINEE, 100), Fighter(TRAINEE, 126, -1)
+        fight = Fight(a, b, **kw)
+        seen = fight.step(Intent(attack=move), Intent(side=1))
+        for _ in range(40):
+            seen += fight.step()
+        return not any(e[0] in ("hit", "block") for e in seen)
+    assert whiffs("overhead", lanes=True)                  # slow and straight: stepped out of its way
+    assert not whiffs("overhead")                           # no lanes: no sidestep
+    assert not whiffs("heavy", lanes=True)                  # a sweeping swing tracks
+    assert not whiffs("jab", lanes=True)                    # too quick to step away from
+    assert SIDE_FRAMES * SIDE_SPEED > LANE
+    a = Fighter(TRAINEE, 100)
+    fight = Fight(a, Fighter(TRAINEE, 200, -1), lanes=True)
+    events = []
+    for crouch in (True, True, False, True):               # down twice: a step out of the screen
+        events += fight.step(Intent(crouch=crouch))
+    assert ("side", 0) in events and a.state == "side"
+    for _ in range(SIDE_FRAMES):
+        fight.step()
+    assert a.state == "idle" and a.z < -LANE
+    for _ in range(60):                                     # and back in line again
+        fight.step()
+    assert a.z == 0
+
+
+def test_the_scene_with_lanes():
+    scene = VersusScene(level=8, mode="quadrant", seed=4, lanes=True)
+    app = App(scene, headless=(100, 30))
+    for _ in range(INTRO + 2):
+        scene.step()
+    app.feed(Key("up"))
+    app.step(dt=0)
+    scene.step()
+    assert scene.match.fighters[0].state == "side"
+    for _ in range(6):
+        scene.step()
+    app.dirty = True
+    app.step(dt=0)
+    assert "sidestep" in app.screen.front.text() and scene.match.fighters[0].z > 0

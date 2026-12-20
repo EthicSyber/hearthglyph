@@ -24,10 +24,10 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--seed SEED]
                    [--timeout SECONDS] [--every SECONDS] [--slow MS]
                    [--rounds N] [--capture IFACE] [--interfaces]
                    [--filter EXPR] [--write FILE] [--packets N] [--seconds S]
-                   [--level N] [--two] [--stage STAGE] [--watch-cpu] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--level N] [--two] [--stage STAGE] [--lanes] [--watch-cpu]
+                   [--send] [--pick NAME] [--include] [--insecure]
+                   [--record FILE] [--record-fps N] [--headless WxH]
+                   [--keys SCRIPT] [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -204,6 +204,8 @@ versus:
                         sends key releases)
   --stage STAGE         the stage: dusk, shrine, harbour, peak, village, or a
                         stage file
+  --lanes               3D-style: sidestep with up (into the screen) or down
+                        twice (out of it)
   --watch-cpu           watch the computer fight itself
 
 http:

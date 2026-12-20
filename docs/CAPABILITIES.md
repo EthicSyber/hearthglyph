@@ -356,6 +356,7 @@ hearthglyph frames                   # fighting-game frame data: hit a dummy, wa
 hearthglyph moveedit                 # a fighter's moves frame by frame: numbers, boxes, pictures
 hearthglyph fighteredit              # a fighter's body, colours, poses, buttons and costumes
 hearthglyph versus                   # fight the computer (--level 1-8), or a friend (--two)
+hearthglyph versus --lanes           # 3D-style, with sidesteps (up, or down twice)
 hearthglyph stageedit shrine         # a fighting stage's sky, floor and layers
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
