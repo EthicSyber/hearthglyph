@@ -1484,8 +1484,64 @@ print(inn.name, "door at", inn.door)              # e.g. The Crooked Kettle door
   room, door), the `square` and the `gate` on the west edge. Trades go to the buildings nearest
   the square; every door has a path to a street.
 
-`hearthglyph atlas` shows all three: names by style, a world you can flip through, and the
-streets of whichever town you walk into.
+### Townsfolk and their days
+
+`hearthglyph.engine.townlife` fills a town with people who keep to a day:
+
+```python
+from hearthglyph.engine.places import town
+from hearthglyph.engine.townlife import Schedule, TownLife
+
+place = town("Emberley", 4, 2)
+life = TownLife(place, seed=4, folk=2)        # two to a house: a worker and a child or an elder
+life.advance(60 * 4)                          # it starts at 6 am; now it's 10
+for p in life.people[:4]:
+    print(life.clock, p.name, p.job, p.doing, life.where(p))
+
+night_owl = Schedule.of(("0:00", "inn", "drinking"), ("4:00", "home", "sleeping"),
+                        ("14:00", "wander", "strolling"))
+life = TownLife(place, seed=4, schedules={"farmer": night_owl})
+```
+
+Each job works at its trade (`JOBS`: the inn's innkeeper, the smithy's smith…); people left over
+are farmers. A schedule's places are `home`, `work`, `square`, `inn`, `temple` (any building
+kind), `wander` (stroll the streets) and `fields` (the grass). People walk one cell every `pace`
+minutes by pathfinding, through doors and along streets, and set off early enough to arrive
+when the next activity starts.
+
+### Quests
+
+`hearthglyph.engine.questgen` makes quests from templates, filled from what your world has:
+
+```python
+from hearthglyph.engine.loot import sample_forge, sample_tables
+from hearthglyph.engine.questgen import Ingredients, Progress, make_quest
+
+world = Ingredients(people=["Wren", "Hollis", "Pip"], places=["the Old Mill", "Ashen Deep"],
+                    monsters=["ember slime"], things=["candles"], home="Emberley")
+quest = make_quest(world, 5, kind="hunt", level=3, loot=sample_tables()["rat"], forge=sample_forge())
+print(quest.title, "·", quest.giver, "says:", quest.offer)
+
+done = Progress()
+quest.accept(done)
+done.reach(quest.place)                       # tell the progress what happens in the game...
+print(quest.update(done))                     # ...and the quest moves on: ['Done: Go to the Old Mill']
+for _ in range(quest.current.count):
+    done.beat("ember slime")
+print(quest.update(done))                     # ['Done: Beat 4 ember slimes', 'Go back to Pip.']
+print(quest.turn_in())
+```
+
+A stage's goal is `have` (things carried), `beat` (monsters), `reach` (a place), `talk` (to
+someone) or `bring` (someone following you to a place); everything but things carried counts
+from when the stage began, so old kills don't finish a new hunt. `TEMPLATES` holds fetch,
+deliver, hunt, find and escort; make your own `Template` with its titles, offers and stages.
+`QuestBoard` pins up several, from different people where it can. `Quest.to_data` /
+`from_data` keep them in saves.
+
+`hearthglyph atlas` shows all of this: names by style, a world you can flip through, the
+streets of whichever town you walk into, its people's day with the clock running, and its
+notice board to take quests on and play them through.
 
 ## Fighting: frame data
 

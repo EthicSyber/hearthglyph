@@ -289,7 +289,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `versus` | a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]] |
 | `frames` | fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json] |
 | `paths` | pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow |
-| `atlas` | the atlas: generated names, an overworld of towns and roads, and each town's streets |
+| `atlas` | the atlas: generated names, an overworld of towns and roads, each town's streets, its people's days and its quests |
 | `loot` | loot: chests, rats and a boss dropping finds of every rarity, with the odds |
 | `minds` | minds: guards on behaviour trees, goblins weighing hunger, greed and fear (utility AI) |
 | `genlab` | the generator lab: rooms and corridors, caves, terrain and maps from an example, seed by seed |

@@ -97,15 +97,18 @@ class Names:
         return name in self.known or any(k.startswith(name) and len(k) - len(name) <= 2 for k in self.known)
 
     def many(self, n: int, rng: "random.Random | int | None" = None) -> list[str]:
-        """``n`` different names (fewer if the style can't make that many)."""
+        """``n`` different names, no two starting with the same five letters (fewer if the
+        style can't make that many)."""
         rng = rng if isinstance(rng, random.Random) else random.Random(rng)
         out: list[str] = []
+        starts: set[str] = set()
         for _ in range(n * 20):
             if len(out) >= n:
                 break
             name = self.make(rng)
-            if name not in out:
+            if name[:5].lower() not in starts:
                 out.append(name)
+                starts.add(name[:5].lower())
         return out
 
 

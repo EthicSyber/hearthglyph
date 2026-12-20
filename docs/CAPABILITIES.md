@@ -369,7 +369,7 @@ hearthglyph paths                    # pathfinding: hunters, flankers, runaways 
 hearthglyph genlab                   # the generator lab: rooms, caves, terrain, maps from an example
 hearthglyph minds                    # guards on behaviour trees, goblins weighing their needs
 hearthglyph loot                     # loot tables: rarities, affixes and the odds
-hearthglyph atlas                    # generated names, an overworld of towns, each town's streets
+hearthglyph atlas                    # names, an overworld, towns, townsfolk's days and quests
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
 hearthglyph dungeonedit cellar.txt   # paint a dungeon from above, watch it from inside, play it
 hearthglyph bigtext                  # big title text, an announcer, two pixel fonts

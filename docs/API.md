@@ -131,6 +131,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: minds](#engine-minds)
 - [Engine: loot](#engine-loot)
 - [Engine: places](#engine-places)
+- [Engine: town life](#engine-town-life)
+- [Engine: quests](#engine-quests)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
@@ -10494,7 +10496,7 @@ follows the last `order` letters there.
 
 - `.style(name: str, **kw) -> 'Names'` — Names in one of :data:`NAME_STYLES`.
 - `.make(rng: 'random.Random | int | None' = None, tries: int = 200) -> str` — One new name (capitalised).
-- `.many(n: int, rng: 'random.Random | int | None' = None) -> list[str]` — `n` different names (fewer if the style can't make that many).
+- `.many(n: int, rng: 'random.Random | int | None' = None) -> list[str]` — `n` different names, no two starting with the same five letters (fewer if the style can't make that many).
 
 ### `sign_name(rng: 'random.Random | int | None' = None) -> str`
 
@@ -10553,6 +10555,140 @@ A building in a town: what it's for, its name (signs and people's homes), its wa
 as a room (outer edge), and its door.
 
 - `.inside`
+
+## Engine: town life
+
+`hearthglyph.engine.townlife` — Townsfolk with daily rounds, walking the streets of a generated town.
+
+### `TownLife(town: Town, seed: int = 0, minute: float = 360, pace: float = 0.5, folk: int = 1, schedules: dict[str, Schedule] | None = None)`
+
+*class*
+
+The people of `town` going about their day.
+
+- `minute` — the time to start at (minutes after midnight; 6 am by default)
+- `pace` — minutes a person takes to walk one cell
+- `folk` — how many live in each home (1 or more; a second is a child or an elder)
+
+- `.place_cells(p: Townsperson, place: str) -> list[tuple[int, int]]` — The cells `p` might stand on for `place`.
+- `.where(p: Townsperson) -> str` — Where `p` is, in words.
+- `.at_building(b: Building) -> list[Townsperson]`
+- `.clock`
+- `.advance(minutes: float) -> None` — Move time on by `minutes`, walking everyone.
+
+### `Townsperson(name: str, job: str, home: Building, work: Building | None, schedule: Schedule, at: tuple[int, int], doing: str = '', goal: tuple[int, int] | None = None, route: list[tuple[int, int]] = <factory>, seed: int = 0, walked: float = 0.0, plan: tuple | None = None, wander_until: float = 0.0)`
+
+*class*
+
+Someone who lives in the town: where they live and work, what they do when, and where
+they are.
+
+- `.walking`
+
+### `Schedule(activities: Iterable[Activity])`
+
+*class*
+
+A day of `Activity` s, in order of start time; the last one runs over midnight.
+
+- `.at(minute: float) -> Activity`
+- `.next_after(minute: float) -> tuple[Activity, float]` — The next activity and how many minutes until it starts.
+- `.of(*spec: tuple[str, str, str]) -> 'Schedule'` — A schedule from `("7:00", "work", "working")` lines.
+
+### `Activity(start: int, place: str, doing: str)`
+
+*class*
+
+From `start` (minutes after midnight) until the next activity: be at `place`
+(`"home"`, `"work"`, `"square"`, `"inn"`, `"temple"`, a building kind, or
+`"wander"` to stroll the streets) doing `doing`.
+
+### `clock_minutes(text: str) -> int`
+
+*function*
+
+### `clock_text(minute: float) -> str`
+
+*function*
+
+## Engine: quests
+
+`hearthglyph.engine.questgen` — Quests made from templates and filled from the world.
+
+### `Quest(key: str, title: str, giver: str, stages: list[Stage], offer: str = '', thanks: str = '', gold: int = 0, reward: list[str] = <factory>, kind: str = '', state: str = 'new', stage: int = 0, began: Progress | None = None, log: list[str] = <factory>, place: str = '')`
+
+*class*
+
+A task: who gives it, its stages, and what it pays (`gold`, `reward` things).
+
+- `.current`
+- `.accept(progress: Progress) -> None`
+- `.update(progress: Progress) -> list[str]` — Move on through every stage that's now done; returns new log lines.
+- `.done_so_far(progress: Progress) -> tuple[int, int]`
+- `.turn_in() -> list[str]`
+- `.fail(why: str = '') -> None`
+- `.to_data() -> dict`
+- `.from_data(d: dict) -> 'Quest'`
+
+### `Stage(goal: str, target: str, count: int = 1, text: str = '')`
+
+*class*
+
+One step: `goal` from :data:`GOALS`, `target` (a thing, monster, place or person) and
+`count`; `text` says it in words.
+
+### `Progress(things: Counter = <factory>, beaten: Counter = <factory>, reached: Counter = <factory>, talked: Counter = <factory>, following: set = <factory>)`
+
+*class*
+
+What the player has done, for quests to check: things carried, and how many times each
+monster was beaten, each place reached and each person talked to; and who's following.
+Call `got`, `beat`, `reach`, `talk` and `follow` as things
+happen, then each quest's `Quest.update`.
+
+- `.got(thing: str, n: int = 1) -> None` — Gained (or, below 0, lost) `n` of `thing`.
+- `.beat(monster: str, n: int = 1) -> None`
+- `.reach(place: str) -> None` — Arrived at `place` (with anyone following, which an escort quest checks).
+- `.talk(person: str) -> None`
+- `.follow(person: str, on: bool = True) -> None`
+- `.score(stage: Stage, since: 'Progress | None' = None) -> int` — How far along `stage` is (0 to its count). Everything but things carried counts from `since` (when the stage began), so old kills, visits and talks don't count.
+- `.copy() -> 'Progress'`
+
+### `Ingredients(people: list[str], places: list[str], monsters: list[str] = <factory>, things: list[str] = <factory>, lost: list[str] = <factory>, home: str = 'town')`
+
+*class*
+
+What a world offers quests: `people` who might ask (and be escorted or visited),
+`places` to go, `monsters` to beat, `things` to fetch, `lost` things to find (kept
+apart so a quest can put one somewhere), and the `home` the asking happens in.
+
+### `Template(kind: str, needs: tuple[str, ...], titles: tuple[str, ...], offers: tuple[str, ...], stages: tuple[tuple[str, str, str, str], ...], thanks: str = "You've done me a good turn.", gold: tuple[int, int] = (10, 30), count: tuple[int, int] = (1, 1))`
+
+*class*
+
+A kind of quest: what it needs from `Ingredients`, its title, offer and stages
+(with `{giver}`, `{other}`, `{place}`, `{monster}`, `{thing}`, `{lost}`,
+`{count}` and `{home}` filled in), and how generous it is.
+
+### `make_quest(ingredients: Ingredients, seed: 'random.Random | int | None' = None, kind: str | None = None, templates: Iterable[Template] = TEMPLATES, level: int = 1, loot: Any = None, forge: Any = None, key: str | None = None) -> Quest`
+
+*function*
+
+A quest filled from `ingredients`: a template is picked (of `kind`, or any the
+ingredients allow), a giver from the people, and the rest to fit. Gold grows with
+`level`; `loot` (a `hearthglyph.engine.loot.LootTable`) and `forge` add a
+found thing to the reward.
+
+:raises HearthValueError: nothing fits what the ingredients have
+
+### `QuestBoard(ingredients: Ingredients, n: int = 4, seed: int = 0, level: int = 1, loot: Any = None, forge: Any = None)`
+
+*class*
+
+A town's notices: `n` different quests (different givers where it can) from
+`make_quest`.
+
+- `.update(progress: Progress) -> list[str]`
 
 ## Engine: fighting stages
 

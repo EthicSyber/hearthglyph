@@ -8,6 +8,20 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Town life (`hearthglyph.engine.townlife`): `TownLife` gives a generated town its people (one
+  for each home, more with `folk`), each with a job at one of the trades (innkeeper, smith,
+  shopkeeper, priest, baker, groom, guildmaster; farmers, children and elders besides) and a
+  `Schedule` of `Activity`s: sleep at home, work, lunch in the square, a drink at the inn. A
+  clock moves on with `advance`, and everyone walks the streets by pathfinding, leaving early
+  enough to arrive on time; `where` says where someone is in words.
+- Quests (`hearthglyph.engine.questgen`): a `Quest` is `Stage`s (have, beat, reach, talk,
+  bring) checked in order against a `Progress` you keep (`got`, `beat`, `reach`, `talk`,
+  `follow`; kills, visits and talks count only from when a stage began), moving from new to
+  active to ready to done, with a log. `make_quest` fills a `Template` (fetch, deliver, hunt,
+  find, escort) from your world's `Ingredients` and writes the giver's words; gold grows with
+  level, and a loot table can add a find. `QuestBoard` pins up several from different people.
+  Seeded, and saved to data and back. The atlas gains two pages: a town's day, with the clock
+  running and anyone's schedule, and its notice board, to take quests on and play them through.
 - Places (`hearthglyph.engine.places`): `Names` learns how example names are spelt (a Markov
   chain over letters) and makes new ones in the same style, never an example or one cut short;
   `NAME_STYLES` towns, people, dwarves, elves and beasts. `overworld` makes an island, settles
