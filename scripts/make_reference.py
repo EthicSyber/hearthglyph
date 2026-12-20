@@ -349,7 +349,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["LevelEditor", "LevelFile", "Brush", "PLATFORMER_BRUSHES", "blank_level", "check_level"],
      "Text levels (details, then rows) and the editor that paints them and plays them in place."),
     ("Engine: first person (sectors)", "hearthglyph.engine.sector",
-     ["Level", "Sector", "Wall", "Thing", "Camera", "SectorView", "Mover", "EFFECTS", "NEAR",
+     ["Level", "Sector", "Wall", "Thing", "Camera", "SectorView", "Mover", "Machines", "Door", "Lift", "EFFECTS",
+      "NEAR",
       "bricks", "flagstones", "planks", "grass"],
      "Doom-style sectors with floor and ceiling heights, drawn through their openings onto a pixel "
      "canvas, and someone to walk them."),

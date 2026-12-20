@@ -192,7 +192,7 @@ track and a flight over an island.
 rooms of any shape (sectors) with their own floor and ceiling heights, joined by openings, so
 there are steps, ledges, windows, pits and courtyards open to the sky, with textured walls,
 floors and ceilings, things standing about, fog, and lights that flicker and pulse, and
-looking up and down. Walking climbs steps, slides along walls and falls off ledges. A grid of
+looking up and down. Walking climbs steps, slides along walls and falls off ledges. Doors open and close, lifts carry you up, and rooms can greet you as you walk in. A grid of
 characters becomes a level too, which makes it a raycaster as well. `hearthglyph sectors` walks
 round a keep and a dungeon.
 

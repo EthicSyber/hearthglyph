@@ -6,13 +6,14 @@ are textured, torches flicker, and things stand about: barrels, a tree, a statue
     hearthglyph sectors
 
 1 keep · 2 dungeon · ↑↓ walk · ←→ turn · a d step aside · r f look up and down · c look ahead ·
-t textures · tab map · m pixel mode · q quits.
+space (or e) opens a door ahead · t textures · tab map · m pixel mode · q quits. The keep's crypt
+is behind a door, and a lift in the courtyard rises to the wall walk when you step on it.
 """
 from __future__ import annotations
 
 import math
 
-from ..engine.sector import Level, Mover, SectorView, Thing, bricks, flagstones, grass, planks
+from ..engine.sector import Level, Machines, Mover, SectorView, Thing, bricks, flagstones, grass, planks
 from ..term import Key, Scene, Surface, key_hints
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
 
@@ -29,6 +30,7 @@ BOARDS = planks()
 LAWN = grass()
 WATER = grass(("#2a5a8a", "#2e6290", "#26527e", "#4a7aa8"), size=3, seed=9)
 BEAMS = planks(("#3a3028", "#342a22", "#42382e", "#1e1814"), size=3, seed=8)
+DOOR = planks(("#6a4a2a", "#5a3e24", "#7a5634", "#2a1e12"), size=1.5, seed=11)
 
 TORCH = [[".a.", "aba", ".b.", ".c.", ".c.", ".c."],
          [".a.", "bab", ".b.", ".c.", ".c.", ".c."]]
@@ -60,18 +62,46 @@ def keep() -> Level:
                       floor_texture=FLOOR, ceil_texture=BEAMS, name="steps")
     lv.add_sector([(18, 2), (23, 2), (23, 8), (18, 8)], floor=2.0, ceil=5.0, wall=STONE, wall_texture=STONE_WALL,
                   floor_color=WOOD, floor_texture=BOARDS, ceil_color="#3a3028", ceil_texture=BEAMS, name="landing")
-    lv.add_sector([(23, -2), (35, -2), (35, 12), (23, 12)], floor=1.0, ceil=6.5, sky=True, wall="#7a8a6a",
+    lv.add_sector([(23, -2), (32, -2), (32, 12), (23, 12)], floor=1.0, ceil=6.5, sky=True, wall="#7a8a6a",
                   wall_texture=BRICK, floor_color="#4a7a3a", floor_texture=LAWN, name="courtyard")
+    lv.add_sector([(32, 9), (35, 9), (35, 12), (32, 12)], floor=1.0, ceil=6.5, sky=True, wall="#7a8a6a",
+                  wall_texture=BRICK, floor_color="#4a7a3a", floor_texture=LAWN, name="courtyard")
+    lv.add_sector([(32, -2), (35, -2), (35, 6), (32, 6)], floor=3.5, ceil=6.5, sky=True, wall="#7a8a6a",
+                  wall_texture=BRICK, floor_color="#6a6458", floor_texture=FLOOR, name="wall walk")
+    lv.add_sector([(32, 6), (35, 6), (35, 9), (32, 9)], floor=1.0, ceil=6.5, sky=True, wall="#7a8a6a",
+                  wall_texture=BRICK, lower="#5a5048", floor_color="#5a4a3a", floor_texture=BOARDS, name="lift",
+                  tag="lift")
     lv.add_sector([(29, 12), (35, 12), (35, 16), (29, 16)], floor=0.4, ceil=6.5, sky=True, wall="#7a8a6a",
                   wall_texture=BRICK, floor_color="#2a5a8a", floor_texture=WATER, name="pool", effect="pulse",
                   speed=0.8)
-    lv.add_sector([(4, 10), (8, 10), (8, 14), (4, 14)], floor=0, ceil=2.0, wall=DARK_STONE, wall_texture=DARK_WALL,
-                  floor_color="#4a4038", ceil_color="#2a2420", light=0.8, name="low passage")
+    lv.add_sector([(4, 10), (8, 10), (8, 10.5), (4, 10.5)], floor=0, ceil=2.0, wall=WOOD, wall_texture=DOOR,
+                  floor_color="#4a4038", ceil_color="#2a2420", light=0.8, name="door", tag="crypt door")
+    lv.add_sector([(4, 10.5), (8, 10.5), (8, 14), (4, 14)], floor=0, ceil=2.0, wall=DARK_STONE,
+                  wall_texture=DARK_WALL, floor_color="#4a4038", ceil_color="#2a2420", light=0.8, name="low passage")
     lv.add_sector([(1, 14), (12, 14), (12, 22), (1, 22)], floor=-0.5, ceil=2.6, wall=DARK_STONE,
                   wall_texture=DARK_WALL, floor_color="#3a3430", floor_texture=FLOOR, ceil_color="#1a1816",
                   light=0.55, effect="flicker", speed=1.4, name="crypt")
     lv.link()
     return lv
+
+
+def keep_machines(lv: Level, say) -> Machines:
+    """The keep's door to the crypt, the lift up to the wall walk, and what's said on the way."""
+    m = Machines(lv)
+    m.door("crypt door", wait=4.0)
+    m.lift("lift", high=3.5, wait=3.0)
+    m.on_enter("crypt", lambda who, s: say("The crypt is cold, and the torch gutters."), once=True)
+    m.on_enter("wall walk", lambda who, s: say("The wall walk: the whole keep below you."), once=True)
+    m.on_enter("lift", lambda who, s: say("The lift creaks."), once=True)
+    return m
+
+
+def dungeon_machines(lv: Level, say) -> Machines:
+    m = Machines(lv)
+    for s in lv.tagged("doorway"):
+        m.door(s, wait=3.0)
+    m.on_enter("dais", lambda who, s: say("You step up onto the dais."), once=True)
+    return m
 
 
 def keep_things() -> list[Thing]:
@@ -140,9 +170,11 @@ class SectorsScene(Scene):
                       SectorView(self.levels[1], fog="#06060a", fog_end=30)]
         self.movers = [Mover(self.levels[0], 3, 5, angle=90), Mover(self.levels[1], 3, 17, angle=90)]
         self.things = [keep_things(), dungeon_things()]
+        self.machines = [keep_machines(self.levels[0], self.say), dungeon_machines(self.levels[1], self.say)]
         self.plain = [self._untextured(lv) for lv in self.levels]
         self.textured = True
         self.map = False
+        self.message = ""
         self.clock = 0.0
 
     @property
@@ -166,6 +198,10 @@ class SectorsScene(Scene):
         elif k == "m":
             self.mode = self.modes[(self.modes.index(self.mode) + 1) % len(self.modes)]
             self.app.toast(f"pixel mode: {self.mode}", "info", 1.2)
+        elif k in ("space", "e"):
+            said = self.machines[self.page].use(self.you)
+            if said and said.startswith("locked"):
+                self.say(said.capitalize())
         elif k in ("q", "escape"):
             self.app.quit()
         elif k in ("left", "right", "up", "down", "a", "d", "r", "f"):
@@ -173,6 +209,12 @@ class SectorsScene(Scene):
         else:
             return False
         return True
+
+    def say(self, text: str) -> None:
+        """A line for the player (a toast, when there's an app to show it)."""
+        self.message = text
+        if getattr(self, "app", None) is not None:
+            self.app.toast(text, "info", 2.5)
 
     def held(self, name: str) -> bool:
         held = getattr(self.app, "held", None)
@@ -203,6 +245,8 @@ class SectorsScene(Scene):
         you.look(look * 50 * dt)
         if ahead or aside:
             you.walk(ahead * 5.0 * dt, aside * 3.5 * dt)
+        for m in self.machines:
+            m.update(dt, [self.movers[self.machines.index(m)]])
         you.update(dt)
 
     # -------------------------------------------------------------- drawing
@@ -232,8 +276,8 @@ class SectorsScene(Scene):
                ("sky" if sec.sky else f"{sec.ceil:g}") + f" · {view.drawn} sectors drawn"
         s.text(x, 0, info, "#c8d0e0 on #10141c")
         key_hints(s, s.height - 1, [("↑↓", "walk"), ("←→", "turn"), ("a d", "aside"), ("r f", "look"),
-                                    ("t", "textures"), ("tab", "map"), ("1-2", "page"), ("m", "pixels"),
-                                    ("q", "quit")], 1)
+                                    ("space", "use"), ("t", "textures"), ("tab", "map"), ("1-2", "page"),
+                                    ("m", "pixels"), ("q", "quit")], 1)
 
     def draw_map(self, c: PixelCanvas) -> None:
         """The level from above, round where you are."""

@@ -9310,6 +9310,7 @@ Vertices, walls and sectors.
 - `.corners(s: int) -> list[tuple[float, float]]` — Sector `s`'s corners, in order.
 - `.contains(s: int, x: float, y: float) -> bool` — Is point `(x, y)` inside sector `s`?
 - `.sector_at(x: float, y: float, near: int | None = None) -> int | None` — The sector at `(x, y)` (trying `near` and its neighbours first), or None outside.
+- `.tagged(tag: str) -> list[int]` — The sectors with this `tag` (or, failing that, this `name`).
 - `.neighbours(s: int) -> list[int]` — The sectors through sector `s`'s openings.
 - `.check() -> list[str]` — Problems: sectors with no openings when there are others, openings that are too short to see through, and so on (an empty list when it's fine).
 
@@ -9381,7 +9382,52 @@ fall down drops. `eye` is how high their eyes are above the floor.
 - `.look(degrees: float) -> None` — Look up (+) or down (−), within ±50°.
 - `.walk(forward: float = 0.0, right: float = 0.0) -> bool` — Move `forward` and `right` (world units) from where they face; slides along walls. True if they moved at all.
 - `.move(dx: float, dy: float) -> bool` — Move by `(dx, dy)` on the map, sliding along walls.
+- `.facing(reach: float = 1.5) -> tuple[int, int] | None` — The wall straight ahead within `reach` (through openings you could walk through), as `(wall index, sector it belongs to)`, or None. What `Machines.use` presses.
 - `.update(dt: float, gravity: float = 20.0, climb: float = 8.0) -> None` — Climb steps smoothly and fall down drops.
+
+### `Machines(level: Level, on_change=None)`
+
+*class*
+
+The moving parts of a level: doors, lifts, things that happen when you walk into a
+room, and switches on walls::
+
+    machines = Machines(level)
+    machines.door(level.tagged("crypt door")[0], key="iron")
+    machines.lift(level.tagged("lift")[0], high=3.5)
+    machines.on_enter("crypt", lambda who, s: say("It's cold down here."), once=True)
+    machines.on_use("lever", lambda who, wall: machines.start("gate"))
+
+    said = machines.use(you, keys={"iron"})       # space: open what's ahead, press a switch
+    machines.update(dt, [you])                    # move them, and carry people on lifts
+
+`on_change(event, thing)` hears `"opening"`, `"closing"`, `"locked"`, `"rising"` and
+`"lowering"` (for sounds).
+
+- `.door(sector, open_to: float | None = None, speed: float = 2.5, wait: float | None = 3.0, key: str | None = None, start_open: bool = False) -> Door` — Make sector `sector` (an index, tag or name) a door. It opens to `open_to` (the lowest ceiling beside it, less a little, by default) and starts closed.
+- `.lift(sector, low: float | None = None, high: float | None = None, speed: float = 2.0, wait: float = 2.0) -> Lift` — Make sector `sector` a lift between `low` (its floor now) and `high` (the highest floor beside it).
+- `.on_enter(where, fn, once: bool = False) -> None` — Call `fn(mover, sector)` when someone walks into `where` (a sector index, tag or name).
+- `.on_use(where, fn) -> None` — Call `fn(mover, wall)` when someone uses a wall: `where` is a wall index, or a sector's tag or name for any of its walls (a switch).
+- `.start(where) -> None` — Open doors and start lifts at `where` (a sector index, tag or name).
+- `.use(mover: 'Mover', keys=(), reach: float = 1.5) -> str | None` — `mover` uses what's in front of them: a door opens (or says it's locked), a lift starts, a switch runs its `on_use`. Gives back what happened, or None.
+- `.update(dt: float, movers: Sequence['Mover'] = ()) -> None` — Move doors and lifts on by `dt` seconds, carry `movers` standing on lifts, reopen doors closing on someone, and run `on_enter` for those who changed room.
+
+### `Door(sector: int, open_to: float, speed: float = 2.5, wait: float | None = 3.0, key: str | None = None, state: str = 'closed', timer: float = 0.0)`
+
+*class*
+
+A sector whose ceiling comes down to its floor to close it. `Machines.door` makes
+one. `state` is `"closed"`, `"opening"`, `"open"` or `"closing"`; it waits `wait`
+seconds open, then closes (`wait=None`: stays open), and opens again if someone is under
+it. `key` is needed to open it, when set.
+
+### `Lift(sector: int, low: float, high: float, speed: float = 2.0, wait: float = 2.0, state: str = 'down', timer: float = 0.0)`
+
+*class*
+
+A sector whose floor rises from `low` to `high` when someone steps on it at the
+bottom (or it's used, or `Machines.start` is called), waits `wait` seconds there,
+then comes back down.
 
 ### `bricks(colors: Sequence[str] = ('#9a5a3a', '#8a4a30', '#a8684a', '#5a4a40'), size: float = 2.0, seed: int = 1)`
 

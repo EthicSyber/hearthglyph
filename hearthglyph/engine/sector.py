@@ -346,6 +346,11 @@ class Level:
                 return i
         return None
 
+    def tagged(self, tag: str) -> list[int]:
+        """The sectors with this ``tag`` (or, failing that, this ``name``)."""
+        found = [i for i, s in enumerate(self.sectors) if s.tag == tag]
+        return found or [i for i, s in enumerate(self.sectors) if s.name == tag]
+
     def neighbours(self, s: int) -> list[int]:
         """The sectors through sector ``s``'s openings."""
         return sorted({self.walls[wi].portal for wi in self.sectors[s].walls if self.walls[wi].portal is not None})
@@ -901,6 +906,39 @@ class Mover:
             dx, dy = ex * k, ey * k
         return False
 
+    def facing(self, reach: float = 1.5) -> tuple[int, int] | None:
+        """The wall straight ahead within ``reach`` (through openings you could walk through), as
+        ``(wall index, sector it belongs to)``, or None. What :meth:`Machines.use` presses."""
+        lv = self.level
+        a = math.radians(self.angle)
+        x0, y0 = self.x, self.y
+        x1, y1 = x0 + math.sin(a) * reach, y0 - math.cos(a) * reach
+        s = self.sector
+        for _ in range(16):
+            hit = None
+            for wi in lv.sectors[s].walls:
+                w = lv.walls[wi]
+                (ax, ay), (bx, by) = lv.vertices[w.a], lv.vertices[w.b]
+                ex, ey = bx - ax, by - ay
+                before = (x0 - ax) * ey - (y0 - ay) * ex
+                after = (x1 - ax) * ey - (y1 - ay) * ex
+                if before > 1e-12 or after <= 1e-12:
+                    continue
+                d = (x1 - x0) * ey - (y1 - y0) * ex
+                if abs(d) < 1e-12:
+                    continue
+                u = ((ax - x0) * (y1 - y0) - (ay - y0) * (x1 - x0)) / d
+                if -1e-9 <= u <= 1 + 1e-9:
+                    hit = wi
+                    break
+            if hit is None:
+                return None
+            w = lv.walls[hit]
+            if w.portal is None or not self._fits(w.portal, self._base()):
+                return hit, s
+            s = w.portal                                  # open: look on through
+        return None
+
     def update(self, dt: float, gravity: float = 20.0, climb: float = 8.0) -> None:
         """Climb steps smoothly and fall down drops."""
         floor = self.level.sectors[self.sector].floor
@@ -914,5 +952,238 @@ class Mover:
                 self.vz = 0.0
 
 
-__all__ = ["Camera", "EFFECTS", "Level", "Mover", "NEAR", "Sector", "SectorView", "Thing", "Wall",
-           "bricks", "flagstones", "grass", "planks"]
+# ----------------------------------------------------------------- machines
+@dataclass(eq=False)
+class Door:
+    """A sector whose ceiling comes down to its floor to close it. :meth:`Machines.door` makes
+    one. ``state`` is ``"closed"``, ``"opening"``, ``"open"`` or ``"closing"``; it waits ``wait``
+    seconds open, then closes (``wait=None``: stays open), and opens again if someone is under
+    it. ``key`` is needed to open it, when set."""
+    sector: int
+    open_to: float
+    speed: float = 2.5
+    wait: float | None = 3.0
+    key: str | None = None
+    state: str = "closed"
+    timer: float = 0.0
+
+
+@dataclass(eq=False)
+class Lift:
+    """A sector whose floor rises from ``low`` to ``high`` when someone steps on it at the
+    bottom (or it's used, or :meth:`Machines.start` is called), waits ``wait`` seconds there,
+    then comes back down."""
+    sector: int
+    low: float
+    high: float
+    speed: float = 2.0
+    wait: float = 2.0
+    state: str = "down"
+    timer: float = 0.0
+
+
+class Machines:
+    """The moving parts of a level: doors, lifts, things that happen when you walk into a
+    room, and switches on walls::
+
+        machines = Machines(level)
+        machines.door(level.tagged("crypt door")[0], key="iron")
+        machines.lift(level.tagged("lift")[0], high=3.5)
+        machines.on_enter("crypt", lambda who, s: say("It's cold down here."), once=True)
+        machines.on_use("lever", lambda who, wall: machines.start("gate"))
+
+        said = machines.use(you, keys={"iron"})       # space: open what's ahead, press a switch
+        machines.update(dt, [you])                    # move them, and carry people on lifts
+
+    ``on_change(event, thing)`` hears ``"opening"``, ``"closing"``, ``"locked"``, ``"rising"`` and
+    ``"lowering"`` (for sounds)."""
+
+    def __init__(self, level: Level, on_change=None):
+        self.level = level
+        self.doors: dict[int, Door] = {}
+        self.lifts: dict[int, Lift] = {}
+        self.on_change = on_change
+        self._enter: list[tuple[Any, Any, bool]] = []
+        self._use: list[tuple[Any, Any]] = []
+        self._where: dict[int, int] = {}
+
+    def _sectors(self, where) -> list[int]:
+        if isinstance(where, int):
+            return [where]
+        return self.level.tagged(str(where))
+
+    def _tell(self, event: str, thing: Any) -> None:
+        if self.on_change is not None:
+            self.on_change(event, thing)
+
+    # ------------------------------------------------------------- making
+    def door(self, sector, open_to: float | None = None, speed: float = 2.5, wait: float | None = 3.0,
+             key: str | None = None, start_open: bool = False) -> Door:
+        """Make sector ``sector`` (an index, tag or name) a door. It opens to ``open_to`` (the
+        lowest ceiling beside it, less a little, by default) and starts closed."""
+        s = self._sectors(sector)
+        if not s:
+            raise HearthValueError(f"no sector {sector!r} to make a door")
+        s = s[0]
+        sec = self.level.sectors[s]
+        if open_to is None:
+            beside = [self.level.sectors[n].ceil for n in self.level.neighbours(s)] or [sec.ceil]
+            open_to = min(beside) - 0.05
+        if open_to <= sec.floor:
+            raise HearthValueError("a door must open above its floor", value=open_to)
+        d = Door(s, float(open_to), speed, wait, key, "open" if start_open else "closed")
+        sec.ceil = d.open_to if start_open else sec.floor
+        self.doors[s] = d
+        return d
+
+    def lift(self, sector, low: float | None = None, high: float | None = None, speed: float = 2.0,
+             wait: float = 2.0) -> Lift:
+        """Make sector ``sector`` a lift between ``low`` (its floor now) and ``high`` (the
+        highest floor beside it)."""
+        s = self._sectors(sector)
+        if not s:
+            raise HearthValueError(f"no sector {sector!r} to make a lift")
+        s = s[0]
+        sec = self.level.sectors[s]
+        low = sec.floor if low is None else float(low)
+        if high is None:
+            high = max([self.level.sectors[n].floor for n in self.level.neighbours(s)] + [low])
+        if high <= low:
+            raise HearthValueError("a lift's top must be above its bottom", value=high)
+        sec.floor = low
+        lift = Lift(s, low, float(high), speed, wait)
+        self.lifts[s] = lift
+        return lift
+
+    def on_enter(self, where, fn, once: bool = False) -> None:
+        """Call ``fn(mover, sector)`` when someone walks into ``where`` (a sector index, tag or
+        name)."""
+        self._enter.append((where, fn, once))
+
+    def on_use(self, where, fn) -> None:
+        """Call ``fn(mover, wall)`` when someone uses a wall: ``where`` is a wall index, or a
+        sector's tag or name for any of its walls (a switch)."""
+        self._use.append((where, fn))
+
+    # ------------------------------------------------------------- using
+    def start(self, where) -> None:
+        """Open doors and start lifts at ``where`` (a sector index, tag or name)."""
+        for s in self._sectors(where):
+            if s in self.doors and self.doors[s].state in ("closed", "closing"):
+                self.doors[s].state = "opening"
+                self._tell("opening", self.doors[s])
+            if s in self.lifts and self.lifts[s].state == "down":
+                self.lifts[s].state, self.lifts[s].timer = "rising", 0.0
+                self._tell("rising", self.lifts[s])
+
+    def use(self, mover: "Mover", keys=(), reach: float = 1.5) -> str | None:
+        """``mover`` uses what's in front of them: a door opens (or says it's locked), a lift
+        starts, a switch runs its ``on_use``. Gives back what happened, or None."""
+        hit = mover.facing(reach)
+        if hit is None:
+            return None
+        wi, s = hit
+        w = self.level.walls[wi]
+        for where, fn in self._use:
+            if where == wi or (isinstance(where, str) and s in self.level.tagged(where)):
+                fn(mover, wi)
+                return "used"
+        target = w.portal if w.portal is not None else None
+        if target in self.doors:
+            d = self.doors[target]
+            if d.key and d.key not in set(keys):
+                self._tell("locked", d)
+                return f"locked: needs the {d.key} key"
+            if d.state in ("closed", "closing"):
+                d.state = "opening"
+                self._tell("opening", d)
+                return "opening"
+            if d.state == "open":
+                d.timer = 0.0
+            return None
+        if target in self.lifts and self.lifts[target].state == "down":
+            self.start(target)
+            return "rising"
+        return None
+
+    # ------------------------------------------------------------ moving
+    def update(self, dt: float, movers: Sequence["Mover"] = ()) -> None:
+        """Move doors and lifts on by ``dt`` seconds, carry ``movers`` standing on lifts, reopen
+        doors closing on someone, and run ``on_enter`` for those who changed room."""
+        lv = self.level
+        inside = {m.sector for m in movers}
+        for d in self.doors.values():
+            sec = lv.sectors[d.sector]
+            if d.state == "opening":
+                sec.ceil = min(d.open_to, sec.ceil + d.speed * dt)
+                if sec.ceil >= d.open_to:
+                    d.state, d.timer = "open", 0.0
+            elif d.state == "open" and d.wait is not None:
+                d.timer += dt
+                if d.timer >= d.wait and d.sector not in inside:
+                    d.state = "closing"
+                    self._tell("closing", d)
+            elif d.state == "closing":
+                if d.sector in inside or any(self._near(m, d.sector) for m in movers):
+                    d.state = "opening"                   # someone's in the way
+                    self._tell("opening", d)
+                    continue
+                sec.ceil = max(sec.floor, sec.ceil - d.speed * dt)
+                if sec.ceil <= sec.floor:
+                    d.state = "closed"
+        for lift in self.lifts.values():
+            sec = lv.sectors[lift.sector]
+            riders = [m for m in movers if m.sector == lift.sector]
+            if lift.state == "down":
+                if riders:
+                    lift.timer += dt
+                    if lift.timer >= 0.4:                 # a moment to step on properly
+                        lift.state, lift.timer = "rising", 0.0
+                        self._tell("rising", lift)
+                else:
+                    lift.timer = 0.0
+            elif lift.state == "rising":
+                sec.floor = min(lift.high, sec.floor + lift.speed * dt)
+                if sec.floor >= lift.high:
+                    lift.state, lift.timer = "up", 0.0
+            elif lift.state == "up":
+                lift.timer += dt
+                if lift.timer >= lift.wait:
+                    lift.state = "lowering"
+                    self._tell("lowering", lift)
+            elif lift.state == "lowering":
+                sec.floor = max(lift.low, sec.floor - lift.speed * dt)
+                if sec.floor <= lift.low:
+                    lift.state, lift.timer = "down", 0.0
+            for m in riders:                              # carried: feet on the floor
+                if lift.state in ("rising", "lowering", "up"):
+                    m.z, m.vz = sec.floor, 0.0
+        for m in movers:
+            was = self._where.get(id(m))
+            self._where[id(m)] = m.sector
+            if was is None or was == m.sector:
+                continue
+            keep = []
+            for where, fn, once in self._enter:
+                if m.sector in self._sectors(where):
+                    fn(m, m.sector)
+                    if once:
+                        continue
+                keep.append((where, fn, once))
+            self._enter = keep
+
+    def _near(self, m: "Mover", s: int) -> bool:
+        """Is ``m`` so close to sector ``s`` that a door coming down would catch them?"""
+        lv = self.level
+        for wi in lv.sectors[s].walls:
+            (ax, ay), (bx, by) = lv.vertices[lv.walls[wi].a], lv.vertices[lv.walls[wi].b]
+            ex, ey = bx - ax, by - ay
+            ll = ex * ex + ey * ey or 1e-12
+            t = max(0.0, min(1.0, ((m.x - ax) * ex + (m.y - ay) * ey) / ll))
+            if math.hypot(m.x - ax - ex * t, m.y - ay - ey * t) < m.radius:
+                return True
+        return False
+
+
+__all__ = ["Camera", "Door", "EFFECTS", "Level", "Lift", "Machines", "Mover", "NEAR", "Sector", "SectorView",
+           "Thing", "Wall", "bricks", "flagstones", "grass", "planks"]

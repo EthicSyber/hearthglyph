@@ -440,6 +440,15 @@ cast on the new core, and tutorial 19 builds an ability of your own.
 
 #### Documentation
 
+- Sector engine doors, lifts and triggers: `Machines(level, on_change)` with `door(sector,
+  open_to, speed, wait, key, start_open)` (the ceiling comes down to the floor; it waits open,
+  closes, opens again if someone is under it; a key locks it), `lift(sector, low, high, speed,
+  wait)` (rises when someone steps on at the bottom, carries them, waits, comes down),
+  `on_enter(where, fn, once)`, `on_use(where, fn)` for switches, `start(where)`, `use(mover,
+  keys)` and `update(dt, movers)`. `Mover.facing(reach)` finds the wall you're looking at, and
+  `Level.tagged(tag)` sectors by tag or name. The gallery's crypt is behind a door (space or e
+  opens it), the courtyard has a lift up to a wall walk, the dungeon's doorways are doors, and
+  rooms greet you as you walk in.
 - Sector engine textures, things and lights: walls (`Wall.texture`, `offset`; running on round
   corners), floors and ceilings (`Sector.floor_texture`, `ceil_texture`) take mode7 `Texture`s,
   fogged and lit per pixel; `add_sector(wall_texture=, floor_texture=, ceil_texture=, effect=,

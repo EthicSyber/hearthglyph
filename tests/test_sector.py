@@ -159,6 +159,14 @@ def test_the_gallery():
     app.feed("t")
     app.step(dt=0)
     assert sc.levels[0].walls[0].texture is not None
+    app.feed("1")
+    app.step(dt=0)
+    you = sc.you
+    you.x, you.y, you.angle, you.sector = 6, 9.5, 180, sc.levels[0].sector_at(6, 9.5)
+    app.feed("space")
+    app.step(frames=20)
+    door = next(iter(sc.machines[0].doors.values()))
+    assert door.state in ("opening", "open")
 
 
 def test_nothing_is_left_undrawn_on_a_line_or_in_a_doorway():
@@ -243,3 +251,93 @@ def test_things_stand_about_and_hide_behind_walls_and_ledges():
     view.draw(c, Camera(2, 4, 2.8, angle=90, sector=0), [Thing(10, 4, ["a"] * 4, {"a": "#ff00ff"}, width=0.25, z=1.3)])
     rows_up = [y for y in range(40) if "#ff00ff" in [c.get(x, y) for x in range(80)]]
     assert len(rows) < len(rows_up)                                # the ledge hides its lower part
+
+
+def corridor():
+    """A room, a door, a room; and a lift up to a ledge from the second."""
+    lv = Level()
+    lv.add_sector([(0, 0), (6, 0), (6, 6), (0, 6)], floor=0, ceil=3, name="hall")
+    lv.add_sector([(6, 2), (6.5, 2), (6.5, 4), (6, 4)], floor=0, ceil=2.5, tag="gate")
+    lv.add_sector([(6.5, 0), (12, 0), (12, 6), (6.5, 6)], floor=0, ceil=6, name="yard")
+    lv.add_sector([(12, 2), (14, 2), (14, 4), (12, 4)], floor=0, ceil=6, tag="lift")
+    lv.add_sector([(14, 0), (18, 0), (18, 6), (14, 6)], floor=2.5, ceil=6, name="ledge")
+    lv.link()
+    return lv
+
+
+def test_doors():
+    from hearthglyph.engine.sector import Machines
+    lv = corridor()
+    heard = []
+    m = Machines(lv, on_change=lambda event, thing: heard.append(event))
+    door = m.door("gate", wait=1.0)
+    assert lv.sectors[door.sector].ceil == 0 and door.open_to == pytest.approx(2.95)
+    you = Mover(lv, 3, 3, angle=90)
+    for _ in range(30):
+        you.walk(0.2)
+    assert you.sector == 0 and you.x <= 6 - you.radius + 1e-6        # shut
+    assert you.facing() == (lv.sectors[0].walls[[lv.walls[w].portal for w in lv.sectors[0].walls].index(1)], 0)
+    assert m.use(you) == "opening" and heard == ["opening"]
+    for _ in range(40):
+        m.update(0.05, [you])
+    assert door.state == "open" and lv.sectors[1].ceil == pytest.approx(2.95)
+    for _ in range(40):
+        you.walk(0.1)
+        m.update(0.05, [you])
+    assert you.sector == 2                                            # through
+    for _ in range(100):
+        m.update(0.05, [you])
+        if door.state == "closing":
+            break
+    assert door.state == "closing" and "closing" in heard
+    blocker = Mover(lv, 6.25, 3)                                      # someone under it: it opens again
+    m.update(0.05, [blocker])
+    assert door.state == "opening"
+    locked = Machines(corridor())
+    locked.door("gate", key="iron")
+    me = Mover(locked.level, 5, 3, angle=90)
+    assert locked.use(me) == "locked: needs the iron key" and locked.doors[1].state == "closed"
+    assert locked.use(me, keys={"iron"}) == "opening"
+    with pytest.raises(HearthValueError):
+        Machines(corridor()).door("nowhere")
+    with pytest.raises(HearthValueError):
+        Machines(corridor()).door("gate", open_to=-1)
+
+
+def test_lifts_triggers_and_switches():
+    from hearthglyph.engine.sector import Machines
+    lv = corridor()
+    m = Machines(lv)
+    lift = m.lift("lift", wait=1.0)
+    assert (lift.low, lift.high) == (0.0, 2.5)
+    said, used = [], []
+    m.on_enter("ledge", lambda who, s: said.append("ledge"), once=True)
+    m.on_enter("yard", lambda who, s: said.append("yard"))
+    m.on_use("hall", lambda who, wall: used.append(wall))
+    you = Mover(lv, 10, 3, angle=90)
+    m.update(0.05, [you])
+    while you.sector != 3:
+        you.walk(0.1)
+        m.update(0.05, [you])
+    for _ in range(80):
+        m.update(0.05, [you])
+        you.update(0.05)
+        if lift.state == "up":
+            break
+    assert lift.state == "up" and you.z == pytest.approx(2.5)        # carried up
+    for _ in range(20):
+        you.walk(0.15)
+        m.update(0.05, [you])
+    assert lv.sectors[you.sector].name == "ledge" and said == ["ledge"]
+    for _ in range(80):
+        m.update(0.05, [you])
+    assert lift.state == "down" and lv.sectors[3].floor == 0.0
+    m.start("lift")
+    assert lift.state == "rising"
+    walker = Mover(lv, 1, 3, angle=270)                               # facing the hall's west wall
+    assert m.use(walker) == "used" and len(used) == 1
+    away = Mover(lv, 3, 3, angle=90)
+    assert m.use(away) is None                                        # nothing within reach
+    with pytest.raises(HearthValueError):
+        Machines(corridor()).lift("lift", high=-2)
+    assert lv.tagged("lift") == [3] and lv.tagged("hall") == [0] and lv.tagged("nothing") == []

@@ -1140,4 +1140,37 @@ SectorView(level).draw(canvas, you.camera, things=[torch, barrel], t=1.5)
 A `Thing` stands on the floor where it is (or `z` above it), always facing you, pixel art
 `width` world units wide; walls, steps and ledges in front of it hide what they should. A
 sector's `effect` makes its light `"flicker"`, `"pulse"` or `"strobe"` at its `speed`, which is
-why `draw` takes the time. Doors and lifts, and a dungeon editor, come next.
+why `draw` takes the time.
+
+### Doors, lifts and triggers
+
+`Machines` holds a level's moving parts. A door is a sector whose ceiling comes down to its
+floor; a lift is one whose floor rises to the floor beside it. Sectors are found by index, tag
+or name (`level.tagged("gate")`).
+
+```python
+from hearthglyph.engine.sector import Level, Machines, Mover
+
+level = Level()
+level.add_sector([(0, 0), (6, 0), (6, 6), (0, 6)], name="hall")
+level.add_sector([(6, 2), (6.5, 2), (6.5, 4), (6, 4)], ceil=2.5, tag="gate")
+level.add_sector([(6.5, 0), (12, 0), (12, 6), (6.5, 6)], ceil=6, name="yard")
+level.add_sector([(12, 2), (14, 2), (14, 4), (12, 4)], ceil=6, tag="lift")
+level.add_sector([(14, 0), (18, 0), (18, 6), (14, 6)], floor=2.5, ceil=6, name="ledge")
+level.link()
+
+machines = Machines(level, on_change=lambda event, thing: None)   # "opening", "locked"...: sounds
+machines.door("gate", wait=3.0)                    # key="iron" to lock it
+machines.lift("lift", wait=2.0)                    # up to the ledge when someone steps on
+machines.on_enter("ledge", lambda who, sector: print("The whole yard below."), once=True)
+machines.on_use("hall", lambda who, wall: machines.start("gate"))   # a wall to press
+
+you = Mover(level, 3, 3, angle=90)
+machines.use(you)                                  # opens the door you face; "locked: ..." if keyed
+machines.update(1 / 60, [you])                     # every step: move them, carry riders
+```
+
+A door waits `wait` seconds open, then closes, and opens again if someone is under it. A lift
+waits a moment for you to step on properly, rises, waits at the top, and comes back down.
+`you.facing(reach)` is the wall you're looking at, for your own switches. A dungeon editor comes
+next.
