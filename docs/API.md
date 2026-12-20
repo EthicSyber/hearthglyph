@@ -9650,7 +9650,7 @@ The last couple of seconds of a fighter's inputs, frame by frame, for reading mo
 - `.press(now: int, buffer: int = 4) -> tuple[int, str] | None` — The newest unused button press within `buffer` frames: `(index, button)`.
 - `.use(index: int) -> None` — That press made a move: it won't make another.
 - `.direction(back: int = 0) -> int` — The direction `back` frames ago (5 when there's none).
-- `.motion(motion: str, end: int, window: int = 16) -> bool` — Was `motion` made in the frames up to index `end`: its last direction at most :data:`BUFFER` frames before, each one before within `window` frames of it? A motion ending on a diagonal then forward or back (`"236"`) also counts from the diagonal (`"23"`), as fighting games are lenient there; a direction twice running (`"66"`) must be two presses.
+- `.motion(motion: str, end: int, window: int = 16) -> bool` — Was `motion` made in the frames up to index `end`: its last direction at most :data:`BUFFER` frames before, each one before within `window` frames of where the next began (so a step can be held as long as you like)? A motion ending on a diagonal then forward or back (`"236"`) also counts from the diagonal (`"23"`), as fighting games are lenient there; a direction twice running (`"66"`) must be two presses.
 
 ### `Fight(a: Fighter, b: Fighter, width: float = 320.0)`
 

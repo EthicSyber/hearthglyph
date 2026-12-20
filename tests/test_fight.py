@@ -421,3 +421,22 @@ def test_the_lab_draws_the_fighters():
     sc.draw_stage(c)
     assert skin in c.px                                         # the picture is drawn
     assert sc._mirrored(TRAINEE.art.frames["idle"])[10] == TRAINEE.art.frames["idle"][10][::-1]
+
+
+def test_a_slow_dragon_punch_and_jab_into_it():
+    from hearthglyph.engine.fight import InputLog
+    log = InputLog()
+    for f, d in enumerate((6,) * 20 + (3,) * 25):             # forward a while, then down-forward held long
+        log.add(f, d, None)
+    assert log.motion("623", 44)
+    log = InputLog()
+    for f, d in enumerate((5,) * 20 + (3,) * 25):             # down-forward alone isn't one
+        log.add(f, d, None)
+    assert not log.motion("623", 44)
+    fight, a, b = duel(gap=30)                                  # jab, then (cancelled) a dragon punch
+    intents = press("z", ".", ".", ".", ".", *["6"] * 4, *["3"] * 12, "3x", *["."] * 30)
+    hits = [e[1].move.name for e in run(fight, intents) if e[0] == "hit"]
+    assert hits == ["jab", "rising"]
+    fight, a, b = duel(gap=30)                                  # down and x alone is still the sweep
+    run(fight, press("6", ".", *["2"] * 10, "2x"))
+    assert a.move.name == "sweep"

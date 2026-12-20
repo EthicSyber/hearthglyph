@@ -400,7 +400,8 @@ class InputLog:
 
     def motion(self, motion: str, end: int, window: int = WINDOW) -> bool:
         """Was ``motion`` made in the frames up to index ``end``: its last direction at most
-        :data:`BUFFER` frames before, each one before within ``window`` frames of it? A motion
+        :data:`BUFFER` frames before, each one before within ``window`` frames of where the next
+        began (so a step can be held as long as you like)? A motion
         ending on a diagonal then forward or back (``"236"``) also counts from the diagonal
         (``"23"``), as fighting games are lenient there; a direction twice running (``"66"``) must
         be two presses."""
@@ -416,25 +417,38 @@ class InputLog:
         return False
 
     def _steps(self, steps: list[int], end: int, window: int) -> bool:
-        now = self.frames[end][0]
-        k, last, gap = len(steps) - 1, None, True
-        for i in range(end, -1, -1):
-            frame, direction = self.frames[i][0], self.frames[i][1]
-            if (now - frame > BUFFER) if last is None else (last - frame > window):
-                return False
+        """Match ``steps`` backwards from ``end``. Each step may be held as long as you like:
+        ``window`` is the most frames from the start of one step back to the one before it, so a
+        slow down-forward still makes a dragon punch."""
+        frames = self.frames
+        now = frames[end][0]
+        k, last, gap, i = len(steps) - 1, None, True, end
+
+        def eases(d: int, step: int, after: int) -> bool:
             # a step in the middle that's straight down or up may be made on its diagonal, as the
             # next step is: forward, down-forward, down-forward still makes "623" (terminals that
             # don't say when a key goes up often never show the down alone)
-            between = 0 < k < len(steps) - 1 and steps[k] in (2, 8) and direction == steps[k + 1] \
-                and _near(direction, steps[k])
-            if (direction == steps[k] or (between and i < end and self.frames[i + 1][1] == direction)) and gap:
-                last = frame if last is None else last
+            return step in (2, 8) and d == after and _near(d, step)
+        while i >= 0:
+            frame, d = frames[i][0], frames[i][1]
+            if (now - frame > BUFFER) if last is None else (last - frame > window):
+                return False
+            between = 0 < k < len(steps) - 1 and eases(d, steps[k], steps[k + 1]) and i < end \
+                and frames[i + 1][1] == d
+            if gap and (d == steps[k] or between):
+                j = i                                  # back over the rest of this step, held
+                share = k > 0 and 0 < k - 1 < len(steps) - 1 and eases(d, steps[k - 1], steps[k])
+                while j > 0 and frames[j - 1][1] == d and not (share and j - 1 <= i - 1 and j == i):
+                    j -= 1
+                last, i = frames[j][0], j - 1
                 k -= 1
                 if k < 0:
                     return True
                 gap = steps[k] != steps[k + 1]          # the same again: not until it's been let go
-            elif direction != steps[k + 1 if k + 1 < len(steps) else k]:
+                continue
+            if k + 1 < len(steps) and d != steps[k + 1]:
                 gap = True
+            i -= 1
         return False
 
     def _charge(self, held: int, rest: str, end: int) -> bool:

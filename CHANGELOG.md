@@ -26,7 +26,8 @@ All notable changes are recorded here. The format follows
   arrow `label`s) and `throw_button` turn it into a move. An `InputLog` per fighter keeps the
   last two seconds: a button pressed up to `BUFFER` frames early still comes out, motions are
   read over `WINDOW` frames (leniently: `"23"` makes `"236"`, and forward, down-forward,
-  down-forward makes `"623"`), and inputs during hit-stop count.
+  down-forward makes `"623"`; each step can be held as long as you like, the window counting
+  from where one step starts back to the one before), and inputs during hit-stop count.
   Moves gain `cancels` (into named moves, or `"specials"`), `launch` (into the air, juggled until
   `JUGGLES` hits), `invuln` (no hurt boxes as it starts), `throw` (unblockable, catches only
   someone standing about, broken by pressing throw within `BREAK` frames or throwing at the same
