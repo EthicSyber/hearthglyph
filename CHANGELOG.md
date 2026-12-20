@@ -444,6 +444,12 @@ cast on the new core, and tutorial 19 builds an ability of your own.
 
 #### Documentation
 
+- Tutorial 21, [A first-person crawl of your own](docs/tutorials/21-crawl.md), and
+  `examples/t21_cellar.py`: the Lamplit Cellar, with lamps to light that brighten their rooms,
+  moths, a gate that opens when the last lamp is lit, a best time and the dungeon editor.
+- Doors only the game opens: `Machines.door(..., by_hand=False)` (using one says `"shut"`;
+  `start` opens it) and `"shut": True` in a dungeon legend. `DungeonWalk.locked(key)` is what's
+  said at a locked door (or, with None, a shut one); override it for doors of your own.
 - `hearthglyph new NAME --template dungeon`: a first-person crawl to change, with two dungeons
   in `levels/` (keys, locked doors, water, a lift up to a ledge), a creature of its own (an imp:
   its pictures, `Kind`, character and editor brush in `game.py`), best times, achievements, the

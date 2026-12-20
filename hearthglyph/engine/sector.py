@@ -958,7 +958,8 @@ class Door:
     """A sector whose ceiling comes down to its floor to close it. :meth:`Machines.door` makes
     one. ``state`` is ``"closed"``, ``"opening"``, ``"open"`` or ``"closing"``; it waits ``wait``
     seconds open, then closes (``wait=None``: stays open), and opens again if someone is under
-    it. ``key`` is needed to open it, when set."""
+    it. ``key`` is needed to open it, when set; ``by_hand=False`` doors open only when the game
+    says (:meth:`Machines.start`)."""
     sector: int
     open_to: float
     speed: float = 2.5
@@ -966,6 +967,7 @@ class Door:
     key: str | None = None
     state: str = "closed"
     timer: float = 0.0
+    by_hand: bool = True
 
 
 @dataclass(eq=False)
@@ -1028,11 +1030,12 @@ class Machines:
             self._group[s] = tuple(group)
 
     def door(self, sector, open_to: float | None = None, speed: float = 2.5, wait: float | None = 3.0,
-             key: str | None = None, start_open: bool = False) -> Door:
+             key: str | None = None, start_open: bool = False, by_hand: bool = True) -> Door:
         """Make ``sector`` a door: an index, or a tag or name. Every sector with that tag becomes
         part of one door, opening and closing together (a wide doorway made of grid cells). It
         opens to ``open_to`` (the lowest ceiling beside it, less a little, by default) and starts
-        closed. Gives back the (first) :class:`Door`."""
+        closed. ``by_hand=False``: using it does nothing (it says ``"shut"``); the game opens it
+        with :meth:`start`. Gives back the (first) :class:`Door`."""
         group = self._sectors(sector)
         if not group:
             raise HearthValueError(f"no sector {sector!r} to make a door")
@@ -1044,7 +1047,7 @@ class Machines:
             raise HearthValueError("a door must open above its floor", value=open_to)
         made = []
         for s in group:
-            d = Door(s, float(open_to), speed, wait, key, "open" if start_open else "closed")
+            d = Door(s, float(open_to), speed, wait, key, "open" if start_open else "closed", by_hand=by_hand)
             lv.sectors[s].ceil = d.open_to if start_open else lv.sectors[s].floor
             self.doors[s] = d
             made.append(d)
@@ -1098,7 +1101,8 @@ class Machines:
 
     def use(self, mover: "Mover", keys=(), reach: float = 1.5) -> str | None:
         """``mover`` uses what's in front of them: a door opens (or says it's locked), a lift
-        starts, a switch runs its ``on_use``. Gives back what happened, or None."""
+        starts, a switch runs its ``on_use``. Gives back what happened (``"shut"`` for a door only
+        the game opens), or None."""
         hit = mover.facing(reach)
         if hit is None:
             return None
@@ -1111,6 +1115,9 @@ class Machines:
         target = w.portal if w.portal is not None else None
         if target in self.doors:
             d = self.doors[target]
+            if not d.by_hand and d.state in ("closed", "closing"):
+                self._tell("locked", d)
+                return "shut"
             if d.key and d.key not in set(keys):
                 self._tell("locked", d)
                 return f"locked: needs the {d.key} key"

@@ -64,11 +64,10 @@ Done:
   - doors, lifts and triggers
   - dungeons drawn as text, and the dungeon editor (painted from above, with a live view from inside)
   - creatures, fighting and pickups, and Ember Crypt, a first-person crawl through three dungeons
-  - a first-person template: `hearthglyph new NAME --template dungeon`
+  - a first-person template: `hearthglyph new NAME --template dungeon`, and a tutorial
 
 Still to do:
 
-- A first-person tutorial
 - The release: GIFs and the PyPI upload
 
 ## After 0.12

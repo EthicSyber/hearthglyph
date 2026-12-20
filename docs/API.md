@@ -9414,22 +9414,23 @@ room, and switches on walls::
 `on_change(event, thing)` hears `"opening"`, `"closing"`, `"locked"`, `"rising"` and
 `"lowering"` (for sounds).
 
-- `.door(sector, open_to: float | None = None, speed: float = 2.5, wait: float | None = 3.0, key: str | None = None, start_open: bool = False) -> Door` — Make `sector` a door: an index, or a tag or name. Every sector with that tag becomes part of one door, opening and closing together (a wide doorway made of grid cells). It opens to `open_to` (the lowest ceiling beside it, less a little, by default) and starts closed. Gives back the (first) `Door`.
+- `.door(sector, open_to: float | None = None, speed: float = 2.5, wait: float | None = 3.0, key: str | None = None, start_open: bool = False, by_hand: bool = True) -> Door` — Make `sector` a door: an index, or a tag or name. Every sector with that tag becomes part of one door, opening and closing together (a wide doorway made of grid cells). It opens to `open_to` (the lowest ceiling beside it, less a little, by default) and starts closed. `by_hand=False`: using it does nothing (it says `"shut"`); the game opens it with `start`. Gives back the (first) `Door`.
 - `.lift(sector, low: float | None = None, high: float | None = None, speed: float = 2.0, wait: float = 2.0) -> Lift` — Make `sector` (an index, tag or name) a lift between `low` (its floor now) and `high` (the highest floor beside it). Like doors, every sector with the tag rises and falls together. Gives back the (first) `Lift`.
 - `.on_enter(where, fn, once: bool = False) -> None` — Call `fn(mover, sector)` when someone walks into `where` (a sector index, tag or name).
 - `.on_use(where, fn) -> None` — Call `fn(mover, wall)` when someone uses a wall: `where` is a wall index, or a sector's tag or name for any of its walls (a switch).
 - `.start(where) -> None` — Open doors and start lifts at `where` (a sector index, tag or name), and the rest of their door or lift.
-- `.use(mover: 'Mover', keys=(), reach: float = 1.5) -> str | None` — `mover` uses what's in front of them: a door opens (or says it's locked), a lift starts, a switch runs its `on_use`. Gives back what happened, or None.
+- `.use(mover: 'Mover', keys=(), reach: float = 1.5) -> str | None` — `mover` uses what's in front of them: a door opens (or says it's locked), a lift starts, a switch runs its `on_use`. Gives back what happened (`"shut"` for a door only the game opens), or None.
 - `.update(dt: float, movers: Sequence['Mover'] = ()) -> None` — Move doors and lifts on by `dt` seconds, carry `movers` standing on lifts, reopen doors closing on someone, and run `on_enter` for those who changed room.
 
-### `Door(sector: int, open_to: float, speed: float = 2.5, wait: float | None = 3.0, key: str | None = None, state: str = 'closed', timer: float = 0.0)`
+### `Door(sector: int, open_to: float, speed: float = 2.5, wait: float | None = 3.0, key: str | None = None, state: str = 'closed', timer: float = 0.0, by_hand: bool = True)`
 
 *class*
 
 A sector whose ceiling comes down to its floor to close it. `Machines.door` makes
 one. `state` is `"closed"`, `"opening"`, `"open"` or `"closing"`; it waits `wait`
 seconds open, then closes (`wait=None`: stays open), and opens again if someone is under
-it. `key` is needed to open it, when set.
+it. `key` is needed to open it, when set; `by_hand=False` doors open only when the game
+says (`Machines.start`).
 
 ### `Lift(sector: int, low: float, high: float, speed: float = 2.0, wait: float = 2.0, state: str = 'down', timer: float = 0.0)`
 
@@ -9524,6 +9525,7 @@ Walk a dungeon: find the key, open the doors, ride the lifts, reach the way out.
 - `.finish() -> None` — Out: the time stops and `on_finish` hears it.
 - `.leave() -> None` — Back to the editor, or off the screen.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.locked(key: str | None) -> str` — What's said at a door that needs `key`, or (None) that only the game opens; change it for doors of your own.
 - `.held(name: str) -> bool` — Is this key held down?
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from hearthglyph.errors import HearthErrorGroup
-from hearthglyph.term import App
+from hearthglyph.term import App, Key
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -414,3 +414,66 @@ def test_t20_desk(tmp_path):
     app.feed(Paste(f'"{f}"'))
     app.step(dt=0)
     assert sc.desk.focused.label == "route.txt" and sc.message == "opened route.txt"
+
+
+def test_t21_cellar(tmp_path, monkeypatch):
+    import math
+
+    from hearthglyph.engine import Stats
+    from hearthglyph.engine.dungeon import check_dungeon
+    from hearthglyph.engine.dungeonedit import DungeonEditor
+    from hearthglyph.engine.leveledit import LevelFile
+    mod = load("t21_cellar")
+    assert check_dungeon(LevelFile.parse(mod.LEVEL), mod.BRUSHES, mod.LEGEND) == []
+    g = mod.Cellar(stats=Stats("lamplit-cellar", save=False))
+    app = App(g, headless=(80, 24))
+    app.step(dt=0)
+    d, you = g.dungeon, g.you
+    gate = d.cells[d.doors["gate 1"]["cells"][0]]
+    assert len(g.lamps) == 3 and {c.kind.name for c in g.creatures} == {"moth"}
+
+    def stand(x, y, facing):
+        you.x, you.y, you.angle = x, y, facing
+        you.sector = d.level.sector_at(x, y)
+
+    gx, gy = d.centre(*d.doors["gate 1"]["cells"][0])
+    stand(gx, gy - 2, 180)                                     # at the gate: it won't open
+    app.feed(Key("space"))
+    app.step(dt=0)
+    assert "Light the lamps" in g.message and g.machines.doors[gate].state == "closed"
+    for i, lamp in enumerate(g.lamps):                         # light them, facing each from beside it
+        for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2)):
+            if d.level.sector_at(lamp.x + dx, lamp.y + dy) is not None:
+                stand(lamp.x + dx, lamp.y + dy, math.degrees(math.atan2(-dx, dy)) % 360)
+                break
+        dark = d.level.sectors[d.level.sector_at(lamp.x, lamp.y)].light
+        assert g.light() and g.lit == i + 1
+        assert d.level.sectors[d.level.sector_at(lamp.x, lamp.y)].light > dark
+    assert "gate grinds open" in g.message and g.machines.doors[gate].state in ("opening", "open")
+    assert not g.light()                                       # nothing left to light
+    for _ in range(40):
+        g.update(1 / 30)
+    out = next(c for c, s in d.cells.items() if s == d.exits[0])
+    stand(gx, gy - 1, 180)
+    for _ in range(400):                                       # down through the gate, to the way out
+        if g.finished:
+            break
+        tx, ty = d.centre(*out)
+        you.angle = math.degrees(math.atan2(tx - you.x, -(ty - you.y))) % 360
+        you.walk(0.12, 0)
+        g.update(1 / 30)
+    assert g.finished and g.best["time"] > 0 and "best yet" in g.message
+    monkeypatch.chdir(tmp_path)                                # the editor, and playing from it
+    ed = mod.editor()
+    assert isinstance(ed, DungeonEditor) and not ed.problems and "l" in ed.by_char
+    app = App(ed, headless=(110, 30))
+    app.step(dt=0)
+    app.feed(Key("f5"))
+    app.step(dt=0)
+    assert isinstance(app.scene, mod.Cellar) and app.scene.back is not None
+    app.feed(Key("escape"))
+    app.step(dt=0)
+    assert app.scene is ed
+    app.feed(Key("ctrl+s"))
+    app.step(dt=0)
+    assert LevelFile.load(tmp_path / "lamplit-cellar.txt").find("l")

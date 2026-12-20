@@ -1263,4 +1263,6 @@ A `Kind(name, frames, palette, hp=, speed=, damage=, reach=, sight=, throws=, fl
 of your own: add it to a copy of `CREATURES` and pass `creatures=`, and give it a character in a
 copy of `DUNGEON_LEGEND` (`{"thing": "imp", "data": {"creature": "imp"}}`, with its look in
 `LOOKS`). The dungeon editor plays what you paint with all of this, and Ember Crypt
-(`hearthglyph crypt`) is three dungeons of it.
+(`hearthglyph crypt`) is three dungeons of it. A door with `"shut": True` in the legend opens
+only when the game says (`crawl.machines.start("gate 1")`), and `locked(key)` is what's said at
+a locked or shut one. [Tutorial 21](tutorials/21-crawl.md) builds a crawl from these pieces.

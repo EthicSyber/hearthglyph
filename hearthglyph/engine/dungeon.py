@@ -18,7 +18,8 @@ replaced: a legend entry is a wall (``{"wall": colour, "texture": ...}``), a roo
 dungeon's ``ceiling`` detail, or ``rise`` above it) or a thing standing on a room
 (``{"thing": look name, "under": "."}``, with ``"look": (frames, palette, width, z, fps)`` for a look
 not in :data:`LOOKS`). Rooms with ``"door"``, ``"lift"`` or ``"exit"`` become
-those; touching cells of a door or lift move as one.
+those (a door with ``"key"`` is locked, one with ``"shut"`` opens only when the game starts it);
+touching cells of a door or lift move as one.
 
 Details: ``name``, ``light`` (bright, dim, dark), ``ceiling`` (low, normal, high), ``intro``.
 """
@@ -243,7 +244,7 @@ class Dungeon:
         """Its doors (each opening together, locked ones needing their key) and lifts."""
         m = Machines(self.level, on_change)
         for tag, door in self.doors.items():
-            m.door(tag, wait=wait, key=door["key"])
+            m.door(tag, wait=None if door.get("shut") else wait, key=door["key"], by_hand=not door.get("shut"))
         for tag in self.lifts:
             m.lift(tag, wait=wait)
         return m
@@ -384,7 +385,7 @@ def build_dungeon(source: "str | LevelFile", legend: Mapping[str, Mapping[str, A
                     w = level.walls[wi]
                     if w.portal == si:
                         w.texture, w.upper = tex, "#6a4a2a"
-        doors[tag] = {"cells": group, "key": room.get("key")}
+        doors[tag] = {"cells": group, "key": room.get("key"), "shut": bool(room.get("shut"))}
     for i, group in enumerate(_groups(rows, lift_chars) if lift_chars else []):
         tag = f"lift {i + 1}"
         secs = [cells[p] for p in group]
@@ -585,8 +586,10 @@ class DungeonWalk(Scene):
         k = str(ev)
         if k in ("space", "e"):
             said = self.machines.use(self.you, keys=self.keys)
-            if said and said.startswith("locked"):
-                self.say("Locked: it needs the " + said.split("the ", 1)[1] + ".")
+            if said == "shut":
+                self.say(self.locked(None))
+            elif said and said.startswith("locked"):
+                self.say(self.locked(said.split("the ", 1)[1].rsplit(" key", 1)[0]))
         elif k == "tab":
             self.map = not self.map
         elif k == "c":
@@ -602,6 +605,13 @@ class DungeonWalk(Scene):
         else:
             return False
         return True
+
+    def locked(self, key: str | None) -> str:
+        """What's said at a door that needs ``key``, or (None) that only the game opens; change
+        it for doors of your own."""
+        if key is None:
+            return "It won't open from here."
+        return f"Locked: it needs the {key} key."
 
     def held(self, name: str) -> bool:
         """Is this key held down?"""

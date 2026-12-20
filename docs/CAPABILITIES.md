@@ -612,7 +612,8 @@ hearthglyph crypt my-crypt.txt        # play it
 The dungeons are text files, one character a square, painted in the dungeon editor with a view
 from inside beside the map ([the engine's guide](ENGINE.md#dungeons-drawn-as-text)).
 `hearthglyph new my-crawl --template dungeon` gives you a crawl of your own to change, with two
-dungeons and a creature of its own.
+dungeons and a creature of its own, and [tutorial 21](tutorials/21-crawl.md) builds one from the
+pieces.
 
 ## Project layout
 
@@ -637,7 +638,7 @@ hearthglyph/
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t20)
+examples/     the finished tutorial programs (t01–t21)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```
