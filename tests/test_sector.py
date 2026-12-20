@@ -152,6 +152,13 @@ def test_the_gallery():
     app.feed("c")
     app.step(dt=0)
     assert sc.you.pitch == 0 and math.isfinite(sc.you.x)
+    assert sc.levels[0].walls[0].texture is not None
+    app.feed("t")
+    app.step(dt=0)
+    assert sc.levels[0].walls[0].texture is None and sc.levels[1].sectors[0].floor_texture is None
+    app.feed("t")
+    app.step(dt=0)
+    assert sc.levels[0].walls[0].texture is not None
 
 
 def test_nothing_is_left_undrawn_on_a_line_or_in_a_doorway():
@@ -171,3 +178,68 @@ def test_nothing_is_left_undrawn_on_a_line_or_in_a_doorway():
     view = SectorView(lonely, fog=None)
     view.draw(c, Camera(2, 0.01, 1.6, 0, 0, 75, 0))         # nose to the wall
     assert set(c.px) == {"#806040"} and view.depth[60] == pytest.approx(0.05)
+
+
+def test_textures_and_lights():
+    from hearthglyph.engine.sector import Sector, bricks, flagstones, grass, planks
+    from hearthglyph.term.mode7 import Texture
+    for make in (bricks, flagstones, grass, planks):
+        tex = make(size=2.0)
+        assert isinstance(tex, Texture) and tex.size == (2.0, 2.0)
+    stripes = Texture(["ab"], {"a": "#ff0000", "b": "#0000ff"}, scale=0.5)
+    lv = Level()
+    lv.add_sector([(0, 0), (8, 0), (8, 8), (0, 8)], floor=0, ceil=3, wall_texture=stripes,
+                  floor_texture=Texture(["g"], {"g": "#00ff00"}), ceil_texture=Texture(["w"], {"w": "#ffffff"}))
+    view = SectorView(lv, fog=None)
+    c = PixelCanvas(80, 40, fill="#000000", mode="half")
+    view.draw(c, Camera(4, 6, 1.5, angle=0, sector=0))
+    row = [c.get(x, 20) for x in range(30, 50)]
+    assert set(row) == {"#ff0000", "#0000ff"} and row.count("#ff0000") > 3    # stripes along the wall
+    assert c.get(40, 39) == "#00ff00" and c.get(40, 0) == "#ffffff"
+    with pytest.raises(HearthValueError):
+        lv.add_sector([(20, 0), (21, 0), (21, 1)], effect="disco")
+    steady = Sector([], light=0.8)
+    assert steady.light_at(3.3) == 0.8
+    pulse = Sector([], light=1.0, effect="pulse")
+    seen = {round(pulse.light_at(t / 10), 2) for t in range(60)}
+    assert min(seen) >= 0.35 and max(seen) <= 1.0 and len(seen) > 10
+    strobe = Sector([], light=1.0, effect="strobe")
+    assert {strobe.light_at(t / 20) for t in range(40)} == {1.0, 0.35}
+    flicker = Sector([], light=1.0, effect="flicker")
+    levels = [flicker.light_at(t / 30) for t in range(300)]
+    assert min(levels) < 0.9 and max(levels) <= 1.0 and min(levels) >= 0.55
+    assert flicker.light_at(1.234) == flicker.light_at(1.234)                    # the same at the same time
+
+
+def test_things_stand_about_and_hide_behind_walls_and_ledges():
+    from hearthglyph.engine.sector import Thing
+    lv = Level()
+    lv.add_sector([(0, 0), (8, 0), (8, 8), (0, 8)], floor=0, ceil=4)
+    lv.add_sector([(8, 2), (10, 2), (10, 6), (8, 6)], floor=0, ceil=4)
+    lv.add_sector([(10, 0), (20, 0), (20, 8), (10, 8)], floor=0, ceil=4)
+    lv.link()
+    view = SectorView(lv, fog=None)
+    c = PixelCanvas(80, 40, fill="#000000", mode="half")
+    post = Thing(15, 4, ["a", "a"], {"a": "#ff00ff"}, width=0.5)
+    blink = Thing(15, 4, frames=[["b"], ["c"]], palette={"b": "#00ffff", "c": "#ffff00"}, fps=1, width=0.5)
+    view.draw(c, Camera(2, 4, 1.6, angle=90, sector=0), [post])
+    assert "#ff00ff" in c.px                                       # seen through the opening
+    hidden = Thing(11, 0.5, ["a"], {"a": "#ff00ff"}, width=0.5)    # behind the wall beside the opening
+    view.draw(c, Camera(2, 4, 1.6, angle=90, sector=0), [hidden])
+    assert "#ff00ff" not in c.px
+    view.draw(c, Camera(2, 4, 1.6, angle=90, sector=0), [blink], t=0.2)
+    assert "#00ffff" in c.px and "#ffff00" not in c.px
+    view.draw(c, Camera(2, 4, 1.6, angle=90, sector=0), [blink], t=1.2)
+    assert "#ffff00" in c.px
+    assert view.draw_things(c, Camera(2, 4, 1.6, angle=270, sector=0), [post]) == 0   # behind you
+    ledge = Level()                                                # a thing on the far side of a ledge
+    ledge.add_sector([(0, 0), (8, 0), (8, 8), (0, 8)], floor=1.2, ceil=5)
+    ledge.add_sector([(8, 0), (20, 0), (20, 8), (8, 8)], floor=0, ceil=5)
+    ledge.link()
+    view = SectorView(ledge, fog=None)
+    low = Thing(10, 4, ["a"] * 4, {"a": "#ff00ff"}, width=0.25)
+    view.draw(c, Camera(2, 4, 2.8, angle=90, sector=0), [low])
+    rows = [y for y in range(40) if "#ff00ff" in [c.get(x, y) for x in range(80)]]
+    view.draw(c, Camera(2, 4, 2.8, angle=90, sector=0), [Thing(10, 4, ["a"] * 4, {"a": "#ff00ff"}, width=0.25, z=1.3)])
+    rows_up = [y for y in range(40) if "#ff00ff" in [c.get(x, y) for x in range(80)]]
+    assert len(rows) < len(rows_up)                                # the ledge hides its lower part

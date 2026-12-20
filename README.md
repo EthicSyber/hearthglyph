@@ -273,7 +273,8 @@ track and a flight over an island.
 
 `hearthglyph.engine.sector` is a first-person engine in the style of Doom and Dark Forces:
 rooms of any shape (sectors) with their own floor and ceiling heights, joined by openings, so
-there are steps, ledges, windows, pits and courtyards open to the sky, with fog and light, and
+there are steps, ledges, windows, pits and courtyards open to the sky, with textured walls,
+floors and ceilings, things standing about, fog, and lights that flicker and pulse, and
 looking up and down. Walking climbs steps, slides along walls and falls off ledges. A grid of
 characters becomes a level too, which makes it a raycaster as well. `hearthglyph sectors` walks
 round a keep and a dungeon.

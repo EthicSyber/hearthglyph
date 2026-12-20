@@ -9304,7 +9304,7 @@ What's wrong with a level: `"error: ..."` (it can't be played) and `"warning: ..
 Vertices, walls and sectors.
 
 - `.vertex(x: float, y: float) -> int` — The index of the vertex at `(x, y)`, made if new (vertices in the same place are shared, which is how `link` finds openings).
-- `.add_sector(points: Sequence[tuple[float, float]], floor: float = 0.0, ceil: float = 3.0, wall: str = '#8a7a68', floor_color: str = '#4a4038', ceil_color: str = '#2a2620', light: float = 1.0, sky: bool = False, name: str = '', tag: str = '', upper: str | None = None, lower: str | None = None) -> int` — Add a room with corners at `points` (in order round it, either way) and give back its index. Its walls are coloured `wall` (`upper`/`lower` for steps above and below openings).
+- `.add_sector(points: Sequence[tuple[float, float]], floor: float = 0.0, ceil: float = 3.0, wall: str = '#8a7a68', floor_color: str = '#4a4038', ceil_color: str = '#2a2620', light: float = 1.0, sky: bool = False, name: str = '', tag: str = '', upper: str | None = None, lower: str | None = None, wall_texture: Any = None, floor_texture: Any = None, ceil_texture: Any = None, effect: str = '', speed: float = 1.0) -> int` — Add a room with corners at `points` (in order round it, either way) and give back its index. Its walls are coloured `wall` (`upper`/`lower` for steps above and below openings), or textured; its light can flicker, pulse or strobe (`effect`).
 - `.link(split: bool = True) -> int` — Turn every edge two sectors share into an opening between them (splitting long walls where a room opens off part of them); gives back how many openings there are.
 - `.from_grid(rows: Sequence[str], legend: Mapping[str, Mapping[str, Any]], cell: float = 2.0) -> 'Level'` — A level from rows of characters, one square sector `cell` units across per open cell. `legend` gives each character's room (`floor`, `ceil`, `floor_color`, `ceil_color`, `light`, `sky`, `name`, `tag`) or, with a `wall` colour, makes it solid. Characters not in the legend are solid walls.
 - `.corners(s: int) -> list[tuple[float, float]]` — Sector `s`'s corners, in order.
@@ -9313,7 +9313,7 @@ Vertices, walls and sectors.
 - `.neighbours(s: int) -> list[int]` — The sectors through sector `s`'s openings.
 - `.check() -> list[str]` — Problems: sectors with no openings when there are others, openings that are too short to see through, and so on (an empty list when it's fine).
 
-### `Sector(walls: list[int], floor: float = 0.0, ceil: float = 3.0, floor_color: str = '#4a4038', ceil_color: str = '#2a2620', light: float = 1.0, sky: bool = False, name: str = '', tag: str = '', bbox: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0))`
+### `Sector(walls: list[int], floor: float = 0.0, ceil: float = 3.0, floor_color: str = '#4a4038', ceil_color: str = '#2a2620', light: float = 1.0, sky: bool = False, name: str = '', tag: str = '', bbox: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0), floor_texture: Any = None, ceil_texture: Any = None, effect: str = '', speed: float = 1.0)`
 
 *class*
 
@@ -9321,7 +9321,9 @@ A room: its `walls` (indexes into the level's walls, going round it), `floor` an
 `ceil` heights, their colours, a `light` from 0 (black) to 1, and `sky` for an open
 ceiling. `name` and `tag` are yours, for doors, lifts and triggers.
 
-### `Wall(a: int, b: int, portal: int | None = None, color: str = '#8a7a68', upper: str | None = None, lower: str | None = None)`
+- `.light_at(t: float, seed: int = 0) -> float` — The light at time `t` seconds, with its `effect`.
+
+### `Wall(a: int, b: int, portal: int | None = None, color: str = '#8a7a68', upper: str | None = None, lower: str | None = None, texture: Any = None, offset: float = 0.0)`
 
 *class*
 
@@ -9330,6 +9332,17 @@ vertices; a sector's walls go round it clockwise, as seen on a map with `y` goin
 `portal` is the sector on the other side when it's an opening, else None. `color` is the
 wall's; `upper` and `lower` colour the step walls above and below an opening (the wall's
 colour when None).
+
+### `Thing(x: float, y: float, pixels: Sequence[str] = (), palette: Mapping[str, str] = <factory>, width: float = 1.0, z: float = 0.0, frames: Sequence[Sequence[str]] = (), fps: float = 6.0, name: str = '', data: dict = <factory>, visible: bool = True)`
+
+*class*
+
+Something standing in the level, always facing you: pixel art (`pixels` rows of palette
+letters, `.` see-through; or `frames`, a list of such, played at `fps`) `width` world
+units wide and as tall in proportion, its feet `z` above the floor where it stands.
+`name` and `data` are yours.
+
+- `.art(t: float = 0.0) -> Sequence[str]` — The rows to draw at time `t`.
 
 ### `Camera(x: float, y: float, z: float = 1.6, angle: float = 0.0, pitch: float = 0.0, fov: float = 75.0, sector: int = 0)`
 
@@ -9351,7 +9364,8 @@ Draws a `Level` from a `Camera` onto a pixel canvas.
 - `max_sectors` — how many sectors one frame may draw (a guard against loops)
 
 - `.shade(color: str, depth: float, light: float = 1.0) -> str` — `color` dimmed by `light` and faded into the fog by `depth`.
-- `.draw(canvas, cam: Camera) -> None` — Draw the view from `cam` filling `canvas`.
+- `.draw(canvas, cam: Camera, things: Sequence[Thing] = (), t: float = 0.0) -> None` — Draw the view from `cam` filling `canvas`, with `things` standing about, at time `t` (for flickering lights and things' frames).
+- `.draw_things(canvas, cam: Camera, things: Sequence[Thing], t: float = 0.0) -> int` — Draw `things` into the view just drawn from `cam` (far ones first, each cut off by the walls, steps and ledges in front of it). Gives back how many were seen.
 - `.project(canvas, cam: Camera, x: float, y: float, z: float) -> tuple[float, float, float] | None` — Where world point `(x, y, z)` lands on `canvas`: `(px, py, distance)`, or None behind the camera.
 
 ### `Mover(level: Level, x: float, y: float, angle: float = 0.0, eye: float = 1.6, height: float = 1.8, step: float = 0.6, radius: float = 0.3, fov: float = 75.0)`
@@ -9368,6 +9382,30 @@ fall down drops. `eye` is how high their eyes are above the floor.
 - `.walk(forward: float = 0.0, right: float = 0.0) -> bool` — Move `forward` and `right` (world units) from where they face; slides along walls. True if they moved at all.
 - `.move(dx: float, dy: float) -> bool` — Move by `(dx, dy)` on the map, sliding along walls.
 - `.update(dt: float, gravity: float = 20.0, climb: float = 8.0) -> None` — Climb steps smoothly and fall down drops.
+
+### `bricks(colors: Sequence[str] = ('#9a5a3a', '#8a4a30', '#a8684a', '#5a4a40'), size: float = 2.0, seed: int = 1)`
+
+*function*
+
+A brick wall texture (three brick shades and the mortar), `size` world units across.
+
+### `flagstones(colors: Sequence[str] = ('#6a6660', '#5a5650', '#78746c', '#3a3834'), size: float = 2.0, seed: int = 2)`
+
+*function*
+
+A stone floor (or wall) of uneven slabs.
+
+### `planks(colors: Sequence[str] = ('#7a5a3a', '#6a4a2e', '#8a6a48', '#3a2a1c'), size: float = 2.0, seed: int = 3)`
+
+*function*
+
+Wooden boards with their grain.
+
+### `grass(colors: Sequence[str] = ('#3a6a2a', '#4a7a32', '#2e5a22', '#5a8a3a'), size: float = 2.0, seed: int = 4)`
+
+*function*
+
+A speckled lawn.
 
 ## Realm: maps and generation
 

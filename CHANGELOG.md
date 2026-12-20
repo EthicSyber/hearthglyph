@@ -433,6 +433,15 @@ cast on the new core, and tutorial 19 builds an ability of your own.
 
 #### Documentation
 
+- Sector engine textures, things and lights: walls (`Wall.texture`, `offset`; running on round
+  corners), floors and ceilings (`Sector.floor_texture`, `ceil_texture`) take mode7 `Texture`s,
+  fogged and lit per pixel; `add_sector(wall_texture=, floor_texture=, ceil_texture=, effect=,
+  speed=)` and the same in `from_grid`'s legend. Ready-made `bricks`, `flagstones`, `planks` and
+  `grass`. `Thing`s stand about (pixel art or frames, `width`, `z` above the floor), far ones
+  first, each hidden by the walls, steps and ledges in front of it (`SectorView.draw(...,
+  things=, t=)`, `draw_things`; the view keeps each column's openings). Light effects
+  `"flicker"`, `"pulse"` and `"strobe"` (`Sector.light_at(t)`). The gallery's keep and dungeon
+  are textured (`t` turns textures off and on), with torches, barrels, a statue, trees and bones.
 - A first-person sector engine (`hearthglyph.engine.sector`): a `Level` of sectors (rooms of
   any shape with floor and ceiling heights, colours, light and sky) joined by openings that
   `link()` finds (splitting long walls where rooms open off them), or made from a grid of

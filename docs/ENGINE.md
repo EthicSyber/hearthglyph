@@ -1111,4 +1111,33 @@ view onto a pixel canvas, fading into the fog with distance and dimming by each 
 `hearthglyph sectors` walks round a keep (a hall with a window onto a garden, steps up to a
 landing, a courtyard and pool open to the sky, a low passage and a dark crypt) and a grid
 dungeon: ↑↓ walk, ←→ turn, a and d step aside, r and f look up and down, tab shows the map.
-Textures, things standing about, doors and lifts, and a dungeon editor come next.
+
+### Textures, things and lights
+
+Walls, floors and ceilings take a `Texture` (from `hearthglyph.term.mode7`: rows of palette
+letters, `scale` world units a letter): `wall_texture=`, `floor_texture=` and `ceil_texture=` on
+`add_sector`, or `"texture"` beside a block's `"wall"` colour and `"floor_texture"` in a grid's
+legend. Textures run on round a room's corners. `bricks()`, `flagstones()`, `planks()` and
+`grass()` make some to start with, in colours of your choosing.
+
+```python
+from hearthglyph.engine.sector import Level, Mover, SectorView, Thing, bricks, flagstones
+from hearthglyph.term.pixels import PixelCanvas
+
+level = Level()
+level.add_sector([(0, 0), (10, 0), (10, 8), (0, 8)], wall_texture=bricks(), floor_texture=flagstones(),
+                 effect="flicker", light=0.9)
+level.link()
+flame = {"a": "#ffe080", "b": "#ff8a2a", "c": "#5a4030"}
+torch = Thing(0.5, 4, frames=[[".a.", "aba", ".c.", ".c."], [".a.", "bab", ".c.", ".c."]], palette=flame,
+              width=0.4, z=1.2, fps=6)
+barrel = Thing(8, 2, [".aa.", "abba", "abba", ".aa."], {"a": "#6a4a2a", "b": "#8a6038"}, width=0.9)
+you = Mover(level, 2, 4, angle=90)
+canvas = PixelCanvas.for_cells(80, 24, "quadrant")
+SectorView(level).draw(canvas, you.camera, things=[torch, barrel], t=1.5)
+```
+
+A `Thing` stands on the floor where it is (or `z` above it), always facing you, pixel art
+`width` world units wide; walls, steps and ledges in front of it hide what they should. A
+sector's `effect` makes its light `"flicker"`, `"pulse"` or `"strobe"` at its `speed`, which is
+why `draw` takes the time. Doors and lifts, and a dungeon editor, come next.

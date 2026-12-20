@@ -65,6 +65,11 @@ class Wall:
     color: str = "#8a7a68"
     upper: str | None = None
     lower: str | None = None
+    texture: Any = None
+    """A :class:`~hearthglyph.term.mode7.Texture` laid along the wall (None: plain ``color``);
+    across it runs along the wall, down it from the ceiling, in world units."""
+    offset: float = 0.0
+    """How far along the texture the wall starts (to line textures up round corners)."""
 
 
 @dataclass(eq=False)
@@ -82,6 +87,59 @@ class Sector:
     name: str = ""
     tag: str = ""
     bbox: tuple[float, float, float, float] = field(default=(0.0, 0.0, 0.0, 0.0), repr=False)
+    floor_texture: Any = None
+    """A :class:`~hearthglyph.term.mode7.Texture` for the floor, laid on the map (None: plain)."""
+    ceil_texture: Any = None
+    effect: str = ""
+    """How the light moves: ``"flicker"`` (a guttering torch), ``"pulse"`` (slow breathing),
+    ``"strobe"`` (on and off), or "" (steady). See :data:`EFFECTS`."""
+    speed: float = 1.0
+    """How fast the light ``effect`` goes."""
+
+    def light_at(self, t: float, seed: int = 0) -> float:
+        """The light at time ``t`` seconds, with its ``effect``."""
+        if not self.effect or self.light <= 0:
+            return self.light
+        low = self.light * 0.35
+        if self.effect == "pulse":
+            return low + (self.light - low) * (0.5 + 0.5 * math.sin(t * self.speed * 2.2 + seed))
+        if self.effect == "strobe":
+            return self.light if (t * self.speed * 2 + seed * 0.37) % 1.0 < 0.5 else low
+        if self.effect == "flicker":                            # steady-ish, with dips now and then
+            n = math.floor(t * self.speed * 12)
+            h = ((n * 374761393 + seed * 668265263) & 0xFFFFFFFF) * 1274126177 & 0xFFFFFFFF
+            r = (h >> 8) / float(1 << 24)
+            return self.light * (0.55 + 0.45 * r) if r < 0.35 else self.light * (0.9 + 0.1 * r)
+        return self.light
+
+
+EFFECTS = ("", "flicker", "pulse", "strobe")
+"""The light effects a sector can have."""
+
+
+@dataclass(eq=False)
+class Thing:
+    """Something standing in the level, always facing you: pixel art (``pixels`` rows of palette
+    letters, ``.`` see-through; or ``frames``, a list of such, played at ``fps``) ``width`` world
+    units wide and as tall in proportion, its feet ``z`` above the floor where it stands.
+    ``name`` and ``data`` are yours."""
+    x: float
+    y: float
+    pixels: Sequence[str] = ()
+    palette: Mapping[str, str] = field(default_factory=dict)
+    width: float = 1.0
+    z: float = 0.0
+    frames: Sequence[Sequence[str]] = ()
+    fps: float = 6.0
+    name: str = ""
+    data: dict = field(default_factory=dict)
+    visible: bool = True
+
+    def art(self, t: float = 0.0) -> Sequence[str]:
+        """The rows to draw at time ``t``."""
+        if self.frames:
+            return self.frames[int(t * self.fps) % len(self.frames)]
+        return self.pixels
 
 
 @dataclass
@@ -121,10 +179,14 @@ class Level:
     def add_sector(self, points: Sequence[tuple[float, float]], floor: float = 0.0, ceil: float = 3.0,
                    wall: str = "#8a7a68", floor_color: str = "#4a4038", ceil_color: str = "#2a2620",
                    light: float = 1.0, sky: bool = False, name: str = "", tag: str = "",
-                   upper: str | None = None, lower: str | None = None) -> int:
+                   upper: str | None = None, lower: str | None = None, wall_texture: Any = None,
+                   floor_texture: Any = None, ceil_texture: Any = None, effect: str = "",
+                   speed: float = 1.0) -> int:
         """Add a room with corners at ``points`` (in order round it, either way) and give back its
         index. Its walls are coloured ``wall`` (``upper``/``lower`` for steps above and below
-        openings)."""
+        openings), or textured; its light can flicker, pulse or strobe (``effect``)."""
+        if effect not in EFFECTS:
+            raise HearthValueError(f"no light effect {effect!r}", hint="one of: " + ", ".join(e or '""' for e in EFFECTS))
         pts = [(float(x), float(y)) for x, y in points]
         if len(pts) < 3:
             raise HearthValueError("a sector needs at least three corners", value=len(pts))
@@ -140,11 +202,15 @@ class Level:
             pts.reverse()
         idx = [self.vertex(x, y) for x, y in pts]
         start = len(self.walls)
+        along = 0.0
         for a, b in zip(idx, idx[1:] + idx[:1]):
-            self.walls.append(Wall(a, b, None, wall, upper, lower))
+            self.walls.append(Wall(a, b, None, wall, upper, lower, wall_texture, along))
+            (ax, ay), (bx, by) = self.vertices[a], self.vertices[b]
+            along += math.hypot(bx - ax, by - ay)               # textures run on round the corners
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         self.sectors.append(Sector(list(range(start, len(self.walls))), float(floor), float(ceil), floor_color,
-                                   ceil_color, float(light), sky, name, tag, (min(xs), min(ys), max(xs), max(ys))))
+                                   ceil_color, float(light), sky, name, tag, (min(xs), min(ys), max(xs), max(ys)),
+                                   floor_texture, ceil_texture, effect, float(speed)))
         return len(self.sectors) - 1
 
     def _split(self) -> None:
@@ -178,9 +244,12 @@ class Level:
                 points = [w.a] + [vi for _, vi in sorted(on)] + [w.b]
                 w.b = points[1]
                 new.append(wi)
+                start = w.offset + math.hypot(self.vertices[points[1]][0] - ax, self.vertices[points[1]][1] - ay)
                 for p, q in zip(points[1:], points[2:]):
-                    self.walls.append(Wall(p, q, None, w.color, w.upper, w.lower))
+                    self.walls.append(Wall(p, q, None, w.color, w.upper, w.lower, w.texture, start))
                     new.append(len(self.walls) - 1)
+                    (px_, py_), (qx, qy) = self.vertices[p], self.vertices[q]
+                    start += math.hypot(qx - px_, qy - py_)
             s.walls = new
 
     def link(self, split: bool = True) -> int:
@@ -220,8 +289,8 @@ class Level:
                     continue
                 pts = [(x * cell, y * cell), ((x + 1) * cell, y * cell), ((x + 1) * cell, (y + 1) * cell),
                        (x * cell, (y + 1) * cell)]
-                kw = {k: spec[k] for k in ("floor", "ceil", "floor_color", "ceil_color", "light", "sky", "name", "tag")
-                      if k in spec}
+                kw = {k: spec[k] for k in ("floor", "ceil", "floor_color", "ceil_color", "light", "sky", "name", "tag",
+                                           "floor_texture", "ceil_texture", "effect", "speed") if k in spec}
                 here[(x, y)] = level.add_sector(pts, **kw)
         level.link(split=False)
 
@@ -238,7 +307,10 @@ class Level:
                 mx, my = (ax + bx) / 2 / cell, (ay + by) / 2 / cell
                 nx = math.floor(mx + (0.5 if mx > x + 0.5 else -0.5 if mx < x + 0.5 else 0))
                 ny = math.floor(my + (0.5 if my > y + 0.5 else -0.5 if my < y + 0.5 else 0))
-                w.color = solid.get(ch_at(nx, ny), {}).get("wall", default)
+                block = solid.get(ch_at(nx, ny), {})
+                w.color = block.get("wall", default)
+                w.texture = block.get("texture")
+                w.offset = (ax + ay) % 64                    # each face lines up with the grid
         return level
 
     # -------------------------------------------------------------- asking
@@ -352,8 +424,9 @@ class SectorView:
             out.append(_hex(*(a[k] + (b[k] - a[k]) * f for k in range(3))))
         return out
 
-    def draw(self, canvas, cam: Camera) -> None:
-        """Draw the view from ``cam`` filling ``canvas``."""
+    def draw(self, canvas, cam: Camera, things: Sequence[Thing] = (), t: float = 0.0) -> None:
+        """Draw the view from ``cam`` filling ``canvas``, with ``things`` standing about, at time
+        ``t`` (for flickering lights and things' frames)."""
         lv = self.level
         W, H = canvas.width, canvas.height
         if W <= 0 or H <= 0:
@@ -368,6 +441,7 @@ class SectorView:
         ytop = [0] * W
         ybot = [H - 1] * W
         self.depth = depth = [math.inf] * W
+        self.clips = clips = [[] for _ in range(W)]           # per column: (depth, top, bottom) after each wall
         sky = self._sky_column(H)
         shade = self.shade
         start = cam.sector if 0 <= cam.sector < len(lv.sectors) else lv.sector_at(cx, cy)
@@ -380,6 +454,7 @@ class SectorView:
                 px[x:W * H:W] = sky if self.fog is None else [self.fog] * H
             self.drawn = 0
             return
+        self._cam = (cx, cy, cz, sin_a, cos_a, fx, fy, horizon)
         queue = deque([(start, 0, W - 1, 0)])
         seen: dict[int, int] = {}
         drawn = 0
@@ -392,7 +467,8 @@ class SectorView:
             drawn += 1
             sec = lv.sectors[si]
             ceil_h, floor_h = sec.ceil - cz, sec.floor - cz
-            light = sec.light
+            light = sec.light_at(t, si)
+            ftex, ctex = sec.floor_texture, None if sec.sky else sec.ceil_texture
             for wi in sec.walls:
                 w = lv.walls[wi]
                 (ax, ay), (bx, by) = lv.vertices[w.a], lv.vertices[w.b]
@@ -430,6 +506,8 @@ class SectorView:
                 nb = lv.sectors[w.portal] if w.portal is not None else None
                 dr, dz = r2 - r1, z2 - z1
                 wall_c, up_c, low_c = w.color, w.upper or w.color, w.lower or w.color
+                tex = w.texture
+                wlen = math.hypot(bx - ax, by - ay)
                 # side lighting: walls running north-south a touch darker
                 side = 0.82 + 0.18 * abs(ex) / (math.hypot(ex, ey) or 1)
                 lit = light * side
@@ -441,7 +519,8 @@ class SectorView:
                     den = dz * rx - dr
                     if abs(den) < 1e-12:
                         continue
-                    z = z1 + (r1 - z1 * rx) / den * dz           # how far along the ray it meets the wall
+                    s = (r1 - z1 * rx) / den                     # how far along the wall (0 at a, 1 at b)
+                    z = z1 + s * dz                              # and how far along the ray it meets it
                     if z < NEAR:
                         z = NEAR
                     iz = 1 / z
@@ -457,19 +536,29 @@ class SectorView:
                     if cya > top:
                         if sec.sky:
                             px[top * W + x:cya * W + x:W] = sky[top:cya]
+                        elif ctex is not None:
+                            px[top * W + x:cya * W + x:W] = self._flat(ctex, sec.ceil_color, ceil_h, top, cya, rx, light)
                         else:
                             px[top * W + x:cya * W + x:W] = [
                                 shade(sec.ceil_color, ceil_h * fy / (horizon - yy) if horizon - yy > 0.5 else 1e9,
                                       light) for yy in range(top, cya)]
                     # floor
                     if cyb < bot:
-                        px[(cyb + 1) * W + x:(bot + 1) * W + x:W] = [
-                            shade(sec.floor_color, floor_h * fy / (horizon - yy) if yy - horizon > 0.5 else 1e9, light)
-                            for yy in range(cyb + 1, bot + 1)]
+                        if ftex is not None:
+                            px[(cyb + 1) * W + x:(bot + 1) * W + x:W] = self._flat(ftex, sec.floor_color, floor_h,
+                                                                                    cyb + 1, bot + 1, rx, light)
+                        else:
+                            px[(cyb + 1) * W + x:(bot + 1) * W + x:W] = [
+                                shade(sec.floor_color, floor_h * fy / (horizon - yy) if yy - horizon > 0.5 else 1e9,
+                                      light) for yy in range(cyb + 1, bot + 1)]
+                    u = s * wlen + w.offset
                     if nb is None:
                         if cyb >= cya:
-                            px[cya * W + x:(cyb + 1) * W + x:W] = [shade(wall_c, z, lit)] * (cyb + 1 - cya)
+                            px[cya * W + x:(cyb + 1) * W + x:W] = (
+                                [shade(wall_c, z, lit)] * (cyb + 1 - cya) if tex is None else
+                                self._wall(tex, wall_c, u, sec.ceil, cya, cyb + 1, k, z, lit))
                         ytop[x], ybot[x] = H, -1
+                        clips[x].append((z, H, -1))
                         if z < depth[x]:
                             depth[x] = z
                         continue
@@ -481,16 +570,108 @@ class SectorView:
                         if sky_join:
                             px[cya * W + x:cnya * W + x:W] = sky[cya:cnya]
                         else:
-                            px[cya * W + x:cnya * W + x:W] = [shade(up_c, z, lit)] * (cnya - cya)
+                            px[cya * W + x:cnya * W + x:W] = (
+                                [shade(up_c, z, lit)] * (cnya - cya) if tex is None else
+                                self._wall(tex, up_c, u, sec.ceil, cya, cnya, k, z, lit))
                     if cnyb < cyb:                            # the step up to a higher floor
-                        px[(cnyb + 1) * W + x:(cyb + 1) * W + x:W] = [shade(low_c, z, lit)] * (cyb - cnyb)
+                        px[(cnyb + 1) * W + x:(cyb + 1) * W + x:W] = (
+                            [shade(low_c, z, lit)] * (cyb - cnyb) if tex is None else
+                            self._wall(tex, low_c, u, nb.floor, cnyb + 1, cyb + 1, k, z, lit))
                     ytop[x] = max(cya, cnya)
                     ybot[x] = min(cyb, cnyb)
+                    clips[x].append((z, ytop[x], ybot[x]))
                     if (cnya > cya or cnyb < cyb) and z < depth[x]:
                         depth[x] = z                         # a part-wall: sprites beyond are cut by the open part
                 if nb is not None:
                     queue.append((w.portal, bx0, bx1, hop + 1))
         self.drawn = drawn
+        if things:
+            self.draw_things(canvas, cam, things, t)
+
+    # ----------------------------------------------------------- textures
+    def _flat(self, tex, color: str, h: float, y0: int, y1: int, rx: float, light: float) -> list[str]:
+        """A column of floor (or ceiling) ``h`` above the eye, rows ``y0`` to ``y1``, textured."""
+        cx, cy, cz, sin_a, cos_a, fx, fy, horizon = self._cam
+        wdx, wdy = rx * cos_a + sin_a, rx * sin_a - cos_a       # the column's ray on the map, per unit ahead
+        shade, sample = self.shade, tex.sample
+        out = []
+        for yy in range(y0, y1):
+            dy = horizon - yy - 0.5
+            d = h * fy / dy if abs(dy) > 1e-6 else 1e9
+            if d <= 0 or d > 1e6:
+                out.append(shade(color, 1e9, light))
+                continue
+            out.append(shade(sample(cx + d * wdx, cy + d * wdy) or color, d, light))
+        return out
+
+    def _wall(self, tex, color: str, u: float, top: float, y0: int, y1: int, k: float, z: float,
+              light: float) -> list[str]:
+        """A column of wall, rows ``y0`` to ``y1``, ``u`` along the texture, measured down from height
+        ``top``; ``k`` pixels to a world unit at this distance."""
+        cz, horizon = self._cam[2], self._cam[7]
+        shade, sample = self.shade, tex.sample
+        return [shade(sample(u, top - (cz + (horizon - yy - 0.5) / k)) or color, z, light) for yy in range(y0, y1)]
+
+    # ------------------------------------------------------------- things
+    def draw_things(self, canvas, cam: Camera, things: Sequence[Thing], t: float = 0.0) -> int:
+        """Draw ``things`` into the view just drawn from ``cam`` (far ones first, each cut off by
+        the walls, steps and ledges in front of it). Gives back how many were seen."""
+        if not hasattr(self, "_cam") or not self.clips:
+            return 0
+        lv = self.level
+        W, H = canvas.width, canvas.height
+        px = canvas.px
+        fx = (W / 2) / math.tan(math.radians(max(10.0, min(170.0, cam.fov))) / 2)
+        fy = fx / canvas.aspect
+        horizon = H / 2 + math.tan(math.radians(max(-60.0, min(60.0, cam.pitch)))) * fy
+        sin_a, cos_a = math.sin(math.radians(cam.angle)), math.cos(math.radians(cam.angle))
+        cx, cy, cz = cam.x, cam.y, cam.z
+        seen = []
+        for th in things:
+            if not th.visible:
+                continue
+            dx, dy = th.x - cx, th.y - cy
+            d = dx * sin_a - dy * cos_a
+            if d <= NEAR:
+                continue
+            seen.append((d, dx * cos_a + dy * sin_a, th))
+        seen.sort(key=lambda e: -e[0])
+        shade = self.shade
+        drawn = 0
+        for d, r, th in seen:
+            rows = th.art(t)
+            if not rows or not rows[0]:
+                continue
+            cols = max(len(row) for row in rows)
+            s = lv.sector_at(th.x, th.y)
+            floor = lv.sectors[s].floor if s is not None else 0.0
+            light = lv.sectors[s].light_at(t, s) if s is not None else 1.0
+            wide = th.width * fx / d                             # pixels across
+            tall = th.width * len(rows) / cols * fy / d          # world height, square art
+            mid = W / 2 + r * fx / d
+            feet = horizon - (floor + th.z - cz) * fy / d
+            x0, x1 = mid - wide / 2, mid + wide / 2
+            y0 = feet - tall
+            if x1 < 0 or x0 >= W or feet < 0 or y0 >= H:
+                continue
+            drawn += 1
+            for x in range(max(0, math.ceil(x0 - 0.5)), min(W - 1, math.ceil(x1 - 0.5) - 1) + 1):
+                top, bot = 0, H - 1
+                for cz_, ct, cb in self.clips[x]:                # the window left by walls in front of it
+                    if cz_ >= d:
+                        break
+                    top, bot = ct, cb
+                if top > bot:
+                    continue
+                col = min(cols - 1, int((x + 0.5 - x0) / wide * cols))
+                ys, ye = max(top, math.ceil(y0 - 0.5)), min(bot, math.ceil(feet - 0.5) - 1)
+                for yy in range(ys, ye + 1):
+                    row = rows[min(len(rows) - 1, int((yy + 0.5 - y0) / tall * len(rows)))]
+                    ch = row[col] if col < len(row) else "."
+                    colour = th.palette.get(ch) if ch not in " ." else None
+                    if colour:
+                        px[yy * W + x] = shade(colour, d, light)
+        return drawn
 
     EDGE = 1e-4
 
@@ -523,6 +704,81 @@ class SectorView:
         if d <= NEAR:
             return None
         return W / 2 + r * fx / d, horizon - (z - cam.z) * fy / d, d
+
+
+# ----------------------------------------------------------------- textures
+def _texture(rows: list[str], palette: dict[str, str], size: float):
+    from ..term.mode7 import Texture
+    return Texture(rows, palette, scale=size / max(len(rows[0]), 1))
+
+
+def _noise(i: int, j: int, seed: int) -> float:
+    h = ((i * 374761393 + j * 668265263 + seed * 2246822519) & 0xFFFFFFFF) * 1274126177 & 0xFFFFFFFF
+    return (h >> 8) / float(1 << 24)
+
+
+def bricks(colors: Sequence[str] = ("#9a5a3a", "#8a4a30", "#a8684a", "#5a4a40"), size: float = 2.0,
+           seed: int = 1):
+    """A brick wall texture (three brick shades and the mortar), ``size`` world units across."""
+    a, b, c, mortar = colors
+    rows = []
+    for y in range(16):
+        course, k = divmod(y, 4)
+        row = ""
+        for x in range(16):
+            if k == 3:
+                row += "m"
+                continue
+            shifted = (x + (4 if course % 2 else 0)) % 16
+            if shifted % 8 == 7:
+                row += "m"
+                continue
+            n = _noise(shifted // 8 + course * 3, 0, seed)
+            row += "abc"[int(n * 3) % 3] if _noise(x, y, seed) > 0.12 else "c"
+        rows.append(row)
+    return _texture(rows, {"a": a, "b": b, "c": c, "m": mortar}, size)
+
+
+def flagstones(colors: Sequence[str] = ("#6a6660", "#5a5650", "#78746c", "#3a3834"), size: float = 2.0,
+               seed: int = 2):
+    """A stone floor (or wall) of uneven slabs."""
+    a, b, c, joint = colors
+    rows = []
+    for y in range(16):
+        row = ""
+        for x in range(16):
+            if y % 8 == 7 or (x + (3 if y // 8 else 0)) % 8 == 7:
+                row += "j"
+                continue
+            slab = _noise((x + (3 if y // 8 else 0)) // 8, y // 8, seed)
+            n = _noise(x, y, seed + 5)
+            row += "c" if n > 0.92 else ("a" if slab < 0.5 else "b")
+        rows.append(row)
+    return _texture(rows, {"a": a, "b": b, "c": c, "j": joint}, size)
+
+
+def planks(colors: Sequence[str] = ("#7a5a3a", "#6a4a2e", "#8a6a48", "#3a2a1c"), size: float = 2.0,
+           seed: int = 3):
+    """Wooden boards with their grain."""
+    a, b, c, gap = colors
+    rows = []
+    for y in range(16):
+        row = ""
+        for x in range(16):
+            board = x // 4
+            if x % 4 == 3 or (y + board * 5) % 16 == 0:
+                row += "g"
+                continue
+            n = _noise(x, y // 3 + board * 7, seed)
+            row += "c" if n > 0.85 else ("a" if (board + seed) % 2 else "b")
+        rows.append(row)
+    return _texture(rows, {"a": a, "b": b, "c": c, "g": gap}, size)
+
+
+def grass(colors: Sequence[str] = ("#3a6a2a", "#4a7a32", "#2e5a22", "#5a8a3a"), size: float = 2.0, seed: int = 4):
+    """A speckled lawn."""
+    rows = ["".join("abcd"[min(3, int(_noise(x, y, seed) ** 1.6 * 4))] for x in range(16)) for y in range(16)]
+    return _texture(rows, dict(zip("abcd", colors)), size)
 
 
 # ------------------------------------------------------------------ moving
@@ -658,4 +914,5 @@ class Mover:
                 self.vz = 0.0
 
 
-__all__ = ["Camera", "Level", "Mover", "NEAR", "Sector", "SectorView", "Wall"]
+__all__ = ["Camera", "EFFECTS", "Level", "Mover", "NEAR", "Sector", "SectorView", "Thing", "Wall",
+           "bricks", "flagstones", "grass", "planks"]
