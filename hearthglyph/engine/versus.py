@@ -13,8 +13,10 @@ Announcer`, sparks where blows land, a shake for the heavy ones, and sounds.
 """
 from __future__ import annotations
 
+import json
 import random
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, Callable
 
 from ..errors import HearthValueError
@@ -291,6 +293,77 @@ class Cpu:
         return self.rng.choice(names) if names else None
 
 
+# ----------------------------------------------------------------------------- replays
+def _intent_data(i: Intent) -> list:
+    out = [i.dx, int(i.crouch), i.attack, i.button, i.side]
+    while out and out[-1] in (0, None):
+        out.pop()
+    return out
+
+
+def _intent(data: list) -> Intent:
+    data = list(data) + [0, 0, None, None, 0][len(data):]
+    return Intent(int(data[0]), bool(data[1]), data[2], data[3], int(data[4]))
+
+
+@dataclass
+class FightReplay:
+    """A whole match, kept to watch again: both fighters, the stage, the rules, and what each
+    side did every frame (the fight is the same every time it's played from these)."""
+    p1: Character
+    p2: Character
+    stage: Stage
+    rounds: int = 2
+    seconds: int | None = 99
+    lanes: bool = False
+    frames: list = field(default_factory=list)          # [(Intent, Intent), ...]
+    winner: int | None = None
+    names: tuple[str, str] = ("P1", "P2")
+
+    def to_data(self) -> dict:
+        runs: list[list] = []                              # frames run-length packed
+        for a, b in self.frames:
+            pair = [_intent_data(a), _intent_data(b)]
+            if runs and runs[-1][1:] == pair:
+                runs[-1][0] += 1
+            else:
+                runs.append([1, *pair])
+        return {"format": 1, "p1": self.p1.to_data(), "p2": self.p2.to_data(), "stage": self.stage.to_data(),
+                "rounds": self.rounds, "seconds": self.seconds, "lanes": self.lanes, "winner": self.winner,
+                "names": list(self.names), "frames": runs}
+
+    @classmethod
+    def from_data(cls, data: dict) -> "FightReplay":
+        """:raises CorruptSaveError: it isn't a fight replay"""
+        from ..errors import CorruptSaveError
+        try:
+            frames = [(_intent(a), _intent(b)) for n, a, b in data["frames"] for _ in range(int(n))]
+            return cls(Character.from_data(data["p1"]), Character.from_data(data["p2"]), Stage.from_data(data["stage"]),
+                       int(data["rounds"]), data.get("seconds"), bool(data.get("lanes")), frames, data.get("winner"),
+                       tuple(data.get("names", ("P1", "P2"))))
+        except (KeyError, TypeError, ValueError) as e:
+            raise CorruptSaveError(f"not a fight replay: {e}", cause=e) from e
+
+    def save(self, path: Any) -> Path:
+        """:raises StorageError: it can't be written"""
+        from ..term.store import atomic_write
+        return atomic_write(path, json.dumps(self.to_data(), separators=(",", ":")) + "\n")
+
+    @classmethod
+    def load(cls, path: Any) -> "FightReplay":
+        """:raises StorageError: it can't be read
+        :raises CorruptSaveError: it isn't a fight replay"""
+        from ..errors import CorruptSaveError, StorageError
+        path = Path(path)
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except OSError as e:
+            raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
+        except ValueError as e:
+            raise CorruptSaveError(f"{path.name} isn't a fight replay", cause=e, path=str(path)) from e
+        return cls.from_data(data)
+
+
 # ------------------------------------------------------------------------ the scene
 #: Keys for one player (arrows and z x c v), and for two on one keyboard.
 #: (Up sidesteps into the screen when the match has lanes; down twice steps out.)
@@ -309,6 +382,8 @@ class VersusScene(Scene):
     :param stage: a :class:`~hearthglyph.engine.stage.Stage`, a built-in stage's key or a stage file
     :param lanes: fighters can sidestep (up into the screen, down twice out of it)
     :param back: called with the winner (0, 1 or None) when leaving, instead of quitting
+    :param replay: a :class:`FightReplay` to watch instead of fighting
+    :param replays: a folder to save replays in (``s`` once a match is over), or None
     :param sounds: a sound player (``play(name)``), or None
     """
     animated = True
@@ -318,9 +393,18 @@ class VersusScene(Scene):
     def __init__(self, p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 4,
                  left_level: int | None = None, rounds: int = 2, seconds: int | None = 99,
                  mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None,
-                 seed: int | None = None, stage: "Stage | str | None" = None, lanes: bool = False):
+                 seed: int | None = None, stage: "Stage | str | None" = None, lanes: bool = False,
+                 replay: "FightReplay | None" = None, replays: "str | Path | None" = None):
+        if replay is not None:
+            p1, p2, stage, lanes = replay.p1, replay.p2, replay.stage, replay.lanes
+            rounds, seconds, level, left_level = replay.rounds, replay.seconds, None, None
+        self.replay = replay
+        self.replays = Path(replays) if replays is not None else None
+        self.frames: list = []                            # what each side did, every frame (for a replay)
+        self.saved: Path | None = None
+        self.fast = False
         p2 = p2 if p2 is not None else p1
-        if p2 is p1 or p2.to_data() == p1.to_data():
+        if replay is None and (p2 is p1 or p2.to_data() == p1.to_data()):
             p2 = _second_look(p1)
         self.stage = _stage(stage)
         self.match = Match(p1, p2, rounds, seconds, self.stage.width, lanes)
@@ -329,6 +413,8 @@ class VersusScene(Scene):
                                        Cpu(1, level, None if seed is None else seed + 1) if level else None]
         self.keys = {(False, True): (ONE, None), (False, False): TWO, (True, False): (None, ONE),
                      (True, True): (None, None)}[(self.cpus[0] is not None, self.cpus[1] is not None)]
+        if replay is not None:
+            self.keys = (None, None)
         self.mode = mode or pixel_mode()
         self.back, self.sounds = back, sounds
         self.pressed: list[list[str]] = [[], []]
@@ -358,6 +444,12 @@ class VersusScene(Scene):
         if self.match.over and k == "enter":
             self.rematch()
             return True
+        if self.match.over and k == "s" and self.replay is None:
+            self.save_replay()
+            return True
+        if self.replay is not None and k == "f":
+            self.fast = not self.fast
+            return True
         for i, keys in enumerate(self.keys):
             if keys and k in keys["buttons"]:
                 self.pressed[i].append(k)
@@ -374,8 +466,10 @@ class VersusScene(Scene):
             self.app.quit()
 
     def rematch(self) -> None:
+        """Again (a replay: from the start)."""
         a, b = self.match.characters
         self.match = Match(a, b, self.match.rounds, self.match.seconds, self.stage.width, self.match.lanes)
+        self.frames, self.saved = [], None
         self.cpus = [Cpu(c.me, c.level) if c else None for c in self.cpus]
         self.announcer.clear()
 
@@ -405,12 +499,42 @@ class VersusScene(Scene):
         self.clock += dt
         while self.clock >= 1 / FPS:
             self.clock -= 1 / FPS
-            self.step()
+            for _ in range(4 if self.fast else 1):
+                self.step()
+
+    def to_replay(self) -> FightReplay:
+        """The match so far, to watch again."""
+        a, b = self.match.characters
+        return FightReplay(a, b, self.stage, self.match.rounds, self.match.seconds, self.match.lanes,
+                           list(self.frames), self.match.winner, (self._name(0), self._name(1)))
+
+    def save_replay(self, path: "str | Path | None" = None) -> Path | None:
+        """Save the match as a replay: to ``path``, or a new file in the ``replays`` folder.
+        Returns where (None with nowhere to save)."""
+        if path is None:
+            if self.replays is None:
+                return None
+            import time
+            path = self.replays / time.strftime("fight-%Y%m%d-%H%M%S.json")
+        try:
+            self.saved = self.to_replay().save(path)
+        except Exception as e:                            # say so, and carry on
+            if self.app is not None:
+                self.app.toast(f"Couldn't save the replay: {e}", "warn", 3)
+            return None
+        if self.app is not None:
+            self.app.toast(f"Saved {self.saved.name}", "good", 2)
+        return self.saved
 
     def step(self) -> list[tuple]:
         """One frame of the match."""
         m = self.match
-        intents = [self.intent(0), self.intent(1)] if m.phase == "fight" else [Intent(), Intent()]
+        if self.replay is not None:
+            n = len(self.frames)
+            intents = list(self.replay.frames[n]) if n < len(self.replay.frames) else [Intent(), Intent()]
+        else:
+            intents = [self.intent(0), self.intent(1)] if m.phase == "fight" else [Intent(), Intent()]
+        self.frames.append(tuple(intents))
         if m.phase != "fight":
             self.pressed = [[], []]
         events = m.step(*intents)
@@ -458,6 +582,8 @@ class VersusScene(Scene):
         return events
 
     def _name(self, i: int) -> str:
+        if self.replay is not None:
+            return self.replay.names[i]
         if self.cpus[i] is None and self.cpus[1 - i] is not None:
             return "YOU"
         return f"P{i + 1}"
@@ -506,12 +632,21 @@ class VersusScene(Scene):
         if self.paused:
             msg = " paused · esc carries on · q leaves "
             s.text(max(0, (W - len(msg)) // 2), H // 2, msg, "bold #10141c on #ffd27a")
+        if self.replay is not None:
+            badge = " ▶ REPLAY " + ("×4 " if self.fast else "")
+            s.text(W - len(badge) - 1, 3, badge, "bold #10141c on #ffd27a")
         key_hints(s, H - 1, self.hints(), 1)
 
     def hints(self) -> list[tuple[str, str]]:
         """The keys shown along the bottom."""
+        if self.replay is not None:
+            return [("enter", "watch again"), ("q", "leave")] if self.match.over else \
+                [("f", "fast" if not self.fast else "normal"), ("esc", "pause")]
         if self.match.over:
-            return [("enter", "rematch"), ("q", "leave")]
+            hints = [("enter", "rematch"), ("q", "leave")]
+            if self.replays is not None:
+                hints.insert(1, ("s", "saved" if self.saved else "save the replay"))
+            return hints
         hints = []
         for i, keys in enumerate(self.keys):
             if keys:
@@ -627,5 +762,5 @@ def _second_look(ch: Character) -> Character:
     return replace(ch, art=art)
 
 
-__all__ = ["Cpu", "FLASH", "INTRO", "LEVELS", "Level", "Match", "ONE", "OUTRO", "STAGE", "TWO", "VIEW", "VersusScene",
+__all__ = ["Cpu", "FLASH", "FightReplay", "INTRO", "LEVELS", "Level", "Match", "ONE", "OUTRO", "STAGE", "TWO", "VIEW", "VersusScene",
            "reach"]

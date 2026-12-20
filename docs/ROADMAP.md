@@ -50,10 +50,10 @@ Done:
 - a training mode: a dummy to set up, recordings, frame data and boxes on screen
 - character select with portraits and costumes, and a sample roster of three
 - an arcade ladder with a boss and endings
+- combo trials, and fights saved as replays
 
 Still to do:
 
-- combo trials and replays
 - a showcase game and tutorial
 - later, online versus with rollback
 

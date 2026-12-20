@@ -37,6 +37,7 @@ class SelectScene(Scene):
     :param stages: stages to choose from (the built-in ones if not given)
     :param start: called with ``(p1, p2, stage)`` (fighters already in their costumes) instead of
         starting a :class:`VersusScene`
+    :param replays: a folder for the fights' replays (see :class:`VersusScene`)
     :param solo: choose only your own fighter: ``start`` is called with ``(p1, None, None)`` (for
         an arcade ladder, which picks the rest)
     :param back: called when leaving from the first choice, instead of quitting
@@ -47,12 +48,12 @@ class SelectScene(Scene):
                  stages: Sequence[Stage] | None = None, lanes: bool = False, mode: str | None = None,
                  start: Callable[[Character, Character, Stage], Any] | None = None,
                  back: Callable[[], Any] | None = None, sounds=None, seed: int | None = None,
-                 solo: bool = False):
+                 solo: bool = False, replays=None):
         self.roster = list(roster) if roster else list(ROSTER)
         if not self.roster:
             raise HearthValueError("a roster needs at least one fighter")
         self.stages = list(stages) if stages else [s.copy() for s in STAGES.values()]
-        self.two, self.level, self.lanes, self.solo = two, level, lanes, solo
+        self.two, self.level, self.lanes, self.solo, self.replays = two, level, lanes, solo, replays
         self.mode = mode or pixel_mode()
         self.start_fight, self.back, self.sounds = start, back, sounds
         self.rng = random.Random(seed)
@@ -198,7 +199,8 @@ class SelectScene(Scene):
             self.start_fight(p1, p2, stage)
             return
         scene = VersusScene(p1, p2, level=None if self.two else self.level, stage=stage, lanes=self.lanes,
-                            mode=self.mode, sounds=self.sounds, back=lambda winner: self.after(scene))
+                            mode=self.mode, sounds=self.sounds, back=lambda winner: self.after(scene),
+                            replays=self.replays)
         self.app.push(scene)
 
     def after(self, scene: Scene | None = None) -> None:

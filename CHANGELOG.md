@@ -8,6 +8,16 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Combo trials, `hearthglyph trials` (`engine.trials`): choose a fighter and land each combo on
+  the dummy; the moves light up as they land as hits of one combo, a dropped combo starts again,
+  cleared trials are remembered. `Trial`, `TRIALS` (six for the sample fighters, each checked to
+  be possible by playing it), `trials_for(fighter)`, `TrialsScene` (training mode with trials),
+  `trials()`.
+- Fight replays: `FightReplay` holds both fighters, the stage, the rules and what each side did
+  every frame (run-length packed JSON), and plays back to the same result. Once a match is over,
+  `s` saves it (`VersusScene(replays=folder)`; the command line keeps them with the rest of
+  hearthglyph's data), and `hearthglyph replay FILE.json` watches it again (`f` four times as
+  fast, enter from the start). `SelectScene(replays=)` passes the folder on.
 - Arcade mode, `hearthglyph arcade` (`engine.arcade`): choose a fighter and climb a ladder
   (`ladder()`: the rest of the roster shuffled, the computer getting better each fight, then a
   boss) with a face-off before each fight, points for each win (`score()`: the win, health kept,

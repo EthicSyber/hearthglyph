@@ -121,6 +121,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: dungeons](#engine-dungeons)
 - [Engine: fighting (frame data)](#engine-fighting-frame-data)
 - [Engine: character select](#engine-character-select)
+- [Engine: combo trials](#engine-combo-trials)
 - [Engine: arcade mode](#engine-arcade-mode)
 - [Engine: a sample roster](#engine-a-sample-roster)
 - [Engine: training mode](#engine-training-mode)
@@ -9717,7 +9718,7 @@ A direction in numpad notation from the fighter's side: 6 forward, 4 back, 2 dow
 
 `hearthglyph.engine.select` — Portraits in a grid, a costume each, then a stage, then the fight.
 
-### `SelectScene(roster: Sequence[Character] | None = None, two: bool = False, level: int = 4, stages: Sequence[Stage] | None = None, lanes: bool = False, mode: str | None = None, start: Callable[[Character, Character, Stage], Any] | None = None, back: Callable[[], Any] | None = None, sounds=None, seed: int | None = None, solo: bool = False)`
+### `SelectScene(roster: Sequence[Character] | None = None, two: bool = False, level: int = 4, stages: Sequence[Stage] | None = None, lanes: bool = False, mode: str | None = None, start: Callable[[Character, Character, Stage], Any] | None = None, back: Callable[[], Any] | None = None, sounds=None, seed: int | None = None, solo: bool = False, replays=None)`
 
 *class* · extends `Scene`
 
@@ -9728,6 +9729,7 @@ Choose fighters, costumes and a stage, then fight.
 - `stages` — stages to choose from (the built-in ones if not given)
 - `start` — called with `(p1, p2, stage)` (fighters already in their costumes) instead of
     starting a `VersusScene`
+- `replays` — a folder for the fights' replays (see `VersusScene`)
 - `solo` — choose only your own fighter: `start` is called with `(p1, None, None)` (for
     an arcade ladder, which picks the rest)
 - `back` — called when leaving from the first choice, instead of quitting
@@ -9749,6 +9751,45 @@ Choose fighters, costumes and a stage, then fight.
 - `.draw_fighter(c: PixelCanvas, side: int, x: int, width: int, rows: int) -> None` — The fighter on `side`, big, standing (facing the middle), in cells `x` to `x + width`.
 - `.draw_grid(c: PixelCanvas, x: int, y: int, width: int, rows: int) -> int` — The portraits, from cell `x`, row `y`; returns the row below them.
 - `.draw_stage_preview(c: PixelCanvas, x: int, y: int, width: int, rows: int) -> None` — The stage being chosen, small, in cells from `x`, row `y`.
+
+## Engine: combo trials
+
+`hearthglyph.engine.trials` — Combos to land on a dummy, one after another.
+
+### `TrialsScene(p1: Character | None = None, trials: Sequence[Trial] | None = None, mode: str | None = None, stage=None, back: Callable[[Any], Any] | None = None, sounds=None, seed: int | None = None, on_clear: Callable[[int], Any] | None = None)`
+
+*class* · extends `TrainingScene`
+
+Training mode with combo trials (see the module's notes).
+
+- `trials` — the trials (those the fighter can do, from :data:`TRIALS`, if not given)
+- `on_clear` — called with the index of each trial when it's cleared
+
+- `.trial`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.go(index: int) -> None` — To trial `index` (wrapping round), from its start.
+- `.step() -> list[tuple]` — One frame of the match.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
+
+### `Trial(name: str, moves: tuple[str, ...], hint: str = '')`
+
+*class*
+
+A combo to land: its `moves` in order, and a `hint` on how.
+
+### `trials_for(character: Character, trials: Sequence[Trial] = TRIALS) -> list[Trial]`
+
+*function*
+
+The trials whose moves the fighter has.
+
+### `trials(roster: Sequence[Character] | None = None, stats=None, sounds=None, mode: str | None = None, seed: int | None = None, back: Callable[[], Any] | None = None)`
+
+*function*
+
+Combo trials from the start: choose a fighter, then their trials (cleared ones kept in
+`stats`, a `hearthglyph.engine.settings.Stats`, as `<fighter>-<number>`).
 
 ## Engine: arcade mode
 
@@ -9937,7 +9978,7 @@ exact position); each frame `intent` gives what it does.
 How well the computer plays: frames before it reacts, how often it blocks, guesses a
 low or overhead right, punishes, combos, breaks throws, and how keen it is to attack.
 
-### `VersusScene(p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 4, left_level: int | None = None, rounds: int = 2, seconds: int | None = 99, mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None, seed: int | None = None, stage: 'Stage | str | None' = None, lanes: bool = False)`
+### `VersusScene(p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 4, left_level: int | None = None, rounds: int = 2, seconds: int | None = 99, mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None, seed: int | None = None, stage: 'Stage | str | None' = None, lanes: bool = False, replay: 'FightReplay | None' = None, replays: 'str | Path | None' = None)`
 
 *class* · extends `Scene`
 
@@ -9950,19 +9991,35 @@ A match on screen.
 - `stage` — a `hearthglyph.engine.stage.Stage`, a built-in stage's key or a stage file
 - `lanes` — fighters can sidestep (up into the screen, down twice out of it)
 - `back` — called with the winner (0, 1 or None) when leaving, instead of quitting
+- `replay` — a `FightReplay` to watch instead of fighting
+- `replays` — a folder to save replays in (`s` once a match is over), or None
 - `sounds` — a sound player (`play(name)`), or None
 
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.leave() -> None`
-- `.rematch() -> None`
+- `.rematch() -> None` — Again (a replay: from the start).
 - `.intent(i: int) -> Intent`
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.to_replay() -> FightReplay` — The match so far, to watch again.
+- `.save_replay(path: 'str | Path | None' = None) -> Path | None` — Save the match as a replay: to `path`, or a new file in the `replays` folder. Returns where (None with nowhere to save).
 - `.step() -> list[tuple]` — One frame of the match.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 - `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
 - `.draw_stage(c: PixelCanvas)`
 - `.draw_fighter(c: PixelCanvas, f: Fighter, px) -> None`
 - `.draw_hud(s: Surface, W: int) -> None`
+
+### `FightReplay(p1: Character, p2: Character, stage: Stage, rounds: int = 2, seconds: int | None = 99, lanes: bool = False, frames: list = <factory>, winner: int | None = None, names: tuple[str, str] = ('P1', 'P2'))`
+
+*class*
+
+A whole match, kept to watch again: both fighters, the stage, the rules, and what each
+side did every frame (the fight is the same every time it's played from these).
+
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'FightReplay'` — :raises CorruptSaveError: it isn't a fight replay
+- `.save(path: Any) -> Path` — :raises StorageError: it can't be written
+- `.load(path: Any) -> 'FightReplay'` — :raises StorageError: it can't be read :raises CorruptSaveError: it isn't a fight replay
 
 ### `reach(move: Move) -> float`
 

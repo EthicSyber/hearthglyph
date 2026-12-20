@@ -1484,6 +1484,39 @@ A `Ladder` is a list of `Rung`s (opponent, stage, level, boss or not) and ending
 name (`"*"` for anyone else), in the text-effect markup. `arcade(roster)` gives the whole thing:
 a `SelectScene(solo=True)` that starts an `ArcadeScene` and comes back to it.
 
+### Combo trials
+
+`hearthglyph trials`: choose a fighter, then land each combo on the dummy. The moves on the
+right light up as each lands as the next hit of one combo; drop it and it starts again; land it
+all and the trial is cleared (enter goes on; `[` `]` move between trials). Cleared trials are
+remembered.
+
+```python
+from hearthglyph.engine.trials import Trial, TrialsScene
+
+mine = [Trial("Up and over", ("kick", "rising"), "Kick, then →↓↘ x as it hits.")]
+scene = TrialsScene(trials=mine, on_clear=lambda i: print("cleared", i))
+```
+
+A `TrialsScene` is training mode, so every training key works there too.
+
+### Replays of fights
+
+A fight plays out the same way every time from what each side did each frame, so that's all a
+`FightReplay` keeps (with both fighters, the stage and the rules). When a match is over, `s`
+saves one; `hearthglyph replay FILE.json` watches it (`f` for four times as fast, enter from the
+start).
+
+```python
+from hearthglyph.engine.versus import FightReplay, VersusScene
+
+scene = VersusScene(level=6, replays="replays")       # s saves into replays/ once it's over
+
+
+def watch(path):                                      # ... and later, to watch one again
+    return VersusScene(replay=FightReplay.load(path))
+```
+
 ### Training mode
 
 `hearthglyph training` (a fighter file to train with it; `--stage`, `--lanes`) is a fight with

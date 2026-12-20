@@ -47,6 +47,8 @@ TARGETS = {
     "stageedit": "the stage editor: a fighting stage's sky, floor and layers: stageedit [STAGE.json | NAME]",
     "fighteredit": "the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json]",
     "moveedit": "the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json]",
+    "trials": "combo trials: choose a fighter and land each combo on the dummy",
+    "replay": "watch a saved fight again: replay FILE.json (fights save them with s when they're over)",
     "arcade": "arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending",
     "fight": "choose fighters, costumes and a stage, then fight (the computer, or a friend with --two): fight [FIGHTER.json ...]",
     "training": "fighting-game training: a dummy you set up, frame data, boxes and recordings: training [FIGHTER.json]",
@@ -64,7 +66,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "versus", "training", "fight", "arcade", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "versus", "training", "fight", "arcade", "trials", "replay", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -256,6 +258,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
 
+def _replays():
+    """Where fights save their replays."""
+    from .term.store import data_dir
+    return data_dir("hearthglyph", create=False) / "replays"
+
+
 def _scene(w: str, args: argparse.Namespace):
     """The scene and window title for a built-in target, or None."""
     from .cards.game import REGISTRY
@@ -328,7 +336,19 @@ def _scene(w: str, args: argparse.Namespace):
         kw = {} if p1 is None else {"p1": p1}
         return VersusScene(p2=p2, level=None if args.two else args.level,
                            left_level=args.level if args.watch_cpu else None, sounds=sounds(),
-                           seed=args.seed, stage=args.stage, lanes=args.lanes, **kw), "versus"
+                           seed=args.seed, stage=args.stage, lanes=args.lanes, replays=_replays(), **kw), "versus"
+    if w == "trials":
+        from .engine.settings import Stats
+        from .engine.trials import trials
+        from .games.options import sounds
+        return trials(stats=Stats("trials"), sounds=sounds(), seed=args.seed), "trials"
+    if w == "replay":
+        from .engine.versus import FightReplay, VersusScene
+        from .games.options import sounds
+        if not args.args:
+            from .errors import HearthValueError
+            raise HearthValueError("replay needs a file", hint="hearthglyph replay FIGHT.json")
+        return VersusScene(replay=FightReplay.load(args.args[0]), sounds=sounds()), "replay"
     if w == "arcade":
         from .engine.arcade import arcade
         from .engine.settings import Stats
@@ -341,7 +361,7 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.options import sounds
         roster = [*ROSTER, *(Character.load(p) for p in args.args)]
         return SelectScene(roster, two=args.two, level=args.level, lanes=args.lanes, sounds=sounds(),
-                           seed=args.seed), "fight"
+                           seed=args.seed, replays=_replays()), "fight"
     if w == "training":
         from .engine.fight import Character
         from .engine.training import TrainingScene
