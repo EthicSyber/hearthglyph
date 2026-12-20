@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hearthglyph"
-version = "0.13.0"
-description = "A from-scratch terminal toolkit for Python with zero dependencies: flicker-free rendering, modern input, widgets, menus, windows and forms; workbenches for logs, decoding, URLs, HTTP and colour; network tools for IP, DNS, mail, email headers, sockets, ports, latency and packet capture; a pixel canvas, motion, light, particles and sound; sprite, map, level, dungeon and fighter editors; card-game and RPG libraries; and a game engine with a platformer, a first-person crawl and a fighting game built on it."
+version = "0.14.0"
+description = "A from-scratch terminal toolkit for Python with zero dependencies: flicker-free rendering, modern input, widgets, menus, windows and forms; workbenches for logs, decoding, URLs, HTTP and colour; network tools for IP, DNS, mail, email headers, sockets, ports and packet capture; a pixel canvas, motion, light, particles and sound; map, sprite, level, dungeon, fighter and monster editors; card-game and RPG libraries; and a game engine with a platformer, a first-person crawl, a fighting game and a roguelike."
 dynamic = ["readme"]
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "EthicSyber" }]
-keywords = ["terminal", "tui", "cli", "widgets", "ansi", "console", "log-viewer", "decoder", "http", "networking", "dns", "subnet-calculator", "email-headers", "port-scanner", "pcap", "packet-capture", "color", "pixel-art", "sprite-editor", "png", "particles", "animation", "card-games", "multiplayer", "roguelike", "rpg", "turn-based", "dialogue", "game-engine", "platformer", "level-editor", "physics", "game-loop", "sound-effects", "synthesizer", "visual-effects", "first-person", "raycaster", "dungeon-crawler", "pixel-art-canvas", "fighting-game", "frame-data", "arcade"]
+keywords = ["terminal", "tui", "cli", "widgets", "ansi", "console", "log-viewer", "decoder", "http", "networking", "dns", "subnet-calculator", "email-headers", "port-scanner", "pcap", "packet-capture", "color", "pixel-art", "sprite-editor", "png", "particles", "animation", "card-games", "multiplayer", "roguelike", "rpg", "turn-based", "dialogue", "game-engine", "platformer", "level-editor", "physics", "game-loop", "sound-effects", "synthesizer", "visual-effects", "first-person", "raycaster", "dungeon-crawler", "pixel-art-canvas", "fighting-game", "frame-data", "arcade", "procedural-generation", "pathfinding", "behavior-tree", "loot"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",

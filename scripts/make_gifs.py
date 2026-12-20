@@ -1270,14 +1270,147 @@ def clip_training() -> None:
     record("training", sc, (96, 28), script, "hearthglyph training", fps=12)
 
 
+def delve_step(run) -> None:
+    """One turn of a simple player: wear better things, drink when low, fight what's next to
+    you, pick things up, then head for the stairs (down, or up with the prize)."""
+    from hearthglyph.engine.paths import DijkstraMap
+    from hearthglyph.engine.rogue import SLOTS
+    h, f = run.hero, run.floor
+    score = lambda t: sum(t.stats.values()) if t else -1          # noqa: E731
+    for i, t in enumerate(h.pack):
+        slot = SLOTS.get(t.base.kind)
+        if slot and t is not h.worn.get(slot) and score(t) > score(h.worn.get(slot)):
+            run.act("use", i)
+            return
+    if h.hp * 3 < h.max_hp:
+        for i, t in enumerate(h.pack):
+            if t.base.kind == "potion":
+                run.act("use", i)
+                return
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        if f.actor_at(h.at[0] + dx, h.at[1] + dy):
+            run.act("move", dx, dy)
+            return
+    if f.items.get(h.at) and len(h.pack) < 18:
+        run.act("get")
+        return
+    goal = f.up if run.carrying_prize() else (f.down or f.map.exit)
+    if h.at == goal:
+        run.act("up" if run.carrying_prize() else "down")
+        return
+    seen = [c for c in f.items if f.vision.is_visible(*c) and len(h.pack) < 18]
+    people = {p.at for p in run.life.people} if run.depth == 0 and run.life else set()
+    nxt = DijkstraMap(f.grid, seen or [goal]).step(*h.at, blocked=people)
+    if nxt is None:
+        run.act("wait")
+    else:
+        run.act("move", nxt[0] - h.at[0], nxt[1] - h.at[1])
+
+
+def clip_delve() -> None:
+    """Ember Delve: a moment in the town, then the first floor, played turn by turn."""
+    from hearthglyph.engine import Stats
+    from hearthglyph.games.delve import DelveScene
+    sc = DelveScene(1, stats=Stats("delve", save=False), save=False)
+
+    def down(app: App) -> None:                               # to the well, unrecorded
+        run = sc.run
+        run.hero.at = run.floor.down
+        run.act("down")
+    script: list = [("wait", 1.5), ("call", down), ("wait", 0.5)]
+    script += [k for _ in range(110) for k in (("call", lambda app: delve_step(sc.run)), ("wait", 0.1))]
+    record("delve", sc, (100, 30), script + [("wait", 1.0)], "hearthglyph delve", fps=10)
+
+
+def clip_monsteredit() -> None:
+    """The monster editor: the Cinder Warden's attack lowered and raised as the odds of beating it
+    swing from sure to hopeless, then a goblin tried in a real fight."""
+    from hearthglyph.bench.monsteredit import MonsterEditor
+    here = os.getcwd()
+    os.chdir(tempfile.mkdtemp())                              # (a plain "monsters.json" in the title)
+    try:
+        _monsteredit(MonsterEditor("monsters.json"))
+    finally:
+        os.chdir(here)
+
+
+def _monsteredit(ed) -> None:
+    script: list = [("wait", 0.8)] + [k for k in ("down",) * 6 for k in (k, ("wait", 0.15))]
+    script += ["right", ("wait", 0.4)] + [k for k in ("down",) * 5 for k in (k, ("wait", 0.12))]
+    script += [k for k in ("left",) * 4 for k in (k, ("wait", 0.5))]
+    script += [k for k in ("right",) * 8 for k in (k, ("wait", 0.5))]
+    script += [("wait", 0.6), "escape", ("wait", 0.3)] + [k for k in ("up",) * 3 for k in (k, ("wait", 0.15))]
+    script += ["g", ("wait", 1.0)]
+    script += [k for k in ("right", "right", "right", "left", "right", "right") for k in (k, ("wait", 0.35))]
+    script += [("wait", 0.6), "escape", ("wait", 0.8)]
+    record("monsteredit", ed, (110, 30), script, "hearthglyph monsteredit monsters.json", fps=10)
+
+
+def clip_genlab() -> None:
+    """The generator lab: rooms, caves, terrain and wave function collapse, a few seeds each."""
+    from hearthglyph.bench.genlab import GenLab
+    script: list = [("wait", 1.0), "space", ("wait", 0.9), "p", ("wait", 1.2), "p"]
+    for kind in ("2", "3", "4"):
+        script += [kind, ("wait", 1.1), "space", ("wait", 1.1)]
+    record("genlab", GenLab(seed=4), (110, 30), script + [("wait", 0.6)], "hearthglyph genlab", fps=10)
+
+
+def clip_minds() -> None:
+    """The minds gallery: guards on behaviour trees patrolling, chasing and searching, their trees
+    lit as they think; then goblins weighing their choices."""
+    from hearthglyph.bench.minds_ui import MindsScene
+    from hearthglyph.term.fov import line_of_sight
+    sc = MindsScene(seed=3)
+
+    def near_a_guard(app: App) -> None:                        # step into the first guard's sight
+        g = sc.creatures[0]
+        spots = [c for c in sc.g.cells() if 4 <= abs(c[0] - g.at[0]) + abs(c[1] - g.at[1]) <= 6
+                 and line_of_sight(c, g.at, sc.opaque)]
+        sc.you = min(spots, key=lambda c: (c[0], c[1]))
+        sc.chosen = 0
+    def hit_back(app: App) -> None:                            # strike the guard if it's next to you
+        g = sc.creatures[0]
+        dx, dy = g.at[0] - sc.you[0], g.at[1] - sc.you[1]
+        if g.alive and abs(dx) + abs(dy) == 1:
+            sc.move_you(dx, dy)
+    script: list = [("wait", 0.5), "t", ("wait", 2.0), ("call", near_a_guard), ("wait", 2.6)]
+    script += [k for _ in range(3) for k in (("call", hit_back), ("wait", 0.35))]
+    script += [("wait", 3.0), "2", ("wait", 5.0)]
+    record("minds", sc, (110, 30), script, "hearthglyph minds", fps=10)
+
+
+def clip_deep() -> None:
+    """Ashen Deep's first floor: down the cave with a lantern, a sign read through a see-through
+    box, then on into the dark."""
+    from hearthglyph.realm.ui import Adventure, ExploreScene, SayScene
+    adv = Adventure(7)
+    adv.area_key = "deep1"
+    adv.pos = next(p for (k, p) in adv.world.links if k == "deep1")
+    sc = ExploreScene(adv, prefs={"autosave": False})
+
+    def sign(app: App) -> None:
+        app.push(SayScene([("", "THE ASHEN DEEP\n\nTurn back.\n\n(Someone has scratched underneath: "
+                                 "'bring a lantern')")], adv.area))
+    steps: list = [("wait", 0.8), ("call", sign), ("wait", 2.2), "enter", ("wait", 0.4)]
+    path = adv.area.map.path(adv.pos, max((c for c in adv.area.map.cells() if adv.area.map.walkable(*c)),
+                                          key=lambda c: adv.area.map.flood(adv.pos).get(c, -1)))
+    here = adv.pos
+    for cell in path[:22]:
+        d = cell - here
+        steps += [{(1, 0): "right", (-1, 0): "left", (0, 1): "down", (0, -1): "up"}[(d.x, d.y)], ("wait", 0.22)]
+        here = cell
+    record("realm-deep", sc, (100, 30), steps + [("wait", 0.8)], "hearthglyph realm", fps=12)
+
+
 TOURS = {
     "tour-apps": [("showcase", 0, 3.5), ("palette", 0.4, 5.0), ("ui", 0.5, 7.0)],
     "tour-pictures": [("particles", 2.6, 4.0), ("retro", 0.2, 3.6), ("cyber", 0.2, 3.4), ("steampunk", 0.2, 3.4),
                       ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2)],
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
-                   ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0)],
+                   ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0)],
     "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
                        ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("moveedit", 1.0, 5.0),
+                       ("monsteredit", 2.8, 5.0),
                        ("adventure", 0.5, 4.0)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
                    ("pcap", -4.0, 4.0), ("netwatch", 1.0, 4.0)],
@@ -1331,7 +1464,8 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,
          "weather": clip_weather, "bigtext": clip_bigtext, "crypt": clip_crypt, "dungeonedit": clip_dungeonedit,
-         "duel": clip_duel, "moveedit": clip_moveedit, "training": clip_training}
+         "duel": clip_duel, "moveedit": clip_moveedit, "training": clip_training, "delve": clip_delve,
+         "monsteredit": clip_monsteredit, "genlab": clip_genlab, "minds": clip_minds, "deep": clip_deep}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

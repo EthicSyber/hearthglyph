@@ -6,44 +6,71 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-20
+
+Worlds and minds. Pathfinding (A*, Dijkstra maps and flow fields, for chasing, fleeing and
+flanking), seeded generators for rooms, caves, terrain and maps learnt from an example, behaviour
+trees and utility AI, loot with rarities and random affixes, generated names, overworlds and
+towns, quests made from templates and townsfolk who keep their day. A turn-based roguelike engine
+ties them together, and Ember Delve, a roguelike under a town, is made with it; the roguelike
+template, the monster and loot editors and tutorial 23 let you make your own. Ashen Deep takes up
+the new field of view, generation and pathfinding, and the realm keeps Kindle's ember look
+whatever theme you choose, with see-through talk boxes.
+
 ### Added
 
-- Tutorial 23, "A roguelike of your own" (`docs/tutorials/23-roguelike.md`,
-  `examples/t23_warrens.py`): the Candle Warrens, with Pell the chandler. Monsters, things and
-  loot tables as data; a candle that burns down and shrinks Pell's sight, added by subclassing
-  `Run` and `Hero`; the wax in the side panel; each fight's odds; the game saved as files for
-  the monster and loot editors.
-- `Scene.theme`: a scene can draw in a theme of its own (a name or a `Theme`), whatever theme is
-  current; dialogs and toasts over it with no theme of their own take it on
-  (`App.scene_themes(stack)` says which each scene gets).
-- `panel(..., glass=0.8)`: a see-through panel that lays its colour over what's beneath instead
-  of a solid fill. Pictures beneath show faintly through; letters beneath are wiped, so they
-  can't mix with the panel's own text.
-- `RogueGame.run(seed, rules=...)` plays a game's data by rules of your own (a `Run` subclass),
-  and passes other keywords on (`hero=`, `on_event=`); `RogueGame.scene` passes them on too.
-- `hearthglyph new NAME --template roguelike`: a roguelike made of three files (`game.json`,
-  `monsters.json`, `loot.json`) with its tests. The roguelike engine reads such a folder
-  (`load_game` → `RogueGame`) and writes it back (`Kind.to_data`, `save_monsters`, `save_loot`;
-  `tables_to_data` and `tables_from_data` keep shared loot tables shared); `fight_odds` says how a
-  fight with a monster tends to go on a floor. A run carried out of the first floor with the prize,
-  in a game with no town, now wins.
-- The monster editor (`hearthglyph monsteredit [monsters.json]`): every monster's numbers, with
-  the odds of a fight on each floor it lives on as you change them, and `g` to try it in a real
-  fight. The loot editor (`hearthglyph lootedit [loot.json]`): bases, affixes and rarities, each
-  base made at every rarity, and drops rolled from the tables as you edit. Both check every
-  change, undo and save.
-- Ember Delve (`hearthglyph delve`, and in the title menu): a roguelike under a town. Six floors,
-  new every game, rooms and caves by turns; field of view with remembered tiles; rats, bats,
-  slimes, goblin packs, skeletons and wisps that sleep until they see you, chase you by
-  pathfinding, and (some) run off when hurt; the Cinder Warden on the sixth floor guarding the
-  Ember Heart, to carry back up. Loot with rarities and affixes to wear; potions; levels. The
-  town above keeps its day, its people give jobs (hunts below, errands in town), the inn rests
-  you and the shop sells potions. Records and achievements kept.
-- The roguelike engine (`hearthglyph.engine.rogue`): a `Run` holds the rules with no drawing
-  (a `Hero`, `Floor`s made as you reach them, monster `Kind`s that grow tougher with depth, each
-  `Actor` thinking with `MONSTER_TREE` on a behaviour tree, loot from a forge and tables, a
-  prize to bring home, hooks for a town), and a `RogueScene` plays one: the map round the hero,
-  their gear, what's in view, the log and the pack.
+#### Pathfinding, generation and minds
+
+- Pathfinding (`hearthglyph.engine.paths`): a `Grid` (from text rows with slow cells, a
+  function, or engine `Tiles`; four or eight ways, never cutting a wall's corner); `astar` for
+  the cheapest path (cells to treat as blocked, a limit); `DijkstraMap`, every cell's cost to the
+  nearest of its goals, with `step` and `path` downhill, `flee()` for running away round corners
+  and out of dead ends, `combine` to weigh maps together, extra costs and a reach; `FlowField`, a
+  direction for every cell, for crowds; `flank`, a map each for hunters that share out the ways
+  round; `chase_step`, `path_cost`. The pathfinding gallery, `hearthglyph paths`: hunters by A*,
+  flankers, rabbits fleeing and a crowd on one flow field, with the maps and their directions,
+  walls added with a click, turns or real time.
+- Procedural generation (`hearthglyph.engine.generate`), every map from a seed you can share:
+  `rooms` (a BSP tree of rooms joined by corridors, with doors and loops), `caves` (a cellular
+  automaton; keep the biggest cave or tunnel between them all), `terrain` (fractal noise for
+  height and moisture: seas, sand, grass, forest, hills, mountains, snow, and islands), and
+  `learn` / `wfc` (wave function collapse: more of whatever an example drawing shows). A `Map`
+  is text rows with its rooms, start and exit; `ends` puts the start and exit as far apart as
+  walking goes, `place` scatters things, `regions` finds the open areas. The generator lab,
+  `hearthglyph genlab`: each generator's settings, seeds flipped forward and back, the walk from
+  start to exit, saving the map and copying the Python that makes it.
+- Minds (`hearthglyph.engine.minds`): behaviour trees (`Sequence`, which can re-check its
+  front every tick, `Selector`, where a higher branch interrupts the one running, `Parallel`,
+  `Random`, `Condition`, `Action` with a stop hook, `Wait`, and `Invert`, `Succeed`, `Repeat`,
+  `Cooldown`, `Timeout`), ticked with a `Blackboard` that keeps the time; `build` makes a tree
+  from nested lists, so trees can be data; `Tree.trace`, `doing` and `text` show what ran. Utility
+  AI: a `Reasoner` scores `Choice`s from `Consideration`s bent through a `Curve` (linear, power,
+  logistic, step, bell), with compensation for many considerations, loyalty to the current
+  choice, and an optional weighted pick among the best. The minds gallery, `hearthglyph minds`:
+  guards that patrol, chase, search and run off to heal, with their tree lit up as it runs, and
+  goblins weighing hunger, greed and fear with every choice's score shown.
+
+#### Loot, places and quests
+
+- Loot (`hearthglyph.engine.loot`): a `Forge` of `Base`s (a sword, a ring, a pile of potions),
+  `Rarity`s (common to legendary by default: how often, how many affixes, how much stronger,
+  from which level) and `Affix`es (prefixes and suffixes with stat ranges, the kinds they fit,
+  a group so a sword gets one element, a level they start at) makes each `Loot`, named by its
+  first prefix and suffix (*Keen Sword of the Fox*). A `LootTable` rolls weighted entries of
+  bases, `Gold`, nothing or other tables, with things that always drop, luck that tilts rarities
+  rarer, and gold that grows with level. Seeded throughout; forges, tables and finds save to
+  data and back. The loot gallery, `hearthglyph loot`: a rat, a chest and a boss, by level and
+  luck, with each rarity's odds and a thousand rolls counted.
+- Places (`hearthglyph.engine.places`): `Names` learns how example names are spelt (a Markov
+  chain over letters) and makes new ones in the same style, never an example or one cut short;
+  `NAME_STYLES` towns, people, dwarves, elves and beasts. `overworld` makes an island, settles
+  named towns on good ground apart from each other, and joins them with roads that go round
+  mountains and cross water by the shortest bridges, the best-joined town the city. `town` lays a
+  town out: a market square with a well, crossing streets (more for bigger towns), and buildings
+  with doors onto the street, each with a job (inn, smithy, shop, temple, bakery, stables, guild,
+  homes) and a name (*The Crooked Kettle*, *Wren's house*). All seeded. The atlas,
+  `hearthglyph atlas`: names in each style, a world to walk round, and any town's streets with its
+  buildings listed.
 - Town life (`hearthglyph.engine.townlife`): `TownLife` gives a generated town its people (one
   for each home, more with `folk`), each with a job at one of the trades (innkeeper, smith,
   shopkeeper, priest, baker, groom, guildmaster; farmers, children and elders besides) and a
@@ -58,53 +85,54 @@ All notable changes are recorded here. The format follows
   level, and a loot table can add a find. `QuestBoard` pins up several from different people.
   Seeded, and saved to data and back. The atlas gains two pages: a town's day, with the clock
   running and anyone's schedule, and its notice board, to take quests on and play them through.
-- Places (`hearthglyph.engine.places`): `Names` learns how example names are spelt (a Markov
-  chain over letters) and makes new ones in the same style, never an example or one cut short;
-  `NAME_STYLES` towns, people, dwarves, elves and beasts. `overworld` makes an island, settles
-  named towns on good ground apart from each other, and joins them with roads that go round
-  mountains and cross water by the shortest bridges, the best-joined town the city. `town` lays a
-  town out: a market square with a well, crossing streets (more for bigger towns), and buildings
-  with doors onto the street, each with a job (inn, smithy, shop, temple, bakery, stables, guild,
-  homes) and a name (*The Crooked Kettle*, *Wren's house*). All seeded. The atlas,
-  `hearthglyph atlas`: names in each style, a world to walk round, and any town's streets with its
-  buildings listed.
-- Loot (`hearthglyph.engine.loot`): a `Forge` of `Base`s (a sword, a ring, a pile of potions),
-  `Rarity`s (common to legendary by default: how often, how many affixes, how much stronger,
-  from which level) and `Affix`es (prefixes and suffixes with stat ranges, the kinds they fit,
-  a group so a sword gets one element, a level they start at) makes each `Loot`, named by its
-  first prefix and suffix (*Keen Sword of the Fox*). A `LootTable` rolls weighted entries of
-  bases, `Gold`, nothing or other tables, with things that always drop, luck that tilts rarities
-  rarer, and gold that grows with level. Seeded throughout; forges, tables and finds save to
-  data and back. The loot gallery, `hearthglyph loot`: a rat, a chest and a boss, by level and
-  luck, with each rarity's odds and a thousand rolls counted.
-- Minds (`hearthglyph.engine.minds`): behaviour trees (`Sequence`, which can re-check its
-  front every tick, `Selector`, where a higher branch interrupts the one running, `Parallel`,
-  `Random`, `Condition`, `Action` with a stop hook, `Wait`, and `Invert`, `Succeed`, `Repeat`,
-  `Cooldown`, `Timeout`), ticked with a `Blackboard` that keeps the time; `build` makes a tree
-  from nested lists, so trees can be data; `Tree.trace`, `doing` and `text` show what ran. Utility
-  AI: a `Reasoner` scores `Choice`s from `Consideration`s bent through a `Curve` (linear, power,
-  logistic, step, bell), with compensation for many considerations, loyalty to the current
-  choice, and an optional weighted pick among the best. The minds gallery, `hearthglyph minds`:
-  guards that patrol, chase, search and run off to heal, with their tree lit up as it runs, and
-  goblins weighing hunger, greed and fear with every choice's score shown.
-- Procedural generation (`hearthglyph.engine.generate`), every map from a seed you can share:
-  `rooms` (a BSP tree of rooms joined by corridors, with doors and loops), `caves` (a cellular
-  automaton; keep the biggest cave or tunnel between them all), `terrain` (fractal noise for
-  height and moisture: seas, sand, grass, forest, hills, mountains, snow, and islands), and
-  `learn` / `wfc` (wave function collapse: more of whatever an example drawing shows). A `Map`
-  is text rows with its rooms, start and exit; `ends` puts the start and exit as far apart as
-  walking goes, `place` scatters things, `regions` finds the open areas. The generator lab,
-  `hearthglyph genlab`: each generator's settings, seeds flipped forward and back, the walk from
-  start to exit, saving the map and copying the Python that makes it.
-- Pathfinding (`hearthglyph.engine.paths`): a `Grid` (from text rows with slow cells, a
-  function, or engine `Tiles`; four or eight ways, never cutting a wall's corner); `astar` for
-  the cheapest path (cells to treat as blocked, a limit); `DijkstraMap`, every cell's cost to the
-  nearest of its goals, with `step` and `path` downhill, `flee()` for running away round corners
-  and out of dead ends, `combine` to weigh maps together, extra costs and a reach; `FlowField`, a
-  direction for every cell, for crowds; `flank`, a map each for hunters that share out the ways
-  round; `chase_step`, `path_cost`. The pathfinding gallery, `hearthglyph paths`: hunters by A*,
-  flankers, rabbits fleeing and a crowd on one flow field, with the maps and their directions,
-  walls added with a click, turns or real time.
+
+#### The roguelike
+
+- The roguelike engine (`hearthglyph.engine.rogue`): a `Run` holds the rules with no drawing
+  (a `Hero`, `Floor`s made as you reach them, monster `Kind`s that grow tougher with depth, each
+  `Actor` thinking with `MONSTER_TREE` on a behaviour tree, loot from a forge and tables, a
+  prize to bring home, hooks for a town), and a `RogueScene` plays one: the map round the hero,
+  their gear, what's in view, the log and the pack.
+- Ember Delve (`hearthglyph delve`, and in the title menu): a roguelike under a town. Six floors,
+  new every game, rooms and caves by turns; field of view with remembered tiles; rats, bats,
+  slimes, goblin packs, skeletons and wisps that sleep until they see you, chase you by
+  pathfinding, and (some) run off when hurt; the Cinder Warden on the sixth floor guarding the
+  Ember Heart, to carry back up. Loot with rarities and affixes to wear; potions; levels. The
+  town above keeps its day, its people give jobs (hunts below, errands in town), the inn rests
+  you and the shop sells potions. Records and achievements kept.
+- `RogueGame.run(seed, rules=...)` plays a game's data by rules of your own (a `Run` subclass),
+  and passes other keywords on (`hero=`, `on_event=`); `RogueGame.scene` passes them on too.
+
+#### Workshops and your own
+
+- `hearthglyph new NAME --template roguelike`: a roguelike made of three files (`game.json`,
+  `monsters.json`, `loot.json`) with its tests. The roguelike engine reads such a folder
+  (`load_game` → `RogueGame`) and writes it back (`Kind.to_data`, `save_monsters`, `save_loot`;
+  `tables_to_data` and `tables_from_data` keep shared loot tables shared); `fight_odds` says how a
+  fight with a monster tends to go on a floor. A run carried out of the first floor with the prize,
+  in a game with no town, now wins.
+- The monster editor (`hearthglyph monsteredit [monsters.json]`): every monster's numbers, with
+  the odds of a fight on each floor it lives on as you change them, and `g` to try it in a real
+  fight. The loot editor (`hearthglyph lootedit [loot.json]`): bases, affixes and rarities, each
+  base made at every rarity, and drops rolled from the tables as you edit. Both check every
+  change, undo and save.
+
+#### The toolkit
+
+- `Scene.theme`: a scene can draw in a theme of its own (a name or a `Theme`), whatever theme is
+  current; dialogs and toasts over it with no theme of their own take it on
+  (`App.scene_themes(stack)` says which each scene gets).
+- `panel(..., glass=0.8)`: a see-through panel that lays its colour over what's beneath instead
+  of a solid fill. Pictures beneath show faintly through; letters beneath are wiped, so they
+  can't mix with the panel's own text.
+
+#### Documentation
+
+- Tutorial 23, "A roguelike of your own" (`docs/tutorials/23-roguelike.md`,
+  `examples/t23_warrens.py`): the Candle Warrens, with Pell the chandler. Monsters, things and
+  loot tables as data; a candle that burns down and shrinks Pell's sight, added by subclassing
+  `Run` and `Hero`; the wax in the side panel; each fight's odds; the game saved as files for
+  the monster and loot editors.
 
 ### Changed
 
@@ -1941,7 +1969,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.10.0...v0.11.0

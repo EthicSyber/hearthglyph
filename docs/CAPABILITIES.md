@@ -499,6 +499,7 @@ recoloured with `scripts/import_sprites.py`.
 | ![Old Bram asks for help](images/realm-quest.svg) | ![The Ashen Deep, lantern lit](images/realm-dungeon.svg) |
 | ![The Drowned Vault](images/realm-vault.svg) | ![Ashmaw, the Cinder Dragon](images/realm-dragon.svg) |
 | ![Talking to Orla, then buying a sword at her forge for cinders](images/realm-shop.gif) | ![Through the Ember Mine by brazier light and lantern](images/realm-light.gif) |
+| ![The Ashen Deep's first floor: a sign read through a see-through box, then into the dark](images/realm-deep.gif) | |
 
 *Ashen Deep* (`hearthglyph realm`) uses all of it. You are Kindle, a little flame in a person's shape, with
 Wren the mage and Sera the cleric. Help eight people across a village, a farm, a lake, a
@@ -685,6 +686,11 @@ comes with a rarity and affixes (*Keen Sword of the Bear*), to wear or sell your
 ```sh
 hearthglyph delve                     # arrows move and fight, g picks up, > < stairs, i your pack
 ```
+
+| | |
+|---|---|
+| ![A moment in Emberwell, then the first floor: fights, a sword and chain mail found and worn](images/delve.gif) | ![The monster editor: the Cinder Warden's attack lowered and raised as the odds of beating it swing, then a goblin fought](images/monsteredit.gif) |
+| ![The generator lab: rooms, caves, terrain and maps learnt from an example, a few seeds each](images/genlab.gif) | ![The minds gallery: a guard spots you, chases and hits, then runs off wounded; goblins weigh their needs](images/minds.gif) |
 
 Above, the townsfolk keep to their day: the smith at the anvil, the innkeeper serving, everyone
 at the inn of an evening. Walk into someone to talk; a `!` has a job for you (a hunt below, an

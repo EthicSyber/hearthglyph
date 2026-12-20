@@ -32,26 +32,7 @@ release actually holds.
 | 0.11 | effects and sound: particles 2.0, ready-made particles, abilities as data, a synth and sound maker, sound in the games, the FX editor and Ember Arena |
 | 0.12 | pixels and light: a pixel canvas to eight dots a cell, field of view, post-processing, text effects, weather, cyber, retro and steampunk looks, isometric maps, sprites that turn, distortion, Mode 7 and pseudo-3D roads, big text; UI 2.0 (menus, toolbars, windows, drag and drop, selection); a first-person sector engine, dungeons drawn as text, the dungeon editor, Ember Crypt and a first-person template |
 | 0.13 | fighting games: frame data, motions, cancels, combos, juggles, throws and supers; versus against the computer or a friend, stages with parallax, a sidestep lane, training, character select, an arcade ladder, combo trials and replays; the frame-data lab and the move, fighter and stage editors; Ember Duel and a fighter template |
-
-## 0.14: worlds and minds (being built)
-
-Done:
-
-- pathfinding: A*, Dijkstra maps and flow fields, for chasing, fleeing and flanking
-- procedural generation: rooms and corridors, caves, noise terrain and wave function collapse,
-  all seeded, with a generator lab
-- behaviour trees and utility AI, with a gallery of guards and goblins
-- loot tables with rarities and random affixes, with a gallery of the odds
-- generated names, overworlds with towns and roads, and towns laid out street by street
-- quests made from templates, and townsfolk with daily schedules
-- Ember Delve, a roguelike under a town, on a turn-based roguelike engine
-- a roguelike template made of files, and the monster and loot editors
-- tutorial 23, a roguelike of your own
-- Ashen Deep taking up the new field of view, generation and pathfinding
-
-Still to do:
-
-- the 0.14 release
+| 0.14 | worlds and minds: pathfinding, procedural generation, behaviour trees and utility AI, loot with rarities and affixes, generated names, overworlds and towns, quests and townsfolk's days; a turn-based roguelike engine, Ember Delve, a roguelike template, the monster and loot editors; Ashen Deep on the new field of view, generation and pathfinding |
 
 ## After 0.14
 
