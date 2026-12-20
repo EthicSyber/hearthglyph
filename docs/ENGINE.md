@@ -1416,6 +1416,41 @@ print([(c.name, round(s, 2)) for c, s, _ in mind.scores])
 and running off to heal, with the tree lit up as it runs; and goblins weighing hunger, greed and
 fear, with every choice's score.
 
+## Loot
+
+`hearthglyph.engine.loot` decides what drops. A `Forge` holds the kinds of thing (`Base`), the
+`Rarity`s and the `Affix`es; a `LootTable` says what a chest or a monster gives:
+
+```python
+from hearthglyph.engine.loot import AFFIXES, BASES, RARITIES, Base, Forge, Gold, LootTable
+
+forge = Forge(BASES + (Base("lantern", "Lantern", "trinket", {"light": 3}, ("hand",), 1, 20, "*"),),
+              AFFIXES, RARITIES)
+chest = LootTable([("sword", 3), ("lantern", 2), (Gold(10, 30), 4), ("potion", 2, (1, 2)), (None, 1)],
+                  rolls=(2, 3))
+drops = chest.roll(forge, 7, level=6, luck=0.5)
+for thing in drops:
+    print(thing.name, thing.rarity.name, thing.stats)      # e.g. Flaming Sword of the Fox rare {...}
+print(drops.gold, "gold")
+print(forge.chances(level=6, luck=0.5))                    # each rarity's chance, rarest last
+```
+
+- A rarity has a weight, how many affixes it gets, a `power` that multiplies the base's stats,
+  a `price` factor and the level it starts dropping at. Luck multiplies the weight of each rarity
+  after common by `(1 + luck)` once more per step, so luck 1 doubles uncommon and makes legendary
+  sixteen times as likely.
+- An affix fits a base when one of its `tags` is the base's kind or one of its tags (no tags fits
+  anything); one affix per `group`, at most two prefixes and two suffixes. Its numbers are rolled
+  in its ranges, a little higher every three levels.
+- A table entry is a base key, `Gold`, another table (shared tables such as "gear"), or `None`
+  for nothing, with a weight, a count and a least level; `always` drops every time; a table's own
+  `luck` adds to the roll's (a boss's table is luckier).
+- `Forge.to_data` / `from_data`, `LootTable.to_data` / `from_data` (with named shared tables), and
+  `Loot.to_data` / `Forge.load_loot` keep everything in a game's files and saves.
+
+`hearthglyph loot` rolls the sample tables (a rat, a chest, a boss) at any level and luck,
+shows each rarity's odds, and counts a thousand rolls.
+
 ## Fighting: frame data
 
 `hearthglyph.engine.fight` is the heart of a fighting game: everything counts in frames, 60 a

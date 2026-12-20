@@ -368,6 +368,7 @@ hearthglyph duel                     # Ember Duel: a fighting game, four fighter
 hearthglyph paths                    # pathfinding: hunters, flankers, runaways and a crowd
 hearthglyph genlab                   # the generator lab: rooms, caves, terrain, maps from an example
 hearthglyph minds                    # guards on behaviour trees, goblins weighing their needs
+hearthglyph loot                     # loot tables: rarities, affixes and the odds
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
 hearthglyph dungeonedit cellar.txt   # paint a dungeon from above, watch it from inside, play it
 hearthglyph bigtext                  # big title text, an announcer, two pixel fonts

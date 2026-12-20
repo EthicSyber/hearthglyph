@@ -8,6 +8,15 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Loot (`hearthglyph.engine.loot`): a `Forge` of `Base`s (a sword, a ring, a pile of potions),
+  `Rarity`s (common to legendary by default: how often, how many affixes, how much stronger,
+  from which level) and `Affix`es (prefixes and suffixes with stat ranges, the kinds they fit,
+  a group so a sword gets one element, a level they start at) makes each `Loot`, named by its
+  first prefix and suffix (*Keen Sword of the Fox*). A `LootTable` rolls weighted entries of
+  bases, `Gold`, nothing or other tables, with things that always drop, luck that tilts rarities
+  rarer, and gold that grows with level. Seeded throughout; forges, tables and finds save to
+  data and back. The loot gallery, `hearthglyph loot`: a rat, a chest and a boss, by level and
+  luck, with each rarity's odds and a thousand rolls counted.
 - Minds (`hearthglyph.engine.minds`): behaviour trees (`Sequence`, which can re-check its
   front every tick, `Selector`, where a higher branch interrupts the one running, `Parallel`,
   `Random`, `Condition`, `Action` with a stop hook, `Wait`, and `Invert`, `Succeed`, `Repeat`,

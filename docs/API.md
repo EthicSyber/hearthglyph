@@ -129,6 +129,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: pathfinding](#engine-pathfinding)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
+- [Engine: loot](#engine-loot)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
@@ -10370,6 +10371,110 @@ Picks the best `Choice` for a context.
 
 - `.decide(context: Any) -> Choice` — Score everything (kept in `scores`, best first) and choose.
 - `.act(context: Any) -> Any` — Decide and do it (the choice's `act`).
+
+## Engine: loot
+
+`hearthglyph.engine.loot` — Loot tables, rarities and random affixes, all seeded.
+
+### `Forge(bases: Iterable[Base], affixes: Iterable[Affix] = (), rarities: Iterable[Rarity] = RARITIES)`
+
+*class*
+
+Makes `Loot` from bases, affixes and rarities.
+
+- `.base(key: str) -> Base`
+- `.rarity(name: str) -> Rarity`
+- `.chances(level: int = 1, luck: float = 0.0) -> dict[str, float]` — Each rarity's chance (0..1) at `level` with `luck`: luck 1 doubles the weight of the rarity after common, quadruples the next and so on.
+- `.roll_rarity(rng: random.Random, level: int = 1, luck: float = 0.0) -> Rarity`
+- `.make(base: 'Base | str', rng: 'random.Random | int | None' = None, level: int = 1, rarity: 'Rarity | str | None' = None, luck: float = 0.0, count: int = 1) -> Loot` — One thing made from `base`: a rarity rolled (or given), its affixes picked to fit (one per group, prefixes and suffixes balanced), numbers rolled, stats added up.
+- `.load_loot(data: dict) -> Loot` — A `Loot` back from `Loot.to_data`.
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Forge'`
+
+### `Base(key: str, name: str, kind: str, stats: dict[str, int] = <factory>, tags: tuple[str, ...] = (), level: int = 1, price: int = 0, glyph: str = '?', stack: int = 1)`
+
+*class*
+
+A kind of thing that can drop. `tags` say which affixes fit it (`weapon`, `blade`,
+`armour`…); `kind` is its own tag too. `stack` > 1 means it drops in a pile, never with
+affixes or rarity (potions, arrows).
+
+- `.fits(affix: 'Affix') -> bool`
+
+### `Rarity(name: str, weight: float, color: str = '#c8c0b0', affixes: tuple[int, int] = (0, 0), power: float = 1.0, price: float = 1.0, level: int = 1)`
+
+*class*
+
+How rare something is: `weight` among the rarities, `affixes` as (fewest, most),
+`power` multiplies the base's stats, `price` its price; `level` is the least level it
+drops at.
+
+### `Affix(key: str, name: str, kind: str, stats: dict[str, tuple[int, int]] = <factory>, tags: tuple[str, ...] = (), weight: float = 1.0, level: int = 1, group: str = '')`
+
+*class*
+
+A prefix or suffix: `stats` as `{"fire": (2, 6)}` ranges rolled when it's made.
+`group` keeps two of a kind off one thing (one element, say); `weight` how often it's
+picked; `level` the least level it appears at.
+
+### `Loot(base: Base, rarity: Rarity, affixes: list[tuple[Affix, dict[str, int]]] = <factory>, stats: dict[str, int] = <factory>, count: int = 1, level: int = 1)`
+
+*class*
+
+One thing found: its base, rarity, affixes with their rolled numbers, and how many.
+
+- `.name` — The base named by its first prefix and first suffix (*Keen Sword of the Fox*); the rest show in its stats.
+- `.price`
+- `.lines() -> list[str]` — A description: name, rarity, stats.
+- `.to_data() -> dict`
+
+### `LootTable(entries: Iterable['Entry | tuple'], rolls: 'int | tuple[int, int]' = 1, always: Iterable['Entry | tuple | str'] = (), name: str = '', luck: float = 0.0, gold: float = 0.15)`
+
+*class*
+
+What drops: `rolls` picks from the weighted `entries` (a number, or (fewest, most)),
+plus everything in `always`. A table may hold other tables (a monster's table can roll on
+a shared "gems" table).
+
+- `luck` — added to the luck it's rolled with (a boss's table is luckier)
+- `gold` — multiplies gold by `1 + gold × (level − 1)`
+
+- `.roll(forge: Forge, rng: 'random.Random | int | None' = None, level: int = 1, luck: float = 0.0) -> Drops` — Roll the table: `Drops` with the things and gold.
+- `.chances(level: int = 1) -> dict[str, float]` — Each direct entry's chance per roll (0..1), named by base key, `gold`, `nothing` or the inner table's name.
+- `.to_data() -> dict`
+- `.from_data(data: dict, tables: 'dict[str, LootTable] | None' = None) -> 'LootTable'` — A table from data; an entry's thing may be `{"table": {...}}` or `{"table": "name"}` looked up in `tables`.
+
+### `Entry(thing: 'str | Gold | LootTable | None', weight: float = 1.0, count: 'int | tuple[int, int]' = 1, level: int = 1)`
+
+*class*
+
+One line of a `LootTable`: `thing` is a base key, a `Gold`, another
+table, or None (nothing). `count` is how many (a number or (fewest, most)); `level` the
+least level it can drop at.
+
+### `Gold(low: int, high: int)`
+
+*class*
+
+An entry of gold: between `low` and `high`, times the level's `gold` factor.
+
+### `Drops(things: list[Loot] = <factory>, gold: int = 0)`
+
+*class*
+
+What a roll gave: the things and the gold.
+
+### `sample_forge() -> Forge`
+
+*function*
+
+A forge with :data:`BASES`, :data:`AFFIXES` and :data:`RARITIES`.
+
+### `sample_tables() -> dict[str, LootTable]`
+
+*function*
+
+A few tables to try: `rat`, `chest`, `boss` (with a shared `gear` table).
 
 ## Engine: fighting stages
 
