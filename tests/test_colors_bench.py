@@ -153,7 +153,7 @@ def test_contrast_and_the_theme_stay_readable():
     assert sc.color == "#ffffff" and sc.bg == "#e04a1a"
     for c in ("#e04a1a", "#3a68a8", "#2a1c14", "#ffe27a", "#808080"):
         sc.color = c
-        t = sc.theme()
+        t = sc.theme_colors()
         for k in ("text", "muted", "accent"):
             assert chroma.meets(t[k], t["panel"]), (c, k)
         assert chroma.meets(t["on_accent"], t["accent"], large=True)

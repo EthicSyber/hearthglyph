@@ -13,6 +13,12 @@ All notable changes are recorded here. The format follows
   loot tables as data; a candle that burns down and shrinks Pell's sight, added by subclassing
   `Run` and `Hero`; the wax in the side panel; each fight's odds; the game saved as files for
   the monster and loot editors.
+- `Scene.theme`: a scene can draw in a theme of its own (a name or a `Theme`), whatever theme is
+  current; dialogs and toasts over it with no theme of their own take it on
+  (`App.scene_themes(stack)` says which each scene gets).
+- `panel(..., glass=0.8)`: a see-through panel that lays its colour over what's beneath instead
+  of a solid fill. Pictures beneath show faintly through; letters beneath are wiped, so they
+  can't mix with the panel's own text.
 - `RogueGame.run(seed, rules=...)` plays a game's data by rules of your own (a `Run` subclass),
   and passes other keywords on (`hero=`, `on_event=`); `RogueGame.scene` passes them on too.
 - `hearthglyph new NAME --template roguelike`: a roguelike made of three files (`game.json`,
@@ -108,6 +114,14 @@ All notable changes are recorded here. The format follows
   by the engine's rooms and caves generators, so the Deep's two floors are laid out afresh.
   A chasing monster that loses sight of you now goes to where it last saw you before it wanders
   off (`Entity.seen`); bosses and named foes (`Guard`) still keep to their posts.
+- The realm (Ashen Deep and other adventures) keeps Kindle's ember look whatever theme is
+  chosen (`realm.ui.REALM_THEME`, through `Scene.theme`): with the cyber theme on, its boxes were
+  neon. Talk, sign and quest boxes are see-through (`GLASS`), and the map behind a box is now
+  darkened, colours and all, where before only its text was dimmed and the pixel map stayed bright.
+- SVG screenshots keep a run of text together across colours too close to tell apart (dim text
+  over a see-through panel was split into pieces that some renderers spaced out).
+- The colour workbench's `ColorsScene.theme()` is now `theme_colors()` (`theme` names a scene's
+  theme now).
 
 ## [0.13.0] - 2026-12-20
 

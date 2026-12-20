@@ -193,7 +193,24 @@ def _lit(st: Style, light, x: int, y: int) -> Style:
 
 
 # ================================================================= explore
-class ExploreScene(Scene):
+#: The look of the realm's screens: Kindle's ember, whatever theme the rest of hearthglyph wears.
+REALM_THEME = "ember"
+#: How solid the talk boxes are over the map (the rest lets the map show faintly through).
+GLASS = 0.78
+
+
+class RealmScene(Scene):
+    """A realm screen: it draws in :data:`REALM_THEME`, and so do dialogs opened over it."""
+    theme = REALM_THEME
+
+
+def _veil(s: Surface, amount: float = 0.5) -> None:
+    """Darken everything drawn so far (the map behind a box), colours and all."""
+    from ..term.post import Fade, apply
+    apply(s, [Fade(amount, "#0a0604")])
+
+
+class ExploreScene(RealmScene):
     animated = True
 
     def __init__(self, adv: Adventure | None = None, prefs=None, intro: str | None = None):
@@ -895,7 +912,7 @@ def _wrap_words(text: str, width: int) -> list[str]:
 
 
 # =================================================================== battle
-class BattleScene(Scene):
+class BattleScene(RealmScene):
     """A fight. Every attack, ability and item plays its effect (:mod:`.battlefx`): blades slash,
     fireballs fly and burst, lightning strikes, healing rises. Hits land with the effects of
     :mod:`hearthglyph.term.motion` when the effect arrives: numbers pop up, the one hit flashes and
@@ -1494,7 +1511,7 @@ class BattleScene(Scene):
 
 
 # ================================================================ inventory
-class InventoryScene(Scene):
+class InventoryScene(RealmScene):
     def __init__(self, adv: Adventure):
         self.adv = adv
         self.menu = Menu(on_select=self._pick)
@@ -1578,7 +1595,7 @@ class InventoryScene(Scene):
             y += 1
 
 
-class PartyScene(Scene):
+class PartyScene(RealmScene):
     def __init__(self, adv: Adventure):
         self.adv = adv
         self.i = 0
@@ -1626,7 +1643,7 @@ class PartyScene(Scene):
             inner.markup(0, inner.height - 1, f"[dim]Next: {nxt.name} at level {nxt.level}[/]")
 
 
-class DialogueScene(Scene):
+class DialogueScene(RealmScene):
     """Talking to someone: their portrait, what they say, and what you can answer."""
     opaque = False
 
@@ -1706,7 +1723,7 @@ class DialogueScene(Scene):
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        s.recolor("dim")
+        _veil(s)
         w = min(72, s.width - 2)
         portrait = self.person.data.get("portrait")
         pw = 12 if portrait in art.SPRITES else 0
@@ -1716,7 +1733,7 @@ class DialogueScene(Scene):
         h = max(7, len(lines) + 2) + len(self.menu.items) + 2
         r = Rect(0, 0, s.width, s.height).centered(w, min(h + 2, s.height))
         title = self.person.name + (f" · {self.q.title}" if self.q and self.status != "done" else "")
-        inner = panel(s, r, title, focus=True)
+        inner = panel(s, r, title, focus=True, glass=GLASS)
         if pw:
             rows = art.SPRITES[portrait][0]
             inner.fill(" ", "on #1d1815", Rect(0, 0, 11, (len(rows) + 3) // 2))
@@ -1750,7 +1767,7 @@ def _wearers(party: Party, key: str) -> list[MenuItem]:
     return items
 
 
-class SayScene(Scene):
+class SayScene(RealmScene):
     """Lines an event says, one box at a time (with the speaker's portrait when they're someone
     in the area); ``then()`` once the last is read."""
     opaque = False
@@ -1776,7 +1793,7 @@ class SayScene(Scene):
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        s.recolor("dim")
+        _veil(s)
         who, text = self.pages[min(self.i, len(self.pages) - 1)]
         portrait = None
         if who and self.area is not None:
@@ -1789,7 +1806,7 @@ class SayScene(Scene):
         lines = _wrap_words(text, w - pw - 4) or [""]
         h = max(5 if pw else 3, len(lines) + 2)
         r = Rect(0, 0, s.width, s.height).centered(w, min(h + 2, s.height))
-        inner = panel(s, r, who or None, focus=True)
+        inner = panel(s, r, who or None, focus=True, glass=GLASS)
         if pw:
             rows = art.SPRITES[portrait][0]
             draw_pixels(inner, (11 - len(rows[0])) // 2, 0, rows, art.palette(portrait), bg="#1d1815")
@@ -1799,7 +1816,7 @@ class SayScene(Scene):
         s.text(r.right - 3, r.bottom - 1, more, th.accent)
 
 
-class TalkScene(Scene):
+class TalkScene(RealmScene):
     """A conversation that branches (:mod:`.dialogue`): their portrait and what they say, and
     your answers; what you pick can give and take, pay, set flags, take on quests, and end in a
     shop, a night at the inn or a fight. Someone who keeps a shop or an inn but whose
@@ -1879,7 +1896,7 @@ class TalkScene(Scene):
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        s.recolor("dim")
+        _veil(s)
         w = min(72, s.width - 2)
         portrait = self.person.data.get("portrait")
         pw = 12 if portrait in art.SPRITES else 0
@@ -1888,7 +1905,7 @@ class TalkScene(Scene):
             lines += _wrap_words(para, w - pw - 4) or [""]
         h = max(7, len(lines) + 2) + len(self.menu.items) + 2
         r = Rect(0, 0, s.width, s.height).centered(w, min(h + 2, s.height))
-        inner = panel(s, r, self.person.name, focus=True)
+        inner = panel(s, r, self.person.name, focus=True, glass=GLASS)
         if pw:
             rows = art.SPRITES[portrait][0]
             inner.fill(" ", "on #1d1815", Rect(0, 0, 11, (len(rows) + 3) // 2))
@@ -1898,7 +1915,7 @@ class TalkScene(Scene):
         self.menu.draw(inner.sub(Rect(pw, inner.height - len(self.menu.items), inner.width - pw, len(self.menu.items))))
 
 
-class ShopScene(Scene):
+class ShopScene(RealmScene):
     """Buying and selling at a shop: a Buy list and a Sell list, what each thing does for each
     hero, and the party's money in its own currency."""
     opaque = False
@@ -1984,7 +2001,7 @@ class ShopScene(Scene):
     def draw(self, s: Surface) -> None:
         th = theme()
         p = self.adv.party
-        s.recolor("dim")
+        _veil(s)
         r = Rect(0, 0, s.width, s.height).centered(min(84, s.width), min(24, s.height))
         inner = panel(s, r, self.shop.name, focus=True,
                       footer="tab buy/sell · enter " + ("buy" if self.tab == "buy" else "sell") + " · esc leave")
@@ -2053,7 +2070,7 @@ class ShopScene(Scene):
                 rs.text(0, rs.height - len(note) + i, line, th.muted)
 
 
-class QuestLogScene(Scene):
+class QuestLogScene(RealmScene):
     """Every quest you've been given: what's left to do, and what's done."""
     opaque = False
 
@@ -2067,7 +2084,7 @@ class QuestLogScene(Scene):
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        s.recolor("dim")
+        _veil(s)
         log = self.adv.quests
         keys = log.active() + log.finished()
         w = min(76, s.width - 2)
@@ -2091,7 +2108,7 @@ class QuestLogScene(Scene):
                 break
 
 
-class MapScene(Scene):
+class MapScene(RealmScene):
     """Overview of the overworld screens (visited ones are named)."""
     opaque = False
 
@@ -2105,7 +2122,7 @@ class MapScene(Scene):
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        s.recolor("dim")
+        _veil(s)
         gw, gh = self.adv.world.grid
         cw, ch = 18, 3
         r = Rect(0, 0, s.width, s.height).centered(gw * cw + 4, gh * ch + 4)
@@ -2173,7 +2190,7 @@ light it again.
 """
 
 
-class HelpScene(Scene):
+class HelpScene(RealmScene):
     def __init__(self, topic: str = ""):
         self.pager = Pager(HELP)
         if topic == "battle":
@@ -2190,7 +2207,7 @@ class HelpScene(Scene):
         self.pager.draw(panel(s, r, "Help", focus=True, footer="esc close").sub(1, 0))
 
 
-class GameOverScene(Scene):
+class GameOverScene(RealmScene):
     def __init__(self, adv: Adventure, explore: ExploreScene):
         self.adv = adv
         self.explore = explore
@@ -2215,7 +2232,7 @@ class GameOverScene(Scene):
         self.menu.draw(s.sub(r.inset(1, 0)))
 
 
-class VictoryScene(Scene):
+class VictoryScene(RealmScene):
     animated = True
 
     def __init__(self, adv: Adventure):
@@ -2304,7 +2321,7 @@ def _describe(info) -> str:
     return " · ".join(bits)
 
 
-class SaveLoadScene(Scene):
+class SaveLoadScene(RealmScene):
     """Pick a slot to save to or load from. ``d`` deletes a save."""
     opaque = False
 
@@ -2398,7 +2415,7 @@ class SaveLoadScene(Scene):
         return True
 
     def draw(self, s: Surface) -> None:
-        s.recolor("dim")
+        _veil(s)
         w = min(84, s.width - 2)
         h = min(s.height - 2, len(self.names) + 4 + bool(self.error))
         r = Rect(0, 0, s.width, s.height).centered(w, h)
@@ -2409,7 +2426,7 @@ class SaveLoadScene(Scene):
         self.menu.draw(inner.sub(0, 1 + bool(self.error), inner.width, inner.height - 1))
 
 
-class PauseScene(Scene):
+class PauseScene(RealmScene):
     """The pause menu: resume, save, load, settings, help, quit."""
     opaque = False
 
@@ -2489,14 +2506,14 @@ class PauseScene(Scene):
         return True
 
     def draw(self, s: Surface) -> None:
-        s.recolor("dim")
+        _veil(s)
         a = self.explore.adv
         r = Rect(0, 0, s.width, s.height).centered(min(56, s.width - 2), min(s.height - 2, len(self.menu.items) + 4))
         inner = panel(s, r, "Paused", focus=True, footer=f"{a.area.name} · {_clock(a.play_time)} played")
         self.menu.draw(inner.sub(1, 1, inner.width - 2, inner.height - 2))
 
 
-class RealmStartScene(Scene):
+class RealmStartScene(RealmScene):
     """Ashen Deep's front door: continue the latest save, start a new game, or load one."""
 
     def __init__(self, seed: int | None = None, source: str | None = None):

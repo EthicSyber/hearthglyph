@@ -52,6 +52,7 @@ class Scene:
     mouse_moves = False    # True: ask for every mouse move, not only drags (hover and tooltips)
     key_latch: "float | None" = None   # without key releases: the longest an interrupted key stays held
     post: "Sequence[Any]" = ()  # post-processing passes (hearthglyph.term.post) run over this scene once drawn
+    theme: "str | Any" = None   # the theme it draws in (a name or Theme); None: the one below's, or the current
     app: "App"
 
     def on_enter(self) -> None:
@@ -456,22 +457,33 @@ class App:
         if self.screen is None:
             raise StateError("draw() called before the screen exists", hint="call run() or use headless=...")
         t0 = time.perf_counter()
-        th = _current_theme()
-        s = self.screen.begin(th.base)
-        start = len(self.stack) - 1
-        while start > 0 and not self.stack[start].opaque:
+        stack = list(self.stack)
+        themes = self.scene_themes(stack)
+        saved = _current_theme()
+        start = len(stack) - 1
+        while start > 0 and not stack[start].opaque:
             start -= 1
-        for scene in list(self.stack[max(0, start):]):
-            self._guard(scene, "draw", scene.draw, s)
-            if scene.post:                    # its passes, before anything above it is drawn
-                self._guard(scene, "post", self._post, scene.post)
-        self._draw_toasts(s)
-        for overlay in list(self.overlays):
-            self._guarded_call(overlay, s)
-        if self.post:
-            self._post(self.post)
-        if self.show_debug:
-            self._draw_debug(s)
+        start = max(0, start)
+        try:
+            if themes:
+                _set_theme(themes[start] or saved)
+            s = self.screen.begin(_current_theme().base)
+            for i in range(start, len(stack)):
+                scene = stack[i]
+                _set_theme(themes[i] or saved)
+                self._guard(scene, "draw", scene.draw, s)
+                if scene.post:                    # its passes, before anything above it is drawn
+                    self._guard(scene, "post", self._post, scene.post)
+            _set_theme((themes[-1] or saved) if themes else saved)   # toasts look like the top scene
+            self._draw_toasts(s)
+            for overlay in list(self.overlays):
+                self._guarded_call(overlay, s)
+            if self.post:
+                self._post(self.post)
+            if self.show_debug:
+                self._draw_debug(s)
+        finally:
+            _set_theme(saved)
         try:
             self.screen.render()
         except OSError as e:
@@ -480,6 +492,16 @@ class App:
         self.dirty = False
         if self.recorder is not None:
             self.recorder.capture(self)
+
+    @staticmethod
+    def scene_themes(stack: "Sequence[Scene]") -> list:
+        """The theme each scene draws in: its own ``theme``, else the nearest one below it that
+        has one, else None (the current theme). A dialog over a game takes on the game's look."""
+        out, th = [], None
+        for scene in stack:
+            th = scene.theme or th
+            out.append(th)
+        return out
 
     def _post(self, passes) -> None:
         from .post import apply

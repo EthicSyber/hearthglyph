@@ -100,6 +100,7 @@ def entries() -> list[Entry]:
 
 class AdventuresScene(Scene):
     """The list of adventures: play, edit, make and add them."""
+    theme = "ember"                 # the realm's look (see realm.ui.REALM_THEME)
 
     def __init__(self):
         self.items: list[Entry] = []

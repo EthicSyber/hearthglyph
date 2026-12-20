@@ -97,7 +97,9 @@ as it's written out:
 **Themes** are sets of styles for named roles (`accent`, `panel`, `border`, `muted`, `good`, `bad`…). Three are
 built in: `ember` (the default), `frost`, `mono`, `cyber` (neon on near-black) and `brass`
 (polished brass on dark wood). `App(theme="frost")` or `set_theme()` switches
-theme, and `Theme(...)` defines your own.
+theme, and `Theme(...)` defines your own. A scene can keep a look of its own whatever the theme:
+set its `theme` (a name or a `Theme`), and it draws in that one, as do dialogs and toasts over it
+that have none of their own. The realm's screens keep to `ember` this way.
 
 ## Markup
 
@@ -233,8 +235,9 @@ Fixed and fractional sizes are given out first and the stars share the rest. If 
 don't fit, they shrink in proportion. Negative sizes, bad strings and fractions above 1 raise
 `LayoutError`. Other helpers: `inset(n)`, `centered(w, h)`, `contains(x, y)`.
 
-`panel(s, rect, title, focus=False, border="rounded")` draws a framed box and returns the
-surface inside it. `BORDERS` lists the styles: `rounded`, `light`, `heavy`, `double`, `thick`,
+`panel(s, rect, title, focus=False, border="rounded", glass=None)` draws a framed box and returns
+the surface inside it. With `glass=0.8`, the panel's colour is laid over what's already drawn
+instead of a solid fill, so a map shows faintly through a talk box and its text stays readable. `BORDERS` lists the styles: `rounded`, `light`, `heavy`, `double`, `thick`,
 `ascii` and `none`.
 
 ## Widgets and focus

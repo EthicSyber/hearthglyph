@@ -3584,6 +3584,7 @@ Owns the terminal session, the screen and the scene stack.
 - `.speed` — How fast scene time runs: 1.0 normally, 2.0 twice as fast, 0.5 half. Animations, intros and computer players all follow it; toasts and the frame rate don't.
 - `.update(dt: float) -> None` — Advance the top scene by `dt × speed` seconds and toasts by `dt`.
 - `.draw() -> None` — Draw every visible scene and render the frame.
+- `.scene_themes(stack: 'Sequence[Scene]') -> list` — The theme each scene draws in: its own `theme`, else the nearest one below it that has one, else None (the current theme). A dialog over a game takes on the game's look.
 - `.frame_ms` — How long the latest frame took to draw and write, in milliseconds.
 - `.run() -> None` — Run until the stack is empty or `quit` is called.
 - `.record(path, fps: int = 15, max_seconds: float = 600.0, title: str | None = None)` — Start recording to `path` (`.cast` for asciicast, `.gif` for an animated GIF).
@@ -3746,11 +3747,15 @@ Lines starting with `# ` render as headings and `- ` as bullets.
 - `.at_end` — True when the last line is visible.
 - `.draw(s: Surface) -> None` — Draw into `s` (and remember it for mouse hit-testing).
 
-### `panel(s: Surface, rect: Rect | None = None, title: str | None = None, focus: bool = False, footer: str | None = None, border: str = 'rounded') -> Surface`
+### `panel(s: Surface, rect: Rect | None = None, title: str | None = None, focus: bool = False, footer: str | None = None, border: str = 'rounded', glass: float | None = None) -> Surface`
 
 *function*
 
 Filled, bordered panel; returns the inner surface.
+
+- `glass` — instead of a solid fill, lay the panel's colour over what's already drawn this
+    share of the way (0.8: a picture beneath shows faintly through). Only pictures do: letters
+    and symbols beneath are wiped, so they can't mix with the panel's own text
 
 ### `key_hints(s: Surface, y: int, hints: Iterable[tuple[str, str]], x: int = 0) -> int`
 

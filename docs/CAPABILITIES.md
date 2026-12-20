@@ -480,7 +480,8 @@ toe and monsters drawn from their battle art. Everyone walks: a step glides to t
 with the feet lifting in turn, and the view follows. Dungeons are lit by real light: Kindle's own
 flame (wider with the lantern), braziers and campfires that flicker, lava and ember vents that
 glow, all stopped by walls, so a lit room can be seen from across a dark hall. Prefer letters?
-`v` switches to a classic character map, lit the same way. Dungeons and caves from the engine's
+`v` switches to a classic character map, lit the same way. The realm keeps Kindle's ember look
+whatever theme you've chosen, and its talk boxes are see-through, with the map darkened behind. Dungeons and caves from the engine's
 generators, where every room is reachable. Monsters with AI brains that hunt where they last saw
 you, and named foes that lead their own war bands. A party with
 jobs, items and equipment. Quests with goals, rewards and a quest log. An active-time battle

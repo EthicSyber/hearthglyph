@@ -128,6 +128,17 @@ def _mix(a: str, b: str, t: float) -> str:
     return "#%02x%02x%02x" % (round(ar + (br - ar) * t), round(ag + (bg - ag) * t), round(ab + (bb - ab) * t))
 
 
+def _alike(a: str, b: str, near: int = 12) -> bool:
+    """Two #rrggbb colours too close to tell apart (dim text over a see-through panel), so a
+    run of text isn't split between them."""
+    if a == b:
+        return True
+    try:
+        return all(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) <= near for i in (1, 3, 5))
+    except (ValueError, IndexError):
+        return False
+
+
 def _colors(st: Style, fg0: str, bg0: str) -> tuple[str, str | None]:
     fg = _hex(st.fg, fg0)
     bg = _hex(st.bg, bg0) if st.bg is not None else None
@@ -220,7 +231,7 @@ def to_svg(buffer: Buffer, *, title: str | None = None, font_size: float = 14.0,
                         break
                     if not nch.strip() and j + 1 < len(cells) and not cells[j + 1][1].strip():
                         break  # never put runs of spaces in text: some renderers collapse them
-                    if nch.strip() and (nfg != fg or nattrs != attrs):
+                    if nch.strip() and (not _alike(nfg, fg) or nattrs != attrs):
                         break
                     text += nch
                     n += nw

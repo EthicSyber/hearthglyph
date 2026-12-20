@@ -768,11 +768,54 @@ class TextInput(Widget):
 
 # --------------------------------------------------------------- helpers
 def panel(s: Surface, rect: Rect | None = None, title: str | None = None, focus: bool = False,
-          footer: str | None = None, border: str = "rounded") -> Surface:
-    """Filled, bordered panel; returns the inner surface."""
-    inner = s.box(rect, border=border, style=T().border_focus if focus else T().border,
-                  title=title, title_style=T().title, fill=T().panel, footer=footer)
+          footer: str | None = None, border: str = "rounded", glass: float | None = None) -> Surface:
+    """Filled, bordered panel; returns the inner surface.
+
+    :param glass: instead of a solid fill, lay the panel's colour over what's already drawn this
+        share of the way (0.8: a picture beneath shows faintly through). Only pictures do: letters
+        and symbols beneath are wiped, so they can't mix with the panel's own text
+    """
+    th = T()
+    fill = th.panel
+    if glass is not None:
+        from ..post import Fade, apply
+        r = rect or s.bounds
+        bg = th.panel.bg.rgb() if th.panel.bg is not None else (0, 0, 0)
+        apply(s.sub(r), [Fade(max(0.0, min(1.0, glass)), "#%02x%02x%02x" % tuple(bg))])
+        _wipe_text(s, r, th.panel)
+        fill = None
+    inner = s.box(rect, border=border, style=th.border_focus if focus else th.border,
+                  title=title, title_style=th.title, fill=fill, footer=footer)
     return s.sub(inner)
+
+
+def _picture(ch: str) -> bool:
+    """A block or pixel character (half blocks, quadrants, sextants, octants, braille)."""
+    o = ord(ch[0]) if ch else 0
+    return (0x2580 <= o <= 0x259F or 0x2800 <= o <= 0x28FF or 0x1FB00 <= o <= 0x1FBFF
+            or 0x1CC00 <= o <= 0x1CEBF)
+
+
+def _wipe_text(s: Surface, rect: Rect, panel_style: Style) -> None:
+    """Blank every cell in ``rect`` that holds anything but a picture (keeping its background and
+    taking the panel's text colour, so text drawn later without one of its own looks even), and
+    any wide character cut in half by its edges."""
+    from ..buffer import CONT
+    buf, W = s.buffer, s.buffer.width
+    r = rect.move(s.rect.x, s.rect.y).intersect(s.clip)
+    if r.w <= 0 or r.h <= 0:
+        return
+    for y in range(r.y, r.bottom):
+        row = y * W
+        if buf.chars[row + r.x] == CONT and r.x > 0:          # the left half sits outside
+            buf.chars[row + r.x - 1] = " "
+        for x in range(r.x, r.right):
+            i = row + x
+            if not _picture(buf.chars[i]):
+                buf.chars[i] = " "
+                buf.styles[i] = Style(panel_style.fg, buf.styles[i].bg)
+        if r.right < W and buf.chars[row + r.right] == CONT:   # the right half sits outside
+            buf.chars[row + r.right] = " "
 
 
 def key_hints(s: Surface, y: int, hints: Iterable[tuple[str, str]], x: int = 0) -> int:

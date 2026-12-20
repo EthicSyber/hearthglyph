@@ -118,10 +118,10 @@ class ColorsScene(Scene):
         if name == "Contrast":
             return [self.color, self.bg]
         if name == "Theme":
-            return list(self.theme().values())
+            return list(self.theme_colors().values())
         return list(self.palette or [self.color])
 
-    def theme(self) -> dict[str, str]:
+    def theme_colors(self) -> dict[str, str]:
         """A small dark theme built round the colour as its accent."""
         L, C, H = self.lch()
         bg = chroma.from_oklch(0.17, min(C, 0.04) * 0.6, H)
@@ -420,7 +420,7 @@ class ColorsScene(Scene):
             self._swatch(s, x, y, 11, 2, c, c, c == self.color)
 
     def _draw_theme(self, s: Surface) -> None:
-        t = self.theme()
+        t = self.theme_colors()
         w, h = min(s.width, 50), min(s.height - 3, 12)
         if w < 20 or h < 6:
             return
