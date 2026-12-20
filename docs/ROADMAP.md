@@ -61,11 +61,12 @@ Done:
   - rooms of any shape with floor and ceiling heights, openings, sky, fog and looking up and down
   - walking with steps and ledges
   - textures, things standing about, and flickering lights
+  - doors, lifts and triggers
+  - dungeons drawn as text, and the dungeon editor (painted from above, with a live view from inside)
 
 Still to do:
 
-- Doors, lifts and triggers, and the game layer for the sector engine
-- The dungeon editor (a top-down grid with a live 3D preview)
+- The game layer for the sector engine
 - A first-person showcase game, a template and a tutorial
 - The release: GIFs and the PyPI upload
 

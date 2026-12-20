@@ -194,7 +194,9 @@ there are steps, ledges, windows, pits and courtyards open to the sky, with text
 floors and ceilings, things standing about, fog, and lights that flicker and pulse, and
 looking up and down. Walking climbs steps, slides along walls and falls off ledges. Doors open and close, lifts carry you up, and rooms can greet you as you walk in. A grid of
 characters becomes a level too, which makes it a raycaster as well. `hearthglyph sectors` walks
-round a keep and a dungeon.
+round a keep and a dungeon. Dungeons can be drawn as text (walls, water, doors, keys, lifts,
+torches, the way out) and played with `hearthglyph dungeon`, and `hearthglyph dungeonedit` paints
+them from above with the view from inside beside the map, built again as you paint.
 
 ![Across the keep's hall, up the steps to the landing, then into the dungeon](images/sectors.gif)
 
@@ -345,6 +347,8 @@ hearthglyph sprites                  # sprites turned and scaled, tumbling aster
 hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
 hearthglyph sectors                  # first person: a keep of sectors and a grid dungeon
+hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
+hearthglyph dungeonedit cellar.txt   # paint a dungeon from above, watch it from inside, play it
 hearthglyph bigtext                  # big title text, an announcer, two pixel fonts
 hearthglyph ui                       # a notepad: menus, a toolbar, a status bar, tooltips, windows
 hearthglyph new my-tool --template tool        # a starter project with a test

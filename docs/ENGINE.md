@@ -1172,5 +1172,44 @@ machines.update(1 / 60, [you])                     # every step: move them, carr
 
 A door waits `wait` seconds open, then closes, and opens again if someone is under it. A lift
 waits a moment for you to step on properly, rises, waits at the top, and comes back down.
-`you.facing(reach)` is the wall you're looking at, for your own switches. A dungeon editor comes
-next.
+`you.facing(reach)` is the wall you're looking at, for your own switches. A tag shared by several
+sectors makes one door or lift of them all, moving together.
+
+### Dungeons drawn as text
+
+`hearthglyph.engine.dungeon` builds a whole level from characters seen from above: `#` walls,
+`.` floor, `~` water, `^` a dais, `,` a courtyard under the sky, `H` a ledge and `L` a lift up to
+it, `D` doors, `d` locked doors and `K` their key, `t` torches and other things, `@` the start and
+`E` the way out. `; key: value` lines on top hold its name, `light` (bright, dim, dark),
+`ceiling` (low, normal, high) and an `intro`.
+
+```python
+from hearthglyph.engine.dungeon import DungeonWalk, build_dungeon, check_dungeon
+from hearthglyph.engine.leveledit import LevelFile
+
+TEXT = """; name: The Stair Cellar
+; light: dim
+##########
+#@..t#..E#
+#.~~.d...#
+#..K.#####
+##########
+"""
+print(check_dungeon(LevelFile.parse(TEXT)))      # [] — or what's missing or out of reach
+cellar = build_dungeon(TEXT)                     # a sector Level, things, doors, the start
+machines = cellar.machines()                     # its doors (the locked one needs "gold") and lifts
+walk = DungeonWalk(cellar)                       # a scene: find the key, get out
+```
+
+`DungeonWalk(dungeon, back=, on_finish=fn(seconds), sounds=)` plays it: space opens doors, keys
+are picked up by walking over them, and the way out stops the clock. Pass your own `legend` (a
+dict like `DUNGEON_LEGEND`) to `build_dungeon` to change what the characters become.
+
+### The dungeon editor
+
+`hearthglyph dungeonedit cellar.txt` paints a dungeon with every tool the level editor has (the
+mouse, rectangles, fills, undo), and beside the map shows the view from inside, from the cursor's
+cell (`v` turns it), built again as you paint. It warns when the way out can't be reached, a
+locked door has no key or a lift has nowhere to go. F5 plays it, F6 from the cursor, and you come
+back when you leave or get out. `hearthglyph dungeon cellar.txt` plays it on its own, and
+`hearthglyph dungeon` plays the Ember Cellar, which the editor also offers to start from.

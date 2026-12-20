@@ -440,6 +440,23 @@ cast on the new core, and tutorial 19 builds an ability of your own.
 
 #### Documentation
 
+- Dungeons drawn as text (`hearthglyph.engine.dungeon`): `build_dungeon(text, legend)` turns
+  rows of characters (`#` `B` `b` `m` walls, `.` `=` floors, `~` water, `^` a dais, `,` a
+  courtyard under the sky, `H` a ledge, `L` a lift, `D` doors, `d` locked doors, `K` their key,
+  `t` `o` `s` `T` `x` things, `@` the start, `E` the way out) and `; light:`, `; ceiling:`,
+  `; intro:` details into a `Dungeon` (its sector level, things, doors, lifts, start facing the
+  longest way open, `cells`, `view()`, `machines()`); `check_dungeon` also warns when the way out
+  can't be reached, a locked door has no key or a lift has nowhere to go; `load_dungeon(path)`;
+  `DungeonWalk(dungeon, back, on_finish, sounds)` plays one (keys picked up as you pass, the
+  clock stops at the way out, a map on tab). `DUNGEON_BRUSHES`, `DUNGEON_LEGEND`, `LOOKS`,
+  `TEXTURES`, and the Ember Cellar to start from. `hearthglyph dungeon [FILE.txt]` plays one.
+- The dungeon editor (`hearthglyph dungeonedit [FILE.txt]`, `engine.dungeonedit.DungeonEditor`):
+  the level editor with the dungeon characters and, beside the map, the view from inside from
+  the cursor's cell (`v` turns it), built again as you paint; F5 and F6 play it in
+  `DungeonWalk`. `LevelEditor` gains `blank()`, `problems_of()`, `new_size`, `side_width()`,
+  `hints()` and `draw_side()` for editors like it.
+- `Machines.door` and `Machines.lift` given a tag shared by several sectors make them one door or
+  lift, moving together (a wide doorway, a big lift).
 - Sector engine doors, lifts and triggers: `Machines(level, on_change)` with `door(sector,
   open_to, speed, wait, key, start_open)` (the ceiling comes down to the floor; it waits open,
   closes, opens again if someone is under it; a key locks it), `lift(sector, low, high, speed,

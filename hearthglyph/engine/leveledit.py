@@ -184,6 +184,7 @@ class LevelEditor(Scene):
     :param level: a :class:`LevelFile` to start with instead of the file
     """
     mouse_moves = True                         # the toolbar's tooltips follow the mouse
+    new_size = "100x14"                        # offered for a new level
 
     def __init__(self, path: "str | Path | None" = None, brushes: Sequence[Brush] | None = None,
                  playtest: Playtest | None = None, fields: Sequence[tuple] = (("name", "Name"),),
@@ -217,10 +218,10 @@ class LevelEditor(Scene):
             try:
                 self.use(LevelFile.load(self.path))
             except HearthglyphException as e:
-                self.use(blank_level())
+                self.use(self.blank(*_size(self.new_size)))
                 self.open_error = e.describe()
         else:
-            self.use(blank_level())
+            self.use(self.blank(*_size(self.new_size)))
 
     # ------------------------------------------------------------------- data
     def use(self, level: LevelFile, path: Path | None | bool = False) -> None:
@@ -243,8 +244,16 @@ class LevelEditor(Scene):
     def text(self) -> str:
         return self.level().text()
 
+    def blank(self, width: int, height: int) -> LevelFile:
+        """A new level of this size (:func:`blank_level`; editors for other games give their own)."""
+        return blank_level(width, height)
+
+    def problems_of(self, level: LevelFile) -> list[str]:
+        """What's wrong with a level (:func:`check_level`; editors can check more)."""
+        return check_level(level, self.brushes)
+
     def check(self) -> list[str]:
-        self.problems = check_level(self.level(), self.brushes)
+        self.problems = self.problems_of(self.level())
         return self.problems
 
     @property
@@ -261,7 +270,7 @@ class LevelEditor(Scene):
 
     def _changed(self, cells) -> None:
         self._touched = list(cells)
-        self.problems = check_level(self.level(), self.brushes)
+        self.problems = self.problems_of(self.level())
 
     def _render(self, value: str, x: int, y: int):
         b = self.by_char.get(value)
@@ -385,8 +394,8 @@ class LevelEditor(Scene):
 
     def new(self) -> None:
         def make(text: str) -> None:
-            self.use(blank_level(*_size(text)), None)
-        self._unless_dirty(lambda: ask_text(self.app, "New level", "Width x height", make, value="100x14",
+            self.use(self.blank(*_size(text)), None)
+        self._unless_dirty(lambda: ask_text(self.app, "New level", "Width x height", make, value=self.new_size,
                                             validate=_size))
 
     def start_from(self, name: str) -> None:
@@ -420,7 +429,7 @@ class LevelEditor(Scene):
                     rows[cy][cx] = EMPTY
                 rows[y][x] = ch
             level = LevelFile(["".join(r).rstrip() for r in rows], level.meta)
-        errors = [p for p in check_level(level, self.brushes) if p.startswith("error: ")]
+        errors = [p for p in self.problems_of(level) if p.startswith("error: ")]
         if errors:
             alert(self.app, "Can't play yet", "Fix these first:\n\n" + "\n".join("• " + e[7:] for e in errors))
             return False
@@ -533,17 +542,29 @@ class LevelEditor(Scene):
         full = s
         s = self.chrome.draw(s)
         W, H = s.width, s.height
-        side = min(30, max(0, W - 30))
+        side = self.side_width(W)
         name = (self.path.name if self.path else "new level") + (" *" if self.dirty else "")
         box = panel(s, Rect(0, 0, W - side, H - 1), f"{self.title} · {name}", focus=True,
                     footer=f"{self.grid.x},{self.grid.y} of {self.grid.width}×{self.grid.height} · {self.grid.status()}")
         self.grid.draw(box)
         if side >= 14:
-            self._sidebar(panel(s, Rect(W - side, 0, side, H - 1), self.meta.get("name") or "Level", focus=False))
-        key_hints(s, H - 1, [("1-9", "brush"), ("space", "paint"), ("x", "erase"), ("r", "rect"), ("f", "fill"),
-                             ("p", "details"), ("f5", "play"), ("f6", "from here"), ("ctrl+s", "save"),
-                             ("f10", "menus"), ("ctrl+p", "all")], 1)
+            self.draw_side(s, Rect(W - side, 0, side, H - 1))
+        key_hints(s, H - 1, self.hints(), 1)
         self.chrome.draw_tips(full)
+
+    def side_width(self, width: int) -> int:
+        """How wide the panel beside the level is."""
+        return min(30, max(0, width - 30))
+
+    def hints(self) -> list[tuple[str, str]]:
+        """The keys shown along the bottom."""
+        return [("1-9", "brush"), ("space", "paint"), ("x", "erase"), ("r", "rect"), ("f", "fill"),
+                ("p", "details"), ("f5", "play"), ("f6", "from here"), ("ctrl+s", "save"), ("f10", "menus"),
+                ("ctrl+p", "all")]
+
+    def draw_side(self, s: Surface, area: Rect) -> None:
+        """The panel beside the level: the brushes, what's under the cursor, any problems."""
+        self._sidebar(panel(s, area, self.meta.get("name") or "Level", focus=False))
 
     def _sidebar(self, b: Surface) -> None:
         th = theme()

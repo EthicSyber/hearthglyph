@@ -354,6 +354,14 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "bricks", "flagstones", "planks", "grass"],
      "Doom-style sectors with floor and ceiling heights, drawn through their openings onto a pixel "
      "canvas, and someone to walk them."),
+    ("Engine: dungeons", "hearthglyph.engine.dungeon",
+     ["build_dungeon", "load_dungeon", "check_dungeon", "Dungeon", "DungeonWalk", "DUNGEON_BRUSHES",
+      "DUNGEON_LEGEND", "DUNGEON_FIELDS", "LIGHTS", "CEILINGS", "LOOKS", "TEXTURES", "CELL", "EMBER_CELLAR"],
+     "Dungeons drawn as text (walls, floors, water, doors, keys, lifts, things) built into sectors and "
+     "walked in first person."),
+    ("Engine: the dungeon editor", "hearthglyph.engine.dungeonedit",
+     ["DungeonEditor", "blank_dungeon", "editor", "COMPASS"],
+     "The level editor with the dungeon characters and a live view from inside."),
     ("Realm: maps and generation", "hearthglyph.realm",
      ["Tile", "tile", "TileMap", "Dungeon", "Room", "bsp_dungeon", "cave", "Vec"], ""),
     ("Realm: world", "hearthglyph.realm",

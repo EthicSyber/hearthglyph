@@ -466,7 +466,10 @@ def draw(self, s):
 Rooms take textures (`wall_texture=bricks()`, `floor_texture=flagstones()`) and a light
 `effect` ("flicker", "pulse", "strobe"); `view.draw(c, you.camera, things=[Thing(x, y, ART,
 PALETTE, width=0.9)], t=clock)` stands things about, hidden behind walls and ledges.
-`Machines(level)` adds doors (`door("gate", key="iron")`), lifts (`lift("lift")`), things that
+A dungeon can be drawn as text instead: `build_dungeon(TEXT)` from
+`hearthglyph.engine.dungeon` reads `#` walls, `.` floors, `D` doors, `K` keys, `@` the start and
+`E` the way out (and more; `hearthglyph dungeonedit` paints them), and `DungeonWalk(dungeon)`
+plays it. `Machines(level)` adds doors (`door("gate", key="iron")`), lifts (`lift("lift")`), things that
 happen as you walk in (`on_enter`) and switches (`on_use`); call `machines.use(you)` on the use key
 and `machines.update(dt, [you])` every step. `you.look(degrees)` looks up and down by shearing the
 view. `Level.from_grid(rows, legend)` makes

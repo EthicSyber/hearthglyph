@@ -1006,6 +1006,7 @@ class Machines:
         self._enter: list[tuple[Any, Any, bool]] = []
         self._use: list[tuple[Any, Any]] = []
         self._where: dict[int, int] = {}
+        self._group: dict[int, tuple[int, ...]] = {}
 
     def _sectors(self, where) -> list[int]:
         if isinstance(where, int):
@@ -1017,43 +1018,61 @@ class Machines:
             self.on_change(event, thing)
 
     # ------------------------------------------------------------- making
+    def _beside(self, group: Sequence[int]) -> list[int]:
+        """The sectors next to a group of them (not in it)."""
+        inside = set(group)
+        return sorted({n for s in group for n in self.level.neighbours(s) if n not in inside})
+
+    def _join(self, group: Sequence[int]) -> None:
+        for s in group:
+            self._group[s] = tuple(group)
+
     def door(self, sector, open_to: float | None = None, speed: float = 2.5, wait: float | None = 3.0,
              key: str | None = None, start_open: bool = False) -> Door:
-        """Make sector ``sector`` (an index, tag or name) a door. It opens to ``open_to`` (the
-        lowest ceiling beside it, less a little, by default) and starts closed."""
-        s = self._sectors(sector)
-        if not s:
+        """Make ``sector`` a door: an index, or a tag or name. Every sector with that tag becomes
+        part of one door, opening and closing together (a wide doorway made of grid cells). It
+        opens to ``open_to`` (the lowest ceiling beside it, less a little, by default) and starts
+        closed. Gives back the (first) :class:`Door`."""
+        group = self._sectors(sector)
+        if not group:
             raise HearthValueError(f"no sector {sector!r} to make a door")
-        s = s[0]
-        sec = self.level.sectors[s]
+        lv = self.level
         if open_to is None:
-            beside = [self.level.sectors[n].ceil for n in self.level.neighbours(s)] or [sec.ceil]
+            beside = [lv.sectors[n].ceil for n in self._beside(group)] or [lv.sectors[group[0]].ceil]
             open_to = min(beside) - 0.05
-        if open_to <= sec.floor:
+        if any(open_to <= lv.sectors[s].floor for s in group):
             raise HearthValueError("a door must open above its floor", value=open_to)
-        d = Door(s, float(open_to), speed, wait, key, "open" if start_open else "closed")
-        sec.ceil = d.open_to if start_open else sec.floor
-        self.doors[s] = d
-        return d
+        made = []
+        for s in group:
+            d = Door(s, float(open_to), speed, wait, key, "open" if start_open else "closed")
+            lv.sectors[s].ceil = d.open_to if start_open else lv.sectors[s].floor
+            self.doors[s] = d
+            made.append(d)
+        self._join(group)
+        return made[0]
 
     def lift(self, sector, low: float | None = None, high: float | None = None, speed: float = 2.0,
              wait: float = 2.0) -> Lift:
-        """Make sector ``sector`` a lift between ``low`` (its floor now) and ``high`` (the
-        highest floor beside it)."""
-        s = self._sectors(sector)
-        if not s:
+        """Make ``sector`` (an index, tag or name) a lift between ``low`` (its floor now) and
+        ``high`` (the highest floor beside it). Like doors, every sector with the tag rises and
+        falls together. Gives back the (first) :class:`Lift`."""
+        group = self._sectors(sector)
+        if not group:
             raise HearthValueError(f"no sector {sector!r} to make a lift")
-        s = s[0]
-        sec = self.level.sectors[s]
-        low = sec.floor if low is None else float(low)
+        lv = self.level
+        low = lv.sectors[group[0]].floor if low is None else float(low)
         if high is None:
-            high = max([self.level.sectors[n].floor for n in self.level.neighbours(s)] + [low])
+            high = max([lv.sectors[n].floor for n in self._beside(group)] + [low])
         if high <= low:
             raise HearthValueError("a lift's top must be above its bottom", value=high)
-        sec.floor = low
-        lift = Lift(s, low, float(high), speed, wait)
-        self.lifts[s] = lift
-        return lift
+        made = []
+        for s in group:
+            lv.sectors[s].floor = low
+            lift = Lift(s, low, float(high), speed, wait)
+            self.lifts[s] = lift
+            made.append(lift)
+        self._join(group)
+        return made[0]
 
     def on_enter(self, where, fn, once: bool = False) -> None:
         """Call ``fn(mover, sector)`` when someone walks into ``where`` (a sector index, tag or
@@ -1067,8 +1086,9 @@ class Machines:
 
     # ------------------------------------------------------------- using
     def start(self, where) -> None:
-        """Open doors and start lifts at ``where`` (a sector index, tag or name)."""
-        for s in self._sectors(where):
+        """Open doors and start lifts at ``where`` (a sector index, tag or name), and the rest of
+        their door or lift."""
+        for s in sorted({g for s in self._sectors(where) for g in self._group.get(s, (s,))}):
             if s in self.doors and self.doors[s].state in ("closed", "closing"):
                 self.doors[s].state = "opening"
                 self._tell("opening", self.doors[s])
@@ -1095,11 +1115,11 @@ class Machines:
                 self._tell("locked", d)
                 return f"locked: needs the {d.key} key"
             if d.state in ("closed", "closing"):
-                d.state = "opening"
-                self._tell("opening", d)
+                self.start(target)
                 return "opening"
             if d.state == "open":
-                d.timer = 0.0
+                for g in self._group.get(target, (target,)):
+                    self.doors[g].timer = 0.0
             return None
         if target in self.lifts and self.lifts[target].state == "down":
             self.start(target)
@@ -1120,13 +1140,12 @@ class Machines:
                     d.state, d.timer = "open", 0.0
             elif d.state == "open" and d.wait is not None:
                 d.timer += dt
-                if d.timer >= d.wait and d.sector not in inside:
+                if d.timer >= d.wait and not inside & set(self._group.get(d.sector, (d.sector,))):
                     d.state = "closing"
                     self._tell("closing", d)
             elif d.state == "closing":
                 if d.sector in inside or any(self._near(m, d.sector) for m in movers):
-                    d.state = "opening"                   # someone's in the way
-                    self._tell("opening", d)
+                    self.start(d.sector)                  # someone's in the way
                     continue
                 sec.ceil = max(sec.floor, sec.ceil - d.speed * dt)
                 if sec.ceil <= sec.floor:
@@ -1138,8 +1157,7 @@ class Machines:
                 if riders:
                     lift.timer += dt
                     if lift.timer >= 0.4:                 # a moment to step on properly
-                        lift.state, lift.timer = "rising", 0.0
-                        self._tell("rising", lift)
+                        self.start(lift.sector)
                 else:
                     lift.timer = 0.0
             elif lift.state == "rising":

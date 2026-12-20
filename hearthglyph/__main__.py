@@ -41,6 +41,8 @@ TARGETS = {
     "ui": "UI 2.0: a notepad with menus, a toolbar, windows, a task board to drag cards on, and dropped files",
     "bigtext": "big text from pixel fonts: a title screen, an announcer, the fonts, and your own words",
     "road": "pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island",
+    "dungeon": "first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt]",
+    "dungeonedit": "the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt]",
     "sectors": "first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon",
     "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",
     "sprites": "sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling",
@@ -53,7 +55,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -69,7 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, mapedit, leveledit, spriteedit, sounds, fxedit or view, a folder for arena, "
+                    help="a file for play, climb, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena, "
                          "a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
@@ -297,6 +299,14 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "road":
         from .bench.road_ui import RoadScene
         return RoadScene(), "road"
+    if w == "dungeon":
+        from .engine.dungeon import EMBER_CELLAR, DungeonWalk, load_dungeon
+        from .games.options import sounds
+        return DungeonWalk(load_dungeon(args.args[0]) if args.args else EMBER_CELLAR, sounds=sounds()), "dungeon"
+    if w == "dungeonedit":
+        from .engine.dungeonedit import editor
+        from .games.options import sounds
+        return editor(args.args[0] if args.args else None, sounds=sounds()), "dungeon editor"
     if w == "sectors":
         from .bench.sectors_ui import SectorsScene
         return SectorsScene(), "sectors"

@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import math
 
+from ..engine.dungeon import (BARREL, BARREL_PAL, BONES, BONES_PAL, STATUE, STATUE_PAL, TORCH, TORCH_PAL, TREE,
+                              TREE_PAL)
 from ..engine.sector import Level, Machines, Mover, SectorView, Thing, bricks, flagstones, grass, planks
 from ..term import Key, Scene, Surface, key_hints
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
@@ -32,18 +34,6 @@ WATER = grass(("#2a5a8a", "#2e6290", "#26527e", "#4a7aa8"), size=3, seed=9)
 BEAMS = planks(("#3a3028", "#342a22", "#42382e", "#1e1814"), size=3, seed=8)
 DOOR = planks(("#6a4a2a", "#5a3e24", "#7a5634", "#2a1e12"), size=1.5, seed=11)
 
-TORCH = [[".a.", "aba", ".b.", ".c.", ".c.", ".c."],
-         [".a.", "bab", ".b.", ".c.", ".c.", ".c."]]
-TORCH_PAL = {"a": "#ffe080", "b": "#ff8a2a", "c": "#5a4030"}
-BARREL = [".aaaa.", "abbbba", "cccccc", "abbbba", "abbbba", "cccccc", "abbbba", ".aaaa."]
-BARREL_PAL = {"a": "#6a4a2a", "b": "#8a6038", "c": "#4a4a50"}
-TREE = ["...aaa...", ".aabaaaa.", "aaaabbaaa", "abaaaaaba", ".aaabaaa.", "...aaa...", "....c....",
-        "....c....", "....c....", "...ccc..."]
-TREE_PAL = {"a": "#3a7a2a", "b": "#5a9a3a", "c": "#5a3a22"}
-STATUE = ["..a..", ".aba.", "..a..", ".aaa.", "a.a.a", "..a..", ".a.a.", ".a.a.", "ccccc"]
-STATUE_PAL = {"a": "#b8b0a0", "b": "#8a8274", "c": "#6a6458"}
-BONES = ["..aa..", ".a..a.", "..aa..", "aaaaaa", ".a..a."]
-BONES_PAL = {"a": "#d8d0b8"}
 
 
 def keep() -> Level:

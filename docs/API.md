@@ -118,6 +118,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: settings, controls and achievements](#engine-settings-controls-and-achievements)
 - [Engine: the level editor](#engine-the-level-editor)
 - [Engine: first person (sectors)](#engine-first-person-sectors)
+- [Engine: dungeons](#engine-dungeons)
+- [Engine: the dungeon editor](#engine-the-dungeon-editor)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
 - [Realm: quests and art](#realm-quests-and-art)
@@ -9225,6 +9227,8 @@ Edit one text level.
 - `.use(level: LevelFile, path: Path | None | bool = False) -> None` — Edit `level` (and, given `path`, save to it from now on).
 - `.level() -> LevelFile` — The level as it is now.
 - `.text() -> str`
+- `.blank(width: int, height: int) -> LevelFile` — A new level of this size (`blank_level`; editors for other games give their own).
+- `.problems_of(level: LevelFile) -> list[str]` — What's wrong with a level (`check_level`; editors can check more).
 - `.check() -> list[str]`
 - `.errors`
 - `.dirty`
@@ -9251,6 +9255,9 @@ Edit one text level.
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.on_resume() -> None` — Called when a scene above this one was popped.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.side_width(width: int) -> int` — How wide the panel beside the level is.
+- `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
+- `.draw_side(s: Surface, area: Rect) -> None` — The panel beside the level: the brushes, what's under the cursor, any problems.
 
 ### `LevelFile(rows: list[str] = <factory>, meta: dict[str, str] = <factory>)`
 
@@ -9404,11 +9411,11 @@ room, and switches on walls::
 `on_change(event, thing)` hears `"opening"`, `"closing"`, `"locked"`, `"rising"` and
 `"lowering"` (for sounds).
 
-- `.door(sector, open_to: float | None = None, speed: float = 2.5, wait: float | None = 3.0, key: str | None = None, start_open: bool = False) -> Door` — Make sector `sector` (an index, tag or name) a door. It opens to `open_to` (the lowest ceiling beside it, less a little, by default) and starts closed.
-- `.lift(sector, low: float | None = None, high: float | None = None, speed: float = 2.0, wait: float = 2.0) -> Lift` — Make sector `sector` a lift between `low` (its floor now) and `high` (the highest floor beside it).
+- `.door(sector, open_to: float | None = None, speed: float = 2.5, wait: float | None = 3.0, key: str | None = None, start_open: bool = False) -> Door` — Make `sector` a door: an index, or a tag or name. Every sector with that tag becomes part of one door, opening and closing together (a wide doorway made of grid cells). It opens to `open_to` (the lowest ceiling beside it, less a little, by default) and starts closed. Gives back the (first) `Door`.
+- `.lift(sector, low: float | None = None, high: float | None = None, speed: float = 2.0, wait: float = 2.0) -> Lift` — Make `sector` (an index, tag or name) a lift between `low` (its floor now) and `high` (the highest floor beside it). Like doors, every sector with the tag rises and falls together. Gives back the (first) `Lift`.
 - `.on_enter(where, fn, once: bool = False) -> None` — Call `fn(mover, sector)` when someone walks into `where` (a sector index, tag or name).
 - `.on_use(where, fn) -> None` — Call `fn(mover, wall)` when someone uses a wall: `where` is a wall index, or a sector's tag or name for any of its walls (a switch).
-- `.start(where) -> None` — Open doors and start lifts at `where` (a sector index, tag or name).
+- `.start(where) -> None` — Open doors and start lifts at `where` (a sector index, tag or name), and the rest of their door or lift.
 - `.use(mover: 'Mover', keys=(), reach: float = 1.5) -> str | None` — `mover` uses what's in front of them: a door opens (or says it's locked), a lift starts, a switch runs its `on_use`. Gives back what happened, or None.
 - `.update(dt: float, movers: Sequence['Mover'] = ()) -> None` — Move doors and lifts on by `dt` seconds, carry `movers` standing on lifts, reopen doors closing on someone, and run `on_enter` for those who changed room.
 
@@ -9452,6 +9459,113 @@ Wooden boards with their grain.
 *function*
 
 A speckled lawn.
+
+## Engine: dungeons
+
+`hearthglyph.engine.dungeon` — Dungeons drawn as text (walls, floors, water, doors, keys, lifts, things) built into sectors and walked in first person.
+
+### `build_dungeon(source: 'str | LevelFile', legend: Mapping[str, Mapping[str, Any]] | None = None, cell: float = 2.0) -> Dungeon`
+
+*function*
+
+Build a dungeon from its text (or a `LevelFile`).
+
+:raises CorruptSaveError: there's no start, or the start isn't on a floor
+
+### `load_dungeon(path: Any, legend=None) -> Dungeon`
+
+*function*
+
+Build a dungeon from a file.
+
+:raises StorageError: it can't be read
+:raises CorruptSaveError: it isn't a dungeon
+
+### `check_dungeon(level: LevelFile, brushes: Sequence[Brush] | None = None, legend: Mapping[str, Mapping[str, Any]] | None = None) -> list[str]`
+
+*function*
+
+`hearthglyph.engine.leveledit.check_level` (with :data:`DUNGEON_BRUSHES` unless
+given), and: can you get from the start to the way out, is there a key for each locked door,
+does each lift have somewhere to go up to.
+
+### `Dungeon(rows: list[str], meta: dict[str, str], level: Level, things: list[Thing], start: tuple[float, float, float], cells: dict[tuple[int, int], int], cell: float = 2.0, doors: dict[str, dict[str, Any]] = <factory>, lifts: list[str] = <factory>, exits: list[int] = <factory>, fog_end: float = 30.0)`
+
+*class*
+
+A dungeon built from text (see `build_dungeon`).
+
+- `.name`
+- `.keys` — The things that are keys (`data["key"]` names which).
+- `.cell_of(x: float, y: float) -> tuple[int, int]` — The grid cell a world point is in.
+- `.centre(cx: int, cy: int) -> tuple[float, float]` — The world point at the middle of a grid cell.
+- `.view(**kw) -> SectorView` — A `hearthglyph.engine.sector.SectorView` for it, fogged by its light.
+- `.machines(on_change=None, wait: float = 3.0) -> Machines` — Its doors (each opening together, locked ones needing their key) and lifts.
+
+### `DungeonWalk(dungeon: 'Dungeon | str | LevelFile', back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None, sounds=None, mode: str | None = None, legend: Mapping[str, Mapping[str, Any]] | None = None)`
+
+*class* · extends `Scene`
+
+Walk a dungeon: find the key, open the doors, ride the lifts, reach the way out.
+
+- `dungeon` — a `Dungeon`, or its text
+- `back` — called to leave (the editor's playtest); otherwise the scene pops itself
+- `on_finish` — `fn(seconds)` when the way out is reached
+- `sounds` — a `hearthglyph.term.sound.Player` for doors, keys and the end
+- `mode` — the pixel mode (the terminal's best by default)
+- `legend` — what the characters become, for building it again (:data:`DUNGEON_LEGEND`)
+
+- `.restart() -> None` — From the start again (doors shut, keys back where they were).
+- `.play(name: str) -> None` — Play a sound, if there's a player.
+- `.say(text: str) -> None` — A line for the player.
+- `.finish() -> None` — Out: the time stops and `on_finish` hears it.
+- `.leave() -> None` — Back to the editor, or off the screen.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.held(name: str) -> bool` — Is this key held down?
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.draw_map(c: PixelCanvas) -> None` — The dungeon from above, round where you are, a few pixels to a cell.
+
+## Engine: the dungeon editor
+
+`hearthglyph.engine.dungeonedit` — The level editor with the dungeon characters and a live view from inside.
+
+### `DungeonEditor(path: 'str | Path | None' = None, level: LevelFile | None = None, legend: Mapping[str, Mapping[str, Any]] | None = None, brushes: Sequence[Brush] | None = None, playtest: Playtest | None = None, starters: dict[str, str] | None = None, sounds=None, mode: str | None = None)`
+
+*class* · extends `LevelEditor`
+
+Edit a dungeon, with a live view from inside.
+
+- `path` — the file (a new dungeon if it doesn't exist yet, or with None)
+- `legend` — what the characters become (:data:`DUNGEON_LEGEND` unless given)
+- `brushes` — the characters on offer (:data:`DUNGEON_BRUSHES` unless given)
+- `playtest` — `fn(text, back) -> Scene`; a `DungeonWalk` unless given
+- `starters` — dungeons to start from (The Ember Cellar unless given)
+- `sounds` — a sound player for the playtest
+
+- `.blank(width: int, height: int) -> LevelFile` — A new level of this size (`blank_level`; editors for other games give their own).
+- `.problems_of(level: LevelFile) -> list[str]` — What's wrong with a level (`check_level`; editors can check more).
+- `.built() -> tuple[Dungeon | None, SectorView | None, str | None]` — The dungeon as it is now (doors shut), its view, or why it can't be built yet.
+- `.camera() -> Camera | None` — Where the view looks from: the cursor's cell when it's a room, else the start.
+- `.turn_view(by: float = 90.0) -> None` — Turn the view (clockwise).
+- `.commands() -> list[Command]`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.side_width(width: int) -> int` — How wide the panel beside the level is.
+- `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
+- `.draw_side(s: Surface, area: Rect) -> None` — The panel beside the level: the brushes, what's under the cursor, any problems.
+
+### `blank_dungeon(width: int = 40, height: int = 20) -> LevelFile`
+
+*function*
+
+Solid rock with one walled room in the top left: the start at one end, the way out at
+the other.
+
+### `editor(path: 'str | Path | None' = None, sounds=None) -> DungeonEditor`
+
+*function*
+
+`hearthglyph dungeonedit [FILE.txt]`.
 
 ## Realm: maps and generation
 
