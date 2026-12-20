@@ -36,13 +36,13 @@ positional arguments:
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
-                        bigtext, road, dungeon, dungeonedit, sectors, distort,
-                        sprites, iso, steampunk, weather, sounds, fxedit, a
-                        card game key, or a Python file
-  ARG                   a file for play, climb, mapedit, leveledit, dungeon,
-                        dungeonedit, spriteedit, sounds, fxedit or view, a
-                        folder for arena, a name for new, or arguments for a
-                        Python file
+                        bigtext, road, crypt, dungeon, dungeonedit, sectors,
+                        distort, sprites, iso, steampunk, weather, sounds,
+                        fxedit, a card game key, or a Python file
+  ARG                   a file for play, climb, crypt, mapedit, leveledit,
+                        dungeon, dungeonedit, spriteedit, sounds, fxedit or
+                        view, a folder for arena, a name for new, or arguments
+                        for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -251,6 +251,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `ui` | UI 2.0: a notepad with menus, a toolbar, windows, a task board to drag cards on, and dropped files |
 | `bigtext` | big text from pixel fonts: a title screen, an announcer, the fonts, and your own words |
 | `road` | pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island |
+| `crypt` | Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt |
 | `dungeon` | first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt] |
 | `dungeonedit` | the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt] |
 | `sectors` | first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon |

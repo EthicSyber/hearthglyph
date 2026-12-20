@@ -444,6 +444,21 @@ cast on the new core, and tutorial 19 builds an ability of your own.
 
 #### Documentation
 
+- **Ember Crypt** (`hearthglyph crypt`, and on the title menu): a first-person crawl through
+  three dungeons (the Cellar Stair, the Drowned Crypt, the Warden's Hall), each a text file
+  made in the dungeon editor, with best times and achievements (`t`). `hearthglyph crypt
+  FILE.txt` plays your own, and `hearthglyph dungeonedit` offers the game's dungeons to start from.
+- The first-person game layer (`hearthglyph.engine.crawl`): `Crawl(levels, back, on_finish,
+  on_level, sounds, creatures, start)` plays a run of dungeons with creatures (`Kind`,
+  `Creature`, `CREATURES`: a rat, a ghoul, a wisp that throws sparks, the crypt warden) that see
+  you (`can_see`), chase, bite and throw; a swing (`x`, `strike()`), ember bolts (`z`, `bolt()`,
+  costing embers that come back), hearts and ember flasks (`PICKUPS`), falling and trying again,
+  run `Stats`, a hand that bobs and casts, a hurt flash and a heart and ember bar. Dungeons gain
+  the characters `r` `g` `w` `W` `h` `p`; the dungeon editor and `hearthglyph dungeon` play
+  them with `Crawl`.
+- Things in a dungeon (and the start) stand on the floor most of their neighbours have, so a key
+  among ledge cells is up on the ledge; cells beside a ledge get the headroom to step down onto
+  them.
 - Dungeons drawn as text (`hearthglyph.engine.dungeon`): `build_dungeon(text, legend)` turns
   rows of characters (`#` `B` `b` `m` walls, `.` `=` floors, `~` water, `^` a dais, `,` a
   courtyard under the sky, `H` a ledge, `L` a lift, `D` doors, `d` locked doors, `K` their key,

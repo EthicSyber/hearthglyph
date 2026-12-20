@@ -28,6 +28,7 @@ class TitleScene(Scene):
             MenuItem("Alien Chase", "chase", hint="UFO invasion · turn-based chase"),
             MenuItem("Ember Climb", "climb", hint="platformer · three levels · a boss"),
             MenuItem("Ember Arena", "arena", hint="spells · waves from the deep"),
+            MenuItem("Ember Crypt", "crypt", hint="first person · three dungeons · the Warden"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
             MenuItem("Options", "options", hint="theme · speed"),
             MenuItem("Quit", "quit"),
@@ -50,6 +51,10 @@ class TitleScene(Scene):
         elif v == "climb":
             from .climb import LevelSelect
             self.app.push(LevelSelect())
+        elif v == "crypt":
+            from .crypt import EmberCrypt
+            from .options import sounds
+            self.app.push(EmberCrypt(sounds=sounds()))
         elif v == "arena":
             from .arena import ArenaScene
             self.app.push(ArenaScene())

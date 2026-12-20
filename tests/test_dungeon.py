@@ -80,7 +80,7 @@ def test_building_a_dungeon():
     c = PixelCanvas.for_cells(60, 20, "quadrant", fill="#000000")
     view = d.view()
     view.draw(c, __import__("hearthglyph.engine.sector", fromlist=["Camera"]).Camera(3, 3, 1.6, 90), d.things)
-    assert view.drawn > 1 and all(px is not None for row in c.px for px in row)
+    assert view.drawn > 1 and all(p is not None for p in c.px)
     with pytest.raises(CorruptSaveError):
         build_dungeon("#####\n#...#\n#####")
 

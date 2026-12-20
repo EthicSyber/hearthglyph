@@ -9,7 +9,7 @@ things, doors, lifts, keys, start and way out; :class:`DungeonWalk` plays it; th
     ##########
     #@..t..#E#          # wall   . floor    @ start   E the way out
     #.~~...d.#          ~ water  t torch    D door    d locked door (K is its key)
-    #..K...#.#
+    #..K...#.#          r g w W creatures, h p pickups: :mod:`hearthglyph.engine.crawl` brings them alive
     ##########
 
 The characters (:data:`DUNGEON_BRUSHES`) and what each becomes (:data:`DUNGEON_LEGEND`) can be
@@ -35,6 +35,7 @@ from .leveledit import EMPTY, Brush, LevelFile, check_level
 from .sector import Level, Machines, Mover, SectorView, Thing, bricks, flagstones, grass, planks
 
 CELL = 2.0                                   # world units across one character
+HEADROOM = 2.2                               # room above a floor that you can step off onto
 
 # ------------------------------------------------------------------------------- looks
 #: The textures the dungeon characters use.
@@ -71,6 +72,35 @@ KEY_PAL = {"a": "#ffd24a", "b": "#fff0a0"}
 BEACON = [["..a..", ".aba.", "abcba", ".aba.", "..a.."], ["..b..", ".bcb.", "bcccb", ".bcb.", "..b.."]]
 BEACON_PAL = {"a": "#ff8a2a", "b": "#ffd040", "c": "#fff4c0"}
 
+RAT_WALK = [["........", "..aa....", ".aaaab..", "aaaaaaab", ".c..c..d"],
+            ["........", "..aa....", ".aaaab..", "aaaaaaab", "c..c...d"]]
+RAT_BITE = [["....aa..", "...aaaa.", "..aaaaab", "aaaaaaae", ".c..c..d"]]
+RAT_DEAD = [["........", "........", "........", "dbaaaaaa", "..c.c..."]]
+RAT_PAL = {"a": "#7a6a5a", "b": "#d08080", "c": "#5a4a3a", "d": "#c09090", "e": "#ffffff"}
+
+GHOUL_WALK = [["..aaa..", ".aeaea.", "..aaa..", ".bbbbb.", "a.bbb.a", "a.bbb.a", "..bbb..", "..b.b..",
+               "..b.b..", ".cc.cc."],
+              ["..aaa..", ".aeaea.", "..aaa..", ".bbbbb.", "a.bbb.a", ".abbba.", "..bbb..", "..b.b..",
+               ".b...b.", "cc...cc"]]
+GHOUL_HIT = [["a.aaa.a", "aaeaeaa", "..aaa..", ".bbbbb.", "..bbb..", "..bbb..", "..bbb..", "..b.b..",
+              "..b.b..", ".cc.cc."]]
+GHOUL_DEAD = [[".......", ".......", ".......", ".......", ".......", ".......", ".......", ".......",
+               "a.bbbaa", "abbbbbe"]]
+GHOUL_PAL = {"a": "#8aa080", "b": "#4a5a48", "c": "#2a2a26", "e": "#ff4a2a"}
+
+WISP_FLOAT = [["..a..", ".aba.", "abcba", ".aba.", "..a.."], [".....", ".aba.", ".bcb.", ".aba.", "....."]]
+WISP_THROW = [["a.a.a", ".bcb.", "accca", ".bcb.", "a.a.a"]]
+WISP_DEAD = [[".....", ".....", "..a..", ".....", "....."]]
+WISP_PAL = {"a": "#6ab0ff", "b": "#a0d8ff", "c": "#f0ffff"}
+
+WARDEN_PAL = {"a": "#c8a070", "b": "#6a2a1a", "c": "#2a1a14", "e": "#ffd040"}
+HEART = [[".aa.aa.", "abbabba", "abbbbba", ".abbba.", "..aba..", "...a..."],
+         [".aa.aa.", "acbabba", "abbbbba", ".abbba.", "..aba..", "...a..."]]
+HEART_PAL = {"a": "#a01818", "b": "#e83a3a", "c": "#ffc0c0"}
+FLASK = [["..aa..", "..bb..", ".bccb.", "bcddcb", "bcddcb", ".bccb."], ["..aa..", "..bb..", ".bccb.", "bcdecb",
+         "bcddcb", ".bccb."]]
+FLASK_PAL = {"a": "#7a5634", "b": "#a0b8c8", "c": "#ff8a2a", "d": "#ffd040", "e": "#fff4c0"}
+
 #: What things look like: ``name → (frames, palette, width, z, fps)``.
 LOOKS: dict[str, tuple[list, dict, float, float, float]] = {
     "torch": (TORCH, TORCH_PAL, 0.4, 1.2, 5.0),
@@ -80,6 +110,12 @@ LOOKS: dict[str, tuple[list, dict, float, float, float]] = {
     "bones": ([BONES], BONES_PAL, 0.9, 0.0, 0.0),
     "key": (KEY, KEY_PAL, 0.7, 0.7, 3.0),
     "beacon": (BEACON, BEACON_PAL, 0.8, 0.9, 4.0),
+    "heart": (HEART, HEART_PAL, 0.6, 0.4, 2.0),
+    "flask": (FLASK, FLASK_PAL, 0.55, 0.2, 3.0),
+    "rat": (RAT_WALK, RAT_PAL, 0.8, 0.0, 8.0),
+    "ghoul": (GHOUL_WALK, GHOUL_PAL, 1.1, 0.0, 4.0),
+    "wisp": (WISP_FLOAT, WISP_PAL, 0.7, 0.9, 6.0),
+    "warden": (GHOUL_WALK, WARDEN_PAL, 1.9, 0.0, 3.0),
 }
 
 # ------------------------------------------------------------------------- characters
@@ -106,6 +142,12 @@ DUNGEON_BRUSHES: tuple[Brush, ...] = (
     Brush("s", "a statue", "Ω", "#d0c8b8"),
     Brush("T", "a tree", "♣", "#5aa04a"),
     Brush("x", "bones", "x", "#e0d8c0"),
+    Brush("r", "a rat", "r", "bold #c0a080"),
+    Brush("g", "a ghoul", "g", "bold #8aa080"),
+    Brush("w", "a wisp (throws sparks)", "w", "bold #6ab0ff"),
+    Brush("W", "the crypt warden", "W", "bold #ffd040"),
+    Brush("h", "a heart", "♥", "bold #e83a3a"),
+    Brush("p", "an ember flask", "!", "bold #ffb040"),
 )
 
 _ROOM = {"floor_color": "#4a4038", "ceil_color": "#2a2620", "floor_texture": TEXTURES["flagstone"],
@@ -139,6 +181,12 @@ DUNGEON_LEGEND: dict[str, dict[str, Any]] = {
     "s": {"thing": "statue", "under": "."},
     "T": {"thing": "tree", "under": ","},
     "x": {"thing": "bones", "under": "."},
+    "r": {"thing": "rat", "under": ".", "data": {"creature": "rat"}},
+    "g": {"thing": "ghoul", "under": ".", "data": {"creature": "ghoul"}},
+    "w": {"thing": "wisp", "under": ".", "data": {"creature": "wisp"}},
+    "W": {"thing": "warden", "under": ".", "data": {"creature": "warden"}},
+    "h": {"thing": "heart", "under": ".", "data": {"pickup": "heart"}},
+    "p": {"thing": "flask", "under": ".", "data": {"pickup": "flask"}},
 }
 
 #: ``light`` detail → (how bright, how far you see).
@@ -222,6 +270,34 @@ def _groups(rows: Sequence[str], chars: str) -> list[list[tuple[int, int]]]:
     return out
 
 
+def _plain(spec: Mapping[str, Any] | None) -> bool:
+    """A room with nothing special about it (something can stand on it)."""
+    return spec is not None and "floor" in spec and not any(spec.get(k) for k in ("door", "lift", "exit", "start",
+                                                                                   "thing"))
+
+
+def _floors(rows: Sequence[str], legend: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """The rows with each thing (and the start) swapped for the floor it stands on: the floor
+    most of its neighbours have (so a key on a ledge is up on the ledge), else its ``under``."""
+    out = [list(r) for r in rows]
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            spec = legend.get(ch)
+            if spec is None or not (("thing" in spec and "floor" not in spec) or spec.get("start")):
+                continue
+            count: dict[str, int] = {}
+            for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                if 0 <= ny < len(rows) and 0 <= nx < len(rows[ny]) and _plain(legend.get(rows[ny][nx])):
+                    count[rows[ny][nx]] = count.get(rows[ny][nx], 0) + 1
+            if count:
+                best = max(count.values())
+                under = spec.get("under", ".")
+                out[y][x] = under if count.get(under) == best else min(c for c, n in count.items() if n == best)
+            else:
+                out[y][x] = spec.get("under", ".")
+    return ["".join(r) for r in out]
+
+
 def _resolve(legend: Mapping[str, Mapping[str, Any]], ch: str, depth: int = 0) -> Mapping[str, Any] | None:
     spec = legend.get(ch)
     if spec is not None and "thing" in spec and "floor" not in spec and depth < 4:
@@ -243,8 +319,9 @@ def build_dungeon(source: "str | LevelFile", legend: Mapping[str, Mapping[str, A
     ceiling = CEILINGS.get(meta.get("ceiling", "normal"), CEILINGS["normal"])
 
     # every character a room or a wall, things standing on what's under them
+    floors = _floors(rows, legend)
     rooms: dict[str, dict[str, Any]] = {}
-    for ch in {c for r in rows for c in r}:
+    for ch in {c for r in floors for c in r}:
         spec = _resolve(legend, ch)
         if spec is None:
             continue
@@ -254,10 +331,10 @@ def build_dungeon(source: "str | LevelFile", legend: Mapping[str, Mapping[str, A
                 spec["ceil"] = ceiling + float(spec.get("rise", 0.0))
             spec["light"] = float(spec.get("light", 1.0)) * bright
         rooms[ch] = spec
-    level = Level.from_grid(rows, rooms, cell)
+    level = Level.from_grid(floors, rooms, cell)
 
     cells: dict[tuple[int, int], int] = {}
-    for y, row in enumerate(rows):                         # from_grid adds rooms in reading order
+    for y, row in enumerate(floors):                       # from_grid adds rooms in reading order
         for x, ch in enumerate(row):
             if ch in rooms and "wall" not in rooms[ch]:
                 cells[(x, y)] = len(cells)
@@ -268,7 +345,7 @@ def build_dungeon(source: "str | LevelFile", legend: Mapping[str, Mapping[str, A
     for (x, y), si in cells.items():
         ch = rows[y][x]
         spec = legend.get(ch, {})
-        room = rooms[ch]
+        room = rooms[floors[y][x]]
         look = spec.get("thing") or room.get("thing")
         cx, cy = (x + 0.5) * cell, (y + 0.5) * cell
         if look:
@@ -313,6 +390,13 @@ def build_dungeon(source: "str | LevelFile", legend: Mapping[str, Mapping[str, A
         beside = {n for s in secs for n in level.neighbours(s) if n not in secs}
         if any(level.sectors[n].floor > level.sectors[secs[0]].floor for n in beside):
             lifts.append(tag)                              # (a lift with nothing higher is just a floor)
+    # room to step down off a ledge: a cell beside a higher floor gets the headroom it needs
+    tall = {si: max([level.sectors[n].floor for n in level.neighbours(si)] + [level.sectors[si].floor]) + HEADROOM
+            for si in cells.values()}
+    for si, need in tall.items():
+        sec = level.sectors[si]
+        if not sec.sky and sec.ceil < need and level.walls and si not in doors_and_lifts(doors, lifts, level):
+            sec.ceil = need
     # steps, ledges and lintels: faced like the walls round them
     first = next((spec for spec in legend.values() if "wall" in spec), {})
     for w in level.walls:
@@ -330,6 +414,11 @@ def build_dungeon(source: "str | LevelFile", legend: Mapping[str, Mapping[str, A
             best, facing = n, angle
     return Dungeon(rows, meta, level, things, (start[0], start[1], facing), cells, cell, doors, lifts, exits,
                    fog_end)
+
+
+def doors_and_lifts(doors: Mapping[str, Any], lifts: Sequence[str], level: Level) -> set[int]:
+    """The sectors that are doors or lifts (their heights move)."""
+    return {s for tag in list(doors) + list(lifts) for s in level.tagged(tag)}
 
 
 def check_dungeon(level: LevelFile, brushes: Sequence[Brush] | None = None,

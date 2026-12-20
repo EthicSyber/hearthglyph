@@ -347,6 +347,7 @@ hearthglyph sprites                  # sprites turned and scaled, tumbling aster
 hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
 hearthglyph sectors                  # first person: a keep of sectors and a grid dungeon
+hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
 hearthglyph dungeonedit cellar.txt   # paint a dungeon from above, watch it from inside, play it
 hearthglyph bigtext                  # big title text, an announcer, two pixel fonts
@@ -591,6 +592,25 @@ hearthglyph fxedit my-looks/ember.json  # change Ember's look, then play again
 
 [Tutorial 19](tutorials/19-spells.md) builds a spell of your own from the same pieces.
 
+## Ember Crypt
+
+A first-person crawl made only with the game engine: below the hearth, the cellar stair goes
+down to a drowned crypt, and under that is the hall the Warden keeps. In each, find the gold key,
+open the locked door and get out. Rats rush you, ghouls shuffle after you, wisps keep their
+distance and throw sparks, and the Warden takes a lot of putting down. Swing with `x` when they're
+close, cast an ember bolt with `z` (embers come back slowly), pick up hearts and ember flasks,
+and ride the lifts up to the ledges. Each dungeon keeps a best time, and there are achievements
+(`t`).
+
+```sh
+hearthglyph crypt                     # play
+hearthglyph dungeonedit my-crypt.txt  # draw a dungeon: F5 plays it, F6 from the cursor
+hearthglyph crypt my-crypt.txt        # play it
+```
+
+The dungeons are text files, one character a square, painted in the dungeon editor with a view
+from inside beside the map ([the engine's guide](ENGINE.md#dungeons-drawn-as-text)).
+
 ## Project layout
 
 ```
@@ -610,9 +630,9 @@ hearthglyph/
   engine/     foundations for real-time games: the fixed-timestep loop, entities and parts,
               the spatial hash, collision and physics, cameras, animation, developer tools,
               scripted sequences, replays and ghosts, settings, controls and achievements,
-              the level editor
+              the level editor, first person (sectors, dungeons, creatures, the dungeon editor)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
-              Ember Arena
+              Ember Arena, Ember Crypt
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t20)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py

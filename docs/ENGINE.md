@@ -1218,3 +1218,36 @@ cell (`v` turns it), built again as you paint. It warns when the way out can't b
 locked door has no key or a lift has nowhere to go. F5 plays it, F6 from the cursor, and you come
 back when you leave or get out. `hearthglyph dungeon cellar.txt` plays it on its own, and
 `hearthglyph dungeon` plays the Ember Cellar, which the editor also offers to start from.
+
+### Creatures and fighting
+
+`hearthglyph.engine.crawl` makes a dungeon a game. Creatures are characters like the rest: `r`
+a rat, `g` a ghoul, `w` a wisp that keeps its distance and throws sparks, `W` the crypt warden;
+`h` is a heart and `p` an ember flask. `Crawl` plays one dungeon or a run of them:
+
+```python
+from hearthglyph.engine.crawl import CREATURES, Crawl, Kind, can_see
+
+PIT = """; name: The Pit
+##########
+#@...r..h#
+#........#
+#..w...gE#
+##########
+"""
+done = []
+crawl = Crawl([PIT, PIT.replace("The Pit", "The Deeper Pit")],
+              on_finish=lambda seconds, stats: done.append(stats.beaten))
+print(len(crawl.creatures), crawl.foes)          # 3 3 — the rat, the wisp, the ghoul
+```
+
+Creatures see you (`can_see(level, a, b)`, with walls, closed doors, floors and ceilings in the
+way), come for you, and bite or throw when they're close enough; they lose you after a while out
+of sight. You swing with `x` (`crawl.strike()`), cast an ember bolt with `z` (`crawl.bolt()`,
+costing embers that come back slowly), and pick hearts and flasks up by walking over them (not
+while you're full). If you fall, enter tries the dungeon again; out of each one, the next begins.
+A `Kind(name, frames, palette, hp=, speed=, damage=, reach=, sight=, throws=, fly=)` is a creature
+of your own: add it to a copy of `CREATURES` and pass `creatures=`, and give it a character in a
+copy of `DUNGEON_LEGEND` (`{"thing": "imp", "data": {"creature": "imp"}}`, with its look in
+`LOOKS`). The dungeon editor plays what you paint with all of this, and Ember Crypt
+(`hearthglyph crypt`) is three dungeons of it.

@@ -4,7 +4,7 @@ It's the level editor (:class:`~hearthglyph.engine.leveledit.LevelEditor`: every
 the mouse, undo, details, F5 and F6 to play) with the dungeon characters
 (:data:`~hearthglyph.engine.dungeon.DUNGEON_BRUSHES`) and a view from the cursor beside the map,
 built again whenever the map changes: ``v`` turns it. Playing runs
-:class:`~hearthglyph.engine.dungeon.DungeonWalk` and comes back when you leave or get out.
+:class:`~hearthglyph.engine.crawl.Crawl` (creatures and all) and comes back when you leave or get out.
 
     hearthglyph dungeonedit cellar.txt
 """
@@ -18,8 +18,9 @@ from ..term import Command, Key, Rect, Surface, panel
 from ..term import current_theme as theme
 from ..term.pixels import PixelCanvas, pixel_mode
 from ..term.width import truncate
-from .dungeon import (DUNGEON_BRUSHES, DUNGEON_FIELDS, DUNGEON_LEGEND, EMBER_CELLAR, Dungeon, DungeonWalk,
-                      build_dungeon, check_dungeon)
+from .crawl import Crawl
+from .dungeon import (DUNGEON_BRUSHES, DUNGEON_FIELDS, DUNGEON_LEGEND, EMBER_CELLAR, Dungeon, build_dungeon,
+                      check_dungeon)
 from .leveledit import EMPTY, Brush, LevelEditor, LevelFile, Playtest
 from .sector import Camera, SectorView
 
@@ -44,7 +45,7 @@ class DungeonEditor(LevelEditor):
     :param path: the file (a new dungeon if it doesn't exist yet, or with None)
     :param legend: what the characters become (:data:`DUNGEON_LEGEND` unless given)
     :param brushes: the characters on offer (:data:`DUNGEON_BRUSHES` unless given)
-    :param playtest: ``fn(text, back) -> Scene``; a :class:`DungeonWalk` unless given
+    :param playtest: ``fn(text, back) -> Scene``; a :class:`~hearthglyph.engine.crawl.Crawl` unless given
     :param starters: dungeons to start from (The Ember Cellar unless given)
     :param sounds: a sound player for the playtest
     """
@@ -61,7 +62,7 @@ class DungeonEditor(LevelEditor):
         legend_now = self.legend
         if playtest is None:
             def playtest(text, back):
-                return DungeonWalk(build_dungeon(text, legend_now), back=back, sounds=sounds, legend=legend_now)
+                return Crawl(text, back=back, sounds=sounds, legend=legend_now)
         super().__init__(path, brushes=DUNGEON_BRUSHES if brushes is None else brushes, playtest=playtest,
                          fields=DUNGEON_FIELDS, starters={"The Ember Cellar": EMBER_CELLAR} if starters is None
                          else starters, level=level, title="Dungeon editor")

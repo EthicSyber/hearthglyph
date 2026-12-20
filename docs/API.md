@@ -119,6 +119,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: the level editor](#engine-the-level-editor)
 - [Engine: first person (sectors)](#engine-first-person-sectors)
 - [Engine: dungeons](#engine-dungeons)
+- [Engine: first-person games](#engine-first-person-games)
 - [Engine: the dungeon editor](#engine-the-dungeon-editor)
 - [Realm: maps and generation](#realm-maps-and-generation)
 - [Realm: world](#realm-world)
@@ -9528,6 +9529,86 @@ Walk a dungeon: find the key, open the doors, ride the lifts, reach the way out.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 - `.draw_map(c: PixelCanvas) -> None` — The dungeon from above, round where you are, a few pixels to a cell.
 
+## Engine: first-person games
+
+`hearthglyph.engine.crawl` — Creatures that see you and come for you, a swing and ember bolts, pickups, and a run of dungeons one after another.
+
+### `Crawl(levels: 'Sequence[str | LevelFile | Dungeon] | str', back: Callable[[], None] | None = None, on_finish: Callable[[float, Stats], Any] | None = None, on_level: Callable[[int, float, Stats], Any] | None = None, sounds=None, mode: str | None = None, legend=None, creatures: Mapping[str, Kind] | None = None, start: int = 0)`
+
+*class* · extends `DungeonWalk`
+
+Dungeons one after another, with creatures, pickups, a swing and a bolt.
+
+- `levels` — the dungeons, in order (texts, `LevelFile` s or `Dungeon` s)
+- `back` — called to leave (the editor's playtest)
+- `on_finish` — `fn(seconds, stats)` when the last way out is reached
+- `on_level` — `fn(index, seconds, stats)` as each dungeon is left
+- `creatures` — the creature kinds by name (:data:`CREATURES` unless given)
+- `start` — which dungeon to start in
+
+- `.restart() -> None` — This dungeon from its start (after falling, or to try again).
+- `.foes` — Creatures still standing.
+- `.finish() -> None` — Out: the time stops and `on_finish` hears it.
+- `.next_level() -> None` — On to the next dungeon (you keep your hearts and embers, and get a few back).
+- `.hurt(amount: int, by: str = '') -> None` — You're hit.
+- `.strike() -> Creature | None` — Swing at what's in front of you (close up); gives back what was hit.
+- `.bolt() -> bool` — Cast an ember bolt where you're looking (it costs embers).
+- `.throw(c: Creature, at: tuple[float, float, float]) -> None` — A creature throws a spark at a point.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `Kind(name: str, frames: Mapping[str, Sequence[Sequence[str]]], palette: Mapping[str, str], width: float = 1.0, hp: int = 30, speed: float = 2.5, damage: int = 10, reach: float = 1.3, sight: float = 14.0, cooldown: float = 1.0, throws: float = 0.0, keep_away: float = 4.0, fly: float = 0.0, fps: float = 5.0, radius: float = 0.35)`
+
+*class*
+
+A kind of creature.
+
+- `frames` — pictures for each state: `"walk"` (also used standing), `"attack"`,
+    `"dead"`; each a list of frames (rows of palette letters, `.` see-through)
+- `hp` — how much it takes
+- `speed` — how fast it walks (units a second)
+- `damage` — how much each hit (or spark) does
+- `reach` — how close it must be to hit (0 for creatures that only throw)
+- `sight` — how far it sees you
+- `cooldown` — seconds between attacks
+- `throws` — how fast its sparks fly, or 0 for none
+- `keep_away` — how close a thrower likes to come
+- `fly` — how high it floats
+
+### `Creature(kind: Kind, level: Level, x: float, y: float)`
+
+*class*
+
+One creature in the dungeon: a `Kind`, a `Mover` to walk the level and a
+`Thing` to be seen.
+
+- `.alive` — Still standing.
+- `.x` — Where it is across.
+- `.y` — Where it is down the map.
+- `.z` — Its middle's height.
+- `.hurt(amount: int) -> bool` — Take a hit; True if it dies of it.
+- `.update(dt: float, game: 'Crawl') -> None` — Look for you, come for you, strike or throw when it can.
+
+### `Bolt(x: float, y: float, z: float, dx: float, dy: float, dz: float, damage: int, mine: bool, sector: int | None, thing: Thing, life: float = 3.0)`
+
+*class*
+
+Something flying: your ember bolts and a wisp's sparks.
+
+### `Stats(beaten: int = 0, hurt: int = 0, bolts: int = 0, picked: int = 0, deaths: int = 0, levels: list[float] = <factory>)`
+
+*class*
+
+How a run went.
+
+### `can_see(level: Level, a: tuple[float, float, float], b: tuple[float, float, float], near: int | None = None, step: float = 0.25) -> bool`
+
+*function*
+
+Is there a clear line from point `a` to point `b` (`(x, y, z)`)? Walls, closed doors,
+floors and ceilings in the way block it. `near` is `a`'s sector, if known.
+
 ## Engine: the dungeon editor
 
 `hearthglyph.engine.dungeonedit` — The level editor with the dungeon characters and a live view from inside.
@@ -9541,7 +9622,7 @@ Edit a dungeon, with a live view from inside.
 - `path` — the file (a new dungeon if it doesn't exist yet, or with None)
 - `legend` — what the characters become (:data:`DUNGEON_LEGEND` unless given)
 - `brushes` — the characters on offer (:data:`DUNGEON_BRUSHES` unless given)
-- `playtest` — `fn(text, back) -> Scene`; a `DungeonWalk` unless given
+- `playtest` — `fn(text, back) -> Scene`; a `hearthglyph.engine.crawl.Crawl` unless given
 - `starters` — dungeons to start from (The Ember Cellar unless given)
 - `sounds` — a sound player for the playtest
 

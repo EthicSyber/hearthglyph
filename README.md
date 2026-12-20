@@ -75,7 +75,8 @@ looks, and a synth with no dependencies. [More](docs/CAPABILITIES.md#motion)
 ## Games
 
 Fourteen card games with online play, an RPG with active-time battles, Alien Chase, the
-platformer Ember Climb, Ember Arena, and a first-person sector engine to walk through.
+platformer Ember Climb, Ember Arena, and Ember Crypt, a first-person crawl through dungeons you
+can draw yourself.
 [More](docs/CAPABILITIES.md#card-games)
 
 ![Cards, a realm battle, Ember Climb, Ember Arena, and the first-person keep](docs/images/tour-games.gif)
