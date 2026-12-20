@@ -8,6 +8,16 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Places (`hearthglyph.engine.places`): `Names` learns how example names are spelt (a Markov
+  chain over letters) and makes new ones in the same style, never an example or one cut short;
+  `NAME_STYLES` towns, people, dwarves, elves and beasts. `overworld` makes an island, settles
+  named towns on good ground apart from each other, and joins them with roads that go round
+  mountains and cross water by the shortest bridges, the best-joined town the city. `town` lays a
+  town out: a market square with a well, crossing streets (more for bigger towns), and buildings
+  with doors onto the street, each with a job (inn, smithy, shop, temple, bakery, stables, guild,
+  homes) and a name (*The Crooked Kettle*, *Wren's house*). All seeded. The atlas,
+  `hearthglyph atlas`: names in each style, a world to walk round, and any town's streets with its
+  buildings listed.
 - Loot (`hearthglyph.engine.loot`): a `Forge` of `Base`s (a sword, a ring, a pile of potions),
   `Rarity`s (common to legendary by default: how often, how many affixes, how much stronger,
   from which level) and `Affix`es (prefixes and suffixes with stat ranges, the kinds they fit,

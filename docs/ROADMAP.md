@@ -42,10 +42,11 @@ Done:
   all seeded, with a generator lab
 - behaviour trees and utility AI, with a gallery of guards and goblins
 - loot tables with rarities and random affixes, with a gallery of the odds
+- generated names, overworlds with towns and roads, and towns laid out street by street
 
 Still to do:
 
-- generated names, overworlds, towns and quests
+- quests, and townsfolk with daily schedules
 - a roguelike showcase, and Ashen Deep taking up field of view, generation and pathfinding
 
 ## After 0.14

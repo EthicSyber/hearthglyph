@@ -130,6 +130,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
 - [Engine: loot](#engine-loot)
+- [Engine: places](#engine-places)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
@@ -10475,6 +10476,83 @@ A forge with :data:`BASES`, :data:`AFFIXES` and :data:`RARITIES`.
 *function*
 
 A few tables to try: `rat`, `chest`, `boss` (with a shared `gear` table).
+
+## Engine: places
+
+`hearthglyph.engine.places` — Generated names, overworlds with towns and roads, and towns laid out street by street.
+
+### `Names(examples: Iterable[str], order: int = 3, shortest: int = 4, longest: int = 12, new: bool = True)`
+
+*class*
+
+Makes names in the style of `examples`: each next letter is picked by how often it
+follows the last `order` letters there.
+
+- `order` — letters remembered (2: looser and stranger, 3: close to the examples)
+- `shortest` — names shorter than this are thrown back; `longest` likewise
+- `new` — never hand back one of the examples
+
+- `.style(name: str, **kw) -> 'Names'` — Names in one of :data:`NAME_STYLES`.
+- `.make(rng: 'random.Random | int | None' = None, tries: int = 200) -> str` — One new name (capitalised).
+- `.many(n: int, rng: 'random.Random | int | None' = None) -> list[str]` — `n` different names (fewer if the style can't make that many).
+
+### `sign_name(rng: 'random.Random | int | None' = None) -> str`
+
+*function*
+
+A name for a sign: *The Crooked Kettle*.
+
+### `overworld(width: int = 80, height: int = 30, seed: int = 0, towns: int = 7, spacing: int = 8, names: 'Names | str' = 'towns', island: float = 0.7, scale: float = 16.0) -> World`
+
+*function*
+
+Land with `towns` towns (fewer if there isn't room `spacing` apart), named in the
+`names` style, joined by roads (each town to its nearest, so all are reachable over land
+and bridges). Towns are `o` (`O` for the biggest), roads `=`, bridges `H`.
+
+### `World(map: Map, towns: list[Settlement], roads: list[list[tuple[int, int]]] = <factory>)`
+
+*class*
+
+An overworld: the land as a `hearthglyph.engine.generate.Map` with towns and
+roads drawn in, the towns, and the roads as lists of cells.
+
+- `.town_at(x: int, y: int, near: int = 0) -> Settlement | None`
+
+### `Settlement(name: str, at: tuple[int, int], size: int = 1, seed: int = 0)`
+
+*class*
+
+A town on the overworld: its name, where it is, and how big (1 a village, 2 a town, 3 the
+city); `seed` lays it out with `town`.
+
+- `.kind`
+
+### `town(name: str = '', seed: int = 0, size: int = 2, width: int | None = None, height: int | None = None, people: 'Names | str' = 'people') -> Town`
+
+*function*
+
+A town: a square in the middle with a well, two streets crossing there (more for bigger
+towns), and buildings along them, each with its door onto a street.
+
+- `size` — 1 a village, 2 a town, 3 a city (more streets and buildings)
+
+### `Town(name: str, map: Map, buildings: list[Building], square: Room, gate: tuple[int, int])`
+
+*class*
+
+A town laid out: its rows, buildings, the market square, and where you come in.
+
+- `.find(kind: str) -> list[Building]`
+
+### `Building(kind: str, name: str, room: Room, door: tuple[int, int])`
+
+*class*
+
+A building in a town: what it's for, its name (signs and people's homes), its walls
+as a room (outer edge), and its door.
+
+- `.inside`
 
 ## Engine: fighting stages
 

@@ -56,6 +56,7 @@ TARGETS = {
     "versus": "a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]]",
     "frames": "fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json]",
     "paths": "pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow",
+    "atlas": "the atlas: generated names, an overworld of towns and roads, and each town's streets",
     "loot": "loot: chests, rats and a boss dropping finds of every rarity, with the odds",
     "minds": "minds: guards on behaviour trees, goblins weighing hunger, greed and fear (utility AI)",
     "genlab": "the generator lab: rooms and corridors, caves, terrain and maps from an example, seed by seed",
@@ -405,6 +406,9 @@ def _scene(w: str, args: argparse.Namespace):
             from .engine.fight import Character
             return FramesScene(Character.load(args.args[0])), "frames"
         return FramesScene(), "frames"
+    if w == "atlas":
+        from .bench.atlas_ui import AtlasScene
+        return AtlasScene(seed=args.seed if args.seed is not None else 3), "atlas"
     if w == "loot":
         from .bench.loot_ui import LootScene
         return LootScene(seed=args.seed if args.seed is not None else 1), "loot"

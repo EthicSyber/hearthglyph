@@ -1451,6 +1451,42 @@ print(forge.chances(level=6, luck=0.5))                    # each rarity's chanc
 `hearthglyph loot` rolls the sample tables (a rat, a chest, a boss) at any level and luck,
 shows each rarity's odds, and counts a thousand rolls.
 
+## Places: names, overworlds and towns
+
+`hearthglyph.engine.places` makes the world around a game: names that sound like they belong
+together, an overworld with towns and roads, and each town's streets. All of it is seeded.
+
+```python
+from hearthglyph.engine.places import Names, overworld, town
+
+print(Names.style("dwarves").many(5, 1))          # new names in the style of the examples
+mine = Names(["Ashford", "Emberley", "Cinderford", "Kindlewick", "Ashcombe"], order=2)
+print(mine.make(7))                                # your own style, from your own examples
+
+world = overworld(64, 24, 3, towns=6)
+print(world.map.text())                            # o towns, O the city, = roads, H bridges
+for t in world.towns:
+    print(t.name, t.kind, t.at)
+
+place = town(world.towns[0].name, world.towns[0].seed, world.towns[0].size)
+inn = place.find("inn")[0]
+print(inn.name, "door at", inn.door)              # e.g. The Crooked Kettle door at (21, 6)
+```
+
+- `Names(examples, order)` remembers `order` letters (2: looser and stranger, 3: closer to the
+  examples) and never hands back an example or one cut short of one.
+- `overworld` puts towns on grass first, then sand, forest and hills, at least `spacing` apart,
+  and joins each to the nearest already joined, so every town can be reached; roads avoid
+  mountains (`ROAD_COSTS`) and only cross shallows, as bridges. A town on more than one road is
+  a town, on one a village, and the best-joined is the city.
+- `town(name, seed, size)` gives a `Town` with its `map` (``#`` walls, ``.`` floors, ``+`` doors,
+  ``:`` streets, ``,`` the square, ``o`` the well, ``"`` grass), its `buildings` (kind, name,
+  room, door), the `square` and the `gate` on the west edge. Trades go to the buildings nearest
+  the square; every door has a path to a street.
+
+`hearthglyph atlas` shows all three: names by style, a world you can flip through, and the
+streets of whichever town you walk into.
+
 ## Fighting: frame data
 
 `hearthglyph.engine.fight` is the heart of a fighting game: everything counts in frames, 60 a
