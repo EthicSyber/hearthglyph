@@ -6,6 +6,24 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Fighting-game frame data (`hearthglyph.engine.fight`): a `Move` is `startup`, `active` and
+  `recovery` frames (at 60 a second) with hit boxes, its own hurt boxes if it changes them,
+  `damage`, `chip`, `hitstun`, `blockstun`, `pushback`, `block_push`, `hitstop`, a `guard`
+  (`mid`, `low`, `overhead`, `unblockable`), `crouching`, `knockdown` and `advance`;
+  `phase(frame)`, `total`, `on_hit()` and `on_block()` for the advantage; `to_data`/`from_data`.
+  A `Box` is placed from a fighter's feet and turns with them. A `Character` has standing and
+  crouching hurt boxes, a push box, walking speeds and its moves (`with_moves` adds more).
+  `Fight(a, b, width).step(intent_a, intent_b)` plays a frame: walking, crouching, guarding by
+  holding back (holding your ground when an attack is coming), moves frame by frame, hits and
+  blocks with hitstun, blockstun, chip, pushback (the attacker slides back off a wall),
+  hit-stop, knockdowns, trades, combos and knockouts, each in `events`. `TRAINEE` is a sample
+  fighter with a jab, a kick, a low sweep, an overhead and a heavy.
+- The frame-data lab, `hearthglyph frames`: attack a dummy that stands, crouches or guards, with
+  the boxes drawn, each fighter's frames in a strip, and the advantage played out beside the
+  move's own numbers; pause and step a frame at a time.
+
 ## [0.12.0] - 2026-12-19
 
 Pixels, light and first person. A pixel canvas draws up to eight dots a cell, and on it come

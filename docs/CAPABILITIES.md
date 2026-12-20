@@ -200,6 +200,11 @@ them from above with the view from inside beside the map, built again as you pai
 
 ![Across the keep's hall, up the steps to the landing, then into the dungeon](images/sectors.gif)
 
+`hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
+recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
+pushback and hit-stop, played a frame at a time. `hearthglyph frames` is a lab to watch it: a
+dummy to hit, each fighter's frames in a strip, and the advantage after every exchange.
+
 `hearthglyph.term.distort` has passes that move things rather than recolour them: shockwave
 rings that push outward and fade, ripples from a drop in a pond, heat haze over a fire, an
 underwater sway, a swirl for portals and a lens that magnifies or pinches. They work on a pixel
@@ -347,6 +352,7 @@ hearthglyph sprites                  # sprites turned and scaled, tumbling aster
 hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
 hearthglyph sectors                  # first person: a keep of sectors and a grid dungeon
+hearthglyph frames                   # fighting-game frame data: hit a dummy, watch every frame
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
 hearthglyph dungeonedit cellar.txt   # paint a dungeon from above, watch it from inside, play it

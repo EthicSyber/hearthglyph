@@ -1266,3 +1266,44 @@ copy of `DUNGEON_LEGEND` (`{"thing": "imp", "data": {"creature": "imp"}}`, with 
 (`hearthglyph crypt`) is three dungeons of it. A door with `"shut": True` in the legend opens
 only when the game says (`crawl.machines.start("gate 1")`), and `locked(key)` is what's said at
 a locked or shut one. [Tutorial 21](tutorials/21-crawl.md) builds a crawl from these pieces.
+
+## Fighting: frame data
+
+`hearthglyph.engine.fight` is the heart of a fighting game: everything counts in frames, 60 a
+second. A `Move` has `startup` frames before it can hit, `active` frames when its hit boxes are
+out, and `recovery` frames before you can act again. A hit puts the other fighter in hitstun,
+pushes them back and takes `damage`; a block puts them in blockstun and takes only `chip`; either
+way both freeze for `hitstop` frames so it lands with weight. Who can act first afterwards has
+the advantage, which the move works out (`on_hit()`, `on_block()`) and the fight plays out.
+
+```python
+from hearthglyph.engine.fight import TRAINEE, Box, Fight, Fighter, Intent, Move, with_moves
+
+palm = Move("palm", startup=6, active=3, recovery=12, damage=50, chip=4, hitstun=16, blockstun=11,
+            guard="mid", hit=(Box(6, 24, 22, 10),))       # boxes facing right, from the feet
+print(palm.on_hit(), palm.on_block())                       # +2 -3
+me = with_moves(TRAINEE, palm=palm)
+
+fight = Fight(Fighter(me, 100), Fighter(TRAINEE, 130), width=320)
+fight.step(Intent(attack="palm"), Intent(dx=1))             # P2 holds back: a block
+for _ in range(30):
+    for kind, *rest in fight.step(Intent(), Intent(dx=1)):
+        if kind in ("hit", "block"):
+            print(kind, rest[0].advantage)                  # block -3
+```
+
+A `Box` is `(x, y, w, h)` from the fighter's feet, facing right; it turns round with them. A
+`Character` has hurt boxes standing and crouching, a push box (fighters can't walk through each
+other's), walking speeds and its moves. Each frame a fighter gets an `Intent`: `dx` along the
+stage, `crouch`, and an attack to start. Holding back guards: `mid` attacks are blocked
+standing or crouching, `low` ones only crouching, `overhead` ones only standing, `unblockable`
+ones not at all. Holding back walks you away, unless an attack is coming, when you hold your
+ground and guard. Moves can step forward (`advance`), knock down (`knockdown`: down for `DOWN`
+frames, and nothing can hit you there), and crouch (`crouching`, with the crouching hurt boxes).
+Pushed into a wall, the attacker slides back instead. Two hits on the same frame trade. Hits on
+someone still in hitstun count up a `combo`. `fight.events` says what happened each frame.
+
+`hearthglyph frames` is a lab for it: attack a dummy that stands, crouches or guards, watch each
+fighter's frames in a strip (startup, active, recovery, stun, the hit-stop freeze), the boxes,
+and the advantage played out beside the move's own numbers. `.` steps a frame at a time while
+paused.

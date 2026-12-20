@@ -32,10 +32,17 @@ release actually holds.
 | 0.11 | effects and sound: particles 2.0, ready-made particles, abilities as data, a synth and sound maker, sound in the games, the FX editor and Ember Arena |
 | 0.12 | pixels and light: a pixel canvas to eight dots a cell, field of view, post-processing, text effects, weather, cyber, retro and steampunk looks, isometric maps, sprites that turn, distortion, Mode 7 and pseudo-3D roads, big text; UI 2.0 (menus, toolbars, windows, drag and drop, selection); a first-person sector engine, dungeons drawn as text, the dungeon editor, Ember Crypt and a first-person template |
 
-## After 0.12
+## 0.13: fighting games (being built)
 
-**0.13, fighting games** (in the spirit of the classic 3D and 2D fighters):
-- frame data
+In the spirit of the classic 3D and 2D fighters.
+
+Done:
+
+- frame data: moves as startup, active and recovery frames, hit and hurt boxes, hitstun,
+  blockstun, pushback, chip damage and hit-stop, and a lab to watch them frame by frame
+
+Still to do:
+
 - motion inputs, cancels, combos and throws
 - fighters as data, with move, fighter and stage editors
 - versus against a friend or the computer
@@ -43,6 +50,8 @@ release actually holds.
 - character select, costumes, an arcade ladder and replays
 - a showcase game and tutorial
 - later, online versus with rollback
+
+## After 0.13
 
 **True 3D, its own release:**
 - a software polygon renderer on the pixel canvas

@@ -119,6 +119,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: the level editor](#engine-the-level-editor)
 - [Engine: first person (sectors)](#engine-first-person-sectors)
 - [Engine: dungeons](#engine-dungeons)
+- [Engine: fighting (frame data)](#engine-fighting-frame-data)
 - [Engine: first-person games](#engine-first-person-games)
 - [Engine: the dungeon editor](#engine-the-dungeon-editor)
 - [Realm: maps and generation](#realm-maps-and-generation)
@@ -9530,6 +9531,118 @@ Walk a dungeon: find the key, open the doors, ride the lifts, reach the way out.
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 - `.draw_map(c: PixelCanvas) -> None` — The dungeon from above, round where you are, a few pixels to a cell.
+
+## Engine: fighting (frame data)
+
+`hearthglyph.engine.fight` — Moves made of frames, boxes that hit and get hit, and two fighters stepped a frame at a time.
+
+### `Move(name: str, startup: int, active: int, recovery: int, damage: int = 0, chip: int = 0, hitstun: int = 12, blockstun: int = 8, pushback: float = 6.0, block_push: float = 8.0, hitstop: int = 8, guard: str = 'mid', hit: tuple[Box, ...] = (), hurt: tuple[Box, ...] | None = None, crouching: bool = False, knockdown: bool = False, advance: float = 0.0)`
+
+*class*
+
+One attack, frame by frame.
+
+- `startup` — frames before the hit boxes come out (the first active frame is `startup + 1`)
+- `active` — frames the hit boxes are out
+- `recovery` — frames after, before you can act
+- `damage` — taken on a hit; `chip` through a block
+- `hitstun` — frames the other fighter can't act after a hit; `blockstun` after a block
+- `pushback` — pixels the other fighter slides back on a hit; `block_push` on a block
+- `hitstop` — frames both freeze when it connects
+- `guard` — how it must be blocked (:data:`GUARDS`)
+- `hit` — its hit boxes (out on every active frame)
+- `hurt` — hurt boxes while it's going on (the fighter's own, standing or crouching, if None)
+- `crouching` — done crouching (a low, a sweep)
+- `knockdown` — a hit puts them down
+- `advance` — pixels a frame you move forward during startup and active
+
+- `.total` — Every frame of it.
+- `.phase(frame: int) -> str` — `"startup"`, `"active"`, `"recovery"` or `"done"` for frame `frame` (from 1).
+- `.on_hit(frame: int | None = None) -> int` — Frames you're ahead after hitting with it on active frame `frame` (the first, unless given): their hitstun (or :data:`DOWN` for a knockdown) less what's left of your move.
+- `.on_block(frame: int | None = None) -> int` — Frames you're ahead (negative: behind) after it's blocked.
+- `.to_data() -> dict` — The move as plain data (only what differs from the defaults), for a file.
+- `.from_data(data: Mapping[str, Any]) -> 'Move'` — :raises CorruptSaveError: it isn't a move
+
+### `Box(x: float, y: float, w: float, h: float)`
+
+*class*
+
+A rectangle from a fighter's feet, facing right: `x` forward (negative behind), `y` up.
+
+- `.at(fx: float, fy: float, facing: int) -> tuple[float, float, float, float]` — Where it is on the stage for a fighter at `(fx, fy)` facing `facing` (1 right, -1 left): `(left, bottom, right, top)`.
+- `.to_data() -> list` — `[x, y, w, h]`, for a file.
+- `.from_data(data: Any) -> 'Box'` — :raises CorruptSaveError: it isn't `[x, y, w, h]`
+
+### `Character(name: str, moves: Mapping[str, Move], hp: int = 1000, walk: float = 1.6, back: float = 1.2, stand_hurt: tuple[Box, ...] = (Box(x=-8, y=0, w=16, h=44),), crouch_hurt: tuple[Box, ...] = (Box(x=-9, y=0, w=18, h=28),), push: Box = Box(x=-6, y=0, w=12, h=40))`
+
+*class*
+
+A fighter's body and moves.
+
+- `walk` — pixels a frame forward; `back` backward
+- `stand_hurt` — hurt boxes standing; `crouch_hurt` crouching
+- `push` — the push box
+
+### `Fighter(character: Character, x: float, facing: int = 1)`
+
+*class*
+
+One fighter in a `Fight`.
+
+`state` is `"idle"`, `"walk"`, `"crouch"`, `"attack"`, `"hitstun"`,
+`"blockstun"` or `"down"`; `frame` counts frames in it from 1.
+
+- `.actionable` — Can they start something now?
+- `.phase` — Their move's phase this frame, if they're attacking.
+- `.hurtboxes() -> list[tuple[float, float, float, float]]` — Where they can be hit now (nowhere while down).
+- `.hitboxes() -> list[tuple[float, float, float, float]]` — Where their move hits now (only while it's active and hasn't connected).
+- `.pushbox() -> tuple[float, float, float, float]` — Where their push box is now.
+- `.start(name: str) -> bool` — Start a move, if they can.
+
+### `Intent(dx: int = 0, crouch: bool = False, attack: str | None = None)`
+
+*class*
+
+What a player wants this frame: `dx` along the stage (-1 left, 0, 1 right), crouching,
+and an attack to start (by name).
+
+### `Fight(a: Fighter, b: Fighter, width: float = 320.0)`
+
+*class*
+
+Two fighters on a stage `width` pixels wide, stepped a frame at a time.
+
+After each `step`, `events` holds what happened that frame: `("hit", Contact)`,
+`("block", Contact)`, `("whiff", fighter index, move)` when a move ends without connecting,
+and `("ko", loser index)`.
+
+- `.step(*intents: Intent) -> list[tuple]` — One frame, with each fighter's `Intent` (nothing for those not given).
+- `.can_block(f: Fighter, move: Move) -> bool` — Would `f`'s guard (standing or crouching) stop `move`?
+- `.over` — Has someone been knocked out?
+
+### `Contact(attacker: int, move: Move, blocked: bool, damage: int, stun: int, advantage: int, combo: int)`
+
+*class*
+
+What happened when a move connected.
+
+### `with_moves(character: Character, **moves: Move) -> Character`
+
+*function*
+
+A copy of a character with moves added or changed.
+
+### `frame_bar(move: Move) -> str`
+
+*function*
+
+The move as a strip of letters: `s` startup, `A` active, `r` recovery.
+
+### `overlap(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool`
+
+*function*
+
+Do two placed boxes (`(left, bottom, right, top)`) overlap? Touching edges don't.
 
 ## Engine: first-person games
 

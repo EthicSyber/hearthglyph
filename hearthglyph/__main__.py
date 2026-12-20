@@ -44,6 +44,7 @@ TARGETS = {
     "crypt": "Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt",
     "dungeon": "first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt]",
     "dungeonedit": "the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt]",
+    "frames": "fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage",
     "sectors": "first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon",
     "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",
     "sprites": "sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling",
@@ -313,6 +314,9 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.crypt import editor
         from .games.options import sounds
         return editor(args.args[0] if args.args else None, sounds=sounds()), "dungeon editor"
+    if w == "frames":
+        from .bench.frames_ui import FramesScene
+        return FramesScene(), "frames"
     if w == "sectors":
         from .bench.sectors_ui import SectorsScene
         return SectorsScene(), "sectors"
