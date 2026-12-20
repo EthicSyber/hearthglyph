@@ -1465,6 +1465,25 @@ rows = portrait(ROSTER[1])                    # Swift's head and shoulders, 18 Ã
 Without `start`, choosing the stage starts a `VersusScene`. The fighters handed over are
 already in their costumes (`art.costume(name)`).
 
+### Arcade mode
+
+`hearthglyph arcade` is a ladder: choose your fighter, then fight the rest of the roster one
+after another, the computer better each time, and the boss at the top; beat it for your
+fighter's ending. Each win scores 1000, up to 1000 more for the health you kept, 20 a second
+left on the timer and 5000 for a perfect; after a loss you can carry on for half your score.
+
+```python
+from hearthglyph.engine.arcade import ArcadeScene, ladder
+from hearthglyph.engine.roster import BOSS, ROSTER
+
+plan = ladder(ROSTER[1], ROSTER, boss=BOSS, start=2, top=6, endings={"Swift": "Swift runs on."})
+scene = ArcadeScene(ROSTER[1], plan, back=lambda total: print("scored", total))
+```
+
+A `Ladder` is a list of `Rung`s (opponent, stage, level, boss or not) and endings by fighter
+name (`"*"` for anyone else), in the text-effect markup. `arcade(roster)` gives the whole thing:
+a `SelectScene(solo=True)` that starts an `ArcadeScene` and comes back to it.
+
 ### Training mode
 
 `hearthglyph training` (a fighter file to train with it; `--stage`, `--lanes`) is a fight with

@@ -366,7 +366,10 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Moves made of frames, boxes that hit and get hit, and two fighters stepped a frame at a time."),
     ("Engine: character select", "hearthglyph.engine.select", ["SelectScene", "ACTIONS"],
      "Portraits in a grid, a costume each, then a stage, then the fight."),
-    ("Engine: a sample roster", "hearthglyph.engine.roster", ["ROSTER", "portrait"],
+    ("Engine: arcade mode", "hearthglyph.engine.arcade",
+     ["ArcadeScene", "Ladder", "Rung", "ladder", "score", "arcade", "ENDINGS"],
+     "A ladder of opponents with a boss at the top, scores, continues and endings."),
+    ("Engine: a sample roster", "hearthglyph.engine.roster", ["ROSTER", "BOSS", "portrait"],
      "Three fighters to try things with, and their portraits."),
     ("Engine: training mode", "hearthglyph.engine.training", ["TrainingScene", "DUMMY", "REFILL"],
      "A fight with nothing at stake: a dummy to set up, recordings, and frame data on screen."),
@@ -459,6 +462,20 @@ def _ann(a) -> str:
     return inspect.formatannotation(a)
 
 
+def _default(obj, value) -> str:
+    """A default value as written: its repr, or for a long one (a whole sample character) the
+    module-level name it's bound to, else ``…``. (Long reprs can differ between platforms, as
+    pictures drawn with floating point can, and nobody reads them.)"""
+    text = repr(value)
+    if len(text) <= 80:
+        return text
+    module = sys.modules.get(getattr(obj, "__module__", "") or "")
+    for name, v in sorted(vars(module).items()) if module else ():
+        if v is value and name.isupper():
+            return name
+    return "…"
+
+
 def _sig(obj, drop_self: bool = False, is_class: bool = False) -> str:
     try:
         sig = inspect.signature(obj)
@@ -484,7 +501,7 @@ def _sig(obj, drop_self: bool = False, is_class: bool = False) -> str:
         if p.default is not p.empty:
             d = p.default
             dtext = getattr(d, "__name__", None) if callable(d) else None
-            dtext = dtext or repr(d)
+            dtext = dtext or _default(obj, d)
             text += f" = {dtext}" if p.annotation is not p.empty else f"={dtext}"
         parts.append(text)
     out = f"({', '.join(parts)})"

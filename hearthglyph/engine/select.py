@@ -37,6 +37,8 @@ class SelectScene(Scene):
     :param stages: stages to choose from (the built-in ones if not given)
     :param start: called with ``(p1, p2, stage)`` (fighters already in their costumes) instead of
         starting a :class:`VersusScene`
+    :param solo: choose only your own fighter: ``start`` is called with ``(p1, None, None)`` (for
+        an arcade ladder, which picks the rest)
     :param back: called when leaving from the first choice, instead of quitting
     """
     animated = True
@@ -44,12 +46,13 @@ class SelectScene(Scene):
     def __init__(self, roster: Sequence[Character] | None = None, two: bool = False, level: int = 4,
                  stages: Sequence[Stage] | None = None, lanes: bool = False, mode: str | None = None,
                  start: Callable[[Character, Character, Stage], Any] | None = None,
-                 back: Callable[[], Any] | None = None, sounds=None, seed: int | None = None):
+                 back: Callable[[], Any] | None = None, sounds=None, seed: int | None = None,
+                 solo: bool = False):
         self.roster = list(roster) if roster else list(ROSTER)
         if not self.roster:
             raise HearthValueError("a roster needs at least one fighter")
         self.stages = list(stages) if stages else [s.copy() for s in STAGES.values()]
-        self.two, self.level, self.lanes = two, level, lanes
+        self.two, self.level, self.lanes, self.solo = two, level, lanes, solo
         self.mode = mode or pixel_mode()
         self.start_fight, self.back, self.sounds = start, back, sounds
         self.rng = random.Random(seed)
@@ -144,6 +147,10 @@ class SelectScene(Scene):
         elif action == "choose":
             self.chosen[side] = True
             self._play("select")
+            if self.solo and side == 0:
+                if self.start_fight is not None:
+                    self.start_fight(self.dressed(0), None, None)
+                return
             if not self.two and side == 0:
                 self.picking = 1                          # now who you'll face
             if all(self.chosen):
@@ -194,9 +201,10 @@ class SelectScene(Scene):
                             mode=self.mode, sounds=self.sounds, back=lambda winner: self.after(scene))
         self.app.push(scene)
 
-    def after(self, scene: Scene) -> None:
+    def after(self, scene: Scene | None = None) -> None:
         """Back from a fight: choose again (the fighters kept, to change or confirm)."""
-        self.app.pop(scene)
+        if scene is not None:
+            self.app.pop(scene)
         self.chosen = [False, False]
         self.picking, self.on_stage = 0, False
 
@@ -226,7 +234,8 @@ class SelectScene(Scene):
             c.line(0, y, c.width - 1, y, "#140c1c" if y % 4 else "#120a18")
         side_w = max(14, W // 4)
         self.draw_fighter(c, 0, 0, side_w, rows)
-        self.draw_fighter(c, 1, W - side_w, side_w, rows)
+        if not self.solo:
+            self.draw_fighter(c, 1, W - side_w, side_w, rows)
         grid = self.draw_grid(c, side_w + 2, 3, W - 2 * side_w - 4, rows)
         if self.on_stage:
             self.draw_stage_preview(c, side_w + 2, grid + 1, W - 2 * side_w - 4, rows - grid - 2)
@@ -235,7 +244,7 @@ class SelectScene(Scene):
             else "CHOOSE WHO YOU FACE"
         s.text(0, 0, " " * W, "on #10141c")
         s.text((W - len(title)) // 2, 0, title, "bold #ffd27a on #10141c")
-        for side in (0, 1):
+        for side in ((0,) if self.solo else (0, 1)):
             ch = self.roster[self.cursor[side]]
             x = 1 if side == 0 else W - side_w
             label = ("P1" if side == 0 else ("P2" if self.two else "CPU"))

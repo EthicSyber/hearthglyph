@@ -56,8 +56,26 @@ def _trainee() -> Character:
     return replace(TRAINEE, art=_costumes(TRAINEE.art.copy(), ("#34508a", "#c8a040"), ("#2a2a32", "#c03a2a")))
 
 
+def _warden() -> Character:
+    look = Look(gi="#2a1414", gi_shade="#1a0a0a", belt="#ff7a2a", skin="#a8786a", skin_shade="#6a4a40",
+                hair="#e8e0d0", thigh=14.0, shin=13.5, torso=18.0, upper_arm=10.5, forearm=10.5, head=4.8)
+    m = TRAINEE.moves
+    moves = {**m,
+             "jab": replace(m["jab"], damage=45),
+             "kick": replace(m["kick"], damage=80, advance=0.5),
+             "heavy": replace(m["heavy"], damage=150),
+             "rush": replace(m["rush"], damage=120, chip=16),
+             "charge": replace(m["charge"], damage=130),
+             "inferno": replace(m["inferno"], damage=320, meter=50)}
+    return replace(TRAINEE, name="Ember Warden", moves=moves, hp=1500, walk=1.4, back=1.1,
+                   stand_hurt=(Box(-9, 0, 18, 48),), crouch_hurt=(Box(-10, 0, 20, 31),), push=Box(-7, 0, 14, 44),
+                   art=sample_art(look))
+
+
 #: The sample roster.
 ROSTER: list[Character] = [_trainee(), _swift(), _bulwark()]
+#: A boss for the sample arcade ladder: big, strong, and its super costs half a meter.
+BOSS: Character = _warden()
 
 
 def portrait(character: Character, size: int = 18) -> list[str] | None:
@@ -78,4 +96,4 @@ def portrait(character: Character, size: int = 18) -> list[str] | None:
     return out + ["." * size] * (size - len(out))
 
 
-__all__ = ["ROSTER", "portrait"]
+__all__ = ["BOSS", "ROSTER", "portrait"]

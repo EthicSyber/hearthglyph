@@ -359,6 +359,7 @@ hearthglyph versus                   # fight the computer (--level 1-8), or a fr
 hearthglyph versus --lanes           # 3D-style, with sidesteps (up, or down twice)
 hearthglyph training                 # a dummy to practise on, frame data and recordings
 hearthglyph fight                    # choose fighters, costumes and a stage, then fight
+hearthglyph arcade                   # climb a ladder of opponents to the boss and an ending
 hearthglyph stageedit shrine         # a fighting stage's sky, floor and layers
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar

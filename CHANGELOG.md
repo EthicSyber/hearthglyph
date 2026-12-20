@@ -8,6 +8,13 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Arcade mode, `hearthglyph arcade` (`engine.arcade`): choose a fighter and climb a ladder
+  (`ladder()`: the rest of the roster shuffled, the computer getting better each fight, then a
+  boss) with a face-off before each fight, points for each win (`score()`: the win, health kept,
+  time left, a perfect), a continue after a loss for half your score, and at the top your
+  fighter's ending typed out and your best score kept. `ArcadeScene`, `Ladder`, `Rung`,
+  `ENDINGS`, `arcade()` (choose then climb, and back), and a boss for the sample roster,
+  `roster.BOSS` (the Ember Warden). `SelectScene(solo=True)` chooses only your own fighter.
 - Character select, `hearthglyph fight [FIGHTER.json ...]` (`--two`, `--level`, `--lanes`;
   `engine.select.SelectScene`): the roster as portraits, your fighter then who you face (or each
   player their own with `--two`), a costume each (the same fighter in the same costume comes

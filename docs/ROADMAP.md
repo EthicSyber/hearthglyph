@@ -49,10 +49,11 @@ Done:
 - a sidestep lane for 3D-style fights, and moves that track
 - a training mode: a dummy to set up, recordings, frame data and boxes on screen
 - character select with portraits and costumes, and a sample roster of three
+- an arcade ladder with a boss and endings
 
 Still to do:
 
-- an arcade ladder with a boss and endings, combo trials and replays
+- combo trials and replays
 - a showcase game and tutorial
 - later, online versus with rollback
 
