@@ -40,9 +40,9 @@ positional arguments:
                         headers, colors, fx, particles, cyber, retro, ui,
                         bigtext, road, crypt, dungeon, dungeonedit, stageedit,
                         fighteredit, moveedit, duel, trials, replay, arcade,
-                        fight, training, versus, frames, sectors, distort,
-                        sprites, iso, steampunk, weather, sounds, fxedit, a
-                        card game key, or a Python file
+                        fight, training, versus, frames, paths, sectors,
+                        distort, sprites, iso, steampunk, weather, sounds,
+                        fxedit, a card game key, or a Python file
   ARG                   a file for play, climb, crypt, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, dungeon,
                         dungeonedit, spriteedit, sounds, fxedit or view, a
@@ -287,6 +287,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `training` | fighting-game training: a dummy you set up, frame data, boxes and recordings: training [FIGHTER.json] |
 | `versus` | a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]] |
 | `frames` | fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json] |
+| `paths` | pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow |
 | `sectors` | first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon |
 | `distort` | distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers |
 | `sprites` | sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling |

@@ -33,25 +33,31 @@ release actually holds.
 | 0.12 | pixels and light: a pixel canvas to eight dots a cell, field of view, post-processing, text effects, weather, cyber, retro and steampunk looks, isometric maps, sprites that turn, distortion, Mode 7 and pseudo-3D roads, big text; UI 2.0 (menus, toolbars, windows, drag and drop, selection); a first-person sector engine, dungeons drawn as text, the dungeon editor, Ember Crypt and a first-person template |
 | 0.13 | fighting games: frame data, motions, cancels, combos, juggles, throws and supers; versus against the computer or a friend, stages with parallax, a sidestep lane, training, character select, an arcade ladder, combo trials and replays; the frame-data lab and the move, fighter and stage editors; Ember Duel and a fighter template |
 
-## After 0.13
+## 0.14: worlds and minds (being built)
+
+Done:
+
+- pathfinding: A*, Dijkstra maps and flow fields, for chasing, fleeing and flanking
+
+Still to do:
+
+- procedural generation (BSP rooms, caves, wave function collapse, noise)
+- behaviour trees and utility AI
+- loot tables with rarities and affixes
+- generated names, overworlds, towns and quests
+- a roguelike showcase, and Ashen Deep taking up field of view, generation and pathfinding
+
+## After 0.14
 
 **Fighting, later:** online versus with rollback netcode, tag-team and finishing moves.
 
-**True 3D, its own release:**
+**0.15, true 3D:**
 - a software polygon renderer on the pixel canvas
 - a model format
 - a 3D level editor
 - a first-person shooter template and showcase
 
-**0.14, worlds and minds:**
-- pathfinding (A*, Dijkstra maps, flow fields)
-- procedural generation (BSP rooms, caves, wave function collapse, noise)
-- behaviour trees and utility AI
-- loot tables
-- generated names, towns and quests
-- a roguelike showcase
-
-**0.15, real-time strategy:**
+**0.16, real-time strategy:**
 - selection and commands
 - moving large groups
 - fog of war and a minimap
@@ -61,18 +67,18 @@ release actually holds.
 - missions and a skirmish editor
 - a skirmish showcase
 
-**0.16, music and tactics:**
+**0.17, music and tactics:**
 - a tracker for chiptune songs
 - tactics with height, facing and classes
 - a grid tactics showcase
 
-**0.17, arcade:** a shoot-'em-up, an Out Run style racer, falling-block and match-3 puzzles, and their templates.
+**0.18, arcade:** a shoot-'em-up, an Out Run style racer, falling-block and match-3 puzzles, and their templates.
 
-**0.18, story and cards:** a deckbuilder, a metroidvania, a visual novel, translations, and packing a game into a single file.
+**0.19, story and cards:** a deckbuilder, a metroidvania, a visual novel, translations, and packing a game into a single file.
 
 ## The security track
 
-**0.19, capture 2.0:**
+**0.20, capture 2.0:**
 - filters compiled for the kernel
 - Windows capture
 - stream reassembly
@@ -80,13 +86,13 @@ release actually holds.
 - expert analysis and anomaly checks
 - a dissector kit
 
-**0.20, scanning and scripts:**
+**0.21, scanning and scripts:**
 - host discovery
 - port scans and service detection
 - a scripting engine with a library of safe checks
 - scan diffs and exports
 
-**0.21, firewall:**
+**0.22, firewall:**
 - reading the rules of pf, nftables and Windows Firewall in one form
 - an audit and a "would this be allowed?" simulator
 - one rule language
@@ -95,13 +101,13 @@ release actually holds.
 - a live packet filter on Linux
 - per-application rules
 
-**0.22, SIEM core:**
+**0.23, SIEM core:**
 - ingest from files, syslog, journald, the macOS log and Windows event logs
 - parsing into common fields
 - storage on sqlite with search
 - a forwarder
 
-**0.23, SIEM detection and response:**
+**0.24, SIEM detection and response:**
 - detection rules, including Sigma
 - correlation and risk scores
 - threat intelligence

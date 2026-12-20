@@ -6,6 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Pathfinding (`hearthglyph.engine.paths`): a `Grid` (from text rows with slow cells, a
+  function, or engine `Tiles`; four or eight ways, never cutting a wall's corner); `astar` for
+  the cheapest path (cells to treat as blocked, a limit); `DijkstraMap`, every cell's cost to the
+  nearest of its goals, with `step` and `path` downhill, `flee()` for running away round corners
+  and out of dead ends, `combine` to weigh maps together, extra costs and a reach; `FlowField`, a
+  direction for every cell, for crowds; `flank`, a map each for hunters that share out the ways
+  round; `chase_step`, `path_cost`. The pathfinding gallery, `hearthglyph paths`: hunters by A*,
+  flankers, rabbits fleeing and a crowd on one flow field, with the maps and their directions,
+  walls added with a click, turns or real time.
+
 ## [0.13.0] - 2026-12-20
 
 Fighting games. A fighting engine counts every move in frames (startup, active, recovery,

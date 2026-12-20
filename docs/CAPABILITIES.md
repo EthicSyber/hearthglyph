@@ -365,6 +365,7 @@ hearthglyph replay FIGHT.json        # watch a saved fight again
 hearthglyph stageedit shrine         # a fighting stage's sky, floor and layers
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph duel                     # Ember Duel: a fighting game, four fighters and the Cinder Warden
+hearthglyph paths                    # pathfinding: hunters, flankers, runaways and a crowd
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
 hearthglyph dungeonedit cellar.txt   # paint a dungeon from above, watch it from inside, play it
 hearthglyph bigtext                  # big title text, an announcer, two pixel fonts

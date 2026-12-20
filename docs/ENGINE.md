@@ -1280,6 +1280,41 @@ copy of `DUNGEON_LEGEND` (`{"thing": "imp", "data": {"creature": "imp"}}`, with 
 only when the game says (`crawl.machines.start("gate 1")`), and `locked(key)` is what's said at
 a locked or shut one. [Tutorial 21](tutorials/21-crawl.md) builds a crawl from these pieces.
 
+## Pathfinding
+
+`hearthglyph.engine.paths` finds ways round a grid. A `Grid` says which cells can be walked on,
+what stepping onto each costs, and whether walkers go diagonally (never through a wall's
+corner):
+
+```python
+from hearthglyph.engine.paths import DijkstraMap, FlowField, Grid, astar, flank
+
+grid = Grid.from_rows(["##########",
+                       "#....~~..#",
+                       "#.##.##..#",
+                       "#........#",
+                       "##########"], costs={"~": 3})       # water is slow
+
+way = astar(grid, (1, 1), (8, 3))                            # the cheapest path, both ends included
+home = DijkstraMap(grid, [(8, 3)])                           # every cell's cost to get there
+step = home.step(1, 1)                                       # one step downhill, towards it
+away = home.flee()                                           # running from (8, 3), cleverly
+crowd = FlowField(home)                                      # a direction for every cell
+dx, dy = crowd.direction(1, 1)
+hunters = flank(grid, (8, 3), [(1, 1), (1, 3)])              # a map each, from different sides
+```
+
+Use `astar` for one walker going one place. A `DijkstraMap` is better when many walkers want the
+same place, or the nearest of several (its goals can be a list, or a dict of starting values: a
+lower one pulls harder). `flee()` turns a map inside out, so walkers run round corners and out
+of dead ends instead of into them. `DijkstraMap.combine((gold, 1), (guard_flee, 2))` weighs
+wants against each other. `Grid.from_tiles(tiles)` takes a platformer's `Tiles`. A 60×30 map
+takes about 3 ms; A* across it about 1 ms.
+
+`hearthglyph paths` shows them all: hunters chasing you round a maze by A*, flankers, rabbits
+running, and thirty walkers on one flow field, with the maps beneath them (`m`), their
+directions (`f`), diagonal moves (`d`) and walls you add or knock down with a click.
+
 ## Fighting: frame data
 
 `hearthglyph.engine.fight` is the heart of a fighting game: everything counts in frames, 60 a

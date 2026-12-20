@@ -126,6 +126,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: arcade mode](#engine-arcade-mode)
 - [Engine: a sample roster](#engine-a-sample-roster)
 - [Engine: training mode](#engine-training-mode)
+- [Engine: pathfinding](#engine-pathfinding)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
@@ -9940,6 +9941,93 @@ Training against a dummy (see the module's notes for the keys).
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 - `.draw_inputs(s: Surface, x: int, y: int, height: int) -> None` — Your inputs, newest first: each direction, button and frames held.
 - `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
+
+## Engine: pathfinding
+
+`hearthglyph.engine.paths` — A*, Dijkstra maps and flow fields on a grid, for chasing, fleeing and flanking.
+
+### `Grid(width: int, height: int, walkable: Callable[[int, int], bool], cost: Callable[[int, int], float] | None = None, diagonal: bool = False)`
+
+*class*
+
+A grid to find paths on.
+
+- `width` — cells across; `height` down
+- `walkable` — `fn(x, y)` → can it be walked on (only asked inside the grid)
+- `cost` — `fn(x, y)` → the cost of stepping onto the cell (1 by default; mud might be 3)
+- `diagonal` — moves may go diagonally (never cutting a wall's corner), costing √2 times
+
+- `.from_rows(rows: Sequence[str], walls: str = '#', costs: dict[str, float] | None = None, diagonal: bool = False) -> 'Grid'` — A grid from text rows: `walls` characters block, `costs` gives some characters a cost (`{"~": 3}` for slow water); rows shorter than the longest are blocked beyond.
+- `.from_tiles(tiles, width: int | None = None, height: int | None = None, diagonal: bool = False) -> 'Grid'` — A grid from an engine `hearthglyph.engine.physics.Tiles` map: solid tiles block.
+- `.inside(x: int, y: int) -> bool`
+- `.walkable(x: int, y: int) -> bool`
+- `.set(x: int, y: int, walkable: bool) -> None` — Open or block a cell (a door, a wall knocked down). Maps made before don't change.
+- `.cost(x: int, y: int) -> float`
+- `.neighbours(x: int, y: int) -> Iterator[tuple[int, int, float]]` — The cells one step from `(x, y)` that can be walked on, with the step's cost.
+- `.cells() -> Iterator[Cell]` — Every cell that can be walked on.
+- `.heuristic(a: Cell, b: Cell) -> float` — A guess at the cost from `a` to `b` that never overestimates (with costs ≥ 1).
+
+### `astar(grid: Grid, start: Cell, goal: Cell, blocked: Iterable[Cell] = (), limit: int | None = None) -> list[Cell] | None`
+
+*function*
+
+The cheapest path from `start` to `goal` (both included), or None if there's none.
+
+- `blocked` — cells to treat as walls this time (other walkers, say); the goal is never
+    blocked
+- `limit` — give up after looking at this many cells (None: no limit)
+
+### `DijkstraMap(grid: Grid, goals: 'Iterable[Cell] | dict[Cell, float]', extra: Callable[[int, int], float] | None = None, reach: float | None = None)`
+
+*class*
+
+For every cell, the cost to the nearest goal (`UNREACHED` where there's no way).
+
+- `goals` — cells, or `{cell: starting value}` (a lower value pulls harder: a treasure
+    at -5 is worth a walk of five more than one at 0)
+- `extra` — `fn(x, y)` → more cost for stepping onto a cell (danger, being seen)
+
+A cell's value is what walking from it to the goal costs: each step costs the cell stepped
+onto, as with `astar`.
+- `reach` — stop spreading past this cost (None: everywhere)
+
+- `.from_values(grid: Grid, values: dict[Cell, float]) -> 'DijkstraMap'` — A map spread out from starting `values` (each cell's own starting cost).
+- `.at(x: int, y: int) -> float` — The cost from `(x, y)` to the nearest goal (`UNREACHED` outside or cut off).
+- `.step(x: int, y: int, blocked: Iterable[Cell] = ()) -> Cell | None` — The neighbour to move to, downhill (None: already at the bottom, or nowhere lower): the one whose value plus the step's cost is least, so slow cells are walked round as they should be. Ties go to the first in neighbour order, so walkers don't jitter.
+- `.path(x: int, y: int, longest: int = 10000) -> list[Cell]` — Downhill from `(x, y)` until the bottom: the whole way to the nearest goal.
+- `.flee(bravery: float = 1.2) -> 'DijkstraMap'` — A map for running away from these goals: each reachable cell's value times `-bravery`, spread again. Rolling downhill on it heads for the furthest, most open places (round corners, out of dead ends), not just straight away.
+- `.combine(*maps: tuple['DijkstraMap', float]) -> 'DijkstraMap'` — Maps added together, each times its weight (a cell unreached in any stays unreached): to want gold *and* avoid the guard, say.
+
+### `FlowField(source: 'DijkstraMap | Grid', goals: Iterable[Cell] = ())`
+
+*class*
+
+A direction for every cell, towards the goals: for crowds, who all just look up which way
+to go. Made from a `DijkstraMap` (or from goals, making one).
+
+- `.direction(x: int, y: int) -> tuple[int, int]` — Which way to step from `(x, y)`: `(dx, dy)`, `(0, 0)` at a goal or nowhere.
+- `.towards(x: float, y: float) -> tuple[float, float]` — A unit vector for a walker at a position between cells (its cell's direction).
+
+### `flank(grid: Grid, target: Cell, hunters: Sequence[Cell], spread: float = 6.0, width: int = 1) -> list[DijkstraMap]`
+
+*function*
+
+A map each for `hunters` closing on `target`, so they come from different sides: the
+first goes the quickest way; each next one finds the cells on the routes taken before
+`spread` dearer (`width` cells either side), so it goes round another way if there is
+one.
+
+### `chase_step(grid: Grid, here: Cell, target: Cell, blocked: Iterable[Cell] = ()) -> Cell | None`
+
+*function*
+
+One step for a single chaser, by A* (None: no way, or already there).
+
+### `path_cost(grid: Grid, path: Sequence[Cell]) -> float`
+
+*function*
+
+What walking `path` costs.
 
 ## Engine: fighting stages
 

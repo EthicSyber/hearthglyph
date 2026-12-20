@@ -55,6 +55,7 @@ TARGETS = {
     "training": "fighting-game training: a dummy you set up, frame data, boxes and recordings: training [FIGHTER.json]",
     "versus": "a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]]",
     "frames": "fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json]",
+    "paths": "pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow",
     "sectors": "first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon",
     "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",
     "sprites": "sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling",
@@ -401,6 +402,9 @@ def _scene(w: str, args: argparse.Namespace):
             from .engine.fight import Character
             return FramesScene(Character.load(args.args[0])), "frames"
         return FramesScene(), "frames"
+    if w == "paths":
+        from .bench.paths_ui import PathsScene
+        return PathsScene(seed=args.seed if args.seed is not None else 7), "paths"
     if w == "sectors":
         from .bench.sectors_ui import SectorsScene
         return SectorsScene(), "sectors"
