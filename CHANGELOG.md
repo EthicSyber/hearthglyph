@@ -444,6 +444,12 @@ cast on the new core, and tutorial 19 builds an ability of your own.
 
 #### Documentation
 
+- `hearthglyph new NAME --template dungeon`: a first-person crawl to change, with two dungeons
+  in `levels/` (keys, locked doors, water, a lift up to a ledge), a creature of its own (an imp:
+  its pictures, `Kind`, character and editor brush in `game.py`), best times, achievements, the
+  dungeon editor (`python game.py --edit`) and tests that play the first dungeon through.
+- A dungeon legend entry can carry its own `"look"` (frames, palette, width, z, fps) instead of
+  naming one in `LOOKS`.
 - **Ember Crypt** (`hearthglyph crypt`, and on the title menu): a first-person crawl through
   three dungeons (the Cellar Stair, the Drowned Crypt, the Warden's Hall), each a text file
   made in the dungeon editor, with best times and achievements (`t`). `hearthglyph crypt
@@ -452,7 +458,8 @@ cast on the new core, and tutorial 19 builds an ability of your own.
   on_level, sounds, creatures, start)` plays a run of dungeons with creatures (`Kind`,
   `Creature`, `CREATURES`: a rat, a ghoul, a wisp that throws sparks, the crypt warden) that see
   you (`can_see`), chase, bite and throw; a swing (`x`, `strike()`), ember bolts (`z`, `bolt()`,
-  costing embers that come back), hearts and ember flasks (`PICKUPS`), falling and trying again,
+  costing embers that come back; `hp_max`, `bolt_damage`, `swing_damage`, `bolt_cost`,
+  `embers_max` and `embers_back` tune it), hearts and ember flasks (`PICKUPS`), falling and trying again,
   run `Stats`, a hand that bobs and casts, a hurt flash and a heart and ember bar. Dungeons gain
   the characters `r` `g` `w` `W` `h` `p`; the dungeon editor and `hearthglyph dungeon` play
   them with `Crawl`.

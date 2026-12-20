@@ -354,6 +354,7 @@ hearthglyph bigtext                  # big title text, an announcer, two pixel f
 hearthglyph ui                       # a notepad: menus, a toolbar, a status bar, tooltips, windows
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
+hearthglyph new my-crawl --template dungeon    # a first-person crawl: dungeons as text, an imp, tests
 ```
 
 | | |
@@ -610,6 +611,8 @@ hearthglyph crypt my-crypt.txt        # play it
 
 The dungeons are text files, one character a square, painted in the dungeon editor with a view
 from inside beside the map ([the engine's guide](ENGINE.md#dungeons-drawn-as-text)).
+`hearthglyph new my-crawl --template dungeon` gives you a crawl of your own to change, with two
+dungeons and a creature of its own.
 
 ## Project layout
 

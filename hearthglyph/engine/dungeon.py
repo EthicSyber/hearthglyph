@@ -16,7 +16,8 @@ The characters (:data:`DUNGEON_BRUSHES`) and what each becomes (:data:`DUNGEON_L
 replaced: a legend entry is a wall (``{"wall": colour, "texture": ...}``), a room (``floor``,
 ``ceil``, colours, textures, ``light``, ``sky``, ``effect``; ``ceil`` left out follows the
 dungeon's ``ceiling`` detail, or ``rise`` above it) or a thing standing on a room
-(``{"thing": look name, "under": "."}``). Rooms with ``"door"``, ``"lift"`` or ``"exit"`` become
+(``{"thing": look name, "under": "."}``, with ``"look": (frames, palette, width, z, fps)`` for a look
+not in :data:`LOOKS`). Rooms with ``"door"``, ``"lift"`` or ``"exit"`` become
 those; touching cells of a door or lift move as one.
 
 Details: ``name``, ``light`` (bright, dim, dark), ``ceiling`` (low, normal, high), ``intro``.
@@ -349,9 +350,11 @@ def build_dungeon(source: "str | LevelFile", legend: Mapping[str, Mapping[str, A
         look = spec.get("thing") or room.get("thing")
         cx, cy = (x + 0.5) * cell, (y + 0.5) * cell
         if look:
-            if look not in LOOKS:
-                raise HearthValueError(f"no look called {look!r} for {ch!r}", value=look)
-            frames, pal, width, z, fps = LOOKS[look]
+            own = spec.get("look") or room.get("look")
+            if own is None and look not in LOOKS:
+                raise HearthValueError(f"no look called {look!r} for {ch!r}", value=look,
+                                       hint="add it to LOOKS, or give the character its own \"look\"")
+            frames, pal, width, z, fps = own if own is not None else LOOKS[look]
             things.append(Thing(cx, cy, frames=[list(f) for f in frames], palette=dict(pal), width=width, z=z,
                                 fps=fps, name=look, data=dict(spec.get("data", room.get("data", {})))))
         if room.get("start") or spec.get("start"):

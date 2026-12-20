@@ -42,6 +42,19 @@ controls players can rebind, achievements and stats, a replay of your last run
 (`--replay replays/last.replay`) and a ghost of your best. `game.py` is a few hundred lines of
 the engine's public API, meant to be read and changed.
 
+```sh
+hearthglyph new my-crawl --template dungeon
+cd my-crawl
+python game.py            # play: ↑↓ walk, ←→ turn, X swing, Z ember bolt, Space doors
+python game.py --edit     # the dungeon editor: paint levels/1-gate.txt, F5 plays it
+pytest                    # its tests
+```
+
+That one is a first-person crawl ([first person](#first-person-sectors) below): two dungeons
+drawn as text in `levels/`, keys and locked doors, a lift up to a ledge, creatures including one
+of its own (an imp, with its pictures, numbers, character and editor brush in `game.py`), best
+times and achievements.
+
 ## The game loop
 
 A terminal app redraws when it can: 30 times a second on one computer, 12 on a slow link,

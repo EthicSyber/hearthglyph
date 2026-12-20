@@ -59,12 +59,16 @@ def fight(sc):
         return False
     c = min(foes, key=lambda c: math.hypot(c.x - you.x, c.y - you.y))
     d = math.hypot(c.x - you.x, c.y - you.y)
+    big = c.kind.hp > 50                                      # keep away from the big ones
     if face(you, c.x, c.y) < 12:
-        if d < 1.9:
+        if big and d < c.kind.reach + 1.2 and sc.embers >= sc.bolt_cost:
+            you.walk(-0.16, 0)                                # back off and cast
+            sc.bolt()
+        elif d < 1.9:
             sc.strike()
         elif sc.embers >= sc.bolt_cost:
             sc.bolt()
-        elif d > 2.0:
+        elif d > 2.0 and not big:
             you.walk(0.1, 0)
     return True
 
@@ -82,8 +86,8 @@ def go(sc, goal, ok=lambda n: True, limit=6000):
             path = route(d, here, goal, ok)
             if path is None:
                 return False
-            if face(you, *d.centre(*(path[1] if len(path) > 1 else goal))) < 30:
-                you.walk(0.13, 0)
+            if face(you, *d.centre(*(path[1] if len(path) > 1 else goal))) < 30 and not you.walk(0.13, 0):
+                you.walk(0.05, 0.1 if (you.x + you.y) % 2 < 1 else -0.1)   # caught on a corner: edge round it
             sc.machines.use(you, keys=sc.keys)
         sc.update(1 / 30)
     return False

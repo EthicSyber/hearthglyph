@@ -22,7 +22,7 @@ TARGETS = {
     "watch": "watch a card game someone is hosting, without a seat: hearthglyph watch ADDRESS[:PORT]",
     "play": "play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast",
     "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
-    "new": "start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer]",
+    "new": "start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon]",
     "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
     "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
@@ -392,6 +392,9 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             return 0
         if args.template == "platformer":
             print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --dev\n  python game.py --edit\n  pytest")
+            return 0
+        if args.template == "dungeon":
+            print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --edit\n  pytest")
             return 0
         main_file = "app.py" if args.template == "app" else "tool.py"
         print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")

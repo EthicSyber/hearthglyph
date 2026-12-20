@@ -81,15 +81,15 @@ class Kind:
 
 #: The creatures dungeons know: ``r`` rat, ``g`` ghoul, ``w`` wisp, ``W`` the crypt warden.
 CREATURES: dict[str, Kind] = {
-    "rat": Kind("rat", {"walk": RAT_WALK, "attack": RAT_BITE, "dead": RAT_DEAD}, RAT_PAL, width=0.8, hp=15,
-                speed=3.2, damage=6, reach=1.1, cooldown=0.8, fps=8.0, radius=0.3),
+    "rat": Kind("rat", {"walk": RAT_WALK, "attack": RAT_BITE, "dead": RAT_DEAD}, RAT_PAL, width=0.8, hp=20,
+                speed=3.4, damage=7, reach=1.1, cooldown=0.7, fps=8.0, radius=0.3),
     "ghoul": Kind("ghoul", {"walk": GHOUL_WALK, "attack": GHOUL_HIT, "dead": GHOUL_DEAD}, GHOUL_PAL, width=1.1,
-                  hp=45, speed=1.8, damage=14, reach=1.4, cooldown=1.2, fps=4.0),
+                  hp=60, speed=2.2, damage=15, reach=1.4, sight=16.0, cooldown=1.1, fps=4.0),
     "wisp": Kind("wisp", {"walk": WISP_FLOAT, "attack": WISP_THROW, "dead": WISP_DEAD}, WISP_PAL, width=0.7,
-                 hp=20, speed=2.2, damage=8, reach=0.0, cooldown=1.6, throws=7.0, keep_away=4.5, fly=0.9,
+                 hp=25, speed=2.4, damage=10, reach=0.0, cooldown=1.3, throws=8.5, keep_away=4.5, fly=0.9,
                  fps=6.0),
     "warden": Kind("warden", {"walk": GHOUL_WALK, "attack": GHOUL_HIT, "dead": GHOUL_DEAD}, WARDEN_PAL, width=1.9,
-                   hp=150, speed=1.7, damage=18, reach=1.8, sight=18.0, cooldown=1.4, fps=3.0, radius=0.5),
+                   hp=180, speed=1.9, damage=20, reach=1.8, sight=20.0, cooldown=1.2, fps=3.0, radius=0.5),
 }
 
 SPARK = [[".a.", "aba", ".a."], ["a.a", ".b.", "a.a"]]
@@ -261,6 +261,9 @@ class Crawl(DungeonWalk):
     hp_max = 100
     embers_max = 60
     bolt_cost = 12
+    bolt_damage = 20
+    swing_damage = 18
+    embers_back = 1.5                                  # a second
 
     def __init__(self, levels: "Sequence[str | LevelFile | Dungeon] | str", back: Callable[[], None] | None = None,
                  on_finish: Callable[[float, Stats], Any] | None = None,
@@ -372,7 +375,7 @@ class Crawl(DungeonWalk):
                                                    you.sector):
                 best, best_d = c, d
         if best is not None:
-            self._hit(best, 20)
+            self._hit(best, self.swing_damage)
         return best
 
     def bolt(self) -> bool:
@@ -389,7 +392,7 @@ class Crawl(DungeonWalk):
         speed = 14.0
         self._fly(you.x + math.sin(a) * 0.4, you.y - math.cos(a) * 0.4, you.z + 1.3,
                   math.sin(a) * math.cos(p) * speed, -math.cos(a) * math.cos(p) * speed, math.sin(p) * speed,
-                  25, True, SPARK_PAL)
+                  self.bolt_damage, True, SPARK_PAL)
         self.play("cast")
         return True
 
@@ -487,7 +490,7 @@ class Crawl(DungeonWalk):
         self.swing = max(0.0, self.swing - dt)
         self.cast = max(0.0, self.cast - dt)
         self.hurt_flash = max(0.0, self.hurt_flash - dt)
-        self.embers = min(float(self.embers_max), self.embers + 2.0 * dt)
+        self.embers = min(float(self.embers_max), self.embers + self.embers_back * dt)
         super().update(dt)
         for c in self.creatures:
             c.update(dt, self)
