@@ -128,6 +128,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: training mode](#engine-training-mode)
 - [Engine: pathfinding](#engine-pathfinding)
 - [Engine: procedural generation](#engine-procedural-generation)
+- [Engine: minds](#engine-minds)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
@@ -10153,6 +10154,222 @@ Smooth noise in 0..1 at any point (nearby points, nearby values).
 *function*
 
 Noise in 0..1 made of `octaves` layers, each twice as fine and `roughness` as strong.
+
+## Engine: minds
+
+`hearthglyph.engine.minds` — Behaviour trees and utility AI, for monsters and townsfolk.
+
+### `Tree(root: Node, seed: int | None = None)`
+
+*class*
+
+A behaviour tree: `root` ticked with a creature's `Blackboard`.
+
+One tree belongs to one creature (nodes remember where they are); make a tree per creature
+from the same function or data (`build`).
+
+- `.tick(bb: Blackboard, dt: float = 0.0) -> str` — Run the tree once; `dt` moves the blackboard's clock first.
+- `.reset(bb: Blackboard | None = None) -> None` — Stop whatever is running and forget the statuses.
+- `.running() -> list[Node]` — The nodes still running after the last tick, top to bottom (the leaf last).
+- `.doing() -> str` — The name of the leaf running now, or of the last leaf that answered.
+- `.trace() -> list[tuple[int, Node, str | None]]` — `(depth, node, status)` for every node; status is None for nodes that didn't run in the last tick.
+- `.text() -> str` — The tree as indented lines with last tick's answers (✓ ✗ ▶).
+
+### `Blackboard(*args, **kw)`
+
+*class* · extends `dict`
+
+A creature's memory: an ordinary dict, plus `dt` (seconds this tick) and `time`
+(seconds of ticks so far), kept by `Tree.tick`.
+
+### `Node(name: str | None = None)`
+
+*class*
+
+A node of a behaviour tree. Subclasses answer `run`; `tick` records what
+they said for the trace.
+
+- `.children`
+- `.tick(bb: Blackboard, tree: 'Tree') -> str`
+- `.run(bb: Blackboard, tree: 'Tree') -> str`
+- `.finish(bb: Blackboard) -> None` — Called when it stops running (answered, or interrupted): forget work in progress.
+- `.halt(bb: Blackboard) -> None` — Interrupted while running (a higher branch took over).
+- `.walk(depth: int = 0)` — Every node under this one, with its depth, top to bottom.
+
+### `Sequence(*children: Node, memory: bool = True, name: str | None = None)`
+
+*class* · extends `Composite`
+
+Runs its children in turn; fails as soon as one fails, succeeds when all have. A child
+still running is carried on with next tick, and the ones before it aren't asked again;
+with `memory=False` they are, every tick, so a check at the front (`sees you?`) stops
+the rest as soon as it fails.
+
+- `.run(bb, tree)`
+
+### `Selector(*children: Node, name: str | None = None)`
+
+*class* · extends `Composite`
+
+Tries its children in turn until one doesn't fail. Asked again every tick from the
+top, so a higher branch takes over as soon as it can (the one running is halted).
+
+- `.run(bb, tree)`
+
+### `Parallel(*children: Node, need: int | None = None, name: str | None = None)`
+
+*class* · extends `Composite`
+
+Ticks all its children every tick. Succeeds once `need` of them have succeeded (all,
+by default), fails once too many have failed for that.
+
+- `.run(bb, tree)`
+- `.halt_running(bb)`
+- `.finish(bb)` — Called when it stops running (answered, or interrupted): forget work in progress.
+
+### `Random(*children: Node, weights: 'Seq[float] | None' = None, name: str | None = None)`
+
+*class* · extends `Composite`
+
+Like a `Selector`, but tries its children in a shuffled order (weighted by
+`weights`), chosen afresh each time it starts.
+
+- `.run(bb, tree)`
+- `.finish(bb)` — Called when it stops running (answered, or interrupted): forget work in progress.
+
+### `Invert(child: Node, name: str | None = None)`
+
+*class* · extends `Decorator`
+
+Success becomes failure and failure success.
+
+- `.run(bb, tree)`
+
+### `Succeed(child: Node, name: str | None = None)`
+
+*class* · extends `Decorator`
+
+Always succeeds once its child is done (for steps that may fail harmlessly).
+
+- `.run(bb, tree)`
+
+### `Repeat(child: Node, times: int | None = None, until_fail: bool = False, name: str | None = None)`
+
+*class* · extends `Decorator`
+
+Runs its child `times` times (None: for ever), a run each tick; fails if it fails
+(unless `until_fail`, when a failure ends it with success).
+
+- `.run(bb, tree)`
+- `.finish(bb)` — Called when it stops running (answered, or interrupted): forget work in progress.
+
+### `Cooldown(child: Node, seconds: float, after_success: bool = True, name: str | None = None)`
+
+*class* · extends `Decorator`
+
+After its child finishes (or only after it succeeds, `after_success`), fails for
+`seconds` without asking it.
+
+- `.run(bb, tree)`
+
+### `Timeout(child: Node, seconds: float, name: str | None = None)`
+
+*class* · extends `Decorator`
+
+Fails (halting its child) on the first tick after `seconds` have gone by with the
+child still running.
+
+- `.run(bb, tree)`
+- `.finish(bb)` — Called when it stops running (answered, or interrupted): forget work in progress.
+
+### `Condition(test: Callable[[Blackboard], Any], name: str | None = None)`
+
+*class* · extends `Node`
+
+Asks `test(bb)`: true is success, false failure.
+
+- `.run(bb, tree)`
+
+### `Action(act: Callable[[Blackboard], Any], name: str | None = None, stop: Callable[[Blackboard], Any] | None = None)`
+
+*class* · extends `Node`
+
+Calls `act(bb)`, which answers SUCCESS, FAILURE or RUNNING (True/False/None do too).
+`stop(bb)`, if given, is called when it is interrupted while running.
+
+- `.run(bb, tree)`
+- `.halt(bb)` — Interrupted while running (a higher branch took over).
+
+### `Wait(seconds: 'float | tuple[float, float]', name: str | None = None)`
+
+*class* · extends `Node`
+
+Runs for `seconds` (a number, or a `(low, high)` range picked each time), then
+succeeds. The tick it starts in counts: waiting 1 s ticked every 0.5 s takes two ticks.
+
+- `.run(bb, tree)`
+- `.finish(bb)` — Called when it stops running (answered, or interrupted): forget work in progress.
+
+### `build(spec: Any, leaves: dict[str, Any], seed: int | None = None) -> Tree`
+
+*function*
+
+A tree from data: a string is a leaf named in `leaves` (a function named `…?` is a
+`Condition`, anything else an `Action`; a Node is used as it is); a list is
+`[kind, options?, child, child, ...]` with kind from :data:`KINDS` and options a dict
+(`{"need": 1}`, `{"seconds": 2}`, `{"times": 3}`, `{"memory": false}`,
+`{"name": "fight"}`)::
+
+    build(["selector",
+             ["sequence", "hurt?", "flee"],
+             ["sequence", "sees you?", ["timeout", {"seconds": 6}, "chase"], "attack"],
+             ["sequence", "patrol", ["wait", {"seconds": 1}]]], leaves)
+
+### `Curve(shape: str = 'linear', slope: float = 1.0, shift: float = 0.0, exponent: float = 2.0, middle: float = 0.5, steep: float = 10.0, invert: bool = False)`
+
+*class*
+
+Bends a number in 0..1 into a score in 0..1.
+
+- `linear`: `slope · x + shift`;
+- `power`: `x ** exponent` (above 1 cares only near the top, below 1 cares early);
+- `logistic`: an S around `middle` (`steep` how sharply);
+- `step`: 0 below `middle`, 1 from it;
+- `bell`: highest at `middle`, `steep` how narrow.
+
+`invert` turns it upside down (1 − score).
+
+### `Consideration(name: str, value: Callable[[Any], float], curve: Curve = <factory>, low: float = 0.0, high: float = 1.0)`
+
+*class*
+
+One thing a choice cares about: `value(context)` gives a number, read between `low`
+and `high` as 0..1 and bent by `curve`.
+
+- `.score(context: Any) -> float`
+
+### `Choice(name: str, considerations: list[Consideration] = <factory>, act: Callable[[Any], Any] | None = None, weight: float = 1.0)`
+
+*class*
+
+Something a creature could do: scored by multiplying its considerations (any 0 rules it
+out) and its `weight`; `act(context)` does it.
+
+- `.score(context: Any) -> tuple[float, list[tuple[str, float]]]` — The score and each consideration's part. With more considerations the product would sink, so each part is made up for (Dave Mark's compensation).
+
+### `Reasoner(choices: Iterable[Choice], stick: float = 0.1, pick: str = 'best', margin: float = 0.15, seed: int | None = None)`
+
+*class*
+
+Picks the best `Choice` for a context.
+
+- `stick` — added to the score of what it's doing now, so a near tie doesn't flip back and
+    forth every tick
+- `pick` — `"best"` always takes the top score; `"top"` picks at random among those
+    within `margin` of the best, weighted by score (less predictable)
+
+- `.decide(context: Any) -> Choice` — Score everything (kept in `scores`, best first) and choose.
+- `.act(context: Any) -> Any` — Decide and do it (the choice's `act`).
 
 ## Engine: fighting stages
 

@@ -56,6 +56,7 @@ TARGETS = {
     "versus": "a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]]",
     "frames": "fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json]",
     "paths": "pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow",
+    "minds": "minds: guards on behaviour trees, goblins weighing hunger, greed and fear (utility AI)",
     "genlab": "the generator lab: rooms and corridors, caves, terrain and maps from an example, seed by seed",
     "sectors": "first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon",
     "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",
@@ -403,6 +404,9 @@ def _scene(w: str, args: argparse.Namespace):
             from .engine.fight import Character
             return FramesScene(Character.load(args.args[0])), "frames"
         return FramesScene(), "frames"
+    if w == "minds":
+        from .bench.minds_ui import MindsScene
+        return MindsScene(seed=args.seed if args.seed is not None else 3), "minds"
     if w == "genlab":
         from .bench.genlab import GenLab
         return GenLab(seed=args.seed if args.seed is not None else 1), "genlab"

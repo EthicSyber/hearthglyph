@@ -1349,6 +1349,73 @@ level, or the dungeon builder. `hearthglyph genlab` is a lab for them: each gene
 settings, the seed flipped with space (back with `b`), the walk from start to exit (`p`), ctrl+s
 to save the map, and `c` to copy the line of Python that makes it.
 
+## Minds: behaviour trees and utility AI
+
+`hearthglyph.engine.minds` gives creatures something to think with. A behaviour tree is a plan:
+each step it's ticked from the top, and every node answers `SUCCESS`, `FAILURE` or `RUNNING`
+(still at it). A `Selector` tries its children until one doesn't fail; a `Sequence` runs them
+until one doesn't succeed. Trees can be written as data and built with your own functions as
+the leaves (a name ending in `?` is a check):
+
+```python
+from hearthglyph.engine.minds import RUNNING, SUCCESS, Blackboard, build
+
+def hurt(bb):
+    return bb["hp"] < 3
+
+def flee(bb):
+    bb["doing"] = "running away"
+    return RUNNING
+
+def sees_you(bb):
+    return bb["distance"] < 8
+
+def chase(bb):
+    bb["distance"] -= 1
+    return SUCCESS if bb["distance"] <= 1 else RUNNING
+
+def patrol(bb):
+    return RUNNING
+
+tree = build(["selector",
+                ["sequence", "hurt?", "flee"],
+                ["sequence", {"memory": False}, "sees you?", "chase"],
+                ["sequence", "patrol", ["wait", {"seconds": [1, 3]}]]],
+             {"hurt?": hurt, "flee": flee, "sees you?": sees_you, "chase": chase, "patrol": patrol}, seed=1)
+bb = Blackboard(hp=10, distance=5)
+tree.tick(bb, dt=0.5)          # it's chasing
+print(tree.doing())            # chase
+print(tree.text())             # the tree, with ✓ ✗ ▶ for what each node answered
+```
+
+A selector asks its branches again every tick, so a higher one takes over as soon as it can and
+the branch that was running is stopped (an `Action`'s `stop` is called). A sequence normally
+carries on with its running child; `memory=False` re-checks the front each tick, so `sees you?`
+failing stops the chase. Decorators change one child: `not`, `succeed`, `repeat`, `cooldown`,
+`timeout`. One tree belongs to one creature: build one each.
+
+Utility AI suits creatures with needs. Each `Choice` has `Consideration`s, each a number from
+the world bent through a `Curve` into 0..1; they multiply (a 0 rules the choice out), and the
+`Reasoner` picks the best, sticking a little with what it's doing so near ties don't flicker:
+
+```python
+from hearthglyph.engine.minds import Choice, Consideration, Curve, Reasoner
+
+goblin = {"hunger": 0.8, "you near": 3, "hp": 0.4}
+mind = Reasoner([
+    Choice("eat", [Consideration("hunger", lambda g: g["hunger"], Curve("power", exponent=2))]),
+    Choice("flee", [Consideration("you near", lambda g: g["you near"], Curve(invert=True), 0, 10),
+                    Consideration("hurt", lambda g: g["hp"], Curve(invert=True))]),
+    Choice("wander", [], weight=0.2),
+])
+print(mind.decide(goblin).name)                       # eat
+print([(c.name, round(s, 2)) for c, s, _ in mind.scores])
+```
+
+`hearthglyph minds` shows both: guards patrolling, chasing, searching where they last saw you
+and running off to heal, with the tree lit up as it runs; and goblins weighing hunger, greed and
+fear, with every choice's score.
+
 ## Fighting: frame data
 
 `hearthglyph.engine.fight` is the heart of a fighting game: everything counts in frames, 60 a

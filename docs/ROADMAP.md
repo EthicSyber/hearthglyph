@@ -40,10 +40,10 @@ Done:
 - pathfinding: A*, Dijkstra maps and flow fields, for chasing, fleeing and flanking
 - procedural generation: rooms and corridors, caves, noise terrain and wave function collapse,
   all seeded, with a generator lab
+- behaviour trees and utility AI, with a gallery of guards and goblins
 
 Still to do:
 
-- behaviour trees and utility AI
 - loot tables with rarities and affixes
 - generated names, overworlds, towns and quests
 - a roguelike showcase, and Ashen Deep taking up field of view, generation and pathfinding

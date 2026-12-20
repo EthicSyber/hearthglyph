@@ -8,6 +8,16 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Minds (`hearthglyph.engine.minds`): behaviour trees (`Sequence`, which can re-check its
+  front every tick, `Selector`, where a higher branch interrupts the one running, `Parallel`,
+  `Random`, `Condition`, `Action` with a stop hook, `Wait`, and `Invert`, `Succeed`, `Repeat`,
+  `Cooldown`, `Timeout`), ticked with a `Blackboard` that keeps the time; `build` makes a tree
+  from nested lists, so trees can be data; `Tree.trace`, `doing` and `text` show what ran. Utility
+  AI: a `Reasoner` scores `Choice`s from `Consideration`s bent through a `Curve` (linear, power,
+  logistic, step, bell), with compensation for many considerations, loyalty to the current
+  choice, and an optional weighted pick among the best. The minds gallery, `hearthglyph minds`:
+  guards that patrol, chase, search and run off to heal, with their tree lit up as it runs, and
+  goblins weighing hunger, greed and fear with every choice's score shown.
 - Procedural generation (`hearthglyph.engine.generate`), every map from a seed you can share:
   `rooms` (a BSP tree of rooms joined by corridors, with doors and loops), `caves` (a cellular
   automaton; keep the biggest cave or tunnel between them all), `terrain` (fractal noise for
