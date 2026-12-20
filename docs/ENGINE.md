@@ -1396,3 +1396,25 @@ A change that would make a move impossible (no active frames, damage with no hit
 and the reason shown; ctrl+z undoes. F5 plays the fighter in the frame lab, doing the move, and
 Esc comes back; ctrl+s saves the whole fighter. Renaming a move (from the Move menu) points its
 button, command, cancels and pictures at the new name.
+
+### The fighter editor
+
+`hearthglyph fighteredit fighter.json` edits the rest of a fighter, in five tabs (1–5 or tab):
+
+- **body**: name, health, walking speeds forward and back, and how fast the standing pictures
+  cycle; the hurt and push boxes are drawn over the picture;
+- **look**: the colours (←→ turn the hue, shift ←→ lighter or darker, enter types one) and the
+  build, the length of each limb, with every picture drawn again as you change it;
+- **poses**: `[` `]` choose a pose, ↑↓ a joint and ←→ turn it (shift for 15°): lean, head, each
+  arm and forearm, thigh and shin, how low it crouches and how far off the floor it is;
+- **buttons**: ←→ choose the move each button makes standing and crouching, and each command's
+  move; enter types a command's motion and button (`236 z`, `[4]6 c`); `n` adds a command and
+  `x` removes one; the throw button;
+- **costumes**: other colours for the same pictures; ctrl+n makes one, enter wears it, and the
+  look tab then colours the costume you wear.
+
+F5 tries the fighter, in the costume worn, in the frame lab; `m` opens its moves in the move
+editor and q or Esc there comes back with them. Pictures drawn from poses keep their poses and
+look in the file (`Art.poses`, `Art.look`), so they can be drawn again; pictures drawn by hand
+can be recoloured but not rebuilt. In a game, `art.costume("costume 1")` gives the pictures in a
+costume's colours.

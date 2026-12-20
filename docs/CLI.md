@@ -37,14 +37,14 @@ positional arguments:
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
-                        bigtext, road, crypt, dungeon, dungeonedit, moveedit,
-                        frames, sectors, distort, sprites, iso, steampunk,
-                        weather, sounds, fxedit, a card game key, or a Python
-                        file
+                        bigtext, road, crypt, dungeon, dungeonedit,
+                        fighteredit, moveedit, frames, sectors, distort,
+                        sprites, iso, steampunk, weather, sounds, fxedit, a
+                        card game key, or a Python file
   ARG                   a file for play, climb, crypt, frames, moveedit,
-                        mapedit, leveledit, dungeon, dungeonedit, spriteedit,
-                        sounds, fxedit or view, a folder for arena, a name for
-                        new, or arguments for a Python file
+                        fighteredit, mapedit, leveledit, dungeon, dungeonedit,
+                        spriteedit, sounds, fxedit or view, a folder for
+                        arena, a name for new, or arguments for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -260,6 +260,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `crypt` | Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt |
 | `dungeon` | first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt] |
 | `dungeonedit` | the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt] |
+| `fighteredit` | the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json] |
 | `moveedit` | the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json] |
 | `frames` | fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json] |
 | `sectors` | first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon |

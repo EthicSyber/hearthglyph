@@ -12,8 +12,8 @@ for the torso and head (positive leans forward).
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
-from typing import Mapping
+from dataclasses import asdict, dataclass, field, fields
+from typing import Any, Mapping
 
 WIDTH, HEIGHT = 48, 64                 # every pose's rows: feet at the bottom middle
 
@@ -38,8 +38,19 @@ class Look:
     @property
     def palette(self) -> dict[str, str]:
         """Its colours by the letters :func:`draw_pose` uses."""
-        return {"a": self.skin, "f": self.skin_shade, "b": self.gi, "c": self.gi_shade, "d": self.belt,
-                "e": self.hair}
+        return {letter: getattr(self, name) for letter, name in LETTERS.items()}
+
+
+#: Which palette letter is which of a :class:`Look`'s colours.
+LETTERS = {"a": "skin", "f": "skin_shade", "b": "gi", "c": "gi_shade", "d": "belt", "e": "hair"}
+#: A :class:`Look`'s build: its limb lengths, in pixels.
+BUILD = ("thigh", "shin", "torso", "upper_arm", "forearm", "head")
+
+
+def _known(cls, data: Mapping[str, Any]) -> dict[str, Any]:
+    """The keys of ``data`` that are fields of the dataclass ``cls`` (others are ignored)."""
+    names = {f.name for f in fields(cls)}
+    return {k: v for k, v in data.items() if k in names}
 
 
 @dataclass(frozen=True)
@@ -173,12 +184,54 @@ POSES: dict[str, Pose] = {
 class Art:
     """A fighter's pictures: rows by pose name and a palette; ``states`` picks the poses for
     standing, walking and the rest (cycled ``fps`` a second), ``moves`` for each move's
-    startup, active and recovery (each spread over its frames)."""
+    startup, active and recovery (each spread over its frames).
+
+    Pictures drawn from poses keep them: ``poses`` (by frame name) and the ``look`` they were
+    drawn in, so :meth:`redraw` can draw them again with another build or changed angles.
+    ``costumes`` are other palettes by name (the same pictures in other colours).
+    """
     frames: dict[str, list[str]]
     palette: dict[str, str]
     states: dict[str, list[str]] = field(default_factory=dict)
     moves: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     fps: float = 4.0
+    poses: dict[str, Pose] = field(default_factory=dict)
+    look: Look | None = None
+    costumes: dict[str, dict[str, str]] = field(default_factory=dict)
+
+    @property
+    def posed(self) -> bool:
+        """Were its pictures drawn from poses (so they can be drawn again)?"""
+        return self.look is not None and bool(self.poses)
+
+    def redraw(self, names=None) -> None:
+        """Draw the frames made from poses again (only ``names``, if given) in its look.
+
+        :raises HearthValueError: its pictures weren't drawn from poses
+        """
+        if not self.posed:
+            from ..errors import HearthValueError
+            raise HearthValueError("these pictures were drawn by hand, not from poses")
+        for name in (names if names is not None else self.poses):
+            self.frames[name] = draw_pose(self.poses[name], self.look)
+
+    def copy(self) -> "Art":
+        """A copy sharing nothing with this one."""
+        return Art.from_data(self.to_data())
+
+    def costume(self, name: str | None) -> "Art":
+        """A copy in the costume called ``name`` (None or ``"default"``: its own colours).
+
+        :raises HearthValueError: it has no such costume
+        """
+        art = self.copy()
+        if name in (None, "default"):
+            return art
+        if name not in self.costumes:
+            from ..errors import HearthValueError
+            raise HearthValueError(f"no costume called {name!r}", value=name)
+        art.palette = {**art.palette, **self.costumes[name]}
+        return art
 
     def pose_for(self, state: str, frame: int, move: str | None = None, phase: str | None = None,
                  length: int = 1, at: int = 1) -> list[str] | None:
@@ -198,8 +251,15 @@ class Art:
 
     def to_data(self) -> dict:
         """As plain data, for a fighter's file."""
-        return {"frames": self.frames, "palette": self.palette, "states": self.states, "moves": self.moves,
-                "fps": self.fps}
+        data: dict[str, Any] = {"frames": self.frames, "palette": self.palette, "states": self.states,
+                                "moves": self.moves, "fps": self.fps}
+        if self.poses:
+            data["poses"] = {name: asdict(p) for name, p in self.poses.items()}
+        if self.look is not None:
+            data["look"] = asdict(self.look)
+        if self.costumes:
+            data["costumes"] = self.costumes
+        return data
 
     @classmethod
     def from_data(cls, data: Mapping) -> "Art":
@@ -209,14 +269,18 @@ class Art:
             return cls({k: [str(r) for r in v] for k, v in data["frames"].items()}, dict(data["palette"]),
                        {k: list(v) for k, v in data.get("states", {}).items()},
                        {k: {p: list(n) for p, n in v.items()} for k, v in data.get("moves", {}).items()},
-                       float(data.get("fps", 4.0)))
+                       float(data.get("fps", 4.0)),
+                       {k: Pose(**{f: float(v) for f, v in _known(Pose, p).items()})
+                        for k, p in data.get("poses", {}).items()},
+                       Look(**_known(Look, data["look"])) if data.get("look") else None,
+                       {k: {a: str(c) for a, c in v.items()} for k, v in data.get("costumes", {}).items()})
         except (KeyError, TypeError, AttributeError, ValueError) as e:
             raise CorruptSaveError(f"not a fighter's art: {e}", cause=e) from e
 
 
 def sample_art(look: Look = Look()) -> Art:
     """The sample fighter's art: every pose in :data:`POSES` drawn in ``look``."""
-    return Art({name: draw_pose(p, look) for name, p in POSES.items()}, look.palette,
+    return Art({name: draw_pose(p, look) for name, p in POSES.items()}, look.palette, poses=dict(POSES), look=look,
                states={"idle": ["idle", "idle2"], "walk": ["walk", "walk2"], "crouch": ["crouch"],
                        "hitstun": ["hit"], "blockstun": ["block"], "crouch_blockstun": ["crouch_block"],
                        "air": ["air"], "down": ["down"], "grabbed": ["hit"]},
@@ -233,4 +297,4 @@ def sample_art(look: Look = Look()) -> Art:
                       "backdash": {"active": ["backdash"], "recovery": ["idle"]}})
 
 
-__all__ = ["Art", "HEIGHT", "Look", "POSES", "Pose", "WIDTH", "draw_pose", "sample_art"]
+__all__ = ["Art", "BUILD", "HEIGHT", "LETTERS", "Look", "POSES", "Pose", "WIDTH", "draw_pose", "sample_art"]

@@ -42,15 +42,18 @@ class MoveEditor(Scene):
 
     :param character: the fighter (or a path to its file)
     :param path: where Save writes (the file it came from, unless given)
+    :param back: called with the fighter (as edited) on q or Esc, instead of quitting (for
+        editors that open this one)
     """
     animated = True
     mouse_moves = True
 
     def __init__(self, character: "Character | str | Path | None" = None, path: "str | Path | None" = None,
-                 mode: str | None = None):
+                 mode: str | None = None, back: Callable[[Character], Any] | None = None):
         if isinstance(character, (str, Path)):
             path = path or character
             character = Character.load(character)
+        self.back = back
         self.character: Character = character if character is not None else TRAINEE
         self.path = Path(path) if path is not None else None
         self.mode = mode or pixel_mode()
@@ -228,7 +231,7 @@ class MoveEditor(Scene):
         return [
             Command("Save", self.save, key="ctrl+s", group="File"),
             Command("Undo", self.undo, key="ctrl+z", group="File", enabled=bool(self.undo_stack)),
-            Command("Quit", lambda: self.app.quit(), key="q", group="File"),
+            Command("Back" if self.back else "Quit", self.leave, key="q", group="File"),
             Command("Rename the move…", self.rename, group="Move"),
             Command("Copy the move…", self.copy, group="Move"),
             Command("Cancels into…", self.ask_cancels, group="Move"),
@@ -285,6 +288,13 @@ class MoveEditor(Scene):
             self.move_i = self.names.index(name)
         ask_text(self.app, "Copy the move", "The copy's name", go, value=self.move.name + "2")
 
+    def leave(self) -> None:
+        """Back to whoever opened the editor, or quit."""
+        if self.back is not None:
+            self.back(self.character)
+        else:
+            self.app.quit()
+
     def step(self, by: int) -> None:
         self.playing = False
         self.frame = (self.frame - 1 + by) % self.move.total + 1
@@ -320,7 +330,7 @@ class MoveEditor(Scene):
             if self.move.hit:
                 self.box_i = (self.box_i + 1) % len(self.move.hit)
         elif k in ("q", "escape"):
-            self.app.quit()
+            self.leave()
         else:
             for c in self.commands():
                 if c.key == k and c.enabled:

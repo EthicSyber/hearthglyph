@@ -9724,7 +9724,7 @@ clothes (and their shade, on the limbs behind), the belt and hair.
 The figure in `pose` as rows of palette letters (`.` see-through), :data:`WIDTH` ×
 :data:`HEIGHT`, feet at the bottom middle, facing right.
 
-### `Art(frames: dict[str, list[str]], palette: dict[str, str], states: dict[str, list[str]] = <factory>, moves: dict[str, dict[str, list[str]]] = <factory>, fps: float = 4.0)`
+### `Art(frames: dict[str, list[str]], palette: dict[str, str], states: dict[str, list[str]] = <factory>, moves: dict[str, dict[str, list[str]]] = <factory>, fps: float = 4.0, poses: dict[str, Pose] = <factory>, look: Look | None = None, costumes: dict[str, dict[str, str]] = <factory>)`
 
 *class*
 
@@ -9732,6 +9732,14 @@ A fighter's pictures: rows by pose name and a palette; `states` picks the poses 
 standing, walking and the rest (cycled `fps` a second), `moves` for each move's
 startup, active and recovery (each spread over its frames).
 
+Pictures drawn from poses keep them: `poses` (by frame name) and the `look` they were
+drawn in, so `redraw` can draw them again with another build or changed angles.
+`costumes` are other palettes by name (the same pictures in other colours).
+
+- `.posed` — Were its pictures drawn from poses (so they can be drawn again)?
+- `.redraw(names=None) -> None` — Draw the frames made from poses again (only `names`, if given) in its look.
+- `.copy() -> 'Art'` — A copy sharing nothing with this one.
+- `.costume(name: str | None) -> 'Art'` — A copy in the costume called `name` (None or `"default"`: its own colours).
 - `.pose_for(state: str, frame: int, move: str | None = None, phase: str | None = None, length: int = 1, at: int = 1) -> list[str] | None` — The rows to draw: for a move, its phase's poses spread over the phase (`at` of `length` frames); otherwise the state's poses, cycling.
 - `.to_data() -> dict` — As plain data, for a fighter's file.
 - `.from_data(data: Mapping) -> 'Art'` — :raises CorruptSaveError: it isn't a fighter's art

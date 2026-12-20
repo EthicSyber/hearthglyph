@@ -43,11 +43,11 @@ Done:
 - motion inputs, an input buffer, cancels, combos with damage scaling, juggles and throws
 - fighters as files, with pictures posed from joint angles, drawn big on the pixel canvas
 - the move editor: frame by frame, with every number, the boxes and the pictures
+- the fighter editor: body, colours and build, poses, buttons and costumes
 
 Still to do:
 
-- fighter and stage editors
-- versus against a friend or the computer
+- versus against a friend or the computer, on stages with parallax (and a stage editor)
 - a training mode
 - character select, costumes, an arcade ladder and replays
 - a showcase game and tutorial

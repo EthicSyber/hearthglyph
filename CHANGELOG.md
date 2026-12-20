@@ -8,6 +8,16 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- The fighter editor, `hearthglyph fighteredit [FIGHTER.json]` (`bench.fighteredit.FighterEditor`),
+  in five tabs: the body (name, health, walking speeds, how fast the standing pictures cycle);
+  colours (turned, lightened or typed) and the build (limb lengths, the pictures drawn again);
+  each pose's joint angles; which move each button makes standing and crouching, the commands
+  and the throw button; and costumes (other colours for the same pictures). F5 tries the fighter
+  in the costume worn in the frame lab, `m` opens its moves in the move editor and comes back
+  with them. Fighters' pictures keep what they were drawn from: `Art.poses` and `Art.look`
+  (`Art.posed`, `Art.redraw()`), and `Art.costumes` with `Art.costume(name)` and `Art.copy()`;
+  files saved before keep working (colours only). The move editor takes `back=`, called
+  instead of quitting.
 - Fighting-game frame data (`hearthglyph.engine.fight`): a `Move` is `startup`, `active` and
   `recovery` frames (at 60 a second) with hit boxes, its own hurt boxes if it changes them,
   `damage`, `chip`, `hitstun`, `blockstun`, `pushback`, `block_push`, `hitstop`, a `guard`

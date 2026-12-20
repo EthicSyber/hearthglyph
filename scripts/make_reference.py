@@ -365,7 +365,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "CHARGE", "SCALING", "JUGGLES", "GRAVITY", "BREAK", "ARROWS"],
      "Moves made of frames, boxes that hit and get hit, and two fighters stepped a frame at a time."),
     ("Engine: fighters' pictures", "hearthglyph.engine.fightart",
-     ["Pose", "Look", "draw_pose", "Art", "sample_art", "POSES", "WIDTH", "HEIGHT"],
+     ["Pose", "Look", "draw_pose", "Art", "sample_art", "POSES", "LETTERS", "BUILD", "WIDTH", "HEIGHT"],
      "A jointed figure posed by angles and drawn as pixel art, and a fighter's pictures by state and move."),
     ("Engine: first-person games", "hearthglyph.engine.crawl",
      ["Crawl", "Kind", "Creature", "CREATURES", "PICKUPS", "Bolt", "Stats", "can_see"],
