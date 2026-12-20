@@ -79,15 +79,15 @@ platformer Ember Climb, Ember Arena, and Ember Crypt, a first-person crawl throu
 can draw yourself.
 [More](docs/CAPABILITIES.md#card-games)
 
-![Cards, a realm battle, Ember Climb, Ember Arena, and the first-person keep](docs/images/tour-games.gif)
+![Cards, a realm battle, Ember Climb, Ember Arena, and Ember Crypt in first person](docs/images/tour-games.gif)
 
 ## Make your own
 
 A game engine (fixed-step loop, entities, physics, cameras, animation, scripts, replays), the RPG
-toolkit, and editors for maps, sprites, levels, abilities and whole adventures, each with a key
-to play what you've made. `hearthglyph new` starts a project. [More](docs/ENGINE.md)
+toolkit, and editors for maps, sprites, levels, dungeons, abilities and whole adventures, each with
+a key to play what you've made. `hearthglyph new` starts a project. [More](docs/ENGINE.md)
 
-![The map, sprite, level, FX and adventure editors](docs/images/tour-workshops.gif)
+![The map, sprite, level, dungeon, FX and adventure editors](docs/images/tour-workshops.gif)
 
 ## Workbenches
 

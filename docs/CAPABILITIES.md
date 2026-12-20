@@ -609,6 +609,10 @@ hearthglyph dungeonedit my-crypt.txt  # draw a dungeon: F5 plays it, F6 from the
 hearthglyph crypt my-crypt.txt        # play it
 ```
 
+| | |
+|---|---|
+| ![Through the Warden's Hall with the key: the Warden, and the way out](images/crypt.gif) | ![The dungeon editor: the view from inside turns, water is painted, then played from the cursor](images/dungeonedit.gif) |
+
 The dungeons are text files, one character a square, painted in the dungeon editor with a view
 from inside beside the map ([the engine's guide](ENGINE.md#dungeons-drawn-as-text)).
 `hearthglyph new my-crawl --template dungeon` gives you a crawl of your own to change, with two

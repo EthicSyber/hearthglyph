@@ -1138,14 +1138,110 @@ def clip_bigtext() -> None:
            "hearthglyph bigtext", fps=12)
 
 
+def crawl_bot(sc, dt: float) -> None:
+    """One step of a player for Ember Crypt: fight what's in sight (back off from big ones and
+    cast), else head for the key (round locked doors), then the way out, up only by lifts."""
+    import math
+
+    from hearthglyph.engine.crawl import can_see
+    d, you = sc.dungeon, sc.you
+    lifts = {s for tag in d.lifts for s in d.level.tagged(tag)}
+    locked = {p for door in d.doors.values() if door["key"] for p in door["cells"]}
+
+    def face(x: float, y: float) -> float:
+        want = math.degrees(math.atan2(x - you.x, -(y - you.y))) % 360
+        diff = (want - you.angle + 540) % 360 - 180
+        you.turn(max(-270 * dt, min(270 * dt, diff)))
+        return abs(diff)
+    foes = [c for c in sc.creatures if c.alive and math.hypot(c.x - you.x, c.y - you.y) < 9
+            and can_see(d.level, (you.x, you.y, you.z + 1.4), (c.x, c.y, c.z), you.sector)]
+    if foes:
+        c = min(foes, key=lambda c: math.hypot(c.x - you.x, c.y - you.y))
+        far = math.hypot(c.x - you.x, c.y - you.y)
+        if face(c.x, c.y) < 12:
+            if c.kind.hp > 50 and far < c.kind.reach + 1.2 and sc.embers >= sc.bolt_cost:
+                you.walk(-4.8 * dt, 0)
+                sc.bolt()
+            elif far < 1.9:
+                sc.strike()
+            elif sc.embers >= sc.bolt_cost:
+                sc.bolt()
+            elif far > 2.0 and c.kind.hp <= 50:
+                you.walk(3.0 * dt, 0)
+        return
+    keys = [k for k in d.keys if k.visible]
+    goal = d.cell_of(keys[0].x, keys[0].y) if keys else next(c for c, s in d.cells.items() if s == d.exits[0])
+    ok = (lambda n: n not in locked) if keys else (lambda n: True)
+
+    def floor(c):
+        return 0.0 if d.cells[c] in lifts else d.level.sectors[d.cells[c]].floor
+    here = d.cell_of(you.x, you.y)
+    prev, todo = {here: None}, [here]
+    for cell in todo:
+        for n in ((cell[0] + 1, cell[1]), (cell[0] - 1, cell[1]), (cell[0], cell[1] + 1), (cell[0], cell[1] - 1)):
+            if n in d.cells and n not in prev and ok(n) and (floor(n) - floor(cell) <= 0.6 or d.cells[cell] in lifts):
+                prev[n] = cell
+                todo.append(n)
+    if goal not in prev:
+        return
+    step = goal
+    while prev.get(step) not in (None, here):
+        step = prev[step]
+    if face(*d.centre(*step)) < 30 and not you.walk(3.9 * dt, 0):
+        you.walk(1.5 * dt, 3.0 * dt)
+    sc.machines.use(you, keys=sc.keys)
+
+
+def clip_crypt() -> None:
+    """Ember Crypt: the Warden's Hall, with the key in hand, through the hall past the Warden."""
+    from hearthglyph.engine import Stats
+    from hearthglyph.games.crypt import EmberCrypt
+    from hearthglyph.term.sound import Player
+    sc = EmberCrypt(start=2, stats=Stats("crypt", save=False), save=False, mode="quadrant",
+                    sounds=Player(enabled=False))
+    update = sc.update
+
+    def playing(dt: float) -> None:
+        crawl_bot(sc, dt)
+        update(dt)
+    sc.update = playing                                       # type: ignore[method-assign]
+
+    def warm_up(app: App) -> None:                            # to the key and back to the courtyard, unrecorded
+        while not sc.keys and not sc.dead:
+            app.step(dt=1 / 12)
+        while sc.dungeon.cell_of(sc.you.x, sc.you.y)[1] < 5 and not sc.dead:     # the courtyard, near the hall
+            app.step(dt=1 / 12)
+        sc.hp, sc.embers = sc.hp_max, float(sc.embers_max)
+    record("crypt", sc, (90, 26), [("wait", 30.0)], "hearthglyph crypt", fps=10, setup=warm_up,
+           until=lambda: sc.finished)
+
+
+def clip_dungeonedit() -> None:
+    """The dungeon editor: the view from inside as the cursor moves and turns, some water painted,
+    then played from the cursor."""
+    from hearthglyph.games import crypt
+    ed = crypt.editor(Path(tempfile.mkdtemp()) / "my-crypt.txt")
+    ed.mode = "octant"
+    script: list = [("wait", 0.6), "ctrl+p", ("wait", 0.4)] + typed("cellar", 0.08) + [("wait", 0.4), "enter",
+                                                                                       ("wait", 0.8)]
+    for k in ["down", "right"] * 3 + ["right"] * 4:
+        script += [k, ("wait", 0.18)]
+    script += ["v", ("wait", 0.7), "v", ("wait", 0.7)]
+    script += ["9", ("wait", 0.3), "r", ("wait", 0.2)] + ["right", "right", "down"] + ["space", ("wait", 1.0)]
+    script += ["V", ("wait", 0.6), "up", ("wait", 0.2), "f6", ("wait", 0.6)]
+    script += [k for _ in range(14) for k in ("up", ("wait", 0.1))]
+    script += [k for _ in range(6) for k in ("right", ("wait", 0.1))] + [("wait", 0.5), "escape", ("wait", 1.0)]
+    record("dungeonedit", ed, (110, 28), script, "hearthglyph dungeonedit my-crypt.txt", fps=12)
+
+
 TOURS = {
     "tour-apps": [("showcase", 0, 3.5), ("palette", 0.4, 5.0), ("ui", 0.5, 7.0)],
     "tour-pictures": [("particles", 2.6, 4.0), ("retro", 0.2, 3.6), ("cyber", 0.2, 3.4), ("steampunk", 0.2, 3.4),
                       ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2)],
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
-                   ("sectors", 0.5, 7.0)],
+                   ("crypt", 1.0, 7.0)],
     "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
-                       ("fxedit", 0.5, 5.0), ("adventure", 0.5, 4.0)],
+                       ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("adventure", 0.5, 4.0)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
                    ("pcap", -4.0, 4.0), ("netwatch", 1.0, 4.0)],
 }
@@ -1197,7 +1293,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "netwatch": clip_netwatch, "pcap": clip_pcap, "climb": clip_climb, "warden": clip_warden,
          "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,
-         "weather": clip_weather, "bigtext": clip_bigtext}
+         "weather": clip_weather, "bigtext": clip_bigtext, "crypt": clip_crypt, "dungeonedit": clip_dungeonedit}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

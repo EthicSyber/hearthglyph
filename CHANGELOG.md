@@ -6,14 +6,22 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-19
+
+Pixels, light and first person. A pixel canvas draws up to eight dots a cell, and on it come
+field of view, post-processing (scanlines, fog, palettes, wipes, distortion), text effects,
+weather and animated tiles, sprites that turn and scale, big text, isometric maps, Mode 7
+floors and pseudo-3D roads, and the cyber, retro and steampunk looks. UI 2.0 gives apps menu
+bars, toolbars, tooltips, windows, drag and drop, text selection and more controls, and the
+editors wear them. A first-person sector engine in the style of Doom and Dark Forces walks
+rooms of any shape with steps, ledges, sky, textures, things, doors and lifts; dungeons can be
+drawn as text and painted in the dungeon editor with a live view from inside; and the showcase
+is Ember Crypt, a crawl through three dungeons past rats, ghouls, wisps and the Warden.
+Tutorials 20 and 21 build a desktop-style app and a first-person crawl.
+
 ### Added
 
-- A shorter README: a few lines and one GIF per part (apps, pictures and sound, games, making
-  your own, workbenches), each GIF a tour through several of its views. The long version, with
-  every GIF, moved to [docs/CAPABILITIES.md](docs/CAPABILITIES.md). New GIFs: the notepad (`ui`), the
-  sector engine, retro, cyber, steampunk, weather and big text, and five tours (`make_gifs.py
-  tour-apps` and so on; a tour records its clips and joins a few seconds of each).
-- [docs/ROADMAP.md](docs/ROADMAP.md): what's done and what's coming, release by release.
+#### Pixels, light and motion
 
 - `PixelCanvas` draws finer: besides half blocks (1×2 pixels a cell) it draws in quadrants
   (2×2), Unicode 13's sextants (2×3), Unicode 16's octants (2×4: square pixels, eight to a cell)
@@ -27,6 +35,11 @@ All notable changes are recorded here. The format follows
 - Drawing into a `PixelCanvas`: `line` (with a brush `width`), `lines`, `rect` (outline or filled),
   `ellipse` and `circle` (round in every mode), `polygon` (filled or outlined), `flood`, `clear`,
   `blit` with `scale` and `flip`, `image` for an `Image`, and `canvas` for another canvas.
+- A `PixelCanvas` cell whose pixels hold more than two colours is split into brighter and
+  darker, which is quicker, and its averages are rounded a little so that cells share styles:
+  a full screen of plasma in octants draws in about half the time.
+- `PixelCanvas.polygon(outline=False)` fills only the pixels inside, so polygons sharing edges
+  fit together exactly.
 - The Colour tab of `hearthglyph showcase` draws a small scene in each of the five modes, laid
   out in cells so each shows the same picture, to see which ones the terminal's font has.
 - Field of view (`hearthglyph.term.fov`): `fov(x, y, radius, opaque, width, height)` is symmetric
@@ -47,6 +60,9 @@ All notable changes are recorded here. The format follows
   passes, t)` runs them over a buffer, a surface's area or a canvas. A `Scene`'s `post` list runs
   right after the scene is drawn (a dialog above stays untouched), and `App.post` over the
   whole frame. `bayer`, `BAYER` and `wipe_at` are there for your own patterns.
+- Post-processing passes can move characters, not only colours (`on_cells`, `on_pixels`).
+- Transitions `"dither"`, `"iris"` and `"diamond"`: the new scene shows through a dithered
+  pattern (with reduced motion, `iris` and `diamond` become a fade).
 - Text effects (`hearthglyph.term.textfx`): `EffectText(markup, cps)` types dialogue out letter
   by letter, pausing after commas and full stops (`PAUSES`), with effect tags in the markup
   alongside style tags: `[wave]`, `[shake]`, `[pulse]` (or `[pulse=#colour]`), `[rainbow]`,
@@ -55,97 +71,15 @@ All notable changes are recorded here. The format follows
   wrapped at a width. Waves drop letters into the room they're given (`spacing`, `room`) and
   ripple in brightness in packed text; shaking words move together; reduced motion keeps them
   still. `draw_effects` draws a title in one call; `parse_effects` and `layout` are the parts.
-- Menus (`hearthglyph.term.menubar`): a `MenuBar` of `Dropdown`s, opened with F10, a click on
-  a title or Alt and the `&` letter (Apple Terminal sends Alt only with "Use Option as Meta
-  key", so the others are always there), with submenus (a `Dropdown` inside a `Dropdown`),
-  lines (`"-"`) and `Entry` items for things that aren't actions; items given as action ids
-  show the action's label, keys, icon and tick and are greyed out when it's off.
-  `open_context_menu(app, items, x, y)` opens the same kind of menu where a right-click was,
-  kept on the screen. While open: ↑↓, ← and → (submenus, and along the bar), enter, a
-  letter for the item it starts, esc one level; the mouse highlights as it moves, opens
-  submenus, slides along the bar, and a click outside closes them.
-- Toolbars, tooltips and status bars (`hearthglyph.term.toolbar`): a `Toolbar` of buttons
-  given as action ids (icon, tooltip and enabled state from the action; toggles and radio
-  choices shown pressed), `Tool`s and `"|"` gaps, lit as the mouse passes, with `focus_keys`
-  to reach it from the keyboard (←→, enter, esc); a `Tooltip` that shows after the mouse rests
-  (`delay`) or at once for the keyboard's button, goes on a click or key, and keeps on the
-  screen (`update` says when it came or went, for scenes that aren't animated); a `StatusBar`
-  of `Section`s, fixed or sharing the room left, aligned left, right or centred, each with its
-  own text (or function), tooltip and `on_click`.
-- `Scene.mouse_moves`: a scene with it set asks the terminal for every move of the mouse, not
-  only drags (`Terminal.enable_mouse_moves`, mode 1003), so hovering works. The notepad and
-  the map, adventure and level editors use it, so their toolbar tooltips appear; before, a
-  real terminal never told them where the mouse was.
-- Menus: tab and shift+tab go to the next and previous menu along the bar (and down and up
-  a right-click menu).
-- Menus from commands (`hearthglyph.term.chrome`): `Chrome(commands, order, tools, context)`
-  gives a scene that lists its palette commands a menu bar (one menu per group, Alt letters
-  picked so they don't clash), a toolbar (`(label, icon)` pairs matched to commands) with
-  tooltips, and right-click menus (`context(x, y)` gives the items, or None to let the click
-  through), all worked out again as they're drawn. The map editor (and so the adventure
-  editor), the level editor, the sprite editor and the FX editor wear them. In the sprite
-  editor the toolbar's play, walk, outline and onion-skin buttons show pressed while on, and a
-  right-click off the canvas offers the frames; in the FX editor the 45 "Start from" looks are
-  one "Start from an element…" item, and a right-click offers the timeline and cues. In the
-  map and level editors: F10 or a click opens the menus, the toolbar has
-  open, save, undo, redo, play and check, and in the map editor a right-click among things
-  offers what to put on that cell (among tiles it still picks the tile up).
-- Drag and drop (`hearthglyph.term.dragdrop`, also from `hearthglyph.term`): a `DragDrop` in
-  front of a scene's widgets turns a press and a move into a drag (two cells across or a row;
-  escape cancels), shows what's dragged by the mouse, and drops it on the widget under it that
-  takes it. Widgets join in with `drag_from`, `drop_accepts`, `drop` and `drag_done`, and see
-  `drop_hover` while a drop would land. `DragData(kind, value, label, source, effect, extra)`.
-  New `SortableList` (in `widgets.extras`): drag items into order, or shift+↑↓ / `[` `]`;
-  lists sharing a `group` swap items (an item dropped on something else, a text editor say, is
-  copied there and stays), and a gap opens where one will land. Selected text in a
-  `TextArea` drags (within it, it moves, as one undo step; into another editor or a
-  `TextInput`, it's copied), and a click inside a selection still puts the cursor there.
-  `dropped_paths(text)` reads the paths a terminal pastes when files are dropped on it
-  (shell-escaped, quoted, `file://`, Windows quoting). The notepad (`hearthglyph ui`) has a task
-  board (Window ▸ Task board) whose cards drag between columns, drags text between notes, opens
-  files dropped on the terminal or chosen with File ▸ Open (ctrl+o) and saves them back
-  (ctrl+s). `Desktop.let_go()` forgets a drag when something else took the release.
-- Selecting text in `TextArea` and `TextInput`: drag with the mouse (a drag past the top or
-  bottom scrolls a line at a time), double-click a word, triple-click a line (all of a
-  `TextInput`), shift+click to stretch, or shift with the moving keys (←→↑↓, home/end, page
-  up/down, ctrl+←→, ctrl+home/end); ctrl+l selects everything. Typing, pasting, enter, backspace and delete replace it; ←→
-  land at its edges and escape drops it; a right-click inside keeps it. New `selection`,
-  `selected_text`, `select`, `select_all`, `select_word`, `select_line`, `clear_selection`,
-  `delete_selection`, `cut` and `copy` (the last two give the text for `app.copy`; a masked
-  `TextInput` gives nothing), `word_span`, and a `selection` style in every theme. The notepad
-  (`hearthglyph ui`) cuts (ctrl+x) and copies (ctrl+g, for grab, or ctrl+insert; ctrl+c still
-  quits) the selection, or the line when nothing is selected, has Edit ▸ Select all (ctrl+l), and shows how much is selected in the status bar.
-- More controls (`hearthglyph.term.widgets.extras`, also from `hearthglyph.term`): `NumberBox`
-  (− and + buttons, ↑↓, pgup/pgdn, the wheel, home/end for its limits, or type a number;
-  `low`, `high`, `step`, `decimals`, `unit`), `ComboBox` (a text box whose suggestions narrow
-  as you type, best match first; `free=False` keeps it to its options), `MultiSelect` (ticked
-  choices; `a` for all or none), `ToggleGroup` (a row of buttons that stay pressed, one at a
-  time or `multiple`), `Accordion` of `Fold`s (sections that open and close, `single` for one
-  at a time; text or a widget inside) and `Breadcrumbs` (click a step to go back; … when it
-  doesn't fit). `FocusGroup.draw_overlays` now draws any widget's overlay, not only a
-  `Select`'s.
-- Windows inside an app (`hearthglyph.term.windows`): a `Desktop` of `Window`s stacked bottom
-  to top, the top one focused (keys go to it, and only its widget is `focused`). Each window
-  has a title (or a function), content (any widget), a size no smaller than its least, and
-  ─ □ × buttons; drag it by the title, resize it by the ◢ grip, minimise it to a taskbar
-  (a click brings it back), maximise it and back, close it (`on_close` can say no), and
-  `next`, `tile`, `cascade` and `move_mode` (arrows move, shift+arrows resize, enter when
-  done) for the keyboard. Windows stay on the desktop when it shrinks; `data` keeps anything
-  the app wants with a window.
-- The UI 2.0 gallery, `hearthglyph ui`: a notepad with a menu bar (File, Edit, View with Zoom
-  and Theme submenus, Help), a toolbar (f6 to reach it with the keys), a status bar whose
-  saved, zoom and theme sections can be clicked, tooltips on both, notes in windows (a Window
-  menu: new, next, minimise, maximise, move with keys, close, tile, cascade; closing a note
-  with changes warns first), a widget sampler window with the new controls, a right-click menu
-  in the text, the key help on f1 and the palette on ctrl+p, all from the same actions.
-- Actions for UI 2.0: a `keymap.Action` is now the one place a command lives, for the menu
-  bar, right-click menus and toolbars to come as well as the palette and the key help. It
-  takes an `icon`, a `checked` state (True, False or a function; `radio` for one of several)
-  shown as ✓, ● or ○, and can be turned off with `Keymap.enable(id, False)` as well as by
-  `when`. `Keymap.trigger(id)` runs one if it's enabled and `Keymap.state(id)` says whether
-  it's enabled and ticked; `find_action(app, id)` and `run_action(app, id)` look on the
-  scene's keymap, then the app's. `Command` (the palette's) takes `icon`, `checked` and
-  `radio`, and the palette and the key help show them.
+- `[glitch]` in text effects: now and then the words tear, letters turning to noise, split red
+  and cyan, jumping a cell.
+- Highlights in text effects: `[mark]` draws a highlighter stroke in behind the words just after
+  they're typed (`[mark=#colour]`), `[shine]` sweeps a bright band across them now and then, and
+  `[glow]` makes their background breathe (`[glow=#colour]`). Spaces inside them are marked
+  too; with reduced motion, marks appear at once and shine and glow hold still.
+- The engine's `say(...)` takes text-effect markup, and its bubbles and captions are sized for
+  the whole line from the start rather than growing as it types.
+- The Motion tab of `hearthglyph showcase` types out a line with every effect.
 - Big text (`hearthglyph.term.bigtext`): two pixel fonts, `block` (bold, 5×7) and `small`
   (3×5), with letters, numbers and punctuation; `draw_big` writes on a pixel canvas at any
   whole-pixel scale (`units` keeps letters square and every stroke the same width) with a
@@ -157,6 +91,46 @@ All notable changes are recorded here. The format follows
   motion keeps the letters still.
 - The big text gallery, `hearthglyph bigtext`: a title screen, an announcer calling a fight,
   both fonts in full, and a page that draws whatever you type.
+- Sprites that turn and scale (`hearthglyph.term.sprites`): `transform` turns a sprite any
+  number of degrees and scales it to any size (or across and down apart), about its middle or
+  a pivot, allowing for the canvas's pixel aspect so it keeps its shape on screen (quarter turns
+  exact); `smooth` blows it up with `scale2x` first and samples that (RotSprite's way) for clean
+  edges without new colours. `PixelCanvas.blit_transformed` draws one in place, with `square`
+  for art drawn with square pixels. Colour cycling: `PaletteCycle` steps runs of palette letters
+  round, each at its own rate (backwards when negative); `cycle_colours` and
+  `PixelCanvas.recolor` do it to a painted canvas. Reduced motion keeps them still.
+- The sprite gallery, `hearthglyph sprites`: a ship turning plainly and smoothly side by side,
+  tumbling asteroids, a zoom from tiny to huge, and a waterfall, pool and torches run by colour
+  cycling.
+- Distortion (`hearthglyph.term.distort`): post-processing passes that move pixels, or whole
+  characters on the screen, rather than recolour them. `Shockwave` (a ring spreading from a
+  spot, pushing outward and fading; `done` says when it's gone), `Ripple` (rings rolling out of
+  a spot), `HeatHaze` (rows shimmering over an area, strongest at its bottom), `Underwater`
+  (rows sway and columns bob; on text only the rows, so words hold together), `Swirl` (a twist
+  for portals, turning as it goes) and `Lens` (magnifies, or pinches below 0). Places are shares
+  of the area and sizes are cells across, so they look alike in every pixel mode; `Warp` is the
+  base for your own. Reduced motion keeps them still.
+- The distortion gallery, `hearthglyph distort`: shockwaves over a synthwave sunset, ripples in
+  the waterfall's pool, haze over a bonfire, the isometric island under water, a portal swirling
+  plasma, a lens that follows the mouse, and a page of text wavering.
+- Weather (`hearthglyph.term.weather`): `Weather(kind, intensity, wind)` fills a screen with
+  `rain`, a `storm` (lightning and thunder through `on_event`, with flashes), `snow`, a
+  `blizzard`, `leaves`, `petals`, `embers`, `ash` or `fog`, from the ready-made particles.
+  `set(kind, intensity, wind, fade)` fades one into the next; rain splashes on the bottom row
+  (or `floor`) and follows the screen as it's resized. `passes()` gives the post-processing for
+  its light: rain and storms darken, fog and blizzards thicken, lightning flashes.
+- Animated tiles: `TileAnim(glyphs, colors, speed, wave, flicker, bg)` gives a tile a look that
+  changes with time and place (`look(x, y, t)`): a slow ripple travelling across, or each tile
+  flickering on its own. `TILE_ANIMS` has water, deep water, lava, a torch, fire, grass, a
+  waterfall and sparkles, and they stay still with reduced motion. An engine `Tiles.draw` takes
+  them (or any `fn(x, y, t)`) in its `look`, with a `t`.
+- The weather gallery, `hearthglyph weather`: every kind over a small landscape of animated
+  tiles, with wind, heaviness, the time of day (or day and night going round) and thunder.
+- The SVG and GIF painters draw quadrants, sextants and octants as shapes, like the other block
+  characters.
+
+#### Worlds in pseudo-3D
+
 - Pseudo-3D roads (`hearthglyph.term.road`): a `Road` built a piece at a time (`straight`,
   `curve`, `hill`, `add` with easing in and out, `level` to loop, `scenery` every so many
   segments) and a `RoadView` that draws it from any distance and place across: grass, kerb,
@@ -175,30 +149,6 @@ All notable changes are recorded here. The format follows
 - The pseudo-3D gallery, `hearthglyph road`: an arcade road race (bends, hills, trees, palms,
   signs, other cars, laps, spinning out with a crunch when you hit something; the throttle stays
   on by itself, as Apple Terminal can't say when a key is let go), a Mode 7 kart track with cones and trees, and a flight over an island.
-- Distortion (`hearthglyph.term.distort`): post-processing passes that move pixels, or whole
-  characters on the screen, rather than recolour them. `Shockwave` (a ring spreading from a
-  spot, pushing outward and fading; `done` says when it's gone), `Ripple` (rings rolling out of
-  a spot), `HeatHaze` (rows shimmering over an area, strongest at its bottom), `Underwater`
-  (rows sway and columns bob; on text only the rows, so words hold together), `Swirl` (a twist
-  for portals, turning as it goes) and `Lens` (magnifies, or pinches below 0). Places are shares
-  of the area and sizes are cells across, so they look alike in every pixel mode; `Warp` is the
-  base for your own. Reduced motion keeps them still.
-- The distortion gallery, `hearthglyph distort`: shockwaves over a synthwave sunset, ripples in
-  the waterfall's pool, haze over a bonfire, the isometric island under water, a portal swirling
-  plasma, a lens that follows the mouse, and a page of text wavering.
-- Sprites that turn and scale (`hearthglyph.term.sprites`): `transform` turns a sprite any
-  number of degrees and scales it to any size (or across and down apart), about its middle or
-  a pivot, allowing for the canvas's pixel aspect so it keeps its shape on screen (quarter turns
-  exact); `smooth` blows it up with `scale2x` first and samples that (RotSprite's way) for clean
-  edges without new colours. `PixelCanvas.blit_transformed` draws one in place, with `square`
-  for art drawn with square pixels. Colour cycling: `PaletteCycle` steps runs of palette letters
-  round, each at its own rate (backwards when negative); `cycle_colours` and
-  `PixelCanvas.recolor` do it to a painted canvas. Reduced motion keeps them still.
-- `PixelCanvas.polygon(outline=False)` fills only the pixels inside, so polygons sharing edges
-  fit together exactly.
-- The sprite gallery, `hearthglyph sprites`: a ship turning plainly and smoothly side by side,
-  tumbling asteroids, a zoom from tiny to huge, and a waterfall, pool and torches run by colour
-  cycling.
 - Isometric tile maps (`hearthglyph.term.iso`): `IsoMap` from rows of letters and a legend of
   `IsoTile`s (a top in one colour, a few or animated with `rippling`; sides lit from the left;
   a height; walkable or not; a pyramid roof), with extra heights per tile. Drawn back to front
@@ -211,6 +161,27 @@ All notable changes are recorded here. The format follows
 - The isometric gallery, `hearthglyph iso`: a generated island with a castle on its hill and a
   road down to the shore, knights to choose and walk (the tiles they reach tinted, the way
   there shown) and raiders roaming; the camera pans (keys or a right drag), turns and zooms.
+
+#### Cyber, retro and steampunk
+
+- Cyber looks (`hearthglyph.term.cyber`): `DigitalRain` (columns of half-width katakana, digits
+  and symbols, or `HEX` or `BINARY`, falling or rising at their own speeds with a bright head and
+  a fading tail, glyphs flipping as they fall; `GREEN`, `AMBER`, `ICE`, `VIOLET` or your own;
+  `message()` lights letters where the rain passes and keeps them), the `Glitch` and `Hologram`
+  post-processing passes (tearing rows, splitting colours red and cyan, corrupting blocks; a
+  tinted projection with rolling interference, flicker and slipping rows), `draw_neon` and
+  `neon_box` (lit text and frames with a halo, a dead letter and the odd blink), `brackets` and
+  `Radar` for a HUD, `BootLog` and `HackerTyper`. Glitches and flicker keep still with reduced
+  motion.
+- The `cyber` theme (neon on near-black), for `--theme cyber` and the options.
+- The cyber gallery, `hearthglyph cyber`: digital rain, glitch, neon, HUD, hologram and boot.
+- Synthwave and the demoscene (`hearthglyph.term.retro`), drawn into a `PixelCanvas` in any
+  mode: `Synthwave` (a sky fading to pink, a striped sun, wire mountains and a grid floor
+  scrolling to the horizon, every colour changeable), `Starfield` (flying through stars,
+  stretching into warp streaks at speed), `Plasma`, `Tunnel`, `Fire` and `Rotozoom` (any sprite
+  or picture, turning and zooming). `ramp(colours, n)` makes their palettes (`SUNSET`, `NEON`,
+  `FIRE`, `OCEAN`). They hold still with reduced motion.
+- The retro gallery, `hearthglyph retro`, with `m` to switch the pixel mode.
 - Steampunk (`hearthglyph.term.steampunk`): `Gear` (teeth, spokes and a hub, lit from the top
   left, in `brass`, `copper`, `iron` or `verdigris`) and `mesh` / `mesh_on` to set one against
   another so their teeth interlock, sized to match and turning the other way at the speed their
@@ -224,54 +195,193 @@ All notable changes are recorded here. The format follows
 - The steampunk gallery, `hearthglyph steampunk`: a workshop (gears, gauges and a safety valve
   that vents when the pressure redlines), a station (a Nixie clock, the departures board and a
   telegraph), the sky with airships, a blueprint and a gaslit parlour.
-- Synthwave and the demoscene (`hearthglyph.term.retro`), drawn into a `PixelCanvas` in any
-  mode: `Synthwave` (a sky fading to pink, a striped sun, wire mountains and a grid floor
-  scrolling to the horizon, every colour changeable), `Starfield` (flying through stars,
-  stretching into warp streaks at speed), `Plasma`, `Tunnel`, `Fire` and `Rotozoom` (any sprite
-  or picture, turning and zooming). `ramp(colours, n)` makes their palettes (`SUNSET`, `NEON`,
-  `FIRE`, `OCEAN`). They hold still with reduced motion.
-- The retro gallery, `hearthglyph retro`, with `m` to switch the pixel mode.
-- Cyber looks (`hearthglyph.term.cyber`): `DigitalRain` (columns of half-width katakana, digits
-  and symbols, or `HEX` or `BINARY`, falling or rising at their own speeds with a bright head and
-  a fading tail, glyphs flipping as they fall; `GREEN`, `AMBER`, `ICE`, `VIOLET` or your own;
-  `message()` lights letters where the rain passes and keeps them), the `Glitch` and `Hologram`
-  post-processing passes (tearing rows, splitting colours red and cyan, corrupting blocks; a
-  tinted projection with rolling interference, flicker and slipping rows), `draw_neon` and
-  `neon_box` (lit text and frames with a halo, a dead letter and the odd blink), `brackets` and
-  `Radar` for a HUD, `BootLog` and `HackerTyper`. Glitches and flicker keep still with reduced
-  motion.
-- `[glitch]` in text effects: now and then the words tear, letters turning to noise, split red
-  and cyan, jumping a cell.
-- The `cyber` theme (neon on near-black), for `--theme cyber` and the options.
-- The cyber gallery, `hearthglyph cyber`: digital rain, glitch, neon, HUD, hologram and boot.
-- Post-processing passes can move characters, not only colours (`on_cells`, `on_pixels`).
-- A `PixelCanvas` cell whose pixels hold more than two colours is split into brighter and
-  darker, which is quicker, and its averages are rounded a little so that cells share styles:
-  a full screen of plasma in octants draws in about half the time.
-- Highlights in text effects: `[mark]` draws a highlighter stroke in behind the words just after
-  they're typed (`[mark=#colour]`), `[shine]` sweeps a bright band across them now and then, and
-  `[glow]` makes their background breathe (`[glow=#colour]`). Spaces inside them are marked
-  too; with reduced motion, marks appear at once and shine and glow hold still.
-- Weather (`hearthglyph.term.weather`): `Weather(kind, intensity, wind)` fills a screen with
-  `rain`, a `storm` (lightning and thunder through `on_event`, with flashes), `snow`, a
-  `blizzard`, `leaves`, `petals`, `embers`, `ash` or `fog`, from the ready-made particles.
-  `set(kind, intensity, wind, fade)` fades one into the next; rain splashes on the bottom row
-  (or `floor`) and follows the screen as it's resized. `passes()` gives the post-processing for
-  its light: rain and storms darken, fog and blizzards thicken, lightning flashes.
-- Animated tiles: `TileAnim(glyphs, colors, speed, wave, flicker, bg)` gives a tile a look that
-  changes with time and place (`look(x, y, t)`): a slow ripple travelling across, or each tile
-  flickering on its own. `TILE_ANIMS` has water, deep water, lava, a torch, fire, grass, a
-  waterfall and sparkles, and they stay still with reduced motion. An engine `Tiles.draw` takes
-  them (or any `fn(x, y, t)`) in its `look`, with a `t`.
-- The weather gallery, `hearthglyph weather`: every kind over a small landscape of animated
-  tiles, with wind, heaviness, the time of day (or day and night going round) and thunder.
-- The engine's `say(...)` takes text-effect markup, and its bubbles and captions are sized for
-  the whole line from the start rather than growing as it types.
-- The Motion tab of `hearthglyph showcase` types out a line with every effect.
-- Transitions `"dither"`, `"iris"` and `"diamond"`: the new scene shows through a dithered
-  pattern (with reduced motion, `iris` and `diamond` become a fade).
-- The SVG and GIF painters draw quadrants, sextants and octants as shapes, like the other block
-  characters.
+
+#### UI 2.0
+
+- Actions for UI 2.0: a `keymap.Action` is now the one place a command lives, for the menu
+  bar, right-click menus and toolbars to come as well as the palette and the key help. It
+  takes an `icon`, a `checked` state (True, False or a function; `radio` for one of several)
+  shown as ✓, ● or ○, and can be turned off with `Keymap.enable(id, False)` as well as by
+  `when`. `Keymap.trigger(id)` runs one if it's enabled and `Keymap.state(id)` says whether
+  it's enabled and ticked; `find_action(app, id)` and `run_action(app, id)` look on the
+  scene's keymap, then the app's. `Command` (the palette's) takes `icon`, `checked` and
+  `radio`, and the palette and the key help show them.
+- Menus (`hearthglyph.term.menubar`): a `MenuBar` of `Dropdown`s, opened with F10, a click on
+  a title or Alt and the `&` letter (Apple Terminal sends Alt only with "Use Option as Meta
+  key", so the others are always there), with submenus (a `Dropdown` inside a `Dropdown`),
+  lines (`"-"`) and `Entry` items for things that aren't actions; items given as action ids
+  show the action's label, keys, icon and tick and are greyed out when it's off.
+  `open_context_menu(app, items, x, y)` opens the same kind of menu where a right-click was,
+  kept on the screen. While open: ↑↓, ← and → (submenus, and along the bar), enter, a
+  letter for the item it starts, esc one level; the mouse highlights as it moves, opens
+  submenus, slides along the bar, and a click outside closes them.
+- Menus: tab and shift+tab go to the next and previous menu along the bar (and down and up
+  a right-click menu).
+- Toolbars, tooltips and status bars (`hearthglyph.term.toolbar`): a `Toolbar` of buttons
+  given as action ids (icon, tooltip and enabled state from the action; toggles and radio
+  choices shown pressed), `Tool`s and `"|"` gaps, lit as the mouse passes, with `focus_keys`
+  to reach it from the keyboard (←→, enter, esc); a `Tooltip` that shows after the mouse rests
+  (`delay`) or at once for the keyboard's button, goes on a click or key, and keeps on the
+  screen (`update` says when it came or went, for scenes that aren't animated); a `StatusBar`
+  of `Section`s, fixed or sharing the room left, aligned left, right or centred, each with its
+  own text (or function), tooltip and `on_click`.
+- `Scene.mouse_moves`: a scene with it set asks the terminal for every move of the mouse, not
+  only drags (`Terminal.enable_mouse_moves`, mode 1003), so hovering works. The notepad and
+  the map, adventure and level editors use it, so their toolbar tooltips appear; before, a
+  real terminal never told them where the mouse was.
+- Menus from commands (`hearthglyph.term.chrome`): `Chrome(commands, order, tools, context)`
+  gives a scene that lists its palette commands a menu bar (one menu per group, Alt letters
+  picked so they don't clash), a toolbar (`(label, icon)` pairs matched to commands) with
+  tooltips, and right-click menus (`context(x, y)` gives the items, or None to let the click
+  through), all worked out again as they're drawn. The map editor (and so the adventure
+  editor), the level editor, the sprite editor and the FX editor wear them. In the sprite
+  editor the toolbar's play, walk, outline and onion-skin buttons show pressed while on, and a
+  right-click off the canvas offers the frames; in the FX editor the 45 "Start from" looks are
+  one "Start from an element…" item, and a right-click offers the timeline and cues. In the
+  map and level editors: F10 or a click opens the menus, the toolbar has
+  open, save, undo, redo, play and check, and in the map editor a right-click among things
+  offers what to put on that cell (among tiles it still picks the tile up).
+- Windows inside an app (`hearthglyph.term.windows`): a `Desktop` of `Window`s stacked bottom
+  to top, the top one focused (keys go to it, and only its widget is `focused`). Each window
+  has a title (or a function), content (any widget), a size no smaller than its least, and
+  ─ □ × buttons; drag it by the title, resize it by the ◢ grip, minimise it to a taskbar
+  (a click brings it back), maximise it and back, close it (`on_close` can say no), and
+  `next`, `tile`, `cascade` and `move_mode` (arrows move, shift+arrows resize, enter when
+  done) for the keyboard. Windows stay on the desktop when it shrinks; `data` keeps anything
+  the app wants with a window.
+- More controls (`hearthglyph.term.widgets.extras`, also from `hearthglyph.term`): `NumberBox`
+  (− and + buttons, ↑↓, pgup/pgdn, the wheel, home/end for its limits, or type a number;
+  `low`, `high`, `step`, `decimals`, `unit`), `ComboBox` (a text box whose suggestions narrow
+  as you type, best match first; `free=False` keeps it to its options), `MultiSelect` (ticked
+  choices; `a` for all or none), `ToggleGroup` (a row of buttons that stay pressed, one at a
+  time or `multiple`), `Accordion` of `Fold`s (sections that open and close, `single` for one
+  at a time; text or a widget inside) and `Breadcrumbs` (click a step to go back; … when it
+  doesn't fit). `FocusGroup.draw_overlays` now draws any widget's overlay, not only a
+  `Select`'s.
+- Selecting text in `TextArea` and `TextInput`: drag with the mouse (a drag past the top or
+  bottom scrolls a line at a time), double-click a word, triple-click a line (all of a
+  `TextInput`), shift+click to stretch, or shift with the moving keys (←→↑↓, home/end, page
+  up/down, ctrl+←→, ctrl+home/end); ctrl+l selects everything. Typing, pasting, enter, backspace and delete replace it; ←→
+  land at its edges and escape drops it; a right-click inside keeps it. New `selection`,
+  `selected_text`, `select`, `select_all`, `select_word`, `select_line`, `clear_selection`,
+  `delete_selection`, `cut` and `copy` (the last two give the text for `app.copy`; a masked
+  `TextInput` gives nothing), `word_span`, and a `selection` style in every theme. The notepad
+  (`hearthglyph ui`) cuts (ctrl+x) and copies (ctrl+g, for grab, or ctrl+insert; ctrl+c still
+  quits) the selection, or the line when nothing is selected, has Edit ▸ Select all (ctrl+l), and shows how much is selected in the status bar.
+- Drag and drop (`hearthglyph.term.dragdrop`, also from `hearthglyph.term`): a `DragDrop` in
+  front of a scene's widgets turns a press and a move into a drag (two cells across or a row;
+  escape cancels), shows what's dragged by the mouse, and drops it on the widget under it that
+  takes it. Widgets join in with `drag_from`, `drop_accepts`, `drop` and `drag_done`, and see
+  `drop_hover` while a drop would land. `DragData(kind, value, label, source, effect, extra)`.
+  New `SortableList` (in `widgets.extras`): drag items into order, or shift+↑↓ / `[` `]`;
+  lists sharing a `group` swap items (an item dropped on something else, a text editor say, is
+  copied there and stays), and a gap opens where one will land. Selected text in a
+  `TextArea` drags (within it, it moves, as one undo step; into another editor or a
+  `TextInput`, it's copied), and a click inside a selection still puts the cursor there.
+  `dropped_paths(text)` reads the paths a terminal pastes when files are dropped on it
+  (shell-escaped, quoted, `file://`, Windows quoting). The notepad (`hearthglyph ui`) has a task
+  board (Window ▸ Task board) whose cards drag between columns, drags text between notes, opens
+  files dropped on the terminal or chosen with File ▸ Open (ctrl+o) and saves them back
+  (ctrl+s). `Desktop.let_go()` forgets a drag when something else took the release.
+- The UI 2.0 gallery, `hearthglyph ui`: a notepad with a menu bar (File, Edit, View with Zoom
+  and Theme submenus, Help), a toolbar (f6 to reach it with the keys), a status bar whose
+  saved, zoom and theme sections can be clicked, tooltips on both, notes in windows (a Window
+  menu: new, next, minimise, maximise, move with keys, close, tile, cascade; closing a note
+  with changes warns first), a widget sampler window with the new controls, a right-click menu
+  in the text, the key help on f1 and the palette on ctrl+p, all from the same actions.
+- The showcase has a UI 2.0 tab (alt+9): a menu bar and toolbar from commands, three windows (a
+  note to select and drag text in, a board of cards to drag, the smaller controls), drag and
+  drop between them, and right-click menus.
+
+#### First person
+
+- A first-person sector engine (`hearthglyph.engine.sector`): a `Level` of sectors (rooms of
+  any shape with floor and ceiling heights, colours, light and sky) joined by openings that
+  `link()` finds (splitting long walls where rooms open off them), or made from a grid of
+  characters with `Level.from_grid`. `SectorView` draws a `Camera`'s view onto a pixel canvas
+  the Build way (each wall's columns filled, then the rooms beyond through what's left), with
+  steps, windows, ledges, sky, fog by distance, light, side shading and looking up and down by
+  shearing; it keeps each column's depth and projects points, for things to stand in it later.
+  A `Mover` walks it: walls stop it and it slides along them, it climbs steps, won't pass under
+  low ceilings, and falls off ledges. New gallery `hearthglyph sectors`: a keep and a dungeon. Columns
+  are drawn by meeting each one's ray with the wall, so standing exactly on the line between
+  two rooms or stepping through an opening never leaves part of the view undrawn.
+- Sector engine textures, things and lights: walls (`Wall.texture`, `offset`; running on round
+  corners), floors and ceilings (`Sector.floor_texture`, `ceil_texture`) take mode7 `Texture`s,
+  fogged and lit per pixel; `add_sector(wall_texture=, floor_texture=, ceil_texture=, effect=,
+  speed=)` and the same in `from_grid`'s legend. Ready-made `bricks`, `flagstones`, `planks` and
+  `grass`. `Thing`s stand about (pixel art or frames, `width`, `z` above the floor), far ones
+  first, each hidden by the walls, steps and ledges in front of it (`SectorView.draw(...,
+  things=, t=)`, `draw_things`; the view keeps each column's openings). Light effects
+  `"flicker"`, `"pulse"` and `"strobe"` (`Sector.light_at(t)`). The gallery's keep and dungeon
+  are textured (`t` turns textures off and on), with torches, barrels, a statue, trees and bones.
+- Sector engine doors, lifts and triggers: `Machines(level, on_change)` with `door(sector,
+  open_to, speed, wait, key, start_open)` (the ceiling comes down to the floor; it waits open,
+  closes, opens again if someone is under it; a key locks it), `lift(sector, low, high, speed,
+  wait)` (rises when someone steps on at the bottom, carries them, waits, comes down),
+  `on_enter(where, fn, once)`, `on_use(where, fn)` for switches, `start(where)`, `use(mover,
+  keys)` and `update(dt, movers)`. `Mover.facing(reach)` finds the wall you're looking at, and
+  `Level.tagged(tag)` sectors by tag or name. The gallery's crypt is behind a door (space or e
+  opens it), the courtyard has a lift up to a wall walk, the dungeon's doorways are doors, and
+  rooms greet you as you walk in.
+- `Machines.door` and `Machines.lift` given a tag shared by several sectors make them one door or
+  lift, moving together (a wide doorway, a big lift).
+- Doors only the game opens: `Machines.door(..., by_hand=False)` (using one says `"shut"`;
+  `start` opens it) and `"shut": True` in a dungeon legend. `DungeonWalk.locked(key)` is what's
+  said at a locked door (or, with None, a shut one); override it for doors of your own.
+- Dungeons drawn as text (`hearthglyph.engine.dungeon`): `build_dungeon(text, legend)` turns
+  rows of characters (`#` `B` `b` `m` walls, `.` `=` floors, `~` water, `^` a dais, `,` a
+  courtyard under the sky, `H` a ledge, `L` a lift, `D` doors, `d` locked doors, `K` their key,
+  `t` `o` `s` `T` `x` things, `@` the start, `E` the way out) and `; light:`, `; ceiling:`,
+  `; intro:` details into a `Dungeon` (its sector level, things, doors, lifts, start facing the
+  longest way open, `cells`, `view()`, `machines()`); `check_dungeon` also warns when the way out
+  can't be reached, a locked door has no key or a lift has nowhere to go; `load_dungeon(path)`;
+  `DungeonWalk(dungeon, back, on_finish, sounds)` plays one (keys picked up as you pass, the
+  clock stops at the way out, a map on tab). `DUNGEON_BRUSHES`, `DUNGEON_LEGEND`, `LOOKS`,
+  `TEXTURES`, and the Ember Cellar to start from. `hearthglyph dungeon [FILE.txt]` plays one.
+- The dungeon editor (`hearthglyph dungeonedit [FILE.txt]`, `engine.dungeonedit.DungeonEditor`):
+  the level editor with the dungeon characters and, beside the map, the view from inside from
+  the cursor's cell (`v` turns it), built again as you paint; F5 and F6 play it in
+  `DungeonWalk`. `LevelEditor` gains `blank()`, `problems_of()`, `new_size`, `side_width()`,
+  `hints()` and `draw_side()` for editors like it.
+- Things in a dungeon (and the start) stand on the floor most of their neighbours have, so a key
+  among ledge cells is up on the ledge; cells beside a ledge get the headroom to step down onto
+  them.
+- A dungeon legend entry can carry its own `"look"` (frames, palette, width, z, fps) instead of
+  naming one in `LOOKS`.
+- The first-person game layer (`hearthglyph.engine.crawl`): `Crawl(levels, back, on_finish,
+  on_level, sounds, creatures, start)` plays a run of dungeons with creatures (`Kind`,
+  `Creature`, `CREATURES`: a rat, a ghoul, a wisp that throws sparks, the crypt warden) that see
+  you (`can_see`), chase, bite and throw; a swing (`x`, `strike()`), ember bolts (`z`, `bolt()`,
+  costing embers that come back; `hp_max`, `bolt_damage`, `swing_damage`, `bolt_cost`,
+  `embers_max` and `embers_back` tune it), hearts and ember flasks (`PICKUPS`), falling and trying again,
+  run `Stats`, a hand that bobs and casts, a hurt flash and a heart and ember bar. Dungeons gain
+  the characters `r` `g` `w` `W` `h` `p`; the dungeon editor and `hearthglyph dungeon` play
+  them with `Crawl`.
+- **Ember Crypt** (`hearthglyph crypt`, and on the title menu): a first-person crawl through
+  three dungeons (the Cellar Stair, the Drowned Crypt, the Warden's Hall), each a text file
+  made in the dungeon editor, with best times and achievements (`t`). `hearthglyph crypt
+  FILE.txt` plays your own, and `hearthglyph dungeonedit` offers the game's dungeons to start from.
+- `hearthglyph new NAME --template dungeon`: a first-person crawl to change, with two dungeons
+  in `levels/` (keys, locked doors, water, a lift up to a ledge), a creature of its own (an imp:
+  its pictures, `Kind`, character and editor brush in `game.py`), best times, achievements, the
+  dungeon editor (`python game.py --edit`) and tests that play the first dungeon through.
+
+#### Documentation
+
+- A shorter README: a few lines and one GIF per part (apps, pictures and sound, games, making
+  your own, workbenches), each GIF a tour through several of its views. The long version, with
+  every GIF, moved to [docs/CAPABILITIES.md](docs/CAPABILITIES.md). New GIFs: the notepad (`ui`), the
+  sector engine, retro, cyber, steampunk, weather and big text, and five tours (`make_gifs.py
+  tour-apps` and so on; a tour records its clips and joins a few seconds of each).
+- [docs/ROADMAP.md](docs/ROADMAP.md): what's done and what's coming, release by release.
+- Tutorial 20, "A desktop-style app" (`examples/t20_desk.py`): the Lamp Office, two windows on
+  a desktop (the night's rounds, dragged lamp by lamp from To light to Lit, and a log) with a
+  menu bar, toolbar, tooltips, right-click menus and a status bar from one list of commands,
+  selection and the clipboard, and files dropped on the terminal opened in windows.
+- Tutorial 21, [A first-person crawl of your own](docs/tutorials/21-crawl.md), and
+  `examples/t21_cellar.py`: the Lamplit Cellar, with lamps to light that brighten their rooms,
+  moths, a gate that opens when the last lamp is lit, a best time and the dungeon editor.
 
 ### Changed
 
@@ -444,87 +554,6 @@ cast on the new core, and tutorial 19 builds an ability of your own.
 
 #### Documentation
 
-- Tutorial 21, [A first-person crawl of your own](docs/tutorials/21-crawl.md), and
-  `examples/t21_cellar.py`: the Lamplit Cellar, with lamps to light that brighten their rooms,
-  moths, a gate that opens when the last lamp is lit, a best time and the dungeon editor.
-- Doors only the game opens: `Machines.door(..., by_hand=False)` (using one says `"shut"`;
-  `start` opens it) and `"shut": True` in a dungeon legend. `DungeonWalk.locked(key)` is what's
-  said at a locked door (or, with None, a shut one); override it for doors of your own.
-- `hearthglyph new NAME --template dungeon`: a first-person crawl to change, with two dungeons
-  in `levels/` (keys, locked doors, water, a lift up to a ledge), a creature of its own (an imp:
-  its pictures, `Kind`, character and editor brush in `game.py`), best times, achievements, the
-  dungeon editor (`python game.py --edit`) and tests that play the first dungeon through.
-- A dungeon legend entry can carry its own `"look"` (frames, palette, width, z, fps) instead of
-  naming one in `LOOKS`.
-- **Ember Crypt** (`hearthglyph crypt`, and on the title menu): a first-person crawl through
-  three dungeons (the Cellar Stair, the Drowned Crypt, the Warden's Hall), each a text file
-  made in the dungeon editor, with best times and achievements (`t`). `hearthglyph crypt
-  FILE.txt` plays your own, and `hearthglyph dungeonedit` offers the game's dungeons to start from.
-- The first-person game layer (`hearthglyph.engine.crawl`): `Crawl(levels, back, on_finish,
-  on_level, sounds, creatures, start)` plays a run of dungeons with creatures (`Kind`,
-  `Creature`, `CREATURES`: a rat, a ghoul, a wisp that throws sparks, the crypt warden) that see
-  you (`can_see`), chase, bite and throw; a swing (`x`, `strike()`), ember bolts (`z`, `bolt()`,
-  costing embers that come back; `hp_max`, `bolt_damage`, `swing_damage`, `bolt_cost`,
-  `embers_max` and `embers_back` tune it), hearts and ember flasks (`PICKUPS`), falling and trying again,
-  run `Stats`, a hand that bobs and casts, a hurt flash and a heart and ember bar. Dungeons gain
-  the characters `r` `g` `w` `W` `h` `p`; the dungeon editor and `hearthglyph dungeon` play
-  them with `Crawl`.
-- Things in a dungeon (and the start) stand on the floor most of their neighbours have, so a key
-  among ledge cells is up on the ledge; cells beside a ledge get the headroom to step down onto
-  them.
-- Dungeons drawn as text (`hearthglyph.engine.dungeon`): `build_dungeon(text, legend)` turns
-  rows of characters (`#` `B` `b` `m` walls, `.` `=` floors, `~` water, `^` a dais, `,` a
-  courtyard under the sky, `H` a ledge, `L` a lift, `D` doors, `d` locked doors, `K` their key,
-  `t` `o` `s` `T` `x` things, `@` the start, `E` the way out) and `; light:`, `; ceiling:`,
-  `; intro:` details into a `Dungeon` (its sector level, things, doors, lifts, start facing the
-  longest way open, `cells`, `view()`, `machines()`); `check_dungeon` also warns when the way out
-  can't be reached, a locked door has no key or a lift has nowhere to go; `load_dungeon(path)`;
-  `DungeonWalk(dungeon, back, on_finish, sounds)` plays one (keys picked up as you pass, the
-  clock stops at the way out, a map on tab). `DUNGEON_BRUSHES`, `DUNGEON_LEGEND`, `LOOKS`,
-  `TEXTURES`, and the Ember Cellar to start from. `hearthglyph dungeon [FILE.txt]` plays one.
-- The dungeon editor (`hearthglyph dungeonedit [FILE.txt]`, `engine.dungeonedit.DungeonEditor`):
-  the level editor with the dungeon characters and, beside the map, the view from inside from
-  the cursor's cell (`v` turns it), built again as you paint; F5 and F6 play it in
-  `DungeonWalk`. `LevelEditor` gains `blank()`, `problems_of()`, `new_size`, `side_width()`,
-  `hints()` and `draw_side()` for editors like it.
-- `Machines.door` and `Machines.lift` given a tag shared by several sectors make them one door or
-  lift, moving together (a wide doorway, a big lift).
-- Sector engine doors, lifts and triggers: `Machines(level, on_change)` with `door(sector,
-  open_to, speed, wait, key, start_open)` (the ceiling comes down to the floor; it waits open,
-  closes, opens again if someone is under it; a key locks it), `lift(sector, low, high, speed,
-  wait)` (rises when someone steps on at the bottom, carries them, waits, comes down),
-  `on_enter(where, fn, once)`, `on_use(where, fn)` for switches, `start(where)`, `use(mover,
-  keys)` and `update(dt, movers)`. `Mover.facing(reach)` finds the wall you're looking at, and
-  `Level.tagged(tag)` sectors by tag or name. The gallery's crypt is behind a door (space or e
-  opens it), the courtyard has a lift up to a wall walk, the dungeon's doorways are doors, and
-  rooms greet you as you walk in.
-- Sector engine textures, things and lights: walls (`Wall.texture`, `offset`; running on round
-  corners), floors and ceilings (`Sector.floor_texture`, `ceil_texture`) take mode7 `Texture`s,
-  fogged and lit per pixel; `add_sector(wall_texture=, floor_texture=, ceil_texture=, effect=,
-  speed=)` and the same in `from_grid`'s legend. Ready-made `bricks`, `flagstones`, `planks` and
-  `grass`. `Thing`s stand about (pixel art or frames, `width`, `z` above the floor), far ones
-  first, each hidden by the walls, steps and ledges in front of it (`SectorView.draw(...,
-  things=, t=)`, `draw_things`; the view keeps each column's openings). Light effects
-  `"flicker"`, `"pulse"` and `"strobe"` (`Sector.light_at(t)`). The gallery's keep and dungeon
-  are textured (`t` turns textures off and on), with torches, barrels, a statue, trees and bones.
-- A first-person sector engine (`hearthglyph.engine.sector`): a `Level` of sectors (rooms of
-  any shape with floor and ceiling heights, colours, light and sky) joined by openings that
-  `link()` finds (splitting long walls where rooms open off them), or made from a grid of
-  characters with `Level.from_grid`. `SectorView` draws a `Camera`'s view onto a pixel canvas
-  the Build way (each wall's columns filled, then the rooms beyond through what's left), with
-  steps, windows, ledges, sky, fog by distance, light, side shading and looking up and down by
-  shearing; it keeps each column's depth and projects points, for things to stand in it later.
-  A `Mover` walks it: walls stop it and it slides along them, it climbs steps, won't pass under
-  low ceilings, and falls off ledges. New gallery `hearthglyph sectors`: a keep and a dungeon. Columns
-  are drawn by meeting each one's ray with the wall, so standing exactly on the line between
-  two rooms or stepping through an opening never leaves part of the view undrawn.
-- Tutorial 20, "A desktop-style app" (`examples/t20_desk.py`): the Lamp Office, two windows on
-  a desktop (the night's rounds, dragged lamp by lamp from To light to Lit, and a log) with a
-  menu bar, toolbar, tooltips, right-click menus and a status bar from one list of commands,
-  selection and the clipboard, and files dropped on the terminal opened in windows.
-- The showcase has a UI 2.0 tab (alt+9): a menu bar and toolbar from commands, three windows (a
-  note to select and drag text in, a board of cards to drag, the smaller controls), drag and
-  drop between them, and right-click menus.
 - Tutorial 19, "An ability of your own" (`examples/t19_spells.py`): Ember Lance, built from a sound
   made by ear, ready-made particles with new shapes and behaviours, and phases of cues, cast at
   a training dummy; Frost Nova as it comes; and Drain, a ready-made one changed.
@@ -1612,7 +1641,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.8.0...v0.9.0

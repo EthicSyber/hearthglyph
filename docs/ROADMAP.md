@@ -30,45 +30,7 @@ release actually holds.
 | 0.9 | network tools: ip, dns, headers, sockets, ports, netwatch and pcap with live capture |
 | 0.10 | engine foundations: a fixed-step loop, entities, physics, held keys, cameras, animation, developer tools, scripts, replays, settings and achievements; the platformer template, level editor and Ember Climb |
 | 0.11 | effects and sound: particles 2.0, ready-made particles, abilities as data, a synth and sound maker, sound in the games, the FX editor and Ember Arena |
-
-## 0.12: pixels and light (being built)
-
-Done:
-
-- A pixel canvas from half blocks, quadrants, sextants and octants
-- Field of view and shadows
-- Post-processing: scanlines, vignette, fog, palette fades, wipes, day and night
-- Text effects: typewriter, wave, shake, pulse, rainbow, highlights
-- Weather and animated tiles
-- Cyber, retro-future and steampunk backgrounds and effects
-- Isometric maps
-- Sprite rotation, scaling and palette cycling
-- Distortion: shockwaves, ripples, heat haze, underwater
-- Mode 7 floors and pseudo-3D roads, with crashes
-- Big title text and an announcer
-- UI 2.0:
-  - actions shared everywhere
-  - menu bars and right-click menus
-  - toolbars, tooltips and status bars
-  - windows inside an app
-  - smaller widgets
-  - text selection
-  - drag and drop
-  - the editors given menus
-  - a showcase tab
-  - a desktop-style app tutorial
-- A first-person sector engine, in the style of Doom and Dark Forces:
-  - rooms of any shape with floor and ceiling heights, openings, sky, fog and looking up and down
-  - walking with steps and ledges
-  - textures, things standing about, and flickering lights
-  - doors, lifts and triggers
-  - dungeons drawn as text, and the dungeon editor (painted from above, with a live view from inside)
-  - creatures, fighting and pickups, and Ember Crypt, a first-person crawl through three dungeons
-  - a first-person template: `hearthglyph new NAME --template dungeon`, and a tutorial
-
-Still to do:
-
-- The release: GIFs and the PyPI upload
+| 0.12 | pixels and light: a pixel canvas to eight dots a cell, field of view, post-processing, text effects, weather, cyber, retro and steampunk looks, isometric maps, sprites that turn, distortion, Mode 7 and pseudo-3D roads, big text; UI 2.0 (menus, toolbars, windows, drag and drop, selection); a first-person sector engine, dungeons drawn as text, the dungeon editor, Ember Crypt and a first-person template |
 
 ## After 0.12
 
