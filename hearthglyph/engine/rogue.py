@@ -649,8 +649,10 @@ class RogueGame:
     start: list = field(default_factory=list)
     story: str = ""
 
-    def run(self, seed: int = 0, **kw) -> Run:
-        r = Run(seed, self.kinds, self.forge, self.tables, self.depth, self.prize, **kw)
+    def run(self, seed: int = 0, rules: "type[Run] | None" = None, **kw) -> Run:
+        """A new game from this data. ``rules`` is the :class:`Run` class to play by (a subclass
+        with rules of its own); other keywords go to it (``hero=``, ``on_event=``...)."""
+        r = (rules or Run)(seed, self.kinds, self.forge, self.tables, self.depth, self.prize, **kw)
         for entry in self.start:                         # ["dagger", "common"] or ["potion", 2]
             key, extra = entry[0], entry[1] if len(entry) > 1 else None
             if isinstance(extra, int):
@@ -663,8 +665,9 @@ class RogueGame:
                     r.hero.worn[slot] = thing
         return r
 
-    def scene(self, seed: int = 0, back: Any = None) -> "RogueScene":
-        return RogueScene(lambda s: self.run(s), seed, self.name, back)
+    def scene(self, seed: int = 0, back: Any = None, **kw) -> "RogueScene":
+        """A :class:`RogueScene` playing this game; keywords go to :meth:`run` for each new game."""
+        return RogueScene(lambda s: self.run(s, **kw), seed, self.name, back)
 
 
 def load_game(folder: Any) -> RogueGame:

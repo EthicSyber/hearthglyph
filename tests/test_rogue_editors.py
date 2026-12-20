@@ -9,7 +9,7 @@ from hearthglyph.bench.dataedit import Field, parse, show
 from hearthglyph.bench.lootedit import LootEditor
 from hearthglyph.bench.monsteredit import MonsterEditor
 from hearthglyph.engine.loot import sample_forge, sample_tables, tables_from_data, tables_to_data
-from hearthglyph.engine.rogue import KINDS, Kind, RogueScene, fight_odds, load_game
+from hearthglyph.engine.rogue import KINDS, Hero, Kind, RogueScene, Run, fight_odds, load_game
 from hearthglyph.errors import CorruptSaveError, HearthValueError, StorageError
 from hearthglyph.term import App, Key
 
@@ -43,6 +43,13 @@ def test_games_from_folders(tmp_path):
     assert run.hero.worn["weapon"].base.key == "club" and run.hero.pack[1].count == 2
     assert "prize" not in g.forge.bases                                        # the run's own copy
     assert isinstance(g.scene(1), RogueScene)
+
+    class Mine(Run):
+        pass
+
+    run = g.run(4, rules=Mine, hero=Hero("Ash"))                              # rules and a hero of its own
+    assert type(run) is Mine and run.hero.name == "Ash" and run.hero.worn["weapon"].base.key == "club"
+    assert type(g.scene(2, rules=Mine).run) is Mine
     (tmp_path / "g" / "monsters.json").write_text("{nope", encoding="utf-8")
     with pytest.raises(CorruptSaveError):
         load_game(tmp_path / "g")

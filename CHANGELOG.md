@@ -8,6 +8,13 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Tutorial 23, "A roguelike of your own" (`docs/tutorials/23-roguelike.md`,
+  `examples/t23_warrens.py`): the Candle Warrens, with Pell the chandler. Monsters, things and
+  loot tables as data; a candle that burns down and shrinks Pell's sight, added by subclassing
+  `Run` and `Hero`; the wax in the side panel; each fight's odds; the game saved as files for
+  the monster and loot editors.
+- `RogueGame.run(seed, rules=...)` plays a game's data by rules of your own (a `Run` subclass),
+  and passes other keywords on (`hero=`, `on_event=`); `RogueGame.scene` passes them on too.
 - `hearthglyph new NAME --template roguelike`: a roguelike made of three files (`game.json`,
   `monsters.json`, `loot.json`) with its tests. The roguelike engine reads such a folder
   (`load_game` → `RogueGame`) and writes it back (`Kind.to_data`, `save_monsters`, `save_loot`;

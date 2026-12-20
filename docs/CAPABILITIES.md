@@ -692,7 +692,8 @@ public pieces: [generation](ENGINE.md#procedural-generation), [field of view](AP
 the turn-based [roguelike engine](ENGINE.md#a-roguelike) that ties them together.
 `hearthglyph new my-delve --template roguelike` starts one of your own, made of three files
 (how deep and what for, the monsters, the loot) that `hearthglyph monsteredit` and
-`hearthglyph lootedit` change.
+`hearthglyph lootedit` change, and [tutorial 23](tutorials/23-roguelike.md) builds a small one in
+code, with rules of its own.
 
 ## Project layout
 
@@ -720,7 +721,7 @@ hearthglyph/
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Duel, Ember Delve
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t22)
+examples/     the finished tutorial programs (t01–t23)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

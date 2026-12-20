@@ -513,3 +513,48 @@ def test_t22_yard(tmp_path):
     assert mod.main(["--save", str(path)]) == 0
     back = Character.load(path)
     assert back.moves["lamp swing"] == swing and back.art.frames == wick.art.frames
+
+
+def test_t23_warrens(tmp_path, capsys):
+    from hearthglyph.bench.lootedit import LootEditor
+    from hearthglyph.bench.monsteredit import MonsterEditor
+    from hearthglyph.engine.rogue import load_game
+    from test_delve import play
+    mod = load("t23_warrens")
+    g = mod.game()
+    assert sum(k.boss for k in g.kinds) == 1 and all(not k.loot or k.loot in g.tables for k in g.kinds)
+    run = mod.new_run(1)
+    assert isinstance(run, mod.CandleRun) and run.hero.wax == mod.WAX and run.hero.worn["weapon"].name == "Snuffer"
+    tall = run.hero.sight
+    run.act("wait")
+    assert run.hero.wax == mod.WAX - 1
+    run.hero.wax = 1
+    run.act("wait")
+    assert run.hero.wax == 0 and run.hero.sight == 2 < tall and "goes out" in run.log[-1]
+    assert run.light_stub() and run.hero.wax == mod.STUB - 1 and run.hero.sight > 2      # lit, then a turn burns
+    assert not any(t.base.kind == "wax" for t in run.hero.pack)
+    assert not run.light_stub() and "no stubs" in run.log[-1]
+    run.hero.pack.append(run.forge.make("stub", run.rng, count=2))
+    run.hero.wax = mod.MOST
+    assert not run.light_stub() and "as tall" in run.log[-1]
+    won = play(mod.new_run(1), 3000)                          # a bot fetches the Last Candle
+    assert won.over == "won" and won.carrying_prize() and won.beaten.get("king")
+    scene = mod.CandleScene(5)
+    app = App(scene, headless=(100, 30))
+    for key in ("right", "down", ".", "w"):
+        app.feed(Key(key))
+    app.step(dt=0)
+    text = app.screen.front.text()
+    assert "The Candle Warrens · floor 1 of 3" in text and "light a stub" in text and "wax" in text
+    assert scene.run.hero.wax > mod.WAX - 3                   # the stub Pell set out with is lit
+    assert mod.main(["--odds"]) == 0
+    out = capsys.readouterr().out
+    assert "floor 3 the Wax King" in out and "floor 1 dusk moth      won 100%" in out
+    folder = tmp_path / "warrens"
+    assert mod.main(["--save", str(folder)]) == 0
+    back = load_game(folder)
+    assert back.kinds == g.kinds and back.depth == 3 and set(back.tables) == set(g.tables)
+    run = mod.new_run(2, back)
+    assert isinstance(run, mod.CandleRun) and run.hero.name == "Pell" and run.prize == mod.PRIZE
+    for editor in (MonsterEditor(folder / "monsters.json"), LootEditor(folder / "loot.json")):
+        App(editor, headless=(100, 30)).step(dt=0)

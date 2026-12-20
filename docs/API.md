@@ -10821,8 +10821,8 @@ A roguelike made of files: `game.json` (name, depth, prize, what you start with)
 `monsters.json` (the `Kind` s) and `loot.json` (the forge's bases, affixes and
 rarities, and the loot tables). `load_game` reads a folder; `run` starts a game.
 
-- `.run(seed: int = 0, **kw) -> Run`
-- `.scene(seed: int = 0, back: Any = None) -> 'RogueScene'`
+- `.run(seed: int = 0, rules: 'type[Run] | None' = None, **kw) -> Run` — A new game from this data. `rules` is the `Run` class to play by (a subclass with rules of its own); other keywords go to it (`hero=`, `on_event=`...).
+- `.scene(seed: int = 0, back: Any = None, **kw) -> 'RogueScene'` — A `RogueScene` playing this game; keywords go to `run` for each new game.
 
 ### `load_game(folder: Any) -> RogueGame`
 

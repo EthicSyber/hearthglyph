@@ -28,6 +28,7 @@ example is exercised by the test suite, so the code you see here works.
 | 20 | [A desktop-style app](20-desk.md) | the Lamp Office | menus, a toolbar, tooltips and right-click menus from one list of commands (`Chrome`), windows on a `Desktop`, `SortableList` and `DragDrop`, selection and the clipboard, files dropped on the terminal, a status bar, testing drags |
 | 21 | [A first-person crawl of your own](21-crawl.md) | the Lamplit Cellar | a dungeon drawn as text, characters and pictures of your own in a legend, a creature (`Kind`), `Crawl`, things that change, sector light, a door only the game opens, a best time, the dungeon editor playing your game, testing it |
 | 22 | [A fighting game of your own](22-fighter.md) | the Lantern Yard | a fighter as data (`Look`, poses, costumes), a move of your own (frame data, a hit box, a picture, a command), a stage of layers, `VersusScene`, training, combo trials, an arcade ladder with a boss and an ending, a fighter saved as a file for the editors, testing it |
+| 23 | [A roguelike of your own](23-roguelike.md) | the Candle Warrens | monsters (`Kind`), things (`Base`, `Affix`) and loot tables as data, a `RogueGame`, rules of your own by subclassing `Run` and `Hero`, `RogueScene` with a side panel and key of its own, `fight_odds`, the game saved as files for the monster and loot editors, a bot that wins, testing it |
 
 Run any finished example with `python examples/<file>.py`. The ones that open a full screen
 quit with `q` (or `ctrl+c`).

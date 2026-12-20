@@ -1591,13 +1591,15 @@ scene = RogueScene(lambda seed: Run(seed, KINDS + (newt,), depth=4), seed=7, tit
   `stepped` hooks) and `RogueScene` to draw more (`draw_more`, `extra_key`, `hints`).
 
 Ember Delve (`hearthglyph delve`, in `hearthglyph/games/delve/`) is the whole of it, with a town
-whose people keep their day and give jobs.
+whose people keep their day and give jobs. ([Tutorial 23](tutorials/23-roguelike.md) builds a
+small roguelike in code, step by step.)
 
 ### A roguelike made of files
 
 `load_game(folder)` reads `game.json`, `monsters.json` and `loot.json` into a `RogueGame`, whose
 `run(seed)` starts a game and `scene(seed)` shows one; `hearthglyph new NAME --template roguelike`
-makes such a folder. `Kind.to_data` / `from_data`, `save_monsters` and `save_loot` (with
+makes such a folder. `run(seed, rules=MyRun, hero=MyHero())` plays the data by rules of your own,
+a `Run` subclass. `Kind.to_data` / `from_data`, `save_monsters` and `save_loot` (with
 `tables_to_data` / `tables_from_data` in the loot module, which keep shared tables shared) write
 them back.
 
