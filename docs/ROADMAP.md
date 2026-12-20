@@ -31,36 +31,11 @@ release actually holds.
 | 0.10 | engine foundations: a fixed-step loop, entities, physics, held keys, cameras, animation, developer tools, scripts, replays, settings and achievements; the platformer template, level editor and Ember Climb |
 | 0.11 | effects and sound: particles 2.0, ready-made particles, abilities as data, a synth and sound maker, sound in the games, the FX editor and Ember Arena |
 | 0.12 | pixels and light: a pixel canvas to eight dots a cell, field of view, post-processing, text effects, weather, cyber, retro and steampunk looks, isometric maps, sprites that turn, distortion, Mode 7 and pseudo-3D roads, big text; UI 2.0 (menus, toolbars, windows, drag and drop, selection); a first-person sector engine, dungeons drawn as text, the dungeon editor, Ember Crypt and a first-person template |
-
-## 0.13: fighting games (being built)
-
-In the spirit of the classic 3D and 2D fighters.
-
-Done:
-
-- frame data: moves as startup, active and recovery frames, hit and hurt boxes, hitstun,
-  blockstun, pushback, chip damage and hit-stop, and a lab to watch them frame by frame
-- motion inputs, an input buffer, cancels, combos with damage scaling, juggles and throws
-- fighters as files, with pictures posed from joint angles, drawn big on the pixel canvas
-- the move editor: frame by frame, with every number, the boxes and the pictures
-- the fighter editor: body, colours and build, poses, buttons and costumes
-- versus against the computer (eight levels) or a friend: rounds, a timer, meter and supers
-- stages with parallax (five built in) and a stage editor
-- a sidestep lane for 3D-style fights, and moves that track
-- a training mode: a dummy to set up, recordings, frame data and boxes on screen
-- character select with portraits and costumes, and a sample roster of three
-- an arcade ladder with a boss and endings
-- combo trials, and fights saved as replays
-- Ember Duel: four fighters and a boss in the Kindle world, made from files
-- `hearthglyph new --template fighter`, and `FightGame` for a whole game from a folder of files
-- tutorial 22, a fighting game of your own
-
-Still to do:
-
-- the release
-- later, online versus with rollback
+| 0.13 | fighting games: frame data, motions, cancels, combos, juggles, throws and supers; versus against the computer or a friend, stages with parallax, a sidestep lane, training, character select, an arcade ladder, combo trials and replays; the frame-data lab and the move, fighter and stage editors; Ember Duel and a fighter template |
 
 ## After 0.13
+
+**Fighting, later:** online versus with rollback netcode, tag-team and finishing moves.
 
 **True 3D, its own release:**
 - a software polygon renderer on the pixel canvas

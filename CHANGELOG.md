@@ -6,101 +6,22 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-20
+
+Fighting games. A fighting engine counts every move in frames (startup, active, recovery,
+hit and hurt boxes, stun, pushback) and reads buttons, motions such as quarter circles and
+charges, cancels, combos, juggles, throws and supers; fighters are files with pictures drawn from
+joint angles. On it come versus against the computer at eight levels or a friend, stages with
+parallax, a sidestep lane, training mode, character select, an arcade ladder with a boss and
+endings, combo trials and saved replays, and the workshops to make them: the frame-data lab and
+the move, fighter and stage editors. The showcase is Ember Duel, four fighters and the Cinder
+Warden in the Kindle world, made from files; `hearthglyph new --template fighter` starts one of
+your own, and tutorial 22 builds one in code.
+
 ### Added
 
-- Tutorial 22, "A fighting game of your own" (`docs/tutorials/22-fighter.md`,
-  `examples/t22_yard.py`): the Lantern Yard, with Wick the lamplighter: a new look and costume,
-  a move of Wick's own (frame data, a hit box, a picture, a command), a stage of layers, a match,
-  training, combo trials, a ladder with a boss and an ending, and Wick saved as a file.
-- `hearthglyph new NAME --template fighter`: a fighting game made of files: two fighters, a
-  stage and endings, with arcade, versus, two players, training, combo trials and replays,
-  `--edit`, `--moves` and `--stage` for the editors, and tests that play a match and every trial.
-  `engine.fightgame.FightGame` (a fighting game's menu over a folder of files, which Ember Duel
-  now is) with `fighters()`, `boss()`, `stages()` and `endings()`.
-- Ember Duel, `hearthglyph duel` (and on the title menu): a fighting game in the Kindle world
-  built from files: Kindle, Hollis, Pip and the Lamplighter, each with their own build, numbers,
-  two costumes and an ending, the Cinder Warden at the top of the arcade ladder, and five stages.
-  Its menu has arcade, versus the computer (level ← →), two players, training, combo trials and
-  saved replays, and turns sidesteps on. `games.duel`: `DuelMenu`, `fighters()`, `boss()`,
-  `stages()`, `endings()`.
-- Compact fighter files: `Character.save(path, compact=True)` (and `to_data(compact=True)`)
-  leaves out the pictures drawn from poses, which are drawn again when the file is read: a
-  tenth of the size.
-- `arcade()` takes `boss`, `stages` and `endings`; `trials()` takes a `stage`.
-- Combo trials, `hearthglyph trials` (`engine.trials`): choose a fighter and land each combo on
-  the dummy; the moves light up as they land as hits of one combo, a dropped combo starts again,
-  cleared trials are remembered. `Trial`, `TRIALS` (six for the sample fighters, each checked to
-  be possible by playing it), `trials_for(fighter)`, `TrialsScene` (training mode with trials),
-  `trials()`.
-- Fight replays: `FightReplay` holds both fighters, the stage, the rules and what each side did
-  every frame (run-length packed JSON), and plays back to the same result. Once a match is over,
-  `s` saves it (`VersusScene(replays=folder)`; the command line keeps them with the rest of
-  hearthglyph's data), and `hearthglyph replay FILE.json` watches it again (`f` four times as
-  fast, enter from the start). `SelectScene(replays=)` passes the folder on.
-- Arcade mode, `hearthglyph arcade` (`engine.arcade`): choose a fighter and climb a ladder
-  (`ladder()`: the rest of the roster shuffled, the computer getting better each fight, then a
-  boss) with a face-off before each fight, points for each win (`score()`: the win, health kept,
-  time left, a perfect), a continue after a loss for half your score, and at the top your
-  fighter's ending typed out and your best score kept. `ArcadeScene`, `Ladder`, `Rung`,
-  `ENDINGS`, `arcade()` (choose then climb, and back), and a boss for the sample roster,
-  `roster.BOSS` (the Ember Warden). `SelectScene(solo=True)` chooses only your own fighter.
-- Character select, `hearthglyph fight [FIGHTER.json ...]` (`--two`, `--level`, `--lanes`;
-  `engine.select.SelectScene`): the roster as portraits, your fighter then who you face (or each
-  player their own with `--two`), a costume each (the same fighter in the same costume comes
-  out in its next), random picks, then a stage with a picture of it, then the fight, and back
-  to choose again. A sample roster (`engine.roster.ROSTER`): the Trainee, Swift (quick and
-  light) and Bulwark (slow and heavy), each with two costumes; `portrait(fighter)` crops a
-  fighter's head and shoulders for menus.
-- Training mode, `hearthglyph training [FIGHTER.json]` (with `--stage`, `--lanes`;
-  `engine.training.TrainingScene`): a fight with no timer, rounds or knockouts against a dummy
-  that stands, crouches, blocks everything, blocks low, blocks after the first hit, blocks now
-  and then, or fights back; throws broken or taken; health that comes back once a combo's over
-  (or stays down), meter kept full (or as earned); hit and hurt boxes over the pictures; the
-  dummy recorded while you drive it and played back over and over; reset to the middle or the
-  corner. Shown: your last move's advantage played out (and the book's if they differ), your
-  combo and its damage, and your inputs. `VersusScene.hints()` and `rounds_shown` for scenes
-  built on it.
-- A sidestep lane for 3D-style fights: `Fight(..., lanes=True)` (and `Match`, `VersusScene`,
-  `hearthglyph versus --lanes`) lets fighters step into the screen (`Intent(side=1)`, up) or
-  out of it (`side=-1`, or down tapped twice). Each fighter has a depth `z`; a move is aimed
-  where the other one was as it started, and misses if they're more than `LANE` out of line by
-  the time it lands, unless it `tracks` (`Move.tracks`: the sample fighter's sweep, heavy and
-  Inferno do). Fighters square up again when they're not attacking. The computer steps away from
-  slow straight attacks it sees coming, now and then on its own, and answers a sidestep with a
-  move that tracks. The one further in is drawn higher, with a shadow at their feet. The move
-  editor has the tracks setting.
-- Fighting stages (`hearthglyph.engine.stage`): a `Stage` is a sky, a floor (colours and a pattern:
-  boards, tiles, stone, grass) and `Layer`s that scroll at their own depth: a sun or moon, stars
-  that twinkle, hills, bands across the stage (water with waves, planks, paper screens, bricks)
-  and props from `PROPS` (lantern, gate, tree, house, boat, banner) that can repeat; as data
-  (`to_data`, `save`, `load`, `stage(name or file)`). Five built in (`STAGES`): Dusk Road, Lantern
-  Shrine, Night Harbour, Snow Peak, Ember Village. `hearthglyph versus --stage NAME|FILE`, and
-  `VersusScene(stage=)` (the match is as wide as the stage). The stage editor,
-  `hearthglyph stageedit [STAGE.json | NAME]` (`bench.stageedit.StageEditor`): the layers back
-  to front and each one's settings, colours turned or typed, layers added, removed and
-  reordered, the view scrolled to see the parallax, a fighter standing in for scale, start from
-  a built-in stage, F5 to fight on it, undo, save.
-- Versus (`hearthglyph.engine.versus`, `hearthglyph versus [P1.json [P2.json]]` with `--level 1-8`,
-  `--two` for two players on one keyboard, `--watch-cpu`): `Match` runs rounds with a timer
-  (calls between them, the round to whoever has more health at time up, draws give both a
-  round, meter carried over) until someone has enough; `Cpu` plays a side at levels 1–8 (reacts
-  after a delay, blocks high or low, punishes what it blocked, keeps to its moves' range, combos
-  off a hit, throws, breaks throws, spends a full meter); `VersusScene` shows it with health bars,
-  meter, timer and round wins, calls from the announcer, sparks where blows land, a shake for
-  heavy ones and sounds, a pause, rematch and the same fighter in other colours on the right.
-  Meter in the fight engine: `Move.meter` (a move that costs it), `Fighter.meter` up to `METER`,
-  built by landing and taking hits (`METER_GAIN`), a `("super", i)` event; the sample fighter
-  has a super, `236236 c` Inferno; the frame lab keeps your meter full.
-- The fighter editor, `hearthglyph fighteredit [FIGHTER.json]` (`bench.fighteredit.FighterEditor`),
-  in five tabs: the body (name, health, walking speeds, how fast the standing pictures cycle);
-  colours (turned, lightened or typed) and the build (limb lengths, the pictures drawn again);
-  each pose's joint angles; which move each button makes standing and crouching, the commands
-  and the throw button; and costumes (other colours for the same pictures). F5 tries the fighter
-  in the costume worn in the frame lab, `m` opens its moves in the move editor and comes back
-  with them. Fighters' pictures keep what they were drawn from: `Art.poses` and `Art.look`
-  (`Art.posed`, `Art.redraw()`), and `Art.costumes` with `Art.costume(name)` and `Art.copy()`;
-  files saved before keep working (colours only). The move editor takes `back=`, called
-  instead of quitting.
+#### The fighting engine
+
 - Fighting-game frame data (`hearthglyph.engine.fight`): a `Move` is `startup`, `active` and
   `recovery` frames (at 60 a second) with hit boxes, its own hurt boxes if it changes them,
   `damage`, `chip`, `hitstun`, `blockstun`, `pushback`, `block_push`, `hitstop`, a `guard`
@@ -126,13 +47,6 @@ All notable changes are recorded here. The format follows
   someone standing about, broken by pressing throw within `BREAK` frames or throwing at the same
   moment); hits in a combo do less (`SCALING`). New events `grab`, `throw`, `tech`. The sample
   fighter has buttons, three specials, an overhead, a throw and dashes.
-- The move editor, `hearthglyph moveedit [FIGHTER.json]` (`bench.moveedit.MoveEditor`): a
-  fighter's moves frame by frame, with the picture, hit and hurt boxes, a strip of frames, the
-  advantage and whether it reaches a dummy in front; every number, the guard and the yes-or-no
-  settings changed with the arrow keys (impossible moves refused, with the reason), hit boxes
-  moved, resized, added and removed, the picture for each part of a phase chosen, moves renamed
-  (their buttons, commands, cancels and pictures following) or copied, undo, F5 to try it in the
-  frame lab (Esc comes back: the lab now returns to whoever opened it), and saving the fighter.
 - Fighters as files: `Character.to_data`/`from_data`, `save(path)` and `Character.load(path)`
   (body, moves, buttons, commands and pictures in one JSON file); `hearthglyph frames
   FIGHTER.json` puts one in the lab.
@@ -143,6 +57,80 @@ All notable changes are recorded here. The format follows
   twenty-six poses. `Fighter.sprite()` picks the picture for this frame. The lab draws the
   fighters as pictures (the dummy tinted), with the boxes as outlines over them, and follows them
   along the stage.
+- Compact fighter files: `Character.save(path, compact=True)` (and `to_data(compact=True)`)
+  leaves out the pictures drawn from poses, which are drawn again when the file is read: a
+  tenth of the size.
+- A sidestep lane for 3D-style fights: `Fight(..., lanes=True)` (and `Match`, `VersusScene`,
+  `hearthglyph versus --lanes`) lets fighters step into the screen (`Intent(side=1)`, up) or
+  out of it (`side=-1`, or down tapped twice). Each fighter has a depth `z`; a move is aimed
+  where the other one was as it started, and misses if they're more than `LANE` out of line by
+  the time it lands, unless it `tracks` (`Move.tracks`: the sample fighter's sweep, heavy and
+  Inferno do). Fighters square up again when they're not attacking. The computer steps away from
+  slow straight attacks it sees coming, now and then on its own, and answers a sidestep with a
+  move that tracks. The one further in is drawn higher, with a shadow at their feet. The move
+  editor has the tracks setting.
+- Fighting stages (`hearthglyph.engine.stage`): a `Stage` is a sky, a floor (colours and a pattern:
+  boards, tiles, stone, grass) and `Layer`s that scroll at their own depth: a sun or moon, stars
+  that twinkle, hills, bands across the stage (water with waves, planks, paper screens, bricks)
+  and props from `PROPS` (lantern, gate, tree, house, boat, banner) that can repeat; as data
+  (`to_data`, `save`, `load`, `stage(name or file)`). Five built in (`STAGES`): Dusk Road, Lantern
+  Shrine, Night Harbour, Snow Peak, Ember Village. `hearthglyph versus --stage NAME|FILE`, and
+  `VersusScene(stage=)` (the match is as wide as the stage). The stage editor,
+  `hearthglyph stageedit [STAGE.json | NAME]` (`bench.stageedit.StageEditor`): the layers back
+  to front and each one's settings, colours turned or typed, layers added, removed and
+  reordered, the view scrolled to see the parallax, a fighter standing in for scale, start from
+  a built-in stage, F5 to fight on it, undo, save.
+
+#### Ways to play
+
+- Versus (`hearthglyph.engine.versus`, `hearthglyph versus [P1.json [P2.json]]` with `--level 1-8`,
+  `--two` for two players on one keyboard, `--watch-cpu`): `Match` runs rounds with a timer
+  (calls between them, the round to whoever has more health at time up, draws give both a
+  round, meter carried over) until someone has enough; `Cpu` plays a side at levels 1–8 (reacts
+  after a delay, blocks high or low, punishes what it blocked, keeps to its moves' range, combos
+  off a hit, throws, breaks throws, spends a full meter); `VersusScene` shows it with health bars,
+  meter, timer and round wins, calls from the announcer, sparks where blows land, a shake for
+  heavy ones and sounds, a pause, rematch and the same fighter in other colours on the right.
+  Meter in the fight engine: `Move.meter` (a move that costs it), `Fighter.meter` up to `METER`,
+  built by landing and taking hits (`METER_GAIN`), a `("super", i)` event; the sample fighter
+  has a super, `236236 c` Inferno; the frame lab keeps your meter full.
+- Training mode, `hearthglyph training [FIGHTER.json]` (with `--stage`, `--lanes`;
+  `engine.training.TrainingScene`): a fight with no timer, rounds or knockouts against a dummy
+  that stands, crouches, blocks everything, blocks low, blocks after the first hit, blocks now
+  and then, or fights back; throws broken or taken; health that comes back once a combo's over
+  (or stays down), meter kept full (or as earned); hit and hurt boxes over the pictures; the
+  dummy recorded while you drive it and played back over and over; reset to the middle or the
+  corner. Shown: your last move's advantage played out (and the book's if they differ), your
+  combo and its damage, and your inputs. `VersusScene.hints()` and `rounds_shown` for scenes
+  built on it.
+- Character select, `hearthglyph fight [FIGHTER.json ...]` (`--two`, `--level`, `--lanes`;
+  `engine.select.SelectScene`): the roster as portraits, your fighter then who you face (or each
+  player their own with `--two`), a costume each (the same fighter in the same costume comes
+  out in its next), random picks, then a stage with a picture of it, then the fight, and back
+  to choose again. A sample roster (`engine.roster.ROSTER`): the Trainee, Swift (quick and
+  light) and Bulwark (slow and heavy), each with two costumes; `portrait(fighter)` crops a
+  fighter's head and shoulders for menus.
+- Arcade mode, `hearthglyph arcade` (`engine.arcade`): choose a fighter and climb a ladder
+  (`ladder()`: the rest of the roster shuffled, the computer getting better each fight, then a
+  boss) with a face-off before each fight, points for each win (`score()`: the win, health kept,
+  time left, a perfect), a continue after a loss for half your score, and at the top your
+  fighter's ending typed out and your best score kept. `ArcadeScene`, `Ladder`, `Rung`,
+  `ENDINGS`, `arcade()` (choose then climb, and back), and a boss for the sample roster,
+  `roster.BOSS` (the Ember Warden). `SelectScene(solo=True)` chooses only your own fighter.
+- Combo trials, `hearthglyph trials` (`engine.trials`): choose a fighter and land each combo on
+  the dummy; the moves light up as they land as hits of one combo, a dropped combo starts again,
+  cleared trials are remembered. `Trial`, `TRIALS` (six for the sample fighters, each checked to
+  be possible by playing it), `trials_for(fighter)`, `TrialsScene` (training mode with trials),
+  `trials()`.
+- Fight replays: `FightReplay` holds both fighters, the stage, the rules and what each side did
+  every frame (run-length packed JSON), and plays back to the same result. Once a match is over,
+  `s` saves it (`VersusScene(replays=folder)`; the command line keeps them with the rest of
+  hearthglyph's data), and `hearthglyph replay FILE.json` watches it again (`f` four times as
+  fast, enter from the start). `SelectScene(replays=)` passes the folder on.
+- `arcade()` takes `boss`, `stages` and `endings`; `trials()` takes a `stage`.
+
+#### Workshops
+
 - The frame-data lab, `hearthglyph frames`: attack a dummy that stands, crouches or guards, with
   the boxes drawn, each fighter's frames in a strip, and the advantage played out beside the
   move's own numbers; pause and step a frame at a time. A hit box stays drawn for a few frames
@@ -152,6 +140,44 @@ All notable changes are recorded here. The format follows
   your combos, with the move you're doing lit (dashes too) and a meter while you hold back to
   charge; `t` makes the dummy break throws. With left and right both counted as held (Apple
   Terminal not saying one was let go), the one pressed last wins, so a stuck key can't stop you.
+- The move editor, `hearthglyph moveedit [FIGHTER.json]` (`bench.moveedit.MoveEditor`): a
+  fighter's moves frame by frame, with the picture, hit and hurt boxes, a strip of frames, the
+  advantage and whether it reaches a dummy in front; every number, the guard and the yes-or-no
+  settings changed with the arrow keys (impossible moves refused, with the reason), hit boxes
+  moved, resized, added and removed, the picture for each part of a phase chosen, moves renamed
+  (their buttons, commands, cancels and pictures following) or copied, undo, F5 to try it in the
+  frame lab (Esc comes back: the lab now returns to whoever opened it), and saving the fighter.
+- The fighter editor, `hearthglyph fighteredit [FIGHTER.json]` (`bench.fighteredit.FighterEditor`),
+  in five tabs: the body (name, health, walking speeds, how fast the standing pictures cycle);
+  colours (turned, lightened or typed) and the build (limb lengths, the pictures drawn again);
+  each pose's joint angles; which move each button makes standing and crouching, the commands
+  and the throw button; and costumes (other colours for the same pictures). F5 tries the fighter
+  in the costume worn in the frame lab, `m` opens its moves in the move editor and comes back
+  with them. Fighters' pictures keep what they were drawn from: `Art.poses` and `Art.look`
+  (`Art.posed`, `Art.redraw()`), and `Art.costumes` with `Art.costume(name)` and `Art.copy()`;
+  files saved before keep working (colours only). The move editor takes `back=`, called
+  instead of quitting.
+
+#### Ember Duel and your own
+
+- Ember Duel, `hearthglyph duel` (and on the title menu): a fighting game in the Kindle world
+  built from files: Kindle, Hollis, Pip and the Lamplighter, each with their own build, numbers,
+  two costumes and an ending, the Cinder Warden at the top of the arcade ladder, and five stages.
+  Its menu has arcade, versus the computer (level ← →), two players, training, combo trials and
+  saved replays, and turns sidesteps on. `games.duel`: `DuelMenu`, `fighters()`, `boss()`,
+  `stages()`, `endings()`.
+- `hearthglyph new NAME --template fighter`: a fighting game made of files: two fighters, a
+  stage and endings, with arcade, versus, two players, training, combo trials and replays,
+  `--edit`, `--moves` and `--stage` for the editors, and tests that play a match and every trial.
+  `engine.fightgame.FightGame` (a fighting game's menu over a folder of files, which Ember Duel
+  now is) with `fighters()`, `boss()`, `stages()` and `endings()`.
+
+#### Documentation
+
+- Tutorial 22, "A fighting game of your own" (`docs/tutorials/22-fighter.md`,
+  `examples/t22_yard.py`): the Lantern Yard, with Wick the lamplighter: a new look and costume,
+  a move of Wick's own (frame data, a hit box, a picture, a command), a stage of layers, a match,
+  training, combo trials, a ladder with a boss and an ending, and Wick saved as a file.
 
 ### Fixed
 
@@ -1798,7 +1824,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.9.0...v0.10.0

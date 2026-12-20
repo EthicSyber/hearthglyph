@@ -648,6 +648,12 @@ and Ash Peak.
 hearthglyph duel                      # arcade, versus, two players, training, trials, replays
 ```
 
+| | |
+|---|---|
+| ![Kindle and Pip in the Ember Mine, the computer playing both](images/duel.gif) | ![Training: boxes on, the dummy blocking, then a sweep](images/training.gif) |
+
+![The move editor: the kick frame by frame, its startup changed, its hit box moved and widened](images/moveedit.gif)
+
 The fighters are files in `hearthglyph/games/duel/fighters/`, the stages in `stages/` and the
 endings in `endings.json`: open them in `hearthglyph fighteredit`, `moveedit` and `stageedit`.
 The menu sets the computer's level (← →) and turns sidesteps on.

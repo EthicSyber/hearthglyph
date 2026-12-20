@@ -1234,14 +1234,51 @@ def clip_dungeonedit() -> None:
     record("dungeonedit", ed, (110, 28), script, "hearthglyph dungeonedit my-crypt.txt", fps=12)
 
 
+def clip_duel() -> None:
+    """Ember Duel: Kindle and Pip in the Ember Mine, the computer playing both, from the first call."""
+    from hearthglyph.engine.versus import VersusScene
+    from hearthglyph.games.duel import fighters, stages
+    roster, places = fighters(), stages()
+    sc = VersusScene(roster[0], roster[2], level=6, left_level=6, stage=places[1], mode="quadrant", seed=3)
+    record("duel", sc, (96, 28), [("wait", 12.0)], "hearthglyph duel", fps=12)
+
+
+def clip_moveedit() -> None:
+    """The move editor: the kick stepped through frame by frame, its hit box moved and widened, played."""
+    from hearthglyph.bench.moveedit import MoveEditor
+    ed = MoveEditor(mode="quadrant")
+    script: list = [("wait", 0.6), "down", ("wait", 0.5)]
+    script += [k for _ in range(10) for k in (".", ("wait", 0.15))]
+    script += ["tab", ("wait", 0.3), "right", ("wait", 0.3), "right", ("wait", 0.5), "tab", ("wait", 0.3)]
+    script += [k for k in ("right", "right", "]", "]", "]", "up") for k in (k, ("wait", 0.25))]
+    script += ["space", ("wait", 2.5)]
+    record("moveedit", ed, (110, 30), script, "hearthglyph moveedit", fps=12)
+
+
+def clip_training() -> None:
+    """Training: boxes on, the dummy blocking, a jab into a kick, an overhead, then a sweep."""
+    from hearthglyph.engine.training import TrainingScene
+    from hearthglyph.games.duel import fighters, stages
+    roster = fighters()
+    sc = TrainingScene(roster[0], roster[3], stage=stages()[0], mode="quadrant", seed=1)
+
+    def close(app: App) -> None:
+        you, it = sc.match.fighters
+        you.x = it.x - 28
+    script: list = [("call", close), "b", ("wait", 0.4), "1", "1", ("wait", 0.6), "z", ("wait", 0.08), "x",
+                    ("wait", 1.2), "1", ("wait", 0.3), "right", "c", ("wait", 1.4), "down", "x", ("wait", 1.6)]
+    record("training", sc, (96, 28), script, "hearthglyph training", fps=12)
+
+
 TOURS = {
     "tour-apps": [("showcase", 0, 3.5), ("palette", 0.4, 5.0), ("ui", 0.5, 7.0)],
     "tour-pictures": [("particles", 2.6, 4.0), ("retro", 0.2, 3.6), ("cyber", 0.2, 3.4), ("steampunk", 0.2, 3.4),
                       ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2)],
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
-                   ("crypt", 1.0, 7.0)],
+                   ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0)],
     "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
-                       ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("adventure", 0.5, 4.0)],
+                       ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("moveedit", 1.0, 5.0),
+                       ("adventure", 0.5, 4.0)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
                    ("pcap", -4.0, 4.0), ("netwatch", 1.0, 4.0)],
 }
@@ -1293,7 +1330,8 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "netwatch": clip_netwatch, "pcap": clip_pcap, "climb": clip_climb, "warden": clip_warden,
          "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,
-         "weather": clip_weather, "bigtext": clip_bigtext, "crypt": clip_crypt, "dungeonedit": clip_dungeonedit}
+         "weather": clip_weather, "bigtext": clip_bigtext, "crypt": clip_crypt, "dungeonedit": clip_dungeonedit,
+         "duel": clip_duel, "moveedit": clip_moveedit, "training": clip_training}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 
