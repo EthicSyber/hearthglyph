@@ -32,6 +32,16 @@ All notable changes are recorded here. The format follows
   someone standing about, broken by pressing throw within `BREAK` frames or throwing at the same
   moment); hits in a combo do less (`SCALING`). New events `grab`, `throw`, `tech`. The sample
   fighter has buttons, three specials, an overhead, a throw and dashes.
+- Fighters as files: `Character.to_data`/`from_data`, `save(path)` and `Character.load(path)`
+  (body, moves, buttons, commands and pictures in one JSON file); `hearthglyph frames
+  FIGHTER.json` puts one in the lab.
+- Fighters' pictures (`hearthglyph.engine.fightart`): a `Pose` of joint angles drawn by
+  `draw_pose` as a jointed figure in pixel art, in a `Look`'s colours and build; `Art` holds the
+  frames, a palette, the pictures for each state (`states`) and for each move's startup, active
+  and recovery (`moves`), with `pose_for`; `POSES` and `sample_art()` give the sample fighter
+  twenty-six poses. `Fighter.sprite()` picks the picture for this frame. The lab draws the
+  fighters as pictures (the dummy tinted), with the boxes as outlines over them, and follows them
+  along the stage.
 - The frame-data lab, `hearthglyph frames`: attack a dummy that stands, crouches or guards, with
   the boxes drawn, each fighter's frames in a strip, and the advantage played out beside the
   move's own numbers; pause and step a frame at a time. A hit box stays drawn for a few frames

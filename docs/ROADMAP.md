@@ -41,10 +41,11 @@ Done:
 - frame data: moves as startup, active and recovery frames, hit and hurt boxes, hitstun,
   blockstun, pushback, chip damage and hit-stop, and a lab to watch them frame by frame
 - motion inputs, an input buffer, cancels, combos with damage scaling, juggles and throws
+- fighters as files, with pictures posed from joint angles, drawn big on the pixel canvas
 
 Still to do:
 
-- fighters as data, with move, fighter and stage editors
+- move, fighter and stage editors
 - versus against a friend or the computer
 - a training mode
 - character select, costumes, an arcade ladder and replays

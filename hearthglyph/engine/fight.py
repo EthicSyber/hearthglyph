@@ -30,10 +30,13 @@ Launchers knock fighters into the air, where they can be juggled; throws can be 
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, Mapping
 
-from ..errors import CorruptSaveError, HearthValueError
+from ..errors import CorruptSaveError, HearthValueError, StorageError
+from .fightart import sample_art
 
 FPS = 60
 #: Holding back while an attack is coming from closer than this guards instead of walking away.
@@ -264,6 +267,7 @@ class Character:
     :param normals: button → move, standing; ``crouch_normals`` crouching
     :param commands: moves from motions (:class:`Command`)
     :param throw_button: the button that throws (and breaks throws)
+    :param art: its pictures (:class:`~hearthglyph.engine.fightart.Art`), or None for boxes
     """
     name: str
     moves: Mapping[str, Move]
@@ -277,9 +281,12 @@ class Character:
     crouch_normals: Mapping[str, str] = field(default_factory=dict)
     commands: tuple[Command, ...] = ()
     throw_button: str | None = None
+    art: Any = None
 
     def __post_init__(self):
         object.__setattr__(self, "commands", tuple(self.commands))
+        object.__setattr__(self, "stand_hurt", tuple(self.stand_hurt))
+        object.__setattr__(self, "crouch_hurt", tuple(self.crouch_hurt))
         names = [*self.normals.values(), *self.crouch_normals.values(), *(c.move for c in self.commands)]
         for name in names:
             if name not in self.moves:
@@ -289,6 +296,58 @@ class Character:
     def specials(self) -> set[str]:
         """The moves that come from commands (what ``cancels=("specials",)`` allows)."""
         return {c.move for c in self.commands}
+
+    def to_data(self) -> dict:
+        """The whole fighter as plain data: body, moves, buttons and pictures."""
+        data: dict[str, Any] = {"name": self.name, "hp": self.hp, "walk": self.walk, "back": self.back,
+                                "stand_hurt": [b.to_data() for b in self.stand_hurt],
+                                "crouch_hurt": [b.to_data() for b in self.crouch_hurt],
+                                "push": self.push.to_data(), "normals": dict(self.normals),
+                                "crouch_normals": dict(self.crouch_normals),
+                                "commands": [[c.motion, c.button, c.move] for c in self.commands],
+                                "throw_button": self.throw_button,
+                                "moves": [m.to_data() for m in self.moves.values()]}
+        if self.art is not None:
+            data["art"] = self.art.to_data()
+        return data
+
+    @classmethod
+    def from_data(cls, data: Mapping[str, Any]) -> "Character":
+        """:raises CorruptSaveError: it isn't a fighter"""
+        from .fightart import Art
+        try:
+            moves = [Move.from_data(m) for m in data["moves"]]
+            return cls(str(data["name"]), {m.name: m for m in moves}, hp=int(data.get("hp", 1000)),
+                       walk=float(data.get("walk", 1.6)), back=float(data.get("back", 1.2)),
+                       stand_hurt=tuple(Box.from_data(b) for b in data.get("stand_hurt", [[-8, 0, 16, 44]])),
+                       crouch_hurt=tuple(Box.from_data(b) for b in data.get("crouch_hurt", [[-9, 0, 18, 28]])),
+                       push=Box.from_data(data.get("push", [-6, 0, 12, 40])),
+                       normals=dict(data.get("normals", {})), crouch_normals=dict(data.get("crouch_normals", {})),
+                       commands=tuple(Command(str(m), b, str(n)) for m, b, n in data.get("commands", [])),
+                       throw_button=data.get("throw_button"),
+                       art=Art.from_data(data["art"]) if data.get("art") else None)
+        except (KeyError, TypeError, ValueError, HearthValueError) as e:
+            raise CorruptSaveError(f"not a fighter: {e}", cause=e) from e
+
+    def save(self, path: Any) -> Path:
+        """Write it as JSON, safely (a crash leaves the old file).
+
+        :raises StorageError: it can't be written
+        """
+        from ..term.store import atomic_write
+        return atomic_write(path, json.dumps(self.to_data(), indent=1, ensure_ascii=False) + "\n")
+
+    @classmethod
+    def load(cls, path: Any) -> "Character":
+        """:raises StorageError: it can't be read
+        :raises CorruptSaveError: it isn't a fighter"""
+        path = Path(path)
+        try:
+            return cls.from_data(json.loads(path.read_text(encoding="utf-8")))
+        except OSError as e:
+            raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
+        except ValueError as e:
+            raise CorruptSaveError(f"{path.name} isn't a fighter", cause=e, path=str(path)) from e
 
 
 # ------------------------------------------------------------------------------- fighters
@@ -426,6 +485,7 @@ class Fighter:
         self.juggle = 0                           # hits taken in the air since the launch
         self.holding = False                      # throwing the other one
         self.grabbed_at = 0                       # (when they were grabbed)
+        self.clock = 0                            # frames since they appeared (for cycling pictures)
         self.inputs = InputLog()
 
     @property
@@ -471,6 +531,26 @@ class Fighter:
             return False
         self.state, self.frame, self.move, self.connected, self.holding = "attack", 0, move, False, False
         return True
+
+    def sprite(self) -> list[str] | None:
+        """The picture to draw now (rows of palette letters, facing right), if they have art."""
+        art = self.character.art
+        if art is None:
+            return None
+        if self.state == "attack" and self.move is not None:
+            m, f = self.move, self.frame
+            phase = m.phase(f)
+            start, length = {"startup": (1, m.startup), "active": (m.startup + 1, m.active),
+                             "recovery": (m.startup + m.active + 1, m.recovery)}.get(phase, (1, 1))
+            rows = art.pose_for("attack", f, m.name, phase, max(1, length), f - start + 1)
+            if rows is not None:
+                return rows
+        state = self.state
+        if state == "blockstun" and self.crouching:
+            state = "crouch_blockstun"
+        if state in ("idle", "walk") and self.blocking:
+            state = "blockstun"
+        return art.pose_for(state, self.clock)
 
     def can_cancel(self, name: str) -> bool:
         """Could the move they're doing be cancelled into ``name`` now? (Only once it has
@@ -608,6 +688,7 @@ class Fight:
 
     def _advance(self, i: int, f: Fighter) -> None:
         f.frame += 1
+        f.clock += 1
         if f.slide:
             f.x += f.slide
             f.slide *= 0.7
@@ -811,7 +892,7 @@ TRAINEE = Character("Trainee", _moves(
 ), normals={"z": "jab", "x": "kick", "c": "heavy"}, crouch_normals={"x": "sweep"},
     commands=(Command("236", "z", "rush"), Command("623", "x", "rising"), Command("[4]6", "c", "charge"),
               Command("6", "c", "overhead"), Command("66", None, "dash"), Command("44", None, "backdash")),
-    throw_button="v")
+    throw_button="v", art=sample_art())
 
 
 def with_moves(character: Character, **moves: Move) -> Character:

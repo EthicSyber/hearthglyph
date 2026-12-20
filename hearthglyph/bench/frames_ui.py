@@ -21,6 +21,7 @@ from ..term.pixels import PixelCanvas, pixel_mode
 
 DUMMY = ("stand", "crouch", "guard standing", "guard crouching", "guard everything")
 STAGE = 180.0
+VIEW = 120.0                        # how much of the stage shows, following the fighters
 COLOURS = {"startup": "#3fae5a", "active": "#e0443a", "recovery": "#3a78d8", "hitstun": "#e8c040",
            "blockstun": "#a070e0", "down": "#8a5a3a", "idle": "#2a2e38", "walk": "#2a2e38", "crouch": "#343846",
            "freeze": "#f0f0f0", "air": "#e8a040", "grabbed": "#d05090"}
@@ -256,15 +257,26 @@ class FramesScene(Scene):
             s.text(x, y + 1 + i, text[:width], "bold #ffd27a" if button else "#a8a090")
 
     def draw_stage(self, c: PixelCanvas) -> None:
-        k = c.width / STAGE
+        view = min(STAGE, VIEW)
+        k = c.width / view
+        mid = sum(f.x for f in self.fight.fighters) / 2
+        ox = min(max(mid - view / 2, 0.0), STAGE - view)
         floor = c.height - 3
 
         def px(x: float, y: float) -> tuple[int, int]:
-            return int(x * k), int(floor - y * k / c.aspect)
+            return int((x - ox) * k), int(floor - y * k / c.aspect)
         c.fill("#0c0e14")
         c.line(0, floor + 1, c.width - 1, floor + 1, "#5a5048")
         looks = [("#4ab0c8", "#1e4a58"), ("#c870c0", "#4a2048")]
-        for f, (edge, body) in zip(self.fight.fighters, looks):
+        drawn = [self.draw_sprite(c, f, px, k, i) for i, f in enumerate(self.fight.fighters)]
+        for f, (edge, body), art in zip(self.fight.fighters, looks, drawn):
+            if art:                                          # a picture: the boxes are outlines over it
+                if self.boxes:
+                    for (x0, y0, x1, y1) in f.hurtboxes():
+                        ax, ay = px(x0, y1)
+                        bx, by = px(x1, y0)
+                        c.rect(ax, ay, max(1, bx - ax), max(1, by - ay), edge)
+                continue
             if f.state == "down":                            # lying down: no hurt boxes at all
                 ax, ay = px(f.x - 22, 7)
                 bx, by = px(f.x + 22, 0)
@@ -286,9 +298,44 @@ class FramesScene(Scene):
                 ax, ay = px(x0, y1)
                 bx, by = px(x1, y0)
                 colour = ("#ffd040" if hit else "#ff4a3a") if live else ("#8a6a20" if hit else "#7a2a24")
-                c.rect(ax, ay, max(1, bx - ax), max(1, by - ay), colour, fill=True)
-            hx, hy = px(f.x, 0)                              # which way they face
-            c.set(hx + 3 * f.facing, hy - int(46 * k / c.aspect), "#ffffff")
+                over_art = self.fight.fighters[i].character.art is not None
+                c.rect(ax, ay, max(1, bx - ax), max(1, by - ay), colour, fill=not over_art)
+                if over_art and bx - ax > 2 and by - ay > 2:         # a second line: easier to see
+                    c.rect(ax + 1, ay + 1, bx - ax - 2, by - ay - 2, colour)
+            if f.character.art is None:
+                hx, hy = px(f.x, 0)                          # which way they face
+                c.set(hx + 3 * f.facing, hy - int(46 * k / c.aspect), "#ffffff")
+
+    def draw_sprite(self, c: PixelCanvas, f: Fighter, px, k: float, i: int) -> bool:
+        """The fighter's picture, turned to face the way they face; the dummy a little tinted."""
+        rows = f.sprite()
+        if rows is None:
+            return False
+        if f.facing < 0:
+            rows = self._mirrored(rows)
+        palette = f.character.art.palette
+        if i == 1:
+            palette = self._tinted(palette)
+        w, h = len(rows[0]), len(rows)
+        left, top = px(f.x - w / 2, f.y + h)
+        right, bottom = px(f.x + w / 2, f.y)
+        c.blit_scaled(left, top + 1, rows, palette, right - left, bottom - top)
+        return True
+
+    _mirror_cache: dict = {}
+
+    def _mirrored(self, rows: list[str]) -> list[str]:
+        key = id(rows)
+        hit = self._mirror_cache.get(key)
+        if hit is None or hit[0] is not rows:
+            hit = (rows, [r[::-1] for r in rows])
+            self._mirror_cache[key] = hit
+        return hit[1]
+
+    @staticmethod
+    def _tinted(palette: dict) -> dict:
+        from ..term.chroma import mix
+        return {k: mix(v, "#c870c0", 0.35) for k, v in palette.items()}
 
     def draw_strips(self, s: Surface, x: int, y: int, width: int) -> None:
         for i, (name, strip) in enumerate((("you", self.strips[0]), ("dummy", self.strips[1]))):

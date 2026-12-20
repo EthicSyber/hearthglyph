@@ -1349,3 +1349,30 @@ same moment), and both are pushed apart.
 In `hearthglyph frames` you play the sample fighter with z, x, c and v and the arrows: the
 side panel lists every move's input and numbers, your inputs appear as you make them, combos
 are counted, and `t` makes the dummy break throws.
+
+### Fighters as files, with pictures
+
+A whole fighter is data: `character.save("fighter.json")` writes its body, moves, buttons,
+commands and pictures, and `Character.load` reads it back (`hearthglyph frames fighter.json`
+puts it in the lab). Pictures come from `hearthglyph.engine.fightart`: a `Pose` is a handful of
+angles (how far the body leans, where each arm and leg points), and `draw_pose` draws a jointed
+figure from them as rows of palette letters, one pixel a stage pixel, feet at the bottom middle.
+
+```python
+from dataclasses import replace
+
+from hearthglyph.engine.fight import TRAINEE
+from hearthglyph.engine.fightart import POSES, Look, Pose, draw_pose, sample_art
+
+ember = Look(gi="#c84a2a", gi_shade="#8a2a1a", belt="#202020", hair="#e8c040")
+rows = draw_pose(Pose(lean=30, f_arm=95, f_fore=95), ember)       # a lunging punch
+art = sample_art(ember)                                            # every sample pose, in red
+art.frames["palm"] = rows
+art.moves["jab"]["active"] = ["palm"]                              # the jab's active frames show it
+kindle = replace(TRAINEE, name="Kindle", art=art)
+```
+
+An `Art` holds the frames by name and a palette; `states` gives the pictures for standing,
+walking, crouching, blocking, being hit, in the air and down (cycled `fps` a second), and
+`moves` the pictures for each move's startup, active and recovery, spread over those frames.
+The rows are ordinary sprites, so they can be drawn by hand in the sprite editor too.

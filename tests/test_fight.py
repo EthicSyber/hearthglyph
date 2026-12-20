@@ -356,3 +356,68 @@ def test_dragon_punch_without_the_down_alone_and_the_lab_shows_charge_and_dashes
     app.step(dt=0)
     row = next(line for line in app.screen.front.lines() if "dash" in line and "(moves)" in line)
     assert row                                                 # (drawn bold while dashing)
+
+
+# ------------------------------------------------------------------- step 3: fighters as data
+def test_poses_are_drawn_from_angles():
+    from hearthglyph.engine.fightart import HEIGHT, POSES, WIDTH, Look, Pose, draw_pose, sample_art
+    rows = draw_pose(Pose())
+    assert len(rows) == HEIGHT and {len(r) for r in rows} == {WIDTH}
+    assert rows[-1].strip(".") and not rows[0].strip(".")     # feet on the floor, room above the head
+    assert set("".join(rows)) <= set(".abcdef")
+    lifted = draw_pose(Pose(lift=10))
+    assert not lifted[-1].strip(".") and lifted[-11].strip(".")
+    other = draw_pose(Pose(), Look(gi="#202020"))
+    assert other == rows                                       # colours are the palette's business
+    art = sample_art(Look(gi="#202020"))
+    assert art.palette["b"] == "#202020" and set(art.frames) == set(POSES)
+    assert art.pose_for("idle", 0) == art.frames["idle"] and art.pose_for("idle", 15) == art.frames["idle2"]
+    assert art.pose_for("attack", 3, "jab", "active", 2, 1) == art.frames["jab"]
+    assert art.pose_for("attack", 3, "kick", "recovery", 14, 13) == art.frames["kick_ready"]
+
+
+def test_a_fighter_picks_its_picture():
+    fight, a, b = duel(gap=60)
+    art = TRAINEE.art
+    assert a.sprite() == art.frames["idle"]
+    fight.step(Intent(button="z"))
+    assert a.sprite() == art.frames["jab_ready"]
+    for _ in range(4):
+        fight.step()
+    assert a.phase == "active" and a.sprite() == art.frames["jab"]
+    b.state, b.crouching = "blockstun", True
+    assert b.sprite() == art.frames["crouch_block"]
+    b.state = "down"
+    assert b.sprite() == art.frames["down"]
+    plain = Fighter(with_moves(TRAINEE).__class__("Boxes", TRAINEE.moves), 0)
+    assert plain.sprite() is None
+
+
+def test_fighters_are_files(tmp_path):
+    from hearthglyph.engine.fight import Character
+    path = TRAINEE.save(tmp_path / "trainee.json")
+    back = Character.load(path)
+    assert back.to_data() == TRAINEE.to_data() and back.moves == TRAINEE.moves
+    assert back.commands == TRAINEE.commands and back.art.frames == TRAINEE.art.frames
+    (tmp_path / "bad.json").write_text('{"name": "x"}', encoding="utf-8")
+    with pytest.raises(CorruptSaveError):
+        Character.load(tmp_path / "bad.json")
+    (tmp_path / "worse.json").write_text("{", encoding="utf-8")
+    with pytest.raises(CorruptSaveError):
+        Character.load(tmp_path / "worse.json")
+    from hearthglyph.__main__ import _scene, build_parser
+    scene, _ = _scene("frames", build_parser().parse_args(["frames", str(path)]))
+    assert scene.character.name == "Trainee"
+
+
+def test_the_lab_draws_the_fighters():
+    from hearthglyph.bench.frames_ui import FramesScene
+    sc = FramesScene(mode="quadrant")
+    app = App(sc, headless=(110, 30))
+    app.step(dt=0)
+    skin = TRAINEE.art.palette["a"]
+    from hearthglyph.term.pixels import PixelCanvas
+    c = PixelCanvas.for_cells(76, 23, "quadrant", fill="#0c0e14")
+    sc.draw_stage(c)
+    assert skin in c.px                                         # the picture is drawn
+    assert sc._mirrored(TRAINEE.art.frames["idle"])[10] == TRAINEE.art.frames["idle"][10][::-1]

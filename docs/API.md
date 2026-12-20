@@ -120,6 +120,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: first person (sectors)](#engine-first-person-sectors)
 - [Engine: dungeons](#engine-dungeons)
 - [Engine: fighting (frame data)](#engine-fighting-frame-data)
+- [Engine: fighters' pictures](#engine-fighters-pictures)
 - [Engine: first-person games](#engine-first-person-games)
 - [Engine: the dungeon editor](#engine-the-dungeon-editor)
 - [Realm: maps and generation](#realm-maps-and-generation)
@@ -9580,7 +9581,7 @@ A rectangle from a fighter's feet, facing right: `x` forward (negative behind), 
 - `.to_data() -> list` — `[x, y, w, h]`, for a file.
 - `.from_data(data: Any) -> 'Box'` — :raises CorruptSaveError: it isn't `[x, y, w, h]`
 
-### `Character(name: str, moves: Mapping[str, Move], hp: int = 1000, walk: float = 1.6, back: float = 1.2, stand_hurt: tuple[Box, ...] = (Box(x=-8, y=0, w=16, h=44),), crouch_hurt: tuple[Box, ...] = (Box(x=-9, y=0, w=18, h=28),), push: Box = Box(x=-6, y=0, w=12, h=40), normals: Mapping[str, str] = <factory>, crouch_normals: Mapping[str, str] = <factory>, commands: tuple[Command, ...] = (), throw_button: str | None = None)`
+### `Character(name: str, moves: Mapping[str, Move], hp: int = 1000, walk: float = 1.6, back: float = 1.2, stand_hurt: tuple[Box, ...] = (Box(x=-8, y=0, w=16, h=44),), crouch_hurt: tuple[Box, ...] = (Box(x=-9, y=0, w=18, h=28),), push: Box = Box(x=-6, y=0, w=12, h=40), normals: Mapping[str, str] = <factory>, crouch_normals: Mapping[str, str] = <factory>, commands: tuple[Command, ...] = (), throw_button: str | None = None, art: Any = None)`
 
 *class*
 
@@ -9592,8 +9593,13 @@ A fighter's body and moves.
 - `normals` — button → move, standing; `crouch_normals` crouching
 - `commands` — moves from motions (`Command`)
 - `throw_button` — the button that throws (and breaks throws)
+- `art` — its pictures (`hearthglyph.engine.fightart.Art`), or None for boxes
 
 - `.specials` — The moves that come from commands (what `cancels=("specials",)` allows).
+- `.to_data() -> dict` — The whole fighter as plain data: body, moves, buttons and pictures.
+- `.from_data(data: Mapping[str, Any]) -> 'Character'` — :raises CorruptSaveError: it isn't a fighter
+- `.save(path: Any) -> Path` — Write it as JSON, safely (a crash leaves the old file).
+- `.load(path: Any) -> 'Character'` — :raises StorageError: it can't be read :raises CorruptSaveError: it isn't a fighter
 
 ### `Command(motion: str, button: str | None, move: str)`
 
@@ -9622,6 +9628,7 @@ counts frames in it from 1.
 - `.hitboxes() -> list[tuple[float, float, float, float]]` — Where their move hits now (only while it's active and hasn't connected).
 - `.pushbox() -> tuple[float, float, float, float]` — Where their push box is now.
 - `.start(name: str) -> bool` — Start a move, if they can (or cancel into it: `can_cancel`).
+- `.sprite() -> list[str] | None` — The picture to draw now (rows of palette letters, facing right), if they have art.
 - `.can_cancel(name: str) -> bool` — Could the move they're doing be cancelled into `name` now? (Only once it has connected, and only into what it lists.)
 - `.choose(now: int) -> tuple[str, int] | None` — The move their recent inputs ask for, and the input to use up: a command whose motion was made (longest first), else the button's normal (crouching or standing) or the throw.
 
@@ -9689,6 +9696,51 @@ Do two placed boxes (`(left, bottom, right, top)`) overlap? Touching edges don't
 *function*
 
 A direction in numpad notation from the fighter's side: 6 forward, 4 back, 2 down...
+
+## Engine: fighters' pictures
+
+`hearthglyph.engine.fightart` — A jointed figure posed by angles and drawn as pixel art, and a fighter's pictures by state and move.
+
+### `Pose(lean: float = 5.0, head: float = 0.0, f_arm: float = 40.0, f_fore: float = 120.0, b_arm: float = 20.0, b_fore: float = 110.0, f_thigh: float = 18.0, f_shin: float = -4.0, b_thigh: float = -18.0, b_shin: float = -20.0, crouch: float = 0.0, lift: float = 0.0)`
+
+*class*
+
+A pose: angles for each joint, and how low the hips sit (`crouch`, pixels) or how far
+off the floor the whole figure is (`lift`).
+
+### `Look(skin: str = '#e0b088', skin_shade: str = '#a87858', gi: str = '#e8e0d0', gi_shade: str = '#a8a090', belt: str = '#c03a2a', hair: str = '#3a2a20', thigh: float = 12.0, shin: float = 12.0, torso: float = 15.0, upper_arm: float = 9.0, forearm: float = 9.0, head: float = 4.2)`
+
+*class*
+
+A fighter's colours and build: limb lengths in pixels, and palette colours for skin,
+clothes (and their shade, on the limbs behind), the belt and hair.
+
+- `.palette` — Its colours by the letters `draw_pose` uses.
+
+### `draw_pose(pose: Pose, look: Look = Look(skin='#e0b088', skin_shade='#a87858', gi='#e8e0d0', gi_shade='#a8a090', belt='#c03a2a', hair='#3a2a20', thigh=12.0, shin=12.0, torso=15.0, upper_arm=9.0, forearm=9.0, head=4.2)) -> list[str]`
+
+*function*
+
+The figure in `pose` as rows of palette letters (`.` see-through), :data:`WIDTH` ×
+:data:`HEIGHT`, feet at the bottom middle, facing right.
+
+### `Art(frames: dict[str, list[str]], palette: dict[str, str], states: dict[str, list[str]] = <factory>, moves: dict[str, dict[str, list[str]]] = <factory>, fps: float = 4.0)`
+
+*class*
+
+A fighter's pictures: rows by pose name and a palette; `states` picks the poses for
+standing, walking and the rest (cycled `fps` a second), `moves` for each move's
+startup, active and recovery (each spread over its frames).
+
+- `.pose_for(state: str, frame: int, move: str | None = None, phase: str | None = None, length: int = 1, at: int = 1) -> list[str] | None` — The rows to draw: for a move, its phase's poses spread over the phase (`at` of `length` frames); otherwise the state's poses, cycling.
+- `.to_data() -> dict` — As plain data, for a fighter's file.
+- `.from_data(data: Mapping) -> 'Art'` — :raises CorruptSaveError: it isn't a fighter's art
+
+### `sample_art(look: Look = Look(skin='#e0b088', skin_shade='#a87858', gi='#e8e0d0', gi_shade='#a8a090', belt='#c03a2a', hair='#3a2a20', thigh=12.0, shin=12.0, torso=15.0, upper_arm=9.0, forearm=9.0, head=4.2)) -> Art`
+
+*function*
+
+The sample fighter's art: every pose in :data:`POSES` drawn in `look`.
 
 ## Engine: first-person games
 
