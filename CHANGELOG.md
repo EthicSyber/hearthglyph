@@ -8,6 +8,16 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Ember Duel, `hearthglyph duel` (and on the title menu): a fighting game in the Kindle world
+  built from files: Kindle, Hollis, Pip and the Lamplighter, each with their own build, numbers,
+  two costumes and an ending, the Cinder Warden at the top of the arcade ladder, and five stages.
+  Its menu has arcade, versus the computer (level ← →), two players, training, combo trials and
+  saved replays, and turns sidesteps on. `games.duel`: `DuelMenu`, `fighters()`, `boss()`,
+  `stages()`, `endings()`.
+- Compact fighter files: `Character.save(path, compact=True)` (and `to_data(compact=True)`)
+  leaves out the pictures drawn from poses, which are drawn again when the file is read: a
+  tenth of the size.
+- `arcade()` takes `boss`, `stages` and `endings`; `trials()` takes a `stage`.
 - Combo trials, `hearthglyph trials` (`engine.trials`): choose a fighter and land each combo on
   the dummy; the moves light up as they land as hits of one combo, a dropped combo starts again,
   cleared trials are remembered. `Trial`, `TRIALS` (six for the sample fighters, each checked to

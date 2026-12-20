@@ -1,0 +1,63 @@
+{
+ "name": "The Hearth",
+ "width": 320,
+ "sky": [
+  "#2a4a7a",
+  "#5a7aa0",
+  "#a0b4c4",
+  "#f0c890"
+ ],
+ "floor": "#4a6a2a",
+ "edge": "#6a8a3a",
+ "lines": "#3a5a20",
+ "pattern": "grass",
+ "layers": [
+  {
+   "kind": "sun",
+   "depth": 0.08,
+   "color": "#ffe0a0",
+   "x": 240,
+   "y": 64,
+   "size": 9
+  },
+  {
+   "kind": "hills",
+   "depth": 0.2,
+   "color": "#5a7a5a",
+   "size": 30,
+   "seed": 9
+  },
+  {
+   "kind": "prop",
+   "depth": 0.45,
+   "prop": "tree",
+   "x": 20,
+   "y": 2,
+   "size": 26,
+   "gap": 90
+  },
+  {
+   "kind": "prop",
+   "depth": 0.6,
+   "prop": "house",
+   "x": 70,
+   "size": 36,
+   "gap": 140
+  },
+  {
+   "kind": "band",
+   "depth": 0.85,
+   "color": "#6a4a2a",
+   "size": 10,
+   "style": "planks"
+  },
+  {
+   "kind": "prop",
+   "depth": 0.9,
+   "prop": "banner",
+   "x": 110,
+   "size": 22,
+   "gap": 200
+  }
+ ]
+}

@@ -39,10 +39,10 @@ positional arguments:
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
                         bigtext, road, crypt, dungeon, dungeonedit, stageedit,
-                        fighteredit, moveedit, trials, replay, arcade, fight,
-                        training, versus, frames, sectors, distort, sprites,
-                        iso, steampunk, weather, sounds, fxedit, a card game
-                        key, or a Python file
+                        fighteredit, moveedit, duel, trials, replay, arcade,
+                        fight, training, versus, frames, sectors, distort,
+                        sprites, iso, steampunk, weather, sounds, fxedit, a
+                        card game key, or a Python file
   ARG                   a file for play, climb, crypt, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, dungeon,
                         dungeonedit, spriteedit, sounds, fxedit or view, a
@@ -276,6 +276,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `stageedit` | the stage editor: a fighting stage's sky, floor and layers: stageedit [STAGE.json | NAME] |
 | `fighteredit` | the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json] |
 | `moveedit` | the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json] |
+| `duel` | Ember Duel: a fighting game in the Kindle world: arcade, versus, training, trials and replays |
 | `trials` | combo trials: choose a fighter and land each combo on the dummy |
 | `replay` | watch a saved fight again: replay FILE.json (fights save them with s when they're over) |
 | `arcade` | arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending |

@@ -1,0 +1,895 @@
+{
+ "name": "The Lamplighter",
+ "hp": 950,
+ "walk": 1.5,
+ "back": 1.3,
+ "stand_hurt": [
+  [
+   -7,
+   0,
+   14,
+   49
+  ]
+ ],
+ "crouch_hurt": [
+  [
+   -8,
+   0,
+   16,
+   31
+  ]
+ ],
+ "push": [
+  -6,
+  0,
+  12,
+  45
+ ],
+ "normals": {
+  "z": "jab",
+  "x": "kick",
+  "c": "heavy"
+ },
+ "crouch_normals": {
+  "x": "sweep"
+ },
+ "commands": [
+  [
+   "236",
+   "z",
+   "rush"
+  ],
+  [
+   "623",
+   "x",
+   "rising"
+  ],
+  [
+   "[4]6",
+   "c",
+   "charge"
+  ],
+  [
+   "236236",
+   "c",
+   "inferno"
+  ],
+  [
+   "6",
+   "c",
+   "overhead"
+  ],
+  [
+   "66",
+   null,
+   "dash"
+  ],
+  [
+   "44",
+   null,
+   "backdash"
+  ]
+ ],
+ "throw_button": "v",
+ "moves": [
+  {
+   "name": "jab",
+   "startup": 4,
+   "active": 2,
+   "recovery": 7,
+   "damage": 28,
+   "blockstun": 9,
+   "pushback": 4,
+   "hitstop": 6,
+   "cancels": [
+    "jab",
+    "kick",
+    "specials"
+   ],
+   "hit": [
+    [
+     7.2,
+     33.0,
+     24.0,
+     8.8
+    ]
+   ]
+  },
+  {
+   "name": "kick",
+   "startup": 9,
+   "active": 3,
+   "recovery": 14,
+   "damage": 58,
+   "chip": 5,
+   "hitstun": 17,
+   "blockstun": 12,
+   "pushback": 7,
+   "hitstop": 9,
+   "cancels": [
+    "specials"
+   ],
+   "hit": [
+    [
+     7.8,
+     17.6,
+     33.8,
+     11.0
+    ]
+   ]
+  },
+  {
+   "name": "sweep",
+   "startup": 10,
+   "active": 3,
+   "recovery": 20,
+   "damage": 70,
+   "chip": 6,
+   "blockstun": 11,
+   "hitstop": 9,
+   "guard": "low",
+   "crouching": true,
+   "knockdown": true,
+   "tracks": true,
+   "hit": [
+    [
+     5.2,
+     0.0,
+     39.0,
+     8.0
+    ]
+   ]
+  },
+  {
+   "name": "overhead",
+   "startup": 18,
+   "active": 2,
+   "recovery": 16,
+   "damage": 60,
+   "chip": 5,
+   "hitstun": 16,
+   "blockstun": 10,
+   "hitstop": 10,
+   "guard": "overhead",
+   "advance": 0.6,
+   "hit": [
+    [
+     4.8,
+     28.6,
+     26.4,
+     19.8
+    ]
+   ]
+  },
+  {
+   "name": "heavy",
+   "startup": 14,
+   "active": 4,
+   "recovery": 24,
+   "damage": 105,
+   "chip": 10,
+   "hitstun": 21,
+   "blockstun": 14,
+   "pushback": 10,
+   "block_push": 12,
+   "hitstop": 12,
+   "advance": 0.4,
+   "tracks": true,
+   "cancels": [
+    "specials"
+   ],
+   "hit": [
+    [
+     7.8,
+     24.2,
+     39.0,
+     15.4
+    ]
+   ]
+  },
+  {
+   "name": "rush",
+   "startup": 10,
+   "active": 4,
+   "recovery": 18,
+   "damage": 90,
+   "chip": 12,
+   "hitstun": 18,
+   "blockstun": 12,
+   "pushback": 12,
+   "block_push": 14,
+   "hitstop": 10,
+   "advance": 2.2,
+   "hit": [
+    [
+     4.8,
+     15.4,
+     28.8,
+     24.2
+    ]
+   ]
+  },
+  {
+   "name": "rising",
+   "startup": 3,
+   "active": 6,
+   "recovery": 10,
+   "damage": 100,
+   "chip": 10,
+   "blockstun": 10,
+   "pushback": 2,
+   "hitstop": 12,
+   "launch": 7.0,
+   "invuln": 5,
+   "hit": [
+    [
+     -2.4,
+     19.8,
+     36.0,
+     39.6
+    ]
+   ]
+  },
+  {
+   "name": "charge",
+   "startup": 12,
+   "active": 6,
+   "recovery": 16,
+   "damage": 95,
+   "chip": 12,
+   "hitstun": 20,
+   "blockstun": 13,
+   "pushback": 14,
+   "hitstop": 11,
+   "advance": 3.2,
+   "hit": [
+    [
+     2.4,
+     8.8,
+     28.8,
+     30.8
+    ]
+   ]
+  },
+  {
+   "name": "throw",
+   "startup": 5,
+   "active": 2,
+   "recovery": 25,
+   "damage": 120,
+   "pushback": 18,
+   "hitstop": 6,
+   "guard": "unblockable",
+   "throw": true,
+   "hit": [
+    [
+     4.8,
+     11.0,
+     24.0,
+     33.0
+    ]
+   ]
+  },
+  {
+   "name": "dash",
+   "startup": 0,
+   "active": 14,
+   "recovery": 4,
+   "advance": 3.0,
+   "hit": []
+  },
+  {
+   "name": "backdash",
+   "startup": 0,
+   "active": 16,
+   "recovery": 6,
+   "advance": -2.6,
+   "invuln": 6,
+   "hit": []
+  },
+  {
+   "name": "inferno",
+   "startup": 6,
+   "active": 10,
+   "recovery": 30,
+   "damage": 260,
+   "chip": 40,
+   "blockstun": 16,
+   "pushback": 16,
+   "block_push": 18,
+   "hitstop": 16,
+   "knockdown": true,
+   "advance": 2.6,
+   "invuln": 8,
+   "meter": 100,
+   "tracks": true,
+   "hit": [
+    [
+     0.0,
+     4.4,
+     43.2,
+     46.2
+    ]
+   ]
+  }
+ ],
+ "art": {
+  "frames": {},
+  "palette": {
+   "a": "#d8a880",
+   "f": "#a87858",
+   "b": "#2a3458",
+   "c": "#1a2038",
+   "d": "#f0c060",
+   "e": "#d8d0c0"
+  },
+  "states": {
+   "idle": [
+    "idle",
+    "idle2"
+   ],
+   "walk": [
+    "walk",
+    "walk2"
+   ],
+   "side": [
+    "walk2",
+    "walk"
+   ],
+   "crouch": [
+    "crouch"
+   ],
+   "hitstun": [
+    "hit"
+   ],
+   "blockstun": [
+    "block"
+   ],
+   "crouch_blockstun": [
+    "crouch_block"
+   ],
+   "air": [
+    "air"
+   ],
+   "down": [
+    "down"
+   ],
+   "grabbed": [
+    "hit"
+   ]
+  },
+  "moves": {
+   "jab": {
+    "startup": [
+     "jab_ready"
+    ],
+    "active": [
+     "jab"
+    ],
+    "recovery": [
+     "jab",
+     "jab_ready"
+    ]
+   },
+   "kick": {
+    "startup": [
+     "kick_ready"
+    ],
+    "active": [
+     "kick"
+    ],
+    "recovery": [
+     "kick",
+     "kick_ready"
+    ]
+   },
+   "sweep": {
+    "startup": [
+     "crouch"
+    ],
+    "active": [
+     "sweep"
+    ],
+    "recovery": [
+     "sweep",
+     "crouch"
+    ]
+   },
+   "overhead": {
+    "startup": [
+     "overhead_up"
+    ],
+    "active": [
+     "overhead"
+    ],
+    "recovery": [
+     "overhead"
+    ]
+   },
+   "heavy": {
+    "startup": [
+     "heavy_ready"
+    ],
+    "active": [
+     "heavy"
+    ],
+    "recovery": [
+     "heavy",
+     "idle"
+    ]
+   },
+   "rush": {
+    "startup": [
+     "dash"
+    ],
+    "active": [
+     "rush"
+    ],
+    "recovery": [
+     "rush",
+     "idle"
+    ]
+   },
+   "rising": {
+    "startup": [
+     "crouch"
+    ],
+    "active": [
+     "rising"
+    ],
+    "recovery": [
+     "rising",
+     "air",
+     "crouch"
+    ]
+   },
+   "charge": {
+    "startup": [
+     "crouch"
+    ],
+    "active": [
+     "charge"
+    ],
+    "recovery": [
+     "charge",
+     "idle"
+    ]
+   },
+   "throw": {
+    "startup": [
+     "throw_reach"
+    ],
+    "active": [
+     "throw_reach"
+    ],
+    "recovery": [
+     "throw",
+     "idle"
+    ]
+   },
+   "inferno": {
+    "startup": [
+     "crouch",
+     "charge"
+    ],
+    "active": [
+     "rush",
+     "charge"
+    ],
+    "recovery": [
+     "rush",
+     "idle"
+    ]
+   },
+   "dash": {
+    "active": [
+     "dash"
+    ],
+    "recovery": [
+     "idle"
+    ]
+   },
+   "backdash": {
+    "active": [
+     "backdash"
+    ],
+    "recovery": [
+     "idle"
+    ]
+   }
+  },
+  "fps": 4.0,
+  "poses": {
+   "idle": {
+    "lean": 5.0,
+    "head": 0.0,
+    "f_arm": 40.0,
+    "f_fore": 120.0,
+    "b_arm": 20.0,
+    "b_fore": 110.0,
+    "f_thigh": 18.0,
+    "f_shin": -4.0,
+    "b_thigh": -18.0,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "idle2": {
+    "lean": 7,
+    "head": 0.0,
+    "f_arm": 45,
+    "f_fore": 120.0,
+    "b_arm": 25,
+    "b_fore": 110.0,
+    "f_thigh": 18.0,
+    "f_shin": -4.0,
+    "b_thigh": -18.0,
+    "b_shin": -20.0,
+    "crouch": 1,
+    "lift": 0.0
+   },
+   "walk": {
+    "lean": 5.0,
+    "head": 0.0,
+    "f_arm": 30,
+    "f_fore": 120.0,
+    "b_arm": 35,
+    "b_fore": 110.0,
+    "f_thigh": 28,
+    "f_shin": 8,
+    "b_thigh": -22,
+    "b_shin": -30,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "walk2": {
+    "lean": 5.0,
+    "head": 0.0,
+    "f_arm": 50,
+    "f_fore": 120.0,
+    "b_arm": 10,
+    "b_fore": 110.0,
+    "f_thigh": 6,
+    "f_shin": -14,
+    "b_thigh": -6,
+    "b_shin": -6,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "crouch": {
+    "lean": 20,
+    "head": 0.0,
+    "f_arm": 50,
+    "f_fore": 120.0,
+    "b_arm": 30,
+    "b_fore": 110.0,
+    "f_thigh": 70,
+    "f_shin": -30,
+    "b_thigh": 40,
+    "b_shin": -60,
+    "crouch": 12,
+    "lift": 0.0
+   },
+   "block": {
+    "lean": -6,
+    "head": 0.0,
+    "f_arm": 75,
+    "f_fore": 168,
+    "b_arm": 55,
+    "b_fore": 160,
+    "f_thigh": 18.0,
+    "f_shin": -4.0,
+    "b_thigh": -18.0,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "crouch_block": {
+    "lean": 15,
+    "head": 0.0,
+    "f_arm": 80,
+    "f_fore": 170,
+    "b_arm": 60,
+    "b_fore": 165,
+    "f_thigh": 70,
+    "f_shin": -30,
+    "b_thigh": 40,
+    "b_shin": -60,
+    "crouch": 12,
+    "lift": 0.0
+   },
+   "jab_ready": {
+    "lean": 8,
+    "head": 0.0,
+    "f_arm": 60,
+    "f_fore": 100,
+    "b_arm": 20.0,
+    "b_fore": 110.0,
+    "f_thigh": 18.0,
+    "f_shin": -4.0,
+    "b_thigh": -18.0,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "jab": {
+    "lean": 12,
+    "head": 0.0,
+    "f_arm": 95,
+    "f_fore": 95,
+    "b_arm": 10,
+    "b_fore": 110.0,
+    "f_thigh": 18.0,
+    "f_shin": -4.0,
+    "b_thigh": -18.0,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "kick_ready": {
+    "lean": -5,
+    "head": 0.0,
+    "f_arm": 40.0,
+    "f_fore": 120.0,
+    "b_arm": 20.0,
+    "b_fore": 110.0,
+    "f_thigh": 70,
+    "f_shin": -30,
+    "b_thigh": -5,
+    "b_shin": -5,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "kick": {
+    "lean": -15,
+    "head": 0.0,
+    "f_arm": 60,
+    "f_fore": 120.0,
+    "b_arm": -30,
+    "b_fore": 110.0,
+    "f_thigh": 95,
+    "f_shin": 95,
+    "b_thigh": -10,
+    "b_shin": -10,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "sweep": {
+    "lean": 30,
+    "head": 0.0,
+    "f_arm": 80,
+    "f_fore": 120.0,
+    "b_arm": 40,
+    "b_fore": 110.0,
+    "f_thigh": 95,
+    "f_shin": 92,
+    "b_thigh": 50,
+    "b_shin": -60,
+    "crouch": 14,
+    "lift": 0.0
+   },
+   "overhead_up": {
+    "lean": -12,
+    "head": 0.0,
+    "f_arm": 175,
+    "f_fore": 160,
+    "b_arm": 160,
+    "b_fore": 150,
+    "f_thigh": 10,
+    "f_shin": -4.0,
+    "b_thigh": -25,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "overhead": {
+    "lean": 25,
+    "head": 0.0,
+    "f_arm": 110,
+    "f_fore": 120,
+    "b_arm": 90,
+    "b_fore": 110,
+    "f_thigh": 30,
+    "f_shin": 0,
+    "b_thigh": -18.0,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "heavy_ready": {
+    "lean": -6,
+    "head": 0.0,
+    "f_arm": 10,
+    "f_fore": 60,
+    "b_arm": -30,
+    "b_fore": 40,
+    "f_thigh": 25,
+    "f_shin": -4.0,
+    "b_thigh": -18.0,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "heavy": {
+    "lean": 18,
+    "head": 0.0,
+    "f_arm": 90,
+    "f_fore": 92,
+    "b_arm": -40,
+    "b_fore": -10,
+    "f_thigh": 35,
+    "f_shin": 5,
+    "b_thigh": -30,
+    "b_shin": -35,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "rush": {
+    "lean": 35,
+    "head": 0.0,
+    "f_arm": 95,
+    "f_fore": 95,
+    "b_arm": -50,
+    "b_fore": -30,
+    "f_thigh": 45,
+    "f_shin": 10,
+    "b_thigh": -40,
+    "b_shin": -50,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "rising": {
+    "lean": -5,
+    "head": 0.0,
+    "f_arm": 170,
+    "f_fore": 170,
+    "b_arm": -20,
+    "b_fore": 30,
+    "f_thigh": 50,
+    "f_shin": 10,
+    "b_thigh": -10,
+    "b_shin": -10,
+    "crouch": 0.0,
+    "lift": 8
+   },
+   "charge": {
+    "lean": 40,
+    "head": 0.0,
+    "f_arm": 80,
+    "f_fore": 80,
+    "b_arm": 70,
+    "b_fore": 80,
+    "f_thigh": 50,
+    "f_shin": 15,
+    "b_thigh": -45,
+    "b_shin": -55,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "throw_reach": {
+    "lean": 15,
+    "head": 0.0,
+    "f_arm": 80,
+    "f_fore": 70,
+    "b_arm": 70,
+    "b_fore": 80,
+    "f_thigh": 18.0,
+    "f_shin": -4.0,
+    "b_thigh": -18.0,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "throw": {
+    "lean": -20,
+    "head": 0.0,
+    "f_arm": 160,
+    "f_fore": 170,
+    "b_arm": 150,
+    "b_fore": 160,
+    "f_thigh": 10,
+    "f_shin": -4.0,
+    "b_thigh": -30,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "hit": {
+    "lean": -25,
+    "head": -15,
+    "f_arm": -20,
+    "f_fore": 10,
+    "b_arm": -40,
+    "b_fore": -20,
+    "f_thigh": 10,
+    "f_shin": -4.0,
+    "b_thigh": -20,
+    "b_shin": -20.0,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "air": {
+    "lean": -60,
+    "head": -20,
+    "f_arm": -60,
+    "f_fore": -80,
+    "b_arm": -80,
+    "b_fore": -90,
+    "f_thigh": 40,
+    "f_shin": 30,
+    "b_thigh": 20,
+    "b_shin": 10,
+    "crouch": 0.0,
+    "lift": 6
+   },
+   "down": {
+    "lean": -85,
+    "head": -5,
+    "f_arm": -90,
+    "f_fore": -90,
+    "b_arm": -100,
+    "b_fore": -100,
+    "f_thigh": 80,
+    "f_shin": 85,
+    "b_thigh": 75,
+    "b_shin": 80,
+    "crouch": 18,
+    "lift": 0.0
+   },
+   "dash": {
+    "lean": 30,
+    "head": 0.0,
+    "f_arm": 50,
+    "f_fore": 120.0,
+    "b_arm": -40,
+    "b_fore": 110.0,
+    "f_thigh": 50,
+    "f_shin": 20,
+    "b_thigh": -50,
+    "b_shin": -60,
+    "crouch": 0.0,
+    "lift": 0.0
+   },
+   "backdash": {
+    "lean": -20,
+    "head": 0.0,
+    "f_arm": -10,
+    "f_fore": 120.0,
+    "b_arm": -30,
+    "b_fore": 110.0,
+    "f_thigh": 10,
+    "f_shin": -10,
+    "b_thigh": -35,
+    "b_shin": -30,
+    "crouch": 0.0,
+    "lift": 4
+   }
+  },
+  "look": {
+   "skin": "#d8a880",
+   "skin_shade": "#a87858",
+   "gi": "#2a3458",
+   "gi_shade": "#1a2038",
+   "belt": "#f0c060",
+   "hair": "#d8d0c0",
+   "thigh": 14.0,
+   "shin": 14.0,
+   "torso": 16.0,
+   "upper_arm": 9.5,
+   "forearm": 10.0,
+   "head": 4.0
+  },
+  "costumes": {
+   "ember": {
+    "b": "#7a2a2a",
+    "c": "#54020b",
+    "d": "#f0c060"
+   },
+   "fog": {
+    "b": "#a8b0b8",
+    "c": "#838b93",
+    "d": "#2a3458"
+   }
+  }
+ }
+}

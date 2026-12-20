@@ -249,9 +249,13 @@ class Art:
         i = int(frame / 60 * self.fps) % len(names)
         return self.frames.get(names[i])
 
-    def to_data(self) -> dict:
-        """As plain data, for a fighter's file."""
-        data: dict[str, Any] = {"frames": self.frames, "palette": self.palette, "states": self.states,
+    def to_data(self, compact: bool = False) -> dict:
+        """As plain data, for a fighter's file. ``compact`` leaves out the pictures that are
+        drawn from poses (they're drawn again when it's read), for a file a tenth the size."""
+        frames = self.frames
+        if compact and self.posed:
+            frames = {k: v for k, v in frames.items() if k not in self.poses or draw_pose(self.poses[k], self.look) != v}
+        data: dict[str, Any] = {"frames": frames, "palette": self.palette, "states": self.states,
                                 "moves": self.moves, "fps": self.fps}
         if self.poses:
             data["poses"] = {name: asdict(p) for name, p in self.poses.items()}
@@ -266,7 +270,7 @@ class Art:
         """:raises CorruptSaveError: it isn't a fighter's art"""
         from ..errors import CorruptSaveError
         try:
-            return cls({k: [str(r) for r in v] for k, v in data["frames"].items()}, dict(data["palette"]),
+            art = cls({k: [str(r) for r in v] for k, v in data.get("frames", {}).items()}, dict(data["palette"]),
                        {k: list(v) for k, v in data.get("states", {}).items()},
                        {k: {p: list(n) for p, n in v.items()} for k, v in data.get("moves", {}).items()},
                        float(data.get("fps", 4.0)),
@@ -274,6 +278,9 @@ class Art:
                         for k, p in data.get("poses", {}).items()},
                        Look(**_known(Look, data["look"])) if data.get("look") else None,
                        {k: {a: str(c) for a, c in v.items()} for k, v in data.get("costumes", {}).items()})
+            if art.posed:                                 # pictures left out of a compact file
+                art.redraw([k for k in art.poses if k not in art.frames])
+            return art
         except (KeyError, TypeError, AttributeError, ValueError) as e:
             raise CorruptSaveError(f"not a fighter's art: {e}", cause=e) from e
 

@@ -47,6 +47,7 @@ TARGETS = {
     "stageedit": "the stage editor: a fighting stage's sky, floor and layers: stageedit [STAGE.json | NAME]",
     "fighteredit": "the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json]",
     "moveedit": "the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json]",
+    "duel": "Ember Duel: a fighting game in the Kindle world: arcade, versus, training, trials and replays",
     "trials": "combo trials: choose a fighter and land each combo on the dummy",
     "replay": "watch a saved fight again: replay FILE.json (fights save them with s when they're over)",
     "arcade": "arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending",
@@ -66,7 +67,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "versus", "training", "fight", "arcade", "trials", "replay", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -337,6 +338,10 @@ def _scene(w: str, args: argparse.Namespace):
         return VersusScene(p2=p2, level=None if args.two else args.level,
                            left_level=args.level if args.watch_cpu else None, sounds=sounds(),
                            seed=args.seed, stage=args.stage, lanes=args.lanes, replays=_replays(), **kw), "versus"
+    if w == "duel":
+        from .games.duel import DuelMenu
+        from .games.options import sounds
+        return DuelMenu(sounds=sounds(), replays=_replays(), seed=args.seed), "Ember Duel"
     if w == "trials":
         from .engine.settings import Stats
         from .engine.trials import trials

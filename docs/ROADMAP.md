@@ -51,10 +51,11 @@ Done:
 - character select with portraits and costumes, and a sample roster of three
 - an arcade ladder with a boss and endings
 - combo trials, and fights saved as replays
+- Ember Duel: four fighters and a boss in the Kindle world, made from files
 
 Still to do:
 
-- a showcase game and tutorial
+- a template and a tutorial
 - later, online versus with rollback
 
 ## After 0.13

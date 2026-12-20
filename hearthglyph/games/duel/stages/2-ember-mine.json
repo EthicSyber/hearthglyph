@@ -1,0 +1,45 @@
+{
+ "name": "Ember Mine",
+ "width": 320,
+ "sky": [
+  "#0a0608",
+  "#1a0c0c",
+  "#3a1a14",
+  "#5a2a18"
+ ],
+ "floor": "#3a2a24",
+ "edge": "#6a4a38",
+ "lines": "#241812",
+ "pattern": "stone",
+ "layers": [
+  {
+   "kind": "hills",
+   "depth": 0.15,
+   "color": "#1a0c0c",
+   "size": 56,
+   "seed": 4
+  },
+  {
+   "kind": "hills",
+   "depth": 0.35,
+   "color": "#2a1410",
+   "size": 34,
+   "seed": 8
+  },
+  {
+   "kind": "band",
+   "depth": 0.7,
+   "color": "#4a2a1a",
+   "size": 14,
+   "style": "bricks"
+  },
+  {
+   "kind": "prop",
+   "depth": 0.9,
+   "x": 40,
+   "y": 46,
+   "size": 24,
+   "gap": 90
+  }
+ ]
+}

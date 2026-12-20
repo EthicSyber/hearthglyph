@@ -364,6 +364,7 @@ hearthglyph trials                   # combo trials to land on the dummy
 hearthglyph replay FIGHT.json        # watch a saved fight again
 hearthglyph stageedit shrine         # a fighting stage's sky, floor and layers
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
+hearthglyph duel                     # Ember Duel: a fighting game, four fighters and the Cinder Warden
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
 hearthglyph dungeonedit cellar.txt   # paint a dungeon from above, watch it from inside, play it
 hearthglyph bigtext                  # big title text, an announcer, two pixel fonts
@@ -635,6 +636,23 @@ from inside beside the map ([the engine's guide](ENGINE.md#dungeons-drawn-as-tex
 dungeons and a creature of its own, and [tutorial 21](tutorials/21-crawl.md) builds one from the
 pieces.
 
+## Ember Duel
+
+A fighting game in the Kindle world, made from files the engine reads: Kindle, all-round;
+Hollis the miner, slow and heavy; Pip, small and quick; and the Lamplighter, tall, with the
+longest reach. At the top of the arcade ladder waits the Cinder Warden. Each fighter has two
+other costumes, six combo trials and an ending; five stages, from the Hearth to the Ember Mine
+and Ash Peak.
+
+```sh
+hearthglyph duel                      # arcade, versus, two players, training, trials, replays
+```
+
+The fighters are files in `hearthglyph/games/duel/fighters/`, the stages in `stages/` and the
+endings in `endings.json`: open them in `hearthglyph fighteredit`, `moveedit` and `stageedit`.
+The menu sets the computer's level (← →) and turns sidesteps on. The [engine's
+guide](ENGINE.md#fighting-frame-data) covers the fighting engine from frame data up.
+
 ## Project layout
 
 ```
@@ -654,9 +672,10 @@ hearthglyph/
   engine/     foundations for real-time games: the fixed-timestep loop, entities and parts,
               the spatial hash, collision and physics, cameras, animation, developer tools,
               scripted sequences, replays and ghosts, settings, controls and achievements,
-              the level editor, first person (sectors, dungeons, creatures, the dungeon editor)
+              the level editor, first person (sectors, dungeons, creatures, the dungeon editor),
+              fighting (frame data, versus, stages, training, select, arcade, trials)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
-              Ember Arena, Ember Crypt
+              Ember Arena, Ember Crypt, Ember Duel
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t21)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py

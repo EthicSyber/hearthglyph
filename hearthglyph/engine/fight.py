@@ -315,8 +315,9 @@ class Character:
         """The moves that come from commands (what ``cancels=("specials",)`` allows)."""
         return {c.move for c in self.commands}
 
-    def to_data(self) -> dict:
-        """The whole fighter as plain data: body, moves, buttons and pictures."""
+    def to_data(self, compact: bool = False) -> dict:
+        """The whole fighter as plain data: body, moves, buttons and pictures (``compact``:
+        without the pictures that are drawn from poses, see :meth:`Art.to_data`)."""
         data: dict[str, Any] = {"name": self.name, "hp": self.hp, "walk": self.walk, "back": self.back,
                                 "stand_hurt": [b.to_data() for b in self.stand_hurt],
                                 "crouch_hurt": [b.to_data() for b in self.crouch_hurt],
@@ -326,7 +327,7 @@ class Character:
                                 "throw_button": self.throw_button,
                                 "moves": [m.to_data() for m in self.moves.values()]}
         if self.art is not None:
-            data["art"] = self.art.to_data()
+            data["art"] = self.art.to_data(compact)
         return data
 
     @classmethod
@@ -347,13 +348,14 @@ class Character:
         except (KeyError, TypeError, ValueError, HearthValueError) as e:
             raise CorruptSaveError(f"not a fighter: {e}", cause=e) from e
 
-    def save(self, path: Any) -> Path:
-        """Write it as JSON, safely (a crash leaves the old file).
+    def save(self, path: Any, compact: bool = False) -> Path:
+        """Write it as JSON, safely (a crash leaves the old file); ``compact`` leaves out the
+        pictures drawn from poses (drawn again when it's loaded).
 
         :raises StorageError: it can't be written
         """
         from ..term.store import atomic_write
-        return atomic_write(path, json.dumps(self.to_data(), indent=1, ensure_ascii=False) + "\n")
+        return atomic_write(path, json.dumps(self.to_data(compact), indent=1, ensure_ascii=False) + "\n")
 
     @classmethod
     def load(cls, path: Any) -> "Character":

@@ -141,7 +141,7 @@ class TrialsScene(TrainingScene):
 
 
 def trials(roster: Sequence[Character] | None = None, stats=None, sounds=None, mode: str | None = None,
-           seed: int | None = None, back: Callable[[], Any] | None = None):
+           seed: int | None = None, back: Callable[[], Any] | None = None, stage=None):
     """Combo trials from the start: choose a fighter, then their trials (cleared ones kept in
     ``stats``, a :class:`~hearthglyph.engine.settings.Stats`, as ``<fighter>-<number>``)."""
     from .roster import ROSTER
@@ -154,7 +154,7 @@ def trials(roster: Sequence[Character] | None = None, stats=None, sounds=None, m
         def cleared(i: int) -> None:
             if stats is not None:
                 stats.set(f"{key}-{i + 1}", 1)
-        scene = TrialsScene(you, mode=mode, sounds=sounds, seed=seed, on_clear=cleared,
+        scene = TrialsScene(you, mode=mode, sounds=sounds, seed=seed, on_clear=cleared, stage=stage,
                             back=lambda _w: (select.app.pop(scene), select.after()))
         if stats is not None:
             scene.cleared = {i for i in range(len(scene.trials)) if stats.get(f"{key}-{i + 1}")}

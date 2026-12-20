@@ -1,0 +1,61 @@
+{
+ "name": "Lantern Shrine",
+ "width": 320.0,
+ "sky": [
+  "#0c1428",
+  "#2a2a50",
+  "#5a3a5a",
+  "#a05a50"
+ ],
+ "floor": "#5a5450",
+ "edge": "#8a8478",
+ "lines": "#3a3634",
+ "pattern": "stone",
+ "layers": [
+  {
+   "kind": "stars",
+   "depth": 0.05,
+   "color": "#e8e0c0",
+   "count": 50,
+   "seed": 4
+  },
+  {
+   "kind": "hills",
+   "depth": 0.2,
+   "color": "#2a2440",
+   "size": 40,
+   "seed": 7
+  },
+  {
+   "kind": "prop",
+   "depth": 0.45,
+   "prop": "tree",
+   "x": 60,
+   "y": 6,
+   "size": 34,
+   "gap": 130
+  },
+  {
+   "kind": "prop",
+   "depth": 0.6,
+   "prop": "gate",
+   "x": 180,
+   "size": 44
+  },
+  {
+   "kind": "band",
+   "depth": 0.9,
+   "color": "#3a3030",
+   "size": 8,
+   "style": "bricks"
+  },
+  {
+   "kind": "prop",
+   "depth": 0.95,
+   "x": 40,
+   "y": 44,
+   "size": 26,
+   "gap": 70
+  }
+ ]
+}

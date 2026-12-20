@@ -281,15 +281,17 @@ class ArcadeScene(Scene):
 
 def arcade(roster: Sequence[Character] | None = None, lanes: bool = False, start: int = 2, top: int = 6,
            stats=None, sounds=None, mode: str | None = None, seed: int | None = None,
-           back: Callable[[], Any] | None = None) -> Scene:
+           back: Callable[[], Any] | None = None, boss: Character | None = BOSS,
+           stages: Sequence[Stage] | None = None, endings: Mapping[str, str] | None = None) -> Scene:
     """Arcade mode from the start: choose your fighter (a :class:`~hearthglyph.engine.select.
     SelectScene`), then climb a :func:`ladder` of the rest of ``roster``, levels ``start`` to
-    ``top`` and the boss; back to choosing when it's over."""
+    ``top`` and the ``boss``, on ``stages``, with ``endings`` (see :func:`ladder`); back to
+    choosing when it's over."""
     from .select import SelectScene
     roster = list(roster) if roster else list(ROSTER)
 
     def climb(you: Character, _p2, _stage) -> None:
-        plan = ladder(you, roster, start=start, top=top, seed=seed)
+        plan = ladder(you, roster, boss=boss, stages=stages, start=start, top=top, seed=seed, endings=endings)
         scene = ArcadeScene(you, plan, lanes=lanes, mode=mode, stats=stats, sounds=sounds, seed=seed,
                             back=lambda _score: (select.app.pop(scene), select.after()))
         select.app.push(scene)

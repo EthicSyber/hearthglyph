@@ -9606,9 +9606,9 @@ A fighter's body and moves.
 - `art` — its pictures (`hearthglyph.engine.fightart.Art`), or None for boxes
 
 - `.specials` — The moves that come from commands (what `cancels=("specials",)` allows).
-- `.to_data() -> dict` — The whole fighter as plain data: body, moves, buttons and pictures.
+- `.to_data(compact: bool = False) -> dict` — The whole fighter as plain data: body, moves, buttons and pictures (`compact`: without the pictures that are drawn from poses, see `Art.to_data`).
 - `.from_data(data: Mapping[str, Any]) -> 'Character'` — :raises CorruptSaveError: it isn't a fighter
-- `.save(path: Any) -> Path` — Write it as JSON, safely (a crash leaves the old file).
+- `.save(path: Any, compact: bool = False) -> Path` — Write it as JSON, safely (a crash leaves the old file); `compact` leaves out the pictures drawn from poses (drawn again when it's loaded).
 - `.load(path: Any) -> 'Character'` — :raises StorageError: it can't be read :raises CorruptSaveError: it isn't a fighter
 
 ### `Command(motion: str, button: str | None, move: str)`
@@ -9784,7 +9784,7 @@ A combo to land: its `moves` in order, and a `hint` on how.
 
 The trials whose moves the fighter has.
 
-### `trials(roster: Sequence[Character] | None = None, stats=None, sounds=None, mode: str | None = None, seed: int | None = None, back: Callable[[], Any] | None = None)`
+### `trials(roster: Sequence[Character] | None = None, stats=None, sounds=None, mode: str | None = None, seed: int | None = None, back: Callable[[], Any] | None = None, stage=None)`
 
 *function*
 
@@ -9847,13 +9847,14 @@ turn from `stages`.
 Points for one fight: 1000 for a win, up to 1000 for health kept, 20 a second left on the
 timer, 5000 for winning without being touched.
 
-### `arcade(roster: Sequence[Character] | None = None, lanes: bool = False, start: int = 2, top: int = 6, stats=None, sounds=None, mode: str | None = None, seed: int | None = None, back: Callable[[], Any] | None = None) -> Scene`
+### `arcade(roster: Sequence[Character] | None = None, lanes: bool = False, start: int = 2, top: int = 6, stats=None, sounds=None, mode: str | None = None, seed: int | None = None, back: Callable[[], Any] | None = None, boss: Character | None = BOSS, stages: Sequence[Stage] | None = None, endings: Mapping[str, str] | None = None) -> Scene`
 
 *function*
 
 Arcade mode from the start: choose your fighter (a `hearthglyph.engine.select.
 SelectScene`), then climb a `ladder` of the rest of `roster`, levels `start` to
-`top` and the boss; back to choosing when it's over.
+`top` and the `boss`, on `stages`, with `endings` (see `ladder`); back to
+choosing when it's over.
 
 ## Engine: a sample roster
 
@@ -10071,7 +10072,7 @@ drawn in, so `redraw` can draw them again with another build or changed angles.
 - `.copy() -> 'Art'` — A copy sharing nothing with this one.
 - `.costume(name: str | None) -> 'Art'` — A copy in the costume called `name` (None or `"default"`: its own colours).
 - `.pose_for(state: str, frame: int, move: str | None = None, phase: str | None = None, length: int = 1, at: int = 1) -> list[str] | None` — The rows to draw: for a move, its phase's poses spread over the phase (`at` of `length` frames); otherwise the state's poses, cycling.
-- `.to_data() -> dict` — As plain data, for a fighter's file.
+- `.to_data(compact: bool = False) -> dict` — As plain data, for a fighter's file. `compact` leaves out the pictures that are drawn from poses (they're drawn again when it's read), for a file a tenth the size.
 - `.from_data(data: Mapping) -> 'Art'` — :raises CorruptSaveError: it isn't a fighter's art
 
 ### `sample_art(look: Look = …) -> Art`

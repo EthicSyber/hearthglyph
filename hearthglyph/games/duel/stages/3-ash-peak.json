@@ -1,0 +1,46 @@
+{
+ "name": "Ash Peak",
+ "width": 320,
+ "sky": [
+  "#1a1030",
+  "#4a2048",
+  "#9a4048",
+  "#e08050"
+ ],
+ "floor": "#5a5450",
+ "edge": "#8a8478",
+ "lines": "#3a3634",
+ "pattern": "stone",
+ "layers": [
+  {
+   "kind": "sun",
+   "depth": 0.06,
+   "color": "#ffb060",
+   "x": 80,
+   "y": 40,
+   "size": 14
+  },
+  {
+   "kind": "hills",
+   "depth": 0.15,
+   "color": "#3a2a40",
+   "size": 58,
+   "seed": 11
+  },
+  {
+   "kind": "hills",
+   "depth": 0.4,
+   "color": "#5a4a50",
+   "size": 30,
+   "seed": 2
+  },
+  {
+   "kind": "prop",
+   "depth": 0.85,
+   "prop": "banner",
+   "x": 150,
+   "size": 24,
+   "gap": 160
+  }
+ ]
+}
