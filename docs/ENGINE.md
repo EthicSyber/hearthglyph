@@ -68,6 +68,18 @@ That one is a fighting game made of files ([fighting](#fighting-frame-data) belo
 fighters, a stage and their endings, which `FightGame` turns into a menu with every mode. Put
 a `boss-*.json` among the fighters for the arcade's last fight.
 
+```sh
+hearthglyph new my-delve --template roguelike
+cd my-delve
+python game.py                 # play: arrows move and fight, g picks up, > < stairs, i your pack
+python game.py --monsters      # the monster editor, with the odds of each fight
+python game.py --loot          # the loot editor, rolling drops as you change things
+pytest                         # its tests
+```
+
+That one is a roguelike made of files ([a roguelike](#a-roguelike) below): `game.json` (how deep,
+the prize, what you set out with), `monsters.json` and `loot.json`, and new floors every game.
+
 ## The game loop
 
 A terminal app redraws when it can: 30 times a second on one computer, 12 on a slow link,
@@ -1580,6 +1592,30 @@ scene = RogueScene(lambda seed: Run(seed, KINDS + (newt,), depth=4), seed=7, tit
 
 Ember Delve (`hearthglyph delve`, in `hearthglyph/games/delve/`) is the whole of it, with a town
 whose people keep their day and give jobs.
+
+### A roguelike made of files
+
+`load_game(folder)` reads `game.json`, `monsters.json` and `loot.json` into a `RogueGame`, whose
+`run(seed)` starts a game and `scene(seed)` shows one; `hearthglyph new NAME --template roguelike`
+makes such a folder. `Kind.to_data` / `from_data`, `save_monsters` and `save_loot` (with
+`tables_to_data` / `tables_from_data` in the loot module, which keep shared tables shared) write
+them back.
+
+```python
+from hearthglyph.engine.rogue import KINDS, fight_odds
+
+goblin = next(k for k in KINDS if k.key == "goblin")
+for floor in (2, 4, 6):
+    print(floor, fight_odds(goblin, floor))   # {'won': 1.0, 'blows': 1.0, 'hurt': 0.0}: alone, a pushover
+```
+
+`fight_odds` plays a monster toe to toe against `typical_hero(floor)` (a hero about as strong as
+one reaching that floor) many times over: the share won, the blows it takes, the health it costs.
+The monster editor (`hearthglyph monsteredit [monsters.json]`) shows it for each floor the monster
+lives on as you change it, and `g` tries the monster in a real fight on its floor. The loot editor
+(`hearthglyph lootedit [loot.json]`) edits the bases, affixes and rarities, shows the chosen base
+made at every rarity (or what an affix fits, or each rarity's chances), and rolls a table's drops
+as you go. Both refuse a change that would break the files, undo with ctrl+z, and save with ctrl+s.
 
 ## Fighting: frame data
 

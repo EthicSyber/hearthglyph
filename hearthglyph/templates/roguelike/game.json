@@ -1,0 +1,16 @@
+{
+ "name": "__TITLE__",
+ "depth": 4,
+ "prize": "the Kobold Crown",
+ "story": "The Kobold King stole the village's crown. Go down four floors and bring it back.",
+ "start": [
+  [
+   "club",
+   "common"
+  ],
+  [
+   "potion",
+   2
+  ]
+ ]
+}

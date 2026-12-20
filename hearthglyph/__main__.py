@@ -22,7 +22,7 @@ TARGETS = {
     "watch": "watch a card game someone is hosting, without a seat: hearthglyph watch ADDRESS[:PORT]",
     "play": "play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast",
     "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
-    "new": "start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon|fighter]",
+    "new": "start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon|fighter|roguelike]",
     "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
     "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
@@ -41,6 +41,8 @@ TARGETS = {
     "ui": "UI 2.0: a notepad with menus, a toolbar, windows, a task board to drag cards on, and dropped files",
     "bigtext": "big text from pixel fonts: a title screen, an announcer, the fonts, and your own words",
     "road": "pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island",
+    "monsteredit": "the monster editor: a roguelike's monsters, with the odds of a fight on each floor and a trial fight",
+    "lootedit": "the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit",
     "delve": "Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom",
     "crypt": "Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt",
     "dungeon": "first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt]",
@@ -379,6 +381,12 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.options import sounds
         kw = {"p1": Character.load(args.args[0])} if args.args else {}
         return TrainingScene(stage=args.stage, lanes=args.lanes, sounds=sounds(), seed=args.seed, **kw), "training"
+    if w == "monsteredit":
+        from .bench.monsteredit import MonsterEditor
+        return MonsterEditor(args.args[0] if args.args else None), "monsteredit"
+    if w == "lootedit":
+        from .bench.lootedit import LootEditor
+        return LootEditor(args.args[0] if args.args else None), "lootedit"
     if w == "delve":
         from .games.delve import delve
         from .games.options import sounds
@@ -511,6 +519,9 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             return 0
         if args.template == "fighter":
             print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --edit fighters/1-ash.json\n  pytest")
+            return 0
+        if args.template == "roguelike":
+            print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --monsters\n  python game.py --loot\n  pytest")
             return 0
         main_file = "app.py" if args.template == "app" else "tool.py"
         print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")

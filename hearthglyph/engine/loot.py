@@ -415,6 +415,32 @@ class LootTable:
             raise CorruptSaveError(f"not a loot table: {e}") from None
 
 
+def tables_to_data(tables: dict[str, "LootTable"]) -> dict:
+    """Named tables as data; a table inside another that's also named is written by its name
+    (``{"table": "gear"}``), so shared tables stay shared."""
+    names = {id(t): n for n, t in tables.items()}
+    out = {}
+    for name, t in tables.items():
+        d = t.to_data()
+        for e, spec in zip(t.entries, d["entries"]):
+            if isinstance(e.thing, LootTable) and id(e.thing) in names and e.thing is not t:
+                spec[0] = {"table": names[id(e.thing)]}
+        out[name] = d
+    return out
+
+
+def tables_from_data(data: dict) -> dict[str, "LootTable"]:
+    """Named tables back from :func:`tables_to_data` (a shared table must come before the tables
+    that use it)."""
+    tables: dict[str, LootTable] = {}
+    for name, spec in data.items():
+        try:
+            tables[name] = LootTable.from_data(spec, tables)
+        except KeyError as e:
+            raise CorruptSaveError(f"the {name} table uses a table not named before it: {e}") from None
+    return tables
+
+
 def _entry(e) -> Entry:
     if isinstance(e, Entry):
         return e
@@ -480,4 +506,4 @@ def sample_tables() -> dict[str, LootTable]:
 
 
 __all__ = ["AFFIXES", "Affix", "BASES", "Base", "Drops", "Entry", "Forge", "Gold", "Loot", "LootTable", "PREFIX",
-           "RARITIES", "Rarity", "SUFFIX", "sample_forge", "sample_tables"]
+           "RARITIES", "Rarity", "SUFFIX", "sample_forge", "sample_tables", "tables_from_data", "tables_to_data"]

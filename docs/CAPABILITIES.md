@@ -366,6 +366,8 @@ hearthglyph stageedit shrine         # a fighting stage's sky, floor and layers
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph duel                     # Ember Duel: a fighting game, four fighters and the Cinder Warden
 hearthglyph delve                    # Ember Delve: a roguelike, a town above and six floors below
+hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
+hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
 hearthglyph paths                    # pathfinding: hunters, flankers, runaways and a crowd
 hearthglyph genlab                   # the generator lab: rooms, caves, terrain, maps from an example
 hearthglyph minds                    # guards on behaviour trees, goblins weighing their needs
@@ -688,6 +690,9 @@ public pieces: [generation](ENGINE.md#procedural-generation), [field of view](AP
 [pathfinding](ENGINE.md#pathfinding), [minds](ENGINE.md#minds-behaviour-trees-and-utility-ai),
 [loot](ENGINE.md#loot), [places and quests](ENGINE.md#places-names-overworlds-and-towns), and
 the turn-based [roguelike engine](ENGINE.md#a-roguelike) that ties them together.
+`hearthglyph new my-delve --template roguelike` starts one of your own, made of three files
+(how deep and what for, the monsters, the loot) that `hearthglyph monsteredit` and
+`hearthglyph lootedit` change.
 
 ## Project layout
 

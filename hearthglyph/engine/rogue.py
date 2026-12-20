@@ -16,11 +16,11 @@ import random
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from ..errors import HearthValueError
+from ..errors import CorruptSaveError, HearthValueError, StorageError
 from ..term import Key, Scene, Surface, key_hints
 from ..term.fov import Vision
 from .generate import Map, caves, rooms
-from .loot import Base, Forge, Loot, LootTable, sample_forge, sample_tables
+from .loot import Base, Forge, Loot, LootTable, sample_forge, sample_tables, tables_from_data, tables_to_data
 from .minds import FAILURE, RUNNING, SUCCESS, Blackboard, Tree, build
 from .paths import DijkstraMap, Grid
 
@@ -53,6 +53,38 @@ class Kind:
     brave: float = 0.0
     pack: int = 1
     boss: bool = False
+
+    def __post_init__(self):
+        if not self.key or len(self.glyph) != 1:
+            raise HearthValueError("a monster needs a key and a one-character glyph", value=(self.key, self.glyph))
+        if self.hp < 1 or self.attack < 0 or self.defence < 0 or self.speed <= 0 or self.sight < 1:
+            raise HearthValueError(f"{self.name}: hp ≥ 1, attack and defence ≥ 0, speed above 0, sight ≥ 1")
+        if self.depths[0] > self.depths[1] or self.pack < 1 or not 0 <= self.brave < 1 or self.weight < 0:
+            raise HearthValueError(f"{self.name}: depths low to high, pack ≥ 1, brave from 0 to under 1, weight ≥ 0")
+
+    def to_data(self) -> dict:
+        d = {"key": self.key, "name": self.name, "glyph": self.glyph, "color": self.color, "hp": self.hp,
+             "attack": self.attack}
+        for k, default in _KIND_DEFAULTS.items():
+            v = getattr(self, k)
+            if v != default:
+                d[k] = list(v) if isinstance(v, tuple) else v
+        return d
+
+    @classmethod
+    def from_data(cls, d: dict) -> "Kind":
+        try:
+            kw = {k: d[k] for k in ("key", "name", "glyph", "color", "hp", "attack")}
+            for k, default in _KIND_DEFAULTS.items():
+                if k in d:
+                    kw[k] = tuple(int(x) for x in d[k]) if isinstance(default, tuple) else type(default)(d[k])
+            return cls(**kw)
+        except (KeyError, TypeError, ValueError) as e:
+            raise CorruptSaveError(f"not a monster: {e}") from None
+
+
+_KIND_DEFAULTS = {"defence": 0, "speed": 1.0, "sight": SIGHT, "depths": (1, 99), "weight": 1.0, "loot": "", "xp": 1,
+                  "brave": 0.0, "pack": 1, "boss": False}
 
 
 #: The sample bestiary (Ember Delve's).
@@ -184,9 +216,11 @@ class Run:
         if depth < 1:
             raise HearthValueError("a delve goes at least one floor down", value=depth)
         self.seed, self.kinds, self.deepest, self.prize = seed, kinds, depth, prize
-        self.forge = forge or sample_forge()
-        if not any(b.key == "prize" for b in self.forge.bases.values()):
-            self.forge.bases["prize"] = Base("prize", prize[:1].upper() + prize[1:], "prize", {}, (), 1, 0, "*")
+        forge = forge or sample_forge()
+        if "prize" not in forge.bases:                      # (a copy: the forge given stays as it was)
+            forge = Forge(list(forge.bases.values()) + [Base("prize", prize[:1].upper() + prize[1:], "prize", {}, (),
+                                                             1, 0, "*")], forge.affixes.values(), forge.rarities)
+        self.forge = forge
         self.tables = tables if tables is not None else sample_tables()
         self.width, self.height = width, height
         self.on_event = on_event or (lambda name, data: None)
@@ -371,7 +405,10 @@ class Run:
             self.say("There are no stairs up here.")
             return False
         if self.depth == 1 and not self.make_town:
-            self.say("The way up is shut.")
+            if self.carrying_prize():                       # out into the daylight with it: won
+                self.win()
+                return True
+            self.say(f"Not without {self.prize}.")
             return False
         self.enter(self.depth - 1, "up")
         if self.depth == 0 and self.carrying_prize():
@@ -480,7 +517,8 @@ class Run:
 
     def win(self) -> None:
         self.over = "won"
-        self.say(f"You bring {self.prize} home. The town's hearths burn bright again. (enter to play again)")
+        self.say(f"You bring {self.prize} home{'. The hearths burn bright again' if self.make_town else ''}."
+                 " (enter to play again)")
         self.on_event("won", self.turn)
 
     # ---------------------------------------------------------------- monsters
@@ -561,6 +599,115 @@ class Run:
             return False
         a.at = to
         return True
+
+
+def typical_hero(depth: int) -> Hero:
+    """A hero as they might be on reaching ``depth``: a level or so per floor, and gear about as
+    good as that floor's (for :func:`fight_odds` and the monster editor)."""
+    level = max(1, depth + 1)
+    h = Hero(level=level, base_attack=3 + level - 1 + 2 * depth + 4, base_defence=level // 2 + depth)
+    h.max_hp = h.hp = 20 + (level - 1) * 5
+    return h
+
+
+def fight_odds(kind: Kind, depth: int, hero: Hero | None = None, fights: int = 200, seed: int = 0) -> dict:
+    """How a fight with one ``kind`` on floor ``depth`` tends to go, toe to toe: the share the
+    hero wins, how many blows it takes, and how much health it costs (an average over
+    ``fights``)."""
+    rng = random.Random(seed)
+    hero = hero or typical_hero(depth)
+    won = blows = lost = 0
+    for _ in range(fights):
+        foe = Actor(kind, (0, 0), 1, depth=max(1, depth))
+        hp, foe.hp, n = hero.hp, foe.max_hp, 0
+        while hp > 0 and foe.hp > 0 and n < 500:
+            n += 1
+            foe.hp -= max(1, hero.attack + rng.randint(0, 2) - foe.defence)
+            if foe.hp <= 0:
+                break
+            hits = int(kind.speed) + (1 if rng.random() < kind.speed % 1 else 0)
+            for _ in range(hits):
+                hp -= max(0, foe.attack + rng.randint(-1, 1) - hero.defence)
+        won += hp > 0
+        blows += n
+        lost += hero.hp - max(0, hp)
+    return {"won": won / fights, "blows": blows / fights, "hurt": lost / fights / hero.max_hp}
+
+
+# ------------------------------------------------------------- games as folders
+@dataclass
+class RogueGame:
+    """A roguelike made of files: ``game.json`` (name, depth, prize, what you start with),
+    ``monsters.json`` (the :class:`Kind` s) and ``loot.json`` (the forge's bases, affixes and
+    rarities, and the loot tables). :func:`load_game` reads a folder; :meth:`run` starts a game."""
+    name: str
+    kinds: tuple[Kind, ...]
+    forge: Forge
+    tables: dict[str, LootTable]
+    depth: int = 6
+    prize: str = "the Ember Heart"
+    start: list = field(default_factory=list)
+    story: str = ""
+
+    def run(self, seed: int = 0, **kw) -> Run:
+        r = Run(seed, self.kinds, self.forge, self.tables, self.depth, self.prize, **kw)
+        for entry in self.start:                         # ["dagger", "common"] or ["potion", 2]
+            key, extra = entry[0], entry[1] if len(entry) > 1 else None
+            if isinstance(extra, int):
+                r.hero.pack.append(r.forge.make(key, r.rng, count=extra))
+            else:
+                thing = r.forge.make(key, r.rng, rarity=extra)
+                r.hero.pack.append(thing)
+                slot = SLOTS.get(thing.base.kind)
+                if slot and slot not in r.hero.worn:
+                    r.hero.worn[slot] = thing
+        return r
+
+    def scene(self, seed: int = 0, back: Any = None) -> "RogueScene":
+        return RogueScene(lambda s: self.run(s), seed, self.name, back)
+
+
+def load_game(folder: Any) -> RogueGame:
+    """A :class:`RogueGame` from a folder's ``game.json``, ``monsters.json`` and ``loot.json``.
+
+    :raises StorageError: a file is missing or unreadable
+    :raises CorruptSaveError: a file isn't what it should be
+    """
+    import json
+    from pathlib import Path
+    base = Path(folder)
+    data = {}
+    for name in ("game", "monsters", "loot"):
+        path = base / f"{name}.json"
+        try:
+            data[name] = json.loads(path.read_text(encoding="utf-8"))
+        except OSError as e:
+            raise StorageError(f"{path.name} couldn't be read", cause=e) from e
+        except ValueError as e:
+            raise CorruptSaveError(f"{path.name} isn't JSON: {e}") from None
+    kinds = tuple(Kind.from_data(k) for k in data["monsters"].get("monsters", []))
+    if not kinds:
+        raise CorruptSaveError("monsters.json has no monsters")
+    forge = Forge.from_data(data["loot"])
+    tables = tables_from_data(data["loot"].get("tables", {}))
+    g = data["game"]
+    return RogueGame(g.get("name", base.name), kinds, forge, tables, int(g.get("depth", 6)),
+                     g.get("prize", "the Ember Heart"), list(g.get("start", [])), g.get("story", ""))
+
+
+def save_monsters(path: Any, kinds: "list[Kind] | tuple[Kind, ...]") -> None:
+    import json
+    from ..term.store import atomic_write
+    atomic_write(path, json.dumps({"monsters": [k.to_data() for k in kinds]}, indent=1, ensure_ascii=False) + "\n")
+
+
+def save_loot(path: Any, forge: Forge, tables: dict[str, LootTable]) -> None:
+    """Write a forge and its tables (shared tables by name where one table holds another)."""
+    import json
+    from ..term.store import atomic_write
+    data = forge.to_data()
+    data["tables"] = tables_to_data(tables)
+    atomic_write(path, json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
 
 #: What monsters think with.
@@ -750,4 +897,5 @@ class RogueScene(Scene):
             s.text(x0 + 1, y0 + 2 + i, line[:w - 2], ("bold " if on else "") + thing.rarity.color + " on #1c1824")
 
 
-__all__ = ["Actor", "Floor", "Hero", "KINDS", "Kind", "MONSTER_TREE", "RogueScene", "Run", "SLOTS"]
+__all__ = ["Actor", "Floor", "Hero", "KINDS", "Kind", "MONSTER_TREE", "RogueGame", "RogueScene", "Run", "SLOTS",
+           "fight_odds", "load_game", "save_loot", "save_monsters", "typical_hero"]

@@ -1,0 +1,89 @@
+{
+ "monsters": [
+  {
+   "key": "rat",
+   "name": "rat",
+   "glyph": "r",
+   "color": "#b09070",
+   "hp": 4,
+   "attack": 2,
+   "sight": 6,
+   "depths": [
+    1,
+    3
+   ],
+   "weight": 3.0,
+   "loot": "small",
+   "brave": 0.4
+  },
+  {
+   "key": "spider",
+   "name": "cave spider",
+   "glyph": "x",
+   "color": "#a07ad0",
+   "hp": 6,
+   "attack": 3,
+   "speed": 1.5,
+   "sight": 7,
+   "depths": [
+    1,
+    4
+   ],
+   "weight": 2.0,
+   "loot": "small",
+   "xp": 2
+  },
+  {
+   "key": "kobold",
+   "name": "kobold",
+   "glyph": "k",
+   "color": "#c8a050",
+   "hp": 8,
+   "attack": 4,
+   "defence": 1,
+   "depths": [
+    2,
+    4
+   ],
+   "weight": 2.0,
+   "loot": "chest",
+   "xp": 3,
+   "brave": 0.3,
+   "pack": 2
+  },
+  {
+   "key": "ghost",
+   "name": "ghost",
+   "glyph": "G",
+   "color": "#c8d8ff",
+   "hp": 12,
+   "attack": 5,
+   "defence": 2,
+   "sight": 9,
+   "depths": [
+    3,
+    4
+   ],
+   "loot": "chest",
+   "xp": 5
+  },
+  {
+   "key": "king",
+   "name": "the Kobold King",
+   "glyph": "K",
+   "color": "#ffb040",
+   "hp": 50,
+   "attack": 11,
+   "defence": 4,
+   "sight": 10,
+   "depths": [
+    99,
+    99
+   ],
+   "weight": 0.0,
+   "loot": "boss",
+   "xp": 30,
+   "boss": true
+  }
+ ]
+}

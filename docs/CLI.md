@@ -10,7 +10,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--seed SEED]
                    [--no-mouse] [--fps FPS] [--debug] [--log FILE] [--host]
                    [--players PLAYERS] [--port PORT] [--name NAME] [--as VIEW]
                    [--follow]
-                   [--template {app,tool,adventure,platformer,dungeon,fighter}]
+                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike}]
                    [--recipe STEPS] [--magic] [--describe] [--text TEXT]
                    [--list] [--own DOMAINS]
                    [--format {text,json,csv,markdown}] [--defang] [--refang]
@@ -38,12 +38,13 @@ positional arguments:
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
-                        bigtext, road, delve, crypt, dungeon, dungeonedit,
-                        stageedit, fighteredit, moveedit, duel, trials,
-                        replay, arcade, fight, training, versus, frames,
-                        paths, atlas, loot, minds, genlab, sectors, distort,
-                        sprites, iso, steampunk, weather, sounds, fxedit, a
-                        card game key, or a Python file
+                        bigtext, road, monsteredit, lootedit, delve, crypt,
+                        dungeon, dungeonedit, stageedit, fighteredit,
+                        moveedit, duel, trials, replay, arcade, fight,
+                        training, versus, frames, paths, atlas, loot, minds,
+                        genlab, sectors, distort, sprites, iso, steampunk,
+                        weather, sounds, fxedit, a card game key, or a Python
+                        file
   ARG                   a file for play, climb, crypt, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, dungeon,
                         dungeonedit, spriteedit, sounds, fxedit or view, a
@@ -72,7 +73,7 @@ view and new:
   --as VIEW             view: start with this viewer (table, tree, records,
                         lines, text, code, markdown, hex)
   --follow              view: follow a log file as it grows
-  --template {app,tool,adventure,platformer,dungeon,fighter}
+  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
                         command-line tool: a form from argparse, background
@@ -88,7 +89,10 @@ view and new:
                         achievements; fighter = a fighting game made of files:
                         two fighters, a stage and endings, with arcade,
                         versus, training, combo trials and replays, and the
-                        fighter, move and stage editors
+                        fighter, move and stage editors; roguelike = a
+                        roguelike made of files: monsters, loot and how deep
+                        it goes, new floors every game, and the monster and
+                        loot editors
 
 decode:
   With --recipe, --magic or --describe the result is printed instead of opening the screen. Input: FILE, --text, or what's piped in.
@@ -255,7 +259,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `watch` | watch a card game someone is hosting, without a seat: hearthglyph watch ADDRESS[:PORT] |
 | `play` | play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast |
 | `view` | look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2] |
-| `new` | start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon|fighter] |
+| `new` | start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon|fighter|roguelike] |
 | `decode` | decode, encode, decompress and hash, step by step: hearthglyph decode [FILE] |
 | `url` | take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE] |
 | `http` | write, send and save HTTP requests: hearthglyph http [FILE.http | URL] |
@@ -274,6 +278,8 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `ui` | UI 2.0: a notepad with menus, a toolbar, windows, a task board to drag cards on, and dropped files |
 | `bigtext` | big text from pixel fonts: a title screen, an announcer, the fonts, and your own words |
 | `road` | pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island |
+| `monsteredit` | the monster editor: a roguelike's monsters, with the odds of a fight on each floor and a trial fight |
+| `lootedit` | the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit |
 | `delve` | Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom |
 | `crypt` | Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt |
 | `dungeon` | first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt] |

@@ -45,10 +45,11 @@ Done:
 - generated names, overworlds with towns and roads, and towns laid out street by street
 - quests made from templates, and townsfolk with daily schedules
 - Ember Delve, a roguelike under a town, on a turn-based roguelike engine
+- a roguelike template made of files, and the monster and loot editors
 
 Still to do:
 
-- a roguelike template, monster and loot editors, and a tutorial
+- a tutorial for the roguelike
 - Ashen Deep taking up field of view, generation and pathfinding
 
 ## After 0.14

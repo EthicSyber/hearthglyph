@@ -8,6 +8,17 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- `hearthglyph new NAME --template roguelike`: a roguelike made of three files (`game.json`,
+  `monsters.json`, `loot.json`) with its tests. The roguelike engine reads such a folder
+  (`load_game` → `RogueGame`) and writes it back (`Kind.to_data`, `save_monsters`, `save_loot`;
+  `tables_to_data` and `tables_from_data` keep shared loot tables shared); `fight_odds` says how a
+  fight with a monster tends to go on a floor. A run carried out of the first floor with the prize,
+  in a game with no town, now wins.
+- The monster editor (`hearthglyph monsteredit [monsters.json]`): every monster's numbers, with
+  the odds of a fight on each floor it lives on as you change them, and `g` to try it in a real
+  fight. The loot editor (`hearthglyph lootedit [loot.json]`): bases, affixes and rarities, each
+  base made at every rarity, and drops rolled from the tables as you edit. Both check every
+  change, undo and save.
 - Ember Delve (`hearthglyph delve`, and in the title menu): a roguelike under a town. Six floors,
   new every game, rooms and caves by turns; field of view with remembered tiles; rats, bats,
   slimes, goblin packs, skeletons and wisps that sleep until they see you, chase you by

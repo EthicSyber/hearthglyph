@@ -10480,6 +10480,20 @@ A forge with :data:`BASES`, :data:`AFFIXES` and :data:`RARITIES`.
 
 A few tables to try: `rat`, `chest`, `boss` (with a shared `gear` table).
 
+### `tables_to_data(tables: dict[str, 'LootTable']) -> dict`
+
+*function*
+
+Named tables as data; a table inside another that's also named is written by its name
+(`{"table": "gear"}`), so shared tables stay shared.
+
+### `tables_from_data(data: dict) -> dict[str, 'LootTable']`
+
+*function*
+
+Named tables back from `tables_to_data` (a shared table must come before the tables
+that use it).
+
 ## Engine: places
 
 `hearthglyph.engine.places` — Generated names, overworlds with towns and roads, and towns laid out street by street.
@@ -10795,6 +10809,54 @@ drops (a loot table's name).
 - `speed` — actions a turn on average (2 moves twice; 0.5 every other turn)
 - `brave` — flees when its health is below this share (0 never)
 - `pack` — how many come together
+
+- `.to_data() -> dict`
+- `.from_data(d: dict) -> 'Kind'`
+
+### `RogueGame(name: str, kinds: tuple[Kind, ...], forge: Forge, tables: dict[str, LootTable], depth: int = 6, prize: str = 'the Ember Heart', start: list = <factory>, story: str = '')`
+
+*class*
+
+A roguelike made of files: `game.json` (name, depth, prize, what you start with),
+`monsters.json` (the `Kind` s) and `loot.json` (the forge's bases, affixes and
+rarities, and the loot tables). `load_game` reads a folder; `run` starts a game.
+
+- `.run(seed: int = 0, **kw) -> Run`
+- `.scene(seed: int = 0, back: Any = None) -> 'RogueScene'`
+
+### `load_game(folder: Any) -> RogueGame`
+
+*function*
+
+A `RogueGame` from a folder's `game.json`, `monsters.json` and `loot.json`.
+
+:raises StorageError: a file is missing or unreadable
+:raises CorruptSaveError: a file isn't what it should be
+
+### `save_monsters(path: Any, kinds: 'list[Kind] | tuple[Kind, ...]') -> None`
+
+*function*
+
+### `save_loot(path: Any, forge: Forge, tables: dict[str, LootTable]) -> None`
+
+*function*
+
+Write a forge and its tables (shared tables by name where one table holds another).
+
+### `fight_odds(kind: Kind, depth: int, hero: Hero | None = None, fights: int = 200, seed: int = 0) -> dict`
+
+*function*
+
+How a fight with one `kind` on floor `depth` tends to go, toe to toe: the share the
+hero wins, how many blows it takes, and how much health it costs (an average over
+`fights`).
+
+### `typical_hero(depth: int) -> Hero`
+
+*function*
+
+A hero as they might be on reaching `depth`: a level or so per floor, and gear about as
+good as that floor's (for `fight_odds` and the monster editor).
 
 ## Engine: fighting stages
 

@@ -267,6 +267,24 @@ def test_a_new_fighting_game_plays_and_its_tests_pass(tmp_path, capsys):
     assert "fighter" in TEMPLATES
 
 
+def test_a_new_roguelike_plays_and_its_tests_pass(tmp_path, capsys):
+    folder = tmp_path / "kobold hole"
+    assert main(["new", str(folder), "--template", "roguelike"]) == 0
+    out = capsys.readouterr().out
+    assert "python game.py --monsters" in out
+    names = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+    assert names == {"game.py", "test_game.py", "conftest.py", "README.md", "requirements.txt", "pyproject.toml",
+                     "game.json", "monsters.json", "loot.json"}
+    assert '"name": "Kobold hole"' in (folder / "game.json").read_text("utf-8")
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(root)}
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
+                         capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "4 passed" in run.stdout
+    assert "roguelike" in TEMPLATES
+
+
 def test_new_refuses_to_overwrite(tmp_path, capsys):
     (tmp_path / "taken").mkdir()
     (tmp_path / "taken" / "x.txt").write_text("mine", "utf-8")
