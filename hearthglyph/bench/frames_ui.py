@@ -15,7 +15,7 @@ r reset · q quits.
 """
 from __future__ import annotations
 
-from ..engine.fight import ARROWS, CHARGE, FPS, TRAINEE, Character, Fight, Fighter, Intent
+from ..engine.fight import ARROWS, CHARGE, FPS, METER, TRAINEE, Character, Fight, Fighter, Intent
 from ..term import Key, Scene, Surface, key_hints
 from ..term.pixels import PixelCanvas, pixel_mode
 
@@ -145,6 +145,7 @@ class FramesScene(Scene):
                       button=self.pressed.pop(0) if self.pressed else None)
         self.queued = None
         fight = self.fight
+        fight.fighters[0].meter = METER                      # the lab never runs out of meter
         frozen = fight.hitstop > 0
         events = fight.step(mine, self.dummy_intent())
         for i, f in enumerate(fight.fighters):

@@ -46,6 +46,7 @@ TARGETS = {
     "dungeonedit": "the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt]",
     "fighteredit": "the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json]",
     "moveedit": "the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json]",
+    "versus": "a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]]",
     "frames": "fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json]",
     "sectors": "first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon",
     "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",
@@ -59,7 +60,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "versus", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -194,6 +195,12 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--write", metavar="FILE", default=None, help="save the live capture to a .pcap file too")
     pc.add_argument("--packets", type=int, metavar="N", default=None, help="stop after N packets")
     pc.add_argument("--seconds", type=float, metavar="S", default=None, help="stop after S seconds")
+    vs = ap.add_argument_group("versus")
+    vs.add_argument("--level", type=int, choices=range(1, 9), default=4, metavar="N",
+                    help="the computer's level, 1 (easy) to 8 (hard); default 4")
+    vs.add_argument("--two", action="store_true",
+                    help="two players on one keyboard (best in a terminal that sends key releases)")
+    vs.add_argument("--watch-cpu", action="store_true", help="watch the computer fight itself")
     web = ap.add_argument_group("http")
     web.add_argument("--send", action="store_true",
                      help="send the request and print the response instead of opening the screen (with a .http "
@@ -303,6 +310,17 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "road":
         from .bench.road_ui import RoadScene
         return RoadScene(), "road"
+    if w == "versus":
+        from .engine.fight import Character
+        from .engine.versus import VersusScene
+        from .games.options import sounds
+        fighters = [Character.load(p) for p in args.args[:2]]
+        p1 = fighters[0] if fighters else None
+        p2 = fighters[1] if len(fighters) > 1 else None
+        kw = {} if p1 is None else {"p1": p1}
+        return VersusScene(p2=p2, level=None if args.two else args.level,
+                           left_level=args.level if args.watch_cpu else None, sounds=sounds(),
+                           seed=args.seed, **kw), "versus"
     if w == "crypt":
         from .games.crypt import crypt
         from .games.options import sounds

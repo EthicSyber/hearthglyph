@@ -1,0 +1,621 @@
+"""Versus: rounds of a fight, a computer opponent, and a scene to play it in.
+
+:class:`Match` runs a whole match on top of :class:`~hearthglyph.engine.fight.Fight`: rounds
+with a timer, the calls between them, wins counted until someone has enough, meter carried from
+round to round. :class:`Cpu` plays one side at a ``level`` from 1 to 8: it reacts after a delay,
+blocks what it sees coming (high or low, more often the higher the level), punishes what it
+blocked, keeps to the range of its moves, combos off a hit, throws and breaks throws, and
+spends a full meter. :class:`VersusScene` is the fight on screen: two pictures on a stage,
+health bars, meter, timer and round wins, calls from an :class:`~hearthglyph.term.bigtext.
+Announcer`, sparks where blows land, a shake for the heavy ones, and sounds.
+
+    hearthglyph versus [P1.json [P2.json]] [--level N] [--two]
+"""
+from __future__ import annotations
+
+import math
+import random
+from dataclasses import dataclass, replace
+from typing import Any, Callable
+
+from ..errors import HearthValueError
+from ..term import Key, Scene, Surface, key_hints
+from ..term.bigtext import Announcer
+from ..term.particles import ParticleSystem, hit_spark, spark
+from ..term.pixels import PixelCanvas, pixel_mode
+from .fight import DOWN, FPS, METER, PROXIMITY, TRAINEE, Character, Fight, Fighter, Intent, Move, overlap
+
+#: The stage's width in pixels, and how much of it is seen at once.
+STAGE, VIEW = 320.0, 200.0
+#: Frames for the calls before a round, and after a knockout or time up.
+INTRO, OUTRO = 120, 150
+
+
+class Match:
+    """A match: rounds of a fight until one side has won ``rounds`` of them.
+
+    :param p1: the left fighter; ``p2`` the right
+    :param rounds: wins needed
+    :param seconds: each round's timer (None: no timer)
+    :param width: the stage's width
+
+    ``phase`` is ``"intro"`` (the calls; nobody moves), ``"fight"``, ``"ko"`` or ``"time"``
+    (the round's over; the fight plays out with nobody pressing anything), then ``"over"``.
+    Each :meth:`step` returns the fight's events plus the match's own: ``("round", n)``,
+    ``("fight",)``, ``("time",)``, ``("round_won", winner or None)`` and
+    ``("match", winner or None)`` (None: a draw).
+    """
+
+    def __init__(self, p1: Character = TRAINEE, p2: Character = TRAINEE, rounds: int = 2,
+                 seconds: int | None = 99, width: float = STAGE):
+        if rounds < 1:
+            raise HearthValueError("a match needs at least one round to win", value=rounds)
+        if seconds is not None and seconds < 1:
+            raise HearthValueError("a timer needs at least a second", value=seconds)
+        self.characters = (p1, p2)
+        self.rounds, self.seconds, self.width = rounds, seconds, float(width)
+        self.wins = [0, 0]
+        self.round = 0
+        self.winner: int | None = None
+        self.meters = [0, 0]
+        self.fight: Fight
+        self.next_round()
+
+    def next_round(self) -> None:
+        """Set up the next round: both back at the start, full health, the meters kept."""
+        self.round += 1
+        a = Fighter(self.characters[0], self.width / 2 - 40, 1)
+        b = Fighter(self.characters[1], self.width / 2 + 40, -1)
+        a.meter, b.meter = self.meters
+        self.fight = Fight(a, b, self.width)
+        self.phase = "intro"
+        self.frame = 0
+        self.timer = (self.seconds or 0) * FPS
+
+    @property
+    def fighters(self) -> list[Fighter]:
+        return self.fight.fighters
+
+    @property
+    def time_left(self) -> int | None:
+        """Whole seconds left on the timer (None with no timer)."""
+        return None if self.seconds is None else -(-self.timer // FPS)
+
+    @property
+    def over(self) -> bool:
+        return self.phase == "over"
+
+    def step(self, a: Intent = Intent(), b: Intent = Intent()) -> list[tuple]:
+        """One frame. Intents count only while the round is on."""
+        events: list[tuple] = []
+        self.frame += 1
+        if self.phase == "over":
+            return events
+        if self.phase == "intro":
+            if self.frame == 1:
+                events.append(("round", self.round))
+            self.fight.step()
+            if self.frame >= INTRO:
+                self.phase, self.frame = "fight", 0
+                events.append(("fight",))
+            return events
+        if self.phase == "fight":
+            events += self.fight.step(a, b)
+            if self.fight.hitstop == 0 and self.seconds is not None:
+                self.timer -= 1
+            if self.fight.over:
+                self.phase, self.frame = "ko", 0
+                if not any(e[0] == "ko" for e in events):
+                    events.append(("ko", next(i for i, f in enumerate(self.fighters) if f.hp <= 0)))
+            elif self.seconds is not None and self.timer <= 0:
+                self.phase, self.frame = "time", 0
+                events.append(("time",))
+            return events
+        events += self.fight.step()                      # the round's over: it plays out
+        if self.frame >= OUTRO and all(f.state in ("idle", "down") or f.hp <= 0 for f in self.fighters):
+            events += self._end_round()
+        return events
+
+    def round_winner(self) -> int | None:
+        """Who's winning the round now: whoever has more health left (None: level)."""
+        a, b = (f.hp / f.character.hp for f in self.fighters)
+        return None if a == b else (0 if a > b else 1)
+
+    def _end_round(self) -> list[tuple]:
+        who = self.round_winner()
+        if who is None:
+            self.wins[0] += 1
+            self.wins[1] += 1
+        else:
+            self.wins[who] += 1
+        out: list[tuple] = [("round_won", who)]
+        self.meters = [f.meter for f in self.fighters]
+        if max(self.wins) >= self.rounds:
+            self.phase = "over"
+            a, b = self.wins
+            self.winner = None if a == b else (0 if a > b else 1)
+            out.append(("match", self.winner))
+        else:
+            self.next_round()
+        return out
+
+
+# ----------------------------------------------------------------------- the computer
+def reach(move: Move) -> float:
+    """How far in front a move's hit boxes reach, from the feet, with what it moves forward."""
+    if not move.hit:
+        return 0.0
+    front = max(b.x + b.w for b in move.hit)
+    return front + max(0.0, move.advance) * (move.startup + move.active / 2)
+
+
+@dataclass
+class Level:
+    """How well the computer plays: frames before it reacts, how often it blocks, guesses a
+    low or overhead right, punishes, combos, breaks throws, and how keen it is to attack."""
+    react: int
+    block: float
+    read: float
+    punish: float
+    combo: float
+    tech: float
+    keen: float
+
+
+#: Levels 1 (easy) to 8 (hard).
+LEVELS = {n: Level(react=round(22 - 2.3 * (n - 1)), block=0.15 + 0.11 * (n - 1), read=0.3 + 0.09 * (n - 1),
+                   punish=0.1 + 0.12 * (n - 1), combo=0.1 + 0.12 * (n - 1), tech=0.05 + 0.12 * (n - 1),
+                   keen=0.012 + 0.004 * (n - 1))
+          for n in range(1, 9)}
+
+
+class Cpu:
+    """The computer, playing fighter ``me`` (0 or 1) of a :class:`Fight` at ``level`` 1–8.
+
+    It sees the other fighter as they were ``react`` frames ago (what they're doing, not their
+    exact position); each frame :meth:`intent` gives what it does.
+    """
+
+    def __init__(self, me: int = 1, level: int = 4, seed: int | None = None):
+        if level not in LEVELS:
+            raise HearthValueError("the computer's level is from 1 to 8", value=level)
+        self.me, self.level, self.skill = me, level, LEVELS[level]
+        self.rng = random.Random(seed)
+        self.seen: list[tuple] = []                      # what it saw, frame by frame
+        self.plan: list[Intent] = []                     # what it's going to do next
+        self.guard: tuple[int, bool] | None = None       # (the move it's decided about, block it?)
+        self.wait = 0
+
+    def _see(self, other: Fighter) -> tuple:
+        return (other.state, other.move, other.frame, other.phase, other.blocking)
+
+    def intent(self, fight: Fight) -> Intent:
+        """What it does this frame."""
+        me, other = fight.fighters[self.me], fight.fighters[1 - self.me]
+        self.seen.append(self._see(other))
+        del self.seen[:-60]
+        if fight.hitstop:
+            return self._held(me)
+        state, move, frame, phase, blocking = self.seen[max(0, len(self.seen) - 1 - self.skill.react)]
+        dist = abs(other.x - me.x)
+        back = -me.facing
+        ch = me.character
+        if me.state == "grabbed":                        # break it, if it sees it in time
+            if me.frame == min(6, max(2, self.skill.react // 3)) and self.rng.random() < self.skill.tech:
+                return Intent(button=ch.throw_button)
+            return Intent()
+        if me.state == "attack" and me.connected and other.state in ("hitstun", "air") and me.move:
+            follow = self._follow(me)                    # hit: carry on into a combo
+            if follow and self.rng.random() < self.skill.combo:
+                return Intent(attack=follow)
+        if state == "attack" and move is not None and move.hit and dist < PROXIMITY \
+                and phase in ("startup", "active"):      # something's coming: guard it?
+            key = id(move) ^ (other.clock - frame)
+            if self.guard is None or self.guard[0] != key:
+                self.guard = (key, self.rng.random() < self.skill.block)
+            if self.guard[1] and me.actionable:
+                right = self.rng.random() < self.skill.read
+                low = (move.guard == "low") == right
+                return Intent(dx=back, crouch=low)
+        if me.state == "blockstun":
+            return Intent(dx=back, crouch=me.crouching)
+        if not me.actionable:
+            return self._held(me)
+        if other.state == "attack" and phase == "recovery" and move is not None:   # punish
+            left = move.total - frame
+            fast = self._best(me, dist, within=left - 1)
+            if fast and self.rng.random() < self.skill.punish:
+                return Intent(attack=fast)
+        if self.plan:
+            return self.plan.pop(0)
+        if self.wait > 0:
+            self.wait -= 1
+            return Intent()
+        if me.meter >= METER:                            # a full meter: spend it
+            sup = [n for n, m in ch.moves.items() if m.meter and m.meter <= me.meter and reach(m) + 8 >= dist]
+            if sup and self.rng.random() < 0.05 + self.skill.keen * 4:
+                return Intent(attack=sup[0])
+        if other.state in ("down",) and other.frame > DOWN - 20:
+            return Intent()                              # let them get up
+        best = self._best(me, dist)
+        if best and self.rng.random() < self.skill.keen * 8:
+            if blocking and "throw" in ch.moves and dist < reach(ch.moves["throw"]) + 6 and self.rng.random() < 0.4:
+                return Intent(attack="throw")
+            return Intent(attack=best)
+        near = min((reach(m) for m in ch.moves.values() if m.hit and not m.meter and not m.throw), default=20)
+        far = max((reach(m) for m in ch.moves.values() if m.hit and not m.meter), default=30)
+        if dist > far + 10:                              # come closer; now and then a dash
+            if "dash" in ch.moves and self.rng.random() < 0.02:
+                return Intent(attack="dash")
+            return Intent(dx=me.facing)
+        if dist < near and self.rng.random() < 0.3:
+            self.plan = [Intent(dx=back)] * self.rng.randint(4, 14)
+            return self.plan.pop(0)
+        roll = self.rng.random()
+        if roll < 0.03:
+            self.wait = self.rng.randint(5, 25)
+            return Intent()
+        if roll < 0.06:
+            self.plan = [Intent(dx=me.facing)] * self.rng.randint(4, 12)
+        return Intent()
+
+    def _held(self, me: Fighter) -> Intent:
+        return Intent(dx=-me.facing, crouch=me.crouching) if me.state == "blockstun" else Intent()
+
+    def _best(self, me: Fighter, dist: float, within: int | None = None) -> str | None:
+        """A move that would reach from here (and comes out within ``within`` frames, if given),
+        cheap ones (no meter) only; a little randomness in which."""
+        ok = []
+        for name, m in me.character.moves.items():
+            if not m.hit or m.meter or m.throw:
+                continue
+            if within is not None and m.startup > within:
+                continue
+            if reach(m) + 8 >= dist:
+                ok.append((m.startup + self.rng.random() * 6, name))
+        return min(ok)[1] if ok else None
+
+    def _follow(self, me: Fighter) -> str | None:
+        names = [n for n in me.character.moves if me.can_cancel(n) and not me.character.moves[n].meter]
+        return self.rng.choice(names) if names else None
+
+
+# ------------------------------------------------------------------------ the scene
+#: Keys for one player (arrows and z x c v), and for two on one keyboard.
+ONE = {"left": "left", "right": "right", "down": "down", "buttons": ("z", "x", "c", "v")}
+TWO = ({"left": "a", "right": "d", "down": "s", "buttons": ("f", "g", "h", "t")},
+       {"left": "left", "right": "right", "down": "down", "buttons": ("j", "k", "l", "i")})
+
+
+class VersusScene(Scene):
+    """A match on screen.
+
+    :param p1: the left fighter; ``p2`` the right (a second costume if it's the same one)
+    :param level: the computer's level for the right side (None: two players)
+    :param left_level: the computer for the left side too (watch two computers)
+    :param rounds: wins needed; ``seconds`` the timer
+    :param back: called with the winner (0, 1 or None) when leaving, instead of quitting
+    :param sounds: a sound player (``play(name)``), or None
+    """
+    animated = True
+    key_latch = 0.4
+
+    def __init__(self, p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 4,
+                 left_level: int | None = None, rounds: int = 2, seconds: int | None = 99,
+                 mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None,
+                 seed: int | None = None):
+        p2 = p2 if p2 is not None else p1
+        if p2 is p1 or p2.to_data() == p1.to_data():
+            p2 = _second_look(p1)
+        self.match = Match(p1, p2, rounds, seconds)
+        self.cpus: list[Cpu | None] = [Cpu(0, left_level, seed) if left_level else None,
+                                       Cpu(1, level, None if seed is None else seed + 1) if level else None]
+        self.keys = {(False, True): (ONE, None), (False, False): TWO, (True, False): (None, ONE),
+                     (True, True): (None, None)}[(self.cpus[0] is not None, self.cpus[1] is not None)]
+        self.mode = mode or pixel_mode()
+        self.back, self.sounds = back, sounds
+        self.pressed: list[list[str]] = [[], []]
+        self.clock = 0.0
+        self.paused = False
+        self.shake = 0
+        self.flash = 0
+        self.combo = ["", ""]
+        self.combo_t = [0, 0]
+        self.particles = ParticleSystem(max_particles=800, seed=seed)
+        self.spark_at: list[tuple[float, float, bool, int]] = []
+        self.announcer = Announcer(on_slam=self._slam)
+        self.rng = random.Random(seed)
+
+    # -------------------------------------------------------------- input
+    def handle(self, ev) -> bool:
+        if not isinstance(ev, Key):
+            return False
+        k = str(ev)
+        if k in ("escape", "p"):
+            self.paused = not self.paused
+            return True
+        if self.paused and k == "q" or self.match.over and k in ("q", "escape"):
+            self.leave()
+            return True
+        if self.match.over and k == "enter":
+            self.rematch()
+            return True
+        for i, keys in enumerate(self.keys):
+            if keys and k in keys["buttons"]:
+                self.pressed[i].append(k)
+                return True
+        return k in ("left", "right", "down", "up", "a", "d", "s", "w")
+
+    def leave(self) -> None:
+        if self.back is not None:
+            self.back(self.match.winner)
+        else:
+            self.app.quit()
+
+    def rematch(self) -> None:
+        a, b = self.match.characters
+        self.match = Match(a, b, self.match.rounds, self.match.seconds)
+        self.cpus = [Cpu(c.me, c.level) if c else None for c in self.cpus]
+        self.announcer.clear()
+
+    def intent(self, i: int) -> Intent:
+        cpu = self.cpus[i]
+        if cpu is not None:
+            return cpu.intent(self.match.fight)
+        keys = self.keys[i]
+        held = getattr(self.app, "held", None)
+        if keys is None or held is None:
+            return Intent()
+        dx = held.axis(keys["left"], keys["right"])
+        button = None
+        if self.pressed[i]:                            # the player's buttons, as theirs
+            button = ("z", "x", "c", "v")[keys["buttons"].index(self.pressed[i].pop(0))]
+        return Intent(dx=dx, crouch=held.is_held(keys["down"]), button=button)
+
+    # --------------------------------------------------------------- time
+    def update(self, dt: float) -> None:
+        dt = min(dt, 0.1)
+        self.particles.update(dt)
+        self.announcer.update(dt)
+        if self.paused:
+            return
+        self.clock += dt
+        while self.clock >= 1 / FPS:
+            self.clock -= 1 / FPS
+            self.step()
+
+    def step(self) -> list[tuple]:
+        """One frame of the match."""
+        m = self.match
+        intents = [self.intent(0), self.intent(1)] if m.phase == "fight" else [Intent(), Intent()]
+        if m.phase != "fight":
+            self.pressed = [[], []]
+        events = m.step(*intents)
+        self.shake = max(0, self.shake - 1)
+        self.flash = max(0, self.flash - 1)
+        for i in (0, 1):
+            self.combo_t[i] = max(0, self.combo_t[i] - 1)
+        for kind, *rest in events:
+            if kind == "round":
+                last = max(m.wins) == m.rounds - 1 and min(m.wins) == m.rounds - 1
+                self.announcer.say("FINAL ROUND" if last and m.round > 1 else f"ROUND {rest[0]}", hold=0.8)
+            elif kind == "fight":
+                self.announcer.say("FIGHT!", hold=0.5)
+            elif kind in ("hit", "block", "throw"):
+                c = rest[0]
+                self._spark(c.attacker, kind == "block", c.damage)
+                if kind != "block" and c.combo > 1:
+                    self.combo[c.attacker] = f"{c.combo} HITS"
+                    self.combo_t[c.attacker] = 90
+                self._play("bump" if kind == "block" else ("thud" if c.damage >= 90 else "hit"))
+                if c.damage >= 90 and kind != "block":
+                    self.shake = 8
+            elif kind == "super":
+                self.flash = 18
+                self._play("powerup")
+            elif kind == "ko" and m.phase == "ko":
+                self.announcer.say("K.O.", hold=1.4)
+                self.shake = 14
+                self._play("explosion")
+            elif kind == "time":
+                self.announcer.say("TIME", hold=1.2)
+            elif kind == "round_won":
+                who = rest[0]
+                perfect = who is not None and m.fighters[who].hp == m.fighters[who].character.hp
+                if perfect:
+                    self.announcer.say("PERFECT", style="drop", hold=1.0)
+            elif kind == "match":
+                who = rest[0]
+                text = "DRAW" if who is None else (self._name(who) + " WINS")
+                self.announcer.say(text, style="slide", hold=99)
+                you = [i for i, c in enumerate(self.cpus) if c is None]
+                self._play("victory" if who in you or (not you and who is not None) else "defeat")
+        return events
+
+    def _name(self, i: int) -> str:
+        if self.cpus[i] is None and self.cpus[1 - i] is not None:
+            return "YOU"
+        return f"P{i + 1}"
+
+    def _play(self, name: str) -> None:
+        if self.sounds is not None:
+            try:
+                self.sounds.play(name)
+            except Exception:                            # sound is never worth stopping a fight for
+                pass
+
+    def _slam(self, text: str) -> None:
+        if text in ("FIGHT!", "K.O."):
+            self.shake = max(self.shake, 6)
+
+    def _spark(self, attacker: int, blocked: bool, damage: int) -> None:
+        """Remember where the blow landed (between the hit box and the one hit)."""
+        f, o = self.match.fighters[attacker], self.match.fighters[1 - attacker]
+        boxes = [b.at(f.x, f.y, f.facing) for b in (f.move.hit if f.move else ())]
+        hurt = o.character.stand_hurt[0].at(o.x, o.y, o.facing)
+        x, y = (f.x + o.x) / 2, 30.0
+        for b in boxes:                                     # the middle of where they meet
+            if overlap(b, hurt):
+                x = (max(b[0], hurt[0]) + min(b[2], hurt[2])) / 2
+                y = (max(b[1], hurt[1]) + min(b[3], hurt[3])) / 2
+                break
+        self.spark_at.append((x, y, blocked, damage))
+
+    # --------------------------------------------------------------- draw
+    def draw(self, s: Surface) -> None:
+        W, H = s.width, s.height
+        m = self.match
+        rows = max(6, H - 4)
+        c = PixelCanvas.for_cells(W, rows, self.mode, fill="#0c0e14")
+        px, ox, k = self.draw_stage(c)
+        self.announcer.draw(c)
+        dx = self.rng.choice((-1, 1)) if self.shake else 0
+        c.draw(s, dx, 3)
+        cols, crow = W / c.width, rows / c.height
+        for x, y, blocked, damage in self.spark_at:     # sparks, in cells over the picture
+            sx, sy = px(x, y)
+            at = (sx * cols + dx, 3 + sy * crow)
+            self.particles.add(hit_spark(at) if blocked or damage < 90 else spark(at, floor=3 + rows - 1))
+        self.spark_at.clear()
+        self.particles.draw(s)
+        self.draw_hud(s, W)
+        if self.paused:
+            msg = " paused · esc carries on · q leaves "
+            s.text(max(0, (W - len(msg)) // 2), H // 2, msg, "bold #10141c on #ffd27a")
+        if m.over:
+            key_hints(s, H - 1, [("enter", "rematch"), ("q", "leave")], 1)
+        else:
+            hints = []
+            for i, keys in enumerate(self.keys):
+                if keys:
+                    b = keys["buttons"]
+                    who = "" if self.keys[1 - i] is None else f"P{i + 1} "
+                    hints.append((f"{who}{keys['left']}/{keys['right']}/{keys['down']}", "move"))
+                    hints.append((" ".join(b), "attack"))
+            hints += [("esc", "pause")]
+            key_hints(s, H - 1, hints, 1)
+
+    def draw_stage(self, c: PixelCanvas):
+        m = self.match
+        view = min(m.width, VIEW)
+        k = c.width / view
+        mid = sum(f.x for f in m.fighters) / 2
+        ox = min(max(mid - view / 2, 0.0), m.width - view)
+        floor = c.height - 4
+
+        def px(x: float, y: float) -> tuple[int, int]:
+            return int((x - ox) * k), int(floor - y * k / c.aspect)
+        sky = _sky(floor, self.flash > 0)
+        for y, col in enumerate(sky):                    # dusk, or red while a super starts
+            c.line(0, y, c.width - 1, y, col)
+        sun = (int(c.width * 0.7 - ox * 0.1 * k), int(floor * 0.55))
+        c.circle(sun[0], sun[1], max(2, int(10 * k)), "#f0a050", fill=True)
+        for depth, colour, tall in ((0.25, "#4a2440", 34.0), (0.55, "#2a1428", 22.0)):   # hills, far then near
+            for x in range(c.width):
+                h = _hill(ox * depth + x / k, tall)
+                top = int(floor - h * k / c.aspect)
+                c.line(x, top, x, floor, colour)
+        c.rect(0, floor + 1, c.width, c.height - floor, "#3a2a24", fill=True)
+        for i in range(-1, int(view / 20) + 2):          # floor boards, moving with the stage
+            x = int((i * 20 - ox % 20) * k)
+            c.line(x, floor + 1, x - 6, c.height - 1, "#2a1c18")
+        c.line(0, floor + 1, c.width - 1, floor + 1, "#6a5048")
+        for i in (1, 0) if m.fighters[0].state == "attack" else (0, 1):
+            self.draw_fighter(c, m.fighters[i], px)
+        return px, ox, k
+
+    _mirror: dict = {}
+
+    def draw_fighter(self, c: PixelCanvas, f: Fighter, px) -> None:
+        rows = f.sprite()
+        if rows is None:
+            for (x0, y0, x1, y1) in f.hurtboxes():
+                ax, ay = px(x0, y1)
+                bx, by = px(x1, y0)
+                c.rect(ax, ay, max(1, bx - ax), max(1, by - ay), "#c8c0b0", fill=True)
+            return
+        if f.facing < 0:
+            hit = self._mirror.get(id(rows))
+            if hit is None or hit[0] is not rows:
+                hit = (rows, [r[::-1] for r in rows])
+                self._mirror[id(rows)] = hit
+            rows = hit[1]
+        palette = f.character.art.palette
+        if f.state == "hitstun" and f.frame <= 2:
+            palette = {k: "#ffffff" for k in palette}
+        w, h = len(rows[0]), len(rows)
+        left, top = px(f.x - w / 2, f.y + h)
+        right, bottom = px(f.x + w / 2, f.y)
+        c.blit_scaled(left, top + 1, rows, palette, right - left, bottom - top)
+
+    def draw_hud(self, s: Surface, W: int) -> None:
+        m = self.match
+        for row in range(3):
+            s.text(0, row, " " * W, "on #0c0e14")
+        t = m.time_left
+        mid = f"{t:02d}" if t is not None else "∞"
+        half = max(6, (W - len(mid) - 4) // 2)
+        for i, f in enumerate(m.fighters):
+            frac = max(0.0, f.hp / f.character.hp)
+            n = round(frac * (half - 2))
+            bar = "█" * n
+            colour = "#5ad06a" if frac > 0.5 else ("#e0c040" if frac > 0.25 else "#e04a3a")
+            if i == 0:
+                x = 1
+                s.text(x, 0, "▁" * (half - 2), "#5a2a2a")
+                s.text(x, 0, bar, colour)
+                name = f.character.name.upper()
+                s.text(1, 1, name[: half - 8], "bold #f0e0c0")
+                s.text(half - 6, 1, " ".join("●" if j < m.wins[0] else "○" for j in range(m.rounds)), "#ffd27a")
+            else:
+                x = W - half + 1
+                s.text(x, 0, "▁" * (half - 2), "#5a2a2a")
+                s.text(x + (half - 2 - n), 0, bar, colour)
+                name = f.character.name.upper()
+                s.text(W - 1 - len(name[: half - 8]), 1, name[: half - 8], "bold #f0e0c0")
+                s.text(x, 1, " ".join("●" if j < m.wins[1] else "○" for j in range(m.rounds)), "#ffd27a")
+            meter = round(f.meter / METER * 10)
+            full = f.meter >= METER
+            text = ("SUPER " if full else "meter ") + "▰" * meter + "▱" * (10 - meter)
+            style = ("bold #ffd27a" if full else "#8a7a5a") + " on #0c0e14"
+            s.text(1 if i == 0 else W - 1 - len(text), 2, text, style)
+            if self.combo_t[i]:
+                s.text(1 if i == 0 else W - 1 - len(self.combo[i]), 4, self.combo[i], "bold #ffd27a")
+        s.text((W - len(mid)) // 2, 0, mid, "bold #f0e0c0 on #0c0e14")
+        s.text((W - 7) // 2, 1, f"round {m.round}", "#a8a090 on #0c0e14")
+
+
+
+def _hill(x: float, tall: float) -> float:
+    """A hill line's height at ``x``: a few waves added together."""
+    return tall * (0.55 + 0.25 * math.sin(x * 0.031) + 0.15 * math.sin(x * 0.083 + 1.7)
+                   + 0.08 * math.sin(x * 0.19 + 0.4))
+
+
+_SKIES: dict = {}
+
+
+def _sky(rows: int, red: bool) -> list[str]:
+    key = (rows, red)
+    if key not in _SKIES:
+        from ..term.chroma import gradient
+        stops = ("#200818", "#601018", "#a02818") if red else ("#140c28", "#3a1a48", "#8a3448", "#e07850")
+        _SKIES[key] = gradient(stops, max(2, rows + 1))
+    return _SKIES[key]
+
+
+def _second_look(ch: Character) -> Character:
+    """The same fighter in other colours (its first costume, or a tint), so the two can be told apart."""
+    if ch.art is None:
+        return ch
+    if ch.art.costumes:
+        return replace(ch, art=ch.art.costume(next(iter(ch.art.costumes))))
+    art = ch.art.copy()
+    from ..term.chroma import rotate
+    art.palette = {k: rotate(v, 150) if k in ("b", "c", "d") else v for k, v in art.palette.items()}
+    art.palette.update({"b": "#34508a", "c": "#22345a"} if "b" in art.palette else {})
+    return replace(ch, art=art)
+
+
+__all__ = ["Cpu", "INTRO", "LEVELS", "Level", "Match", "ONE", "OUTRO", "STAGE", "TWO", "VIEW", "VersusScene",
+           "reach"]

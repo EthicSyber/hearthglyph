@@ -355,6 +355,7 @@ hearthglyph sectors                  # first person: a keep of sectors and a gri
 hearthglyph frames                   # fighting-game frame data: hit a dummy, watch every frame
 hearthglyph moveedit                 # a fighter's moves frame by frame: numbers, boxes, pictures
 hearthglyph fighteredit              # a fighter's body, colours, poses, buttons and costumes
+hearthglyph versus                   # fight the computer (--level 1-8), or a friend (--two)
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
 hearthglyph dungeonedit cellar.txt   # paint a dungeon from above, watch it from inside, play it

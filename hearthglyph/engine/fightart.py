@@ -293,6 +293,8 @@ def sample_art(look: Look = Look()) -> Art:
                       "rising": {"startup": ["crouch"], "active": ["rising"], "recovery": ["rising", "air", "crouch"]},
                       "charge": {"startup": ["crouch"], "active": ["charge"], "recovery": ["charge", "idle"]},
                       "throw": {"startup": ["throw_reach"], "active": ["throw_reach"], "recovery": ["throw", "idle"]},
+                      "inferno": {"startup": ["crouch", "charge"], "active": ["rush", "charge"],
+                                  "recovery": ["rush", "idle"]},
                       "dash": {"active": ["dash"], "recovery": ["idle"]},
                       "backdash": {"active": ["backdash"], "recovery": ["idle"]}})
 

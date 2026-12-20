@@ -58,6 +58,10 @@ GRAVITY = 0.6
 #: Frames to press the throw button again and break a throw.
 BREAK = 8
 #: Numpad notation's arrows: 6 forward, 4 back, 2 down, 3 down-forward...
+METER = 100
+#: How a hit builds meter: the attacker gains its damage ÷ this (÷ twice this when blocked), and
+#: the one hit gains damage ÷ twice this. Moves that cost meter build none.
+METER_GAIN = 8
 ARROWS = {1: "↙", 2: "↓", 3: "↘", 4: "←", 5: "·", 6: "→", 7: "↖", 8: "↑", 9: "↗"}
 #: How an attack must be blocked: ``mid`` either way, ``low`` crouching, ``overhead`` standing,
 #: ``unblockable`` not at all.
@@ -130,6 +134,7 @@ class Move:
     :param invuln: its first frames with no hurt boxes at all (a reversal)
     :param cancels: moves it can be cancelled into once it has connected (``"specials"`` for
         every move that comes from a command)
+    :param meter: meter it costs (a super: up to :data:`METER`); it can't be done without
     """
     name: str
     startup: int
@@ -152,8 +157,11 @@ class Move:
     throw: bool = False
     invuln: int = 0
     cancels: tuple[str, ...] = ()
+    meter: int = 0
 
     def __post_init__(self):
+        if not 0 <= self.meter <= METER:
+            raise HearthValueError(f"{self.name}: meter is from 0 to {METER}", value=self.meter)
         if self.startup < 0 or self.active < 1 or self.recovery < 0:
             raise HearthValueError(f"{self.name}: startup and recovery from 0, active from 1",
                                    value=(self.startup, self.active, self.recovery))
@@ -202,7 +210,7 @@ class Move:
                                 "recovery": self.recovery}
         default = Move("x", 1, 1, 1, hit=(Box(0, 0, 1, 1),))
         for key in ("damage", "chip", "hitstun", "blockstun", "pushback", "block_push", "hitstop", "guard",
-                    "crouching", "knockdown", "advance", "launch", "throw", "invuln"):
+                    "crouching", "knockdown", "advance", "launch", "throw", "invuln", "meter"):
             if getattr(self, key) != getattr(default, key):
                 data[key] = getattr(self, key)
         if self.cancels:
@@ -404,7 +412,7 @@ class InputLog:
         began (so a step can be held as long as you like)? A motion
         ending on a diagonal then forward or back (``"236"``) also counts from the diagonal
         (``"23"``), as fighting games are lenient there; a direction twice running (``"66"``) must
-        be two presses."""
+        be two presses, let go to neutral between (so the end of ``"236236"`` isn't a dash)."""
         if not self.frames or end < 0:
             return False
         if motion.startswith("["):
@@ -446,8 +454,8 @@ class InputLog:
                     return True
                 gap = steps[k] != steps[k + 1]          # the same again: not until it's been let go
                 continue
-            if k + 1 < len(steps) and d != steps[k + 1]:
-                gap = True
+            if k + 1 < len(steps) and d != steps[k + 1] and (d == 5 or steps[k] != steps[k + 1]):
+                gap = True                             # (a double tap is let go to neutral between)
             i -= 1
         return False
 
@@ -500,6 +508,7 @@ class Fighter:
         self.holding = False                      # throwing the other one
         self.grabbed_at = 0                       # (when they were grabbed)
         self.clock = 0                            # frames since they appeared (for cycling pictures)
+        self.meter = 0                            # up to METER, spent on supers
         self.inputs = InputLog()
 
     @property
@@ -541,8 +550,9 @@ class Fighter:
         move = self.character.moves.get(name)
         if move is None:
             raise HearthValueError(f"{self.character.name} has no move {name!r}", value=name)
-        if not (self.actionable or self.can_cancel(name)):
+        if not (self.actionable or self.can_cancel(name)) or move.meter > self.meter:
             return False
+        self.meter -= move.meter
         self.state, self.frame, self.move, self.connected, self.holding = "attack", 0, move, False, False
         return True
 
@@ -583,7 +593,7 @@ class Fighter:
         if press is not None:
             index, button = press
             for c in sorted(ch.commands, key=lambda c: -len(c.motion)):
-                if c.button == button and self.inputs.motion(c.motion, index):
+                if c.button == button and ch.moves[c.move].meter <= self.meter and self.inputs.motion(c.motion, index):
                     return c.move, index
             if button == ch.throw_button and "throw" in ch.moves:
                 return "throw", index
@@ -620,7 +630,8 @@ class Fight:
     After each :meth:`step`, ``events`` holds what happened that frame: ``("hit", Contact)``,
     ``("block", Contact)``, ``("whiff", fighter index, move)`` when a move ends without connecting,
     ``("grab", fighter index)``, ``("throw", Contact)``, ``("tech", fighter index)`` for a broken
-    throw, and ``("ko", loser index)``."""
+    throw, ``("super", fighter index)`` when a move that costs meter starts, and
+    ``("ko", loser index)``."""
 
     def __init__(self, a: Fighter, b: Fighter, width: float = 320.0):
         if width <= 0:
@@ -675,7 +686,8 @@ class Fight:
                 self._tech(f, other)
             return
         if want.attack and (f.actionable or f.can_cancel(want.attack)):
-            f.start(want.attack)
+            if f.start(want.attack) and f.move.meter:
+                self.events.append(("super", self.fighters.index(f)))
             return
         if f.actionable or f.state == "attack":
             chosen = f.choose(self.tick)
@@ -683,6 +695,8 @@ class Fight:
                 if chosen[1] >= 0:
                     f.inputs.use(chosen[1])
                 f.crouching = want.crouch
+                if f.move.meter:
+                    self.events.append(("super", self.fighters.index(f)))
                 return
         if f.actionable:
             f.crouching = want.crouch
@@ -824,6 +838,10 @@ class Fight:
         mine = max(0.0, push - room)
         other.slide = f.facing * min(push, room) * 0.3
         f.slide = -f.facing * mine * 0.3
+        if not move.meter:                            # meter, for both
+            gain = move.chip if blocked else damage
+            f.meter = min(METER, f.meter + gain // (METER_GAIN * (2 if blocked else 1)))
+            other.meter = min(METER, other.meter + gain // (METER_GAIN * 2))
         stun = other.stun
         adv = stun - (move.total - frame)
         details = Contact(i, move, blocked, move.chip if blocked else damage, stun, adv, other.combo)
@@ -881,7 +899,7 @@ def _moves(*moves: Move) -> dict[str, Move]:
 #: A sample fighter to try moves on. Buttons: ``z`` jab, ``x`` kick (crouching: a low sweep),
 #: ``c`` heavy (with forward: an overhead), ``v`` throw. Specials: ``236 z`` Ember Rush, ``623 x``
 #: Rising Ember (a launcher, untouchable as it starts), ``[4]6 c`` Coal Charge; ``66`` and ``44``
-#: dash. The jab cancels into the kick and specials, the kick and heavy into specials.
+#: dash; with a full meter, ``236236 c`` Inferno. The jab cancels into the kick and specials, the kick and heavy into specials.
 TRAINEE = Character("Trainee", _moves(
     Move("jab", 4, 2, 7, damage=30, chip=0, hitstun=12, blockstun=9, hitstop=6, pushback=4,
          hit=(Box(6, 30, 20, 8),), cancels=("jab", "kick", "specials")),
@@ -903,9 +921,11 @@ TRAINEE = Character("Trainee", _moves(
          hit=(Box(4, 10, 20, 30),)),
     Move("dash", 0, 14, 4, advance=3.0),
     Move("backdash", 0, 16, 6, advance=-2.6, invuln=6),
+    Move("inferno", 6, 10, 30, damage=260, chip=40, meter=METER, knockdown=True, invuln=8, hitstop=16,
+         pushback=16, block_push=18, blockstun=16, advance=2.6, hit=(Box(0, 4, 36, 42),)),
 ), normals={"z": "jab", "x": "kick", "c": "heavy"}, crouch_normals={"x": "sweep"},
     commands=(Command("236", "z", "rush"), Command("623", "x", "rising"), Command("[4]6", "c", "charge"),
-              Command("6", "c", "overhead"), Command("66", None, "dash"), Command("44", None, "backdash")),
+              Command("236236", "c", "inferno"), Command("6", "c", "overhead"), Command("66", None, "dash"), Command("44", None, "backdash")),
     throw_button="v", art=sample_art())
 
 
@@ -919,6 +939,6 @@ def frame_bar(move: Move) -> str:
     return "s" * move.startup + "A" * move.active + "r" * move.recovery
 
 
-__all__ = ["Box", "Character", "ARROWS", "BREAK", "BUFFER", "CHARGE", "Command", "Contact", "DOWN", "FPS", "GRAVITY", "InputLog", "JUGGLES",
+__all__ = ["Box", "Character", "ARROWS", "BREAK", "BUFFER", "CHARGE", "Command", "Contact", "DOWN", "FPS", "GRAVITY", "InputLog", "JUGGLES", "METER", "METER_GAIN",
            "PROXIMITY", "SCALING", "WINDOW", "numpad", "Fight", "Fighter", "GUARDS", "Intent", "Move", "TRAINEE",
            "frame_bar", "overlap", "with_moves"]

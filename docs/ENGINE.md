@@ -1397,6 +1397,48 @@ and the reason shown; ctrl+z undoes. F5 plays the fighter in the frame lab, doin
 Esc comes back; ctrl+s saves the whole fighter. Renaming a move (from the Move menu) points its
 button, command, cancels and pictures at the new name.
 
+### Versus
+
+`hearthglyph versus` fights the computer (`--level 1` to `8`, default 4); `--two` puts two
+players on one keyboard, and `--watch-cpu` lets the computer play both sides. Give fighter files
+to fight with them: `hearthglyph versus me.json rival.json`. In a game:
+
+```python
+from hearthglyph.engine.fight import Intent
+from hearthglyph.engine.versus import Cpu, Match, VersusScene
+
+match = Match(rounds=2, seconds=99)                 # the sample fighter on both sides
+cpu = Cpu(me=1, level=6)
+while not match.over:
+    on = match.phase == "fight"
+    for event in match.step(Intent(), cpu.intent(match.fight) if on else Intent()):
+        if event[0] == "round_won":
+            print("round to", event[1])
+
+scene = VersusScene(level=6, back=lambda winner: print("won by", winner))   # on screen
+```
+
+A `Match` plays rounds until one side has won `rounds` of them: the calls first (`"intro"`,
+nobody moves), then `"fight"`, then `"ko"` or `"time"` while the round plays out; the round goes
+to whoever has more health, and a draw gives both a round. Meter carries over between rounds.
+Each step returns the fight's events and the match's own: `("round", n)`, `("fight",)`,
+`("time",)`, `("round_won", who)` and `("match", who)` (`None` for a draw).
+
+Moves can cost **meter** (`Move(..., meter=100)`): a fighter builds it by landing hits (its
+damage ÷ `METER_GAIN`, half that when blocked) and by being hit, up to `METER`, and can't start
+a move it can't pay for (a command whose move costs too much is skipped, so the button does
+what it would without the motion). The sample fighter's super is `236236 c`.
+
+The computer (`Cpu`) sees what you do a few frames late (22 at level 1, 6 at level 8), blocks what
+it sees coming and guesses high or low, punishes what it blocked, keeps to the range of its
+moves (`reach(move)`), combos off a hit, throws someone who keeps blocking, breaks throws and
+spends a full meter; `LEVELS` holds the numbers for each level.
+
+With `--two`, the left player uses `a` `d` to move, `s` to crouch and `f` `g` `h` `t` as z, x, c
+and v; the right one the arrows and `j` `k` `l` `i`. Two people holding keys at once needs a
+terminal that says when keys are let go (Ghostty, kitty, WezTerm, iTerm2 with its setting):
+Apple Terminal only repeats the last key pressed.
+
 ### The fighter editor
 
 `hearthglyph fighteredit fighter.json` edits the rest of a fighter, in five tabs (1–5 or tab):

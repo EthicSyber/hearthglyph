@@ -44,10 +44,12 @@ Done:
 - fighters as files, with pictures posed from joint angles, drawn big on the pixel canvas
 - the move editor: frame by frame, with every number, the boxes and the pictures
 - the fighter editor: body, colours and build, poses, buttons and costumes
+- versus against the computer (eight levels) or a friend: rounds, a timer, meter and supers
 
 Still to do:
 
-- versus against a friend or the computer, on stages with parallax (and a stage editor)
+- stages with parallax, and a stage editor
+- a sidestep lane for 3D-style play
 - a training mode
 - character select, costumes, an arcade ladder and replays
 - a showcase game and tutorial

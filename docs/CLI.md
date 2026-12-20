@@ -24,9 +24,10 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--seed SEED]
                    [--timeout SECONDS] [--every SECONDS] [--slow MS]
                    [--rounds N] [--capture IFACE] [--interfaces]
                    [--filter EXPR] [--write FILE] [--packets N] [--seconds S]
-                   [--send] [--pick NAME] [--include] [--insecure]
-                   [--record FILE] [--record-fps N] [--headless WxH]
-                   [--keys SCRIPT] [--speed SPEED] [--version]
+                   [--level N] [--two] [--watch-cpu] [--send] [--pick NAME]
+                   [--include] [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -38,9 +39,9 @@ positional arguments:
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
                         bigtext, road, crypt, dungeon, dungeonedit,
-                        fighteredit, moveedit, frames, sectors, distort,
-                        sprites, iso, steampunk, weather, sounds, fxedit, a
-                        card game key, or a Python file
+                        fighteredit, moveedit, versus, frames, sectors,
+                        distort, sprites, iso, steampunk, weather, sounds,
+                        fxedit, a card game key, or a Python file
   ARG                   a file for play, climb, crypt, frames, moveedit,
                         fighteredit, mapedit, leveledit, dungeon, dungeonedit,
                         spriteedit, sounds, fxedit or view, a folder for
@@ -196,6 +197,12 @@ pcap:
   --packets N           stop after N packets
   --seconds S           stop after S seconds
 
+versus:
+  --level N             the computer's level, 1 (easy) to 8 (hard); default 4
+  --two                 two players on one keyboard (best in a terminal that
+                        sends key releases)
+  --watch-cpu           watch the computer fight itself
+
 http:
   --send                send the request and print the response instead of
                         opening the screen (with a .http file: the first
@@ -262,6 +269,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `dungeonedit` | the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt] |
 | `fighteredit` | the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json] |
 | `moveedit` | the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json] |
+| `versus` | a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]] |
 | `frames` | fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json] |
 | `sectors` | first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon |
 | `distort` | distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers |

@@ -8,6 +8,17 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Versus (`hearthglyph.engine.versus`, `hearthglyph versus [P1.json [P2.json]]` with `--level 1-8`,
+  `--two` for two players on one keyboard, `--watch-cpu`): `Match` runs rounds with a timer
+  (calls between them, the round to whoever has more health at time up, draws give both a
+  round, meter carried over) until someone has enough; `Cpu` plays a side at levels 1–8 (reacts
+  after a delay, blocks high or low, punishes what it blocked, keeps to its moves' range, combos
+  off a hit, throws, breaks throws, spends a full meter); `VersusScene` shows it with health bars,
+  meter, timer and round wins, calls from the announcer, sparks where blows land, a shake for
+  heavy ones and sounds, a pause, rematch and the same fighter in other colours on the right.
+  Meter in the fight engine: `Move.meter` (a move that costs it), `Fighter.meter` up to `METER`,
+  built by landing and taking hits (`METER_GAIN`), a `("super", i)` event; the sample fighter
+  has a super, `236236 c` Inferno; the frame lab keeps your meter full.
 - The fighter editor, `hearthglyph fighteredit [FIGHTER.json]` (`bench.fighteredit.FighterEditor`),
   in five tabs: the body (name, health, walking speeds, how fast the standing pictures cycle);
   colours (turned, lightened or typed) and the build (limb lengths, the pictures drawn again);
@@ -69,6 +80,11 @@ All notable changes are recorded here. The format follows
   your combos, with the move you're doing lit (dashes too) and a meter while you hold back to
   charge; `t` makes the dummy break throws. With left and right both counted as held (Apple
   Terminal not saying one was let go), the one pressed last wins, so a stuck key can't stop you.
+
+### Fixed
+
+- A double tap (`66`, a dash) now needs letting go to neutral between the taps, so the end of a
+  motion like `236236` isn't read as one.
 
 ## [0.12.0] - 2026-12-19
 
