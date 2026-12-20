@@ -2,8 +2,10 @@
 
 A from-scratch terminal toolkit for Python with zero dependencies, plus workbenches, games and
 libraries built on it. Repo: https://github.com/EthicSyber/hearthglyph (MIT, by EthicSyber).
-The release plan lives in the claude.ai project "hearthglyph" (`claude/hearthglyph-roadmap.md`);
-read it before starting work, and record each push there.
+The public plan is [docs/ROADMAP.md](docs/ROADMAP.md). The working log (every patch, push and
+lesson) lives in the claude.ai project "hearthglyph" (`claude/hearthglyph-roadmap.md`), with the
+rules kept out of the repo in `claude/hearthglyph-private-rules.md`; read both before starting
+work, and record each push in the log.
 
 ## Rules
 
@@ -18,9 +20,10 @@ read it before starting work, and record each push there.
 - **Network and security tools are defensive.** Anything aimed outside your own network asks first
   (`--mine` on the command line); scans are rate-limited; no exploits and no password guessing.
   Features that need raw sockets say they need sudo, and fall back where they can.
-- **Words:** never name other terminal UI libraries, and never refer to the author's other
-  projects, anywhere in the repo (code, docs, tests, commit messages). EthicSyber in the licence
-  and URLs is fine. The exact list of names to avoid is in the roadmap.
+- **Words:** never name other terminal UI libraries anywhere in the repo (code, docs, tests,
+  commit messages). Of the author's other projects, only Brightkiln and Cindertrace may be
+  mentioned. EthicSyber in the licence and URLs is fine. The exact list of names to avoid is kept
+  outside the repo, in `claude/hearthglyph-private-rules.md`.
 - **Writing style** in docs, docstrings and messages: plain, direct British English ("colour"),
   short sentences, no marketing words.
 

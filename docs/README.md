@@ -5,7 +5,8 @@
 | Start here | |
 |---|---|
 | [Getting started](QUICKSTART.md) | install, look around, write your first app and script (10 minutes) |
-| [Tutorials](tutorials/README.md) | seventeen guides, each building a complete program |
+| [What hearthglyph can do](CAPABILITIES.md) | everything, with a GIF or screenshot of each |
+| [Tutorials](tutorials/README.md) | twenty guides, each building a complete program |
 | [Cookbook](COOKBOOK.md) | short answers to "how do I…?" |
 | [Making an adventure](ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 | [How battles work out](DAMAGE.md) | the damage maths, attack types, weaknesses and the damage scale |
@@ -22,6 +23,7 @@
 |---|---|
 | [Contributing](../CONTRIBUTING.md) | setting up, the checks CI runs, and how the code is written |
 | [Testing](TESTING.md) | the test suite, generated docs and checks by hand |
+| [Roadmap](ROADMAP.md) | what's done and what's coming, release by release |
 | [Releasing](RELEASING.md) | versioning and publishing to PyPI |
 | [Changelog](../CHANGELOG.md) | what changed in each version |
 | [Kindle](KINDLE.md) | the lore of the little flame in the hearth |

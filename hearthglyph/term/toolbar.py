@@ -102,7 +102,9 @@ class Toolbar:
         from .keymap import Keymap, key_label
         app = self.app
         a = None
-        for km in (getattr(getattr(app, "scene", None), "keymap", None), getattr(app, "keymap", None)):
+        scenes = list(reversed(getattr(app, "stack", None) or [getattr(app, "scene", None)]))
+        # the scenes from the top down (a menu open over the toolbar's scene has no actions of its own)
+        for km in [getattr(sc, "keymap", None) for sc in scenes] + [getattr(app, "keymap", None)]:
             if isinstance(km, Keymap) and it in km:
                 a = km[it]
                 break

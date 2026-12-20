@@ -30,6 +30,7 @@ from hearthglyph.term import App, Scene  # noqa: E402
 from hearthglyph.term.gif import Painter, save_gif  # noqa: E402
 
 Step = "str | tuple[str, float]"
+_COLLECT: list | None = None            # set by tour(): clips hand their frames over instead of saving
 
 
 def record(name: str, scene: Scene | Callable[[App], None], size: tuple[int, int], script: list,
@@ -72,6 +73,9 @@ def record(name: str, scene: Scene | Callable[[App], None], size: tuple[int, int
             app.feed(item)
             shoot(1)
     path = OUT / f"{name}.gif"
+    if _COLLECT is not None:
+        _COLLECT.append((frames, fps))
+        return path
     save(frames, path, fps)
     kb = path.stat().st_size // 1024
     print(f"docs/images/{name}.gif  {len(frames)} frames, {kb} KiB")
@@ -1066,13 +1070,135 @@ def clip_arena() -> None:
     record("arena", sc, (90, 24), [("wait", 12.0)], "hearthglyph arena", fps=12, setup=warm_up)
 
 
+def clip_ui() -> None:
+    """UI 2.0 in the notepad: the menus, then a card dragged across the task board."""
+    from hearthglyph.bench.ui_ui import NotepadScene
+    from hearthglyph.term.keys import Mouse
+    probe = NotepadScene()                                   # where the board's lists land, at this size
+    papp = App(probe, headless=(100, 28))
+    papp.step(dt=0)
+    probe.open_board()
+    papp.step(dt=0)
+    r, d = (lst._rows for lst in probe.desk.focused.content.lists[:2])
+    path = [Mouse(r.x + 3, r.y + 1, "left", "press"), Mouse(r.x + 3, r.y + 2, "left", "drag")]
+    path += [Mouse(r.x + 3 + (d.x - r.x) * k // 6, r.y + 2, "left", "drag") for k in range(1, 7)]
+    path += [Mouse(d.x + 3, d.y + 1, "left", "drag")]
+    sc = NotepadScene()
+    steps: list = [("wait", 0.8), "f10", ("wait", 0.9), "right", ("wait", 0.7), "right", ("wait", 0.7),
+                   "down", ("wait", 0.6), "escape", ("wait", 0.3), ("call", lambda app: sc.open_board()),
+                   ("wait", 0.8)]
+    for ev in path:
+        steps += [ev, ("wait", 0.15)]
+    steps += [("wait", 0.4), Mouse(d.x + 3, d.y + 1, "left", "release"), ("wait", 1.4)]
+    record("ui", sc, (100, 28), steps, "hearthglyph ui", fps=12)
+
+
+def clip_sectors() -> None:
+    """First person: up the keep's steps to the landing, a look at the courtyard sky."""
+    from hearthglyph.bench.sectors_ui import SectorsScene
+    sc = SectorsScene(mode="octant")
+    steps: list = [("wait", 0.8)]
+    steps += [k for _ in range(28) for k in ("up", ("wait", 0.12))]       # across the hall and up the steps
+    steps += [k for _ in range(2) for k in ("r", ("wait", 0.12))]          # a look up
+    steps += [k for _ in range(12) for k in ("up", ("wait", 0.12))]        # onto the landing, the courtyard ahead
+    steps += [("wait", 0.8), "2", ("wait", 0.3)]
+    steps += [k for _ in range(14) for k in ("up", ("wait", 0.12))]        # the dungeon
+    steps += [("wait", 0.6)]
+    record("sectors", sc, (100, 28), steps, "hearthglyph sectors", fps=12)
+
+
+def clip_retro() -> None:
+    from hearthglyph.bench.retro_ui import RetroScene
+    record("retro", RetroScene(mode="octant"), (100, 26),
+           [("wait", 2.4), "3", ("wait", 1.6), "5", ("wait", 1.6), "6", ("wait", 1.6)], "hearthglyph retro", fps=12)
+
+
+def clip_cyber() -> None:
+    from hearthglyph.bench.cyber_ui import CyberScene
+    record("cyber", CyberScene(), (100, 26), [("wait", 2.6), "3", ("wait", 1.8), "4", ("wait", 1.8)],
+           "hearthglyph cyber", fps=12)
+
+
+def clip_steampunk() -> None:
+    from hearthglyph.bench.steampunk_ui import SteampunkScene
+    record("steampunk", SteampunkScene(mode="octant"), (100, 26), [("wait", 2.4), "2", ("wait", 2.0), "3", ("wait", 1.8)],
+           "hearthglyph steampunk", fps=12)
+
+
+def clip_weather() -> None:
+    from hearthglyph.bench.weather_ui import WeatherScene
+    from hearthglyph.term.sound import Player
+    record("weather", WeatherScene(sounds=Player(enabled=False)), (100, 26),
+           [("wait", 1.6), "3", ("wait", 1.8), "5", ("wait", 1.8)], "hearthglyph weather", fps=12)
+
+
+def clip_bigtext() -> None:
+    from hearthglyph.bench.bigtext_ui import BigTextScene
+    record("bigtext", BigTextScene(mode="octant"), (100, 26), [("wait", 2.4), "2", ("wait", 3.2)],
+           "hearthglyph bigtext", fps=12)
+
+
+TOURS = {
+    "tour-apps": [("showcase", 0, 3.5), ("palette", 0.4, 5.0), ("ui", 0.5, 7.0)],
+    "tour-pictures": [("particles", 2.6, 4.0), ("retro", 0.2, 3.6), ("cyber", 0.2, 3.4), ("steampunk", 0.2, 3.4),
+                      ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2)],
+    "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
+                   ("sectors", 0.5, 7.0)],
+    "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
+                       ("fxedit", 0.5, 5.0), ("adventure", 0.5, 4.0)],
+    "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
+                   ("pcap", -4.0, 4.0), ("netwatch", 1.0, 4.0)],
+}
+"""Each README section's GIF: a few seconds of several clips, one after another, as (clip, start,
+seconds); a start below 0 counts back from the clip's end."""
+TOUR_FPS = 10
+
+
+def tour(name: str) -> None:
+    """Record the clips of one tour and join them, each centred on a frame the size of the biggest."""
+    global _COLLECT
+    from PIL import Image
+    parts = []
+    for clip, start, seconds in TOURS[name]:
+        _COLLECT = []
+        try:
+            CLIPS[clip]()
+        finally:
+            got, _COLLECT = _COLLECT, None
+        frames, fps = got[-1]
+        if start < 0:
+            start = max(0.0, len(frames) / fps + start)
+        picked = []
+        for k in range(round(seconds * TOUR_FPS)):
+            i = round((start + k / TOUR_FPS) * fps)
+            if i >= len(frames):
+                break
+            picked.append(frames[i])
+        parts.append(picked)
+    w = max(f.width for part in parts for f in part)
+    h = max(f.height for part in parts for f in part)
+    back = Painter(1, 1).bg0
+    out = []
+    for part in parts:
+        for f in part:
+            canvas = Image.new("RGB", (w, h), back)
+            canvas.paste(f, ((w - f.width) // 2, (h - f.height) // 2))
+            out.append(canvas)
+    path = OUT / f"{name}.gif"
+    save(out, path, TOUR_FPS)
+    print(f"docs/images/{name}.gif  {len(out)} frames, {path.stat().st_size // 1024} KiB")
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http,
          "ip": clip_ip, "dns": clip_dns, "headers": clip_headers, "sockets": clip_sockets, "ports": clip_ports,
          "netwatch": clip_netwatch, "pcap": clip_pcap, "climb": clip_climb, "warden": clip_warden,
-         "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena}
+         "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
+         "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,
+         "weather": clip_weather, "bigtext": clip_bigtext}
+CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 
 def main(argv: list[str]) -> None:

@@ -8,6 +8,13 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- A shorter README: a few lines and one GIF per part (apps, pictures and sound, games, making
+  your own, workbenches), each GIF a tour through several of its views. The long version, with
+  every GIF, moved to [docs/CAPABILITIES.md](docs/CAPABILITIES.md). New GIFs: the notepad (`ui`), the
+  sector engine, retro, cyber, steampunk, weather and big text, and five tours (`make_gifs.py
+  tour-apps` and so on; a tour records its clips and joins a few seconds of each).
+- [docs/ROADMAP.md](docs/ROADMAP.md): what's done and what's coming, release by release.
+
 - `PixelCanvas` draws finer: besides half blocks (1×2 pixels a cell) it draws in quadrants
   (2×2), Unicode 13's sextants (2×3), Unicode 16's octants (2×4: square pixels, eight to a cell)
   and braille dots (2×4), with `mode=` or `draw(..., mode=)`. A cell can show two colours, so one

@@ -156,3 +156,15 @@ def test_the_notepad_has_them():
         assert sc.toolbar.index == 1 and sc.status != "saved"             # on Save, which is off: no change
     finally:
         set_theme("ember")
+
+
+def test_the_toolbar_keeps_its_buttons_while_a_menu_is_open():
+    from hearthglyph.bench.ui_ui import NotepadScene
+    from hearthglyph.term import App
+    sc = NotepadScene()
+    app = App(sc, headless=(100, 28))
+    app.step(dt=0)
+    app.feed("f10")
+    app.step(dt=0)
+    assert type(app.scene).__name__ == "MenuScene"
+    assert "?" not in [b.icon for b in sc.toolbar.buttons() if b is not None]

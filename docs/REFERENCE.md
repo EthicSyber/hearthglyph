@@ -260,7 +260,7 @@ A **FocusGroup** owns focus for a set of widgets:
 Containers (`Form`, `Tabs`, `SplitPane`, `ScrollView`) manage their children the same way.
 Overlays (an open `Select`) are drawn last with `draw_overlay(s)` or `Form.draw_overlays(s)`.
 
-The full list is in the [README](../README.md#widgets) and the [API](API.md#widgets-basics).
+The full list is in the [capabilities page](CAPABILITIES.md#widgets) and the [API](API.md#widgets-basics).
 
 ## Inline tools
 
