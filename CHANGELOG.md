@@ -8,6 +8,11 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- `hearthglyph new NAME --template fighter`: a fighting game made of files: two fighters, a
+  stage and endings, with arcade, versus, two players, training, combo trials and replays,
+  `--edit`, `--moves` and `--stage` for the editors, and tests that play a match and every trial.
+  `engine.fightgame.FightGame` (a fighting game's menu over a folder of files, which Ember Duel
+  now is) with `fighters()`, `boss()`, `stages()` and `endings()`.
 - Ember Duel, `hearthglyph duel` (and on the title menu): a fighting game in the Kindle world
   built from files: Kindle, Hollis, Pip and the Lamplighter, each with their own build, numbers,
   two costumes and an ending, the Cinder Warden at the top of the arcade ladder, and five stages.
@@ -146,6 +151,11 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- The computer in a fight is easier to get a move off against (it was too eager for someone on
+  a keyboard, above all in a terminal that only repeats the last key held): after starting an
+  attack of its own it rests a while (`Level.rest`, 50 frames at level 1 to 15 at level 8), it's
+  less keen at every level and a little slower to react at the low ones; the default level is
+  3 (was 4), and an arcade ladder goes from level 1 to 5 with the boss at 6 (was 2 to 6, and 7).
 - A double tap (`66`, a dash) now needs letting go to neutral between the taps, so the end of a
   motion like `236236` isn't read as one.
 

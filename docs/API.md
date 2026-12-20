@@ -121,6 +121,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: dungeons](#engine-dungeons)
 - [Engine: fighting (frame data)](#engine-fighting-frame-data)
 - [Engine: character select](#engine-character-select)
+- [Engine: a fighting game from files](#engine-a-fighting-game-from-files)
 - [Engine: combo trials](#engine-combo-trials)
 - [Engine: arcade mode](#engine-arcade-mode)
 - [Engine: a sample roster](#engine-a-sample-roster)
@@ -9718,7 +9719,7 @@ A direction in numpad notation from the fighter's side: 6 forward, 4 back, 2 dow
 
 `hearthglyph.engine.select` — Portraits in a grid, a costume each, then a stage, then the fight.
 
-### `SelectScene(roster: Sequence[Character] | None = None, two: bool = False, level: int = 4, stages: Sequence[Stage] | None = None, lanes: bool = False, mode: str | None = None, start: Callable[[Character, Character, Stage], Any] | None = None, back: Callable[[], Any] | None = None, sounds=None, seed: int | None = None, solo: bool = False, replays=None)`
+### `SelectScene(roster: Sequence[Character] | None = None, two: bool = False, level: int = 3, stages: Sequence[Stage] | None = None, lanes: bool = False, mode: str | None = None, start: Callable[[Character, Character, Stage], Any] | None = None, back: Callable[[], Any] | None = None, sounds=None, seed: int | None = None, solo: bool = False, replays=None)`
 
 *class* · extends `Scene`
 
@@ -9751,6 +9752,54 @@ Choose fighters, costumes and a stage, then fight.
 - `.draw_fighter(c: PixelCanvas, side: int, x: int, width: int, rows: int) -> None` — The fighter on `side`, big, standing (facing the middle), in cells `x` to `x + width`.
 - `.draw_grid(c: PixelCanvas, x: int, y: int, width: int, rows: int) -> int` — The portraits, from cell `x`, row `y`; returns the row below them.
 - `.draw_stage_preview(c: PixelCanvas, x: int, y: int, width: int, rows: int) -> None` — The stage being chosen, small, in cells from `x`, row `y`.
+
+## Engine: a fighting game from files
+
+`hearthglyph.engine.fightgame` — A fighting game's menu over a folder of fighter, stage and ending files.
+
+### `FightGame(folder: Path | str, title: str = 'FIGHT', subtitle: str = '', game: str = 'fight', sounds=None, stats=None, replays: Path | str | None = None, mode: str | None = None, back: Callable[[], Any] | None = None, seed: int | None = None)`
+
+*class* · extends `Scene`
+
+A fighting game's menu over a folder of files: arcade, versus the computer, two players,
+training, combo trials and replays.
+
+- `folder` — the game's folder: `fighters/*.json` (a `boss-*.json` among them is the
+    arcade's boss), `stages/*.json` and `endings.json`
+- `title` — shown big at the top; `subtitle` beneath it
+- `stats` — a `hearthglyph.engine.settings.Stats` for best scores and trials
+    (`Stats(game)` if not given)
+- `replays` — the folder fights save replays in (`s` after a fight), or None
+- `back` — called when leaving, instead of quitting
+
+- `.leave() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `fighters(folder: Path | str) -> list[Character]`
+
+*function*
+
+The roster in `folder/fighters`, in file order (not the boss).
+
+### `boss(folder: Path | str) -> Character | None`
+
+*function*
+
+The boss at the top of the arcade ladder (None if there's no `fighters/boss-*.json`).
+
+### `stages(folder: Path | str) -> list[Stage]`
+
+*function*
+
+The stages in `folder/stages`, in file order.
+
+### `endings(folder: Path | str) -> dict[str, str]`
+
+*function*
+
+The endings in `folder/endings.json` (none if there's no such file).
 
 ## Engine: combo trials
 
@@ -9830,7 +9879,7 @@ The fights, in order, and the endings (by fighter name, `"*"` for anyone else).
 
 One fight on the ladder: who, where, and the computer's level.
 
-### `ladder(you: Character, roster: Sequence[Character] | None = None, boss: Character | None = BOSS, stages: Sequence[Stage] | None = None, start: int = 2, top: int = 6, seed: int | None = None, endings: Mapping[str, str] | None = None) -> Ladder`
+### `ladder(you: Character, roster: Sequence[Character] | None = None, boss: Character | None = BOSS, stages: Sequence[Stage] | None = None, start: int = 1, top: int = 5, seed: int | None = None, endings: Mapping[str, str] | None = None) -> Ladder`
 
 *function*
 
@@ -9847,7 +9896,7 @@ turn from `stages`.
 Points for one fight: 1000 for a win, up to 1000 for health kept, 20 a second left on the
 timer, 5000 for winning without being touched.
 
-### `arcade(roster: Sequence[Character] | None = None, lanes: bool = False, start: int = 2, top: int = 6, stats=None, sounds=None, mode: str | None = None, seed: int | None = None, back: Callable[[], Any] | None = None, boss: Character | None = BOSS, stages: Sequence[Stage] | None = None, endings: Mapping[str, str] | None = None) -> Scene`
+### `arcade(roster: Sequence[Character] | None = None, lanes: bool = False, start: int = 1, top: int = 5, stats=None, sounds=None, mode: str | None = None, seed: int | None = None, back: Callable[[], Any] | None = None, boss: Character | None = BOSS, stages: Sequence[Stage] | None = None, endings: Mapping[str, str] | None = None) -> Scene`
 
 *function*
 
@@ -9972,14 +10021,16 @@ exact position); each frame `intent` gives what it does.
 
 - `.intent(fight: Fight) -> Intent` — What it does this frame.
 
-### `Level(react: int, block: float, read: float, punish: float, combo: float, tech: float, keen: float)`
+### `Level(react: int, block: float, read: float, punish: float, combo: float, tech: float, keen: float, rest: int = 0)`
 
 *class*
 
 How well the computer plays: frames before it reacts, how often it blocks, guesses a
-low or overhead right, punishes, combos, breaks throws, and how keen it is to attack.
+low or overhead right, punishes, combos and breaks throws, how keen it is to attack (the
+chance each frame, once in range), and how many frames it `rest` s after starting an attack
+before it starts another of its own accord.
 
-### `VersusScene(p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 4, left_level: int | None = None, rounds: int = 2, seconds: int | None = 99, mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None, seed: int | None = None, stage: 'Stage | str | None' = None, lanes: bool = False, replay: 'FightReplay | None' = None, replays: 'str | Path | None' = None)`
+### `VersusScene(p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 3, left_level: int | None = None, rounds: int = 2, seconds: int | None = 99, mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None, seed: int | None = None, stage: 'Stage | str | None' = None, lanes: bool = False, replay: 'FightReplay | None' = None, replays: 'str | Path | None' = None)`
 
 *class* · extends `Scene`
 

@@ -44,7 +44,7 @@ class SelectScene(Scene):
     """
     animated = True
 
-    def __init__(self, roster: Sequence[Character] | None = None, two: bool = False, level: int = 4,
+    def __init__(self, roster: Sequence[Character] | None = None, two: bool = False, level: int = 3,
                  stages: Sequence[Stage] | None = None, lanes: bool = False, mode: str | None = None,
                  start: Callable[[Character, Character, Stage], Any] | None = None,
                  back: Callable[[], Any] | None = None, sounds=None, seed: int | None = None,

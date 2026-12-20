@@ -55,6 +55,19 @@ drawn as text in `levels/`, keys and locked doors, a lift up to a ledge, creatur
 of its own (an imp, with its pictures, numbers, character and editor brush in `game.py`), best
 times and achievements.
 
+```sh
+hearthglyph new my-fighter --template fighter
+cd my-fighter
+python game.py                                  # arcade, versus, two players, training, trials
+python game.py --edit fighters/1-ash.json       # the fighter editor (--moves: the move editor)
+python game.py --stage stages/1-the-yard.json   # the stage editor
+pytest                                          # its tests
+```
+
+That one is a fighting game made of files ([fighting](#fighting-frame-data) below): two
+fighters, a stage and their endings, which `FightGame` turns into a menu with every mode. Put
+a `boss-*.json` among the fighters for the arcade's last fight.
+
 ## The game loop
 
 A terminal app redraws when it can: 30 times a second on one computer, 12 on a slow link,
@@ -1399,7 +1412,7 @@ button, command, cancels and pictures at the new name.
 
 ### Versus
 
-`hearthglyph versus` fights the computer (`--level 1` to `8`, default 4); `--two` puts two
+`hearthglyph versus` fights the computer (`--level 1` to `8`, default 3); `--two` puts two
 players on one keyboard, and `--watch-cpu` lets the computer play both sides. Give fighter files
 to fight with them: `hearthglyph versus me.json rival.json`. In a game:
 
@@ -1429,10 +1442,11 @@ damage ÷ `METER_GAIN`, half that when blocked) and by being hit, up to `METER`,
 a move it can't pay for (a command whose move costs too much is skipped, so the button does
 what it would without the motion). The sample fighter's super is `236236 c`.
 
-The computer (`Cpu`) sees what you do a few frames late (22 at level 1, 6 at level 8), blocks what
+The computer (`Cpu`) sees what you do a few frames late (24 at level 1, 8 at level 8), blocks what
 it sees coming and guesses high or low, punishes what it blocked, keeps to the range of its
 moves (`reach(move)`), combos off a hit, throws someone who keeps blocking, breaks throws and
-spends a full meter; `LEVELS` holds the numbers for each level.
+spends a full meter. After starting an attack of its own it rests a while (50 frames at level
+1, 15 at level 8) so there's room to act; `LEVELS` holds the numbers for each level.
 
 With `--lanes` (`Match(lanes=True)`, `VersusScene(lanes=True)`) the fight is 3D-style: up
 sidesteps into the screen and down twice out of it (`Intent(side=1)` / `side=-1`). A step takes
@@ -1476,7 +1490,7 @@ left on the timer and 5000 for a perfect; after a loss you can carry on for half
 from hearthglyph.engine.arcade import ArcadeScene, ladder
 from hearthglyph.engine.roster import BOSS, ROSTER
 
-plan = ladder(ROSTER[1], ROSTER, boss=BOSS, start=2, top=6, endings={"Swift": "Swift runs on."})
+plan = ladder(ROSTER[1], ROSTER, boss=BOSS, start=1, top=5, endings={"Swift": "Swift runs on."})
 scene = ArcadeScene(ROSTER[1], plan, back=lambda total: print("scored", total))
 ```
 
@@ -1516,6 +1530,17 @@ scene = VersusScene(level=6, replays="replays")       # s saves into replays/ on
 def watch(path):                                      # ... and later, to watch one again
     return VersusScene(replay=FightReplay.load(path))
 ```
+
+### A whole game from files
+
+`FightGame(folder, title=...)` is a fighting game's menu over a folder: `fighters/*.json` (a
+`boss-*.json` there is the arcade's boss), `stages/*.json` and `endings.json`. It offers arcade,
+versus the computer (its level on ← →), two players, training, combo trials and saved replays,
+and turns sidesteps on. Ember Duel (`hearthglyph duel`) is one; the fighter template is another.
+`fighters()`, `boss()`, `stages()` and `endings()` read a folder's files.
+
+Fighter files can be saved compact (`character.save(path, compact=True)`): the pictures drawn
+from poses are left out and drawn again when the file is read, a tenth of the size.
 
 ### Training mode
 

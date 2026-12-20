@@ -1,0 +1,37 @@
+{
+ "name": "The Yard",
+ "width": 320.0,
+ "sky": [
+  "#140c28",
+  "#3a1a48",
+  "#8a3448",
+  "#e07850"
+ ],
+ "floor": "#3a2a24",
+ "edge": "#6a5048",
+ "lines": "#2a1c18",
+ "pattern": "boards",
+ "layers": [
+  {
+   "kind": "sun",
+   "depth": 0.1,
+   "color": "#f0a050",
+   "x": 190,
+   "y": 55,
+   "size": 10
+  },
+  {
+   "kind": "hills",
+   "depth": 0.25,
+   "color": "#4a2440",
+   "size": 34
+  },
+  {
+   "kind": "hills",
+   "depth": 0.55,
+   "color": "#2a1428",
+   "size": 22,
+   "seed": 3
+  }
+ ]
+}

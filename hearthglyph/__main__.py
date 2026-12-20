@@ -22,7 +22,7 @@ TARGETS = {
     "watch": "watch a card game someone is hosting, without a seat: hearthglyph watch ADDRESS[:PORT]",
     "play": "play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast",
     "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
-    "new": "start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon]",
+    "new": "start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon|fighter]",
     "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
     "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
@@ -203,8 +203,8 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--packets", type=int, metavar="N", default=None, help="stop after N packets")
     pc.add_argument("--seconds", type=float, metavar="S", default=None, help="stop after S seconds")
     vs = ap.add_argument_group("versus")
-    vs.add_argument("--level", type=int, choices=range(1, 9), default=4, metavar="N",
-                    help="the computer's level, 1 (easy) to 8 (hard); default 4")
+    vs.add_argument("--level", type=int, choices=range(1, 9), default=3, metavar="N",
+                    help="the computer's level, 1 (easy) to 8 (hard); default 3")
     vs.add_argument("--two", action="store_true",
                     help="two players on one keyboard (best in a terminal that sends key releases)")
     vs.add_argument("--stage", metavar="STAGE", default=None,
@@ -483,6 +483,9 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             return 0
         if args.template == "dungeon":
             print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --edit\n  pytest")
+            return 0
+        if args.template == "fighter":
+            print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --edit fighters/1-ash.json\n  pytest")
             return 0
         main_file = "app.py" if args.template == "app" else "tool.py"
         print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")

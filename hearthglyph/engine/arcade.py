@@ -57,7 +57,7 @@ ENDINGS = {
 
 
 def ladder(you: Character, roster: Sequence[Character] | None = None, boss: Character | None = BOSS,
-           stages: Sequence[Stage] | None = None, start: int = 2, top: int = 6, seed: int | None = None,
+           stages: Sequence[Stage] | None = None, start: int = 1, top: int = 5, seed: int | None = None,
            endings: Mapping[str, str] | None = None) -> Ladder:
     """A ladder for ``you``: everyone else in ``roster`` (shuffled), the computer's level rising
     from ``start`` to ``top``, then the ``boss`` at ``top + 1`` (no boss: none). Stages go in
@@ -279,7 +279,7 @@ class ArcadeScene(Scene):
         s.text(x + 3 * width // 4 - len(opp) // 2, y + rows - 3, opp, "bold #f0e0c0")
 
 
-def arcade(roster: Sequence[Character] | None = None, lanes: bool = False, start: int = 2, top: int = 6,
+def arcade(roster: Sequence[Character] | None = None, lanes: bool = False, start: int = 1, top: int = 5,
            stats=None, sounds=None, mode: str | None = None, seed: int | None = None,
            back: Callable[[], Any] | None = None, boss: Character | None = BOSS,
            stages: Sequence[Stage] | None = None, endings: Mapping[str, str] | None = None) -> Scene:

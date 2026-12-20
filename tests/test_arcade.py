@@ -16,7 +16,7 @@ def test_the_ladder_and_scores():
     plan = ladder(ROSTER[0], seed=3)
     names = [r.opponent.name for r in plan.rungs]
     assert sorted(names[:-1]) == ["Bulwark", "Swift"] and names[-1] == BOSS.name and plan.rungs[-1].boss
-    assert [r.level for r in plan.rungs] == [2, 6, 7]
+    assert [r.level for r in plan.rungs] == [1, 5, 6]
     assert len({r.stage.name for r in plan.rungs}) == 3
     assert ladder(ROSTER[0], ROSTER * 2, boss=None, start=1, top=5).rungs[-1].level == 5
     assert plan.ending("Swift") == ENDINGS["Swift"] and plan.ending("Nobody") == ENDINGS["*"]
@@ -46,7 +46,7 @@ def test_climbing_continuing_and_the_ending(tmp_path):
     assert "fight 1 of 3" in app.screen.front.text()
     keys = lambda *ks: [(app.feed(Key(k)), app.step(dt=0)) for k in ks]
     keys("enter")
-    assert isinstance(app.scene, VersusScene) and app.scene.cpus[1].level == 2
+    assert isinstance(app.scene, VersusScene) and app.scene.cpus[1].level == 1
     win(scene)
     assert app.scene is scene and scene.state == "won" and scene.total > 1000
     keys("enter", "enter")

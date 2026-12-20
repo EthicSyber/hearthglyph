@@ -650,7 +650,9 @@ hearthglyph duel                      # arcade, versus, two players, training, t
 
 The fighters are files in `hearthglyph/games/duel/fighters/`, the stages in `stages/` and the
 endings in `endings.json`: open them in `hearthglyph fighteredit`, `moveedit` and `stageedit`.
-The menu sets the computer's level (← →) and turns sidesteps on. The [engine's
+The menu sets the computer's level (← →) and turns sidesteps on.
+`hearthglyph new my-fighter --template fighter` starts a fighting game of your own the same
+way: two fighters, a stage and endings, ready to change. The [engine's
 guide](ENGINE.md#fighting-frame-data) covers the fighting engine from frame data up.
 
 ## Project layout

@@ -179,3 +179,21 @@ def test_the_scene_with_lanes():
     app.dirty = True
     app.step(dt=0)
     assert "sidestep" in app.screen.front.text() and scene.match.fighters[0].z > 0
+
+
+def test_the_computer_rests_after_its_own_attacks():
+    """Room to act: once it has started an attack of its own, it waits before the next (a
+    combo off a hit, or punishing what it blocked, can still come sooner)."""
+    assert [LEVELS[n].rest for n in (1, 3, 8)] == [50, 40, 15]
+    a, b = Fighter(TRAINEE, 100), Fighter(TRAINEE, 124, -1)
+    fight = Fight(a, b)
+    cpu = Cpu(1, 3, seed=5)
+    starts = []
+    for frame in range(600):
+        intent = cpu.intent(fight)
+        if intent.attack:
+            starts.append(frame)
+        fight.step(Intent(), intent)
+    gaps = [y - x for x, y in zip(starts, starts[1:])]
+    assert len(starts) >= 4 and sum(g >= LEVELS[3].rest for g in gaps) * 2 >= len(gaps)
+    assert len(starts) <= 600 // LEVELS[3].rest * 2

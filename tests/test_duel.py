@@ -94,9 +94,9 @@ def test_the_menu(tmp_path):
     keys("escape")
     assert app.scene is menu
     keys("down", "right", "right")
-    assert menu.level == 6 and "level 6" in menu.menu.items[1].hint
+    assert menu.level == 5 and "level 5" in menu.menu.items[1].hint
     keys("enter")
-    assert isinstance(app.scene, SelectScene) and app.scene.level == 6 and not app.scene.two
+    assert isinstance(app.scene, SelectScene) and app.scene.level == 5 and not app.scene.two
     assert [s.name for s in app.scene.stages][0] == "The Hearth"
     keys("escape")
     keys("down", "enter")

@@ -157,7 +157,9 @@ def reach(move: Move) -> float:
 @dataclass
 class Level:
     """How well the computer plays: frames before it reacts, how often it blocks, guesses a
-    low or overhead right, punishes, combos, breaks throws, and how keen it is to attack."""
+    low or overhead right, punishes, combos and breaks throws, how keen it is to attack (the
+    chance each frame, once in range), and how many frames it ``rest`` s after starting an attack
+    before it starts another of its own accord."""
     react: int
     block: float
     read: float
@@ -165,12 +167,13 @@ class Level:
     combo: float
     tech: float
     keen: float
+    rest: int = 0
 
 
 #: Levels 1 (easy) to 8 (hard).
-LEVELS = {n: Level(react=round(22 - 2.3 * (n - 1)), block=0.15 + 0.11 * (n - 1), read=0.3 + 0.09 * (n - 1),
-                   punish=0.1 + 0.12 * (n - 1), combo=0.1 + 0.12 * (n - 1), tech=0.05 + 0.12 * (n - 1),
-                   keen=0.012 + 0.004 * (n - 1))
+LEVELS = {n: Level(react=round(24 - 2.3 * (n - 1)), block=0.12 + 0.11 * (n - 1), read=0.3 + 0.09 * (n - 1),
+                   punish=0.08 + 0.12 * (n - 1), combo=0.08 + 0.12 * (n - 1), tech=0.05 + 0.12 * (n - 1),
+                   keen=0.015 + 0.01 * (n - 1), rest=round(50 - 5 * (n - 1)))
           for n in range(1, 9)}
 
 
@@ -190,6 +193,7 @@ class Cpu:
         self.plan: list[Intent] = []                     # what it's going to do next
         self.guard: tuple[int, bool] | None = None       # (the move it's decided about, block it?)
         self.wait = 0
+        self.cool = 0                                    # frames before it attacks of its own accord
 
     def _see(self, other: Fighter) -> tuple:
         return (other.state, other.move, other.frame, other.phase, other.blocking)
@@ -197,6 +201,7 @@ class Cpu:
     def intent(self, fight: Fight) -> Intent:
         """What it does this frame."""
         me, other = fight.fighters[self.me], fight.fighters[1 - self.me]
+        self.cool = max(0, self.cool - 1)
         self.seen.append(self._see(other))
         del self.seen[:-60]
         if fight.hitstop:
@@ -243,12 +248,14 @@ class Cpu:
             return Intent()
         if me.meter >= METER:                            # a full meter: spend it
             sup = [n for n, m in ch.moves.items() if m.meter and m.meter <= me.meter and reach(m) + 8 >= dist]
-            if sup and self.rng.random() < 0.05 + self.skill.keen * 4:
+            if sup and not self.cool and self.rng.random() < self.skill.keen:
+                self.cool = self.skill.rest
                 return Intent(attack=sup[0])
         if other.state in ("down",) and other.frame > DOWN - 20:
             return Intent()                              # let them get up
         best = self._best(me, dist, out_of_line=abs(other.z - me.z) > LANE)
-        if best and self.rng.random() < self.skill.keen * 8:
+        if best and not self.cool and self.rng.random() < self.skill.keen:
+            self.cool = self.skill.rest
             if blocking and "throw" in ch.moves and dist < reach(ch.moves["throw"]) + 6 and self.rng.random() < 0.4:
                 return Intent(attack="throw")
             return Intent(attack=best)
@@ -390,7 +397,7 @@ class VersusScene(Scene):
     key_latch = 0.4
     rounds_shown = True                                   # the round dots and number in the HUD
 
-    def __init__(self, p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 4,
+    def __init__(self, p1: Character = TRAINEE, p2: Character | None = None, level: int | None = 3,
                  left_level: int | None = None, rounds: int = 2, seconds: int | None = 99,
                  mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None,
                  seed: int | None = None, stage: "Stage | str | None" = None, lanes: bool = False,
