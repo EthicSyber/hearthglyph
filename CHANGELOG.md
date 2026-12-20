@@ -20,11 +20,27 @@ All notable changes are recorded here. The format follows
   blocks with hitstun, blockstun, chip, pushback (the attacker slides back off a wall),
   hit-stop, knockdowns, trades, combos and knockouts, each in `events`. `TRAINEE` is a sample
   fighter with a jab, a kick, a low sweep, an overhead and a heavy.
+- Buttons, motions and combos for fighting games: an `Intent` carries a `button`, and a
+  `Character`'s `normals`, `crouch_normals`, `commands` (`Command(motion, button, move)`: motions
+  in numpad notation such as `"236"`, `"623"`, `"[4]6"` for a charge, `"66"` for a dash, with
+  arrow `label`s) and `throw_button` turn it into a move. An `InputLog` per fighter keeps the
+  last two seconds: a button pressed up to `BUFFER` frames early still comes out, motions are
+  read over `WINDOW` frames (leniently: `"23"` makes `"236"`, and forward, down-forward,
+  down-forward makes `"623"`), and inputs during hit-stop count.
+  Moves gain `cancels` (into named moves, or `"specials"`), `launch` (into the air, juggled until
+  `JUGGLES` hits), `invuln` (no hurt boxes as it starts), `throw` (unblockable, catches only
+  someone standing about, broken by pressing throw within `BREAK` frames or throwing at the same
+  moment); hits in a combo do less (`SCALING`). New events `grab`, `throw`, `tech`. The sample
+  fighter has buttons, three specials, an overhead, a throw and dashes.
 - The frame-data lab, `hearthglyph frames`: attack a dummy that stands, crouches or guards, with
   the boxes drawn, each fighter's frames in a strip, and the advantage played out beside the
   move's own numbers; pause and step a frame at a time. A hit box stays drawn for a few frames
   after it's gone (a jab's is out for only two, less than a frame of the screen at 30 a second),
-  yellow once it has connected, and through the hit-stop.
+  yellow once it has connected, and through the hit-stop. You play with buttons (z x c, v to
+  throw) and motions; the side panel shows each move's input, your inputs as you make them and
+  your combos, with the move you're doing lit (dashes too) and a meter while you hold back to
+  charge; `t` makes the dummy break throws. With left and right both counted as held (Apple
+  Terminal not saying one was let go), the one pressed last wins, so a stuck key can't stop you.
 
 ## [0.12.0] - 2026-12-19
 

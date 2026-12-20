@@ -56,7 +56,7 @@ def test_a_move_is_its_frames():
     with pytest.raises(HearthValueError):
         Move("x", 3, 0, 3, hit=(Box(0, 0, 1, 1),))
     with pytest.raises(HearthValueError):
-        Move("x", 3, 2, 3)                                    # no hit box
+        Move("x", 3, 2, 3, damage=10)                         # damage, but no hit box
     with pytest.raises(HearthValueError):
         Move("x", 3, 2, 3, guard="sideways", hit=(Box(0, 0, 1, 1),))
     with pytest.raises(CorruptSaveError):
@@ -143,7 +143,7 @@ def test_trades_combos_and_a_knockout():
         for _ in range(9):
             combos += [e[1].combo for e in fight.step() if e[0] == "hit"]
     assert combos == [1, 2, 3]
-    b.hp = 10
+    b.hp = 5
     fight.step(Intent(attack="poke"))
     events = [e for _ in range(9) for e in fight.step()]
     assert ("ko", 1) in events and fight.over and b.state == "down"
@@ -184,3 +184,175 @@ def test_the_lab_keeps_short_hit_boxes_in_view():
             assert sc.glow[0] and sc.glow[0][0][2]             # held through the freeze, marked as a hit
     first = seen.index(True)
     assert sum(seen) >= sc.GLOW + 2 and not any(seen[first + sum(seen):])
+
+
+# ------------------------------------------------------------------- step 2: inputs and combos
+def press(*steps):
+    """Intents from a little script: "2", "3", "6z" (forward and z), "." nothing, "4" back."""
+    out = []
+    for s in steps:
+        d = s[0] if s and s[0].isdigit() else "5"
+        button = s[-1] if s and s[-1].isalpha() else None
+        dx = {"6": 1, "3": 1, "9": 1, "4": -1, "1": -1, "7": -1}.get(d, 0)
+        out.append(Intent(dx=dx, crouch=d in "123", button=button))
+    return out
+
+
+def run(fight, intents, other=None):
+    events = []
+    for it in intents:
+        events += fight.step(it, other or Intent())
+    return events
+
+
+def test_numpad_and_motions():
+    from hearthglyph.engine.fight import Command, InputLog, numpad
+    assert numpad(1, False, 1) == 6 and numpad(1, False, -1) == 4 and numpad(-1, True, 1) == 1
+    assert numpad(0, True, 1) == 2 and numpad(0, False, -1) == 5
+
+    def log(*dirs):
+        out = InputLog()
+        for f, d in enumerate(dirs):
+            out.add(f, d, None)
+        return out
+
+    for dirs, motion, made in [((5, 2, 3, 6), "236", True), ((5, 2, 3), "236", True),      # (lenient: 23)
+                               ((2, 2, 6, 6), "236", False), ((6, 6, 6), "66", False),       # held is not two
+                               ((6, 5, 6), "66", True), ((6, 2, 3), "623", True),
+                               ((2, 3, 6) + (5,) * 10, "236", False),                       # too long ago
+                               ((4,) * 35 + (6,), "[4]6", True), ((4,) * 10 + (6,), "[4]6", False),
+                               ((1,) * 31 + (3, 6), "[4]6", True)]:
+        assert log(*dirs).motion(motion, len(dirs) - 1) is made, (dirs, motion)
+    assert Command("236", "z", "rush").label == "↓↘→ z" and Command("[4]6", "c", "x").label == "←…→ c"
+    with pytest.raises(HearthValueError):
+        Command("2x6", "z", "rush")
+
+
+def test_buttons_become_moves():
+    fight, a, b = duel(gap=80)
+    run(fight, press("z"))
+    assert a.move.name == "jab"
+    fight, a, b = duel(gap=80)
+    run(fight, press("2", "2x"))
+    assert a.move.name == "sweep"                              # crouching x
+    fight, a, b = duel(gap=80)
+    run(fight, press("2", "3", "6z"))
+    assert a.move.name == "rush"                               # a quarter circle forward
+    fight, a, b = duel(gap=80)
+    run(fight, press("6", "2", "3x"))
+    assert a.move.name == "rising"
+    fight, a, b = duel(gap=80)
+    run(fight, press(*["4"] * 35, "6", "6c"))
+    assert a.move.name == "charge"
+    fight, a, b = duel(gap=80)
+    run(fight, press("6c"))
+    assert a.move.name == "overhead"
+    fight, a, b = duel(gap=80)
+    x = a.x
+    run(fight, press("6", ".", "6") + press(*["."] * 20))
+    assert a.x > x + 30                                        # a dash
+    with pytest.raises(HearthValueError):
+        with_moves(TRAINEE).__class__("Bad", TRAINEE.moves, normals={"z": "nothing"})
+
+
+def test_the_buffer_and_cancels_make_combos():
+    fight, a, b = duel(gap=80)
+    run(fight, press("x", *["."] * 22, "z", *["."] * 4))
+    assert a.move.name == "jab"                                # pressed 3 frames early, it still came out
+    fight, a, b = duel(gap=28)
+    events = run(fight, press("z", *["."] * 7, "x", *["."] * 14, "2", "3", "6z", *["."] * 40))
+    hits = [e[1] for e in events if e[0] == "hit"]
+    assert [(h.move.name, h.combo) for h in hits] == [("jab", 1), ("kick", 2), ("rush", 3)]
+    assert [h.damage for h in hits] == [30, 60, 72]            # the third hit scaled to 0.8
+    assert b.hp == TRAINEE.hp - 162
+    fight, a, b = duel(gap=80)                                 # a whiff can't be cancelled
+    run(fight, press("z", *["."] * 6, "x"))
+    assert a.move.name == "jab" and not a.can_cancel("kick")
+
+
+def test_launch_and_juggle():
+    fight, a, b = duel(gap=24)
+    events = run(fight, press("6", "2", "3x"))
+    for k in range(90):
+        events += fight.step(Intent(button="z" if k % 3 == 0 else None))
+    hits = [e[1] for e in events if e[0] == "hit"]
+    assert hits[0].move.name == "rising" and len(hits) >= 2 and hits[1].combo == 2
+    assert b.state in ("down", "idle") and b.y == 0
+    fight, a, b = duel(gap=24)
+    b.state, b.juggle = "air", 4                                # juggled out: out of reach
+    assert b.hurtboxes() == []
+    fight, a, b = duel(gap=24)
+    run(fight, press("6", "2", "3x"))
+    assert a.hurtboxes() == []                                  # untouchable as it starts
+
+
+def test_throws_and_breaking_them():
+    fight, a, b = duel(gap=20)
+    events = run(fight, press("v", *["."] * 40))
+    kinds = [e[0] for e in events]
+    assert kinds[:2] == ["grab", "throw"] and b.hp == TRAINEE.hp - 120 and b.x < a.x   # over to the other side
+    for when in (4, 6, 12):                                   # as it grabs, in the freeze, a little after
+        fight, a, b = duel(gap=20)
+        fight.step(Intent(button="v"))
+        events = []
+        for k in range(30):
+            events += fight.step(Intent(), Intent(button="v" if k == when else None))
+        assert "tech" in [e[0] for e in events] and b.hp == TRAINEE.hp, when
+    fight, a, b = duel(gap=20)
+    fight.step(Intent(button="v"))
+    events = [e for k in range(40) for e in fight.step(Intent(), Intent(button="v" if k == 25 else None))]
+    assert "throw" in [e[0] for e in events]                    # too late
+    fight, a, b = duel(gap=20)                                  # nothing to grab in blockstun
+    b.state, b.stun = "blockstun", 30
+    assert "grab" not in [e[0] for e in run(fight, press("v", *["."] * 10))]
+
+
+def test_the_lab_reads_buttons_and_counts_combos():
+    from hearthglyph.bench.frames_ui import FramesScene
+    sc = FramesScene(mode="quadrant")
+    app = App(sc, headless=(110, 30))
+    app.step(dt=0)
+    sc.held = lambda name: False                               # (no held keys: the axis is 0)
+    for key in ["z"] + [None] * 7 + ["x"] + [None] * 20:
+        if key:
+            sc.pressed.append(key)
+        sc.step()
+    assert sc.combo == "2 hits · 90 damage"
+    app.feed(Key("t"))
+    app.step(dt=0)
+    assert sc.tech
+    sc.reset()
+    sc.pressed.append("v")
+    for _ in range(40):
+        sc.step()
+    assert "broken" in sc.result
+    app.dirty = True
+    app.step(dt=0)
+    screen = app.screen.front.text()
+    assert "your inputs" in screen and "↓↘→ z" in screen
+
+
+def test_dragon_punch_without_the_down_alone_and_the_lab_shows_charge_and_dashes():
+    fight, a, b = duel(gap=30)
+    events = run(fight, press("6", "6", "3", "3", "3x", *["."] * 20))
+    assert a.move is None or a.move.name == "rising"           # forward, down-forward, down-forward
+    assert any(e[0] == "hit" and e[1].move.name == "rising" for e in events)   # and it reaches
+    from hearthglyph.bench.frames_ui import FramesScene
+    sc = FramesScene(mode="quadrant")
+    app = App(sc, headless=(110, 30))
+    app.step(dt=0)
+    sc.axis = lambda: -1                                       # holding back
+    for _ in range(40):
+        sc.step()
+    assert sc.charged() == 40
+    app.dirty = True
+    app.step(dt=0)
+    assert "ready" in app.screen.front.text()
+    sc.reset()
+    sc.axis = lambda: 0
+    sc.queued = "dash"
+    sc.step()
+    app.dirty = True
+    app.step(dt=0)
+    row = next(line for line in app.screen.front.lines() if "dash" in line and "(moves)" in line)
+    assert row                                                 # (drawn bold while dashing)

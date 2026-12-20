@@ -1307,3 +1307,45 @@ someone still in hitstun count up a `combo`. `fight.events` says what happened e
 fighter's frames in a strip (startup, active, recovery, stun, the hit-stop freeze), the boxes,
 and the advantage played out beside the move's own numbers. `.` steps a frame at a time while
 paused.
+
+### Buttons, motions and combos
+
+Players press buttons and directions, and the character decides what comes out. Directions are
+read in numpad notation from the fighter's side: 6 forward, 4 back, 2 down, 3 down-forward, 5
+nothing. A `Command` is a motion and a button: `"236"` then `z` is a quarter circle forward,
+`"623"` a dragon punch, `"[4]6"` back held for `CHARGE` frames then forward, `"66"` (no button) a
+dash, `"6"` with a button a forward-and-button move.
+
+```python
+from hearthglyph.engine.fight import TRAINEE, Fight, Fighter, Intent
+
+print([c.label for c in TRAINEE.commands])     # ['↓↘→ z', '→↓↘ x', '←…→ c', '→ c', '→→', '←←']
+fight = Fight(Fighter(TRAINEE, 100), Fighter(TRAINEE, 128))
+for it in [Intent(button="z")] + [Intent()] * 7 + [Intent(button="x")] + [Intent()] * 14 + \
+          [Intent(crouch=True), Intent(dx=1, crouch=True), Intent(dx=1, button="z")] + [Intent()] * 40:
+    for kind, *rest in fight.step(it):
+        if kind == "hit":
+            print(rest[0].move.name, rest[0].combo, rest[0].damage)   # jab 1 30, kick 2 60, rush 3 72
+```
+
+A `Character` maps buttons to moves (`normals`, and `crouch_normals` for down and a button),
+lists its `commands`, and names its `throw_button`. Each fighter keeps an `InputLog`, so a
+button pressed up to `BUFFER` frames before you can act still comes out, and motions can be
+made over `WINDOW` frames (the last diagonal is enough: `"23"` makes `"236"`; and a down in
+the middle can be made on the diagonal after it, so forward, down-forward makes `"623"`, as
+terminals without key releases rarely show the down alone). Inputs pressed
+during hit-stop count too.
+
+Combos come from **cancels**: a move that has connected can be cancelled at once into the moves
+in its `cancels` (`"specials"` for every command move). Hits in a row while the other fighter
+is still in hitstun count up the `combo`, and each one does a little less (`SCALING`). A move
+with `launch` knocks them into the air, where every hit keeps them up a little longer, until
+`JUGGLES` hits, when they fall out of reach; landing puts them down. A move with `invuln` has
+no hurt boxes for its first frames (a reversal). A `throw` move can't be blocked and only
+catches someone standing about (not someone in stun, in the air or down, or mid-attack); the
+one caught can break it by pressing the throw button within `BREAK` frames (or throwing at the
+same moment), and both are pushed apart.
+
+In `hearthglyph frames` you play the sample fighter with z, x, c and v and the arrows: the
+side panel lists every move's input and numbers, your inputs appear as you make them, combos
+are counted, and `t` makes the dummy break throws.

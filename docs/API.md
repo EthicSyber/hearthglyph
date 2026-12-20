@@ -9536,7 +9536,7 @@ Walk a dungeon: find the key, open the doors, ride the lifts, reach the way out.
 
 `hearthglyph.engine.fight` — Moves made of frames, boxes that hit and get hit, and two fighters stepped a frame at a time.
 
-### `Move(name: str, startup: int, active: int, recovery: int, damage: int = 0, chip: int = 0, hitstun: int = 12, blockstun: int = 8, pushback: float = 6.0, block_push: float = 8.0, hitstop: int = 8, guard: str = 'mid', hit: tuple[Box, ...] = (), hurt: tuple[Box, ...] | None = None, crouching: bool = False, knockdown: bool = False, advance: float = 0.0)`
+### `Move(name: str, startup: int, active: int, recovery: int, damage: int = 0, chip: int = 0, hitstun: int = 12, blockstun: int = 8, pushback: float = 6.0, block_push: float = 8.0, hitstop: int = 8, guard: str = 'mid', hit: tuple[Box, ...] = (), hurt: tuple[Box, ...] | None = None, crouching: bool = False, knockdown: bool = False, advance: float = 0.0, launch: float = 0.0, throw: bool = False, invuln: int = 0, cancels: tuple[str, ...] = ())`
 
 *class*
 
@@ -9554,11 +9554,18 @@ One attack, frame by frame.
 - `hurt` — hurt boxes while it's going on (the fighter's own, standing or crouching, if None)
 - `crouching` — done crouching (a low, a sweep)
 - `knockdown` — a hit puts them down
-- `advance` — pixels a frame you move forward during startup and active
+- `advance` — pixels a frame you move forward during startup and active (back if negative;
+    a dash is a move with no hit boxes and an advance)
+- `launch` — a hit throws them up at this speed (pixels a frame), to be juggled
+- `throw` — a throw: it can't be blocked, only catches someone standing about, and can be
+    broken by pressing throw within :data:`BREAK` frames
+- `invuln` — its first frames with no hurt boxes at all (a reversal)
+- `cancels` — moves it can be cancelled into once it has connected (`"specials"` for
+    every move that comes from a command)
 
 - `.total` — Every frame of it.
 - `.phase(frame: int) -> str` — `"startup"`, `"active"`, `"recovery"` or `"done"` for frame `frame` (from 1).
-- `.on_hit(frame: int | None = None) -> int` — Frames you're ahead after hitting with it on active frame `frame` (the first, unless given): their hitstun (or :data:`DOWN` for a knockdown) less what's left of your move.
+- `.on_hit(frame: int | None = None) -> int` — Frames you're ahead after hitting with it on active frame `frame` (the first, unless given): their hitstun (or :data:`DOWN` for a knockdown, a throw or a launch, as if they landed at once) less what's left of your move.
 - `.on_block(frame: int | None = None) -> int` — Frames you're ahead (negative: behind) after it's blocked.
 - `.to_data() -> dict` — The move as plain data (only what differs from the defaults), for a file.
 - `.from_data(data: Mapping[str, Any]) -> 'Move'` — :raises CorruptSaveError: it isn't a move
@@ -9573,7 +9580,7 @@ A rectangle from a fighter's feet, facing right: `x` forward (negative behind), 
 - `.to_data() -> list` — `[x, y, w, h]`, for a file.
 - `.from_data(data: Any) -> 'Box'` — :raises CorruptSaveError: it isn't `[x, y, w, h]`
 
-### `Character(name: str, moves: Mapping[str, Move], hp: int = 1000, walk: float = 1.6, back: float = 1.2, stand_hurt: tuple[Box, ...] = (Box(x=-8, y=0, w=16, h=44),), crouch_hurt: tuple[Box, ...] = (Box(x=-9, y=0, w=18, h=28),), push: Box = Box(x=-6, y=0, w=12, h=40))`
+### `Character(name: str, moves: Mapping[str, Move], hp: int = 1000, walk: float = 1.6, back: float = 1.2, stand_hurt: tuple[Box, ...] = (Box(x=-8, y=0, w=16, h=44),), crouch_hurt: tuple[Box, ...] = (Box(x=-9, y=0, w=18, h=28),), push: Box = Box(x=-6, y=0, w=12, h=40), normals: Mapping[str, str] = <factory>, crouch_normals: Mapping[str, str] = <factory>, commands: tuple[Command, ...] = (), throw_button: str | None = None)`
 
 *class*
 
@@ -9582,6 +9589,22 @@ A fighter's body and moves.
 - `walk` — pixels a frame forward; `back` backward
 - `stand_hurt` — hurt boxes standing; `crouch_hurt` crouching
 - `push` — the push box
+- `normals` — button → move, standing; `crouch_normals` crouching
+- `commands` — moves from motions (`Command`)
+- `throw_button` — the button that throws (and breaks throws)
+
+- `.specials` — The moves that come from commands (what `cancels=("specials",)` allows).
+
+### `Command(motion: str, button: str | None, move: str)`
+
+*class*
+
+A move that comes from a motion: `motion` in numpad notation, read from the fighter's
+side (`6` forward, `4` back, `2` down, `3` down-forward; `"236"` a quarter circle
+forward, `"623"` a dragon punch, `"[4]6"` back held :data:`CHARGE` frames then forward,
+`"66"` a double tap, `"6"` held forward), then `button` (None: the motion alone).
+
+- `.label` — The motion in arrows, then the button: `↓↘→ z`.
 
 ### `Fighter(character: Character, x: float, facing: int = 1)`
 
@@ -9590,21 +9613,37 @@ A fighter's body and moves.
 One fighter in a `Fight`.
 
 `state` is `"idle"`, `"walk"`, `"crouch"`, `"attack"`, `"hitstun"`,
-`"blockstun"` or `"down"`; `frame` counts frames in it from 1.
+`"blockstun"`, `"air"` (knocked up, falling), `"grabbed"` or `"down"`; `frame`
+counts frames in it from 1.
 
 - `.actionable` — Can they start something now?
 - `.phase` — Their move's phase this frame, if they're attacking.
 - `.hurtboxes() -> list[tuple[float, float, float, float]]` — Where they can be hit now (nowhere while down).
 - `.hitboxes() -> list[tuple[float, float, float, float]]` — Where their move hits now (only while it's active and hasn't connected).
 - `.pushbox() -> tuple[float, float, float, float]` — Where their push box is now.
-- `.start(name: str) -> bool` — Start a move, if they can.
+- `.start(name: str) -> bool` — Start a move, if they can (or cancel into it: `can_cancel`).
+- `.can_cancel(name: str) -> bool` — Could the move they're doing be cancelled into `name` now? (Only once it has connected, and only into what it lists.)
+- `.choose(now: int) -> tuple[str, int] | None` — The move their recent inputs ask for, and the input to use up: a command whose motion was made (longest first), else the button's normal (crouching or standing) or the throw.
 
-### `Intent(dx: int = 0, crouch: bool = False, attack: str | None = None)`
+### `Intent(dx: int = 0, crouch: bool = False, attack: str | None = None, button: str | None = None)`
 
 *class*
 
 What a player wants this frame: `dx` along the stage (-1 left, 0, 1 right), crouching,
-and an attack to start (by name).
+a `button` pressed this frame (the character turns it into a move), or an `attack` to
+start by name.
+
+### `InputLog(keep: int = 120)`
+
+*class*
+
+The last couple of seconds of a fighter's inputs, frame by frame, for reading motions.
+
+- `.add(frame: int, direction: int, button: str | None) -> None` — One frame's direction (numpad) and the button pressed in it, if any.
+- `.press(now: int, buffer: int = 4) -> tuple[int, str] | None` — The newest unused button press within `buffer` frames: `(index, button)`.
+- `.use(index: int) -> None` — That press made a move: it won't make another.
+- `.direction(back: int = 0) -> int` — The direction `back` frames ago (5 when there's none).
+- `.motion(motion: str, end: int, window: int = 16) -> bool` — Was `motion` made in the frames up to index `end`: its last direction at most :data:`BUFFER` frames before, each one before within `window` frames of it? A motion ending on a diagonal then forward or back (`"236"`) also counts from the diagonal (`"23"`), as fighting games are lenient there; a direction twice running (`"66"`) must be two presses.
 
 ### `Fight(a: Fighter, b: Fighter, width: float = 320.0)`
 
@@ -9614,7 +9653,8 @@ Two fighters on a stage `width` pixels wide, stepped a frame at a time.
 
 After each `step`, `events` holds what happened that frame: `("hit", Contact)`,
 `("block", Contact)`, `("whiff", fighter index, move)` when a move ends without connecting,
-and `("ko", loser index)`.
+`("grab", fighter index)`, `("throw", Contact)`, `("tech", fighter index)` for a broken
+throw, and `("ko", loser index)`.
 
 - `.step(*intents: Intent) -> list[tuple]` — One frame, with each fighter's `Intent` (nothing for those not given).
 - `.can_block(f: Fighter, move: Move) -> bool` — Would `f`'s guard (standing or crouching) stop `move`?
@@ -9643,6 +9683,12 @@ The move as a strip of letters: `s` startup, `A` active, `r` recovery.
 *function*
 
 Do two placed boxes (`(left, bottom, right, top)`) overlap? Touching edges don't.
+
+### `numpad(dx: int, crouch: bool, facing: int) -> int`
+
+*function*
+
+A direction in numpad notation from the fighter's side: 6 forward, 4 back, 2 down...
 
 ## Engine: first-person games
 

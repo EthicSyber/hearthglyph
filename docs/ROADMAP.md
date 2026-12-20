@@ -40,10 +40,10 @@ Done:
 
 - frame data: moves as startup, active and recovery frames, hit and hurt boxes, hitstun,
   blockstun, pushback, chip damage and hit-stop, and a lab to watch them frame by frame
+- motion inputs, an input buffer, cancels, combos with damage scaling, juggles and throws
 
 Still to do:
 
-- motion inputs, cancels, combos and throws
 - fighters as data, with move, fighter and stage editors
 - versus against a friend or the computer
 - a training mode

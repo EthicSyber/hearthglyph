@@ -1,18 +1,21 @@
 """The frame-data lab: two fighters as their boxes, a move at a time, with every frame shown.
 
-You are on the left; the dummy on the right stands, crouches, or guards. Attack, and the strips
-underneath show each fighter frame by frame, the way training modes do: startup, active,
-recovery, hitstun, blockstun, down. After each exchange it says who could act first and by how
-many frames (the advantage), worked out by playing it, beside the move's own numbers.
+You are on the left; the dummy on the right stands, crouches, or guards (and breaks throws, if
+you ask). Attack with the buttons and motions, and the strips underneath show each fighter frame
+by frame, the way training modes do: startup, active, recovery, hitstun, blockstun, down. Your
+inputs are listed as you make them, combos are counted, and after each exchange it says who could
+act first and by how many frames (the advantage), worked out by playing it, beside the move's own
+numbers.
 
     hearthglyph frames
 
-1-5 attack · ←→ walk · d the dummy's guard · space pause · . one frame (paused) · b boxes ·
+z x c buttons, v throw · ←→ walk, ↓ crouch, motions like ↓↘→ z · 1-9 a move by number ·
+d the dummy's guard · t it breaks throws · space pause · . one frame (paused) · b boxes ·
 r reset · q quits.
 """
 from __future__ import annotations
 
-from ..engine.fight import FPS, TRAINEE, Character, Fight, Fighter, Intent
+from ..engine.fight import ARROWS, CHARGE, FPS, TRAINEE, Character, Fight, Fighter, Intent
 from ..term import Key, Scene, Surface, key_hints
 from ..term.pixels import PixelCanvas, pixel_mode
 
@@ -20,8 +23,10 @@ DUMMY = ("stand", "crouch", "guard standing", "guard crouching", "guard everythi
 STAGE = 180.0
 COLOURS = {"startup": "#3fae5a", "active": "#e0443a", "recovery": "#3a78d8", "hitstun": "#e8c040",
            "blockstun": "#a070e0", "down": "#8a5a3a", "idle": "#2a2e38", "walk": "#2a2e38", "crouch": "#343846",
-           "freeze": "#f0f0f0"}
-LETTERS = {"startup": "s", "active": "A", "recovery": "r", "hitstun": "h", "blockstun": "b", "down": "d"}
+           "freeze": "#f0f0f0", "air": "#e8a040", "grabbed": "#d05090"}
+LETTERS = {"startup": "s", "active": "A", "recovery": "r", "hitstun": "h", "blockstun": "b", "down": "d",
+           "air": "^", "grabbed": "g"}
+BUTTONS = ("z", "x", "c", "v")
 HISTORY = 72
 
 
@@ -37,6 +42,7 @@ class FramesScene(Scene):
         self.moves = list(character.moves)
         self.mode = mode or pixel_mode()
         self.dummy = 0
+        self.tech = False
         self.paused = False
         self.boxes = True
         self.reset()
@@ -47,21 +53,30 @@ class FramesScene(Scene):
                            width=STAGE)
         self.strips: list[list[str]] = [[], []]
         self.queued: str | None = None
+        self.pressed: list[str] = []
         self.clock = 0.0
+        self.combo = ""
         self.result = ""
         self.last_move = None
         self._watch: dict | None = None
         self.glow: list[list] = [[], []]           # recent hit boxes, with frames left to show
+        self._dealt = 0
 
     # -------------------------------------------------------------------- input
     def handle(self, ev) -> bool:
         if not isinstance(ev, Key):
             return False
         k = str(ev)
-        if len(k) == 1 and k.isdigit() and 1 <= int(k) <= len(self.moves):
+        if len(k) == 1 and k.isdigit() and 1 <= int(k) <= min(9, len(self.moves)):
             self.queued = self.moves[int(k) - 1]
             if self.paused:
                 self.step()
+        elif k in BUTTONS:
+            self.pressed.append(k)
+            if self.paused:
+                self.step()
+        elif k == "t":
+            self.tech = not self.tech
         elif k == "d":
             self.dummy = (self.dummy + 1) % len(DUMMY)
         elif k == "space":
@@ -74,7 +89,7 @@ class FramesScene(Scene):
             self.reset()
         elif k in ("q", "escape"):
             self.app.quit()
-        elif k in ("left", "right"):
+        elif k in ("left", "right", "down", "up"):
             pass                                                 # read as held keys
         else:
             return False
@@ -84,9 +99,17 @@ class FramesScene(Scene):
         held = getattr(self.app, "held", None)
         return bool(held and held.is_held(name))
 
+    def axis(self) -> int:
+        """Left or right; with both counted as held (a key the terminal didn't say was let go),
+        the one pressed last."""
+        held = getattr(self.app, "held", None)
+        return held.axis("left", "right") if held is not None else 0
+
     def dummy_intent(self) -> Intent:
         """What the dummy does this frame."""
         you, it = self.fight.fighters
+        if it.state == "grabbed":
+            return Intent(button=it.character.throw_button if self.tech and it.frame >= 3 else None)
         back = 1 if it.facing < 0 else -1
         how = DUMMY[self.dummy]
         coming = you.state == "attack"                       # it guards when an attack comes, else stays put
@@ -114,8 +137,8 @@ class FramesScene(Scene):
 
     def step(self) -> None:
         """One frame."""
-        dx = (1 if self.held("right") else 0) - (1 if self.held("left") else 0)
-        mine = Intent(dx=dx, attack=self.queued)
+        mine = Intent(dx=self.axis(), crouch=self.held("down"), attack=self.queued,
+                      button=self.pressed.pop(0) if self.pressed else None)
         self.queued = None
         fight = self.fight
         frozen = fight.hitstop > 0
@@ -134,6 +157,13 @@ class FramesScene(Scene):
             if f.phase == "active" and f.move is not None:
                 self.glow[i] = [[b.at(f.x, f.y, f.facing), self.GLOW, f.connected] for b in f.move.hit]
         for kind, *rest in events:
+            if kind == "hit" and rest[0].attacker == 0:            # count the combo and its damage
+                c = rest[0]
+                self._dealt = (self._dealt + c.damage) if c.combo > 1 else c.damage
+                self.combo = f"{c.combo} hit{'s' * (c.combo > 1)} · {self._dealt} damage"
+            elif kind in ("throw", "tech", "grab"):
+                self.result = {"grab": "grabbed…", "tech": "throw broken: both pushed apart, even",
+                               "throw": "thrown"}[kind]
             if kind in ("hit", "block"):
                 c = rest[0]
                 self.last_move = c.move
@@ -161,21 +191,69 @@ class FramesScene(Scene):
     # --------------------------------------------------------------------- draw
     def draw(self, s: Surface) -> None:
         W, H = s.width, s.height
-        side = 30 if W >= 80 else 0
+        side = 34 if W >= 90 else 0
         s.text(0, 0, " " * W, "on #10141c")
         s.text(1, 0, f"Frame data · {self.character.name} · dummy: {DUMMY[self.dummy]}"
-               + (" · paused" if self.paused else ""), "#e0d0b0 on #10141c")
+               + (" · breaks throws" if self.tech else "") + (" · paused" if self.paused else ""),
+               "#e0d0b0 on #10141c")
         rows = max(4, H - 7)
         c = PixelCanvas.for_cells(W - side, rows, self.mode, fill="#0c0e14")
         self.draw_stage(c)
         c.draw(s, 0, 1)
+        if self.combo:
+            s.text(2, 2, self.combo, "bold #ffd27a on #0c0e14")
+        held = self.charged()
+        if held:                                                 # how far a charge move is charged
+            filled = min(10, held * 10 // CHARGE)
+            ready = held >= CHARGE
+            s.text(2, 3, "charge " + "█" * filled + "░" * (10 - filled) + ("  ready: → and the button" if ready else ""),
+                   ("bold #ffd27a" if ready else "#a8a090") + " on #0c0e14")
         self.draw_strips(s, 0, 1 + rows, W - side)
         if self.result:
             s.text(1, H - 2, self.result[: W - side - 2], "bold #f0e0c0")
         if side:
             self.draw_moves(s, W - side + 1, 1, side - 2)
-        key_hints(s, H - 1, [("1-5", "attack"), ("←→", "walk"), ("d", "dummy"), ("space", "pause"),
-                             (".", "a frame"), ("b", "boxes"), ("r", "reset"), ("q", "quit")], 1)
+            self.draw_inputs(s, W - side + 1, 3 + len(self.moves), side - 2, H - 5 - len(self.moves))
+        key_hints(s, H - 1, [("z x c", "attack"), ("v", "throw"), ("↓↘→ z", "special"), ("d", "dummy"),
+                             ("t", "breaks"), ("space", "pause"), (".", "frame"), ("r", "reset"), ("q", "quit")], 1)
+
+    def charged(self) -> int:
+        """Frames you've been holding back (or down-back) for, up to now."""
+        n = 0
+        for _, direction, _, _ in reversed(self.fight.fighters[0].inputs.frames):
+            if direction not in (1, 4, 7):
+                break
+            n += 1
+        return n
+
+    def how(self, name: str) -> str:
+        """The input for a move: a button, a crouching button, a motion and a button, a throw."""
+        ch = self.character
+        for c in ch.commands:
+            if c.move == name:
+                return c.label
+        for button, move in ch.crouch_normals.items():
+            if move == name:
+                return f"↓ {button}"
+        for button, move in ch.normals.items():
+            if move == name:
+                return button
+        return ch.throw_button or "" if name == "throw" else ""
+
+    def draw_inputs(self, s: Surface, x: int, y: int, width: int, height: int) -> None:
+        """Your inputs, newest first: each direction and button, and the frames it was held."""
+        if height < 2:
+            return
+        s.text(x, y, "your inputs", "bold #e0d0b0")
+        runs: list[list] = []
+        for _, direction, button, _ in self.fight.fighters[0].inputs.frames:
+            if runs and runs[-1][0] == direction and not button and not runs[-1][1]:
+                runs[-1][2] += 1
+            else:
+                runs.append([direction, button, 1])
+        for i, (direction, button, frames) in enumerate(reversed(runs[-(height - 1):])):
+            text = f"{frames:>3} {ARROWS[direction]} {button or ''}"
+            s.text(x, y + 1 + i, text[:width], "bold #ffd27a" if button else "#a8a090")
 
     def draw_stage(self, c: PixelCanvas) -> None:
         k = c.width / STAGE
@@ -222,15 +300,14 @@ class FramesScene(Scene):
         s.text(x + 1, y + 2, key[: width - 2], "#7a7468")
 
     def draw_moves(self, s: Surface, x: int, y: int, width: int) -> None:
-        s.text(x, y, "move        s  a  r  hit blk", "bold #e0d0b0")
+        s.text(x, y, "move      input  s  a  r  hit blk", "bold #e0d0b0")
         for i, name in enumerate(self.moves):
             m = self.character.moves[name]
-            on = self.last_move is m
-            line = f"{i + 1} {name:<9}{m.startup:>2} {m.active:>2} {m.recovery:>2} {m.on_hit():+4d}{m.on_block():+4d}"
+            you = self.fight.fighters[0]
+            on = self.last_move is m or (you.state == "attack" and you.move is m)     # what you're doing now, too
+            line = (f"{name:<9}{self.how(name):<6}{m.startup:>2} {m.active:>2} {m.recovery:>2}"
+                    f"{m.on_hit():+5d}{m.on_block():+4d}" if m.hit else f"{name:<9}{self.how(name):<6} (moves)")
             s.text(x, y + 1 + i, line[:width], "bold #ffd27a" if on else "#c8c0b0")
-        guards = ", ".join(f"{n} {self.character.moves[n].guard}" for n in self.moves
-                           if self.character.moves[n].guard != "mid")
-        s.text(x, y + 2 + len(self.moves), f"not mid: {guards}"[:width], "#7a7468")
 
 
 __all__ = ["FramesScene", "DUMMY"]

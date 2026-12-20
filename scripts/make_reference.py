@@ -360,8 +360,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Dungeons drawn as text (walls, floors, water, doors, keys, lifts, things) built into sectors and "
      "walked in first person."),
     ("Engine: fighting (frame data)", "hearthglyph.engine.fight",
-     ["Move", "Box", "Character", "Fighter", "Intent", "Fight", "Contact", "TRAINEE", "with_moves", "frame_bar",
-      "overlap", "GUARDS", "FPS", "DOWN", "PROXIMITY"],
+     ["Move", "Box", "Character", "Command", "Fighter", "Intent", "InputLog", "Fight", "Contact", "TRAINEE",
+      "with_moves", "frame_bar", "overlap", "numpad", "GUARDS", "FPS", "DOWN", "PROXIMITY", "BUFFER", "WINDOW",
+      "CHARGE", "SCALING", "JUGGLES", "GRAVITY", "BREAK", "ARROWS"],
      "Moves made of frames, boxes that hit and get hit, and two fighters stepped a frame at a time."),
     ("Engine: first-person games", "hearthglyph.engine.crawl",
      ["Crawl", "Kind", "Creature", "CREATURES", "PICKUPS", "Bolt", "Stats", "can_see"],
