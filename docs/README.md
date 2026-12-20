@@ -6,7 +6,7 @@
 |---|---|
 | [Getting started](QUICKSTART.md) | install, look around, write your first app and script (10 minutes) |
 | [What hearthglyph can do](CAPABILITIES.md) | everything, with a GIF or screenshot of each |
-| [Tutorials](tutorials/README.md) | twenty-one guides, each building a complete program |
+| [Tutorials](tutorials/README.md) | twenty-two guides, each building a complete program |
 | [Cookbook](COOKBOOK.md) | short answers to "how do I…?" |
 | [Making an adventure](ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 | [How battles work out](DAMAGE.md) | the damage maths, attack types, weaknesses and the damage scale |

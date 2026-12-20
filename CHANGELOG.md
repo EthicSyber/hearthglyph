@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Tutorial 22, "A fighting game of your own" (`docs/tutorials/22-fighter.md`,
+  `examples/t22_yard.py`): the Lantern Yard, with Wick the lamplighter: a new look and costume,
+  a move of Wick's own (frame data, a hit box, a picture, a command), a stage of layers, a match,
+  training, combo trials, a ladder with a boss and an ending, and Wick saved as a file.
 - `hearthglyph new NAME --template fighter`: a fighting game made of files: two fighters, a
   stage and endings, with arcade, versus, two players, training, combo trials and replays,
   `--edit`, `--moves` and `--stage` for the editors, and tests that play a match and every trial.

@@ -477,3 +477,39 @@ def test_t21_cellar(tmp_path, monkeypatch):
     app.feed(Key("ctrl+s"))
     app.step(dt=0)
     assert LevelFile.load(tmp_path / "lamplit-cellar.txt").find("l")
+
+
+def test_t22_yard(tmp_path):
+    from hearthglyph.engine.arcade import ArcadeScene
+    from hearthglyph.engine.fight import DOWN, Character, Fight, Fighter, Intent
+    from hearthglyph.engine.trials import TrialsScene
+    from hearthglyph.engine.versus import VersusScene
+    from test_trials_replays import land
+    mod = load("t22_yard")
+    swing = mod.SWING
+    assert swing.on_hit() == DOWN - (swing.active - 1 + swing.recovery) == 17 and swing.on_block() == -11
+    wick = mod.wick()
+    assert wick.art.frames["swing"] != wick.art.frames["heavy"] and "ember" in wick.art.costumes
+    a, b = Fighter(wick, 100), Fighter(wick, 126, -1)
+    fight = Fight(a, b)
+    for dx, crouch in ((0, True), (-1, True), (-1, False)):   # 2, 1, 4 ...
+        fight.step(Intent(dx=dx, crouch=crouch))
+    fight.step(Intent(dx=-1, button="x"))                     # ... x
+    assert a.move.name == "lamp swing"
+    trials = TrialsScene(wick, trials=mod.TRIALS, stage=mod.YARD, mode="quadrant", seed=1)
+    App(trials, headless=(100, 30))
+    for i, trial in enumerate(trials.trials):
+        trials.go(i)
+        assert land(trials, trial), trial.name
+    climb = mod.climb()
+    assert isinstance(climb, ArcadeScene) and [r.opponent.name for r in climb.plan.rungs] == ["Soot", "the Smith"]
+    assert climb.plan.rungs[-1].boss and climb.plan.rungs[-1].level == 4 and "Wick" in climb.plan.endings
+    app = App(climb, headless=(100, 30))
+    app.step(dt=0.5)
+    app.feed(Key("enter"))
+    app.step(dt=0)
+    assert isinstance(app.scene, VersusScene) and app.scene.stage.name == "Lantern Yard"
+    path = tmp_path / "wick.json"
+    assert mod.main(["--save", str(path)]) == 0
+    back = Character.load(path)
+    assert back.moves["lamp swing"] == swing and back.art.frames == wick.art.frames

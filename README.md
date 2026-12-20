@@ -24,7 +24,7 @@ hearthglyph showcase     # every widget, and a live input inspector: start here 
 ![The launcher, with Kindle](docs/images/title.gif)
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes, and the
-[tutorials](docs/tutorials/README.md) build twenty-one complete programs. Everything it can do, with
+[tutorials](docs/tutorials/README.md) build twenty-two complete programs. Everything it can do, with
 a GIF of each, is in **[What hearthglyph can do](docs/CAPABILITIES.md)**.
 
 ## A taste
@@ -104,7 +104,7 @@ colour, and effects. They're defensive: anything outside your own network asks f
 |---|---|
 | [What it can do](docs/CAPABILITIES.md) | everything, with a GIF of each: the long version of this page |
 | [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
-| [Tutorials](docs/tutorials/README.md) | twenty-one complete programs, step by step |
+| [Tutorials](docs/tutorials/README.md) | twenty-two complete programs, step by step |
 | [Making an adventure](docs/ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 | [The game engine](docs/ENGINE.md) | real-time games: the loop, entities, physics, cameras, animation, scripts, replays, the level editor |
 | [Cookbook](docs/COOKBOOK.md) | short answers to "how do I…?" |

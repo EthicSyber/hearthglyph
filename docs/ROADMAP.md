@@ -53,10 +53,11 @@ Done:
 - combo trials, and fights saved as replays
 - Ember Duel: four fighters and a boss in the Kindle world, made from files
 - `hearthglyph new --template fighter`, and `FightGame` for a whole game from a folder of files
+- tutorial 22, a fighting game of your own
 
 Still to do:
 
-- a tutorial
+- the release
 - later, online versus with rollback
 
 ## After 0.13

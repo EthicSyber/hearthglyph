@@ -27,6 +27,7 @@ example is exercised by the test suite, so the code you see here works.
 | 19 | [An ability of your own](19-spells.md) | Ember Lance | a sound made by ear, ready-made particles changed and given behaviours, an ability as phases of cues, `Cast` with shake, hit-stop, flashes and sound, changing a ready-made ability, the FX editor |
 | 20 | [A desktop-style app](20-desk.md) | the Lamp Office | menus, a toolbar, tooltips and right-click menus from one list of commands (`Chrome`), windows on a `Desktop`, `SortableList` and `DragDrop`, selection and the clipboard, files dropped on the terminal, a status bar, testing drags |
 | 21 | [A first-person crawl of your own](21-crawl.md) | the Lamplit Cellar | a dungeon drawn as text, characters and pictures of your own in a legend, a creature (`Kind`), `Crawl`, things that change, sector light, a door only the game opens, a best time, the dungeon editor playing your game, testing it |
+| 22 | [A fighting game of your own](22-fighter.md) | the Lantern Yard | a fighter as data (`Look`, poses, costumes), a move of your own (frame data, a hit box, a picture, a command), a stage of layers, `VersusScene`, training, combo trials, an arcade ladder with a boss and an ending, a fighter saved as a file for the editors, testing it |
 
 Run any finished example with `python examples/<file>.py`. The ones that open a full screen
 quit with `q` (or `ctrl+c`).

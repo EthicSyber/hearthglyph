@@ -652,7 +652,8 @@ The fighters are files in `hearthglyph/games/duel/fighters/`, the stages in `sta
 endings in `endings.json`: open them in `hearthglyph fighteredit`, `moveedit` and `stageedit`.
 The menu sets the computer's level (← →) and turns sidesteps on.
 `hearthglyph new my-fighter --template fighter` starts a fighting game of your own the same
-way: two fighters, a stage and endings, ready to change. The [engine's
+way: two fighters, a stage and endings, ready to change, and [tutorial 22](tutorials/22-fighter.md)
+builds one in code: a fighter with a move of its own, a stage, a ladder with a boss. The [engine's
 guide](ENGINE.md#fighting-frame-data) covers the fighting engine from frame data up.
 
 ## Project layout
@@ -679,7 +680,7 @@ hearthglyph/
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Duel
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t21)
+examples/     the finished tutorial programs (t01–t22)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

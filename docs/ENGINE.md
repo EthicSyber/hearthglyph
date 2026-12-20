@@ -1533,6 +1533,8 @@ def watch(path):                                      # ... and later, to watch 
 
 ### A whole game from files
 
+([Tutorial 22](tutorials/22-fighter.md) builds a small fighting game in code, step by step.)
+
 `FightGame(folder, title=...)` is a fighting game's menu over a folder: `fighters/*.json` (a
 `boss-*.json` there is the arcade's boss), `stages/*.json` and `endings.json`. It offers arcade,
 versus the computer (its level on ← →), two players, training, combo trials and saved replays,
