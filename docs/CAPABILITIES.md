@@ -353,6 +353,7 @@ hearthglyph distort                  # shockwaves, ripples, heat haze, underwate
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
 hearthglyph sectors                  # first person: a keep of sectors and a grid dungeon
 hearthglyph frames                   # fighting-game frame data: hit a dummy, watch every frame
+hearthglyph moveedit                 # a fighter's moves frame by frame: numbers, boxes, pictures
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph dungeon                  # first person: find the key and the way out of the Ember Cellar
 hearthglyph dungeonedit cellar.txt   # paint a dungeon from above, watch it from inside, play it

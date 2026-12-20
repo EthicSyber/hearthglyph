@@ -1376,3 +1376,23 @@ An `Art` holds the frames by name and a palette; `states` gives the pictures for
 walking, crouching, blocking, being hit, in the air and down (cycled `fps` a second), and
 `moves` the pictures for each move's startup, active and recovery, spread over those frames.
 The rows are ordinary sprites, so they can be drawn by hand in the sprite editor too.
+
+### The move editor
+
+`hearthglyph moveedit fighter.json` (the sample fighter, without a file) edits a fighter's moves
+frame by frame. Choose a move, and step through it with `,` and `.` (or play it with space): it
+shows the picture for each frame, the hit boxes on the active frames, the hurt boxes, a strip of
+every frame, the advantage on hit and on block, and whether the hit boxes reach a dummy standing
+in front. Tab moves between the moves, the numbers and the boxes:
+
+- **numbers**: ↑↓ choose one, ←→ change it (shift for five at a time): startup, active,
+  recovery, damage, chip, hitstun, blockstun, hit-stop, pushback, advance, launch, how long
+  it's untouchable, the guard, knockdown, crouching, throw and what it cancels into;
+- **boxes**: arrows move the chosen hit box, `[` `]` make it narrower or wider, `-` `=` shorter or
+  taller, `b` chooses the next, `n` adds one and `x` removes one;
+- `p` changes the picture shown for that part of the phase.
+
+A change that would make a move impossible (no active frames, damage with no hit box) is refused
+and the reason shown; ctrl+z undoes. F5 plays the fighter in the frame lab, doing the move, and
+Esc comes back; ctrl+s saves the whole fighter. Renaming a move (from the Move menu) points its
+button, command, cancels and pictures at the new name.

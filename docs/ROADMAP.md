@@ -42,10 +42,11 @@ Done:
   blockstun, pushback, chip damage and hit-stop, and a lab to watch them frame by frame
 - motion inputs, an input buffer, cancels, combos with damage scaling, juggles and throws
 - fighters as files, with pictures posed from joint angles, drawn big on the pixel canvas
+- the move editor: frame by frame, with every number, the boxes and the pictures
 
 Still to do:
 
-- move, fighter and stage editors
+- fighter and stage editors
 - versus against a friend or the computer
 - a training mode
 - character select, costumes, an arcade ladder and replays

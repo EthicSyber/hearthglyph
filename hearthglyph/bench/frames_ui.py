@@ -89,7 +89,10 @@ class FramesScene(Scene):
         elif k == "r":
             self.reset()
         elif k in ("q", "escape"):
-            self.app.quit()
+            if len(self.app.stack) > 1:
+                self.app.pop(self)                          # back to whoever opened the lab
+            else:
+                self.app.quit()
         elif k in ("left", "right", "down", "up"):
             pass                                                 # read as held keys
         else:

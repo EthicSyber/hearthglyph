@@ -33,6 +33,13 @@ All notable changes are recorded here. The format follows
   someone standing about, broken by pressing throw within `BREAK` frames or throwing at the same
   moment); hits in a combo do less (`SCALING`). New events `grab`, `throw`, `tech`. The sample
   fighter has buttons, three specials, an overhead, a throw and dashes.
+- The move editor, `hearthglyph moveedit [FIGHTER.json]` (`bench.moveedit.MoveEditor`): a
+  fighter's moves frame by frame, with the picture, hit and hurt boxes, a strip of frames, the
+  advantage and whether it reaches a dummy in front; every number, the guard and the yes-or-no
+  settings changed with the arrow keys (impossible moves refused, with the reason), hit boxes
+  moved, resized, added and removed, the picture for each part of a phase chosen, moves renamed
+  (their buttons, commands, cancels and pictures following) or copied, undo, F5 to try it in the
+  frame lab (Esc comes back: the lab now returns to whoever opened it), and saving the fighter.
 - Fighters as files: `Character.to_data`/`from_data`, `save(path)` and `Character.load(path)`
   (body, moves, buttons, commands and pictures in one JSON file); `hearthglyph frames
   FIGHTER.json` puts one in the lab.
