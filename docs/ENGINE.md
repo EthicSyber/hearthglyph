@@ -1315,6 +1315,40 @@ takes about 3 ms; A* across it about 1 ms.
 running, and thirty walkers on one flow field, with the maps beneath them (`m`), their
 directions (`f`), diagonal moves (`d`) and walls you add or knock down with a click.
 
+## Procedural generation
+
+`hearthglyph.engine.generate` makes maps from a seed: the same seed always makes the same map,
+so a good one can be shared as a number. Each generator returns a `Map`, text rows (one character
+a cell) with what it knows about them:
+
+```python
+from hearthglyph.engine.generate import caves, place, rooms, terrain, wfc
+
+m = rooms(60, 22, seed=7, smallest=4, largest=12, doors=0.6, loops=0.1)
+m.rooms, m.start, m.exit                                   # its rooms, and two ends far apart
+place(m, {"r": 6, "$": 8})                                 # rats and gold, away from the start
+print(m.text())
+
+cave = caves(60, 22, seed=3, fill=0.45, keep="join")       # every cave tunnelled together
+land = terrain(80, 30, seed=11, scale=18, island=0.8)      # ~ - : . T n ^ * by height and wet
+more = wfc(["~~~~~~~~", "~~::::~~", "~:.TT.:~", "~:.TT.:~", "~~::::~~", "~~~~~~~~"], 48, 14, seed=2)
+```
+
+- `rooms` cuts the space in two again and again (a BSP tree), puts a room in each piece and joins
+  each pair with a corridor, so every room can be reached; `loops` adds extra ways round.
+- `caves` starts from random rock and smooths it by a cellular automaton (`birth` and `survive`
+  neighbours); `keep="largest"` keeps one cave, `"join"` tunnels between them.
+- `terrain` lays fractal noise for height and another for moisture over `BIOMES`; `island`
+  sinks the edges.
+- `wfc` (wave function collapse) learns every `n` × `n` window of an example (`learn`) and
+  fills a map so every window is one it has seen: `n=2` follows it loosely, `n=3` closely. It
+  starts again if it reaches a dead end, and suits small examples (a 48×16 map takes a moment).
+
+All are plain text, so a map goes straight into `Grid.from_rows` for pathfinding, a platformer's
+level, or the dungeon builder. `hearthglyph genlab` is a lab for them: each generator's
+settings, the seed flipped with space (back with `b`), the walk from start to exit (`p`), ctrl+s
+to save the map, and `c` to copy the line of Python that makes it.
+
 ## Fighting: frame data
 
 `hearthglyph.engine.fight` is the heart of a fighting game: everything counts in frames, 60 a

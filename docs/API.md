@@ -127,6 +127,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: a sample roster](#engine-a-sample-roster)
 - [Engine: training mode](#engine-training-mode)
 - [Engine: pathfinding](#engine-pathfinding)
+- [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
@@ -10028,6 +10029,130 @@ One step for a single chaser, by A* (None: no way, or already there).
 *function*
 
 What walking `path` costs.
+
+## Engine: procedural generation
+
+`hearthglyph.engine.generate` — Rooms and corridors, caves, noise terrain and maps learned from an example, all seeded.
+
+### `Map(rows: list[str], seed: int, kind: str, rooms: list[Room] = <factory>, start: tuple[int, int] | None = None, exit: tuple[int, int] | None = None)`
+
+*class*
+
+What a generator made: `rows` of text, and what it knows about them.
+
+- `.width`
+- `.height`
+- `.at(x: int, y: int) -> str`
+- `.text() -> str`
+- `.count(chars: str) -> int` — How many cells are one of `chars`.
+- `.put(x: int, y: int, ch: str) -> None`
+
+### `Room(x: int, y: int, w: int, h: int)`
+
+*class*
+
+A rectangle of floor: its top-left cell and size.
+
+- `.centre`
+- `.cells() -> list[tuple[int, int]]`
+- `.contains(x: int, y: int) -> bool`
+
+### `rooms(width: int, height: int, seed: int = 0, smallest: int = 4, largest: int = 12, split: int = 8, bent: float = 0.5, doors: float = 0.6, loops: float = 0.1) -> Map`
+
+*function*
+
+Rooms and corridors.
+
+- `smallest` — a room's least width and height; `largest` its most
+- `split` — a piece smaller than this across is not cut again
+- `bent` — the chance a corridor turns a corner the other way round (0: always across
+    first)
+- `doors` — the chance a corridor meeting a room gets a door `+`
+- `loops` — the chance of an extra corridor between neighbouring rooms (more ways round)
+
+### `caves(width: int, height: int, seed: int = 0, fill: float = 0.45, steps: int = 5, birth: int = 5, survive: int = 4, keep: str = 'largest', smallest: int = 12) -> Map`
+
+*function*
+
+Caves grown by a cellular automaton: random rock at `fill`, then `steps` rounds where a
+cell becomes rock with at least `birth` rock neighbours (of 8) and stays rock with at least
+`survive`.
+
+- `keep` — `"largest"` keeps only the biggest cave, `"join"` digs tunnels between all
+    of them (those under `smallest` cells are filled in), `"all"` keeps them as they are
+
+### `terrain(width: int, height: int, seed: int = 0, scale: float = 18.0, octaves: int = 5, roughness: float = 0.5, sea: float = 0.0, island: float = 0.0) -> Map`
+
+*function*
+
+Land from fractal noise: `~` deep water, `-` shallows, `:` sand, `.` grass, `T`
+forest (where it's wet), `n` hills, `^` mountains, `*` snow.
+
+- `scale` — cells across a broad feature (bigger: wider land and seas)
+- `sea` — raises (or lowers, below 0) the water
+- `island` — 0 to 1: how much the edges sink, for an island in the sea
+
+### `learn(example: Sequence[str], n: int = 3, wrap: bool = True) -> Rules`
+
+*function*
+
+The patterns of an example drawing: every `n` × `n` window (wrapping round its edges
+if `wrap`), how often each comes, and which overlap so they can sit side by side.
+
+:raises HearthValueError: the example's rows differ in length, or it's smaller than `n`
+
+### `wfc(example: 'Sequence[str] | Rules', width: int, height: int, seed: int = 0, n: int = 3, tries: int = 20) -> Map`
+
+*function*
+
+More of what's in `example` (wave function collapse): every cell starts able to be any
+of the example's `n` × `n` patterns; the most certain cell is settled (by how often its
+patterns come) and whatever can't sit beside it is ruled out, spreading, until all are
+settled. A dead end starts again on the next try, up to `tries` times. `n` = 2 follows
+the example loosely, 3 closely.
+
+:raises HearthValueError: no way was found in `tries` goes (the example too strict)
+
+### `Rules(n: int, patterns: list[tuple[str, ...]], weights: list[int], fits: list[list[set[int]]])`
+
+*class*
+
+What `learn` found in an example: its `n` × `n` patterns, how often each is
+seen, and which may sit beside which (`fits[d][i]`: the patterns that can be one step in
+direction `d` from pattern `i`, for right, down, left, up).
+
+### `regions(rows: Sequence[str], open_chars: str | None = None) -> list[list[tuple[int, int]]]`
+
+*function*
+
+The separate open areas (cells joined up, down, left or right), biggest first. Open means
+in `open_chars`, or by default anything but `#`.
+
+### `ends(m: Map) -> Map`
+
+*function*
+
+Put a start and an exit on `m` as far apart as walking goes (in its biggest area); sets
+`m.start` and `m.exit` (the rows are left as they are).
+
+### `place(m: Map, things: 'dict[str, int] | Iterable[str]', seed: int | None = None, on: str = '.,', away: int = 3) -> Map`
+
+*function*
+
+Scatter `things` (`{"r": 5, "$": 8}`, or characters, one each) on cells that are one
+of `on`, at least `away` steps from the start, and write them into the rows.
+
+### `value_noise(x: float, y: float, seed: int = 0) -> float`
+
+*function*
+
+Smooth noise in 0..1 at any point (nearby points, nearby values).
+
+### `fractal(x: float, y: float, seed: int = 0, octaves: int = 4, roughness: float = 0.5) -> float`
+
+*function*
+
+Noise in 0..1 made of `octaves` layers, each twice as fine and `roughness` as strong.
 
 ## Engine: fighting stages
 

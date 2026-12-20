@@ -38,10 +38,11 @@ release actually holds.
 Done:
 
 - pathfinding: A*, Dijkstra maps and flow fields, for chasing, fleeing and flanking
+- procedural generation: rooms and corridors, caves, noise terrain and wave function collapse,
+  all seeded, with a generator lab
 
 Still to do:
 
-- procedural generation (BSP rooms, caves, wave function collapse, noise)
 - behaviour trees and utility AI
 - loot tables with rarities and affixes
 - generated names, overworlds, towns and quests

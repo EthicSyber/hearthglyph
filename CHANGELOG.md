@@ -8,6 +8,15 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Procedural generation (`hearthglyph.engine.generate`), every map from a seed you can share:
+  `rooms` (a BSP tree of rooms joined by corridors, with doors and loops), `caves` (a cellular
+  automaton; keep the biggest cave or tunnel between them all), `terrain` (fractal noise for
+  height and moisture: seas, sand, grass, forest, hills, mountains, snow, and islands), and
+  `learn` / `wfc` (wave function collapse: more of whatever an example drawing shows). A `Map`
+  is text rows with its rooms, start and exit; `ends` puts the start and exit as far apart as
+  walking goes, `place` scatters things, `regions` finds the open areas. The generator lab,
+  `hearthglyph genlab`: each generator's settings, seeds flipped forward and back, the walk from
+  start to exit, saving the map and copying the Python that makes it.
 - Pathfinding (`hearthglyph.engine.paths`): a `Grid` (from text rows with slow cells, a
   function, or engine `Tiles`; four or eight ways, never cutting a wall's corner); `astar` for
   the cheapest path (cells to treat as blocked, a limit); `DijkstraMap`, every cell's cost to the
