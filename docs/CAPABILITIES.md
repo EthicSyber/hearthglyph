@@ -471,7 +471,8 @@ toolkit for your own apps: see [tutorial 15](tutorials/15-network.md).
 
 ## Realm: dungeons, quests and battles
 
-Tile maps with shadowcasting field of view, A* and flood fill, drawn as pixel art: every tile a
+Tile maps with symmetric shadowcasting field of view, A* and flood fill (from the toolkit's field of
+view and the engine's pathfinding), drawn as pixel art: every tile a
 little picture (shaded trees, cottages, gravestones, rippling water, flickering campfires) with
 the heroes and monsters standing on them as sprites. `+` and `-` zoom the map: far keeps the
 small sprites, middle outlines them, and close shows Kindle in full battle dress, townsfolk head to
@@ -479,8 +480,9 @@ toe and monsters drawn from their battle art. Everyone walks: a step glides to t
 with the feet lifting in turn, and the view follows. Dungeons are lit by real light: Kindle's own
 flame (wider with the lantern), braziers and campfires that flicker, lava and ember vents that
 glow, all stopped by walls, so a lit room can be seen from across a dark hall. Prefer letters?
-`v` switches to a classic character map, lit the same way. BSP dungeons and caves where every room is
-reachable. Monsters with AI brains, and named foes that lead their own war bands. A party with
+`v` switches to a classic character map, lit the same way. Dungeons and caves from the engine's
+generators, where every room is reachable. Monsters with AI brains that hunt where they last saw
+you, and named foes that lead their own war bands. A party with
 jobs, items and equipment. Quests with goals, rewards and a quest log. An active-time battle
 engine with elements, statuses, enemy tactics, boss phases and counters, with no UI of its own,
 and balanced by simulation.

@@ -1,7 +1,6 @@
 """TileMap: a grid of tile keys with field of view, pathfinding and flood fill."""
 from __future__ import annotations
 
-import heapq
 from collections import deque
 from typing import Iterable, Iterator
 
@@ -78,99 +77,42 @@ class TileMap:
         return m
 
     # --------------------------------------------------------------- FOV
+    def opaque(self, x: int, y: int) -> bool:
+        """True if the tile blocks sight (off the map counts as blocking)."""
+        return not self.transparent(x, y)
+
     def fov(self, ox: int, oy: int, radius: int) -> set[Vec]:
-        """Visible cells via recursive shadowcasting (symmetric enough for games,
-        walls themselves are visible)."""
-        visible = {Vec(ox, oy)}
-        r2 = radius * radius
-
-        def cast(row: int, start: float, end: float, xx: int, xy: int, yx: int, yy: int) -> None:
-            if start < end:
-                return
-            new_start = start
-            for dist in range(row, radius + 1):
-                blocked = False
-                dy = -dist
-                for dx in range(-dist, 1):
-                    l_slope = (dx - 0.5) / (dy + 0.5)
-                    r_slope = (dx + 0.5) / (dy - 0.5)
-                    if start < r_slope:
-                        continue
-                    if end > l_slope:
-                        break
-                    mx, my = ox + dx * xx + dy * xy, oy + dx * yx + dy * yy
-                    if dx * dx + dy * dy <= r2 and self.in_bounds(mx, my):
-                        visible.add(Vec(mx, my))
-                    opaque = not self.transparent(mx, my)
-                    if blocked:
-                        if opaque:
-                            new_start = r_slope
-                        else:
-                            blocked = False
-                            start = new_start
-                    elif opaque and dist < radius:
-                        blocked = True
-                        cast(dist + 1, start, l_slope, xx, xy, yx, yy)
-                        new_start = r_slope
-                if blocked:
-                    break
-
-        for xx, xy, yx, yy in ((1, 0, 0, 1), (0, 1, 1, 0), (0, -1, 1, 0), (-1, 0, 0, 1),
-                               (-1, 0, 0, -1), (0, -1, -1, 0), (0, 1, -1, 0), (1, 0, 0, -1)):
-            cast(1, 1.0, 0.0, xx, xy, yx, yy)
-        return visible
+        """Visible cells, by symmetric shadowcasting (:func:`hearthglyph.term.fov.fov`): if you
+        can see a floor cell, it can see you. Walls are seen themselves."""
+        from ..term.fov import fov
+        return {Vec(x, y) for x, y in fov(ox, oy, radius, self.opaque, self.width, self.height)}
 
     def line_of_sight(self, a: tuple[int, int], b: tuple[int, int]) -> bool:
-        """Bresenham line; True if no opaque tile lies strictly between a and b."""
-        (x0, y0), (x1, y1) = a, b
-        dx, dy = abs(x1 - x0), -abs(y1 - y0)
-        sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
-        err = dx + dy
-        while (x0, y0) != (x1, y1):
-            e2 = 2 * err
-            if e2 >= dy:
-                err += dy
-                x0 += sx
-            if e2 <= dx:
-                err += dx
-                y0 += sy
-            if (x0, y0) != (x1, y1) and not self.transparent(x0, y0):
-                return False
-        return True
+        """True if no opaque tile lies strictly between a and b, the same from either end
+        (:func:`hearthglyph.term.fov.line_of_sight`)."""
+        from ..term.fov import line_of_sight
+        return line_of_sight(tuple(a), tuple(b), self.opaque)
 
     # ------------------------------------------------------------ search
+    def grid(self, also: "tuple[int, int] | None" = None):
+        """The map as an engine :class:`~hearthglyph.engine.paths.Grid` (walkable tiles open),
+        with ``also`` open too (a door to walk up to)."""
+        from ..engine.paths import Grid
+        also = tuple(also) if also is not None else None
+        return Grid(self.width, self.height, lambda x, y: self.walkable(x, y) or (x, y) == also)
+
     def path(self, start: tuple[int, int], goal: tuple[int, int], blocked: set | None = None,
              max_nodes: int = 4000) -> list[Vec]:
-        """A* over walkable tiles (4-way). Returns steps excluding start; [] if none."""
+        """A* over walkable tiles (4-way, :func:`hearthglyph.engine.paths.astar`). Returns the
+        steps without the start; [] if there's no way. A door can be the goal."""
+        from ..engine.paths import astar
         start, goal = Vec(*start), Vec(*goal)
         if start == goal:
             return []
-        blocked = blocked or set()
-        openq = [(start.manhattan(goal), 0, start)]
-        came: dict[Vec, Vec] = {}
-        cost = {start: 0}
-        n = 0
-        while openq and n < max_nodes:
-            _, g, cur = heapq.heappop(openq)
-            n += 1
-            if cur == goal:
-                out = []
-                while cur != start:
-                    out.append(cur)
-                    cur = came[cur]
-                return out[::-1]
-            for d in CARDINALS:
-                nxt = cur + d
-                if nxt != goal and (not self.walkable(*nxt) or nxt in blocked):
-                    continue
-                if nxt == goal and not self.walkable(*nxt) and not self[nxt].has("door"):
-                    continue
-                ng = g + 1
-                if ng < cost.get(nxt, 1 << 30):
-                    cost[nxt] = ng
-                    came[nxt] = cur
-                    heapq.heappush(openq, (ng + nxt.manhattan(goal), ng, nxt))
-        return []
+        door = not self.walkable(*goal) and self.in_bounds(*goal) and self[goal].has("door")
+        found = astar(self.grid(goal if door else None), tuple(start), tuple(goal),
+                      [tuple(b) for b in blocked or ()], limit=max_nodes)
+        return [Vec(*c) for c in found[1:]] if found else []
 
     def flood(self, start: tuple[int, int], passable=None) -> dict[Vec, int]:
         """BFS distances from start over walkable (or ``passable(tile)``) cells."""

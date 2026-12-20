@@ -16,12 +16,14 @@ rng = random.Random(3)
 dungeon = bsp_dungeon(60, 24, rng)
 dungeon.map           # a TileMap: walls, floors and doors
 dungeon.rooms         # the rooms (each with .center, .random_cell(rng)...)
-dungeon.start         # a cell in the first room
+dungeon.start         # the centre of a room at one end
 dungeon.exit          # the centre of the room farthest (by walking) from the start
 ```
 
 `bsp_dungeon` splits the space recursively, puts a room in each piece and joins sibling pieces
-with corridors, so every room is always reachable. `cave()` makes organic caves instead.
+with corridors, so every room is always reachable. `cave()` makes organic caves instead. Both use
+the engine's generators ([procedural generation](../ENGINE.md#procedural-generation)) and turn
+what they make into a realm map.
 
 Tiles are plain data looked up by key. Set one by assigning to the map:
 
@@ -47,14 +49,15 @@ for room in dungeon.rooms[1:]:
 ```
 
 A **brain** decides where an entity moves. `Chase` heads for the player along an A* path when it
-can see them, and sometimes "fakes out" with a random step. `Wander` drifts, and `Guard` waits
+can see them, and sometimes "fakes out" with a random step. If it loses sight of them, it goes to
+where it last saw them before giving up. `Wander` drifts, and `Guard` waits
 until you come close. A brain is a class with one method, `step(entity, area, target, rng)`, that
 returns a direction or `None`.
 
 ## Seeing in the dark
 
 ```python
-visible = area.map.fov(x, y, radius=6)    # shadowcasting field of view
+visible = area.map.fov(x, y, radius=6)    # symmetric shadowcasting field of view
 area.map.explore(visible)                 # remember what has been seen
 ```
 

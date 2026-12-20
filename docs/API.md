@@ -11206,9 +11206,11 @@ A grid of tile keys with field of view, pathfinding and flood fill.
 - `.explore(cells: Iterable[tuple[int, int]]) -> None` — Mark cells as explored (remembered).
 - `.is_explored(x: int, y: int) -> bool` — True if the cell has been seen.
 - `.from_strings(rows: list[str], legend: dict[str, str]) -> 'TileMap'` — Build a map from text rows, mapping each character to a tile key via `legend`.
-- `.fov(ox: int, oy: int, radius: int) -> set[Vec]` — Visible cells via recursive shadowcasting (symmetric enough for games, walls themselves are visible).
-- `.line_of_sight(a: tuple[int, int], b: tuple[int, int]) -> bool` — Bresenham line; True if no opaque tile lies strictly between a and b.
-- `.path(start: tuple[int, int], goal: tuple[int, int], blocked: set | None = None, max_nodes: int = 4000) -> list[Vec]` — A* over walkable tiles (4-way). Returns steps excluding start; [] if none.
+- `.opaque(x: int, y: int) -> bool` — True if the tile blocks sight (off the map counts as blocking).
+- `.fov(ox: int, oy: int, radius: int) -> set[Vec]` — Visible cells, by symmetric shadowcasting (`hearthglyph.term.fov.fov`): if you can see a floor cell, it can see you. Walls are seen themselves.
+- `.line_of_sight(a: tuple[int, int], b: tuple[int, int]) -> bool` — True if no opaque tile lies strictly between a and b, the same from either end (`hearthglyph.term.fov.line_of_sight`).
+- `.grid(also: 'tuple[int, int] | None' = None)` — The map as an engine `hearthglyph.engine.paths.Grid` (walkable tiles open), with `also` open too (a door to walk up to).
+- `.path(start: tuple[int, int], goal: tuple[int, int], blocked: set | None = None, max_nodes: int = 4000) -> list[Vec]` — A* over walkable tiles (4-way, `hearthglyph.engine.paths.astar`). Returns the steps without the start; [] if there's no way. A door can be the goal.
 - `.flood(start: tuple[int, int], passable=None) -> dict[Vec, int]` — BFS distances from start over walkable (or `passable(tile)`) cells.
 
 ### `Dungeon(map: TileMap, rooms: list[Room], start: Vec, exit: Vec, distances: dict[Vec, int] = <factory>)`
@@ -11235,14 +11237,20 @@ Room(x: 'int', y: 'int', w: 'int', h: 'int')
 
 *function*
 
-Binary space partition: split the map recursively, put a room in each leaf,
-connect sibling subtrees with corridors (so every room is reachable).
+Rooms and corridors from the engine's generator
+(`hearthglyph.engine.generate.rooms`), as a realm map: every room can be reached, some
+corridors end in a door, and the start and exit are the centres of rooms far apart.
+
+- `min_leaf` — a piece of the map smaller than this across is not cut again (larger: fewer,
+    bigger rooms)
+- `max_depth` — kept for older code; the generator decides how far to cut
 
 ### `cave(width: int, height: int, rng: random.Random, fill: float = 0.45, steps: int = 5) -> TileMap`
 
 *function*
 
-Organic caves (4-5 rule cellular automaton); only the largest region is kept.
+Organic caves from the engine's cellular automaton
+(`hearthglyph.engine.generate.caves`); only the largest cave is kept.
 
 ### `Vec(x: ForwardRef('int'), y: ForwardRef('int'))`
 
@@ -11278,11 +11286,11 @@ Area(key: 'str', name: 'str', map: 'TileMap', entities: 'list[Entity]' = <factor
 - `.remove(e: Entity) -> None` — Remove an entity.
 - `.monster_can_enter(p: Vec) -> bool` — True if a monster may step onto `p`.
 
-### `Entity(name: str, glyph: str, color: str, pos: Vec, kind: str = 'monster', blocks: bool = True, brain: Brain | None = None, tier: str = 'meadow', data: dict[str, Any] = <factory>, stun: float = 0.0, timer: float = 0.0)`
+### `Entity(name: str, glyph: str, color: str, pos: Vec, kind: str = 'monster', blocks: bool = True, brain: Brain | None = None, tier: str = 'meadow', data: dict[str, Any] = <factory>, stun: float = 0.0, timer: float = 0.0, seen: Vec | None = None)`
 
 *class*
 
-Entity(name: 'str', glyph: 'str', color: 'str', pos: 'Vec', kind: 'str' = 'monster', blocks: 'bool' = True, brain: 'Brain | None' = None, tier: 'str' = 'meadow', data: 'dict[str, Any]' = <factory>, stun: 'float' = 0.0, timer: 'float' = 0.0)
+Entity(name: 'str', glyph: 'str', color: 'str', pos: 'Vec', kind: 'str' = 'monster', blocks: 'bool' = True, brain: 'Brain | None' = None, tier: 'str' = 'meadow', data: 'dict[str, Any]' = <factory>, stun: 'float' = 0.0, timer: 'float' = 0.0, seen: 'Vec | None' = None)
 
 - `.hostile` — True for monsters, named elites and bosses.
 
@@ -11304,10 +11312,12 @@ A named foe on the map that leads a fixed group of monsters (`encounter`) into b
 
 *class* · extends `Brain`
 
-"Grid sight": chase the player when they are within
-`sight` and visible, with a `fakeout` chance of a random move.
+Chase the player while they're within `sight` and in view (by A*, round walls and
+others), with a `fakeout` chance of a random move. Lose sight of them, and it goes to where
+it last saw them (`hunt`) before wandering again.
 
 - `.step(ent, area, target, rng)` — Return a direction Vec to move, or None to wait.
+- `.toward(ent, area, goal: Vec) -> Vec | None` — The first step of the way to `goal` (None: no way within reach).
 
 ### `Wander(restless: float = 0.6)`
 
@@ -11321,7 +11331,7 @@ Moves randomly, sometimes standing still.
 
 *class* · extends `Chase`
 
-Stays put until the player comes close, then chases.
+Stays put until the player comes close, then chases; never hunts.
 
 - `.step(ent, area, target, rng)` — Return a direction Vec to move, or None to wait.
 

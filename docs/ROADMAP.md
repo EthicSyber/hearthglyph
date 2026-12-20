@@ -47,10 +47,11 @@ Done:
 - Ember Delve, a roguelike under a town, on a turn-based roguelike engine
 - a roguelike template made of files, and the monster and loot editors
 - tutorial 23, a roguelike of your own
+- Ashen Deep taking up the new field of view, generation and pathfinding
 
 Still to do:
 
-- Ashen Deep taking up field of view, generation and pathfinding
+- the 0.14 release
 
 ## After 0.14
 

@@ -100,6 +100,15 @@ All notable changes are recorded here. The format follows
   flankers, rabbits fleeing and a crowd on one flow field, with the maps and their directions,
   walls added with a click, turns or real time.
 
+### Changed
+
+- Ashen Deep and the realm use the new pieces: `TileMap.fov` and `line_of_sight` are the
+  toolkit's symmetric shadowcasting (whoever you see can see you), `TileMap.path` is the engine's
+  A* (`TileMap.grid()` gives the map as an engine `Grid`), and `bsp_dungeon` and `cave` are made
+  by the engine's rooms and caves generators, so the Deep's two floors are laid out afresh.
+  A chasing monster that loses sight of you now goes to where it last saw you before it wanders
+  off (`Entity.seen`); bosses and named foes (`Guard`) still keep to their posts.
+
 ## [0.13.0] - 2026-12-20
 
 Fighting games. A fighting engine counts every move in frames (startup, active, recovery,

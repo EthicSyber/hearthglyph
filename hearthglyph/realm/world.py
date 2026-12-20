@@ -47,9 +47,11 @@ class Wander(Brain):
 
 
 class Chase(Brain):
-    """"Grid sight": chase the player when they are within
-    ``sight`` and visible, with a ``fakeout`` chance of a random move."""
+    """Chase the player while they're within ``sight`` and in view (by A*, round walls and
+    others), with a ``fakeout`` chance of a random move. Lose sight of them, and it goes to where
+    it last saw them (``hunt``) before wandering again."""
     interval = 0.45
+    hunt = True
 
     def __init__(self, sight: int = 6, fakeout: float = 0.2, interval: float | None = None):
         self.sight = sight
@@ -60,18 +62,31 @@ class Chase(Brain):
     def step(self, ent, area, target, rng):
         dist = ent.pos.manhattan(target)
         if dist <= self.sight and area.map.line_of_sight(ent.pos, target):
+            ent.seen = target
             if rng.random() < self.fakeout:
                 return rng.choice(CARDINALS)
-            path = area.map.path(ent.pos, target, blocked=area.blocked_cells(exclude=ent), max_nodes=400)
-            if path:
-                return path[0] - ent.pos
+            way = self.toward(ent, area, target)
+            if way is not None:
+                return way
             dx, dy = target.x - ent.pos.x, target.y - ent.pos.y
             return Vec((dx > 0) - (dx < 0), 0) if abs(dx) >= abs(dy) else Vec(0, (dy > 0) - (dy < 0))
+        if self.hunt and ent.seen is not None:
+            way = None if ent.pos == ent.seen else self.toward(ent, area, ent.seen)
+            if way is not None:
+                return way
+            ent.seen = None                               # there, or no way there: give up
         return rng.choice(CARDINALS) if rng.random() < 0.5 else None
+
+    @staticmethod
+    def toward(ent, area, goal: Vec) -> Vec | None:
+        """The first step of the way to ``goal`` (None: no way within reach)."""
+        path = area.map.path(ent.pos, goal, blocked=area.blocked_cells(exclude=ent), max_nodes=400)
+        return path[0] - ent.pos if path else None
 
 
 class Guard(Chase):
-    """Stays put until the player comes close, then chases."""
+    """Stays put until the player comes close, then chases; never hunts."""
+    hunt = False
 
     def step(self, ent, area, target, rng):
         if ent.pos.manhattan(target) > self.sight:
@@ -93,6 +108,7 @@ class Entity:
     data: dict[str, Any] = field(default_factory=dict)
     stun: float = 0.0
     timer: float = 0.0
+    seen: Vec | None = None       # where it last saw the player (its brain's memory; not saved)
 
     @property
     def hostile(self) -> bool:

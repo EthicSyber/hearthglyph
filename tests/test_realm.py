@@ -22,6 +22,50 @@ def test_astar():
     m = TileMap.from_strings(["#####", "#...#", "#.#.#", "#...#", "#####"], {"#": "wall", ".": "floor"})
     p = m.path((1, 1), (3, 3))
     assert len(p) == 4 and p[-1] == (3, 3)
+    assert m.path((1, 1), (3, 3), blocked={(2, 1), (1, 2)}) == []                  # walled in by others
+    assert m.path((1, 1), (1, 1)) == [] and m.path((1, 1), (0, 0)) == []
+    d = TileMap.from_strings(["#####", "#.+.#", "#####"], {"#": "wall", ".": "floor", "+": "door"})
+    assert d.path((1, 1), (3, 1)) == [(2, 1), (3, 1)]                             # through a door
+    d[2, 1] = "locked"
+    assert d.path((1, 1), (3, 1)) == []
+
+
+def test_fov_is_symmetric_on_realm_maps():
+    d = bsp_dungeon(64, 26, random.Random(4))
+    floors = [p for p in d.map.cells() if d.map.transparent(*p)]
+    rng = random.Random(1)
+    for a in rng.sample(floors, 30):
+        seen = d.map.fov(a.x, a.y, 8)
+        for b in seen:
+            if d.map.transparent(*b):                          # (walls and doors are seen themselves)
+                assert a in d.map.fov(b.x, b.y, 8), (a, b)
+
+
+def test_monsters_hunt_where_they_last_saw_you():
+    from hearthglyph.realm.world import Area, Chase, Entity, Guard
+    rows = ["##########",
+            "#........#",
+            "#.######.#",
+            "#........#",
+            "##########"]
+    m = TileMap.from_strings(rows, {"#": "wall", ".": "floor"})
+    area = Area("a", "A", m)
+    rat = Entity("rat", "r", "#fff", Vec(1, 1), brain=Chase(sight=12, fakeout=0.0))
+    area.entities.append(rat)
+    rng = random.Random(1)
+    you = Vec(8, 1)
+    assert rat.brain.step(rat, area, you, rng) == Vec(1, 0) and rat.seen == you
+    rat.pos = Vec(2, 1)
+    hidden = Vec(5, 3)                                         # behind the wall, out of sight
+    assert not m.line_of_sight(rat.pos, hidden)
+    for _ in range(6):
+        rat.pos = rat.pos + rat.brain.step(rat, area, hidden, rng)
+    assert rat.pos == you and rat.seen == you                  # it went to where it saw you
+    rat.brain.step(rat, area, hidden, rng)
+    assert rat.seen is None or rat.seen == hidden              # then forgot (or saw you again)
+    boss = Entity("boss", "B", "#fff", Vec(1, 3), brain=Guard(sight=3, fakeout=0.0))
+    boss.seen = Vec(5, 3)
+    assert boss.brain.step(boss, area, Vec(8, 1), rng) is None  # bosses keep to their post
 
 
 @pytest.mark.parametrize("seed", range(20))

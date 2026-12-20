@@ -365,7 +365,7 @@ with hooks. Both are covered in tutorials [7](tutorials/07-card-game.md) and
 | `tile()` / `TILES` | tile definitions: glyph, colours, tags (`locked`, `hazard`, `stairs`…) |
 | `bsp_dungeon`, `cave` | generators; every walkable cell is reachable |
 | `Area`, `World` | maps with entities; overworld screens; links between areas |
-| `Entity` + brains | `Chase`, `Wander`, `Guard`: each decides one step at a time |
+| `Entity` + brains | `Chase`, `Wander`, `Guard`: each decides one step at a time; a chaser that loses you goes to where it last saw you |
 | `npc`, `elite` | people (who can give quests) and named foes that lead a fixed group into battle |
 | `Quest`, `QuestLog`, `QUESTS` | goals (`defeat` N of a monster, `slay` a named foe, `find` an item), rewards, progress |
 | `mapart.render` | the pixel-art map: procedural tiles, tall objects and sprites drawn back to front onto a `PixelCanvas` |
@@ -375,7 +375,8 @@ with hooks. Both are covered in tutorials [7](tutorials/07-card-game.md) and
 | `Battle` | a battle engine without a UI: commands go in, `BattleEvent`s come out |
 | `realm.ui` (`ExploreScene`, `BattleScene`…) | the UI used by `hearthglyph realm` |
 
-Field of view uses recursive shadowcasting and pathfinding uses A*. Battle
+Field of view is the toolkit's symmetric shadowcasting (`term.fov`), pathfinding is the engine's
+A* (`engine.paths`), and the generators are the engine's rooms and caves (`engine.generate`). Battle
 balance is tuned by running thousands of simulated fights, which you can repeat with
 `tests/test_realm.py`.
 
