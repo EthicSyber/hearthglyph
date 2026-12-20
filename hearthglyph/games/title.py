@@ -30,6 +30,7 @@ class TitleScene(Scene):
             MenuItem("Ember Arena", "arena", hint="spells · waves from the deep"),
             MenuItem("Ember Crypt", "crypt", hint="first person · three dungeons · the Warden"),
             MenuItem("Ember Duel", "duel", hint="fighting · arcade · versus · training"),
+            MenuItem("Ember Delve", "delve", hint="roguelike · a town above · six floors down"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
             MenuItem("Options", "options", hint="theme · speed"),
             MenuItem("Quit", "quit"),
@@ -61,6 +62,10 @@ class TitleScene(Scene):
             from .options import sounds
             from ..__main__ import _replays
             self.app.push(DuelMenu(sounds=sounds(), replays=_replays(), back=lambda: self.app.pop(self.app.scene)))
+        elif v == "delve":
+            from .delve import delve
+            from .options import sounds
+            self.app.push(delve(sounds=sounds(), back=lambda: self.app.pop(self.app.scene)))
         elif v == "arena":
             from .arena import ArenaScene
             self.app.push(ArenaScene())

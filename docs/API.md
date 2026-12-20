@@ -133,6 +133,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: places](#engine-places)
 - [Engine: town life](#engine-town-life)
 - [Engine: quests](#engine-quests)
+- [Engine: the roguelike](#engine-the-roguelike)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
@@ -10681,7 +10682,7 @@ found thing to the reward.
 
 :raises HearthValueError: nothing fits what the ingredients have
 
-### `QuestBoard(ingredients: Ingredients, n: int = 4, seed: int = 0, level: int = 1, loot: Any = None, forge: Any = None)`
+### `QuestBoard(ingredients: Ingredients, n: int = 4, seed: int = 0, level: int = 1, loot: Any = None, forge: Any = None, templates: Iterable[Template] = TEMPLATES)`
 
 *class*
 
@@ -10689,6 +10690,111 @@ A town's notices: `n` different quests (different givers where it can) from
 `make_quest`.
 
 - `.update(progress: Progress) -> list[str]`
+
+## Engine: the roguelike
+
+`hearthglyph.engine.rogue` — A turn-based roguelike: generated floors, sight, monsters with minds, loot.
+
+### `Run(seed: int = 0, kinds: tuple[Kind, ...] = KINDS, forge: Forge | None = None, tables: dict[str, LootTable] | None = None, depth: int = 6, prize: str = 'the Ember Heart', town: 'Callable[[Run], Floor] | None' = None, width: int = 60, height: int = 22, on_event: 'Callable[[str, Any], None] | None' = None, hero: Hero | None = None)`
+
+*class*
+
+A game, from the first step in town to the end.
+
+- `depth` — how many floors below the town (the last holds the boss and the prize)
+- `prize` — what the boss guards: carry it back up to the town to win
+- `town` — a function `(run) -> Floor` making the town (none: you start on floor 1)
+- `on_event` — called with `(name, data)` for sounds and achievements
+
+- `.floor`
+- `.make_floor(depth: int) -> Floor` — A new floor: rooms on odd depths, caves on even ones, monsters by depth, things.
+- `.spawn(f: Floor, kind: Kind, at: tuple[int, int]) -> Actor`
+- `.enter(depth: int, how: str) -> None`
+- `.look() -> None`
+- `.say(text: str) -> None`
+- `.act(command: str, *args) -> bool` — The hero does `command` (`move dx dy`, `wait`, `get`, `down`, `up`, `use i`, `drop i`); then the monsters take their turns. Returns False if it took no time (bumping a wall, nothing to pick up).
+- `.do_move(dx: int, dy: int) -> bool`
+- `.bump(x: int, y: int) -> bool` — Walking into something that isn't a monster or open floor (the town uses this).
+- `.stepped(at: tuple[int, int]) -> None` — Called after the hero steps somewhere (the town uses this).
+- `.do_wait() -> bool`
+- `.do_get() -> bool`
+- `.do_down() -> bool`
+- `.do_up() -> bool`
+- `.carrying_prize() -> bool`
+- `.do_use(index: int) -> bool` — Drink a potion, or wear (or take off) a weapon, armour or trinket.
+- `.do_drop(index: int) -> bool`
+- `.hit(foe: Actor) -> None`
+- `.gain(xp: int) -> None`
+- `.hurt(foe: Actor) -> None`
+- `.win() -> None`
+- `.monsters() -> None`
+- `.sees(a: Actor) -> bool`
+- `.leaves(a: Actor) -> dict`
+- `.taken() -> set`
+- `.step(a: Actor, to: tuple[int, int] | None) -> bool`
+
+### `RogueScene(make: 'Callable[[int], Run]', seed: int = 0, title: str = 'Delve', back: Any = None)`
+
+*class* · extends `Scene`
+
+Plays a `Run`: arrows (or h j k l) move and fight, `.` waits, `g` picks up,
+`>` and `<` take the stairs, `i` opens your pack, `q` leaves.
+
+- `make` — `seed -> Run`, used to start again after the end
+
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.extra_key(k: str) -> bool` — Keys a game adds (the town's).
+- `.pack_key(k: str) -> bool`
+- `.leave() -> None`
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.hints(hints: list) -> list`
+- `.draw_more(s: Surface, ox: int, oy: int, mw: int, mh: int) -> None` — Draw what a game adds on the map (the town's people).
+- `.draw_side(s: Surface, x: int, y: int, width: int, height: int) -> None`
+- `.draw_pack(s: Surface, W: int, H: int) -> None`
+
+### `Hero(name: str = 'Kindle', hp: int = 20, max_hp: int = 20, base_attack: int = 3, base_defence: int = 0, pack: list[Loot] = <factory>, worn: dict[str, Loot] = <factory>, gold: int = 0, xp: int = 0, level: int = 1, at: tuple[int, int] = (0, 0))`
+
+*class*
+
+The player: health, what they carry and wear, gold and experience.
+
+- `.stat(name: str) -> int`
+- `.attack`
+- `.defence`
+- `.sight`
+- `.next_level() -> int` — Experience needed for the next level (it starts again from 0 each level).
+
+### `Floor(depth: int, map: Map, actors: list[Actor] = <factory>, items: dict[tuple[int, int], list[Loot]] = <factory>, gold: dict[tuple[int, int], int] = <factory>, up: tuple[int, int] | None = None, down: tuple[int, int] | None = None, vision: Vision | None = None, lit: bool = False, special: dict[tuple[int, int], str] = <factory>)`
+
+*class*
+
+One level of the dungeon (or the town on top, depth 0).
+
+- `.walkable(x: int, y: int) -> bool`
+- `.actor_at(x: int, y: int) -> Actor | None`
+- `.opaque(x: int, y: int) -> bool`
+
+### `Actor(kind: Kind, at: tuple[int, int], hp: int, energy: float = 0.0, tree: Tree | None = None, bb: Blackboard = <factory>, seen: tuple[int, int] | None = None, awake: bool = False, depth: int = 1)`
+
+*class*
+
+A monster on a floor.
+
+- `.alive`
+- `.max_hp` — Its health when whole: tougher on deeper floors (a third more each floor down).
+- `.attack`
+- `.defence`
+
+### `Kind(key: str, name: str, glyph: str, color: str, hp: int, attack: int, defence: int = 0, speed: float = 1.0, sight: int = 8, depths: tuple[int, int] = (1, 99), weight: float = 1.0, loot: str = '', xp: int = 1, brave: float = 0.0, pack: int = 1, boss: bool = False)`
+
+*class*
+
+A kind of monster: how it looks and fights, which depths it lives at, and what it
+drops (a loot table's name).
+
+- `speed` — actions a turn on average (2 moves twice; 0.5 every other turn)
+- `brave` — flees when its health is below this share (0 never)
+- `pack` — how many come together
 
 ## Engine: fighting stages
 

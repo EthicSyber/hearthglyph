@@ -365,6 +365,7 @@ hearthglyph replay FIGHT.json        # watch a saved fight again
 hearthglyph stageedit shrine         # a fighting stage's sky, floor and layers
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph duel                     # Ember Duel: a fighting game, four fighters and the Cinder Warden
+hearthglyph delve                    # Ember Delve: a roguelike, a town above and six floors below
 hearthglyph paths                    # pathfinding: hunters, flankers, runaways and a crowd
 hearthglyph genlab                   # the generator lab: rooms, caves, terrain, maps from an example
 hearthglyph minds                    # guards on behaviour trees, goblins weighing their needs
@@ -667,6 +668,27 @@ way: two fighters, a stage and endings, ready to change, and [tutorial 22](tutor
 builds one in code: a fighter with a move of its own, a stage, a ladder with a boss. The [engine's
 guide](ENGINE.md#fighting-frame-data) covers the fighting engine from frame data up.
 
+## Ember Delve
+
+A roguelike under a town. The hearths of Emberwell went cold when the Cinder Warden carried the
+Ember Heart down the old well; climb down six floors, new every game (rooms on some, caves on
+others), and carry it back up. You see only what's in your line of sight, and remember what
+you've seen. Rats, bats, ember slimes, goblin packs, skeletons and cinder wisps sleep until they
+see you, then chase you down, and the cowardly ones run off when hurt. Everything they drop
+comes with a rarity and affixes (*Keen Sword of the Bear*), to wear or sell your life for.
+
+```sh
+hearthglyph delve                     # arrows move and fight, g picks up, > < stairs, i your pack
+```
+
+Above, the townsfolk keep to their day: the smith at the anvil, the innkeeper serving, everyone
+at the inn of an evening. Walk into someone to talk; a `!` has a job for you (a hunt below, an
+errand in town). Rest at the inn and buy potions at the shop. It's made only with the engine's
+public pieces: [generation](ENGINE.md#procedural-generation), [field of view](API.md#field-of-view),
+[pathfinding](ENGINE.md#pathfinding), [minds](ENGINE.md#minds-behaviour-trees-and-utility-ai),
+[loot](ENGINE.md#loot), [places and quests](ENGINE.md#places-names-overworlds-and-towns), and
+the turn-based [roguelike engine](ENGINE.md#a-roguelike) that ties them together.
+
 ## Project layout
 
 ```
@@ -687,9 +709,11 @@ hearthglyph/
               the spatial hash, collision and physics, cameras, animation, developer tools,
               scripted sequences, replays and ghosts, settings, controls and achievements,
               the level editor, first person (sectors, dungeons, creatures, the dungeon editor),
-              fighting (frame data, versus, stages, training, select, arcade, trials)
+              fighting (frame data, versus, stages, training, select, arcade, trials),
+              worlds and minds (pathfinding, generation, behaviour trees, loot, places, town
+              life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
-              Ember Arena, Ember Crypt, Ember Duel
+              Ember Arena, Ember Crypt, Ember Duel, Ember Delve
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t22)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py

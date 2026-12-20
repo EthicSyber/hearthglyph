@@ -215,7 +215,9 @@
 <rect x="14.0" y="462.6" width="76.0" height="18.6" fill="#0f0b09"/>
 <rect x="89.6" y="462.6" width="554.8" height="18.6" fill="#1d1815"/>
 <rect x="644.0" y="462.6" width="76.0" height="18.6" fill="#0f0b09"/>
-<rect x="14.0" y="480.8" width="706.0" height="18.6" fill="#0f0b09"/>
+<rect x="14.0" y="480.8" width="76.0" height="18.6" fill="#0f0b09"/>
+<rect x="89.6" y="480.8" width="554.8" height="18.6" fill="#1d1815"/>
+<rect x="644.0" y="480.8" width="76.0" height="18.6" fill="#0f0b09"/>
 <rect x="14.0" y="499.0" width="8.8" height="18.6" fill="#0f0b09"/>
 <rect x="22.4" y="499.0" width="34.0" height="18.6" fill="#4a3426"/>
 <rect x="56.0" y="499.0" width="76.0" height="18.6" fill="#0f0b09"/>
@@ -299,19 +301,23 @@
 <text x="543.2" y="404.0" fill="#8a8178">·</text>
 <text x="560.0" y="404.0" fill="#8a8178" textLength="67.2" lengthAdjust="spacingAndGlyphs">training</text>
 <text x="14.0" y="422.2" fill="#ffcf5a">·</text>
-<text x="131.6" y="422.2" fill="#e8e0d4" textLength="168.0" lengthAdjust="spacingAndGlyphs">9. Terminal Showcase</text>
-<text x="484.4" y="422.2" fill="#8a8178" textLength="142.8" lengthAdjust="spacingAndGlyphs">engine test bench</text>
+<text x="131.6" y="422.2" fill="#e8e0d4" textLength="117.6" lengthAdjust="spacingAndGlyphs">9. Ember Delve</text>
+<text x="274.4" y="422.2" fill="#8a8178" textLength="75.6" lengthAdjust="spacingAndGlyphs">roguelike</text>
+<text x="358.4" y="422.2" fill="#8a8178">·</text>
+<text x="375.2" y="422.2" fill="#8a8178" textLength="100.8" lengthAdjust="spacingAndGlyphs">a town above</text>
+<text x="484.4" y="422.2" fill="#8a8178">·</text>
+<text x="501.2" y="422.2" fill="#8a8178" textLength="126.0" lengthAdjust="spacingAndGlyphs">six floors down</text>
 <text x="660.8" y="422.2" fill="#ffcf5a">✦</text>
-<text x="123.2" y="440.4" fill="#e8e0d4" textLength="92.4" lengthAdjust="spacingAndGlyphs">10. Options</text>
-<text x="518.0" y="440.4" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">theme</text>
-<text x="568.4" y="440.4" fill="#8a8178">·</text>
-<text x="585.2" y="440.4" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">speed</text>
-<text x="123.2" y="458.6" fill="#e8e0d4" textLength="67.2" lengthAdjust="spacingAndGlyphs">11. Quit</text>
+<text x="123.2" y="440.4" fill="#e8e0d4" textLength="176.4" lengthAdjust="spacingAndGlyphs">10. Terminal Showcase</text>
+<text x="484.4" y="440.4" fill="#8a8178" textLength="142.8" lengthAdjust="spacingAndGlyphs">engine test bench</text>
+<text x="123.2" y="458.6" fill="#e8e0d4" textLength="92.4" lengthAdjust="spacingAndGlyphs">11. Options</text>
+<text x="518.0" y="458.6" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">theme</text>
+<text x="568.4" y="458.6" fill="#8a8178">·</text>
+<text x="585.2" y="458.6" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">speed</text>
 <text x="652.4" y="458.6" fill="#ffe6a0" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
 <text x="694.4" y="458.6" fill="#ffe6a0" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
+<text x="123.2" y="476.8" fill="#e8e0d4" textLength="67.2" lengthAdjust="spacingAndGlyphs">12. Quit</text>
 <text x="677.6" y="476.8" fill="#ffe6a0">·</text>
-<text x="165.2" y="495.0" fill="#ffe6a0" textLength="25.2" lengthAdjust="spacingAndGlyphs">* *</text>
-<text x="635.6" y="495.0" fill="#ffe6a0" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
 <text x="30.8" y="513.2" fill="#e8e0d4">↑</text>
 <text x="39.2" y="513.2" fill="#e8e0d4">↓</text>
 <text x="64.4" y="513.2" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">choose</text>

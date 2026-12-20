@@ -297,14 +297,15 @@ class QuestBoard:
     :func:`make_quest`."""
 
     def __init__(self, ingredients: Ingredients, n: int = 4, seed: int = 0, level: int = 1, loot: Any = None,
-                 forge: Any = None):
+                 forge: Any = None, templates: Iterable[Template] = TEMPLATES):
+        templates = tuple(templates)
         rng = random.Random(seed)
         self.quests: list[Quest] = []
         givers: set[str] = set()
         for _ in range(n * 10):
             if len(self.quests) >= n:
                 break
-            q = make_quest(ingredients, rng, level=level, loot=loot, forge=forge)
+            q = make_quest(ingredients, rng, templates=templates, level=level, loot=loot, forge=forge)
             if q.giver in givers and len(givers) < len(ingredients.people):
                 continue
             givers.add(q.giver)

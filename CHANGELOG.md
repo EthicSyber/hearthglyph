@@ -8,6 +8,18 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Ember Delve (`hearthglyph delve`, and in the title menu): a roguelike under a town. Six floors,
+  new every game, rooms and caves by turns; field of view with remembered tiles; rats, bats,
+  slimes, goblin packs, skeletons and wisps that sleep until they see you, chase you by
+  pathfinding, and (some) run off when hurt; the Cinder Warden on the sixth floor guarding the
+  Ember Heart, to carry back up. Loot with rarities and affixes to wear; potions; levels. The
+  town above keeps its day, its people give jobs (hunts below, errands in town), the inn rests
+  you and the shop sells potions. Records and achievements kept.
+- The roguelike engine (`hearthglyph.engine.rogue`): a `Run` holds the rules with no drawing
+  (a `Hero`, `Floor`s made as you reach them, monster `Kind`s that grow tougher with depth, each
+  `Actor` thinking with `MONSTER_TREE` on a behaviour tree, loot from a forge and tables, a
+  prize to bring home, hooks for a town), and a `RogueScene` plays one: the map round the hero,
+  their gear, what's in view, the log and the pack.
 - Town life (`hearthglyph.engine.townlife`): `TownLife` gives a generated town its people (one
   for each home, more with `folk`), each with a job at one of the trades (innkeeper, smith,
   shopkeeper, priest, baker, groom, guildmaster; farmers, children and elders besides) and a

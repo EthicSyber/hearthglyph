@@ -38,12 +38,12 @@ positional arguments:
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
-                        bigtext, road, crypt, dungeon, dungeonedit, stageedit,
-                        fighteredit, moveedit, duel, trials, replay, arcade,
-                        fight, training, versus, frames, paths, atlas, loot,
-                        minds, genlab, sectors, distort, sprites, iso,
-                        steampunk, weather, sounds, fxedit, a card game key,
-                        or a Python file
+                        bigtext, road, delve, crypt, dungeon, dungeonedit,
+                        stageedit, fighteredit, moveedit, duel, trials,
+                        replay, arcade, fight, training, versus, frames,
+                        paths, atlas, loot, minds, genlab, sectors, distort,
+                        sprites, iso, steampunk, weather, sounds, fxedit, a
+                        card game key, or a Python file
   ARG                   a file for play, climb, crypt, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, dungeon,
                         dungeonedit, spriteedit, sounds, fxedit or view, a
@@ -274,6 +274,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `ui` | UI 2.0: a notepad with menus, a toolbar, windows, a task board to drag cards on, and dropped files |
 | `bigtext` | big text from pixel fonts: a title screen, an announcer, the fonts, and your own words |
 | `road` | pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island |
+| `delve` | Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom |
 | `crypt` | Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt |
 | `dungeon` | first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt] |
 | `dungeonedit` | the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt] |

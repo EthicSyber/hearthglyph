@@ -41,6 +41,7 @@ TARGETS = {
     "ui": "UI 2.0: a notepad with menus, a toolbar, windows, a task board to drag cards on, and dropped files",
     "bigtext": "big text from pixel fonts: a title screen, an announcer, the fonts, and your own words",
     "road": "pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island",
+    "delve": "Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom",
     "crypt": "Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt",
     "dungeon": "first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt]",
     "dungeonedit": "the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt]",
@@ -72,7 +73,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -378,6 +379,10 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.options import sounds
         kw = {"p1": Character.load(args.args[0])} if args.args else {}
         return TrainingScene(stage=args.stage, lanes=args.lanes, sounds=sounds(), seed=args.seed, **kw), "training"
+    if w == "delve":
+        from .games.delve import delve
+        from .games.options import sounds
+        return delve(args.seed, sounds=sounds()), "Ember Delve"
     if w == "crypt":
         from .games.crypt import crypt
         from .games.options import sounds

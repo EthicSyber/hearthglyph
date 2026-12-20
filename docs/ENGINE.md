@@ -1543,6 +1543,44 @@ deliver, hunt, find and escort; make your own `Template` with its titles, offers
 streets of whichever town you walk into, its people's day with the clock running, and its
 notice board to take quests on and play them through.
 
+## A roguelike
+
+`hearthglyph.engine.rogue` puts the pieces above together as a turn-based roguelike. A `Run`
+is the rules without drawing, so a test or a bot can play it; a `RogueScene` shows one:
+
+```python
+from hearthglyph.engine.rogue import KINDS, Kind, RogueScene, Run
+
+newt = Kind("newt", "fire newt", "n", "#ff8a4a", hp=6, attack=3, depths=(1, 3), weight=2, loot="rat", xp=2)
+run = Run(7, KINDS + (newt,), depth=4)        # four floors; the prize waits on the last
+print(run.floor.map.text())                   # floor 1: < where you stand, > the way down
+run.act("move", 1, 0)                         # walk (or hit whatever's there); monsters then act
+run.act("wait")
+print(run.log[-3:], run.hero.hp)
+
+scene = RogueScene(lambda seed: Run(seed, KINDS + (newt,), depth=4), seed=7, title="Newt Hollow")
+```
+
+- Floors are made as you reach them, from the run's seed: rooms on odd floors, caves on even
+  ones, with `>` and `<` far apart, monsters chosen by depth (`Kind.depths`, `weight`, `pack`),
+  and things to find from the `chest` table. Monsters are tougher deeper down (`Actor.max_hp`,
+  `attack`, `defence`). The last floor holds the `boss` kind and the prize; carrying the prize up
+  out of the first floor (into the town, if there is one) wins.
+- Each monster thinks with `MONSTER_TREE`: flee when hurt (`Kind.brave`), fight what it sees
+  (hit when next to you, else chase by a Dijkstra map shared by all of them), hunt where it last
+  saw you, and otherwise sleep or wander. Speed gives some two actions a turn and others one
+  every other turn.
+- The hero wears one `weapon`, `armour` and `trinket` (`SLOTS`); their stats add up (`attack`,
+  `defence`, `crit`, `leech`, `health`, fire/ice/shock damage, `light` for sight). Potions heal
+  and stack. Levels come with experience.
+- `act` takes `move`, `wait`, `get`, `down`, `up`, `use`, `drop`; `on_event(name, data)` hears
+  `hit`, `hurt`, `beaten`, `gold`, `pickup`, `drink`, `level`, `floor`, `won`, `dead`, for sounds and
+  achievements. A game subclasses `Run` to add a town (`town=` makes floor 0; `bump` and
+  `stepped` hooks) and `RogueScene` to draw more (`draw_more`, `extra_key`, `hints`).
+
+Ember Delve (`hearthglyph delve`, in `hearthglyph/games/delve/`) is the whole of it, with a town
+whose people keep their day and give jobs.
+
 ## Fighting: frame data
 
 `hearthglyph.engine.fight` is the heart of a fighting game: everything counts in frames, 60 a
