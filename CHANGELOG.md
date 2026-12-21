@@ -22,6 +22,16 @@ All notable changes are recorded here. The format follows
   squares left out. `Renderer3D` takes `lights` (`SunLight`, `PointLight`), `fog` with
   `fog_start` and `fog_end`, and `textures=False` to compare. `Object3D(glow=True)` ignores the
   light, for lamps and flames.
+- 3D props. `hearthglyph.engine.props3d` has sixteen things to stand in a world, each a model with
+  textures and the solid shape you bump into: barrels, crates, pots, statues, oaks, pines,
+  bushes, grass and flowers, boulders, bones, burning torches, lamp posts, wells, timbered
+  houses, fences and banners. `World3D.place` puts them, or any model or mesh, in a world, and
+  `World3D.from_level` uses them where a level has flat pictures of the same things.
+- `hearthglyph.engine.surfaces`: fifteen textures with lit edges and shadows, including stonework,
+  cobbles, rock, plaster, timber framing, roof tiles, bark, leaves and iron.
+- `hearthglyph.engine.sky3d`: skies for 3D worlds, with a sun or moon, drifting clouds and stars,
+  and four ready-made (day, overcast, dusk, night). Painted only where nothing covers them.
+- `lathe` (a profile spun round, for pots and columns) and `lump` (rocks, bushes, treetops).
 - 3D worlds. `hearthglyph.engine.world3d` has `World3D`, made of solid `block`s, `ramp`s and
   `stairs` (or any convex mesh), with floors above floors; `Mover3D`, who walks, slides along
   walls, climbs steps and slopes, jumps and falls; `trace`, `ray` and `sees` to ask what's in the

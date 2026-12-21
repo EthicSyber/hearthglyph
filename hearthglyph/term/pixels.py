@@ -276,14 +276,25 @@ def two_colours(pixels: Sequence[str | None], bg: str | None = None) -> tuple[in
     if hi - lo < 30:                                          # all much alike: one colour
         return (1 << len(cols)) - 1, _avg(rgbs), None if bg is None else _avg(rgbs)
     mid = (lo + hi) / 2
-    mask, front, behind = 0, [], []
-    for i, (rgb, lum) in enumerate(zip(rgbs, lums)):
+    mask, bit, n, m = 0, 1, 0, 0
+    fr = fg = fb = br = bg_ = bb = 0                          # (:func:`_avg` of each lot, in one go)
+    for (r, g, b_), lum in zip(rgbs, lums):
         if lum >= mid:
-            mask |= 1 << i
-            front.append(rgb)
+            mask |= bit
+            n += 1
+            fr += r
+            fg += g
+            fb += b_
         else:
-            behind.append(rgb)
-    return mask, _avg(front), _avg(behind)
+            m += 1
+            br += r
+            bg_ += g
+            bb += b_
+        bit <<= 1
+    return (mask, "#%02x%02x%02x" % (min(255, round(fr / n / 4) * 4), min(255, round(fg / n / 4) * 4),
+                                     min(255, round(fb / n / 4) * 4)),
+            "#%02x%02x%02x" % (min(255, round(br / m / 4) * 4), min(255, round(bg_ / m / 4) * 4),
+                               min(255, round(bb / m / 4) * 4)))
 
 
 _cell_cache: dict[tuple, tuple[str, Style]] = {}

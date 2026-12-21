@@ -1,11 +1,12 @@
 """The model viewer: a 3D model on a turntable, playing its clips
 (:mod:`hearthglyph.engine.model3d`).
 
-    hearthglyph models              # the samples
+    hearthglyph models              # the samples, then every prop
+    hearthglyph models barrel       # one of them
     hearthglyph models knight.obj   # a file of yours, read again whenever you save it
 
 ←→ ↑↓ or drag go round and over · + - or the wheel nearer or further · tab the next clip ·
-space pauses · , . a step back or on · p picks out each part in turn · n the next sample ·
+space pauses · , . a step back or on · p picks out each part in turn · n the next sample or prop ·
 s flat or smooth · t textures · z spins the turntable or not · c the camera back ·
 m pixel mode · q quits.
 """
@@ -18,12 +19,15 @@ from typing import Any
 from ..engine.math3d import Vec3
 from ..engine.mesh3d import Mesh, cylinder
 from ..engine.model3d import SAMPLES, Actor3D, Model3D, load_model
+from ..engine.props3d import PROPS
 from ..engine.render3d import Camera3D, Object3D, Renderer3D
 from ..errors import HearthglyphException
 from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
 
 BACK = "#12101a"
+SHELF = (*SAMPLES, *(n for n in PROPS if n != "tree"))
+"""What ``n`` goes through."""
 SIDE = 26
 STEP = 1 / 12
 
@@ -46,15 +50,20 @@ class ModelView(Scene):
         self.angle = 0.0
         self.rest = 0.0                                      # how long a finished clip has stood still
         self.error = ""
-        self.path = None if model is None or isinstance(model, Model3D) else Path(model)
-        self.sample = 0
+        self.sample = SHELF.index(model) if model in SHELF else 0
+        self.path = None if model is None or model in SHELF or isinstance(model, Model3D) else Path(model)
         self._look = 0.0                                     # until the file is looked at again
         self._stamp = self._changed()
         self._drag: tuple[int, int] | None = None
-        self.show(model if isinstance(model, Model3D) else load_model(self.path or SAMPLES[0]))
+        self.show(model if isinstance(model, Model3D) else load_model(self.path) if self.path else self.shelf())
         self.reset()
 
     # -------------------------------------------------------------- the model
+    def shelf(self) -> Model3D:
+        """The sample or prop that ``n`` has got to."""
+        name = SHELF[self.sample]
+        return PROPS[name]().model if name in PROPS else load_model(name)
+
     def show(self, model: Model3D, clip: str | None = None) -> None:
         """View ``model``, playing ``clip`` (its first, if you don't say)."""
         self.model = model
@@ -122,8 +131,8 @@ class ModelView(Scene):
             self.chosen = names[(names.index(self.chosen) + 1) % len(names)]
         elif k == "n":
             if self.path is None:
-                self.sample = (self.sample + 1) % len(SAMPLES)
-                self.show(load_model(SAMPLES[self.sample]))
+                self.sample = (self.sample + 1) % len(SHELF)
+                self.show(self.shelf())
         elif k == "s":
             self.renderer.smooth = not self.renderer.smooth
         elif k == "t":

@@ -230,9 +230,10 @@ def test_what_you_see_is_what_you_bump_into():
               (((0, 1.6, 4), 330, 5), ((12, 1.6, -9), 10, 20), ((-10, 4.6, -9), 80, -10), ((14, 1.6, 15), 330, -30))]
     checked = 0
     for w, at, yaw, pitch in spots:
-        unseen = [b for b in w.blocks if b.name in ("windmill", "edge")]
-        for b in unseen:
-            w.remove(b)
+        if w is made:                                           # just the blocks, not the things about the place
+            for b in [b for b in w.blocks if not b.visible]:
+                w.remove(b)
+            w._extra.clear()
         cam = Camera3D(at, yaw, pitch, fov=75)
         c = PixelCanvas(40, 24)
         r = Renderer3D(skip_hidden=True)
@@ -290,6 +291,15 @@ def test_sprites_lamps_and_the_sky():
         Sprite3D((0, 0, 0), [], {})
 
 
+def test_starting_inside_the_floor():
+    w = World3D([GROUND, block((-1, 0, -1), (1, 0.4, 1), name="slab")])
+    m = Mover3D(w)
+    assert m.at.y == pytest.approx(0.4, abs=0.01) and m.ground.name == "slab"
+    m.at = Vec3(0, 0.2, 0)                                      # and if something comes up underneath
+    assert steps(m, 30, forward=5).at.z < -1.5
+    assert Mover3D(World3D([block((-9, -9, -9), (9, 9, 9))])).at.y < 0.1                 # nowhere to go
+
+
 def test_dungeons_start_where_they_should():
     d = build_dungeon(EMBER_CELLAR)
     w = World3D.from_dungeon(d)
@@ -311,7 +321,7 @@ def test_the_gallery(tmp_path):
     app = App(scene, headless=(110, 32))
     app.step(dt=0.1)
     text = app.screen.front.text()
-    assert "yard" in text and "on the ground" in text and scene.renderer.drawn > 20
+    assert "yard" in text and "on the street" in text and scene.renderer.drawn > 20
     start = scene.you.at
     for _ in range(8):
         app.feed(Key("up"))
@@ -338,4 +348,10 @@ def test_the_gallery(tmp_path):
 
 def test_keep_things_come_along():
     w = World3D.from_level(keep(), keep_things())
-    assert len(w.sprites) == len(keep_things()) and any(s.glow for s in w.sprites)
+    names = [t.name for t in keep_things()]
+    assert not w.sprites and len(w.actors) == len(w.lamps) == names.count("torch")     # all real 3D now
+    assert sum(b.name == "barrel" for b in w.blocks) == names.count("barrel")
+    m = steps(Mover3D(w, (10, 0, 1.2), yaw=90), 90, forward=5)
+    assert 12 < m.at.x < 12.2                                                        # you bump into a barrel
+    flat = World3D.from_level(keep(), keep_things(), props={})
+    assert len(flat.sprites) == len(names) and sum(s.glow for s in flat.sprites) == names.count("torch")

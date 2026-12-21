@@ -211,7 +211,8 @@ other 3D programs can open, and plays their animations; `hearthglyph models` sho
 `hearthglyph.engine.world3d` makes places to walk about in: solid blocks, slopes and stairs with
 floors above floors, someone who walks, jumps and falls among them, and any sector level or
 text dungeon turned into true 3D. `hearthglyph world` has a tower to climb and a bridge to walk
-under and over.
+under and over. There are trees, barrels, statues, torches and houses to put in it
+(`hearthglyph.engine.props3d`), and skies with clouds, a sun and stars.
 
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,

@@ -121,6 +121,9 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: 3D](#engine-3d)
 - [Engine: 3D shapes](#engine-3d-shapes)
 - [Engine: 3D worlds](#engine-3d-worlds)
+- [Engine: 3D props](#engine-3d-props)
+- [Engine: surfaces](#engine-surfaces)
+- [Engine: 3D skies](#engine-3d-skies)
 - [Engine: 3D models](#engine-3d-models)
 - [Engine: 3D maths](#engine-3d-maths)
 - [Engine: dungeons](#engine-dungeons)
@@ -9552,7 +9555,7 @@ across. Nothing nearer than `near` is drawn, nor anything wholly further than `f
 - `.projection(canvas: Any) -> Mat4` — The perspective matrix for a picture the shape of `canvas` (its pixels' aspect allowed for).
 - `.project(canvas: Any, point: Sequence[float]) -> tuple[float, float, float] | None` — Where `point` shows on `canvas`: `(x, y, distance ahead)` in pixels, perhaps off its edges; None if it's nearer than `near` or behind.
 
-### `Object3D(mesh: Mesh, at: Sequence[float] = (0.0, 0.0, 0.0), turn: Sequence[float] = (0.0, 0.0, 0.0), scale: float | Sequence[float] = 1.0, matrix: Mat4 | None = None, smooth: bool | None = None, two_sided: bool = False, glow: bool = False, light: float = 1.0, visible: bool = True, name: str = '')`
+### `Object3D(mesh: Mesh, at: Sequence[float] = (0.0, 0.0, 0.0), turn: Sequence[float] = (0.0, 0.0, 0.0), scale: float | Sequence[float] = 1.0, matrix: Mat4 | None = None, smooth: bool | None = None, two_sided: bool = False, glow: bool = False, light: float = 1.0, visible: bool = True, name: str = '', seen: float | None = None)`
 
 *class*
 
@@ -9564,7 +9567,8 @@ axis). Give a `matrix` to place it yourself instead.
 `two_sided` draws the backs of its faces as well, for sheets and open shapes. `glow`
 draws its colours as they are, whatever the light (lamps, flames), though fog still
 hides it. `light` is how much of the ambient and far-off light gets to it, 0 to 1 (a dim
-room; lamps light it all the same).
+room; lamps light it all the same). `seen` is how far off it's drawn from, for small things
+not worth drawing beyond that (None: any distance).
 
 - `.moved` — Is it anywhere but where its mesh was made?
 - `.placed() -> Mat4` — The matrix from the mesh's own points to the world.
@@ -9683,6 +9687,22 @@ An upright cylinder centred on the origin, or a cone or a tapering one with a `t
 another radius (0 comes to a point). Its faces, for `colors`: the `around` sides, the
 top (if there is one), the bottom. A `texture` goes round it a whole number of times.
 
+### `lathe(profile: Sequence[Sequence[float]], colors: str | Sequence[str] = '#a8947c', around: int = 12, texture: Any = None, stretch: bool = False) -> Mesh`
+
+*function*
+
+A shape turned on a lathe: `profile` is its outline from the bottom up, as `(radius,
+height)` points, spun round the `y` axis. Pots, barrels, bottles, columns, robes. An end
+with a radius of 0 comes to a point; any other is closed off flat. A `texture` goes round a
+whole number of times, and up it by length, or exactly once if `stretch`.
+
+### `lump(radius: float = 1.0, colors: str | Sequence[str] = '#7a7068', rough: float = 0.25, seed: int = 0, around: int = 10, down: int = 7, texture: Any = None) -> Mesh`
+
+*function*
+
+An uneven ball: a rock, a bush, the leaves of a tree. `rough` is how far in and out it
+goes, as a share of its `radius`; each `seed` is a different one.
+
 ### `heightfield(heights: Sequence[Sequence[float]], cell: float = 1.0, colors: str | Sequence[str] | Callable[[float], str] = '#5a8a44', texture: Any = None) -> Mesh`
 
 *function*
@@ -9706,7 +9726,7 @@ sea at 0 up to about `height`, coloured by height from :data:`LAND` (or by `colo
 
 `hearthglyph.engine.world3d` — Solid blocks to walk, jump and fall among in true 3D, made by hand or from sectors and dungeons.
 
-### `World3D(blocks: Iterable[Block | Iterable[Block]] = (), sprites: Iterable[Sprite3D] = (), lamps: Iterable[PointLight] = (), tile: float = 4.0, sky: Sequence[str] | None = None)`
+### `World3D(blocks: Iterable[Block | Iterable[Block]] = (), sprites: Iterable[Sprite3D] = (), lamps: Iterable[PointLight] = (), tile: float = 4.0, sky: 'Sky | Sequence[str] | None' = None)`
 
 *class*
 
@@ -9718,10 +9738,12 @@ Solid blocks, and everything needed to draw them and move among them.
     what you see are lit
 - `tile` — faces are cut into pieces this size, so lamps make pools on them and what's out
     of sight is left out a piece at a time
-- `sky` — colours from the horizon up, painted behind everything (None: whatever the canvas
-    was filled with)
+- `sky` — a `hearthglyph.engine.sky3d.Sky`, or just its colours from the horizon up
+    (None: whatever the canvas was filled with)
 
 - `.add(what: Block | Iterable[Block]) -> None` — Put in another block, or several.
+- `.place(what: 'Prop | Model3D | Mesh', at: Sequence[float] = (0.0, 0.0, 0.0), turn: float = 0.0, scale: float = 1.0, solid: bool = True, light: float = 1.0) -> Actor3D | None` — Stand something in the world: a :mod:`~hearthglyph.engine.props3d` prop, a model or a mesh, `turn` degrees round (anticlockwise from above). A prop is solid where it says, and lit if it's a lamp; for a model or mesh, add a block of your own if it should be. One with clips becomes an actor, playing its first, and is returned; anything else becomes part of the place. `light` is how much far-off light gets to it.
+- `.update(dt: float) -> None` — Play the actors on by `dt` seconds.
 - `.remove(what: Block) -> None` — Take a block out.
 - `.bounds` — The corners of the box round all of it.
 - `.trace(start: Sequence[float], end: Sequence[float], half: Sequence[float] = (0.0, 0.0, 0.0)) -> Touch3D` — Move a box from `start` to `end` (its middle; it's `half` that far to each side) and say what it hits first. With no `half`, it's a line: a shot, or a look.
@@ -9730,8 +9752,8 @@ Solid blocks, and everything needed to draw them and move among them.
 - `.pieces` — What's drawn: every block's faces, cut into tiles and gathered by place, without those pressed against another block. Worked out when first needed.
 - `.draw(renderer: Renderer3D, canvas: Any, camera: Camera3D, things: Iterable[Object3D] = (), t: float = 0.0) -> int` — Draw it, its sprites at `t` seconds and any other `things` (such as an actor's `objects()`); returns how many triangles it took. Give a renderer with `skip_hidden=True` and only what can be seen costs much, however big the world is. The renderer's own lights are kept, and the nearest lamps added to them.
 - `.brightness(renderer: Renderer3D, point: Sequence[float]) -> float` — Roughly how light it is at a point, 0 to 1: the ambient light and its lamps' (sprites are drawn by this).
-- `.from_level(level: Any, things: Iterable[Any] = (), tile: float = 4.0) -> 'World3D'` — A world from a first-person `hearthglyph.engine.sector.Level`, as it stands now: its floors, ceilings, walls and steps with their colours, textures and light, and its `hearthglyph.engine.sector.Thing`\ s as sprites. (Its doors and lifts stay where they are.)
-- `.from_dungeon(dungeon: Any, tile: float = 2.0) -> 'World3D'` — A world from a dungeon drawn as text (`hearthglyph.engine.dungeon.build_dungeon`), with its things and its torches lit. `Mover3D.at_start` puts you at its start.
+- `.from_level(level: Any, things: Iterable[Any] = (), tile: float = 4.0, props: 'Mapping[str, Callable[[], Prop]] | None' = None) -> 'World3D'` — A world from a first-person `hearthglyph.engine.sector.Level`, as it stands now: its floors, ceilings, walls and steps with their colours, textures and light, and its `hearthglyph.engine.sector.Thing`\ s: those with a name in `props` (:data:`~hearthglyph.engine.props3d.PROPS` unless you say) as solid 3D props, the rest as sprites. (Its doors and lifts stay where they are.)
+- `.from_dungeon(dungeon: Any, tile: float = 2.0, props: 'Mapping[str, Callable[[], Prop]] | None' = None) -> 'World3D'` — A world from a dungeon drawn as text (`hearthglyph.engine.dungeon.build_dungeon`), with its things and its torches lit. `Mover3D.at_start` puts you at its start.
 
 ### `Mover3D(world: World3D, at: Sequence[float] = (0.0, 0.0, 0.0), yaw: float = 0.0, height: float = 1.8, radius: float = 0.3, step: float = 0.6, eye: float = 1.6, fov: float = 75.0, gravity: float = 20.0)`
 
@@ -9806,6 +9828,130 @@ it's `width` wide and as tall in proportion. `glow` ones ignore the light.
 *class* · extends `tuple`
 
 What stopped a movement (see `World3D.trace`).
+
+## Engine: 3D props
+
+`hearthglyph.engine.props3d` — Things to stand in a 3D world: trees, barrels, statues, torches, houses.
+
+### `Prop(model: Model3D, solid: tuple[Mesh, ...] = (), lamp: tuple[float, float, float] | None = None, seen: float | None = None)`
+
+*class*
+
+A thing to place: its `model`, the convex meshes you bump into (`solid`, in the model's
+space; none to walk through it) and a `lamp` it gives off, `(height, reach, strength)`.
+A model with clips plays its first.
+
+## Engine: surfaces
+
+`hearthglyph.engine.surfaces` — Textures with some depth to them, for walls, roofs, trunks and leaves.
+
+### `stonework(colors: Sequence[str] = ('#8a8478', '#7a746a', '#989286', '#3a3632'), size: float = 3.2, seed: int = 6) -> Texture`
+
+*function*
+
+Cut stone blocks with lit edges, for castle walls (three stones and the mortar).
+
+### `cobbles(color: str = '#7a756c', size: float = 2.4, seed: int = 3) -> Texture`
+
+*function*
+
+Rounded stones set in earth, for yards and streets.
+
+### `rock(color: str = '#7a7068', size: float = 2.0, seed: int = 5) -> Texture`
+
+*function*
+
+Rough stone with cracks running through it.
+
+### `plaster(color: str = '#d8ccb0', size: float = 3.0, seed: int = 2) -> Texture`
+
+*function*
+
+A plastered wall, a little stained.
+
+### `timbered(wall: str = '#d8ccb0', beam: str = '#5a3e28', size: float = 3.0, seed: int = 2) -> Texture`
+
+*function*
+
+Plaster between dark beams, crossed by a brace, for the upper floors of old houses.
+
+### `roof_tiles(color: str = '#a0482e', size: float = 1.6, seed: int = 4) -> Texture`
+
+*function*
+
+Rows of round-ended tiles, each casting a shadow on the row below.
+
+### `bark(color: str = '#6a4e36', size: float = 1.0, seed: int = 8) -> Texture`
+
+*function*
+
+Ridges running up a trunk.
+
+### `leaves(color: str = '#4a7a30', size: float = 1.6, seed: int = 9) -> Texture`
+
+*function*
+
+Clumps of leaves, bright on top and dark between.
+
+### `needles(color: str = '#2e5a38', size: float = 1.2, seed: int = 10) -> Texture`
+
+*function*
+
+Fir branches hanging in layers.
+
+### `staves(color: str = '#8a5e36', hoop: str = '#5a5a62', size: float = 2.0, hoops: Sequence[int] = (3, 9, 18, 24)) -> Texture`
+
+*function*
+
+A barrel's side, top to bottom once: upright staves held by iron hoops (at those rows of 28).
+
+### `iron(color: str = '#5a5e68', size: float = 1.0, seed: int = 11) -> Texture`
+
+*function*
+
+Riveted plate.
+
+### `window(frame: str = '#5a3e28', glass: str = '#8ab0c8', size: float = 1.0) -> Texture`
+
+*function*
+
+Four panes in a frame, once: put it on a thin box. Give a warm `glass` and
+`glow` for a lamp behind it.
+
+### `panelled(color: str = '#6a4a2e', size: float = 1.0) -> Texture`
+
+*function*
+
+A door: upright boards, two iron bands and a ring to pull, once.
+
+### `flame(colors: Sequence[str] = ('#fff4c0', '#ffd860', '#ffa030', '#f06a18', '#c03a10'), size: float = 0.4, seed: int = 13) -> Texture`
+
+*function*
+
+Fire, brightest at the bottom, top to bottom once.
+
+### `blades(color: str = '#5a9a3a', flowers: Sequence[str] = (), size: float = 1.0, seed: int = 12) -> Texture`
+
+*function*
+
+A tuft of grass, see-through between the blades, with `flowers` of those colours.
+
+## Engine: 3D skies
+
+`hearthglyph.engine.sky3d` — Colours from the horizon up, a sun or moon, drifting clouds and stars.
+
+### `Sky(colors: Sequence[str] = ('#8aa8d8', '#1a2a6a'), clouds: float = 0.0, cloud_color: str = '#f0f0f4', wind: tuple[float, float] = (0.03, 0.01), sun: Sequence[float] | None = None, sun_color: str = '#fff4c8', sun_size: float = 7.0, halo: float = 0.5, stars: int = 0, seed: int = 1)`
+
+*class*
+
+What's overhead.
+
+`colors` go from the horizon up. `clouds` is how much of it they cover, 0 to 1, in
+`cloud_color`, blown by `wind` (cloud heights a second, east and south). `sun` is the
+direction to the sun or moon (None for neither), `sun_size` how many degrees across, and
+it's lit all round by `halo`. `stars` is how many there are.
+
+- `.paint(canvas: Any, camera: Camera3D, depth: Sequence[float] | None = None, t: float = 0.0) -> None` — Paint it behind what's been drawn: wherever `depth` (a renderer's, if you have one) is 0. `t` moves the clouds.
 
 ## Engine: 3D models
 

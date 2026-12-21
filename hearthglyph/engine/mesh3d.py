@@ -386,6 +386,78 @@ def cylinder(radius: float = 0.5, height: float = 1.0, colors: str | Sequence[st
     return Mesh(v, faces, colors, min(80.0, max(40.0, 1.5 * 360 / around)), texture, uvs)
 
 
+def lathe(profile: Sequence[Sequence[float]], colors: str | Sequence[str] = "#a8947c", around: int = 12,
+          texture: Any = None, stretch: bool = False) -> Mesh:
+    """A shape turned on a lathe: ``profile`` is its outline from the bottom up, as ``(radius,
+    height)`` points, spun round the ``y`` axis. Pots, barrels, bottles, columns, robes. An end
+    with a radius of 0 comes to a point; any other is closed off flat. A ``texture`` goes round a
+    whole number of times, and up it by length, or exactly once if ``stretch``."""
+    _count(around, 3, "around")
+    pts = [(float(r), float(y)) for r, y in profile]
+    if len(pts) < 2 or any(r < 0 for r, _ in pts) or any(r == 0 for r, _ in pts[1:-1]) or all(r == 0 for r, _ in pts):
+        raise HearthValueError("a profile needs two or more (radius, height) points, with a radius of 0 only at its ends")
+    ring = [(math.sin(2 * math.pi * i / around), math.cos(2 * math.pi * i / around)) for i in range(around)]
+    v: list[tuple[float, float, float]] = []
+    rows: list[list[int]] = []
+    for r, y in pts:
+        first = len(v)
+        v += [(r * s, y, r * c) for s, c in ring] if r else [(0.0, y, 0.0)]
+        rows.append([first + i if r else first for i in range(around)])
+    far = [0.0]
+    for (r0, y0), (r1, y1) in zip(pts, pts[1:]):
+        far.append(far[-1] + math.hypot(r1 - r0, y1 - y0))
+    us, _ = _repeats(texture, 2 * math.pi * max(r for r, _ in pts), 1.0)
+    tall = texture.size[1] / far[-1] if stretch and texture is not None and not isinstance(texture, (list, tuple)) else 1.0
+    down = [(far[-1] - f) * tall for f in far]
+    if stretch and tall != 1.0:
+        down = [min(max(d, 1e-6), far[-1] * tall - 1e-6) for d in down]   # so neither end wraps round
+    faces: list[tuple[int, ...]] = []
+    uvs: list[Any] = []
+    for k in range(len(pts) - 1):
+        for i in range(around):
+            n = (i + 1) % around
+            a, b, mid = us * i / around, us * (i + 1) / around, us * (i + 0.5) / around
+            low, high = rows[k], rows[k + 1]
+            if pts[k][0] == 0:
+                faces.append((low[i], high[n], high[i]))
+                uvs.append(((mid, down[k]), (b, down[k + 1]), (a, down[k + 1])))
+            elif pts[k + 1][0] == 0:
+                faces.append((low[i], low[n], high[i]))
+                uvs.append(((a, down[k]), (b, down[k]), (mid, down[k + 1])))
+            else:
+                faces.append((low[i], low[n], high[n], high[i]))
+                uvs.append(((a, down[k]), (b, down[k]), (b, down[k + 1]), (a, down[k + 1])))
+    if pts[-1][0]:
+        faces.append(tuple(rows[-1]))
+        uvs.append(None)
+    if pts[0][0]:
+        faces.append(tuple(rows[0][::-1]))
+        uvs.append(None)
+    return Mesh(v, faces, colors, min(80.0, max(40.0, 1.5 * 360 / around)), texture, uvs)
+
+
+def lump(radius: float = 1.0, colors: str | Sequence[str] = "#7a7068", rough: float = 0.25, seed: int = 0,
+         around: int = 10, down: int = 7, texture: Any = None) -> Mesh:
+    """An uneven ball: a rock, a bush, the leaves of a tree. ``rough`` is how far in and out it
+    goes, as a share of its ``radius``; each ``seed`` is a different one."""
+    from .generate import value_noise
+    if not 0 <= rough < 1:
+        raise HearthValueError(f"rough must be from 0 up to 1, not {rough}")
+    m = sphere(1.0, colors, around, down, texture)
+    out = []
+    for p in m.vertices:
+        n = (value_noise(p.x * 1.7 + 9, p.y * 1.7 + 31, seed) + value_noise(p.z * 1.7 + 57, p.y * 1.7 + 13, seed + 7)) / 2
+        out.append(p * (_size(radius) * (1 + rough * (n * 2 - 1))))
+    k = radius if texture is not None else 1.0                     # the texture keeps its own size
+    if texture is not None:
+        us, vs = _repeats(texture, 2 * math.pi * k, math.pi * k)
+        u0, v0 = _repeats(texture, 2 * math.pi, math.pi)
+        uvs = [None if uv is None else [(u * us / u0, v * vs / v0) for u, v in uv] for uv in m.uvs]
+    else:
+        uvs = None
+    return Mesh(out, m.faces, colors, 80.0, texture, uvs)
+
+
 def heightfield(heights: Sequence[Sequence[float]], cell: float = 1.0,
                 colors: str | Sequence[str] | Callable[[float], str] = "#5a8a44", texture: Any = None) -> Mesh:
     """Ground from rows of heights, ``cell`` apart, centred on the origin: rows run south
@@ -465,4 +537,4 @@ SHAPES = {"tetrahedron": tetrahedron, "cube": cube, "octahedron": octahedron, "d
           "cylinder": cylinder}
 
 __all__ = ["Mesh", "box", "cube", "tetrahedron", "octahedron", "dodecahedron", "icosahedron", "sphere", "torus",
-           "cylinder", "heightfield", "hills", "LAND", "SHAPES"]
+           "cylinder", "lathe", "lump", "heightfield", "hills", "LAND", "SHAPES"]

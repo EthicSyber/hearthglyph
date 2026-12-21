@@ -29,13 +29,16 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Mapping, NamedTuple, Sequence
+from typing import Any, Callable, Iterable, Mapping, NamedTuple, Sequence
 
 from ..errors import HearthValueError
 from ..term.mode7 import Texture
 from .math3d import Mat4, Vec3, _vec
 from .mesh3d import Mesh, box
+from .model3d import Actor3D, Model3D
+from .props3d import PROPS, Prop
 from .render3d import Camera3D, Object3D, PointLight, Renderer3D
+from .sky3d import SKIES, Sky
 from .spatial import SpatialHash
 
 SKIN = 0.001
@@ -198,6 +201,7 @@ class Sprite3D:
         return Object3D(mesh, (x, y, z), (0, turn, 0), glow=True, light=1.0 if self.glow else light, name=self.name)
 
 
+_NOTHING = Mesh([], [])
 _sheets: dict[tuple, Mesh] = {}
 
 
@@ -225,12 +229,12 @@ class World3D:
         what you see are lit
     :param tile: faces are cut into pieces this size, so lamps make pools on them and what's out
         of sight is left out a piece at a time
-    :param sky: colours from the horizon up, painted behind everything (None: whatever the canvas
-        was filled with)
+    :param sky: a :class:`~hearthglyph.engine.sky3d.Sky`, or just its colours from the horizon up
+        (None: whatever the canvas was filled with)
     """
 
     def __init__(self, blocks: Iterable[Block | Iterable[Block]] = (), sprites: Iterable[Sprite3D] = (),
-                 lamps: Iterable[PointLight] = (), tile: float = 4.0, sky: Sequence[str] | None = None):
+                 lamps: Iterable[PointLight] = (), tile: float = 4.0, sky: "Sky | Sequence[str] | None" = None):
         if not tile > 0:
             raise HearthValueError(f"tile must be more than 0, not {tile}")
         self.tile = tile
@@ -240,6 +244,8 @@ class World3D:
         self.sky = sky
         self.most_lamps = 4
         """How many lamps are lit at once (each one costs time)."""
+        self.actors: list[Actor3D] = []
+        """Models that move, played by :meth:`update` and drawn with the rest."""
         self._hash = SpatialHash(4.0)
         self._pieces: list[Object3D] | None = None
         self._extra: list[Object3D] = []                          # drawn, but not from blocks
@@ -257,6 +263,42 @@ class World3D:
             self._hash.insert(len(self.blocks), x0 - 0.1, z0 - 0.1, x1 - x0 + 0.2, z1 - z0 + 0.2)
         self.blocks.append(what)
         self._pieces = None
+
+    def place(self, what: "Prop | Model3D | Mesh", at: Sequence[float] = (0.0, 0.0, 0.0), turn: float = 0.0,
+              scale: float = 1.0, solid: bool = True, light: float = 1.0) -> Actor3D | None:
+        """Stand something in the world: a :mod:`~hearthglyph.engine.props3d` prop, a model or a
+        mesh, ``turn`` degrees round (anticlockwise from above). A prop is solid where it says,
+        and lit if it's a lamp; for a model or mesh, add a block of your own if it should be. One
+        with clips becomes an actor, playing its first, and is returned; anything else becomes
+        part of the place. ``light`` is how much far-off light gets to it."""
+        spot, far = Object3D(_NOTHING, at, (0, turn, 0), scale), None
+        m = spot.placed()
+        if isinstance(what, Prop):
+            if solid:
+                self.add([Block(s.transformed(m), visible=False, name=what.model.name) for s in what.solid])
+            if what.lamp:
+                high, reach, strength = what.lamp
+                self.lamps.append(PointLight(m.point((0, high, 0)), reach * max(1.0, scale), strength))
+            far = None if what.seen is None else what.seen * scale
+            what = what.model
+        self._pieces = None
+        if isinstance(what, Mesh):
+            self._extra.append(Object3D(what.transformed(m), light=light))
+            return None
+        if what.clips:
+            actor = Actor3D(what, at, (0, turn, 0), scale, next(iter(what.clips)))
+            actor.update((len(self.actors) * 0.37) % 1.0)          # so no two flicker together
+            self.actors.append(actor)
+            return actor
+        for p in what.order:
+            self._extra.append(Object3D(p.mesh.transformed(m), smooth=p.smooth, two_sided=p.two_sided, glow=p.glow,
+                                        light=light, name=p.name, seen=far))
+        return None
+
+    def update(self, dt: float) -> None:
+        """Play the actors on by ``dt`` seconds."""
+        for a in self.actors:
+            a.update(dt)
 
     def remove(self, what: Block) -> None:
         """Take a block out."""
@@ -359,8 +401,6 @@ class World3D:
         ``objects()``); returns how many triangles it took. Give a renderer with
         ``skip_hidden=True`` and only what can be seen costs much, however big the world is. The
         renderer's own lights are kept, and the nearest lamps added to them."""
-        if self.sky:
-            _paint_sky(canvas, camera, tuple(self.sky))
         eye = _vec(camera.position)
         own = renderer.lights
         lit = sorted(self.lamps, key=lambda la: eye.distance(la.at) - la.reach)[:self.most_lamps]
@@ -368,9 +408,14 @@ class World3D:
                  for s in self.sprites if s.visible]
         renderer.lights = [*own, *lit]
         try:
-            return renderer.draw(canvas, camera, [*self.pieces, *things, *extra])
+            n = renderer.draw(canvas, camera, [*self.pieces, *(o for a in self.actors for o in a.objects()), *things, *extra])
         finally:
             renderer.lights = own
+        if self.sky:
+            if not isinstance(self.sky, Sky):
+                self.sky = Sky(tuple(self.sky))
+            self.sky.paint(canvas, camera, renderer.depth, t)
+        return n
 
     def brightness(self, renderer: Renderer3D, point: Sequence[float]) -> float:
         """Roughly how light it is at a point, 0 to 1: the ambient light and its lamps' (sprites
@@ -385,12 +430,15 @@ class World3D:
 
     # ---------------------------------------------------------------- from what there is already
     @classmethod
-    def from_level(cls, level: Any, things: Iterable[Any] = (), tile: float = 4.0) -> "World3D":
+    def from_level(cls, level: Any, things: Iterable[Any] = (), tile: float = 4.0,
+                   props: "Mapping[str, Callable[[], Prop]] | None" = None) -> "World3D":
         """A world from a first-person :class:`~hearthglyph.engine.sector.Level`, as it stands now:
         its floors, ceilings, walls and steps with their colours, textures and light, and its
-        :class:`~hearthglyph.engine.sector.Thing`\\ s as sprites. (Its doors and lifts stay where
-        they are.)"""
-        world = cls(tile=tile, sky=("#8aa8d8", "#1a2a6a") if any(s.sky for s in level.sectors) else None)
+        :class:`~hearthglyph.engine.sector.Thing`\\ s: those with a name in ``props``
+        (:data:`~hearthglyph.engine.props3d.PROPS` unless you say) as solid 3D props, the rest as
+        sprites. (Its doors and lifts stay where they are.)"""
+        props = PROPS if props is None else props
+        world = cls(tile=tile, sky=SKIES["day"] if any(s.sky for s in level.sectors) else None)
         for si, sec in enumerate(level.sectors):
             ring = [Vec3(x, 0, y) for x, y in level.corners(si)]
             near = [level.sectors[n] for n in level.neighbours(si)]
@@ -432,36 +480,28 @@ class World3D:
             s = level.sector_at(th.x, th.y)
             if s is None:
                 continue
+            if th.name in props and th.visible:
+                sec = level.sectors[s]
+                prop = props[th.name]()
+                size = 1.0
+                if th.name in ("tree", "oak", "pine"):            # as big as its picture was
+                    size = max(0.6, th.width / 2.6)
+                spin = (th.x * 47 + th.y * 91) % 360 if th.name not in ("statue", "torch") else 0.0
+                world.place(prop, (th.x, sec.floor + th.z - (0.5 if th.name == "torch" and th.z > 0.5 else 0), th.y), spin, size,
+                            light=sec.light)
+                continue
             sprite = Sprite3D((th.x, level.sectors[s].floor + th.z, th.y), th.frames or [th.pixels], th.palette, th.width,
                               th.fps, name=th.name, visible=th.visible, data=dict(th.data))
             world.sprites.append(sprite)
-            if th.name == "torch":
-                sprite.glow = True
-                world.lamps.append(PointLight(Vec3(*sprite.at) + (0, sprite.height * 0.8, 0), 6.0, 0.9))
+            sprite.glow = th.name in ("torch", "beacon", "wisp")
         return world
 
     @classmethod
-    def from_dungeon(cls, dungeon: Any, tile: float = 2.0) -> "World3D":
+    def from_dungeon(cls, dungeon: Any, tile: float = 2.0,
+                     props: "Mapping[str, Callable[[], Prop]] | None" = None) -> "World3D":
         """A world from a dungeon drawn as text (:func:`~hearthglyph.engine.dungeon.build_dungeon`),
         with its things and its torches lit. :meth:`Mover3D.at_start` puts you at its start."""
-        return cls.from_level(dungeon.level, dungeon.things, tile)
-
-
-_skies: dict[tuple[str, ...], list[str]] = {}
-
-
-def _paint_sky(canvas: Any, camera: Camera3D, colors: tuple[str, ...]) -> None:
-    shades = _skies.get(colors)
-    if shades is None:
-        from ..term.chroma import gradient
-        if len(_skies) > 50:
-            _skies.clear()
-        shades = _skies[colors] = gradient(list(colors) * (2 if len(colors) == 1 else 1), 25)
-    W, H = canvas.width, canvas.height
-    k = math.tan(math.radians(camera.fov) / 2) * 2 / max(1, W) * canvas.aspect
-    for y in range(H):
-        up = camera.pitch + math.degrees(math.atan((H / 2 - y - 0.5) * k))
-        canvas.px[y * W:y * W + W] = [shades[max(0, min(24, int(up / 60 * 24)))]] * W
+        return cls.from_level(dungeon.level, dungeon.things, tile, props)
 
 
 def _prism(ring: Sequence[Vec3], low: float, high: float, name: str) -> Block:
@@ -602,6 +642,7 @@ class Mover3D:
         """How fast they were falling when they landed in the last :meth:`update` (0 if they didn't)."""
         self._dip = 0.0                                           # the eyes catch up with steps smoothly
         self.at = _vec(at) + (0, SKIN, 0)
+        self._free()
         self._settle()
 
     @classmethod
@@ -645,6 +686,17 @@ class Mover3D:
         up = (0, self.height / 2, 0)
         t = self.world.trace(start + up, start + up + by, self.half)
         return t._replace(at=t.at - up)
+
+    def _free(self) -> None:
+        """If the body is inside something, bring it up to the nearest clear place above (within its
+        own height): a start set a little into the floor, or a lift that rose underfoot."""
+        if not self._go(self.at, (0, 0, 0)).stuck:
+            return
+        for i in range(1, 33):
+            at = self.at + (0, self.height * i / 32, 0)
+            if not self._go(at, (0, 0, 0)).stuck:
+                self.at = self._go(at, (0, -self.height / 32, 0)).at
+                return
 
     def _slide(self, start: Vec3, by: Vec3, walking: bool) -> Vec3:
         """Move, turning along whatever is hit; where the feet end up."""
@@ -715,6 +767,7 @@ class Mover3D:
         """Fall, land and rise."""
         self._dip *= math.exp(-14 * dt)
         self.landed = 0.0
+        self._free()
         if self.on_ground:
             self._settle()
             if self.on_ground:

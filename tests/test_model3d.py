@@ -224,11 +224,12 @@ def test_the_viewer(tmp_path):
     app.feed(Mouse(25, 12, "left", "release"))
     app.step(dt=0)
     assert scene.far > far and scene.yaw != yaw
-    for name in ("chest", "windmill", "golem"):
+    for name in ("chest", "windmill", "barrel", "crate"):
         app.feed(Key("n"))
         app.step(dt=0.05)
         assert scene.model.name == name
     App(ModelView(), headless=(20, 5)).step(dt=0.1)
+    assert ModelView("statue").model.name == "statue"
     got, title = _scene("models", build_parser().parse_args(["models"]))
     assert isinstance(got, ModelView) and title == "models"
 

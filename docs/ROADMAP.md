@@ -44,6 +44,7 @@ Done:
 - models: parts, colours, textures and keyframe clips in an OBJ file, and the model viewer
 - worlds: solid blocks, slopes and stairs to walk, jump and fall among, made by hand or from
   sector levels and dungeons, drawing only what can be seen, `hearthglyph world`
+- props, surfaces and skies: trees, barrels, statues, houses, torches, clouds and stars
 
 To do:
 - doors and lifts that move in 3D worlds

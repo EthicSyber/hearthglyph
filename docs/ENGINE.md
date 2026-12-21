@@ -1513,9 +1513,38 @@ end, half)` moves a box and says what it hits, `ray(start, direction)` is a shot
 `sees(a, b)` is whether there's a clear line. Things that move, such as an actor's `objects()`, go
 in `draw(..., things=...)`, and `Sprite3D` is pixel art that always faces you.
 
+**Things to put in it.** `hearthglyph.engine.props3d` has trees, barrels, statues, torches, houses
+and more, each with its own textures and the shape you bump into; `hearthglyph.engine.surfaces` has
+the textures, for walls and models of your own; and `hearthglyph.engine.sky3d` the sky:
+
+```python
+from hearthglyph.engine.model3d import load_model
+from hearthglyph.engine.props3d import barrel, house, oak, torch, tuft
+from hearthglyph.engine.sky3d import SKIES, Sky
+from hearthglyph.engine.surfaces import cobbles, stonework
+from hearthglyph.engine.world3d import World3D, block
+
+world = World3D([block((-20, -1, -20), (20, 0, 20), "#7a756c", cobbles()),
+                 block((-4, 0, -9), (4, 3, -8), "#8a8478", stonework())], sky=SKIES["dusk"])
+world.place(house(floors=2, lit=True), (8, 0, -6), turn=20)
+world.place(oak(seed=3), (-7, 0, -4), scale=1.2)
+world.place(barrel(), (2, 0, -7.4))
+world.place(tuft(flowers=("#e0c040",)), (1, 0, -3))              # walk straight through it
+flame = world.place(torch(), (0, 1.2, -7.8))                    # anything with clips comes back as an actor
+golem = world.place(load_model("golem"), (3, 0, 0))
+golem.play("walk")
+world.update(0.1)                                               # plays them all
+world.sky = Sky(("#a8c0d8", "#3a64ac"), clouds=0.6, sun=(-1, 2, 1))
+assert len(world.actors) == 2 and len(world.lamps) == 2          # the torch and the lit house
+```
+
+`hearthglyph models oak` shows a prop on its own, and `n` goes through them all. The sun in a sky is
+only a picture: point the renderer's `light` the same way.
+
 **Levels you have already.** `World3D.from_level(level, things)` turns a first-person sector level
 into one of these, and `World3D.from_dungeon(build_dungeon(TEXT))` a dungeon drawn as text, with
-its torches lit; `Mover3D.at_start(world, dungeon)` stands you at its start. They're as the level
+its torches lit and real barrels, trees and statues where the level has flat ones (`props={}` keeps
+the pictures); `Mover3D.at_start(world, dungeon)` stands you at its start. They're as the level
 is at that moment: doors and lifts don't move yet.
 
 **What can't be seen.** Faces are cut into tiles and gathered into pieces. With

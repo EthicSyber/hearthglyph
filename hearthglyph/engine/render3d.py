@@ -137,7 +137,8 @@ class Object3D:
     ``two_sided`` draws the backs of its faces as well, for sheets and open shapes. ``glow``
     draws its colours as they are, whatever the light (lamps, flames), though fog still
     hides it. ``light`` is how much of the ambient and far-off light gets to it, 0 to 1 (a dim
-    room; lamps light it all the same)."""
+    room; lamps light it all the same). ``seen`` is how far off it's drawn from, for small things
+    not worth drawing beyond that (None: any distance)."""
     mesh: Mesh
     at: Sequence[float] = (0.0, 0.0, 0.0)
     turn: Sequence[float] = (0.0, 0.0, 0.0)
@@ -149,6 +150,7 @@ class Object3D:
     light: float = 1.0
     visible: bool = True
     name: str = ""
+    seen: float | None = None
 
     @property
     def moved(self) -> bool:
@@ -298,6 +300,9 @@ def _skin(texture: Any, fog: str | None) -> _Skin:
     return skin
 
 
+_STILL = Mat4()
+
+
 class Renderer3D:
     """Draws :class:`Object3D` things as a :class:`Camera3D` sees them.
 
@@ -417,8 +422,9 @@ class Renderer3D:
                 suns: list[tuple[Vec3, float]], lamps: list[tuple[Vec3, float, float]], lighted: bool,
                 thing: Object3D) -> None:
         mesh = thing.mesh
-        world = thing.placed()
-        to_camera = view @ world
+        moved = thing.moved
+        world = thing.placed() if moved else _STILL
+        to_camera = view @ world if moved else view
         W, H = self.size
         near, far = camera.near, camera.far
         half_w, half_h, fy = W / 2, H / 2, f / canvas.aspect
@@ -432,7 +438,7 @@ class Renderer3D:
                   and abs(size * math.sqrt(3) - stretch) < 1e-9 * stretch)
         ball = mesh.radius * (size if square else stretch)
         mid = to_camera.point(mesh.center)
-        if -mid.z + ball < near or -mid.z - ball > far:
+        if -mid.z + ball < near or -mid.z - ball > (far if thing.seen is None else min(far, thing.seen)):
             return
         if abs(mid.x) * f + mid.z * half_w > ball * math.hypot(f, half_w) or \
                 abs(mid.y) * fy + mid.z * half_h > ball * math.hypot(fy, half_h):
@@ -443,7 +449,7 @@ class Renderer3D:
         self.shown += 1
 
         try:                                                      # the eye and the light, as the mesh sees them
-            back = world.inverse()
+            back = world.inverse() if moved else _STILL
         except HearthValueError:
             return                                                # squashed to nothing
         ex, ey, ez = back.point(_vec(camera.position))
@@ -612,26 +618,30 @@ def _soft(skin: _Skin, uv: Sequence[tuple[float, float]], at: Sequence[tuple]) -
     """The skin to use for a face: averaged down if more than one of its squares falls on a pixel.
     A face that runs far into the distance keeps the exact one, as part of it is close."""
     a, b, c = at[0], at[1], at[2]
-    if len(at) > 3 and abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) < 1e-6:
-        b, c = c, at[3]
-        ub, uc = uv[2], uv[3]
-    else:
-        ub, uc = uv[1], uv[2]
-    ks = [p[3] for p in at]
-    if max(ks) > 2 * min(ks):
+    ka, kb, kc = a[3], b[3], c[3]
+    if ka > 2 * kb or kb > 2 * ka or ka > 2 * kc or kc > 2 * ka or kb > 2 * kc or kc > 2 * kb:
         return skin, 1, 1
     ux, uy, vx, vy = b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1]
+    (ua, va), (ub, vb), (uc, vc) = uv[0], uv[1], uv[2]
     det = abs(ux * vy - vx * uy)
     if det < 1e-6:
+        if len(at) == 3:
+            return skin, 1, 1
+        c = at[3]                                                 # the first three are in a line: try the next
+        uc, vc = uv[3]
+        vx, vy = c[0] - a[0], c[1] - a[1]
+        det = abs(ux * vy - vx * uy)
+        if det < 1e-6:
+            return skin, 1, 1
+    few = 1.2 * det                                               # squares to a pixel, whichever way is more
+    p, q = ub - ua, uc - ua
+    across = max(abs(p * vy - q * uy), abs(q * ux - p * vx))
+    p, q = vb - va, vc - va
+    down = max(abs(p * vy - q * uy), abs(q * ux - p * vx))
+    if across <= few and down <= few:
         return skin, 1, 1
-    levels = []
-    for i in (0, 1):                                              # squares to a pixel, whichever way is more
-        p, q = ub[i] - uv[0][i], uc[i] - uv[0][i]
-        most = max(abs(p * vy - q * uy), abs(q * ux - p * vx)) / det
-        levels.append(0 if most <= 1.2 else min(4, round(math.log2(most) + 0.2)))
-    if levels == [0, 0]:
-        return skin, 1, 1
-    return skin.smaller(levels[0], levels[1])
+    return skin.smaller(0 if across <= few else min(4, round(math.log2(across / det) + 0.2)),
+                        0 if down <= few else min(4, round(math.log2(down / det) + 0.2)))
 
 
 def _clip(shape: list[tuple], near: float, half_w: float, half_h: float, f: float, fy: float) -> list[tuple]:
