@@ -194,6 +194,10 @@ def test_every_demo_and_example_runs_in_the_browsers_bridge():
         for _ in range(4):
             bridge.step(0.1)
         assert bridge.running() and type(bridge._app.scene).__name__ == "ExploreScene"
+        for dt in (-549755814.0, float("nan"), float("inf"), None, "x", 1e9):   # a clock that jumps
+            bridge.step(dt)
+        assert bridge.running()
+        assert bridge._steady(-1) == 0 and bridge._steady(float("nan")) == 0 and bridge._steady(9) == 0.25
         bridge.start("chase", 80, 24)
         bridge.theme("cyber")
         bridge.key("not a key spec at all+")                   # ignored, not raised

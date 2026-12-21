@@ -111,6 +111,18 @@ def running() -> bool:
     return _app is not None and _app.running and bool(_app.stack)
 
 
+def _steady(dt: float) -> float:
+    """``dt`` as a safe step: 0 for anything negative or not a number, at most a quarter
+    of a second. The page's clock is the browser's, and browsers (and test rigs) can jump."""
+    try:
+        dt = float(dt)
+    except (TypeError, ValueError):
+        return 0.0
+    if not dt > 0.0:  # negative, zero or NaN
+        return 0.0
+    return min(dt, 0.25)
+
+
 def step(dt: float) -> str | None:
     """Move on ``dt`` seconds and draw. Returns the frame as HTML, or None if nothing changed
     (or "" once the program has ended)."""
@@ -122,7 +134,7 @@ def step(dt: float) -> str | None:
             return None
         _ended = True
         return ""
-    _app.step(dt=dt)
+    _app.step(dt=_steady(dt))
     out = render()
     if out == _last:
         return None

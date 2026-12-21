@@ -18,6 +18,14 @@ All notable changes are recorded here. The format follows
   Pyodide (`site/play/bridge.py`): the launcher, the showcase, games, workshops, galleries and
   workbenches, and code you write yourself, drawn into a terminal made of HTML.
 
+### Fixed
+
+- The play page no longer stops with "dt can't be negative" when the browser's frame clock jumps
+  backwards (as a test rig's fake clock can): a step that isn't a sane forward one counts as none,
+  in the page and again in the bridge, and a long pause is a short step.
+- After a program on the play page stops with an error, Restart (or Enter) starts it again;
+  before, only reloading the page would.
+
 ## [0.14.0] - 2026-12-20
 
 Worlds and minds. Pathfinding (A*, Dijkstra maps and flow fields, for chasing, fleeing and

@@ -12,7 +12,7 @@
   var coder = document.querySelector(".coder"), code = document.getElementById("code"), examples = document.getElementById("examples");
   if (!term) return;
 
-  var py = null, bridge = null, current = null, loading = null, ended = false, cols = CFG.cols || 100, rows = CFG.rows || 30;
+  var py = null, bridge = null, current = null, failed = null, loading = null, ended = false, cols = CFG.cols || 100, rows = CFG.rows || 30;
   var charW = 0.6, fontPx = 14, mouseDown = null, lastMove = 0;
 
   function say(text, cls) { status.innerHTML = ""; var s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text; status.appendChild(s); }
@@ -106,7 +106,7 @@
     return boot().then(function () {
       try {
         var t = fn();
-        current = { fn: fn, label: label, id: id }; ended = false;
+        current = { fn: fn, label: label, id: id }; failed = null; ended = false;
         title.textContent = t || label; say("running · click the terminal, then use the keys", "ok");
         term.focus({ preventScroll: true });
       } catch (e) {
@@ -133,7 +133,7 @@
     b.addEventListener("click", function () { startDemo(b.getAttribute("data-demo")); });
   });
   var restart = document.getElementById("restart");
-  if (restart) restart.addEventListener("click", function () { if (current) begin(current.fn, current.label, current.id); });
+  if (restart) restart.addEventListener("click", function () { var run = current || failed; if (run) begin(run.fn, run.label, run.id); });
   var full = document.getElementById("fullscreen");
   if (full) full.addEventListener("click", function () {
     var el = document.querySelector(".term-shell");
@@ -146,7 +146,11 @@
   function loop(t) {
     requestAnimationFrame(loop);
     if (!bridge || !current || document.hidden) { last = t; return; }
-    var dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; acc += dt;
+    // A frame clock can jump either way (a sleeping laptop, a test rig's fake clock): only
+    // a sane forward step counts, and a long pause is one short step, not a leap.
+    var dt = (t - last) / 1000; last = t;
+    if (!(dt > 0)) dt = 0; else if (dt > 0.1) dt = 0.1;
+    acc += dt;
     if (acc < FRAME) return;
     var step = acc; acc = 0;
     try {
@@ -157,7 +161,8 @@
         term.innerHTML = html;
       }
     } catch (e) {
-      current = null; say("it stopped with an error", "bad"); showError(pyMessage(e));
+      failed = current; current = null;
+      say("it stopped with an error · Restart or Enter to start it again, or pick another", "bad"); showError(pyMessage(e));
     }
   }
   requestAnimationFrame(loop);
@@ -180,7 +185,8 @@
   }
   term.addEventListener("keydown", function (e) {
     if (e.metaKey) return;                                   // leave the browser's own shortcuts alone
-    if (ended && e.key === "Enter" && current) { e.preventDefault(); begin(current.fn, current.label, current.id); return; }
+    var again = (ended && current) || (!current && failed);
+    if (again && e.key === "Enter") { e.preventDefault(); begin(again.fn, again.label, again.id); return; }
     var s = spec(e); if (!s || !bridge || !current) return;
     e.preventDefault(); bridge.key(s);
   });
