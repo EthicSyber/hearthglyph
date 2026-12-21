@@ -17,9 +17,17 @@ All notable changes are recorded here. The format follows
   and ready-made ones: box, cube, the other four regular solids, sphere and torus.
 - `hearthglyph.engine.math3d`: `Vec3`, and `Mat4` with moves, turns, scales, look-at, perspective
   and inverses.
+- Textures, lamps and fog in 3D. A mesh's faces can wear `Texture`s (the sector engine's
+  `bricks()`, `planks()` and the rest, or your own), drawn in true perspective, with see-through
+  squares left out. `Renderer3D` takes `lights` (`SunLight`, `PointLight`), `fog` with
+  `fog_start` and `fog_end`, and `textures=False` to compare. `Object3D(glow=True)` ignores the
+  light, for lamps and flames.
+- More 3D shapes: `cylinder` (cones and tapers too), `heightfield` for ground from rows of
+  heights, and `hills` for land from noise, coloured by height.
 - `hearthglyph 3d`: a gallery of spinning solids, flat and smooth shading side by side, shapes
-  passing through each other (with the depth buffer to look at), and a field of pillars to fly
-  among.
+  passing through each other (with the depth buffer to look at), a field of pillars to fly
+  among, a textured crate, globe and column, a dark hall with two lamps going round it, and
+  hills in the haze.
 - The public roadmap plans phones and tablets: on-screen keys and touch gestures for the play
   page, a phone layout, the toolkit on phone terminals, and a play page that works offline.
 - The website, [ethicsyber.github.io/hearthglyph](https://ethicsyber.github.io/hearthglyph/), built

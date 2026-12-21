@@ -11,11 +11,22 @@
 A face lists its corners **anticlockwise as seen from outside**. That's how the renderer knows
 which side is the back, to leave it out. Faces can have any number of corners, as long as
 they're flat and don't bend inwards.
+
+A face can wear a :class:`~hearthglyph.term.mode7.Texture` instead of its colour, such as
+:func:`~hearthglyph.engine.sector.bricks`::
+
+    from hearthglyph.engine.sector import bricks, planks
+
+    crate = cube(1.5, texture=planks())
+    tower = cylinder(1.0, 4.0, texture=bricks())
+
+Textures are measured in the mesh's own units and repeat for ever, whatever their ``wrap``;
+where a texture is see-through, so is the face.
 """
 from __future__ import annotations
 
 import math
-from typing import Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from ..errors import HearthValueError
 from ..term.color import Color
@@ -30,13 +41,19 @@ class Mesh:
     :param crease: under smooth shading, faces meeting at less than this many degrees look
         like one curved surface and sharper edges stay sharp, so a ball is round and a cube
         still has corners
+    :param textures: a texture for every face, or a list (gone round again if it's short) with
+        None for faces that keep their colour
+    :param uvs: for each face, the point ``(across, down)`` of its texture at each corner, in
+        world units (None for a face, or for them all: laid flat along the nearest axis, so
+        that neighbouring walls and floors line up)
 
-    Meshes don't change once made: :meth:`transformed`, :meth:`recolored` and :meth:`join` make
+    Meshes don't change once made: :meth:`transformed`, :meth:`recolored`, :meth:`textured` and :meth:`join` make
     new ones. To move one about, draw it with an :class:`~hearthglyph.engine.render3d.Object3D`.
     """
 
     def __init__(self, vertices: Iterable[Sequence[float]], faces: Iterable[Sequence[int]],
-                 colors: str | Sequence[str] = "#c8b89a", crease: float = 40.0):
+                 colors: str | Sequence[str] = "#c8b89a", crease: float = 40.0, textures: Any = None,
+                 uvs: Sequence[Sequence[Sequence[float]] | None] | None = None):
         self.vertices: tuple[Vec3, ...] = tuple(_vec(v, "a vertex") for v in vertices)
         self.faces: tuple[tuple[int, ...], ...] = tuple(tuple(f) for f in faces)
         n = len(self.vertices)
@@ -55,6 +72,16 @@ class Mesh:
         self.crease = crease
         self.normals: tuple[Vec3, ...] = tuple(self._normal(f) for f in self.faces)
         """Which way each face points, one long (all zeros for a face with no area)."""
+        wear = list(textures) if isinstance(textures, (list, tuple)) else [textures]
+        self.textures: tuple[Any, ...] = tuple(wear[i % len(wear)] if wear else None for i in range(len(self.faces)))
+        """Each face's texture, or None."""
+        if uvs is not None and len(uvs) != len(self.faces):
+            raise HearthValueError(f"there are {len(self.faces)} faces but uvs for {len(uvs)}")
+        self.uvs: tuple[tuple[tuple[float, float], ...] | None, ...] = tuple(
+            None if t is None else self._uv(i, None if uvs is None else uvs[i]) for i, t in enumerate(self.textures))
+        """Where each textured face's corners are on its texture."""
+        self._texels: list[list[tuple[float, float]] | None] | None = None
+        self._middles: tuple[Vec3, ...] | None = None
         self._smooth: tuple[tuple[Vec3, ...], list[tuple[int, ...]]] | None = None
         lo = Vec3(*(min((v[a] for v in self.vertices), default=0.0) for a in range(3)))
         hi = Vec3(*(max((v[a] for v in self.vertices), default=0.0) for a in range(3)))
@@ -83,6 +110,45 @@ class Mesh:
     def _normal(self, face: Sequence[int]) -> Vec3:
         n = self._area_normal(face)
         return n.normalized() if n.length > 1e-12 else Vec3()
+
+    def _uv(self, f: int, given: Sequence[Sequence[float]] | None) -> tuple[tuple[float, float], ...]:
+        face, n = self.faces[f], self.normals[f]
+        if given is not None:
+            if len(given) != len(face):
+                raise HearthValueError(f"face {f} has {len(face)} corners but {len(given)} texture points")
+            out = tuple((float(u), float(v)) for u, v in given)
+            if not all(math.isfinite(k) for uv in out for k in uv):
+                raise HearthValueError(f"face {f}'s texture points need finite numbers")
+            return out
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        pts = [self.vertices[i] for i in face]                    # seen from outside, never mirrored
+        if ay >= ax and ay >= az:
+            return tuple((p.x, p.z if n.y >= 0 else -p.z) for p in pts)
+        if az >= ax:
+            return tuple((p.x if n.z >= 0 else -p.x, -p.y) for p in pts)
+        return tuple((-p.z if n.x >= 0 else p.z, -p.y) for p in pts)
+
+    def texels(self) -> list[list[tuple[float, float]] | None]:
+        """:attr:`uvs` counted in each texture's own squares, moved by whole repeats so that
+        none is below 0: what the renderer reads. Worked out once."""
+        if self._texels is None:
+            out: list[list[tuple[float, float]] | None] = []
+            for t, uv in zip(self.textures, self.uvs):
+                if t is None or uv is None:
+                    out.append(None)
+                    continue
+                us, vs = [u / t.scale for u, _ in uv], [v / t.scale for _, v in uv]
+                du, dv = math.floor(min(us) / t.width) * t.width, math.floor(min(vs) / t.height) * t.height
+                out.append([(u - du, v - dv) for u, v in zip(us, vs)])
+            self._texels = out
+        return self._texels
+
+    @property
+    def middles(self) -> tuple[Vec3, ...]:
+        """The middle of each face (the average of its corners)."""
+        if self._middles is None:
+            self._middles = tuple(sum((self.vertices[i] for i in f), Vec3()) / len(f) for f in self.faces)
+        return self._middles
 
     @property
     def triangles(self) -> int:
@@ -123,12 +189,17 @@ class Mesh:
         """A copy with every vertex put through ``matrix`` (one that mirrors keeps its outside
         outside)."""
         flip = matrix.determinant < 0
+        uvs = [uv[::-1] if uv and flip else uv for uv in self.uvs]
         return Mesh([matrix.point(v) for v in self.vertices], [f[::-1] for f in self.faces] if flip else self.faces,
-                    self.colors or "#c8b89a", self.crease)
+                    self.colors or "#c8b89a", self.crease, self.textures, uvs)
 
     def recolored(self, colors: str | Sequence[str]) -> "Mesh":
         """A copy in other colours (as for a new mesh)."""
-        return Mesh(self.vertices, self.faces, colors, self.crease)
+        return Mesh(self.vertices, self.faces, colors, self.crease, self.textures, self.uvs)
+
+    def textured(self, textures: Any, uvs: Sequence[Sequence[Sequence[float]] | None] | None = None) -> "Mesh":
+        """A copy wearing other textures (as for a new mesh; None takes them off)."""
+        return Mesh(self.vertices, self.faces, self.colors or "#c8b89a", self.crease, textures, uvs)
 
     @staticmethod
     def join(meshes: Iterable["Mesh"]) -> "Mesh":
@@ -137,28 +208,33 @@ class Mesh:
         vertices: list[Vec3] = []
         faces: list[tuple[int, ...]] = []
         colors: list[str] = []
+        textures: list[Any] = []
+        uvs: list[Any] = []
         for m in meshes:
             n = len(vertices)
             vertices += m.vertices
             faces += [tuple(i + n for i in f) for f in m.faces]
             colors += m.colors
-        return Mesh(vertices, faces, colors or "#c8b89a", meshes[0].crease if meshes else 40.0)
+            textures += m.textures
+            uvs += m.uvs
+        return Mesh(vertices, faces, colors or "#c8b89a", meshes[0].crease if meshes else 40.0, textures, uvs)
 
 
 # ------------------------------------------------------------------------------- ready-made shapes
 
 def box(width: float = 1.0, height: float = 1.0, depth: float = 1.0,
-        colors: str | Sequence[str] = "#c8763a") -> Mesh:
-    """A box centred on the origin. Its faces, for ``colors``: front (towards ``+z``), back,
+        colors: str | Sequence[str] = "#c8763a", texture: Any = None) -> Mesh:
+    """A box centred on the origin. Its faces, for ``colors`` or a list of textures: front (towards ``+z``), back,
     right, left, top, bottom."""
     x, y, z = _size(width) / 2, _size(height) / 2, _size(depth) / 2
     v = [(-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z), (-x, -y, -z), (x, -y, -z), (x, y, -z), (-x, y, -z)]
-    return Mesh(v, [(0, 1, 2, 3), (5, 4, 7, 6), (1, 5, 6, 2), (4, 0, 3, 7), (3, 2, 6, 7), (4, 5, 1, 0)], colors)
+    return Mesh(v, [(0, 1, 2, 3), (5, 4, 7, 6), (1, 5, 6, 2), (4, 0, 3, 7), (3, 2, 6, 7), (4, 5, 1, 0)], colors,
+                textures=texture)
 
 
-def cube(size: float = 1.0, colors: str | Sequence[str] = "#c8763a") -> Mesh:
+def cube(size: float = 1.0, colors: str | Sequence[str] = "#c8763a", texture: Any = None) -> Mesh:
     """A cube ``size`` along each edge, centred on the origin (faces as :func:`box`)."""
-    return box(size, size, size, colors)
+    return box(size, size, size, colors, texture)
 
 
 def _solid(points: Sequence[Sequence[float]], faces: Sequence[Sequence[int]], radius: float,
@@ -217,8 +293,10 @@ def dodecahedron(radius: float = 1.0, colors: str | Sequence[str] = "#6ab07a") -
     return _solid(middles, faces, radius, colors)
 
 
-def sphere(radius: float = 1.0, colors: str | Sequence[str] = "#e07a3a", around: int = 16, down: int = 10) -> Mesh:
-    """A ball of ``around`` × ``down`` faces: more of them for a rounder edge, fewer for speed."""
+def sphere(radius: float = 1.0, colors: str | Sequence[str] = "#e07a3a", around: int = 16, down: int = 10,
+           texture: Any = None) -> Mesh:
+    """A ball of ``around`` × ``down`` faces: more of them for a rounder edge, fewer for speed.
+    A ``texture`` goes round it like a map round a globe, a whole number of times."""
     _count(around, 3, "around")
     _count(down, 2, "down")
     r = _size(radius)
@@ -241,13 +319,20 @@ def sphere(radius: float = 1.0, colors: str | Sequence[str] = "#e07a3a", around:
             faces.append((at(j, i), at(j + 1, i), at(j + 1, i + 1), at(j, i + 1)))
     for i in range(around):
         faces.append((at(down - 1, i), last, at(down - 1, i + 1)))
-    return Mesh(v, faces, colors, crease=max(40.0, 1.5 * 360 / around, 1.5 * 180 / down))
+    us, vs = _repeats(texture, 2 * math.pi * r, math.pi * r)
+    rows = [[(us * i / around, vs * j / down) for j in range(down + 1)] for i in range(around + 1)]
+    uvs: list[Any] = [((us * (i + 0.5) / around, 0.0), rows[i][1], rows[i + 1][1]) for i in range(around)]
+    for j in range(1, down - 1):
+        uvs += [(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]) for i in range(around)]
+    uvs += [(rows[i][down - 1], (us * (i + 0.5) / around, vs), rows[i + 1][down - 1]) for i in range(around)]
+    return Mesh(v, faces, colors, max(40.0, 1.5 * 360 / around, 1.5 * 180 / down), texture, uvs)
 
 
 def torus(radius: float = 1.0, tube: float = 0.4, colors: str | Sequence[str] = "#b06ad0", around: int = 20,
-          sides: int = 10) -> Mesh:
+          sides: int = 10, texture: Any = None) -> Mesh:
     """A ring lying flat: ``radius`` from the middle of the hole to the middle of the tube,
-    the tube ``tube`` in radius, in ``around`` × ``sides`` faces."""
+    the tube ``tube`` in radius, in ``around`` × ``sides`` faces. A ``texture``
+    goes round it both ways, a whole number of times."""
     _count(around, 3, "around")
     _count(sides, 3, "sides")
     r, k = _size(radius), _size(tube)
@@ -258,13 +343,109 @@ def torus(radius: float = 1.0, tube: float = 0.4, colors: str | Sequence[str] = 
             b = 2 * math.pi * j / sides
             out = r + k * math.cos(b)
             v.append((out * math.sin(a), k * math.sin(b), out * math.cos(a)))
-    faces = []
+    faces, uvs = [], []
+    us, vs = _repeats(texture, 2 * math.pi * r, 2 * math.pi * k)
     for i in range(around):
         n = (i + 1) % around
         for j in range(sides):
             m = (j + 1) % sides
             faces.append((i * sides + j, n * sides + j, n * sides + m, i * sides + m))
-    return Mesh(v, faces, colors, crease=max(40.0, 1.5 * 360 / around, 1.5 * 360 / sides))
+            u0, u1 = us * i / around, us * (i + 1) / around
+            v0, v1 = vs * (1 - j / sides), vs * (1 - (j + 1) / sides)
+            uvs.append(((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+    return Mesh(v, faces, colors, max(40.0, 1.5 * 360 / around, 1.5 * 360 / sides), texture, uvs)
+
+
+def cylinder(radius: float = 0.5, height: float = 1.0, colors: str | Sequence[str] = "#a8947c", around: int = 16,
+             top: float | None = None, texture: Any = None) -> Mesh:
+    """An upright cylinder centred on the origin, or a cone or a tapering one with a ``top`` of
+    another radius (0 comes to a point). Its faces, for ``colors``: the ``around`` sides, the
+    top (if there is one), the bottom. A ``texture`` goes round it a whole number of times."""
+    _count(around, 3, "around")
+    r, h = _size(radius), _size(height) / 2
+    t = r if top is None else 0.0 if top == 0 else _size(top)
+    ring = [(math.sin(2 * math.pi * i / around), math.cos(2 * math.pi * i / around)) for i in range(around)]
+    v = [(r * s, -h, r * c) for s, c in ring] + ([(t * s, h, t * c) for s, c in ring] if t else [(0, h, 0)])
+    us, _ = _repeats(texture, 2 * math.pi * max(r, t), 1.0)
+    faces: list[tuple[int, ...]] = []
+    uvs: list[Any] = []
+    for i in range(around):
+        n = (i + 1) % around
+        a, b = us * i / around, us * (i + 1) / around
+        if t:
+            faces.append((i, n, around + n, around + i))
+            uvs.append(((a, 2 * h), (b, 2 * h), (b, 0), (a, 0)))
+        else:
+            faces.append((i, n, around))
+            uvs.append(((a, 2 * h), (b, 2 * h), ((a + b) / 2, 0)))
+    if t:
+        faces.append(tuple(range(around, 2 * around)))
+        uvs.append(None)
+    faces.append(tuple(range(around - 1, -1, -1)))
+    uvs.append(None)
+    return Mesh(v, faces, colors, min(80.0, max(40.0, 1.5 * 360 / around)), texture, uvs)
+
+
+def heightfield(heights: Sequence[Sequence[float]], cell: float = 1.0,
+                colors: str | Sequence[str] | Callable[[float], str] = "#5a8a44", texture: Any = None) -> Mesh:
+    """Ground from rows of heights, ``cell`` apart, centred on the origin: rows run south
+    (``z``), the numbers in them east (``x``). ``colors`` may be a function from a height to a
+    colour, asked for the middle of each triangle. A ``texture`` is laid flat over it."""
+    rows = [list(r) for r in heights]
+    if len(rows) < 2 or len(rows[0]) < 2 or any(len(r) != len(rows[0]) for r in rows):
+        raise HearthValueError("a heightfield needs two or more rows, all as long as each other (two or more)")
+    k, H, W = _size(cell), len(rows), len(rows[0])
+    v = [Vec3((x - (W - 1) / 2) * k, rows[z][x], (z - (H - 1) / 2) * k) for z in range(H) for x in range(W)]
+    faces: list[tuple[int, ...]] = []
+    for z in range(H - 1):
+        for x in range(W - 1):
+            a = z * W + x
+            b, c, d = a + W, a + W + 1, a + 1
+            if abs(v[a].y - v[c].y) <= abs(v[b].y - v[d].y):       # fold along the flatter way across
+                faces += [(a, b, c), (a, c, d)]
+            else:
+                faces += [(a, b, d), (b, c, d)]
+    if callable(colors):
+        colors = [colors((v[a].y + v[b].y + v[c].y) / 3) for a, b, c in faces]
+    uvs = [tuple((v[i].x, v[i].z) for i in f) for f in faces]
+    return Mesh(v, faces, colors, 60.0, texture, uvs)
+
+
+#: Land colours by height, as shares of the way up: up to each limit, that colour.
+LAND = ((0.0, "#2e6290"), (0.08, "#c8b078"), (0.45, "#4a7a32"), (0.65, "#3a6a2a"), (0.85, "#7a7268"),
+        (1.01, "#e8e8f0"))
+
+
+def hills(size: float = 24.0, cells: int = 20, height: float = 4.0, seed: int = 0, scale: float = 8.0,
+          sea: float = 0.35, colors: Any = None, texture: Any = None) -> Mesh:
+    """Land from noise: ``size`` units along each side in ``cells`` × ``cells`` squares, from the
+    sea at 0 up to about ``height``, coloured by height from :data:`LAND` (or by ``colors``, as
+    :func:`heightfield`). The same ``seed`` always gives the same land.
+
+    :param scale: how far across a broad hill is
+    :param sea: how much of the noise is under water, 0 to 1
+    """
+    from .generate import fractal
+    _count(cells, 1, "cells")
+    if not 0 <= sea < 1:
+        raise HearthValueError(f"sea must be from 0 up to 1, not {sea}")
+    top, step = _size(height), _size(size) / cells
+    k = step / _size(scale)
+    rows = [[max(0.0, (fractal(x * k, z * k, seed) - sea) / (1 - sea)) * top for x in range(cells + 1)]
+            for z in range(cells + 1)]
+    highest = max(max(r) for r in rows) or 1.0
+
+    def land(y: float) -> str:
+        return next(c for limit, c in LAND if y / highest <= limit)
+    return heightfield(rows, step, land if colors is None else colors, texture)
+
+
+def _repeats(texture: Any, across: float, down: float) -> tuple[float, float]:
+    """The nearest sizes to these that hold a whole number of the texture, so its ends meet."""
+    if texture is None or isinstance(texture, (list, tuple)):
+        return across, down
+    w, h = texture.size
+    return max(1, round(across / w)) * w, max(1, round(down / h)) * h
 
 
 def _size(v: float) -> float:
@@ -280,7 +461,8 @@ def _count(n: int, least: int, what: str) -> None:
 
 #: Every ready-made shape by name, each a function that makes one about a unit in size.
 SHAPES = {"tetrahedron": tetrahedron, "cube": cube, "octahedron": octahedron, "dodecahedron": dodecahedron,
-          "icosahedron": icosahedron, "sphere": sphere, "torus": torus, "box": box}
+          "icosahedron": icosahedron, "sphere": sphere, "torus": torus, "box": box,
+          "cylinder": cylinder}
 
 __all__ = ["Mesh", "box", "cube", "tetrahedron", "octahedron", "dodecahedron", "icosahedron", "sphere", "torus",
-           "SHAPES"]
+           "cylinder", "heightfield", "hills", "LAND", "SHAPES"]

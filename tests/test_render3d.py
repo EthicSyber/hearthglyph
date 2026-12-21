@@ -8,10 +8,12 @@ import pytest
 from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.bench.space3d_ui import PAGES, Space3DScene
 from hearthglyph.engine.math3d import Mat4, Vec3
-from hearthglyph.engine.mesh3d import SHAPES, Mesh, box, cube, sphere, torus
-from hearthglyph.engine.render3d import SHADES, Camera3D, Object3D, Renderer3D, shades
+from hearthglyph.engine.mesh3d import LAND, SHAPES, Mesh, box, cube, cylinder, heightfield, hills, sphere, torus
+from hearthglyph.engine.render3d import (FOG_STEPS, SHADES, Camera3D, Object3D, PointLight, Renderer3D, SunLight,
+                                         shades)
 from hearthglyph.errors import HearthValueError
 from hearthglyph.term import App, Key
+from hearthglyph.term.mode7 import Texture
 from hearthglyph.term.pixels import PixelCanvas
 
 
@@ -83,7 +85,7 @@ def test_shapes_are_closed_and_face_outwards(name):
         for b, c in zip(f[1:], f[2:]):
             volume += a.dot(m.vertices[b].cross(m.vertices[c])) / 6
     assert volume > 0                                                                # not inside out
-    if name not in ("torus", "box", "cube"):
+    if name not in ("torus", "box", "cube", "cylinder"):
         assert all(abs(v.length - 1) < 1e-9 for v in m.vertices) and abs(m.radius - 1) < 0.35
 
 
@@ -311,6 +313,153 @@ def test_shading():
     assert shades("#ff8040")[0] == "#000000" and shades("#ff8040")[-1] == "#ff8040" and len(shades("red")) == SHADES + 1
 
 
+# ------------------------------------------------------------------------------- textures, lamps, fog
+MANY = Texture(["abcd", "efgh", "ijkl"], {ch: f"#{i * 20:02x}{255 - i * 9:02x}{40 + i * 7:02x}"
+                                          for i, ch in enumerate("abcdefghijkl")}, scale=0.3)
+
+
+def seen(cam, canvas, x, y):
+    """The direction through the middle of a pixel, one unit ahead."""
+    r, u, f = cam.axes()
+    k = math.tan(math.radians(cam.fov) / 2)
+    return f + r * (k * ((x + 0.5) * 2 / canvas.width - 1)) \
+        + u * (k * (1 - (y + 0.5) * 2 / canvas.height) * canvas.height * canvas.aspect / canvas.width)
+
+
+@pytest.mark.parametrize("fog", (None, "#102030"))
+def test_textures_and_fog_are_in_perspective(fog):
+    """A floor under the camera, cut by the near plane: each pixel shows the very square of the
+    texture its ray lands on, as deep in the fog as that is far."""
+    floor = Object3D(heightfield([[0, 0], [0, 0]], 40, texture=MANY))
+    cam = Camera3D((0.21, 1.3, 0.37), yaw=33, pitch=-25, roll=10)
+    c = PixelCanvas(100, 44, mode="quadrant")
+    r = Renderer3D(light=None, fog=fog, fog_start=1.5, fog_end=9)
+    r.draw(c, cam, [floor])
+    checked, steps = 0, set()
+    for y in range(c.height):
+        for x in range(c.width):
+            ray = seen(cam, c, x, y)
+            t = -1.3 / ray.y if ray.y < 0 else 0
+            at = Vec3(*cam.position) + ray * t
+            if not 0 < t or max(abs(at.x), abs(at.z)) > 19.9:
+                continue
+            assert r.distance_at(x, y) == pytest.approx(t, rel=1e-6)
+            u, v, thick = at.x / 0.3, at.z / 0.3, max(0.0, min(1.0, (t - 1.5) / 7.5)) * FOG_STEPS
+            if any(abs(k - round(k)) < 1e-6 for k in (u, v)) or 0 < thick < 16 and abs(thick - round(thick)) < 1e-6:
+                continue
+            want = MANY.sample(at.x, at.z)
+            if fog:
+                steps.add(int(thick))
+                a, b = ([int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in (want, fog))
+                k = int(thick) / FOG_STEPS
+                want = [p * (1 - k) + q * k for p, q in zip(a, b)]
+                got = [int(c.get(x, y)[i:i + 2], 16) for i in (1, 3, 5)]
+                assert near(got, want, 0.51)
+            else:
+                assert c.get(x, y) == want
+            checked += 1
+    assert checked > 2500 and (not fog or steps == set(range(FOG_STEPS + 1)))
+
+
+def test_textures_read_the_right_way_round():
+    """Seen from outside, no side of a textured box is mirrored or upside down."""
+    arrow = Texture(["ab", "cd"], {"a": "#ff0000", "b": "#00ff00", "c": "#0000ff", "d": "#ffffff"}, scale=1)
+    # corners at whole texture repeats, so each side shows one whole copy
+    for turn in ((0, 0, 0), (0, 90, 0), (0, 180, 0), (0, 270, 0), (90, 0, 0)):
+        c = PixelCanvas(40, 40)
+        m = box(2, 2, 2).transformed(Mat4.translation(1, -1, 1)).textured(arrow)
+        o = Object3D(m, matrix=Mat4.rotation_x(turn[0]) @ Mat4.rotation_y(turn[1]) @ Mat4.translation(-1, 1, -1))
+        Renderer3D(light=None).draw(c, Camera3D((0, 0, 3.5), fov=60), [o])
+        assert [c.get(x, y) for x, y in ((12, 12), (27, 12), (12, 27), (27, 27))] == \
+            ["#ff0000", "#00ff00", "#0000ff", "#ffffff"], turn
+
+
+def test_see_through_squares_and_mesh_copies():
+    fence = Texture(["a."], {"a": "#ff0000"}, scale=0.5)
+    c = PixelCanvas(60, 60)
+    cam = Camera3D((0, 0, 3))
+    r = Renderer3D(light=None)
+    r.draw(c, cam, [Object3D(box(2, 2, 0.1, texture=fence)), Object3D(cube(1, "#0000ff"), at=(0, 0, -2))])
+    assert {"#ff0000", "#0000ff", None} == set(c.px)                  # the cube shows through the gaps
+    r.textures = False
+    r.draw(c, cam, [Object3D(cube(1, "#00ff00", texture=fence))])
+    assert "#00ff00" in c.px
+    m = cube(1, texture=[fence, None])
+    assert m.textures == (fence, None) * 3 and m.uvs[1] is None and len(m.uvs[0]) == 4
+    moved = m.transformed(Mat4.translation(0.3, 0, 0) @ Mat4.scaling(-1, 1, 1))
+    for f in range(0, 6, 2):                                           # the texture goes with the mesh
+        assert dict(zip(moved.faces[f], moved.uvs[f])) == dict(zip(m.faces[f], m.uvs[f]))
+    both = Mesh.join([m, sphere(texture=MANY), cube()])
+    assert both.uvs[:6] == m.uvs and both.textures[-1] is None and both.recolored("#fff").uvs == both.uvs
+    assert m.textured(None).uvs == (None,) * 6 and m.textured(MANY).textures == (MANY,) * 6
+    assert Mesh([], [], textures=[]).textures == ()
+    for uv in all_uvs(sphere(texture=MANY)) + all_uvs(torus(texture=MANY)) + all_uvs(cylinder(texture=MANY)):
+        assert min(k for p in uv for k in p) >= 0
+    for bad in ([[(0, 0)] * 4], [[(0, 0)] * 3] * 6, [[(0, float("inf"))] * 4] * 6):
+        with pytest.raises(HearthValueError):
+            cube().textured(MANY, bad)
+
+
+def all_uvs(m):
+    return [uv for uv in m.texels() if uv]
+
+
+def test_wrapped_textures_meet_at_the_seam():
+    for m, across in ((sphere(texture=MANY), 1.2), (cylinder(texture=MANY), 1.2), (torus(texture=MANY), 1.2)):
+        us = [u for uv in m.uvs if uv for u, _ in uv]
+        turns = max(us) / across
+        assert abs(turns - round(turns)) < 1e-9 and turns > 0.9
+
+
+def test_cylinders_cones_and_land():
+    cone = cylinder(1, 2, around=8, top=0)
+    assert len(cone.vertices) == 9 and len(cone.faces) == 9 and cone.vertices[-1] == (0, 1, 0)
+    assert len(cylinder(1, 2, around=8, top=0.5).faces) == 10
+    assert all(cone.middles[f].dot(n) > 0 for f, n in enumerate(cone.normals))
+    normals, corners = cylinder(around=12).corner_normals()
+    assert len(normals) == 14                                          # round sides, sharp rims
+    g = heightfield([[0, 1, 0], [0, 2, 0]], 2, lambda y: "#ff0000" if y > 0.9 else "#0000ff")
+    assert len(g.vertices) == 6 and len(g.faces) == 4 and set(g.colors) == {"#ff0000", "#0000ff"}
+    assert g.bounds == ((-2, 0, -1), (2, 2, 1)) and all(n.y > 0 for n in g.normals)
+    a, b = hills(seed=4), hills(seed=4)
+    assert a.vertices == b.vertices and a.colors == b.colors and a.vertices != hills(seed=5).vertices
+    assert a.bounds[0].y == 0 and 0.5 < a.bounds[1].y <= 4 and set(a.colors) <= {c for _, c in LAND}
+    assert set(hills(colors="#123456").colors) == {"#123456"} and len(hills(cells=1, sea=0.99).faces) == 2
+    for bad in (lambda: heightfield([[1, 2]]), lambda: heightfield([[1, 2], [1]]), lambda: hills(sea=1),
+                lambda: hills(cells=0), lambda: cylinder(top=-1)):
+        with pytest.raises(HearthValueError):
+            bad()
+
+
+def test_lights():
+    white, cam = "#ffffff", Camera3D((0, 0, 5))
+
+    def middle(lights, smooth=False, light=None, ambient=0.0, **kw):
+        c = PixelCanvas(41, 41)
+        o = Object3D(heightfield([[0] * 3] * 3, 1, white), **{"matrix": Mat4.rotation_x(90), **kw})
+        r = Renderer3D(light, ambient, smooth, lights=lights)
+        r.draw(c, cam, [o])
+        return shades(white).index(c.get(20, 20)) / SHADES
+    half = SunLight((0, 0, 1), 0.5)
+    assert middle([half]) == 0.5 and middle([half, half]) == 1 and middle([half] * 9) == 1       # adds up, to full
+    assert middle([half], ambient=0.5) == 0.75 and middle([half], light=(0, 0, -1)) == 0.5
+    lamp = PointLight((0, 0, 2), reach=4)
+    assert middle([lamp], smooth=True) == pytest.approx(0.25, abs=0.02)                          # halfway: (1 - ½)²
+    big = Mat4.rotation_x(90) @ Mat4.scaling(1.5, 9, 1)                                          # stretched: the same
+    assert middle([lamp], smooth=True, matrix=big) == pytest.approx(0.25, abs=0.02)
+    assert middle([PointLight((0, 0, 2), reach=1.9)], smooth=True) == 0
+    assert middle([PointLight((0, 0, -2), reach=4)], smooth=True) == 0                           # behind the sheet
+    assert middle([lamp], glow=True) == 1 and middle([]) == 1
+    c = PixelCanvas(60, 60)                                              # a pool of light, fading outwards
+    floor = Object3D(heightfield([[0] * 17] * 17, 0.5, white), smooth=True)
+    Renderer3D(None, 0, lights=[PointLight((0, 1, 0), 4, 1.5)]).draw(c, Camera3D().orbit((0, 0, 0), 5, 0, 90), [floor])
+    row = [shades(white).index(p) for p in c.px[30 * 60 + 30:31 * 60]]
+    assert row[0] > 20 and row[-1] < 5 and all(a >= b for a, b in zip(row, row[1:]))
+    for bad in (dict(fog="#000", fog_start=5, fog_end=5), dict(fog="#000", fog_start=-1)):
+        with pytest.raises(HearthValueError):
+            Renderer3D(**bad).draw(c, cam, [floor])
+
+
 # ------------------------------------------------------------------------------- the gallery
 def test_the_gallery():
     scene = Space3DScene("quadrant")
@@ -320,10 +469,12 @@ def test_the_gallery():
     assert "solids" in text and "triangles" in text and scene.renderer.drawn > 10
     for i, page in enumerate(PAGES):
         app.feed(Key(str(i + 1)))
-        for key in ("s", "z", "b", "m", "s", "z", "b"):
+        for key in ("s", "z", "b", "m", "t", "g", "s", "z", "b", "t", "g"):
             app.feed(Key(key))
             app.step(dt=0.05)
         assert PAGES[scene.page] == page and scene.renderer.drawn > 10
+    app.feed(Key("4"))
+    app.step(dt=0)
     start = scene.camera.position
     for _ in range(8):
         app.feed(Key("up"))

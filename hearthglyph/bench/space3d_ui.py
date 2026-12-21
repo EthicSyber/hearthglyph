@@ -1,29 +1,42 @@
-"""The true 3D gallery: spinning shapes drawn as shaded triangles with a depth buffer
+"""The true 3D gallery: spinning shapes, textures, lamps and land, drawn as shaded triangles
+with a depth buffer
 (:mod:`hearthglyph.engine.render3d`).
 
     hearthglyph 3d
 
 1 solids (the five regular ones) · 2 shading (a ball and a ring, flat on the left and smooth on
-the right) · 3 depth (shapes passing through each other) · 4 field (fly among pillars and gems).
+the right) · 3 depth (shapes passing through each other) · 4 field (fly among pillars and gems) ·
+5 textures (a crate, a globe, a column) · 6 lamps (two of them circling a dark hall) · 7 land
+(hills in the haze).
 
-Pages 1 to 3: ←→ ↑↓ go round and over, + - nearer or further. Page 4: ↑↓ fly, ←→ turn, a d
-aside, r f look up and down. s flat or smooth · b back faces left out or not · z shows the
-depth buffer · c puts the camera back · m pixel mode · space pauses · q quits.
+Pages 1, 2, 3 and 5: ←→ ↑↓ go round and over, + - nearer or further. Pages 4, 6 and 7: ↑↓ fly,
+←→ turn, a d aside, r f look up and down. s flat or smooth · t textures · g fog · b back faces
+left out or not · z shows the depth buffer · c puts the camera back · m pixel mode · space pauses · q quits.
 """
 from __future__ import annotations
 
-from ..engine.mesh3d import (Mesh, box, cube, dodecahedron, icosahedron, octahedron, sphere, tetrahedron, torus)
-from ..engine.render3d import Camera3D, Object3D, Renderer3D
+import math
+
+from ..engine.mesh3d import (Mesh, box, cube, cylinder, dodecahedron, heightfield, hills, icosahedron, octahedron,
+                             sphere, tetrahedron, torus)
+from ..engine.render3d import Camera3D, Object3D, PointLight, Renderer3D
+from ..engine.sector import bricks, flagstones, planks
 from ..term import Key, Scene, Surface, key_hints
+from ..term.mode7 import Texture
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
 
-PAGES = ("solids", "shading", "depth", "field")
+PAGES = ("solids", "shading", "depth", "field", "textures", "lamps", "land")
 
 NIGHT = "#0c0a10"
+HAZE = "#8aa0b8"
 FACES = ("#d8502a", "#e0a83a", "#5a9a5a", "#4a7ac0", "#d8c8a8", "#9a5ab0")
 
 #: Each page's camera: how far off, which way it faces and how high.
-ORBITS = {"solids": (7.3, 0.0, 6.0), "shading": (7.5, 0.0, 22.0), "depth": (6.0, 25.0, 24.0)}
+ORBITS = {"solids": (7.3, 0.0, 6.0), "shading": (7.5, 0.0, 22.0), "depth": (6.0, 25.0, 24.0),
+          "textures": (7.0, 0.0, 18.0)}
+
+#: The flying pages: where the camera starts, and how far down it looks.
+STARTS = {"field": ((0, 1.7, 11.5), 0.0), "lamps": ((0, 2.2, 8.5), -12.0), "land": ((0, 6.5, 15.0), -18.0)}
 
 
 def solids() -> list[Object3D]:
@@ -72,6 +85,61 @@ def field() -> list[Object3D]:
     return out
 
 
+def globe() -> Texture:
+    """A small world map: seas, two continents, ice at the top and bottom."""
+    rows = ["iiiiiiiiiiiiiiiiiiiiiiii",
+            "iiwwggiiiwwwwgggggiiwwii",
+            "wwwgggggwwwwggggggggggww",
+            "wwwwggggwwwwwgsssggggwww",
+            "wwwwwggwwwwwssssswggwwww",
+            "wwwwwwgggwwwwggggwwwgwww",
+            "wwwwwwggggwwwwgggwwwwwww",
+            "wwwwwwgggwwwwwggwwwwggww",
+            "wwwwwwggwwwwwwwwwwwwggww",
+            "wwwwwwgwwwwwwwwwwwwwwwww",
+            "wiiwwwwwiiiwwwwwwiiiwwww",
+            "iiiiiiiiiiiiiiiiiiiiiiii"]
+    return Texture(rows, {"w": "#2a5a9a", "g": "#4a8a3a", "s": "#d0b070", "i": "#e0e8f0"}, scale=0.3)
+
+
+def textures() -> list[Object3D]:
+    """A crate, a globe and a brick column on a stone floor."""
+    floor = heightfield([[0.0] * 2] * 2, 9.0, "#6a6660", texture=flagstones())
+    column = Mesh.join([cylinder(0.7, 2.4, texture=bricks()),
+                        cylinder(0.95, 0.25, "#a8947c").transformed(Object3D(cube(), at=(0, 1.3, 0)).placed())])
+    return [Object3D(floor, at=(0, -1.3, 0)),
+            Object3D(cube(1.7, texture=planks(size=1.7)), at=(-2.6, 0, 0)),
+            Object3D(sphere(1.15, around=20, down=12, texture=globe()), at=(0, 0.1, 0), smooth=True),
+            Object3D(column, at=(2.6, -0.1, 0), smooth=True)]
+
+
+def lamps() -> tuple[list[Object3D], list[PointLight]]:
+    """A dark hall of brick columns, and the two lamps that go round it."""
+    out = [Object3D(heightfield([[0.0] * 15] * 15, 1.3, "#6a6660", flagstones()), smooth=True)]
+    column = cylinder(0.45, 3.4, "#8a5a40", around=10, texture=bricks(size=1.4))
+    for x in (-3.5, 3.5):
+        for z in (-5, 0, 5):
+            out.append(Object3D(column, at=(x, 1.7, z), smooth=True))
+    lights = [PointLight(reach=10.0, strength=2.6), PointLight(reach=10.0, strength=2.6)]
+    for color in ("#ffd070", "#ffb050"):
+        out.append(Object3D(octahedron(0.16, color), glow=True, name="lamp"))
+    return out, lights
+
+
+def land() -> list[Object3D]:
+    """Hills by a sea, with trees on the lower slopes."""
+    ground = hills(size=36, cells=24, height=5.0, seed=11, scale=10)
+    tree = Mesh.join([cylinder(0.5, 1.5, "#2e5a26", around=6, top=0).transformed(
+                          Object3D(cube(), at=(0, 1.15, 0)).placed()),
+                      cylinder(0.12, 0.5, "#6a4a2e", around=4).transformed(
+                          Object3D(cube(), at=(0, 0.25, 0)).placed())])
+    out = [Object3D(ground, smooth=True, name="ground")]
+    for i, p in enumerate(ground.vertices):
+        if 0.7 < p.y < 2.2 and (i * 2654435761 >> 7) % 7 == 0:
+            out.append(Object3D(tree, at=p, turn=(0, i * 40, 0), name="tree"))
+    return out
+
+
 class Space3DScene(Scene):
     """The gallery."""
     animated = True
@@ -87,8 +155,11 @@ class Space3DScene(Scene):
         self.mode = mode or pixel_mode()
         if self.mode not in self.modes:
             self.modes += (self.mode,)
-        self.renderer = Renderer3D()
-        self.things = [solids(), shading(), depth(), field()]
+        hall, lights = lamps()
+        self.things = [solids(), shading(), depth(), field(), textures(), hall, land()]
+        self.renderers = [Renderer3D(fog_start=4, fog_end=22) for _ in PAGES]
+        self.renderers[5] = Renderer3D(None, 0.16, lights=lights, fog=NIGHT, fog_start=7, fog_end=26)
+        self.renderers[6] = Renderer3D((-2, 1.6, 1), 0.3, fog=HAZE, fog_start=9, fog_end=36)
         self.orbits: dict[str, list[float]] = {}
         self.cameras = [Camera3D() for _ in PAGES]
         for i in range(len(PAGES)):
@@ -99,6 +170,10 @@ class Space3DScene(Scene):
     def camera(self) -> Camera3D:
         return self.cameras[self.page]
 
+    @property
+    def renderer(self) -> Renderer3D:
+        return self.renderers[self.page]
+
     def reset(self, page: int | None = None) -> None:
         """A page's camera (this one's by default) back where it started."""
         page = self.page if page is None else page
@@ -107,7 +182,8 @@ class Space3DScene(Scene):
             self.orbits[name] = list(ORBITS[name])
             self.cameras[page] = Camera3D(fov=60).orbit((0, 0, 0), *ORBITS[name])
         else:
-            self.cameras[page] = Camera3D((0, 1.7, 11.5), fov=75)
+            at, down = STARTS[name]
+            self.cameras[page] = Camera3D(at, pitch=down, fov=75)
 
     # -------------------------------------------------------------- input
     def handle(self, ev) -> bool:
@@ -117,10 +193,17 @@ class Space3DScene(Scene):
         if len(k) == 1 and k.isdigit() and 1 <= int(k) <= len(PAGES):
             self.page = int(k) - 1
         elif k == "s":
-            self.renderer.smooth = not self.renderer.smooth
-            for o in self.things[PAGES.index("shading")]:      # the two sides change places
-                o.smooth = not o.smooth
-            self.app.toast(f"{'smooth' if self.renderer.smooth else 'flat'} shading", "info", 1.2)
+            r = self.renderer
+            r.smooth = not r.smooth
+            for o in self.things[self.page]:                   # the shading page's two sides change places
+                if o.smooth is not None:
+                    o.smooth = not o.smooth
+            self.app.toast("shading changed", "info", 1.2)
+        elif k == "t":
+            self.renderer.textures = not self.renderer.textures
+        elif k == "g":
+            r = self.renderer
+            r.fog = (HAZE if PAGES[self.page] == "land" else NIGHT) if r.fog is None else None
         elif k == "b":
             self.renderer.cull = not self.renderer.cull
             self.app.toast("back faces left out" if self.renderer.cull else "back faces drawn too", "info", 1.2)
@@ -179,12 +262,17 @@ class Space3DScene(Scene):
             o.turn = (0, t * 60 + i * 30, 15)
             x, _, z = o.at
             o.at = (x, 1.4 + 0.25 * _wave(t * 0.3 + i * 0.2), z)
+        crate, ball, column = self.things[4][1:]
+        crate.turn, ball.turn, column.turn = (t * 17, t * 29, 0), (0, t * 24, 12), (0, -t * 15, 0)
+        for i, (o, lamp) in enumerate(zip((o for o in self.things[5] if o.name == "lamp"), self.renderers[5].lights)):
+            a = t * (0.7 if i else -0.5) + i * 2.0
+            o.at = lamp.at = (math.sin(a) * (2.2 + 3 * i), 1.7 + 0.4 * math.sin(a * 2.3), math.cos(a) * 4 + 0.5)
 
     # -------------------------------------------------------------- drawing
     def draw(self, s: Surface) -> None:
         W, H = s.width, max(1, s.height - 2)
-        c = PixelCanvas.for_cells(W, H, self.mode, fill=NIGHT)
         r = self.renderer
+        c = PixelCanvas.for_cells(W, H, self.mode, fill=HAZE if PAGES[self.page] == "land" else NIGHT)
         r.draw(c, self.camera, self.things[self.page])
         if self.show_depth:
             self.paint_depth(c)
@@ -201,14 +289,14 @@ class Space3DScene(Scene):
             label = f" {i + 1} {page} "
             s.text(x, 0, label, "bold #10141c on #e0b060" if i == self.page else "#c8b890 on #10141c")
             x += len(label) + 1
-        info = f"{r.drawn} triangles · {'smooth' if r.smooth else 'flat'} · {self.mode}" + \
-            ("" if r.cull else " · backs drawn") + (" · depth" if self.show_depth else "") + " "
+        info = f"{r.drawn} triangles" + (" · fog" if r.fog else "") + ("" if r.textures else " · plain") + \
+            ("" if r.cull else " · backs") + (" · depth" if self.show_depth else "") + " "
         if x + len(info) <= W:
             s.text(W - len(info), 0, info, "#8a98b0 on #10141c")
-        move = [("↑↓", "fly"), ("←→", "turn"), ("ad", "aside"), ("rf", "look")] if self.page == 3 else \
+        move = [("↑↓", "fly"), ("←→", "turn"), ("ad", "aside"), ("rf", "look")] if PAGES[self.page] in STARTS else \
             [("←→↑↓", "go round"), ("+-", "nearer")]
-        key_hints(s, s.height - 1, [("1–4", "page"), *move, ("s", "smooth"), ("b", "backs"), ("z", "depth"),
-                                    ("q", "quit"), ("m", "pixels"), ("space", "pause"), ("c", "reset")], 1)
+        key_hints(s, s.height - 1, [("1–7", "page"), *move, ("s", "shade"), ("t g", "look"), ("z", "depth"),
+                                    ("q", "quit"), ("m", "pixels"), ("space", "pause"), ("c", "reset"), ("b", "backs")], 1)
 
     def paint_depth(self, c: PixelCanvas) -> None:
         """The depth buffer instead of the colours: the nearer, the brighter."""
@@ -229,4 +317,4 @@ def _wave(turns: float) -> float:
     return t * t * (3 - 2 * t) * 2 - 1
 
 
-__all__ = ["Space3DScene", "PAGES", "solids", "shading", "depth", "field"]
+__all__ = ["Space3DScene", "PAGES", "solids", "shading", "depth", "field", "textures", "lamps", "land", "globe"]

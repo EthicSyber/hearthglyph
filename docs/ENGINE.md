@@ -1347,7 +1347,8 @@ shows the same width, a taller one more above and below.
 
 An `Object3D` is a mesh put somewhere: `at`, `turn` (degrees about `x`, `y` and `z`), `scale`,
 or a `matrix` of your own. Many objects can share one mesh. `mesh3d` has `box`, `cube`,
-`tetrahedron`, `octahedron`, `dodecahedron`, `icosahedron`, `sphere` and `torus`, and a `Mesh` is
+`tetrahedron`, `octahedron`, `dodecahedron`, `icosahedron`, `sphere`, `torus` and `cylinder`
+(cones and tapers too), and a `Mesh` is
 quick to write by hand:
 
 ```python
@@ -1366,6 +1367,30 @@ whose backs you'd see (about half of any closed shape), so one listed the wrong 
 missing from outside. For a sheet or an open shape, `Object3D(mesh, two_sided=True)` draws both
 sides. Faces can have more than three corners if they're flat and don't bend inwards.
 
+### Textures and land
+
+Every ready-made shape takes a `texture`, and `Mesh(..., textures=...)` takes one for all its faces
+or a list. They're the same `Texture`s the sectors and Mode 7 floors use:
+
+```python
+from hearthglyph.engine.mesh3d import cube, cylinder, heightfield, hills, sphere
+from hearthglyph.engine.sector import bricks, flagstones, planks
+from hearthglyph.term.mode7 import Texture
+
+crate = cube(1.7, texture=planks(size=1.7))
+tower = cylinder(1.0, 4.0, texture=bricks())                       # a whole number of times round
+spire = cylinder(1.2, 2.0, "#7a3a2a", top=0)                       # a cone
+floor = heightfield([[0] * 11] * 11, cell=2, texture=flagstones())  # 10 × 10 tiles
+fence = cube(2, texture=Texture(["w.", "w."], {"w": "#8a6a48"}, scale=0.25))   # . is see-through
+land = hills(size=40, cells=24, height=5, seed=11)                 # sea, sand, grass, rock and snow
+assert len(floor.faces) == 200 and land.bounds[0].y == 0
+```
+
+A texture is measured in the mesh's own units and repeats. Unless you give `uvs` (for each face,
+the point of the texture at each corner), it's laid flat along whichever axis the face looks
+along most, by position, so tiles and walls side by side line up. `heightfield` makes ground
+from rows of heights, the first row the northernmost; `colors` can be a function of the height.
+
 ### Shading
 
 `Renderer3D(light, ambient, smooth)` lights everything from one direction, given as where the
@@ -1375,6 +1400,27 @@ the whole renderer or one object, works it out at the corners and blends between
 that meet at more than the mesh's `crease` (40 degrees unless you say) keep a sharp edge, so a
 smooth cube still looks like a cube.
 
+### Lamps and fog
+
+```python
+from hearthglyph.engine.render3d import PointLight, Renderer3D, SunLight
+
+lamp = PointLight((0, 2, 0), reach=8, strength=1.5)
+night = Renderer3D(light=None, ambient=0.15, lights=[lamp, SunLight((1, 1, 0), 0.2)],
+                   fog="#0c0a10", fog_start=5, fog_end=25)
+lamp.at = (3, 2, 1)                                # move it any time
+```
+
+Lights add up, and white ones are the only kind. A lamp fades to nothing at its `reach`. A face
+is lit from its middle, or from its corners when smooth, so a lamp needs a floor cut into tiles
+to make a pool of light on it, and smooth shading to make the pool round. Light goes through
+things: nothing casts a shadow. Draw the lamp itself with `Object3D(..., glow=True)`, which
+ignores the light.
+
+Fog fades everything towards one colour between `fog_start` and `fog_end` ahead. Fill the canvas
+with the same colour and things come out of it rather than appearing at an edge. It doesn't make
+drawing quicker by itself: set the camera's `far` to `fog_end` to leave out what it hides.
+
 ### Depth and speed
 
 Each pixel keeps how near the nearest thing drawn there is, so objects can be drawn in any
@@ -1382,10 +1428,12 @@ order and pass through each other. After a draw, `renderer.distance_at(x, y)` sa
 the thing at a pixel is, and `draw(..., clear=False)` adds more objects among those already there.
 Whole objects out of view are skipped. The cost is mostly per triangle and per pixel covered: a
 few hundred triangles filling 100 × 30 cells of quadrants take about 10 ms with putting them on
-the screen, so keep distant or small things simple (`sphere(around=8, down=6)`).
+the screen. Textures and thickening fog roughly double the cost of a pixel, and lamps add to that of
+each corner they reach. So keep distant or small things simple (`sphere(around=8, down=6)`).
 
 `hearthglyph 3d` shows all of it: the solids, flat and smooth shading side by side, shapes
-through shapes, and a field to fly in; `z` shows the depth buffer and `b` draws the back faces too.
+through shapes, a field to fly in, textures, a hall lit by two lamps and hills in the haze. `t`
+turns textures off and on, `g` the fog, `z` shows the depth buffer and `b` draws the back faces too.
 
 ## Pathfinding
 

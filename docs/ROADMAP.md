@@ -39,9 +39,10 @@ release actually holds.
 Done:
 - the renderer core: vectors and matrices, a camera, cutting at the near plane, triangles with a
   depth buffer, flat and smooth shading, back faces left out, ready-made shapes, `hearthglyph 3d`
+- textures in perspective, fog, more lights (ambient, directional, point), and cylinders, cones
+  and land from noise
 
 To do:
-- textures in perspective, fog, more lights (ambient, directional, point) and more shapes
 - a model format, animated models and a model viewer
 - worlds: levels in 3D, walking, falling and jumping in them, and drawing only what can be seen
 - a 3D level editor

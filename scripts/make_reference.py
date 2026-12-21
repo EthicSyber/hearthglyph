@@ -355,11 +355,12 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Doom-style sectors with floor and ceiling heights, drawn through their openings onto a pixel "
      "canvas, and someone to walk them."),
     ("Engine: 3D", "hearthglyph.engine.render3d",
-     ["Renderer3D", "Camera3D", "Object3D", "shades", "SHADES"],
-     "A camera that looks any way, and meshes drawn as shaded triangles with a depth buffer."),
+     ["Renderer3D", "Camera3D", "Object3D", "SunLight", "PointLight", "shades", "SHADES", "FOG_STEPS"],
+     "A camera that looks any way, and meshes drawn as shaded or textured triangles with a depth buffer, "
+     "lights and fog."),
     ("Engine: 3D shapes", "hearthglyph.engine.mesh3d",
      ["Mesh", "box", "cube", "tetrahedron", "octahedron", "dodecahedron", "icosahedron", "sphere", "torus",
-      "SHAPES"],
+      "cylinder", "heightfield", "hills", "LAND", "SHAPES"],
      "Meshes of coloured faces, and ready-made ones."),
     ("Engine: 3D maths", "hearthglyph.engine.math3d", ["Vec3", "Mat4"],
      "Points, directions and the matrices that move, turn, scale and project them."),

@@ -19,12 +19,20 @@ What happens to each triangle: the faces pointing away are left out (back-face c
 left is put in front of the camera, anything closer than ``camera.near`` is cut off, and the
 rest is filled a row at a time, each pixel only where nothing nearer has been drawn. Flat shading
 gives a face one brightness; smooth (Gouraud) shading works it out at the corners and blends
-between them. :mod:`hearthglyph.engine.math3d` says which way the axes run.
+between them. A face with a texture takes each pixel's colour from it, worked out in
+perspective, so floors and walls run away from you without swimming. Fog fades everything
+towards one colour with distance. :mod:`hearthglyph.engine.math3d` says which way the axes run.
+
+Lamps light what's round them, on top of the far-off light::
+
+    renderer = Renderer3D(light=None, ambient=0.15, lights=[PointLight((0, 2, 0), reach=8)],
+                          fog="#0c0a10", fog_start=5, fog_end=25)
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from weakref import WeakKeyDictionary
 from typing import Any, Iterable, Sequence
 
 from ..errors import HearthValueError
@@ -34,6 +42,9 @@ from .mesh3d import Mesh
 
 SHADES = 32
 """How many steps of brightness each colour is drawn in, from black to the colour itself."""
+
+FOG_STEPS = 16
+"""How many steps the fog thickens in, from none to nothing but fog."""
 
 
 @dataclass(eq=False)
@@ -123,7 +134,9 @@ class Object3D:
     axis). Give a ``matrix`` to place it yourself instead.
 
     ``smooth`` picks Gouraud or flat shading for this one (None: as the renderer says).
-    ``two_sided`` draws the backs of its faces as well, for sheets and open shapes."""
+    ``two_sided`` draws the backs of its faces as well, for sheets and open shapes. ``glow``
+    draws its colours as they are, whatever the light (lamps, flames), though fog still
+    hides it."""
     mesh: Mesh
     at: Sequence[float] = (0.0, 0.0, 0.0)
     turn: Sequence[float] = (0.0, 0.0, 0.0)
@@ -131,6 +144,7 @@ class Object3D:
     matrix: Mat4 | None = None
     smooth: bool | None = None
     two_sided: bool = False
+    glow: bool = False
     visible: bool = True
     name: str = ""
 
@@ -152,6 +166,24 @@ class Object3D:
         return m @ Mat4.scaling(*k)
 
 
+@dataclass(eq=False)
+class SunLight:
+    """A light so far off that it's the same everywhere: the ``direction`` it comes from, and how
+    strong it is (1 lights a face square on to it fully)."""
+    direction: Sequence[float] = (-1.0, 2.0, 1.5)
+    strength: float = 1.0
+
+
+@dataclass(eq=False)
+class PointLight:
+    """A lamp ``at`` a point, brightest beside it and fading to nothing ``reach`` away. A face is
+    lit from its middle, or from its corners when smooth, so a big floor needs cutting into
+    tiles for a lamp to make a pool of light on it. Nothing casts a shadow."""
+    at: Sequence[float] = (0.0, 0.0, 0.0)
+    reach: float = 8.0
+    strength: float = 1.0
+
+
 _ramps: dict[str, tuple[str, ...]] = {}
 
 
@@ -167,25 +199,94 @@ def shades(color: str) -> tuple[str, ...]:
     return ramp
 
 
+_banks: dict[tuple[str, str | None], tuple[tuple[str, ...], ...]] = {}
+
+
+def _bank(color: str, fog: str | None) -> tuple[tuple[str, ...], ...]:
+    """The colour's :func:`shades` at each step of the fog (just the one without any)."""
+    key = (color, fog)
+    bank = _banks.get(key)
+    if bank is None:
+        if len(_banks) > 500:
+            _banks.clear()
+        if fog is None:
+            bank = (shades(color),)
+        else:
+            fr, fg, fb = Color.parse(fog).rgb()
+            r, g, b = Color.parse(color).rgb()
+            steps = []
+            for s in range(FOG_STEPS + 1):
+                k = s / FOG_STEPS
+                j = (1 - k) / SHADES
+                steps.append(tuple("#%02x%02x%02x" % (round(r * i * j + fr * k), round(g * i * j + fg * k),
+                                                      round(b * i * j + fb * k)) for i in range(SHADES + 1)))
+            bank = tuple(steps)
+        _banks[key] = bank
+    return bank
+
+
+class _Skin:
+    """A texture ready to draw in one fog colour: ``banks`` has a :func:`_bank` for each of its
+    squares, row by row (None where it's see-through)."""
+
+    def __init__(self, texture: Any, fog: str | None):
+        self.width, self.height = texture.width, texture.height
+        self.banks = [None if c is None else _bank(c, fog) for row in texture.grid for c in row]
+        self._flat: dict[tuple[int, int], list[str | None]] = {}
+
+    def flat(self, step: int, level: int) -> list[str | None]:
+        """Its colours at one step of fog and one brightness."""
+        got = self._flat.get((step, level))
+        if got is None:
+            got = self._flat[step, level] = [b and b[step][level] for b in self.banks]
+        return got
+
+
+_skins: "WeakKeyDictionary[Any, dict[str | None, _Skin]]" = WeakKeyDictionary()
+
+
+def _skin(texture: Any, fog: str | None) -> _Skin:
+    made = _skins.get(texture)
+    if made is None:
+        made = _skins[texture] = {}
+    skin = made.get(fog)
+    if skin is None:
+        if len(made) > 8:                                     # a fog that changes colour, say
+            made.clear()
+        skin = made[fog] = _Skin(texture, fog)
+    return skin
+
+
 class Renderer3D:
     """Draws :class:`Object3D` things as a :class:`Camera3D` sees them.
 
     :param light: the direction the light comes *from* (it's far off, like the sun, so it's the
-        same everywhere); None draws every colour as it is
+        same everywhere); None for no such light (with no ``lights`` either, colours are drawn
+        as they are)
     :param ambient: how bright the sides facing away from it are, 0 to 1
     :param smooth: Gouraud shading, for things that don't say
     :param cull: leave out faces pointing away (turn it off to see what it saves)
+    :param lights: more lights, :class:`SunLight` and :class:`PointLight`, adding up
+    :param fog: the colour things fade to with distance (fill the canvas with it too), or None
+    :param fog_start: how far ahead it begins, and ``fog_end`` where nothing else shows
+    :param textures: draw textures (off: faces wear their colours, to compare or for speed)
 
     After a draw, :attr:`depth` holds the depth buffer and :attr:`drawn` how many triangles were
     drawn.
     """
 
     def __init__(self, light: Sequence[float] | None = (-1.0, 2.0, 1.5), ambient: float = 0.25,
-                 smooth: bool = False, cull: bool = True):
+                 smooth: bool = False, cull: bool = True, lights: Iterable[SunLight | PointLight] = (),
+                 fog: str | None = None, fog_start: float = 4.0, fog_end: float = 40.0, textures: bool = True):
         self.light = light
         self.ambient = ambient
         self.smooth = smooth
         self.cull = cull
+        self.lights = list(lights)
+        self.fog = fog
+        self.fog_start = fog_start
+        self.fog_end = fog_end
+        self.textures = textures
         self.depth: list[float] = []
         """One number per pixel, row by row: 1 ÷ how far ahead the nearest thing drawn there is
         (so nearer is bigger), or 0 where there's nothing."""
@@ -208,6 +309,9 @@ class Renderer3D:
         W, H = canvas.width, canvas.height
         if not 0 <= self.ambient <= 1:
             raise HearthValueError(f"ambient must be from 0 to 1, not {self.ambient}")
+        if self.fog is not None and not 0 <= self.fog_start < self.fog_end:
+            raise HearthValueError("fog needs 0 <= fog_start < fog_end",
+                                   value=(self.fog_start, self.fog_end))
         if clear or self.size != (W, H):
             self.depth = [0.0] * (W * H)
             self.size = (W, H)
@@ -216,14 +320,23 @@ class Renderer3D:
         if W and H:
             view = camera.view()
             f = camera.projection(canvas).m[0] * W / 2             # canvas pixels across, one unit off at one ahead
-            light = None if self.light is None else _vec(self.light, "a light").normalized()
+            suns = [] if self.light is None else [(_vec(self.light, "a light").normalized(), 1.0)]
+            lamps = []
+            for li in self.lights:
+                if isinstance(li, PointLight):
+                    if li.reach > 0:
+                        lamps.append((_vec(li.at, "a light"), li.reach, li.strength))
+                else:
+                    suns.append((_vec(li.direction, "a light").normalized(), li.strength))
+            lit = self.light is not None or bool(self.lights)
             for thing in things:
                 if thing.visible and thing.mesh.faces:
-                    self._object(canvas, camera, view, f, light, thing)
+                    self._object(canvas, camera, view, f, suns, lamps, lit and not thing.glow, thing)
         return self.drawn - before
 
     # ---------------------------------------------------------------- one object
-    def _object(self, canvas: Any, camera: Camera3D, view: Mat4, f: float, light: Vec3 | None,
+    def _object(self, canvas: Any, camera: Camera3D, view: Mat4, f: float,
+                suns: list[tuple[Vec3, float]], lamps: list[tuple[Vec3, float, float]], lighted: bool,
                 thing: Object3D) -> None:
         mesh = thing.mesh
         world = thing.placed()
@@ -255,27 +368,50 @@ class Renderer3D:
         ex, ey, ez = back.point(_vec(camera.position))
         smooth = self.smooth if thing.smooth is None else thing.smooth
         cull = self.cull and not thing.two_sided
-        lit = SHADES * self.ambient
+        smooth = smooth and lighted
+        lit = SHADES * self.ambient if lighted else float(SHADES)
         gain = SHADES - lit
-        if light is None:
-            lx = ly = lz = 0.0
-            lit, gain, smooth = float(SHADES), 0.0, False
+        bm, wm = back.m, world.m
+        # the suns, as the mesh sees them; turned, moved and evenly scaled, lengths are known
+        aims = [(back.direction(d) * (size if square else 1.0), k) for d, k in suns] if lighted else []
+        if lighted and lamps:                                     # only the lamps that reach it
+            middle = world.point(mesh.center)
+            lamps = [la for la in lamps if middle.distance(la[0]) < la[1] + ball]
         else:
-            lx, ly, lz = back.direction(light)
-            if square:                                            # turned, moved and evenly scaled: lengths are known
-                lx, ly, lz = lx * size, ly * size, lz * size
-        bm = back.m
+            lamps = []
 
-        def glow(n: Vec3) -> float:                               # -1 to 1: how squarely a normal faces the light
+        def outward(n: Vec3) -> Vec3:                             # a normal, turned and stretched with the mesh
             nx, ny, nz = n
-            k = nx * lx + ny * ly + nz * lz
-            if not square:
-                px = bm[0] * nx + bm[4] * ny + bm[8] * nz
-                py = bm[1] * nx + bm[5] * ny + bm[9] * nz
-                pz = bm[2] * nx + bm[6] * ny + bm[10] * nz
-                long = math.sqrt(px * px + py * py + pz * pz)
-                k = k / long if long else 0.0
-            return k
+            return Vec3(bm[0] * nx + bm[4] * ny + bm[8] * nz, bm[1] * nx + bm[5] * ny + bm[9] * nz,
+                        bm[2] * nx + bm[6] * ny + bm[10] * nz)
+
+        def sunlit(n: Vec3, sign: float) -> float:                 # how brightly the suns light a normal
+            total = 0.0
+            for d, k in aims:
+                c = n.dot(d) * sign
+                if c > 0:
+                    if not square:
+                        c /= outward(n).length or 1.0
+                    total += c * k
+            return total
+
+        def lamplit(n: Vec3, p: Vec3, sign: float) -> float:       # and the lamps, at a point on the mesh
+            total = 0.0
+            x, y, z = p
+            wx, wy, wz = wm[0] * x + wm[1] * y + wm[2] * z + wm[3], wm[4] * x + wm[5] * y + wm[6] * z + wm[7], \
+                wm[8] * x + wm[9] * y + wm[10] * z + wm[11]
+            nx, ny, nz = outward(n).normalized()
+            for (ax, ay, az), reach, k in lamps:
+                ax -= wx
+                ay -= wy
+                az -= wz
+                c = (nx * ax + ny * ay + nz * az) * sign
+                if c > 0:
+                    d = math.sqrt(ax * ax + ay * ay + az * az)
+                    if d < reach:
+                        fade = 1 - d / reach
+                        total += k * fade * fade * c / d
+            return total
 
         # every vertex: where it is from the camera, and on the canvas if it's far enough ahead
         points = []
@@ -289,10 +425,17 @@ class Renderer3D:
             else:
                 points.append((0.0, 0.0, 0.0, w, u, v))
         corners: list[tuple[int, ...]] = []
-        glows: list[float] = []
+        normals: tuple[Vec3, ...] = ()
         if smooth:
             normals, corners = mesh.corner_normals()
-            glows = [glow(n) for n in normals]
+        known: dict[tuple[int, int, float], float] = {}           # corners shared by faces are worked out once
+        middles = mesh.middles if lamps and not smooth else ()
+
+        fog = self.fog
+        fog_from = self.fog_start
+        fog_by = 0.0 if fog is None else FOG_STEPS / (self.fog_end - self.fog_start)
+        textures = mesh.textures if self.textures else (None,) * len(mesh.faces)
+        texels = mesh.texels() if self.textures else []
 
         vertices, colors, face_normals = mesh.vertices, mesh.colors, mesh.normals
         px, zb = canvas.px, self.depth
@@ -308,34 +451,78 @@ class Renderer3D:
                 sign = -1.0                                       # seeing the back: it's lit from behind
             else:
                 sign = 1.0
-            ramp = shades(colors[fi])
+
+            # its brightness: one for the whole face, or one at each corner
+            level = -1
             if smooth:
                 light_at = []
-                for c in corners[fi]:
-                    k = glows[c] * sign
-                    light_at.append(lit + gain * k if k > 0 else lit)
+                for c, v in zip(corners[fi], face):
+                    key = (c, v if lamps else 0, sign)
+                    k = known.get(key, -1.0)
+                    if k < 0:
+                        k = sunlit(normals[c], sign)
+                        if lamps:
+                            k += lamplit(normals[c], vertices[v], sign)
+                        k = known[key] = max(0.0, min(float(SHADES), lit + gain * k))
+                    light_at.append(k)
                 k0 = light_at[0]
                 if all(abs(k - k0) < 0.01 for k in light_at):      # the same all over: flat is quicker
-                    flat: str | None = ramp[int(k0 + 0.5)]
-                else:
-                    flat = None
+                    level = int(k0 + 0.5)
             else:
-                k = glow(n) * sign
-                flat = ramp[int((lit + gain * k if k > 0 else lit) + 0.5)]
-                light_at = [0.0] * len(face)
-            shape = [(*points[v], light_at[c]) for c, v in enumerate(face)]
+                k = sunlit(n, sign)
+                if lamps:
+                    k += lamplit(n, middles[fi], sign)
+                k0 = max(0.0, min(float(SHADES), lit + gain * k))
+                level = int(k0 + 0.5)
+                light_at = [k0] * len(face)
+
+            texture = textures[fi]
+            uv = texels[fi] if texture is not None else None
+            if uv is not None:
+                shape = [(*points[v], light_at[c], *uv[c]) for c, v in enumerate(face)]
+            else:
+                shape = [(*points[v], light_at[c], 0.0, 0.0) for c, v in enumerate(face)]
             if cut:
                 shape = _clip(shape, near, half_w, half_h, f, fy)
-            if len(shape) < 3 or min(p[3] for p in shape) > far:
+                if len(shape) < 3:
+                    continue
+            nearest, furthest = min(p[3] for p in shape), max(p[3] for p in shape)
+            if nearest > far:
                 continue
+            step, thickens = 0, False
+            if fog is not None:
+                step = max(0, min(FOG_STEPS, int((nearest - fog_from) * fog_by)))
+                thickens = step != max(0, min(FOG_STEPS, int((furthest - fog_from) * fog_by)))
+
+            # the quickest way to fill it: one colour, a ramp, a texture evenly lit, or everything
+            flat: str | None = None
+            ramp: Sequence[str] | None = None
+            skin: _Skin | None = None
+            tiles: list | None = None
+            if texture is not None:
+                skin = _skin(texture, fog)
+                tiles = skin.banks if thickens or level < 0 else skin.flat(step, level)
+                full = thickens or level < 0
+            else:
+                bank = _bank(colors[fi], fog)
+                full = thickens
+                if thickens:
+                    tiles = [bank]
+                elif level < 0:
+                    ramp = bank[step]
+                else:
+                    flat = bank[step][level]
+            wide, tall = (skin.width, skin.height) if skin else (1, 1)
             first = shape[0]
             for c in range(1, len(shape) - 1):
-                drawn += _triangle(px, zb, W, H, first, shape[c], shape[c + 1], ramp, flat)
+                drawn += _triangle(px, zb, W, H, first, shape[c], shape[c + 1], flat, ramp, tiles, wide, tall,
+                                   full, fog_from, fog_by)
         self.drawn += drawn
 
 
 def _clip(shape: list[tuple], near: float, half_w: float, half_h: float, f: float, fy: float) -> list[tuple]:
-    """The part of a face at ``near`` or further. Corners are ``(x, y, 1 / w, w, u, v, light)``;
+    """The part of a face at ``near`` or further. Corners are ``(x, y, 1 / w, w, u, v, light,
+    across, down)``, the last two on the texture;
     each cut is worked out from the visible end, so two faces sharing an edge cut it at the
     very same point and no gap opens between them."""
     out = []
@@ -346,18 +533,21 @@ def _clip(shape: list[tuple], near: float, half_w: float, half_h: float, f: floa
             k = (p[3] - near) / (p[3] - q[3])
             u, v = p[4] + (q[4] - p[4]) * k, p[5] + (q[5] - p[5]) * k
             out.append((half_w + f * u / near, half_h - fy * v / near, 1 / near, near, u, v,
-                        p[6] + (q[6] - p[6]) * k))
+                        p[6] + (q[6] - p[6]) * k, p[7] + (q[7] - p[7]) * k, p[8] + (q[8] - p[8]) * k))
         if b[3] >= near:
             out.append(b)
         a = b
     return out
 
 
-def _triangle(px: list, zb: list[float], W: int, H: int, a: tuple, b: tuple, c: tuple, ramp: Sequence[str],
-              flat: str | None) -> int:
+def _triangle(px: list, zb: list[float], W: int, H: int, a: tuple, b: tuple, c: tuple, flat: str | None,
+              ramp: Sequence[str] | None, tiles: list | None, wide: int, tall: int, full: bool, fog_from: float,
+              fog_by: float) -> int:
     """Fill one triangle: the pixels whose middles are inside, where it's the nearest so far.
-    ``flat`` is its one colour, or None to blend the corners' brightnesses along ``ramp``.
-    Returns 1 if it covered any rows of the canvas."""
+    It's drawn in ``flat``, its one colour; or by blending the corners' brightnesses along
+    ``ramp``; or from ``tiles``, a texture ``wide`` × ``tall`` squares of colours. When
+    ``full``, the tiles are banks of colours by fog and brightness, both worked out at each
+    pixel. Returns 1 if it covered any rows of the canvas."""
     ceil = math.ceil
     if a[1] > b[1]:
         a, b = b, a
@@ -380,10 +570,18 @@ def _triangle(px: list, zb: list[float], W: int, H: int, a: tuple, b: tuple, c: 
     uz, vz = b[2] - az, c[2] - az
     dzx, dzy = (uz * vy - vz * uy) / det, (vz * ux - uz * vx) / det
     al = dlx = dly = 0.0
-    if flat is None:
+    if ramp is not None or full:
         al = a[6] + 0.5
         ul, vl = b[6] - a[6], c[6] - a[6]
         dlx, dly = (ul * vy - vl * uy) / det, (vl * ux - ul * vx) / det
+    au = dux = duy = av = dvx = dvy = 0.0
+    if tiles is not None:                                         # places on the texture ÷ distance run evenly
+        bz, cz = b[2], c[2]                                       # across the screen, so blend those
+        au, av = a[7] * az, a[8] * az
+        ul, vl = b[7] * bz - au, c[7] * cz - au
+        dux, duy = (ul * vy - vl * uy) / det, (vl * ux - ul * vx) / det
+        ul, vl = b[8] * bz - av, c[8] * cz - av
+        dvx, dvy = (ul * vy - vl * uy) / det, (vl * ux - ul * vx) / det
     long = vx / vy
     left = det < 0                                                # is b's corner on the left of the long edge?
     middle = ceil(by - 0.5)
@@ -413,20 +611,48 @@ def _triangle(px: list, zb: list[float], W: int, H: int, a: tuple, b: tuple, c: 
                         zb[i] = z
                         px[i] = flat
                     z += dzx
-            else:
-                k = al + dx * dlx + dy * dly
-                dk = dlx
-                end = k + (i1 - i0 - 1) * dk
-                if k < 0 or end < 0 or k > SHADES + 0.9 or end > SHADES + 0.9:     # a sliver's rounding
-                    k, end = max(0.0, min(SHADES, k)), max(0.0, min(SHADES, end))
-                    dk = (end - k) / max(1, i1 - i0 - 1)
+                continue
+            if tiles is not None and not full:
+                u, v = au + dx * dux + dy * duy, av + dx * dvx + dy * dvy
+                for i in range(row + i0, row + i1):
+                    if z > zb[i]:
+                        w = 1 / z
+                        t = tiles[int(v * w) % tall * wide + int(u * w) % wide]
+                        if t is not None:
+                            zb[i] = z
+                            px[i] = t
+                    z += dzx
+                    u += dux
+                    v += dvx
+                continue
+            k = al + dx * dlx + dy * dly
+            dk = dlx
+            end = k + (i1 - i0 - 1) * dk
+            if k < 0 or end < 0 or k > SHADES + 0.9 or end > SHADES + 0.9:         # a sliver's rounding
+                k, end = max(0.0, min(SHADES, k)), max(0.0, min(SHADES, end))
+                dk = (end - k) / max(1, i1 - i0 - 1)
+            if ramp is not None:
                 for i in range(row + i0, row + i1):
                     if z > zb[i]:
                         zb[i] = z
                         px[i] = ramp[int(k)]
                     z += dzx
                     k += dk
+                continue
+            u, v = au + dx * dux + dy * duy, av + dx * dvx + dy * dvy
+            for i in range(row + i0, row + i1):
+                if z > zb[i]:
+                    w = 1 / z
+                    t = tiles[int(v * w) % tall * wide + int(u * w) % wide]        # type: ignore[index]
+                    if t is not None:
+                        zb[i] = z
+                        s = int((w - fog_from) * fog_by) if w > fog_from else 0
+                        px[i] = t[s if s < FOG_STEPS else FOG_STEPS][int(k)]
+                z += dzx
+                k += dk
+                u += dux
+                v += dvx
     return 1
 
 
-__all__ = ["Camera3D", "Object3D", "Renderer3D", "SHADES", "shades"]
+__all__ = ["Camera3D", "Object3D", "Renderer3D", "SunLight", "PointLight", "SHADES", "FOG_STEPS", "shades"]

@@ -9492,19 +9492,24 @@ A speckled lawn.
 
 ## Engine: 3D
 
-`hearthglyph.engine.render3d` — A camera that looks any way, and meshes drawn as shaded triangles with a depth buffer.
+`hearthglyph.engine.render3d` — A camera that looks any way, and meshes drawn as shaded or textured triangles with a depth buffer, lights and fog.
 
-### `Renderer3D(light: Sequence[float] | None = (-1.0, 2.0, 1.5), ambient: float = 0.25, smooth: bool = False, cull: bool = True)`
+### `Renderer3D(light: Sequence[float] | None = (-1.0, 2.0, 1.5), ambient: float = 0.25, smooth: bool = False, cull: bool = True, lights: Iterable[SunLight | PointLight] = (), fog: str | None = None, fog_start: float = 4.0, fog_end: float = 40.0, textures: bool = True)`
 
 *class*
 
 Draws `Object3D` things as a `Camera3D` sees them.
 
 - `light` — the direction the light comes *from* (it's far off, like the sun, so it's the
-    same everywhere); None draws every colour as it is
+    same everywhere); None for no such light (with no `lights` either, colours are drawn
+    as they are)
 - `ambient` — how bright the sides facing away from it are, 0 to 1
 - `smooth` — Gouraud shading, for things that don't say
 - `cull` — leave out faces pointing away (turn it off to see what it saves)
+- `lights` — more lights, `SunLight` and `PointLight`, adding up
+- `fog` — the colour things fade to with distance (fill the canvas with it too), or None
+- `fog_start` — how far ahead it begins, and `fog_end` where nothing else shows
+- `textures` — draw textures (off: faces wear their colours, to compare or for speed)
 
 After a draw, `depth` holds the depth buffer and `drawn` how many triangles were
 drawn.
@@ -9533,7 +9538,7 @@ across. Nothing nearer than `near` is drawn, nor anything wholly further than `f
 - `.projection(canvas: Any) -> Mat4` — The perspective matrix for a picture the shape of `canvas` (its pixels' aspect allowed for).
 - `.project(canvas: Any, point: Sequence[float]) -> tuple[float, float, float] | None` — Where `point` shows on `canvas`: `(x, y, distance ahead)` in pixels, perhaps off its edges; None if it's nearer than `near` or behind.
 
-### `Object3D(mesh: Mesh, at: Sequence[float] = (0.0, 0.0, 0.0), turn: Sequence[float] = (0.0, 0.0, 0.0), scale: float | Sequence[float] = 1.0, matrix: Mat4 | None = None, smooth: bool | None = None, two_sided: bool = False, visible: bool = True, name: str = '')`
+### `Object3D(mesh: Mesh, at: Sequence[float] = (0.0, 0.0, 0.0), turn: Sequence[float] = (0.0, 0.0, 0.0), scale: float | Sequence[float] = 1.0, matrix: Mat4 | None = None, smooth: bool | None = None, two_sided: bool = False, glow: bool = False, visible: bool = True, name: str = '')`
 
 *class*
 
@@ -9542,9 +9547,26 @@ A mesh put somewhere: `at` a point, turned by `turn` (degrees about `x`, `y` and
 axis). Give a `matrix` to place it yourself instead.
 
 `smooth` picks Gouraud or flat shading for this one (None: as the renderer says).
-`two_sided` draws the backs of its faces as well, for sheets and open shapes.
+`two_sided` draws the backs of its faces as well, for sheets and open shapes. `glow`
+draws its colours as they are, whatever the light (lamps, flames), though fog still
+hides it.
 
 - `.placed() -> Mat4` — The matrix from the mesh's own points to the world.
+
+### `SunLight(direction: Sequence[float] = (-1.0, 2.0, 1.5), strength: float = 1.0)`
+
+*class*
+
+A light so far off that it's the same everywhere: the `direction` it comes from, and how
+strong it is (1 lights a face square on to it fully).
+
+### `PointLight(at: Sequence[float] = (0.0, 0.0, 0.0), reach: float = 8.0, strength: float = 1.0)`
+
+*class*
+
+A lamp `at` a point, brightest beside it and fading to nothing `reach` away. A face is
+lit from its middle, or from its corners when smooth, so a big floor needs cutting into
+tiles for a lamp to make a pool of light on it. Nothing casts a shadow.
 
 ### `shades(color: str) -> tuple[str, ...]`
 
@@ -9556,7 +9578,7 @@ axis). Give a `matrix` to place it yourself instead.
 
 `hearthglyph.engine.mesh3d` — Meshes of coloured faces, and ready-made ones.
 
-### `Mesh(vertices: Iterable[Sequence[float]], faces: Iterable[Sequence[int]], colors: str | Sequence[str] = '#c8b89a', crease: float = 40.0)`
+### `Mesh(vertices: Iterable[Sequence[float]], faces: Iterable[Sequence[int]], colors: str | Sequence[str] = '#c8b89a', crease: float = 40.0, textures: Any = None, uvs: Sequence[Sequence[Sequence[float]] | None] | None = None)`
 
 *class*
 
@@ -9567,24 +9589,32 @@ them, or a list that's gone round again if it's short).
 - `crease` — under smooth shading, faces meeting at less than this many degrees look
     like one curved surface and sharper edges stay sharp, so a ball is round and a cube
     still has corners
+- `textures` — a texture for every face, or a list (gone round again if it's short) with
+    None for faces that keep their colour
+- `uvs` — for each face, the point `(across, down)` of its texture at each corner, in
+    world units (None for a face, or for them all: laid flat along the nearest axis, so
+    that neighbouring walls and floors line up)
 
-Meshes don't change once made: `transformed`, `recolored` and `join` make
+Meshes don't change once made: `transformed`, `recolored`, `textured` and `join` make
 new ones. To move one about, draw it with an `hearthglyph.engine.render3d.Object3D`.
 
+- `.texels() -> list[list[tuple[float, float]] | None]` — `uvs` counted in each texture's own squares, moved by whole repeats so that none is below 0: what the renderer reads. Worked out once.
+- `.middles` — The middle of each face (the average of its corners).
 - `.triangles` — How many triangles it's drawn as.
 - `.corner_normals() -> tuple[tuple[Vec3, ...], list[tuple[int, ...]]]` — The normals smooth shading uses: `(normals, corners)`, where `corners[f]` gives, for each corner of face `f`, which of `normals` it has. Each is the average of the faces round that vertex which meet this one at less than `crease` degrees, bigger faces counting for more. Worked out once, the first time it's needed.
 - `.transformed(matrix: Mat4) -> 'Mesh'` — A copy with every vertex put through `matrix` (one that mirrors keeps its outside outside).
 - `.recolored(colors: str | Sequence[str]) -> 'Mesh'` — A copy in other colours (as for a new mesh).
+- `.textured(textures: Any, uvs: Sequence[Sequence[Sequence[float]] | None] | None = None) -> 'Mesh'` — A copy wearing other textures (as for a new mesh; None takes them off).
 - `.join(meshes: Iterable['Mesh']) -> 'Mesh'` — Several meshes as one (with the first one's crease).
 
-### `box(width: float = 1.0, height: float = 1.0, depth: float = 1.0, colors: str | Sequence[str] = '#c8763a') -> Mesh`
+### `box(width: float = 1.0, height: float = 1.0, depth: float = 1.0, colors: str | Sequence[str] = '#c8763a', texture: Any = None) -> Mesh`
 
 *function*
 
-A box centred on the origin. Its faces, for `colors`: front (towards `+z`), back,
+A box centred on the origin. Its faces, for `colors` or a list of textures: front (towards `+z`), back,
 right, left, top, bottom.
 
-### `cube(size: float = 1.0, colors: str | Sequence[str] = '#c8763a') -> Mesh`
+### `cube(size: float = 1.0, colors: str | Sequence[str] = '#c8763a', texture: Any = None) -> Mesh`
 
 *function*
 
@@ -9614,18 +9644,47 @@ Twelve pentagons, its corners `radius` from the origin.
 
 Twenty triangles, its corners `radius` from the origin.
 
-### `sphere(radius: float = 1.0, colors: str | Sequence[str] = '#e07a3a', around: int = 16, down: int = 10) -> Mesh`
+### `sphere(radius: float = 1.0, colors: str | Sequence[str] = '#e07a3a', around: int = 16, down: int = 10, texture: Any = None) -> Mesh`
 
 *function*
 
 A ball of `around` × `down` faces: more of them for a rounder edge, fewer for speed.
+A `texture` goes round it like a map round a globe, a whole number of times.
 
-### `torus(radius: float = 1.0, tube: float = 0.4, colors: str | Sequence[str] = '#b06ad0', around: int = 20, sides: int = 10) -> Mesh`
+### `torus(radius: float = 1.0, tube: float = 0.4, colors: str | Sequence[str] = '#b06ad0', around: int = 20, sides: int = 10, texture: Any = None) -> Mesh`
 
 *function*
 
 A ring lying flat: `radius` from the middle of the hole to the middle of the tube,
-the tube `tube` in radius, in `around` × `sides` faces.
+the tube `tube` in radius, in `around` × `sides` faces. A `texture`
+goes round it both ways, a whole number of times.
+
+### `cylinder(radius: float = 0.5, height: float = 1.0, colors: str | Sequence[str] = '#a8947c', around: int = 16, top: float | None = None, texture: Any = None) -> Mesh`
+
+*function*
+
+An upright cylinder centred on the origin, or a cone or a tapering one with a `top` of
+another radius (0 comes to a point). Its faces, for `colors`: the `around` sides, the
+top (if there is one), the bottom. A `texture` goes round it a whole number of times.
+
+### `heightfield(heights: Sequence[Sequence[float]], cell: float = 1.0, colors: str | Sequence[str] | Callable[[float], str] = '#5a8a44', texture: Any = None) -> Mesh`
+
+*function*
+
+Ground from rows of heights, `cell` apart, centred on the origin: rows run south
+(`z`), the numbers in them east (`x`). `colors` may be a function from a height to a
+colour, asked for the middle of each triangle. A `texture` is laid flat over it.
+
+### `hills(size: float = 24.0, cells: int = 20, height: float = 4.0, seed: int = 0, scale: float = 8.0, sea: float = 0.35, colors: Any = None, texture: Any = None) -> Mesh`
+
+*function*
+
+Land from noise: `size` units along each side in `cells` × `cells` squares, from the
+sea at 0 up to about `height`, coloured by height from :data:`LAND` (or by `colors`, as
+`heightfield`). The same `seed` always gives the same land.
+
+- `scale` — how far across a broad hill is
+- `sea` — how much of the noise is under water, 0 to 1
 
 ## Engine: 3D maths
 

@@ -202,9 +202,10 @@ them from above with the view from inside beside the map, built again as you pai
 
 `hearthglyph.engine.render3d` is true 3D: meshes of coloured faces drawn as triangles with a
 depth buffer, so shapes can turn any way, pass through each other and be looked at from
-anywhere, above and below included. Faces are shaded flat or smoothly by a far-off light.
-`hearthglyph.engine.mesh3d` has the shapes (boxes, the regular solids, spheres, rings) and makes
-your own; `hearthglyph 3d` spins them and lets you fly among pillars.
+anywhere, above and below included. Faces are shaded flat or smoothly by far-off lights and by lamps,
+wear textures in true perspective, and fade into fog. `hearthglyph.engine.mesh3d` has the shapes
+(boxes, the regular solids, spheres, rings, cylinders, cones, land from noise) and makes your
+own; `hearthglyph 3d` spins them, sends lamps round a dark hall and flies over hills.
 
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
@@ -358,7 +359,7 @@ hearthglyph sprites                  # sprites turned and scaled, tumbling aster
 hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
 hearthglyph sectors                  # first person: a keep of sectors and a grid dungeon
-hearthglyph 3d                       # true 3D: spinning solids, shading, depth, a field to fly in
+hearthglyph 3d                       # true 3D: solids, shading, textures, lamps, hills to fly over
 hearthglyph frames                   # fighting-game frame data: hit a dummy, watch every frame
 hearthglyph moveedit                 # a fighter's moves frame by frame: numbers, boxes, pictures
 hearthglyph fighteredit              # a fighter's body, colours, poses, buttons and costumes
