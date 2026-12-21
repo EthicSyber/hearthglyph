@@ -46,8 +46,11 @@ Done:
   sector levels and dungeons, drawing only what can be seen, `hearthglyph world`
 - props, surfaces and skies: trees, barrels, statues, houses, torches, clouds and stars
 - doors and lifts that move, keys, levels as files, and the 3D level editor, `hearthglyph worldedit`
+- the 3D model editor, `hearthglyph modeledit`: items and buildings from bricks, boxes and other
+  shapes, to use in your levels
 
 To do:
+- joints and animation in the model editor
 - a shooter layer (weapons, enemies, pickups) and a first-person shooter template
 - a showcase and a tutorial
 

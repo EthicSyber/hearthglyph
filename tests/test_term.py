@@ -1,3 +1,5 @@
+import pytest
+
 from hearthglyph.term import (App, Buffer, InputParser, Key, Menu, MenuItem, Mouse, Paste, Rect, Scene, Style,
                               Surface, display_width, graphemes, wrap)
 from hearthglyph.term.color import BASIC, EXTENDED, Color, rgb_to_256
@@ -142,3 +144,43 @@ def test_kindle_animates_and_fits():
     s = Surface(Buffer(kindle.WIDTH, (kindle.HEIGHT + 1) // 2))
     kindle.draw_kindle(s, 0, 0, 0.5)
     assert "▀" in s.buffer.text()
+
+
+def test_ctrl_z_goes_to_the_program_first(monkeypatch):
+    from hearthglyph.term import App, Key, Scene
+    from hearthglyph.term.dialogs import Command
+
+    class Plain(Scene):
+        uses = False
+
+        def handle(self, ev):
+            return self.uses
+
+    class Undoes(Plain):
+        def commands(self):
+            return [Command("Undo", print, key="ctrl+z", enabled=False)]
+    for scene, uses, stops in ((Plain(), False, 1), (Plain(), True, 0), (Undoes(), False, 0)):
+        scene.uses = uses
+        app = App(scene, headless=(20, 5))
+        stopped = []
+        monkeypatch.setattr(app.term, "suspend", lambda: stopped.append(1))
+        app.feed(Key("ctrl+z"))
+        app.step(dt=0)
+        assert len(stopped) == stops
+
+
+def test_a_session_can_have_ctrl_z_as_a_key():
+    import os
+    termios = pytest.importorskip("termios")
+    from hearthglyph.term.terminal import Terminal
+    main, end = os.openpty()
+    with os.fdopen(end, "r", encoding="utf-8") as inp, open(os.devnull, "w", encoding="utf-8") as out:
+        t = Terminal(out, inp)
+        t._set_raw(True)
+        before = termios.tcgetattr(inp.fileno())
+        t._set_raw(True, suspend=False)
+        after = termios.tcgetattr(inp.fileno())
+        assert before[6][termios.VSUSP] == b"\x1a" != after[6][termios.VSUSP]
+        assert after[3] & termios.ISIG and after[6][termios.VINTR] == b"\x03"      # ctrl+c still stops it
+        t.suspend()                                                  # not in a session: nothing happens
+    os.close(main)

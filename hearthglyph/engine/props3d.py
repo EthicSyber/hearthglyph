@@ -37,6 +37,8 @@ class Prop:
     lamp: tuple[float, float, float] | None = None
     seen: float | None = None
     """How far off it's still drawn from (None: any distance)."""
+    lamps: tuple[tuple[float, float, float, float, float], ...] = ()
+    """More lamps, anywhere in it: ``(x, y, z, reach, strength)``."""
 
 
 def _at(m: Mesh, x: float = 0.0, y: float = 0.0, z: float = 0.0, turn: float = 0.0, lean: float = 0.0,

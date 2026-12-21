@@ -33,7 +33,7 @@ from ..term.mode7 import Texture
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
 from . import sector, surfaces
 from .math3d import Vec3, _vec
-from .props3d import PROPS
+from .props3d import PROPS, Prop
 from .render3d import PointLight, Renderer3D
 from .sky3d import SKIES
 from .world3d import WAYS, Block, Mover3D, World3D, Zone3D, block, door3d, lift3d, ramp, stairs
@@ -48,6 +48,7 @@ SURFACES: dict[str, Callable[[], Texture]] = {
     "flagstones": sector.flagstones, "planks": sector.planks, "grass": lambda: sector.grass(size=4), "rock": surfaces.rock,
     "earth": lambda: surfaces.rock("#6a5a48", 3), "plaster": surfaces.plaster, "timbered": surfaces.timbered,
     "roof_tiles": surfaces.roof_tiles, "bark": surfaces.bark, "leaves": surfaces.leaves, "iron": surfaces.iron,
+    "window": surfaces.window, "panelled": surfaces.panelled,
     "water": lambda: sector.grass(("#2a5a8a", "#2e6290", "#26527e", "#4a7aa8"), 3, 9)}
 
 BOX = {"low": None, "high": None, "name": ""}
@@ -115,7 +116,10 @@ def check_item(item: Mapping[str, Any]) -> dict[str, Any]:
             if v:
                 Color.parse(v)
         elif k in CHOICES:
-            if v not in CHOICES[k]:
+            if k == "prop" and isinstance(v, str) and v.lower().endswith(".obj"):
+                if Path(v).is_absolute() or ".." in Path(v).parts or "\\" in v or ":" in v:
+                    raise HearthValueError("a level's models are in its own folder, or one inside it", hint=v)
+            elif v not in CHOICES[k]:
                 raise HearthValueError(f"a {kind}'s {k} can't be {v!r}", hint=", ".join(CHOICES[k]))
         elif isinstance(want, bool):
             if not isinstance(v, bool):
@@ -164,6 +168,8 @@ class Level3D:
         self.name, self.sky, self.intro, self.light, self.fog = name, sky, intro, light, fog
         self.start = tuple(start)
         self.items: list[dict[str, Any]] = [dict(i) for i in items]
+        self.folder = Path(".")
+        """Where its own models are found: the folder its file is in, once there is one."""
         self.check()
 
     def check(self) -> None:
@@ -187,7 +193,21 @@ class Level3D:
 
     def copy(self) -> "Level3D":
         """Another just like it."""
-        return Level3D.from_data(json.loads(json.dumps(self.to_data())))
+        out = Level3D.from_data(json.loads(json.dumps(self.to_data())))
+        out.folder = self.folder
+        return out
+
+    def prop(self, name: str) -> Prop:
+        """A prop by name, or one of the level's own model files (``"cart.obj"``), read again if
+        it has changed."""
+        if name in PROPS:
+            return PROPS[name]()
+        path = self.folder / name
+        try:
+            stamp = path.stat().st_mtime_ns
+        except OSError as e:
+            raise StorageError(f"couldn't find the model {name}", cause=e, path=str(path)) from e
+        return _own(str(path), stamp)
 
     # ---------------------------------------------------------------- building
     def build(self, tile: float = 4.0) -> World3D:
@@ -244,7 +264,7 @@ class Level3D:
                     w.place(PROPS["beacon"](), (mid.x, zone.low.y + 0.02, mid.z), solid=False)
             elif kind == "prop":
                 was = len(w.blocks)
-                w.place(PROPS[value(item, "prop")](), item["at"], value(item, "turn"), value(item, "scale"))
+                w.place(self.prop(value(item, "prop")), item["at"], value(item, "turn"), value(item, "scale"))
                 for b in w.blocks[was:]:
                     b.data.update(data)
             elif kind == "lamp":
@@ -298,6 +318,7 @@ class Level3D:
         items = d.pop("items")
         head = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in d.items())
         rows = ",\n".join("    " + json.dumps(i, ensure_ascii=False) for i in items)
+        self.folder = Path(path).parent
         return atomic_write(path, "{\n" + head + ",\n  \"items\": [\n" + rows + "\n  ]\n}\n")
 
     @classmethod
@@ -311,7 +332,15 @@ class Level3D:
             raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
         except ValueError as e:
             raise CorruptSaveError(f"{path.name} isn't a 3D level", cause=e, path=str(path)) from e
-        return cls.from_data(data)
+        level = cls.from_data(data)
+        level.folder = path.parent
+        return level
+
+
+@lru_cache(maxsize=128)
+def _own(path: str, stamp: int) -> Prop:
+    from .kit3d import load_prop                                   # which is built on this module's surfaces
+    return load_prop(path)
 
 
 def load_level3d(name: Any) -> Level3D:

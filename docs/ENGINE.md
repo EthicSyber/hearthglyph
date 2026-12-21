@@ -1614,6 +1614,34 @@ Boxes have `low` and `high` corners, `[x, y, z]`: x goes east, y up and z south.
 each kind can say. A mistake is an error that names the item, and `level.save(path)` puts one item on
 a line, so changes are easy to read.
 
+**Things of your own.** A `Kit3D` is a model built from simple shapes, each filling a box:
+
+```python
+from hearthglyph.engine.kit3d import Kit3D
+from hearthglyph.engine.world3d import World3D
+
+stool = Kit3D("stool")
+stool.add("cylinder", low=(-0.25, 0.4, -0.25), high=(0.25, 0.5, 0.25), surface="planks", grain=0.3)
+for x in (-0.15, 0.15):
+    for z in (-0.15, 0.15):
+        stool.add("box", low=(x - 0.03, 0, z - 0.03), high=(x + 0.03, 0.4, z + 0.03), color="#6a4a2e")
+world = World3D()
+world.place(stool.prop(), (2, 0, -3), turn=30)
+assert "stool" in stool.to_text() and Kit3D.from_text(stool.to_text()).to_data() == stool.to_data()
+```
+
+The shapes are `box`, `brick`, `wedge`, `roof`, `pyramid`, `cylinder` (with a `taper`), `cone`,
+`ball`, `ring`, `arch` and `rock`, and a `light` to shine from it. Each can have a `surface`, a
+`color`, `turn`, `lean` and `roll`, a `part` it belongs to, and `glow`; `grain` makes its texture
+finer or coarser. `solid=False` is for what you walk through. `save("stool.obj")` writes an
+ordinary model file that also remembers its pieces. Keep it in a level's folder and the level
+can use it: `level.add("prop", at=[2, 0, -3], prop="stool.obj")`. Any other OBJ model works there too.
+
+`hearthglyph modeledit [FILE.obj]` builds them with the same four views as the level editor.
+Press `space` to lay a brick, and the cross moves on to where the next one goes. `r` turns what's
+chosen, `m` makes a mirrored copy on the other side, `t` and `c` change its surface and colour, and `p`
+walks round it, life size. `cottage`, `table` and `lantern` are there to start from.
+
 **The level editor.** `hearthglyph worldedit [FILE.json]` shows a level from above, the front, the
 side and in 3D at once. `tab` goes round the views; the arrows move the yellow cross in the one
 you're in, and `,` and `.` move it away or nearer. Number keys choose what to put down (`n` lists it
@@ -1621,7 +1649,8 @@ all, with every prop and surface), and `space` puts it: once for a thing, twice 
 box. With the mouse, click something to choose it, drag it to move it, drag its corners to stretch it,
 and drag anywhere else to draw a box. `g` and `z` move and stretch with the arrows, `enter` changes its
 settings, and `h` takes the roofs off in 3D. `F5` plays the level from its start and `F6` from the
-cross. `hearthglyph worldedit lantern-keep` opens the sample to take apart.
+cross. `hearthglyph worldedit lantern-keep` opens the sample to take apart. The
+models in the level's folder are in the `n` list with the other props.
 
 `hearthglyph world` has a yard made this way, the sector gallery's keep and the Ember Cellar;
 `hearthglyph world FILE.txt` plays a dungeon of yours, `world FILE.json` a level, and

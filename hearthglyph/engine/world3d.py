@@ -482,6 +482,7 @@ class World3D:
             if what.lamp:
                 high, reach, strength = what.lamp
                 self.lamps.append(PointLight(m.point((0, high, 0)), reach * max(1.0, scale), strength))
+            self.lamps += [PointLight(m.point((x, y, z)), reach * max(1.0, scale), strength) for x, y, z, reach, strength in what.lamps]
             far = None if what.seen is None else what.seen * scale
             what = what.model
         self._pieces = None

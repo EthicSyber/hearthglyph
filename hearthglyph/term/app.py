@@ -414,7 +414,17 @@ class App:
         if scene is not None:
             used = self._guard(scene, "handle", scene.handle, ev)
             if not used and isinstance(ev, Key) and self.scene is scene:
-                self._run_action(ev, early=False)
+                if not self._run_action(ev, early=False) and ev == "ctrl+z" and not self._undoes(scene):
+                    self.term.suspend()                           # nobody wants it: back to the shell
+
+    @staticmethod
+    def _undoes(scene: Scene) -> bool:
+        """Does a scene use ctrl+z itself, even if there's nothing to undo just now?"""
+        commands = getattr(scene, "commands", None)
+        try:
+            return any(getattr(c, "key", "") == "ctrl+z" for c in (commands() if callable(commands) else commands or ()))
+        except Exception:
+            return False
 
     def _run_action(self, ev: Key, early: bool) -> bool:
         from .keymap import keymaps_for
@@ -553,7 +563,7 @@ class App:
         self.running = True
         tick = 1.0 / self.fps
         releases = self.key_releases or any(s.key_releases for s in self.stack)
-        with self.term.session(mouse=self.mouse, title=self.title, key_releases=releases):
+        with self.term.session(mouse=self.mouse, title=self.title, key_releases=releases, suspend_key=False):
             if any(getattr(s, "mouse_moves", False) for s in self.stack):
                 self.term.enable_mouse_moves()
             self.screen = Screen(self.term)

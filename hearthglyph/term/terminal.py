@@ -297,7 +297,7 @@ class Terminal:
         finally:
             termios.tcsetattr(self._in_fd, termios.TCSADRAIN, saved)
 
-    def _set_raw(self, signals: bool) -> None:
+    def _set_raw(self, signals: bool, suspend: bool = True) -> None:
         try:
             attrs = termios.tcgetattr(self._in_fd)
         except termios.error as e:
@@ -310,6 +310,11 @@ class Terminal:
         cc = list(attrs[6])
         cc[termios.VMIN] = 1
         cc[termios.VTIME] = 0
+        if not suspend:                                           # ctrl+z comes as a key
+            try:
+                cc[termios.VSUSP] = os.fpathconf(self._in_fd, "PC_VDISABLE")
+            except (OSError, ValueError):
+                cc[termios.VSUSP] = 0
         termios.tcsetattr(self._in_fd, termios.TCSADRAIN, [iflag, oflag, cflag, lflag, attrs[4], attrs[5], cc])
 
     @contextmanager
@@ -388,7 +393,7 @@ class Terminal:
                 self._saved_attrs = termios.tcgetattr(self._in_fd)
             except termios.error as e:
                 raise TerminalError("could not read terminal settings", cause=e) from e
-            self._set_raw(self._session_cfg.get("signals", True))
+            self._set_raw(self._session_cfg.get("signals", True), self._session_cfg.get("suspend_key", True))
         self.write(self._enter_seq())
         self.flush()
 
@@ -415,15 +420,16 @@ class Terminal:
     @contextmanager
     def session(self, *, mouse: "bool | str" = False, paste: bool = True, focus: bool = False,
                 signals: bool = True, title: str | None = None,
-                key_releases: bool = False) -> Iterator["Terminal"]:
+                key_releases: bool = False, suspend_key: bool = True) -> Iterator["Terminal"]:
         """Full-screen app mode: raw input, alternate screen, hidden cursor, no
         autowrap, bracketed paste, optional mouse/focus reporting, live resize
         events, and correct Ctrl-Z suspend/resume. Everything is restored on exit.
 
         ``key_releases=True`` asks for key repeats and releases too (see
-        :meth:`enable_key_releases`)."""
+        :meth:`enable_key_releases`). ``suspend_key=False`` has Ctrl-Z arrive as a key, for the
+        program to use (to undo, say) or to pass on to :meth:`suspend`."""
         self._session_cfg = dict(mouse="drag" if mouse is True else (mouse or None), paste=paste,
-                                 focus=focus, signals=signals, title=title, key_releases=key_releases)
+                                 focus=focus, signals=signals, title=title, key_releases=key_releases, suspend_key=suspend_key)
         self._in_session = True
         self._enter()
         atexit.register(self._emergency_restore)
@@ -491,6 +497,13 @@ class Terminal:
         if self.on_resume:
             self.on_resume()
         self._wake()
+
+    def suspend(self) -> None:
+        """Stop the program and go back to the shell, as Ctrl-Z does, until ``fg``. Nothing happens
+        outside a session, or where there's no such thing (Windows)."""
+        stop = getattr(signal, "SIGTSTP", None)
+        if self._in_session and stop in self._old_handlers:
+            self._on_tstp(stop, None)
 
     @property
     def in_session(self) -> bool:

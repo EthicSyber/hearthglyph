@@ -652,6 +652,8 @@ class _Reader:
                     words[key] = True
                 else:
                     raise ValueError(a)
+        elif word in ("kit", "piece"):                             # what it was built from: kit3d reads these
+            pass
         elif word == "clip":
             if not set(args[2:]) <= {"loop", "smooth"}:
                 raise ValueError("a clip can loop and be smooth")

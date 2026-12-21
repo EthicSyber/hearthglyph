@@ -122,6 +122,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: 3D shapes](#engine-3d-shapes)
 - [Engine: 3D worlds](#engine-3d-worlds)
 - [Engine: 3D levels](#engine-3d-levels)
+- [Engine: 3D kits](#engine-3d-kits)
 - [Engine: 3D props](#engine-3d-props)
 - [Engine: surfaces](#engine-surfaces)
 - [Engine: 3D skies](#engine-3d-skies)
@@ -449,7 +450,8 @@ attribute styles like `term.bold_red("text")` for formatted output.
 - `.bracketed_paste()` — Context manager enabling bracketed paste.
 - `.focus_events()` — Context manager enabling focus in/out reports.
 - `.require_tty() -> None` — Raise `NotATerminalError` unless input and output are a terminal.
-- `.session(*, mouse: 'bool | str' = False, paste: bool = True, focus: bool = False, signals: bool = True, title: str | None = None, key_releases: bool = False) -> Iterator['Terminal']` — Full-screen app mode: raw input, alternate screen, hidden cursor, no autowrap, bracketed paste, optional mouse/focus reporting, live resize events, and correct Ctrl-Z suspend/resume. Everything is restored on exit.
+- `.session(*, mouse: 'bool | str' = False, paste: bool = True, focus: bool = False, signals: bool = True, title: str | None = None, key_releases: bool = False, suspend_key: bool = True) -> Iterator['Terminal']` — Full-screen app mode: raw input, alternate screen, hidden cursor, no autowrap, bracketed paste, optional mouse/focus reporting, live resize events, and correct Ctrl-Z suspend/resume. Everything is restored on exit.
+- `.suspend() -> None` — Stop the program and go back to the shell, as Ctrl-Z does, until `fg`. Nothing happens outside a session, or where there's no such thing (Windows).
 - `.in_session` — True inside `session` (full-screen app mode).
 - `.key_releases` — True once key releases have been asked for in this session.
 - `.enable_key_releases() -> None` — Ask for key repeats and releases for the rest of the session (games that need to know which keys are held). Terminals that speak the kitty keyboard protocol (kitty, Ghostty, WezTerm, iTerm2, foot and others) then send `.keys.KeyRelease` events, and answer with a `.keys.KeyboardMode`; others ignore the request. On Windows the console's own key-up records are used. Undone when the session ends, and redone after Ctrl-Z and `fg`.
@@ -9902,6 +9904,7 @@ A level as data.
 - `.check() -> None` — Check it all (`HearthValueError` if something's wrong), tidying as it goes.
 - `.add(kind: str, **says: Any) -> dict[str, Any]` — Add an item, checked; returns it.
 - `.copy() -> 'Level3D'` — Another just like it.
+- `.prop(name: str) -> Prop` — A prop by name, or one of the level's own model files (`"cart.obj"`), read again if it has changed.
 - `.build(tile: float = 4.0) -> World3D` — The world it describes. Holes and doorways are cut from every block and room they touch. Each block's `data["item"]` is the number of the item it came from.
 - `.renderer() -> Renderer3D` — A renderer lit and fogged as the level says.
 - `.bounds` — The corners of the box round every item and the start.
@@ -9961,11 +9964,72 @@ What an item says for `name`, or what it is by default.
 
 A box with other boxes cut out of it, as the boxes left.
 
+## Engine: 3D kits
+
+`hearthglyph.engine.kit3d` — Models built from simple shapes, kept in a model file that can be opened and changed.
+
+### `Kit3D(name: str = 'model', solid: bool = True, items: Iterable[Mapping[str, Any]] = ())`
+
+*class*
+
+A model as a list of pieces.
+
+- `name` — what the model's called
+- `solid` — can the finished thing be bumped into? (each piece can say no for itself)
+- `items` — dicts, each a kind from :data:`PIECES`
+
+- `.check() -> None` — Check it all (`HearthValueError` if something's wrong), tidying as it goes.
+- `.add(kind: str, **says: Any) -> dict[str, Any]` — Add a piece, checked; returns it.
+- `.copy() -> 'Kit3D'` — Another just like it.
+- `.bounds` — The corners of the box round everything in it.
+- `.model() -> Model3D` — It as a model: a part for each `part` its pieces name (and another for what glows).
+- `.solids() -> list[tuple[int, Mesh]]` — The convex meshes to bump into, each with the number of its piece.
+- `.prop() -> Prop` — It as a prop, to `hearthglyph.engine.world3d.World3D.place`.
+- `.build() -> World3D` — A world with only this in it, over a dark floor, to look at. Each block's `data["item"]` is the number of its piece.
+- `.renderer() -> Renderer3D` — A renderer with a light over your shoulder.
+- `.to_data() -> dict[str, Any]` — The kit as plain data.
+- `.from_data(data: Any) -> 'Kit3D'` — Read one from plain data (`CorruptSaveError` if it isn't a kit).
+- `.to_text() -> str` — The file's text: the finished model, then what it was made from.
+- `.from_text(text: str) -> 'Kit3D'` — :raises CorruptSaveError: it's not a kit: perhaps a model from somewhere else
+- `.save(path: Any) -> Path` — Write its file (all at once, so a crash never leaves half of one).
+- `.load(path: Any) -> 'Kit3D'` — :raises StorageError: it can't be read :raises CorruptSaveError: it isn't a kit
+
+### `load_kit(name: Any) -> Kit3D`
+
+*function*
+
+One of :data:`KITS` by name, or a kit's file by its path.
+
+### `load_prop(path: Any) -> Prop`
+
+*function*
+
+Any model file as a prop: a kit is solid where its pieces are, another model all round.
+
+### `check_piece(piece: Mapping[str, Any]) -> dict[str, Any]`
+
+*function*
+
+A piece with everything it says checked, its corners the right way round and its defaults
+left out (`HearthValueError` says what's wrong).
+
+### `piece_mesh(piece: Mapping[str, Any]) -> Mesh`
+
+*function*
+
+A piece as it will look, where it stands.
+
+### `value(piece: Mapping[str, Any], name: str) -> Any`
+
+*function*
+
+What a piece says for `name`, or what it is by default.
+
 ## Engine: 3D props
 
 `hearthglyph.engine.props3d` — Things to stand in a 3D world: trees, barrels, statues, torches, houses.
 
-### `Prop(model: Model3D, solid: tuple[Mesh, ...] = (), lamp: tuple[float, float, float] | None = None, seen: float | None = None)`
+### `Prop(model: Model3D, solid: tuple[Mesh, ...] = (), lamp: tuple[float, float, float] | None = None, seen: float | None = None, lamps: tuple[tuple[float, float, float, float, float], ...] = ())`
 
 *class*
 

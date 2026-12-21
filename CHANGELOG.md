@@ -22,6 +22,13 @@ All notable changes are recorded here. The format follows
   squares left out. `Renderer3D` takes `lights` (`SunLight`, `PointLight`), `fog` with
   `fog_start` and `fog_end`, and `textures=False` to compare. `Object3D(glow=True)` ignores the
   light, for lamps and flames.
+- `hearthglyph modeledit [FILE.obj]`: a 3D model editor. Build items and buildings from boxes,
+  bricks, wedges, cylinders, cones, balls, rings, roofs, arches and rocks, in the same four views
+  as the level editor; turn, mirror, colour and texture them, and walk round the result. The
+  file is an ordinary OBJ model.
+- `hearthglyph.engine.kit3d`: `Kit3D`, a model as a list of such pieces, with what's solid and
+  what gives light worked out, and three to start from (a cottage, a table and a lantern).
+- 3D levels can use your own models: any OBJ file in the level's folder is a prop.
 - `hearthglyph worldedit [LEVEL.json]`: a 3D level editor, with the level from above, the front,
   the side and in 3D at once. Put down blocks, rooms, holes, ramps, stairs, doors, lifts, props,
   lamps and keys with the keyboard or the mouse, drag them about and stretch them by their
@@ -81,6 +88,9 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- `ctrl+z` undoes in every editor. In a real terminal the system took it first and stopped the
+  program. Programs now get it as a key, and it still suspends them if they have no use for it.
+  `Terminal.session(suspend_key=False)` and `Terminal.suspend` do this for programs of your own.
 - Pixel canvases are drawn onto the screen about twice as fast in every mode but `half`, so
   galleries and games that use them spend 20 to 50% less time on each frame.
 - Textures in 3D that are too far off for each square to have a pixel are averaged down first, so

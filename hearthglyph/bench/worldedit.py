@@ -75,16 +75,28 @@ class WorldEditor(Scene):
     """
     animated = True
     mouse_moves = True
+    # what there is to put down, and how it's shown: the model editor has its own
+    kinds, boxes, choices, surfaces = KINDS, BOXES, CHOICES, SURFACES
+    tools, tall, colors, steps = TOOLS, TALL, COLORS, STEPS
+    title, help, above, least = "The 3D level editor", HELP, ABOVE, 0.1
+    nearest = 0.04
+    whole = "the level"
+    keys = [("g", "move"), ("z", "stretch"), ("enter", "settings"), ("f5", "play"), ("x", "remove"), ("ctrl+s", "save"), ("q", "quit")]
+    made, samples, extension = Level3D, LEVELS, ".json"
+    load = staticmethod(load_level3d)
+    value = staticmethod(value)
 
     def __init__(self, level: Any = None, mode: str | None = None):
         self.path: Path | None = None
         self.trouble = ""
         if level is None:
             level = self.blank()
-        elif not isinstance(level, Level3D):
-            if str(level) not in LEVELS:
+        elif not isinstance(level, self.made):
+            if str(level) not in self.samples:
                 self.path = Path(level)
-            level = load_level3d(level) if self.path is None or self.path.exists() else self.blank(self.path.stem)
+            level = self.load(level) if self.path is None or self.path.exists() else self.blank(self.path.stem)
+            if self.path is not None and isinstance(level, Level3D):
+                level.folder = self.path.parent
         self.level: Level3D = level
         self.saved = level.to_data()
         self.mode = mode or pixel_mode()
@@ -102,13 +114,13 @@ class WorldEditor(Scene):
         self.settings = False                                     # are the keys in the settings panel?
         self.row = 0
         self.step = 0.5
-        x, y, z, _ = level.start
-        self.at = Vec3(x, y, z)
+        self.at = self.home()
         self.middle = self.at                                     # what the views are centred on
         lo, hi = level.bounds
         self.close = max(0.1, min(1.0, max(hi.x - lo.x, (hi.z - lo.z) * 2, 12) / 34))     # units to a cell
         self.yaw, self.pitch, self.far = 30.0, 35.0, max(8.0, lo.distance(hi) * 0.7)
         self.t = 0.0
+        self._own: tuple[Path, float, list[str]] | None = None      # the folder's models, and when it was looked in
         self.undo_stack: list[Level3D] = []
         self.rects: dict[str, Rect] = {}
         self._grab: dict[str, Any] | None = None                    # what the mouse has hold of
@@ -126,6 +138,15 @@ class WorldEditor(Scene):
                        start=(0, 0, 6, 0))
 
     # ---------------------------------------------------------------- state
+    def home(self) -> Vec3:
+        """Where the cross goes when nothing's chosen: the start."""
+        return Vec3(*self.level.start[:3])
+
+    def move_home(self, by: Vec3) -> None:
+        """Move the start."""
+        x, y, z, facing = self.level.start
+        self.edit(lambda lv: setattr(lv, "start", (x + by.x, y + by.y, z + by.z, facing)))
+
     @property
     def dirty(self) -> bool:
         """Is there anything not saved?"""
@@ -142,7 +163,7 @@ class WorldEditor(Scene):
         shown = self.level.copy()
         self.numbers = list(range(len(shown.items)))
         if self.cut:
-            over = self.at.y + ABOVE
+            over = self.at.y + self.above
             self.numbers = [i for i, item in enumerate(shown.items) if item.get("low", item.get("at"))[1] < over]
             shown.items = [shown.items[i] for i in self.numbers]
             for item in shown.items:
@@ -177,7 +198,10 @@ class WorldEditor(Scene):
     def undo(self) -> None:
         """Back one change."""
         if self.undo_stack:
+            folder = getattr(self.level, "folder", None)
             self.level = self.undo_stack.pop()
+            if folder is not None:
+                self.level.folder = folder
             if self.chosen is not None and self.chosen >= len(self.level.items):
                 self.chosen = None
             self.rebuild()
@@ -190,14 +214,14 @@ class WorldEditor(Scene):
     # ---------------------------------------------------------------- drawing things into it
     def choose(self, kind: str, **brush: Any) -> None:
         """What space puts down from now on."""
-        if kind not in KINDS:
-            raise HearthValueError(f"no kind of thing called {kind!r}", hint=", ".join(KINDS))
+        if kind not in self.kinds:
+            raise HearthValueError(f"no kind of thing called {kind!r}", hint=", ".join(self.kinds))
         self.kind, self.doing, self.corner, self.settings = kind, "draw", None, False
         self.brush.update(brush)
 
     def put(self) -> None:
         """Put down a thing where the cross is, or a corner of a box."""
-        if self.kind not in BOXES:
+        if self.kind not in self.boxes:
             says: dict[str, Any] = {"at": list(self.at)}
             if self.kind == "prop":
                 says["prop"] = self.brush.get("prop", "barrel")
@@ -214,9 +238,9 @@ class WorldEditor(Scene):
         lo, hi = [min(p) for p in zip(a, b)], [max(p) for p in zip(a, b)]
         for i in range(3):
             if hi[i] - lo[i] < 1e-6:
-                hi[i] = lo[i] + (TALL[self.kind] if i == 1 else max(self.step, 0.25))
+                hi[i] = lo[i] + (self.tall.get(self.kind, 1.0) if i == 1 else max(self.step, self.least))
         says: dict[str, Any] = {"low": lo, "high": hi}
-        if "surface" in KINDS[self.kind] and "surface" in self.brush:
+        if "surface" in self.kinds[self.kind] and "surface" in self.brush:
             says["surface"] = self.brush["surface"]
         self._add(says)
 
@@ -248,15 +272,14 @@ class WorldEditor(Scene):
         """Move the chosen item (or the start), or stretch it if that's what's being done."""
         i = self.chosen
         if i is None:
-            x, y, z, facing = self.level.start
-            self.edit(lambda lv: setattr(lv, "start", (x + by.x, y + by.y, z + by.z, facing)))
+            self.move_home(by)
             return
 
         def change(lv: Level3D) -> None:
             item = lv.items[i]
             if self.doing == "size" and "high" in item:
                 new = Vec3(*item["high"]) + by
-                if any(h - lo < 0.05 for h, lo in zip(new, item["low"])):
+                if any(h - lo < self.least / 2 for h, lo in zip(new, item["low"])):
                     raise HearthValueError("it can't be any smaller that way")
                 item["high"] = list(new)
             else:
@@ -275,7 +298,7 @@ class WorldEditor(Scene):
         self.chosen, self.row, self.doing, self.corner = i, 0, "draw", None
         if go:
             if i is None:
-                self.at = Vec3(*self.level.start[:3])
+                self.at = self.home()
             else:
                 item = self.level.items[i]
                 self.at = Vec3(*item["at"]) if "at" in item else Vec3(*item["low"]).lerp(item["high"], 0.5)
@@ -289,7 +312,7 @@ class WorldEditor(Scene):
         if item is None:
             return ["name", "sky", "light", "fog", "intro", "start x", "start y", "start z", "facing"]
         where = ["x", "y", "z", "wide", "high", "deep"] if "low" in item else ["x", "y", "z"]
-        return [k for k in KINDS[item["kind"]] if k not in ("low", "high", "at")] + where
+        return [k for k in self.kinds[item["kind"]] if k not in ("low", "high", "at")] + where
 
     def get(self, name: str) -> Any:
         """A setting's value."""
@@ -298,12 +321,12 @@ class WorldEditor(Scene):
             if name in ("start x", "start y", "start z", "facing"):
                 return lv.start[("start x", "start y", "start z", "facing").index(name)]
             return getattr(lv, name) if name != "light" or lv.light is not None else self.renderer.ambient
-        if name in ("x", "y", "z") and name not in KINDS[item["kind"]]:
+        if name in ("x", "y", "z") and name not in self.kinds[item["kind"]]:
             return (item.get("at") or item["low"])["xyz".index(name)]
         if name in ("wide", "high", "deep"):
             a = ("wide", "high", "deep").index(name)
             return round(item["high"][a] - item["low"][a], 4)
-        return value(item, name)
+        return self.value(item, name)
 
     def set(self, name: str, new: Any) -> bool:
         """Change a setting; False if it wouldn't do."""
@@ -327,7 +350,7 @@ class WorldEditor(Scene):
                         item[k][a] += by
             elif name in ("wide", "high", "deep"):
                 a = ("wide", "high", "deep").index(name)
-                if new < 0.05:
+                if new < self.least / 2:
                     raise HearthValueError("it can't be any smaller that way")
                 item["high"][a] = item["low"][a] + new
             else:
@@ -340,7 +363,59 @@ class WorldEditor(Scene):
             return (*SKIES, "none") if name == "sky" else None
         if isinstance(self.get(name), bool):
             return (False, True)
-        return CHOICES.get(name)
+        if name == "prop":
+            return self.props()
+        return self.choices.get(name)
+
+    def props(self) -> tuple[str, ...]:
+        """Every prop there is: hearthglyph's, and the models in the level's folder."""
+        folder = self.path.parent if self.path else self.level.folder
+        own: list[str] = []
+        if self._own and self._own[0] == folder and self.t - self._own[1] < 2:   # the menus ask every frame
+            own = self._own[2]
+        else:
+            self._own = folder, self.t, own
+            for f in sorted([*folder.glob("*.obj"), *folder.glob("models/*.obj")], key=lambda f: f.as_posix().lower()):
+                own.append(f.relative_to(folder).as_posix())
+        used = {self.value(i, "prop") for i in self.level.items if i["kind"] == "prop"} - {*own, *self.choices["prop"]}
+        return (*self.choices["prop"], *own, *sorted(used))
+
+    def bring(self) -> None:
+        """Choose a model file to put down. One from another folder is copied beside the level."""
+        def take(p: Path) -> None:
+            folder = self.path.parent if self.path else self.level.folder
+            try:
+                name = p.resolve().relative_to(folder.resolve()).as_posix()
+            except ValueError:
+                there = folder / "models" / p.name
+                name = there.relative_to(folder).as_posix()
+                try:
+                    data = p.read_bytes()
+                    if there.exists() and there.read_bytes() != data:
+                        alert(self.app, "Not copied", f"There's already a different {name} beside the level. Rename one of them.")
+                        return
+                    there.parent.mkdir(parents=True, exist_ok=True)
+                    there.write_bytes(data)
+                except OSError as e:
+                    alert(self.app, "Couldn't copy it", str(e))
+                    return
+                self.app.toast(f"Copied to {name}", "info", 3)
+            self.choose("prop", prop=name)
+        pick_file(self.app, Path.cwd(), patterns=["*.obj"], on_pick=take)
+
+    def edit_model(self) -> None:
+        """Open the chosen prop's model in the model editor; the level shows what's saved there."""
+        name = self.value(self.item, "prop") if self.item is not None and self.item["kind"] == "prop" else ""
+        if not name.endswith(".obj"):
+            self.say("choose a prop that's a model of yours first")
+            return
+        from .modeledit import ModelEditor
+        try:
+            scene = ModelEditor(self.level.folder / name, mode=self.mode, back=lambda: (self.app.pop(scene), self.rebuild()))
+        except HearthglyphException as e:
+            alert(self.app, "Couldn't open it", e.describe())
+            return
+        self.app.push(scene)
 
     def nudge(self, by: int, big: bool = False) -> None:
         """Change the setting under the marker by a step."""
@@ -385,7 +460,7 @@ class WorldEditor(Scene):
     def save(self) -> None:
         """Write the file, asking where the first time."""
         if self.path is None:
-            pick_file(self.app, Path.cwd(), mode="save", name=self.level.name.lower().replace(" ", "-") + ".json",
+            pick_file(self.app, Path.cwd(), mode="save", name=self.level.name.lower().replace(" ", "-") + self.extension,
                       on_pick=lambda p: (setattr(self, "path", Path(p)), self.save()))
             return
         try:
@@ -407,10 +482,10 @@ class WorldEditor(Scene):
         """Choose a file to edit."""
         def take(p: Path) -> None:
             try:
-                self.use(load_level3d(Path(p)), Path(p))
+                self.use(self.load(Path(p)), Path(p))
             except HearthglyphException as e:
                 alert(self.app, "Couldn't open it", e.describe())
-        self.unless_lost(lambda: pick_file(self.app, Path.cwd(), patterns=["*.json"], on_pick=take))
+        self.unless_lost(lambda: pick_file(self.app, Path.cwd(), patterns=["*" + self.extension], on_pick=take))
 
     def unless_lost(self, fn: Callable[[], Any]) -> None:
         """Do something that would lose changes, asking first if there are any."""
@@ -435,7 +510,7 @@ class WorldEditor(Scene):
         some = self.chosen is not None
         out = [Command("New", lambda: self.unless_lost(lambda: self.use(self.blank(), None)), group="File"),
                Command("Open…", self.open, key="ctrl+o", group="File"), Command("Save", self.save, key="ctrl+s", group="File")]
-        out += [Command(f"Start from {n}", lambda n=n: self.unless_lost(lambda: self.use(load_level3d(n), None)), group="File") for n in LEVELS]
+        out += [Command(f"Start from {n}", lambda n=n: self.unless_lost(lambda: self.use(self.load(n), None)), group="File") for n in self.samples]
         out += [Command("Quit", lambda: self.unless_lost(self.app.quit), key="q", group="File"),
                 Command("Undo", self.undo, key="ctrl+z", group="Edit", enabled=bool(self.undo_stack)),
                 Command("Move it", lambda: self.work("move"), key="g", group="Edit"),
@@ -445,8 +520,9 @@ class WorldEditor(Scene):
                 Command("Remove it", self.remove, key="x", group="Edit", enabled=some),
                 Command("The item before", lambda: self.cycle(-1), key="j", group="Edit"),
                 Command("The item after", lambda: self.cycle(1), key="k", group="Edit"),
-                Command("Everything…", self.everything, key="n", group="Put down")]
-        for i, k in enumerate((*TOOLS, *(k for k in KINDS if k not in TOOLS))):
+                Command("Everything…", self.everything, key="n", group="Put down"),
+                Command("A model of yours…", self.bring, group="Put down")]
+        for i, k in enumerate((*self.tools, *(k for k in self.kinds if k not in self.tools))):
             out.append(Command(k.capitalize(), lambda k=k: self.choose(k), key=str((i + 1) % 10) if i < 10 else "", group="Put down",
                                checked=self.kind == k, radio=True))
         out += [Command("Play", self.play, key="f5", group="View"), Command("Play from the cross", lambda: self.play(True), key="f6", group="View"),
@@ -455,8 +531,9 @@ class WorldEditor(Scene):
                 Command("Roofs off in 3D", self.roofs, key="h", group="View", checked=self.cut),
                 Command("Closer", lambda: self.zoom(True), key="+", group="View"), Command("Further", lambda: self.zoom(False), key="-", group="View"),
                 Command("Smaller steps", lambda: self.finer(-1), key="[", group="View"), Command("Bigger steps", lambda: self.finer(1), key="]", group="View")]
-        out += [Command(f"Put down: {p.replace('_', ' ')}", lambda p=p: self.choose("prop", prop=p), group="Things") for p in CHOICES["prop"]]
-        out += [Command(f"Surface: {s.replace('_', ' ')}", lambda s=s: self.face(s), group="Surfaces") for s in SURFACES]
+        out += [Command(f"Put down: {p.replace('_', ' ')}", lambda p=p: self.choose("prop", prop=p), group="Things") for p in self.props()]
+        out += [Command("Change this model…", self.edit_model, group="Edit", enabled=self.item is not None and str(self.item.get("prop", "")).endswith(".obj"))]
+        out += [Command(f"Surface: {s.replace('_', ' ')}", lambda s=s: self.face(s), group="Surfaces") for s in self.surfaces]
         return out
 
     def everything(self) -> None:
@@ -466,7 +543,7 @@ class WorldEditor(Scene):
     def face(self, surface: str) -> None:
         """Face the chosen item with a surface, and new things from now on."""
         self.brush["surface"] = surface
-        if self.item is not None and "surface" in KINDS[self.item["kind"]]:
+        if self.item is not None and "surface" in self.kinds[self.item["kind"]]:
             self.set("surface", surface)
 
     def work(self, doing: str) -> None:
@@ -484,7 +561,7 @@ class WorldEditor(Scene):
 
     def explain(self) -> None:
         """Say how to get about."""
-        alert(self.app, "The 3D level editor", HELP)
+        alert(self.app, self.title, self.help)
 
     def roofs(self) -> None:
         """In 3D, leave out what's above the cross, or put it back."""
@@ -493,16 +570,16 @@ class WorldEditor(Scene):
 
     def finer(self, by: int) -> None:
         """A smaller or bigger step."""
-        i = min(range(len(STEPS)), key=lambda i: abs(STEPS[i] - self.step))
-        self.step = STEPS[max(0, min(len(STEPS) - 1, i + by))]
+        i = min(range(len(self.steps)), key=lambda i: abs(self.steps[i] - self.step))
+        self.step = self.steps[max(0, min(len(self.steps) - 1, i + by))]
 
     def zoom(self, closer: bool) -> None:
         """Closer or further, in the view you're in."""
         k = 1 / 1.2 if closer else 1.2
         if self.view == "3d":
-            self.far = max(2.0, min(200.0, self.far * k))
+            self.far = max(self.nearest * 25, min(200.0, self.far * k))
         else:
-            self.close = max(0.04, min(4.0, self.close * k))
+            self.close = max(self.nearest, min(4.0, self.close * k))
 
     def go(self, across: int, up: int, away: int, times: int = 1) -> None:
         """Move the cross (or what's being moved) by steps in the view you're in."""
@@ -564,6 +641,8 @@ class WorldEditor(Scene):
             self.zoom(True)
         elif k == "p":
             self.play()
+        elif k == "ctrl+z":                                       # even with nothing left to undo
+            self.undo()
         elif k == "ctrl+p":
             open_palette(self.app, self.commands)
         else:
@@ -703,9 +782,9 @@ class WorldEditor(Scene):
             a, b, way, _ = AXES[g["view"]]
             for axis, end in ((a, corner[0]), (b, corner[1] * way)):
                 if end > 0:
-                    item["high"][axis] = round(max(item["high"][axis] + by[axis], item["low"][axis] + 0.1), 4)
+                    item["high"][axis] = round(max(item["high"][axis] + by[axis], item["low"][axis] + self.least), 4)
                 else:
-                    item["low"][axis] = round(min(item["low"][axis] + by[axis], item["high"][axis] - 0.1), 4)
+                    item["low"][axis] = round(min(item["low"][axis] + by[axis], item["high"][axis] - self.least), 4)
         if not self.edit(change):
             self.rebuild()
         self.at = Vec3(*(round(v, 4) + 0.0 for v in g["at"] + by))
@@ -771,7 +850,7 @@ class WorldEditor(Scene):
             if self.doing != "draw":
                 if now != self.at:
                     self.shift(now - self.at)
-            elif self.kind in BOXES and now != first:
+            elif self.kind in self.boxes and now != first:
                 self.corner = first
             self.at = now
         elif ev.action == "release" and self._drag:
@@ -828,8 +907,7 @@ class WorldEditor(Scene):
         if side:
             self.draw_side(s.sub(W - side, 1, side, H - 2))
         hints = [("↑↓", "choose"), ("←→", "change"), ("enter", "type"), ("esc", "back")] if self.settings else \
-            [("?", "help"), ("tab", "views"), ("1–0", "kind"), ("n", "all"), ("space", "put"), ("g", "move"),
-             ("z", "stretch"), ("enter", "settings"), ("f5", "play"), ("x", "remove"), ("ctrl+s", "save"), ("q", "quit")]
+            [("?", "help"), ("tab", "views"), ("1–0", "kind"), ("n", "all"), ("space", "put"), *self.keys]
         key_hints(s, H - 1, hints, 1)
         self.chrome.draw_tips(full)
 
@@ -837,7 +915,7 @@ class WorldEditor(Scene):
         """What space puts down, in words."""
         if self.kind == "prop":
             return self.brush.get("prop", "barrel").replace("_", " ")
-        s = self.brush.get("surface") if "surface" in KINDS[self.kind] else None
+        s = self.brush.get("surface") if "surface" in self.kinds[self.kind] else None
         return self.kind + (f" of {s.replace('_', ' ')}" if s else "")
 
     def draw_view(self, s: Surface, name: str) -> None:
@@ -862,7 +940,7 @@ class WorldEditor(Scene):
 
         def spot(p: Any) -> tuple[int, int]:
             return round(c.width / 2 + (p[a] - self.middle[a]) * per), round(c.height / 2 + (p[b] - self.middle[b]) * way * down)
-        gap = next((g for g in (1, 2, 5, 10, 25, 50) if g * per >= 9), 100)
+        gap = next((g for g in (0.1, 0.25, 0.5, 1, 2, 5, 10, 25, 50) if g * per >= 9), 100)
         for axis, n, one, line in ((a, c.width, per, True), (b, c.height, down, False)):       # a grid, the middle lines brighter
             first = math.ceil((self.middle[axis] - n / 2 / one) / gap)
             for i in range(first, first + int(n / one / gap) + 2):
@@ -874,31 +952,27 @@ class WorldEditor(Scene):
                     c.line(x, 0, x, c.height - 1, shade)
                 else:
                     c.line(0, y, c.width - 1, y, shade)
-        order = sorted(range(len(self.level.items)), key=lambda i: (i == self.chosen, self.level.items[i]["kind"] not in BOXES))
+        order = sorted(range(len(self.level.items)), key=lambda i: (i == self.chosen, self.level.items[i]["kind"] not in self.boxes))
         for i in order:
             item = self.level.items[i]
             here = item.get("low", item.get("at"))[deep] - 1e-6 <= self.at[deep] <= item.get("high", item.get("at"))[deep] + 1e-6
-            color = PICK if i == self.chosen else COLORS[item["kind"]] if here else FAINT
+            color = PICK if i == self.chosen else self.colors[item["kind"]] if here else FAINT
             if "at" in item:
                 x, y = spot(item["at"])
                 c.circle(x, y, max(1, min(4, round(0.35 * per))), color, fill=True)
                 continue
             (x0, y0), (x1, y1) = spot(item["low"]), spot(item["high"])
-            c.rect(min(x0, x1), min(y0, y1), abs(x1 - x0) + 1, abs(y1 - y0) + 1, color)
-            if i == self.chosen and abs(x1 - x0) >= 8 and abs(y1 - y0) >= 4:       # corners to take hold of
+            self.outline(c, item, (x0, y0, x1, y1), spot, color, i == self.chosen)
+            if i == self.chosen and abs(x1 - x0) >= 11 and abs(y1 - y0) >= 7:       # corners to take hold of
                 for cx, cy in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
                     c.rect(cx - 1, cy - 1, 3, 3, "#ffffff", fill=True)
             if item["kind"] in ("ramp", "stairs") and name == "top":      # an arrow the way it goes up
                 mx, my = (x0 + x1) // 2, (y0 + y1) // 2
-                dx, dy = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}[value(item, "up")]
+                dx, dy = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}[self.value(item, "up")]
                 far = max(2, round(per * 0.8))
                 c.line(mx - dx * far, my - round(dy * far / c.aspect), mx + dx * far, my + round(dy * far / c.aspect), color)
                 c.circle(mx + dx * far, my + round(dy * far / c.aspect), 1, color, fill=True)
-        x, y = spot(self.level.start)                                  # where you begin, and the way you face
-        c.circle(x, y, 2, "#50e0ff", fill=True)
-        facing = math.radians(self.level.start[3])
-        look = Vec3(math.sin(facing), 0, -math.cos(facing))
-        c.line(x, y, x + round(look[a] * 6), y + round(look[b] * way * 6 / c.aspect), "#50e0ff")
+        self.draw_home(c, name, spot)
         x, y = spot(self.at)
         if self.corner is not None:
             x0, y0 = spot(self.corner)
@@ -906,6 +980,21 @@ class WorldEditor(Scene):
         arm = 5 if name == self.view else 3
         c.line(x - arm, y, x + arm, y, PICK)
         c.line(x, y - round(arm / c.aspect) - 1, x, y + round(arm / c.aspect) + 1, PICK)
+
+    def outline(self, c: PixelCanvas, item: Mapping[str, Any], box: tuple[int, int, int, int], spot: Callable[[Any], tuple[int, int]],
+                color: str, chosen: bool) -> None:
+        """A box in a flat view."""
+        x0, y0, x1, y1 = box
+        c.rect(min(x0, x1), min(y0, y1), abs(x1 - x0) + 1, abs(y1 - y0) + 1, color)
+
+    def draw_home(self, c: PixelCanvas, name: str, spot: Callable[[Any], tuple[int, int]]) -> None:
+        """Where you begin, and the way you face."""
+        a, b, way, _ = AXES[name]
+        x, y = spot(self.level.start)
+        c.circle(x, y, 2, "#50e0ff", fill=True)
+        facing = math.radians(self.level.start[3])
+        look = Vec3(math.sin(facing), 0, -math.cos(facing))
+        c.line(x, y, x + round(look[a] * 6), y + round(look[b] * way * 6 / c.aspect), "#50e0ff")
 
     def draw_3d(self, c: PixelCanvas) -> None:
         """The level as it will look, with lines round what's chosen."""
@@ -923,7 +1012,7 @@ class WorldEditor(Scene):
         for other in self.level.items:                                 # what can't otherwise be seen
             if other["kind"] in ("note", "lamp") and other is not item:
                 p = Vec3(*other.get("at", other.get("low")))
-                boxes.append((p - (0.15, 0.15, 0.15), p + (0.15, 0.15, 0.15), COLORS[other["kind"]]))
+                boxes.append((p - (0.15, 0.15, 0.15), p + (0.15, 0.15, 0.15), self.colors[other["kind"]]))
         lines = []
         for lo, hi, color in boxes:
             v = [Vec3(x, y, z) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
@@ -949,7 +1038,7 @@ class WorldEditor(Scene):
         for y in range(H):
             s.text(0, y, " " * W, "on #161320")
         item = self.item
-        head = "the level" if item is None else f"{self.chosen + 1} of {len(self.level.items)}: {item['kind']}"   # type: ignore[operator]
+        head = self.whole if item is None else f"{self.chosen + 1} of {len(self.level.items)}: {item['kind']}"   # type: ignore[operator]
         s.text(1, 0, head[: W - 2], "bold #ffd27a on #161320" if self.settings else "bold #a8a090 on #161320")
         names = self.fields()
         row = min(self.row, len(names) - 1)
@@ -962,26 +1051,34 @@ class WorldEditor(Scene):
             s.text(1, i + 1, f"{'›' if on else ' '} {name:<9}", "bold #f0e0c0 on #161320" if on else f"{DIM} on #161320")
             s.text(13, i + 1, text[: W - 14], "bold #ffd27a on #161320" if on else "#e0d0b0 on #161320")
         y = len(names) + 2
-        if item is not None and "surface" in KINDS[item["kind"]] and y + 5 < H:      # a look at the surface
+        if item is not None and "surface" in self.kinds[item["kind"]] and y + 5 < H:      # a look at the surface
             c = PixelCanvas.for_cells(W - 4, 4, self.mode)
-            t = skin(value(item, "surface"), item.get("color", ""))
+            t = self.skin_of(item)
             for py in range(c.height):
                 for px in range(c.width):
                     c.set(px, py, t.grid[int(py * c.aspect) % t.height][px % t.width])
             c.draw(s, 2, y)
             y += 5
+        for n in self.notes():
+            if y < H:
+                s.text(1, y, n[: W - 2], "#ff9a70 on #161320" if n.startswith("!") else f"{DIM} on #161320")
+                y += 1
+
+    def skin_of(self, item: Mapping[str, Any]) -> Any:
+        """The texture an item's faced with."""
+        return skin(self.value(item, "surface"), item.get("color", ""))
+
+    def notes(self) -> list[str]:
+        """What to say under the settings: a line each, those starting ! being things to put right."""
         notes = [self.trouble] if self.trouble else []
         kinds = [i["kind"] for i in self.level.items]
         if "exit" not in kinds:
             notes.append("no way out yet")
         wanted = {i["key"] for i in self.level.items if i["kind"] == "door" and i.get("key")}
-        missing = wanted - {value(i, "name") for i in self.level.items if i["kind"] == "key"}
+        missing = wanted - {self.value(i, "name") for i in self.level.items if i["kind"] == "key"}
         if missing:
             notes.append(f"no {min(missing)} key for its door")
-        for n in notes:
-            if y < H:
-                s.text(1, y, f"! {n}"[: W - 2], "#ff9a70 on #161320")
-                y += 1
+        return [f"! {n}" for n in notes]
 
 
 __all__ = ["WorldEditor", "TOOLS", "VIEWS"]

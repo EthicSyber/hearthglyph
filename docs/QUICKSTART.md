@@ -57,7 +57,8 @@ Things to try in the showcase:
 - **ctrl+p** anywhere: the command palette. Type a few letters of what you want.
 - **Inspector tab** (`alt+5`): press any key combination, click, scroll or paste, and see exactly what arrives.
 
-`ctrl+c` always quits. On macOS and Linux, Ctrl+Z suspends and `fg` brings you back, with the terminal
+`ctrl+c` always quits. On macOS and Linux, Ctrl+Z suspends (unless the program uses it itself, to
+undo) and `fg` brings you back, with the terminal
 restored both ways.
 
 ## 3. Your first app

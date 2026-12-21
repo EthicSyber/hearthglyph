@@ -1,0 +1,836 @@
+# a hearthglyph model: an OBJ file, with more in the lines starting #:
+#: model cottage
+#: color m1 #a99f90
+#: texture m1 0.1 a=#3a3632 b=#534e48 c=#59544d d=#5e5952 e=#6d675e f=#797469 g=#7a746a h=#847e74 i=#8a8478 j=#989286 k=#9d9385 l=#a99f90 m=#b4a99a
+#: | llllllllllllllcakkkkkkkkkkkkkkba
+#: | liiifiiiifiiiicakggeggggeggggeba
+#: | liiiifiiiifiiicakgggeggggeggggba
+#: | liiifiiiifiiiicakggeggggeggggeba
+#: | cccccccccccccccabbbbbbbbbbbbbbba
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | mmmmmmdallllllllllllllcammmmmmmm
+#: | jjjjhjdalfiiiifiiiifiicamjjjjhjj
+#: | jjjhjjdaliiiifiiiifiiicamjjjhjjj
+#: | jjjjhjdalfiiiifiiiifiicamjjjjhjj
+#: | dddddddacccccccccccccccadddddddd
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | mmmmmmmmmmmmmmdallllllllllllllca
+#: | mjjjhjjjjhjjjjdaliifiiiifiiiifca
+#: | mjjhjjjjhjjjjhdalifiiiifiiiifica
+#: | mjjjhjjjjhjjjjdaliifiiiifiiiifca
+#: | dddddddddddddddaccccccccccccccca
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | kkkkkkbammmmmmmmmmmmmmdakkkkkkkk
+#: | ggggegbamhjjjjhjjjjjjjdakggegggg
+#: | gggeggbamjjjjhjjjjhjjjdakgggeggg
+#: | ggegggbamjjjhjjjjhjjjjdakggegggg
+#: | bbbbbbbadddddddddddddddabbbbbbbb
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: color m2 #d8ccb0
+#: texture m2 0.125 a=#c1b69f b=#d8ccb0 c=#ddd0b4
+#: | bbabbccbbbcbababbbcbbbab
+#: | babbcbbcbbbbbabbbbbcbabb
+#: | bbabbccbbbcbababbbcbbbbb
+#: | bbcbbbbbabaabbcbabbbbbcb
+#: | bcbcbabbbaabbbbbbabbbcbc
+#: | bbcbbbbbabaabbcbabbbbbcb
+#: | abbbbbcbbbbbabbabbcbabbb
+#: | babbccbcbbbbbabbbcbcbabb
+#: | abbbbbcbbbbbabbabbcbabbb
+#: | bbcbbbbbabbabbcbabbbbbcb
+#: | bcbcbbbbbaabbcbbbabbbcbc
+#: | bbcbbbbbabbabbcbabbbbbcb
+#: | abbbcbcbbbbbabbabbcbabbb
+#: | bbbbccbcbcbbbabbbcbcbbbb
+#: | abbbcbcbbbbbabbacbcbabbb
+#: | cbcbbbbbabbabbcbabbbcbcb
+#: | bcbcbbbbbaabbcbbbbbbbcbc
+#: | cbcbabbbaabacbbbabbacbcb
+#: | abbbcbcbcbbbabbacbcbabbb
+#: | bbbbbcbcbbbbbbabbcbbbbbb
+#: | abbbcbcbcbbbabbacbcbbbbb
+#: | cbcbbbbbaabacbbbabbacbcb
+#: | bcbcbbbbbbabbcbbbbbbbcbc
+#: | cbcbbbbbaabacbbbbbbacbcb
+#: color m3 #7c624a
+#: texture m3 0.125 a=#382822 b=#5a3e28 c=#7c624a d=#c1b69f e=#d8ccb0 f=#ddd0b4
+#: | cccccccccccccccccccccccc
+#: | bbbbbbbbbbbbbbbbbbbbbbbb
+#: | aaaaaaaaaaaaaaaaaaaaaaaa
+#: | cbabceeededdeefedeeeeefe
+#: | cbaabceeeddeeeeeedeeefef
+#: | cbaeabcededdeefedeeeeefe
+#: | cbaeeabceeeedeedeefedeee
+#: | cbaeffabceeeedeeefefedee
+#: | cbaeeefabceedeedeefedeee
+#: | cbaeeeeeabcdeefedeeeeefe
+#: | cbafeeeeeabcefeeedeeefef
+#: | cbaeeeeedeabcefedeeeeefe
+#: | cbaefefeeeeabcedeefedeee
+#: | cbaeffefefeeabceefefeeee
+#: | cbaefefeeeeedabcfefedeee
+#: | cbaeeeeedeedeeabceeefefe
+#: | cbafeeeeeddeefeabceeefef
+#: | cbaedeeeddedfeeeabcdfefe
+#: | cbaefefefeeedeedfabcdeee
+#: | cbaeefefeeeeeedeefabceee
+#: | cbaefefefeeedeedfefabcee
+#: | cbaeeeeeddedfeeedeedabce
+#: | cbafeeeeeedeefeeeeeeeabc
+#: | cbaeeeeeddedfeeeeeedfeab
+#: color m4 #3a2a1c
+#: texture m4 0.125 a=#3a2a1c b=#6a4a2e c=#7a5a3a d=#8a6a48
+#: | aaaadbbadccabbba
+#: | dccadbbadccaaaaa
+#: | dccadbbadccabbba
+#: | cccabbbacdcabdba
+#: | cccabbbacdcabdba
+#: | cccabbbacdcabdba
+#: | dccadbbaaaaadbba
+#: | dccadbbadccadbba
+#: | dccadbbadccadbba
+#: | cccabbbacccabdba
+#: | cccabbbacccabdba
+#: | cccaaaaacccabdba
+#: | cccadbbadccadbba
+#: | cccadbbadccadbba
+#: | cccadbbadccadbba
+#: | cccabbbacccabdba
+#: color m5 #81674e
+#: texture m5 0.0625 a=#302320 b=#5a3e28 c=#7492a8 d=#81674e e=#8ab0c8 f=#d0d7ce
+#: | dddddddddddddddd
+#: | dbbbbbbbbbbbbbba
+#: | dbaaaaabbaaaaaba
+#: | dbaeeffbbaeeffba
+#: | dbaeffebbaeffeba
+#: | dbaffeebbaffeeba
+#: | dbafeecbbafeecba
+#: | dbbbbbbbbbbbbbba
+#: | dbbbbbbbbbbbbbba
+#: | dbaaaaabbaaaaaba
+#: | dbaeeffbbaeeffba
+#: | dbaeffebbaeffeba
+#: | dbaffeebbaffeeba
+#: | dbafeecbbafeecba
+#: | dbbbbbbbbbbbbbba
+#: | daaaaaaaaaaaaaaa
+#: color m6 #5a3e28
+#: color m7 #3e2122
+#: texture m7 0.0666666666667 a=#3e2122 b=#422423 c=#442523 d=#6d342b e=#743a2d f=#793b2c g=#964431 h=#a04d33 i=#a15540 j=#a74e31 k=#aa5d42 l=#b15e41 m=#b26e57 n=#ba7559 o=#bf7658
+#: | aaaaaaadbbbbbbbecccccccf
+#: | miiggggdnkkhhhheolljjjjf
+#: | miiggggdnkkhhhheolljjjjf
+#: | miiggggdnkkhhhheolljjjjf
+#: | ammmmmmabnnnnnnbcooooooc
+#: | aaigggaabbkhhhbbccljjjcc
+#: | cccfaaaaaaadbbbbbbbecccc
+#: | jjjfmiiggggdnkkhhhheollj
+#: | jjjfmiiggggdnkkhhhheollj
+#: | jjjfmiiggggdnkkhhhheollj
+#: | ooocammmmmmabnnnnnnbcooo
+#: | jjccaaigggaabbkhhhbbcclj
+#: | bbbbbbbecccccccfaaaaaaad
+#: | nkkhhhheolljjjjfmiiggggd
+#: | nkkhhhheolljjjjfmiiggggd
+#: | nkkhhhheolljjjjfmiiggggd
+#: | bnnnnnnbcoooooocammmmmma
+#: | bbkhhhbbccljjjccaaigggaa
+#: | aaadbbbbbbbecccccccfaaaa
+#: | gggdnkkhhhheolljjjjfmiig
+#: | gggdnkkhhhheolljjjjfmiig
+#: | gggdnkkhhhheolljjjjfmiig
+#: | mmmabnnnnnnbcoooooocammm
+#: | ggaabbkhhhbbccljjjccaaig
+#: color m8 #b77e61
+#: texture m8 0.075 a=#33261f b=#533326 c=#5a3929 d=#61402f e=#75402b f=#844c33 g=#86462e h=#925c40 i=#9a5638 j=#a87159 k=#ac6a48 l=#b77e61 m=#c48c6d
+#: | llllllllllllllcajjjjjjjjjjjjjjba
+#: | liiifiiiifiiiicajggeggggeggggeba
+#: | liiiifiiiifiiicajgggeggggeggggba
+#: | liiifiiiifiiiicajggeggggeggggeba
+#: | cccccccccccccccabbbbbbbbbbbbbbba
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | mmmmmmdallllllllllllllcammmmmmmm
+#: | kkkkhkdalfiiiifiiiifiicamkkkkhkk
+#: | kkkhkkdaliiiifiiiifiiicamkkkhkkk
+#: | kkkkhkdalfiiiifiiiifiicamkkkkhkk
+#: | dddddddacccccccccccccccadddddddd
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | mmmmmmmmmmmmmmdallllllllllllllca
+#: | mkkkhkkkkhkkkkdaliifiiiifiiiifca
+#: | mkkhkkkkhkkkkhdalifiiiifiiiifica
+#: | mkkkhkkkkhkkkkdaliifiiiifiiiifca
+#: | dddddddddddddddaccccccccccccccca
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | jjjjjjbammmmmmmmmmmmmmdajjjjjjjj
+#: | ggggegbamhkkkkhkkkkkkkdajggegggg
+#: | gggeggbamkkkkhkkkkhkkkdajgggeggg
+#: | ggegggbamkkkhkkkkhkkkkdajggegggg
+#: | bbbbbbbadddddddddddddddabbbbbbbb
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+o body
+s off
+v -2.6 0 2.1
+v 2.6 0 2.1
+v 2.6 0.3 2.1
+v -2.6 0.3 2.1
+v -2.6 0 -2.1
+v 2.6 0 -2.1
+v 2.6 0.3 -2.1
+v -2.6 0.3 -2.1
+v -2.5 0.3 2
+v -1.5 0.3 2
+v -1.5 2.7 2
+v -2.5 2.7 2
+v -2.5 0.3 1.7
+v -1.5 0.3 1.7
+v -1.5 2.7 1.7
+v -2.5 2.7 1.7
+v -0.4 0.3 2
+v 2.5 0.3 2
+v 2.5 2.7 2
+v -0.4 2.7 2
+v -0.4 0.3 1.7
+v 2.5 0.3 1.7
+v 2.5 2.7 1.7
+v -0.4 2.7 1.7
+v -2.5 0.3 -1.7
+v 2.5 0.3 -1.7
+v 2.5 2.7 -1.7
+v -2.5 2.7 -1.7
+v -2.5 0.3 -2
+v 2.5 0.3 -2
+v 2.5 2.7 -2
+v -2.5 2.7 -2
+v -2.5 0.3 1.7
+v -2.2 0.3 1.7
+v -2.2 2.7 1.7
+v -2.5 2.7 1.7
+v -2.5 0.3 -1.7
+v -2.2 0.3 -1.7
+v -2.2 2.7 -1.7
+v -2.5 2.7 -1.7
+v 2.2 0.3 1.7
+v 2.5 0.3 1.7
+v 2.5 2.7 1.7
+v 2.2 2.7 1.7
+v 2.2 0.3 -1.7
+v 2.5 0.3 -1.7
+v 2.5 2.7 -1.7
+v 2.2 2.7 -1.7
+v -1.5 0.3 2.05
+v -1.35 0.3 2.05
+v -1.35 2.7 2.05
+v -1.5 2.7 2.05
+v -1.35 0.3 1.65
+v -1.5 0.3 1.65
+v -1.5 2.7 1.65
+v -1.35 2.7 1.65
+v -1.5 2.7 2.05
+v -1.35 2.7 2.05
+v -1.35 2.7 1.65
+v -1.5 2.7 1.65
+v -1.5 0.3 1.65
+v -1.35 0.3 1.65
+v -1.35 0.3 2.05
+v -1.5 0.3 2.05
+v -1.35 0.3 1.65
+v -1.35 2.15 1.65
+v -1.35 2.15 2.05
+v -1.35 0.3 2.05
+v -1.35 2.15 2.05
+v -1.31955 2.30307 2.05
+v -1.31955 2.7 2.05
+v -1.35 2.7 2.05
+v -1.31955 2.30307 1.65
+v -1.35 2.15 1.65
+v -1.35 2.7 1.65
+v -1.31955 2.7 1.65
+v -1.35 2.7 2.05
+v -1.31955 2.7 2.05
+v -1.31955 2.7 1.65
+v -1.35 2.7 1.65
+v -1.35 2.15 1.65
+v -1.31955 2.30307 1.65
+v -1.31955 2.30307 2.05
+v -1.35 2.15 2.05
+v -1.31955 2.30307 2.05
+v -1.23284 2.43284 2.05
+v -1.23284 2.7 2.05
+v -1.31955 2.7 2.05
+v -1.23284 2.43284 1.65
+v -1.31955 2.30307 1.65
+v -1.31955 2.7 1.65
+v -1.23284 2.7 1.65
+v -1.31955 2.7 2.05
+v -1.23284 2.7 2.05
+v -1.23284 2.7 1.65
+v -1.31955 2.7 1.65
+v -1.31955 2.30307 1.65
+v -1.23284 2.43284 1.65
+v -1.23284 2.43284 2.05
+v -1.31955 2.30307 2.05
+v -1.23284 2.43284 2.05
+v -1.10307 2.51955 2.05
+v -1.10307 2.7 2.05
+v -1.23284 2.7 2.05
+v -1.10307 2.51955 1.65
+v -1.23284 2.43284 1.65
+v -1.23284 2.7 1.65
+v -1.10307 2.7 1.65
+v -1.23284 2.7 2.05
+v -1.10307 2.7 2.05
+v -1.10307 2.7 1.65
+v -1.23284 2.7 1.65
+v -1.23284 2.43284 1.65
+v -1.10307 2.51955 1.65
+v -1.10307 2.51955 2.05
+v -1.23284 2.43284 2.05
+v -1.10307 2.51955 2.05
+v -0.95 2.55 2.05
+v -0.95 2.7 2.05
+v -1.10307 2.7 2.05
+v -0.95 2.55 1.65
+v -1.10307 2.51955 1.65
+v -1.10307 2.7 1.65
+v -0.95 2.7 1.65
+v -1.10307 2.7 2.05
+v -0.95 2.7 2.05
+v -0.95 2.7 1.65
+v -1.10307 2.7 1.65
+v -1.10307 2.51955 1.65
+v -0.95 2.55 1.65
+v -0.95 2.55 2.05
+v -1.10307 2.51955 2.05
+v -0.95 2.55 2.05
+v -0.79693 2.51955 2.05
+v -0.79693 2.7 2.05
+v -0.95 2.7 2.05
+v -0.79693 2.51955 1.65
+v -0.95 2.55 1.65
+v -0.95 2.7 1.65
+v -0.79693 2.7 1.65
+v -0.95 2.7 2.05
+v -0.79693 2.7 2.05
+v -0.79693 2.7 1.65
+v -0.95 2.7 1.65
+v -0.95 2.55 1.65
+v -0.79693 2.51955 1.65
+v -0.79693 2.51955 2.05
+v -0.95 2.55 2.05
+v -0.79693 2.51955 2.05
+v -0.66716 2.43284 2.05
+v -0.66716 2.7 2.05
+v -0.79693 2.7 2.05
+v -0.66716 2.43284 1.65
+v -0.79693 2.51955 1.65
+v -0.79693 2.7 1.65
+v -0.66716 2.7 1.65
+v -0.79693 2.7 2.05
+v -0.66716 2.7 2.05
+v -0.66716 2.7 1.65
+v -0.79693 2.7 1.65
+v -0.79693 2.51955 1.65
+v -0.66716 2.43284 1.65
+v -0.66716 2.43284 2.05
+v -0.79693 2.51955 2.05
+v -0.66716 2.43284 2.05
+v -0.58045 2.30307 2.05
+v -0.58045 2.7 2.05
+v -0.66716 2.7 2.05
+v -0.58045 2.30307 1.65
+v -0.66716 2.43284 1.65
+v -0.66716 2.7 1.65
+v -0.58045 2.7 1.65
+v -0.66716 2.7 2.05
+v -0.58045 2.7 2.05
+v -0.58045 2.7 1.65
+v -0.66716 2.7 1.65
+v -0.66716 2.43284 1.65
+v -0.58045 2.30307 1.65
+v -0.58045 2.30307 2.05
+v -0.66716 2.43284 2.05
+v -0.58045 2.30307 2.05
+v -0.55 2.15 2.05
+v -0.55 2.7 2.05
+v -0.58045 2.7 2.05
+v -0.55 2.15 1.65
+v -0.58045 2.30307 1.65
+v -0.58045 2.7 1.65
+v -0.55 2.7 1.65
+v -0.58045 2.7 2.05
+v -0.55 2.7 2.05
+v -0.55 2.7 1.65
+v -0.58045 2.7 1.65
+v -0.58045 2.30307 1.65
+v -0.55 2.15 1.65
+v -0.55 2.15 2.05
+v -0.58045 2.30307 2.05
+v -0.55 2.15 1.65
+v -0.55 0.3 1.65
+v -0.55 0.3 2.05
+v -0.55 2.15 2.05
+v -0.55 0.3 2.05
+v -0.4 0.3 2.05
+v -0.4 2.7 2.05
+v -0.55 2.7 2.05
+v -0.4 0.3 1.65
+v -0.55 0.3 1.65
+v -0.55 2.7 1.65
+v -0.4 2.7 1.65
+v -0.55 2.7 2.05
+v -0.4 2.7 2.05
+v -0.4 2.7 1.65
+v -0.55 2.7 1.65
+v -0.55 0.3 1.65
+v -0.4 0.3 1.65
+v -0.4 0.3 2.05
+v -0.55 0.3 2.05
+v -0.4 0.3 2.05
+v -0.4 0.3 1.65
+v -0.4 2.7 1.65
+v -0.4 2.7 2.05
+v -1.5 0.3 1.65
+v -1.5 0.3 2.05
+v -1.5 2.7 2.05
+v -1.5 2.7 1.65
+v -2.2 0.3 1.7
+v 2.2 0.3 1.7
+v 2.2 0.34 1.7
+v -2.2 0.34 1.7
+v -2.2 0.3 -1.7
+v 2.2 0.3 -1.7
+v 2.2 0.34 -1.7
+v -2.2 0.34 -1.7
+v -1.6 0 2.5
+v -0.3 0 2.5
+v -0.3 0.15 2.5
+v -1.6 0.15 2.5
+v -1.6 0 2.1
+v -0.3 0 2.1
+v -0.3 0.15 2.1
+v -1.6 0.15 2.1
+v 0.5 1.1 2.04
+v 1.5 1.1 2.04
+v 1.5 2.1 2.04
+v 0.5 2.1 2.04
+v 0.5 1.1 1.98
+v 1.5 1.1 1.98
+v 1.5 2.1 1.98
+v 0.5 2.1 1.98
+v 0.42 1.02 2.1
+v 1.58 1.02 2.1
+v 1.58 1.1 2.1
+v 0.42 1.1 2.1
+v 0.42 1.02 2
+v 1.58 1.02 2
+v 1.58 1.1 2
+v 0.42 1.1 2
+v 0.42 2.1 2.08
+v 1.58 2.1 2.08
+v 1.58 2.18 2.08
+v 0.42 2.18 2.08
+v 0.42 2.1 2
+v 1.58 2.1 2
+v 1.58 2.18 2
+v 0.42 2.18 2
+vt -0.8125 1
+vt 0.8125 1
+vt 0.8125 1.125
+vt -0.8125 1.125
+vt -0.65625 1
+vt 0.65625 1
+vt 0.65625 1.125
+vt -0.65625 1.125
+vt -0.8125 0.125
+vt 0.8125 0.125
+vt 0.8125 1.875
+vt -0.8125 1.875
+vt -0.83333 1.1
+vt -0.5 1.1
+vt -0.5 1.9
+vt -0.83333 1.9
+vt 0.5 1.1
+vt 0.83333 1.1
+vt 0.83333 1.9
+vt 0.5 1.9
+vt -0.66667 1.1
+vt -0.56667 1.1
+vt -0.56667 1.9
+vt -0.66667 1.9
+vt 0.56667 1.1
+vt 0.66667 1.1
+vt 0.66667 1.9
+vt 0.56667 1.9
+vt -0.83333 0.33333
+vt -0.5 0.33333
+vt -0.5 0.43333
+vt -0.83333 0.43333
+vt -0.83333 1.56667
+vt -0.5 1.56667
+vt -0.5 1.66667
+vt -0.83333 1.66667
+vt -0.13333 1.1
+vt -0.13333 1.9
+vt 0.13333 1.1
+vt 0.13333 1.9
+vt -0.13333 0.33333
+vt 0.83333 0.33333
+vt 0.83333 0.43333
+vt -0.13333 0.43333
+vt -0.13333 1.56667
+vt 0.83333 1.56667
+vt 0.83333 1.66667
+vt -0.13333 1.66667
+vt -0.73333 1.1
+vt -0.73333 1.9
+vt 0.73333 1.1
+vt 0.73333 1.9
+vt -0.73333 0.43333
+vt -0.73333 1.56667
+vt 0.73333 0.43333
+vt 0.73333 1.56667
+vt -0.46875 1.125
+vt -0.42188 1.125
+vt -0.42188 2.125
+vt -0.46875 2.125
+vt 0.42188 1.125
+vt 0.46875 1.125
+vt 0.46875 2.125
+vt 0.42188 2.125
+vt -0.46875 0.14583
+vt -0.42188 0.14583
+vt -0.42188 0.3125
+vt -0.46875 0.3125
+vt -0.46875 1.6875
+vt -0.42188 1.6875
+vt -0.42188 1.85417
+vt -0.46875 1.85417
+vt -0.51562 1.125
+vt -0.51562 1.89583
+vt -0.64062 1.89583
+vt -0.64062 1.125
+vt -0.42188 1.89583
+vt -0.41236 1.95961
+vt -0.41236 2.125
+vt 0.41236 1.95961
+vt 0.42188 1.89583
+vt 0.41236 2.125
+vt -0.41236 0.14583
+vt -0.41236 0.3125
+vt -0.51562 1.95961
+vt -0.64062 1.95961
+vt -0.38526 2.01368
+vt -0.38526 2.125
+vt 0.38526 2.01368
+vt 0.38526 2.125
+vt -0.38526 0.14583
+vt -0.38526 0.3125
+vt -0.51562 2.01368
+vt -0.64062 2.01368
+vt -0.34471 2.04981
+vt -0.34471 2.125
+vt 0.34471 2.04981
+vt 0.34471 2.125
+vt -0.34471 0.14583
+vt -0.34471 0.3125
+vt -0.38526 1.6875
+vt -0.34471 1.6875
+vt -0.34471 1.85417
+vt -0.38526 1.85417
+vt -0.29687 2.0625
+vt -0.29687 2.125
+vt 0.29687 2.0625
+vt 0.29687 2.125
+vt -0.29687 0.14583
+vt -0.29687 0.3125
+vt -0.29687 1.6875
+vt -0.29687 1.85417
+vt -0.24904 2.04981
+vt -0.24904 2.125
+vt 0.24904 2.04981
+vt 0.24904 2.125
+vt -0.24904 0.14583
+vt -0.24904 0.3125
+vt -0.24904 1.6875
+vt -0.24904 1.85417
+vt -0.20849 2.01368
+vt -0.20849 2.125
+vt 0.20849 2.01368
+vt 0.20849 2.125
+vt -0.20849 0.14583
+vt -0.20849 0.3125
+vt -0.20849 1.6875
+vt -0.20849 1.85417
+vt -0.18139 1.95961
+vt -0.18139 2.125
+vt 0.18139 1.95961
+vt 0.18139 2.125
+vt -0.18139 0.14583
+vt -0.18139 0.3125
+vt 0.51562 2.01368
+vt 0.51562 1.95961
+vt 0.64062 1.95961
+vt 0.64062 2.01368
+vt -0.17187 1.89583
+vt -0.17187 2.125
+vt 0.17187 1.89583
+vt 0.17187 2.125
+vt -0.17187 0.14583
+vt -0.17187 0.3125
+vt 0.51562 1.89583
+vt 0.64062 1.89583
+vt 0.51562 1.125
+vt 0.64062 1.125
+vt -0.17187 1.125
+vt -0.125 1.125
+vt -0.125 2.125
+vt 0.125 1.125
+vt 0.17187 1.125
+vt 0.125 2.125
+vt -0.125 0.14583
+vt -0.125 0.3125
+vt -0.17187 1.6875
+vt -0.125 1.6875
+vt -0.125 1.85417
+vt -0.17187 1.85417
+vt -0.51562 2.125
+vt -0.64062 2.125
+vt 0.64062 2.125
+vt 0.51562 2.125
+vt -1.1 1.15
+vt 1.1 1.15
+vt 1.1 1.17
+vt -1.1 1.17
+vt -0.85 1.15
+vt 0.85 1.15
+vt 0.85 1.17
+vt -0.85 1.17
+vt -1.1 0.15
+vt 1.1 0.15
+vt 1.1 1.85
+vt -1.1 1.85
+vt -0.5 1
+vt -0.09375 1
+vt -0.09375 1.0625
+vt -0.5 1.0625
+vt 0.09375 1
+vt 0.5 1
+vt 0.5 1.0625
+vt 0.09375 1.0625
+vt -0.78125 1
+vt -0.65625 1.0625
+vt -0.78125 1.0625
+vt 0.78125 1
+vt 0.78125 1.0625
+vt 0.65625 1.0625
+vt -0.5 -0.04167
+vt -0.09375 -0.04167
+vt -0.09375 0.125
+vt -0.5 0.125
+vt -0.5 1.875
+vt -0.09375 1.875
+vt -0.09375 2.04167
+vt -0.5 2.04167
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+usemtl m1
+f 1/1 2/2 3/3 4/4
+f 6/1 5/2 8/3 7/4
+f 2/5 6/6 7/7 3/8
+f 5/5 1/6 4/7 8/8
+f 4/9 3/10 7/11 8/12
+f 5/9 6/10 2/11 1/12
+usemtl m2
+f 9/13 10/14 11/15 12/16
+f 14/17 13/18 16/19 15/20
+f 10/21 14/22 15/23 11/24
+f 13/25 9/26 12/27 16/28
+f 12/29 11/30 15/31 16/32
+f 13/33 14/34 10/35 9/36
+f 17/37 18/18 19/19 20/38
+f 22/13 21/39 24/40 23/16
+f 18/21 22/22 23/23 19/24
+f 21/25 17/26 20/27 24/28
+f 20/41 19/42 23/43 24/44
+f 21/45 22/46 18/47 17/48
+usemtl m3
+f 25/13 26/18 27/19 28/16
+f 30/13 29/18 32/19 31/16
+f 26/25 30/26 31/27 27/28
+f 29/21 25/22 28/23 32/24
+f 28/33 27/46 31/47 32/36
+f 29/29 30/42 26/43 25/32
+f 33/13 34/49 35/50 36/16
+f 38/51 37/18 40/19 39/52
+f 34/22 38/25 39/28 35/23
+f 37/22 33/25 36/28 40/23
+f 36/32 35/53 39/54 40/33
+f 37/32 38/53 34/54 33/33
+f 41/51 42/18 43/19 44/52
+f 46/13 45/49 48/50 47/16
+f 42/22 46/25 47/28 43/23
+f 45/22 41/25 44/28 48/23
+f 44/55 43/43 47/46 48/56
+f 45/55 46/43 42/46 41/56
+usemtl m1
+f 49/57 50/58 51/59 52/60
+f 53/61 54/62 55/63 56/64
+f 57/65 58/66 59/67 60/68
+f 61/69 62/70 63/71 64/72
+f 65/73 66/74 67/75 68/76
+f 69/77 70/78 71/79 72/59
+f 73/80 74/81 75/64 76/82
+f 77/66 78/83 79/84 80/67
+f 81/74 82/85 83/86 84/75
+f 85/78 86/87 87/88 88/79
+f 89/89 90/80 91/82 92/90
+f 93/83 94/91 95/92 96/84
+f 97/85 98/93 99/94 100/86
+f 101/87 102/95 103/96 104/88
+f 105/97 106/89 107/90 108/98
+f 109/91 110/99 111/100 112/92
+f 113/101 114/102 115/103 116/104
+f 117/95 118/105 119/106 120/96
+f 121/107 122/97 123/98 124/108
+f 125/99 126/109 127/110 128/100
+f 129/102 130/111 131/112 132/103
+f 133/105 134/113 135/114 136/106
+f 137/115 138/107 139/108 140/116
+f 141/109 142/117 143/118 144/110
+f 145/111 146/119 147/120 148/112
+f 149/113 150/121 151/122 152/114
+f 153/123 154/115 155/116 156/124
+f 157/117 158/125 159/126 160/118
+f 161/119 162/127 163/128 164/120
+f 165/121 166/129 167/130 168/122
+f 169/131 170/123 171/124 172/132
+f 173/125 174/133 175/134 176/126
+f 177/135 178/136 179/137 180/138
+f 181/129 182/139 183/140 184/130
+f 185/141 186/131 187/132 188/142
+f 189/133 190/143 191/144 192/134
+f 193/136 194/145 195/146 196/137
+f 197/145 198/147 199/148 200/146
+f 201/149 202/150 203/151 204/140
+f 205/152 206/153 207/142 208/154
+f 209/143 210/155 211/156 212/144
+f 213/157 214/158 215/159 216/160
+f 217/76 218/73 219/161 220/162
+f 221/147 222/148 223/163 224/164
+usemtl m4
+f 225/165 226/166 227/167 228/168
+f 230/165 229/166 232/167 231/168
+f 226/169 230/170 231/171 227/172
+f 229/169 225/170 228/171 232/172
+f 228/173 227/174 231/175 232/176
+f 229/173 230/174 226/175 225/176
+usemtl m1
+f 233/177 234/178 235/179 236/180
+f 238/181 237/182 240/183 239/184
+f 234/185 238/5 239/186 235/187
+f 237/6 233/188 236/189 240/190
+f 236/191 235/192 239/193 240/194
+f 237/195 238/196 234/197 233/198
+usemtl m5
+f 241/199 242/200 243/201 244/202
+f 246/199 245/200 248/201 247/202
+f 242/199 246/200 247/201 243/202
+f 245/199 241/200 244/201 248/202
+f 244/199 243/200 247/201 248/202
+f 245/199 246/200 242/201 241/202
+usemtl m6
+f 249 250 251 252
+f 254 253 256 255
+f 250 254 255 251
+f 253 249 252 256
+f 252 251 255 256
+f 253 254 250 249
+f 257 258 259 260
+f 262 261 264 263
+f 258 262 263 259
+f 261 257 260 264
+f 260 259 263 264
+f 261 262 258 257
+
+o roof
+s off
+v -2.9 2.7 2.5
+v 2.9 2.7 2.5
+v 2.9 2.7 -2.5
+v -2.9 2.7 -2.5
+v -2.9 4.3 0
+v 2.9 4.3 0
+v 1.4 2.9 -0.4
+v 2 2.9 -0.4
+v 2 5 -0.4
+v 1.4 5 -0.4
+v 1.4 2.9 -1
+v 2 2.9 -1
+v 2 5 -1
+v 1.4 5 -1
+vt -1.8125 -0.5625
+vt 1.8125 -0.5625
+vt 1.8125 1
+vt -1.8125 1
+vt 1.8125 2.5625
+vt -1.8125 2.5625
+vt -1.5625 2.6875
+vt 1.5625 2.6875
+vt 0 3.6875
+vt 0.58333 2.61111
+vt 0.83333 2.61111
+vt 0.83333 3.77778
+vt 0.58333 3.77778
+vt -0.83333 2.61111
+vt -0.58333 2.61111
+vt -0.58333 3.77778
+vt -0.83333 3.77778
+vt 0.16667 2.61111
+vt 0.41667 2.61111
+vt 0.41667 3.77778
+vt 0.16667 3.77778
+vt -0.41667 2.61111
+vt -0.16667 2.61111
+vt -0.16667 3.77778
+vt -0.41667 3.77778
+vt 0.58333 1.22222
+vt 0.83333 1.22222
+vt 0.83333 1.55556
+vt 0.58333 1.55556
+vt 0.58333 0.44444
+vt 0.83333 0.44444
+vt 0.83333 0.77778
+vt 0.58333 0.77778
+usemtl m7
+f 265/203 266/204 270/205 269/206
+f 267/207 268/208 269/206 270/205
+f 266/209 267/210 270/211
+f 268/209 265/210 269/211
+f 268/203 267/204 266/207 265/208
+usemtl m8
+f 271/212 272/213 273/214 274/215
+f 276/216 275/217 278/218 277/219
+f 272/220 276/221 277/222 273/223
+f 275/224 271/225 274/226 278/227
+f 274/228 273/229 277/230 278/231
+f 275/232 276/233 272/234 271/235
+
+#: kit {"name": "cottage", "solid": true}
+#: piece {"kind": "box", "name": "footings", "low": [-2.6, 0.0, -2.1], "high": [2.6, 0.3, 2.1], "surface": "stonework"}
+#: piece {"kind": "box", "name": "wall", "low": [-2.5, 0.3, 1.7], "high": [-1.5, 2.7, 2.0], "surface": "plaster"}
+#: piece {"kind": "box", "name": "wall", "low": [-0.4, 0.3, 1.7], "high": [2.5, 2.7, 2.0], "surface": "plaster"}
+#: piece {"kind": "box", "name": "wall", "low": [-2.5, 0.3, -2.0], "high": [2.5, 2.7, -1.7], "surface": "timbered"}
+#: piece {"kind": "box", "name": "wall", "low": [-2.5, 0.3, -1.7], "high": [-2.2, 2.7, 1.7], "surface": "timbered"}
+#: piece {"kind": "box", "name": "wall", "low": [2.2, 0.3, -1.7], "high": [2.5, 2.7, 1.7], "surface": "timbered"}
+#: piece {"kind": "arch", "name": "doorway", "low": [-1.5, 0.3, 1.65], "high": [-0.4, 2.7, 2.05], "surface": "stonework", "thick": 0.15}
+#: piece {"kind": "box", "name": "floor", "low": [-2.2, 0.3, -1.7], "high": [2.2, 0.34, 1.7], "surface": "planks"}
+#: piece {"kind": "box", "name": "step", "low": [-1.6, 0.0, 2.1], "high": [-0.3, 0.15, 2.5], "surface": "stonework"}
+#: piece {"kind": "roof", "name": "roof", "low": [-2.9, 2.7, -2.5], "high": [2.9, 4.3, 2.5], "part": "roof"}
+#: piece {"kind": "box", "name": "chimney", "low": [1.4, 2.9, -1.0], "high": [2.0, 5.0, -0.4], "surface": "brickwork", "part": "roof"}
+#: piece {"kind": "box", "name": "window", "low": [0.5, 1.1, 1.98], "high": [1.5, 2.1, 2.04], "surface": "window", "solid": false}
+#: piece {"kind": "box", "name": "sill", "low": [0.42, 1.02, 2.0], "high": [1.58, 1.1, 2.1], "color": "#5a3e28", "solid": false}
+#: piece {"kind": "box", "name": "sill", "low": [0.42, 2.1, 2.0], "high": [1.58, 2.18, 2.08], "color": "#5a3e28", "solid": false}
+#: piece {"kind": "light", "at": [0.0, 2.2, 0.0], "strength": 0.8}
