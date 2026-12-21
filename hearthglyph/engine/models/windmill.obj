@@ -1,0 +1,297 @@
+# a hearthglyph model: an OBJ file, with more in the lines starting #:
+#: model windmill
+#: color brick #9a5638
+#: texture brick 0.05 a=#33261f b=#533326 c=#5a3929 d=#61402f e=#75402b f=#844c33 g=#86462e h=#925c40 i=#9a5638 j=#a87159 k=#ac6a48 l=#b77e61 m=#c48c6d
+#: | llllllllllllllcajjjjjjjjjjjjjjba
+#: | liiifiiiifiiiicajggeggggeggggeba
+#: | liiiifiiiifiiicajgggeggggeggggba
+#: | liiifiiiifiiiicajggeggggeggggeba
+#: | cccccccccccccccabbbbbbbbbbbbbbba
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | mmmmmmdallllllllllllllcammmmmmmm
+#: | kkkkhkdalfiiiifiiiifiicamkkkkhkk
+#: | kkkhkkdaliiiifiiiifiiicamkkkhkkk
+#: | kkkkhkdalfiiiifiiiifiicamkkkkhkk
+#: | dddddddacccccccccccccccadddddddd
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | mmmmmmmmmmmmmmdallllllllllllllca
+#: | mkkkhkkkkhkkkkdaliifiiiifiiiifca
+#: | mkkhkkkkhkkkkhdalifiiiifiiiifica
+#: | mkkkhkkkkhkkkkdaliifiiiifiiiifca
+#: | dddddddddddddddaccccccccccccccca
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | jjjjjjbammmmmmmmmmmmmmdajjjjjjjj
+#: | ggggegbamhkkkkhkkkkkkkdajggegggg
+#: | gggeggbamkkkkhkkkkhkkkdajgggeggg
+#: | ggegggbamkkkhkkkkhkkkkdajggegggg
+#: | bbbbbbbadddddddddddddddabbbbbbbb
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: color timber #5a3a2a
+#: color cloth #e8dcc0
+#: color lamp #ffd070
+
+o tower
+#: part crease=67.5
+v 0 0 1.1
+v 0.77782 0 0.77782
+v 1.1 0 0
+v 0.77782 0 -0.77782
+v 0 0 -1.1
+v -0.77782 0 -0.77782
+v -1.1 0 0
+v -0.77782 0 0.77782
+v 0 3.2 0.75
+v 0.53033 3.2 0.53033
+v 0.75 3.2 0
+v 0.53033 3.2 -0.53033
+v 0 3.2 -0.75
+v -0.53033 3.2 -0.53033
+v -0.75 3.2 0
+v -0.53033 3.2 0.53033
+v -0.3 0 1.08
+v 0.3 0 1.08
+v 0.3 1 1.08
+v -0.3 1 1.08
+v -0.3 0 0.98
+v 0.3 0 0.98
+v 0.3 1 0.98
+v -0.3 1 0.98
+vt 0 -1.66667
+vt 0.5 -1.66667
+vt 0.5 1
+vt 0 1
+vt 1 -1.66667
+vt 1 1
+vt 1.5 -1.66667
+vt 1.5 1
+vt 2 -1.66667
+vt 2 1
+vt 2.5 -1.66667
+vt 2.5 1
+vt 3 -1.66667
+vt 3 1
+vt 3.5 -1.66667
+vt 3.5 1
+vt 4 -1.66667
+vt 4 1
+vt 0 0.375
+vt 0.33146 0.55806
+vt 0.46875 1
+vt 0.33146 1.44194
+vt 0 1.625
+vt -0.33146 1.44194
+vt -0.46875 1
+vt -0.33146 0.55806
+vt -0.48614 1.64818
+vt -0.6875 1
+vt -0.48614 0.35182
+vt 0 0.08333
+vt 0.48614 0.35182
+vt 0.6875 1
+vt 0.48614 1.64818
+vt 0 1.91667
+usemtl brick
+f 1/1 2/2 10/3 9/4
+f 2/2 3/5 11/6 10/3
+f 3/5 4/7 12/8 11/6
+f 4/7 5/9 13/10 12/8
+f 5/9 6/11 14/12 13/10
+f 6/11 7/13 15/14 14/12
+f 7/13 8/15 16/16 15/14
+f 8/15 1/17 9/18 16/16
+f 9/19 10/20 11/21 12/22 13/23 14/24 15/25 16/26
+f 8/27 7/28 6/29 5/30 4/31 3/32 2/33 1/34
+usemtl timber
+f 17 18 19 20
+f 22 21 24 23
+f 18 22 23 19
+f 21 17 20 24
+f 20 19 23 24
+f 21 22 18 17
+
+o cap
+#: part parent=tower pivot=0,3.2,0 crease=67.5
+v 0 3.2 0.95
+v 0.67175 3.2 0.67175
+v 0.95 3.2 0
+v 0.67175 3.2 -0.67175
+v 0 3.2 -0.95
+v -0.67175 3.2 -0.67175
+v -0.95 3.2 0
+v -0.67175 3.2 0.67175
+v 0 4.1 0
+v -0.08 3.27 1.2
+v 0.08 3.27 1.2
+v 0.08 3.43 1.2
+v -0.08 3.43 1.2
+v -0.08 3.27 0.5
+v 0.08 3.27 0.5
+v 0.08 3.43 0.5
+v -0.08 3.43 0.5
+usemtl timber
+f 25 26 33
+f 26 27 33
+f 27 28 33
+f 28 29 33
+f 29 30 33
+f 30 31 33
+f 31 32 33
+f 32 25 33
+f 32 31 30 29 28 27 26 25
+f 34 35 36 37
+f 39 38 41 40
+f 35 39 40 36
+f 38 34 37 41
+f 37 36 40 41
+f 38 39 35 34
+
+o sails
+#: part parent=cap pivot=0,3.35,1.18
+v -0.045 3.35 1.225
+v 0.045 3.35 1.225
+v 0.045 5.25 1.225
+v -0.045 5.25 1.225
+v -0.045 3.35 1.135
+v 0.045 3.35 1.135
+v 0.045 5.25 1.135
+v -0.045 5.25 1.135
+v 0.04 3.825 1.195
+v 0.54 3.825 1.195
+v 0.54 5.175 1.195
+v 0.04 5.175 1.195
+v 0.04 3.825 1.165
+v 0.54 3.825 1.165
+v 0.54 5.175 1.165
+v 0.04 5.175 1.165
+v 0 3.305 1.225
+v 0 3.395 1.225
+v -1.9 3.395 1.225
+v -1.9 3.305 1.225
+v 0 3.305 1.135
+v 0 3.395 1.135
+v -1.9 3.395 1.135
+v -1.9 3.305 1.135
+v -0.475 3.39 1.195
+v -0.475 3.89 1.195
+v -1.825 3.89 1.195
+v -1.825 3.39 1.195
+v -0.475 3.39 1.165
+v -0.475 3.89 1.165
+v -1.825 3.89 1.165
+v -1.825 3.39 1.165
+v 0.045 3.35 1.225
+v -0.045 3.35 1.225
+v -0.045 1.45 1.225
+v 0.045 1.45 1.225
+v 0.045 3.35 1.135
+v -0.045 3.35 1.135
+v -0.045 1.45 1.135
+v 0.045 1.45 1.135
+v -0.04 2.875 1.195
+v -0.54 2.875 1.195
+v -0.54 1.525 1.195
+v -0.04 1.525 1.195
+v -0.04 2.875 1.165
+v -0.54 2.875 1.165
+v -0.54 1.525 1.165
+v -0.04 1.525 1.165
+v 0 3.395 1.225
+v 0 3.305 1.225
+v 1.9 3.305 1.225
+v 1.9 3.395 1.225
+v 0 3.395 1.135
+v 0 3.305 1.135
+v 1.9 3.305 1.135
+v 1.9 3.395 1.135
+v 0.475 3.31 1.195
+v 0.475 2.81 1.195
+v 1.825 2.81 1.195
+v 1.825 3.31 1.195
+v 0.475 3.31 1.165
+v 0.475 2.81 1.165
+v 1.825 2.81 1.165
+v 1.825 3.31 1.165
+usemtl timber
+f 42 43 44 45
+f 47 46 49 48
+f 43 47 48 44
+f 46 42 45 49
+f 45 44 48 49
+f 46 47 43 42
+usemtl cloth
+f 50 51 52 53
+f 55 54 57 56
+f 51 55 56 52
+f 54 50 53 57
+f 53 52 56 57
+f 54 55 51 50
+usemtl timber
+f 58 59 60 61
+f 63 62 65 64
+f 59 63 64 60
+f 62 58 61 65
+f 61 60 64 65
+f 62 63 59 58
+usemtl cloth
+f 66 67 68 69
+f 71 70 73 72
+f 67 71 72 68
+f 70 66 69 73
+f 69 68 72 73
+f 70 71 67 66
+usemtl timber
+f 74 75 76 77
+f 79 78 81 80
+f 75 79 80 76
+f 78 74 77 81
+f 77 76 80 81
+f 78 79 75 74
+usemtl cloth
+f 82 83 84 85
+f 87 86 89 88
+f 83 87 88 84
+f 86 82 85 89
+f 85 84 88 89
+f 86 87 83 82
+usemtl timber
+f 90 91 92 93
+f 95 94 97 96
+f 91 95 96 92
+f 94 90 93 97
+f 93 92 96 97
+f 94 95 91 90
+usemtl cloth
+f 98 99 100 101
+f 103 102 105 104
+f 99 103 104 100
+f 102 98 101 105
+f 101 100 104 105
+f 102 103 99 98
+
+o window
+#: part parent=tower pivot=0,2.2,0.9 glow
+v -0.15 2 0.92
+v 0.15 2 0.92
+v 0.15 2.4 0.92
+v -0.15 2.4 0.92
+v -0.15 2 0.86
+v 0.15 2 0.86
+v 0.15 2.4 0.86
+v -0.15 2.4 0.86
+usemtl lamp
+f 106 107 108 109
+f 111 110 113 112
+f 107 111 112 108
+f 110 106 109 113
+f 109 108 112 113
+f 110 111 107 106
+
+#: clip turn 5 loop
+#: key sails 0
+#: key sails 5 turn 0 0 -360
+
+#: clip gale 1.6 loop
+#: key sails 0
+#: key sails 1.6 turn 0 0 -360
+#: key cap 0 turn 0 -3 0
+#: key cap 0.8 turn 0 3 0

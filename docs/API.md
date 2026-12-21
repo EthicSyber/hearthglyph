@@ -120,6 +120,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: first person (sectors)](#engine-first-person-sectors)
 - [Engine: 3D](#engine-3d)
 - [Engine: 3D shapes](#engine-3d-shapes)
+- [Engine: 3D models](#engine-3d-models)
 - [Engine: 3D maths](#engine-3d-maths)
 - [Engine: dungeons](#engine-dungeons)
 - [Engine: fighting (frame data)](#engine-fighting-frame-data)
@@ -9472,6 +9473,14 @@ then comes back down.
 
 A brick wall texture (three brick shades and the mortar), `size` world units across.
 
+### `brickwork(colors: Sequence[str] = ('#9a5638', '#86462e', '#ac6a48', '#33261f'), size: float = 2.0, seed: int = 6)`
+
+*function*
+
+Bricks that stand out from the wall: finer than `bricks`, each with a lit top and left
+edge and a shadow underneath, no two quite alike (three brick shades and the mortar). For
+walls and columns seen close to, where `bricks` looks flat.
+
 ### `flagstones(colors: Sequence[str] = ('#6a6660', '#5a5650', '#78746c', '#3a3834'), size: float = 2.0, seed: int = 2)`
 
 *function*
@@ -9685,6 +9694,92 @@ sea at 0 up to about `height`, coloured by height from :data:`LAND` (or by `colo
 
 - `scale` — how far across a broad hill is
 - `sea` — how much of the noise is under water, 0 to 1
+
+## Engine: 3D models
+
+`hearthglyph.engine.model3d` — Meshes in moving parts, kept as OBJ files, and actors that play their clips.
+
+### `Model3D(parts: Iterable[Part], clips: Iterable[Clip3D] = (), name: str = 'model', names: Mapping[str, 'str | Material'] | None = None)`
+
+*class*
+
+Parts, what they're made of, and how they move.
+
+- `parts` — `Part`\ s, in any order
+- `clips` — `Clip3D`\ s, found by name in `clips`
+- `names` — names for colours or `Material`\ s (`{"clay": "#c8763a"}`), so they can
+    be changed with `recolored` and the file reads well; the rest are `m1`, `m2`…
+
+- `.triangles` — How many triangles it's drawn as.
+- `.bounds` — The corners of the box round it when it's still.
+- `.placements(pose: Mapping[str, tuple[Vec3, Vec3, Vec3]] | None = None) -> dict[str, Mat4]` — Where each part goes in a pose (from `Clip3D.pose`): a matrix for each, which carries its parent's along.
+- `.mesh(clip: str | None = None, t: float = 0.0) -> Mesh` — The whole of it as one mesh, still or `t` seconds into a clip: quicker to draw for something that never moves (its parts' glow and smoothness are left behind).
+- `.reach() -> tuple[Vec3, Vec3]` — The corners of the box round everywhere it goes, still and in every clip.
+- `.clip(name: str) -> Clip3D` — The clip called `name`, or a clear error.
+- `.recolored(materials: Mapping[str, 'str | Material']) -> 'Model3D'` — A copy with some materials changed, by name (a colour keeps the texture off).
+- `.to_text() -> str` — The model as the text of its file.
+- `.from_text(text: str, name: str = 'model', library: Callable[[str], str | None] | None = None) -> 'Model3D'` — Read a model from the text of an OBJ file, ours or another program's. `library` is asked for the text of any `.mtl` files it names (None if they can't be found).
+- `.save(path: Any) -> Path` — Write its file (all at once, so a crash never leaves half of one).
+- `.load(path: Any) -> 'Model3D'` — :raises StorageError: it can't be read :raises CorruptSaveError: it isn't a model
+
+### `Part(name: str, mesh: Mesh, pivot: Sequence[float] = (0.0, 0.0, 0.0), parent: str | None = None, materials: Sequence[str] = (), glow: bool = False, two_sided: bool = False, smooth: bool | None = None)`
+
+*class*
+
+One piece of a model that moves as a whole. Its `mesh` is in the model's own space, where
+it is when nothing's playing. `pivot` is the point it turns about, `parent` the name of
+the part that carries it. `materials` names each face's material (the model fills these
+in if you don't). `glow`, `two_sided` and `smooth` are as for
+`hearthglyph.engine.render3d.Object3D`.
+
+### `Material(color: str = '#b0a898', texture: Any = None)`
+
+*class*
+
+What a face is made of: a `color`, and a `texture` over it if there is one.
+
+### `Clip3D(name: str, length: float, tracks: Mapping[str, Iterable[Key3D]], loop: bool = False, smooth: bool = False)`
+
+*class*
+
+A movement: `tracks` gives some parts a list of `Key3D`\ s; the others stay put.
+
+- `length` — seconds from start to end
+- `loop` — goes round for ever, easing from the last key back to the first
+- `smooth` — slow in and out of each key rather than going from one to the next evenly
+
+- `.pose(t: float) -> dict[str, tuple[Vec3, Vec3, Vec3]]` — Each part's `(turn, move, scale)` at `t` seconds (held at the ends, or gone round again if it loops).
+
+### `Key3D(at: float, turn: Sequence[float] = (0.0, 0.0, 0.0), move: Sequence[float] = (0.0, 0.0, 0.0), scale: float | Sequence[float] = 1.0)`
+
+*class*
+
+Where a part is `at` a moment (seconds into the clip), from where the model has it:
+`turn` in degrees about `x`, `y` and `z` through its pivot, `move` in units and
+`scale` (one number or three).
+
+### `Actor3D(model: Model3D, at: Sequence[float] = (0.0, 0.0, 0.0), turn: Sequence[float] = (0.0, 0.0, 0.0), scale: float | Sequence[float] = 1.0, clip: str | None = None, on_end: Callable[[str], Any] | None = None)`
+
+*class*
+
+A model in the world, playing its clips: `at` a point, turned and scaled as an
+`hearthglyph.engine.render3d.Object3D`. Many actors can share one model.
+
+- `on_end` — called with the clip's name when one that doesn't loop reaches its end
+
+- `.play(clip: str | None, fade: float = 0.15, restart: bool = False) -> None` — Start a clip by name (None: stand still), easing out of the last pose over `fade` seconds. Asking for the one that's playing carries on with it unless `restart`.
+- `.update(dt: float) -> None` — Move on by `dt` seconds.
+- `.seek(t: float) -> None` — Go straight to `t` seconds into the clip (round again past either end).
+- `.pose() -> dict[str, tuple[Vec3, Vec3, Vec3]]` — Each moving part's `(turn, move, scale)` now.
+- `.placed() -> Mat4` — The matrix from the model's space to the world.
+- `.objects() -> list[Object3D]` — Its parts where they are now, to give to the renderer (the same objects each time).
+- `.where(part: str, point: Sequence[float] | None = None) -> Vec3` — Where a point of a part is in the world now (its pivot if you don't say): the end of a sword, the hand to put a torch in.
+
+### `load_model(name: Any) -> Model3D`
+
+*function*
+
+One of the :data:`SAMPLES` by name, or a model file by its path.
 
 ## Engine: 3D maths
 

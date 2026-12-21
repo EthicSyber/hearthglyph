@@ -351,7 +351,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Engine: first person (sectors)", "hearthglyph.engine.sector",
      ["Level", "Sector", "Wall", "Thing", "Camera", "SectorView", "Mover", "Machines", "Door", "Lift", "EFFECTS",
       "NEAR",
-      "bricks", "flagstones", "planks", "grass"],
+      "bricks", "brickwork", "flagstones", "planks", "grass"],
      "Doom-style sectors with floor and ceiling heights, drawn through their openings onto a pixel "
      "canvas, and someone to walk them."),
     ("Engine: 3D", "hearthglyph.engine.render3d",
@@ -362,6 +362,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["Mesh", "box", "cube", "tetrahedron", "octahedron", "dodecahedron", "icosahedron", "sphere", "torus",
       "cylinder", "heightfield", "hills", "LAND", "SHAPES"],
      "Meshes of coloured faces, and ready-made ones."),
+    ("Engine: 3D models", "hearthglyph.engine.model3d",
+     ["Model3D", "Part", "Material", "Clip3D", "Key3D", "Actor3D", "load_model", "SAMPLES"],
+     "Meshes in moving parts, kept as OBJ files, and actors that play their clips."),
     ("Engine: 3D maths", "hearthglyph.engine.math3d", ["Vec3", "Mat4"],
      "Points, directions and the matrices that move, turn, scale and project them."),
     ("Engine: dungeons", "hearthglyph.engine.dungeon",

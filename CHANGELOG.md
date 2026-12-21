@@ -22,6 +22,15 @@ All notable changes are recorded here. The format follows
   squares left out. `Renderer3D` takes `lights` (`SunLight`, `PointLight`), `fog` with
   `fog_start` and `fog_end`, and `textures=False` to compare. `Object3D(glow=True)` ignores the
   light, for lamps and flames.
+- 3D models. `hearthglyph.engine.model3d` has `Model3D` (named parts with pivots and parents,
+  materials with colours and textures), `Clip3D` keyframe animations, and `Actor3D`, which plays
+  them, easing from one to the next. The file is an ordinary OBJ, with the parts' joints,
+  colours and clips in comment lines other programs skip, so models from other programs load as
+  they are (with the colours of their `.mtl`). Three samples: a golem, a chest and a windmill.
+- `hearthglyph models [FILE.obj]`: the model viewer. Turn it, play and step through its clips,
+  pick out its parts; the file is read again whenever it's saved.
+- `brickwork()`: a finer brick texture with lit edges and shadows, for walls seen close to. The
+  3D gallery's columns wear it, between stone bases and capitals.
 - More 3D shapes: `cylinder` (cones and tapers too), `heightfield` for ground from rows of
   heights, and `hills` for land from noise, coloured by height.
 - `hearthglyph 3d`: a gallery of spinning solids, flat and smooth shading side by side, shapes
@@ -42,6 +51,8 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- Pixel canvases are drawn onto the screen about twice as fast in every mode but `half`, so
+  galleries and games that use them spend 20 to 50% less time on each frame.
 - The play page no longer stops with "dt can't be negative" when the browser's frame clock jumps
   backwards (as a test rig's fake clock can): a step that isn't a sane forward one counts as none,
   in the page and again in the bridge, and a long pause is a short step.

@@ -218,3 +218,22 @@ def test_the_showcase_shows_each_mode():
     app.feed("alt+6")
     shot = app.step(frames=2)
     assert all(m in shot for m in ("quadrant", "sextant", "octant", "braille")) and "PixelCanvas mode" in shot
+
+
+def test_canvases_are_clipped_and_leave_the_rest_alone():
+    from hearthglyph.term.buffer import Buffer, Rect, Surface
+    whole = PixelCanvas(9, 7, mode="quadrant")                       # part cells at the right and bottom
+    for y in range(7):
+        for x in range(9):
+            if (x * 5 + y * 3) % 4:
+                whole.set(x, y, ("#ff0000", "#00ff00", "#0000ff")[(x + y) % 3])
+    big = Buffer(5, 4)
+    whole.draw(Surface(big, Rect(0, 0, 5, 4)))
+    for x, y in ((-2, -1), (3, 2), (0, 0), (-9, 0), (9, 9)):
+        small = Buffer(6, 5)
+        whole.draw(Surface(small, Rect(0, 0, 6, 5)).sub(1, 1, 4, 3), x, y)
+        for cy in range(5):
+            for cx in range(6):
+                fx, fy = cx - 1 - x, cy - 1 - y
+                inside = 1 <= cx < 5 and 1 <= cy < 4 and 0 <= fx < 5 and 0 <= fy < 4
+                assert small.get(cx, cy) == (big.get(fx, fy) if inside else Buffer(1, 1).get(0, 0))

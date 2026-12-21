@@ -20,7 +20,7 @@ import math
 from ..engine.mesh3d import (Mesh, box, cube, cylinder, dodecahedron, heightfield, hills, icosahedron, octahedron,
                              sphere, tetrahedron, torus)
 from ..engine.render3d import Camera3D, Object3D, PointLight, Renderer3D
-from ..engine.sector import bricks, flagstones, planks
+from ..engine.sector import brickwork, flagstones, planks
 from ..term import Key, Scene, Surface, key_hints
 from ..term.mode7 import Texture
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
@@ -105,7 +105,7 @@ def globe() -> Texture:
 def textures() -> list[Object3D]:
     """A crate, a globe and a brick column on a stone floor."""
     floor = heightfield([[0.0] * 2] * 2, 9.0, "#6a6660", texture=flagstones())
-    column = Mesh.join([cylinder(0.7, 2.4, texture=bricks()),
+    column = Mesh.join([cylinder(0.7, 2.4, texture=brickwork(size=2.2)),
                         cylinder(0.95, 0.25, "#a8947c").transformed(Object3D(cube(), at=(0, 1.3, 0)).placed())])
     return [Object3D(floor, at=(0, -1.3, 0)),
             Object3D(cube(1.7, texture=planks(size=1.7)), at=(-2.6, 0, 0)),
@@ -116,7 +116,11 @@ def textures() -> list[Object3D]:
 def lamps() -> tuple[list[Object3D], list[PointLight]]:
     """A dark hall of brick columns, and the two lamps that go round it."""
     out = [Object3D(heightfield([[0.0] * 15] * 15, 1.3, "#6a6660", flagstones()), smooth=True)]
-    column = cylinder(0.45, 3.4, "#8a5a40", around=10, texture=bricks(size=1.4))
+    stone = "#8a8274"
+    column = Mesh.join([cylinder(0.6, 3.0, "#8a5a40", around=12, texture=brickwork(size=1.9)),
+                        box(1.6, 0.35, 1.6, stone).transformed(Object3D(cube(), at=(0, -1.55, 0)).placed()),
+                        cylinder(0.62, 0.4, stone, around=12, top=0.9).transformed(
+                            Object3D(cube(), at=(0, 1.55, 0)).placed())])
     for x in (-3.5, 3.5):
         for z in (-5, 0, 5):
             out.append(Object3D(column, at=(x, 1.7, z), smooth=True))

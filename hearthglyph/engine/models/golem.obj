@@ -1,0 +1,416 @@
+# a hearthglyph model: an OBJ file, with more in the lines starting #:
+#: model golem
+#: color stone #a89a88
+#: color dark #756a60
+#: color ember #ff8a30
+#: color eye #ffd070
+
+o body
+#: part pivot=0,0.85,0
+v -0.35 0.895 0.21
+v 0.35 0.895 0.21
+v 0.5 1.745 0.3
+v -0.5 1.745 0.3
+v -0.35 0.895 -0.21
+v 0.35 0.895 -0.21
+v 0.5 1.745 -0.3
+v -0.5 1.745 -0.3
+v -0.31 0.73 0.22
+v 0.31 0.73 0.22
+v 0.31 0.95 0.22
+v -0.31 0.95 0.22
+v -0.31 0.73 -0.22
+v 0.31 0.73 -0.22
+v 0.31 0.95 -0.22
+v -0.31 0.95 -0.22
+v -0.25 1.73 0.04
+v 0.25 1.73 0.04
+v 0.25 1.87 0.04
+v -0.25 1.87 0.04
+v -0.25 1.73 -0.16
+v 0.25 1.73 -0.16
+v 0.25 1.87 -0.16
+v -0.25 1.87 -0.16
+usemtl stone
+f 1 2 3 4
+f 6 5 8 7
+f 2 6 7 3
+f 5 1 4 8
+f 4 3 7 8
+f 5 6 2 1
+usemtl dark
+f 9 10 11 12
+f 14 13 16 15
+f 10 14 15 11
+f 13 9 12 16
+f 12 11 15 16
+f 13 14 10 9
+f 17 18 19 20
+f 22 21 24 23
+f 18 22 23 19
+f 21 17 20 24
+f 20 19 23 24
+f 21 22 18 17
+
+o core
+#: part parent=body pivot=0,1.32,0.24 glow
+v 0.2 1.32 0.24
+v -0.2 1.32 0.24
+v 0 1.52 0.24
+v 0 1.12 0.24
+v 0 1.32 0.44
+v 0 1.32 0.04
+usemtl ember
+f 27 29 25
+f 27 25 30
+f 27 30 26
+f 27 26 29
+f 28 25 29
+f 28 30 25
+f 28 26 30
+f 28 29 26
+
+o head
+#: part parent=body pivot=0,1.84,0
+v -0.22 1.83 0.25
+v 0.22 1.83 0.25
+v 0.22 2.21 0.25
+v -0.22 2.21 0.25
+v -0.22 1.83 -0.17
+v 0.22 1.83 -0.17
+v 0.22 2.21 -0.17
+v -0.22 2.21 -0.17
+v -0.25 2.15 0.29
+v 0.25 2.15 0.29
+v 0.25 2.25 0.29
+v -0.25 2.25 0.29
+v -0.25 2.15 -0.21
+v 0.25 2.15 -0.21
+v 0.25 2.25 -0.21
+v -0.25 2.25 -0.21
+usemtl stone
+f 31 32 33 34
+f 36 35 38 37
+f 32 36 37 33
+f 35 31 34 38
+f 34 33 37 38
+f 35 36 32 31
+usemtl dark
+f 39 40 41 42
+f 44 43 46 45
+f 40 44 45 41
+f 43 39 42 46
+f 42 41 45 46
+f 43 44 40 39
+
+o eyes
+#: part parent=head pivot=0,1.84,0 glow
+v -0.16 2 0.28
+v -0.06 2 0.28
+v -0.06 2.08 0.28
+v -0.16 2.08 0.28
+v -0.16 2 0.24
+v -0.06 2 0.24
+v -0.06 2.08 0.24
+v -0.16 2.08 0.24
+v 0.06 2 0.28
+v 0.16 2 0.28
+v 0.16 2.08 0.28
+v 0.06 2.08 0.28
+v 0.06 2 0.24
+v 0.16 2 0.24
+v 0.16 2.08 0.24
+v 0.06 2.08 0.24
+usemtl eye
+f 47 48 49 50
+f 52 51 54 53
+f 48 52 53 49
+f 51 47 50 54
+f 50 49 53 54
+f 51 52 48 47
+f 55 56 57 58
+f 60 59 62 61
+f 56 60 61 57
+f 59 55 58 62
+f 58 57 61 62
+f 59 60 56 55
+
+o arm_l
+#: part parent=body pivot=0.62,1.62,0
+v 0.53 1.11 0.16
+v 0.83 1.11 0.16
+v 0.83 1.73 0.16
+v 0.53 1.73 0.16
+v 0.53 1.11 -0.16
+v 0.83 1.11 -0.16
+v 0.83 1.73 -0.16
+v 0.53 1.73 -0.16
+usemtl stone
+f 63 64 65 66
+f 68 67 70 69
+f 64 68 69 65
+f 67 63 66 70
+f 66 65 69 70
+f 67 68 64 63
+
+o fist_l
+#: part parent=arm_l pivot=0.7,1.12,0
+v 0.57 0.8 0.16
+v 0.83 0.8 0.16
+v 0.83 1.16 0.16
+v 0.57 1.16 0.16
+v 0.57 0.8 -0.12
+v 0.83 0.8 -0.12
+v 0.83 1.16 -0.12
+v 0.57 1.16 -0.12
+v 0.5 0.48 0.25
+v 0.9 0.48 0.25
+v 0.9 0.84 0.25
+v 0.5 0.84 0.25
+v 0.5 0.48 -0.17
+v 0.9 0.48 -0.17
+v 0.9 0.84 -0.17
+v 0.5 0.84 -0.17
+usemtl dark
+f 71 72 73 74
+f 76 75 78 77
+f 72 76 77 73
+f 75 71 74 78
+f 74 73 77 78
+f 75 76 72 71
+usemtl stone
+f 79 80 81 82
+f 84 83 86 85
+f 80 84 85 81
+f 83 79 82 86
+f 82 81 85 86
+f 83 84 80 79
+
+o leg_l
+#: part pivot=0.22,0.8,0
+v 0.08 0.19 0.15
+v 0.36 0.19 0.15
+v 0.36 0.81 0.15
+v 0.08 0.81 0.15
+v 0.08 0.19 -0.15
+v 0.36 0.19 -0.15
+v 0.36 0.81 -0.15
+v 0.08 0.81 -0.15
+v 0.04 0 0.3
+v 0.4 0 0.3
+v 0.4 0.2 0.3
+v 0.04 0.2 0.3
+v 0.04 0 -0.2
+v 0.4 0 -0.2
+v 0.4 0.2 -0.2
+v 0.04 0.2 -0.2
+usemtl dark
+f 87 88 89 90
+f 92 91 94 93
+f 88 92 93 89
+f 91 87 90 94
+f 90 89 93 94
+f 91 92 88 87
+usemtl stone
+f 95 96 97 98
+f 100 99 102 101
+f 96 100 101 97
+f 99 95 98 102
+f 98 97 101 102
+f 99 100 96 95
+
+o arm_r
+#: part parent=body pivot=-0.62,1.62,0
+v -0.83 1.11 0.16
+v -0.53 1.11 0.16
+v -0.53 1.73 0.16
+v -0.83 1.73 0.16
+v -0.83 1.11 -0.16
+v -0.53 1.11 -0.16
+v -0.53 1.73 -0.16
+v -0.83 1.73 -0.16
+usemtl stone
+f 103 104 105 106
+f 108 107 110 109
+f 104 108 109 105
+f 107 103 106 110
+f 106 105 109 110
+f 107 108 104 103
+
+o fist_r
+#: part parent=arm_r pivot=-0.7,1.12,0
+v -0.83 0.8 0.16
+v -0.57 0.8 0.16
+v -0.57 1.16 0.16
+v -0.83 1.16 0.16
+v -0.83 0.8 -0.12
+v -0.57 0.8 -0.12
+v -0.57 1.16 -0.12
+v -0.83 1.16 -0.12
+v -0.9 0.48 0.25
+v -0.5 0.48 0.25
+v -0.5 0.84 0.25
+v -0.9 0.84 0.25
+v -0.9 0.48 -0.17
+v -0.5 0.48 -0.17
+v -0.5 0.84 -0.17
+v -0.9 0.84 -0.17
+usemtl dark
+f 111 112 113 114
+f 116 115 118 117
+f 112 116 117 113
+f 115 111 114 118
+f 114 113 117 118
+f 115 116 112 111
+usemtl stone
+f 119 120 121 122
+f 124 123 126 125
+f 120 124 125 121
+f 123 119 122 126
+f 122 121 125 126
+f 123 124 120 119
+
+o leg_r
+#: part pivot=-0.22,0.8,0
+v -0.36 0.19 0.15
+v -0.08 0.19 0.15
+v -0.08 0.81 0.15
+v -0.36 0.81 0.15
+v -0.36 0.19 -0.15
+v -0.08 0.19 -0.15
+v -0.08 0.81 -0.15
+v -0.36 0.81 -0.15
+v -0.4 0 0.3
+v -0.04 0 0.3
+v -0.04 0.2 0.3
+v -0.4 0.2 0.3
+v -0.4 0 -0.2
+v -0.04 0 -0.2
+v -0.04 0.2 -0.2
+v -0.4 0.2 -0.2
+usemtl dark
+f 127 128 129 130
+f 132 131 134 133
+f 128 132 133 129
+f 131 127 130 134
+f 130 129 133 134
+f 131 132 128 127
+usemtl stone
+f 135 136 137 138
+f 140 139 142 141
+f 136 140 141 137
+f 139 135 138 142
+f 138 137 141 142
+f 139 140 136 135
+
+#: clip idle 2.4 loop smooth
+#: key body 0
+#: key body 1.2 move 0 -0.05 0
+#: key arm_l 0 turn 0 0 4
+#: key arm_l 1.2 turn 0 0 9
+#: key arm_r 0 turn 0 0 -4
+#: key arm_r 1.2 turn 0 0 -9
+#: key head 0
+#: key head 1.2 turn 4 0 0
+#: key core 0
+#: key core 1.2 turn 0 90 0 scale 1.15 1.15 1.15
+
+#: clip walk 1 loop smooth
+#: key leg_l 0 turn -28 0 0
+#: key leg_l 0.25
+#: key leg_l 0.5 turn 28 0 0
+#: key leg_l 0.75 turn 4 0 0 move 0 0.14 0
+#: key leg_r 0 turn 28 0 0
+#: key leg_r 0.25 turn 4 0 0 move 0 0.14 0
+#: key leg_r 0.5 turn -28 0 0
+#: key leg_r 0.75
+#: key arm_l 0 turn 26 0 5
+#: key arm_l 0.5 turn -30 0 5
+#: key arm_r 0 turn -30 0 -5
+#: key arm_r 0.5 turn 26 0 -5
+#: key fist_l 0 turn -12 0 0
+#: key fist_l 0.5 turn -34 0 0
+#: key fist_r 0 turn -34 0 0
+#: key fist_r 0.5 turn -12 0 0
+#: key body 0 turn 5 6 0 move 0 -0.05 0
+#: key body 0.25 turn 5 0 -3
+#: key body 0.5 turn 5 -6 0 move 0 -0.05 0
+#: key body 0.75 turn 5 0 3
+#: key head 0 turn -4 -6 0
+#: key head 0.5 turn -4 6 0
+
+#: clip attack 0.9 smooth
+#: key body 0
+#: key body 0.35 turn -14 0 0
+#: key body 0.5 turn 26 0 0 move 0 -0.1 0.15
+#: key body 0.65 turn 26 0 0 move 0 -0.1 0.15
+#: key body 0.9
+#: key arm_l 0
+#: key arm_l 0.35 turn -165 0 -6
+#: key arm_l 0.5 turn -62 0 -8
+#: key arm_l 0.65 turn -62 0 -8
+#: key arm_l 0.9
+#: key arm_r 0
+#: key arm_r 0.35 turn -165 0 6
+#: key arm_r 0.5 turn -62 0 8
+#: key arm_r 0.65 turn -62 0 8
+#: key arm_r 0.9
+#: key fist_l 0
+#: key fist_l 0.35 turn -30 0 0
+#: key fist_l 0.5
+#: key fist_l 0.9
+#: key fist_r 0
+#: key fist_r 0.35 turn -30 0 0
+#: key fist_r 0.5
+#: key fist_r 0.9
+#: key leg_l 0
+#: key leg_l 0.5 turn -16 0 0
+#: key leg_l 0.65 turn -16 0 0
+#: key leg_l 0.9
+#: key leg_r 0
+#: key leg_r 0.5 turn 16 0 0
+#: key leg_r 0.65 turn 16 0 0
+#: key leg_r 0.9
+#: key core 0
+#: key core 0.35 scale 1.6 1.6 1.6
+#: key core 0.9
+
+#: clip hurt 0.4 smooth
+#: key body 0
+#: key body 0.12 turn -16 10 0 move 0 0 -0.12
+#: key body 0.4
+#: key head 0
+#: key head 0.12 turn -22 0 0
+#: key head 0.4
+#: key arm_l 0
+#: key arm_l 0.12 turn 20 0 30
+#: key arm_l 0.4
+#: key arm_r 0
+#: key arm_r 0.12 turn 20 0 -30
+#: key arm_r 0.4
+
+#: clip fall 1.3
+#: key body 0
+#: key body 0.4 turn 18 0 0 move 0 -0.28 0
+#: key body 0.9 turn 84 0 8 move 0 -0.42 0.35
+#: key body 1 turn 78 0 8 move 0 -0.38 0.35
+#: key body 1.1 turn 84 0 8 move 0 -0.42 0.35
+#: key leg_l 0
+#: key leg_l 0.4 turn -40 0 0 move 0 -0.15 0
+#: key leg_l 0.9 turn 80 0 0 move 0 -0.55 0
+#: key leg_r 0
+#: key leg_r 0.4 turn -30 0 0 move 0 -0.15 0
+#: key leg_r 0.9 turn 84 0 0 move 0 -0.55 0
+#: key arm_l 0
+#: key arm_l 0.4 turn -30 0 20
+#: key arm_l 0.9 turn -150 0 30
+#: key arm_r 0
+#: key arm_r 0.4 turn -20 0 -20
+#: key arm_r 0.9 turn -140 0 -34
+#: key head 0
+#: key head 0.9 turn -30 20 0
+#: key core 0
+#: key core 1.3 scale 0.3 0.3 0.3
+#: key eyes 0
+#: key eyes 1.1
+#: key eyes 1.2 scale 1 0.01 1

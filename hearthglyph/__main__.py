@@ -65,6 +65,7 @@ TARGETS = {
     "genlab": "the generator lab: rooms and corridors, caves, terrain and maps from an example, seed by seed",
     "sectors": "first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon",
     "3d": "true 3D: spinning solids, shading, shapes through shapes, textures, a hall lit by lamps, and hills to fly over",
+    "models": "the 3D model viewer: samples, or an OBJ file of yours read again as you save it: models [FILE.obj]",
     "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",
     "sprites": "sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling",
     "iso": "isometric tiles: an island with a castle, pieces to walk about, turning and zooming",
@@ -92,7 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, crypt, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena, "
+                    help="a file for play, climb, crypt, models, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena, "
                          "a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
@@ -435,6 +436,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "paths":
         from .bench.paths_ui import PathsScene
         return PathsScene(seed=args.seed if args.seed is not None else 7), "paths"
+    if w == "models":
+        from .bench.modelview import ModelView
+        return ModelView(args.args[0] if args.args else None), "models"
     if w == "3d":
         from .bench.space3d_ui import Space3DScene
         return Space3DScene(), "3d"

@@ -651,19 +651,26 @@ class PixelCanvas:
             raise HearthValueError(f"no pixel mode {mode!r}", hint=", ".join(MODES))
         cw, ch = MODES[mode]
         W, H, px = self.width, self.height, self.px
-        offsets = [(dy, dx) for dy in range(ch) for dx in range(cw)]
-        for cy in range(-(-H // ch)):
-            for cx in range(-(-W // cw)):
-                cell = []
-                for dy, dx in offsets:
-                    xx, yy = cx * cw + dx, cy * ch + dy
-                    cell.append(px[yy * W + xx] if xx < W and yy < H else None)
-                key = tuple(cell)
-                if key.count(None) == len(key):
+        columns, rows = -(-W // cw), -(-H // ch)
+        # every character here is one cell wide, so they go straight into the buffer
+        buf, clip = s.buffer, s.clip
+        left, top = s.to_abs(x, y)
+        first, last = max(0, -left, clip.x - left), min(columns, buf.width - left, clip.right - left)
+        if first >= last:
+            return
+        put, known, empty = buf._set, _cell_cache, (None,) * (cw * ch)
+        blank: list[str | None] = [None] * (columns * cw)
+        short = blank[W:]                                         # to fill out a part cell at the right
+        for cy in range(max(0, -top, clip.y - top), min(rows, buf.height - top, clip.bottom - top)):
+            lines = [px[yy * W:yy * W + W] + short if yy < H else blank for yy in range(cy * ch, cy * ch + ch)]
+            at = (top + cy) * buf.width + left
+            cells = zip(*[line[first * cw + dx:last * cw:cw] for line in lines for dx in range(cw)])
+            for cx, key in enumerate(cells, first):
+                if key == empty:
                     continue
-                got = _cell(mode, key, bg)
+                got = known.get((mode, key, bg)) or _cell(mode, key, bg)
                 if got is not None:
-                    s.text(x + cx, y + cy, got[0], got[1])
+                    put(at + cx, left + cx, got[0], got[1])
 
     def _draw_half(self, s: Surface, x: int, y: int, bg: str | None) -> None:
         W, px = self.width, self.px

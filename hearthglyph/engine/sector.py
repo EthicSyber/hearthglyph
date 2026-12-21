@@ -744,6 +744,35 @@ def bricks(colors: Sequence[str] = ("#9a5a3a", "#8a4a30", "#a8684a", "#5a4a40"),
     return _texture(rows, {"a": a, "b": b, "c": c, "m": mortar}, size)
 
 
+def brickwork(colors: Sequence[str] = ("#9a5638", "#86462e", "#ac6a48", "#33261f"), size: float = 2.0,
+              seed: int = 6):
+    """Bricks that stand out from the wall: finer than :func:`bricks`, each with a lit top and left
+    edge and a shadow underneath, no two quite alike (three brick shades and the mortar). For
+    walls and columns seen close to, where :func:`bricks` looks flat."""
+    from ..term.chroma import mix
+    *tones, mortar = colors
+    palette = {"m": mortar}
+    for i, tone in enumerate(tones):
+        for ch, c in zip("lfws", (mix(tone, "#ffe8d0", 0.28), tone, mix(tone, mortar, 0.2),
+                                       mix(tone, mortar, 0.6))):
+            palette[chr(65 + "lfws".index(ch) * 3 + i)] = c
+    rows = []
+    for y in range(24):                                            # four courses, two bricks to each
+        course, k = divmod(y, 6)
+        row = ""
+        for x in range(32):
+            brick, j = divmod((x + (8 if course % 2 else 0)) % 32, 16)
+            if k == 5 or j == 15:
+                row += "m"
+                continue
+            tone = (brick + course * 2 + course // 2 + seed) % len(tones)
+            n = _noise(x, y, seed)
+            kind = 3 if k == 4 or j == 14 else 0 if k == 0 or j == 0 else 2 if n > 0.8 else 1
+            row += chr(65 + kind * 3 + tone)
+        rows.append(row)
+    return _texture(rows, palette, size)
+
+
 def flagstones(colors: Sequence[str] = ("#6a6660", "#5a5650", "#78746c", "#3a3834"), size: float = 2.0,
                seed: int = 2):
     """A stone floor (or wall) of uneven slabs."""

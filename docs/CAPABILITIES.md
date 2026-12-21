@@ -206,6 +206,8 @@ anywhere, above and below included. Faces are shaded flat or smoothly by far-off
 wear textures in true perspective, and fade into fog. `hearthglyph.engine.mesh3d` has the shapes
 (boxes, the regular solids, spheres, rings, cylinders, cones, land from noise) and makes your
 own; `hearthglyph 3d` spins them, sends lamps round a dark hall and flies over hills.
+`hearthglyph.engine.model3d` puts meshes together into models with moving parts, in OBJ files
+other 3D programs can open, and plays their animations; `hearthglyph models` shows them.
 
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
@@ -360,6 +362,7 @@ hearthglyph distort                  # shockwaves, ripples, heat haze, underwate
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
 hearthglyph sectors                  # first person: a keep of sectors and a grid dungeon
 hearthglyph 3d                       # true 3D: solids, shading, textures, lamps, hills to fly over
+hearthglyph models golem.obj         # the 3D model viewer: clips, parts, read again as you save
 hearthglyph frames                   # fighting-game frame data: hit a dummy, watch every frame
 hearthglyph moveedit                 # a fighter's moves frame by frame: numbers, boxes, pictures
 hearthglyph fighteredit              # a fighter's body, colours, poses, buttons and costumes

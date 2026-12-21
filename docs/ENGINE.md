@@ -1400,6 +1400,58 @@ the whole renderer or one object, works it out at the corners and blends between
 that meet at more than the mesh's `crease` (40 degrees unless you say) keep a sharp edge, so a
 smooth cube still looks like a cube.
 
+### Models
+
+A `Model3D` is meshes in named parts that move. Each part has a `pivot` it turns about and may
+have a `parent` that carries it; a `Clip3D` says how far parts turn, move and grow at some
+moments and works out the rest. An `Actor3D` is a model in the world, playing its clips:
+
+```python
+from hearthglyph.engine.mesh3d import box
+from hearthglyph.engine.model3d import Actor3D, Clip3D, Key3D, Model3D, Part, load_model
+
+golem = Actor3D(load_model("golem"), at=(2, 0, -3))        # a sample: golem, chest or windmill
+golem.play("walk")
+golem.update(0.1)                                          # each step
+golem.play("attack", fade=0.1)                             # eases out of the walk
+objects = golem.objects()                                  # give these to the renderer
+
+post = Part("post", box(0.2, 2, 0.2, "#7a5a3a"))
+sign = Part("sign", box(0.8, 0.5, 0.1, "#c8a060"), pivot=(0, 0.25, 0), parent="post")
+swing = Clip3D("swing", 2, {"sign": [Key3D(0, turn=(-12, 0, 0)), Key3D(1, turn=(12, 0, 0))]},
+               loop=True, smooth=True)
+signpost = Model3D([post, sign], [swing], name="signpost", names={"wood": "#7a5a3a"})
+signpost.save("signpost.obj")
+assert Model3D.load("signpost.obj").clips["swing"].length == 2
+painted = signpost.recolored({"wood": "#3a6a3a"})
+```
+
+`actor.finished` is true when a clip that doesn't loop is over (and `on_end` is called with its
+name); `actor.where("fist_r")` says where a part's pivot is in the world now. By custom models
+stand on `y = 0` and face south, towards `+z`. For something that never moves, `model.mesh()` is
+the whole of it as one mesh, which is quicker to draw.
+
+**The file is an OBJ.** Points, faces and part names are OBJ's own lines, so other 3D programs
+open it. What OBJ has no words for is in lines starting `#:`, which they skip as comments:
+
+| Line | What it says |
+|---|---|
+| `#: model NAME` | the model's name |
+| `#: color NAME #rrggbb` | a material's colour, for `usemtl NAME` |
+| `#: texture NAME SCALE a=#rrggbb …` | a texture for that material, its rows in the `#: \| aab.` lines after it |
+| `#: part parent=NAME pivot=X,Y,Z crease=40 glow two_sided` | about the `o` part it follows, each word optional |
+| `#: clip NAME SECONDS loop smooth` | a clip |
+| `#: key PART AT turn X Y Z move X Y Z scale K` | one of the last clip's keys |
+
+A model from another program loads as it is: objects become parts, `s 1` makes one smooth, and
+colours come from the `.mtl` beside it. Pictures it names aren't loaded. Add `#:` lines to it by
+hand to give it joints and clips, but keep them somewhere safe: saving it again from the other
+program drops them.
+
+`hearthglyph models FILE.obj` shows a model on a turntable: tab for the next clip, `,` and `.`
+to step through it, `p` to pick out each part. The file is read again whenever you save it, so
+keep it open beside your editor.
+
 ### Lamps and fog
 
 ```python

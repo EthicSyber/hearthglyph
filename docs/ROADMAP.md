@@ -41,9 +41,9 @@ Done:
   depth buffer, flat and smooth shading, back faces left out, ready-made shapes, `hearthglyph 3d`
 - textures in perspective, fog, more lights (ambient, directional, point), and cylinders, cones
   and land from noise
+- models: parts, colours, textures and keyframe clips in an OBJ file, and the model viewer
 
 To do:
-- a model format, animated models and a model viewer
 - worlds: levels in 3D, walking, falling and jumping in them, and drawing only what can be seen
 - a 3D level editor
 - a shooter layer (weapons, enemies, pickups) and a first-person shooter template
