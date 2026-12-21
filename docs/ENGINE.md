@@ -1473,6 +1473,61 @@ Fog fades everything towards one colour between `fog_start` and `fog_end` ahead.
 with the same colour and things come out of it rather than appearing at an edge. It doesn't make
 drawing quicker by itself: set the camera's `far` to `fog_end` to leave out what it hides.
 
+### Worlds to walk in
+
+A `World3D` is made of solid blocks, and a `Mover3D` is someone with a body in it:
+
+```python
+from hearthglyph.engine.render3d import PointLight, Renderer3D
+from hearthglyph.engine.sector import brickwork, flagstones
+from hearthglyph.engine.world3d import Mover3D, World3D, block, ramp, stairs
+from hearthglyph.term.pixels import PixelCanvas
+
+world = World3D([
+    block((-10, -1, -10), (10, 0, 10), "#6a6660", flagstones(), name="ground"),
+    block((2, 0, -6), (6, 3, -2), "#9a5638", brickwork(), name="tower"),
+    ramp((2, 0, -2), (6, 3, 4), "north"),                        # a slope up to it
+    stairs((-8, 0, -4), (-6, 2, 0), "north", steps=5),
+    block((-6, 2.7, -5), (2, 3, -3), name="bridge"),             # to walk over, or under
+], lamps=[PointLight((0, 2, 0), reach=7)], sky=("#8aa8d8", "#1a2a6a"))
+
+you = Mover3D(world, at=(4, 0, 8), yaw=0)                        # feet, and a compass direction
+renderer = Renderer3D(skip_hidden=True)
+for _ in range(150):                                             # two and a half seconds
+    you.walk(forward=5 / 60)
+    you.update(1 / 60)                                           # gravity
+assert you.ground.name == "tower" and round(you.at.y) == 3
+
+canvas = PixelCanvas.for_cells(100, 30, "quadrant")
+world.draw(renderer, canvas, you.camera)
+```
+
+`walk(forward, right)` goes along the ground the way they face, sliding along walls, climbing
+steps up to `step` high and slopes up to 45°, and keeping to the ground going down. `jump()` leaps
+if they're standing, `update(dt)` makes them fall, and `landed` says how hard they came down.
+`turn` and `look` move the view, and `camera` is the view from their eyes.
+
+A `Block` is any closed mesh without dents; join several for anything else. Give
+`solid=False` for things to walk through, `visible=False` for an unseen wall. `world.trace(start,
+end, half)` moves a box and says what it hits, `ray(start, direction)` is a shot or a look, and
+`sees(a, b)` is whether there's a clear line. Things that move, such as an actor's `objects()`, go
+in `draw(..., things=...)`, and `Sprite3D` is pixel art that always faces you.
+
+**Levels you have already.** `World3D.from_level(level, things)` turns a first-person sector level
+into one of these, and `World3D.from_dungeon(build_dungeon(TEXT))` a dungeon drawn as text, with
+its torches lit; `Mover3D.at_start(world, dungeon)` stands you at its start. They're as the level
+is at that moment: doors and lifts don't move yet.
+
+**What can't be seen.** Faces are cut into tiles and gathered into pieces. With
+`Renderer3D(skip_hidden=True)` the nearest pieces are drawn first, and any piece whose box is
+wholly behind what's already there is left out. The picture is the same, and the rooms behind a
+wall cost next to nothing. `renderer.shown` says how many things were drawn. It works for any
+objects, not only worlds.
+
+`hearthglyph world` has a yard made this way, the sector gallery's keep and the Ember Cellar;
+`hearthglyph world FILE.txt` walks round a dungeon of yours. `h` draws the hidden pieces too, to
+compare.
+
 ### Depth and speed
 
 Each pixel keeps how near the nearest thing drawn there is, so objects can be drawn in any

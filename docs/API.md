@@ -120,6 +120,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: first person (sectors)](#engine-first-person-sectors)
 - [Engine: 3D](#engine-3d)
 - [Engine: 3D shapes](#engine-3d-shapes)
+- [Engine: 3D worlds](#engine-3d-worlds)
 - [Engine: 3D models](#engine-3d-models)
 - [Engine: 3D maths](#engine-3d-maths)
 - [Engine: dungeons](#engine-dungeons)
@@ -9503,7 +9504,7 @@ A speckled lawn.
 
 `hearthglyph.engine.render3d` — A camera that looks any way, and meshes drawn as shaded or textured triangles with a depth buffer, lights and fog.
 
-### `Renderer3D(light: Sequence[float] | None = (-1.0, 2.0, 1.5), ambient: float = 0.25, smooth: bool = False, cull: bool = True, lights: Iterable[SunLight | PointLight] = (), fog: str | None = None, fog_start: float = 4.0, fog_end: float = 40.0, textures: bool = True)`
+### `Renderer3D(light: Sequence[float] | None = (-1.0, 2.0, 1.5), ambient: float = 0.25, smooth: bool = False, cull: bool = True, lights: Iterable[SunLight | PointLight] = (), fog: str | None = None, fog_start: float = 4.0, fog_end: float = 40.0, textures: bool = True, soften: bool = True, skip_hidden: bool = False)`
 
 *class*
 
@@ -9519,6 +9520,10 @@ Draws `Object3D` things as a `Camera3D` sees them.
 - `fog` — the colour things fade to with distance (fill the canvas with it too), or None
 - `fog_start` — how far ahead it begins, and `fog_end` where nothing else shows
 - `textures` — draw textures (off: faces wear their colours, to compare or for speed)
+- `soften` — average a texture's squares together where it's too far off for each to have a
+    pixel, so thin lines don't come and go (off: always the exact square)
+- `skip_hidden` — draw the nearest things first and leave out those wholly behind what's
+    been drawn; for levels made of many pieces
 
 After a draw, `depth` holds the depth buffer and `drawn` how many triangles were
 drawn.
@@ -9547,7 +9552,7 @@ across. Nothing nearer than `near` is drawn, nor anything wholly further than `f
 - `.projection(canvas: Any) -> Mat4` — The perspective matrix for a picture the shape of `canvas` (its pixels' aspect allowed for).
 - `.project(canvas: Any, point: Sequence[float]) -> tuple[float, float, float] | None` — Where `point` shows on `canvas`: `(x, y, distance ahead)` in pixels, perhaps off its edges; None if it's nearer than `near` or behind.
 
-### `Object3D(mesh: Mesh, at: Sequence[float] = (0.0, 0.0, 0.0), turn: Sequence[float] = (0.0, 0.0, 0.0), scale: float | Sequence[float] = 1.0, matrix: Mat4 | None = None, smooth: bool | None = None, two_sided: bool = False, glow: bool = False, visible: bool = True, name: str = '')`
+### `Object3D(mesh: Mesh, at: Sequence[float] = (0.0, 0.0, 0.0), turn: Sequence[float] = (0.0, 0.0, 0.0), scale: float | Sequence[float] = 1.0, matrix: Mat4 | None = None, smooth: bool | None = None, two_sided: bool = False, glow: bool = False, light: float = 1.0, visible: bool = True, name: str = '')`
 
 *class*
 
@@ -9558,8 +9563,10 @@ axis). Give a `matrix` to place it yourself instead.
 `smooth` picks Gouraud or flat shading for this one (None: as the renderer says).
 `two_sided` draws the backs of its faces as well, for sheets and open shapes. `glow`
 draws its colours as they are, whatever the light (lamps, flames), though fog still
-hides it.
+hides it. `light` is how much of the ambient and far-off light gets to it, 0 to 1 (a dim
+room; lamps light it all the same).
 
+- `.moved` — Is it anywhere but where its mesh was made?
 - `.placed() -> Mat4` — The matrix from the mesh's own points to the world.
 
 ### `SunLight(direction: Sequence[float] = (-1.0, 2.0, 1.5), strength: float = 1.0)`
@@ -9694,6 +9701,111 @@ sea at 0 up to about `height`, coloured by height from :data:`LAND` (or by `colo
 
 - `scale` — how far across a broad hill is
 - `sea` — how much of the noise is under water, 0 to 1
+
+## Engine: 3D worlds
+
+`hearthglyph.engine.world3d` — Solid blocks to walk, jump and fall among in true 3D, made by hand or from sectors and dungeons.
+
+### `World3D(blocks: Iterable[Block | Iterable[Block]] = (), sprites: Iterable[Sprite3D] = (), lamps: Iterable[PointLight] = (), tile: float = 4.0, sky: Sequence[str] | None = None)`
+
+*class*
+
+Solid blocks, and everything needed to draw them and move among them.
+
+- `blocks` — `Block`\ s (lists of them too, such as `stairs`)
+- `sprites` — `Sprite3D`\ s standing in it
+- `lamps` — `hearthglyph.engine.render3d.PointLight`\ s; the ones that matter most to
+    what you see are lit
+- `tile` — faces are cut into pieces this size, so lamps make pools on them and what's out
+    of sight is left out a piece at a time
+- `sky` — colours from the horizon up, painted behind everything (None: whatever the canvas
+    was filled with)
+
+- `.add(what: Block | Iterable[Block]) -> None` — Put in another block, or several.
+- `.remove(what: Block) -> None` — Take a block out.
+- `.bounds` — The corners of the box round all of it.
+- `.trace(start: Sequence[float], end: Sequence[float], half: Sequence[float] = (0.0, 0.0, 0.0)) -> Touch3D` — Move a box from `start` to `end` (its middle; it's `half` that far to each side) and say what it hits first. With no `half`, it's a line: a shot, or a look.
+- `.ray(start: Sequence[float], direction: Sequence[float], reach: float = 100.0) -> Touch3D` — What's straight ahead in a `direction`, up to `reach` away: a shot, or what's being looked at.
+- `.sees(a: Sequence[float], b: Sequence[float]) -> bool` — Is there a clear line between two points?
+- `.pieces` — What's drawn: every block's faces, cut into tiles and gathered by place, without those pressed against another block. Worked out when first needed.
+- `.draw(renderer: Renderer3D, canvas: Any, camera: Camera3D, things: Iterable[Object3D] = (), t: float = 0.0) -> int` — Draw it, its sprites at `t` seconds and any other `things` (such as an actor's `objects()`); returns how many triangles it took. Give a renderer with `skip_hidden=True` and only what can be seen costs much, however big the world is. The renderer's own lights are kept, and the nearest lamps added to them.
+- `.brightness(renderer: Renderer3D, point: Sequence[float]) -> float` — Roughly how light it is at a point, 0 to 1: the ambient light and its lamps' (sprites are drawn by this).
+- `.from_level(level: Any, things: Iterable[Any] = (), tile: float = 4.0) -> 'World3D'` — A world from a first-person `hearthglyph.engine.sector.Level`, as it stands now: its floors, ceilings, walls and steps with their colours, textures and light, and its `hearthglyph.engine.sector.Thing`\ s as sprites. (Its doors and lifts stay where they are.)
+- `.from_dungeon(dungeon: Any, tile: float = 2.0) -> 'World3D'` — A world from a dungeon drawn as text (`hearthglyph.engine.dungeon.build_dungeon`), with its things and its torches lit. `Mover3D.at_start` puts you at its start.
+
+### `Mover3D(world: World3D, at: Sequence[float] = (0.0, 0.0, 0.0), yaw: float = 0.0, height: float = 1.8, radius: float = 0.3, step: float = 0.6, eye: float = 1.6, fov: float = 75.0, gravity: float = 20.0)`
+
+*class*
+
+Someone (or something) with a body in the world: a box `radius` to each side and `height`
+tall. Walls stop them and they slide along; steps up to `step` high and slopes up to 45° are
+walked up; they fall when there's nothing underneath.
+
+- `at` — where their feet are
+- `yaw` — the compass direction they face (0 north, 90 east)
+- `eye` — how high their eyes are, for `camera`
+
+- `.at_start(world: World3D, dungeon: Any, **more: Any) -> 'Mover3D'` — At the start of the dungeon the world was made from, facing its way.
+- `.half` — Half the size of their body, for `World3D.trace`.
+- `.middle` — The middle of their body.
+- `.eyes` — Where they see from.
+- `.camera` — The camera at their eyes.
+- `.turn(degrees: float) -> None` — Turn right by that many degrees.
+- `.look(degrees: float) -> None` — Look up (or down, below 0), as far as straight up and down.
+- `.walk(forward: float = 0.0, right: float = 0.0) -> bool` — Go that far along the ground, the way they face (or in the air, across it). Returns False if something stopped them altogether.
+- `.move(east: float, south: float) -> bool` — Go that far in the world's own directions.
+- `.jump(speed: float = 7.5) -> bool` — Leap up, if they're standing on something: 7.5 clears about 1.4 units. True if they did.
+- `.update(dt: float) -> None` — Fall, land and rise.
+
+### `Block(mesh: Mesh, solid: bool = True, visible: bool = True, name: str = '', data: dict | None = None)`
+
+*class*
+
+Something solid: a convex shape (no dents or holes), made from a closed
+`hearthglyph.engine.mesh3d.Mesh`. Join several for anything else.
+
+- `mesh` — its shape and how it looks
+- `solid` — can it be bumped into? (False for grass, banners, beams of light)
+- `visible` — is it drawn? (False for an invisible wall)
+- `name` — yours, and in every `Touch3D` of it
+
+### `block(low: Sequence[float], high: Sequence[float], colors: str | Sequence[str] = '#8a8078', texture: Any = None, **more: Any) -> Block`
+
+*function*
+
+A box between two corners (`colors` and a list of textures go front, back, right, left,
+top, bottom; `more` as for `Block`). Textures lie in world units, so blocks side by
+side line up.
+
+### `ramp(low: Sequence[float], high: Sequence[float], up: str = 'north', colors: str | Sequence[str] = '#8a8078', texture: Any = None, **more: Any) -> Block`
+
+*function*
+
+A slope filling the box between two corners, rising towards `up` (`"north"`,
+`"south"`, `"east"` or `"west"`). Steeper than 45° and it can't be walked up.
+
+### `stairs(low: Sequence[float], high: Sequence[float], up: str = 'north', steps: int = 6, colors: str | Sequence[str] = '#8a8078', texture: Any = None, **more: Any) -> list[Block]`
+
+*function*
+
+Steps filling the box between two corners, rising towards `up` (as `ramp`).
+
+### `Sprite3D(at: Sequence[float], frames: Sequence[Sequence[str]], palette: Mapping[str, str], width: float = 1.0, fps: float = 6.0, glow: bool = False, visible: bool = True, name: str = '', data: dict = <factory>)`
+
+*class*
+
+Pixel art standing in the world, always turned to face you: a creature, a torch, a key.
+`at` is its feet; `frames` are lists of rows of `palette` letters, played at `fps`;
+it's `width` wide and as tall in proportion. `glow` ones ignore the light.
+
+- `.height` — How tall it is.
+- `.object(camera: Camera3D, t: float = 0.0, light: float = 1.0) -> Object3D` — What to give the renderer: this moment's frame, turned to the camera.
+
+### `Touch3D(fraction: ForwardRef('float'), at: ForwardRef('Vec3'), normal: ForwardRef('Vec3'), block: ForwardRef('Block | None'), stuck: ForwardRef('bool') = False)`
+
+*class* · extends `tuple`
+
+What stopped a movement (see `World3D.trace`).
 
 ## Engine: 3D models
 

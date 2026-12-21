@@ -42,10 +42,10 @@ positional arguments:
                         dungeon, dungeonedit, stageedit, fighteredit,
                         moveedit, duel, trials, replay, arcade, fight,
                         training, versus, frames, paths, atlas, loot, minds,
-                        genlab, sectors, 3d, models, distort, sprites, iso,
-                        steampunk, weather, sounds, fxedit, a card game key,
-                        or a Python file
-  ARG                   a file for play, climb, crypt, models, frames,
+                        genlab, sectors, 3d, world, models, distort, sprites,
+                        iso, steampunk, weather, sounds, fxedit, a card game
+                        key, or a Python file
+  ARG                   a file for play, climb, crypt, models, world, frames,
                         moveedit, fighteredit, stageedit, mapedit, leveledit,
                         dungeon, dungeonedit, spriteedit, sounds, fxedit or
                         view, a folder for arena, a name for new, or arguments
@@ -302,6 +302,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `genlab` | the generator lab: rooms and corridors, caves, terrain and maps from an example, seed by seed |
 | `sectors` | first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon |
 | `3d` | true 3D: spinning solids, shading, shapes through shapes, textures, a hall lit by lamps, and hills to fly over |
+| `world` | walk about in true 3D: a yard with a tower, a bridge and a pit, the keep, a dungeon: world [DUNGEON.txt] |
 | `models` | the 3D model viewer: samples, or an OBJ file of yours read again as you save it: models [FILE.obj] |
 | `distort` | distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers |
 | `sprites` | sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling |

@@ -374,6 +374,50 @@ def test_textures_read_the_right_way_round():
             ["#ff0000", "#00ff00", "#0000ff", "#ffffff"], turn
 
 
+def test_far_textures_are_averaged_down():
+    """Thin lines a pixel can't hold come out as an even tint, not thick here and missing there."""
+    lines = Texture(["aaaaaaaa", "bbbbbbbb", "bbbbbbbb", "bbbbbbbb"], {"a": "#000000", "b": "#c0c0c0"}, scale=0.05)
+    wall = Object3D(box(6, 6, 0.1, texture=lines))
+    cam = Camera3D((0, 0, 12), fov=50)
+
+    def shades_seen(soften):
+        c = PixelCanvas(60, 40)
+        Renderer3D(light=None, soften=soften).draw(c, cam, [wall])
+        return {c.get(30, y) for y in range(12, 28)}
+    assert len(shades_seen(False)) == 2
+    (tint,) = shades_seen(True)
+    assert all(abs(int(tint[i:i + 2], 16) - 144) < 8 for i in (1, 3, 5))                 # three quarters light
+    c, d = PixelCanvas(60, 40), PixelCanvas(60, 40)                                       # close to, the very squares
+    close = Camera3D((0.01, 0.02, 0.5), fov=50)
+    Renderer3D(light=None).draw(c, close, [wall])
+    Renderer3D(light=None, soften=False).draw(d, close, [wall])
+    assert c.px == d.px and set(c.px) == {"#000000", "#c0c0c0"}
+
+
+def test_hidden_things_are_left_out_and_the_picture_stays_the_same():
+    wall = Object3D(box(8, 8, 0.2, "#808080"), at=(0, 0, 0))
+    behind = [Object3D(cube(0.5, "#ff0000"), at=(x, y, -4)) for x in (-1, 0, 1) for y in (-1, 0, 1)]
+    beside, front = Object3D(cube(0.5, "#00ff00"), at=(6.5, 0, -4)), Object3D(cube(0.5, "#0000ff"), at=(0, 0, 2))
+    pictures = []
+    for skip in (False, True):
+        c = PixelCanvas(100, 50)
+        r = Renderer3D(skip_hidden=skip)
+        r.draw(c, Camera3D((0, 0, 6), fov=90), [*behind, beside, wall, front])
+        pictures.append((c.px, r.depth))
+        assert r.shown == (3 if skip else 12)
+    assert pictures[0] == pictures[1]
+
+
+def test_a_dim_object():
+    c = PixelCanvas(41, 41)
+    r = Renderer3D((0, 0, 1), 0.2)
+    for light, want in ((1.0, 1.0), (0.5, 0.5), (0.0, 0.0)):
+        r.draw(c, Camera3D((0, 0, 5)), [Object3D(cube(2, "#ffffff"), light=light)])
+        assert shades("#ffffff").index(c.get(20, 20)) / SHADES == want
+    r.draw(c, Camera3D((0, 0, 5)), [Object3D(cube(2, "#ffffff"), light=0.25, glow=True)])
+    assert shades("#ffffff").index(c.get(20, 20)) / SHADES == 0.25
+
+
 def test_see_through_squares_and_mesh_copies():
     fence = Texture(["a."], {"a": "#ff0000"}, scale=0.5)
     c = PixelCanvas(60, 60)

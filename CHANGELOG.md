@@ -22,6 +22,15 @@ All notable changes are recorded here. The format follows
   squares left out. `Renderer3D` takes `lights` (`SunLight`, `PointLight`), `fog` with
   `fog_start` and `fog_end`, and `textures=False` to compare. `Object3D(glow=True)` ignores the
   light, for lamps and flames.
+- 3D worlds. `hearthglyph.engine.world3d` has `World3D`, made of solid `block`s, `ramp`s and
+  `stairs` (or any convex mesh), with floors above floors; `Mover3D`, who walks, slides along
+  walls, climbs steps and slopes, jumps and falls; `trace`, `ray` and `sees` to ask what's in the
+  way; `Sprite3D` for pixel art that faces you; lamps and a sky. `World3D.from_level` and
+  `from_dungeon` turn the sector levels and text dungeons you have into true 3D.
+- `Renderer3D(skip_hidden=True)` draws the nearest things first and leaves out whatever is wholly
+  behind them, so big levels stay quick. `Object3D.light` dims one object.
+- `hearthglyph world [DUNGEON.txt]`: a yard with a tower to climb, a bridge to walk under and
+  over and a pit, the sector gallery's keep, and the Ember Cellar, or a dungeon of yours.
 - 3D models. `hearthglyph.engine.model3d` has `Model3D` (named parts with pivots and parents,
   materials with colours and textures), `Clip3D` keyframe animations, and `Actor3D`, which plays
   them, easing from one to the next. The file is an ordinary OBJ, with the parts' joints,
@@ -53,6 +62,9 @@ All notable changes are recorded here. The format follows
 
 - Pixel canvases are drawn onto the screen about twice as fast in every mode but `half`, so
   galleries and games that use them spend 20 to 50% less time on each frame.
+- Textures in 3D that are too far off for each square to have a pixel are averaged down first, so
+  thin lines such as mortar no longer come out thick in some rows and vanish in others, staying
+  put on the screen as the thing turns (the windmill showed it). `soften=False` turns it off.
 - The play page no longer stops with "dt can't be negative" when the browser's frame clock jumps
   backwards (as a test rig's fake clock can): a step that isn't a sane forward one counts as none,
   in the page and again in the bridge, and a long pause is a short step.

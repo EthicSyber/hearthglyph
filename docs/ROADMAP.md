@@ -42,9 +42,11 @@ Done:
 - textures in perspective, fog, more lights (ambient, directional, point), and cylinders, cones
   and land from noise
 - models: parts, colours, textures and keyframe clips in an OBJ file, and the model viewer
+- worlds: solid blocks, slopes and stairs to walk, jump and fall among, made by hand or from
+  sector levels and dungeons, drawing only what can be seen, `hearthglyph world`
 
 To do:
-- worlds: levels in 3D, walking, falling and jumping in them, and drawing only what can be seen
+- doors and lifts that move in 3D worlds
 - a 3D level editor
 - a shooter layer (weapons, enemies, pickups) and a first-person shooter template
 - a showcase and a tutorial
