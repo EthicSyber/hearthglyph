@@ -62,8 +62,8 @@ def test_props(name):
     assert PROPS[name]() is p                                                 # made once
     m = p.model
     lo, hi = m.bounds
-    assert -0.75 < lo.y <= 0.02 or name == "banner"
-    assert hi.y > 0.2 and m.triangles < 700 and any(t for q in m.parts.values() for t in q.mesh.textures) or name in ("bones", "banner")
+    assert -0.75 < lo.y <= 0.02 or name in ("banner", "key", "beacon")
+    assert hi.y > 0.2 and m.triangles < 700 and any(t for q in m.parts.values() for t in q.mesh.textures) or name in ("bones", "banner", "key", "beacon")
     w = World3D([GROUND])
     actor = w.place(p, (1, 0, 0), turn=30, scale=1.5)
     assert (actor is not None) == bool(m.clips) and len(w.actors) == bool(m.clips) and len(w.lamps) == (p.lamp is not None)
@@ -72,7 +72,7 @@ def test_props(name):
     c = PixelCanvas(60, 40)
     mid = lo.lerp(hi, 0.5) * 1.5 + (1, 0, 0)
     w.draw(r, c, Camera3D().orbit(mid, 2.5 * lo.distance(hi) * 1.5, 20, 15))
-    assert len(set(c.px)) > 6
+    assert len(set(c.px)) > (3 if name == "beacon" else 6)                  # it only glows
     for s in p.solid:                                                         # what you bump into is about where it looks
         a, b = s.bounds
         assert a.x >= lo.x - 0.2 and b.x <= hi.x + 0.2 and b.y <= hi.y + 0.5

@@ -36,7 +36,7 @@ from ..term.mode7 import Texture
 from .math3d import Mat4, Vec3, _vec
 from .mesh3d import Mesh, box
 from .model3d import Actor3D, Model3D
-from .props3d import PROPS, Prop
+from .props3d import PROPS, Prop, key
 from .render3d import Camera3D, Object3D, PointLight, Renderer3D
 from .sky3d import SKIES, Sky
 from .spatial import SpatialHash
@@ -61,6 +61,10 @@ class Block:
     def __init__(self, mesh: Mesh, solid: bool = True, visible: bool = True, name: str = "", data: dict | None = None):
         self.mesh, self.solid, self.visible, self.name = mesh, solid, visible, name
         self.data: dict = data if data is not None else {}
+        self.offset = Vec3()
+        """How far it has moved from where it was made (a :class:`Machine3D` moves it)."""
+        self.travel = Vec3()
+        """The furthest it ever moves."""
         self.planes: list[tuple[float, float, float, float]] = []
         """Its sides as ``(x, y, z, d)``: inside is where ``x·px + y·py + z·pz ≤ d`` for them all."""
         if solid:
@@ -220,6 +224,187 @@ def _sheet(rows: tuple[str, ...], palette: tuple, width: float) -> Mesh:
     return m
 
 
+@dataclass(eq=False)
+class Zone3D:
+    """A box of space with a ``name``: the way out, a place where something happens."""
+    name: str
+    low: Vec3
+    high: Vec3
+    data: dict = field(default_factory=dict)
+
+    def holds(self, point: Sequence[float]) -> bool:
+        """Is a point inside it?"""
+        return all(a <= p <= b for a, p, b in zip(self.low, point, self.high))
+
+
+@dataclass(eq=False)
+class Pickup3D:
+    """Something to walk into and take: its ``name``, its middle, and ``data`` of yours."""
+    name: str
+    at: Vec3
+    reach: float = 1.2
+    data: dict = field(default_factory=dict)
+    actor: Actor3D | None = None
+    taken: bool = False
+
+
+class Machine3D:
+    """A block that moves: a door (made by :func:`door3d`) or a lift (:func:`lift3d`).
+
+    It's ``"closed"`` where it was made, ``"opening"`` on its way along ``travel``, ``"open"`` there
+    for ``wait`` seconds (None: for good), then ``"closing"``. Doors are pressed
+    (:meth:`World3D.use`), or open by themselves as someone comes near if ``auto``; lifts start when
+    stood on. A door that would shut on someone opens again.
+
+    :param key: the name of the key it needs
+    :param by_hand: can it be pressed? (False: only :meth:`World3D.start` opens it)
+    """
+
+    def __init__(self, block: Block, travel: Sequence[float], speed: float = 3.0, wait: float | None = 3.0,
+                 kind: str = "door", name: str = "", key: str | None = None, auto: bool = False, by_hand: bool = True):
+        self.travel = _vec(travel, "a travel")
+        if self.travel.length < 1e-6 or not speed > 0:
+            raise HearthValueError("a door or lift needs somewhere to go, and a speed of more than 0")
+        self.block, self.speed, self.wait = block, speed, wait
+        self.kind, self.name, self.key, self.auto, self.by_hand = kind, name, key or None, auto, by_hand
+        self.state = "closed"
+        self.shown = True
+        self._along = 0.0                                         # 0 closed, 1 open
+        self._waited = 0.0
+        self._ready = True                                        # a lift waits for you to step off and on again
+        self._thing = Object3D(block.mesh)
+
+    def __repr__(self) -> str:
+        return f"<Machine3D {self.kind} {self.name or 'unnamed'}, {self.state}>"
+
+    def object(self) -> Object3D:
+        """What to draw, where it is now."""
+        self._thing.at = self.block.offset
+        return self._thing
+
+    def press(self, keys: Iterable[str] = ()) -> str:
+        """What pressing it with these keys does (it isn't started: :meth:`World3D.use` does both)."""
+        if not self.by_hand:
+            return "shut"
+        if self.key and self.key not in keys:
+            return f"locked: it needs the {self.key} key"
+        return "opening"
+
+    def go(self, world: World3D) -> None:
+        """Set off, if it isn't already open."""
+        if self.state in ("closed", "closing"):
+            self.state = "opening"
+            world.tell("opening", self)
+        self._waited = 0.0
+
+    def _near(self, m: "Mover3D", far: float) -> bool:
+        (x0, y0, z0), (x1, y1, z1) = self.block.mesh.bounds
+        return x0 - far < m.at.x < x1 + far and z0 - far < m.at.z < z1 + far and y0 - m.height < m.at.y < y1
+
+    def _riding(self, m: "Mover3D", slack: float) -> bool:
+        (x0, _, z0), (x1, y1, z1) = self.block.mesh.bounds
+        ox, oy, oz = self.block.offset
+        r = m.radius
+        return x0 + ox - r < m.at.x < x1 + ox + r and z0 + oz - r < m.at.z < z1 + oz + r and -0.03 < m.at.y - y1 - oy < slack
+
+    def update(self, dt: float, world: World3D, movers: Sequence["Mover3D"] = ()) -> None:
+        """Move on by ``dt`` seconds."""
+        on = [m for m in movers if self._riding(m, 0.05) and m.on_ground] if self.kind == "lift" else []
+        if self.kind == "lift" and self.state == "closed":
+            if not on:
+                self._ready, self._waited = True, 0.0
+            elif self._ready:
+                self._waited += dt
+                if self._waited > 0.35:                           # a moment to get both feet on
+                    self._ready = False
+                    world.start(self)
+        elif self.auto and self.state in ("closed", "closing", "open") and any(self._near(m, 1.8) for m in movers):
+            if self.state == "open":
+                self._waited = 0.0
+            else:
+                world.start(self)
+        if self.state == "open":
+            if self.wait is not None:
+                self._waited += dt
+                if self._waited >= self.wait:
+                    self.state = "closing"
+                    world.tell("closing", self)
+            return
+        if self.state == "closed":
+            return
+        way = 1 if self.state == "opening" else -1
+        along = max(0.0, min(1.0, self._along + way * self.speed * dt / self.travel.length))
+        if self._shift(self.travel * along, movers):
+            self._along = along
+            if along == (1.0 if way > 0 else 0.0):
+                self.state, self._waited = ("open" if along else "closed"), 0.0
+                world.tell(self.state, self)
+        elif self.kind == "door" and way < 0:                     # someone's in the way
+            self.state = "opening"
+            world.tell("opening", self)
+
+    def _shift(self, to: Vec3, movers: Sequence["Mover3D"]) -> bool:
+        """Move the block, and whoever is on it; False (and nothing moves) if someone's in the way."""
+        b, old = self.block, self.block.offset
+        by = to - old
+        riders = [m for m in movers if self._riding(m, 0.05 + abs(by.y) * 1.5)]
+        was = [(m, m.at) for m in riders]
+        top = b.mesh.bounds[1].y + to.y + SKIN
+        ok = True
+        inside = [m for m in movers if self._touch(m)]             # already in it: moving is what frees them
+        if by.y > 0:
+            for m in riders:
+                if m.at.y < top:
+                    up = m._go(m.at, (0, top - m.at.y, 0))
+                    m.at = up.at
+                    ok = ok and m.at.y >= top - 2 * SKIN
+        b.offset = to
+        for m in riders:
+            side = Vec3(by.x, 0, by.z)
+            if side.length > 0:
+                m.at = m._go(m.at, side).at
+            if by.y < 0:
+                m.at = m._go(m.at, (0, by.y, 0)).at
+        ok = ok and not any(m._go(m.at, (0, 0, 0)).block is b for m in movers
+                         if m not in riders and m not in inside and self._touch(m))
+        if not ok:
+            b.offset = old
+            for m, at in was:
+                m.at = at
+        return ok
+
+    def _touch(self, m: "Mover3D") -> bool:
+        lo, hi = self.block.mesh.bounds
+        o, r = self.block.offset, m.radius
+        return lo.x + o.x - r < m.at.x < hi.x + o.x + r and lo.z + o.z - r < m.at.z < hi.z + o.z + r \
+            and lo.y + o.y - m.height < m.at.y < hi.y + o.y
+
+
+WAYS = {"up": (0, 1, 0), "down": (0, -1, 0), "north": (0, 0, -1), "south": (0, 0, 1), "east": (1, 0, 0), "west": (-1, 0, 0)}
+"""The ways a door can slide."""
+
+
+def door3d(low: Sequence[float], high: Sequence[float], opens: str = "up", colors: str | Sequence[str] = "#6a4a2e",
+           texture: Any = None, speed: float = 3.0, wait: float | None = 3.0, name: str = "", key: str | None = None,
+           auto: bool = False, by_hand: bool = True) -> Machine3D:
+    """A door filling the box between two corners, sliding out of the way in one of :data:`WAYS`
+    (the rest as for :class:`Machine3D`). Add it to a world as you would a block."""
+    if opens not in WAYS:
+        raise HearthValueError(f"a door opens {', '.join(WAYS)}, not {opens!r}")
+    b = block(low, high, colors, texture, name=name or "door")
+    lo, hi = b.mesh.bounds
+    way = Vec3(*WAYS[opens])
+    far = abs(way.dot(hi - lo)) - 0.02                            # its edge still shows
+    return Machine3D(b, way * max(0.1, far), speed, wait, "door", name, key, auto, by_hand)
+
+
+def lift3d(low: Sequence[float], high: Sequence[float], rise: float = 3.0, colors: str | Sequence[str] = "#7a6a54",
+           texture: Any = None, speed: float = 2.0, wait: float | None = 2.0, name: str = "") -> Machine3D:
+    """A platform filling the box between two corners that goes ``rise`` up (or down, below 0) when
+    stood on, waits, and comes back."""
+    return Machine3D(block(low, high, colors, texture, name=name or "lift"), (0, rise, 0), speed, wait, "lift", name)
+
+
 class World3D:
     """Solid blocks, and everything needed to draw them and move among them.
 
@@ -246,20 +431,38 @@ class World3D:
         """How many lamps are lit at once (each one costs time)."""
         self.actors: list[Actor3D] = []
         """Models that move, played by :meth:`update` and drawn with the rest."""
+        self.machines: list[Machine3D] = []
+        """Doors and lifts."""
+        self.zones: list[Zone3D] = []
+        """Places with a meaning: the way out, a spot where something's said."""
+        self.pickups: list[Pickup3D] = []
+        """Things lying about to be picked up (see :meth:`take`)."""
+        self.on_change: Callable[[str, Machine3D], Any] | None = None
+        """Told ``(event, machine)`` as doors and lifts start and stop: ``"opening"``, ``"open"``,
+        ``"closing"``, ``"closed"``, ``"locked"``."""
         self._hash = SpatialHash(4.0)
         self._pieces: list[Object3D] | None = None
         self._extra: list[Object3D] = []                          # drawn, but not from blocks
         for b in blocks:
             self.add(b)
 
-    def add(self, what: Block | Iterable[Block]) -> None:
-        """Put in another block, or several."""
+    def add(self, what: "Block | Machine3D | Iterable[Block]") -> None:
+        """Put in another block, a door or lift, or several."""
+        if isinstance(what, Machine3D):
+            self.machines.append(what)
+            what.block.travel = what.travel
+            what.block.data.setdefault("machine", what)
+            shown, what.block.visible = what.block.visible, False   # drawn where it is now, not with the rest
+            what.shown = shown and what.shown
+            what = what.block
         if not isinstance(what, Block):
             for b in what:
                 self.add(b)
             return
         if what.solid:
             (x0, _, z0), (x1, _, z1) = what.mesh.bounds
+            tx, _, tz = what.travel                                # everywhere it may be
+            x0, x1, z0, z1 = x0 + min(0, tx), x1 + max(0, tx), z0 + min(0, tz), z1 + max(0, tz)
             self._hash.insert(len(self.blocks), x0 - 0.1, z0 - 0.1, x1 - x0 + 0.2, z1 - z0 + 0.2)
         self.blocks.append(what)
         self._pieces = None
@@ -295,10 +498,57 @@ class World3D:
                                         light=light, name=p.name, seen=far))
         return None
 
-    def update(self, dt: float) -> None:
-        """Play the actors on by ``dt`` seconds."""
+    def update(self, dt: float, movers: Iterable["Mover3D"] = ()) -> None:
+        """Play the actors on by ``dt`` seconds, and work the doors and lifts: they carry the
+        ``movers`` standing on them, and stop for any in the way."""
         for a in self.actors:
             a.update(dt)
+        who = list(movers)
+        for m in self.machines:
+            m.update(dt, self, who)
+
+    def use(self, mover: "Mover3D", keys: Iterable[str] = (), reach: float = 2.2) -> str | None:
+        """Press what's straight ahead of someone: ``"opening"`` if a door or lift starts,
+        ``"locked: it needs the gold key"``, ``"shut"`` for one that only the game opens, or None
+        if there's nothing to press. Doors with the same name open together."""
+        t = self.trace(mover.eyes, mover.eyes + mover.camera.forward * reach, (0.1, 0.1, 0.1))
+        m = t.block.data.get("machine") if t.block else None
+        if m is None:
+            return None
+        said = m.press(keys)
+        if said.startswith("locked"):
+            self.tell("locked", m)
+        elif said == "opening":
+            self.start(m)
+        return said
+
+    def start(self, what: "Machine3D | str") -> None:
+        """Set a door or lift going, or every one with that name."""
+        name = what if isinstance(what, str) else what.name
+        for m in self.machines:
+            if m is what or name and m.name == name:
+                m.go(self)
+
+    def tell(self, event: str, machine: "Machine3D") -> None:
+        """Pass an event on to :attr:`on_change`."""
+        if self.on_change is not None:
+            self.on_change(event, machine)
+
+    def take(self, mover: "Mover3D") -> list["Pickup3D"]:
+        """What someone has just walked into and picked up."""
+        got = [p for p in self.pickups if not p.taken and p.at.distance(mover.at + (0, 0.8, 0)) < p.reach]
+        for p in got:
+            p.taken = True
+            if p.actor in self.actors:
+                self.actors.remove(p.actor)
+        return got
+
+    def drop(self, name: str, what: "Prop | Model3D", at: Sequence[float], reach: float = 1.2, **data: Any) -> "Pickup3D":
+        """Leave something to be picked up."""
+        at = _vec(at)
+        p = Pickup3D(name, at + (0, 0.8, 0), reach, dict(data), self.place(what, at, solid=False))
+        self.pickups.append(p)
+        return p
 
     def remove(self, what: Block) -> None:
         """Take a block out."""
@@ -337,7 +587,9 @@ class World3D:
         for blk in self._near(a, b, hx, hz):
             enter, leave, side = -1.0, 1.0, None
             inside = True
+            ox, oy, oz = blk.offset
             for nx, ny, nz, far in blk.planes:
+                far += nx * ox + ny * oy + nz * oz
                 far += abs(nx) * hx + abs(ny) * hy + abs(nz) * hz
                 p = nx * ax + ny * ay + nz * az - far
                 q = nx * bx + ny * by + nz * bz - far
@@ -408,7 +660,8 @@ class World3D:
                  for s in self.sprites if s.visible]
         renderer.lights = [*own, *lit]
         try:
-            n = renderer.draw(canvas, camera, [*self.pieces, *(o for a in self.actors for o in a.objects()), *things, *extra])
+            moving = [m.object() for m in self.machines if m.shown]
+            n = renderer.draw(canvas, camera, [*self.pieces, *moving, *(o for a in self.actors for o in a.objects()), *things, *extra])
         finally:
             renderer.lights = own
         if self.sky:
@@ -500,8 +753,37 @@ class World3D:
     def from_dungeon(cls, dungeon: Any, tile: float = 2.0,
                      props: "Mapping[str, Callable[[], Prop]] | None" = None) -> "World3D":
         """A world from a dungeon drawn as text (:func:`~hearthglyph.engine.dungeon.build_dungeon`),
-        with its things and its torches lit. :meth:`Mover3D.at_start` puts you at its start."""
-        return cls.from_level(dungeon.level, dungeon.things, tile, props)
+        with its things and its torches lit, its doors shut and its lifts working. Its keys are
+        :attr:`pickups` and its way out a zone called ``"exit"``. :meth:`Mover3D.at_start` puts you
+        at its start."""
+        lv, k = dungeon.level, dungeon.cell
+        keys = [t for t in dungeon.things if t.data.get("key")]
+        world = cls.from_level(lv, [t for t in dungeon.things if t not in keys], tile, props)
+        for t in keys:
+            s = lv.sectors[lv.sector_at(t.x, t.y)]
+            world.drop("key", key(), (t.x, s.floor, t.y), key=t.data["key"])
+        for tag, door in dungeon.doors.items():
+            for x, y in door["cells"]:
+                si = dungeon.cells[(x, y)]
+                s = lv.sectors[si]
+                skin = next((lv.walls[w].texture for n in lv.neighbours(si) for w in lv.sectors[n].walls
+                             if lv.walls[w].portal == si and lv.walls[w].texture is not None), None)
+                world.add(door3d((x * k + 0.02, s.floor, y * k + 0.02), (x * k + k - 0.02, s.ceil - 0.01, y * k + k - 0.02), "up",
+                                 "#6a4a2a", skin, name=tag, key=door["key"], by_hand=not door.get("shut"),
+                                 wait=None if door.get("shut") else 3.0))
+        for tag in dungeon.lifts:
+            cells = [c for c, si in dungeon.cells.items() if lv.sectors[si].tag == tag]
+            around = {n for c in cells for n in lv.neighbours(dungeon.cells[c])} - {dungeon.cells[c] for c in cells}
+            low = lv.sectors[dungeon.cells[cells[0]]]
+            rise = max(lv.sectors[n].floor for n in around) - low.floor
+            for x, y in cells:
+                world.add(lift3d((x * k + 0.01, low.floor - rise - 0.1, y * k + 0.01), (x * k + k - 0.01, low.floor + 0.02, y * k + k - 0.01),
+                                 rise - 0.02, low.floor_color, low.floor_texture, name=tag))
+        for si in dungeon.exits:
+            s = lv.sectors[si]
+            x0, y0, x1, y1 = s.bbox
+            world.zones.append(Zone3D("exit", Vec3(x0, s.floor, y0), Vec3(x1, s.ceil, y1)))
+        return world
 
 
 def _prism(ring: Sequence[Vec3], low: float, high: float, name: str) -> Block:
@@ -800,4 +1082,5 @@ class Mover3D:
             self.vy = 0.0
 
 
-__all__ = ["World3D", "Block", "block", "ramp", "stairs", "Mover3D", "Sprite3D", "Touch3D", "SKIN", "STEEP"]
+__all__ = ["World3D", "Block", "block", "ramp", "stairs", "Mover3D", "Sprite3D", "Touch3D", "Machine3D", "door3d", "lift3d", "WAYS",
+           "Zone3D", "Pickup3D", "SKIN", "STEEP"]

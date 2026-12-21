@@ -20,7 +20,7 @@ from functools import lru_cache
 from typing import Any, Callable, Sequence
 
 from .math3d import Mat4
-from .mesh3d import Mesh, box, cylinder, lathe, lump, octahedron, sphere
+from .mesh3d import Mesh, box, cylinder, lathe, lump, octahedron, sphere, torus
 from .model3d import Clip3D, Key3D, Model3D, Part
 from .sector import planks
 from .surfaces import (bark, blades, flame, iron, leaves, needles, panelled, plaster, rock, roof_tiles, staves, stonework,
@@ -329,11 +329,36 @@ def banner(color: str = "#a02a2a", trim: str = "#e0b040") -> Prop:
     return _still("banner", *parts, clips=[Clip3D("stir", 3.2, tracks, loop=True, smooth=True)])
 
 
+@lru_cache(maxsize=64)
+def key(color: str = "#e8b840") -> Prop:
+    """A key turning in the air, to be picked up."""
+    ring = _at(torus(0.12, 0.035, color, 10, 5), y=1.05, lean=90)
+    bar = [_at(cylinder(0.03, 0.42, color, 6), y=0.72), _at(box(0.14, 0.05, 0.05, color), 0.07, 0.55),
+           _at(box(0.1, 0.05, 0.05, color), 0.05, 0.65)]
+    spin = Clip3D("spin", 2.4, {"key": [Key3D(0, move=(0, -0.04, 0)), Key3D(1.2, (0, 180, 0), (0, 0.06, 0)), Key3D(2.4, (0, 360, 0), (0, -0.04, 0))]}, loop=True)
+    return _still("key", Part("key", Mesh.join([ring, *bar]), (0, 0.8, 0), smooth=True), clips=[spin])
+
+
+@lru_cache(maxsize=64)
+def beacon(color: str = "#ffd040") -> Prop:
+    """Rings of light rising from the ground: the way out."""
+    parts, tracks = [], {}
+    for i in range(3):
+        name = f"ring{i + 1}"
+        parts.append(Part(name, _at(torus(0.7, 0.04, color, 16, 4), y=0.1), (0, 0.1, 0), glow=True))
+        keys = [Key3D(0, move=(0, i * 0.6, 0), scale=1 - i * 0.2), Key3D(1.8 - i * 0.6, move=(0, 1.8, 0), scale=0.4)]
+        if i:
+            keys += [Key3D(1.801 - i * 0.6, scale=1.0), Key3D(1.8, move=(0, i * 0.6, 0), scale=1 - i * 0.2)]
+        tracks[name] = keys
+    return _still("beacon", *parts, lamp=(0.8, 5.0, 0.8), clips=[Clip3D("rise", 1.8, tracks, loop=True)])
+
+
 #: Every prop by name: a function that makes one.
 PROPS: dict[str, Callable[[], Prop]] = {
     "barrel": barrel, "crate": crate, "pot": pot, "statue": statue, "oak": oak, "tree": oak, "pine": pine, "bush": bush,
     "tuft": tuft, "boulder": boulder, "bones": bones, "torch": torch, "lamp_post": lamp_post, "well": well, "house": house,
-    "fence": fence, "banner": banner}
+    "fence": fence, "banner": banner,
+    "key": key, "beacon": beacon}
 
 __all__ = ["Prop", "PROPS", "barrel", "crate", "pot", "statue", "oak", "pine", "bush", "tuft", "boulder", "bones", "torch",
-           "lamp_post", "well", "house", "fence", "banner"]
+           "lamp_post", "well", "house", "fence", "banner", "key", "beacon"]

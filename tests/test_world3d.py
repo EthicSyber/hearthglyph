@@ -9,6 +9,7 @@ from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.bench.sectors_ui import keep, keep_things
 from hearthglyph.bench.world_ui import WorldScene, yard
 from hearthglyph.engine.dungeon import EMBER_CELLAR, build_dungeon
+from hearthglyph.engine.level3d import LevelWalk3D
 from hearthglyph.engine.math3d import Mat4, Vec3
 from hearthglyph.engine.mesh3d import Mesh, cube, cylinder, octahedron
 from hearthglyph.engine.render3d import Camera3D, Object3D, PointLight, Renderer3D
@@ -304,7 +305,7 @@ def test_dungeons_start_where_they_should():
     d = build_dungeon(EMBER_CELLAR)
     w = World3D.from_dungeon(d)
     m = Mover3D.at_start(w, d)
-    assert m.on_ground and m.yaw == d.start[2] and len(w.lamps) == sum(t.name == "torch" for t in d.things) > 3
+    assert m.on_ground and m.yaw == d.start[2] and len(w.lamps) == sum(t.name == "torch" for t in d.things) + 1 > 4   # and the way out
     pictures = []
     for skip in (False, True):
         c = PixelCanvas(80, 40)
@@ -343,7 +344,7 @@ def test_the_gallery(tmp_path):
     path = tmp_path / "mine.txt"
     path.write_text("; name: Mine\n#####\n#@.E#\n#####\n", encoding="utf-8")
     got, title = _scene("world", build_parser().parse_args(["world", str(path)]))
-    assert isinstance(got, WorldScene) and title == "world" and len(got.pages) == 1 and got.pages[0][0] == "Mine"
+    assert isinstance(got, LevelWalk3D) and title == "world" and got.level.name == "Mine" and got.world.zones
 
 
 def test_keep_things_come_along():

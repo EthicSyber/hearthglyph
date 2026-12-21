@@ -1,11 +1,13 @@
 """Places to walk about in true 3D (:mod:`hearthglyph.engine.world3d`).
 
     hearthglyph world                # the yard, the keep and the Ember Cellar
+    hearthglyph world lantern-keep   # a level made with the editor: find the key and the way out
+    hearthglyph world mine.json      # one of yours
     hearthglyph world cellar.txt     # a dungeon of yours, in true 3D
 
 1 yard (a tower to climb, a bridge to walk under and over, a pit) · 2 keep (the sector gallery's) ·
 3 cellar (a dungeon drawn as text). ↑↓ walk · ←→ turn · a d step aside · r f look up and down ·
-space jumps · n the next sky (day, overcast, dusk, night) · c looks ahead · t textures · h draws what's hidden too, to compare · g fog ·
+space jumps · e opens a door ahead · n the next sky (day, overcast, dusk, night) · c looks ahead · t textures · h draws what's hidden too, to compare · g fog ·
 m pixel mode · q quits.
 """
 from __future__ import annotations
@@ -124,6 +126,7 @@ class WorldScene(Scene):
         if self.mode not in self.modes:
             self.modes += (self.mode,)
         self.t = 0.0
+        self.keys: set[str] = set()
         self.message, self.said = "", 0.0
         dark = dict(fog="#06060a", skip_hidden=True)
         self.actors: list[Actor3D] = []
@@ -173,6 +176,10 @@ class WorldScene(Scene):
             self.page = int(k) - 1
         elif k == "space":
             self.you.jump()
+        elif k == "e":
+            said = self.world.use(self.you, self.keys)
+            if said and said.startswith("locked"):
+                self.app.toast(said.capitalize() + ".", "info", 2.5)
         elif k == "n":
             if self.world.sky:
                 names = list(SKIES)
@@ -214,7 +221,10 @@ class WorldScene(Scene):
             k = 0.75 if ahead and aside else 1.0
             you.walk(ahead * 5.0 * k * dt, aside * 4.0 * k * dt)
         you.update(dt)
-        self.world.update(dt)
+        self.world.update(dt, [you])
+        for p in self.world.take(you):
+            self.keys.add(p.data.get("key", p.name))
+            self.app.toast(f"You pick up the {p.data.get('key', p.name)} key.", "info", 2.5)
         if self.page == 0 and self.golem and self.chest:
             self.live(dt, self.golem, self.chest)
 
@@ -252,7 +262,7 @@ class WorldScene(Scene):
                f"{r.drawn} triangles" + ("" if r.skip_hidden else " · hidden too") + " "
         if x + len(info) <= W:
             s.text(W - len(info), 0, info, "#8a98b0 on #10141c")
-        key_hints(s, s.height - 1, [("↑↓", "walk"), ("←→", "turn"), ("ad", "aside"), ("rf", "look"), ("space", "jump"),
+        key_hints(s, s.height - 1, [("↑↓", "walk"), ("←→", "turn"), ("ad", "aside"), ("rf", "look"), ("space", "jump"), ("e", "open"),
                                     ("t", "textures"), ("n", "sky"), ("h", "hidden"), ("q", "quit"), ("1–3", "place"), ("g", "fog"),
                                     ("m", "pixels"), ("c", "level")], 1)
 

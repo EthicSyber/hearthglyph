@@ -1544,8 +1544,33 @@ only a picture: point the renderer's `light` the same way.
 **Levels you have already.** `World3D.from_level(level, things)` turns a first-person sector level
 into one of these, and `World3D.from_dungeon(build_dungeon(TEXT))` a dungeon drawn as text, with
 its torches lit and real barrels, trees and statues where the level has flat ones (`props={}` keeps
-the pictures); `Mover3D.at_start(world, dungeon)` stands you at its start. They're as the level
-is at that moment: doors and lifts don't move yet.
+the pictures); `Mover3D.at_start(world, dungeon)` stands you at its start. A dungeon's doors, lifts,
+keys and way out work as they do in first person. A plain sector level is as it stood at that moment.
+
+**Doors and lifts.** Both are a `Machine3D`, a block that slides somewhere and back:
+
+```python
+from hearthglyph.engine.props3d import key
+from hearthglyph.engine.world3d import Mover3D, World3D, block, door3d, lift3d
+
+world = World3D([block((-10, -1, -10), (10, 0, 10)), block((-10, 0, -3), (-1, 3, -2)), block((1, 0, -3), (10, 3, -2))])
+world.add(door3d((-1, 0, -3), (1, 3, -2), "up", name="gate", key="gold"))
+world.add(lift3d((4, 0, 2), (6, 0.2, 4), rise=3))                # goes up when stood on
+world.drop("key", key("#ffc030"), (0, 0, 0), key="gold")
+you, keys = Mover3D(world, at=(0, 0, 0)), set()
+
+for thing in world.take(you):                                    # whatever they're standing by
+    keys.add(thing.data["key"])
+assert world.use(you, keys) == "opening"                         # or "locked: ...", or None: nothing there
+for _ in range(90):
+    world.update(1 / 60, [you])                                  # those who ride, wait or get in the way
+assert world.machines[0].state == "open"
+```
+
+A door closes again after `wait` seconds (None: never), and opens again rather than shut on
+someone. `auto=True` opens for anyone who comes near. `world.start("gate")` works one from
+anywhere, such as a switch, and `world.on_change(event, machine)` hears them open and close, for
+sounds. `world.zones` are places with a name: `zone.holds(you.middle)` says if someone's in one.
 
 **What can't be seen.** Faces are cut into tiles and gathered into pieces. With
 `Renderer3D(skip_hidden=True)` the nearest pieces are drawn first, and any piece whose box is
@@ -1553,8 +1578,53 @@ wholly behind what's already there is left out. The picture is the same, and the
 wall cost next to nothing. `renderer.shown` says how many things were drawn. It works for any
 objects, not only worlds.
 
+**Levels as files.** `hearthglyph.engine.level3d` keeps a level as a list of things in a JSON
+file, made by hand, in code or with the editor:
+
+```python
+from hearthglyph.engine.level3d import Level3D, LevelWalk3D
+
+level = Level3D("Two rooms", sky="dusk", start=(0, 0.4, 3, 0))   # where you begin, and the way you face
+level.add("block", low=[-12, -1, -12], high=[12, 0, 12], surface="grass")
+level.add("room", low=[-4, 0, -6], high=[4, 4, 6])
+level.add("room", low=[4, 0, -6], high=[10, 4, 0], surface="brickwork", floor="planks")
+level.add("door", low=[3.6, 0.4, -4], high=[4.4, 2.8, -2], opens="up", key="gold")
+level.add("key", at=[-3, 0.4, -5], name="gold")
+level.add("lamp", at=[0, 3, 0], reach=9)
+level.add("exit", low=[7, 0.4, -5], high=[9, 2.4, -3])
+world = level.build()                                            # a World3D
+assert len(world.machines) == 1 and world.zones[0].name == "exit"
+scene = LevelWalk3D(level)                                       # a scene to push, to play it
+```
+
+| kind | what it is |
+|---|---|
+| `block` | a solid box with a `surface` (`SURFACES` has them) and perhaps a `color` to tint it; `solid` false to walk through it |
+| `room` | four walls, a `floor` and a `ceiling` (or `"none"`), each `thick` |
+| `ramp`, `stairs` | a way up, towards `up`: north, south, east or west |
+| `hole` | cut out of every block and room it touches: a window, a doorway, a pit |
+| `door` | cuts its own doorway, and slides the way it `opens`; `key`, `auto`, `speed`, `wait` |
+| `lift` | goes up by `rise` when stood on |
+| `water` | to look at and wade through |
+| `prop`, `lamp`, `key` | stand at a point, `at`: any prop by name, a light, a key by its name |
+| `note` | says its `text` the first time someone walks in |
+| `exit` | the way out |
+
+Boxes have `low` and `high` corners, `[x, y, z]`: x goes east, y up and z south. `KINDS` lists what
+each kind can say. A mistake is an error that names the item, and `level.save(path)` puts one item on
+a line, so changes are easy to read.
+
+**The level editor.** `hearthglyph worldedit [FILE.json]` shows a level from above, the front, the
+side and in 3D at once. `tab` goes round the views; the arrows move the yellow cross in the one
+you're in, and `,` and `.` move it away or nearer. Number keys choose what to put down (`n` lists it
+all, with every prop and surface), and `space` puts it: once for a thing, twice for the corners of a
+box. Or drag a box with the mouse. `g` moves what's chosen, `z` stretches it, `enter` changes its
+settings, and `h` takes the roofs off in 3D. `F5` plays the level from its start and `F6` from the
+cross. `hearthglyph worldedit lantern-keep` opens the sample to take apart.
+
 `hearthglyph world` has a yard made this way, the sector gallery's keep and the Ember Cellar;
-`hearthglyph world FILE.txt` walks round a dungeon of yours. `h` draws the hidden pieces too, to
+`hearthglyph world FILE.txt` plays a dungeon of yours, `world FILE.json` a level, and
+`world lantern-keep` the sample: a barred keep with a key, a lift and a way out on the roof. `h` draws the hidden pieces too, to
 compare.
 
 ### Depth and speed

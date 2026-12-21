@@ -212,7 +212,9 @@ other 3D programs can open, and plays their animations; `hearthglyph models` sho
 floors above floors, someone who walks, jumps and falls among them, and any sector level or
 text dungeon turned into true 3D. `hearthglyph world` has a tower to climb and a bridge to walk
 under and over. There are trees, barrels, statues, torches and houses to put in it
-(`hearthglyph.engine.props3d`), and skies with clouds, a sun and stars.
+(`hearthglyph.engine.props3d`), and skies with clouds, a sun and stars. Doors slide, lifts carry
+you, and `hearthglyph.engine.level3d` keeps whole levels as files. `hearthglyph worldedit` makes
+them: from above, the front, the side and in 3D at once, with a key to play the level where it is.
 
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
@@ -368,6 +370,8 @@ hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart tra
 hearthglyph sectors                  # first person: a keep of sectors and a grid dungeon
 hearthglyph 3d                       # true 3D: solids, shading, textures, lamps, hills to fly over
 hearthglyph world                    # walk about in true 3D: a tower, a bridge, a pit, a dungeon
+hearthglyph world lantern-keep       # a level to play: find the key, ride the lift, get out
+hearthglyph worldedit keep.json      # the 3D level editor: four views, F5 to play
 hearthglyph models golem.obj         # the 3D model viewer: clips, parts, read again as you save
 hearthglyph frames                   # fighting-game frame data: hit a dummy, watch every frame
 hearthglyph moveedit                 # a fighter's moves frame by frame: numbers, boxes, pictures

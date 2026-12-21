@@ -42,14 +42,14 @@ positional arguments:
                         dungeon, dungeonedit, stageedit, fighteredit,
                         moveedit, duel, trials, replay, arcade, fight,
                         training, versus, frames, paths, atlas, loot, minds,
-                        genlab, sectors, 3d, world, models, distort, sprites,
-                        iso, steampunk, weather, sounds, fxedit, a card game
-                        key, or a Python file
-  ARG                   a file for play, climb, crypt, models, world, frames,
-                        moveedit, fighteredit, stageedit, mapedit, leveledit,
-                        dungeon, dungeonedit, spriteedit, sounds, fxedit or
-                        view, a folder for arena, a name for new, or arguments
-                        for a Python file
+                        genlab, sectors, 3d, world, worldedit, models,
+                        distort, sprites, iso, steampunk, weather, sounds,
+                        fxedit, a card game key, or a Python file
+  ARG                   a file for play, climb, crypt, models, world,
+                        worldedit, frames, moveedit, fighteredit, stageedit,
+                        mapedit, leveledit, dungeon, dungeonedit, spriteedit,
+                        sounds, fxedit or view, a folder for arena, a name for
+                        new, or arguments for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -302,7 +302,8 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `genlab` | the generator lab: rooms and corridors, caves, terrain and maps from an example, seed by seed |
 | `sectors` | first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon |
 | `3d` | true 3D: spinning solids, shading, shapes through shapes, textures, a hall lit by lamps, and hills to fly over |
-| `world` | walk about in true 3D: a yard with a tower, a bridge and a pit, the keep, a dungeon: world [DUNGEON.txt] |
+| `world` | walk about in true 3D: a yard with a tower, a bridge and a pit, the keep, a dungeon, or a level: world [LEVEL.json | DUNGEON.txt | lantern-keep] |
+| `worldedit` | the 3D level editor: from above, the front, the side and in 3D, and play it: worldedit [LEVEL.json | lantern-keep] |
 | `models` | the 3D model viewer: samples and props, or an OBJ file of yours read again as you save it: models [FILE.obj | NAME] |
 | `distort` | distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers |
 | `sprites` | sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling |

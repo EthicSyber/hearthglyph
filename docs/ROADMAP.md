@@ -45,10 +45,9 @@ Done:
 - worlds: solid blocks, slopes and stairs to walk, jump and fall among, made by hand or from
   sector levels and dungeons, drawing only what can be seen, `hearthglyph world`
 - props, surfaces and skies: trees, barrels, statues, houses, torches, clouds and stars
+- doors and lifts that move, keys, levels as files, and the 3D level editor, `hearthglyph worldedit`
 
 To do:
-- doors and lifts that move in 3D worlds
-- a 3D level editor
 - a shooter layer (weapons, enemies, pickups) and a first-person shooter template
 - a showcase and a tutorial
 

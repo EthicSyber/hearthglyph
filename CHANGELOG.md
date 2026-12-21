@@ -22,10 +22,21 @@ All notable changes are recorded here. The format follows
   squares left out. `Renderer3D` takes `lights` (`SunLight`, `PointLight`), `fog` with
   `fog_start` and `fog_end`, and `textures=False` to compare. `Object3D(glow=True)` ignores the
   light, for lamps and flames.
-- 3D props. `hearthglyph.engine.props3d` has sixteen things to stand in a world, each a model with
+- `hearthglyph worldedit [LEVEL.json]`: a 3D level editor, with the level from above, the front,
+  the side and in 3D at once. Put down blocks, rooms, holes, ramps, stairs, doors, lifts, props,
+  lamps and keys with the keyboard or the mouse, change their settings, take the roofs off, and
+  play it with `F5`.
+- Levels in 3D as files. `hearthglyph.engine.level3d` has `Level3D`, a list of things in a JSON
+  file that builds into a `World3D`, and `LevelWalk3D`, a scene to play one: keys, locked doors,
+  notes and a way out. `hearthglyph world lantern-keep` is the sample.
+- Doors and lifts in 3D worlds: `door3d`, `lift3d` and `Machine3D`. They carry and push whoever is
+  in the way, open again rather than shut on someone, and can need a key. `World3D` has `use`,
+  `take`, `drop`, `zones` and `on_change`, and `World3D.from_dungeon` makes a dungeon's doors, lifts,
+  keys and way out work.
+- 3D props. `hearthglyph.engine.props3d` has eighteen things to stand in a world, each a model with
   textures and the solid shape you bump into: barrels, crates, pots, statues, oaks, pines,
   bushes, grass and flowers, boulders, bones, burning torches, lamp posts, wells, timbered
-  houses, fences and banners. `World3D.place` puts them, or any model or mesh, in a world, and
+  houses, fences, banners, keys and a beacon. `World3D.place` puts them, or any model or mesh, in a world, and
   `World3D.from_level` uses them where a level has flat pictures of the same things.
 - `hearthglyph.engine.surfaces`: fifteen textures with lit edges and shadows, including stonework,
   cobbles, rock, plaster, timber framing, roof tiles, bark, leaves and iron.

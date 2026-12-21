@@ -121,6 +121,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: 3D](#engine-3d)
 - [Engine: 3D shapes](#engine-3d-shapes)
 - [Engine: 3D worlds](#engine-3d-worlds)
+- [Engine: 3D levels](#engine-3d-levels)
 - [Engine: 3D props](#engine-3d-props)
 - [Engine: surfaces](#engine-surfaces)
 - [Engine: 3D skies](#engine-3d-skies)
@@ -9724,7 +9725,7 @@ sea at 0 up to about `height`, coloured by height from :data:`LAND` (or by `colo
 
 ## Engine: 3D worlds
 
-`hearthglyph.engine.world3d` — Solid blocks to walk, jump and fall among in true 3D, made by hand or from sectors and dungeons.
+`hearthglyph.engine.world3d` — Solid blocks to walk, jump and fall among in true 3D, with doors and lifts, made by hand or from sectors and dungeons.
 
 ### `World3D(blocks: Iterable[Block | Iterable[Block]] = (), sprites: Iterable[Sprite3D] = (), lamps: Iterable[PointLight] = (), tile: float = 4.0, sky: 'Sky | Sequence[str] | None' = None)`
 
@@ -9741,9 +9742,14 @@ Solid blocks, and everything needed to draw them and move among them.
 - `sky` — a `hearthglyph.engine.sky3d.Sky`, or just its colours from the horizon up
     (None: whatever the canvas was filled with)
 
-- `.add(what: Block | Iterable[Block]) -> None` — Put in another block, or several.
+- `.add(what: 'Block | Machine3D | Iterable[Block]') -> None` — Put in another block, a door or lift, or several.
 - `.place(what: 'Prop | Model3D | Mesh', at: Sequence[float] = (0.0, 0.0, 0.0), turn: float = 0.0, scale: float = 1.0, solid: bool = True, light: float = 1.0) -> Actor3D | None` — Stand something in the world: a :mod:`~hearthglyph.engine.props3d` prop, a model or a mesh, `turn` degrees round (anticlockwise from above). A prop is solid where it says, and lit if it's a lamp; for a model or mesh, add a block of your own if it should be. One with clips becomes an actor, playing its first, and is returned; anything else becomes part of the place. `light` is how much far-off light gets to it.
-- `.update(dt: float) -> None` — Play the actors on by `dt` seconds.
+- `.update(dt: float, movers: Iterable['Mover3D'] = ()) -> None` — Play the actors on by `dt` seconds, and work the doors and lifts: they carry the `movers` standing on them, and stop for any in the way.
+- `.use(mover: 'Mover3D', keys: Iterable[str] = (), reach: float = 2.2) -> str | None` — Press what's straight ahead of someone: `"opening"` if a door or lift starts, `"locked: it needs the gold key"`, `"shut"` for one that only the game opens, or None if there's nothing to press. Doors with the same name open together.
+- `.start(what: 'Machine3D | str') -> None` — Set a door or lift going, or every one with that name.
+- `.tell(event: str, machine: 'Machine3D') -> None` — Pass an event on to `on_change`.
+- `.take(mover: 'Mover3D') -> list['Pickup3D']` — What someone has just walked into and picked up.
+- `.drop(name: str, what: 'Prop | Model3D', at: Sequence[float], reach: float = 1.2, **data: Any) -> 'Pickup3D'` — Leave something to be picked up.
 - `.remove(what: Block) -> None` — Take a block out.
 - `.bounds` — The corners of the box round all of it.
 - `.trace(start: Sequence[float], end: Sequence[float], half: Sequence[float] = (0.0, 0.0, 0.0)) -> Touch3D` — Move a box from `start` to `end` (its middle; it's `half` that far to each side) and say what it hits first. With no `half`, it's a line: a shot, or a look.
@@ -9753,7 +9759,7 @@ Solid blocks, and everything needed to draw them and move among them.
 - `.draw(renderer: Renderer3D, canvas: Any, camera: Camera3D, things: Iterable[Object3D] = (), t: float = 0.0) -> int` — Draw it, its sprites at `t` seconds and any other `things` (such as an actor's `objects()`); returns how many triangles it took. Give a renderer with `skip_hidden=True` and only what can be seen costs much, however big the world is. The renderer's own lights are kept, and the nearest lamps added to them.
 - `.brightness(renderer: Renderer3D, point: Sequence[float]) -> float` — Roughly how light it is at a point, 0 to 1: the ambient light and its lamps' (sprites are drawn by this).
 - `.from_level(level: Any, things: Iterable[Any] = (), tile: float = 4.0, props: 'Mapping[str, Callable[[], Prop]] | None' = None) -> 'World3D'` — A world from a first-person `hearthglyph.engine.sector.Level`, as it stands now: its floors, ceilings, walls and steps with their colours, textures and light, and its `hearthglyph.engine.sector.Thing`\ s: those with a name in `props` (:data:`~hearthglyph.engine.props3d.PROPS` unless you say) as solid 3D props, the rest as sprites. (Its doors and lifts stay where they are.)
-- `.from_dungeon(dungeon: Any, tile: float = 2.0, props: 'Mapping[str, Callable[[], Prop]] | None' = None) -> 'World3D'` — A world from a dungeon drawn as text (`hearthglyph.engine.dungeon.build_dungeon`), with its things and its torches lit. `Mover3D.at_start` puts you at its start.
+- `.from_dungeon(dungeon: Any, tile: float = 2.0, props: 'Mapping[str, Callable[[], Prop]] | None' = None) -> 'World3D'` — A world from a dungeon drawn as text (`hearthglyph.engine.dungeon.build_dungeon`), with its things and its torches lit, its doors shut and its lifts working. Its keys are `pickups` and its way out a zone called `"exit"`. `Mover3D.at_start` puts you at its start.
 
 ### `Mover3D(world: World3D, at: Sequence[float] = (0.0, 0.0, 0.0), yaw: float = 0.0, height: float = 1.8, radius: float = 0.3, step: float = 0.6, eye: float = 1.6, fov: float = 75.0, gravity: float = 20.0)`
 
@@ -9812,6 +9818,53 @@ A slope filling the box between two corners, rising towards `up` (`"north"`,
 
 Steps filling the box between two corners, rising towards `up` (as `ramp`).
 
+### `Machine3D(block: Block, travel: Sequence[float], speed: float = 3.0, wait: float | None = 3.0, kind: str = 'door', name: str = '', key: str | None = None, auto: bool = False, by_hand: bool = True)`
+
+*class*
+
+A block that moves: a door (made by `door3d`) or a lift (`lift3d`).
+
+It's `"closed"` where it was made, `"opening"` on its way along `travel`, `"open"` there
+for `wait` seconds (None: for good), then `"closing"`. Doors are pressed
+(`World3D.use`), or open by themselves as someone comes near if `auto`; lifts start when
+stood on. A door that would shut on someone opens again.
+
+- `key` — the name of the key it needs
+- `by_hand` — can it be pressed? (False: only `World3D.start` opens it)
+
+- `.object() -> Object3D` — What to draw, where it is now.
+- `.press(keys: Iterable[str] = ()) -> str` — What pressing it with these keys does (it isn't started: `World3D.use` does both).
+- `.go(world: World3D) -> None` — Set off, if it isn't already open.
+- `.update(dt: float, world: World3D, movers: Sequence['Mover3D'] = ()) -> None` — Move on by `dt` seconds.
+
+### `door3d(low: Sequence[float], high: Sequence[float], opens: str = 'up', colors: str | Sequence[str] = '#6a4a2e', texture: Any = None, speed: float = 3.0, wait: float | None = 3.0, name: str = '', key: str | None = None, auto: bool = False, by_hand: bool = True) -> Machine3D`
+
+*function*
+
+A door filling the box between two corners, sliding out of the way in one of :data:`WAYS`
+(the rest as for `Machine3D`). Add it to a world as you would a block.
+
+### `lift3d(low: Sequence[float], high: Sequence[float], rise: float = 3.0, colors: str | Sequence[str] = '#7a6a54', texture: Any = None, speed: float = 2.0, wait: float | None = 2.0, name: str = '') -> Machine3D`
+
+*function*
+
+A platform filling the box between two corners that goes `rise` up (or down, below 0) when
+stood on, waits, and comes back.
+
+### `Pickup3D(name: str, at: Vec3, reach: float = 1.2, data: dict = <factory>, actor: Actor3D | None = None, taken: bool = False)`
+
+*class*
+
+Something to walk into and take: its `name`, its middle, and `data` of yours.
+
+### `Zone3D(name: str, low: Vec3, high: Vec3, data: dict = <factory>)`
+
+*class*
+
+A box of space with a `name`: the way out, a place where something happens.
+
+- `.holds(point: Sequence[float]) -> bool` — Is a point inside it?
+
 ### `Sprite3D(at: Sequence[float], frames: Sequence[Sequence[str]], palette: Mapping[str, str], width: float = 1.0, fps: float = 6.0, glow: bool = False, visible: bool = True, name: str = '', data: dict = <factory>)`
 
 *class*
@@ -9828,6 +9881,85 @@ it's `width` wide and as tall in proportion. `glow` ones ignore the light.
 *class* · extends `tuple`
 
 What stopped a movement (see `World3D.trace`).
+
+## Engine: 3D levels
+
+`hearthglyph.engine.level3d` — Levels in true 3D as files: boxes, rooms, doors, lifts, props and lamps, and a scene to play them.
+
+### `Level3D(name: str = 'A new level', sky: str = 'day', start: Sequence[float] = (0, 0, 0, 0), intro: str = '', light: float | None = None, fog: float = 60.0, items: Iterable[Mapping[str, Any]] = ())`
+
+*class*
+
+A level as data.
+
+- `sky` — one of :data:`~hearthglyph.engine.sky3d.SKIES`, or `"none"` for indoors
+- `start` — where you begin: `x`, `y`, `z` and the compass direction you face
+- `intro` — what's said at the start
+- `light` — how bright the shade is, 0 to 1 (None: as the sky says)
+- `fog` — how far you can see
+- `items` — dicts, each a kind from :data:`KINDS`
+
+- `.check() -> None` — Check it all (`HearthValueError` if something's wrong), tidying as it goes.
+- `.add(kind: str, **says: Any) -> dict[str, Any]` — Add an item, checked; returns it.
+- `.copy() -> 'Level3D'` — Another just like it.
+- `.build(tile: float = 4.0) -> World3D` — The world it describes. Holes and doorways are cut from every block and room they touch. Each block's `data["item"]` is the number of the item it came from.
+- `.renderer() -> Renderer3D` — A renderer lit and fogged as the level says.
+- `.bounds` — The corners of the box round every item and the start.
+- `.to_data() -> dict[str, Any]` — The level as plain data.
+- `.from_data(data: Any) -> 'Level3D'` — Read one from plain data (`CorruptSaveError` if it isn't a level).
+- `.save(path: Any) -> Path` — Write its file, an item to a line so it's easy to read and compare.
+- `.load(path: Any) -> 'Level3D'` — :raises StorageError: it can't be read :raises CorruptSaveError: it isn't a level
+
+### `LevelWalk3D(level: Any, back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None, sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None)`
+
+*class* · extends `Scene`
+
+Walk a level: pick up keys, open doors, ride lifts, reach the way out.
+
+↑↓ walk · ←→ turn · a d aside · r f look · space jumps · e opens what's ahead · c looks level ·
+m pixel mode · enter starts again once you're out · esc leaves.
+
+- `level` — a `Level3D`, or a `hearthglyph.engine.dungeon.Dungeon` to walk in
+    true 3D
+- `back` — called to leave (the editor's playtest); otherwise the scene pops itself
+- `on_finish` — `fn(seconds)` when the way out is reached
+- `sounds` — a `hearthglyph.term.sound.Player`
+- `start` — begin somewhere else: `(x, y, z, direction)`
+
+- `.restart() -> None` — From the start again.
+- `.changed(event: str, machine: Any) -> None` — A door or lift did something.
+- `.play(name: str) -> None` — Play a sound, if there's a player.
+- `.say(text: str) -> None` — A line for the player.
+- `.finish() -> None` — Out: the clock stops and `on_finish` hears it.
+- `.leave() -> None` — Back to the editor, or off the screen.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `load_level3d(name: Any) -> Level3D`
+
+*function*
+
+One of :data:`LEVELS` by name, or a level file by its path.
+
+### `check_item(item: Mapping[str, Any]) -> dict[str, Any]`
+
+*function*
+
+An item with everything it says checked, its corners the right way round and its defaults
+left out (`HearthValueError` says what's wrong).
+
+### `value(item: Mapping[str, Any], name: str) -> Any`
+
+*function*
+
+What an item says for `name`, or what it is by default.
+
+### `carve(low: Vec3, high: Vec3, holes: Iterable[tuple[Vec3, Vec3]]) -> list[tuple[Vec3, Vec3]]`
+
+*function*
+
+A box with other boxes cut out of it, as the boxes left.
 
 ## Engine: 3D props
 
