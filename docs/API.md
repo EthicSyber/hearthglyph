@@ -123,6 +123,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: 3D worlds](#engine-3d-worlds)
 - [Engine: 3D levels](#engine-3d-levels)
 - [Engine: 3D shooters](#engine-3d-shooters)
+- [Engine: 3D armouries](#engine-3d-armouries)
 - [Engine: 3D kits](#engine-3d-kits)
 - [Engine: 3D props](#engine-3d-props)
 - [Engine: surfaces](#engine-surfaces)
@@ -9948,6 +9949,7 @@ A level as data.
 - `.check() -> None` — Check it all (`HearthValueError` if something's wrong), tidying as it goes.
 - `.add(kind: str, **says: Any) -> dict[str, Any]` — Add an item, checked; returns it.
 - `.copy() -> 'Level3D'` — Another just like it.
+- `.armoury` — The weapons and enemies it can use (an `hearthglyph.engine.armoury3d.Armoury3D`): hearthglyph's, and those in :data:`ARMOURY` in its folder, read again if that has changed. Set it to use others.
 - `.prop(name: str) -> Prop` — A prop by name, or one of the level's own model files (`"cart.obj"`), read again if it has changed.
 - `.build(tile: float = 4.0) -> World3D` — The world it describes. Holes and doorways are cut from every block and room they touch. Each block's `data["item"]` is the number of the item it came from.
 - `.renderer() -> Renderer3D` — A renderer lit and fogged as the level says.
@@ -10002,6 +10004,12 @@ of them to WASD. Point with the mouse to look about; a click opens what's ahead.
 
 One of :data:`LEVELS` by name, or a level file by its path.
 
+### `own_file(name: str) -> bool`
+
+*function*
+
+Is it an OBJ file's name, in the same folder or one inside it?
+
 ### `check_item(item: Mapping[str, Any]) -> dict[str, Any]`
 
 *function*
@@ -10042,8 +10050,9 @@ The parameters are `hearthglyph.engine.level3d.LevelWalk3D`'s, and:
 
 - `weapons` — the names of those you start with
 - `ammo` — what you start with, such as `{"bolts": 12}`
-- `arms` — more `Weapon3D`\ s by name, or others in place of :data:`WEAPONS`
-- `kinds` — the same for :data:`FOES`
+- `arms` — more `Weapon3D`\ s by name, besides those the level can use (see
+    `Level3D.armoury <hearthglyph.engine.level3d.Level3D.armoury>`) or in place of them
+- `kinds` — the same for enemies
 - `help` — help with aiming: `"off"`, `"gentle"` or `"strong"` (None: as the player has chosen)
 
 - `.restart() -> None` — From the start again.
@@ -10169,17 +10178,86 @@ each `update`, and remembered; `forget` it when the world changes.
 The scene to play a level (or a dungeon) with: a `Shooter3D` if there's anyone to fight
 or anything to fight with, or else a plain `hearthglyph.engine.level3d.LevelWalk3D`.
 
-### `pickup_model(kind: str, name: str) -> Prop`
+### `pickup_model(kind: str, name: str, arms: Mapping[str, Weapon3D] | None = None) -> Prop`
 
 *function*
 
-What a `weapon` or `supply` looks like, waiting to be picked up.
+What a `weapon` (one of `arms`, or of :data:`WEAPONS`) or a `supply` looks like, waiting
+to be picked up.
 
-### `show_marks(world: World3D, marks: Iterable[Mark3D] | None = None) -> None`
+### `model_of(name: str) -> Model3D`
 
 *function*
 
-Stand a level's enemies in its world, to look at: what the level editor does.
+A weapon's or an enemy's model, by its name; a file is read again if it has changed.
+
+### `show_marks(world: World3D, marks: Iterable[Mark3D] | None = None, kinds: Mapping[str, FoeKind3D] | None = None) -> None`
+
+*function*
+
+Stand a level's enemies (of `kinds`, or :data:`FOES`) in its world, to look at: what the
+level editor does.
+
+## Engine: 3D armouries
+
+`hearthglyph.engine.armoury3d` — Weapons and enemies of your own as a file beside a level, and the sums of a fight.
+
+### `Armoury3D(weapons: Iterable[Weapon3D] = (), foes: Iterable[FoeKind3D] = (), folder: Any = '.')`
+
+*class*
+
+Weapons and enemies of your own.
+
+- `weapons` — `hearthglyph.engine.shoot3d.Weapon3D`\ s, each under its own name; one
+    named like one of hearthglyph's takes its place
+- `foes` — the same for `hearthglyph.engine.shoot3d.FoeKind3D`. What one throws joins
+    the weapons
+- `folder` — where their model files are
+
+- `.arms` — Every weapon there is, hearthglyph's and yours, ready to use.
+- `.kinds` — Every enemy there is, ready to use.
+- `.to_data() -> dict[str, Any]` — Your own weapons and enemies as plain data.
+- `.from_data(data: Any, folder: Any = '.') -> 'Armoury3D'` — Read one from plain data (`CorruptSaveError` if it doesn't make sense).
+- `.save(path: Any) -> Path` — Write its file, one to a line. Models are looked for beside it from now on.
+- `.load(path: Any) -> 'Armoury3D'` — :raises StorageError: it can't be read :raises CorruptSaveError: it isn't an armoury
+
+### `armoury_beside(folder: Any) -> Armoury3D`
+
+*function*
+
+The armoury in a folder, read again if it has changed; one with nothing of its own in it if
+there's no file.
+
+### `hits(weapon: Weapon3D, foe: FoeKind3D) -> float`
+
+*function*
+
+How many attacks it takes to beat an enemy if they all land.
+
+### `takes(weapon: Weapon3D, foe: FoeKind3D) -> float`
+
+*function*
+
+How many seconds that is, from the first attack to the last, reloading and all.
+
+### `per_second(weapon: Weapon3D) -> float`
+
+*function*
+
+The damage it does a second in a long fight, reloading and all.
+
+### `lasts(foe: FoeKind3D, health: float = 100.0, throwing: bool = False) -> tuple[float, float]`
+
+*function*
+
+How many of an enemy's attacks you can take, and for about how many seconds if you stand
+still; `throwing` for what it throws.
+
+### `to_record(thing: Weapon3D | FoeKind3D) -> dict[str, Any]`
+
+*function*
+
+A weapon or an enemy as plain data: its name, and whatever isn't as it would be anyway.
 
 ## Engine: 3D kits
 

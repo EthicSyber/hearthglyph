@@ -218,6 +218,8 @@ them: from above, the front, the side and in 3D at once, with a key to play the 
 `hearthglyph modeledit` builds items and buildings to put in them, from bricks, boxes, cylinders,
 roofs and arches, with doors that swing, lids that lift and wheels that turn. Put enemies and weapons
 in a level and it's a first-person fight (`hearthglyph.engine.shoot3d`): `hearthglyph shoot`.
+`hearthglyph armouryedit` makes weapons and enemies of your own, with the sums of each fight and an
+arena to try them in.
 
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
@@ -376,6 +378,7 @@ hearthglyph world                    # walk about in true 3D: a tower, a bridge,
 hearthglyph world lantern-keep       # a level to play: find the key, ride the lift, get out
 hearthglyph shoot                    # fight through the Bone Cellar: sword, crossbow and fire staff
 hearthglyph worldedit keep.json      # the 3D level editor: four views, F5 to play
+hearthglyph armouryedit              # weapons and enemies for your 3D levels, with an arena to try them
 hearthglyph modeledit cart.obj       # the 3D model editor: build things to put in it
 hearthglyph models golem.obj         # the 3D model viewer: clips, parts, read again as you save
 hearthglyph frames                   # fighting-game frame data: hit a dummy, watch every frame

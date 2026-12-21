@@ -56,6 +56,8 @@ FOE_NAMES = ("skeleton", "golem", "wisp")
 WEAPON_NAMES = ("sword", "crossbow", "staff")
 SUPPLIES = {"health": 25, "bolts": 12, "embers": 6}
 """What there is to pick up, and how much of it there is unless the level says."""
+ARMOURY = "armoury.json"
+"""The file beside a level with its own weapons and enemies: an :class:`~hearthglyph.engine.armoury3d.Armoury3D`."""
 BOX = {"low": None, "high": None, "name": ""}
 #: Every kind of item: what it may say, and what each is when it doesn't (None: it has to).
 KINDS: dict[str, dict[str, Any]] = {
@@ -105,6 +107,11 @@ def skin(surface: str, color: str = "") -> Texture:
     return Texture(rows, {ch: mix(c, color, 0.5) for c, ch in letters.items()}, scale=t.scale)
 
 
+def own_file(name: str) -> bool:
+    """Is it an OBJ file's name, in the same folder or one inside it?"""
+    return name.lower().endswith(".obj") and not (name.startswith("/") or ".." in name.split("/") or "\\" in name or ":" in name)
+
+
 def check_item(item: Mapping[str, Any]) -> dict[str, Any]:
     """An item with everything it says checked, its corners the right way round and its defaults
     left out (:class:`HearthValueError` says what's wrong)."""
@@ -126,8 +133,11 @@ def check_item(item: Mapping[str, Any]) -> dict[str, Any]:
                 Color.parse(v)
         elif k in CHOICES:
             if k == "prop" and isinstance(v, str) and v.lower().endswith(".obj"):
-                if v.startswith("/") or ".." in v.split("/") or "\\" in v or ":" in v:   # the same on every system
+                if not own_file(v):
                     raise HearthValueError("a level's models are in its own folder, or one inside it", hint=v)
+            elif k in ("foe", "weapon"):                          # one of its own, perhaps: Level3D.build knows
+                if not isinstance(v, str) or not v.strip():
+                    raise HearthValueError(f"a {kind}'s {k} is a name, not {v!r}")
             elif v not in CHOICES[k]:
                 raise HearthValueError(f"a {kind}'s {k} can't be {v!r}", hint=", ".join(CHOICES[k]))
         elif isinstance(want, bool):
@@ -179,6 +189,7 @@ class Level3D:
         self.items: list[dict[str, Any]] = [dict(i) for i in items]
         self.folder = Path(".")
         """Where its own models are found: the folder its file is in, once there is one."""
+        self._armoury: Any = None
         self.check()
 
     def check(self) -> None:
@@ -197,14 +208,38 @@ class Level3D:
     def add(self, kind: str, **says: Any) -> dict[str, Any]:
         """Add an item, checked; returns it."""
         item = check_item({"kind": kind, **says})
+        self._known(item)
         self.items.append(item)
         return item
 
     def copy(self) -> "Level3D":
         """Another just like it."""
         out = Level3D.from_data(json.loads(json.dumps(self.to_data())))
-        out.folder = self.folder
+        out.folder, out._armoury = self.folder, self._armoury
         return out
+
+    @property
+    def armoury(self) -> Any:
+        """The weapons and enemies it can use (an :class:`~hearthglyph.engine.armoury3d.Armoury3D`):
+        hearthglyph's, and those in :data:`ARMOURY` in its folder, read again if that has changed.
+        Set it to use others."""
+        if self._armoury is not None:
+            return self._armoury
+        from .armoury3d import armoury_beside
+        return armoury_beside(self.folder)
+
+    @armoury.setter
+    def armoury(self, new: Any) -> None:
+        self._armoury = new
+
+    def _known(self, item: Mapping[str, Any]) -> None:
+        kind = item["kind"]
+        if kind not in ("foe", "weapon") or value(item, kind) in CHOICES[kind]:
+            return
+        there = self.armoury.kinds if kind == "foe" else {n: w for n, w in self.armoury.arms.items() if w.model}
+        if value(item, kind) not in there:
+            raise HearthValueError(f"there's no {'enemy' if kind == 'foe' else 'weapon to pick up'} called {value(item, kind)!r}",
+                                   hint=f"{', '.join(there)}; add your own to {ARMOURY} beside the level")
 
     def prop(self, name: str) -> Prop:
         """A prop by name, or one of the level's own model files (``"cart.obj"``), read again if
@@ -226,6 +261,7 @@ class Level3D:
         cuts = [(Vec3(*i["low"]), Vec3(*i["high"])) for i in self.items if i["kind"] in ("hole", "door")]
         for n, item in enumerate(self.items):
             kind = item["kind"]
+            self._known(item)
             data = {"item": n}
 
             def boxes(low: Sequence[float], high: Sequence[float], surface: str, into: Sequence[float] | None = None, **more: Any) -> None:
@@ -286,7 +322,7 @@ class Level3D:
                 w.marks.append(Mark3D("foe", value(item, "foe"), Vec3(*item["at"]), value(item, "turn"), {"name": value(item, "name"), **data}))
             elif kind in ("weapon", "supply"):
                 from .shoot3d import pickup_model                  # which plays these levels
-                w.drop(value(item, kind), pickup_model(kind, value(item, kind)), item["at"], gives=value(item, kind),
+                w.drop(value(item, kind), pickup_model(kind, value(item, kind), self.armoury.arms if kind == "weapon" else None), item["at"], gives=value(item, kind),
                        amount=value(item, "amount"), **data)
         return w
 
@@ -677,4 +713,4 @@ class LevelWalk3D(Scene):
 
 
 __all__ = ["Level3D", "LevelWalk3D", "load_level3d", "check_item", "value", "skin", "carve", "KINDS", "BOXES", "CHOICES", "SURFACES",
-           "SKY_LIGHT", "LEVELS", "WALK_KEYS", "MOUSE"]
+           "SKY_LIGHT", "LEVELS", "WALK_KEYS", "MOUSE", "ARMOURY", "own_file"]

@@ -34,6 +34,11 @@ All notable changes are recorded here. The format follows
   `Weapon3D` and `FoeKind3D` for your own. Aim with the mouse or the keys, with some help, which `h`
   changes. `hearthglyph shoot` plays the Bone Cellar.
 - 3D levels can have `foe`, `weapon` and `supply` items, and the level editor puts them down.
+- Weapons and enemies of your own as a file. An `armoury.json` beside a 3D level adds to the ones there
+  are, or changes them (`hearthglyph.engine.armoury3d`). `hearthglyph armouryedit` edits it: each
+  one's model, how many hits and seconds a fight takes, and an arena to try it in.
+- The monster and loot editors, and the new one, take clicks and the wheel, and scroll when the window's
+  too small for every field.
 - `o` while playing a 3D level changes its controls: arrow keys or WASD, any key for any action, what
   the mouse does and how fast you turn. `Controls` can have whole `layouts` to choose from, and
   `GameOptions` keeps a game's own settings and shows them in the `SettingsScene`.

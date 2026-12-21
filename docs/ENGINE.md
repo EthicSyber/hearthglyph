@@ -1648,6 +1648,27 @@ or WASD, any key for any action, what the mouse does and how fast it all turns. 
 between plays. A game can give its own `Controls` (which now take `layouts`) and `GameOptions` to the
 scene, and `SettingsScene(controls=, options=)` shows both.
 
+**Weapons and enemies as a file.** An `armoury.json` beside a level holds its own weapons and
+enemies. They join the ones that come with hearthglyph, or take the place of any with the same name:
+
+```python
+from hearthglyph.engine.armoury3d import Armoury3D, hits, takes
+from hearthglyph.engine.shoot3d import FOES, WEAPONS
+from dataclasses import replace
+
+axe = replace(WEAPONS["sword"], name="axe", damage=60, every=0.9)
+brute = replace(FOES["skeleton"], name="brute", hp=150, scale=1.3)
+Armoury3D([axe], [brute]).save("armoury.json")
+assert hits(axe, brute) == 3 and round(takes(axe, brute), 1) == 1.8     # attacks, and seconds
+```
+
+Any level in that folder can now say `foe="brute"` or `weapon="axe"`, and the level editor lists both.
+A `model` can be an OBJ file in the folder, from `hearthglyph modeledit` or anywhere else. Enemies
+face `+z` and weapons point that way. `level.armoury` is what a level uses; set it to use another.
+
+`hearthglyph armouryedit` edits the file, and so does Ctrl+E in the level editor. It shows each one's
+model, how many hits and seconds it takes to beat or be beaten, and `g` tries the fight in an arena.
+
 `Battle3D` is the fight without the screen, for games of your own: `fire()`, `reload()`, `choose(n)`,
 `update(dt)` and `on_event`. `Trail3D` finds the way for anything that walks: `update(goal)` once a
 frame, then `onward(at)` says where to go next. `play_level(level)` picks this scene or the plain one.

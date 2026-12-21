@@ -49,9 +49,10 @@ Done:
 - the 3D model editor, `hearthglyph modeledit`: items and buildings from bricks, boxes and other
   shapes, with parts that swing, slide and spin, to use in your levels
 - first-person fighting: weapons, enemies that hunt you, health and pickups, `hearthglyph shoot`
+- weapons and enemies as files, with an editor and an arena, `hearthglyph armouryedit`
 
 To do:
-- weapons and enemies as files, with an editor, and a first-person shooter template
+- a first-person shooter template
 - a showcase and a tutorial
 
 ## After 0.15

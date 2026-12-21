@@ -25,7 +25,7 @@ import math
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from ..engine.level3d import (BOXES, CHOICES, KINDS, LEVELS, SURFACES, Level3D, load_level3d, skin, value)
+from ..engine.level3d import (ARMOURY, BOXES, CHOICES, KINDS, LEVELS, SURFACES, Level3D, load_level3d, skin, value)
 from ..engine.math3d import Vec3
 from ..engine.render3d import Camera3D
 from ..engine.shoot3d import play_level, show_marks
@@ -174,7 +174,7 @@ class WorldEditor(Scene):
         self.cut_at = self.at.y
         try:
             self.world, self.trouble = shown.build(), ""
-            show_marks(self.world)
+            show_marks(self.world, kinds=self.level.armoury.kinds if self.world.marks else None)
         except HearthglyphException as e:
             self.trouble = str(e)
         self.renderer = self.level.renderer()
@@ -370,7 +370,26 @@ class WorldEditor(Scene):
             return (False, True)
         if name == "prop":
             return self.props()
-        return self.choices.get(name)
+        return self.fighting(name) if name in ("foe", "weapon") and name in self.choices else self.choices.get(name)
+
+    def fighting(self, kind: str) -> tuple[str, ...]:
+        """The level's choice of ``"foe"`` or ``"weapon"``: hearthglyph's and its armoury's."""
+        try:
+            arm = self.level.armoury
+        except HearthglyphException:                                # the file's broken: building says so
+            return self.choices[kind]
+        there = arm.kinds if kind == "foe" else [n for n, w in arm.arms.items() if w.model]
+        return (*self.choices[kind], *(n for n in there if n not in self.choices[kind]))
+
+    def edit_armoury(self) -> None:
+        """Open the level's weapons and enemies in their editor."""
+        from .armouryedit import ArmouryEditor
+        try:
+            scene = ArmouryEditor(self.level.folder / ARMOURY, back=lambda: (self.app.pop(scene), self.rebuild()))
+        except HearthglyphException as e:
+            alert(self.app, "Couldn't open it", e.describe())
+            return
+        self.app.push(scene)
 
     def props(self) -> tuple[str, ...]:
         """Every prop there is: hearthglyph's, and the models in the level's folder."""
@@ -538,7 +557,9 @@ class WorldEditor(Scene):
                 Command("Smaller steps", lambda: self.finer(-1), key="[", group="View"), Command("Bigger steps", lambda: self.finer(1), key="]", group="View")]
         out += [Command(f"Put down: {p.replace('_', ' ')}", lambda p=p: self.choose("prop", prop=p), group="Things") for p in self.props()]
         out += [Command(f"Put down: {c}", lambda k=k, c=c: self.choose(k, **{k: c}), hint=k, group="Things")
-                for k in ("foe", "weapon", "supply") if k in self.kinds for c in self.choices[k]]
+                for k in ("foe", "weapon", "supply") if k in self.kinds for c in (self.choices[k] if k == "supply" else self.fighting(k))]
+        if "foe" in self.kinds:
+            out.append(Command("Weapons and enemies…", self.edit_armoury, key="ctrl+e", group="Edit"))
         out += [Command("Change this model…", self.edit_model, group="Edit", enabled=self.item is not None and str(self.item.get("prop", "")).endswith(".obj"))]
         out += [Command(f"Surface: {s.replace('_', ' ')}", lambda s=s: self.face(s), group="Surfaces") for s in self.surfaces]
         return out

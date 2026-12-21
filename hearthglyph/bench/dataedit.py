@@ -8,7 +8,7 @@ undone with ctrl+z.
 
 Keys: ↑↓ choose; → or enter goes into the fields; in the fields ←→ change a number or choice
 (shift for ten steps), enter types a value; ``n`` adds a record (a copy of the chosen one),
-``x`` removes it, ``[`` ``]`` move it up and down the list; ctrl+s saves; ``q`` leaves.
+``x`` removes it, ``[`` ``]`` move it up and down the list; ctrl+s saves; ``q`` leaves. A click chooses a record or a field.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..errors import HearthglyphException
-from ..term import Key, Scene, Surface, alert, ask_text, key_hints
+from ..term import Key, Mouse, Scene, Surface, alert, ask_text, key_hints
 
 
 @dataclass(frozen=True)
@@ -90,11 +90,16 @@ def parse(field: Field, text: str) -> Any:
     return text
 
 
+LIST = 22
+"""How wide the list is."""
+
+
 class DataEditor(Scene):
     """The editor; subclasses give :attr:`lists` (name → list of dicts), :meth:`fields`,
     :meth:`check`, :meth:`save_to`, :meth:`blank` and :meth:`draw_preview`."""
     title = "Data"
     animated = False
+    rows = 1
 
     def __init__(self, lists: dict[str, list[dict]], path: Any = None):
         self.lists = lists
@@ -105,6 +110,7 @@ class DataEditor(Scene):
         self.pane = "list"
         self.path = path
         self.undo: list[dict] = []
+        self._tops = (0, 0)                                       # the first record and field in view
         self.dirty = False
 
     # ---------------------------------------------------------- for subclasses
@@ -189,6 +195,8 @@ class DataEditor(Scene):
 
     # ------------------------------------------------------------------ input
     def handle(self, ev) -> bool:
+        if isinstance(ev, Mouse):
+            return self.click(ev)
         if not isinstance(ev, Key):
             return False
         k = str(ev)
@@ -212,6 +220,24 @@ class DataEditor(Scene):
             return self.list_key(k)
         else:
             return self.field_key(k, fields)
+        return True
+
+    def click(self, ev: Mouse) -> bool:
+        """Choose what's clicked; the wheel goes up and down the list or the fields."""
+        if ev.action in ("scroll_up", "scroll_down"):
+            k = "down" if ev.action == "scroll_down" else "up"
+            return self.list_key(k) if self.pane == "list" else self.field_key(k, self.fields(self.names[self.which]))
+        if ev.action != "press" or ev.button != "left" or not 2 <= ev.y < self.rows + 2:
+            return False
+        if ev.x < LIST + 2:
+            i = self._tops[0] + ev.y - 2
+            if i < len(self.items):
+                self.row, self.pane = i, "list"
+                self.changed()
+        elif ev.x < LIST + 48 and self.item is not None:
+            i = self._tops[1] + ev.y - 2
+            if i < len(self.fields(self.names[self.which])):
+                self.field, self.pane = i, "fields"
         return True
 
     def list_key(self, k: str) -> bool:
@@ -307,18 +333,19 @@ class DataEditor(Scene):
         where = f" · {self.path}" if self.path else ""
         s.text(1, 0, (f"{self.title}{mark}{where}" + (f" · {tabs}" if len(self.names) > 1 else ""))[:W - 2],
                "#c8c0b0 on #10141c")
-        lw = 22
-        for i, item in enumerate(self.items[:H - 3]):
-            on = i == self.row
+        lw, self.rows = LIST, max(1, H - 3)
+        fields = self.fields(self.names[self.which]) if self.item is not None else []
+        top, first = self._tops = tuple(max(0, at - self.rows + 1) for at in (self.row, self.field if fields else 0))
+        for i, item in enumerate(self.items[top:top + self.rows]):
+            on = i + top == self.row
             style = ("bold #10141c on #ffd27a" if self.pane == "list" else "bold #ffd27a") if on else "#c8c0b0"
             s.text(1, 2 + i, f" {self.label(self.names[self.which], item)}"[:lw].ljust(lw), style)
         if self.item is not None:
-            fields = self.fields(self.names[self.which])
             fx = lw + 3
-            for i, f in enumerate(fields[:H - 3]):
-                on = self.pane == "fields" and i == self.field
+            for i, f in enumerate(fields[first:first + self.rows]):
+                on = self.pane == "fields" and i + first == self.field
                 s.text(fx, 2 + i, f"{f.label:<12}", "bold #ffd27a" if on else "#a8a090")
-                s.text(fx + 13, 2 + i, show(f, self.value(f))[:30], "bold #10141c on #ffd27a" if on else "#f0e0c0")
+                s.text(fx + 13, 2 + i, (show(f, self.value(f)) or "—")[:30], "bold #10141c on #ffd27a" if on else "#f0e0c0")
             px = fx + 45
             if W - px > 20:
                 self.draw_preview(s, px, 2, W - px - 1, H - 4)

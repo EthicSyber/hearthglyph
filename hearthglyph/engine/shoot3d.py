@@ -24,7 +24,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from ..errors import HearthValueError
+from ..errors import HearthValueError, StorageError
 from ..term import Key, Surface, key_hints
 from ..term.pixels import PixelCanvas
 from .kit3d import KITS, load_kit
@@ -133,28 +133,44 @@ WEAPONS: dict[str, Weapon3D] = {
                       sound="cast", held=(0.33, -0.2, 0.42, 1.2)),
 }
 """The weapons that come with hearthglyph, by name."""
+THROWN: dict[str, Weapon3D] = {"spark": Weapon3D("spark", "bolt", "", damage=10, reach=17, speed=10, color="#5ab0ff", sound="zap")}
+"""Weapons only enemies use."""
 FOES: dict[str, FoeKind3D] = {
     "skeleton": FoeKind3D("skeleton", "skeleton", hp=70, speed=3.3, damage=10, every=1.25, windup=0.4, flinch=0.4),
     "golem": FoeKind3D("golem", "golem", hp=260, speed=2.5, damage=28, sight=16, reach=2.3, every=1.7, windup=0.5, height=2.2, radius=0.6, flinch=0.12,
                        sound="thud"),
     "wisp": FoeKind3D("wisp", "wisp", hp=45, speed=3.0, damage=6, sight=20, reach=1.4, keep=6.0, fly=1.0, height=0.9, radius=0.35, windup=0.35,
-                      every=1.6, throws=Weapon3D("spark", "bolt", "", damage=10, reach=17, speed=10, color="#5ab0ff", sound="zap"), sound="zap"),
+                      every=1.6, throws=THROWN["spark"], sound="zap"),
 }
 """The enemies that come with hearthglyph, by name."""
 
 
+def model_of(name: str) -> Model3D:
+    """A weapon's or an enemy's model, by its name; a file is read again if it has changed."""
+    return _model(name, _stamp(name))
+
+
+def _stamp(name: str) -> int:
+    if name in KITS or name in SAMPLES or name in SUPPLIES:
+        return 0
+    try:
+        return Path(name).stat().st_mtime_ns
+    except OSError as e:
+        raise StorageError(f"couldn't find the model {Path(name).name}", cause=e, path=name) from e
+
+
 @lru_cache(maxsize=64)
-def _model(name: str) -> Model3D:
+def _model(name: str, stamp: int) -> Model3D:
     return load_kit(name).model() if name in KITS else load_model(name) if name in SAMPLES else load_model(Path(name))
 
 
 @lru_cache(maxsize=64)
-def _turning(name: str, size: float) -> Prop:
+def _turning(name: str, size: float, stamp: int) -> Prop:
     """A model to be picked up: at an angle, turning and bobbing."""
     if name in SUPPLIES:
         parts = [Part("it", _supply(name), glow=name == "embers")]
     else:
-        parts = [replace(p, parent=p.parent or "it", materials=()) for p in _model(name).order]
+        parts = [replace(p, parent=p.parent or "it", materials=()) for p in _model(name, stamp).order]
         parts.insert(0, Part("it", Mesh([], [])))
     lo, hi = Model3D(parts).bounds
     k = size / max(0.01, *(hi - lo))
@@ -175,9 +191,12 @@ def _supply(name: str) -> Mesh:
     return Mesh.join([octahedron(0.16, ["#ffb050", "#ff7a2a"]), octahedron(0.09, "#ffd890").transformed(Mat4.translation(0.17, 0.05, 0.05))])
 
 
-def pickup_model(kind: str, name: str) -> Prop:
-    """What a ``weapon`` or ``supply`` looks like, waiting to be picked up."""
-    return _turning(WEAPONS[name].model if kind == "weapon" and name in WEAPONS else name, 0.9 if kind == "weapon" else 0.5)
+def pickup_model(kind: str, name: str, arms: Mapping[str, Weapon3D] | None = None) -> Prop:
+    """What a ``weapon`` (one of ``arms``, or of :data:`WEAPONS`) or a ``supply`` looks like, waiting
+    to be picked up."""
+    if kind == "weapon":
+        name = (WEAPONS if arms is None else arms)[name].model
+    return _turning(name, 0.9 if kind == "weapon" else 0.5, _stamp(name))
 
 
 # ------------------------------------------------------------------------------- finding the way
@@ -322,7 +341,7 @@ class Foe3D:
         self.kind, self.name = kind, name
         lift = kind.fly
         self.body = Mover3D(world, (at[0], at[1] + lift, at[2]), yaw, kind.height, kind.radius, eye=kind.height * 0.85, gravity=0.0 if lift else 20.0)
-        self.actor = Actor3D(_model(kind.model), scale=kind.scale)
+        self.actor = Actor3D(model_of(kind.model), scale=kind.scale)
         self.hp = kind.hp
         self.state = "idle"
         self.since = 0.0
@@ -906,8 +925,9 @@ class Shooter3D(LevelWalk3D):
 
     :param weapons: the names of those you start with
     :param ammo: what you start with, such as ``{"bolts": 12}``
-    :param arms: more :class:`Weapon3D`\\ s by name, or others in place of :data:`WEAPONS`
-    :param kinds: the same for :data:`FOES`
+    :param arms: more :class:`Weapon3D`\\ s by name, besides those the level can use (see
+        :attr:`Level3D.armoury <hearthglyph.engine.level3d.Level3D.armoury>`) or in place of them
+    :param kinds: the same for enemies
     :param help: help with aiming: ``"off"``, ``"gentle"`` or ``"strong"`` (None: as the player has chosen)
     """
     layouts, keep = FIGHT_KEYS, "shoot3d"
@@ -919,12 +939,16 @@ class Shooter3D(LevelWalk3D):
                  ammo: Mapping[str, int] | None = None, arms: Mapping[str, Weapon3D] | None = None,
                  kinds: Mapping[str, FoeKind3D] | None = None, help: str | None = None, seed: int | None = None, controls: Any = None, options: Any = None):
         self.starting = tuple(weapons), dict(ammo or {})
-        self.arms, self.kinds, self.help, self.seed = {**WEAPONS, **(arms or {})}, {**FOES, **(kinds or {})}, help, seed
+        self._more = dict(arms or {}), dict(kinds or {})
+        self.help, self.seed = help, seed
         super().__init__(level, back, on_finish, sounds, mode, start, controls, options)
 
     def restart(self) -> None:
         """From the start again."""
         super().restart()
+        own = self.level.armoury if isinstance(self.level, Level3D) else None
+        self.arms = {**(own.arms if own else WEAPONS), **self._more[0]}
+        self.kinds = {**(own.kinds if own else FOES), **self._more[1]}
         foes = []
         for m in self.world.marks:
             if m.kind == "foe":
@@ -1114,7 +1138,7 @@ class Shooter3D(LevelWalk3D):
         light = 0.35 + 0.65 * self.world.brightness(self.renderer, self.you.eyes)
         ready = not w.clip or b.loaded.get(w.name, 0) > 0 and b.loading <= 0
         return [Object3D(p.mesh, matrix=m, smooth=p.smooth, glow=p.glow, light=light)
-                for p in _model(w.model).order if ready or p.name != "bolt"]
+                for p in model_of(w.model).order if ready or p.name != "bolt"]
 
     def draw(self, s: Surface) -> None:
         b = self.battle
@@ -1189,17 +1213,19 @@ def play_level(level: Any, **more: Any) -> LevelWalk3D:
     return (Shooter3D if fights else LevelWalk3D)(level, **more)
 
 
-def show_marks(world: World3D, marks: Iterable[Mark3D] | None = None) -> None:
-    """Stand a level's enemies in its world, to look at: what the level editor does."""
+def show_marks(world: World3D, marks: Iterable[Mark3D] | None = None, kinds: Mapping[str, FoeKind3D] | None = None) -> None:
+    """Stand a level's enemies (of ``kinds``, or :data:`FOES`) in its world, to look at: what the
+    level editor does."""
+    kinds = FOES if kinds is None else kinds
     for m in world.marks if marks is None else marks:
-        if m.kind == "foe" and m.name in FOES:
-            k = FOES[m.name]
-            a = Actor3D(_model(k.model), m.at + (0, k.fly + k.height / 2 - 0.5 if k.fly else 0, 0), (0, m.turn, 0), k.scale)
+        if m.kind == "foe" and m.name in kinds:
+            k = kinds[m.name]
+            a = Actor3D(model_of(k.model), m.at + (0, k.fly + k.height / 2 - 0.5 if k.fly else 0, 0), (0, m.turn, 0), k.scale)
             a.play("idle" if "idle" in a.model.clips else None)
             world.actors.append(a)
 
 
 assert set(WEAPON_NAMES) == set(WEAPONS) and set(FOE_NAMES) == set(FOES)
 
-__all__ = ["Weapon3D", "WEAPONS", "FoeKind3D", "FOES", "Foe3D", "Shot3D", "Battle3D", "Trail3D", "Shooter3D", "HELP", "FIGHT_KEYS", "play_level", "pickup_model",
-           "show_marks"]
+__all__ = ["Weapon3D", "WEAPONS", "THROWN", "FoeKind3D", "FOES", "Foe3D", "Shot3D", "Battle3D", "Trail3D", "Shooter3D", "HELP", "FIGHT_KEYS", "play_level", "pickup_model",
+           "model_of", "show_marks"]

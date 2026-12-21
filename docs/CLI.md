@@ -43,14 +43,15 @@ positional arguments:
                         moveedit, duel, trials, replay, arcade, fight,
                         training, versus, frames, paths, atlas, loot, minds,
                         genlab, sectors, 3d, world, shoot, worldedit,
-                        modeledit, models, distort, sprites, iso, steampunk,
-                        weather, sounds, fxedit, a card game key, or a Python
-                        file
+                        armouryedit, modeledit, models, distort, sprites, iso,
+                        steampunk, weather, sounds, fxedit, a card game key,
+                        or a Python file
   ARG                   a file for play, climb, crypt, models, world, shoot,
-                        worldedit, modeledit, frames, moveedit, fighteredit,
-                        stageedit, mapedit, leveledit, dungeon, dungeonedit,
-                        spriteedit, sounds, fxedit or view, a folder for
-                        arena, a name for new, or arguments for a Python file
+                        worldedit, armouryedit, modeledit, frames, moveedit,
+                        fighteredit, stageedit, mapedit, leveledit, dungeon,
+                        dungeonedit, spriteedit, sounds, fxedit or view, a
+                        folder for arena, a name for new, or arguments for a
+                        Python file
 
 options:
   -h, --help            show this help message and exit
@@ -306,6 +307,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `world` | walk about in true 3D: a yard with a tower, a bridge and a pit, the keep, a dungeon, or a level: world [LEVEL.json | DUNGEON.txt | lantern-keep] |
 | `shoot` | fight your way through a level in true 3D: skeletons, wisps and a golem, with sword, crossbow and staff: shoot [LEVEL.json] |
 | `worldedit` | the 3D level editor: from above, the front, the side and in 3D, and play it: worldedit [LEVEL.json | lantern-keep] |
+| `armouryedit` | the weapons and enemies of your 3D levels: how they look and act, the sums of a fight, and an arena: armouryedit [armoury.json] |
 | `modeledit` | the 3D model editor: build items and buildings from boxes, bricks, cylinders, roofs and more: modeledit [FILE.obj | cottage | table | lantern | trunk | waterwheel] |
 | `models` | the 3D model viewer: samples and props, or an OBJ file of yours read again as you save it: models [FILE.obj | NAME] |
 | `distort` | distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers |

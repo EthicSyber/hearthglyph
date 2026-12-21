@@ -68,6 +68,7 @@ TARGETS = {
     "world": "walk about in true 3D: a yard with a tower, a bridge and a pit, the keep, a dungeon, or a level: world [LEVEL.json | DUNGEON.txt | lantern-keep]",
     "shoot": "fight your way through a level in true 3D: skeletons, wisps and a golem, with sword, crossbow and staff: shoot [LEVEL.json]",
     "worldedit": "the 3D level editor: from above, the front, the side and in 3D, and play it: worldedit [LEVEL.json | lantern-keep]",
+    "armouryedit": "the weapons and enemies of your 3D levels: how they look and act, the sums of a fight, and an arena: armouryedit [armoury.json]",
     "modeledit": "the 3D model editor: build items and buildings from boxes, bricks, cylinders, roofs and more: modeledit [FILE.obj | cottage | table | lantern | trunk | waterwheel]",
     "models": "the 3D model viewer: samples and props, or an OBJ file of yours read again as you save it: models [FILE.obj | NAME]",
     "distort": "distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers",
@@ -97,7 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, crypt, models, world, shoot, worldedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena, "
+                    help="a file for play, climb, crypt, models, world, shoot, worldedit, armouryedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena, "
                          "a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
@@ -443,6 +444,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "modeledit":
         from .bench.modeledit import ModelEditor
         return ModelEditor(args.args[0] if args.args else None), "3D model editor"
+    if w == "armouryedit":
+        from .bench.armouryedit import ArmouryEditor
+        return ArmouryEditor(args.args[0] if args.args else None), "armoury editor"
     if w == "worldedit":
         from .bench.worldedit import WorldEditor
         return WorldEditor(args.args[0] if args.args else None), "3D level editor"
