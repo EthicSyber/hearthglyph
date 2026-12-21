@@ -27,7 +27,14 @@ All notable changes are recorded here. The format follows
   as the level editor; turn, mirror, colour and texture them, and walk round the result. The
   file is an ordinary OBJ model.
 - `hearthglyph.engine.kit3d`: `Kit3D`, a model as a list of such pieces, with what's solid and
-  what gives light worked out, and five to start from (a cottage, a table, a lantern, a trunk and a water wheel).
+  what gives light worked out, and ten to start from, among them a cottage, a trunk, a water wheel and a skeleton.
+- First-person fighting in 3D levels. `hearthglyph.engine.shoot3d` has `Shooter3D`, a scene with a
+  sword, a crossbow and a fire staff in your hand, skeletons, wisps and golems that see, hear and hunt
+  you, health, ammunition, reloading and things to pick up; `Battle3D`, the fight by itself; and
+  `Weapon3D` and `FoeKind3D` for your own. Aiming has some help, which `h` changes, and a click
+  attacks where you point. `hearthglyph shoot` plays the Bone Cellar.
+- 3D levels can have `foe`, `weapon` and `supply` items, and the level editor puts them down.
+- `Trail3D`: the way to someone who moves, through a 3D world, for any number of followers.
 - Models you build can move. `hearthglyph modeledit` has parts, joints, thirteen ready-made movements
   (swing open, lift the lid, spin round…) and keys of your own on a timeline; `Kit3D` has `animate`,
   `joint` and `key`. In a level a movement plays all the time, when someone comes near, or when it's

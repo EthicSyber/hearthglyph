@@ -119,7 +119,7 @@ def test_levels_save_load_and_say_what_is_wrong(tmp_path):
     assert again.to_data() == lv.to_data() and again.copy().to_data() == lv.to_data()
     assert len(path.read_text(encoding="utf-8").splitlines()) >= len(KINDS)
     w = again.build()
-    assert len(w.machines) == 2 and len(w.zones) == 2 and len(w.pickups) == 1
+    assert len(w.machines) == 2 and len(w.zones) == 2 and len(w.pickups) == 3 and len(w.marks) == 1
     for kind, says in (("sofa", {}), ("block", {"low": [0, 0, 0]}), ("block", {"low": [0, 0, 0], "high": [1, 1, 1], "surface": "jam"}),
                        ("prop", {"at": [0, 0, 0], "prop": "whale"}), ("door", {"low": [0, 0, 0], "high": [1, 1, 1], "opens": "sesame"}),
                        ("lamp", {"at": [0, 0]}), ("block", {"low": [0, 0, 0], "high": [1, 1, 1], "wobble": 1})):

@@ -66,6 +66,7 @@ TARGETS = {
     "sectors": "first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon",
     "3d": "true 3D: spinning solids, shading, shapes through shapes, textures, a hall lit by lamps, and hills to fly over",
     "world": "walk about in true 3D: a yard with a tower, a bridge and a pit, the keep, a dungeon, or a level: world [LEVEL.json | DUNGEON.txt | lantern-keep]",
+    "shoot": "fight your way through a level in true 3D: skeletons, wisps and a golem, with sword, crossbow and staff: shoot [LEVEL.json]",
     "worldedit": "the 3D level editor: from above, the front, the side and in 3D, and play it: worldedit [LEVEL.json | lantern-keep]",
     "modeledit": "the 3D model editor: build items and buildings from boxes, bricks, cylinders, roofs and more: modeledit [FILE.obj | cottage | table | lantern | trunk | waterwheel]",
     "models": "the 3D model viewer: samples and props, or an OBJ file of yours read again as you save it: models [FILE.obj | NAME]",
@@ -96,7 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, crypt, models, world, worldedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena, "
+                    help="a file for play, climb, crypt, models, world, shoot, worldedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena, "
                          "a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
@@ -445,15 +446,21 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "worldedit":
         from .bench.worldedit import WorldEditor
         return WorldEditor(args.args[0] if args.args else None), "3D level editor"
+    if w == "shoot":
+        from .engine.level3d import load_level3d
+        from .engine.shoot3d import play_level
+        from .games.options import sounds
+        return play_level(load_level3d(args.args[0] if args.args else "bone-cellar"), sounds=sounds()), "shoot"
     if w == "world":
         from .bench.world_ui import WorldScene
         if args.args:                                       # a level or a dungeon to play
             from .engine.dungeon import load_dungeon
-            from .engine.level3d import LEVELS, LevelWalk3D, load_level3d
+            from .engine.level3d import LEVELS, load_level3d
+            from .engine.shoot3d import play_level
             from .games.options import sounds
             what = args.args[0]
             made = load_level3d(what) if what in LEVELS or what.lower().endswith(".json") else load_dungeon(what)
-            return LevelWalk3D(made, sounds=sounds()), "world"
+            return play_level(made, sounds=sounds()), "world"
         return WorldScene(), "world"
     if w == "models":
         from .bench.modelview import ModelView

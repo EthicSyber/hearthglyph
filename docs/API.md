@@ -122,6 +122,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: 3D shapes](#engine-3d-shapes)
 - [Engine: 3D worlds](#engine-3d-worlds)
 - [Engine: 3D levels](#engine-3d-levels)
+- [Engine: 3D shooters](#engine-3d-shooters)
 - [Engine: 3D kits](#engine-3d-kits)
 - [Engine: 3D props](#engine-3d-props)
 - [Engine: surfaces](#engine-surfaces)
@@ -9874,6 +9875,12 @@ stood on, waits, and comes back.
 
 Something to walk into and take: its `name`, its middle, and `data` of yours.
 
+### `Mark3D(kind: str, name: str, at: Vec3, turn: float = 0.0, data: dict[str, Any] = <factory>)`
+
+*class*
+
+Somewhere a level says something belongs, for the game to put it there: an enemy, say.
+
 ### `Zone3D(name: str, low: Vec3, high: Vec3, data: dict = <factory>)`
 
 *class*
@@ -9952,7 +9959,9 @@ m pixel mode · enter starts again once you're out · esc leaves.
 - `.leave() -> None` — Back to the editor, or off the screen.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.take() -> None` — Pick up what you've walked into.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.draw_top(s: Surface) -> None` — The level, your keys, the last thing said and the clock.
 
 ### `load_level3d(name: Any) -> Level3D`
 
@@ -9978,6 +9987,160 @@ What an item says for `name`, or what it is by default.
 *function*
 
 A box with other boxes cut out of it, as the boxes left.
+
+## Engine: 3D shooters
+
+`hearthglyph.engine.shoot3d` — First-person fighting in 3D levels: weapons, enemies that hunt you, health, ammunition and pickups.
+
+### `Shooter3D(level: Level3D, back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None, sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None, weapons: Sequence[str] = ('sword',), ammo: Mapping[str, int] | None = None, arms: Mapping[str, Weapon3D] | None = None, kinds: Mapping[str, FoeKind3D] | None = None, help: str = 'gentle', seed: int | None = None)`
+
+*class* · extends `LevelWalk3D`
+
+Play a level with fighting in it.
+
+↑↓ walk · ←→ turn · a d aside · r f look · space attacks (or click where to) · w jumps · 1–9 and
+tab weapons · t reloads · e opens and takes · h help with aiming · c looks level · m pixel mode ·
+enter tries again · esc leaves.
+
+The parameters are `hearthglyph.engine.level3d.LevelWalk3D`'s, and:
+
+- `weapons` — the names of those you start with
+- `ammo` — what you start with, such as `{"bolts": 12}`
+- `arms` — more `Weapon3D`\ s by name, or others in place of :data:`WEAPONS`
+- `kinds` — the same for :data:`FOES`
+- `help` — help with aiming: `"off"`, `"gentle"` or `"strong"`
+
+- `.restart() -> None` — From the start again.
+- `.event(event: str, what: Any) -> None` — Something in the fight: a sound, or a word.
+- `.changed(event: str, machine: Any) -> None` — A door or lift did something.
+- `.finish() -> None` — Out: the clock stops and `on_finish` hears it.
+- `.take() -> None` — Pick up what you've walked into.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.pointed(x: int, y: int) -> Vec3 | None` — The way through a cell of the picture.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.holding() -> list[Object3D]` — The weapon in your hand, about a camera at the origin looking north.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.draw_status(s: Surface, y: int) -> None` — Health, the weapon and what's left for it.
+
+### `Battle3D(world: World3D, you: Mover3D, foes: Iterable[Foe3D] = (), weapons: Sequence[str] = ('sword',), ammo: Mapping[str, int] | None = None, on_event: Callable[[str, Any], Any] | None = None, help: str = 'gentle', arms: Mapping[str, Weapon3D] | None = None, seed: int | None = None)`
+
+*class*
+
+A fight: you, your weapons and health, the enemies, and everything in the air.
+
+- `you` — your body
+- `on_event` — `fn(event, what)`: `fire` (the weapon), `empty`, `reload`, `ready`,
+    `hit` and `dead` (the enemy), `spot` (an enemy that has seen you), `throw`, `burst`
+    (where), `hurt` (how much), `died`, `got` (what you picked up)
+- `help` — how much help with aiming: a key of :data:`HELP`
+- `seed` — the same seed and the same moves make the same fight
+
+- `.alive` — Are you still up?
+- `.weapon` — What's in your hand.
+- `.left` — How many enemies are still up.
+- `.tell(event: str, what: Any = None) -> None` — Pass an event on.
+- `.give(name: str, amount: int | None = None) -> bool` — Give yourself a weapon (with some ammunition), or a supply: `health`, or any kind of ammunition. False if you've no use for it.
+- `.choose(n: int) -> None` — Take another weapon in hand, by its place in `weapons`.
+- `.reload() -> bool` — Start reloading, if there's any need and anything to do it with.
+- `.aim() -> Vec3` — Which way a shot would go: straight ahead, or to an enemy near enough to that for the help with aiming.
+- `.fire(way: Sequence[float] | None = None) -> bool` — Attack with what's in your hand, `way` if you say (else where you're looking). False if it isn't ready.
+- `.struck(start: Vec3, way: Vec3, reach: float) -> tuple[Foe3D | None, float]` — The first enemy along a line, and how far off.
+- `.harm(foe: Foe3D, damage: float, way: Sequence[float] = (0, 0, 0), push: float = 0.0, at: Vec3 | None = None) -> None` — Hurt an enemy.
+- `.hurt(damage: float, source: Sequence[float] | None = None) -> None` — Hurt you, from somewhere.
+- `.launch(weapon: Weapon3D, at: Vec3, way: Vec3, by: Any) -> Shot3D` — Send something flying.
+- `.spark(at: Vec3, color: str, n: int = 6, way: Vec3 = Vec3(x=0, y=1, z=0)) -> None` — A few bright bits, thrown out.
+- `.update(dt: float) -> None` — Move the fight on by `dt` seconds. (Move yourself, and update the world, first.)
+- `.trail_for(radius: float) -> Trail3D` — The way to you for a body that wide.
+- `.forget() -> None` — The world has changed: feel out the ways through it again.
+- `.things() -> list[Object3D]` — Everyone and everything in the fight, to draw with the world.
+
+### `Weapon3D(name: str, way: str = 'shot', model: str = 'crossbow', damage: float = 25.0, reach: float = 60.0, every: float = 0.6, ammo: str = '', uses: int = 1, clip: int = 0, reload: float = 1.2, shots: int = 1, spread: float = 0.0, speed: float = 18.0, splash: float = 0.0, push: float = 2.0, color: str = '#e8d8a0', sound: str = 'whoosh', held: tuple[float, float, float, float] = (0.25, -0.18, 0.34, 0.95))`
+
+*class*
+
+How a weapon behaves.
+
+- `way` — `"swing"` (whatever's in front, within `reach`), `"shot"` (hits at once) or
+    `"bolt"` (flies at `speed`)
+- `model` — what's in your hand: a sample's name, or a model file's path; it points towards `+z`
+- `every` — seconds between shots
+- `ammo` — what it uses up (`""`: nothing), and `uses` how many a shot
+- `clip` — shots before it needs reloading, which takes `reload` seconds (0: never)
+- `shots` — how many go off at once, up to `spread` degrees apart
+- `splash` — a bolt bursts, hurting everyone this near
+- `push` — how hard what's hit is knocked back
+- `held` — where it's held: right, up and ahead of your eyes, and its size
+
+### `FoeKind3D(name: str, model: str = 'skeleton', hp: float = 50.0, speed: float = 2.6, damage: float = 10.0, sight: float = 18.0, reach: float = 1.7, every: float = 1.4, windup: float = 0.42, throws: Weapon3D | None = None, keep: float = 0.0, fly: float = 0.0, height: float = 1.7, radius: float = 0.35, scale: float = 1.0, flinch: float = 0.6, sound: str = 'bump')`
+
+*class*
+
+How an enemy behaves.
+
+- `model` — a sample's name or a model file's path; of its clips, `idle`, `walk`,
+    `attack`, `hurt` and `fall` are played, where it has them
+- `sight` — how far it sees; `reach` how near it has to be to strike; `every` seconds between
+    attacks, each landing `windup` seconds in
+- `throws` — a `Weapon3D` it uses from further off (its `reach` is how far)
+- `keep` — it tries to stay this far from you
+- `fly` — how high it hovers (0: it walks)
+- `flinch` — the chance, 0 to 1, that being hurt stops what it's doing
+
+### `Foe3D(world: World3D, kind: FoeKind3D, at: Sequence[float], yaw: float = 0.0, name: str = '')`
+
+*class*
+
+An enemy in the world: a body (a `hearthglyph.engine.world3d.Mover3D`), a model that
+plays its clips, and a mind of its own. Its `state` is `"idle"`, `"hunt"`, `"attack"`,
+`"hurt"` or `"dead"`.
+
+- `.alive` — Is it still up?
+- `.middle` — The middle of its body.
+- `.objects() -> list[Object3D]` — What to draw.
+- `.update(dt: float, battle: 'Battle3D') -> None` — Think and act for `dt` seconds.
+- `.wake(battle: 'Battle3D') -> None` — Notice you.
+
+### `Shot3D(weapon: Weapon3D, at: Vec3, way: Vec3, by: Any)`
+
+*class*
+
+Something flying: a bolt of fire, a spark.
+
+- `.object(t: float) -> Object3D` — What to draw.
+
+### `Trail3D(world: World3D, cell: float = 0.75, reach: int = 48, radius: float = 0.34, height: float = 1.6, step: float = 0.6)`
+
+*class*
+
+The way to somewhere that moves, for any number of followers: up stairs, through doors that
+aren't locked, and round what's in the way. The ground is felt out as it's needed, a little
+each `update`, and remembered; `forget` it when the world changes.
+
+- `reach` — how far the trail goes, in steps of `cell`
+- `radius` — how wide a body has to fit
+
+- `.forget() -> None` — Feel the ground out again.
+- `.update(goal: Sequence[float], work: int = 40) -> None` — Lead to `goal` (someone's feet), feeling out at most `work` new places now.
+- `.onward(at: Sequence[float]) -> Vec3 | None` — Where someone standing at `at` should head next (None: the trail doesn't come here).
+
+### `play_level(level: Any, **more: Any) -> LevelWalk3D`
+
+*function*
+
+The scene to play a level (or a dungeon) with: a `Shooter3D` if there's anyone to fight
+or anything to fight with, or else a plain `hearthglyph.engine.level3d.LevelWalk3D`.
+
+### `pickup_model(kind: str, name: str) -> Prop`
+
+*function*
+
+What a `weapon` or `supply` looks like, waiting to be picked up.
+
+### `show_marks(world: World3D, marks: Iterable[Mark3D] | None = None) -> None`
+
+*function*
+
+Stand a level's enemies in its world, to look at: what the level editor does.
 
 ## Engine: 3D kits
 

@@ -250,6 +250,16 @@ class Pickup3D:
     taken: bool = False
 
 
+@dataclass
+class Mark3D:
+    """Somewhere a level says something belongs, for the game to put it there: an enemy, say."""
+    kind: str
+    name: str
+    at: Vec3
+    turn: float = 0.0
+    data: dict[str, Any] = field(default_factory=dict)
+
+
 class Machine3D:
     """A block that moves: a door (made by :func:`door3d`) or a lift (:func:`lift3d`).
 
@@ -501,6 +511,8 @@ class World3D:
         """Models that wait to be used, or for someone to come near."""
         self.zones: list[Zone3D] = []
         """Places with a meaning: the way out, a spot where something's said."""
+        self.marks: list[Mark3D] = []
+        """Where a level wants enemies, for the game to put there."""
         self.pickups: list[Pickup3D] = []
         """Things lying about to be picked up (see :meth:`take`)."""
         self.on_change: Callable[[str, "Machine3D | Gadget3D"], Any] | None = None
@@ -1195,4 +1207,4 @@ class Mover3D:
 
 
 __all__ = ["World3D", "Block", "block", "ramp", "stairs", "Mover3D", "Sprite3D", "Touch3D", "Machine3D", "Gadget3D", "door3d", "lift3d", "WAYS",
-           "Zone3D", "Pickup3D", "SKIN", "STEEP"]
+           "Zone3D", "Pickup3D", "Mark3D", "SKIN", "STEEP"]

@@ -25,9 +25,10 @@ import math
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from ..engine.level3d import (BOXES, CHOICES, KINDS, LEVELS, SURFACES, Level3D, LevelWalk3D, load_level3d, skin, value)
+from ..engine.level3d import (BOXES, CHOICES, KINDS, LEVELS, SURFACES, Level3D, load_level3d, skin, value)
 from ..engine.math3d import Vec3
 from ..engine.render3d import Camera3D
+from ..engine.shoot3d import play_level, show_marks
 from ..engine.sky3d import SKIES
 from ..engine.world3d import World3D
 from ..errors import HearthglyphException, HearthValueError
@@ -45,7 +46,8 @@ TOOLS = ("block", "room", "hole", "door", "ramp", "stairs", "lift", "prop", "lam
 #: How high a new box is, drawn from above without going up.
 TALL = {"block": 3.0, "room": 4.0, "hole": 2.5, "door": 2.5, "ramp": 2.0, "stairs": 2.0, "lift": 0.25, "water": 0.5, "exit": 2.5, "note": 2.5}
 COLORS = {"block": "#a89a84", "room": "#c8b898", "hole": "#e05a5a", "door": "#c08a4a", "ramp": "#8ab070", "stairs": "#70b0a0",
-          "lift": "#5a9ae0", "water": "#3a7ad0", "exit": "#ffd040", "note": "#b080e0", "prop": "#60c060", "lamp": "#ffe080", "key": "#ffc030"}
+          "lift": "#5a9ae0", "water": "#3a7ad0", "exit": "#ffd040", "note": "#b080e0", "prop": "#60c060", "lamp": "#ffe080", "key": "#ffc030",
+          "foe": "#ff5a4a", "weapon": "#e0e8f0", "supply": "#ff8ac0"}
 STEPS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
 SIDE = 30
 #: What the arrows, and then , and . do in each view, for the bar over it.
@@ -172,6 +174,7 @@ class WorldEditor(Scene):
         self.cut_at = self.at.y
         try:
             self.world, self.trouble = shown.build(), ""
+            show_marks(self.world)
         except HearthglyphException as e:
             self.trouble = str(e)
         self.renderer = self.level.renderer()
@@ -225,6 +228,8 @@ class WorldEditor(Scene):
             says: dict[str, Any] = {"at": list(self.at)}
             if self.kind == "prop":
                 says["prop"] = self.brush.get("prop", "barrel")
+            elif self.kind in self.choices and self.kind in self.brush:     # a foe, a weapon, a supply
+                says[self.kind] = self.brush[self.kind]
             self._add(says)
         elif self.corner is None:
             self.corner = self.at
@@ -497,7 +502,7 @@ class WorldEditor(Scene):
     def play(self, here: bool = False) -> None:
         """Walk the level (esc comes back), from the start or from the cross."""
         try:
-            scene = LevelWalk3D(self.level, back=lambda: self.app.pop(scene), mode=self.mode,
+            scene = play_level(self.level, back=lambda: self.app.pop(scene), mode=self.mode,
                                 start=(*self.at, self.yaw) if here else None)
         except HearthglyphException as e:
             alert(self.app, "It can't be played yet", e.describe())
@@ -532,6 +537,8 @@ class WorldEditor(Scene):
                 Command("Closer", lambda: self.zoom(True), key="+", group="View"), Command("Further", lambda: self.zoom(False), key="-", group="View"),
                 Command("Smaller steps", lambda: self.finer(-1), key="[", group="View"), Command("Bigger steps", lambda: self.finer(1), key="]", group="View")]
         out += [Command(f"Put down: {p.replace('_', ' ')}", lambda p=p: self.choose("prop", prop=p), group="Things") for p in self.props()]
+        out += [Command(f"Put down: {c}", lambda k=k, c=c: self.choose(k, **{k: c}), hint=k, group="Things")
+                for k in ("foe", "weapon", "supply") if k in self.kinds for c in self.choices[k]]
         out += [Command("Change this model…", self.edit_model, group="Edit", enabled=self.item is not None and str(self.item.get("prop", "")).endswith(".obj"))]
         out += [Command(f"Surface: {s.replace('_', ' ')}", lambda s=s: self.face(s), group="Surfaces") for s in self.surfaces]
         return out
@@ -916,6 +923,8 @@ class WorldEditor(Scene):
         """What space puts down, in words."""
         if self.kind == "prop":
             return self.brush.get("prop", "barrel").replace("_", " ")
+        if self.kind in self.choices:
+            return self.brush.get(self.kind, self.kinds[self.kind][self.kind])
         s = self.brush.get("surface") if "surface" in self.kinds[self.kind] else None
         return self.kind + (f" of {s.replace('_', ' ')}" if s else "")
 
@@ -971,6 +980,9 @@ class WorldEditor(Scene):
             if "at" in item:
                 x, y = spot(item["at"])
                 c.circle(x, y, max(1, min(4, round(0.35 * per))), color, fill=True)
+                if item["kind"] == "foe" and name == "top":             # the way it faces
+                    turn = math.radians(self.value(item, "turn"))
+                    c.line(x, y, x + round(math.sin(turn) * 7), y + round(math.cos(turn) * 7 / c.aspect), color)
                 continue
             (x0, y0), (x1, y1) = spot(item["low"]), spot(item["high"])
             self.outline(c, item, (x0, y0, x1, y1), spot, color, i == self.chosen)

@@ -36,7 +36,7 @@ from .render3d import Renderer3D
 from .world3d import Block, World3D
 
 HERE = Path(__file__).parent / "kits"
-KITS = ("cottage", "table", "lantern", "trunk", "waterwheel")
+KITS = ("cottage", "table", "lantern", "trunk", "waterwheel", "skeleton", "wisp", "crossbow", "staff", "sword")
 """The kits that come with hearthglyph, for :func:`load_kit`."""
 
 LOOK = {"low": None, "high": None, "name": "", "surface": "plain", "color": "", "grain": 1.0, "turn": 0.0, "lean": 0.0, "roll": 0.0,

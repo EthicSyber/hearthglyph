@@ -36,10 +36,10 @@ from .math3d import Vec3, _vec
 from .props3d import PROPS, Prop
 from .render3d import PointLight, Renderer3D
 from .sky3d import SKIES
-from .world3d import WAYS, Block, Mover3D, World3D, Zone3D, block, door3d, lift3d, ramp, stairs
+from .world3d import WAYS, Block, Mark3D, Mover3D, World3D, Zone3D, block, door3d, lift3d, ramp, stairs
 
 HERE = Path(__file__).parent / "levels3d"
-LEVELS = ("lantern-keep",)
+LEVELS = ("lantern-keep", "bone-cellar")
 """The levels that come with hearthglyph, for :func:`load_level3d`."""
 
 #: What blocks can be faced with: a name → what makes the texture.
@@ -51,6 +51,10 @@ SURFACES: dict[str, Callable[[], Texture]] = {
     "window": surfaces.window, "panelled": surfaces.panelled,
     "water": lambda: sector.grass(("#2a5a8a", "#2e6290", "#26527e", "#4a7aa8"), 3, 9)}
 
+FOE_NAMES = ("skeleton", "golem", "wisp")
+WEAPON_NAMES = ("sword", "crossbow", "staff")
+SUPPLIES = {"health": 25, "bolts": 12, "embers": 6}
+"""What there is to pick up, and how much of it there is unless the level says."""
 BOX = {"low": None, "high": None, "name": ""}
 #: Every kind of item: what it may say, and what each is when it doesn't (None: it has to).
 KINDS: dict[str, dict[str, Any]] = {
@@ -67,13 +71,17 @@ KINDS: dict[str, dict[str, Any]] = {
     "prop": {"at": None, "prop": "barrel", "turn": 0.0, "scale": 1.0, "name": ""},
     "lamp": {"at": None, "reach": 7.0, "strength": 1.0, "name": ""},
     "key": {"at": None, "name": "gold"},
+    "foe": {"at": None, "foe": "skeleton", "turn": 0.0, "name": ""},
+    "weapon": {"at": None, "weapon": "crossbow", "amount": 0},
+    "supply": {"at": None, "supply": "health", "amount": 0},
 }
 #: The kinds that fill a box between two corners; the rest stand at a point.
 BOXES = tuple(k for k, v in KINDS.items() if "low" in v)
 #: What some values can be.
 CHOICES: dict[str, tuple[str, ...]] = {
     "surface": tuple(SURFACES), "floor": tuple(SURFACES), "ceiling": ("none", *SURFACES),
-    "up": ("north", "south", "east", "west"), "opens": tuple(WAYS), "prop": tuple(n for n in PROPS if n not in ("tree", "key"))}
+    "up": ("north", "south", "east", "west"), "opens": tuple(WAYS), "prop": tuple(n for n in PROPS if n not in ("tree", "key")),
+    "foe": FOE_NAMES, "weapon": WEAPON_NAMES, "supply": tuple(SUPPLIES)}
 #: How each sky lights a level: the light's direction, how bright the shade is, and the haze.
 SKY_LIGHT: dict[str, tuple[tuple[float, float, float], float, str]] = {
     "day": ((-1.2, 1.4, 1), 0.42, "#a8c0d8"), "overcast": ((0, 1, 0.2), 0.6, "#a0a4a8"), "dusk": ((-1, 0.5, -0.6), 0.34, "#c08070"),
@@ -127,7 +135,7 @@ def check_item(item: Mapping[str, Any]) -> dict[str, Any]:
         elif isinstance(want, (int, float)):
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
                 raise HearthValueError(f"a {kind}'s {k} is a number, not {v!r}")
-            if v <= 0 and k in ("speed", "steps", "scale", "reach", "thick") or v < 0 and k in ("wait", "strength") or v == 0 and k == "rise":
+            if v <= 0 and k in ("speed", "steps", "scale", "reach", "thick") or v < 0 and k in ("wait", "strength", "amount") or v == 0 and k == "rise":
                 raise HearthValueError(f"a {kind}'s {k} can't be {v:g}")
             v = int(v) if isinstance(want, int) else round(float(v), 4)
         elif not isinstance(v, str):
@@ -271,6 +279,12 @@ class Level3D:
                 w.lamps.append(PointLight(Vec3(*item["at"]), value(item, "reach"), value(item, "strength")))
             elif kind == "key":
                 w.drop("key", PROPS["key"](), item["at"], key=value(item, "name"), **data)
+            elif kind == "foe":
+                w.marks.append(Mark3D("foe", value(item, "foe"), Vec3(*item["at"]), value(item, "turn"), {"name": value(item, "name"), **data}))
+            elif kind in ("weapon", "supply"):
+                from .shoot3d import pickup_model                  # which plays these levels
+                w.drop(value(item, kind), pickup_model(kind, value(item, kind)), item["at"], gives=value(item, kind),
+                       amount=value(item, "amount"), **data)
         return w
 
     def renderer(self) -> Renderer3D:
@@ -502,11 +516,7 @@ class LevelWalk3D(Scene):
                 you.walk(ahead * 5.0 * k * dt, aside * 4.0 * k * dt)
         self.world.update(dt, [you])
         you.update(dt)
-        for p in self.world.take(you):
-            name = p.data.get("key", p.name)
-            self.keys.add(name)
-            self.say(f"You pick up the {name} key.")
-            self.play("coin")
+        self.take()
         for i, z in enumerate(self.world.zones):
             if z.holds(you.middle):
                 if z.name == "exit":
@@ -519,6 +529,15 @@ class LevelWalk3D(Scene):
             if self.after > 2.5:
                 self.leave()
 
+    def take(self) -> None:
+        """Pick up what you've walked into."""
+        for p in self.world.take(self.you):
+            name = p.data.get("key")
+            if name:
+                self.keys.add(name)
+                self.say(f"You pick up the {name} key.")
+                self.play("coin")
+
     # -------------------------------------------------------------- drawing
     def draw(self, s: Surface) -> None:
         W, H = s.width, max(1, s.height - 2)
@@ -528,6 +547,14 @@ class LevelWalk3D(Scene):
         for dx, dy in ((-2, 0), (2, 0), (0, -1), (0, 1)):
             c.set(mx + dx, my + dy, "#f0e0c0")
         c.draw(s, 0, 1)
+        self.draw_top(s)
+        key_hints(s, s.height - 1, [("↑↓", "walk"), ("←→", "turn"), ("ad", "aside"), ("rf", "look"), ("space", "jump"), ("e", "open"),
+                                    ("c", "level"), ("m", "pixels"), ("esc", "leave")]
+                  if not self.finished or self.back else [("enter", "again"), ("esc", "leave")], 1)
+
+    def draw_top(self, s: Surface) -> None:
+        """The level, your keys, the last thing said and the clock."""
+        W = s.width
         s.text(0, 0, " " * W, "on #10141c")
         s.text(1, 0, f" {self.level.name} ", "bold #10141c on #e0b060")
         x = len(self.level.name) + 5
@@ -537,9 +564,6 @@ class LevelWalk3D(Scene):
         s.text(x, 0, self.message[:max(0, W - x - 8)], "#c8d0e0 on #10141c")
         clock = f"{self.time:.0f} s "
         s.text(max(0, W - len(clock)), 0, clock, "#8a98b0 on #10141c")
-        key_hints(s, s.height - 1, [("↑↓", "walk"), ("←→", "turn"), ("ad", "aside"), ("rf", "look"), ("space", "jump"), ("e", "open"),
-                                    ("c", "level"), ("m", "pixels"), ("esc", "leave")]
-                  if not self.finished or self.back else [("enter", "again"), ("esc", "leave")], 1)
 
 
 __all__ = ["Level3D", "LevelWalk3D", "load_level3d", "check_item", "value", "skin", "carve", "KINDS", "BOXES", "CHOICES", "SURFACES",

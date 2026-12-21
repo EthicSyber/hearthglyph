@@ -1608,11 +1608,44 @@ scene = LevelWalk3D(level)                                       # a scene to pu
 | `water` | to look at and wade through |
 | `prop`, `lamp`, `key` | stand at a point, `at`: any prop by name, a light, a key by its name |
 | `note` | says its `text` the first time someone walks in |
+| `foe` | an enemy: `skeleton`, `golem` or `wisp`, facing `turn` |
+| `weapon`, `supply` | something to pick up, with an `amount` if not the usual |
 | `exit` | the way out |
 
 Boxes have `low` and `high` corners, `[x, y, z]`: x goes east, y up and z south. `KINDS` lists what
 each kind can say. A mistake is an error that names the item, and `level.save(path)` puts one item on
 a line, so changes are easy to read.
+
+**Something to fight.** `foe`, `weapon` and `supply` items turn a level into a game:
+
+```python
+from hearthglyph.engine.level3d import Level3D
+from hearthglyph.engine.shoot3d import FOES, Shooter3D, Weapon3D
+from dataclasses import replace
+
+level = Level3D("Cellar", sky="none", start=(0, 0.4, 5, 0), light=0.5)
+level.add("room", low=[-5, 0, -9], high=[5, 4, 7])
+level.add("weapon", at=[0, 0.4, 3], weapon="crossbow")            # sword, crossbow or staff
+level.add("supply", at=[2, 0.4, 3], supply="health")              # health, bolts or embers
+level.add("foe", at=[0, 0.4, -6], foe="skeleton")                 # skeleton, golem or wisp
+
+axe = Weapon3D("axe", "swing", "sword", damage=60, reach=2.2, every=0.9)
+game = Shooter3D(level, weapons=("axe",), arms={"axe": axe},       # yours, beside the ones there are
+                 kinds={"skeleton": replace(FOES["skeleton"], hp=120, speed=2)})
+assert game.battle.left == 1 and game.battle.weapon is axe
+```
+
+A `Weapon3D` swings, shoots or sends a bolt flying, and says how hard, how far, how often, what it
+uses up, when it needs reloading and whether it bursts. A `FoeKind3D` says how an enemy looks, sees,
+moves and attacks; its model's clips `idle`, `walk`, `attack`, `hurt` and `fall` are played.
+Enemies hear shots, open doors, and follow you up stairs and round corners. In a terminal it's hard to
+aim finely, so shots go to an enemy near the middle of the view and the view eases that way:
+`help="off"`, `"gentle"` or `"strong"`, and `h` changes it. A click attacks where you click.
+
+`Battle3D` is the fight without the screen, for games of your own: `fire()`, `reload()`, `choose(n)`,
+`update(dt)` and `on_event`. `Trail3D` finds the way for anything that walks: `update(goal)` once a
+frame, then `onward(at)` says where to go next. `play_level(level)` picks this scene or the plain one.
+`hearthglyph shoot` is a level to fight through, and `hearthglyph worldedit bone-cellar` opens it.
 
 **Things of your own.** A `Kit3D` is a model built from simple shapes, each filling a box:
 
