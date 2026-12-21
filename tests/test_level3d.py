@@ -226,6 +226,11 @@ def test_the_views_move_the_cross_their_own_way():
     assert ed.at == Vec3(0.5, 0, -0.5)                               # north is up from above
     press("tab", "up")
     assert ed.view == "front" and ed.at == Vec3(0.5, 0.5, -0.5)
+    press(",", ".", ".", ",")
+    assert ed.at == Vec3(0.5, 0.5, -0.5)
+    press(",")
+    assert ed.at.z == -1                                             # , goes away from you: north, here
+    press(".")
     press("tab", "right")
     assert ed.view == "side" and ed.at == Vec3(0.5, 0.5, 0)
     press("tab")
@@ -270,6 +275,68 @@ def test_the_mouse_draws_chooses_and_turns():
     app.feed(Mouse(x, y, "none", "scroll_up"))
     app.step(dt=0.01)
     assert ed.far < far
+
+
+def drag(app, path, button="left"):
+    (x, y), *more = path
+    app.feed(Mouse(x, y, button, "press"))
+    for x, y in more:
+        app.feed(Mouse(x, y, button, "drag"))
+        app.step(dt=0.01)
+    app.feed(Mouse(x, y, button, "release"))
+    app.step(dt=0.01)
+
+
+def test_dragging_moves_and_stretches_what_is_there():
+    ed, app, press = editor()
+    ed.edit(lambda lv: (lv.add("block", low=[-4, 0, -4], high=[2, 2, 2]), lv.add("prop", at=[6, 0, -3], prop="statue")))
+    app.step(dt=0.01)
+
+    def cell(view, *p):
+        left, top, _, _ = ed.cells(view, {"at": p})
+        return round(left), round(top)
+    x, y = cell("top", 6, 0, -3)
+    undos = len(ed.undo_stack)
+    drag(app, [(x, y), (x - 2, y), (x - 6, y + 1)])                      # a thing comes along at once
+    x0, _, z0 = ed.level.items[2]["at"]
+    assert x0 < 5 and z0 > -3 and ed.chosen == 2 and len(ed.undo_stack) == undos + 1
+    press("ctrl+z")
+    assert ed.level.items[2]["at"] == [6, 0, -3]
+    ed.pick(1)
+    app.step(dt=0.01)
+    x, y = cell("top", -1, 0, -1)
+    drag(app, [(x, y), (x + 3, y)])                                      # a box, once it's chosen
+    low, high = ed.level.items[1]["low"], ed.level.items[1]["high"]
+    assert low[0] > -4 and high[0] - low[0] == 6 and low[2] == -4 and len(ed.level.items) == 3
+    left, top, right, bottom = ed.cells("top", ed.item)
+    drag(app, [(round(right), round(bottom)), (round(right) + 4, round(bottom))])
+    assert ed.item["high"][0] > high[0] and ed.item["low"] == low        # its corner
+    drag(app, [(round(right), round(bottom)), (round(right) + 1, round(bottom)), (round(right), round(bottom))])
+    assert ed.item["low"] == low
+    ed.pick(0)                                                           # the ground: drawing on it doesn't move it
+    app.step(dt=0.01)
+    ground = dict(ed.item)
+    x, y = cell("top", 7, 0, 5)
+    drag(app, [(x, y), (x + 4, y + 1)])
+    assert ed.level.items[0] == ground and len(ed.level.items) == 4
+    middle = ed.middle
+    drag(app, [(x, y), (x + 4, y + 1)], "right")
+    assert ed.middle.x < middle.x and len(ed.level.items) == 4
+
+
+def test_dragging_in_3d_keeps_to_the_floor():
+    ed, app, press = editor()
+    ed.edit(lambda lv: lv.add("prop", at=[0, 0, 0], prop="statue", scale=2))
+    app.step(dt=0.01)
+    r = ed.rects["3d"]
+    x, y = next((x, y) for y in range(r.y, r.y + r.h) for x in range(r.x, r.x + r.w) if ed.under("3d", x, y) == 1)
+    yaw = ed.yaw
+    drag(app, [(x, y), (x + 2, y), (x + 5, y)])
+    assert ed.yaw == yaw and ed.level.items[1]["at"][1] == 0 and ed.level.items[1]["at"] != [0, 0, 0]
+    press("?")
+    assert app.scene is not ed
+    press("escape")
+    assert app.scene is ed
 
 
 def test_settings_change_and_bad_ones_are_refused():

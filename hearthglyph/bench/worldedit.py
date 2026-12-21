@@ -5,10 +5,13 @@ once (:mod:`hearthglyph.engine.level3d`).
     hearthglyph worldedit keep.json        # a file of yours
     hearthglyph worldedit lantern-keep     # start from the sample
 
-The yellow cross is where you are. tab goes round the four views; the arrows move the cross in the
-one you're in (in 3D they turn the view) and , . move it towards or away from you. 1 to 9 and 0
-choose what to put down, or n lists everything. space puts down a thing, or one corner of a box and
-then the other. Click to go somewhere and choose what's there; drag to draw a box.
+The yellow cross is where you are. tab goes round the four views, and the bar over the one you're in
+says which way its keys go; ? explains it all. 1 to 9 and 0 choose what to put down, or n lists
+everything. space puts down a thing, or one corner of a box and then the other.
+
+With the mouse: click to go somewhere and choose what's there. Drag what's chosen to move it (in 3D
+too), or its corners to stretch it; something big moves by its outline. Drag anywhere else to draw a
+box, or to turn the 3D view. Drag with the right button to look along, and the wheel goes closer.
 
 j k choose the item before or after · g moves the chosen one with the arrows · z stretches it ·
 enter changes its settings · x removes · d makes a copy · [ ] how far each step goes · + - how
@@ -45,6 +48,18 @@ COLORS = {"block": "#a89a84", "room": "#c8b898", "hole": "#e05a5a", "door": "#c0
           "lift": "#5a9ae0", "water": "#3a7ad0", "exit": "#ffd040", "note": "#b080e0", "prop": "#60c060", "lamp": "#ffe080", "key": "#ffc030"}
 STEPS = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
 SIDE = 30
+#: What the arrows, and then , and . do in each view, for the bar over it.
+WAYS_IN = {"top": ("←→ west east · ↑↓ north south · , . down up", "←→ W E  ↑↓ N S  , . down up", "←→↑↓ , ."),
+           "front": ("←→ west east · ↑↓ up down · , . north south", "←→ W E  ↑↓ up dn  , . N S", "←→↑↓ , ."),
+           "side": ("←→ north south · ↑↓ up down · , . east west", "←→ N S  ↑↓ up dn  , . E W", "←→↑↓ , ."),
+           "3d": ("arrows turn it · + - closer further", "arrows turn · + - zoom", "")}
+HELP = """These are four views of one level, and the yellow cross is the same place in each. Click a view or press tab to use it. The arrows move the cross; , and . move it away from you and nearer.
+
+Add: a number chooses what (n lists it all), space puts it down. A box takes two presses, or drag one.
+
+Move: click a thing, then drag it. Drag a corner to stretch it. Something big moves by its outline. Or g, then the arrows.
+
+enter settings · x remove · ctrl+z undo · h roofs off · p play"""
 #: How far above the cross things are left out of the 3D view, with the roofs off.
 ABOVE = 2.0
 HISTORY = 200
@@ -96,6 +111,8 @@ class WorldEditor(Scene):
         self.t = 0.0
         self.undo_stack: list[Level3D] = []
         self.rects: dict[str, Rect] = {}
+        self._grab: dict[str, Any] | None = None                    # what the mouse has hold of
+        self._pan: tuple[str, tuple[int, int], Vec3] | None = None
         self._drag: tuple[str, Vec3, tuple[int, int], Vec3] | None = None
         self.world: World3D = World3D()
         self.rebuild()
@@ -433,6 +450,7 @@ class WorldEditor(Scene):
             out.append(Command(k.capitalize(), lambda k=k: self.choose(k), key=str((i + 1) % 10) if i < 10 else "", group="Put down",
                                checked=self.kind == k, radio=True))
         out += [Command("Play", self.play, key="f5", group="View"), Command("Play from the cross", lambda: self.play(True), key="f6", group="View"),
+                Command("How it works", self.explain, key="?", group="View"),
                 Command("One view or four", self.one_view, key="v", group="View"),
                 Command("Roofs off in 3D", self.roofs, key="h", group="View", checked=self.cut),
                 Command("Closer", lambda: self.zoom(True), key="+", group="View"), Command("Further", lambda: self.zoom(False), key="-", group="View"),
@@ -464,6 +482,10 @@ class WorldEditor(Scene):
         """This view alone, or all four."""
         self.only = not self.only
 
+    def explain(self) -> None:
+        """Say how to get about."""
+        alert(self.app, "The 3D level editor", HELP)
+
     def roofs(self) -> None:
         """In 3D, leave out what's above the cross, or put it back."""
         self.cut = not self.cut
@@ -488,7 +510,7 @@ class WorldEditor(Scene):
         by = [0.0, 0.0, 0.0]
         by[a] += across * self.step * times
         by[b] += -up * way * self.step * times
-        by[c] += away * (1 if c == 1 else -1) * self.step * times
+        by[c] += away * (-1 if c == 0 else 1) * self.step * times
         if self.doing != "draw":
             self.shift(Vec3(*by))
         self.at = Vec3(*(round(v, 4) + 0.0 for v in self.at + by))
@@ -582,15 +604,19 @@ class WorldEditor(Scene):
         out[b] = self.middle[b] + (y + 0.5 - r.y - r.h / 2) * self.close * 2 * way
         return Vec3(*(round(round(v / self.step) * self.step, 4) + 0.0 for v in out)) if snap else Vec3(*out)
 
+    def look(self, x: int, y: int) -> tuple[Vec3, Vec3]:
+        """The eye of the 3D view, and the way it looks through a cell."""
+        r = self.rects["3d"]
+        cam = self.camera()
+        right, up, ahead = cam.axes()
+        k = math.tan(math.radians(cam.fov) / 2)
+        return Vec3(*cam.position), ahead + right * (k * ((x + 0.5 - r.x) * 2 / r.w - 1)) + up * (k * (1 - (y + 0.5 - r.y) * 2 / r.h) * r.h * 2 / r.w)
+
     def under(self, view: str, x: int, y: int) -> int | None:
         """The item to choose at a cell: in a flat view the smallest there, in 3D the nearest."""
         if view == "3d":
-            r = self.rects["3d"]
-            cam = self.camera()
-            right, up, ahead = cam.axes()
-            k = math.tan(math.radians(cam.fov) / 2)
-            way = ahead + right * (k * ((x + 0.5 - r.x) * 2 / r.w - 1)) + up * (k * (1 - (y + 0.5 - r.y) * 2 / r.h) * r.h * 2 / r.w)
-            t = self.world.ray(cam.position, way, 500)
+            start, way = self.look(x, y)
+            t = self.world.ray(start, way, 500)
             n = t.block.data.get("item") if t.block else None
             return self.numbers[n] if n is not None and n < len(self.numbers) else None
         p = self.place(view, x, y, snap=False)
@@ -605,14 +631,132 @@ class WorldEditor(Scene):
                     best = size, i
         return best[1] if best else None
 
+    def cells(self, view: str, item: Mapping[str, Any]) -> tuple[float, float, float, float]:
+        """The cells an item covers in a flat view: left, top, right, bottom."""
+        r = self.rects[view]
+        a, b, way, _ = AXES[view]
+        lo, hi = item.get("low", item.get("at")), item.get("high", item.get("at"))
+        xs = sorted(r.x + r.w / 2 + (p[a] - self.middle[a]) / self.close - 0.5 for p in (lo, hi))
+        ys = sorted(r.y + r.h / 2 + (p[b] - self.middle[b]) * way / self.close / 2 - 0.5 for p in (lo, hi))
+        return xs[0], ys[0], xs[1], ys[1]
+
+    def grip(self, view: str, x: int, y: int) -> tuple[int, tuple[int, int] | None] | None:
+        """What a drag from a cell takes hold of: an item's number, and which corner (-1 or 1 each
+        way) or None for the whole of it. None if it's nothing, so the drag draws or turns."""
+        i = self.under(view, x, y)
+        if self.doing != "draw" or self.corner is not None:
+            return None
+        if i is not None and "at" in self.level.items[i]:              # things come along at once
+            return i, None
+        if self.item is None or "low" not in self.item:
+            return None
+        if view == "3d":
+            lo, hi = self.level.bounds
+            size = Vec3(*self.item["high"]) - self.item["low"]
+            return (i, None) if i == self.chosen and size.x * size.z < (hi.x - lo.x) * (hi.z - lo.z) / 4 else None   # type: ignore[return-value]
+        left, top, right, bottom = self.cells(view, self.item)
+        if not (left - 1 <= x <= right + 1 and top - 1 <= y <= bottom + 1):
+            return None
+        if right - left >= 4 and bottom - top >= 2:                    # room for corners as well as a middle
+            across = -1 if abs(x - left) <= 1 else 1 if abs(x - right) <= 1 else 0
+            down = -1 if abs(y - top) <= 0.8 else 1 if abs(y - bottom) <= 0.8 else 0
+            if across and down:
+                return self.chosen, (across, down)                     # type: ignore[return-value]
+        r = self.rects[view]
+        edge = min(abs(x - left), abs(x - right)) <= 0.8 or min(abs(y - top), abs(y - bottom)) <= 0.6
+        if edge or (i == self.chosen and (right - left) * (bottom - top) < r.w * r.h / 4):
+            return self.chosen, None                                   # type: ignore[return-value]
+        return None
+
+    def on_floor(self, x: int, y: int, height: float) -> Vec3 | None:
+        """Where a cell of the 3D view meets the level plane at a height."""
+        start, way = self.look(x, y)
+        if abs(way.y) < 1e-6 or (height - start.y) / way.y <= 0:
+            return None
+        return start + way * ((height - start.y) / way.y)
+
+    def drag_grip(self, x: int, y: int) -> None:
+        """Move or stretch what the mouse has hold of to a cell; one undo for the whole drag."""
+        g = self._grab
+        assert g is not None
+        if g["view"] == "3d":
+            now = self.on_floor(x, y, g["first"].y)
+            by = (now - g["first"]) if now is not None else g["by"]
+            by = Vec3(*(round(round(v / self.step) * self.step, 4) + 0.0 for v in by))
+        else:
+            by = self.place(g["view"], x, y) - g["first"]
+        if by == g["by"]:
+            return
+        if g["level"] is not self.level:                               # from where it was, not from here
+            self.level = self.undo_stack.pop()
+        g["by"] = by
+        i, corner = g["item"], g["corner"]
+        self.chosen = i
+
+        def change(lv: Level3D) -> None:
+            item = lv.items[i]
+            if corner is None:
+                for k in ("low", "high", "at"):
+                    if k in item:
+                        item[k] = [round(v, 4) for v in Vec3(*item[k]) + by]
+                return
+            a, b, way, _ = AXES[g["view"]]
+            for axis, end in ((a, corner[0]), (b, corner[1] * way)):
+                if end > 0:
+                    item["high"][axis] = round(max(item["high"][axis] + by[axis], item["low"][axis] + 0.1), 4)
+                else:
+                    item["low"][axis] = round(min(item["low"][axis] + by[axis], item["high"][axis] - 0.1), 4)
+        if not self.edit(change):
+            self.rebuild()
+        self.at = Vec3(*(round(v, 4) + 0.0 for v in g["at"] + by))
+
     def mouse(self, ev: Mouse) -> bool:
-        """Clicks go somewhere and choose; drags draw, move or turn; the wheel goes closer."""
+        """Clicks go somewhere and choose; drags draw, move, stretch or turn; the wheel goes closer."""
         view = next((n for n, r in self.rects.items() if r.contains(ev.x, ev.y)), None)
+        if ev.action == "press" and ev.button == "right" and view:
+            self.view = view
+            self._pan = view, (ev.x, ev.y), self.middle
+            return True
+        if self._pan and ev.action in ("drag", "release"):
+            name, (x, y), middle = self._pan
+            if name == "3d":
+                self.yaw, self.pitch = (self.yaw - (ev.x - x) * 3) % 360, max(-89.0, min(89.0, self.pitch + (ev.y - y) * 5))
+                self._pan = name, (ev.x, ev.y), middle
+            else:
+                a, b, way, _ = AXES[name]
+                to = list(middle)
+                to[a] -= (ev.x - x) * self.close
+                to[b] -= (ev.y - y) * self.close * 2 * way
+                self.middle = Vec3(*to)
+            if ev.action == "release":
+                self._pan = None
+            return True
+        if self._grab and ev.action in ("drag", "release"):
+            if (ev.x, ev.y) != self._grab["cell"]:
+                self._grab["cell"] = None
+            if self._grab["cell"] is None:
+                self.drag_grip(ev.x, ev.y)
+            if ev.action == "release":
+                grab, self._grab = self._grab, None
+                if grab["cell"] is not None:                           # only a click
+                    if grab["view"] != "3d":
+                        self.at = self.place(grab["view"], ev.x, ev.y)
+                    self.pick(self.under(grab["view"], ev.x, ev.y), go=grab["view"] == "3d")
+            return True
         if ev.action in ("scroll_up", "scroll_down") and view:
             self.view = view
             self.zoom(ev.action == "scroll_up")
         elif ev.action == "press" and ev.button == "left" and view:
             self.view, self.settings = view, False
+            grip = self.grip(view, ev.x, ev.y)
+            if grip is not None:
+                item = self.level.items[grip[0]]
+                floor = item["at"][1] if "at" in item else item["low"][1]
+                first = self.on_floor(ev.x, ev.y, floor) if view == "3d" else self.place(view, ev.x, ev.y)
+                if first is not None:
+                    self._grab = {"view": view, "item": grip[0], "corner": grip[1], "first": first, "by": Vec3(0, 0, 0), "cell": (ev.x, ev.y),
+                                  "level": self.level, "at": Vec3(*item["at"]) if "at" in item else Vec3(*item["low"]).lerp(item["high"], 0.5)}
+                    return True
             if view == "3d":
                 self._drag = (view, Vec3(self.yaw, self.pitch, 0), (ev.x, ev.y), self.at)
             else:
@@ -676,13 +820,15 @@ class WorldEditor(Scene):
         self.rects = {n: Rect(ox + x, oy + y + 1, w, max(1, h - 1)) for n, (x, y, w, h) in places.items()}
         for n, (x, y, w, h) in places.items():
             on = n == self.view and not self.settings
-            label = {"top": "top (north is up)", "front": "front (looking north)", "side": "side (looking west)", "3d": "3D"}[n]
+            label = {"top": "top (north is up)", "front": "front (looking north)", "side": "side (looking east)", "3d": "3D"}[n] if n != self.view or w > 80 else n.upper() if n == "3d" else n
+            if on and self.doing == "draw":
+                label += next(("  " + t for t in WAYS_IN[n] if len(label) + len(t) + 3 <= w), "")
             s.text(x, y, f" {label}".ljust(w)[:w], "bold #10141c on #e0b060" if on else "#a8a090 on #1c2030")
             self.draw_view(s.sub(x, y + 1, w, max(1, h - 1)), n)
         if side:
             self.draw_side(s.sub(W - side, 1, side, H - 2))
         hints = [("↑↓", "choose"), ("←→", "change"), ("enter", "type"), ("esc", "back")] if self.settings else \
-            [("tab", "views"), ("↑↓←→", "go"), (", .", "deeper"), ("1–0", "kind"), ("n", "all"), ("space", "put"), ("g", "move"),
+            [("?", "help"), ("tab", "views"), ("1–0", "kind"), ("n", "all"), ("space", "put"), ("g", "move"),
              ("z", "stretch"), ("enter", "settings"), ("f5", "play"), ("x", "remove"), ("ctrl+s", "save"), ("q", "quit")]
         key_hints(s, H - 1, hints, 1)
         self.chrome.draw_tips(full)
@@ -739,6 +885,9 @@ class WorldEditor(Scene):
                 continue
             (x0, y0), (x1, y1) = spot(item["low"]), spot(item["high"])
             c.rect(min(x0, x1), min(y0, y1), abs(x1 - x0) + 1, abs(y1 - y0) + 1, color)
+            if i == self.chosen and abs(x1 - x0) >= 8 and abs(y1 - y0) >= 4:       # corners to take hold of
+                for cx, cy in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+                    c.rect(cx - 1, cy - 1, 3, 3, "#ffffff", fill=True)
             if item["kind"] in ("ramp", "stairs") and name == "top":      # an arrow the way it goes up
                 mx, my = (x0 + x1) // 2, (y0 + y1) // 2
                 dx, dy = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}[value(item, "up")]

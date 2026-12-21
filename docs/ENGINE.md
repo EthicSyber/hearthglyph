@@ -1618,7 +1618,8 @@ a line, so changes are easy to read.
 side and in 3D at once. `tab` goes round the views; the arrows move the yellow cross in the one
 you're in, and `,` and `.` move it away or nearer. Number keys choose what to put down (`n` lists it
 all, with every prop and surface), and `space` puts it: once for a thing, twice for the corners of a
-box. Or drag a box with the mouse. `g` moves what's chosen, `z` stretches it, `enter` changes its
+box. With the mouse, click something to choose it, drag it to move it, drag its corners to stretch it,
+and drag anywhere else to draw a box. `g` and `z` move and stretch with the arrows, `enter` changes its
 settings, and `h` takes the roofs off in 3D. `F5` plays the level from its start and `F6` from the
 cross. `hearthglyph worldedit lantern-keep` opens the sample to take apart.
 

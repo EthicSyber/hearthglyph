@@ -24,8 +24,8 @@ All notable changes are recorded here. The format follows
   light, for lamps and flames.
 - `hearthglyph worldedit [LEVEL.json]`: a 3D level editor, with the level from above, the front,
   the side and in 3D at once. Put down blocks, rooms, holes, ramps, stairs, doors, lifts, props,
-  lamps and keys with the keyboard or the mouse, change their settings, take the roofs off, and
-  play it with `F5`.
+  lamps and keys with the keyboard or the mouse, drag them about and stretch them by their
+  corners, change their settings, take the roofs off, and play it with `F5`. `?` explains it.
 - Levels in 3D as files. `hearthglyph.engine.level3d` has `Level3D`, a list of things in a JSON
   file that builds into a `World3D`, and `LevelWalk3D`, a scene to play one: keys, locked doors,
   notes and a way out. `hearthglyph world lantern-keep` is the sample.
