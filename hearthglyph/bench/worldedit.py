@@ -886,9 +886,7 @@ class WorldEditor(Scene):
         side = SIDE if W >= 76 else 0
         s.text(0, 0, " " * W, "on #10141c")
         name = (self.path.name if self.path else self.level.name) + (" *" if self.dirty else "")
-        what = {"move": "moving", "size": "stretching"}.get(self.doing) or \
-            (f"drawing a {self.kind}: space for the other corner" if self.corner is not None else f"putting down: {self.label()}")
-        s.text(1, 0, f"{name} · {what} · at {self.at.x:g}, {self.at.y:g}, {self.at.z:g} · steps of {self.step:g}"[: W - 2], "#e0d0b0 on #10141c")
+        s.text(1, 0, f"{name} · {self.task()} · at {self.at.x:g}, {self.at.y:g}, {self.at.z:g} · steps of {self.step:g}"[: W - 2], "#e0d0b0 on #10141c")
         area_w, area_h = W - side, max(2, H - 2)
         ox, oy = s.to_abs(0, 0)
         if self.only or area_w < 40 or area_h < 12:
@@ -906,10 +904,13 @@ class WorldEditor(Scene):
             self.draw_view(s.sub(x, y + 1, w, max(1, h - 1)), n)
         if side:
             self.draw_side(s.sub(W - side, 1, side, H - 2))
-        hints = [("↑↓", "choose"), ("←→", "change"), ("enter", "type"), ("esc", "back")] if self.settings else \
-            [("?", "help"), ("tab", "views"), ("1–0", "kind"), ("n", "all"), ("space", "put"), *self.keys]
-        key_hints(s, H - 1, hints, 1)
+        key_hints(s, H - 1, self.hints(), 1)
         self.chrome.draw_tips(full)
+
+    def task(self) -> str:
+        """What's being done, for the line at the top."""
+        return {"move": "moving", "size": "stretching"}.get(self.doing) or \
+            (f"drawing a {self.kind}: space for the other corner" if self.corner is not None else f"putting down: {self.label()}")
 
     def label(self) -> str:
         """What space puts down, in words."""
@@ -918,9 +919,19 @@ class WorldEditor(Scene):
         s = self.brush.get("surface") if "surface" in self.kinds[self.kind] else None
         return self.kind + (f" of {s.replace('_', ' ')}" if s else "")
 
+    def showing(self) -> tuple[Any, ...]:
+        """Anything more that changes the views, for an editor with more to show."""
+        return ()
+
+    def hints(self) -> list[tuple[str, str]]:
+        """The keys along the bottom."""
+        if self.settings:
+            return [("↑↓", "choose"), ("←→", "change"), ("enter", "type"), ("esc", "back")]
+        return [("?", "help"), ("tab", "views"), ("1–0", "kind"), ("n", "all"), ("space", "put"), *self.keys]
+
     def draw_view(self, s: Surface, name: str) -> None:
         """One of the four."""
-        now = (s.width, s.height, self.changes, self.at, self.chosen, self.corner,
+        now = (s.width, s.height, self.changes, self.at, self.chosen, self.corner, *self.showing(),
                *((self.yaw, self.pitch, self.far, self.only, int(self.t * 10)) if name == "3d" else (self.middle, self.close, name == self.view)))
         was = self.canvases.get(name)
         if was is None or was[0] != now:                               # drawn again only when it would differ

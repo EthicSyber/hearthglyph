@@ -35,7 +35,7 @@ from ..errors import HearthValueError
 from ..term.mode7 import Texture
 from .math3d import Mat4, Vec3, _vec
 from .mesh3d import Mesh, box
-from .model3d import Actor3D, Model3D
+from .model3d import Actor3D, Clip3D, Model3D
 from .props3d import PROPS, Prop, key
 from .render3d import Camera3D, Object3D, PointLight, Renderer3D
 from .sky3d import SKIES, Sky
@@ -65,6 +65,8 @@ class Block:
         """How far it has moved from where it was made (a :class:`Machine3D` moves it)."""
         self.travel = Vec3()
         """The furthest it ever moves."""
+        self.off = False
+        """True while it isn't there to bump into (a :class:`Gadget3D` that has swung away)."""
         self.planes: list[tuple[float, float, float, float]] = []
         """Its sides as ``(x, y, z, d)``: inside is where ``x·px + y·py + z·pz ≤ d`` for them all."""
         if solid:
@@ -380,6 +382,68 @@ class Machine3D:
             and lo.y + o.y - m.height < m.at.y < hi.y + o.y
 
 
+class Gadget3D:
+    """A placed model that waits to be used: a chest, a door that swings, a lever. Using it plays its
+    clip and leaves it there (``"open"``); using it again plays it back. :meth:`World3D.place` makes
+    one for any prop with a :attr:`~hearthglyph.engine.props3d.Prop.use`.
+
+    What moves can be bumped into only while it's still, and comes back only once nobody's in it.
+    """
+    kind = "prop"
+
+    def __init__(self, actor: Actor3D, clip: Clip3D, shut: Sequence[Block] = (), opened: Sequence[Block] = (), name: str = "",
+                 auto: bool = False, reach: float = 2.5):
+        self.actor, self.clip, self.shut, self.opened = actor, clip, list(shut), list(opened)
+        self.name, self.auto, self.reach = name, auto, reach
+        self.state = "closed"
+        for b in self.opened:
+            b.off = True
+        self._show(0.0)
+
+    def __repr__(self) -> str:
+        return f"<Gadget3D {self.name or self.actor.model.name}, {self.state}>"
+
+    def _show(self, t: float) -> None:
+        self.actor.clip, self.actor.t, self.actor.finished = self.clip, t, True      # held there
+
+    def box(self) -> tuple[Vec3, Vec3]:
+        """The corners of the box round it at rest."""
+        lo, hi = self.actor.model.bounds
+        m = self.actor.placed()
+        pts = [m.point((x, y, z)) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
+        return Vec3(*(min(p[a] for p in pts) for a in range(3))), Vec3(*(max(p[a] for p in pts) for a in range(3)))
+
+    def press(self, keys: Iterable[str] = ()) -> str:
+        """What using it now would do."""
+        return "closing" if self.state in ("open", "opening") else "opening"
+
+    def go(self, world: "World3D") -> None:
+        """Set off, one way or the other."""
+        self.state = self.press()
+        for b in (*self.shut, *self.opened):
+            b.off = True
+        world.tell(self.state, self)
+
+    def update(self, dt: float, world: "World3D", movers: Sequence["Mover3D"] = ()) -> None:
+        """Move on by ``dt`` seconds."""
+        if self.auto:
+            near = any(_vec(self.actor.at).distance(m.at) < self.reach for m in movers)
+            if near and self.state == "closed" or not near and self.state == "open":
+                self.go(world)
+        if self.state in ("opening", "closing"):
+            t = self.actor.t + (dt if self.state == "opening" else -dt)
+            self._show(max(0.0, min(self.clip.length, t)))
+            if self.state == "opening" and t >= self.clip.length or self.state == "closing" and t <= 0:
+                self.state = "open" if self.state == "opening" else "closed"
+                world.tell(self.state, self)
+        if self.state in ("open", "closed"):
+            for b in self.opened if self.state == "open" else self.shut:
+                if b.off:
+                    lo, hi = b.mesh.bounds
+                    b.off = any(lo.x - m.radius < m.at.x < hi.x + m.radius and lo.z - m.radius < m.at.z < hi.z + m.radius
+                                and lo.y - m.height < m.at.y < hi.y for m in movers)
+
+
 WAYS = {"up": (0, 1, 0), "down": (0, -1, 0), "north": (0, 0, -1), "south": (0, 0, 1), "east": (1, 0, 0), "west": (-1, 0, 0)}
 """The ways a door can slide."""
 
@@ -433,11 +497,13 @@ class World3D:
         """Models that move, played by :meth:`update` and drawn with the rest."""
         self.machines: list[Machine3D] = []
         """Doors and lifts."""
+        self.gadgets: list[Gadget3D] = []
+        """Models that wait to be used, or for someone to come near."""
         self.zones: list[Zone3D] = []
         """Places with a meaning: the way out, a spot where something's said."""
         self.pickups: list[Pickup3D] = []
         """Things lying about to be picked up (see :meth:`take`)."""
-        self.on_change: Callable[[str, Machine3D], Any] | None = None
+        self.on_change: Callable[[str, "Machine3D | Gadget3D"], Any] | None = None
         """Told ``(event, machine)`` as doors and lifts start and stop: ``"opening"``, ``"open"``,
         ``"closing"``, ``"closed"``, ``"locked"``."""
         self._hash = SpatialHash(4.0)
@@ -468,17 +534,21 @@ class World3D:
         self._pieces = None
 
     def place(self, what: "Prop | Model3D | Mesh", at: Sequence[float] = (0.0, 0.0, 0.0), turn: float = 0.0,
-              scale: float = 1.0, solid: bool = True, light: float = 1.0) -> Actor3D | None:
+              scale: float = 1.0, solid: bool = True, light: float = 1.0, name: str = "") -> Actor3D | None:
         """Stand something in the world: a :mod:`~hearthglyph.engine.props3d` prop, a model or a
         mesh, ``turn`` degrees round (anticlockwise from above). A prop is solid where it says,
         and lit if it's a lamp; for a model or mesh, add a block of your own if it should be. One
         with clips becomes an actor, playing its first, and is returned; anything else becomes
-        part of the place. ``light`` is how much far-off light gets to it."""
+        part of the place. ``light`` is how much far-off light gets to it. A prop with a ``use`` waits
+        for :meth:`use` to play that clip instead (or :meth:`start` with its ``name``)."""
+        prop = what if isinstance(what, Prop) else None
+        hard: list[Block] = []
         spot, far = Object3D(_NOTHING, at, (0, turn, 0), scale), None
         m = spot.placed()
         if isinstance(what, Prop):
             if solid:
-                self.add([Block(s.transformed(m), visible=False, name=what.model.name) for s in what.solid])
+                hard = [Block(s.transformed(m), visible=False, name=what.model.name) for s in what.solid]
+                self.add(hard)
             if what.lamp:
                 high, reach, strength = what.lamp
                 self.lamps.append(PointLight(m.point((0, high, 0)), reach * max(1.0, scale), strength))
@@ -489,6 +559,19 @@ class World3D:
         if isinstance(what, Mesh):
             self._extra.append(Object3D(what.transformed(m), light=light))
             return None
+        if prop is not None and prop.use:
+            clip = what.clip(prop.use)
+            actor = Actor3D(what, at, (0, turn, 0), scale)
+            ends = what.placements(clip.pose(clip.length if not clip.loop else 0))
+            shut = [Block(s.transformed(m), visible=False, name=what.name) for _, s in prop.moving] if solid else []
+            opened = [Block(s.transformed(m @ ends[part]), visible=False, name=what.name) for part, s in prop.moving] if solid else []
+            gadget = Gadget3D(actor, clip, shut, opened, name, prop.auto, max(2.5, what.bounds[0].distance(what.bounds[1]) * scale * 0.5 + 1.2))
+            for b in (*hard, *shut, *opened):
+                b.data["gadget"] = gadget
+            self.add([*shut, *opened])
+            self.gadgets.append(gadget)
+            self.actors.append(actor)
+            return actor
         if what.clips:
             actor = Actor3D(what, at, (0, turn, 0), scale, next(iter(what.clips)))
             actor.update((len(self.actors) * 0.37) % 1.0)          # so no two flicker together
@@ -507,30 +590,57 @@ class World3D:
         who = list(movers)
         for m in self.machines:
             m.update(dt, self, who)
+        for g in self.gadgets:
+            g.update(dt, self, who)
 
     def use(self, mover: "Mover3D", keys: Iterable[str] = (), reach: float = 2.2) -> str | None:
-        """Press what's straight ahead of someone: ``"opening"`` if a door or lift starts,
+        """Press what's straight ahead of someone: ``"opening"`` if a door, lift or gadget starts,
+        ``"closing"`` if a gadget goes back,
         ``"locked: it needs the gold key"``, ``"shut"`` for one that only the game opens, or None
         if there's nothing to press. Doors with the same name open together."""
+        away = [b for g in self.gadgets for b in (g.shut if g.state in ("closed", "opening") else g.opened) if b.off]
+        for b in away:                                            # one that's moving can still be pressed
+            b.off = False
         t = self.trace(mover.eyes, mover.eyes + mover.camera.forward * reach, (0.1, 0.1, 0.1))
-        m = t.block.data.get("machine") if t.block else None
+        for b in away:
+            b.off = True
+        data = t.block.data if t.block else {}
+        m = data.get("machine") or data.get("gadget") or self._beside(mover, reach)
         if m is None:
             return None
         said = m.press(keys)
         if said.startswith("locked"):
             self.tell("locked", m)
-        elif said == "opening":
+        elif said in ("opening", "closing"):
             self.start(m)
         return said
 
-    def start(self, what: "Machine3D | str") -> None:
-        """Set a door or lift going, or every one with that name."""
+    def _beside(self, mover: "Mover3D", reach: float) -> "Gadget3D | None":
+        """The nearest gadget in front of someone, though they aren't looking right at it (a chest at
+        their feet), with nothing in between."""
+        ahead = mover.camera.forward
+        flat = Vec3(ahead.x, 0, ahead.z).normalized()
+        best = None
+        for g in self.gadgets:
+            lo, hi = g.box()
+            near = Vec3(*(max(a, min(b, v)) for a, b, v in zip(lo, hi, mover.eyes)))
+            way = near - mover.eyes
+            level = Vec3(way.x, 0, way.z)
+            far = level.length
+            if far < reach * 0.8 and way.length < reach * 1.2 and (far < 0.05 or level.dot(flat) > 0.75 * far) and (best is None or far < best[0]):
+                hit = self.ray(mover.eyes, way, way.length * 0.98)
+                if hit.block is None or hit.block.data.get("gadget") is g:
+                    best = far, g
+        return best[1] if best else None
+
+    def start(self, what: "Machine3D | Gadget3D | str") -> None:
+        """Set a door, lift or gadget going, or every one with that name (so a lever can open a door)."""
         name = what if isinstance(what, str) else what.name
-        for m in self.machines:
+        for m in (*self.machines, *self.gadgets):
             if m is what or name and m.name == name:
                 m.go(self)
 
-    def tell(self, event: str, machine: "Machine3D") -> None:
+    def tell(self, event: str, machine: "Machine3D | Gadget3D") -> None:
         """Pass an event on to :attr:`on_change`."""
         if self.on_change is not None:
             self.on_change(event, machine)
@@ -571,7 +681,8 @@ class World3D:
     # ---------------------------------------------------------------- bumping into it
     def _near(self, a: Vec3, b: Vec3, hx: float, hz: float) -> list[Block]:
         x0, x1, z0, z1 = min(a.x, b.x) - hx, max(a.x, b.x) + hx, min(a.z, b.z) - hz, max(a.z, b.z) + hz
-        return [self.blocks[i] for i in self._hash.query(x0, z0, x1 - x0, z1 - z0)]
+        near = [self.blocks[i] for i in self._hash.query(x0, z0, x1 - x0, z1 - z0)]
+        return [b for b in near if not b.off]
 
     def trace(self, start: Sequence[float], end: Sequence[float],
               half: Sequence[float] = (0.0, 0.0, 0.0)) -> Touch3D:
@@ -1083,5 +1194,5 @@ class Mover3D:
             self.vy = 0.0
 
 
-__all__ = ["World3D", "Block", "block", "ramp", "stairs", "Mover3D", "Sprite3D", "Touch3D", "Machine3D", "door3d", "lift3d", "WAYS",
+__all__ = ["World3D", "Block", "block", "ramp", "stairs", "Mover3D", "Sprite3D", "Touch3D", "Machine3D", "Gadget3D", "door3d", "lift3d", "WAYS",
            "Zone3D", "Pickup3D", "SKIN", "STEEP"]

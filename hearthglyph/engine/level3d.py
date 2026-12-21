@@ -264,7 +264,7 @@ class Level3D:
                     w.place(PROPS["beacon"](), (mid.x, zone.low.y + 0.02, mid.z), solid=False)
             elif kind == "prop":
                 was = len(w.blocks)
-                w.place(self.prop(value(item, "prop")), item["at"], value(item, "turn"), value(item, "scale"))
+                w.place(self.prop(value(item, "prop")), item["at"], value(item, "turn"), value(item, "scale"), name=value(item, "name"))
                 for b in w.blocks[was:]:
                     b.data.update(data)
             elif kind == "lamp":

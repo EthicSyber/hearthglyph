@@ -27,7 +27,11 @@ All notable changes are recorded here. The format follows
   as the level editor; turn, mirror, colour and texture them, and walk round the result. The
   file is an ordinary OBJ model.
 - `hearthglyph.engine.kit3d`: `Kit3D`, a model as a list of such pieces, with what's solid and
-  what gives light worked out, and three to start from (a cottage, a table and a lantern).
+  what gives light worked out, and five to start from (a cottage, a table, a lantern, a trunk and a water wheel).
+- Models you build can move. `hearthglyph modeledit` has parts, joints, thirteen ready-made movements
+  (swing open, lift the lid, spin round…) and keys of your own on a timeline; `Kit3D` has `animate`,
+  `joint` and `key`. In a level a movement plays all the time, when someone comes near, or when it's
+  used: `Gadget3D` is a chest, a door or a lever that opens and shuts, and can work a door elsewhere.
 - 3D levels can use your own models: any OBJ file in the level's folder is a prop.
 - `hearthglyph worldedit [LEVEL.json]`: a 3D level editor, with the level from above, the front,
   the side and in 3D at once. Put down blocks, rooms, holes, ramps, stairs, doors, lifts, props,

@@ -216,7 +216,7 @@ under and over. There are trees, barrels, statues, torches and houses to put in 
 you, and `hearthglyph.engine.level3d` keeps whole levels as files. `hearthglyph worldedit` makes
 them: from above, the front, the side and in 3D at once, with a key to play the level where it is.
 `hearthglyph modeledit` builds items and buildings to put in them, from bricks, boxes, cylinders,
-roofs and arches.
+roofs and arches, with doors that swing, lids that lift and wheels that turn.
 
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,

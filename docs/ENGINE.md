@@ -1637,10 +1637,40 @@ finer or coarser. `solid=False` is for what you walk through. `save("stool.obj")
 ordinary model file that also remembers its pieces. Keep it in a level's folder and the level
 can use it: `level.add("prop", at=[2, 0, -3], prop="stool.obj")`. Any other OBJ model works there too.
 
+**Making them move.** Give pieces a `part`, and the part a movement:
+
+```python
+from hearthglyph.engine.kit3d import Kit3D
+from hearthglyph.engine.world3d import Mover3D, World3D, block
+
+box = Kit3D("box")
+box.add("box", low=(-0.5, 0, -0.3), high=(0.5, 0.4, 0.3), surface="planks")
+box.add("box", low=(-0.5, 0.4, -0.3), high=(0.5, 0.5, 0.3), surface="planks", part="lid")
+box.animate("lid", "lift the lid")                               # ready-made: MOVEMENTS has them all
+box.key("open", "lid", at=0.3, turn=(-20, 0, 0))                 # stick a little, then swing up
+
+world = World3D([block((-9, -1, -9), (9, 0, 9))])
+world.place(box.prop(), (0, 0, 0))
+you = Mover3D(world, at=(0, 0, 1.5))
+assert world.use(you) == "opening"                               # or world.start(name), for a lever or a trap
+for _ in range(60):
+    world.update(1 / 60, [you])
+assert world.gadgets[0].state == "open"                          # use it again to shut it
+```
+
+A movement plays `"always"`, on `"use"` or when someone's `"near"`; a level plays a kit's first.
+`joint(part, pivot=, parent=)` sets the point a part turns about and the part that carries it. What
+waits to be used is a `Gadget3D`: solid where it stands, open or shut, and never closing on anyone.
+Give it the same `name` as a door in a level, and using it opens the door too. A model from
+elsewhere with a clip called `open` works the same way, such as `load_model("chest")`.
+
 `hearthglyph modeledit [FILE.obj]` builds them with the same four views as the level editor.
 Press `space` to lay a brick, and the cross moves on to where the next one goes. `r` turns what's
 chosen, `m` makes a mirrored copy on the other side, `t` and `c` change its surface and colour, and `p`
-walks round it, life size. `cottage`, `table` and `lantern` are there to start from.
+walks round it, life size. `b` says which part a piece belongs to, and `a` goes to the movements:
+`[` and `]` choose a part, `n` gives it a ready-made movement, `space` plays it, and `,` and `.` go to a
+moment to set how far it has turned or moved by then. `cottage`, `table`, `lantern`, `trunk` and
+`waterwheel` are there to start from.
 
 **The level editor.** `hearthglyph worldedit [FILE.json]` shows a level from above, the front, the
 side and in 3D at once. `tab` goes round the views; the arrows move the yellow cross in the one

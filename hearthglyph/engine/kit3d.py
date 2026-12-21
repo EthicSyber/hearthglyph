@@ -30,13 +30,13 @@ from ..term.color import Color
 from .level3d import SURFACES, skin
 from .math3d import Mat4, Vec3, _vec
 from .mesh3d import Mesh, box, cylinder, lump, sphere, torus
-from .model3d import Model3D, Part, _tidy
+from .model3d import Clip3D, Key3D, Model3D, Part, _tidy
 from .props3d import Prop
 from .render3d import Renderer3D
 from .world3d import Block, World3D
 
 HERE = Path(__file__).parent / "kits"
-KITS = ("cottage", "table", "lantern")
+KITS = ("cottage", "table", "lantern", "trunk", "waterwheel")
 """The kits that come with hearthglyph, for :func:`load_kit`."""
 
 LOOK = {"low": None, "high": None, "name": "", "surface": "plain", "color": "", "grain": 1.0, "turn": 0.0, "lean": 0.0, "roll": 0.0,
@@ -65,6 +65,29 @@ FITTED = ("window", "panelled")
 _ROUND = ("cylinder", "cone", "ball", "ring", "rock")
 GAP = 0.012
 """How far a brick stops short of its box, so that the joints show."""
+
+
+WHEN = ("always", "use", "near")
+"""When a movement plays in a level: all the time, when someone uses it, or when they come near."""
+#: Ready-made movements for :meth:`Kit3D.animate`: when it plays, its length, whether it loops and
+#: is smooth, where the part turns about (-1, 0, 1: the low side, middle, high side, in x, y and z),
+#: and keys of ``(share of the length, turn, move, size)``, moves being in the part's own sizes.
+MOVEMENTS: dict[str, tuple[str, float, bool, bool, tuple[int, int, int], list[tuple[float, tuple, tuple, float]]]] = {
+    "swing open": ("use", 0.8, False, True, (-1, 0, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (1, (0, 95, 0), (0, 0, 0), 1)]),
+    "lift the lid": ("use", 0.7, False, True, (0, -1, -1), [(0, (0, 0, 0), (0, 0, 0), 1), (1, (-105, 0, 0), (0, 0, 0), 1)]),
+    "slide aside": ("use", 0.9, False, True, (0, 0, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (1, (0, 0, 0), (0.95, 0, 0), 1)]),
+    "slide up": ("use", 1.0, False, True, (0, 0, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (1, (0, 0, 0), (0, 0.95, 0), 1)]),
+    "pull out": ("use", 0.6, False, True, (0, 0, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (1, (0, 0, 0), (0, 0, 0.8), 1)]),
+    "pull the lever": ("use", 0.4, False, True, (0, -1, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (1, (60, 0, 0), (0, 0, 0), 1)]),
+    "spin round": ("always", 4.0, True, False, (0, 0, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (1, (0, 360, 0), (0, 0, 0), 1)]),
+    "roll like a wheel": ("always", 4.0, True, False, (0, 0, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (1, (360, 0, 0), (0, 0, 0), 1)]),
+    "turn like sails": ("always", 6.0, True, False, (0, 0, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (1, (0, 0, 360), (0, 0, 0), 1)]),
+    "bob up and down": ("always", 2.0, True, True, (0, 0, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (0.5, (0, 0, 0), (0, 0.15, 0), 1)]),
+    "rock from side to side": ("always", 2.0, True, True, (0, -1, 0), [(0, (0, 0, -7), (0, 0, 0), 1), (0.5, (0, 0, 7), (0, 0, 0), 1)]),
+    "swing like a sign": ("always", 2.4, True, True, (0, 1, 0), [(0, (-10, 0, 0), (0, 0, 0), 1), (0.5, (10, 0, 0), (0, 0, 0), 1)]),
+    "flicker": ("always", 0.8, True, False, (0, -1, 0), [(0, (0, 0, 0), (0, 0, 0), 1), (0.25, (0, 40, 4), (0, 0, 0), 1.12),
+                                                          (0.45, (0, 60, -3), (0, 0, 0), 0.92), (0.7, (0, 30, 2), (0, 0, 0), 1.06)]),
+}
 
 
 def check_piece(piece: Mapping[str, Any]) -> dict[str, Any]:
@@ -242,10 +265,18 @@ class Kit3D:
     :param name: what the model's called
     :param solid: can the finished thing be bumped into? (each piece can say no for itself)
     :param items: dicts, each a kind from :data:`PIECES`
+    :param parts: for parts that move, the ``pivot`` each turns about (its middle, if you don't say)
+        and the ``parent`` that carries it
+    :param clips: movements: dicts with a ``name``, a ``length`` in seconds, ``loop``, ``smooth``,
+        ``when`` it plays (:data:`WHEN`) and ``keys``, each with a ``part``, the time ``at``, and how
+        far it has ``turn``ed, ``move``d and changed ``size`` by then. A level plays the first
     """
 
-    def __init__(self, name: str = "model", solid: bool = True, items: Iterable[Mapping[str, Any]] = ()):
+    def __init__(self, name: str = "model", solid: bool = True, items: Iterable[Mapping[str, Any]] = (),
+                 parts: Mapping[str, Mapping[str, Any]] | None = None, clips: Iterable[Mapping[str, Any]] = ()):
         self.name, self.solid = name, solid
+        self.parts: dict[str, dict[str, Any]] = {k: dict(v) for k, v in (parts or {}).items()}
+        self.clips: list[dict[str, Any]] = [dict(c) for c in clips]
         self.items: list[dict[str, Any]] = [dict(i) for i in items]
         self.check()
 
@@ -254,6 +285,144 @@ class Kit3D:
         if not isinstance(self.name, str) or not isinstance(self.solid, bool):
             raise HearthValueError("a kit has a name, and is solid or not")
         self.items = [check_piece(i) for i in self.items]
+        self.parts = {_tidy(n): self._check_part(n, p) for n, p in self.parts.items()}
+        self.parts = {n: p for n, p in self.parts.items() if p}
+        for n in self.parts:
+            seen, up = {n}, self.parts[n].get("parent")
+            while up:
+                if up in seen:
+                    raise HearthValueError(f"parts {n} and {up} would carry each other")
+                seen.add(up)
+                up = self.parts.get(up, {}).get("parent")
+        self.clips = [self._check_clip(c) for c in self.clips]
+        names = [c["name"] for c in self.clips]
+        if len(set(names)) < len(names):
+            raise HearthValueError("two movements have the same name")
+
+    @staticmethod
+    def _check_part(name: str, part: Mapping[str, Any]) -> dict[str, Any]:
+        if not set(part) <= {"pivot", "parent"}:
+            raise HearthValueError(f"part {name} can have a pivot and a parent")
+        out: dict[str, Any] = {}
+        if part.get("pivot") is not None:
+            out["pivot"] = [round(v, 4) + 0.0 for v in _vec(part["pivot"], "a pivot")]
+        if part.get("parent"):
+            out["parent"] = _tidy(str(part["parent"]))
+        return out
+
+    @staticmethod
+    def _check_clip(clip: Mapping[str, Any]) -> dict[str, Any]:
+        if not set(clip) <= {"name", "length", "loop", "smooth", "when", "keys"}:
+            raise HearthValueError("a movement has a name, length, loop, smooth, when and keys")
+        out = {"name": _tidy(str(clip.get("name") or "move")), "length": clip.get("length", 1.0), "loop": clip.get("loop", False),
+               "smooth": clip.get("smooth", True), "when": clip.get("when", "always"), "keys": []}
+        length = out["length"]
+        if isinstance(length, bool) or not isinstance(length, (int, float)) or not 0.05 <= length <= 600:
+            raise HearthValueError("a movement lasts from 0.05 to 600 seconds")
+        out["length"] = round(float(length), 3)
+        if out["when"] not in WHEN or not isinstance(out["loop"], bool) or not isinstance(out["smooth"], bool):
+            raise HearthValueError(f"a movement plays {', '.join(WHEN[:-1])} or {WHEN[-1]}, and loops and is smooth or not")
+        for k in clip.get("keys", ()):
+            if not set(k) <= {"part", "at", "turn", "move", "size"} or not k.get("part"):
+                raise HearthValueError("a key has a part, at, turn, move and size")
+            key: dict[str, Any] = {"part": _tidy(str(k["part"])), "at": round(float(k.get("at", 0)), 3)}
+            for w in ("turn", "move"):
+                v = [round(n, 4) + 0.0 for n in _vec(k.get(w, (0, 0, 0)), f"a {w}")]
+                if any(v):
+                    key[w] = v
+            size = float(k.get("size", 1))
+            if not 0 <= size <= 100 or not -1e-9 <= key["at"] <= out["length"] + 1e-9:
+                raise HearthValueError("a key's size goes from 0 to 100, and its time is within the movement")
+            if size != 1:
+                key["size"] = round(size, 4)
+            out["keys"].append(key)
+        out["keys"].sort(key=lambda k: (k["part"], k["at"]))
+        if any((a["part"], a["at"]) == (b["part"], b["at"]) for a, b in zip(out["keys"], out["keys"][1:])):
+            raise HearthValueError("two keys for one part at the same moment")
+        return out
+
+    # ---------------------------------------------------------------- parts that move
+    def part_names(self) -> list[str]:
+        """The parts its pieces belong to, in order of appearance."""
+        return list(dict.fromkeys(value(i, "part") for i in self.items if "low" in i))
+
+    def part_bounds(self, part: str) -> tuple[Vec3, Vec3]:
+        """The corners of the box round a part."""
+        boxes = [piece_mesh(i).bounds for i in self.items if "low" in i and value(i, "part") == part]
+        if not boxes:
+            raise HearthValueError(f"there's no part called {part!r}", hint=", ".join(self.part_names()))
+        return Vec3(*(min(b[0][a] for b in boxes) for a in range(3))), Vec3(*(max(b[1][a] for b in boxes) for a in range(3)))
+
+    def pivot(self, part: str) -> Vec3:
+        """The point a part turns about: where it was put, or the part's middle."""
+        given = self.parts.get(part, {}).get("pivot")
+        if given is not None:
+            return Vec3(*given)
+        lo, hi = self.part_bounds(part)
+        return lo.lerp(hi, 0.5)
+
+    def joint(self, part: str, pivot: Sequence[float] | None = None, parent: str | None = None) -> None:
+        """Set the point a part turns about, and the part that carries it (``""``: none)."""
+        self.part_bounds(part)                                     # is it there?
+        p = self.parts.setdefault(part, {})
+        if pivot is not None:
+            p["pivot"] = list(pivot)
+        if parent is not None:
+            p["parent"] = parent
+        self.check()
+
+    def clip(self, name: str) -> dict[str, Any]:
+        """A movement by name."""
+        for c in self.clips:
+            if c["name"] == name:
+                return c
+        raise HearthValueError(f"there's no movement called {name!r}", hint=", ".join(c["name"] for c in self.clips))
+
+    def key(self, clip: str, part: str, at: float, **says: Any) -> None:
+        """Set where a part has got to at a moment: ``turn``, ``move`` and ``size``. What you don't
+        say stays as it was then."""
+        c, at = self.clip(clip), round(at, 3)
+        turn, move, size = self.pose(clip, at).get(part, (Vec3(), Vec3(), Vec3(1, 1, 1)))
+        now = {"turn": list(turn), "move": list(move), "size": size[0], **says}
+        if not any(k["part"] == part for k in c["keys"]) and at > 0:    # it starts from where it stands
+            c["keys"].append({"part": part, "at": 0})
+        c["keys"] = [k for k in c["keys"] if (k["part"], k["at"]) != (part, at)] + [{"part": part, "at": at, **now}]
+        self.check()
+
+    def pose(self, clip: str, t: float) -> dict[str, tuple[Vec3, Vec3, Vec3]]:
+        """Each moving part's ``(turn, move, size)`` at a moment."""
+        c = self.clip(clip)
+        return _clip(c, {k["part"] for k in c["keys"]}).pose(min(t, c["length"] - 1e-9) if c["loop"] else t)
+
+    def animate(self, part: str, movement: str, clip: str | None = None) -> str:
+        """Give a part one of the ready-made :data:`MOVEMENTS`, in the movement called ``clip`` or a
+        new one; returns its name. The part turns about its hinge, unless you've said where."""
+        if movement not in MOVEMENTS:
+            raise HearthValueError(f"no movement called {movement!r}", hint=", ".join(MOVEMENTS))
+        when, length, loop, smooth, side, keys = MOVEMENTS[movement]
+        lo, hi = self.part_bounds(part)
+        if clip is None:
+            names, clip, n = {c["name"] for c in self.clips}, "open" if when == "use" else movement.split()[0], 2
+            while clip in names:
+                clip, n = f"{clip.rstrip('0123456789')}{n}", n + 1
+            self.clips.append({"name": clip, "length": length, "loop": loop, "smooth": smooth, "when": when, "keys": []})
+        if "pivot" not in self.parts.get(part, {}):
+            self.parts.setdefault(part, {})["pivot"] = [(lo[a], (lo[a] + hi[a]) / 2, hi[a])[side[a] + 1] for a in range(3)]
+        c, size = self.clip(clip), hi - lo
+        c["keys"] = [k for k in c["keys"] if k["part"] != part] + [
+            {"part": part, "at": share * c["length"], "turn": list(turn), "move": [m * s for m, s in zip(move, size)], "size": grow}
+            for share, turn, move, grow in keys]
+        self.check()
+        return clip
+
+    def carried(self, parts: Iterable[str]) -> set[str]:
+        """Those parts, and everything they carry."""
+        out = set(parts)
+        while True:
+            more = {n for n, p in self.parts.items() if p.get("parent") in out} - out
+            if not more:
+                return out
+            out |= more
 
     def __repr__(self) -> str:
         return f"<Kit3D {self.name}: {len(self.items)} pieces>"
@@ -284,12 +453,17 @@ class Kit3D:
                 groups.setdefault((value(i, "part"), value(i, "glow")), []).append(i)
         if not groups:
             raise HearthValueError("there's nothing in it yet", hint="add a piece")
+        there = {name for name, _ in groups}
         parts = []
         for (name, glow), pieces in sorted(groups.items(), key=lambda g: g[0][1]):
             whole = (name, False) in groups
+            up = self.parts.get(name, {}).get("parent")
+            up = up if up in there else None
+            moves = name in self.parts or any(k["part"] == name for c in self.clips for k in c["keys"])
             parts.append(Part(f"{name}.glow" if glow and whole else name, Mesh.join(piece_mesh(p) for p in pieces),
-                              parent=name if glow and whole else None, glow=glow, smooth=any(p["kind"] in _ROUND for p in pieces)))
-        return Model3D(parts, name=_tidy(self.name) or "model")
+                              self.pivot(name) if moves else (0, 0, 0), name if glow and whole else up, glow=glow, smooth=any(p["kind"] in _ROUND for p in pieces)))
+        clips = [_clip(c, there) for c in self.clips if any(k["part"] in there for k in c["keys"])]
+        return Model3D(parts, clips, _tidy(self.name) or "model")
 
     def solids(self) -> list[tuple[int, Mesh]]:
         """The convex meshes to bump into, each with the number of its piece."""
@@ -297,9 +471,21 @@ class Kit3D:
 
     def prop(self) -> Prop:
         """It as a prop, to :meth:`~hearthglyph.engine.world3d.World3D.place`."""
-        hard = [s for n, s in self.solids() if self.solid and value(self.items[n], "solid")]
+        m = self.model()
+        first = next((c for c in self.clips if c["name"] in m.clips), None)
+        waits = first is not None and first["when"] != "always"
+        loose = self.carried({k["part"] for k in first["keys"]}) if first else set()
+        hard, moving = [], []
+        for n, s in self.solids():
+            if self.solid and value(self.items[n], "solid"):
+                part = value(self.items[n], "part")
+                if part not in loose:
+                    hard.append(s)
+                elif waits:                                        # what never stops can't be stood on
+                    moving.append((part, s))
         lamps = tuple((*i["at"], value(i, "reach"), value(i, "strength")) for i in self.items if i["kind"] == "light")
-        return Prop(self.model(), tuple(hard), lamps=lamps)
+        return Prop(m, tuple(hard), lamps=lamps, use=first["name"] if first and waits else "", auto=bool(first) and first["when"] == "near",
+                    moving=tuple(moving))
 
     def build(self) -> World3D:
         """A world with only this in it, over a dark floor, to look at. Each block's
@@ -321,7 +507,12 @@ class Kit3D:
     # ---------------------------------------------------------------- the file
     def to_data(self) -> dict[str, Any]:
         """The kit as plain data."""
-        return {"name": self.name, "solid": self.solid, "items": [dict(i) for i in self.items]}
+        out: dict[str, Any] = {"name": self.name, "solid": self.solid}
+        if self.parts:
+            out["parts"] = {n: dict(p) for n, p in self.parts.items()}
+        if self.clips:
+            out["clips"] = [{**c, "keys": [dict(k) for k in c["keys"]]} for c in self.clips]
+        return {**out, "items": [dict(i) for i in self.items]}
 
     @classmethod
     def from_data(cls, data: Any) -> "Kit3D":
@@ -329,13 +520,13 @@ class Kit3D:
         try:
             if not all(isinstance(i, dict) for i in data["items"]):
                 raise HearthValueError("a kit's pieces are objects")
-            return cls(data.get("name", "model"), data.get("solid", True), data["items"])
-        except (HearthglyphException, TypeError, KeyError, AttributeError) as e:
+            return cls(data.get("name", "model"), data.get("solid", True), data["items"], data.get("parts"), data.get("clips", ()))
+        except (HearthglyphException, TypeError, ValueError, KeyError, AttributeError) as e:
             raise CorruptSaveError(f"this kit doesn't make sense: {e}", cause=e) from e
 
     def to_text(self) -> str:
         """The file's text: the finished model, then what it was made from."""
-        out = [self.model().to_text(), "#: kit " + json.dumps({"name": self.name, "solid": self.solid}, ensure_ascii=False)]
+        out = [self.model().to_text(), "#: kit " + json.dumps({k: v for k, v in self.to_data().items() if k != "items"}, ensure_ascii=False)]
         return "\n".join([*out, *("#: piece " + json.dumps(i, ensure_ascii=False) for i in self.items)]) + "\n"
 
     @classmethod
@@ -371,6 +562,14 @@ class Kit3D:
             raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
 
 
+def _clip(c: Mapping[str, Any], parts: Iterable[str]) -> Clip3D:
+    there, tracks = set(parts), {}
+    for k in c["keys"]:
+        if k["part"] in there:
+            tracks.setdefault(k["part"], []).append(Key3D(k["at"], tuple(k.get("turn", (0, 0, 0))), tuple(k.get("move", (0, 0, 0))), k.get("size", 1.0)))
+    return Clip3D(c["name"], c["length"], tracks, c["loop"], c["smooth"])
+
+
 def load_kit(name: Any) -> Kit3D:
     """One of :data:`KITS` by name, or a kit's file by its path."""
     return Kit3D.load(HERE / f"{name}.obj" if isinstance(name, str) and name in KITS else name)
@@ -385,7 +584,8 @@ def load_prop(path: Any) -> Prop:
         m = Model3D.load(path)
     lo, hi = m.bounds
     size = [max(0.02, v) for v in hi - lo]
-    return Prop(m, (box(*size).transformed(Mat4.translation(*lo.lerp(hi, 0.5))),))
+    use = "open" if "open" in m.clips and not m.clips["open"].loop else ""     # a chest: it waits to be opened
+    return Prop(m, (box(*size).transformed(Mat4.translation(*lo.lerp(hi, 0.5))),), use=use)
 
 
-__all__ = ["Kit3D", "load_kit", "load_prop", "check_piece", "piece_mesh", "value", "PIECES", "SHAPES", "CHOICES", "KITS"]
+__all__ = ["Kit3D", "load_kit", "load_prop", "check_piece", "piece_mesh", "value", "PIECES", "SHAPES", "CHOICES", "KITS", "MOVEMENTS", "WHEN"]

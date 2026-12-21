@@ -9745,11 +9745,11 @@ Solid blocks, and everything needed to draw them and move among them.
     (None: whatever the canvas was filled with)
 
 - `.add(what: 'Block | Machine3D | Iterable[Block]') -> None` — Put in another block, a door or lift, or several.
-- `.place(what: 'Prop | Model3D | Mesh', at: Sequence[float] = (0.0, 0.0, 0.0), turn: float = 0.0, scale: float = 1.0, solid: bool = True, light: float = 1.0) -> Actor3D | None` — Stand something in the world: a :mod:`~hearthglyph.engine.props3d` prop, a model or a mesh, `turn` degrees round (anticlockwise from above). A prop is solid where it says, and lit if it's a lamp; for a model or mesh, add a block of your own if it should be. One with clips becomes an actor, playing its first, and is returned; anything else becomes part of the place. `light` is how much far-off light gets to it.
+- `.place(what: 'Prop | Model3D | Mesh', at: Sequence[float] = (0.0, 0.0, 0.0), turn: float = 0.0, scale: float = 1.0, solid: bool = True, light: float = 1.0, name: str = '') -> Actor3D | None` — Stand something in the world: a :mod:`~hearthglyph.engine.props3d` prop, a model or a mesh, `turn` degrees round (anticlockwise from above). A prop is solid where it says, and lit if it's a lamp; for a model or mesh, add a block of your own if it should be. One with clips becomes an actor, playing its first, and is returned; anything else becomes part of the place. `light` is how much far-off light gets to it. A prop with a `use` waits for `use` to play that clip instead (or `start` with its `name`).
 - `.update(dt: float, movers: Iterable['Mover3D'] = ()) -> None` — Play the actors on by `dt` seconds, and work the doors and lifts: they carry the `movers` standing on them, and stop for any in the way.
-- `.use(mover: 'Mover3D', keys: Iterable[str] = (), reach: float = 2.2) -> str | None` — Press what's straight ahead of someone: `"opening"` if a door or lift starts, `"locked: it needs the gold key"`, `"shut"` for one that only the game opens, or None if there's nothing to press. Doors with the same name open together.
-- `.start(what: 'Machine3D | str') -> None` — Set a door or lift going, or every one with that name.
-- `.tell(event: str, machine: 'Machine3D') -> None` — Pass an event on to `on_change`.
+- `.use(mover: 'Mover3D', keys: Iterable[str] = (), reach: float = 2.2) -> str | None` — Press what's straight ahead of someone: `"opening"` if a door, lift or gadget starts, `"closing"` if a gadget goes back, `"locked: it needs the gold key"`, `"shut"` for one that only the game opens, or None if there's nothing to press. Doors with the same name open together.
+- `.start(what: 'Machine3D | Gadget3D | str') -> None` — Set a door, lift or gadget going, or every one with that name (so a lever can open a door).
+- `.tell(event: str, machine: 'Machine3D | Gadget3D') -> None` — Pass an event on to `on_change`.
 - `.take(mover: 'Mover3D') -> list['Pickup3D']` — What someone has just walked into and picked up.
 - `.drop(name: str, what: 'Prop | Model3D', at: Sequence[float], reach: float = 1.2, **data: Any) -> 'Pickup3D'` — Leave something to be picked up.
 - `.remove(what: Block) -> None` — Take a block out.
@@ -9838,6 +9838,21 @@ stood on. A door that would shut on someone opens again.
 - `.press(keys: Iterable[str] = ()) -> str` — What pressing it with these keys does (it isn't started: `World3D.use` does both).
 - `.go(world: World3D) -> None` — Set off, if it isn't already open.
 - `.update(dt: float, world: World3D, movers: Sequence['Mover3D'] = ()) -> None` — Move on by `dt` seconds.
+
+### `Gadget3D(actor: Actor3D, clip: Clip3D, shut: Sequence[Block] = (), opened: Sequence[Block] = (), name: str = '', auto: bool = False, reach: float = 2.5)`
+
+*class*
+
+A placed model that waits to be used: a chest, a door that swings, a lever. Using it plays its
+clip and leaves it there (`"open"`); using it again plays it back. `World3D.place` makes
+one for any prop with a `hearthglyph.engine.props3d.Prop.use`.
+
+What moves can be bumped into only while it's still, and comes back only once nobody's in it.
+
+- `.box() -> tuple[Vec3, Vec3]` — The corners of the box round it at rest.
+- `.press(keys: Iterable[str] = ()) -> str` — What using it now would do.
+- `.go(world: 'World3D') -> None` — Set off, one way or the other.
+- `.update(dt: float, world: 'World3D', movers: Sequence['Mover3D'] = ()) -> None` — Move on by `dt` seconds.
 
 ### `door3d(low: Sequence[float], high: Sequence[float], opens: str = 'up', colors: str | Sequence[str] = '#6a4a2e', texture: Any = None, speed: float = 3.0, wait: float | None = 3.0, name: str = '', key: str | None = None, auto: bool = False, by_hand: bool = True) -> Machine3D`
 
@@ -9968,7 +9983,7 @@ A box with other boxes cut out of it, as the boxes left.
 
 `hearthglyph.engine.kit3d` — Models built from simple shapes, kept in a model file that can be opened and changed.
 
-### `Kit3D(name: str = 'model', solid: bool = True, items: Iterable[Mapping[str, Any]] = ())`
+### `Kit3D(name: str = 'model', solid: bool = True, items: Iterable[Mapping[str, Any]] = (), parts: Mapping[str, Mapping[str, Any]] | None = None, clips: Iterable[Mapping[str, Any]] = ())`
 
 *class*
 
@@ -9977,8 +9992,22 @@ A model as a list of pieces.
 - `name` — what the model's called
 - `solid` — can the finished thing be bumped into? (each piece can say no for itself)
 - `items` — dicts, each a kind from :data:`PIECES`
+- `parts` — for parts that move, the `pivot` each turns about (its middle, if you don't say)
+    and the `parent` that carries it
+- `clips` — movements: dicts with a `name`, a `length` in seconds, `loop`, `smooth`,
+    `when` it plays (:data:`WHEN`) and `keys`, each with a `part`, the time `at`, and how
+    far it has `turn`ed, `move`d and changed `size` by then. A level plays the first
 
 - `.check() -> None` — Check it all (`HearthValueError` if something's wrong), tidying as it goes.
+- `.part_names() -> list[str]` — The parts its pieces belong to, in order of appearance.
+- `.part_bounds(part: str) -> tuple[Vec3, Vec3]` — The corners of the box round a part.
+- `.pivot(part: str) -> Vec3` — The point a part turns about: where it was put, or the part's middle.
+- `.joint(part: str, pivot: Sequence[float] | None = None, parent: str | None = None) -> None` — Set the point a part turns about, and the part that carries it (`""`: none).
+- `.clip(name: str) -> dict[str, Any]` — A movement by name.
+- `.key(clip: str, part: str, at: float, **says: Any) -> None` — Set where a part has got to at a moment: `turn`, `move` and `size`. What you don't say stays as it was then.
+- `.pose(clip: str, t: float) -> dict[str, tuple[Vec3, Vec3, Vec3]]` — Each moving part's `(turn, move, size)` at a moment.
+- `.animate(part: str, movement: str, clip: str | None = None) -> str` — Give a part one of the ready-made :data:`MOVEMENTS`, in the movement called `clip` or a new one; returns its name. The part turns about its hinge, unless you've said where.
+- `.carried(parts: Iterable[str]) -> set[str]` — Those parts, and everything they carry.
 - `.add(kind: str, **says: Any) -> dict[str, Any]` — Add a piece, checked; returns it.
 - `.copy() -> 'Kit3D'` — Another just like it.
 - `.bounds` — The corners of the box round everything in it.
@@ -10029,7 +10058,7 @@ What a piece says for `name`, or what it is by default.
 
 `hearthglyph.engine.props3d` — Things to stand in a 3D world: trees, barrels, statues, torches, houses.
 
-### `Prop(model: Model3D, solid: tuple[Mesh, ...] = (), lamp: tuple[float, float, float] | None = None, seen: float | None = None, lamps: tuple[tuple[float, float, float, float, float], ...] = ())`
+### `Prop(model: Model3D, solid: tuple[Mesh, ...] = (), lamp: tuple[float, float, float] | None = None, seen: float | None = None, lamps: tuple[tuple[float, float, float, float, float], ...] = (), use: str = '', auto: bool = False, moving: tuple[tuple[str, Mesh], ...] = ())`
 
 *class*
 

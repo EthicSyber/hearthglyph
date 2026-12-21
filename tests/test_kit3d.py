@@ -6,7 +6,7 @@ import pytest
 from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.bench.modeledit import TINTS, TOOLS, ModelEditor
 from hearthglyph.bench.worldedit import WorldEditor
-from hearthglyph.engine.kit3d import KITS, PIECES, SHAPES, Kit3D, load_kit, load_prop, piece_mesh, value
+from hearthglyph.engine.kit3d import KITS, MOVEMENTS, PIECES, SHAPES, Kit3D, load_kit, load_prop, piece_mesh, value
 from hearthglyph.engine.level3d import SURFACES, Level3D, LevelWalk3D
 from hearthglyph.engine.math3d import Vec3
 from hearthglyph.engine.model3d import Model3D, load_model
@@ -99,13 +99,20 @@ def test_pieces_are_checked():
 def test_the_samples():
     for name in KITS:
         kit = load_kit(name)
-        assert kit.name == name and kit.bounds[0].y == pytest.approx(0, abs=0.01) and kit.model().triangles < 700
+        assert kit.name == name and kit.bounds[0].y == pytest.approx(0, abs=0.01) and kit.model().triangles < 800
     w = World3D([block((-20, -1, -20), (20, 0, 20))])
     w.place(load_kit("cottage").prop())
     you = Mover3D(w, (-0.95, 0, 5))
-    for _ in range(150):
-        you.walk(3 / 60)
-        you.update(1 / 60)
+
+    def walk(n):
+        for _ in range(n):
+            you.walk(3 / 60)
+            w.update(1 / 60, [you])
+            you.update(1 / 60)
+    walk(90)
+    assert 1.6 < you.at.z < 2.6                                          # the door's shut
+    assert w.use(you) == "opening"
+    walk(150)
     assert you.at.z < 1 and you.at.y == pytest.approx(0.34, abs=0.02)   # up the step and in at the door
 
 
@@ -139,7 +146,153 @@ def test_levels_use_models_from_their_own_folder(tmp_path):
     assert app.scene is ed and ed.world.ray((0, 3, 0), (0, -1, 0)).at.y == pytest.approx(1.22, abs=0.01)
 
 
+# ------------------------------------------------------------------------------- moving
+def chest():
+    kit = Kit3D("chest")
+    kit.add("box", low=(-0.5, 0, -0.3), high=(0.5, 0.4, 0.3))
+    kit.add("box", low=(-0.5, 0.4, -0.3), high=(0.5, 0.5, 0.3), part="lid")
+    kit.add("box", low=(-0.05, 0.38, 0.3), high=(0.05, 0.46, 0.34), part="lock", solid=False)
+    kit.joint("lock", parent="lid")
+    kit.animate("lid", "lift the lid")
+    return kit
+
+
+def test_movements_keys_and_joints(tmp_path):
+    kit = chest()
+    assert kit.clips[0]["name"] == "open" and kit.pivot("lid") == Vec3(0, 0.4, -0.3) and kit.carried(["lid"]) == {"lid", "lock"}
+    m = Model3D.load(kit.save(tmp_path / "chest.obj"))
+    assert Kit3D.load(tmp_path / "chest.obj").to_data() == kit.to_data()
+    clip = m.clip("open")
+    places = m.placements(clip.pose(clip.length))
+    lock = places["lock"].point((0, 0.42, 0.32))
+    assert lock.y > 0.9 and lock.z < 0                                   # carried up with the lid
+    kit.key("open", "lid", 0.35, turn=(-20, 0, 0))
+    assert kit.pose("open", 0.35)["lid"][0].x == -20 and len(kit.clip("open")["keys"]) == 3
+    kit.key("open", "body", 0.7, move=(0, 1, 0))
+    assert kit.pose("open", 0)["body"][1] == Vec3() and kit.pose("open", 0.7)["body"][1].y == 1
+    for name in MOVEMENTS:
+        k = chest()
+        k.clips.clear()
+        made = k.animate("lid", name)
+        assert k.model().clips[made].tracks["lid"] and k.animate("lid", name) != made
+        k.prop()
+    for wrong in (lambda k: k.animate("lid", "explode"), lambda k: k.animate("hat", "spin round"), lambda k: k.joint("lid", parent="lock"),
+                  lambda k: k.key("open", "lid", 99), lambda k: k.key("shut", "lid", 0), lambda k: k.clips.append({"name": "open"}) or k.check(),
+                  lambda k: k.clips.append({"name": "b", "when": "never"}) or k.check(), lambda k: k.clips.append({"name": "b", "length": 0}) or k.check()):
+        with pytest.raises(HearthglyphException):
+            wrong(chest())
+    kit.items = [i for i in kit.items if i.get("part") != "lid"]          # its pieces gone: no harm done
+    assert set(kit.model().parts) == {"body", "lock"}
+
+
+def test_using_a_chest_and_never_shutting_on_anyone():
+    w = World3D([block((-9, -1, -9), (9, 0, 9))])
+    kit = Kit3D("gate")
+    kit.add("box", low=(-0.6, 0, -0.05), high=(0.6, 2.2, 0.05), part="door")
+    kit.animate("door", "swing open")
+    w.place(kit.prop(), name="gate")
+    g = w.gadgets[0]
+    heard = []
+    w.on_change = lambda event, what: heard.append((event, what.kind))
+    you = Mover3D(w, (0, 0, 1.5))
+
+    def run(n, forward=0.0):
+        for _ in range(n):
+            if forward:
+                you.walk(forward / 60)
+            w.update(1 / 60, [you])
+            you.update(1 / 60)
+    run(60, 4)
+    assert you.at.z > 0.2 and w.use(you) == "opening"
+    run(20)
+    assert g.state == "opening" and w.use(you) == "closing" and w.use(you) == "opening"
+    run(60)
+    assert g.state == "open"
+    run(30, 1)
+    you.at = Vec3(0, 0, 0)                                                # standing in the doorway
+    w.start("gate")
+    run(120)
+    assert g.state == "closed" and all(b.off for b in g.shut) and w.trace(you.middle, you.middle, you.half).block is None
+    you.at = Vec3(0, 0, 2)
+    run(5)
+    assert not any(b.off for b in g.shut) and heard[0] == ("opening", "prop") and heard[-1] == ("closed", "prop")
+    w = World3D([block((-9, -1, -9), (9, 0, 9)), block((-2, 0, 0.6), (2, 3, 0.8))])
+    w.place(chest().prop(), (0, 0, 0))
+    you = Mover3D(w, (0, 0, 1.4))
+    assert w.use(you) is None                                              # there's a wall between
+    you = Mover3D(w, (0, 0, -1.4), 180)
+    assert w.use(you) == "opening"                                         # though it's below where you look
+
+
+def test_near_always_and_models_from_elsewhere(tmp_path):
+    kit = chest()
+    kit.clips[0]["when"] = "near"
+    w = World3D([block((-20, -1, -20), (20, 0, 20))])
+    w.place(kit.prop())
+    you = Mover3D(w, (0, 0, 12))
+    for z, state in ((12, "closed"), (1.5, "open"), (12, "closed")):
+        you.at = Vec3(0, 0, z)
+        for _ in range(90):
+            w.update(1 / 60, [you])
+        assert w.gadgets[0].state == state
+    wheel = load_kit("waterwheel").prop()
+    assert not wheel.use and not wheel.moving and wheel.solid              # it turns by itself
+    w.place(wheel, (5, 0, 0))
+    a = w.actors[-1]
+    was = a.t
+    w.update(0.5)
+    assert a.t != was
+    load_model("chest").save(tmp_path / "old.obj")
+    w = World3D([block((-9, -1, -9), (9, 0, 9))])
+    w.place(load_prop(tmp_path / "old.obj"))
+    assert w.use(Mover3D(w, (0, 0, 1.6))) == "opening"
+
+
 # ------------------------------------------------------------------------------- the editor
+def test_giving_a_part_a_movement():
+    ed, app, press = editor("table")
+    ed.pick(0)
+    press("b")
+    assert app.scene is not ed
+    press("escape")
+    ed.set("part", "top")
+    press("a")
+    assert ed.moving and ed.part == "top" and not ed.clip
+    press("n", "enter")                                                    # the first in the list: swing open
+    assert ed.clip == "open" and ed.playing and ed.level.clips[0]["when"] == "use"
+    for _ in range(60):
+        app.step(dt=1 / 30)
+    assert not ed.playing and ed.time == 0.8 and ed.world.actors[0].t == 0.8
+    press(",", ",")
+    assert ed.time == pytest.approx(0.6)
+    assert ed.set("turn y", 30) and ed.get("turn y") == 30 and len(ed.level.clips[0]["keys"]) == 3
+    press("{")
+    assert ed.time == 0
+    press("}", "x")
+    assert len(ed.level.clips[0]["keys"]) == 2
+    ed.set("length", 1.6)
+    assert ed.level.clips[0]["keys"][-1]["at"] == 1.6
+    ed.at = Vec3(0.25, 0.5, 0)
+    press("o")
+    assert ed.level.pivot("top") == Vec3(0.25, 0.5, 0)
+    press("]")
+    assert ed.part == "body" and ed.set("joined to", "top") and ed.options("joined to") == ("nothing",) or ed.get("joined to") == "top"
+    for row in range(len(ed.fields())):
+        ed.row = row
+        press("right", "left")
+    r = ed.rects["top"]
+    n = len(ed.level.items)
+    for action, dx in (("press", 0), ("drag", 4), ("release", 4)):         # the mouse only moves the cross
+        app.feed(Mouse(r.x + 5 + dx, r.y + 3, "left", action))
+    app.step(dt=0.01)
+    assert ed.moving and ed.settings and len(ed.level.items) == n
+    press("?", "escape", "space", "a")
+    assert not ed.moving and not ed.settings
+    while ed.undo_stack:
+        press("ctrl+z")
+    assert not ed.level.clips and not ed.trouble
+
+
 def editor(level=None, size=(120, 36)):
     ed = ModelEditor(level, mode="quadrant")
     app = App(ed, headless=size)
@@ -227,7 +380,7 @@ def test_any_keys_at_all():
     rng = random.Random(9)
     ed, app, press = editor(size=(90, 26))
     keys = ["left", "right", "up", "down", ",", ".", "space", "tab", "1", "2", "3", "5", "7", "8", "0", "g", "z", "d", "x", "j", "k", "r", "R",
-            "m", "enter", "[", "]", "+", "-", "v", "h", "ctrl+z", "p"]
+            "m", "a", "n", "o", "b", "{", "}", "enter", "[", "]", "+", "-", "v", "h", "ctrl+z", "p"]
     for _ in range(400):
         press(rng.choice(keys))
         for _ in range(3):

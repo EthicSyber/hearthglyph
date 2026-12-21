@@ -167,6 +167,40 @@
 #: | ggegggbamkkkhkkkkhkkkkdajggegggg
 #: | bbbbbbbadddddddddddddddabbbbbbbb
 #: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: color m9 #332522
+#: texture m9 0.0625 a=#2e2d37 b=#332522 c=#503929 d=#55555e e=#6a4a2e f=#8e7154 g=#95908a
+#: | bbbbbbbbbbbbbbbb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bggggggggggggggb
+#: | bddddddddddddddb
+#: | baaaaaaaaaaaaaab
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfggcb
+#: | bfeecbfeecbfgacb
+#: | bfeecbfeecbfgacb
+#: | bfeecbfeecbfgacb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bggggggggggggggb
+#: | bddddddddddddddb
+#: | baaaaaaaaaaaaaab
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
+#: | bfeecbfeecbfeecb
 
 o body
 s off
@@ -818,7 +852,34 @@ f 275/224 271/225 274/226 278/227
 f 274/228 273/229 277/230 278/231
 f 275/232 276/233 272/234 271/235
 
-#: kit {"name": "cottage", "solid": true}
+o door
+#: part pivot=-1.38,1.42,1.59
+s off
+v -1.38 0.34 1.63
+v -0.52 0.34 1.63
+v -0.52 2.5 1.63
+v -1.38 2.5 1.63
+v -1.38 0.34 1.55
+v -0.52 0.34 1.55
+v -0.52 2.5 1.55
+v -1.38 2.5 1.55
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+usemtl m9
+f 279/236 280/237 281/238 282/239
+f 284/236 283/237 286/238 285/239
+f 280/236 284/237 285/238 281/239
+f 283/236 279/237 282/238 286/239
+f 282/236 281/237 285/238 286/239
+f 283/236 284/237 280/238 279/239
+
+#: clip open 0.8 smooth
+#: key door 0
+#: key door 0.8 turn 0 95 0
+
+#: kit {"name": "cottage", "solid": true, "parts": {"door": {"pivot": [-1.38, 1.42, 1.59]}}, "clips": [{"name": "open", "length": 0.8, "loop": false, "smooth": true, "when": "use", "keys": [{"part": "door", "at": 0.0}, {"part": "door", "at": 0.8, "turn": [0.0, 95.0, 0.0]}]}]}
 #: piece {"kind": "box", "name": "footings", "low": [-2.6, 0.0, -2.1], "high": [2.6, 0.3, 2.1], "surface": "stonework"}
 #: piece {"kind": "box", "name": "wall", "low": [-2.5, 0.3, 1.7], "high": [-1.5, 2.7, 2.0], "surface": "plaster"}
 #: piece {"kind": "box", "name": "wall", "low": [-0.4, 0.3, 1.7], "high": [2.5, 2.7, 2.0], "surface": "plaster"}
@@ -834,3 +895,4 @@ f 275/232 276/233 272/234 271/235
 #: piece {"kind": "box", "name": "sill", "low": [0.42, 1.02, 2.0], "high": [1.58, 1.1, 2.1], "color": "#5a3e28", "solid": false}
 #: piece {"kind": "box", "name": "sill", "low": [0.42, 2.1, 2.0], "high": [1.58, 2.18, 2.08], "color": "#5a3e28", "solid": false}
 #: piece {"kind": "light", "at": [0.0, 2.2, 0.0], "strength": 0.8}
+#: piece {"kind": "box", "name": "door", "low": [-1.38, 0.34, 1.55], "high": [-0.52, 2.5, 1.63], "surface": "panelled", "part": "door"}
