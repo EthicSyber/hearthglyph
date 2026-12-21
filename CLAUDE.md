@@ -41,7 +41,9 @@ hearthglyph/scaffold.py, testing.py   `hearthglyph new` templates; the pytest pl
 hearthglyph/__main__.py   the `hearthglyph` command: TARGETS, argument groups, one handler each
 docs/                 guides; API.md, CLI.md and GAMES.md are generated (don't edit by hand)
 examples/             tutorials (tNN_*.py) and examples, tested by tests/test_examples.py
-scripts/              make_reference.py, make_screenshots.py, make_gifs.py
+scripts/              make_reference.py, make_screenshots.py, make_gifs.py, make_site.py
+site/                 the website's own files: assets/ (CSS, JS) and play/bridge.py (hearthglyph
+                      in the browser, under Pyodide); make_site.py builds the rest from docs/
 tests/                pytest; headless App and the `pilot`/`snapshot` fixtures
 ```
 
@@ -53,6 +55,7 @@ python -m pyflakes hearthglyph tests scripts examples
 PYTHONPATH=. python scripts/make_reference.py    # regenerate docs/API.md, CLI.md, GAMES.md
 PYTHONPATH=. python scripts/make_reference.py --check
 PYTHONPATH=. python scripts/make_screenshots.py  # docs/images/*.svg
+python scripts/make_site.py --out _site          # the website (CI publishes it on GitHub Pages)
 PYTHONPATH=. python scripts/make_gifs.py ip dns  # docs/images/*.gif (needs '.[gif]')
 ```
 

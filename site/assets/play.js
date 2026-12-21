@@ -1,0 +1,247 @@
+/* The play page: the real hearthglyph, running in Pyodide (Python compiled to WebAssembly),
+   drawn into a terminal made of HTML. play/bridge.py does the Python side. */
+(function () {
+  "use strict";
+  var CFG = window.HG_PLAY || {};
+  var ROOT = document.documentElement.getAttribute("data-root") || "";
+  var params = new URLSearchParams(location.search);
+  var PYODIDE = params.get("pyodide") || CFG.pyodide;
+  var term = document.getElementById("term"), title = document.getElementById("term-title");
+  var status = document.getElementById("term-status"), info = document.getElementById("term-info");
+  var bar = document.querySelector(".loadbar i"), errBox = document.getElementById("term-error");
+  var coder = document.querySelector(".coder"), code = document.getElementById("code"), examples = document.getElementById("examples");
+  if (!term) return;
+
+  var py = null, bridge = null, current = null, loading = null, ended = false, cols = CFG.cols || 100, rows = CFG.rows || 30;
+  var charW = 0.6, fontPx = 14, mouseDown = null, lastMove = 0;
+
+  function say(text, cls) { status.innerHTML = ""; var s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text; status.appendChild(s); }
+  function progress(p) { if (bar) bar.style.width = Math.round(p * 100) + "%"; }
+  function showError(msg) {
+    if (!errBox) return;
+    errBox.textContent = msg || ""; errBox.hidden = !msg;
+  }
+  function bootScreen(lines) {
+    term.innerHTML = lines.map(function (l) { return l; }).join("\n") + '\n<span class="cursor">█</span>';
+  }
+
+  // ------------------------------------------------------------------------- sizing
+  function measure() {
+    var probe = document.createElement("span"); probe.textContent = "MMMMMMMMMM"; probe.style.visibility = "hidden";
+    probe.style.font = "100px " + getComputedStyle(term).fontFamily; probe.style.position = "absolute"; probe.style.whiteSpace = "pre";
+    document.body.appendChild(probe); charW = probe.getBoundingClientRect().width / 1000; probe.remove();
+  }
+  function fit() {
+    var styles = getComputedStyle(term);
+    var avail = term.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
+    fontPx = Math.max(7, Math.min(17, Math.floor(avail / (cols * charW) * 10) / 10));
+    term.style.fontSize = fontPx + "px";
+    term.style.height = (rows * fontPx + parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom)) + "px";
+  }
+  window.addEventListener("resize", fit);
+
+  // --------------------------------------------------------------------------- boot
+  function loadScript(src) {
+    return new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = function () { no(new Error("couldn't load " + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function fetchBytes(url) {
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ": " + r.status); return r.arrayBuffer(); });
+  }
+  function wheelFromPyPI() {
+    return fetch("https://pypi.org/pypi/hearthglyph/json").then(function (r) { return r.json(); }).then(function (d) {
+      var whl = (d.urls || []).filter(function (u) { return u.packagetype === "bdist_wheel"; })[0];
+      if (!whl) throw new Error("no wheel on PyPI");
+      return fetchBytes(whl.url).then(function (b) { return { bytes: b, from: "PyPI " + d.info.version }; });
+    });
+  }
+  function boot() {
+    if (loading) return loading;
+    measure(); fit();
+    bootScreen(["<b>hearthglyph</b> in your browser", "", "  loading Python (Pyodide, about 10 MB the first time) …"]);
+    say("loading Python …"); progress(.08);
+    loading = loadScript(PYODIDE + "pyodide.js").then(function () {
+      progress(.3);
+      return window.loadPyodide({ indexURL: PYODIDE });
+    }).then(function (p) {
+      py = p; progress(.65); say("installing hearthglyph …");
+      bootScreen(["<b>hearthglyph</b> in your browser", "", "  Python is ready.", "  installing hearthglyph …"]);
+      var local = CFG.wheel ? fetchBytes(ROOT + CFG.wheel).then(function (b) { return { bytes: b, from: "this site (" + (CFG.version || "") + ")" }; }) : Promise.reject();
+      return local.catch(wheelFromPyPI);
+    }).then(function (w) {
+      py.unpackArchive(new Uint8Array(w.bytes), "wheel");
+      progress(.85);
+      return fetch(ROOT + "play/bridge.py").then(function (r) { return r.text(); }).then(function (src) {
+        py.FS.mkdirTree("/home/pyodide/play"); py.FS.writeFile("/home/pyodide/play/bridge.py", src);
+        py.runPython("import sys\nsys.path.insert(0, '/home/pyodide/play')");
+        bridge = py.pyimport("bridge");
+        bridge.theme(window.hgTheme ? window.hgTheme() : "ember");
+        var v = py.runPython("import hearthglyph, sys; f'hearthglyph {hearthglyph.__version__} · Python {sys.version.split()[0]}'");
+        info.textContent = v + " · from " + w.from;
+        progress(1); setTimeout(function () { bar.parentElement.style.visibility = "hidden"; }, 600);
+      });
+    }).catch(function (e) {
+      say("couldn't start: " + e.message, "bad");
+      bootScreen(["<b>hearthglyph</b> in your browser", "", "  Something stopped it loading:", "  " + escapeHtml(e.message), "",
+                  "  The page needs WebAssembly and a connection to cdn.jsdelivr.net.", "  Or install it: pip install hearthglyph"]);
+      loading = null;
+      throw e;
+    });
+    return loading;
+  }
+  function escapeHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function pyMessage(e) {
+    var text = String(e && e.message || e), lines = text.trim().split("\n");
+    return lines[lines.length - 1].replace(/^\w*Error: /, "").replace(/^NoThreads: /, "");
+  }
+
+  // ---------------------------------------------------------------------------- run
+  function setPressed(id) {
+    document.querySelectorAll("[data-demo]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-demo") === id ? "true" : "false"); });
+  }
+  function begin(fn, label, id) {
+    showError("");
+    return boot().then(function () {
+      try {
+        var t = fn();
+        current = { fn: fn, label: label, id: id }; ended = false;
+        title.textContent = t || label; say("running · click the terminal, then use the keys", "ok");
+        term.focus({ preventScroll: true });
+      } catch (e) {
+        say("couldn't start " + label, "bad"); showError(pyMessage(e));
+      }
+    });
+  }
+  function startDemo(id) {
+    var d = (CFG.demos || []).filter(function (x) { return x.id === id; })[0];
+    if (!d) return;
+    setPressed(id);
+    if (coder) coder.classList.toggle("show", id === "code");
+    var hk = document.querySelector(".help-keys"); if (hk) hk.innerHTML = "";
+    if (id === "code") { title.textContent = "your code"; if (!bridge) boot(); return; }
+    try { history.replaceState(null, "", "#" + id); } catch (e) { /* file:// */ }
+    if (document.querySelector(".help-keys")) document.querySelector(".help-keys").innerHTML = (d.keys || []).map(function (k) { return "<span><kbd>" + escapeHtml(k[0]) + "</kbd> " + escapeHtml(k[1]) + "</span>"; }).join("");
+    begin(function () { return bridge.start(d.target, cols, rows); }, d.label, id);
+  }
+  function runCode() {
+    var src = code.value;
+    begin(function () { return bridge.run_code(src, cols, rows); }, "your code", "code");
+  }
+  document.querySelectorAll("[data-demo]").forEach(function (b) {
+    b.addEventListener("click", function () { startDemo(b.getAttribute("data-demo")); });
+  });
+  var restart = document.getElementById("restart");
+  if (restart) restart.addEventListener("click", function () { if (current) begin(current.fn, current.label, current.id); });
+  var full = document.getElementById("fullscreen");
+  if (full) full.addEventListener("click", function () {
+    var el = document.querySelector(".term-shell");
+    if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().then(function () { setTimeout(fit, 100); });
+  });
+  document.addEventListener("fullscreenchange", function () { setTimeout(fit, 100); });
+
+  // ---------------------------------------------------------------------------- loop
+  var last = 0, acc = 0, FRAME = 1 / 30;
+  function loop(t) {
+    requestAnimationFrame(loop);
+    if (!bridge || !current || document.hidden) { last = t; return; }
+    var dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; acc += dt;
+    if (acc < FRAME) return;
+    var step = acc; acc = 0;
+    try {
+      var html = bridge.step(step);
+      if (html === "") {
+        if (!ended) { ended = true; say("the program ended · Enter to start it again, or pick another", "ok"); }
+      } else if (html) {
+        term.innerHTML = html;
+      }
+    } catch (e) {
+      current = null; say("it stopped with an error", "bad"); showError(pyMessage(e));
+    }
+  }
+  requestAnimationFrame(loop);
+  window.addEventListener("hg-theme", function (e) { if (bridge) bridge.theme(e.detail); });
+
+  // --------------------------------------------------------------------------- input
+  var NAMES = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Escape: "escape",
+                Backspace: "backspace", Tab: "tab", Delete: "delete", Home: "home", End: "end", PageUp: "pageup",
+                PageDown: "pagedown", Insert: "insert", " ": "space" };
+  function spec(e) {
+    var name = NAMES[e.key];
+    if (!name && /^F([1-9]|1[0-2])$/.test(e.key)) name = e.key.toLowerCase();
+    var mods = (e.ctrlKey ? "ctrl+" : "") + (e.altKey ? "alt+" : "");
+    if (name) return mods + (e.shiftKey && name !== "space" ? "shift+" : "") + name;
+    if (e.key.length === 1) {
+      if (e.ctrlKey || e.altKey) return mods + (e.altKey && !e.ctrlKey ? e.key : e.key.toLowerCase());
+      return e.key;
+    }
+    return null;
+  }
+  term.addEventListener("keydown", function (e) {
+    if (e.metaKey) return;                                   // leave the browser's own shortcuts alone
+    if (ended && e.key === "Enter" && current) { e.preventDefault(); begin(current.fn, current.label, current.id); return; }
+    var s = spec(e); if (!s || !bridge || !current) return;
+    e.preventDefault(); bridge.key(s);
+  });
+  term.addEventListener("paste", function (e) {
+    var text = (e.clipboardData || window.clipboardData).getData("text");
+    if (text && bridge && current) { e.preventDefault(); bridge.paste(text); }
+  });
+  function cell(e) {
+    var r = term.getBoundingClientRect(), st = getComputedStyle(term);
+    var x = Math.floor((e.clientX - r.left - parseFloat(st.paddingLeft)) / (charW * fontPx));
+    var y = Math.floor((e.clientY - r.top - parseFloat(st.paddingTop)) / fontPx);
+    return [Math.max(0, Math.min(cols - 1, x)), Math.max(0, Math.min(rows - 1, y))];
+  }
+  var BUTTONS = ["left", "middle", "right"];
+  term.addEventListener("mousedown", function (e) {
+    if (document.activeElement !== term) {                 // a click that only focuses the terminal
+      term.focus({ preventScroll: true }); e.preventDefault(); mouseDown = null; return;
+    }
+    if (!bridge || !current) return;
+    var c = cell(e); mouseDown = BUTTONS[e.button] || "left"; bridge.mouse(c[0], c[1], mouseDown, "press"); e.preventDefault();
+  });
+  window.addEventListener("mouseup", function (e) {
+    if (!mouseDown || !bridge || !current) { mouseDown = null; return; }
+    var c = cell(e); bridge.mouse(c[0], c[1], mouseDown, "release"); mouseDown = null;
+  });
+  term.addEventListener("mousemove", function (e) {
+    if (!bridge || !current) return;
+    var now = performance.now(); if (now - lastMove < 30) return; lastMove = now;
+    var c = cell(e); bridge.mouse(c[0], c[1], mouseDown || "none", mouseDown ? "drag" : "move");
+  });
+  term.addEventListener("wheel", function (e) {
+    if (!bridge || !current) return;
+    e.preventDefault(); var c = cell(e); bridge.mouse(c[0], c[1], "none", e.deltaY < 0 ? "scroll_up" : "scroll_down");
+  }, { passive: false });
+  term.addEventListener("contextmenu", function (e) { if (current) e.preventDefault(); });
+
+  // ---------------------------------------------------------------------------- code
+  if (code && examples) {
+    var EX = CFG.examples || [];
+    examples.innerHTML = EX.map(function (x, i) { return '<option value="' + i + '">' + escapeHtml(x.label) + "</option>"; }).join("");
+    function pick(i) { code.value = EX[i] ? EX[i].code : ""; }
+    examples.addEventListener("change", function () { pick(+examples.value); });
+    pick(0);
+    code.addEventListener("keydown", function (e) {
+      if (e.key === "Tab" && !e.shiftKey) {
+        e.preventDefault(); var s = code.selectionStart, t = code.selectionEnd;
+        code.value = code.value.slice(0, s) + "    " + code.value.slice(t); code.selectionStart = code.selectionEnd = s + 4;
+      } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runCode(); }
+    });
+    var run = document.getElementById("run-code");
+    if (run) run.addEventListener("click", runCode);
+  }
+
+  // ---------------------------------------------------------------------------- start
+  measure(); fit();
+  bootScreen(["<b>hearthglyph</b> in your browser", "",
+              "  Pick something on the left to start it here.",
+              "  It's the real package, running in Python compiled to WebAssembly:",
+              "  the same code as on your computer, drawn into this page."]);
+  var first = location.hash.slice(1);
+  if (first && (CFG.demos || []).some(function (d) { return d.id === first; })) startDemo(first);
+  var go = document.getElementById("boot");
+  if (go) go.addEventListener("click", function () { startDemo((CFG.demos || [])[0].id); });
+})();

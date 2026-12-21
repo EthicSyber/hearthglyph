@@ -23,6 +23,10 @@ hearthglyph showcase     # every widget, and a live input inspector: start here 
 
 ![The launcher, with Kindle](docs/images/title.gif)
 
+**The website**, [ethicsyber.github.io/hearthglyph](https://ethicsyber.github.io/hearthglyph/), has every
+doc, the API, and a [play area](https://ethicsyber.github.io/hearthglyph/play.html) that runs the
+real package in your browser.
+
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes, and the
 [tutorials](docs/tutorials/README.md) build twenty-three complete programs. Everything it can do, with
 a GIF of each, is in **[What hearthglyph can do](docs/CAPABILITIES.md)**.
@@ -104,6 +108,7 @@ colour, and effects. They're defensive: anything outside your own network asks f
 
 | | |
 |---|---|
+| [The website](https://ethicsyber.github.io/hearthglyph/) | all of these as themed pages, the API with a filter, and a play area in your browser |
 | [What it can do](docs/CAPABILITIES.md) | everything, with a GIF of each: the long version of this page |
 | [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
 | [Tutorials](docs/tutorials/README.md) | twenty-three complete programs, step by step |

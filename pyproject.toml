@@ -42,7 +42,7 @@ gif = ["pillow>=10", "fonttools>=4"]       # recording to .gif (asciicast .cast 
 
 [project.urls]
 Homepage = "https://github.com/EthicSyber/hearthglyph"
-Documentation = "https://github.com/EthicSyber/hearthglyph/tree/main/docs"
+Documentation = "https://ethicsyber.github.io/hearthglyph/"
 Changelog = "https://github.com/EthicSyber/hearthglyph/blob/main/CHANGELOG.md"
 Issues = "https://github.com/EthicSyber/hearthglyph/issues"
 
@@ -53,8 +53,8 @@ hearthglyph = "hearthglyph.__main__:main"
 packages = ["hearthglyph"]
 
 [tool.hatch.build.targets.sdist]
-include = ["hearthglyph", "docs", "examples", "scripts", "tests", "README.md", "CHANGELOG.md", "CONTRIBUTING.md",
-           "LICENSE"]
+include = ["hearthglyph", "docs", "examples", "scripts", "site", "tests", "README.md", "CHANGELOG.md",
+           "CONTRIBUTING.md", "LICENSE"]
 exclude = ["docs/images/*.gif"]   # big, and only shown on GitHub
 
 [tool.hatch.metadata.hooks.fancy-pypi-readme]

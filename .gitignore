@@ -27,3 +27,6 @@ htmlcov/
 .hypothesis/
 .python-version
 .ipynb_checkpoints/
+
+# the website, built by scripts/make_site.py
+_site/

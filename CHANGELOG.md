@@ -6,6 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The website, [ethicsyber.github.io/hearthglyph](https://ethicsyber.github.io/hearthglyph/), built
+  from the repo's own docs by `scripts/make_site.py` and published by a GitHub Pages workflow on
+  every push. Every guide, tutorial and reference is a themed page with a sidebar, contents and
+  search; the API has a filter; topic pages cover apps, pictures and sound, games, making games,
+  and networking, with GIFs of each; the security track (capture 2.0, scanning, the firewall, the
+  SIEM) has pages ready to fill in. It wears the toolkit's own themes, read from
+  `term/theme.py`, with a picker. The play page runs the real package in the browser under
+  Pyodide (`site/play/bridge.py`): the launcher, the showcase, games, workshops, galleries and
+  workbenches, and code you write yourself, drawn into a terminal made of HTML.
+
 ## [0.14.0] - 2026-12-20
 
 Worlds and minds. Pathfinding (A*, Dijkstra maps and flow fields, for chasing, fleeing and
