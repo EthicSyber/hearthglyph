@@ -31,9 +31,12 @@ All notable changes are recorded here. The format follows
 - First-person fighting in 3D levels. `hearthglyph.engine.shoot3d` has `Shooter3D`, a scene with a
   sword, a crossbow and a fire staff in your hand, skeletons, wisps and golems that see, hear and hunt
   you, health, ammunition, reloading and things to pick up; `Battle3D`, the fight by itself; and
-  `Weapon3D` and `FoeKind3D` for your own. Aiming has some help, which `h` changes, and a click
-  attacks where you point. `hearthglyph shoot` plays the Bone Cellar.
+  `Weapon3D` and `FoeKind3D` for your own. Aim with the mouse or the keys, with some help, which `h`
+  changes. `hearthglyph shoot` plays the Bone Cellar.
 - 3D levels can have `foe`, `weapon` and `supply` items, and the level editor puts them down.
+- `o` while playing a 3D level changes its controls: arrow keys or WASD, any key for any action, what
+  the mouse does and how fast you turn. `Controls` can have whole `layouts` to choose from, and
+  `GameOptions` keeps a game's own settings and shows them in the `SettingsScene`.
 - `Trail3D`: the way to someone who moves, through a 3D world, for any number of followers.
 - Models you build can move. `hearthglyph modeledit` has parts, joints, thirteen ready-made movements
   (swing open, lift the lid, spin round…) and keys of your own on a timeline; `Kit3D` has `animate`,

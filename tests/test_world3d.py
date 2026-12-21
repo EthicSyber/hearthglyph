@@ -316,6 +316,21 @@ def test_dungeons_start_where_they_should():
     assert pictures[0] == pictures[1]
 
 
+def test_faces_in_the_same_place_dont_flicker():
+    red, blue = "#c03020", "#2040c0"
+    w = World3D([block((-3, 0, -1), (3, 3, 0), red), block((-1, 0, -0.5), (1, 2, 0), blue)])
+    c = PixelCanvas(120, 60)
+    seen = set()
+    for yaw in range(-20, 21, 5):                                              # the later one shows, from anywhere
+        r = Renderer3D(light=None)
+        w.draw(r, c, Camera3D((math.sin(math.radians(yaw)) * 6, 1, 6), yaw=-yaw, fov=12))
+        seen |= set(c.px)
+    assert seen == {blue}
+    w = World3D([block((-1, 0, -0.5), (1, 2, 0), blue), block((-3, 0, -1), (3, 3, 0), red)])
+    blue_faces = [o for o in w.pieces if blue in o.mesh.colors and any(n.z > 0.9 for n, k in zip(o.mesh.normals, o.mesh.colors) if k == blue)]
+    assert not blue_faces                                                       # wholly hidden: not drawn at all
+
+
 # ------------------------------------------------------------------------------- the gallery
 def test_the_gallery(tmp_path):
     scene = WorldScene(mode="quadrant")

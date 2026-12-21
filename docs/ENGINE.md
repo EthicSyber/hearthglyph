@@ -1640,7 +1640,13 @@ uses up, when it needs reloading and whether it bursts. A `FoeKind3D` says how a
 moves and attacks; its model's clips `idle`, `walk`, `attack`, `hurt` and `fall` are played.
 Enemies hear shots, open doors, and follow you up stairs and round corners. In a terminal it's hard to
 aim finely, so shots go to an enemy near the middle of the view and the view eases that way:
-`help="off"`, `"gentle"` or `"strong"`, and `h` changes it. A click attacks where you click.
+`help="off"`, `"gentle"` or `"strong"`, and `h` changes it.
+
+With the mouse, the crosshair goes where you point, the view turns as you near its edge, the left
+button attacks, the right one opens and the wheel changes weapon. `o` opens the options: arrow keys
+or WASD, any key for any action, what the mouse does and how fast it all turns. They're kept
+between plays. A game can give its own `Controls` (which now take `layouts`) and `GameOptions` to the
+scene, and `SettingsScene(controls=, options=)` shows both.
 
 `Battle3D` is the fight without the screen, for games of your own: `fire()`, `reload()`, `choose(n)`,
 `update(dt)` and `on_event`. `Trail3D` finds the way for anything that walks: `update(goal)` once a

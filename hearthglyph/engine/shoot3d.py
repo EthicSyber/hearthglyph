@@ -25,10 +25,10 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from ..errors import HearthValueError
-from ..term import Key, Mouse, Surface, key_hints
+from ..term import Key, Surface, key_hints
 from ..term.pixels import PixelCanvas
 from .kit3d import KITS, load_kit
-from .level3d import FOE_NAMES, SUPPLIES, WEAPON_NAMES, Level3D, LevelWalk3D
+from .level3d import FOE_NAMES, MOUSE, SUPPLIES, WALK_KEYS, WALK_LABELS, WEAPON_NAMES, Level3D, LevelWalk3D
 from .math3d import Mat4, Vec3
 from .mesh3d import Mesh, cube
 from .model3d import SAMPLES, Actor3D, Clip3D, Key3D, Model3D, Part, load_model
@@ -36,9 +36,13 @@ from .props3d import Prop
 from .render3d import Camera3D, Object3D, PointLight, Renderer3D
 from .world3d import Mark3D, Mover3D, World3D
 
-HELP = {"off": (0.0, 0.0), "gentle": (5.0, 30.0), "strong": (12.0, 70.0)}
+HELP = {"off": (0.0, 0.0), "gentle": (6.5, 42.0), "strong": (13.0, 80.0)}
 """Help with aiming: how far off (in degrees) a shot still goes to an enemy, and how fast the view
 drifts towards one near the middle (degrees a second)."""
+FIGHT_KEYS: dict[str, dict[str, tuple[str, ...]]] = {
+    "arrows": {**WALK_KEYS["arrows"], "jump": ("w",), "attack": ("space",), "reload": ("t",), "next_weapon": ("tab",), "aim_help": ("h",)},
+    "wasd": {**WALK_KEYS["wasd"], "attack": ("f",), "reload": ("r",), "next_weapon": ("tab",), "aim_help": ("h",)}}
+"""The keys for fighting, in each layout."""
 STAY = 14.0
 """How long the fallen lie there, in seconds."""
 
@@ -624,10 +628,11 @@ class Battle3D:
         self.tell("reload", w)
         return True
 
-    def aim(self) -> Vec3:
-        """Which way a shot would go: straight ahead, or to an enemy near enough to that for the
-        help with aiming."""
-        ahead = self.you.camera.forward
+    def aim(self, way: Sequence[float] | None = None) -> Vec3:
+        """Which way a shot would go: straight ahead (or ``way``), or to an enemy near enough to that
+        for the help with aiming."""
+        ahead = self.you.camera.forward if way is None else Vec3(*way).normalized()
+        yaw, pitch = math.degrees(math.atan2(ahead.x, -ahead.z)), math.degrees(math.asin(max(-1.0, min(1.0, ahead.y))))
         side = HELP[self.help][0]
         if not side:
             return ahead
@@ -636,10 +641,10 @@ class Battle3D:
         for f in self.foes:
             if f.alive:
                 way = f.middle - eyes
-                off = abs((math.degrees(math.atan2(way.x, -way.z)) - self.you.yaw + 180) % 360 - 180)
+                off = abs((math.degrees(math.atan2(way.x, -way.z)) - yaw + 180) % 360 - 180)
                 rise = math.degrees(math.atan2(way.y, math.hypot(way.x, way.z)))
                 near = side + math.degrees(math.atan2(f.kind.radius, max(0.3, way.length)))
-                if off < near and abs(rise - self.you.pitch) < side * 5 and (best is None or off < best[0]) and self.world.sees(eyes, f.middle):
+                if off < near and abs(rise - pitch) < side * 5 and (best is None or off < best[0]) and self.world.sees(eyes, f.middle):
                     best = off, way
         return best[1].normalized() if best else ahead
 
@@ -890,9 +895,12 @@ def _through(start: Vec3, way: Vec3, middle: Vec3, half: Sequence[float]) -> flo
 class Shooter3D(LevelWalk3D):
     """Play a level with fighting in it.
 
-    ↑↓ walk · ←→ turn · a d aside · r f look · space attacks (or click where to) · w jumps · 1–9 and
-    tab weapons · t reloads · e opens and takes · h help with aiming · c looks level · m pixel mode ·
-    enter tries again · esc leaves.
+    ↑↓ walk · ←→ turn · a d aside · r f look · space attacks · w jumps · 1–9 and tab weapons · t reloads ·
+    e opens · h help with aiming · c looks level · m pixel mode · enter tries again · esc leaves. o
+    changes any of these, or all of them to WASD.
+
+    With the mouse: point to aim, turning as you near the edge; the left button attacks for as long as it's
+    down, the right one opens, and the wheel changes weapon.
 
     The parameters are :class:`~hearthglyph.engine.level3d.LevelWalk3D`'s, and:
 
@@ -900,17 +908,19 @@ class Shooter3D(LevelWalk3D):
     :param ammo: what you start with, such as ``{"bolts": 12}``
     :param arms: more :class:`Weapon3D`\\ s by name, or others in place of :data:`WEAPONS`
     :param kinds: the same for :data:`FOES`
-    :param help: help with aiming: ``"off"``, ``"gentle"`` or ``"strong"``
+    :param help: help with aiming: ``"off"``, ``"gentle"`` or ``"strong"`` (None: as the player has chosen)
     """
-    mouse_moves = False
+    layouts, keep = FIGHT_KEYS, "shoot3d"
+    labels = {**WALK_LABELS, "aim_help": "Help with aiming"}
+    choices = {**MOUSE, "aim_help": ("Aim help", tuple(HELP), "gentle", "Shots go to an enemy near where you aim, and the view eases that way.")}
 
     def __init__(self, level: Level3D, back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None,
                  sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None, weapons: Sequence[str] = ("sword",),
                  ammo: Mapping[str, int] | None = None, arms: Mapping[str, Weapon3D] | None = None,
-                 kinds: Mapping[str, FoeKind3D] | None = None, help: str = "gentle", seed: int | None = None):
+                 kinds: Mapping[str, FoeKind3D] | None = None, help: str | None = None, seed: int | None = None, controls: Any = None, options: Any = None):
         self.starting = tuple(weapons), dict(ammo or {})
         self.arms, self.kinds, self.help, self.seed = {**WEAPONS, **(arms or {})}, {**FOES, **(kinds or {})}, help, seed
-        super().__init__(level, back, on_finish, sounds, mode, start)
+        super().__init__(level, back, on_finish, sounds, mode, start, controls, options)
 
     def restart(self) -> None:
         """From the start again."""
@@ -919,10 +929,11 @@ class Shooter3D(LevelWalk3D):
         for m in self.world.marks:
             if m.kind == "foe":
                 foes.append(Foe3D(self.world, self.kinds[m.name], m.at, 180 - m.turn, m.data.get("name", "")))
-        self.battle = Battle3D(self.world, self.you, foes, *self.starting, on_event=self.event, help=self.help, arms=self.arms, seed=self.seed)
+        self.battle = Battle3D(self.world, self.you, foes, *self.starting, on_event=self.event, help=self.help or self.options["aim_help"], arms=self.arms, seed=self.seed)
         self.foes = len(foes)
         self.walked = 0.0
         self.firing = 0.0
+        self.trigger = False                                      # is the left button down?
         self.hand = Renderer3D((-0.6, 1.2, 0.8), 0.45, soften=True)
 
     # ---------------------------------------------------------------- what happens
@@ -977,51 +988,61 @@ class Shooter3D(LevelWalk3D):
     # ---------------------------------------------------------------- input
     def handle(self, ev) -> bool:
         b = self.battle
-        if isinstance(ev, Mouse):
-            if ev.action == "press" and ev.button == "left" and not self.finished:
-                way = self.pointed(ev.x, ev.y)
-                if way is not None and b.fire(way):                 # and you turn to face it
-                    self.you.yaw = math.degrees(math.atan2(way.x, -way.z)) % 360
-                    self.you.pitch = math.degrees(math.asin(max(-1, min(1, way.y))))
+        if isinstance(ev, Key):
+            k = str(ev)
+            if k == "enter" and not b.alive:
+                self.restart()
                 return True
-            return False
-        if not isinstance(ev, Key):
-            return False
-        k = str(ev)
-        if k == "enter" and not b.alive:
-            self.restart()
-        elif k in ("escape", "q", "f5", "m") or k == "enter" and self.finished:
-            return super().handle(ev)
-        elif k == "h":
-            names = list(HELP)
-            self.help = b.help = names[(names.index(b.help) + 1) % len(names)]
-            self.say(f"Help with aiming: {self.help}")
-        elif not b.alive or self.finished:
-            return k in ("space", "left", "right", "up", "down")
-        elif k == "space":
-            self.firing = 0.12
-        elif k == "w":
-            if self.you.jump():
-                self.play("jump")
-        elif k == "t":
-            b.reload()
-        elif k == "tab" and b.weapons:
-            b.choose((b.using + 1) % len(b.weapons))
-        elif k.isdigit() and k != "0":
-            b.choose(int(k) - 1)
-        else:
-            return super().handle(ev)
-        return True
+            if k.isdigit() and k != "0" and self.controls.action_for(k) is None:
+                b.choose(int(k) - 1)
+                return True
+        return super().handle(ev)
 
-    def pointed(self, x: int, y: int) -> Vec3 | None:
-        """The way through a cell of the picture."""
-        W, H = getattr(self, "_area", (0, 0))
-        if not (0 <= x < W and 1 <= y <= H):
-            return None
-        cam = self.you.camera
-        right, up, ahead = cam.axes()
-        k = math.tan(math.radians(cam.fov) / 2)
-        return (ahead + right * (k * ((x + 0.5) * 2 / W - 1)) + up * (k * (1 - (y - 0.5) * 2 / H) * H * 2 / W)).normalized()
+    def act(self, action: str) -> None:
+        b = self.battle
+        if action == "aim_help":
+            if self.help is not None:                              # the game chose at first; now the player has
+                self.options.set("aim_help", self.help)
+                self.help = None
+            b.help = self.options.step("aim_help")
+            self.say(f"Help with aiming: {b.help}")
+        elif not b.alive or self.finished:
+            return
+        elif action == "attack":
+            self.firing = 0.12
+        elif action == "reload":
+            b.reload()
+        elif action == "next_weapon":
+            if b.weapons:
+                b.choose((b.using + 1) % len(b.weapons))
+        else:
+            super().act(action)
+
+    def mouse(self, ev: Any) -> bool:
+        if ev.action in ("scroll_up", "scroll_down") and self.options["mouse"] != "off" and self.battle.weapons and self.battle.alive:
+            b = self.battle
+            b.choose((b.using + (1 if ev.action == "scroll_down" else -1)) % len(b.weapons))
+            return True
+        return super().mouse(ev)
+
+    def click(self, button: str, at: tuple[int, int]) -> None:
+        b = self.battle
+        self.trigger = False
+        if not b.alive or self.finished or not button:
+            return
+        if button == "right":
+            self.act("use")
+        elif self.options["mouse"] == "aim":
+            self.trigger, self.firing = True, 0.12
+        else:                                                      # attack there, and turn to face it
+            way = self.through(*at)
+            if way is not None and b.fire(b.aim(way)):
+                self.you.yaw = math.degrees(math.atan2(way.x, -way.z)) % 360
+                self.you.pitch = math.degrees(math.asin(max(-1, min(1, way.y))))
+
+    def toward(self) -> Vec3 | None:
+        """Where the mouse is aiming (None: it isn't, so straight ahead)."""
+        return self.through(*self.pointer) if self.pointer is not None and self.options["mouse"] == "aim" else None
 
     def update(self, dt: float) -> None:
         dt = min(dt, 0.1)
@@ -1036,13 +1057,15 @@ class Shooter3D(LevelWalk3D):
         super().update(dt)
         if self.finished:
             return
-        held = self.app.held
-        turning = held.axis("left", "right") or held.axis("f", "r")
+        if self.help is None and b.help != self.options["aim_help"]:   # changed in the options
+            b.help = self.options["aim_help"]
+        turning = self.held("turn_left", "turn_right") or self.held("look_down", "look_up")
         self.firing = max(0.0, self.firing - dt)
-        if self.firing > 0 or held.is_held("space"):
-            b.fire()
+        toward = self.toward()
+        if self.firing > 0 or self.trigger or self.app.held.is_held(*self.controls.keys("attack")):
+            b.fire(None if toward is None else b.aim(toward))
         speed = HELP[b.help][1]
-        if speed and not turning and b.weapon is not None and b.weapon.way != "swing":
+        if speed and not turning and toward is None and b.weapon is not None and b.weapon.way != "swing":
             self._drift(speed * dt)
         self.walked += math.hypot(you.at.x - was.x, you.at.z - was.z)
         b.update(dt)
@@ -1057,8 +1080,8 @@ class Shooter3D(LevelWalk3D):
                 if abs(off) < 14 and way.length < 25 and (best is None or abs(off) < abs(best[0])):
                     best = off, math.degrees(math.atan2(way.y, math.hypot(way.x, way.z))) - you.pitch
         if best:
-            you.turn(max(-most, min(most, best[0] * 0.12)))
-            you.look(max(-most, min(most, best[1] * 0.12)))
+            you.turn(max(-most, min(most, best[0] * 0.16)))
+            you.look(max(-most, min(most, best[1] * 0.16)))
 
     # ---------------------------------------------------------------- drawing
     def holding(self) -> list[Object3D]:
@@ -1070,6 +1093,9 @@ class Shooter3D(LevelWalk3D):
         turn, lean, roll = (195.0, -14.0, 0.0) if w.way == "bolt" else (186.0, -3.0, 0.0)
         bob = math.sin(self.walked * 3.2)
         x, y = x + bob * 0.012, y - abs(math.cos(self.walked * 3.2)) * 0.012
+        if self.pointer is not None and self._area[0]:             # it points where you do
+            turn -= ((self.pointer[0] + 0.5) * 2 / self._area[0] - 1) * 12
+            lean += ((self.pointer[1] - 0.5) * 2 / max(1, self._area[1]) - 1) * 9
         s = b.swung
         if w.way == "swing":
             turn, lean = 195.0, -38.0
@@ -1100,7 +1126,7 @@ class Shooter3D(LevelWalk3D):
             self.hand.ambient = 0.45
             across = 2 * math.degrees(math.atan(math.tan(math.radians(24)) * c.width / (c.height * c.aspect)))
             self.hand.draw(c, Camera3D((0, 0, 0), fov=min(110.0, across), near=0.04), self.holding())
-            mx, my = c.width // 2, c.height // 2
+            mx, my = self.sight(c)
             ready = b.cool <= 0 and b.loading <= 0
             for dx, dy in ((-3, 0), (3, 0), (0, -2), (0, 2)) if ready else ((-4, 0), (4, 0), (0, -3), (0, 3)):
                 c.set(mx + dx, my + dy, "#fff0c8" if ready else "#a89878")
@@ -1123,8 +1149,9 @@ class Shooter3D(LevelWalk3D):
         self.draw_top(s)
         self.draw_status(s, s.height - 2)
         hints = [("enter", "try again"), ("esc", "leave")] if not b.alive else [("enter", "again"), ("esc", "leave")] if self.finished and not self.back \
-            else [("space", "attack"), ("↑↓←→", "go"), ("ad", "aside"), ("rf", "look"), ("w", "jump"), ("e", "open"), ("1-9", "weapon"),
-                  ("t", "reload"), ("h", "aim help"), ("esc", "leave")]
+            else [(self.key("attack"), "attack"), (self.key("forward", "back"), "walk"), (self.key("turn_left", "turn_right"), "turn"), ("o", "options"),
+                  (self.key("step_left", "step_right"), "aside"), (self.key("jump"), "jump"), (self.key("use"), "open"), ("1-9", "weapon"),
+                  (self.key("reload"), "reload"), ("esc", "leave")]
         key_hints(s, s.height - 1, hints, 1)
 
     def draw_status(self, s: Surface, y: int) -> None:
@@ -1174,5 +1201,5 @@ def show_marks(world: World3D, marks: Iterable[Mark3D] | None = None) -> None:
 
 assert set(WEAPON_NAMES) == set(WEAPONS) and set(FOE_NAMES) == set(FOES)
 
-__all__ = ["Weapon3D", "WEAPONS", "FoeKind3D", "FOES", "Foe3D", "Shot3D", "Battle3D", "Trail3D", "Shooter3D", "HELP", "play_level", "pickup_model",
+__all__ = ["Weapon3D", "WEAPONS", "FoeKind3D", "FOES", "Foe3D", "Shot3D", "Battle3D", "Trail3D", "Shooter3D", "HELP", "FIGHT_KEYS", "play_level", "pickup_model",
            "show_marks"]

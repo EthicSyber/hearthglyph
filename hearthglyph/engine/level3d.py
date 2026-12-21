@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from ..errors import CorruptSaveError, HearthglyphException, HearthValueError, StorageError
-from ..term import Key, Scene, Surface, key_hints
+from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.chroma import mix
 from ..term.color import Color
 from ..term.mode7 import Texture
@@ -35,6 +35,7 @@ from . import sector, surfaces
 from .math3d import Vec3, _vec
 from .props3d import PROPS, Prop
 from .render3d import PointLight, Renderer3D
+from .settings import Controls, GameOptions, SettingsScene
 from .sky3d import SKIES
 from .world3d import WAYS, Block, Mark3D, Mover3D, World3D, Zone3D, block, door3d, lift3d, ramp, stairs
 
@@ -125,7 +126,7 @@ def check_item(item: Mapping[str, Any]) -> dict[str, Any]:
                 Color.parse(v)
         elif k in CHOICES:
             if k == "prop" and isinstance(v, str) and v.lower().endswith(".obj"):
-                if Path(v).is_absolute() or ".." in Path(v).parts or "\\" in v or ":" in v:
+                if v.startswith("/") or ".." in v.split("/") or "\\" in v or ":" in v:   # the same on every system
                     raise HearthValueError("a level's models are in its own folder, or one inside it", hint=v)
             elif v not in CHOICES[k]:
                 raise HearthValueError(f"a {kind}'s {k} can't be {v!r}", hint=", ".join(CHOICES[k]))
@@ -227,23 +228,25 @@ class Level3D:
             kind = item["kind"]
             data = {"item": n}
 
-            def boxes(low: Sequence[float], high: Sequence[float], surface: str, **more: Any) -> None:
+            def boxes(low: Sequence[float], high: Sequence[float], surface: str, into: Sequence[float] | None = None, **more: Any) -> None:
                 t = skin(surface, item.get("color", ""))
                 for lo, hi in carve(Vec3(*low), Vec3(*high), cuts):
-                    w.add(block(lo, hi, t.grid[0][0] or "#808080", t, name=value(item, "name") or kind, data=dict(data), **more))
+                    made = block(lo, hi, t.grid[0][0] or "#808080", t, name=value(item, "name") or kind, data=dict(data), **more)
+                    made.inward = Vec3(*into) if into else None
+                    w.add(made)
             if kind == "block":
                 boxes(item["low"], item["high"], value(item, "surface"), solid=value(item, "solid"))
             elif kind == "room":
                 (x0, y0, z0), (x1, y1, z1), k = item["low"], item["high"], value(item, "thick")
                 wall = value(item, "surface")
                 top = y1 if value(item, "ceiling") == "none" else y1 - k
-                boxes((x0, y0, z0), (x1, y0 + k, z1), value(item, "floor"))
+                boxes((x0, y0, z0), (x1, y0 + k, z1), value(item, "floor"), (0, 1, 0))
                 if top != y1:
-                    boxes((x0, top, z0), (x1, y1, z1), value(item, "ceiling"))
-                boxes((x0, y0 + k, z0), (x1, top, z0 + k), wall)
-                boxes((x0, y0 + k, z1 - k), (x1, top, z1), wall)
-                boxes((x0, y0 + k, z0 + k), (x0 + k, top, z1 - k), wall)
-                boxes((x1 - k, y0 + k, z0 + k), (x1, top, z1 - k), wall)
+                    boxes((x0, top, z0), (x1, y1, z1), value(item, "ceiling"), (0, -1, 0))
+                boxes((x0, y0 + k, z0), (x1, top, z0 + k), wall, (0, 0, 1))
+                boxes((x0, y0 + k, z1 - k), (x1, top, z1), wall, (0, 0, -1))
+                boxes((x0, y0 + k, z0 + k), (x0 + k, top, z1 - k), wall, (1, 0, 0))
+                boxes((x1 - k, y0 + k, z0 + k), (x1, top, z1 - k), wall, (-1, 0, 0))
             elif kind in ("ramp", "stairs", "door", "lift"):
                 t = skin(value(item, "surface"), item.get("color", ""))
                 c = t.grid[0][0] or "#808080"
@@ -388,11 +391,27 @@ def carve(low: Vec3, high: Vec3, holes: Iterable[tuple[Vec3, Vec3]]) -> list[tup
 
 
 # ------------------------------------------------------------------------------- playing one
+WALK_KEYS: dict[str, dict[str, tuple[str, ...]]] = {
+    "arrows": {"forward": ("up",), "back": ("down",), "turn_left": ("left",), "turn_right": ("right",), "step_left": ("a",),
+               "step_right": ("d",), "look_up": ("r",), "look_down": ("f",), "level": ("c",), "jump": ("space",), "use": ("e",)},
+    "wasd": {"forward": ("w",), "back": ("s",), "turn_left": ("left",), "turn_right": ("right",), "step_left": ("a",),
+             "step_right": ("d",), "look_up": ("up",), "look_down": ("down",), "level": ("c",), "jump": ("space",), "use": ("e",)}}
+"""The keys for walking about, in each layout."""
+WALK_LABELS = {"forward": "Walk forward", "back": "Walk back", "step_left": "Step left", "step_right": "Step right", "level": "Look level",
+               "use": "Open or use"}
+MOUSE = {"mouse": ("Mouse", ("aim", "click", "off"), "aim",
+                   "Aim: point to look about, turning as you near the edge, and click to act. Click: only clicks count."),
+         "mouse_speed": ("Mouse speed", tuple(range(1, 11)), 5, "How fast the view turns towards the pointer."),
+         "turn_speed": ("Turning keys", tuple(range(1, 11)), 5, "How fast the keys turn you.")}
+"""The options for looking about, for a :class:`~hearthglyph.engine.settings.GameOptions`."""
+
+
 class LevelWalk3D(Scene):
     """Walk a level: pick up keys, open doors, ride lifts, reach the way out.
 
     ↑↓ walk · ←→ turn · a d aside · r f look · space jumps · e opens what's ahead · c looks level ·
-    m pixel mode · enter starts again once you're out · esc leaves.
+    m pixel mode · enter starts again once you're out · esc leaves. o changes any of these, or all
+    of them to WASD. Point with the mouse to look about; a click opens what's ahead.
 
     :param level: a :class:`Level3D`, or a :class:`~hearthglyph.engine.dungeon.Dungeon` to walk in
         true 3D
@@ -400,13 +419,26 @@ class LevelWalk3D(Scene):
     :param on_finish: ``fn(seconds)`` when the way out is reached
     :param sounds: a :class:`~hearthglyph.term.sound.Player`
     :param start: begin somewhere else: ``(x, y, z, direction)``
+    :param controls: the keys (:class:`~hearthglyph.engine.settings.Controls`), if you've your own
+    :param options: the same for :data:`MOUSE` (:class:`~hearthglyph.engine.settings.GameOptions`)
     """
+    layouts, labels, choices, keep = WALK_KEYS, WALK_LABELS, MOUSE, "walk3d"
+    mouse_moves = True
     animated = True
     key_releases = True
     key_latch = 0.4                    # without releases, walking stops soon after you turn
 
     def __init__(self, level: Any, back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None,
-                 sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None):
+                 sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None,
+                 controls: Controls | None = None, options: GameOptions | None = None):
+        self.controls = controls or Controls(self.keep, next(iter(self.layouts.values())), labels=self.labels, layouts=self.layouts,
+                                             reserved=("o", "enter"))
+        self.options = options or GameOptions(self.keep, self.choices)
+        self.pointer: tuple[int, int] | None = None
+        """The cell being pointed at, while the mouse is aiming."""
+        self._pointed = 0.0                                       # when it last moved
+        self._was: tuple[int, int] = (-9, -9)
+        self._area = (0, 0)
         self.level, self.back, self.on_finish, self.sounds, self.begin = level, back, on_finish, sounds, start
         self.modes = pixel_modes()
         self.mode = mode or pixel_mode()
@@ -476,44 +508,113 @@ class LevelWalk3D(Scene):
 
     # -------------------------------------------------------------- input
     def handle(self, ev) -> bool:
+        if isinstance(ev, Mouse):
+            return self.mouse(ev)
         if not isinstance(ev, Key):
             return False
         k = str(ev)
-        if k == "space":
-            if self.you.jump():
-                self.play("jump")
-        elif k == "e":
-            said = self.world.use(self.you, self.keys)
-            if said == "shut":
-                self.say("It won't open from here.")
-            elif said and said.startswith("locked"):
-                self.say(said.capitalize() + ".")
-        elif k == "c":
-            self.you.pitch = 0.0
+        action = self.controls.action_for(k) if k != "escape" else None
+        if action is not None:
+            self.act(action)
+        elif k == "o":
+            self.click("", (0, 0))                                 # let go of the mouse button
+            self.app.push(SettingsScene(controls=self.controls, options=self.options, title="Controls and options"))
         elif k == "m":
             self.mode = self.modes[(self.modes.index(self.mode) + 1) % len(self.modes)]
         elif k == "enter" and self.finished and self.back is None:
             self.restart()
         elif k in ("escape", "q", "f5"):
             self.leave()
-        elif k in ("left", "right", "up", "down", "a", "d", "r", "f"):
-            pass                                                # read as held keys in update
         else:
             return False
         return True
 
+    def act(self, action: str) -> None:
+        """Do what a key says. (Walking and turning go on while theirs are held: see :meth:`steer`.)"""
+        if action == "jump":
+            if self.you.jump():
+                self.play("jump")
+        elif action == "use":
+            said = self.world.use(self.you, self.keys)
+            if said == "shut":
+                self.say("It won't open from here.")
+            elif said and said.startswith("locked"):
+                self.say(said.capitalize() + ".")
+        elif action == "level":
+            self.you.pitch = 0.0
+        elif action in ("turn_left", "turn_right"):              # the keys take over from the mouse
+            self.pointer = None
+
+    def mouse(self, ev: Mouse) -> bool:
+        """The mouse: pointing looks about, and a click does something."""
+        how, (W, H) = self.options["mouse"], self._area
+        inside = 0 <= ev.x < W and 1 <= ev.y <= H
+        if how == "off" or not (inside or ev.action == "release"):
+            return False
+        if how == "aim" and ev.action in ("move", "drag", "press"):
+            if self.pointer is not None or abs(ev.x - self._was[0]) + abs(ev.y - self._was[1]) > 2 and self._was[0] >= 0 or ev.action == "press":
+                self.pointer, self._pointed = (ev.x, ev.y), self.t
+            self._was = (ev.x, ev.y)
+        if ev.action == "press" and ev.button in ("left", "right"):
+            self.click(ev.button, (ev.x, ev.y))
+        elif ev.action == "release":
+            self.click("", (ev.x, ev.y))
+        return True
+
+    def click(self, button: str, at: tuple[int, int]) -> None:
+        """A button went down (``""``: it came up)."""
+        if button:
+            self.act("use")
+
+    def through(self, x: int, y: int) -> Vec3 | None:
+        """The way through a cell of the picture (None: it isn't in it)."""
+        W, H = self._area
+        if not (0 <= x < W and 1 <= y <= H):
+            return None
+        cam = self.you.camera
+        right, up, ahead = cam.axes()
+        k = math.tan(math.radians(cam.fov) / 2)
+        return (ahead + right * (k * ((x + 0.5) * 2 / W - 1)) + up * (k * (1 - (y - 0.5) * 2 / H) * H * 2 / W)).normalized()
+
+    def held(self, less: str, more: str) -> int:
+        """-1, 0 or 1 from two actions' keys; with both held, the one pressed last wins."""
+        held = self.app.held
+        a, b = (min((held.held_for(k) for k in self.controls.keys(n) if held.is_held(k)), default=None) for n in (less, more))
+        return 0 if a is None and b is None or a == b else 1 if a is None or b is not None and b < a else -1
+
+    def steer(self, dt: float) -> None:
+        """Turn, look and walk, by the keys that are held and where the mouse points."""
+        you = self.you
+        you.turn(self.held("turn_left", "turn_right") * 22 * self.options["turn_speed"] * dt)
+        you.look(self.held("look_down", "look_up") * 60 * dt)
+        if self.pointer is not None and self.options["mouse"] == "aim":
+            W, H = max(1, self._area[0]), max(1, self._area[1])
+            x, y = (self.pointer[0] + 0.5) * 2 / W - 1, 1 - (self.pointer[1] - 0.5) * 2 / H
+            fast = self.options["mouse_speed"] / 5
+            if self.t - self._pointed < 3:                         # it may have left the window: don't spin for ever
+                for v, rest, most, go in ((x, 0.2, 170, you.turn), (y, 0.45, 70, you.look)):
+                    over = max(0.0, abs(v) - rest) / (1 - rest)
+                    go(math.copysign(over ** 1.5 * most * fast * dt, v))
+            if abs(y) < 0.4 and not self.held("look_down", "look_up"):
+                you.look(max(-20 * dt, min(20 * dt, -you.pitch)))   # and the view comes level again
+        ahead, aside = self.held("back", "forward"), self.held("step_left", "step_right")
+        if ahead or aside:
+            k = 0.75 if ahead and aside else 1.0
+            you.walk(ahead * 5.0 * k * dt, aside * 4.0 * k * dt)
+
+    def key(self, *actions: str) -> str:
+        """The keys for some actions, to show."""
+        arrows = {"up": "↑", "down": "↓", "left": "←", "right": "→", "space": "space"}
+        keys = [next(iter(self.controls.keys(a)), "–") for a in actions]
+        return "".join(arrows.get(k, k) for k in keys)
+
     def update(self, dt: float) -> None:
         dt = min(dt, 0.1)
         self.t += dt
-        you, held = self.you, self.app.held
+        you = self.you
         if not self.finished:
             self.time += dt
-            you.turn(held.axis("left", "right") * 110 * dt)
-            you.look(held.axis("f", "r") * 60 * dt)
-            ahead, aside = held.axis("down", "up"), held.axis("a", "d")
-            if ahead or aside:
-                k = 0.75 if ahead and aside else 1.0
-                you.walk(ahead * 5.0 * k * dt, aside * 4.0 * k * dt)
+            self.steer(dt)
         self.world.update(dt, [you])
         you.update(dt)
         self.take()
@@ -543,14 +644,23 @@ class LevelWalk3D(Scene):
         W, H = s.width, max(1, s.height - 2)
         c = PixelCanvas.for_cells(W, H, self.mode, fill=self.renderer.fog or "#000000")
         self.world.draw(self.renderer, c, self.you.camera, t=self.t)
-        mx, my = c.width // 2, c.height // 2
+        self._area = W, H
+        mx, my = self.sight(c)
         for dx, dy in ((-2, 0), (2, 0), (0, -1), (0, 1)):
             c.set(mx + dx, my + dy, "#f0e0c0")
         c.draw(s, 0, 1)
         self.draw_top(s)
-        key_hints(s, s.height - 1, [("↑↓", "walk"), ("←→", "turn"), ("ad", "aside"), ("rf", "look"), ("space", "jump"), ("e", "open"),
-                                    ("c", "level"), ("m", "pixels"), ("esc", "leave")]
+        key_hints(s, s.height - 1, [(self.key("forward", "back"), "walk"), (self.key("turn_left", "turn_right"), "turn"), ("o", "options"),
+                                    (self.key("step_left", "step_right"), "aside"), (self.key("look_up", "look_down"), "look"),
+                                    (self.key("jump"), "jump"), (self.key("use"), "open"), ("esc", "leave")]
                   if not self.finished or self.back else [("enter", "again"), ("esc", "leave")], 1)
+
+    def sight(self, c: PixelCanvas) -> tuple[int, int]:
+        """Where the crosshair goes: at the pointer while the mouse is aiming, or the middle."""
+        W, H = self._area
+        if self.pointer is None or self.options["mouse"] != "aim" or not W or not H:
+            return c.width // 2, c.height // 2
+        return int((self.pointer[0] + 0.5) * c.width / W), int((self.pointer[1] - 0.5) * c.height / H)
 
     def draw_top(self, s: Surface) -> None:
         """The level, your keys, the last thing said and the clock."""
@@ -567,4 +677,4 @@ class LevelWalk3D(Scene):
 
 
 __all__ = ["Level3D", "LevelWalk3D", "load_level3d", "check_item", "value", "skin", "carve", "KINDS", "BOXES", "CHOICES", "SURFACES",
-           "SKY_LIGHT", "LEVELS"]
+           "SKY_LIGHT", "LEVELS", "WALK_KEYS", "MOUSE"]

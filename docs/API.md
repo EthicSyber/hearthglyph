@@ -9151,7 +9151,7 @@ share the file) never lose a change made here, or the other way round.
 - `.looks(looks: Sequence[Any]) -> list[Any]` — Layers with their palettes aided together, so a sword and a tunic don't end up looking alike either.
 - `.apply_to(*, camera: Any = None, animation: Any = None) -> None` — Bring a camera's shake and an animation's layers in line with the settings. (Keep the original layers yourself if the colour aid may be turned off again.)
 
-### `Controls(game: str, actions: Mapping[str, Sequence[str]], *, labels: Mapping[str, str] | None = None, folder: Any = None, save: bool = True)`
+### `Controls(game: str, actions: Mapping[str, Sequence[str]], *, labels: Mapping[str, str] | None = None, folder: Any = None, save: bool = True, layouts: Mapping[str, Mapping[str, Sequence[str]]] | None = None, reserved: Sequence[str] = ())`
 
 *class*
 
@@ -9161,6 +9161,9 @@ A game's actions and the keys for each, which players can change.
 - `actions` — action → its default keys, in the order the menu lists them
 - `labels` — how actions are shown (`{"jump": "Jump"}`; default: the name, capitalised)
 - `folder` — where to keep bindings (tests); `save=False` keeps them in memory only
+- `layouts` — whole sets of keys to choose from, by name, such as arrows or WASD: each like
+    `actions`, which is the first of them
+- `reserved` — keys the game needs for itself, which can't be chosen
 
 - `.actions`
 - `.keys(action: str) -> tuple[str, ...]`
@@ -9168,6 +9171,8 @@ A game's actions and the keys for each, which players can change.
 - `.action_for(key: str) -> str | None` — The action a key does, if any.
 - `.bind(action: str, *keys: str) -> list[tuple[str, str]]` — Set an action's keys. A key another action had is taken from it. Returns `[(key, action it was taken from)]`; saved straight away.
 - `.add_key(action: str, key: str) -> list[tuple[str, str]]` — Add a key to an action's keys (taking it from another if needed).
+- `.layout` — Which of `layouts` the keys are now, or `"my own"`.
+- `.use(layout: str) -> None` — Change every key to one of `layouts`; saved straight away.
 - `.reset(action: str | None = None) -> None` — Back to the default keys (one action, or all).
 - `.read(frame: KeyFrame) -> ActionFrame` — A step's keys (`self.keys` in a game scene) read as actions.
 
@@ -9183,7 +9188,24 @@ A step's keys read as actions: `down("jump")`, `tapped`, `let_go`, `axis`, `held
 - `.held_for(action: str) -> float`
 - `.axis(negative: str, positive: str) -> int` — -1, 0 or 1 from two actions; with both held, the one pressed last wins.
 
-### `SettingsScene(settings: GameSettings | None = None, controls: Controls | None = None, title: str = 'Settings')`
+### `GameOptions(game: str, spec: Mapping[str, tuple[str, Sequence[Any], Any, str]], *, folder: Any = None, save: bool = True)`
+
+*class*
+
+A game's own settings, such as how fast you turn: kept between plays, and shown in the
+`SettingsScene` with the rest::
+
+    options = GameOptions("maze", {"speed": ("Speed", ("slow", "fast"), "slow", "How fast you walk.")})
+    options["speed"]                # "slow"
+
+- `spec` — name → its label, what it can be, what it is at first, and a note about it
+- `folder` — where to keep them (tests); `save=False` keeps them in memory only
+
+- `.set(key: str, value: Any) -> None` — Change one; saved straight away.
+- `.step(key: str, by: int = 1) -> Any` — Change one to its next value (words go round, numbers stop at the ends); returns it.
+- `.reset() -> None` — Everything as it was at first.
+
+### `SettingsScene(settings: GameSettings | None = None, controls: Controls | None = None, title: str = 'Settings', options: GameOptions | None = None)`
 
 *class* · extends `Scene`
 
@@ -9935,14 +9957,15 @@ A level as data.
 - `.save(path: Any) -> Path` — Write its file, an item to a line so it's easy to read and compare.
 - `.load(path: Any) -> 'Level3D'` — :raises StorageError: it can't be read :raises CorruptSaveError: it isn't a level
 
-### `LevelWalk3D(level: Any, back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None, sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None)`
+### `LevelWalk3D(level: Any, back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None, sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None, controls: Controls | None = None, options: GameOptions | None = None)`
 
 *class* · extends `Scene`
 
 Walk a level: pick up keys, open doors, ride lifts, reach the way out.
 
 ↑↓ walk · ←→ turn · a d aside · r f look · space jumps · e opens what's ahead · c looks level ·
-m pixel mode · enter starts again once you're out · esc leaves.
+m pixel mode · enter starts again once you're out · esc leaves. o changes any of these, or all
+of them to WASD. Point with the mouse to look about; a click opens what's ahead.
 
 - `level` — a `Level3D`, or a `hearthglyph.engine.dungeon.Dungeon` to walk in
     true 3D
@@ -9950,6 +9973,8 @@ m pixel mode · enter starts again once you're out · esc leaves.
 - `on_finish` — `fn(seconds)` when the way out is reached
 - `sounds` — a `hearthglyph.term.sound.Player`
 - `start` — begin somewhere else: `(x, y, z, direction)`
+- `controls` — the keys (`hearthglyph.engine.settings.Controls`), if you've your own
+- `options` — the same for :data:`MOUSE` (`hearthglyph.engine.settings.GameOptions`)
 
 - `.restart() -> None` — From the start again.
 - `.changed(event: str, machine: Any) -> None` — A door or lift did something.
@@ -9958,9 +9983,17 @@ m pixel mode · enter starts again once you're out · esc leaves.
 - `.finish() -> None` — Out: the clock stops and `on_finish` hears it.
 - `.leave() -> None` — Back to the editor, or off the screen.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.act(action: str) -> None` — Do what a key says. (Walking and turning go on while theirs are held: see `steer`.)
+- `.mouse(ev: Mouse) -> bool` — The mouse: pointing looks about, and a click does something.
+- `.click(button: str, at: tuple[int, int]) -> None` — A button went down (`""`: it came up).
+- `.through(x: int, y: int) -> Vec3 | None` — The way through a cell of the picture (None: it isn't in it).
+- `.held(less: str, more: str) -> int` — -1, 0 or 1 from two actions' keys; with both held, the one pressed last wins.
+- `.steer(dt: float) -> None` — Turn, look and walk, by the keys that are held and where the mouse points.
+- `.key(*actions: str) -> str` — The keys for some actions, to show.
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.take() -> None` — Pick up what you've walked into.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.sight(c: PixelCanvas) -> tuple[int, int]` — Where the crosshair goes: at the pointer while the mouse is aiming, or the middle.
 - `.draw_top(s: Surface) -> None` — The level, your keys, the last thing said and the clock.
 
 ### `load_level3d(name: Any) -> Level3D`
@@ -9992,15 +10025,18 @@ A box with other boxes cut out of it, as the boxes left.
 
 `hearthglyph.engine.shoot3d` — First-person fighting in 3D levels: weapons, enemies that hunt you, health, ammunition and pickups.
 
-### `Shooter3D(level: Level3D, back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None, sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None, weapons: Sequence[str] = ('sword',), ammo: Mapping[str, int] | None = None, arms: Mapping[str, Weapon3D] | None = None, kinds: Mapping[str, FoeKind3D] | None = None, help: str = 'gentle', seed: int | None = None)`
+### `Shooter3D(level: Level3D, back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None, sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None, weapons: Sequence[str] = ('sword',), ammo: Mapping[str, int] | None = None, arms: Mapping[str, Weapon3D] | None = None, kinds: Mapping[str, FoeKind3D] | None = None, help: str | None = None, seed: int | None = None, controls: Any = None, options: Any = None)`
 
 *class* · extends `LevelWalk3D`
 
 Play a level with fighting in it.
 
-↑↓ walk · ←→ turn · a d aside · r f look · space attacks (or click where to) · w jumps · 1–9 and
-tab weapons · t reloads · e opens and takes · h help with aiming · c looks level · m pixel mode ·
-enter tries again · esc leaves.
+↑↓ walk · ←→ turn · a d aside · r f look · space attacks · w jumps · 1–9 and tab weapons · t reloads ·
+e opens · h help with aiming · c looks level · m pixel mode · enter tries again · esc leaves. o
+changes any of these, or all of them to WASD.
+
+With the mouse: point to aim, turning as you near the edge; the left button attacks for as long as it's
+down, the right one opens, and the wheel changes weapon.
 
 The parameters are `hearthglyph.engine.level3d.LevelWalk3D`'s, and:
 
@@ -10008,7 +10044,7 @@ The parameters are `hearthglyph.engine.level3d.LevelWalk3D`'s, and:
 - `ammo` — what you start with, such as `{"bolts": 12}`
 - `arms` — more `Weapon3D`\ s by name, or others in place of :data:`WEAPONS`
 - `kinds` — the same for :data:`FOES`
-- `help` — help with aiming: `"off"`, `"gentle"` or `"strong"`
+- `help` — help with aiming: `"off"`, `"gentle"` or `"strong"` (None: as the player has chosen)
 
 - `.restart() -> None` — From the start again.
 - `.event(event: str, what: Any) -> None` — Something in the fight: a sound, or a word.
@@ -10016,7 +10052,10 @@ The parameters are `hearthglyph.engine.level3d.LevelWalk3D`'s, and:
 - `.finish() -> None` — Out: the clock stops and `on_finish` hears it.
 - `.take() -> None` — Pick up what you've walked into.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
-- `.pointed(x: int, y: int) -> Vec3 | None` — The way through a cell of the picture.
+- `.act(action: str) -> None` — Do what a key says. (Walking and turning go on while theirs are held: see `steer`.)
+- `.mouse(ev: Any) -> bool` — The mouse: pointing looks about, and a click does something.
+- `.click(button: str, at: tuple[int, int]) -> None` — A button went down (`""`: it came up).
+- `.toward() -> Vec3 | None` — Where the mouse is aiming (None: it isn't, so straight ahead).
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.holding() -> list[Object3D]` — The weapon in your hand, about a camera at the origin looking north.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
@@ -10042,7 +10081,7 @@ A fight: you, your weapons and health, the enemies, and everything in the air.
 - `.give(name: str, amount: int | None = None) -> bool` — Give yourself a weapon (with some ammunition), or a supply: `health`, or any kind of ammunition. False if you've no use for it.
 - `.choose(n: int) -> None` — Take another weapon in hand, by its place in `weapons`.
 - `.reload() -> bool` — Start reloading, if there's any need and anything to do it with.
-- `.aim() -> Vec3` — Which way a shot would go: straight ahead, or to an enemy near enough to that for the help with aiming.
+- `.aim(way: Sequence[float] | None = None) -> Vec3` — Which way a shot would go: straight ahead (or `way`), or to an enemy near enough to that for the help with aiming.
 - `.fire(way: Sequence[float] | None = None) -> bool` — Attack with what's in your hand, `way` if you say (else where you're looking). False if it isn't ready.
 - `.struck(start: Vec3, way: Vec3, reach: float) -> tuple[Foe3D | None, float]` — The first enemy along a line, and how far off.
 - `.harm(foe: Foe3D, damage: float, way: Sequence[float] = (0, 0, 0), push: float = 0.0, at: Vec3 | None = None) -> None` — Hurt an enemy.

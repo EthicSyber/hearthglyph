@@ -297,15 +297,21 @@ class Controls:
     :param actions: action → its default keys, in the order the menu lists them
     :param labels: how actions are shown (``{"jump": "Jump"}``; default: the name, capitalised)
     :param folder: where to keep bindings (tests); ``save=False`` keeps them in memory only
+    :param layouts: whole sets of keys to choose from, by name, such as arrows or WASD: each like
+        ``actions``, which is the first of them
+    :param reserved: keys the game needs for itself, which can't be chosen
     """
 
     def __init__(self, game: str, actions: Mapping[str, Sequence[str]], *, labels: Mapping[str, str] | None = None,
-                 folder: Any = None, save: bool = True):
+                 folder: Any = None, save: bool = True, layouts: Mapping[str, Mapping[str, Sequence[str]]] | None = None,
+                 reserved: Sequence[str] = ()):
+        self.reserved = tuple(key_name(k) for k in reserved)
         if not actions:
             raise HearthValueError("controls need at least one action")
         self.game = str(game)
         self.defaults = {a: tuple(dict.fromkeys(key_name(k) for k in keys)) for a, keys in actions.items()}
         self.labels = {a: (labels or {}).get(a, a.replace("_", " ").capitalize()) for a in actions}
+        self.layouts = {n: {a: tuple(key_name(k) for k in keys.get(a, ())) for a in self.defaults} for n, keys in (layouts or {}).items()}
         self._bound = dict(self.defaults)
         self._store = _store(folder) if save else None
         self.problems: list[str] = []
@@ -360,6 +366,9 @@ class Controls:
         ``[(key, action it was taken from)]``; saved straight away."""
         self.keys(action)
         names = tuple(dict.fromkeys(key_name(k) for k in keys))
+        for k in names:
+            if k in self.reserved:
+                raise HearthValueError(f"{k} is kept for the game itself: choose another key")
         taken = []
         for other, ks in list(self._bound.items()):
             if other != action and any(k in ks for k in names):
@@ -372,6 +381,18 @@ class Controls:
     def add_key(self, action: str, key: str) -> list[tuple[str, str]]:
         """Add a key to an action's keys (taking it from another if needed)."""
         return self.bind(action, *self.keys(action), key)
+
+    @property
+    def layout(self) -> str:
+        """Which of :attr:`layouts` the keys are now, or ``"my own"``."""
+        return next((n for n, keys in self.layouts.items() if keys == self._bound), "my own")
+
+    def use(self, layout: str) -> None:
+        """Change every key to one of :attr:`layouts`; saved straight away."""
+        if layout not in self.layouts:
+            raise RegistryError(f"no layout called {layout!r}", hint=f"layouts: {', '.join(self.layouts)}")
+        self._bound = dict(self.layouts[layout])
+        self._save()
 
     def reset(self, action: str | None = None) -> None:
         """Back to the default keys (one action, or all)."""
@@ -390,6 +411,65 @@ class Controls:
         return f"Controls({self.game!r}, {len(self.defaults)} actions)"
 
 
+class GameOptions:
+    """A game's own settings, such as how fast you turn: kept between plays, and shown in the
+    :class:`SettingsScene` with the rest::
+
+        options = GameOptions("maze", {"speed": ("Speed", ("slow", "fast"), "slow", "How fast you walk.")})
+        options["speed"]                # "slow"
+
+    :param spec: name → its label, what it can be, what it is at first, and a note about it
+    :param folder: where to keep them (tests); ``save=False`` keeps them in memory only
+    """
+
+    def __init__(self, game: str, spec: Mapping[str, tuple[str, Sequence[Any], Any, str]], *, folder: Any = None, save: bool = True):
+        for key, (_, values, first, _) in spec.items():
+            if first not in values:
+                raise HearthValueError(f"{key} starts as {first!r}, which isn't one of its values")
+        self.game, self.spec = str(game), dict(spec)
+        self._values = {k: s[2] for k, s in spec.items()}
+        self._store = _store(folder) if save else None
+        if self._store is not None:
+            try:
+                saved = self._store.load(self._name, default={})
+            except HearthglyphException:
+                saved = {}
+            for k, v in saved.items() if isinstance(saved, dict) else ():
+                if k in self.spec and v in self.spec[k][1]:
+                    self._values[k] = v
+
+    @property
+    def _name(self) -> str:
+        return f"options-{self.game}"
+
+    def __getitem__(self, key: str) -> Any:
+        try:
+            return self._values[key]
+        except KeyError:
+            raise RegistryError(f"no option called {key!r}", hint=f"options: {', '.join(self.spec)}") from None
+
+    def set(self, key: str, value: Any) -> None:
+        """Change one; saved straight away."""
+        if key not in self.spec or value not in self.spec[key][1]:
+            raise HearthValueError(f"{key} can't be {value!r}", hint=", ".join(map(str, self.spec[key][1])) if key in self.spec else None)
+        self._values[key] = value
+        if self._store is not None:
+            self._store.save(self._name, {k: v for k, v in self._values.items() if v != self.spec[k][2]})
+
+    def step(self, key: str, by: int = 1) -> Any:
+        """Change one to its next value (words go round, numbers stop at the ends); returns it."""
+        values = list(self.spec[key][1])
+        i = values.index(self[key]) + by
+        self.set(key, values[max(0, min(len(values) - 1, i)) if isinstance(values[0], (int, float)) else i % len(values)])
+        return self[key]
+
+    def reset(self) -> None:
+        """Everything as it was at first."""
+        self._values = {k: s[2] for k, s in self.spec.items()}
+        if self._store is not None:
+            self._store.save(self._name, {})
+
+
 # ----------------------------------------------------------------------------- the menu
 class SettingsScene(Scene):
     """The settings menu: volume, colour aid, shake, flashes, reduced motion, and the game's
@@ -399,7 +479,8 @@ class SettingsScene(Scene):
     app_keys = False
 
     def __init__(self, settings: GameSettings | None = None, controls: Controls | None = None,
-                 title: str = "Settings"):
+                 title: str = "Settings", options: GameOptions | None = None):
+        self.options = options
         self.settings = settings if settings is not None else GameSettings()
         self.controls = controls
         self.title = title
@@ -412,6 +493,11 @@ class SettingsScene(Scene):
     def _items(self) -> None:
         s = self.settings
         items = []
+        if self.options is not None:
+            for key, (label, _, _, _) in self.options.spec.items():
+                items.append(MenuItem(f"{label:<14}‹ {str(self.options[key]).replace('_', ' ')} ›", ("option", key), hint="←→ change"))
+        if self.controls is not None and self.controls.layouts:
+            items.append(MenuItem(f"{'Keys':<14}‹ {self.controls.layout} ›", ("layout", None), hint="←→ change"))
         for key in DEFAULTS:
             value = s[key]
             if key in VOLUMES:
@@ -429,8 +515,8 @@ class SettingsScene(Scene):
 
     def _select(self, item: MenuItem) -> None:
         kind, key = item.value
-        if kind == "setting":
-            self._change(key, 1)
+        if kind in ("setting", "option", "layout"):
+            self._change(key, 1, kind)
         elif kind == "action":
             self.binding = key
             self.message = f"Press the new key for {self.controls.labels[key]} (Esc: keep it, Backspace: add a key)"
@@ -438,14 +524,23 @@ class SettingsScene(Scene):
             self.settings.reset()
             if self.controls is not None:
                 self.controls.reset()
+            if self.options is not None:
+                self.options.reset()
             self.message = "Everything is back to how it started."
             self._items()
         else:
             self.app.pop(self)
 
-    def _change(self, key: str, by: int) -> None:
+    def _change(self, key: str, by: int, kind: str = "setting") -> None:
         try:
-            self.settings.step(key, by)
+            if kind == "option":
+                self.options.step(key, by)
+            elif kind == "layout":
+                names = list(self.controls.layouts)
+                now = self.controls.layout
+                self.controls.use(names[(names.index(now) + by) % len(names) if now in names else 0])
+            else:
+                self.settings.step(key, by)
         except HearthglyphException:
             self.app.toast("The settings couldn't be saved.", "warn", 2)
         self._items()
@@ -457,6 +552,9 @@ class SettingsScene(Scene):
             return
         try:
             taken = self.controls.bind(action, str(ev))
+        except HearthValueError:
+            self.message = f"{_show(key_name(str(ev)))} is kept for the game itself."
+            return
         except HearthglyphException:
             self.app.toast("The controls couldn't be saved.", "warn", 2)
             return
@@ -478,7 +576,9 @@ class SettingsScene(Scene):
         adding = self._adding
         if adding is not None:
             self._adding = None
-            if ev != "escape":
+            if key_name(str(ev)) in self.controls.reserved:
+                self.message = f"{_show(key_name(str(ev)))} is kept for the game itself."
+            elif ev != "escape":
                 taken = self.controls.add_key(adding, str(ev))
                 self.message = f"Added {_show(key_name(str(ev)))} to {self.controls.labels[adding]}" + "".join(
                     f" (taken from {self.controls.labels[o]})" for _, o in taken)
@@ -488,22 +588,26 @@ class SettingsScene(Scene):
             self.app.pop(self)
             return True
         cur = self.menu.current
-        if cur is not None and cur.value[0] == "setting" and ev in ("left", "right", "h", "l", "a", "d"):
-            self._change(cur.value[1], -1 if ev in ("left", "h", "a") else 1)
+        if cur is not None and cur.value[0] in ("setting", "option", "layout") and ev in ("left", "right", "h", "l", "a", "d"):
+            self._change(cur.value[1], -1 if ev in ("left", "h", "a") else 1, cur.value[0])
             return True
         return self.menu.handle(ev)
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        n = len(DEFAULTS) + (len(self.controls.actions) if self.controls else 0) + 2
+        n = len(self.menu.items)
         r = Rect(0, 0, s.width, s.height).centered(min(66, s.width), min(n + 9, s.height))
         inner = panel(s, r, self.title, focus=True)
-        inner.text(0, 0, "For every game. Changes apply at once and are saved.", th.muted)
+        inner.text(0, 0, "Changes apply at once and are saved.", th.muted)
         self.menu.draw(inner.sub(0, 2, inner.width, max(1, inner.height - 6)))
         cur = self.menu.current
         note = self.message
         if not note and cur is not None and cur.value[0] == "setting":
             note = NOTES[cur.value[1]]
+        if not note and cur is not None and cur.value[0] == "option":
+            note = self.options.spec[cur.value[1]][3]
+        if not note and cur is not None and cur.value[0] == "layout":
+            note = "A whole set of keys at once. Change any one of them below."
         if not note and cur is not None and cur.value[0] == "action":
             note = "Enter, then the new key. Keys another action had are moved here."
         if note:

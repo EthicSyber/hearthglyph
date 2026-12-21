@@ -65,6 +65,9 @@ class Block:
         """How far it has moved from where it was made (a :class:`Machine3D` moves it)."""
         self.travel = Vec3()
         """The furthest it ever moves."""
+        self.inward: Vec3 | None = None
+        """For a room's wall, floor or ceiling, which way is into the room: where two rooms share a
+        wall, that's the side that shows."""
         self.off = False
         """True while it isn't there to bump into (a :class:`Gadget3D` that has swung away)."""
         self.planes: list[tuple[float, float, float, float]] = []
@@ -759,6 +762,7 @@ class World3D:
                     n = b.mesh.normals[i]
                     pts = [b.mesh.vertices[v] for v in b.mesh.faces[i]]
                     flat.setdefault(_plane(n, pts[0]), []).append((b, pts))
+            under = _stack(faces)
             groups: dict[tuple[int, int, int], list] = {}
             for b, i in faces:
                 m = b.mesh
@@ -767,7 +771,12 @@ class World3D:
                 if b.solid and any(o is not b and all(_within(p, cover, -n) for p in pts)
                                    for o, cover in flat.get(_plane(-n, pts[0]), ())):
                     continue                                      # wholly covered by a neighbour
-                _cut_into(groups, pts, m.uvs[i], m.colors[i], m.textures[i], self.tile)
+                uv = m.uvs[i]
+                left = [[(p, uv[k] if uv is not None else (0.0, 0.0)) for k, p in enumerate(pts)]]
+                for ring in under.get((id(b), i), ()):            # only what shows, or the two would flicker
+                    left = [bit for piece in left for bit in _around(piece, ring, n)]
+                for piece in left:
+                    _cut_into(groups, piece, uv is not None, m.colors[i], m.textures[i], self.tile)
             self._pieces = [Object3D(_gather(g)) for g in groups.values()] + self._extra
         return self._pieces
 
@@ -825,11 +834,11 @@ class World3D:
             for poly in _convex(ring):
                 world.add(_prism(poly, under, sec.floor, f"floor {si}"))
                 pts = [Vec3(p.x, sec.floor, p.z) for p in reversed(poly)]
-                _cut_into(groups, pts, [(p.x, p.z) for p in pts], sec.floor_color, sec.floor_texture, tile)
+                _cut_into(groups, [(p, (p.x, p.z)) for p in pts], True, sec.floor_color, sec.floor_texture, tile)
                 if not sec.sky:
                     world.add(_prism(poly, sec.ceil, over, f"ceiling {si}"))
                     pts = [Vec3(p.x, sec.ceil, p.z) for p in poly]
-                    _cut_into(groups, pts, [(p.x, p.z) for p in pts], sec.ceil_color, sec.ceil_texture, tile)
+                    _cut_into(groups, [(p, (p.x, p.z)) for p in pts], True, sec.ceil_color, sec.ceil_texture, tile)
             for wi in sec.walls:
                 w = level.walls[wi]
                 (ax, ay), (bx, by) = level.vertices[w.a], level.vertices[w.b]
@@ -840,7 +849,7 @@ class World3D:
                         pts = [Vec3(ax, low, ay), Vec3(bx, low, by), Vec3(bx, high, by), Vec3(ax, high, ay)]
                         u0, u1 = w.offset, w.offset + long
                         uv = [(u0, top - low), (u1, top - low), (u1, top - high), (u0, top - high)]
-                        _cut_into(groups, pts, uv, color, w.texture, tile)
+                        _cut_into(groups, list(zip(pts, uv)), True, color, w.texture, tile)
                 if w.portal is None:
                     face(sec.floor, sec.ceil, w.color, sec.ceil)
                     nx, ny = (by - ay) / long * 0.05, -(bx - ax) / long * 0.05         # just outside
@@ -949,6 +958,47 @@ def _convex(ring: list[Vec3]) -> list[list[Vec3]]:
     return out + [pts]
 
 
+def _stack(faces: Sequence[tuple[Block, int]]) -> dict[tuple[int, int], list[list[Vec3]]]:
+    """The faces that share a place with others looking the same way, and the outlines of those
+    that go over each. Later blocks go over earlier ones, but the outside of a room's wall goes
+    under the inside of another's."""
+    planes: dict[tuple, list[tuple[bool, int, Block, int, list[Vec3], Vec3, Vec3]]] = {}
+    for order, (b, i) in enumerate(faces):
+        n = b.mesh.normals[i]
+        pts = [b.mesh.vertices[v] for v in b.mesh.faces[i]]
+        lo, hi = Vec3(*(min(p[a] for p in pts) for a in range(3))), Vec3(*(max(p[a] for p in pts) for a in range(3)))
+        inside = b.inward is None or n.dot(b.inward) > 0.9
+        planes.setdefault(_plane(n, pts[0]), []).append((inside, order, b, i, pts, lo, hi))
+    out: dict[tuple[int, int], list[list[Vec3]]] = {}
+    for plane, row in planes.items():
+        if len(row) < 2:
+            continue
+        row.sort(key=lambda f: f[:2])
+        flat = max(range(3), key=lambda a: abs(plane[a]))         # the axis it's seen along
+        for k, (_, _, b, i, _, lo, hi) in enumerate(row):
+            over = [g[4] for g in row[k + 1:] if g[2] is not b
+                    and all(a == flat or min(hi[a], g[6][a]) - max(lo[a], g[5][a]) > 1e-3 for a in range(3))]
+            if over:
+                out[id(b), i] = over
+    return out
+
+
+def _around(piece: list, ring: Sequence[Vec3], n: Vec3) -> list[list]:
+    """What's left of a flat piece, in pieces, once a convex outline in the same plane is cut out."""
+    out, left = [], piece
+    for a, b in zip(ring, [*ring[1:], ring[0]]):
+        away = (b - a).cross(n)                                   # out of the outline, across this side
+        if away.length < 1e-9:
+            continue
+        away = away.normalized()
+        left, beyond = _split(left, away, away.dot(a))
+        if len(beyond) >= 3 and any(away.dot(p) - away.dot(a) > 1e-6 for p, _ in beyond):
+            out.append(beyond)
+        if len(left) < 3 or not any(away.dot(p) - away.dot(a) < -1e-6 for p, _ in left):
+            return [*out]                                         # nothing of it is under the outline
+    return out
+
+
 def _plane(n: Vec3, p: Vec3) -> tuple[float, ...]:
     return (*(round(k, 4) + 0.0 for k in n), round(n.dot(p), 3) + 0.0)
 
@@ -958,15 +1008,18 @@ def _within(p: Vec3, ring: Sequence[Vec3], n: Vec3) -> bool:
     return all((b - a).cross(p - a).dot(n) >= -1e-6 for a, b in zip(ring, [*ring[1:], ring[0]]))
 
 
-def _cut_into(groups: dict, pts: Sequence[Vec3], uv: Sequence | None, color: str, texture: Any, tile: float) -> None:
+AXES = Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1)
+
+
+def _cut_into(groups: dict, face: list, laid: bool, color: str, texture: Any, tile: float) -> None:
     """Cut a face along the world's grid of tiles, and put each piece with its neighbours'."""
-    pieces = [[(p, uv[i] if uv is not None else (0.0, 0.0)) for i, p in enumerate(pts)]]
+    pieces = [face]
     for axis in (0, 1, 2):
         done = []
         for piece in pieces:
             low, high = min(p[axis] for p, _ in piece), max(p[axis] for p, _ in piece)
             for k in range(math.floor(low / tile + 1e-6) + 1, math.ceil(high / tile - 1e-6)):
-                below, piece = _split(piece, axis, k * tile)
+                below, piece = _split(piece, AXES[axis], k * tile)
                 if len(below) >= 3:
                     done.append(below)
             if len(piece) >= 3:
@@ -977,13 +1030,14 @@ def _cut_into(groups: dict, pts: Sequence[Vec3], uv: Sequence | None, color: str
         n = len(piece)
         mid = [sum(p[a] for p, _ in piece) / n for a in range(3)]
         key = tuple(math.floor(m / big) for m in mid)
-        groups.setdefault(key, []).append((piece, uv is not None, color, texture))
+        groups.setdefault(key, []).append((piece, laid, color, texture))
 
 
-def _split(piece: list, axis: int, at: float) -> tuple[list, list]:
+def _split(piece: list, way: Vec3, at: float) -> tuple[list, list]:
+    """The parts of a piece less and more than ``at`` along ``way``."""
     below, above = [], []
     for (p, s), (q, t) in zip(piece, [*piece[1:], piece[0]]):
-        i, j = p[axis] - at, q[axis] - at
+        i, j = way.dot(p) - at, way.dot(q) - at
         if i <= 1e-9:
             below.append((p, s))
         if i >= -1e-9:

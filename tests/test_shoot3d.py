@@ -8,10 +8,13 @@ from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.bench.worldedit import WorldEditor
 from hearthglyph.engine.level3d import FOE_NAMES, SUPPLIES, WEAPON_NAMES, Level3D, LevelWalk3D, load_level3d
 from hearthglyph.engine.math3d import Vec3
+from hearthglyph.engine.render3d import Camera3D, Renderer3D
+from hearthglyph.engine.settings import SettingsScene
 from hearthglyph.engine.shoot3d import FOES, HELP, WEAPONS, Battle3D, Foe3D, FoeKind3D, Shooter3D, Trail3D, Weapon3D, play_level
 from hearthglyph.engine.world3d import Mover3D, World3D, block, door3d, stairs
 from hearthglyph.errors import HearthglyphException, HearthValueError
 from hearthglyph.term import App, Key, Mouse
+from hearthglyph.term.pixels import PixelCanvas
 
 GROUND = block((-20, -1, -20), (20, 0, 20))
 STILL = replace(FOES["skeleton"], speed=0.0, damage=0.0, flinch=0.0)
@@ -266,11 +269,11 @@ def test_falling_and_trying_again():
 def test_a_click_attacks_where_it_points():
     lv = cellar()
     sc = Shooter3D(lv, mode="quadrant", weapons=("crossbow",), help="off")
+    sc.options.set("mouse", "click")
     app = App(sc, headless=(80, 24))
     app.step(dt=0.01)
     sc.battle.foes[0].body.at = Vec3(3, 0.401, 0)
     cam = sc.you.camera
-    from hearthglyph.term.pixels import PixelCanvas
     c = PixelCanvas.for_cells(80, 21, "quadrant")
     x, y, _ = cam.project(c, sc.battle.foes[0].middle)
     app.feed(Mouse(int(x // 2), int(y // 2) + 1, "left", "press"))
@@ -278,6 +281,109 @@ def test_a_click_attacks_where_it_points():
     assert sc.battle.foes[0].hp == 40 and 20 < sc.you.yaw < 45
     app.feed(Mouse(5, 0, "left", "press"))
     app.step(dt=0.01)
+
+
+def test_rooms_that_share_a_wall_have_no_gaps():
+    w = load_level3d("bone-cellar").build()
+    c = PixelCanvas.for_cells(100, 27, "quadrant")
+    for x, z, yaw in ((0.5, 3, 190), (0, 4.5, 170), (0.3, 11.6, 3)):       # by the archway the first two rooms share
+        r, cam = Renderer3D(light=None, skip_hidden=True), Camera3D((x, 2.0, z), yaw=yaw)
+        w.draw(r, c, cam)
+        right, up, ahead = cam.axes()
+        k = math.tan(math.radians(cam.fov) / 2)
+        for i in range(len(r.depth)):
+            px, py = i % c.width, i // c.width
+            across, high = (px + 0.5) * 2 / c.width - 1, (c.height / 2 - py - 0.5) * 2 * c.aspect / c.width
+            hit = w.ray(cam.position, ahead + right * (k * across) + up * (k * high), 60)
+            if 5.9 < hit.at.z < 6.5:                                          # that wall, all of it
+                assert 1 / r.depth[i] < (hit.at - cam.position).dot(ahead) + 0.03, (yaw, px, py, hit.at)
+
+
+def test_aiming_with_the_mouse():
+    sc = Shooter3D(cellar(), mode="quadrant", weapons=("sword", "crossbow"), help="off")
+    app = App(sc, headless=(80, 24))
+    app.step(dt=0.01)
+    b = sc.battle
+
+    def move(x, y, action="move", button="none"):
+        app.feed(Mouse(x, y, button, action))
+        app.step(dt=0.01)
+    move(40, 11)
+    assert sc.pointer is None                                              # it has to move to take over
+    move(46, 11)
+    assert sc.pointer == (46, 11)
+    yaw = sc.you.yaw
+    for _ in range(5):
+        app.step(dt=0.05)
+    assert sc.you.yaw == yaw                                               # near the middle only the aim moves
+    move(78, 11)
+    for _ in range(10):
+        app.step(dt=0.05)
+    assert 20 < sc.you.yaw < 120
+    for _ in range(80):
+        app.step(dt=0.1)
+    yaw = sc.you.yaw
+    app.step(dt=0.1)
+    assert sc.you.yaw == yaw                                               # left at the edge: it doesn't spin for ever
+    app.feed(Key("left"))
+    app.step(dt=0.05)
+    assert sc.pointer is None                                              # the keys take over
+    move(10, 11, "scroll_down")
+    assert b.weapon.name == "crossbow"
+    for _ in range(4):
+        app.step(dt=0.1)
+    was = b.loaded["crossbow"]
+    move(44, 9, "press", "left")
+    for _ in range(8):
+        app.step(dt=0.1)
+    assert b.loaded["crossbow"] <= was - 2                                 # for as long as it's down
+    move(44, 9, "release", "left")
+    was = b.loaded["crossbow"]
+    for _ in range(12):
+        app.step(dt=0.1)
+    assert b.loaded["crossbow"] == was
+    sc.options.set("mouse", "off")
+    sc.pointer = None
+    move(60, 9, "press", "left")
+    assert sc.pointer is None and b.loaded["crossbow"] == was
+
+
+def test_changing_the_controls():
+    sc = Shooter3D(cellar(), mode="quadrant")
+    app = App(sc, headless=(100, 40))
+
+    def press(*keys):
+        for k in keys:
+            app.feed(Key(k))
+            app.step(dt=0.05)
+    app.step(dt=0.01)
+    press("o")
+    menu = app.scene
+    assert isinstance(menu, SettingsScene) and "Aim help" in app.screen.front.text() and "arrows" in app.screen.front.text()
+    menu.menu.index = next(i for i, it in enumerate(menu.menu.items) if it.value[0] == "layout")
+    press("right")
+    assert sc.controls.layout == "wasd"
+    menu.menu.index = next(i for i, it in enumerate(menu.menu.items) if it.value == ("action", "jump"))
+    press("enter", "o")
+    assert "kept for the game" in menu.message                              # or there'd be no way back here
+    press("enter", "backspace", "o")
+    assert "o" not in sc.controls.keys("jump")
+    press("enter", "x", "escape")
+    assert app.scene is sc and sc.controls.keys("jump") == ("x",) and sc.controls.layout == "my own"
+    z = sc.you.at.z
+    press("w", "w", "w")
+    assert sc.you.at.z < z                                                 # forward, now
+    press("x")
+    assert not sc.you.on_ground
+    again = Shooter3D(cellar(), mode="quadrant")
+    assert again.controls.keys("forward") == ("w",) and again.controls.keys("jump") == ("x",)      # kept
+    walk = LevelWalk3D(cellar(), mode="quadrant")
+    assert walk.controls.layout == "arrows"                                # each has its own
+    press("h")
+    assert sc.battle.help == sc.options["aim_help"] == "strong"
+    sc.options.set("aim_help", "off")
+    app.step(dt=0.05)
+    assert sc.battle.help == "off"
 
 
 def test_which_scene_a_level_gets_the_command_and_the_editor():

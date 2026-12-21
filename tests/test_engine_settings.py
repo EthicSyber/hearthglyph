@@ -6,6 +6,8 @@ import math
 
 import pytest
 
+from hearthglyph.errors import HearthglyphException
+
 from hearthglyph.engine import (Achievement, Achievements, AchievementsScene, Camera, Controls, GameScene,
                                 GameSettings, Replay, SettingsScene, Stats)
 from hearthglyph.errors import HearthValueError, RegistryError
@@ -269,3 +271,24 @@ def test_the_achievements_list():
     assert scene.top == 1
     app.feed("escape")
     app.step()
+
+
+def test_options_of_a_game_and_layouts():
+    from hearthglyph.engine.settings import GameOptions
+    spec = {"speed": ("Speed", (1, 2, 3), 2, "How fast."), "side": ("Side", ("left", "right"), "left", "Which hand.")}
+    o = GameOptions("maze", spec)
+    assert o["speed"] == 2 and o.step("speed") == 3 and o.step("speed") == 3 and o.step("side") == "right" and o.step("side") == "left"
+    assert GameOptions("maze", spec)["speed"] == 3 and GameOptions("maze", spec, save=False)["speed"] == 2
+    for wrong in (lambda: o.set("speed", 9), lambda: o.set("colour", 1), lambda: o["colour"], lambda: GameOptions("x", {"a": ("A", (1,), 2, "")})):
+        with pytest.raises(HearthglyphException):
+            wrong()
+    o.reset()
+    assert GameOptions("maze", spec)["speed"] == 2
+    c = Controls("maze", {"go": ["up"], "hit": ["space"]}, layouts={"arrows": {"go": ["up"], "hit": ["space"]}, "wasd": {"go": ["w"], "hit": ["f"]}})
+    assert c.layout == "arrows"
+    c.use("wasd")
+    assert c.layout == "wasd" and c.keys("go") == ("w",) and Controls("maze", {"go": ["up"], "hit": ["space"]}).keys("go") == ("w",)
+    c.bind("go", "z")
+    assert c.layout == "my own"
+    with pytest.raises(HearthglyphException):
+        c.use("dvorak")
