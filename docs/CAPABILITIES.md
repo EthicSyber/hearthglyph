@@ -200,6 +200,12 @@ them from above with the view from inside beside the map, built again as you pai
 
 ![Across the keep's hall, up the steps to the landing, then into the dungeon](images/sectors.gif)
 
+`hearthglyph.engine.render3d` is true 3D: meshes of coloured faces drawn as triangles with a
+depth buffer, so shapes can turn any way, pass through each other and be looked at from
+anywhere, above and below included. Faces are shaded flat or smoothly by a far-off light.
+`hearthglyph.engine.mesh3d` has the shapes (boxes, the regular solids, spheres, rings) and makes
+your own; `hearthglyph 3d` spins them and lets you fly among pillars.
+
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
 pushback and hit-stop, played a frame at a time. `hearthglyph frames` is a lab to watch it: a
@@ -352,6 +358,7 @@ hearthglyph sprites                  # sprites turned and scaled, tumbling aster
 hearthglyph distort                  # shockwaves, ripples, heat haze, underwater, a swirl and a lens
 hearthglyph road                     # pseudo-3D: a road race, a Mode 7 kart track, a flight
 hearthglyph sectors                  # first person: a keep of sectors and a grid dungeon
+hearthglyph 3d                       # true 3D: spinning solids, shading, depth, a field to fly in
 hearthglyph frames                   # fighting-game frame data: hit a dummy, watch every frame
 hearthglyph moveedit                 # a fighter's moves frame by frame: numbers, boxes, pictures
 hearthglyph fighteredit              # a fighter's body, colours, poses, buttons and costumes
@@ -724,6 +731,7 @@ hearthglyph/
               the spatial hash, collision and physics, cameras, animation, developer tools,
               scripted sequences, replays and ghosts, settings, controls and achievements,
               the level editor, first person (sectors, dungeons, creatures, the dungeon editor),
+              true 3D (maths, meshes, the renderer),
               fighting (frame data, versus, stages, training, select, arcade, trials),
               worlds and minds (pathfinding, generation, behaviour trees, loot, places, town
               life, quests, the roguelike)

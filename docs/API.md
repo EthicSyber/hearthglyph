@@ -118,6 +118,9 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: settings, controls and achievements](#engine-settings-controls-and-achievements)
 - [Engine: the level editor](#engine-the-level-editor)
 - [Engine: first person (sectors)](#engine-first-person-sectors)
+- [Engine: 3D](#engine-3d)
+- [Engine: 3D shapes](#engine-3d-shapes)
+- [Engine: 3D maths](#engine-3d-maths)
 - [Engine: dungeons](#engine-dungeons)
 - [Engine: fighting (frame data)](#engine-fighting-frame-data)
 - [Engine: character select](#engine-character-select)
@@ -9486,6 +9489,186 @@ Wooden boards with their grain.
 *function*
 
 A speckled lawn.
+
+## Engine: 3D
+
+`hearthglyph.engine.render3d` — A camera that looks any way, and meshes drawn as shaded triangles with a depth buffer.
+
+### `Renderer3D(light: Sequence[float] | None = (-1.0, 2.0, 1.5), ambient: float = 0.25, smooth: bool = False, cull: bool = True)`
+
+*class*
+
+Draws `Object3D` things as a `Camera3D` sees them.
+
+- `light` — the direction the light comes *from* (it's far off, like the sun, so it's the
+    same everywhere); None draws every colour as it is
+- `ambient` — how bright the sides facing away from it are, 0 to 1
+- `smooth` — Gouraud shading, for things that don't say
+- `cull` — leave out faces pointing away (turn it off to see what it saves)
+
+After a draw, `depth` holds the depth buffer and `drawn` how many triangles were
+drawn.
+
+- `.distance_at(x: int, y: int) -> float | None` — How far ahead the thing at pixel `(x, y)` of the last draw is (None: nothing there).
+- `.draw(canvas: Any, camera: Camera3D, things: Iterable[Object3D], clear: bool = True) -> int` — Draw `things` onto `canvas` in any order; returns how many triangles it took. `clear=False` keeps the last draw's depths, so a second lot can be drawn among the first (on the same canvas, with the same camera).
+
+### `Camera3D(position: Sequence[float] = (0.0, 0.0, 5.0), yaw: float = 0.0, pitch: float = 0.0, roll: float = 0.0, fov: float = 70.0, near: float = 0.1, far: float = 1000.0)`
+
+*class*
+
+Where you look from, and which way.
+
+`yaw` is the compass direction in degrees, clockwise from north (`-z`) as in the
+first-person sectors, so 90 looks along `x`; `pitch` tips the view up (90 is straight
+up) and `roll` leans it over to the right. `fov` is how many degrees the view is
+across. Nothing nearer than `near` is drawn, nor anything wholly further than `far`.
+
+- `.axes() -> tuple[Vec3, Vec3, Vec3]` — Its right, up and forward directions.
+- `.forward` — The direction it looks in, one long.
+- `.look_at(target: Sequence[float]) -> 'Camera3D'` — Turn to face `target` (its roll stays). Returns the camera.
+- `.move(forward: float = 0.0, right: float = 0.0, up: float = 0.0) -> None` — Go that far along its own directions.
+- `.turn(yaw: float = 0.0, pitch: float = 0.0) -> None` — Turn right and look up by that many degrees (it stops at straight up and down).
+- `.orbit(target: Sequence[float], distance: float, yaw: float, pitch: float = 0.0) -> 'Camera3D'` — Go `distance` from `target` and look at it, facing `yaw` and from `pitch` degrees above it. Returns the camera.
+- `.view() -> Mat4` — The matrix that puts the world in front of it: `x` right, `y` up, looking along `-z`.
+- `.projection(canvas: Any) -> Mat4` — The perspective matrix for a picture the shape of `canvas` (its pixels' aspect allowed for).
+- `.project(canvas: Any, point: Sequence[float]) -> tuple[float, float, float] | None` — Where `point` shows on `canvas`: `(x, y, distance ahead)` in pixels, perhaps off its edges; None if it's nearer than `near` or behind.
+
+### `Object3D(mesh: Mesh, at: Sequence[float] = (0.0, 0.0, 0.0), turn: Sequence[float] = (0.0, 0.0, 0.0), scale: float | Sequence[float] = 1.0, matrix: Mat4 | None = None, smooth: bool | None = None, two_sided: bool = False, visible: bool = True, name: str = '')`
+
+*class*
+
+A mesh put somewhere: `at` a point, turned by `turn` (degrees about `x`, `y` and
+`z`: `z` happens first, then `x`, then `y`) and scaled (one number, or one per
+axis). Give a `matrix` to place it yourself instead.
+
+`smooth` picks Gouraud or flat shading for this one (None: as the renderer says).
+`two_sided` draws the backs of its faces as well, for sheets and open shapes.
+
+- `.placed() -> Mat4` — The matrix from the mesh's own points to the world.
+
+### `shades(color: str) -> tuple[str, ...]`
+
+*function*
+
+`color` in :data:`SHADES` + 1 steps, from black to the colour itself.
+
+## Engine: 3D shapes
+
+`hearthglyph.engine.mesh3d` — Meshes of coloured faces, and ready-made ones.
+
+### `Mesh(vertices: Iterable[Sequence[float]], faces: Iterable[Sequence[int]], colors: str | Sequence[str] = '#c8b89a', crease: float = 40.0)`
+
+*class*
+
+A shape: `vertices` (points), `faces` (each a tuple of indexes into them,
+anticlockwise from outside) and `colors` (one for each face; give one colour for all of
+them, or a list that's gone round again if it's short).
+
+- `crease` — under smooth shading, faces meeting at less than this many degrees look
+    like one curved surface and sharper edges stay sharp, so a ball is round and a cube
+    still has corners
+
+Meshes don't change once made: `transformed`, `recolored` and `join` make
+new ones. To move one about, draw it with an `hearthglyph.engine.render3d.Object3D`.
+
+- `.triangles` — How many triangles it's drawn as.
+- `.corner_normals() -> tuple[tuple[Vec3, ...], list[tuple[int, ...]]]` — The normals smooth shading uses: `(normals, corners)`, where `corners[f]` gives, for each corner of face `f`, which of `normals` it has. Each is the average of the faces round that vertex which meet this one at less than `crease` degrees, bigger faces counting for more. Worked out once, the first time it's needed.
+- `.transformed(matrix: Mat4) -> 'Mesh'` — A copy with every vertex put through `matrix` (one that mirrors keeps its outside outside).
+- `.recolored(colors: str | Sequence[str]) -> 'Mesh'` — A copy in other colours (as for a new mesh).
+- `.join(meshes: Iterable['Mesh']) -> 'Mesh'` — Several meshes as one (with the first one's crease).
+
+### `box(width: float = 1.0, height: float = 1.0, depth: float = 1.0, colors: str | Sequence[str] = '#c8763a') -> Mesh`
+
+*function*
+
+A box centred on the origin. Its faces, for `colors`: front (towards `+z`), back,
+right, left, top, bottom.
+
+### `cube(size: float = 1.0, colors: str | Sequence[str] = '#c8763a') -> Mesh`
+
+*function*
+
+A cube `size` along each edge, centred on the origin (faces as `box`).
+
+### `tetrahedron(radius: float = 1.0, colors: str | Sequence[str] = '#d0502a') -> Mesh`
+
+*function*
+
+Four triangles, its corners `radius` from the origin and one of them at the top.
+
+### `octahedron(radius: float = 1.0, colors: str | Sequence[str] = '#e0a83a') -> Mesh`
+
+*function*
+
+Eight triangles, its corners `radius` from the origin along each axis.
+
+### `dodecahedron(radius: float = 1.0, colors: str | Sequence[str] = '#6ab07a') -> Mesh`
+
+*function*
+
+Twelve pentagons, its corners `radius` from the origin.
+
+### `icosahedron(radius: float = 1.0, colors: str | Sequence[str] = '#5a9ad0') -> Mesh`
+
+*function*
+
+Twenty triangles, its corners `radius` from the origin.
+
+### `sphere(radius: float = 1.0, colors: str | Sequence[str] = '#e07a3a', around: int = 16, down: int = 10) -> Mesh`
+
+*function*
+
+A ball of `around` × `down` faces: more of them for a rounder edge, fewer for speed.
+
+### `torus(radius: float = 1.0, tube: float = 0.4, colors: str | Sequence[str] = '#b06ad0', around: int = 20, sides: int = 10) -> Mesh`
+
+*function*
+
+A ring lying flat: `radius` from the middle of the hole to the middle of the tube,
+the tube `tube` in radius, in `around` × `sides` faces.
+
+## Engine: 3D maths
+
+`hearthglyph.engine.math3d` — Points, directions and the matrices that move, turn, scale and project them.
+
+### `Vec3(x: ForwardRef('float') = 0.0, y: ForwardRef('float') = 0.0, z: ForwardRef('float') = 0.0)`
+
+*class* · extends `tuple`
+
+Three numbers: a point, or a direction with a length. It's a tuple, so it unpacks,
+compares and hashes like one, but `+ - * /` work on it as a vector. Wherever a
+`Vec3` is asked for, a plain `(x, y, z)` will do.
+
+- `.dot(other: Sequence[float]) -> float` — How far the two point the same way: the product of their lengths when they do, 0 at right angles, negative when they're opposed.
+- `.cross(other: Sequence[float]) -> 'Vec3'` — The direction at right angles to both (`x` cross `y` is `z`).
+- `.length` — How long it is.
+- `.normalized() -> 'Vec3'` — The same direction, one long (all zeros if it has no direction to keep).
+- `.distance(other: Sequence[float]) -> float` — How far it is to another point.
+- `.lerp(other: Sequence[float], k: float) -> 'Vec3'` — The point `k` of the way to `other` (0 here, 1 there).
+
+### `Mat4(m: Iterable[float] | None = None)`
+
+*class*
+
+A 4 × 4 matrix: any mix of moving, turning, scaling and projecting. `m` holds its 16
+numbers row by row. Matrices never change; `@` makes a new one from two, the right-hand
+one happening first.
+
+- `.identity() -> 'Mat4'` — The one that changes nothing.
+- `.translation(x: float, y: float, z: float) -> 'Mat4'` — Moves by `(x, y, z)`.
+- `.scaling(x: float, y: float | None = None, z: float | None = None) -> 'Mat4'` — Scales by a different amount along each axis, or by `x` along them all.
+- `.rotation_x(degrees: float) -> 'Mat4'` — Turns about `x` (the top comes towards you).
+- `.rotation_y(degrees: float) -> 'Mat4'` — Turns about `y` (anticlockwise from above).
+- `.rotation_z(degrees: float) -> 'Mat4'` — Turns about `z` (anticlockwise as you look at it).
+- `.rotation(axis: Sequence[float], degrees: float) -> 'Mat4'` — Turns about any `axis` through the origin.
+- `.look_at(eye: Sequence[float], target: Sequence[float], up: Sequence[float] = (0, 1, 0)) -> 'Mat4'` — The view from `eye` towards `target`: it moves the world so the eye is at the origin looking along `-z` with `up` upwards. Looking straight along `up` is fine: another way up is chosen.
+- `.view(eye: Sequence[float], right: Sequence[float], up: Sequence[float], forward: Sequence[float]) -> 'Mat4'` — The view from `eye` with these three directions, each one long and at right angles.
+- `.perspective(fov: float, ratio: float, near: float = 0.1, far: float = 1000.0) -> 'Mat4'` — Far things smaller: a view `fov` degrees across, `ratio` times as wide as it is tall. What shows lands between -1 and 1 across (right), up and in depth (`near` to `far`).
+- `.point(p: Sequence[float]) -> Vec3` — Where the point `p` ends up (divided through by its depth after a perspective).
+- `.direction(d: Sequence[float]) -> Vec3` — Which way the direction `d` ends up pointing (moving doesn't change it).
+- `.transposed() -> 'Mat4'` — Rows for columns.
+- `.determinant` — How much it scales volumes: 0 when it squashes things flat, negative when it mirrors them. (Of the turning and scaling part.)
+- `.inverse() -> 'Mat4'` — The one that undoes it (`HearthValueError` if nothing can).
 
 ## Engine: dungeons
 

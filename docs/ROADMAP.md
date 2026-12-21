@@ -34,7 +34,21 @@ release actually holds.
 | 0.13 | fighting games: frame data, motions, cancels, combos, juggles, throws and supers; versus against the computer or a friend, stages with parallax, a sidestep lane, training, character select, an arcade ladder, combo trials and replays; the frame-data lab and the move, fighter and stage editors; Ember Duel and a fighter template |
 | 0.14 | worlds and minds: pathfinding, procedural generation, behaviour trees and utility AI, loot with rarities and affixes, generated names, overworlds and towns, quests and townsfolk's days; a turn-based roguelike engine, Ember Delve, a roguelike template, the monster and loot editors; Ashen Deep on the new field of view, generation and pathfinding |
 
-## After 0.14
+## Being built: 0.15, true 3D
+
+Done:
+- the renderer core: vectors and matrices, a camera, cutting at the near plane, triangles with a
+  depth buffer, flat and smooth shading, back faces left out, ready-made shapes, `hearthglyph 3d`
+
+To do:
+- textures in perspective, fog, more lights (ambient, directional, point) and more shapes
+- a model format, animated models and a model viewer
+- worlds: levels in 3D, walking, falling and jumping in them, and drawing only what can be seen
+- a 3D level editor
+- a shooter layer (weapons, enemies, pickups) and a first-person shooter template
+- a showcase and a tutorial
+
+## After 0.15
 
 **Fighting, later:** online versus with rollback netcode, tag-team and finishing moves.
 
@@ -47,12 +61,6 @@ release actually holds.
 - the toolkit on phone terminals (Termux on Android, Blink and a-Shell on iOS): bigger targets
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
-
-**0.15, true 3D:**
-- a software polygon renderer on the pixel canvas
-- a model format
-- a 3D level editor
-- a first-person shooter template and showcase
 
 **0.16, real-time strategy:**
 - selection and commands

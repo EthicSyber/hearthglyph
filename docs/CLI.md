@@ -42,7 +42,7 @@ positional arguments:
                         dungeon, dungeonedit, stageedit, fighteredit,
                         moveedit, duel, trials, replay, arcade, fight,
                         training, versus, frames, paths, atlas, loot, minds,
-                        genlab, sectors, distort, sprites, iso, steampunk,
+                        genlab, sectors, 3d, distort, sprites, iso, steampunk,
                         weather, sounds, fxedit, a card game key, or a Python
                         file
   ARG                   a file for play, climb, crypt, frames, moveedit,
@@ -301,6 +301,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `minds` | minds: guards on behaviour trees, goblins weighing hunger, greed and fear (utility AI) |
 | `genlab` | the generator lab: rooms and corridors, caves, terrain and maps from an example, seed by seed |
 | `sectors` | first person: walk round a keep of sectors (steps, sky, a window, a crypt) and a grid dungeon |
+| `3d` | true 3D: spinning solids, flat and smooth shading, shapes through shapes, and a field to fly among |
 | `distort` | distortion: shockwaves, ripples, heat haze, underwater, a swirl, a lens, and text that wavers |
 | `sprites` | sprites turned and scaled (plainly or smoothly), tumbling asteroids, a zoom, colour cycling |
 | `iso` | isometric tiles: an island with a castle, pieces to walk about, turning and zooming |

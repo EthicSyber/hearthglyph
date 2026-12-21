@@ -8,6 +8,18 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- True 3D on the pixel canvas, in pure Python. `hearthglyph.engine.render3d` has a `Camera3D`
+  that looks any way (turn, move, orbit, look at a point) and a `Renderer3D` that draws
+  `Object3D` things as triangles with a depth buffer: back faces left out, anything too near cut
+  off cleanly, flat or smooth (Gouraud) shading from one far-off light. A few hundred triangles
+  at 100 × 30 cells take about 10 ms a frame.
+- `hearthglyph.engine.mesh3d`: a `Mesh` of coloured faces to build, transform, recolour and join,
+  and ready-made ones: box, cube, the other four regular solids, sphere and torus.
+- `hearthglyph.engine.math3d`: `Vec3`, and `Mat4` with moves, turns, scales, look-at, perspective
+  and inverses.
+- `hearthglyph 3d`: a gallery of spinning solids, flat and smooth shading side by side, shapes
+  passing through each other (with the depth buffer to look at), and a field of pillars to fly
+  among.
 - The public roadmap plans phones and tablets: on-screen keys and touch gestures for the play
   page, a phone layout, the toolkit on phone terminals, and a play page that works offline.
 - The website, [ethicsyber.github.io/hearthglyph](https://ethicsyber.github.io/hearthglyph/), built

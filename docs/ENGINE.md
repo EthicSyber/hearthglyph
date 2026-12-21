@@ -1292,6 +1292,101 @@ copy of `DUNGEON_LEGEND` (`{"thing": "imp", "data": {"creature": "imp"}}`, with 
 only when the game says (`crawl.machines.start("gate 1")`), and `locked(key)` is what's said at
 a locked or shut one. [Tutorial 21](tutorials/21-crawl.md) builds a crawl from these pieces.
 
+## True 3D
+
+The sectors above draw rooms seen from inside, quickly, by never letting walls lean. The 3D
+renderer has no such limits: `hearthglyph.engine.render3d` draws meshes turned any way, seen
+from anywhere. Here a crate and a ball spin while the camera circles them:
+
+```python
+from hearthglyph.engine import GameScene
+from hearthglyph.engine.mesh3d import cube, sphere
+from hearthglyph.engine.render3d import Camera3D, Object3D, Renderer3D
+from hearthglyph.term import App
+from hearthglyph.term.pixels import PixelCanvas, pixel_mode
+
+
+class Spinning(GameScene):
+    def on_enter(self):
+        self.crate = Object3D(cube(1.6, "#b07a3a"), at=(-1.3, 0, 0))
+        self.ball = Object3D(sphere(1.0, "#5a9ad0"), at=(1.3, 0, 0), smooth=True)
+        self.camera = Camera3D(fov=60)
+        self.renderer = Renderer3D(light=(-1, 2, 2))
+        self.around = 0.0
+
+    def fixed_update(self, dt):
+        self.around += 30 * dt
+        self.crate.turn = (self.around, self.around * 2, 0)
+
+    def draw(self, s):
+        self.camera.orbit((0, 0, 0), distance=6, yaw=self.around, pitch=20)
+        canvas = PixelCanvas.for_cells(s.width, s.height, pixel_mode(), fill="#0c0a10")
+        self.renderer.draw(canvas, self.camera, [self.crate, self.ball])
+        canvas.draw(s)
+
+
+app = App(Spinning(), headless=(60, 20))          # App(Spinning()).run() to watch it
+app.step(1.0)
+assert app.scene.renderer.drawn > 50
+```
+
+`x` runs right (east), `y` up and `z` towards you (south). A sector level's point `(x, y)` at
+height `h` is `(x, h, y)` here, and a camera's `yaw` is the same compass direction: 0 is north, 90
+is east. Angles are in degrees.
+
+### The camera
+
+`Camera3D(position, yaw, pitch, roll, fov, near, far)` is a plain object you can change. `move(forward,
+right, up)` goes along its own directions, `turn(yaw, pitch)` looks about and stops at straight up
+and straight down, `look_at(point)` faces something, and `orbit(target, distance, yaw, pitch)`
+goes round it. `project(canvas, point)` says where a point in the world shows and how far
+ahead it is, to put a label there. `fov` is how wide the view is across: a wider terminal
+shows the same width, a taller one more above and below.
+
+### Objects and meshes
+
+An `Object3D` is a mesh put somewhere: `at`, `turn` (degrees about `x`, `y` and `z`), `scale`,
+or a `matrix` of your own. Many objects can share one mesh. `mesh3d` has `box`, `cube`,
+`tetrahedron`, `octahedron`, `dodecahedron`, `icosahedron`, `sphere` and `torus`, and a `Mesh` is
+quick to write by hand:
+
+```python
+from hearthglyph.engine.math3d import Mat4
+from hearthglyph.engine.mesh3d import Mesh, box
+
+roof = Mesh([(-1, 0, 1), (1, 0, 1), (1, 0, -1), (-1, 0, -1), (0, 1, 0)],
+            [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (3, 2, 1, 0)], "#a03a2a")
+walls = box(1.7, 1.2, 1.7, "#c8b89a").transformed(Mat4.translation(0, -0.6, 0))
+house = Mesh.join([walls, roof])
+assert house.triangles == 18
+```
+
+List each face's corners anticlockwise as seen from outside. The renderer leaves out faces
+whose backs you'd see (about half of any closed shape), so one listed the wrong way round is
+missing from outside. For a sheet or an open shape, `Object3D(mesh, two_sided=True)` draws both
+sides. Faces can have more than three corners if they're flat and don't bend inwards.
+
+### Shading
+
+`Renderer3D(light, ambient, smooth)` lights everything from one direction, given as where the
+light comes from; `ambient` is how bright the sides facing away stay, and `light=None` draws
+colours as they are. Flat shading gives each face one brightness. Smooth (Gouraud) shading, for
+the whole renderer or one object, works it out at the corners and blends between them. Faces
+that meet at more than the mesh's `crease` (40 degrees unless you say) keep a sharp edge, so a
+smooth cube still looks like a cube.
+
+### Depth and speed
+
+Each pixel keeps how near the nearest thing drawn there is, so objects can be drawn in any
+order and pass through each other. After a draw, `renderer.distance_at(x, y)` says how far off
+the thing at a pixel is, and `draw(..., clear=False)` adds more objects among those already there.
+Whole objects out of view are skipped. The cost is mostly per triangle and per pixel covered: a
+few hundred triangles filling 100 × 30 cells of quadrants take about 10 ms with putting them on
+the screen, so keep distant or small things simple (`sphere(around=8, down=6)`).
+
+`hearthglyph 3d` shows all of it: the solids, flat and smooth shading side by side, shapes
+through shapes, and a field to fly in; `z` shows the depth buffer and `b` draws the back faces too.
+
 ## Pathfinding
 
 `hearthglyph.engine.paths` finds ways round a grid. A `Grid` says which cells can be walked on,
