@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- The public roadmap plans phones and tablets: on-screen keys and touch gestures for the play
+  page, a phone layout, the toolkit on phone terminals, and a play page that works offline.
 - The website, [ethicsyber.github.io/hearthglyph](https://ethicsyber.github.io/hearthglyph/), built
   from the repo's own docs by `scripts/make_site.py` and published by a GitHub Pages workflow on
   every push. Every guide, tutorial and reference is a themed page with a sidebar, contents and

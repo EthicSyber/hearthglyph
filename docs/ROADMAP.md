@@ -38,6 +38,16 @@ release actually holds.
 
 **Fighting, later:** online versus with rollback netcode, tag-team and finishing moves.
 
+**Phones and tablets, alongside the releases:**
+- on-screen keys for the play page: tap buttons for the keys a program asks for (enter, esc,
+  the arrows, its own letters), drawn from its key hints, and a d-pad for games
+- touch gestures: swipe for the arrows, long-press for a right-click, two fingers to scroll
+- a phone layout for the play page: full screen in landscape, bigger cells, a smaller screen
+  for programs that fit one
+- the toolkit on phone terminals (Termux on Android, Blink and a-Shell on iOS): bigger targets
+  to tap, layouts that fit a narrow screen, and the same touch gestures
+- a play page you can install and use offline, with Python and hearthglyph kept on the device
+
 **0.15, true 3D:**
 - a software polygon renderer on the pixel canvas
 - a model format
