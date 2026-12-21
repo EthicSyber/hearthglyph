@@ -23,6 +23,13 @@ All notable changes are recorded here. The format follows
 - The play page no longer stops with "dt can't be negative" when the browser's frame clock jumps
   backwards (as a test rig's fake clock can): a step that isn't a sane forward one counts as none,
   in the page and again in the bridge, and a long pause is a short step.
+- The website's styles, scripts, the play page's bridge and wheel carry a hash of their
+  contents in their addresses, so a new deploy is picked up without clearing the cache.
+- On phones, a tap on the play page lands on the cell under your finger: the page asks the
+  browser which character is there instead of dividing by a measured width (fonts fall back
+  and round on phones, so that drifted), works from pointer events (touch, mouse and pen),
+  acts on the first tap, doesn't scroll the page while you play, and fits the terminal to
+  narrow screens.
 - The play page times frames with `performance.now()` instead of the browser's frame
   timestamp (Safari's jumps about), and counts an odd reading as an ordinary frame, so
   play in Safari no longer crawls.

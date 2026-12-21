@@ -129,7 +129,7 @@ def test_every_link_and_picture_on_the_site_resolves(built):
         for attr, url in re.findall(r'(href|src)="([^"]+)"', text):
             if url.startswith(("http://", "https://", "#", "mailto:", "data:")):
                 continue
-            target = (page.parent / url.split("#")[0]).resolve()
+            target = (page.parent / url.split("#")[0].split("?")[0]).resolve()
             if target.suffix == ".gif" and not (ROOT / "docs" / "images" / target.name).exists():
                 continue                                           # the sdist leaves the GIFs out
             assert target.exists(), f"{page.relative_to(out)}: {attr}={url}"
@@ -151,6 +151,21 @@ def test_themes_search_and_api(built):
     play = (out / "play.html").read_text(encoding="utf-8")
     cfg = json.loads(re.search(r"window\.HG_PLAY = (\{.*?\});</script>", play, re.S).group(1))
     assert [d["id"] for d in cfg["demos"]] == [d[0] for d in site.DEMOS] and cfg["wheel"] is None
+
+
+def test_assets_carry_a_hash_of_what_they_hold(built):
+    # A deploy that changes a file changes its address, so browsers don't keep the old one.
+    import hashlib
+    _, out = built
+    play = (out / "play.html").read_text(encoding="utf-8")
+    for name in ("assets/site.css", "assets/themes.css", "assets/site.js", "assets/play.js"):
+        stamp = hashlib.sha1((out / name).read_bytes()).hexdigest()[:10]
+        assert f"{name}?v={stamp}" in play, name
+    cfg = json.loads(re.search(r"window\.HG_PLAY = (\{.*?\});</script>", play, re.S).group(1))
+    stamp = hashlib.sha1((out / "play" / "bridge.py").read_bytes()).hexdigest()[:10]
+    assert cfg["bridge"] == f"play/bridge.py?v={stamp}"
+    deep = (out / "docs" / "tutorials" / "23-roguelike.html").read_text(encoding="utf-8")
+    assert '"../../assets/site.css?v=' in deep
 
 
 def test_every_demo_and_example_runs_in_the_browsers_bridge():

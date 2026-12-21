@@ -12,6 +12,7 @@ library only. The colours are the toolkit's own themes, read from hearthglyph/te
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import posixpath
@@ -546,6 +547,7 @@ class Site:
         self.search: list[dict] = []
         self.theme_names: list[str] = []
         self.missing: list[tuple[str, str]] = []
+        self.stamps: dict[str, str] = {}
         for group, items in DOC_GROUPS:
             for src, title in items:
                 self.docs[src] = Doc(src, self._url_for(src), title, group)
@@ -640,6 +642,16 @@ class Site:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
+    def stamped(self, target: str) -> str:
+        """``target`` with ``?v=`` and a short hash of the built file, so a browser fetches it
+        afresh after a deploy that changed it and keeps it cached otherwise."""
+        path = self.out / target
+        if not path.is_file():
+            return target
+        if target not in self.stamps:
+            self.stamps[target] = hashlib.sha1(path.read_bytes()).hexdigest()[:10]
+        return f"{target}?v={self.stamps[target]}"
+
     def index(self, url: str, title: str, headings: list[Heading] | None = None, where: str = "") -> None:
         self.search.append({"h": title, "p": where or "page", "u": url, "k": "page"})
         for h in headings or []:
@@ -652,6 +664,9 @@ class Site:
         root = "../" * url.count("/")
         def a(target: str) -> str:
             return html.escape(root + target, quote=True)
+
+        def v(target: str) -> str:      # an asset, stamped with its hash
+            return html.escape(root + self.stamped(target), quote=True)
         on = lambda k: ' class="on" aria-current="page"' if k == current else ""   # noqa: E731
         topics = "".join(
             f'<a href="{a(t.id + ".html")}"><span class="g">{t.glyph}</span><span>{t.title}<small>{html.escape(t.lead[:84].rsplit(" ", 1)[0])}…</small></span></a>'
@@ -663,7 +678,7 @@ class Site:
             f'<span class="swatch" data-swatch="{n}"></span>{n}</button>' for n in self.theme_names)
         desc = html.escape(description or "A from-scratch terminal toolkit for Python with zero dependencies.", quote=True)
         page_title = html.escape(title + (" · hearthglyph" if title != "hearthglyph" else ""))
-        extra = "".join(f'<script src="{a(s)}" defer></script>' for s in scripts)
+        extra = "".join(f'<script src="{v(s)}" defer></script>' for s in scripts)
         return f"""<!DOCTYPE html>
 <html lang="en" data-root="{root}" data-theme="ember">
 <head>
@@ -677,8 +692,8 @@ class Site:
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#15110f">
 <link rel="icon" href="{a('assets/images/brand/icon-128.png')}">
-<link rel="stylesheet" href="{a('assets/themes.css')}">
-<link rel="stylesheet" href="{a('assets/site.css')}">
+<link rel="stylesheet" href="{v('assets/themes.css')}">
+<link rel="stylesheet" href="{v('assets/site.css')}">
 <script>window.HG_THEMES={json.dumps(self.theme_names)};try{{var t=localStorage.getItem("hg-theme");if(t&&window.HG_THEMES.indexOf(t)>=0)document.documentElement.setAttribute("data-theme",t)}}catch(e){{}}</script>
 {head}
 </head>
@@ -716,7 +731,7 @@ class Site:
     <div class="fine"><span>MIT licence · made by EthicSyber · <span class="glyphs">&lt; ✦ &gt;</span></span><span>Built from the repository's own docs.</span></div>
   </div>
 </footer>
-<script src="{a('assets/site.js')}" defer></script>
+<script src="{v('assets/site.js')}" defer></script>
 {extra}
 </body>
 </html>
@@ -1026,7 +1041,8 @@ class Site:
                 f'<span>{html.escape(d[2])}<small>{html.escape(d[5])}</small></span></button>')
         side = "".join(f"<h4>{g}</h4>{''.join(b)}" for g, b in groups.items())
         cfg = {"demos": [{"id": d[0], "target": d[1], "label": d[2], "keys": d[6]} for d in DEMOS],
-               "pyodide": PYODIDE, "wheel": WHEEL if self.wheel else None, "version": self.version,
+               "pyodide": PYODIDE, "wheel": self.stamped(WHEEL) if self.wheel else None, "version": self.version,
+               "bridge": self.stamped("play/bridge.py"),
                "examples": [{"label": n, "code": c} for n, c in EXAMPLES], "cols": 100, "rows": 30}
         cfg_json = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")
         body = f"""

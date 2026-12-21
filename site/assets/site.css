@@ -15,7 +15,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h) + 16px); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h) + 16px); }
 body {
   margin: 0;
   font: 16px/1.65 var(--sans);
@@ -388,12 +388,16 @@ footer .fine { margin-top: 26px; display: flex; gap: 14px; flex-wrap: wrap; just
 .term-bar .title { margin: 0 auto; font: 13px var(--mono); color: var(--muted); }
 .term-bar .tools { display: flex; gap: 6px; }
 .term {
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   position: relative; margin: 0; padding: 10px 12px; min-height: 300px; overflow: hidden; outline: none; cursor: text;
   font-family: var(--mono); line-height: 1; color: var(--term-fg); background: var(--term-bg); white-space: pre;
   font-variant-ligatures: none; letter-spacing: 0;
+  touch-action: none;    /* a finger on the terminal plays the program, it doesn't scroll the page */
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .term:focus { box-shadow: 0 0 0 2px var(--glow-soft) inset; }
-.term i.w { font-style: normal; display: inline-block; width: 2ch; }
+.term span { line-height: 1; }   /* every row as tall as the font, whatever font draws a glyph */
+.term i.w { font-style: normal; display: inline-block; width: 2ch; line-height: 1; vertical-align: top; }
 .term .cursor { animation: blink 1s steps(1) infinite; color: var(--accent); }
 @keyframes blink { 50% { opacity: 0; } }
 .term-status { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 14px; border-top: 1px solid var(--line);

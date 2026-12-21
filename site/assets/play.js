@@ -14,6 +14,7 @@
 
   var py = null, bridge = null, current = null, failed = null, loading = null, ended = false, cols = CFG.cols || 100, rows = CFG.rows || 30;
   var charW = 0.6, fontPx = 14, mouseDown = null, lastMove = 0;
+  var COARSE = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);   // a phone or tablet
 
   function say(text, cls) { status.innerHTML = ""; var s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text; status.appendChild(s); }
   function progress(p) { if (bar) bar.style.width = Math.round(p * 100) + "%"; }
@@ -26,19 +27,28 @@
   }
 
   // ------------------------------------------------------------------------- sizing
+  // How wide one character is, per pixel of font size, measured in the terminal's own font
+  // with a row as long as the screen (rounding of small sizes adds up along a row).
   function measure() {
-    var probe = document.createElement("span"); probe.textContent = "MMMMMMMMMM"; probe.style.visibility = "hidden";
-    probe.style.font = "100px " + getComputedStyle(term).fontFamily; probe.style.position = "absolute"; probe.style.whiteSpace = "pre";
-    document.body.appendChild(probe); charW = probe.getBoundingClientRect().width / 1000; probe.remove();
+    var probe = document.createElement("span"), size = fontPx || 14;
+    probe.textContent = new Array(cols + 1).join("M");
+    probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;letter-spacing:0;font-variant-ligatures:none";
+    probe.style.font = size + "px " + getComputedStyle(term).fontFamily;
+    document.body.appendChild(probe);
+    var w = probe.getBoundingClientRect().width / cols / size; probe.remove();
+    if (w > 0) charW = w;
   }
   function fit() {
     var styles = getComputedStyle(term);
     var avail = term.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
-    fontPx = Math.max(7, Math.min(17, Math.floor(avail / (cols * charW) * 10) / 10));
+    fontPx = Math.max(5, Math.min(17, Math.floor(avail / (cols * charW) * 10) / 10));
     term.style.fontSize = fontPx + "px";
+    measure();      // again at the size now shown
+    term.style.minHeight = "0";     // the box is exactly the screen's rows, on a phone too
     term.style.height = (rows * fontPx + parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom)) + "px";
   }
   window.addEventListener("resize", fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { measure(); fit(); });
 
   // --------------------------------------------------------------------------- boot
   function loadScript(src) {
@@ -73,7 +83,7 @@
     }).then(function (w) {
       py.unpackArchive(new Uint8Array(w.bytes), "wheel");
       progress(.85);
-      return fetch(ROOT + "play/bridge.py").then(function (r) { return r.text(); }).then(function (src) {
+      return fetch(ROOT + (CFG.bridge || "play/bridge.py")).then(function (r) { return r.text(); }).then(function (src) {
         py.FS.mkdirTree("/home/pyodide/play"); py.FS.writeFile("/home/pyodide/play/bridge.py", src);
         py.runPython("import sys\nsys.path.insert(0, '/home/pyodide/play')");
         bridge = py.pyimport("bridge");
@@ -107,7 +117,7 @@
       try {
         var t = fn();
         current = { fn: fn, label: label, id: id }; failed = null; ended = false;
-        title.textContent = t || label; say("running · click the terminal, then use the keys", "ok");
+        title.textContent = t || label; say(COARSE ? "running · tap the terminal to play" : "running · click the terminal, then use the keys", "ok");
         term.focus({ preventScroll: true });
       } catch (e) {
         say("couldn't start " + label, "bad"); showError(pyMessage(e));
@@ -196,26 +206,83 @@
     var text = (e.clipboardData || window.clipboardData).getData("text");
     if (text && bridge && current) { e.preventDefault(); bridge.paste(text); }
   });
+  // The cell under a pointer or finger. Ask the browser which character is really there and
+  // count cells along its row: fonts on phones draw some characters (suits, symbols) from other
+  // fonts and round small sizes, so position ÷ width drifts. The sum is the fallback.
+  function caretAt(x, y) {
+    if (document.caretPositionFromPoint) {
+      var p = document.caretPositionFromPoint(x, y);
+      return p ? { node: p.offsetNode, offset: p.offset } : null;
+    }
+    if (document.caretRangeFromPoint) {
+      var r = document.caretRangeFromPoint(x, y);
+      return r ? { node: r.startContainer, offset: r.startOffset } : null;
+    }
+    return null;
+  }
+  function charBox(node, i) {
+    var r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + 1);
+    return r.getBoundingClientRect();
+  }
+  function cellFromText(x, y) {
+    var at = caretAt(x, y);
+    if (!at || at.node.nodeType !== 3 || !term.contains(at.node)) return null;
+    var node = at.node, i = at.offset, text = node.data;
+    if (node.parentNode && node.parentNode.classList && node.parentNode.classList.contains("cursor")) return null;
+    if (i > 0) {                                   // the caret sits between two characters
+      var before = charBox(node, i - 1);
+      if (i >= text.length || x < before.right) i -= 1;
+    }
+    if (i >= text.length || text[i] === "\n") return null;
+    var row = 0, col = 0, walk = document.createTreeWalker(term, NodeFilter.SHOW_TEXT), n;
+    while ((n = walk.nextNode())) {
+      var wide = n.parentNode && n.parentNode.classList && n.parentNode.classList.contains("w");
+      var upto = n === node ? i : n.data.length;
+      for (var k = 0; k < upto; k++) {
+        if (n.data[k] === "\n") { row += 1; col = 0; } else col += wide ? 2 : 1;
+      }
+      if (n === node) break;
+    }
+    var box = charBox(node, i);                    // the point must be on the character's line
+    if (y < box.top - 2 || y > box.bottom + 2) return null;
+    return [col, row];
+  }
   function cell(e) {
-    var r = term.getBoundingClientRect(), st = getComputedStyle(term);
-    var x = Math.floor((e.clientX - r.left - parseFloat(st.paddingLeft)) / (charW * fontPx));
-    var y = Math.floor((e.clientY - r.top - parseFloat(st.paddingTop)) / fontPx);
-    return [Math.max(0, Math.min(cols - 1, x)), Math.max(0, Math.min(rows - 1, y))];
+    var c = null;
+    try { c = cellFromText(e.clientX, e.clientY); } catch (err) { c = null; }
+    if (!c) {
+      var r = term.getBoundingClientRect(), st = getComputedStyle(term);
+      var lineH = (term.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom)) / rows || fontPx;
+      c = [Math.floor((e.clientX - r.left - parseFloat(st.paddingLeft)) / (charW * fontPx)),
+           Math.floor((e.clientY - r.top - parseFloat(st.paddingTop)) / lineH)];
+    }
+    return [Math.max(0, Math.min(cols - 1, c[0])), Math.max(0, Math.min(rows - 1, c[1]))];
   }
   var BUTTONS = ["left", "middle", "right"];
-  term.addEventListener("mousedown", function (e) {
-    if (document.activeElement !== term) {                 // a click that only focuses the terminal
-      term.focus({ preventScroll: true }); e.preventDefault(); mouseDown = null; return;
+  // Pointer events: one path for a mouse, a finger and a pen. A first mouse click only focuses
+  // the terminal (so keys reach it); a finger acts at once, as phones have no keys to aim.
+  var downId = null;
+  term.addEventListener("pointerdown", function (e) {
+    var touch = e.pointerType !== "mouse";
+    if (document.activeElement !== term) {
+      term.focus({ preventScroll: true });
+      if (!touch) { e.preventDefault(); mouseDown = null; return; }
     }
     if (!bridge || !current) return;
-    var c = cell(e); mouseDown = BUTTONS[e.button] || "left"; bridge.mouse(c[0], c[1], mouseDown, "press"); e.preventDefault();
+    var c = cell(e); mouseDown = touch ? "left" : (BUTTONS[e.button] || "left"); downId = e.pointerId;
+    try { term.setPointerCapture(e.pointerId); } catch (err) { /* not every browser */ }
+    bridge.mouse(c[0], c[1], mouseDown, "press"); e.preventDefault();
   });
-  window.addEventListener("mouseup", function (e) {
-    if (!mouseDown || !bridge || !current) { mouseDown = null; return; }
-    var c = cell(e); bridge.mouse(c[0], c[1], mouseDown, "release"); mouseDown = null;
-  });
-  term.addEventListener("mousemove", function (e) {
+  function letGo(e) {
+    if (!mouseDown || e.pointerId !== downId || !bridge || !current) { mouseDown = null; downId = null; return; }
+    var c = cell(e); bridge.mouse(c[0], c[1], mouseDown, "release"); mouseDown = null; downId = null;
+  }
+  term.addEventListener("pointerup", letGo);
+  term.addEventListener("pointercancel", letGo);
+  window.addEventListener("pointerup", function (e) { if (e.pointerId === downId) letGo(e); });
+  term.addEventListener("pointermove", function (e) {
     if (!bridge || !current) return;
+    if (e.pointerType !== "mouse" && !mouseDown) return;      // a finger only moves things while down
     var now = performance.now(); if (now - lastMove < 30) return; lastMove = now;
     var c = cell(e); bridge.mouse(c[0], c[1], mouseDown || "none", mouseDown ? "drag" : "move");
   });
