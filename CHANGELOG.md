@@ -23,6 +23,9 @@ All notable changes are recorded here. The format follows
 - The play page no longer stops with "dt can't be negative" when the browser's frame clock jumps
   backwards (as a test rig's fake clock can): a step that isn't a sane forward one counts as none,
   in the page and again in the bridge, and a long pause is a short step.
+- The play page times frames with `performance.now()` instead of the browser's frame
+  timestamp (Safari's jumps about), and counts an odd reading as an ordinary frame, so
+  play in Safari no longer crawls.
 - After a program on the play page stops with an error, Restart (or Enter) starts it again;
   before, only reloading the page would.
 

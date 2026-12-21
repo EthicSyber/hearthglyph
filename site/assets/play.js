@@ -142,14 +142,16 @@
   document.addEventListener("fullscreenchange", function () { setTimeout(fit, 100); });
 
   // ---------------------------------------------------------------------------- loop
-  var last = 0, acc = 0, FRAME = 1 / 30;
-  function loop(t) {
+  var last = 0, acc = 0, FRAME = 1 / 30, TYPICAL = 1 / 60;
+  function loop() {
     requestAnimationFrame(loop);
-    if (!bridge || !current || document.hidden) { last = t; return; }
-    // A frame clock can jump either way (a sleeping laptop, a test rig's fake clock): only
-    // a sane forward step counts, and a long pause is one short step, not a leap.
-    var dt = (t - last) / 1000; last = t;
-    if (!(dt > 0)) dt = 0; else if (dt > 0.1) dt = 0.1;
+    // Time each frame with performance.now() rather than the timestamp the browser hands the
+    // callback: Safari's can jump. A reading that still looks wrong counts as one ordinary
+    // frame (not as none, which made play crawl), and a slow frame as at most a quarter second.
+    var now = performance.now();
+    if (!bridge || !current || document.hidden) { last = now; return; }
+    var dt = (now - last) / 1000; last = now;
+    if (!(dt > 0) || dt > 5) dt = TYPICAL; else if (dt > 0.25) dt = 0.25;
     acc += dt;
     if (acc < FRAME) return;
     var step = acc; acc = 0;
