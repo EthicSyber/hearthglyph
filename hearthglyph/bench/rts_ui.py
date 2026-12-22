@@ -18,7 +18,8 @@ the same from the keyboard, ``b`` goes to your next building that makes things).
 Keys: ``a`` attack-move, ``m`` move, ``p`` patrol and ``g`` guard (each then a click on the place),
 ``h`` hold, ``s`` stop; ``o`` picks a formation (loose, line, column, box, wedge), ``j`` keeps a
 group to its slowest one's pace, ``x`` brings twenty more soldiers to try a crowd with;
-``w`` turns waypoints on, so orders queue up after the ones they have; ``v`` turns fog of war
+``l`` sets how well the computer plays the other side (1 to 5, or 0 for not at all; 2 to
+begin with); ``w`` turns waypoints on, so orders queue up after the ones they have; ``v`` turns fog of war
 off and on, ``tab`` the minimap (click it to look there, right-click it to send what's chosen);
 ``e`` chooses every one of the chosen kind on screen; ``1``–``9`` choose a control group (twice to
 look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
@@ -30,6 +31,7 @@ import functools
 import math
 import time
 
+from ..engine.commander import LEVELS, Commander
 from ..engine.rts import FORMATIONS, Field, Selection, Unit, skirmish
 from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.chroma import mix
@@ -63,10 +65,12 @@ class RtsScene(Scene):
     animated = True
     mouse_moves = True                  # to show where a building would go
 
-    def __init__(self, make=None, seed: int = 1, clock=time.monotonic):
+    def __init__(self, make=None, seed: int = 1, clock=time.monotonic, level: int = 2):
         super().__init__()
         self.new_field = make or (lambda: skirmish(seed=seed, on_event=self._event))
         self.clock = clock
+        self.level = level              # the computer's, 0 for none
+        self.seed = seed
         self.reset()
 
     # ------------------------------------------------------------------ state
@@ -75,6 +79,10 @@ class RtsScene(Scene):
         if self.field.on_event is None:
             self.field.on_event = self._event
         self.sel = Selection(self.field, team=1)
+        self.them: Commander | None = None
+        self._heard = 0
+        self.over = ""                  # "won" or "lost"
+        self.set_level(self.level)
         self.cam = [0, 0]
         self.mode = ""                  # an order waiting for its place
         self.queue = False              # waypoints
@@ -331,6 +339,9 @@ class RtsScene(Scene):
                 self.say(f"Formation: {self.formation}, taken up where they're going.")
             else:
                 self.say(f"Formation: {self.formation}, for the next order.")
+        elif k == "l":
+            self.set_level((self.level + 1) % (len(LEVELS) + 1))
+            self.say(f"The computer plays at level {self.level}." if self.level else "The computer's stopped playing.")
         elif k == "v":
             self.field.fog = not self.field.fog
             self.say("Fog of war on: you see what your units see." if self.field.fog else "Fog of war off.")
@@ -486,6 +497,13 @@ class RtsScene(Scene):
         self.say(self._summary() if u else "")
 
     # ------------------------------------------------------------------ time
+    def set_level(self, level: int) -> None:
+        """The computer plays the other side at ``level`` (1 to 5), or not at all (0)."""
+        self.level = level
+        others = sorted({u.team for u in self.field.units if u.team != self.sel.team})
+        self.them = Commander(self.field, others[0], level, seed=self.seed) if level and others else None
+        self._heard = 0
+
     def update(self, dt: float) -> None:
         if self.paused:
             return
@@ -493,6 +511,19 @@ class RtsScene(Scene):
         while self.acc >= STEP:
             self.acc -= STEP
             self.field.step(STEP)
+            if self.them is not None:
+                self.them.update(STEP)
+        if self.them is not None and self.them.waves > self._heard:
+            self._heard = self.them.waves
+            out = sum(1 for i in self.them._wave_ids if self.field.by_id(i) is not None)
+            self.say(f"Their wave {self.them.waves} is coming: {out} units.")
+        if not self.over:
+            mine = any(u.kind.building for u in self.field.alive(self.sel.team))
+            theirs = any(u.kind.building for u in self.field.alive() if u.team != self.sel.team)
+            if not theirs or not mine:
+                self.over = "won" if mine else "lost"
+                self.say("You won: their last building's down. r plays again." if mine else
+                         "You lost your last building. r plays again.")
         self.pings = [p for p in self.pings if self.field.time - p[3] < 0.8]
         hidden = [u for u in self.sel.units if not self.field.sees(self.sel.team, u)]
         if hidden:
@@ -520,7 +551,9 @@ class RtsScene(Scene):
         vw, vh = self.view_tiles()
         mine, theirs = len(f.alive(1)), len(f.alive(2))
         s.text(0, 0, " " * W, "on #10141c")
+        them = f"computer level {self.level}" if self.them else "computer off"
         s.text(1, 0, f"Strategy lab · {int(f.time) // 60}:{int(f.time) % 60:02d} · yours {mine} · theirs {theirs}"
+                     f" · {them}" + (f" · you {self.over}" if self.over else "")
                      + (" · paused" if self.paused else ""), "#c8c0b0 on #10141c")
         for ty in range(vh):
             wy = ty + self.cam[1]
@@ -634,7 +667,7 @@ class RtsScene(Scene):
         s.text(1, row + 1, line[:W - 2], "#a8a090 on #161a22")
         key_hints(s, H - 1, [("drag", "choose"), ("right-click", "order"), ("a", "attack-move"), ("p", "patrol"),
                              ("g", "guard"), ("h", "hold"), ("s", "stop"), ("o", "formation"), ("w", "waypoints"),
-                             ("c 1-9", "group"), ("b", "buildings"), ("v", "fog"), ("tab", "map"), ("x", "more"),
+                             ("c 1-9", "group"), ("b", "buildings"), ("l", "level"), ("v", "fog"), ("tab", "map"), ("x", "more"),
                              ("arrows", "look"), ("space", "pause"), ("q", "quit")], 1)
 
     def _side(self, s: Surface) -> None:

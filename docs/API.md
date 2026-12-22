@@ -140,6 +140,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: training mode](#engine-training-mode)
 - [Engine: pathfinding](#engine-pathfinding)
 - [Engine: real-time strategy](#engine-real-time-strategy)
+- [Engine: the computer's side in strategy](#engine-the-computers-side-in-strategy)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
 - [Engine: loot](#engine-loot)
@@ -11381,6 +11382,45 @@ Kinds of unit and weapons against armour in one JSON file.
 Check a table of weapons against armour: every weapon gives a share (0 or more) for every
 armour any weapon names, and every kind's weapon and armour is in it. Returns it with the
 shares as floats; raises `HearthValueError` naming what's wrong.
+
+## Engine: the computer's side in strategy
+
+`hearthglyph.engine.commander` — A computer opponent for a strategy field: it builds, harvests, scouts, defends and attacks in waves.
+
+### `Commander(field: Field, team: int, level: int | Level = 3, order: tuple[str, ...] = BUILD_ORDER, mix: tuple[tuple[str, int], ...] = (('soldier', 4), ('ranger', 3), ('tank', 3), ('scout', 1)), seed: int = 1, waves: int = 0, known: dict[int, tuple[float, float, str]] = <factory>, log: list[str] = <factory>, saving: int = 0)`
+
+*class*
+
+The computer playing `team` on `field` at `level` (1 to 5, or a `Level`).
+
+- `order` — buildings in the order it puts them up (a name twice means two of them)
+- `mix` — kinds of unit it makes, with how often
+
+- `.mine() -> list[Unit]`
+- `.buildings() -> list[Unit]`
+- `.army() -> list[Unit]` — Its fighting units (not harvesters or buildings).
+- `.base() -> tuple[float, float] | None` — The middle of its buildings (its yard's, if it has one).
+- `.guess() -> tuple[float, float]` — Where the other side's base probably is: across the map from its own.
+- `.target() -> tuple[float, float]` — What to attack: the nearest enemy building it knows of, or its guess.
+- `.rally() -> tuple[float, float]` — Where it gathers its army: out from its base towards the other side.
+- `.update(dt: float) -> None` — Call once a frame (or step) with the time gone by; it thinks every `play.think` seconds.
+- `.think() -> None` — One turn of thought: remember, defend, build, earn, muster, scout, attack.
+- `.wants() -> str | None` — The next building it means to put up, or None.
+- `.site(name: str) -> tuple[int, int] | None` — Where to put a ready building: near its base, with a tile of room all round so units can still get about; turrets out towards the other side.
+- `.wave_size() -> int`
+
+### `Level(think: float, first: float, wave: int, grow: int, harvesters: int, reserve: int, build: float)`
+
+*class*
+
+How a `Commander` plays.
+
+- `think` — seconds between its turns of thought
+- `first` — seconds before its first attack, however big its army
+- `wave` — units in its first wave; `grow` more each wave after
+- `harvesters` — harvesters it keeps for each refinery
+- `reserve` — money it keeps back for buildings before making units
+- `build` — how far down its build order it goes (0 to 1)
 
 ## Engine: procedural generation
 

@@ -34,6 +34,10 @@ All notable changes are recorded here. The format follows
 - Weapons and armours of your own in real-time strategy: they're names in a table a field can be
   given, checked by `check_versus`, and kept with the kinds of unit in one rules file
   (`rules_to_data`, `load_rules`, `save_rules`).
+- The computer's side in real-time strategy: `hearthglyph.engine.commander.Commander` plays a
+  side by the same rules as you: it builds by its build order, keeps its harvesters and power
+  up, saves for what it needs, scouts, defends its base and attacks in growing waves, at five
+  levels. The strategy lab plays against you, and says when a wave is coming and who's won.
 
 ## [0.15.0] - 2026-12-21
 

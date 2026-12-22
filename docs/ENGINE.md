@@ -2697,3 +2697,48 @@ assert field.harm(field.add("wizard", 2, 3, 3), 10, "flame") == 1
 
 `save_rules(path, kinds, versus)` and `load_rules(path)` write and read such a file;
 `load_kinds` takes the kinds from either kind of file.
+
+### The computer's side
+
+`hearthglyph.engine.commander` has `Commander(field, team, level)`, which plays one side. It
+plays by the same rules as you, through the same calls (`produce`, `place`, `command`): it sees
+only what its units see and pays for everything. Call `update(dt)` along with `field.step(dt)`;
+every `Level.think` seconds it:
+
+- **builds** down its `order` (`BUILD_ORDER`: a plant, a barracks, a refinery and so on; a plant
+  first whenever power's low), placing each building near its base with a tile of room all round
+  so units can still get about, and turrets out towards the other side;
+- **earns**: keeps its harvesters digging, and makes more (so many for each refinery) when it can;
+- **musters**: has its barracks and factory make units from its `mix`, out of what's left once
+  it's put money by for the next building or harvester, and sends them to a gathering point out
+  from its base;
+- **scouts** with its quickest idle unit, towards ground it hasn't seen nearest where it guesses
+  your base is (across the map from its own), and again now and then;
+- **attacks**: once its army at home is as big as the next wave (and, the first time, after a
+  wait), it sends it at the nearest of your buildings it knows of, or its guess, and makes the
+  next wave bigger;
+- **defends**: turns everyone at home on enemies who come within `DANGER` tiles of its buildings.
+
+```python
+from hearthglyph.engine.commander import Commander
+from hearthglyph.engine.rts import skirmish
+
+field = skirmish()
+strong, gentle = Commander(field, 1, level=5), Commander(field, 2, level=1)
+for _ in range(30 * 60):                          # a minute
+    field.step(1 / 30)
+    strong.update(1 / 30)
+    gentle.update(1 / 30)
+assert strong.log                                  # what it decided, with the time
+```
+
+`LEVELS` 1 to 5 set how often it thinks, when it first attacks, how big its waves are and how
+fast they grow, how many harvesters it keeps, what it holds back and how far down its build
+order it goes; a `Level` of your own does the same. It doesn't cheat at any level. On the sample
+map, level 5 knocks down level 1's last building in about eight minutes from either side.
+
+`commander.waves` counts the attacks it's sent, `known` the enemy buildings it's seen,
+`target()` what it means to attack next and `log` what it's decided.
+
+The strategy lab gives the computer the other side at level 2; `l` changes the level (0 for none).
+It tells you when a wave is coming, and when one side's lost its last building.

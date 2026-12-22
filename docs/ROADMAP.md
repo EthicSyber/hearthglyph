@@ -45,9 +45,9 @@ Done:
 - money, harvesters and bases: buildings on the grid, power, production and a tech tree, as data
 - fighting: kinds of unit and armour, ranges, shots and turrets
 - weapons and armours of your own, kept with the kinds of unit in one rules file
+- the computer's side: build orders, scouting, attack waves, how hard it is
 
 To do:
-- the computer's side: build orders, scouting, attack waves, how hard it is
 - missions with briefings and objectives, a skirmish map editor, a unit, building and tech-tree
   editor, veterans, observer mode and tower defence
 - the showcase skirmish with a sidebar, a template and a tutorial
