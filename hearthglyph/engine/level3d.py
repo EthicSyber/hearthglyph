@@ -462,7 +462,7 @@ class LevelWalk3D(Scene):
     mouse_moves = True
     animated = True
     key_releases = True
-    key_latch = 0.4                    # without releases, walking stops soon after you turn
+    key_latch = 1.0                    # without releases, walking goes on while you turn, but not for long
 
     def __init__(self, level: Any, back: Callable[[], None] | None = None, on_finish: Callable[[float], Any] | None = None,
                  sounds: Any = None, mode: str | None = None, start: Sequence[float] | None = None,
@@ -621,7 +621,10 @@ class LevelWalk3D(Scene):
     def steer(self, dt: float) -> None:
         """Turn, look and walk, by the keys that are held and where the mouse points."""
         you = self.you
-        you.turn(self.held("turn_left", "turn_right") * 22 * self.options["turn_speed"] * dt)
+        turning = self.held("turn_left", "turn_right")
+        if turning:                                               # a tap may already be over: turn gently till it repeats
+            sure = any(self.app.held.settled(k) for a in ("turn_left", "turn_right") for k in self.controls.keys(a) if self.app.held.is_held(k))
+            you.turn(turning * 22 * self.options["turn_speed"] * (1.0 if sure else 0.3) * dt)
         you.look(self.held("look_down", "look_up") * 60 * dt)
         if self.pointer is not None and self.options["mouse"] == "aim":
             W, H = max(1, self._area[0]), max(1, self._area[1])

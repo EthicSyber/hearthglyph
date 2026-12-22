@@ -562,6 +562,7 @@ What's held, worked out from key presses, repeats and releases.
 - `.clear() -> None` — Let go of everything (the window lost focus, a menu opened).
 - `.held` — Every key held now, with aliases (`"shift"` while either Shift key is).
 - `.is_held(*names: str) -> bool` — True if any of these keys is held (`is_held("left", "a")`).
+- `.settled(name: str) -> bool` — Is it really held, not only maybe? True once it has repeated, or always where the terminal sends releases; a key pressed once, with no repeat yet, may already be up.
 - `.all_held(*names: str) -> bool` — True if every one of these is held at once (chords: `all_held("ctrl", "s")`).
 - `.held_for(name: str) -> float` — Seconds the key has been held (0 if it isn't). For an alias, the longest of its keys.
 - `.axis(negative: str, positive: str) -> int` — -1, 0 or 1 from two keys; with both held, the one pressed last wins.
@@ -10124,7 +10125,7 @@ A fight: you, your weapons and health, the enemies, and everything in the air.
 - `.aim(way: Sequence[float] | None = None) -> Vec3` — Which way a shot would go: straight ahead (or `way`), or to an enemy near enough to that for the help with aiming.
 - `.fire(way: Sequence[float] | None = None) -> bool` — Attack with what's in your hand, `way` if you say (else where you're looking). False if it isn't ready.
 - `.struck(start: Vec3, way: Vec3, reach: float) -> tuple[Foe3D | None, float]` — The first enemy along a line, and how far off.
-- `.harm(foe: Foe3D, damage: float, way: Sequence[float] = (0, 0, 0), push: float = 0.0, at: Vec3 | None = None) -> None` — Hurt an enemy.
+- `.harm(foe: Foe3D, damage: float, way: Sequence[float] = (0, 0, 0), push: float = 0.0, at: Vec3 | None = None, kind: str = '') -> None` — Hurt an enemy, with a kind of damage (one of :data:`DAMAGE`, or `""` for all of it).
 - `.hurt(damage: float, source: Sequence[float] | None = None) -> None` — Hurt you, from somewhere.
 - `.launch(weapon: Weapon3D, at: Vec3, way: Vec3, by: Any) -> Shot3D` — Send something flying.
 - `.spark(at: Vec3, color: str, n: int = 6, way: Vec3 = Vec3(x=0, y=1, z=0)) -> None` — A few bright bits, thrown out.
@@ -10133,7 +10134,7 @@ A fight: you, your weapons and health, the enemies, and everything in the air.
 - `.forget() -> None` — The world has changed: feel out the ways through it again.
 - `.things() -> list[Object3D]` — Everyone and everything in the fight, to draw with the world.
 
-### `Weapon3D(name: str, way: str = 'shot', model: str = 'crossbow', damage: float = 25.0, reach: float = 60.0, every: float = 0.6, ammo: str = '', uses: int = 1, clip: int = 0, reload: float = 1.2, shots: int = 1, spread: float = 0.0, speed: float = 18.0, splash: float = 0.0, push: float = 2.0, color: str = '#e8d8a0', sound: str = 'whoosh', held: tuple[float, float, float, float] = (0.25, -0.18, 0.34, 0.95))`
+### `Weapon3D(name: str, way: str = 'shot', model: str = 'crossbow', damage: float = 25.0, reach: float = 60.0, every: float = 0.6, ammo: str = '', uses: int = 1, clip: int = 0, reload: float = 1.2, shots: int = 1, spread: float = 0.0, speed: float = 18.0, splash: float = 0.0, push: float = 2.0, color: str = '#e8d8a0', sound: str = 'whoosh', held: tuple[float, float, float, float] = (0.25, -0.18, 0.34, 0.95), hits: str = '')`
 
 *class*
 
@@ -10149,8 +10150,12 @@ How a weapon behaves.
 - `splash` — a bolt bursts, hurting everyone this near
 - `push` — how hard what's hit is knocked back
 - `held` — where it's held: right, up and ahead of your eyes, and its size
+- `hits` — the kind of damage it does, one of :data:`DAMAGE` (`""`: cutting for a swing,
+    piercing for a shot, fire for a bolt)
 
-### `FoeKind3D(name: str, model: str = 'skeleton', hp: float = 50.0, speed: float = 2.6, damage: float = 10.0, sight: float = 18.0, reach: float = 1.7, every: float = 1.4, windup: float = 0.42, throws: Weapon3D | None = None, keep: float = 0.0, fly: float = 0.0, height: float = 1.7, radius: float = 0.35, scale: float = 1.0, flinch: float = 0.6, sound: str = 'bump')`
+- `.kind` — The kind of damage it does.
+
+### `FoeKind3D(name: str, model: str = 'skeleton', hp: float = 50.0, speed: float = 2.6, damage: float = 10.0, sight: float = 18.0, reach: float = 1.7, every: float = 1.4, windup: float = 0.42, throws: Weapon3D | None = None, keep: float = 0.0, fly: float = 0.0, height: float = 1.7, radius: float = 0.35, scale: float = 1.0, flinch: float = 0.6, sound: str = 'bump', takes: tuple[tuple[str, float], ...] = ())`
 
 *class*
 
@@ -10164,6 +10169,10 @@ How an enemy behaves.
 - `keep` — it tries to stay this far from you
 - `fly` — how high it hovers (0: it walks)
 - `flinch` — the chance, 0 to 1, that being hurt stops what it's doing
+- `takes` — how much of each kind of damage it takes, as `((kind, share), ...)`; 1 for any kind
+    not said. Stone takes little from bolts: `(("pierce", 0.15), ("blunt", 1.6))`
+
+- `.taken(kind: str) -> float` — The share of a kind of damage it takes.
 
 ### `Foe3D(world: World3D, kind: FoeKind3D, at: Sequence[float], yaw: float = 0.0, name: str = '')`
 

@@ -226,6 +226,11 @@ class HeldKeys:
         held = self.held
         return any(key_name(n) in held if n not in ALIASES.values() else n in held for n in names)
 
+    def settled(self, name: str) -> bool:
+        """Is it really held, not only maybe? True once it has repeated, or always where the terminal
+        sends releases; a key pressed once, with no repeat yet, may already be up."""
+        return self.releases or key_name(name) in self._repeated
+
     def all_held(self, *names: str) -> bool:
         """True if every one of these is held at once (chords: ``all_held("ctrl", "s")``)."""
         held = self.held

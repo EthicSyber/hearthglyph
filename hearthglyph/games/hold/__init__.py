@@ -65,6 +65,15 @@ class EmberHold(Campaign3D):
     def restart(self) -> None:
         super().restart()
         self._hurt = self.tally.hurt
+        self.sealed = False                                       # has the forge door shut behind you?
+
+    def update(self, dt: float) -> None:
+        super().update(dt)
+        if not self.sealed and self.you.at.z < -1.2:              # into the forge: no going back
+            for m in self.world.machines:
+                if m.name == "forge door":
+                    m.key, m.by_hand, m.wait, self.sealed = "sealed", False, 0.5, True
+                    self.say("The door grinds shut behind you.")
 
     def event(self, event: str, what: Any) -> None:
         super().event(event, what)

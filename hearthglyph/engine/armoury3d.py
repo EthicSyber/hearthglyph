@@ -167,7 +167,7 @@ def to_record(thing: Weapon3D | FoeKind3D) -> dict[str, Any]:
     for f in fields(thing):
         v = getattr(thing, f.name)
         if f.name != "name" and v != f.default:
-            out[f.name] = v.name if isinstance(v, Weapon3D) else list(v) if isinstance(v, tuple) else v
+            out[f.name] = v.name if isinstance(v, Weapon3D) else dict(v) if f.name == "takes" else list(v) if isinstance(v, tuple) else v
     return out
 
 
@@ -187,6 +187,10 @@ def _read(cls: type, record: dict[str, Any], arms: dict[str, Weapon3D] | None = 
             if not isinstance(v, str) or v not in (arms or {}):
                 raise HearthValueError(f"{whose} throws {v!r}, and there's no weapon called that")
             v = arms[v]                                                                    # type: ignore[index]
+        elif k == "takes":
+            if not isinstance(v, dict) or not all(isinstance(n, str) and _number(x) for n, x in v.items()):
+                raise HearthValueError(f"{whose} takes a share of each kind of damage, such as {{\"pierce\": 0.2}}")
+            v = tuple(sorted((n, float(x)) for n, x in v.items()))
         elif k == "held":
             if not isinstance(v, (list, tuple)) or len(v) != 4 or not all(_number(n) for n in v):
                 raise HearthValueError(f"{whose}'s held is four numbers: right, up, ahead and its size")
@@ -213,7 +217,7 @@ def _number(v: Any) -> bool:
 # ------------------------------------------------------------------------------- the sums
 def hits(weapon: Weapon3D, foe: FoeKind3D) -> float:
     """How many attacks it takes to beat an enemy if they all land."""
-    each = weapon.damage * weapon.shots
+    each = weapon.damage * weapon.shots * foe.taken(weapon.kind)
     return math.ceil(foe.hp / each - 1e-9) if each > 0 else math.inf
 
 

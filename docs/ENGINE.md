@@ -1697,6 +1697,21 @@ assert game.index == 0 and not game.last
 
 `WorldEditor(path, play_with=fn)` makes the level editor's F5 play in a scene of your own.
 
+**Kinds of damage.** A weapon cuts, pierces, hits blunt or burns (`DAMAGE`): swings cut, shots
+pierce and bolts burn unless it says `hits=`. An enemy can take more or less of each:
+
+```python
+from dataclasses import replace
+from hearthglyph.engine.shoot3d import FOES, Weapon3D
+
+stone = replace(FOES["golem"], takes=(("pierce", 0.1), ("blunt", 1.5)))
+maul = Weapon3D("maul", "swing", "sword", damage=50, hits="blunt")
+assert stone.taken("pierce") == 0.1 and maul.kind == "blunt"
+```
+
+In an `armoury.json` that's `"hits": "blunt"` and `"takes": {"pierce": 0.1}`. The armoury editor has a
+field for each, and its sums count them. When something hardly feels a hit, the player is told.
+
 `Battle3D` is the fight without the screen, for games of your own: `fire()`, `reload()`, `choose(n)`,
 `update(dt)` and `on_event`. `Trail3D` finds the way for anything that walks: `update(goal)` once a
 frame, then `onward(at)` says where to go next. `play_level(level)` picks this scene or the plain one.

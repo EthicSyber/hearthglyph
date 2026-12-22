@@ -657,9 +657,10 @@ hearthglyph fxedit my-looks/ember.json  # change Ember's look, then play again
 
 First person in true 3D, made only with the game engine. The hearth of Ember Hold has gone cold.
 Walk the Ash Road at dusk up to the hold's gate, find the key to the forge stair in the Cinder Halls,
-and put out the Cinder Warden in the Forge: it carries the key to the way out. Ash hounds run at you
-low and fast, ash wraiths keep their distance and throw cinders, and the hold's old skeletons still
-keep watch. Your weapons, bolts, embers and health come with you from level to level, and a fall
+and put out the Cinder Warden in the Forge: it carries the key to the way out, and its stone hardly
+feels bolts, so find the maul. Ash wolves run at you, spiders swarm round a black widow queen, and
+wraiths come in four kinds: shades, royal wraiths that throw violet fire, armoured wraiths that blades
+glance off, and a wraith king. The Forge's door shuts behind you. Your weapons, bolts, embers and health come with you from level to level, and a fall
 starts that level again with what you brought. Aim with the mouse, or use the keys (`o` changes
 them). Each level keeps a best time, and `0` shows the achievements.
 

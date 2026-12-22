@@ -5,6 +5,7 @@ import pytest
 
 from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.engine import Stats
+from hearthglyph.engine.armoury3d import hits
 from hearthglyph.engine.level3d import Level3D
 from hearthglyph.engine.math3d import Vec3
 from hearthglyph.engine.shoot3d import Trail3D
@@ -25,7 +26,11 @@ def test_the_levels():
     files = level_files()
     assert [Level3D.load(p).name for p in files] == ["The Ash Road", "The Cinder Halls", "The Forge"]
     arm = Level3D.load(files[0]).armoury
-    assert set(arm.foes) == {"ash hound", "ash wraith", "cinder warden"} and set(arm.weapons) == {"war axe", "cinder"}
+    assert set(arm.foes) == {"ash wolf", "ash spider", "black widow", "cinder wisp", "shade", "royal wraith", "armoured wraith", "wraith king",
+                             "cinder warden"}
+    assert set(arm.weapons) == {"war axe", "maul", "cinder", "violet fire", "venom", "king's fire"}
+    warden, kinds = arm.kinds["cinder warden"], arm.arms
+    assert hits(kinds["crossbow"], warden) > 100 and hits(kinds["maul"], warden) <= 8 and hits(kinds["staff"], warden) <= 11   # bolts hardly scratch it
     for i, path in enumerate(files):
         w = Level3D.load(path).build()
         keys = {p.data["key"] for p in w.pickups if "key" in p.data}
@@ -84,14 +89,38 @@ def test_the_warden_carries_the_last_key():
     assert g.world.use(g.you, set()) is None
     warden = next(f for f in g.battle.foes if f.kind.name == "cinder warden")
     assert warden.hp == 680
+    g.battle.give("crossbow")
+    g.battle.harm(warden, 30, kind="pierce")
+    app.step(dt=0.05)
+    assert warden.hp == pytest.approx(680 - 3.6) and "hardly feels" in g.message
     g.battle.give("war axe")
     g.battle.harm(warden, 1000)
     app.step(dt=0.05)
     assert "ember" in g.keys and "drops the ember key" in g.message
     assert g.trophies.has("warden") and g.trophies.has("axe")
-    g.you.at = Vec3(0, 0.4, -24.6)
+    g.you.at = Vec3(0, 0.4, -22.2)
     g.you.yaw = 0
     assert g.world.use(g.you, g.keys) == "opening"
+
+
+def test_the_forge_door_shuts_behind_you():
+    g, app = start(2)
+    door = next(m for m in g.world.machines if m.name == "forge door")
+    g.you.at = Vec3(0, 0.4, 2.2)
+    g.you.yaw = 0
+    assert g.world.use(g.you, g.keys) == "opening"
+    for f in g.battle.foes:
+        f.hp = 0                                                               # nobody in the way
+    app.step(dt=1)
+    g.you.at = Vec3(0, 0.4, -2)
+    app.step(dt=1 / 30)
+    assert g.you.at.z < -1.2 and g.sealed and "shut behind you" in g.message
+    for _ in range(150):
+        app.step(dt=1 / 30)
+    assert door.state == "closed"
+    g.you.yaw = 180
+    g.you.at = Vec3(0, 0.4, -0.6)
+    assert g.world.use(g.you, g.keys) != "opening"
 
 
 def test_the_command_and_the_menu():

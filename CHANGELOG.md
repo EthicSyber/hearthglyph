@@ -38,13 +38,20 @@ All notable changes are recorded here. The format follows
   are, or changes them (`hearthglyph.engine.armoury3d`). `hearthglyph armouryedit` edits it: each
   one's model, how many hits and seconds a fight takes, and an arena to try it in.
 - **Ember Hold** (`hearthglyph hold`, and in the title menu): first person in true 3D, from the Ash Road
-  through the Cinder Halls to the Cinder Warden's forge. It has its own ash hounds, ash wraiths and war
-  axe, and achievements and best times.
+  through the Cinder Halls to the Cinder Warden's forge. It has its own ash wolves, spiders and a black
+  widow queen, four kinds of wraith up to a wraith king, a war axe and a maul, and achievements and
+  best times. The Forge's door shuts behind you, and the Warden's stone hardly feels bolts.
+- Kinds of damage in 3D fights: weapons cut, pierce, hit blunt or burn (`Weapon3D.hits`), and enemies
+  take more or less of each (`FoeKind3D.takes`). The armoury file and editor have both.
+- `HeldKeys.settled(key)`: is a key surely held, not only maybe?
 - `hearthglyph new NAME --template shooter`: a first-person fighting game to start from, with two
   levels, an enemy and an axe of its own, best times, achievements and tests.
 - `Campaign3D` plays 3D levels one after another, and what you have comes with you.
   `WorldEditor(play_with=)` plays a level in your own scene.
 - Mouse aiming turns sooner and faster.
+- Without key releases (Apple Terminal), a tapped turn key in 3D turns a little, not for half a second,
+  and walking carries on while you turn.
+- The shooter template's axe held its edge upwards.
 - The monster and loot editors, and the new one, take clicks and the wheel, and scroll when the window's
   too small for every field.
 - `o` while playing a 3D level changes its controls: arrow keys or WASD, any key for any action, what

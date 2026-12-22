@@ -22,7 +22,7 @@ from ..engine.kit3d import KITS
 from ..engine.level3d import ARMOURY, SUPPLIES, Level3D
 from ..engine.model3d import SAMPLES, Actor3D
 from ..engine.render3d import Camera3D, Renderer3D
-from ..engine.shoot3d import FOES, WEAPONS, FoeKind3D, Shooter3D, Weapon3D, model_of
+from ..engine.shoot3d import DAMAGE, FOES, WEAPONS, FoeKind3D, Shooter3D, Weapon3D, model_of
 from ..errors import CorruptSaveError, HearthglyphException
 from ..term import Surface, alert
 from ..term.pixels import PixelCanvas, pixel_mode
@@ -40,6 +40,7 @@ WEAPON_FIELDS = (
     Field("bolt speed", "speed", "float", 1, 1, default=18.0), Field("bursts", "splash", "float", 0.2, 0, default=0.0),
     Field("push", "push", "float", 0.5, 0, default=2.0), Field("colour", "color", "text", default="#e8d8a0"),
     Field("sound", "sound", "choice", choices=tuple(SOUNDS), default="whoosh"),
+    Field("hits with", "hits", "choice", choices=("", *DAMAGE), default=""),
     Field("held right", "held 0", "float", 0.01, 0, 2), Field("held up", "held 1", "float", 0.01, -2, 2),
     Field("held ahead", "held 2", "float", 0.01, 0, 2), Field("held size", "held 3", "float", 0.05, 0.05, 5))
 FOE_FIELDS = (
@@ -50,7 +51,8 @@ FOE_FIELDS = (
     Field("keeps off", "keep", "float", 0.5, 0, default=0.0), Field("sees", "sight", "float", 1, 0, default=18.0),
     Field("hovers at", "fly", "float", 0.1, 0, 5, default=0.0), Field("tall", "height", "float", 0.1, 0.2, 6, default=1.7),
     Field("half as wide", "radius", "float", 0.05, 0.1, 2, default=0.35), Field("model size", "scale", "float", 0.05, 0.1, 6, default=1.0),
-    Field("flinches", "flinch", "float", 0.05, 0, 1, default=0.6), Field("sound", "sound", "choice", choices=tuple(SOUNDS), default="bump"))
+    Field("flinches", "flinch", "float", 0.05, 0, 1, default=0.6), Field("sound", "sound", "choice", choices=tuple(SOUNDS), default="bump"),
+    *(Field(f"takes {k}", f"takes {k}", "float", 0.05, 0, 5, default=1.0) for k in DAMAGE))
 STOCK_ROWS = {"weapons": {n: to_record(w) for n, w in STOCK.items()}, "enemies": {n: to_record(k) for n, k in FOES.items()}}
 
 
@@ -116,11 +118,26 @@ class ArmouryEditor(DataEditor):
         self.armoury()
 
     def value(self, f: Field) -> Any:
+        if f.key.startswith("takes "):
+            return dict(self.item.get("takes", {})).get(f.key[6:], 1.0)
         if f.key.startswith("held "):
             return self.item.get("held", Weapon3D("x").held)[int(f.key[5:])]
         return super().value(f)
 
     def set_value(self, f: Field, value: Any) -> bool:
+        if f.key.startswith("takes "):
+            takes = dict(self.item.get("takes", {}))
+            if value is None or value == 1.0:
+                takes.pop(f.key[6:], None)
+            else:
+                takes[f.key[6:]] = value
+
+            def do() -> None:
+                if takes:
+                    self.item["takes"] = takes
+                else:
+                    self.item.pop("takes", None)
+            return self.change(do)
         if f.key.startswith("held "):
             held = list(self.item.get("held", Weapon3D("x").held))
             held[int(f.key[5:])] = value if value is not None else Weapon3D("x").held[int(f.key[5:])]

@@ -45,16 +45,16 @@
     {"kind": "supply", "supply": "bolts", "at": [6.5, 0.0, -1.0]},
     {"kind": "supply", "at": [12.0, 0.0, -12.0]},
     {"kind": "supply", "at": [-7.0, 0.0, -20.0]},
-    {"kind": "foe", "foe": "ash hound", "at": [2.0, 0.0, 14.0], "turn": 180.0},
-    {"kind": "foe", "foe": "ash hound", "at": [-3.0, 0.0, 12.0], "turn": 180.0},
+    {"kind": "foe", "foe": "ash wolf", "at": [2.0, 0.0, 14.0], "turn": 180.0},
+    {"kind": "foe", "foe": "ash wolf", "at": [-3.0, 0.0, 12.0], "turn": 180.0},
     {"kind": "foe", "at": [-6.0, 0.0, 0.0], "turn": 30.0},
-    {"kind": "foe", "foe": "ash hound", "at": [6.0, 0.0, -6.0]},
+    {"kind": "foe", "foe": "ash wolf", "at": [6.0, 0.0, -6.0]},
     {"kind": "foe", "at": [3.0, 0.0, -14.0]},
-    {"kind": "foe", "foe": "ash hound", "at": [-4.0, 0.0, -20.0]},
+    {"kind": "foe", "foe": "ash wolf", "at": [-4.0, 0.0, -20.0]},
     {"kind": "foe", "at": [4.0, 0.0, -24.0]},
-    {"kind": "foe", "foe": "ash hound", "at": [-2.0, 0.0, -26.0]},
-    {"kind": "foe", "foe": "ash hound", "at": [2.5, 0.0, -27.0]},
-    {"kind": "foe", "foe": "ash hound", "at": [-12.0, 0.0, -14.0], "turn": 90.0},
+    {"kind": "foe", "foe": "ash wolf", "at": [-2.0, 0.0, -26.0]},
+    {"kind": "foe", "foe": "ash wolf", "at": [2.5, 0.0, -27.0]},
+    {"kind": "foe", "foe": "ash wolf", "at": [-12.0, 0.0, -14.0], "turn": 90.0},
     {"kind": "note", "low": [-3.0, 0.0, -28.0], "high": [3.0, 3.0, -26.0], "text": "The gate of Ember Hold. Open it with e, or the right mouse button."}
   ]
 }

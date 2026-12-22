@@ -415,3 +415,33 @@ def test_any_keys_at_all():
     for size in ((40, 12), (20, 5), (200, 60)):
         WorldEditor("lantern-keep", mode="half")
         App(ed, headless=size).step(dt=0.01)
+
+
+def test_a_tap_turns_a_little_without_key_releases():
+    sc = LevelWalk3D(load_level3d("bone-cellar"), mode="quadrant")
+    app = App(sc, headless=(60, 18))
+    app.step(dt=0)
+    was = sc.you.yaw
+    app.feed(Key("right"))
+    for _ in range(30):
+        app.step(dt=1 / 30)
+    tapped = sc.you.yaw - was
+    was = sc.you.yaw
+    app.feed(Key("right"))
+    for i in range(60):
+        if 12 <= i < 45:
+            app.feed(Key("right", repeat=True))
+        app.step(dt=1 / 30)
+    assert 5 < tapped < 25 and sc.you.yaw - was > 120                    # a tap, then held for a second and a half
+    app.feed(Key("up"))
+    for i in range(90):
+        if 12 <= i < 30:
+            app.feed(Key("up", repeat=True))
+        if i == 30:
+            app.feed(Key("right"))
+        if 42 <= i < 55:
+            app.feed(Key("right", repeat=True))
+        app.step(dt=1 / 30)
+        if i == 50:
+            assert app.held.is_held("up")                                   # walking goes on while you turn
+    assert not app.held.is_held("up")                                       # and stops soon after

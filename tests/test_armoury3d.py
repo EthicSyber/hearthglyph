@@ -79,6 +79,28 @@ def test_the_sums_are_what_happens(name, hp):
     assert len(shots) == hits(gun, foe) and shots[-1] - shots[0] == pytest.approx(takes(gun, foe), abs=0.02 * len(shots) + 0.02)
 
 
+def test_kinds_of_damage(tmp_path):
+    stone = replace(FOES["golem"], name="stone", takes=(("blunt", 1.5), ("pierce", 0.1)))
+    maul = Weapon3D("maul", "swing", "sword", damage=50, hits="blunt")
+    assert WEAPONS["crossbow"].kind == "pierce" and WEAPONS["sword"].kind == "cut" and WEAPONS["staff"].kind == "fire" and maul.kind == "blunt"
+    assert stone.taken("pierce") == 0.1 and stone.taken("fire") == 1.0
+    assert hits(WEAPONS["crossbow"], stone) == math.ceil(260 / 3) and hits(maul, stone) == 4
+    w = World3D([block((-20, -1, -20), (20, 0, 20))])
+    heard = []
+    b = Battle3D(w, Mover3D(w, (0, 0, 0)), [Foe3D(w, stone, (0, 0, -1.7))], ("crossbow",), {"bolts": 9}, lambda e, x: heard.append(e), seed=1)
+    b.fire(Vec3(0, -0.2, -1))
+    assert b.foes[0].hp == pytest.approx(257) and "shrug" in heard
+    arm = Armoury3D([maul], [stone])
+    back = Armoury3D.from_data(json.loads(json.dumps(arm.to_data())))
+    assert back == arm and arm.to_data()["foes"][0]["takes"] == {"blunt": 1.5, "pierce": 0.1}
+    for wrong in ({"name": "x", "hits": "ice"}, ):
+        with pytest.raises(CorruptSaveError):
+            Armoury3D.from_data({"format": 1, "weapons": [wrong]})
+    for wrong in ({"name": "x", "takes": {"ice": 1}}, {"name": "x", "takes": {"cut": -1}}, {"name": "x", "takes": [1]}):
+        with pytest.raises(CorruptSaveError):
+            Armoury3D.from_data({"format": 1, "foes": [wrong]})
+
+
 def test_how_long_you_last():
     w = World3D([block((-20, -1, -20), (20, 0, 20))])
     b = Battle3D(w, Mover3D(w, (0, 0, 0)), [Foe3D(w, FOES["golem"], (0, 0, -1.7), 180)], (), seed=2)
@@ -169,6 +191,9 @@ def test_editing_the_armoury(tmp_path):
     assert ed.item.get("damage") == 34.0
     # enemies
     press("tab", "down", "n")
+    takes = {f.label: f for f in ed.fields("enemies")}
+    assert ed.set_value(takes["takes pierce"], 0.2) and ed.item["takes"] == {"pierce": 0.2} and ed.value(takes["takes cut"]) == 1.0
+    assert ed.set_value(takes["takes pierce"], 1.0) and "takes" not in ed.item
     ed.set_value(field("throws"), "staff")
     ed.set_value(field("name"), "hurler")
     assert ed.thing.throws == WEAPONS["staff"]

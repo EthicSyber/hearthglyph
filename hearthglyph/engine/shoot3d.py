@@ -48,6 +48,10 @@ STAY = 14.0
 
 
 # ------------------------------------------------------------------------------- what there is
+DAMAGE = ("cut", "pierce", "blunt", "fire")
+"""The kinds of damage there are."""
+
+
 @dataclass(frozen=True)
 class Weapon3D:
     """How a weapon behaves.
@@ -62,6 +66,8 @@ class Weapon3D:
     :param splash: a bolt bursts, hurting everyone this near
     :param push: how hard what's hit is knocked back
     :param held: where it's held: right, up and ahead of your eyes, and its size
+    :param hits: the kind of damage it does, one of :data:`DAMAGE` (``""``: cutting for a swing,
+        piercing for a shot, fire for a bolt)
     """
     name: str
     way: str = "shot"
@@ -81,8 +87,16 @@ class Weapon3D:
     color: str = "#e8d8a0"
     sound: str = "whoosh"
     held: tuple[float, float, float, float] = (0.25, -0.18, 0.34, 0.95)
+    hits: str = ""
+
+    @property
+    def kind(self) -> str:
+        """The kind of damage it does."""
+        return self.hits or {"swing": "cut", "shot": "pierce", "bolt": "fire"}[self.way]
 
     def __post_init__(self) -> None:
+        if self.hits not in ("", *DAMAGE):
+            raise HearthValueError(f"a weapon hits with {', '.join(DAMAGE)}, not {self.hits!r}")
         if self.way not in ("swing", "shot", "bolt"):
             raise HearthValueError(f"a weapon's way is swing, shot or bolt, not {self.way!r}")
         if not (self.damage >= 0 and self.reach > 0 and self.every > 0 and self.speed > 0 and self.shots >= 1 and self.uses >= 0
@@ -102,6 +116,8 @@ class FoeKind3D:
     :param keep: it tries to stay this far from you
     :param fly: how high it hovers (0: it walks)
     :param flinch: the chance, 0 to 1, that being hurt stops what it's doing
+    :param takes: how much of each kind of damage it takes, as ``((kind, share), ...)``; 1 for any kind
+        not said. Stone takes little from bolts: ``(("pierce", 0.15), ("blunt", 1.6))``
     """
     name: str
     model: str = "skeleton"
@@ -120,8 +136,16 @@ class FoeKind3D:
     scale: float = 1.0
     flinch: float = 0.6
     sound: str = "bump"
+    takes: tuple[tuple[str, float], ...] = ()
+
+    def taken(self, kind: str) -> float:
+        """The share of a kind of damage it takes."""
+        return dict(self.takes).get(kind, 1.0)
 
     def __post_init__(self) -> None:
+        for kind, share in self.takes:
+            if kind not in DAMAGE or not share >= 0:
+                raise HearthValueError(f"{self.name} takes {', '.join(DAMAGE)}, each 0 or more, not {kind!r} {share!r}")
         if not (self.hp > 0 and self.height > 0 and self.radius > 0 and self.scale > 0 and self.speed >= 0 and self.every > 0):
             raise HearthValueError(f"{self.name}'s numbers don't make sense")
 
@@ -709,7 +733,7 @@ class Battle3D:
         far = start.distance(hit.at)
         foe, at = self.struck(start, way, far)
         if foe is not None:
-            self.harm(foe, w.damage, way, w.push, start + way * at)
+            self.harm(foe, w.damage, way, w.push, start + way * at, w.kind)
         elif hit.block is not None:
             self.spark(hit.at + hit.normal * 0.05, w.color, 4, hit.normal)
             self.tell("miss", hit.at)
@@ -731,7 +755,7 @@ class Battle3D:
             flat, ahead = Vec3(way.x, 0, way.z), Vec3(aim.x, 0, aim.z).normalized()
             if f.alive and flat.length < w.reach + f.kind.radius and abs(way.y) < w.reach and flat.dot(ahead) > flat.length * 0.6 \
                     and self.world.sees(eyes, f.middle):
-                self.harm(f, w.damage, flat.normalized(), w.push, f.middle - flat.normalized() * f.kind.radius)
+                self.harm(f, w.damage, flat.normalized(), w.push, f.middle - flat.normalized() * f.kind.radius, w.kind)
                 any_hit = True
         if not any_hit:
             t = self.world.ray(eyes, aim, w.reach)
@@ -740,10 +764,15 @@ class Battle3D:
                 self.tell("miss", t.at)
 
     # ---------------------------------------------------------------- what happens to people
-    def harm(self, foe: Foe3D, damage: float, way: Sequence[float] = (0, 0, 0), push: float = 0.0, at: Vec3 | None = None) -> None:
-        """Hurt an enemy."""
+    def harm(self, foe: Foe3D, damage: float, way: Sequence[float] = (0, 0, 0), push: float = 0.0, at: Vec3 | None = None,
+             kind: str = "") -> None:
+        """Hurt an enemy, with a kind of damage (one of :data:`DAMAGE`, or ``""`` for all of it)."""
         if not foe.alive:
             return
+        share = foe.kind.taken(kind) if kind else 1.0
+        damage *= share
+        if share < 0.5:
+            self.tell("shrug", foe)                                # it hardly felt that
         foe.hp -= damage
         foe.flash = 0.09
         way = Vec3(*way)
@@ -872,7 +901,7 @@ class Battle3D:
         if hit is self.you:
             self.hurt(w.damage, s.at - way)
         elif hit is not None:
-            self.harm(hit, w.damage, way, w.push, s.at)
+            self.harm(hit, w.damage, way, w.push, s.at, w.kind)
         if hit is not None or t.block is not None:
             self.spark(s.at - way * 0.1, w.color, 14 if w.splash else 6, way * -1)
         if w.splash:
@@ -880,7 +909,7 @@ class Battle3D:
             for f in self.foes:
                 gap = f.middle.distance(s.at)
                 if f is not hit and f.alive and gap < w.splash + f.kind.radius and self.world.sees(s.at - way * 0.15, f.middle):
-                    self.harm(f, w.damage * (1 - 0.6 * gap / (w.splash + f.kind.radius)), (f.middle - s.at).normalized(), w.push)
+                    self.harm(f, w.damage * (1 - 0.6 * gap / (w.splash + f.kind.radius)), (f.middle - s.at).normalized(), w.push, kind=w.kind)
             gap = self.you.middle.distance(s.at)
             if gap < w.splash * 0.8:
                 self.hurt(w.damage * 0.35 * (1 - gap / w.splash), s.at)
@@ -943,6 +972,8 @@ class Shooter3D(LevelWalk3D):
         self.help, self.seed = help, seed
         super().__init__(level, back, on_finish, sounds, mode, start, controls, options)
 
+    _shrugged = 0.0
+
     def restart(self) -> None:
         """From the start again."""
         super().restart()
@@ -974,6 +1005,9 @@ class Shooter3D(LevelWalk3D):
             self.say("You fall. Enter tries again.")
         elif event == "dead" and self.battle.left == 0:
             self.say("All quiet.")
+        elif event == "shrug" and self.time >= self._shrugged:
+            self._shrugged = self.time + 4
+            self.say(f"The {what.kind.name} hardly feels {'that' if self.battle.weapon.way == 'swing' else 'those'}. Try something else.")
 
     def changed(self, event: str, machine: Any) -> None:
         super().changed(event, machine)
@@ -1337,5 +1371,5 @@ def show_marks(world: World3D, marks: Iterable[Mark3D] | None = None, kinds: Map
 
 assert set(WEAPON_NAMES) == set(WEAPONS) and set(FOE_NAMES) == set(FOES)
 
-__all__ = ["Weapon3D", "WEAPONS", "THROWN", "FoeKind3D", "FOES", "Foe3D", "Shot3D", "Battle3D", "Trail3D", "Shooter3D", "Campaign3D", "Tally3D", "HELP", "FIGHT_KEYS", "play_level", "pickup_model",
+__all__ = ["Weapon3D", "WEAPONS", "THROWN", "FoeKind3D", "FOES", "Foe3D", "Shot3D", "Battle3D", "Trail3D", "DAMAGE", "Shooter3D", "Campaign3D", "Tally3D", "HELP", "FIGHT_KEYS", "play_level", "pickup_model",
            "model_of", "show_marks"]
