@@ -35,7 +35,23 @@ release actually holds.
 | 0.14 | worlds and minds: pathfinding, procedural generation, behaviour trees and utility AI, loot with rarities and affixes, generated names, overworlds and towns, quests and townsfolk's days; a turn-based roguelike engine, Ember Delve, a roguelike template, the monster and loot editors; Ashen Deep on the new field of view, generation and pathfinding |
 | 0.15 | true 3D: a software renderer with textures, lamps and fog; models with moving parts as OBJ files, the model viewer and model editor; worlds to walk, climb and jump in, with props, skies, doors and lifts; 3D levels as files and the 3D level editor; first-person fighting with kinds of damage, summoners and keys carried; weapons and enemies as an armoury with its editor and arena; Ember Hold, a shooter template and tutorial 24; the website, with the toolkit playing in the browser |
 
-## After 0.15
+## Being built: 0.16, real-time strategy
+
+Done:
+- choosing units (a click, a box, every one of a kind, control groups) and their orders: move,
+  attack, attack-move, patrol, guard, hold and stop, waypoints and rally points, `hearthglyph rts`
+
+To do:
+- moving as a crowd: flow fields, steering round each other, formations
+- fog of war and a minimap you can click
+- money, harvesters and bases: buildings on the grid, power, production and a tech tree, as data
+- fighting: kinds of unit and armour, ranges, shots and turrets
+- the computer's side: build orders, scouting, attack waves, how hard it is
+- missions with briefings and objectives, a skirmish map editor, veterans, observer mode and
+  tower defence
+- the showcase skirmish with a sidebar, a template and a tutorial
+
+## After 0.16
 
 **Fighting, later:** online versus with rollback netcode, tag-team and finishing moves.
 
@@ -48,16 +64,6 @@ release actually holds.
 - the toolkit on phone terminals (Termux on Android, Blink and a-Shell on iOS): bigger targets
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
-
-**0.16, real-time strategy:**
-- selection and commands
-- moving large groups
-- fog of war and a minimap
-- bases and economy
-- combat
-- a computer opponent
-- missions and a skirmish editor
-- a skirmish showcase
 
 **0.17, music and tactics:**
 - a tracker for chiptune songs

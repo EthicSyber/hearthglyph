@@ -6,6 +6,16 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Real-time strategy, to begin with: `hearthglyph.engine.rts` has `Field`, a battlefield of
+  units on a map of tiles moved a fixed step at a time, and their orders: move, attack,
+  attack-move, patrol, guard (a spot or a unit), hold and stop, queued as waypoints if you like,
+  with groups spreading out round where they're sent. Idle units take on who comes near and go
+  back; anyone hit hits back; a barracks makes units and sends them to its rally point.
+  `Selection` chooses units by a click, a box or their kind, with control groups 1 to 9.
+  `hearthglyph rts` is the strategy lab to try it in.
+
 ## [0.15.0] - 2026-12-21
 
 True 3D. A software renderer in pure Python draws textured, lit and fogged triangles with a depth

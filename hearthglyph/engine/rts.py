@@ -1,0 +1,704 @@
+"""Real-time strategy: units on a field, the orders they're given, and choosing them.
+
+:class:`Field` is the battlefield without a screen: a map of tiles, the units on it, and
+:meth:`Field.step`, which moves them along their orders a fixed step at a time. Orders are
+``move``, ``attack``, ``attack_move`` (go there, fighting whatever you meet), ``patrol`` (to and
+fro between points, fighting), ``guard`` (stay by a spot or a unit and see off whoever comes),
+``hold`` (never move, but hit what comes in reach) and ``stop``; each unit keeps a queue of
+them, so orders given with ``queue=True`` are waypoints done one after another. A building that
+makes units sends them to its rally point.
+
+:class:`Selection` is what the player has chosen: by a click, a box, every one of a kind, and
+the control groups 1 to 9.
+
+    field = Field(SKIRMISH)
+    ours = [field.add("soldier", 1, x, 5) for x in (4, 5, 6)]
+    field.command(ours, "move", at=(30, 12))
+    for _ in range(300):
+        field.step(1 / 30)
+
+Positions are in tiles, with ``(x + 0.5, y + 0.5)`` the middle of tile ``(x, y)``. Moving as a
+crowd, fog of war, money, buildings to place and the computer's side come in later releases'
+steps; here units find their own ways by A* and keep a little apart.
+"""
+from __future__ import annotations
+
+import math
+import random
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field as _field
+
+from ..errors import HearthValueError
+from .paths import Grid, astar
+
+ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop")
+WALLS = "#~T"                       # rock, water and woods can't be walked on
+TILES = {".": "grass", ",": "dirt", "#": "rock", "~": "water", "T": "woods", "=": "road"}
+SLOW = {",": 1.3}                   # dirt is a little slower to cross; roads are quickest
+CHASE = 6.0                         # how far a guard, or an idle unit, goes after someone before coming back
+GROUPS = "123456789"
+
+
+@dataclass(frozen=True)
+class UnitKind:
+    """A kind of unit or building.
+
+    :param speed: tiles a second (0 for buildings)
+    :param reach: how near it must be to hit (tiles, from middle to middle)
+    :param every: seconds between hits
+    :param sight: how far it notices enemies
+    :param makes: for a building, the kind it makes, one every ``build`` seconds (``limit`` alive
+        at once), sent to its rally point
+    """
+    name: str
+    glyph: str
+    hp: int = 60
+    speed: float = 3.0
+    reach: float = 1.5
+    damage: int = 8
+    every: float = 1.0
+    sight: float = 7.0
+    makes: str = ""
+    build: float = 8.0
+    limit: int = 8
+
+    def __post_init__(self):
+        if len(self.glyph) != 1:
+            raise HearthValueError("a unit's glyph is one character", value=self.glyph)
+        if self.hp < 1 or self.speed < 0 or self.reach <= 0 or self.every <= 0 or self.sight < 0:
+            raise HearthValueError("a unit kind needs health, reach and time between hits", value=self.name)
+
+    @property
+    def building(self) -> bool:
+        return self.speed == 0
+
+
+KINDS = {k.name: k for k in (
+    UnitKind("soldier", "s", hp=60, speed=3.0, reach=1.5, damage=9, every=1.0, sight=7),
+    UnitKind("ranger", "r", hp=40, speed=3.2, reach=5.0, damage=7, every=1.3, sight=8),
+    UnitKind("scout", "k", hp=30, speed=5.5, reach=1.5, damage=4, every=0.8, sight=10),
+    UnitKind("barracks", "B", hp=300, speed=0, reach=1.0, damage=0, every=1.0, sight=6,
+             makes="soldier", build=8.0),
+)}
+
+
+@dataclass
+class Order:
+    """One order: ``kind`` from :data:`ORDERS`, a place ``at``, a ``target`` unit, and for a
+    patrol its ``points`` (``step`` is the one it's heading for)."""
+    kind: str
+    at: tuple[float, float] | None = None
+    target: "Unit | None" = None
+    points: list[tuple[float, float]] = _field(default_factory=list)
+    step: int = 0
+
+    def __post_init__(self):
+        if self.kind not in ORDERS:
+            raise HearthValueError("no such order", value=self.kind, hint=", ".join(ORDERS))
+
+
+class Unit:
+    """A unit or building on a :class:`Field`."""
+
+    def __init__(self, uid: int, kind: UnitKind, team: int, x: float, y: float):
+        self.id = uid
+        self.kind = kind
+        self.team = team
+        self.x, self.y = x, y
+        self.hp = kind.hp
+        self.orders: list[Order] = []
+        self.path: list[tuple[int, int]] = []
+        self.goal: tuple[int, int] | None = None     # the cell its path leads to
+        self.fighting: Unit | None = None             # someone it took on by itself
+        self.home: tuple[float, float] = (x, y)       # where it goes back to after taking someone on
+        self.cool = 0.0
+        self.making = 0.0
+        self.rally: tuple[float, float] | None = None
+        self.facing = 0.0
+        self.hits = 0                                  # hits landed (for veterans, later)
+
+    def __repr__(self) -> str:
+        return f"Unit({self.id}, {self.kind.name!r}, team {self.team}, at {self.x:.1f}, {self.y:.1f})"
+
+    @property
+    def alive(self) -> bool:
+        return self.hp > 0
+
+    @property
+    def at(self) -> tuple[float, float]:
+        return (self.x, self.y)
+
+    @property
+    def cell(self) -> tuple[int, int]:
+        return (int(self.x), int(self.y))
+
+    @property
+    def order(self) -> Order | None:
+        return self.orders[0] if self.orders else None
+
+    @property
+    def doing(self) -> str:
+        """What it's doing, in words."""
+        if not self.alive:
+            return "dead"
+        if self.fighting is not None:
+            return f"fighting {self.fighting.kind.name}"
+        o = self.order
+        if o is None:
+            return "making " + self.kind.makes if self.kind.makes else "waiting"
+        return {"move": "moving", "attack": f"attacking {o.target.kind.name if o.target else ''}".strip(),
+                "attack_move": "attack-moving", "patrol": "patrolling", "guard": "guarding",
+                "hold": "holding", "stop": "stopping"}[o.kind]
+
+    def distance(self, other: "Unit | tuple[float, float]") -> float:
+        ox, oy = other.at if isinstance(other, Unit) else other
+        return math.hypot(ox - self.x, oy - self.y)
+
+
+class Field:
+    """A battlefield: tiles, units and their orders.
+
+    :param rows: the map as text rows (see :data:`TILES`; :data:`WALLS` can't be walked on)
+    :param kinds: the kinds of unit, by name (:data:`KINDS` by default)
+    :param seed: for anything chosen at random
+    :param on_event: ``fn(name, data)`` for ``"made"``, ``"hit"``, ``"died"``, ``"arrived"``
+    """
+
+    def __init__(self, rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1,
+                 on_event: Callable[[str, dict], None] | None = None):
+        if not rows or not rows[0]:
+            raise HearthValueError("a field needs at least one row")
+        width = max(len(r) for r in rows)
+        self.rows = [r.ljust(width, "#") for r in rows]
+        self.width, self.height = width, len(self.rows)
+        self.kinds = dict(KINDS if kinds is None else kinds)
+        self.grid = Grid(width, self.height, lambda x, y: self.rows[y][x] not in WALLS,
+                         cost=lambda x, y: SLOW.get(self.rows[y][x], 1.0), diagonal=True)
+        self.units: list[Unit] = []
+        self.rng = random.Random(seed)
+        self.on_event = on_event
+        self.time = 0.0
+        self._next = 1
+
+    # ------------------------------------------------------------------ units
+    def kind(self, name: str) -> UnitKind:
+        try:
+            return self.kinds[name]
+        except KeyError:
+            raise HearthValueError("no such kind of unit", value=name, hint=", ".join(self.kinds)) from None
+
+    def add(self, kind: str | UnitKind, team: int, x: float, y: float) -> Unit:
+        """Put a unit in the middle of tile ``(x, y)`` (or at a point, if given as floats)."""
+        k = kind if isinstance(kind, UnitKind) else self.kind(kind)
+        if isinstance(x, int) and isinstance(y, int):
+            x, y = x + 0.5, y + 0.5
+        if not self.walkable(int(x), int(y)):
+            raise HearthValueError("a unit can't stand there", value=(int(x), int(y)))
+        u = Unit(self._next, k, team, x, y)
+        self._next += 1
+        self.units.append(u)
+        return u
+
+    def remove(self, unit: Unit) -> None:
+        if unit in self.units:
+            self.units.remove(unit)
+
+    def alive(self, team: int | None = None) -> list[Unit]:
+        return [u for u in self.units if u.alive and (team is None or u.team == team)]
+
+    def by_id(self, uid: int) -> Unit | None:
+        return next((u for u in self.units if u.id == uid and u.alive), None)
+
+    def walkable(self, x: int, y: int) -> bool:
+        return 0 <= x < self.width and 0 <= y < self.height and self.rows[y][x] not in WALLS
+
+    def tile(self, x: int, y: int) -> str:
+        return self.rows[y][x] if 0 <= x < self.width and 0 <= y < self.height else "#"
+
+    def unit_at(self, x: float, y: float, reach: float = 0.75, team: int | None = None) -> Unit | None:
+        """The living unit nearest the point, within ``reach`` (buildings count by their tile)."""
+        best, far = None, reach
+        for u in self.units:
+            if not u.alive or (team is not None and u.team != team):
+                continue
+            d = math.hypot(u.x - x, u.y - y)
+            if d <= far:
+                best, far = u, d
+        return best
+
+    def in_box(self, x0: float, y0: float, x1: float, y1: float, team: int | None = None) -> list[Unit]:
+        """Living units whose middles are inside the box (corners either way round)."""
+        lo_x, hi_x = sorted((x0, x1))
+        lo_y, hi_y = sorted((y0, y1))
+        return [u for u in self.units if u.alive and (team is None or u.team == team)
+                and lo_x <= u.x <= hi_x and lo_y <= u.y <= hi_y]
+
+    def enemies_near(self, unit: Unit, reach: float) -> list[Unit]:
+        """Enemies within ``reach``, nearest first."""
+        found = [(unit.distance(u), u.id, u) for u in self.units
+                 if u.alive and u.team != unit.team and unit.distance(u) <= reach]
+        return [u for _, _, u in sorted(found)]
+
+    # ----------------------------------------------------------------- orders
+    def spots(self, at: tuple[float, float], n: int) -> list[tuple[float, float]]:
+        """``n`` open places round ``at`` for a group to stand, nearest first, so they don't all
+        aim for one tile."""
+        cx, cy = int(at[0]), int(at[1])
+        if not self.walkable(cx, cy):
+            near = self._nearest_open(cx, cy)
+            if near is None:
+                return []
+            cx, cy = near
+        out, seen, ring = [], set(), [(cx, cy)]
+        seen.add((cx, cy))
+        while ring and len(out) < n:                   # rings out from the spot, only through open tiles
+            out.extend((x + 0.5, y + 0.5) for x, y in ring[:n - len(out)])
+            nxt = []
+            for x, y in ring:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)):
+                    c = (x + dx, y + dy)
+                    if c not in seen and self.walkable(*c):
+                        seen.add(c)
+                        nxt.append(c)
+            nxt.sort(key=lambda c: (abs(c[0] - cx) + abs(c[1] - cy), c[1], c[0]))
+            ring = nxt
+        return out
+
+    def _nearest_open(self, x: int, y: int) -> tuple[int, int] | None:
+        for r in range(1, max(self.width, self.height)):
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) == r and self.walkable(x + dx, y + dy):
+                        return (x + dx, y + dy)
+        return None
+
+    def command(self, units: Iterable[Unit], kind: str, at: tuple[float, float] | None = None,
+                target: Unit | None = None, queue: bool = False,
+                points: Sequence[tuple[float, float]] = ()) -> int:
+        """Give ``units`` an order; with ``queue`` it goes after the ones they have (a waypoint).
+
+        ``move``, ``attack_move`` and ``guard`` of a spot spread the group round ``at``; a
+        ``patrol`` goes between where each unit is (or its last waypoint) and ``points`` (or
+        ``at``). Buildings take only ``stop``, and ``move`` sets their rally point. Returns how
+        many took the order."""
+        if kind not in ORDERS:
+            raise HearthValueError("no such order", value=kind, hint=", ".join(ORDERS))
+        if kind == "attack" and target is None:
+            raise HearthValueError("attack needs a target (attack_move goes to a place)")
+        if kind in ("move", "attack_move", "patrol") and at is None and not points:
+            raise HearthValueError(f"{kind} needs a place")
+        group = [u for u in units if u.alive]
+        movers = [u for u in group if not u.kind.building]
+        for b in group:
+            if b.kind.building and kind == "move" and at is not None:
+                b.rally = (at[0], at[1])
+            elif b.kind.building and kind == "stop":
+                b.rally = None
+        spread = self.spots(at, len(movers)) if at is not None and kind in ("move", "attack_move", "guard") \
+            and target is None else []
+        movers.sort(key=lambda u: (u.distance(at) if at else 0.0, u.id))
+        for i, u in enumerate(movers):
+            spot = spread[i] if i < len(spread) else at
+            if kind == "stop":
+                o = None
+            elif kind == "patrol":
+                start = u.orders[-1].at if queue and u.orders and u.orders[-1].at else (u.x, u.y)
+                o = Order("patrol", points=[start, *(points or [at])])
+            elif kind == "hold":
+                o = Order("hold", at=(u.x, u.y))
+            else:
+                o = Order(kind, at=spot, target=target)
+            if not queue or kind in ("stop", "hold"):
+                u.orders.clear()
+                u.fighting = None
+                u.path, u.goal = [], None
+            if o is not None:
+                u.orders.append(o)
+            u.home = (u.x, u.y)
+        return len(movers) + sum(1 for b in group if b.kind.building and kind in ("move", "stop"))
+
+    # ------------------------------------------------------------------- time
+    def step(self, dt: float) -> None:
+        """Move the world on by ``dt`` seconds."""
+        self.time += dt
+        for u in list(self.units):
+            if u.alive:
+                self._run(u, dt)
+        self._spread(dt)
+        for u in [u for u in self.units if not u.alive]:
+            self.units.remove(u)
+
+    def _event(self, name: str, **data) -> None:
+        if self.on_event is not None:
+            self.on_event(name, data)
+
+    def _run(self, u: Unit, dt: float) -> None:
+        u.cool = max(0.0, u.cool - dt)
+        if u.kind.building:
+            self._make(u, dt)
+            return
+        if u.fighting is not None:                     # someone it took on by itself
+            f = u.fighting
+            gone = not f.alive or u.distance(f) > u.kind.sight + 2
+            leash = u.order is None or u.order.kind in ("guard", "hold")
+            if gone or (leash and u.order is not None and u.order.kind != "hold"
+                        and math.dist(f.at, self._anchor(u)) > CHASE + u.kind.reach):
+                u.fighting = None
+                u.path, u.goal = [], None
+            else:
+                self._fight(u, f, dt, chase=not (u.order and u.order.kind == "hold"))
+                return
+        o = u.order
+        if o is None:
+            self._idle(u, dt)
+            return
+        if o.kind == "move":
+            if self._go(u, o.at, dt):
+                self._done(u)
+        elif o.kind == "attack":
+            if o.target is None or not o.target.alive:
+                self._done(u)
+            else:
+                self._fight(u, o.target, dt)
+        elif o.kind == "attack_move":
+            if not self._engage(u):
+                if self._go(u, o.at, dt):
+                    self._done(u)
+        elif o.kind == "patrol":
+            if not self._engage(u):
+                if self._go(u, o.points[o.step], dt):
+                    o.step = (o.step + 1) % len(o.points)
+                    u.path, u.goal = [], None
+        elif o.kind == "guard":
+            spot = o.target.at if o.target is not None and o.target.alive else o.at
+            if o.target is not None and not o.target.alive:
+                o.target, o.at = None, (u.x, u.y)
+                spot = o.at
+            if not self._engage(u):
+                if spot is not None and math.dist(spot, u.at) > (2.0 if o.target else 0.3):
+                    self._go(u, spot, dt, near=1.5 if o.target else 0.1)
+        elif o.kind == "hold":
+            near = self.enemies_near(u, u.kind.reach)
+            if near:
+                self._hit(u, near[0])
+
+    def _anchor(self, u: Unit) -> tuple[float, float]:
+        o = u.order
+        if o is not None and o.kind == "guard":
+            return o.target.at if o.target is not None and o.target.alive else (o.at or u.home)
+        return u.home
+
+    def _done(self, u: Unit) -> None:
+        o = u.orders.pop(0)
+        u.path, u.goal = [], None
+        u.home = (u.x, u.y)
+        if o.kind == "move":
+            self._event("arrived", unit=u, at=o.at)
+
+    def _idle(self, u: Unit, dt: float) -> None:
+        """An idle unit takes on enemies who come near, then goes back to where it stood."""
+        if self._engage(u):
+            return
+        if math.dist(u.home, u.at) > 0.6:
+            self._go(u, u.home, dt)
+
+    def _engage(self, u: Unit) -> bool:
+        """Take on the nearest enemy in sight; True if there was one."""
+        near = self.enemies_near(u, u.kind.sight)
+        if not near:
+            return False
+        target = next((e for e in near if not e.kind.building), near[0])
+        if u.order is None or u.order.kind in ("guard",):
+            if math.dist(target.at, self._anchor(u)) > CHASE + u.kind.sight:
+                return False
+        u.fighting = target
+        u.path, u.goal = [], None
+        return True
+
+    def _fight(self, u: Unit, target: Unit, dt: float, chase: bool = True) -> None:
+        if u.distance(target) <= u.kind.reach:
+            u.path, u.goal = [], None
+            self._hit(u, target)
+        elif chase:
+            self._go(u, target.at, dt, near=u.kind.reach * 0.8)
+
+    def _hit(self, u: Unit, target: Unit) -> None:
+        u.facing = math.atan2(target.y - u.y, target.x - u.x)
+        if u.cool > 0 or u.kind.damage <= 0:
+            return
+        u.cool = u.kind.every
+        target.hp -= u.kind.damage
+        u.hits += 1
+        self._event("hit", unit=u, target=target, damage=u.kind.damage)
+        if target.hp <= 0:
+            target.hp = 0
+            self._event("died", unit=target, by=u)
+            for other in self.units:
+                if other.fighting is target:
+                    other.fighting = None
+                if any(o.kind == "attack" and o.target is target for o in other.orders):
+                    first = other.order
+                    other.orders = [o for o in other.orders if not (o.kind == "attack" and o.target is target)]
+                    if other.order is not first:
+                        other.path, other.goal = [], None
+                        other.home = (other.x, other.y)
+        elif target.fighting is None and (target.order is None or target.order.kind in ("guard", "patrol")) \
+                and not target.kind.building and u.distance(target) <= target.kind.sight:
+            target.fighting = u                          # hit back
+
+    def _go(self, u: Unit, at: tuple[float, float], dt: float, near: float = 0.15) -> bool:
+        """Walk towards ``at``; True once there (within ``near``)."""
+        if math.dist(at, u.at) <= near:
+            return True
+        goal = (int(at[0]), int(at[1]))
+        if not self.walkable(*goal):
+            open_ = self._nearest_open(*goal)
+            if open_ is None:
+                return True
+            goal = open_
+            at = (goal[0] + 0.5, goal[1] + 0.5)
+        if u.goal != goal or (not u.path and u.cell != goal):
+            route = astar(self.grid, u.cell, goal, limit=4000) if self.walkable(*u.cell) else [goal]
+            u.goal = goal
+            u.path = (route or [goal])[1:]
+        target = (u.path[0][0] + 0.5, u.path[0][1] + 0.5) if u.path else at
+        dx, dy = target[0] - u.x, target[1] - u.y
+        d = math.hypot(dx, dy)
+        pace = u.kind.speed * dt / SLOW.get(self.tile(*u.cell), 1.0)
+        if d <= pace:
+            u.x, u.y = target
+            if u.path:
+                u.path.pop(0)
+            return not u.path and math.dist(at, u.at) <= near
+        u.x += dx / d * pace
+        u.y += dy / d * pace
+        u.facing = math.atan2(dy, dx)
+        return False
+
+    def _spread(self, dt: float) -> None:
+        """Units that stand on top of each other step a little apart (crowds move properly in
+        the next step of this release)."""
+        movers = [u for u in self.units if u.alive and not u.kind.building]
+        cells: dict[tuple[int, int], list[Unit]] = {}
+        for u in movers:
+            cells.setdefault(u.cell, []).append(u)
+        for u in movers:
+            cx, cy = u.cell
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    for v in cells.get((cx + dx, cy + dy), ()):
+                        if v.id <= u.id:
+                            continue
+                        d = math.hypot(v.x - u.x, v.y - u.y)
+                        if d >= 0.7:
+                            continue
+                        if d < 1e-6:
+                            a = (u.id * 2.399) % (2 * math.pi)
+                            ux, uy, d = math.cos(a), math.sin(a), 1e-6
+                        else:
+                            ux, uy = (v.x - u.x) / d, (v.y - u.y) / d
+                        push = min(0.35, (0.7 - d)) * 0.5 * min(1.0, dt * 8)
+                        for w, sign in ((u, -1), (v, 1)):
+                            nx, ny = w.x + sign * ux * push, w.y + sign * uy * push
+                            if self.walkable(int(nx), int(ny)):
+                                w.x, w.y = nx, ny
+
+    def _make(self, b: Unit, dt: float) -> None:
+        if not b.kind.makes:
+            return
+        made = sum(1 for u in self.units if u.alive and getattr(u, "maker", None) is b)
+        if made >= b.kind.limit:
+            b.making = 0.0
+            return
+        b.making += dt
+        if b.making < b.kind.build:
+            return
+        b.making = 0.0
+        spot = self.spots((b.x, b.y + 1.0), 1)
+        if not spot:
+            return
+        u = self.add(b.kind.makes, b.team, *spot[0])
+        u.maker = b                                     # type: ignore[attr-defined]
+        if b.rally is not None:
+            self.command([u], "move", at=b.rally)
+        self._event("made", unit=u, by=b)
+
+
+class Selection:
+    """The units a player has chosen, and their control groups.
+
+    :param field: the field they're on
+    :param team: the player's team (only its units can be chosen with a box)
+    """
+
+    def __init__(self, field: Field, team: int = 1):
+        self.field = field
+        self.team = team
+        self.ids: list[int] = []
+        self.groups: dict[str, list[int]] = {}
+        self._last_recall: tuple[str, float] | None = None
+
+    @property
+    def units(self) -> list[Unit]:
+        """The chosen units still alive, in the order chosen."""
+        out = [self.field.by_id(i) for i in self.ids]
+        alive = [u for u in out if u is not None]
+        self.ids = [u.id for u in alive]
+        return alive
+
+    @property
+    def ours(self) -> list[Unit]:
+        """The chosen units the player can give orders to."""
+        return [u for u in self.units if u.team == self.team]
+
+    def __len__(self) -> int:
+        return len(self.units)
+
+    def __contains__(self, unit: Unit) -> bool:
+        return unit.id in self.ids
+
+    def set(self, units: Iterable[Unit]) -> None:
+        self.ids = []
+        self.add(units)
+
+    def add(self, units: Iterable[Unit]) -> None:
+        for u in units:
+            if u.alive and u.id not in self.ids:
+                self.ids.append(u.id)
+
+    def toggle(self, unit: Unit) -> None:
+        if unit.id in self.ids:
+            self.ids.remove(unit.id)
+        else:
+            self.add([unit])
+
+    def clear(self) -> None:
+        self.ids = []
+
+    def click(self, x: float, y: float, add: bool = False) -> Unit | None:
+        """Choose the unit at a point (any team, to look at it); with ``add``, add or take it
+        away. Nothing there clears the choice unless adding."""
+        u = self.field.unit_at(x, y)
+        if u is None:
+            if not add:
+                self.clear()
+            return None
+        if add:
+            if u.team == self.team and all(v.team == self.team for v in self.units):
+                self.toggle(u)
+        else:
+            self.set([u])
+        return u
+
+    def box(self, x0: float, y0: float, x1: float, y1: float, add: bool = False) -> list[Unit]:
+        """Choose the player's units in a box. Units that move win over buildings: a box over
+        both takes only the units."""
+        found = self.field.in_box(x0, y0, x1, y1, self.team)
+        movers = [u for u in found if not u.kind.building]
+        found = movers or found
+        if add and all(v.team == self.team for v in self.units):
+            self.add(found)
+        else:
+            self.set(found)
+        return found
+
+    def same_kind(self, unit: Unit, within: tuple[float, float, float, float] | None = None) -> list[Unit]:
+        """Choose every one of the player's units of ``unit``'s kind (inside ``within``, a box
+        such as what's on screen, if given)."""
+        same = [u for u in self.field.alive(self.team) if u.kind is unit.kind]
+        if within is not None:
+            x0, y0, x1, y1 = within
+            same = [u for u in same if x0 <= u.x <= x1 and y0 <= u.y <= y1]
+        self.set(same)
+        return same
+
+    def assign(self, group: str) -> int:
+        """Make the chosen units of the player's control group ``group`` ("1" to "9")."""
+        if group not in GROUPS:
+            raise HearthValueError("control groups are 1 to 9", value=group)
+        self.groups[group] = [u.id for u in self.ours]
+        return len(self.groups[group])
+
+    def recall(self, group: str, now: float | None = None, twice: float = 0.4) -> bool:
+        """Choose control group ``group``; True when it's recalled twice within ``twice`` seconds
+        (to look at it)."""
+        ids = [i for i in self.groups.get(group, []) if self.field.by_id(i) is not None]
+        self.groups[group] = ids
+        if not ids:
+            return False
+        self.ids = list(ids)
+        again = (now is not None and self._last_recall is not None and self._last_recall[0] == group
+                 and now - self._last_recall[1] <= twice)
+        self._last_recall = (group, now) if now is not None else None
+        return again
+
+    def middle(self) -> tuple[float, float] | None:
+        units = self.units
+        if not units:
+            return None
+        return (sum(u.x for u in units) / len(units), sum(u.y for u in units) / len(units))
+
+
+SKIRMISH = [
+    "####################################################################################",
+    "#.......................................~~~~.......................................#",
+    "#.......TTTTT.............................~~~~.....................................#",
+    "#.....TTTTTTTTT..............,,,............~~~~........TTTTT......................#",
+    "#.....TTTTTTTTT.............,,,,,............~~~~......TTTTTTT.....................#",
+    "#.....TTTTTTTTT...#####......,,,.............~~~~......TTTTTTT.....................#",
+    "#.......TTTTT....#######.....................~~~~......TTTTTTT..#####..............#",
+    "#.................#####.....................~~~~........TTTTT..#######.............#",
+    "#..........................................~~~~................#######.............#",
+    "#.........................................~~~~.................#######.............#",
+    "#....==========================================================================....#",
+    "#....=...................................~~~~.................................=....#",
+    "#....=...................................~~~~..........,,,....................=....#",
+    "#....=...................................~~~~.........,,,,,...................=....#",
+    "#....=...................................~~~~..........,,,....................=....#",
+    "#....=...................................~~~~.................................=....#",
+    "#....=...................................~~~~...............TTTTT.............=....#",
+    "#....=...................................~~~~..............TTTTTTT............=....#",
+    "#....=................TTTTT.............~~~~...............TTTTTTT.....,,,,,..=....#",
+    "#....=...............TTTTTTT..........~~~~.................TTTTTTT....,,,,,,,.=....#",
+    "#....=..,,,,,........TTTTTTT........~~~~....................TTTTT.....,,,,,,,.=....#",
+    "#....=.,,,,,,,.......TTTTTTT......~~~~................................,,,,,,,.=....#",
+    "#....=.,,,,,,,........TTTTT.....~~~~...............TTT.................,,,,,..=....#",
+    "#....=.,,,,,,,................~~~~##..............TTTTT.......................=....#",
+    "#....=..,,,,,...............~~~~###...............TTTTT.......................=....#",
+    "#....=...........###........~~~~..................TTTTT.......................=....#",
+    "#....=..........#####.......~~~~...................TTT........................=....#",
+    "#....=...........###........~~~~..............................................=....#",
+    "#....=........................~~~~............................................=....#",
+    "#....==========================================================================....#",
+    "#.................................~~~~.............................................#",
+    "#...................................~~~~...........................................#",
+    "#....................................~~~~.......#####...............TTTTT..........#",
+    "#...........TTTTT............TTT......~~~~.....#######............TTTTTTTTT........#",
+    "#.........TTTTTTTTT.........TTTTT......~~~~.....#####.............TTTTTTTTT........#",
+    "#.........TTTTTTTTT..........TTT.......~~~~.......................TTTTTTTTT........#",
+    "#.........TTTTTTTTT....................~~~~.........................TTTTT..........#",
+    "#...........TTTTT......................~~~~........................................#",
+    "#......................................~~~~........................................#",
+    "####################################################################################",
+]
+
+
+def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None) -> Field:
+    """The sample field: your side (team 1) on the west bank with a barracks, the other side's
+    (team 2) on the east, across a river with two road bridges (the southern one held)."""
+    f = Field(SKIRMISH, seed=seed, on_event=on_event)
+    b = f.add("barracks", 1, 8, 15)
+    b.rally = (12.5, 14.5)
+    for (x, y), k in zip(((12, 16), (13, 16), (14, 16), (12, 18), (13, 18), (15, 17)),
+                         ("soldier", "soldier", "soldier", "ranger", "ranger", "scout")):
+        f.add(k, 1, x, y)
+    e = f.add("barracks", 2, 74, 15)
+    e.rally = (70.5, 15.5)
+    for (x, y), k in zip(((62, 12), (62, 14), (64, 13), (47, 28), (48, 30), (60, 24)),
+                         ("soldier", "soldier", "ranger", "soldier", "soldier", "scout")):
+        f.add(k, 2, x, y)
+    return f
+
+
+__all__ = ["CHASE", "GROUPS", "KINDS", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
+           "Selection", "Unit", "UnitKind", "skirmish"]

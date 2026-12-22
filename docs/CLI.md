@@ -41,8 +41,8 @@ positional arguments:
                         bigtext, road, monsteredit, lootedit, delve, hold,
                         crypt, dungeon, dungeonedit, stageedit, fighteredit,
                         moveedit, duel, trials, replay, arcade, fight,
-                        training, versus, frames, paths, atlas, loot, minds,
-                        genlab, sectors, 3d, world, shoot, worldedit,
+                        training, versus, frames, paths, rts, atlas, loot,
+                        minds, genlab, sectors, 3d, world, shoot, worldedit,
                         armouryedit, modeledit, models, distort, sprites, iso,
                         steampunk, weather, sounds, fxedit, a card game key,
                         or a Python file
@@ -302,6 +302,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `versus` | a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]] |
 | `frames` | fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json] |
 | `paths` | pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow |
+| `rts` | real-time strategy: choose units with a box or a click, control groups, and orders to move, attack, patrol, guard and hold |
 | `atlas` | the atlas: generated names, an overworld of towns and roads, each town's streets, its people's days and its quests |
 | `loot` | loot: chests, rats and a boss dropping finds of every rarity, with the odds |
 | `minds` | minds: guards on behaviour trees, goblins weighing hunger, greed and fear (utility AI) |

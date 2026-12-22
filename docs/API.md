@@ -139,6 +139,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: a sample roster](#engine-a-sample-roster)
 - [Engine: training mode](#engine-training-mode)
 - [Engine: pathfinding](#engine-pathfinding)
+- [Engine: real-time strategy](#engine-real-time-strategy)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
 - [Engine: loot](#engine-loot)
@@ -11182,6 +11183,99 @@ One step for a single chaser, by A* (None: no way, or already there).
 *function*
 
 What walking `path` costs.
+
+## Engine: real-time strategy
+
+`hearthglyph.engine.rts` — A battlefield of units and their orders, moved a fixed step at a time, and the units a player has chosen.
+
+### `Field(rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None)`
+
+*class*
+
+A battlefield: tiles, units and their orders.
+
+- `rows` — the map as text rows (see :data:`TILES`; :data:`WALLS` can't be walked on)
+- `kinds` — the kinds of unit, by name (:data:`KINDS` by default)
+- `seed` — for anything chosen at random
+- `on_event` — `fn(name, data)` for `"made"`, `"hit"`, `"died"`, `"arrived"`
+
+- `.kind(name: str) -> UnitKind`
+- `.add(kind: str | UnitKind, team: int, x: float, y: float) -> Unit` — Put a unit in the middle of tile `(x, y)` (or at a point, if given as floats).
+- `.remove(unit: Unit) -> None`
+- `.alive(team: int | None = None) -> list[Unit]`
+- `.by_id(uid: int) -> Unit | None`
+- `.walkable(x: int, y: int) -> bool`
+- `.tile(x: int, y: int) -> str`
+- `.unit_at(x: float, y: float, reach: float = 0.75, team: int | None = None) -> Unit | None` — The living unit nearest the point, within `reach` (buildings count by their tile).
+- `.in_box(x0: float, y0: float, x1: float, y1: float, team: int | None = None) -> list[Unit]` — Living units whose middles are inside the box (corners either way round).
+- `.enemies_near(unit: Unit, reach: float) -> list[Unit]` — Enemies within `reach`, nearest first.
+- `.spots(at: tuple[float, float], n: int) -> list[tuple[float, float]]` — `n` open places round `at` for a group to stand, nearest first, so they don't all aim for one tile.
+- `.command(units: Iterable[Unit], kind: str, at: tuple[float, float] | None = None, target: Unit | None = None, queue: bool = False, points: Sequence[tuple[float, float]] = ()) -> int` — Give `units` an order; with `queue` it goes after the ones they have (a waypoint).
+- `.step(dt: float) -> None` — Move the world on by `dt` seconds.
+
+### `Unit(uid: int, kind: UnitKind, team: int, x: float, y: float)`
+
+*class*
+
+A unit or building on a `Field`.
+
+- `.alive`
+- `.at`
+- `.cell`
+- `.order`
+- `.doing` — What it's doing, in words.
+- `.distance(other: 'Unit | tuple[float, float]') -> float`
+
+### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, makes: str = '', build: float = 8.0, limit: int = 8)`
+
+*class*
+
+A kind of unit or building.
+
+- `speed` — tiles a second (0 for buildings)
+- `reach` — how near it must be to hit (tiles, from middle to middle)
+- `every` — seconds between hits
+- `sight` — how far it notices enemies
+- `makes` — for a building, the kind it makes, one every `build` seconds (`limit` alive
+    at once), sent to its rally point
+
+- `.building`
+
+### `Order(kind: str, at: tuple[float, float] | None = None, target: 'Unit | None' = None, points: list[tuple[float, float]] = <factory>, step: int = 0)`
+
+*class*
+
+One order: `kind` from :data:`ORDERS`, a place `at`, a `target` unit, and for a
+patrol its `points` (`step` is the one it's heading for).
+
+### `Selection(field: Field, team: int = 1)`
+
+*class*
+
+The units a player has chosen, and their control groups.
+
+- `field` — the field they're on
+- `team` — the player's team (only its units can be chosen with a box)
+
+- `.units` — The chosen units still alive, in the order chosen.
+- `.ours` — The chosen units the player can give orders to.
+- `.set(units: Iterable[Unit]) -> None`
+- `.add(units: Iterable[Unit]) -> None`
+- `.toggle(unit: Unit) -> None`
+- `.clear() -> None`
+- `.click(x: float, y: float, add: bool = False) -> Unit | None` — Choose the unit at a point (any team, to look at it); with `add`, add or take it away. Nothing there clears the choice unless adding.
+- `.box(x0: float, y0: float, x1: float, y1: float, add: bool = False) -> list[Unit]` — Choose the player's units in a box. Units that move win over buildings: a box over both takes only the units.
+- `.same_kind(unit: Unit, within: tuple[float, float, float, float] | None = None) -> list[Unit]` — Choose every one of the player's units of `unit`'s kind (inside `within`, a box such as what's on screen, if given).
+- `.assign(group: str) -> int` — Make the chosen units of the player's control group `group` ("1" to "9").
+- `.recall(group: str, now: float | None = None, twice: float = 0.4) -> bool` — Choose control group `group`; True when it's recalled twice within `twice` seconds (to look at it).
+- `.middle() -> tuple[float, float] | None`
+
+### `skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None) -> Field`
+
+*function*
+
+The sample field: your side (team 1) on the west bank with a barracks, the other side's
+(team 2) on the east, across a river with two road bridges (the southern one held).
 
 ## Engine: procedural generation
 

@@ -1,0 +1,425 @@
+"""The real-time strategy lab: choose units and give them orders.
+
+    hearthglyph rts
+
+Your side is blue, on the west bank; the other side is red, across the river. With the mouse:
+
+- **click** a unit to choose it, **drag** a box round several (units win over buildings),
+  **shift** (or ``+`` mode) adds to what's chosen, a **double click** chooses every one of that
+  kind on screen;
+- **right-click** gives the usual order: on an enemy, attack it; on one of yours, guard it;
+  anywhere else, move there. With a building chosen it sets the rally point its new units go to.
+
+Keys: ``a`` attack-move, ``m`` move, ``p`` patrol and ``g`` guard (each then a click on the place),
+``h`` hold, ``s`` stop; ``w`` turns waypoints on, so orders queue up after the ones they have;
+``e`` chooses every one of the chosen kind on screen; ``1``–``9`` choose a control group (twice to
+look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
+further), ``f`` looks at what's chosen, space pauses, ``r`` starts again, ``q`` quits.
+"""
+from __future__ import annotations
+
+import time
+
+from ..engine.rts import Field, Selection, Unit, skirmish
+from ..term import Key, Mouse, Scene, Surface, key_hints
+from ..term.keys import SHIFT
+
+TEAM = {1: "#6ab0ff", 2: "#ff6a5a"}
+LOOK = {".": ("  ", "#2a3a22", "#22321c"), ",": ("  ", "#4a3c28", "#3e3222"), "=": ("  ", "#5a5040", "#4e4636"),
+        "#": ("▓▓", "#6a6470", "#3e3a44"), "~": ("≈ ", "#5a8ad0", "#1e3c6a"), "T": ("♣♣", "#3a8a34", "#1a3416")}
+MARK = {"move": ("○", "#8ad07a"), "attack_move": ("✕", "#ff8a6a"), "patrol": ("↻", "#d0b05a"),
+        "guard": ("◇", "#7ab0ff"), "attack": ("✕", "#ff5a4a"), "hold": ("■", "#c8c0b0")}
+MODES = {"a": "attack_move", "m": "move", "p": "patrol", "g": "guard"}
+STEP = 1 / 30
+DOUBLE = 0.4
+PANEL = 3                           # rows at the bottom
+
+
+class RtsScene(Scene):
+    """The lab. ``field`` is made by ``make()`` (the sample skirmish by default)."""
+
+    animated = True
+
+    def __init__(self, make=None, seed: int = 1, clock=time.monotonic):
+        super().__init__()
+        self.make = make or (lambda: skirmish(seed=seed, on_event=self._event))
+        self.clock = clock
+        self.reset()
+
+    # ------------------------------------------------------------------ state
+    def reset(self) -> None:
+        self.field: Field = self.make()
+        if self.field.on_event is None:
+            self.field.on_event = self._event
+        self.sel = Selection(self.field, team=1)
+        self.cam = [0, 0]
+        self.mode = ""                  # an order waiting for its place
+        self.queue = False              # waypoints
+        self.adding = False             # the + mode, for terminals that keep shift-clicks
+        self.assigning = False          # c pressed: the next number makes a group
+        self.paused = False
+        self.drag: tuple[float, float, float, float] | None = None
+        self.pings: list[tuple[float, float, str, float]] = []
+        self.patrol: list[tuple[float, float]] = []
+        self.message = "Drag round your units, then right-click somewhere to send them."
+        self.messages_at = 0.0
+        self.acc = 0.0
+        self._click: tuple[float, int | None] | None = None
+        self.size = (0, 0)
+        self.losses = {1: 0, 2: 0}
+
+    def _event(self, name: str, data: dict) -> None:
+        if name == "died":
+            self.losses[data["unit"].team] = self.losses.get(data["unit"].team, 0) + 1
+
+    def say(self, text: str) -> None:
+        self.message = text
+        self.messages_at = self.field.time
+
+    # ----------------------------------------------------------- coordinates
+    def view_tiles(self) -> tuple[int, int]:
+        W, H = self.size
+        return max(1, W // 2), max(1, H - 1 - PANEL)
+
+    def to_world(self, x: int, y: int) -> tuple[float, float] | None:
+        """The point in the world under screen cell ``(x, y)``, or None off the map."""
+        vw, vh = self.view_tiles()
+        tx, ty = x // 2, y - 1
+        if not (0 <= tx < vw and 0 <= ty < vh):
+            return None
+        wx, wy = tx + self.cam[0], ty + self.cam[1]
+        if not (0 <= wx < self.field.width and 0 <= wy < self.field.height):
+            return None
+        return (wx + 0.5, wy + 0.5)
+
+    def look_at(self, at: tuple[float, float]) -> None:
+        vw, vh = self.view_tiles()
+        self.cam = [int(at[0] - vw / 2), int(at[1] - vh / 2)]
+        self._clamp()
+
+    def _clamp(self) -> None:
+        vw, vh = self.view_tiles()
+        self.cam[0] = max(0, min(self.cam[0], self.field.width - vw)) if self.field.width > vw else 0
+        self.cam[1] = max(0, min(self.cam[1], self.field.height - vh)) if self.field.height > vh else 0
+
+    def on_screen(self) -> tuple[float, float, float, float]:
+        vw, vh = self.view_tiles()
+        return (self.cam[0], self.cam[1], self.cam[0] + vw, self.cam[1] + vh)
+
+    # ---------------------------------------------------------------- orders
+    def order(self, kind: str, at: tuple[float, float] | None = None, target: Unit | None = None,
+              queue: bool | None = None) -> int:
+        """Give what's chosen an order (only the player's own units take it)."""
+        units = self.sel.ours
+        if not units:
+            self.say("Choose some of your units first.")
+            return 0
+        q = self.queue if queue is None else queue
+        n = self.field.command(units, kind, at=at, target=target, queue=q)
+        if at is not None and n:
+            self.pings.append((at[0], at[1], kind, self.field.time))
+        words = {"move": "moving", "attack": "attacking", "attack_move": "attack-moving", "patrol": "patrolling",
+                 "guard": "guarding", "hold": "holding", "stop": "stopping"}[kind]
+        if all(u.kind.building for u in units) and kind == "move":
+            self.say("Rally point set: new units will gather there.")
+        elif n:
+            self.say(f"{n} {words}" + (" (after their other orders)" if q and kind not in ("hold", "stop") else ""))
+        return n
+
+    def smart(self, at: tuple[float, float]) -> None:
+        """A right-click's order."""
+        under = self.field.unit_at(*at)
+        if under is not None and under.team != self.sel.team:
+            self.order("attack", target=under, at=under.at)
+        elif under is not None and under not in self.sel and not under.kind.building:
+            self.order("guard", target=under, at=under.at)
+        else:
+            self.order("move", at=at)
+
+    def place(self, at: tuple[float, float]) -> None:
+        """A left-click while an order waits for its place."""
+        mode = self.mode
+        if mode == "patrol":
+            self.order("patrol", at=at)
+        elif mode == "guard":
+            under = self.field.unit_at(*at)
+            if under is not None and under.team == self.sel.team:
+                self.order("guard", target=under, at=under.at)
+            else:
+                self.order("guard", at=at)
+        elif mode == "attack_move":
+            under = self.field.unit_at(*at)
+            if under is not None and under.team != self.sel.team:
+                self.order("attack", target=under, at=under.at)
+            else:
+                self.order("attack_move", at=at)
+        else:
+            self.order("move", at=at)
+        self.mode = ""
+
+    # ----------------------------------------------------------------- input
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Mouse):
+            return self._mouse(ev)
+        if not isinstance(ev, Key):
+            return False
+        k = str(ev)
+        if self.assigning and k in "123456789" and len(k) == 1:
+            self.assigning = False
+            n = self.sel.assign(k)
+            self.say(f"Group {k}: {n} units." if n else f"Group {k} is empty now.")
+            return True
+        self.assigning = False
+        if k.startswith("ctrl+") and len(k) == 6 and k[-1] in "123456789":
+            n = self.sel.assign(k[-1])
+            self.say(f"Group {k[-1]}: {n} units.")
+        elif len(k) == 1 and k in "123456789":
+            if self.sel.recall(k, now=self.clock()):
+                mid = self.sel.middle()
+                if mid:
+                    self.look_at(mid)
+            if not self.sel.groups.get(k):
+                self.say(f"No group {k} yet: choose some units, then c and {k} (or ctrl+{k}).")
+        elif k == "c":
+            self.assigning = True
+            self.say("Which group? Press 1 to 9.")
+        elif k in MODES:
+            if not self.sel.ours:
+                self.say("Choose some of your units first.")
+            else:
+                self.mode = MODES[k]
+                self.say({"attack_move": "Attack-move: click where to go, fighting on the way.",
+                          "move": "Move: click where to go.", "patrol": "Patrol: click the other end of the round.",
+                          "guard": "Guard: click a spot or one of your units."}[self.mode])
+        elif k == "h":
+            self.order("hold")
+        elif k == "s":
+            self.order("stop")
+        elif k == "w":
+            self.queue = not self.queue
+            self.say("Waypoints on: orders queue up." if self.queue else "Waypoints off: orders replace the last.")
+        elif k == "+":
+            self.adding = not self.adding
+            self.say("Adding on: clicks and boxes add to what's chosen." if self.adding else "Adding off.")
+        elif k == "e":
+            units = self.sel.ours
+            if units:
+                same = self.sel.same_kind(units[0], self.on_screen())
+                self.say(f"{len(same)} {units[0].kind.name}s on screen.")
+        elif k == "f":
+            mid = self.sel.middle()
+            if mid:
+                self.look_at(mid)
+        elif k in ("left", "right", "up", "down", "shift+left", "shift+right", "shift+up", "shift+down"):
+            far = 12 if k.startswith("shift+") else 4
+            dx, dy = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}[k.split("+")[-1]]
+            self.cam[0] += dx * far
+            self.cam[1] += dy * far
+            self._clamp()
+        elif k == "space":
+            self.paused = not self.paused
+        elif k == "r":
+            self.reset()
+        elif k == "escape":
+            if self.mode or self.drag:
+                self.mode, self.drag = "", None
+            elif self.sel.units:
+                self.sel.clear()
+            else:
+                self.app.quit()
+        elif k == "q":
+            self.app.quit()
+        else:
+            return False
+        return True
+
+    def _mouse(self, ev: Mouse) -> bool:
+        at = self.to_world(ev.x, ev.y)
+        adding = bool(ev.mods & SHIFT) or self.adding
+        if ev.action == "press" and ev.button == "left":
+            if at is None:
+                return True
+            if self.mode:
+                self.place(at)
+                return True
+            self.drag = (at[0], at[1], at[0], at[1])
+            return True
+        if ev.action == "drag" and ev.button in ("left", "none") and self.drag is not None:
+            if at is not None:
+                self.drag = (self.drag[0], self.drag[1], at[0], at[1])
+            return True
+        if ev.action == "release" and self.drag is not None:
+            x0, y0, x1, y1 = self.drag
+            if at is not None:
+                x1, y1 = at
+            self.drag = None
+            if abs(x1 - x0) < 1 and abs(y1 - y0) < 1:
+                self._clicked(x0, y0, adding)
+            else:
+                (lx, hx), (ly, hy) = sorted((x0, x1)), sorted((y0, y1))
+                found = self.sel.box(lx - 0.5, ly - 0.5, hx + 0.5, hy + 0.5, add=adding)
+                self.say(self._summary() if found else "Nothing of yours there.")
+            return True
+        if ev.action == "press" and ev.button == "right":
+            self.mode = ""
+            if at is not None:
+                self.smart(at)
+            return True
+        if ev.action in ("scroll_up", "scroll_down"):
+            self.cam[1] += -3 if ev.action == "scroll_up" else 3
+            self._clamp()
+            return True
+        if ev.action in ("scroll_left", "scroll_right"):
+            self.cam[0] += -3 if ev.action == "scroll_left" else 3
+            self._clamp()
+            return True
+        return False
+
+    def _clicked(self, x: float, y: float, adding: bool) -> None:
+        now = self.clock()
+        u = self.sel.click(x, y, add=adding)
+        before = self._click
+        self._click = (now, u.id if u else None)
+        if u is not None and before is not None and before[1] == u.id and now - before[0] <= DOUBLE \
+                and u.team == self.sel.team:
+            same = self.sel.same_kind(u, self.on_screen())
+            self.say(f"{len(same)} {u.kind.name}s on screen.")
+            return
+        self.say(self._summary() if u else "")
+
+    # ------------------------------------------------------------------ time
+    def update(self, dt: float) -> None:
+        if self.paused:
+            return
+        self.acc = min(self.acc + dt, 0.25)
+        while self.acc >= STEP:
+            self.acc -= STEP
+            self.field.step(STEP)
+        self.pings = [p for p in self.pings if self.field.time - p[3] < 0.8]
+
+    # ------------------------------------------------------------------ draw
+    def _summary(self) -> str:
+        units = self.sel.units
+        if not units:
+            return "Nothing chosen."
+        if len(units) == 1:
+            u = units[0]
+            side = "yours" if u.team == self.sel.team else "theirs"
+            return f"{u.kind.name} ({side}) · {u.hp}/{u.kind.hp} · {u.doing}"
+        counts: dict[str, int] = {}
+        for u in units:
+            counts[u.kind.name] = counts.get(u.kind.name, 0) + 1
+        return ", ".join(f"{n} {k}{'s' if n > 1 else ''}" for k, n in counts.items())
+
+    def draw(self, s: Surface) -> None:
+        W, H = s.width, s.height
+        self.size = (W, H)
+        self._clamp()
+        f = self.field
+        vw, vh = self.view_tiles()
+        mine, theirs = len(f.alive(1)), len(f.alive(2))
+        s.text(0, 0, " " * W, "on #10141c")
+        s.text(1, 0, f"Strategy lab · {int(f.time) // 60}:{int(f.time) % 60:02d} · yours {mine} · theirs {theirs}"
+                     + (" · paused" if self.paused else ""), "#c8c0b0 on #10141c")
+        for ty in range(vh):
+            wy = ty + self.cam[1]
+            if wy >= f.height:
+                break
+            for tx in range(vw):
+                wx = tx + self.cam[0]
+                if wx >= f.width:
+                    break
+                text, fg, bg = LOOK.get(f.rows[wy][wx], LOOK["."])
+                s.text(tx * 2, ty + 1, text, f"{fg} on {bg}")
+        chosen = self.sel.units
+        for u in chosen:                                  # paths and orders of what's chosen
+            if u.team != self.sel.team:
+                continue
+            for cx, cy in u.path[:14]:
+                self._put(s, cx + 0.5, cy + 0.5, "·", TEAM[u.team], keep_bg=True, right=True)
+            for o in u.orders:
+                spots = o.points if o.kind == "patrol" else ([o.at] if o.at else [])
+                for p in spots:
+                    mark, colour = MARK.get(o.kind, ("○", "#c8c0b0"))
+                    self._put(s, p[0], p[1], mark, colour, keep_bg=True, right=True)
+            if u.kind.building and u.rally:
+                self._put(s, u.rally[0], u.rally[1], "⚑", "#ffd27a", keep_bg=True)
+        for u in sorted(f.alive(), key=lambda u: (u.kind.building is False, u.id)):
+            colour = TEAM.get(u.team, "#c8c0b0")
+            glyph = u.kind.glyph
+            if u in self.sel:
+                self._put(s, u.x, u.y, glyph, f"bold #10141c on {colour}", raw=True)
+            else:
+                self._put(s, u.x, u.y, glyph, f"bold {colour}", keep_bg=True)
+            if u.hp < u.kind.hp:
+                share = u.hp / u.kind.hp
+                pip = "▁▂▃▄▅▆▇"[min(6, int(share * 7))]
+                self._put(s, u.x, u.y, pip, "#7ad06a" if share > 0.5 else "#e0b040" if share > 0.25 else "#ff5a4a",
+                          keep_bg=True, right=True)
+        for x, y, kind, t in self.pings:
+            if int((f.time - t) * 8) % 2 == 0:
+                mark, colour = MARK.get(kind, ("○", "#ffffff"))
+                self._put(s, x, y, mark, "bold " + colour, keep_bg=True)
+        if self.drag is not None:
+            self._box(s, *self.drag)
+        row = H - PANEL
+        s.text(0, row, " " * W, "on #161a22")
+        s.text(1, row, self._summary()[:W - 2], "#e8e0d0 on #161a22")
+        bits = []
+        if self.mode:
+            bits.append(f"{self.mode.replace('_', '-')}: click a place · esc cancels")
+        if self.queue:
+            bits.append("waypoints on")
+        if self.adding:
+            bits.append("adding on")
+        groups = [f"{g}:{len(ids)}" for g, ids in sorted(self.sel.groups.items()) if ids]
+        if groups:
+            bits.append("groups " + " ".join(groups))
+        if self.losses[1] or self.losses[2]:
+            bits.append(f"lost {self.losses[1]} · beaten {self.losses[2]}")
+        fresh = self.message if self.message != self._summary() and f.time - self.messages_at < 4 else ""
+        line = " · ".join(([fresh] if fresh else []) + bits)
+        s.text(0, row + 1, " " * W, "on #161a22")
+        s.text(1, row + 1, line[:W - 2], "#a8a090 on #161a22")
+        key_hints(s, H - 1, [("drag", "choose"), ("right-click", "order"), ("a", "attack-move"), ("p", "patrol"),
+                             ("g", "guard"), ("h", "hold"), ("s", "stop"), ("w", "waypoints"), ("c 1-9", "group"),
+                             ("arrows", "look"), ("space", "pause"), ("q", "quit")], 1)
+
+    def _cell(self, x: float, y: float) -> tuple[int, int] | None:
+        vw, vh = self.view_tiles()
+        tx, ty = int(x) - self.cam[0], int(y) - self.cam[1]
+        if not (0 <= tx < vw and 0 <= ty < vh):
+            return None
+        return (tx * 2, ty + 1)
+
+    def _put(self, s: Surface, x: float, y: float, text: str, style: str, keep_bg: bool = False,
+             right: bool = False, raw: bool = False) -> None:
+        c = self._cell(x, y)
+        if c is None:
+            return
+        cx = c[0] + (1 if right else 0)
+        if keep_bg:
+            bg = LOOK.get(self.field.tile(int(x), int(y)), LOOK["."])[2]
+            style = f"{style} on {bg}"
+        s.text(cx, c[1], text, style)
+
+    def _box(self, s: Surface, x0: float, y0: float, x1: float, y1: float) -> None:
+        lo_x, hi_x = sorted((int(x0), int(x1)))
+        lo_y, hi_y = sorted((int(y0), int(y1)))
+        vw, vh = self.view_tiles()
+        a = (max(0, lo_x - self.cam[0]) * 2, max(0, lo_y - self.cam[1]) + 1)
+        b = (min(vw - 1, hi_x - self.cam[0]) * 2 + 1, min(vh - 1, hi_y - self.cam[1]) + 1)
+        if a[0] > b[0] or a[1] > b[1]:
+            return
+        style = "bold #ffd27a"
+        for x in range(a[0], b[0] + 1):
+            s.text(x, a[1], "─", style)
+            s.text(x, b[1], "─", style)
+        for y in range(a[1], b[1] + 1):
+            s.text(a[0], y, "│", style)
+            s.text(b[0], y, "│", style)
+        for x, y, ch in ((a[0], a[1], "┌"), (b[0], a[1], "┐"), (a[0], b[1], "└"), (b[0], b[1], "┘")):
+            s.text(x, y, ch, style)
+
+
+__all__ = ["MARK", "MODES", "RtsScene", "TEAM"]

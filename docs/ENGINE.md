@@ -2476,3 +2476,72 @@ editor and q or Esc there comes back with them. Pictures drawn from poses keep t
 look in the file (`Art.poses`, `Art.look`), so they can be drawn again; pictures drawn by hand
 can be recoloured but not rebuilt. In a game, `art.costume("costume 1")` gives the pictures in a
 costume's colours.
+
+## Real-time strategy
+
+`hearthglyph.engine.rts` is the battlefield of a strategy game, without a screen: a map of tiles,
+the units on it and the orders they carry out, moved on a fixed step at a time. A scene draws it
+and turns clicks into orders; `hearthglyph rts` is such a scene, the strategy lab.
+
+```python
+from hearthglyph.engine.rts import Field, Selection
+
+MAP = ["#" * 24] + ["#" + "." * 22 + "#" for _ in range(8)] + ["#" * 24]
+field = Field(MAP)
+ours = [field.add("soldier", 1, x, 2) for x in (2, 3, 4)]
+theirs = field.add("ranger", 2, 18, 6)
+field.command(ours, "attack_move", at=(20.5, 6.5))    # go there, fighting whatever's on the way
+for _ in range(30 * 20):                               # twenty seconds, thirty steps a second
+    field.step(1 / 30)
+assert not theirs.alive and all(u.alive for u in ours)
+
+choice = Selection(field, team=1)
+choice.box(0, 0, 24, 10)                               # a box round them
+choice.assign("1")                                     # control group 1
+```
+
+Positions are in tiles, and `(x + 0.5, y + 0.5)` is the middle of tile `(x, y)`; `add` with
+whole numbers puts a unit in the middle of that tile. In the map, `#` rock, `~` water and `T`
+woods can't be walked on, `,` dirt is slower, and `.` grass and `=` road are open (`TILES`).
+
+### Orders
+
+`field.command(units, kind, at=, target=, queue=)` gives an order; it returns how many took it.
+
+| order | what the units do |
+|---|---|
+| `move` | go there, ignoring enemies on the way |
+| `attack` | go after `target` and hit it until it's beaten |
+| `attack_move` | go there, taking on every enemy they meet |
+| `patrol` | to and fro between where they are and `at` (or `points=`), fighting |
+| `guard` | stay by a spot, or by a `target` of their own side as it moves, seeing off whoever comes |
+| `hold` | never move, but hit whatever comes within reach |
+| `stop` | drop every order |
+
+With `queue=True` the order goes after the ones they have, so a run of them are waypoints; a
+patrol queued after a move starts from that move's end. A group sent to one place spreads out
+round it (`field.spots`), each to its own tile. Units with nothing to do still take on enemies
+who come in sight and go back to where they stood; anyone hit hits back. Each finds its own way
+by A*; moving as a crowd comes in the next step.
+
+A unit kind (`UnitKind`) has health, speed, reach, damage, time between hits and sight; `KINDS`
+has a soldier, a ranger (who shoots from five tiles), a quick scout and a barracks. A building
+has no speed, and one with `makes` makes a unit every `build` seconds (up to `limit` at once)
+and sends it to its rally point: `move` given to a building sets the rally point, `stop`
+clears it. `field.on_event(name, data)` hears `"made"`, `"hit"`, `"died"` and `"arrived"`.
+
+### Choosing units
+
+`Selection(field, team)` is what a player has chosen: `click(x, y, add=)` (any unit, to look
+at it; with `add`, one more of yours or one fewer), `box(x0, y0, x1, y1, add=)` (yours inside;
+units win over buildings, so a box over both takes the units), `same_kind(unit, within=)` (every
+one of its kind, on screen if given a box) and the control groups: `assign("1")` and
+`recall("1", now=)`, which is True when called twice within 0.4 s, so a scene can look at the
+group. `ours` is what can take orders; the dead drop out by themselves.
+
+In the lab, a click or a dragged box chooses, shift (or `+`) adds, a double click takes every
+one of that kind on screen, and a right-click gives the usual order: attack an enemy, guard one
+of yours, otherwise move (or set the rally point of a chosen building). `a`, `m`, `p` and `g`
+wait for a click for attack-move, move, patrol and guard; `h` holds, `s` stops, `w` turns
+waypoints on, `c` and a number (or ctrl and a number, where the terminal sends it) make a
+control group and the number chooses it.
