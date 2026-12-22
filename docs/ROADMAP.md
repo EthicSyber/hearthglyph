@@ -50,9 +50,9 @@ Done:
   shapes, with parts that swing, slide and spin, to use in your levels
 - first-person fighting: weapons, enemies that hunt you, health and pickups, `hearthglyph shoot`
 - weapons and enemies as files, with an editor and an arena, `hearthglyph armouryedit`
+- a first-person template, `hearthglyph new my-game --template shooter`
 
 To do:
-- a first-person shooter template
 - a showcase and a tutorial
 
 ## After 0.15

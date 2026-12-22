@@ -10,7 +10,7 @@ from hearthglyph.engine.level3d import FOE_NAMES, SUPPLIES, WEAPON_NAMES, Level3
 from hearthglyph.engine.math3d import Vec3
 from hearthglyph.engine.render3d import Camera3D, Renderer3D
 from hearthglyph.engine.settings import SettingsScene
-from hearthglyph.engine.shoot3d import FOES, HELP, WEAPONS, Battle3D, Foe3D, FoeKind3D, Shooter3D, Trail3D, Weapon3D, play_level
+from hearthglyph.engine.shoot3d import FOES, HELP, WEAPONS, Battle3D, Campaign3D, Foe3D, FoeKind3D, Shooter3D, Trail3D, Weapon3D, play_level
 from hearthglyph.engine.world3d import Mover3D, World3D, block, door3d, stairs
 from hearthglyph.errors import HearthglyphException, HearthValueError
 from hearthglyph.term import App, Key, Mouse
@@ -384,6 +384,51 @@ def test_changing_the_controls():
     sc.options.set("aim_help", "off")
     app.step(dt=0.05)
     assert sc.battle.help == "off"
+
+
+def test_level_after_level():
+    def hall(name):
+        lv = Level3D(name, sky="none", start=(0, 0.4, 5, 0))
+        lv.add("room", low=[-5, 0, -9], high=[5, 4, 7])
+        lv.add("exit", low=[-1, 0.4, -8], high=[1, 3, -6])
+        return lv
+    left, done = [], []
+    sc = Campaign3D([hall("one"), hall("two")], on_level=lambda *a: left.append(a[:2]), on_finish=lambda s, t: done.append((s, t.levels)), mode="quadrant",
+                    help="off", weapons=("sword", "crossbow"))
+    app = App(sc, headless=(100, 24))
+    app.step(dt=0.5)
+    b = sc.battle
+    b.give("staff", 3)
+    b.choose(1)
+    b.fire()
+    b.hurt(40)
+    have = b.ammo["bolts"] + b.loaded["crossbow"]
+    app.feed(Key("enter"))
+    app.step(dt=0)
+    assert sc.index == 0                                                       # not until you're out
+    sc.you.at = Vec3(0, 0.4, -7)
+    app.step(dt=0.01)
+    assert sc.finished and left[0][0] == 0 and not done and "the next level" in app.screen.front.text()
+    app.feed(Key("enter"))
+    app.step(dt=0)
+    b = sc.battle
+    assert sc.index == 1 and sc.last and sc.level.name == "two" and b.weapons == ["sword", "crossbow", "staff"] and b.weapon.name == "crossbow"
+    assert b.health == 85 and b.ammo == {"bolts": have - 6, "embers": 3} and b.loaded == {"crossbow": 6}
+    b.give("bolts", 50)
+    b.hurt(500)
+    app.feed(Key("enter"))
+    app.step(dt=0)
+    assert sc.index == 1 and sc.battle.health == 85 and sc.battle.ammo["bolts"] == have - 6     # as you came
+    assert sc.tally.falls == 1 and sc.tally.hurt == 540
+    sc.you.at = Vec3(0, 0.4, -7)
+    app.step(dt=0.01)
+    assert done[0][1] == 2 and done[0][0] >= sum(s for _, s in left)
+    app.feed(Key("enter"))
+    app.step(dt=0)
+    assert sc.index == 0 and sc.battle.weapons == ["sword", "crossbow"] and sc.tally.levels == 0   # all over again
+    for wrong in (dict(levels=[]), dict(levels=[hall("one")], first=1)):
+        with pytest.raises(HearthValueError):
+            Campaign3D(**wrong)
 
 
 def test_which_scene_a_level_gets_the_command_and_the_editor():

@@ -80,6 +80,19 @@ pytest                         # its tests
 That one is a roguelike made of files ([a roguelike](#a-roguelike) below): `game.json` (how deep,
 the prize, what you set out with), `monsters.json` and `loot.json`, and new floors every game.
 
+```sh
+hearthglyph new my-shooter --template shooter
+cd my-shooter
+python game.py            # play: the mouse aims, its left button attacks, E opens, Enter goes on
+python game.py --edit     # the 3D level editor on levels/1-the-yard.json, F5 plays it
+python game.py --armoury  # the weapons and enemies, with an arena to try them in
+pytest                    # its tests
+```
+
+That one is a first-person fight in [true 3D](#true-3d): a yard at dusk and the vault beneath it, with
+an enemy and an axe of its own, their models, best times and achievements. Everything but the rules
+is a file in `levels/`.
+
 ## The game loop
 
 A terminal app redraws when it can: 30 times a second on one computer, 12 on a slow link,
@@ -1668,6 +1681,21 @@ face `+z` and weapons point that way. `level.armoury` is what a level uses; set 
 
 `hearthglyph armouryedit` edits the file, and so does Ctrl+E in the level editor. It shows each one's
 model, how many hits and seconds it takes to beat or be beaten, and `g` tries the fight in an arena.
+
+**Level after level.** `Campaign3D` plays a list of levels in a row. Your weapons, what they use and
+your health come with you, and if you fall you try that level again with what you brought to it:
+
+```python
+from hearthglyph.engine.shoot3d import Campaign3D
+
+def left(index, seconds, tally):
+    print(f"level {index + 1} in {seconds:.0f} s, {tally.beaten} beaten so far")
+
+game = Campaign3D(["bone-cellar", "lantern-keep"], on_level=left)     # files work too
+assert game.index == 0 and not game.last
+```
+
+`WorldEditor(path, play_with=fn)` makes the level editor's F5 play in a scene of your own.
 
 `Battle3D` is the fight without the screen, for games of your own: `fire()`, `reload()`, `choose(n)`,
 `update(dt)` and `on_event`. `Trail3D` finds the way for anything that walks: `update(goal)` once a

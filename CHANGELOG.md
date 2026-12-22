@@ -37,6 +37,10 @@ All notable changes are recorded here. The format follows
 - Weapons and enemies of your own as a file. An `armoury.json` beside a 3D level adds to the ones there
   are, or changes them (`hearthglyph.engine.armoury3d`). `hearthglyph armouryedit` edits it: each
   one's model, how many hits and seconds a fight takes, and an arena to try it in.
+- `hearthglyph new NAME --template shooter`: a first-person fighting game to start from, with two
+  levels, an enemy and an axe of its own, best times, achievements and tests.
+- `Campaign3D` plays 3D levels one after another, and what you have comes with you.
+  `WorldEditor(play_with=)` plays a level in your own scene.
 - The monster and loot editors, and the new one, take clicks and the wheel, and scroll when the window's
   too small for every field.
 - `o` while playing a 3D level changes its controls: arrow keys or WASD, any key for any action, what

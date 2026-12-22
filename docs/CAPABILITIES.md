@@ -219,7 +219,8 @@ them: from above, the front, the side and in 3D at once, with a key to play the 
 roofs and arches, with doors that swing, lids that lift and wheels that turn. Put enemies and weapons
 in a level and it's a first-person fight (`hearthglyph.engine.shoot3d`): `hearthglyph shoot`.
 `hearthglyph armouryedit` makes weapons and enemies of your own, with the sums of each fight and an
-arena to try them in.
+arena to try them in. `hearthglyph new my-shooter --template shooter` starts a game of your own from two
+levels, an enemy and a weapon.
 
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,

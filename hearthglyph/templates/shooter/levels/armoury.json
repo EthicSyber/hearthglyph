@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "weapons": [
+    {"name": "axe", "way": "swing", "model": "models/axe.obj", "damage": 62, "reach": 2.3, "every": 0.95, "push": 5, "held": [0.31, -0.17, 0.4, 0.85]}
+  ],
+  "foes": [
+    {"name": "crawler", "model": "models/crawler.obj", "hp": 34, "speed": 4.1, "damage": 7, "sight": 16, "reach": 1.3, "every": 1.0, "windup": 0.33, "height": 0.7, "radius": 0.4, "scale": 1.15, "flinch": 0.5, "sound": "hiss"}
+  ]
+}

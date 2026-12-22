@@ -10068,7 +10068,38 @@ The parameters are `hearthglyph.engine.level3d.LevelWalk3D`'s, and:
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.holding() -> list[Object3D]` — The weapon in your hand, about a camera at the origin looking north.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
 - `.draw_status(s: Surface, y: int) -> None` — Health, the weapon and what's left for it.
+
+### `Campaign3D(levels: Sequence[Any], first: int = 0, on_level: Callable[[int, float, Tally3D], Any] | None = None, on_finish: Callable[[float, Tally3D], Any] | None = None, **more: Any)`
+
+*class* · extends `Shooter3D`
+
+Levels one after another. Your weapons, what they use and your health come with you, and if
+you fall you try that level again with what you brought to it::
+
+    Campaign3D(["1-yard.json", "2-vault.json"], on_finish=lambda seconds, tally: ...)
+
+Enter goes on once you're out. The parameters are `Shooter3D`'s, but for:
+
+- `levels` — `hearthglyph.engine.level3d.Level3D`\ s, names or files
+- `first` — which to begin with, from 0
+- `on_level` — `fn(index, seconds, tally)` at each way out
+- `on_finish` — `fn(seconds, tally)` at the last, with the time for them all
+
+- `.last` — Is this the last level?
+- `.restart() -> None` — From the start again.
+- `.event(event: str, what: Any) -> None` — Something in the fight: a sound, or a word.
+- `.finish() -> None` — Out: the clock stops and `on_finish` hears it.
+- `.onward() -> None` — Into the next level, with what you've got; after the last, from the beginning again.
+- `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
+- `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
+
+### `Tally3D(seconds: float = 0.0, beaten: int = 0, hurt: float = 0.0, falls: int = 0, levels: int = 0)`
+
+*class*
+
+How a `Campaign3D` has gone so far.
 
 ### `Battle3D(world: World3D, you: Mover3D, foes: Iterable[Foe3D] = (), weapons: Sequence[str] = ('sword',), ammo: Mapping[str, int] | None = None, on_event: Callable[[str, Any], Any] | None = None, help: str = 'gentle', arms: Mapping[str, Weapon3D] | None = None, seed: int | None = None)`
 

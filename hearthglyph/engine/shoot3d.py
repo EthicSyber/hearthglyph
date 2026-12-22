@@ -28,7 +28,7 @@ from ..errors import HearthValueError, StorageError
 from ..term import Key, Surface, key_hints
 from ..term.pixels import PixelCanvas
 from .kit3d import KITS, load_kit
-from .level3d import FOE_NAMES, MOUSE, SUPPLIES, WALK_KEYS, WALK_LABELS, WEAPON_NAMES, Level3D, LevelWalk3D
+from .level3d import FOE_NAMES, MOUSE, SUPPLIES, WALK_KEYS, WALK_LABELS, WEAPON_NAMES, Level3D, LevelWalk3D, load_level3d
 from .math3d import Mat4, Vec3
 from .mesh3d import Mesh, cube
 from .model3d import SAMPLES, Actor3D, Clip3D, Key3D, Model3D, Part, load_model
@@ -1172,11 +1172,17 @@ class Shooter3D(LevelWalk3D):
         c.draw(s, 0, 1)
         self.draw_top(s)
         self.draw_status(s, s.height - 2)
-        hints = [("enter", "try again"), ("esc", "leave")] if not b.alive else [("enter", "again"), ("esc", "leave")] if self.finished and not self.back \
-            else [(self.key("attack"), "attack"), (self.key("forward", "back"), "walk"), (self.key("turn_left", "turn_right"), "turn"), ("o", "options"),
+        key_hints(s, s.height - 1, self.hints(), 1)
+
+    def hints(self) -> list[tuple[str, str]]:
+        """The keys shown along the bottom."""
+        if not self.battle.alive:
+            return [("enter", "try again"), ("esc", "leave")]
+        if self.finished and not self.back:
+            return [("enter", "again"), ("esc", "leave")]
+        return [(self.key("attack"), "attack"), (self.key("forward", "back"), "walk"), (self.key("turn_left", "turn_right"), "turn"), ("o", "options"),
                   (self.key("step_left", "step_right"), "aside"), (self.key("jump"), "jump"), (self.key("use"), "open"), ("1-9", "weapon"),
                   (self.key("reload"), "reload"), ("esc", "leave")]
-        key_hints(s, s.height - 1, hints, 1)
 
     def draw_status(self, s: Surface, y: int) -> None:
         """Health, the weapon and what's left for it."""
@@ -1206,6 +1212,110 @@ class Shooter3D(LevelWalk3D):
                 s.text(W - len(text), y, text, "#8a98b0 on #10141c")
 
 
+@dataclass
+class Tally3D:
+    """How a :class:`Campaign3D` has gone so far."""
+    seconds: float = 0.0
+    beaten: int = 0
+    hurt: float = 0.0
+    """The damage you've taken."""
+    falls: int = 0
+    levels: int = 0
+
+
+class Campaign3D(Shooter3D):
+    """Levels one after another. Your weapons, what they use and your health come with you, and if
+    you fall you try that level again with what you brought to it::
+
+        Campaign3D(["1-yard.json", "2-vault.json"], on_finish=lambda seconds, tally: ...)
+
+    Enter goes on once you're out. The parameters are :class:`Shooter3D`'s, but for:
+
+    :param levels: :class:`~hearthglyph.engine.level3d.Level3D`\\ s, names or files
+    :param first: which to begin with, from 0
+    :param on_level: ``fn(index, seconds, tally)`` at each way out
+    :param on_finish: ``fn(seconds, tally)`` at the last, with the time for them all
+    """
+    rest = 25.0
+    """The health you get back between levels."""
+
+    def __init__(self, levels: Sequence[Any], first: int = 0, on_level: Callable[[int, float, Tally3D], Any] | None = None,
+                 on_finish: Callable[[float, Tally3D], Any] | None = None, **more: Any):
+        self.levels = [lv if isinstance(lv, Level3D) else load_level3d(lv) for lv in levels]
+        if not 0 <= first < len(self.levels):
+            raise HearthValueError(f"there's no level {first + 1}", hint=f"there are {len(self.levels)}")
+        self.index = first
+        """The level you're in, from 0."""
+        self.on_level, self.on_end = on_level, on_finish
+        self.tally = Tally3D()
+        self._brought: tuple[list[str], dict[str, int], float, int] | None = None
+        super().__init__(self.levels[first], **more)
+
+    @property
+    def last(self) -> bool:
+        """Is this the last level?"""
+        return self.index == len(self.levels) - 1
+
+    def restart(self) -> None:
+        super().restart()
+        if self._brought is not None:
+            b = self.battle
+            names, ammo, b.health, using = self._brought
+            b.weapons = [n for n in names if n in b.arms]
+            b.ammo, b.loaded = dict(ammo), {}
+            for n in b.weapons:
+                if b.arms[n].clip:
+                    b._load(n)
+            b.using = min(using, max(0, len(b.weapons) - 1))
+
+    def event(self, event: str, what: Any) -> None:
+        super().event(event, what)
+        if event == "dead":
+            self.tally.beaten += 1
+        elif event == "hurt":
+            self.tally.hurt += what
+        elif event == "died":
+            self.tally.falls += 1
+            self.tally.seconds += self.time
+
+    def finish(self) -> None:
+        if self.finished:
+            return
+        super().finish()
+        self.tally.seconds += self.time
+        self.tally.levels += 1
+        if self.on_level is not None:
+            self.on_level(self.index, self.time, self.tally)
+        if self.last and self.on_end is not None:
+            self.on_end(self.tally.seconds, self.tally)
+
+    def onward(self) -> None:
+        """Into the next level, with what you've got; after the last, from the beginning again."""
+        b = self.battle
+        if self.last:
+            self.index, self._brought, self.tally = 0, None, Tally3D()
+        else:
+            ammo = dict(b.ammo)
+            for n, k in b.loaded.items():                          # what's loaded is reloaded there
+                if b.arms[n].ammo:
+                    ammo[b.arms[n].ammo] = ammo.get(b.arms[n].ammo, 0) + k
+            self._brought = list(b.weapons), ammo, min(b.most_health, b.health + self.rest), b.using
+            self.index += 1
+        self.level, self.begin = self.levels[self.index], None
+        self.restart()
+
+    def handle(self, ev: Any) -> bool:
+        if self.finished and str(ev) == "enter" and not (self.last and self.back):
+            self.onward()
+            return True
+        return super().handle(ev)
+
+    def hints(self) -> list[tuple[str, str]]:
+        if self.battle.alive and self.finished and not self.last:
+            return [("enter", "the next level"), ("esc", "leave")]
+        return super().hints()
+
+
 def play_level(level: Any, **more: Any) -> LevelWalk3D:
     """The scene to play a level (or a dungeon) with: a :class:`Shooter3D` if there's anyone to fight
     or anything to fight with, or else a plain :class:`~hearthglyph.engine.level3d.LevelWalk3D`."""
@@ -1227,5 +1337,5 @@ def show_marks(world: World3D, marks: Iterable[Mark3D] | None = None, kinds: Map
 
 assert set(WEAPON_NAMES) == set(WEAPONS) and set(FOE_NAMES) == set(FOES)
 
-__all__ = ["Weapon3D", "WEAPONS", "THROWN", "FoeKind3D", "FOES", "Foe3D", "Shot3D", "Battle3D", "Trail3D", "Shooter3D", "HELP", "FIGHT_KEYS", "play_level", "pickup_model",
+__all__ = ["Weapon3D", "WEAPONS", "THROWN", "FoeKind3D", "FOES", "Foe3D", "Shot3D", "Battle3D", "Trail3D", "Shooter3D", "Campaign3D", "Tally3D", "HELP", "FIGHT_KEYS", "play_level", "pickup_model",
            "model_of", "show_marks"]

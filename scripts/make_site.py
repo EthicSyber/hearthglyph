@@ -423,7 +423,7 @@ written as notes. Both save small files your game loads.
 ## Start a game
 
 ```sh
-hearthglyph new my-game --template platformer   # or dungeon, fighter, roguelike, adventure, app, tool
+hearthglyph new my-game --template platformer   # or dungeon, fighter, roguelike, shooter, adventure, app, tool
 ```
 
 Each template is a playable game made of files, with its own tests and a key into its editors.

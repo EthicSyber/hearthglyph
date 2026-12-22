@@ -370,7 +370,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["Level3D", "LevelWalk3D", "load_level3d", "KINDS", "SURFACES", "CHOICES", "BOXES", "LEVELS", "SUPPLIES", "WALK_KEYS", "MOUSE", "ARMOURY", "own_file", "check_item", "value", "skin", "carve"],
      "Levels in true 3D as files: boxes, rooms, doors, lifts, props and lamps, and a scene to play them."),
     ("Engine: 3D shooters", "hearthglyph.engine.shoot3d",
-     ["Shooter3D", "Battle3D", "Weapon3D", "FoeKind3D", "Foe3D", "Shot3D", "Trail3D", "WEAPONS", "THROWN", "FOES", "HELP", "FIGHT_KEYS", "play_level",
+     ["Shooter3D", "Campaign3D", "Tally3D", "Battle3D", "Weapon3D", "FoeKind3D", "Foe3D", "Shot3D", "Trail3D", "WEAPONS", "THROWN", "FOES", "HELP", "FIGHT_KEYS", "play_level",
       "pickup_model", "model_of", "show_marks"],
      "First-person fighting in 3D levels: weapons, enemies that hunt you, health, ammunition and pickups."),
     ("Engine: 3D armouries", "hearthglyph.engine.armoury3d",

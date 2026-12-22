@@ -74,6 +74,8 @@ class WorldEditor(Scene):
     :param level: a :class:`~hearthglyph.engine.level3d.Level3D`, one of
         :data:`~hearthglyph.engine.level3d.LEVELS` by name, a file (which needn't be there yet), or
         None for a new one
+    :param play_with: ``fn(level, back=, mode=, start=)`` makes the scene that plays it, for a game of
+        your own
     """
     animated = True
     mouse_moves = True
@@ -88,7 +90,8 @@ class WorldEditor(Scene):
     load = staticmethod(load_level3d)
     value = staticmethod(value)
 
-    def __init__(self, level: Any = None, mode: str | None = None):
+    def __init__(self, level: Any = None, mode: str | None = None, play_with: Callable[..., Any] = play_level):
+        self.play_with = play_with
         self.path: Path | None = None
         self.trouble = ""
         if level is None:
@@ -521,7 +524,7 @@ class WorldEditor(Scene):
     def play(self, here: bool = False) -> None:
         """Walk the level (esc comes back), from the start or from the cross."""
         try:
-            scene = play_level(self.level, back=lambda: self.app.pop(scene), mode=self.mode,
+            scene = self.play_with(self.level, back=lambda: self.app.pop(scene), mode=self.mode,
                                 start=(*self.at, self.yaw) if here else None)
         except HearthglyphException as e:
             alert(self.app, "It can't be played yet", e.describe())

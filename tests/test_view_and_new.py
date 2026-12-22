@@ -248,6 +248,25 @@ def test_a_new_dungeon_crawl_plays_and_its_tests_pass(tmp_path, capsys):
     assert "dungeon" in TEMPLATES
 
 
+def test_a_new_shooter_plays_and_its_tests_pass(tmp_path, capsys):
+    folder = tmp_path / "bone yard"
+    assert main(["new", str(folder), "--template", "shooter"]) == 0
+    out = capsys.readouterr().out
+    assert "python game.py --armoury" in out and "levels/1-the-yard.json" in out
+    names = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+    assert names == {"game.py", "test_game.py", "conftest.py", "README.md", "requirements.txt", "pyproject.toml", "levels/armoury.json",
+                     "levels/1-the-yard.json", "levels/2-the-vault.json", "levels/models/crawler.obj", "levels/models/axe.obj"}
+    game = (folder / "game.py").read_text("utf-8")
+    assert 'TITLE = "Bone yard"' in game and 'GAME = "bone-yard"' in game and "__TITLE__" not in game
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(root)}
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
+                         capture_output=True, text=True, encoding="utf-8", env=env, timeout=240)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "7 passed" in run.stdout
+    assert "shooter" in TEMPLATES
+
+
 def test_a_new_fighting_game_plays_and_its_tests_pass(tmp_path, capsys):
     folder = tmp_path / "back alley"
     assert main(["new", str(folder), "--template", "fighter"]) == 0
