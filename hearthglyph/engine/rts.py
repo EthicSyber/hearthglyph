@@ -84,8 +84,9 @@ class UnitKind:
     :param carry: how much ore a harvester holds; ``gather`` how much it digs a second
     :param refinery: harvesters bring their ore here
     :param gives: a unit that comes free with the building, when it's placed
-    :param weapon: what it hits with (a key of :data:`VERSUS`); ``armour`` what it wears
-        (:data:`ARMOURS`): damage is scaled by ``VERSUS[weapon][armour]``
+    :param weapon: what it hits with, and ``armour`` what it wears: names in the field's table
+        of weapons against armour (:data:`VERSUS` unless it has its own); damage is scaled by
+        ``versus[weapon][armour]``
     :param shot_speed: tiles a second its shots fly (0: the hit lands at once)
     :param splash: how far round where a shot lands enemies take half its damage
     """
@@ -117,9 +118,8 @@ class UnitKind:
             raise HearthValueError("a unit's glyph is one character", value=self.glyph)
         if self.hp < 1 or self.speed < 0 or self.reach <= 0 or self.every <= 0 or self.sight < 0:
             raise HearthValueError("a unit kind needs health, reach and time between hits", value=self.name)
-        if self.weapon not in VERSUS or self.armour not in ARMOURS:
-            raise HearthValueError("no such weapon or armour", value=(self.weapon, self.armour),
-                                   hint="weapons " + ", ".join(VERSUS) + "; armour " + ", ".join(ARMOURS))
+        if not isinstance(self.weapon, str) or not self.weapon or not isinstance(self.armour, str) or not self.armour:
+            raise HearthValueError("a unit kind's weapon and armour are names", value=(self.weapon, self.armour))
         if self.shot_speed < 0 or self.splash < 0:
             raise HearthValueError("a shot's speed and splash can't be below 0", value=self.name)
         if self.cost < 0 or self.time <= 0 or self.carry < 0 or self.gather < 0:
@@ -165,8 +165,37 @@ def kinds_to_data(kinds: dict[str, UnitKind]) -> list[dict]:
     return [k.to_data() for k in kinds.values()]
 
 
-def kinds_from_data(data: list) -> dict[str, UnitKind]:
-    """Kinds of unit from plain data, checking that everything they build and need exists."""
+def check_versus(versus: dict, kinds: Iterable[UnitKind] = ()) -> dict[str, dict[str, float]]:
+    """Check a table of weapons against armour: every weapon gives a share (0 or more) for every
+    armour any weapon names, and every kind's weapon and armour is in it. Returns it with the
+    shares as floats; raises :class:`HearthValueError` naming what's wrong."""
+    if not isinstance(versus, dict) or not versus:
+        raise HearthValueError("weapons against armour is a table of weapon → {armour: share}")
+    armours = {a for row in versus.values() if isinstance(row, dict) for a in row}
+    out: dict[str, dict[str, float]] = {}
+    for weapon, row in versus.items():
+        if not isinstance(weapon, str) or not isinstance(row, dict):
+            raise HearthValueError("each weapon has a table of armour → share", value=weapon)
+        missing = armours - set(row)
+        if missing:
+            raise HearthValueError(f"the {weapon} doesn't say what it does to every armour", value=sorted(missing))
+        out[weapon] = {}
+        for armour, share in row.items():
+            if isinstance(share, bool) or not isinstance(share, (int, float)) or share < 0:
+                raise HearthValueError(f"the {weapon} against {armour} needs a share of 0 or more", value=share)
+            out[weapon][armour] = float(share)
+    for k in kinds:
+        if k.weapon not in out:
+            raise HearthValueError(f"the {k.name}'s weapon isn't in the table", value=k.weapon, hint=", ".join(out))
+        if k.armour not in armours:
+            raise HearthValueError(f"the {k.name}'s armour isn't in the table", value=k.armour,
+                                   hint=", ".join(sorted(armours)))
+    return out
+
+
+def kinds_from_data(data: list, versus: dict | None = None) -> dict[str, UnitKind]:
+    """Kinds of unit from plain data, checking that everything they build and need exists, and
+    that their weapons and armour are in ``versus`` (:data:`VERSUS` by default)."""
     if not isinstance(data, list):
         raise CorruptSaveError("unit kinds are a list")
     kinds: dict[str, UnitKind] = {}
@@ -182,11 +211,34 @@ def kinds_from_data(data: list) -> dict[str, UnitKind]:
         for other in k.needs:
             if not kinds[other].building:
                 raise CorruptSaveError(f"{k.name} needs {other}, which isn't a building")
+    try:
+        check_versus(VERSUS if versus is None else versus, kinds.values())
+    except HearthValueError as e:
+        raise CorruptSaveError(str(e)) from None
     return kinds
 
 
-def load_kinds(path) -> dict[str, UnitKind]:
-    """Kinds of unit from a JSON file (a list of kinds, as :func:`kinds_to_data` gives)."""
+def rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None) -> dict:
+    """A side's kinds of unit and its weapons against armour, as plain data for one file."""
+    return {"versus": {w: dict(row) for w, row in (VERSUS if versus is None else versus).items()},
+            "kinds": kinds_to_data(kinds)}
+
+
+def rules_from_data(data) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]:
+    """``(kinds, versus)`` from :func:`rules_to_data`'s data (or a plain list of kinds, which
+    keeps :data:`VERSUS`)."""
+    if isinstance(data, list):
+        return kinds_from_data(data), {w: dict(row) for w, row in VERSUS.items()}
+    if not isinstance(data, dict) or "kinds" not in data:
+        raise CorruptSaveError("rules are {\"versus\": ..., \"kinds\": [...]}")
+    try:
+        versus = check_versus(data.get("versus", VERSUS))
+    except HearthValueError as e:
+        raise CorruptSaveError(str(e)) from None
+    return kinds_from_data(data["kinds"], versus), versus
+
+
+def _read_json(path):
     import json
     from pathlib import Path
     try:
@@ -194,15 +246,35 @@ def load_kinds(path) -> dict[str, UnitKind]:
     except OSError as e:
         raise StorageError(f"couldn't read {path}: {e}") from None
     try:
-        return kinds_from_data(json.loads(text))
+        return json.loads(text)
     except json.JSONDecodeError as e:
         raise CorruptSaveError(f"{path} isn't JSON: {e}") from None
+
+
+def load_kinds(path) -> dict[str, UnitKind]:
+    """Kinds of unit from a JSON file: a list of kinds, as :func:`kinds_to_data` gives (or a
+    whole rules file, whose kinds it takes)."""
+    return rules_from_data(_read_json(path))[0]
 
 
 def save_kinds(path, kinds: dict[str, UnitKind]) -> None:
     import json
     from ..term.store import atomic_write
     atomic_write(path, json.dumps(kinds_to_data(kinds), indent=1) + "\n")
+
+
+def load_rules(path) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]:
+    """``(kinds, versus)`` from a JSON file written by :func:`save_rules`."""
+    return rules_from_data(_read_json(path))
+
+
+def save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None) -> None:
+    """Kinds of unit and weapons against armour in one JSON file."""
+    import json
+    from ..term.store import atomic_write
+    data = rules_to_data(kinds, versus)
+    check_versus(data["versus"], kinds.values())
+    atomic_write(path, json.dumps(data, indent=1) + "\n")
 
 
 KINDS = {k.name: k for k in (
@@ -367,10 +439,12 @@ class Field:
         ``"spotted"`` (an enemy coming into a side's view), ``"shot"`` (a shot fired) and
         ``"low power"`` (a side starting to use more power than it makes)
     :param fog: each side sees only what its units can see (see :meth:`visible`)
+    :param versus: weapons against armour (:data:`VERSUS` by default; see :func:`check_versus`)
     """
 
     def __init__(self, rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1,
-                 on_event: Callable[[str, dict], None] | None = None, fog: bool = True):
+                 on_event: Callable[[str, dict], None] | None = None, fog: bool = True,
+                 versus: dict | None = None):
         if not rows or not rows[0]:
             raise HearthValueError("a field needs at least one row")
         width = max(len(r) for r in rows)
@@ -380,7 +454,7 @@ class Field:
         self.grid = Grid(width, self.height, lambda x, y: self.rows[y][x] not in WALLS,
                          cost=lambda x, y: SLOW.get(self.rows[y][x], 1.0), diagonal=True)
         self.shots: list[Shot] = []
-        self.versus = VERSUS
+        self.versus = check_versus(VERSUS if versus is None else versus, self.kinds.values())
         self.taken: dict[tuple[int, int], Unit] = {}                 # tiles under buildings
         self.ore = {(x, y): ORE_AMOUNT for y, r in enumerate(self.rows) for x, c in enumerate(r) if c == ORE}
         self.money: dict[int, int] = {}
@@ -1454,5 +1528,6 @@ def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None,
     return f
 
 
-__all__ = ["ARMOURS", "VERSUS", "Shot", "CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
+__all__ = ["ARMOURS", "VERSUS", "Shot", "check_versus", "load_rules", "rules_from_data", "rules_to_data",
+           "save_rules", "CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]

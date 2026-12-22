@@ -11188,7 +11188,7 @@ What walking `path` costs.
 
 `hearthglyph.engine.rts` — A battlefield of units and their orders, moved a fixed step at a time, and the units a player has chosen.
 
-### `Field(rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True)`
+### `Field(rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True, versus: dict | None = None)`
 
 *class*
 
@@ -11202,6 +11202,7 @@ A battlefield: tiles, units and their orders.
     `"spotted"` (an enemy coming into a side's view), `"shot"` (a shot fired) and
     `"low power"` (a side starting to use more power than it makes)
 - `fog` — each side sees only what its units can see (see `visible`)
+- `versus` — weapons against armour (:data:`VERSUS` by default; see `check_versus`)
 
 - `.kind(name: str) -> UnitKind`
 - `.add(kind: str | UnitKind, team: int, x: float, y: float) -> Unit` — Put a unit in the middle of tile `(x, y)` (or at a point, if given as floats). A building's `(x, y)` is its top left tile, and it takes up its `size` from there (nothing else checked: see `can_place` for a player's building).
@@ -11268,8 +11269,9 @@ A kind of unit or building.
 - `carry` — how much ore a harvester holds; `gather` how much it digs a second
 - `refinery` — harvesters bring their ore here
 - `gives` — a unit that comes free with the building, when it's placed
-- `weapon` — what it hits with (a key of :data:`VERSUS`); `armour` what it wears
-    (:data:`ARMOURS`): damage is scaled by `VERSUS[weapon][armour]`
+- `weapon` — what it hits with, and `armour` what it wears: names in the field's table
+    of weapons against armour (:data:`VERSUS` unless it has its own); damage is scaled by
+    `versus[weapon][armour]`
 - `shot_speed` — tiles a second its shots fly (0: the hit lands at once)
 - `splash` — how far round where a shot lands enemies take half its damage
 
@@ -11329,21 +11331,56 @@ each base and up in the north.
 
 A side's kinds of unit as plain data, for a file.
 
-### `kinds_from_data(data: list) -> dict[str, UnitKind]`
+### `kinds_from_data(data: list, versus: dict | None = None) -> dict[str, UnitKind]`
 
 *function*
 
-Kinds of unit from plain data, checking that everything they build and need exists.
+Kinds of unit from plain data, checking that everything they build and need exists, and
+that their weapons and armour are in `versus` (:data:`VERSUS` by default).
 
 ### `load_kinds(path) -> dict[str, UnitKind]`
 
 *function*
 
-Kinds of unit from a JSON file (a list of kinds, as `kinds_to_data` gives).
+Kinds of unit from a JSON file: a list of kinds, as `kinds_to_data` gives (or a
+whole rules file, whose kinds it takes).
 
 ### `save_kinds(path, kinds: dict[str, UnitKind]) -> None`
 
 *function*
+
+### `rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None) -> dict`
+
+*function*
+
+A side's kinds of unit and its weapons against armour, as plain data for one file.
+
+### `rules_from_data(data) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]`
+
+*function*
+
+`(kinds, versus)` from `rules_to_data`'s data (or a plain list of kinds, which
+keeps :data:`VERSUS`).
+
+### `load_rules(path) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]`
+
+*function*
+
+`(kinds, versus)` from a JSON file written by `save_rules`.
+
+### `save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None) -> None`
+
+*function*
+
+Kinds of unit and weapons against armour in one JSON file.
+
+### `check_versus(versus: dict, kinds: Iterable[UnitKind] = ()) -> dict[str, dict[str, float]]`
+
+*function*
+
+Check a table of weapons against armour: every weapon gives a share (0 or more) for every
+armour any weapon names, and every kind's weapon and armour is in it. Returns it with the
+shares as floats; raises `HearthValueError` naming what's wrong.
 
 ## Engine: procedural generation
 

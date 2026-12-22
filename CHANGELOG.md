@@ -31,6 +31,9 @@ All notable changes are recorded here. The format follows
 - Fighting in real-time strategy: weapons against armour (blades, arrows, shells and bolts
   against none, light, heavy and buildings), shots you can see flying, splash from tank shells,
   and turrets that fall quiet on low power. Rangers, tanks and turrets join the sample sides.
+- Weapons and armours of your own in real-time strategy: they're names in a table a field can be
+  given, checked by `check_versus`, and kept with the kinds of unit in one rules file
+  (`rules_to_data`, `load_rules`, `save_rules`).
 
 ## [0.15.0] - 2026-12-21
 

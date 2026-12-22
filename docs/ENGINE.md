@@ -2676,3 +2676,24 @@ barracks. Events: `"shot"` when one's fired, then `"hit"` (with the damage that 
 when it lands.
 
 The lab draws shots as they fly: arrows `·`, shells `●`, bolts `•`.
+
+Weapons and armours are names, so a game can have its own: give the field a table with them,
+`Field(rows, kinds=kinds, versus=versus)`. `check_versus(versus, kinds)` makes sure every weapon
+says what it does to every armour (a share of 0 or more) and that every kind's weapon and
+armour are in it. A side's kinds and its table can live in one file:
+
+```python
+from hearthglyph.engine.rts import KINDS, VERSUS, Field, UnitKind, rules_from_data, rules_to_data
+
+versus = {w: {**row, "magic": 0.5} for w, row in VERSUS.items()}       # a new armour for every weapon
+versus["flame"] = {"none": 1.5, "light": 1.2, "heavy": 0.5, "building": 0.8, "magic": 0.1}
+kinds = {**KINDS, "pyro": UnitKind("pyro", "p", weapon="flame", reach=2.0, damage=10),
+         "wizard": UnitKind("wizard", "w", armour="magic")}
+data = rules_to_data(kinds, versus)                 # {"versus": ..., "kinds": [...]}
+kinds, versus = rules_from_data(data)
+field = Field(["#" * 10] + ["#" + "." * 8 + "#" for _ in range(4)] + ["#" * 10], kinds=kinds, versus=versus)
+assert field.harm(field.add("wizard", 2, 3, 3), 10, "flame") == 1
+```
+
+`save_rules(path, kinds, versus)` and `load_rules(path)` write and read such a file;
+`load_kinds` takes the kinds from either kind of file.

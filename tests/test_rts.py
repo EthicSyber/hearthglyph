@@ -292,6 +292,40 @@ def test_turrets():
     assert second.hp == second.kind.hp
 
 
+def test_weapons_and_armour_of_your_own(tmp_path):
+    from hearthglyph.engine.rts import (VERSUS, check_versus, load_kinds, load_rules, rules_from_data,
+                                        rules_to_data, save_rules)
+    from hearthglyph.errors import CorruptSaveError
+    versus = {w: {**row, "magic": 0.5} for w, row in VERSUS.items()}
+    versus["flame"] = {"none": 1.5, "light": 1.2, "heavy": 0.5, "building": 0.8, "magic": 0.1}
+    kinds = {**KINDS, "pyro": UnitKind("pyro", "p", weapon="flame", reach=2.0, damage=10),
+             "wizard": UnitKind("wizard", "w", armour="magic")}
+    f = Field(OPEN, kinds=kinds, versus=versus)
+    f.add("pyro", 1, 3, 3)
+    wizard, soldier = f.add("wizard", 2, 9, 9), f.add("soldier", 2, 12, 9)
+    assert f.harm(soldier, 10, "flame") == 15 and f.harm(wizard, 10, "flame") == 1 and f.harm(wizard, 10, "blade") == 5
+    with pytest.raises(HearthValueError, match="weapon isn't in the table"):
+        Field(OPEN, kinds=kinds)                               # the stock table has no flame
+    with pytest.raises(HearthValueError, match="every armour"):
+        check_versus({"a": {"x": 1}, "b": {"y": 1}})
+    with pytest.raises(HearthValueError, match="0 or more"):
+        check_versus({"a": {"x": -1}})
+    data = rules_to_data(kinds, versus)
+    assert rules_from_data(data) == (kinds, versus)
+    save_rules(tmp_path / "rules.json", kinds, versus)
+    assert load_rules(tmp_path / "rules.json") == (kinds, versus)
+    assert load_kinds(tmp_path / "rules.json") == kinds         # takes the kinds from a rules file
+    assert rules_from_data(rules_to_data(KINDS)["kinds"]) == (KINDS, VERSUS)   # a plain list keeps VERSUS
+    with pytest.raises(CorruptSaveError):
+        rules_from_data({"versus": versus, "kinds": data["kinds"] + [{"name": "x", "glyph": "x", "weapon": "ice"}]})
+    with pytest.raises(CorruptSaveError):
+        rules_from_data({"versus": {"a": "b"}, "kinds": []})
+    with pytest.raises(CorruptSaveError):
+        rules_from_data("nonsense")
+    with pytest.raises(HearthValueError):
+        save_rules(tmp_path / "bad.json", kinds)                # flame isn't in the stock table
+
+
 def test_kinds_as_data(tmp_path):
     from hearthglyph.engine.rts import kinds_from_data, kinds_to_data, load_kinds, save_kinds
     from hearthglyph.errors import CorruptSaveError, StorageError
@@ -308,8 +342,10 @@ def test_kinds_as_data(tmp_path):
         kinds_from_data([{"name": "a", "glyph": "a", "needs": ["b"]}, {"name": "b", "glyph": "b"}])
     with pytest.raises(CorruptSaveError):
         kinds_from_data([{"name": "a", "glyph": "a", "speed": 2, "size": [2, 2]}])
-    with pytest.raises(CorruptSaveError):
+    with pytest.raises(CorruptSaveError, match="weapon isn't in the table"):
         kinds_from_data([{"name": "a", "glyph": "a", "weapon": "banana"}])
+    with pytest.raises(CorruptSaveError):
+        kinds_from_data([{"name": "a", "glyph": "a", "weapon": ""}])
     assert UnitKind.from_data(KINDS["tank"].to_data()) == KINDS["tank"]
     with pytest.raises(StorageError):
         load_kinds(tmp_path / "missing.json")
