@@ -50,6 +50,9 @@ All notable changes are recorded here. The format follows
 - Kinds of damage in 3D fights: weapons cut, pierce, hit blunt or burn (`Weapon3D.hits`), and enemies
   take more or less of each (`FoeKind3D.takes`). The armoury file and editor have both.
 - `HeldKeys.settled(key)`: is a key surely held, not only maybe?
+- Tutorial 24, "A fight in true 3D" (`docs/tutorials/24-smithy.md`, `examples/t24_smithy.py`):
+  the Cold Smithy, with a beetle and a hammer built from pieces in code, kinds of damage, and a
+  golem that summons beetles and carries the key to the back gate.
 - `hearthglyph new NAME --template shooter`: a first-person fighting game to start from, with two
   levels, an enemy and an axe of its own, best times, achievements and tests.
 - `Campaign3D` plays 3D levels one after another, and what you have comes with you.

@@ -1726,6 +1726,8 @@ field for each, and its sums count them. When something hardly feels a hit, the 
 `update(dt)` and `on_event`. `Trail3D` finds the way for anything that walks: `update(goal)` once a
 frame, then `onward(at)` says where to go next. `play_level(level)` picks this scene or the plain one.
 `hearthglyph shoot` is a level to fight through, and `hearthglyph worldedit bone-cellar` opens it.
+[Tutorial 24](tutorials/24-smithy.md) builds a small fight in code: an enemy and a weapon with
+models of their own, kinds of damage, and a boss that summons and carries a key.
 
 **Things of your own.** A `Kit3D` is a model built from simple shapes, each filling a box:
 

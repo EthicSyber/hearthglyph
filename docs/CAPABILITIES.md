@@ -220,7 +220,7 @@ roofs and arches, with doors that swing, lids that lift and wheels that turn. Pu
 in a level and it's a first-person fight (`hearthglyph.engine.shoot3d`): `hearthglyph shoot`.
 `hearthglyph armouryedit` makes weapons and enemies of your own, with the sums of each fight and an
 arena to try them in. `hearthglyph new my-shooter --template shooter` starts a game of your own from two
-levels, an enemy and a weapon.
+levels, an enemy and a weapon, and [tutorial 24](tutorials/24-smithy.md) builds a small one in code.
 
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
@@ -784,7 +784,7 @@ hearthglyph/
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Hold, Ember Duel, Ember Delve
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t23)
+examples/     the finished tutorial programs (t01–t24)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

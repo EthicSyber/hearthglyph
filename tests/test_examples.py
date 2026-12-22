@@ -558,3 +558,78 @@ def test_t23_warrens(tmp_path, capsys):
     assert isinstance(run, mod.CandleRun) and run.hero.name == "Pell" and run.prize == mod.PRIZE
     for editor in (MonsterEditor(folder / "monsters.json"), LootEditor(folder / "loot.json")):
         App(editor, headless=(100, 30)).step(dt=0)
+
+
+def test_t24_smithy(tmp_path, monkeypatch):
+    import math
+
+    from hearthglyph.bench.worldedit import WorldEditor
+    from hearthglyph.engine import Stats
+    from hearthglyph.engine.armoury3d import Armoury3D, hits
+    from hearthglyph.engine.kit3d import load_kit
+    from hearthglyph.engine.level3d import Level3D
+    from hearthglyph.engine.math3d import Vec3
+    from hearthglyph.engine.shoot3d import Trail3D
+    monkeypatch.chdir(tmp_path)
+    mod = load("t24_smithy")
+    files = mod.save()
+    assert [p.name for p in files] == ["beetle.obj", "hammer.obj", "armoury.json", "the-cold-smithy.json"]
+    kit = load_kit(tmp_path / "smithy" / "beetle.obj")
+    assert {c["name"] for c in kit.clips} == {"idle", "walk", "attack", "hurt", "fall"}
+    arm = Armoury3D.load(tmp_path / "smithy" / "armoury.json")
+    beetle, hammer, crossbow = arm.kinds["ember beetle"], arm.arms["smith's hammer"], arm.arms["crossbow"]
+    assert hits(hammer, beetle) == 1 and hits(crossbow, beetle) == 4             # bolts glance off the shell
+    g = mod.Smithy(Level3D.load(tmp_path / "smithy" / "the-cold-smithy.json"), Stats("cold-smithy", save=False), mode="quadrant", seed=1)
+    app = App(g, headless=(40, 12), fps=30)
+    app.step(dt=0)
+    golem = next(f for f in g.battle.foes if f.kind.name == "bellows golem")
+    assert golem.carries == "back gate" and g.world.use(g.you, g.keys) is None
+
+    def head(goal, pace, turn=True):
+        you = g.you
+        step = Vec3(*goal) - you.at
+        if math.hypot(step.x, step.z) > 1.5:                                    # near enough, straight there
+            way.update(tuple(goal), 300)
+            step = (way.onward(you.at) or Vec3(*goal)) - you.at
+        far = math.hypot(step.x, step.z)
+        if far > 0.05:
+            if turn:
+                you.yaw = math.degrees(math.atan2(step.x, -step.z))
+            you.move(step.x / far * pace, step.z / far * pace)
+
+    way = Trail3D(g.world, reach=90)
+
+    def go(goal, seconds=60, near=0.8, done=lambda: False):
+        end = g.time + seconds
+        while g.time < end and not g.finished:
+            b, you = g.battle, g.you
+            b.health = b.most_health                                            # the route, not the fight, is on trial here
+            foes = [f for f in b.foes if f.alive and f.middle.distance(you.eyes) < 12 and g.world.sees(you.eyes, f.middle)]
+            if foes:
+                look = min(foes, key=lambda f: f.middle.distance(you.eyes)).middle - you.eyes
+                you.yaw = math.degrees(math.atan2(look.x, -look.z))
+                b.choose(b.weapons.index("smith's hammer") if "smith's hammer" in b.weapons else 0)
+                b.fire(look)
+                if look.length > 1.8:                                           # round the anvil to it
+                    head(min(foes, key=lambda f: f.middle.distance(you.eyes)).body.at, 0.12, turn=False)
+            else:
+                if Vec3(goal[0] - you.at.x, 0, goal[2] - you.at.z).length < near or done():
+                    return True
+                head(goal, 0.16)
+            app.step(dt=1 / 30)
+        return g.finished
+    assert go((0, 0.4, -6.6), near=0.1, done=lambda: "smith's hammer" in g.battle.weapons)
+    for goal in ((0, 0.4, -4), (9.5, 0, -1), (9.5, 0, -13.8), (0, 0, -13.8)):
+        assert go(goal), goal
+    assert "smith's hammer" in g.battle.weapons and "back gate" in g.keys and not golem.alive
+    assert golem.summoned == 2 and g.battle.beaten >= 5                         # it called two beetles as it was hurt
+    g.you.yaw = 0                                                               # facing the back gate
+    assert g.world.use(g.you, g.keys) == "opening"
+    assert go((0, 0, -21)) and g.finished and g.records["time"] > 0
+    ed = WorldEditor(tmp_path / "smithy" / "the-cold-smithy.json", play_with=lambda lv, **more: mod.Smithy(lv, Stats("x", save=False), **more))
+    app = App(ed, headless=(120, 36))
+    app.step(dt=0)
+    assert ed.trouble == "" and "ember beetle" in ed.fighting("foe")
+    app.feed(Key("f5"))
+    app.step(dt=0)
+    assert isinstance(app.scene, mod.Smithy)

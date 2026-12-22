@@ -52,9 +52,10 @@ Done:
 - weapons and enemies as files, with an editor and an arena, `hearthglyph armouryedit`
 - a first-person template, `hearthglyph new my-game --template shooter`
 - Ember Hold, the showcase: three levels from the Ash Road to the Cinder Warden, `hearthglyph hold`
+- tutorial 24, a fight in true 3D: the Cold Smithy
 
 To do:
-- a showcase and a tutorial
+- the release
 
 ## After 0.15
 
