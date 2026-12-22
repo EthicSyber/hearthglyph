@@ -272,6 +272,65 @@ def test_keeping_together():
     assert fast.x < slow.x - 3                                # each at its own pace
 
 
+def test_fog_of_war():
+    rows = ["#" * 30] + ["#" + "." * 28 + "#" for _ in range(5)] + ["#" + "." * 13 + "TT" + "." * 13 + "#"] + \
+        ["#" + "." * 28 + "#" for _ in range(5)] + ["#" * 30]
+    f = Field(rows)
+    spotted = []
+    f.on_event = lambda name, data: spotted.append((data["team"], data["unit"].kind.name)) if name == "spotted" else None
+    me = f.add("scout", 1, 3, 6)                          # sight 10
+    behind = f.add("soldier", 2, 18, 6)                   # behind the woods, in range
+    near = f.add("ranger", 2, 9, 9)
+    f.step(1 / 30)
+    assert f.visible(1, 9, 9) and not f.visible(1, 18, 6) and not f.visible(1, 25, 2)
+    assert f.sees(1, near) and not f.sees(1, behind) and f.sees(1, me)
+    assert f.explored(1, 9, 9) and not f.explored(1, 25, 2)
+    assert (1, "ranger") in spotted and (1, "soldier") not in spotted
+    assert f.enemies_near(me, 20) == [near]               # only who it can see
+    f.command([me], "move", at=(25.5, 2.5))
+    run(f, 8, until=lambda: not me.orders or not me.alive)
+    assert f.explored(1, 25, 2)
+    assert f.explored(1, 3, 6) and not f.visible(1, 3, 6) or not me.alive   # explored stays explored
+    f.fog = False
+    assert f.visible(1, 27, 10) and f.sees(1, behind)
+    open_ = Field(["." * 12 for _ in range(6)])           # no walls round it: sight runs to the edge
+    open_.add("soldier", 1, 1, 1)
+    assert (0, 0) in open_.view(1, 1, 7.0) and (11, 5) not in open_.view(1, 1, 7.0)
+
+
+def test_the_lab_in_the_fog():
+    from hearthglyph.bench.rts_ui import RtsScene
+    sc = RtsScene()
+    app = App(sc, headless=(120, 34))
+    app.step(dt=0)
+    hidden = next(u for u in sc.field.alive(2) if u.kind.name == "scout")
+    assert not sc.field.sees(1, hidden)
+    sc.look_at(hidden.at)
+    app.step(dt=0)
+    sc._clicked(*hidden.at, adding=False)
+    assert not sc.sel.units                              # can't choose what you can't see
+    sc.sel.box(0, 0, 40, 40)
+    sc.smart(hidden.at)
+    assert all(u.order.kind == "move" for u in sc.sel.ours)   # so a right-click there only moves
+    mx, my, cols, rows, k = sc.mini_at
+    app.feed(Mouse(mx + cols - 1, my + rows - 1, "left", "press"))
+    app.step(dt=0)
+    vw, vh = sc.view_tiles()
+    assert sc.cam[0] + vw >= sc.field.width - 1                # looked at the far corner
+    app.feed(Mouse(mx + 2, my + 1, "right", "press"))
+    app.step(dt=0)
+    assert all(u.order.kind == "move" and u.order.at[0] < 15 for u in sc.sel.ours)
+    app.feed(Key.parse("tab"))
+    app.step(dt=0)
+    assert sc.mini_at is None
+    app.feed(Key.parse("v"))
+    app.step(dt=0)
+    assert not sc.field.fog and sc.field.sees(1, hidden)
+    app.feed(Key.parse("o"))                             # re-forms the chosen at once
+    app.step(dt=0)
+    assert sc.formation == "line" and all(u.order.kind == "move" for u in sc.sel.ours)
+
+
 def test_the_lab():
     from hearthglyph.bench.rts_ui import RtsScene
     clock = [0.0]
@@ -296,6 +355,7 @@ def test_the_lab():
         app.step(dt=1 / 30)
     assert sc.field.time > 1.5
     enemy = next(u for u in sc.field.alive(2) if u.kind.name == "scout")
+    sc.field.fog = False                                 # (it's out in the fog)
     sc.look_at(enemy.at)
     app.step(dt=0)
     feed(Key.parse("w"), Mouse(*at(*enemy.at), "right", "press"))

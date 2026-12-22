@@ -19,6 +19,10 @@ All notable changes are recorded here. The format follows
   shorter reach in front), one shared flow field for a group instead of a path each, steering
   round units in the way, friends giving way, and keeping to the slowest one's pace. A hundred
   and twenty units cross a bridge at about 1.5 ms a step.
+- Fog of war in real-time strategy: each side sees what its units see, past rock and woods, and
+  remembers what it has explored; units only take on what their side can see. The strategy lab
+  draws the fog, remembers enemy buildings, and has a minimap you can click to look and
+  right-click to send units.
 
 ## [0.15.0] - 2026-12-21
 

@@ -13,18 +13,23 @@ Your side is blue, on the west bank; the other side is red, across the river. Wi
 Keys: ``a`` attack-move, ``m`` move, ``p`` patrol and ``g`` guard (each then a click on the place),
 ``h`` hold, ``s`` stop; ``o`` picks a formation (loose, line, column, box, wedge), ``j`` keeps a
 group to its slowest one's pace, ``x`` brings twenty more soldiers to try a crowd with;
-``w`` turns waypoints on, so orders queue up after the ones they have;
+``w`` turns waypoints on, so orders queue up after the ones they have; ``v`` turns fog of war
+off and on, ``tab`` the minimap (click it to look there, right-click it to send what's chosen);
 ``e`` chooses every one of the chosen kind on screen; ``1``–``9`` choose a control group (twice to
 look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
 further), ``f`` looks at what's chosen, space pauses, ``r`` starts again, ``q`` quits.
 """
 from __future__ import annotations
 
+import functools
+import math
 import time
 
 from ..engine.rts import FORMATIONS, Field, Selection, Unit, skirmish
 from ..term import Key, Mouse, Scene, Surface, key_hints
+from ..term.chroma import mix
 from ..term.keys import SHIFT
+from ..term.pixels import PixelCanvas
 
 TEAM = {1: "#6ab0ff", 2: "#ff6a5a"}
 LOOK = {".": ("  ", "#2a3a22", "#22321c"), ",": ("  ", "#4a3c28", "#3e3222"), "=": ("  ", "#5a5040", "#4e4636"),
@@ -33,6 +38,14 @@ MARK = {"move": ("○", "#8ad07a"), "attack_move": ("✕", "#ff8a6a"), "patrol":
         "guard": ("◇", "#7ab0ff"), "attack": ("✕", "#ff5a4a"), "hold": ("■", "#c8c0b0")}
 MODES = {"a": "attack_move", "m": "move", "p": "patrol", "g": "guard"}
 STEP = 1 / 30
+DARK = "#06080c"                    # what nobody has seen yet
+MINI = 42                           # the minimap's widest, in cells
+
+
+@functools.lru_cache(maxsize=256)
+def dim(colour: str) -> str:
+    """A colour seen before but not now."""
+    return mix(colour, "#0a0c12", 0.45)
 DOUBLE = 0.4
 PANEL = 3                           # rows at the bottom
 
@@ -71,6 +84,9 @@ class RtsScene(Scene):
         self._click: tuple[float, int | None] | None = None
         self.size = (0, 0)
         self.losses = {1: 0, 2: 0}
+        self.minimap = True
+        self.mini_at: tuple[int, int, int, int, int] | None = None     # x, y, cols, rows, tiles a pixel
+        self.known: dict[int, tuple[float, float, str, int]] = {}    # enemy buildings seen: id → x, y, glyph, team
 
     def _event(self, name: str, data: dict) -> None:
         if name == "died":
@@ -131,6 +147,11 @@ class RtsScene(Scene):
             self.say(f"{n} {words}" + (" (after their other orders)" if q and kind not in ("hold", "stop") else ""))
         return n
 
+    def seen_at(self, x: float, y: float) -> Unit | None:
+        """The unit at a point, if your side can see it."""
+        u = self.field.unit_at(x, y)
+        return u if u is not None and self.field.sees(self.sel.team, u) else None
+
     def reinforce(self, n: int) -> list[Unit]:
         """``n`` more soldiers for your side, round your barracks (or your first unit)."""
         home = next((u for u in self.field.alive(self.sel.team) if u.kind.building), None) \
@@ -143,7 +164,7 @@ class RtsScene(Scene):
 
     def smart(self, at: tuple[float, float]) -> None:
         """A right-click's order."""
-        under = self.field.unit_at(*at)
+        under = self.seen_at(*at)
         if under is not None and under.team != self.sel.team:
             self.order("attack", target=under, at=under.at)
         elif under is not None and under not in self.sel and not under.kind.building:
@@ -157,13 +178,13 @@ class RtsScene(Scene):
         if mode == "patrol":
             self.order("patrol", at=at)
         elif mode == "guard":
-            under = self.field.unit_at(*at)
+            under = self.seen_at(*at)
             if under is not None and under.team == self.sel.team:
                 self.order("guard", target=under, at=under.at)
             else:
                 self.order("guard", at=at)
         elif mode == "attack_move":
-            under = self.field.unit_at(*at)
+            under = self.seen_at(*at)
             if under is not None and under.team != self.sel.team:
                 self.order("attack", target=under, at=under.at)
             else:
@@ -212,7 +233,20 @@ class RtsScene(Scene):
             self.order("stop")
         elif k == "o":
             self.formation = FORMATIONS[(FORMATIONS.index(self.formation) + 1) % len(FORMATIONS)]
-            self.say(f"Formation: {self.formation}.")
+            movers = [u for u in self.sel.ours if not u.kind.building]
+            if len(movers) > 1:                       # the chosen ones take it up straight away
+                ends = [u.orders[-1].at if u.orders and u.orders[-1].at and u.orders[-1].kind == "move" else u.at
+                        for u in movers]
+                mid = (sum(p[0] for p in ends) / len(ends), sum(p[1] for p in ends) / len(ends))
+                self.field.command(movers, "move", at=mid, formation=self.formation, together=self.together)
+                self.say(f"Formation: {self.formation}, taken up where they're going.")
+            else:
+                self.say(f"Formation: {self.formation}, for the next order.")
+        elif k == "v":
+            self.field.fog = not self.field.fog
+            self.say("Fog of war on: you see what your units see." if self.field.fog else "Fog of war off.")
+        elif k == "tab":
+            self.minimap = not self.minimap
         elif k == "j":
             self.together = not self.together
             self.say("Together: groups keep to the slowest one's pace." if self.together else
@@ -258,7 +292,29 @@ class RtsScene(Scene):
             return False
         return True
 
+    def mini_world(self, x: int, y: int) -> tuple[float, float] | None:
+        """The point in the world under minimap cell ``(x, y)``, or None if it's not on the minimap."""
+        if not self.minimap or self.mini_at is None:
+            return None
+        mx, my, cols, rows, k = self.mini_at
+        if not (mx <= x < mx + cols and my <= y < my + rows):
+            return None
+        wx = min(self.field.width - 0.5, (x - mx + 0.5) * k)
+        wy = min(self.field.height - 0.5, ((y - my) * 2 + 1) * k)
+        return (wx, wy)
+
     def _mouse(self, ev: Mouse) -> bool:
+        mini = self.mini_world(ev.x, ev.y)
+        if mini is not None and self.drag is None:
+            if ev.button == "left" and ev.action in ("press", "drag"):
+                self.look_at(mini)
+                return True
+            if ev.button == "right" and ev.action == "press":
+                self.mode = ""
+                self.smart(mini)
+                return True
+            if ev.action in ("press", "release", "drag"):
+                return True
         at = self.to_world(ev.x, ev.y)
         adding = bool(ev.mods & SHIFT) or self.adding
         if ev.action == "press" and ev.button == "left":
@@ -302,6 +358,8 @@ class RtsScene(Scene):
 
     def _clicked(self, x: float, y: float, adding: bool) -> None:
         now = self.clock()
+        if self.field.unit_at(x, y) is not None and self.seen_at(x, y) is None:
+            x, y = -9.0, -9.0                           # hidden in the fog: as good as nothing there
         u = self.sel.click(x, y, add=adding)
         before = self._click
         self._click = (now, u.id if u else None)
@@ -321,6 +379,9 @@ class RtsScene(Scene):
             self.acc -= STEP
             self.field.step(STEP)
         self.pings = [p for p in self.pings if self.field.time - p[3] < 0.8]
+        hidden = [u for u in self.sel.units if not self.field.sees(self.sel.team, u)]
+        if hidden:
+            self.sel.set([u for u in self.sel.units if u not in hidden])
 
     # ------------------------------------------------------------------ draw
     def _summary(self) -> str:
@@ -355,6 +416,11 @@ class RtsScene(Scene):
                 if wx >= f.width:
                     break
                 text, fg, bg = LOOK.get(f.rows[wy][wx], LOOK["."])
+                if not f.visible(self.sel.team, wx, wy):
+                    if f.explored(self.sel.team, wx, wy):
+                        fg, bg = dim(fg), dim(bg)
+                    else:
+                        text, fg, bg = "  ", DARK, DARK
                 s.text(tx * 2, ty + 1, text, f"{fg} on {bg}")
         chosen = self.sel.units
         for u in chosen:                                  # paths and orders of what's chosen
@@ -369,7 +435,19 @@ class RtsScene(Scene):
                     self._put(s, p[0], p[1], mark, colour, keep_bg=True, right=True)
             if u.kind.building and u.rally:
                 self._put(s, u.rally[0], u.rally[1], "⚑", "#ffd27a", keep_bg=True)
+        team = self.sel.team
+        for u in f.alive():
+            if u.team != team and u.kind.building and f.sees(team, u):
+                self.known[u.id] = (u.x, u.y, u.kind.glyph, u.team)
+        alive = {u.id for u in f.alive()}
+        for uid, (x, y, glyph, side) in list(self.known.items()):
+            if uid not in alive and f.visible(team, x, y):
+                del self.known[uid]                     # seen to be gone
+            elif not f.visible(team, x, y):
+                self._put(s, x, y, glyph, dim(TEAM.get(side, "#c8c0b0")), keep_bg=True)
         for u in sorted(f.alive(), key=lambda u: (u.kind.building is False, u.id)):
+            if not f.sees(team, u):
+                continue
             colour = TEAM.get(u.team, "#c8c0b0")
             glyph = u.kind.glyph
             if u in self.sel:
@@ -387,12 +465,18 @@ class RtsScene(Scene):
                 self._put(s, x, y, mark, "bold " + colour, keep_bg=True)
         if self.drag is not None:
             self._box(s, *self.drag)
+        if self.minimap:
+            self._minimap(s)
+        else:
+            self.mini_at = None
         row = H - PANEL
         s.text(0, row, " " * W, "on #161a22")
         s.text(1, row, self._summary()[:W - 2], "#e8e0d0 on #161a22")
         bits = []
         if self.mode:
             bits.append(f"{self.mode.replace('_', '-')}: click a place · esc cancels")
+        if not f.fog:
+            bits.append("fog off")
         if self.formation != "loose":
             bits.append(f"formation {self.formation}")
         if self.together:
@@ -412,8 +496,46 @@ class RtsScene(Scene):
         s.text(1, row + 1, line[:W - 2], "#a8a090 on #161a22")
         key_hints(s, H - 1, [("drag", "choose"), ("right-click", "order"), ("a", "attack-move"), ("p", "patrol"),
                              ("g", "guard"), ("h", "hold"), ("s", "stop"), ("o", "formation"), ("w", "waypoints"),
-                             ("c 1-9", "group"), ("x", "more"),
+                             ("c 1-9", "group"), ("v", "fog"), ("tab", "map"), ("x", "more"),
                              ("arrows", "look"), ("space", "pause"), ("q", "quit")], 1)
+
+    def _minimap(self, s: Surface) -> None:
+        """The whole field small in the top right corner: ground, fog, units and the view."""
+        f, team = self.field, self.sel.team
+        W, H = s.width, s.height
+        cols = min(MINI, max(8, W // 3))
+        k = max(1, math.ceil(f.width / cols))
+        pw, ph = math.ceil(f.width / k), math.ceil(f.height / k)
+        rows = (ph + 1) // 2
+        if rows > H - PANEL - 3 or pw > W - 4:
+            self.mini_at = None
+            return
+        canvas = PixelCanvas(pw, ph)
+        for py in range(ph):
+            for px in range(pw):
+                wx, wy = min(f.width - 1, px * k + k // 2), min(f.height - 1, py * k + k // 2)
+                colour = LOOK.get(f.rows[wy][wx], LOOK["."])[1]
+                if not f.visible(team, wx, wy):
+                    colour = dim(colour) if f.explored(team, wx, wy) else DARK
+                canvas.set(px, py, colour)
+        for uid, (x, y, _, side) in self.known.items():
+            if not f.visible(team, x, y):
+                canvas.set(int(x) // k, int(y) // k, dim(TEAM.get(side, "#c8c0b0")))
+        for u in f.alive():
+            if f.sees(team, u):
+                canvas.set(int(u.x) // k, int(u.y) // k, "#ffd27a" if u in self.sel else TEAM.get(u.team, "#c8c0b0"))
+        x0, y0, x1, y1 = self.on_screen()
+        ax, ay = int(x0) // k, int(y0) // k
+        bx, by = min(pw - 1, (int(x1) - 1) // k), min(ph - 1, (int(y1) - 1) // k)
+        canvas.rect(ax, ay, bx - ax + 1, by - ay + 1, "#8a8478")
+        mx, my = W - pw - 1, 2
+        s.text(mx - 1, my - 1, "╭" + "─" * pw + "╮", "#6a6470")
+        for r in range(rows):
+            s.text(mx - 1, my + r, "│", "#6a6470")
+            s.text(mx + pw, my + r, "│", "#6a6470")
+        s.text(mx - 1, my + rows, "╰" + "─" * pw + "╯", "#6a6470")
+        canvas.draw(s, mx, my, bg=DARK)
+        self.mini_at = (mx, my, pw, rows, k)
 
     def _cell(self, x: float, y: float) -> tuple[int, int] | None:
         vw, vh = self.view_tiles()

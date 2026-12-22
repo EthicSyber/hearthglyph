@@ -2552,8 +2552,31 @@ for _ in range(30 * 15):
 assert not any(u.orders for u in crowd)
 ```
 
-In the lab, `o` picks the formation, `j` keeps groups together and `x` brings twenty more
-soldiers to try a crowd with.
+In the lab, `o` picks the formation (and the chosen units take it up at once), `j` keeps groups
+together and `x` brings twenty more soldiers to try a crowd with.
+
+### Fog of war
+
+A field has fog of war unless made with `fog=False` (or `field.fog` is set off). Every
+`LOOK_EVERY` seconds each side works out what its units see, each as far as its kind's sight,
+with rock and woods (`OPAQUE`) hiding what's behind them; water doesn't.
+
+- `field.visible(team, x, y)`: can that side see the tile now?
+- `field.explored(team, x, y)`: has it ever seen it?
+- `field.sees(team, unit)`: can it see that unit? (A side always sees its own.)
+- `field.vision[team]` is that side's `Vision` (from the field-of-view module), and
+  `field.view(x, y, radius)` what's seen from one tile.
+
+Units only take on enemies their side can see, and only hit back at those they can see; an
+`attack` order on an enemy keeps going after it. `on_event` hears `"spotted"` when an enemy
+comes into a side's view. What a tile sees is worked out once and kept, as the map doesn't
+change: open ground is a plain disc, and elsewhere a quick shadow-cast close to the
+field-of-view module's (which is exact and symmetric, but slower).
+
+The lab draws what's never been seen as dark, what's been seen before but not now dimmed, and
+enemy buildings where they were last seen. The minimap in the corner shows the whole field, with
+a frame round what's on screen: click it (or drag) to look there, right-click it to send what's
+chosen. `v` turns fog off and on, `tab` the minimap.
 
 A unit kind (`UnitKind`) has health, speed, reach, damage, time between hits and sight; `KINDS`
 has a soldier, a ranger (who shoots from five tiles), a quick scout and a barracks. A building

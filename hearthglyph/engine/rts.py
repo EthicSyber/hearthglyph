@@ -20,7 +20,9 @@ the control groups 1 to 9.
 Positions are in tiles, with ``(x + 0.5, y + 0.5)`` the middle of tile ``(x, y)``. A group sent
 somewhere stands in a formation, shares one flow field most of the way and finds its own place
 at the end; units steer round others standing in their way, and friends with nothing to do give
-way. Fog of war, money, buildings to place and the computer's side come in later steps.
+way. With fog of war (on by default) each side sees only what its units can see, past rock and
+woods, and remembers what it has explored. Money, buildings to place and the computer's side
+come in later steps.
 """
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field as _field
 
 from ..errors import HearthValueError
+from ..term.fov import Vision
 from .paths import DijkstraMap, FlowField, Grid, astar
 
 ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop")
@@ -42,6 +45,8 @@ FORMATIONS = ("loose", "line", "column", "box", "wedge")
 CROWD = 4                           # a group this big shares one flow field instead of an A* each
 FLOWS = 12                          # flow fields kept, newest first
 LEAVE = 3.5                         # how near the group's goal a unit leaves the flow field for its own place
+OPAQUE = "#T"                       # rock and woods block sight (water doesn't)
+LOOK_EVERY = 0.2                    # seconds between working out what each side can see
 
 
 @dataclass(frozen=True)
@@ -170,11 +175,13 @@ class Field:
     :param rows: the map as text rows (see :data:`TILES`; :data:`WALLS` can't be walked on)
     :param kinds: the kinds of unit, by name (:data:`KINDS` by default)
     :param seed: for anything chosen at random
-    :param on_event: ``fn(name, data)`` for ``"made"``, ``"hit"``, ``"died"``, ``"arrived"``
+    :param on_event: ``fn(name, data)`` for ``"made"``, ``"hit"``, ``"died"``, ``"arrived"`` and
+        ``"spotted"`` (an enemy coming into a side's view)
+    :param fog: each side sees only what its units can see (see :meth:`visible`)
     """
 
     def __init__(self, rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1,
-                 on_event: Callable[[str, dict], None] | None = None):
+                 on_event: Callable[[str, dict], None] | None = None, fog: bool = True):
         if not rows or not rows[0]:
             raise HearthValueError("a field needs at least one row")
         width = max(len(r) for r in rows)
@@ -190,6 +197,12 @@ class Field:
         self._next = 1
         self._flows: dict[tuple[int, int], FlowField] = {}
         self._near: dict[tuple[int, int], list[Unit]] = {}
+        self.fog = fog
+        self.vision: dict[int, Vision] = {}
+        self._views: dict[tuple[int, int, float], frozenset] = {}
+        self._blocks: list[int] | None = None
+        self._looked = -math.inf
+        self._spotted: dict[int, set[int]] = {}
 
     # ------------------------------------------------------------------ units
     def kind(self, name: str) -> UnitKind:
@@ -247,8 +260,86 @@ class Field:
     def enemies_near(self, unit: Unit, reach: float) -> list[Unit]:
         """Enemies within ``reach``, nearest first."""
         found = [(unit.distance(u), u.id, u) for u in self.units
-                 if u.alive and u.team != unit.team and unit.distance(u) <= reach]
+                 if u.alive and u.team != unit.team and unit.distance(u) <= reach and self.sees(unit.team, u)]
         return [u for _, _, u in sorted(found)]
+
+    # -------------------------------------------------------------------- fog
+    def view(self, x: int, y: int, radius: float) -> frozenset:
+        """The tiles seen from tile ``(x, y)`` within ``radius`` (rock and woods block the view);
+        kept, as the map doesn't change."""
+        key = (x, y, radius)
+        got = self._views.get(key)
+        if got is None:
+            r = int(radius)
+            if self._clear(x - r, y - r, x + r, y + r):           # nothing in the way: a disc
+                reach = radius * (radius + 1)
+                got = frozenset((x + dx, y + dy) for dy in range(-r, r + 1) for dx in range(-r, r + 1)
+                                if dx * dx + dy * dy <= reach and 0 <= x + dx < self.width and 0 <= y + dy < self.height)
+            else:
+                got = frozenset(_shadowcast(self.rows, x, y, radius, self.width, self.height))
+            if len(self._views) > 6000:
+                self._views.clear()
+            self._views[key] = got
+        return got
+
+    def _clear(self, x0: int, y0: int, x1: int, y1: int) -> bool:
+        """Is there nothing in the box (inclusive) blocking the view? The map's edge rows and
+        columns don't count: what they'd hide is off the map anyway."""
+        x0, y0 = max(x0, 1), max(y0, 1)
+        x1, y1 = min(x1, self.width - 2), min(y1, self.height - 2)
+        if x0 > x1 or y0 > y1:
+            return True
+        if self._blocks is None:
+            w = self.width + 1
+            sums = [0] * (w * (self.height + 1))
+            for yy in range(self.height):
+                row = self.rows[yy]
+                for xx in range(self.width):
+                    sums[(yy + 1) * w + xx + 1] = (row[xx] in OPAQUE) + sums[yy * w + xx + 1] + \
+                        sums[(yy + 1) * w + xx] - sums[yy * w + xx]
+            self._blocks = sums
+        w, s = self.width + 1, self._blocks
+        return s[(y1 + 1) * w + x1 + 1] - s[y0 * w + x1 + 1] - s[(y1 + 1) * w + x0] + s[y0 * w + x0] == 0
+
+    def look(self) -> None:
+        """Work out again what each side sees now (``step`` does this every :data:`LOOK_EVERY`
+        seconds); what's seen once stays explored."""
+        self._looked = self.time
+        teams = {u.team for u in self.units}
+        for team in teams:
+            v = self.vision.get(team)
+            if v is None:
+                v = self.vision[team] = Vision(self.width, self.height)
+            now: set[tuple[int, int]] = set()
+            for u in self.units:
+                if u.alive and u.team == team:
+                    now |= self.view(u.cell[0], u.cell[1], u.kind.sight)
+            v.visible = now
+            v.reveal(now)
+            seen = self._spotted.setdefault(team, set())
+            for u in self.units:
+                if u.alive and u.team != team and u.cell in now and u.id not in seen:
+                    seen.add(u.id)
+                    self._event("spotted", team=team, unit=u)
+            seen &= {u.id for u in self.units if u.alive and u.team != team and u.cell in now}
+
+    def visible(self, team: int, x: float, y: float) -> bool:
+        """Can ``team`` see the tile at ``(x, y)`` now? Always, without fog."""
+        if not self.fog:
+            return True
+        v = self.vision.get(team)
+        return v is not None and (int(x), int(y)) in v.visible
+
+    def explored(self, team: int, x: float, y: float) -> bool:
+        """Has ``team`` ever seen the tile at ``(x, y)``? Always, without fog."""
+        if not self.fog:
+            return True
+        v = self.vision.get(team)
+        return v is not None and v.is_seen(int(x), int(y))
+
+    def sees(self, team: int, unit: "Unit") -> bool:
+        """Can ``team`` see ``unit``? A side always sees its own."""
+        return unit.team == team or self.visible(team, unit.x, unit.y)
 
     # ----------------------------------------------------------------- orders
     def spots(self, at: tuple[float, float], n: int) -> list[tuple[float, float]]:
@@ -417,6 +508,8 @@ class Field:
     def step(self, dt: float) -> None:
         """Move the world on by ``dt`` seconds."""
         self.time += dt
+        if self.fog and self.time - self._looked >= LOOK_EVERY:
+            self.look()
         self._near = {}
         for u in self.units:
             if u.alive:
@@ -547,7 +640,8 @@ class Field:
                         other.path, other.goal = [], None
                         other.home = (other.x, other.y)
         elif target.fighting is None and (target.order is None or target.order.kind in ("guard", "patrol")) \
-                and not target.kind.building and u.distance(target) <= target.kind.sight:
+                and not target.kind.building and u.distance(target) <= target.kind.sight \
+                and self.sees(target.team, u):
             target.fighting = u                          # hit back
 
     def _go(self, u: Unit, at: tuple[float, float], dt: float, near: float = 0.15,
@@ -847,6 +941,54 @@ SKIRMISH = [
 ]
 
 
+_OCTANTS = ((1, 0, 0, 1), (0, 1, 1, 0), (0, -1, 1, 0), (-1, 0, 0, 1),
+            (-1, 0, 0, -1), (0, -1, -1, 0), (0, 1, -1, 0), (1, 0, 0, -1))
+
+
+def _shadowcast(rows: Sequence[str], x: int, y: int, radius: float, width: int, height: int) -> set[tuple[int, int]]:
+    """What's seen from ``(x, y)`` within ``radius``, by recursive shadow-casting in floating point:
+    quicker than :func:`hearthglyph.term.fov.fov` (exact fractions, and symmetric), and close
+    enough for fog of war. Opaque tiles are seen themselves and hide what's behind them."""
+    seen = {(x, y)}
+    reach = radius * (radius + 1)
+    r = int(radius)
+
+    def cast(row: int, start: float, end: float, xx: int, xy: int, yx: int, yy: int) -> None:
+        if start < end:
+            return
+        for j in range(row, r + 1):
+            blocked = False
+            new_start = start
+            dy = -j
+            for dx in range(-j, 1):
+                left, right = (dx - 0.5) / (dy + 0.5), (dx + 0.5) / (dy - 0.5)
+                if start < right:
+                    continue
+                if end > left:
+                    break
+                cx, cy = x + dx * xx + dy * xy, y + dx * yx + dy * yy
+                inside = 0 <= cx < width and 0 <= cy < height
+                if inside and dx * dx + dy * dy <= reach:
+                    seen.add((cx, cy))
+                wall = not inside or rows[cy][cx] in OPAQUE
+                if blocked:
+                    if wall:
+                        new_start = right
+                        continue
+                    blocked = False
+                    start = new_start
+                elif wall and j < r:
+                    blocked = True
+                    cast(j + 1, start, left, xx, xy, yx, yy)
+                    new_start = right
+            if blocked:
+                break
+
+    for xx, xy, yx, yy in _OCTANTS:
+        cast(1, 1.0, 0.0, xx, xy, yx, yy)
+    return seen
+
+
 def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None) -> Field:
     """The sample field: your side (team 1) on the west bank with a barracks, the other side's
     (team 2) on the east, across a river with two road bridges (the southern one held)."""
@@ -864,5 +1006,5 @@ def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None)
     return f
 
 
-__all__ = ["CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
+__all__ = ["CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]

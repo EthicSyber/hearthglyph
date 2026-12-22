@@ -424,7 +424,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "A*, Dijkstra maps and flow fields on a grid, for chasing, fleeing and flanking."),
     ("Engine: real-time strategy", "hearthglyph.engine.rts",
      ["Field", "Unit", "UnitKind", "Order", "Selection", "skirmish", "KINDS", "ORDERS", "FORMATIONS", "TILES",
-      "WALLS", "SLOW", "CHASE", "CROWD", "LEAVE", "FLOWS", "GROUPS", "SKIRMISH"],
+      "WALLS", "SLOW", "CHASE", "CROWD", "LEAVE", "FLOWS", "OPAQUE", "LOOK_EVERY", "GROUPS", "SKIRMISH"],
      "A battlefield of units and their orders, moved a fixed step at a time, and the units a player has chosen."),
     ("Engine: procedural generation", "hearthglyph.engine.generate",
      ["Map", "Room", "rooms", "caves", "terrain", "learn", "wfc", "Rules", "regions", "ends", "place", "value_noise",
