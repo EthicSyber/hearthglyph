@@ -23,6 +23,11 @@ All notable changes are recorded here. The format follows
   remembers what it has explored; units only take on what their side can see. The strategy lab
   draws the fog, remembers enemy buildings, and has a minimap you can click to look and
   right-click to send units.
+- Money, harvesters and bases in real-time strategy: harvesters dig ore and bring it to a
+  refinery; buildings take up ground, make and use power, and make units and other buildings in
+  a queue, paid for up front and slower on low power; buildings made are placed near your
+  others; a tech tree of what needs what; and kinds of unit as plain data, in a file if you
+  like. The strategy lab has a sidebar with money, power, the minimap and what to build.
 
 ## [0.15.0] - 2026-12-21
 

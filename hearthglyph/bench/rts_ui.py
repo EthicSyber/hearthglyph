@@ -2,7 +2,12 @@
 
     hearthglyph rts
 
-Your side is blue, on the west bank; the other side is red, across the river. With the mouse:
+Your side is blue, on the west bank; the other side is red, across the river. Each has a base:
+a yard, a power plant, a refinery whose harvester brings in money, and a barracks. The sidebar
+shows your money and power, the minimap, and what the chosen building (or your yard) makes:
+click to make one (paid now), right-click for one fewer (paid back); a building made is
+**ready**, and clicking it there lets you place it near your others (``[`` ``]`` and enter do
+the same from the keyboard, ``b`` goes to your next building that makes things). With the mouse:
 
 - **click** a unit to choose it, **drag** a box round several (units win over buildings),
   **shift** (or ``+`` mode) adds to what's chosen, a **double click** chooses every one of that
@@ -33,7 +38,7 @@ from ..term.pixels import PixelCanvas
 
 TEAM = {1: "#6ab0ff", 2: "#ff6a5a"}
 LOOK = {".": ("  ", "#2a3a22", "#22321c"), ",": ("  ", "#4a3c28", "#3e3222"), "=": ("  ", "#5a5040", "#4e4636"),
-        "#": ("▓▓", "#6a6470", "#3e3a44"), "~": ("≈ ", "#5a8ad0", "#1e3c6a"), "T": ("♣♣", "#3a8a34", "#1a3416")}
+        "#": ("▓▓", "#6a6470", "#3e3a44"), "*": ("∴ ", "#e8c050", "#3a3420"), "~": ("≈ ", "#5a8ad0", "#1e3c6a"), "T": ("♣♣", "#3a8a34", "#1a3416")}
 MARK = {"move": ("○", "#8ad07a"), "attack_move": ("✕", "#ff8a6a"), "patrol": ("↻", "#d0b05a"),
         "guard": ("◇", "#7ab0ff"), "attack": ("✕", "#ff5a4a"), "hold": ("■", "#c8c0b0")}
 MODES = {"a": "attack_move", "m": "move", "p": "patrol", "g": "guard"}
@@ -48,22 +53,24 @@ def dim(colour: str) -> str:
     return mix(colour, "#0a0c12", 0.45)
 DOUBLE = 0.4
 PANEL = 3                           # rows at the bottom
+SIDE = 28                           # the sidebar's width
 
 
 class RtsScene(Scene):
     """The lab. ``field`` is made by ``make()`` (the sample skirmish by default)."""
 
     animated = True
+    mouse_moves = True                  # to show where a building would go
 
     def __init__(self, make=None, seed: int = 1, clock=time.monotonic):
         super().__init__()
-        self.make = make or (lambda: skirmish(seed=seed, on_event=self._event))
+        self.new_field = make or (lambda: skirmish(seed=seed, on_event=self._event))
         self.clock = clock
         self.reset()
 
     # ------------------------------------------------------------------ state
     def reset(self) -> None:
-        self.field: Field = self.make()
+        self.field: Field = self.new_field()
         if self.field.on_event is None:
             self.field.on_event = self._event
         self.sel = Selection(self.field, team=1)
@@ -85,10 +92,20 @@ class RtsScene(Scene):
         self.size = (0, 0)
         self.losses = {1: 0, 2: 0}
         self.minimap = True
+        self.placing = ""                # a ready building being placed
+        self.hover: tuple[float, float] | None = None
+        self.items: list[tuple[int, str, str]] = []                  # sidebar rows: (row, "make"/"place", name)
+        self.pick = 0                    # the sidebar row chosen with [ and ]
+        self.maker_id: int | None = None # the building whose list the sidebar shows
         self.mini_at: tuple[int, int, int, int, int] | None = None     # x, y, cols, rows, tiles a pixel
         self.known: dict[int, tuple[float, float, str, int]] = {}    # enemy buildings seen: id → x, y, glyph, team
 
     def _event(self, name: str, data: dict) -> None:
+        team = getattr(getattr(self, "sel", None), "team", 1)
+        if name == "ready" and data["team"] == team:
+            self.say(f"A {data['kind']} is ready: click it in the sidebar to place it.")
+        elif name == "low power" and data["team"] == team:
+            self.say("Low power: build a plant, or things take twice as long.")
         if name == "died":
             self.losses[data["unit"].team] = self.losses.get(data["unit"].team, 0) + 1
 
@@ -99,7 +116,54 @@ class RtsScene(Scene):
     # ----------------------------------------------------------- coordinates
     def view_tiles(self) -> tuple[int, int]:
         W, H = self.size
-        return max(1, W // 2), max(1, H - 1 - PANEL)
+        return max(1, (W - SIDE) // 2), max(1, H - 1 - PANEL)
+
+    # ------------------------------------------------------------- building
+    def maker(self) -> Unit | None:
+        """The building whose list the sidebar shows: the chosen one, if it makes anything, else
+        the last one looked at, else the yard."""
+        team = self.sel.team
+        chosen = [u for u in self.sel.ours if u.kind.builds]
+        if chosen:
+            self.maker_id = chosen[0].id
+            return chosen[0]
+        last = self.field.by_id(self.maker_id) if self.maker_id is not None else None
+        if last is not None and last.team == team:
+            return last
+        makers = [u for u in self.field.alive(team) if u.kind.builds]
+        return next((u for u in makers if u.kind.name == "yard"), makers[0] if makers else None)
+
+    def make(self, name: str) -> bool:
+        b = self.maker()
+        if b is None:
+            self.say("Nothing of yours can make that.")
+            return False
+        reason = self.field.produce(b, name)
+        self.say(f"{name} on the way." if not reason else f"Can't make a {name}: {reason}.")
+        return not reason
+
+    def unmake(self, name: str) -> None:
+        b = self.maker()
+        if b is None:
+            return
+        for i in range(len(b.queue) - 1, -1, -1):
+            if b.queue[i] == name:
+                self.field.cancel(b, i)
+                self.say(f"One {name} fewer: the money's back.")
+                return
+
+    def put_down(self, at: tuple[float, float]) -> bool:
+        """Place the building being placed with its middle near ``at``."""
+        k = self.field.kind(self.placing)
+        x, y = int(at[0]) - (k.size[0] - 1) // 2, int(at[1]) - (k.size[1] - 1) // 2
+        reason = self.field.can_place(self.sel.team, self.placing, x, y)
+        if reason:
+            self.say(f"Can't put the {self.placing} there: {reason}.")
+            return False
+        self.field.place(self.sel.team, self.placing, x, y)
+        self.say(f"The {self.placing} is up.")
+        self.placing = ""
+        return True
 
     def to_world(self, x: int, y: int) -> tuple[float, float] | None:
         """The point in the world under screen cell ``(x, y)``, or None off the map."""
@@ -206,6 +270,30 @@ class RtsScene(Scene):
             self.say(f"Group {k}: {n} units." if n else f"Group {k} is empty now.")
             return True
         self.assigning = False
+        if k in ("[", "]") and self.items:
+            self.pick = (self.pick + (1 if k == "]" else -1)) % len(self.items)
+            return True
+        if k == "enter" and self.items:
+            _, what, name = self.items[min(self.pick, len(self.items) - 1)]
+            if what == "place":
+                self.placing = name
+                self.say(f"Placing a {name}: click where it goes, right-click or esc to stop.")
+            else:
+                self.make(name)
+            return True
+        if k == "backspace" and self.items:
+            self.unmake(self.items[min(self.pick, len(self.items) - 1)][2])
+            return True
+        if k == "b":
+            makers = [u for u in self.field.alive(self.sel.team) if u.kind.builds]
+            if makers:
+                now = self.maker()
+                nxt = makers[(makers.index(now) + 1) % len(makers)] if now in makers else makers[0]
+                self.sel.set([nxt])
+                self.maker_id = nxt.id
+                self.pick = 0
+                self.say(f"The {nxt.kind.name}'s list.")
+            return True
         if k.startswith("ctrl+") and len(k) == 6 and k[-1] in "123456789":
             n = self.sel.assign(k[-1])
             self.say(f"Group {k[-1]}: {n} units.")
@@ -280,7 +368,9 @@ class RtsScene(Scene):
         elif k == "r":
             self.reset()
         elif k == "escape":
-            if self.mode or self.drag:
+            if self.placing:
+                self.placing = ""
+            elif self.mode or self.drag:
                 self.mode, self.drag = "", None
             elif self.sel.units:
                 self.sel.clear()
@@ -304,6 +394,19 @@ class RtsScene(Scene):
         return (wx, wy)
 
     def _mouse(self, ev: Mouse) -> bool:
+        if ev.x >= self.size[0] - SIDE and self.drag is None and ev.action == "press":
+            for row, what, name in self.items:
+                if row == ev.y:
+                    self.pick = self.items.index((row, what, name))
+                    if what == "place":
+                        self.placing = "" if ev.button == "right" else name
+                        if self.placing:
+                            self.say(f"Placing a {name}: click where it goes, right-click or esc to stop.")
+                    elif ev.button == "right":
+                        self.unmake(name)
+                    else:
+                        self.make(name)
+                    return True
         mini = self.mini_world(ev.x, ev.y)
         if mini is not None and self.drag is None:
             if ev.button == "left" and ev.action in ("press", "drag"):
@@ -314,6 +417,17 @@ class RtsScene(Scene):
                 self.smart(mini)
                 return True
             if ev.action in ("press", "release", "drag"):
+                return True
+        if self.placing:
+            spot = self.to_world(ev.x, ev.y)
+            self.hover = spot
+            if ev.action == "press" and ev.button == "left" and spot is not None:
+                self.put_down(spot)
+                return True
+            if ev.action == "press" and ev.button == "right":
+                self.placing = ""
+                return True
+            if ev.action != "move":
                 return True
         at = self.to_world(ev.x, ev.y)
         adding = bool(ev.mods & SHIFT) or self.adding
@@ -415,7 +529,10 @@ class RtsScene(Scene):
                 wx = tx + self.cam[0]
                 if wx >= f.width:
                     break
-                text, fg, bg = LOOK.get(f.rows[wy][wx], LOOK["."])
+                tile = f.rows[wy][wx]
+                if tile == "*" and f.ore.get((wx, wy), 0) <= 0:
+                    tile = ","                          # dug out
+                text, fg, bg = LOOK.get(tile, LOOK["."])
                 if not f.visible(self.sel.team, wx, wy):
                     if f.explored(self.sel.team, wx, wy):
                         fg, bg = dim(fg), dim(bg)
@@ -438,42 +555,57 @@ class RtsScene(Scene):
         team = self.sel.team
         for u in f.alive():
             if u.team != team and u.kind.building and f.sees(team, u):
-                self.known[u.id] = (u.x, u.y, u.kind.glyph, u.team)
+                self.known[u.id] = (u.x, u.y, u.kind.name, u.team)
         alive = {u.id for u in f.alive()}
-        for uid, (x, y, glyph, side) in list(self.known.items()):
+        for uid, (x, y, name, side) in list(self.known.items()):
             if uid not in alive and f.visible(team, x, y):
                 del self.known[uid]                     # seen to be gone
             elif not f.visible(team, x, y):
-                self._put(s, x, y, glyph, dim(TEAM.get(side, "#c8c0b0")), keep_bg=True)
+                self._building(s, x, y, f.kind(name), dim(TEAM.get(side, "#c8c0b0")), shown=False)
         for u in sorted(f.alive(), key=lambda u: (u.kind.building is False, u.id)):
             if not f.sees(team, u):
                 continue
             colour = TEAM.get(u.team, "#c8c0b0")
+            if u.kind.building:
+                self._building(s, u.x, u.y, u.kind, colour, chosen=u in self.sel, unit=u)
+                continue
             glyph = u.kind.glyph
             if u in self.sel:
                 self._put(s, u.x, u.y, glyph, f"bold #10141c on {colour}", raw=True)
             else:
                 self._put(s, u.x, u.y, glyph, f"bold {colour}", keep_bg=True)
-            if u.hp < u.kind.hp:
+            if u.load:
+                self._put(s, u.x, u.y, "∴", "#e8c050", keep_bg=True, right=True)
+            elif u.hp < u.kind.hp:
                 share = u.hp / u.kind.hp
                 pip = "▁▂▃▄▅▆▇"[min(6, int(share * 7))]
                 self._put(s, u.x, u.y, pip, "#7ad06a" if share > 0.5 else "#e0b040" if share > 0.25 else "#ff5a4a",
                           keep_bg=True, right=True)
+        if self.placing and self.hover is not None:
+            k = f.kind(self.placing)
+            x0 = int(self.hover[0]) - (k.size[0] - 1) // 2
+            y0 = int(self.hover[1]) - (k.size[1] - 1) // 2
+            ok = not f.can_place(team, self.placing, x0, y0)
+            for j in range(k.size[1]):
+                for i in range(k.size[0]):
+                    c = self._cell(x0 + i + 0.5, y0 + j + 0.5)
+                    if c is not None:
+                        s.text(c[0], c[1], k.glyph + " " if (i, j) == (0, 0) else "  ",
+                               f"bold #10141c on {'#5ac05a' if ok else '#d05a4a'}")
         for x, y, kind, t in self.pings:
             if int((f.time - t) * 8) % 2 == 0:
                 mark, colour = MARK.get(kind, ("○", "#ffffff"))
                 self._put(s, x, y, mark, "bold " + colour, keep_bg=True)
         if self.drag is not None:
             self._box(s, *self.drag)
-        if self.minimap:
-            self._minimap(s)
-        else:
-            self.mini_at = None
+        self._side(s)
         row = H - PANEL
         s.text(0, row, " " * W, "on #161a22")
         s.text(1, row, self._summary()[:W - 2], "#e8e0d0 on #161a22")
         bits = []
-        if self.mode:
+        if self.placing:
+            bits.append(f"placing a {self.placing}: click the ground · esc stops")
+        elif self.mode:
             bits.append(f"{self.mode.replace('_', '-')}: click a place · esc cancels")
         if not f.fog:
             bits.append("fog off")
@@ -490,52 +622,131 @@ class RtsScene(Scene):
             bits.append("groups " + " ".join(groups))
         if self.losses[1] or self.losses[2]:
             bits.append(f"lost {self.losses[1]} · beaten {self.losses[2]}")
-        fresh = self.message if self.message != self._summary() and f.time - self.messages_at < 4 else ""
+        fresh = self.message if self.message != self._summary() and f.time - self.messages_at < 4 \
+            and not (self.placing and self.message.startswith("Placing")) else ""
         line = " · ".join(([fresh] if fresh else []) + bits)
         s.text(0, row + 1, " " * W, "on #161a22")
         s.text(1, row + 1, line[:W - 2], "#a8a090 on #161a22")
         key_hints(s, H - 1, [("drag", "choose"), ("right-click", "order"), ("a", "attack-move"), ("p", "patrol"),
                              ("g", "guard"), ("h", "hold"), ("s", "stop"), ("o", "formation"), ("w", "waypoints"),
-                             ("c 1-9", "group"), ("v", "fog"), ("tab", "map"), ("x", "more"),
+                             ("c 1-9", "group"), ("b", "buildings"), ("v", "fog"), ("tab", "map"), ("x", "more"),
                              ("arrows", "look"), ("space", "pause"), ("q", "quit")], 1)
 
-    def _minimap(self, s: Surface) -> None:
-        """The whole field small in the top right corner: ground, fog, units and the view."""
+    def _side(self, s: Surface) -> None:
+        """The sidebar: money and power, the minimap, and what the chosen building makes."""
         f, team = self.field, self.sel.team
         W, H = s.width, s.height
-        cols = min(MINI, max(8, W // 3))
+        x0, bottom = W - SIDE, H - PANEL
+        bg = "#12161e"
+        for y in range(1, bottom):
+            s.text(x0, y, " " * SIDE, f"on {bg}")
+        s.text(x0, 1, "│", f"#2a3040 on {bg}")
+        made, used = f.power(team)
+        s.text(x0 + 2, 1, f"$ {f.money.get(team, 0)}", f"bold #e8c050 on {bg}")
+        low = used > made
+        s.text(x0 + 13, 1, f"⚡ {made}/{used}" + (" LOW" if low else ""),
+               f"bold {'#ff6a5a' if low else '#7ad06a'} on {bg}")
+        y = 3
+        if self.minimap:
+            y = self._minimap(s, x0 + 2, y, SIDE - 4) + 1
+        else:
+            self.mini_at = None
+        self.items = []
+        b = self.maker()
+        if b is None or y >= bottom - 1:
+            return
+        s.text(x0 + 2, y, f"{b.kind.name.capitalize()} makes:", f"bold #c8c0b0 on {bg}")
+        y += 1
+        for name in f.ready.get(team, []):
+            if y >= bottom:
+                break
+            self.items.append((y, "place", name))
+            self._item(s, x0, y, f"▶ {name}", "ready · place", "#ffd27a", bg)
+            y += 1
+        for name in b.kind.builds:
+            if y >= bottom:
+                break
+            k = f.kind(name)
+            reason = f.why_not(team, name, b)
+            count = b.queue.count(name)
+            if b.queue and b.queue[0] == name:
+                share = b.progress / k.time
+                status = "▰" * int(share * 6) + "▱" * (6 - int(share * 6)) + (f" ×{count}" if count > 1 else "")
+                colour = "#e8e0d0"
+            elif count:
+                status, colour = f"×{count} waiting", "#c8c0b0"
+            elif reason and not reason.startswith("needs ") or (reason and "more" not in reason):
+                status, colour = reason.replace("needs a ", "needs "), "#6a6470"
+            else:
+                status, colour = f"${k.cost}", "#e8e0d0" if not reason else "#a08060"
+            self.items.append((y, "make", name))
+            self._item(s, x0, y, f"{k.glyph} {name}", status, colour, bg)
+            y += 1
+        if y < bottom:
+            s.text(x0 + 2, y, "click makes · right undoes"[:SIDE - 3], f"#6a6470 on {bg}")
+
+    def _item(self, s: Surface, x0: int, y: int, label: str, status: str, colour: str, bg: str) -> None:
+        picked = self.items and self.items[min(self.pick, len(self.items) - 1)][0] == y
+        back = "#222838" if picked else bg
+        s.text(x0 + 1, y, " " * (SIDE - 1), f"on {back}")
+        s.text(x0 + 2, y, label[:12], f"bold {colour} on {back}")
+        s.text(x0 + SIDE - 1 - len(status[:13]), y, status[:13], f"{colour} on {back}")
+
+    def _building(self, s: Surface, x: float, y: float, kind, colour: str, chosen: bool = False,
+                  shown: bool = True, unit: Unit | None = None) -> None:
+        """A building over its tiles, its letter in the top left, health at the top right."""
+        w, h = kind.size
+        left, top = round(x - w / 2), round(y - h / 2)
+        fill = mix(colour, "#0a0c12", 0.25 if chosen else 0.55)
+        for j in range(h):
+            for i in range(w):
+                c = self._cell(left + i + 0.5, top + j + 0.5)
+                if c is None:
+                    continue
+                text = "  "
+                if (i, j) == (0, 0):
+                    text = kind.glyph + " "
+                s.text(c[0], c[1], text, f"bold {'#10141c' if chosen else colour} on {fill}")
+        if unit is not None and unit.hp < kind.hp:
+            share = unit.hp / kind.hp
+            c = self._cell(left + w - 0.5, top + 0.5)
+            if c is not None:
+                pip = "▁▂▃▄▅▆▇"[min(6, int(share * 7))]
+                s.text(c[0] + 1, c[1], pip, f"{'#7ad06a' if share > 0.5 else '#e0b040' if share > 0.25 else '#ff5a4a'} on {fill}")
+
+    def _minimap(self, s: Surface, mx: int, my: int, cols: int) -> int:
+        """The whole field small at ``(mx, my)``, at most ``cols`` wide: ground, fog, units and the
+        view. Returns the row below it."""
+        f, team = self.field, self.sel.team
         k = max(1, math.ceil(f.width / cols))
         pw, ph = math.ceil(f.width / k), math.ceil(f.height / k)
         rows = (ph + 1) // 2
-        if rows > H - PANEL - 3 or pw > W - 4:
-            self.mini_at = None
-            return
         canvas = PixelCanvas(pw, ph)
         for py in range(ph):
             for px in range(pw):
                 wx, wy = min(f.width - 1, px * k + k // 2), min(f.height - 1, py * k + k // 2)
-                colour = LOOK.get(f.rows[wy][wx], LOOK["."])[1]
+                tile = f.rows[wy][wx]
+                if tile == "*" and f.ore.get((wx, wy), 0) <= 0:
+                    tile = ","
+                colour = LOOK.get(tile, LOOK["."])[1]
                 if not f.visible(team, wx, wy):
                     colour = dim(colour) if f.explored(team, wx, wy) else DARK
                 canvas.set(px, py, colour)
-        for uid, (x, y, _, side) in self.known.items():
+        for uid, (x, y, name, side) in self.known.items():
             if not f.visible(team, x, y):
                 canvas.set(int(x) // k, int(y) // k, dim(TEAM.get(side, "#c8c0b0")))
         for u in f.alive():
             if f.sees(team, u):
-                canvas.set(int(u.x) // k, int(u.y) // k, "#ffd27a" if u in self.sel else TEAM.get(u.team, "#c8c0b0"))
+                colour = "#ffd27a" if u in self.sel else TEAM.get(u.team, "#c8c0b0")
+                for cx, cy in u.cells:
+                    canvas.set(cx // k, cy // k, colour)
         x0, y0, x1, y1 = self.on_screen()
         ax, ay = int(x0) // k, int(y0) // k
         bx, by = min(pw - 1, (int(x1) - 1) // k), min(ph - 1, (int(y1) - 1) // k)
         canvas.rect(ax, ay, bx - ax + 1, by - ay + 1, "#8a8478")
-        mx, my = W - pw - 1, 2
-        s.text(mx - 1, my - 1, "╭" + "─" * pw + "╮", "#6a6470")
-        for r in range(rows):
-            s.text(mx - 1, my + r, "│", "#6a6470")
-            s.text(mx + pw, my + r, "│", "#6a6470")
-        s.text(mx - 1, my + rows, "╰" + "─" * pw + "╯", "#6a6470")
         canvas.draw(s, mx, my, bg=DARK)
         self.mini_at = (mx, my, pw, rows, k)
+        return my + rows
 
     def _cell(self, x: float, y: float) -> tuple[int, int] | None:
         vw, vh = self.view_tiles()

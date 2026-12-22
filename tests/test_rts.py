@@ -21,9 +21,13 @@ def run(field, seconds, until=None):
     return t
 
 
+def fighters(f, team=1):
+    return [u for u in f.alive(team) if not u.kind.building and not u.kind.carry]
+
+
 def test_a_group_moves_to_its_own_spots_round_the_place():
     f = skirmish()
-    ours = [u for u in f.alive(1) if not u.kind.building]
+    ours = fighters(f)
     assert f.command(ours, "move", at=(30.5, 14.5)) == 6
     goals = [u.order.at for u in ours]
     assert len(set(goals)) == 6 and all(f.walkable(int(x), int(y)) for x, y in goals)
@@ -148,26 +152,119 @@ def test_guarding_a_unit_follows_it():
 
 
 def test_a_barracks_sends_new_units_to_its_rally_point():
-    f = Field(OPEN, kinds={**KINDS, "barracks": UnitKind("barracks", "B", hp=300, speed=0, makes="scout",
-                                                         build=1.0, limit=3)})
-    b = f.add("barracks", 1, 4, 4)
+    f = Field(OPEN)
+    f.money[1] = 1000
+    b = f.add("barracks", 1, 3, 3)
+    assert b.cells == [(3, 3), (4, 3), (3, 4), (4, 4)] and not f.walkable(4, 4)
     assert f.command([b], "move", at=(20.5, 10.5)) == 1 and b.rally == (20.5, 10.5)
+    assert f.produce(b, "ranger") == "needs a refinery"              # the tech tree
+    f.add("plant", 1, 10, 3)                                          # (without power, half speed)
+    for _ in range(3):
+        assert f.produce(b, "scout") == ""
+    assert f.money[1] == 1000 - 3 * 120 and b.queue == ["scout"] * 3
+    assert f.produce(b, "tank") == "a barracks doesn't make a tank"
     made = []
     f.on_event = lambda name, data: made.append(data["unit"]) if name == "made" else None
-    run(f, 12)
-    assert len(made) == 3                               # up to its limit
+    run(f, 4.1)
+    assert len(made) == 1 and len(b.queue) == 2 and b.doing == "making scout"
+    assert f.cancel(b) == "scout" and f.money[1] == 1000 - 2 * 120         # not started: all back
+    run(f, 2)
+    assert f.cancel(b, 0) == "scout" and 1000 - 240 + 50 <= f.money[1] <= 1000 - 240 + 60   # half made: about half back
+    assert f.produce(b, "scout") == ""
+    run(f, 9)
+    assert len(made) == 2 and not b.queue
     assert all(math.dist(u.at, (20.5, 10.5)) < 3 for u in made)
     f.command([b], "stop")
     assert b.rally is None
+
+
+def test_buildings_power_and_placing():
+    f = Field(OPEN)
+    f.money[1] = 3000
+    yard = f.add("yard", 1, 2, 2)
+    assert f.power(1) == (20, 0) and not f.low_power(1)
+    assert f.produce(yard, "refinery") == "needs a plant"
+    assert f.produce(yard, "plant") == ""
+    ready = []
+    f.on_event = lambda name, data: ready.append(data["kind"]) if name == "ready" else None
+    run(f, 8.1)
+    assert ready == ["plant"] and f.ready[1] == ["plant"]
+    assert f.can_place(1, "plant", 24, 2) == "too far from your buildings"
+    assert f.can_place(1, "plant", 2, 2) == "the ground's taken or can't be built on"
+    s = f.add("soldier", 1, 7, 2)
+    assert f.can_place(1, "plant", 6, 2) == "units are in the way"
+    f.remove(s)
+    assert f.can_place(1, "refinery", 6, 2) == "no refinery is ready"
+    plant = f.place(1, "plant", 6, 2)
+    assert f.ready[1] == [] and f.power(1) == (120, 0) and plant.cells[0] == (6, 2)
+    with pytest.raises(HearthValueError):
+        f.place(1, "plant", 9, 2)
+    f.add("barracks", 1, 2, 7)
+    f.add("factory", 1, 6, 7)
+    f.add("factory", 1, 10, 7)
+    f.add("factory", 1, 14, 7)
+    f.add("factory", 1, 18, 7)                          # 20 + 100 made, 20 + 4 × 30 used
+    assert f.power(1) == (120, 140) and f.low_power(1)
+    f.produce(yard, "barracks")
+    run(f, 8.1)
+    assert not f.ready[1] and abs(yard.progress - 4.0) < 0.1      # half speed on low power
+    plant.hp = 0
+    f.step(1 / 30)
+    assert f.walkable(6, 2) and f.unit_at(6.5, 2.5) is None        # the ground's free again
+
+
+def test_harvesting():
+    rows = ["#" * 20] + ["#" + "." * 18 + "#" for _ in range(3)] + ["#" + "." * 13 + "*****" + "#"] + \
+        ["#" + "." * 18 + "#" for _ in range(3)] + ["#" * 20]
+    f = Field(rows)
+    f.money[1] = 0
+    r = f.add("refinery", 1, 2, 2)
+    h = f._give(r)
+    assert h.kind.name == "harvester" and h.order.kind == "harvest"
+    delivered = []
+    f.on_event = lambda name, data: delivered.append(data["amount"]) if name == "delivered" else None
+    run(f, 30)
+    assert delivered and all(a == h.kind.carry for a in delivered) and f.money[1] == sum(delivered)
+    assert sum(f.ore.values()) == 5 * 500 - sum(delivered) - h.load
+    for c in f.ore:
+        f.ore[c] = 0
+    f.ore[(18, 4)] = 30
+    run(f, 20)
+    assert f.ore[(18, 4)] == 0 and h.load == 0                     # dug it out and took the last back
+    s = f.add("soldier", 1, 9, 6)
+    assert f.command([s, h], "harvest") == 1                         # only harvesters harvest
+
+
+def test_kinds_as_data(tmp_path):
+    from hearthglyph.engine.rts import kinds_from_data, kinds_to_data, load_kinds, save_kinds
+    from hearthglyph.errors import CorruptSaveError, StorageError
+    data = kinds_to_data(KINDS)
+    assert {"name": "soldier", "glyph": "s", "damage": 9, "cost": 100} == data[0]
+    assert kinds_from_data(data) == KINDS
+    save_kinds(tmp_path / "kinds.json", KINDS)
+    assert load_kinds(tmp_path / "kinds.json") == KINDS
+    with pytest.raises(CorruptSaveError):
+        kinds_from_data([{"name": "a", "glyph": "a", "builds": ["b"]}])
+    with pytest.raises(CorruptSaveError):
+        kinds_from_data([{"name": "a", "glyph": "a", "wings": 2}])
+    with pytest.raises(CorruptSaveError):
+        kinds_from_data([{"name": "a", "glyph": "a", "needs": ["b"]}, {"name": "b", "glyph": "b"}])
+    with pytest.raises(CorruptSaveError):
+        kinds_from_data([{"name": "a", "glyph": "a", "speed": 2, "size": [2, 2]}])
+    with pytest.raises(StorageError):
+        load_kinds(tmp_path / "missing.json")
+    f = Field(OPEN, kinds=kinds_from_data(data[:1] + [{"name": "hut", "glyph": "H", "speed": 0, "builds": ["soldier"]}]))
+    f.money[1] = 100
+    assert f.produce(f.add("hut", 1, 3, 3), "soldier") == ""
 
 
 def test_choosing_units():
     f = skirmish()
     s = Selection(f, team=1)
     found = s.box(0, 0, 30, 30)
-    assert len(found) == 6 and all(not u.kind.building for u in found)   # units win over the barracks
-    barracks = next(u for u in f.alive(1) if u.kind.building)
-    assert s.box(7, 14, 10, 17) == [barracks]
+    assert len(found) == 7 and all(not u.kind.building for u in found)   # units win over buildings
+    barracks = next(u for u in f.alive(1) if u.kind.name == "barracks")
+    assert s.box(7, 19, 9, 21) == [barracks]
     enemy = next(u for u in f.alive(2) if not u.kind.building)
     assert s.click(*enemy.at) is enemy and s.units == [enemy] and s.ours == []
     soldier = next(u for u in f.alive(1) if u.kind.name == "soldier")
@@ -178,16 +275,16 @@ def test_choosing_units():
     s.click(*ranger.at, add=True)
     assert s.units == [soldier]
     assert len(s.same_kind(soldier)) == 3
-    assert len(s.same_kind(soldier, within=(0, 0, 13.9, 40))) == 2
+    assert len(s.same_kind(soldier, within=(0, 0, 14.0, 40))) == 1
     s.box(0, 0, 30, 30)
-    assert s.assign("1") == 6
+    assert s.assign("1") == 7
     s.clear()
-    assert not s.recall("1", now=10.0) and len(s) == 6
+    assert not s.recall("1", now=10.0) and len(s) == 7
     assert s.recall("1", now=10.2)                      # twice quickly: look at them
     assert not s.recall("1", now=11.0)
     soldier.hp = 0
     f.step(1 / 30)
-    assert len(s.units) == 5 and s.recall("1") is False and len(s.groups["1"]) == 5
+    assert len(s.units) == 6 and s.recall("1") is False and len(s.groups["1"]) == 6
     with pytest.raises(HearthValueError):
         s.assign("0")
     s.click(1.5, 1.5)
@@ -204,12 +301,12 @@ def test_what_a_field_refuses_and_keeps_the_same():
         f.add("dragon", 1, 3, 3)
     with pytest.raises(HearthValueError):
         UnitKind("x", "xx")
-    assert set(ORDERS) == {"move", "attack", "attack_move", "patrol", "guard", "hold", "stop"}
+    assert set(ORDERS) == {"move", "attack", "attack_move", "patrol", "guard", "hold", "stop", "harvest"}
     assert len({len(r) for r in SKIRMISH}) == 1
 
     def play():
         g = skirmish(seed=3)
-        g.command([u for u in g.alive(1) if not u.kind.building], "attack_move", at=(64.5, 13.5))
+        g.command(fighters(g), "attack_move", at=(64.5, 13.5))
         run(g, 40)
         return [(u.id, round(u.x, 6), round(u.y, 6), u.hp) for u in g.units]
     assert play() == play()
@@ -329,6 +426,70 @@ def test_the_lab_in_the_fog():
     app.feed(Key.parse("o"))                             # re-forms the chosen at once
     app.step(dt=0)
     assert sc.formation == "line" and all(u.order.kind == "move" for u in sc.sel.ours)
+
+
+def test_the_lab_sidebar():
+    from hearthglyph.bench.rts_ui import SIDE, RtsScene
+    sc = RtsScene()
+    app = App(sc, headless=(120, 34))
+    app.step(dt=0)
+    f = sc.field
+
+    def row(what, name):
+        return next(r for r, w, n in sc.items if (w, n) == (what, name))
+
+    def click(x, y, button="left"):
+        app.feed(Mouse(x, y, button, "press"))
+        app.step(dt=0)
+    side = 120 - SIDE + 4
+    yard = sc.maker()
+    assert yard.kind.name == "yard" and [n for _, w, n in sc.items if w == "make"] == list(yard.kind.builds)
+    click(side, row("make", "plant"))
+    click(side, row("make", "plant"))
+    assert yard.queue == ["plant", "plant"] and f.money[1] == 900
+    click(side, row("make", "plant"), "right")
+    assert yard.queue == ["plant"] and f.money[1] == 1200
+    money = f.money[1]
+    f.money[1] = 50
+    click(side, row("make", "factory"))
+    assert "needs 750 more" in sc.message and yard.queue == ["plant"]
+    f.money[1] = money
+    for _ in range(30 * 9):
+        app.step(dt=1 / 30)
+    assert f.ready[1] == ["plant"]
+    click(side, row("place", "plant"))
+    assert sc.placing == "plant"
+
+    def at(wx, wy):
+        return (int(wx) - sc.cam[0]) * 2, int(wy) - sc.cam[1] + 1
+    click(*at(30, 12))                                                # too far from the base
+    assert sc.placing == "plant" and "too far" in sc.message
+    app.feed(Mouse(*at(14, 12), "none", "move"))
+    app.step(dt=0)
+    assert sc.hover is not None
+    click(*at(14, 12))
+    assert not sc.placing and f.taken.get((14, 12)) is not None and f.taken[(14, 12)].kind.name == "plant"
+    app.feed(Key.parse("b"))
+    app.step(dt=0)
+    assert sc.maker().kind.name == "barracks" and sc.sel.units == [sc.maker()]
+    app.feed(Key.parse("]"))
+    app.feed(Key.parse("enter"))
+    app.step(dt=0)
+    assert sc.maker().queue == ["soldier"] or sc.maker().queue == ["ranger"] or "Can't" in sc.message
+    app.feed(Key.parse("backspace"))
+    app.step(dt=0)
+    assert sc.maker().queue == []
+    f.ready[1] = ["barracks"]
+    app.step(dt=0)
+    app.feed(Key.parse("b"))
+    app.step(dt=0)
+    sc.pick = 0
+    app.feed(Key.parse("enter"))
+    app.step(dt=0)
+    assert sc.placing == "barracks"
+    app.feed(Key.parse("escape"))
+    app.step(dt=0)
+    assert not sc.placing and f.ready[1] == ["barracks"]
 
 
 def test_the_lab():

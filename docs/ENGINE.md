@@ -2599,3 +2599,54 @@ of yours, otherwise move (or set the rally point of a chosen building). `a`, `m`
 wait for a click for attack-move, move, patrol and guard; `h` holds, `s` stops, `w` turns
 waypoints on, `c` and a number (or ctrl and a number, where the terminal sends it) make a
 control group and the number chooses it.
+
+### Money, harvesters and bases
+
+Each side has `field.money[team]` and power: `field.power(team)` is `(made, used)` by its
+buildings (a kind's `power`, more than 0 to make it, less to use it), and with
+`field.low_power(team)` everything it makes takes twice as long (`LOW_POWER`).
+
+A building takes its kind's `size` in tiles; `add` puts its top left on the tile given, and
+nothing can walk through it. A building's kind `builds` other kinds, one after another in its
+`queue`:
+
+- `field.produce(building, name)` pays the cost now and adds it to the queue; it returns ""
+  if it went in, or why not ("needs a refinery", "needs 250 more").
+- `field.cancel(building, index=-1)` takes one out and gives back what wasn't spent on it.
+- `field.why_not(team, name, by=None)` says what's in the way without trying.
+- Units come out by the building and go to its rally point (harvesters start harvesting); a
+  building made waits in `field.ready[team]`, and `field.place(team, name, x, y)` puts it down
+  on open ground (not ore), clear of units and within `NEAR_BASE` tiles of the side's other
+  buildings. `field.can_place` says why not.
+
+A kind's `needs` are buildings a side must have before it can make it, which makes the tech
+tree: in `KINDS`, a refinery and a barracks need a power plant, a factory needs a refinery, and
+rangers need a refinery and tanks a factory.
+
+Ore is `*` on the map (`ORE_AMOUNT` in each tile, in `field.ore`). A harvester (a kind with
+`carry` and `gather`) given `harvest` digs the nearest ore, takes it to the nearest refinery
+when full and goes back, over and over; the money arrives with it. A refinery comes with a free
+harvester (`gives`). Events: `"made"`, `"ready"`, `"placed"`, `"delivered"` and `"low power"`.
+
+Kinds of unit are plain data, so a game can keep them in a file:
+
+```python
+from hearthglyph.engine.rts import KINDS, Field, kinds_from_data, kinds_to_data
+
+data = kinds_to_data(KINDS)                    # a list of dicts, only what isn't a default
+data.append({"name": "hut", "glyph": "H", "speed": 0, "size": [2, 2], "cost": 150,
+             "builds": ["soldier"], "power": -5})
+kinds = kinds_from_data(data)                  # checks what they need and build exists
+field = Field(["#" * 12] + ["#" + "." * 10 + "#" for _ in range(6)] + ["#" * 12], kinds=kinds)
+field.money[1] = 500
+hut = field.add("hut", 1, 2, 2)
+assert field.produce(hut, "soldier") == "" and field.money[1] == 400
+```
+
+`load_kinds(path)` and `save_kinds(path, kinds)` read and write such a list as JSON.
+
+The lab's sidebar shows your money and power, the minimap, and what the chosen building (or
+your yard) makes, with the cost, how far along, or why not: click to make one, right-click for
+one fewer. A building made shows as ready; click it, then the ground (green where it can go,
+red where it can't). `b` goes through your buildings that make things, and `[`, `]`, enter and
+backspace do the list from the keyboard.

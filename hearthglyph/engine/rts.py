@@ -5,8 +5,14 @@
 ``move``, ``attack``, ``attack_move`` (go there, fighting whatever you meet), ``patrol`` (to and
 fro between points, fighting), ``guard`` (stay by a spot or a unit and see off whoever comes),
 ``hold`` (never move, but hit what comes in reach) and ``stop``; each unit keeps a queue of
-them, so orders given with ``queue=True`` are waypoints done one after another. A building that
-makes units sends them to its rally point.
+them, so orders given with ``queue=True`` are waypoints done one after another.
+
+Each side has money, earned by harvesters bringing ore to a refinery, and power, made and used
+by its buildings. A building makes what its kind ``builds``, one after another in its queue,
+paid for when queued (slower on low power); units come out and go to its rally point, and a
+building made waits in :attr:`Field.ready` for :meth:`Field.place`. What a side may make
+depends on what it has (``needs``: the tech tree). Kinds of unit are plain data
+(:func:`kinds_to_data`, :func:`load_kinds`).
 
 :class:`Selection` is what the player has chosen: by a click, a box, every one of a kind, and
 the control groups 1 to 9.
@@ -21,8 +27,8 @@ Positions are in tiles, with ``(x + 0.5, y + 0.5)`` the middle of tile ``(x, y)`
 somewhere stands in a formation, shares one flow field most of the way and finds its own place
 at the end; units steer round others standing in their way, and friends with nothing to do give
 way. With fog of war (on by default) each side sees only what its units can see, past rock and
-woods, and remembers what it has explored. Money, buildings to place and the computer's side
-come in later steps.
+woods, and remembers what it has explored. Kinds of armour and the computer's side come in
+later steps.
 """
 from __future__ import annotations
 
@@ -31,14 +37,16 @@ import random
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field as _field
 
-from ..errors import HearthValueError
+from ..errors import CorruptSaveError, HearthValueError, StorageError
 from ..term.fov import Vision
 from .paths import DijkstraMap, FlowField, Grid, astar
 
-ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop")
+ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop", "harvest")
 WALLS = "#~T"                       # rock, water and woods can't be walked on
-TILES = {".": "grass", ",": "dirt", "#": "rock", "~": "water", "T": "woods", "=": "road"}
+TILES = {".": "grass", ",": "dirt", "#": "rock", "~": "water", "T": "woods", "=": "road", "*": "ore"}
 SLOW = {",": 1.3}                   # dirt is a little slower to cross; roads are quickest
+ORE = "*"                           # ore to harvest; walkable, but nothing can be built on it
+ORE_AMOUNT = 500                    # money in each ore tile to begin with
 CHASE = 6.0                         # how far a guard, or an idle unit, goes after someone before coming back
 GROUPS = "123456789"
 FORMATIONS = ("loose", "line", "column", "box", "wedge")
@@ -47,6 +55,8 @@ FLOWS = 12                          # flow fields kept, newest first
 LEAVE = 3.5                         # how near the group's goal a unit leaves the flow field for its own place
 OPAQUE = "#T"                       # rock and woods block sight (water doesn't)
 LOOK_EVERY = 0.2                    # seconds between working out what each side can see
+NEAR_BASE = 5                       # a new building must be within this many tiles of one of yours
+LOW_POWER = 0.5                     # how fast production goes when a side uses more power than it makes
 
 
 @dataclass(frozen=True)
@@ -54,11 +64,18 @@ class UnitKind:
     """A kind of unit or building.
 
     :param speed: tiles a second (0 for buildings)
-    :param reach: how near it must be to hit (tiles, from middle to middle)
+    :param reach: how near it must be to hit (tiles, from its middle to the middle of a unit, or
+        the edge of a building)
     :param every: seconds between hits
-    :param sight: how far it notices enemies
-    :param makes: for a building, the kind it makes, one every ``build`` seconds (``limit`` alive
-        at once), sent to its rally point
+    :param sight: how far it sees and notices enemies
+    :param cost: money to make one; ``time`` seconds to make it
+    :param size: a building's tiles across and down
+    :param power: power a building makes (more than 0) or uses (less than 0)
+    :param needs: buildings a side must have before it can make this (the tech tree)
+    :param builds: what a building makes, in its production queue
+    :param carry: how much ore a harvester holds; ``gather`` how much it digs a second
+    :param refinery: harvesters bring their ore here
+    :param gives: a unit that comes free with the building, when it's placed
     """
     name: str
     glyph: str
@@ -68,27 +85,124 @@ class UnitKind:
     damage: int = 8
     every: float = 1.0
     sight: float = 7.0
-    makes: str = ""
-    build: float = 8.0
-    limit: int = 8
+    cost: int = 0
+    time: float = 5.0
+    size: tuple[int, int] = (1, 1)
+    power: int = 0
+    needs: tuple[str, ...] = ()
+    builds: tuple[str, ...] = ()
+    carry: int = 0
+    gather: float = 0.0
+    refinery: bool = False
+    gives: str = ""
 
     def __post_init__(self):
         if len(self.glyph) != 1:
             raise HearthValueError("a unit's glyph is one character", value=self.glyph)
         if self.hp < 1 or self.speed < 0 or self.reach <= 0 or self.every <= 0 or self.sight < 0:
             raise HearthValueError("a unit kind needs health, reach and time between hits", value=self.name)
+        if self.cost < 0 or self.time <= 0 or self.carry < 0 or self.gather < 0:
+            raise HearthValueError("a unit kind's cost, time and carrying can't be below 0", value=self.name)
+        if len(self.size) != 2 or min(self.size) < 1 or (self.speed > 0 and tuple(self.size) != (1, 1)):
+            raise HearthValueError("only buildings take more than one tile", value=self.name)
+        object.__setattr__(self, "size", tuple(self.size))
+        object.__setattr__(self, "needs", tuple(self.needs))
+        object.__setattr__(self, "builds", tuple(self.builds))
 
     @property
     def building(self) -> bool:
         return self.speed == 0
 
+    def to_data(self) -> dict:
+        """As plain data, leaving out what's as it is by default."""
+        out: dict = {"name": self.name, "glyph": self.glyph}
+        for f in _KIND_FIELDS[2:]:
+            value = getattr(self, f)
+            if value != _KIND_DEFAULTS[f]:
+                out[f] = list(value) if isinstance(value, tuple) else value
+        return out
+
+    @classmethod
+    def from_data(cls, data: dict) -> "UnitKind":
+        if not isinstance(data, dict) or "name" not in data or "glyph" not in data:
+            raise CorruptSaveError("a unit kind needs a name and a glyph")
+        unknown = set(data) - set(_KIND_FIELDS)
+        if unknown:
+            raise CorruptSaveError("a unit kind has fields it doesn't know", value=sorted(unknown))
+        try:
+            return cls(**{k: tuple(v) if isinstance(v, list) else v for k, v in data.items()})
+        except (TypeError, HearthValueError) as e:
+            raise CorruptSaveError(f"unit kind {data.get('name')!r}: {e}") from None
+
+
+_KIND_FIELDS = [f for f in UnitKind.__dataclass_fields__]
+_KIND_DEFAULTS = {f: UnitKind.__dataclass_fields__[f].default for f in _KIND_FIELDS[2:]}
+
+
+def kinds_to_data(kinds: dict[str, UnitKind]) -> list[dict]:
+    """A side's kinds of unit as plain data, for a file."""
+    return [k.to_data() for k in kinds.values()]
+
+
+def kinds_from_data(data: list) -> dict[str, UnitKind]:
+    """Kinds of unit from plain data, checking that everything they build and need exists."""
+    if not isinstance(data, list):
+        raise CorruptSaveError("unit kinds are a list")
+    kinds: dict[str, UnitKind] = {}
+    for d in data:
+        k = UnitKind.from_data(d)
+        if k.name in kinds:
+            raise CorruptSaveError("two unit kinds share a name", value=k.name)
+        kinds[k.name] = k
+    for k in kinds.values():
+        for other in (*k.needs, *k.builds, *((k.gives,) if k.gives else ())):
+            if other not in kinds:
+                raise CorruptSaveError(f"{k.name} names a kind there isn't", value=other)
+        for other in k.needs:
+            if not kinds[other].building:
+                raise CorruptSaveError(f"{k.name} needs {other}, which isn't a building")
+    return kinds
+
+
+def load_kinds(path) -> dict[str, UnitKind]:
+    """Kinds of unit from a JSON file (a list of kinds, as :func:`kinds_to_data` gives)."""
+    import json
+    from pathlib import Path
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError as e:
+        raise StorageError(f"couldn't read {path}: {e}") from None
+    try:
+        return kinds_from_data(json.loads(text))
+    except json.JSONDecodeError as e:
+        raise CorruptSaveError(f"{path} isn't JSON: {e}") from None
+
+
+def save_kinds(path, kinds: dict[str, UnitKind]) -> None:
+    import json
+    from ..term.store import atomic_write
+    atomic_write(path, json.dumps(kinds_to_data(kinds), indent=1) + "\n")
+
 
 KINDS = {k.name: k for k in (
-    UnitKind("soldier", "s", hp=60, speed=3.0, reach=1.5, damage=9, every=1.0, sight=7),
-    UnitKind("ranger", "r", hp=40, speed=3.2, reach=5.0, damage=7, every=1.3, sight=8),
-    UnitKind("scout", "k", hp=30, speed=5.5, reach=1.5, damage=4, every=0.8, sight=10),
-    UnitKind("barracks", "B", hp=300, speed=0, reach=1.0, damage=0, every=1.0, sight=6,
-             makes="soldier", build=8.0),
+    UnitKind("soldier", "s", hp=60, speed=3.0, reach=1.5, damage=9, every=1.0, sight=7, cost=100, time=5),
+    UnitKind("ranger", "r", hp=40, speed=3.2, reach=5.0, damage=7, every=1.3, sight=8, cost=150, time=6,
+             needs=("refinery",)),
+    UnitKind("scout", "k", hp=30, speed=5.5, reach=1.5, damage=4, every=0.8, sight=10, cost=120, time=4),
+    UnitKind("harvester", "h", hp=160, speed=2.4, reach=1.5, damage=0, sight=5, cost=700, time=10,
+             carry=100, gather=25),
+    UnitKind("tank", "t", hp=220, speed=2.2, reach=4.0, damage=22, every=2.0, sight=7, cost=600, time=10,
+             needs=("factory",)),
+    UnitKind("yard", "Y", hp=1000, speed=0, reach=1.0, damage=0, sight=7, size=(3, 3), power=20,
+             builds=("plant", "refinery", "barracks", "factory")),
+    UnitKind("plant", "P", hp=400, speed=0, reach=1.0, damage=0, sight=4, size=(2, 2), power=100,
+             cost=300, time=8),
+    UnitKind("refinery", "R", hp=600, speed=0, reach=1.0, damage=0, sight=5, size=(3, 2), power=-30,
+             cost=1000, time=12, refinery=True, gives="harvester", needs=("plant",)),
+    UnitKind("barracks", "B", hp=500, speed=0, reach=1.0, damage=0, sight=5, size=(2, 2), power=-20,
+             cost=300, time=8, needs=("plant",), builds=("soldier", "ranger", "scout")),
+    UnitKind("factory", "F", hp=600, speed=0, reach=1.0, damage=0, sight=5, size=(3, 2), power=-30,
+             cost=800, time=12, needs=("refinery",), builds=("harvester", "tank")),
 )}
 
 
@@ -124,8 +238,12 @@ class Unit:
         self.fighting: Unit | None = None             # someone it took on by itself
         self.home: tuple[float, float] = (x, y)       # where it goes back to after taking someone on
         self.cool = 0.0
-        self.making = 0.0
         self.rally: tuple[float, float] | None = None
+        self.queue: list[str] = []                     # what a building is making, first first
+        self.progress = 0.0                            # seconds spent on the first
+        self.auto = ""                                 # a kind a building keeps making while it can pay
+        self.load = 0                                  # ore a harvester carries
+        self.dug = 0.0
         self.facing = 0.0
         self.hits = 0                                  # hits landed (for veterans, later)
         self.best = math.inf                           # nearest it's been to where it's going, and when
@@ -159,13 +277,40 @@ class Unit:
             return f"fighting {self.fighting.kind.name}"
         o = self.order
         if o is None:
-            return "making " + self.kind.makes if self.kind.makes else "waiting"
+            if self.queue:
+                return f"making {self.queue[0]}"
+            return "waiting"
+        if o.kind == "harvest":
+            return "taking ore back" if self.load >= self.kind.carry else "harvesting"
         return {"move": "moving", "attack": f"attacking {o.target.kind.name if o.target else ''}".strip(),
                 "attack_move": "attack-moving", "patrol": "patrolling", "guard": "guarding",
                 "hold": "holding", "stop": "stopping"}[o.kind]
 
+    @property
+    def box(self) -> tuple[float, float, float, float]:
+        """The tiles it covers, as ``(x0, y0, x1, y1)``: a building its footprint, a unit a point."""
+        w, h = self.kind.size
+        if not self.kind.building:
+            return (self.x, self.y, self.x, self.y)
+        return (self.x - w / 2, self.y - h / 2, self.x + w / 2, self.y + h / 2)
+
+    @property
+    def cells(self) -> list[tuple[int, int]]:
+        """The tiles it stands on."""
+        if not self.kind.building:
+            return [self.cell]
+        x0, y0 = round(self.x - self.kind.size[0] / 2), round(self.y - self.kind.size[1] / 2)
+        return [(x0 + i, y0 + j) for j in range(self.kind.size[1]) for i in range(self.kind.size[0])]
+
     def distance(self, other: "Unit | tuple[float, float]") -> float:
+        """From this one to another (to a building's nearest edge) or to a point."""
+        if isinstance(other, Unit) and other.kind.building:
+            x0, y0, x1, y1 = other.box
+            return math.hypot(max(x0 - self.x, 0, self.x - x1), max(y0 - self.y, 0, self.y - y1))
         ox, oy = other.at if isinstance(other, Unit) else other
+        if self.kind.building:
+            x0, y0, x1, y1 = self.box
+            return math.hypot(max(x0 - ox, 0, ox - x1), max(y0 - oy, 0, oy - y1))
         return math.hypot(ox - self.x, oy - self.y)
 
 
@@ -175,8 +320,9 @@ class Field:
     :param rows: the map as text rows (see :data:`TILES`; :data:`WALLS` can't be walked on)
     :param kinds: the kinds of unit, by name (:data:`KINDS` by default)
     :param seed: for anything chosen at random
-    :param on_event: ``fn(name, data)`` for ``"made"``, ``"hit"``, ``"died"``, ``"arrived"`` and
-        ``"spotted"`` (an enemy coming into a side's view)
+    :param on_event: ``fn(name, data)`` for ``"made"`` (a unit), ``"ready"`` (a building to place),
+        ``"placed"``, ``"hit"``, ``"died"``, ``"arrived"``, ``"delivered"`` (ore brought in),
+        ``"spotted"`` (an enemy coming into a side's view) and ``"low power"``
     :param fog: each side sees only what its units can see (see :meth:`visible`)
     """
 
@@ -190,6 +336,11 @@ class Field:
         self.kinds = dict(KINDS if kinds is None else kinds)
         self.grid = Grid(width, self.height, lambda x, y: self.rows[y][x] not in WALLS,
                          cost=lambda x, y: SLOW.get(self.rows[y][x], 1.0), diagonal=True)
+        self.taken: dict[tuple[int, int], Unit] = {}                 # tiles under buildings
+        self.ore = {(x, y): ORE_AMOUNT for y, r in enumerate(self.rows) for x, c in enumerate(r) if c == ORE}
+        self.money: dict[int, int] = {}
+        self.ready: dict[int, list[str]] = {}                        # buildings made, waiting to be placed
+        self._power_was: dict[int, bool] = {}
         self.units: list[Unit] = []
         self.rng = random.Random(seed)
         self.on_event = on_event
@@ -212,13 +363,26 @@ class Field:
             raise HearthValueError("no such kind of unit", value=name, hint=", ".join(self.kinds)) from None
 
     def add(self, kind: str | UnitKind, team: int, x: float, y: float) -> Unit:
-        """Put a unit in the middle of tile ``(x, y)`` (or at a point, if given as floats)."""
+        """Put a unit in the middle of tile ``(x, y)`` (or at a point, if given as floats). A
+        building's ``(x, y)`` is its top left tile, and it takes up its ``size`` from there
+        (nothing else checked: see :meth:`can_place` for a player's building)."""
         k = kind if isinstance(kind, UnitKind) else self.kind(kind)
-        if isinstance(x, int) and isinstance(y, int):
-            x, y = x + 0.5, y + 0.5
-        if not self.walkable(int(x), int(y)):
-            raise HearthValueError("a unit can't stand there", value=(int(x), int(y)))
-        u = Unit(self._next, k, team, x, y)
+        if k.building:
+            x, y = int(x), int(y)
+            cells = [(x + i, y + j) for j in range(k.size[1]) for i in range(k.size[0])]
+            if any(not self.walkable(*c) for c in cells):
+                raise HearthValueError(f"a {k.name} can't stand there", value=(x, y))
+            u = Unit(self._next, k, team, x + k.size[0] / 2, y + k.size[1] / 2)
+            for c in cells:
+                self.taken[c] = u
+                self.grid.set(*c, False)
+            self._flows.clear()
+        else:
+            if isinstance(x, int) and isinstance(y, int):
+                x, y = x + 0.5, y + 0.5
+            if not self.walkable(int(x), int(y)):
+                raise HearthValueError("a unit can't stand there", value=(int(x), int(y)))
+            u = Unit(self._next, k, team, x, y)
         self._next += 1
         self.units.append(u)
         return u
@@ -226,6 +390,15 @@ class Field:
     def remove(self, unit: Unit) -> None:
         if unit in self.units:
             self.units.remove(unit)
+        self._clear_tiles(unit)
+
+    def _clear_tiles(self, unit: Unit) -> None:
+        mine = [c for c, u in self.taken.items() if u is unit]
+        for c in mine:
+            del self.taken[c]
+            self.grid.set(*c, self.rows[c[1]][c[0]] not in WALLS)
+        if mine:
+            self._flows.clear()
 
     def alive(self, team: int | None = None) -> list[Unit]:
         return [u for u in self.units if u.alive and (team is None or u.team == team)]
@@ -234,16 +407,20 @@ class Field:
         return next((u for u in self.units if u.id == uid and u.alive), None)
 
     def walkable(self, x: int, y: int) -> bool:
-        return 0 <= x < self.width and 0 <= y < self.height and self.rows[y][x] not in WALLS
+        return 0 <= x < self.width and 0 <= y < self.height and self.rows[y][x] not in WALLS \
+            and (x, y) not in self.taken
 
     def tile(self, x: int, y: int) -> str:
         return self.rows[y][x] if 0 <= x < self.width and 0 <= y < self.height else "#"
 
     def unit_at(self, x: float, y: float, reach: float = 0.75, team: int | None = None) -> Unit | None:
-        """The living unit nearest the point, within ``reach`` (buildings count by their tile)."""
+        """The living unit nearest the point, within ``reach``; a building if the point's on it."""
+        b = self.taken.get((int(x), int(y)))
+        if b is not None and b.alive and (team is None or b.team == team):
+            return b
         best, far = None, reach
         for u in self.units:
-            if not u.alive or (team is not None and u.team != team):
+            if not u.alive or u.kind.building or (team is not None and u.team != team):
                 continue
             d = math.hypot(u.x - x, u.y - y)
             if d <= far:
@@ -340,6 +517,194 @@ class Field:
     def sees(self, team: int, unit: "Unit") -> bool:
         """Can ``team`` see ``unit``? A side always sees its own."""
         return unit.team == team or self.visible(team, unit.x, unit.y)
+
+    # ---------------------------------------------------------------- economy
+    def power(self, team: int) -> tuple[int, int]:
+        """``(made, used)``: the power a side's buildings make and use."""
+        made = used = 0
+        for u in self.units:
+            if u.alive and u.team == team and u.kind.power:
+                if u.kind.power > 0:
+                    made += u.kind.power
+                else:
+                    used -= u.kind.power
+        return made, used
+
+    def low_power(self, team: int) -> bool:
+        made, used = self.power(team)
+        return used > made
+
+    def has(self, team: int, name: str) -> bool:
+        """Has the side a living one of this kind?"""
+        return any(u.alive and u.team == team and u.kind.name == name for u in self.units)
+
+    def why_not(self, team: int, name: str, by: Unit | None = None) -> str:
+        """Why the side can't start making ``name`` now (at ``by``, if given), or "" if it can."""
+        k = self.kind(name)
+        if by is not None and name not in by.kind.builds:
+            return f"a {by.kind.name} doesn't make a {name}"
+        if by is None and not any(u.alive and u.team == team and name in u.kind.builds for u in self.units):
+            return f"nothing of yours makes a {name}"
+        missing = [n for n in k.needs if not self.has(team, n)]
+        if missing:
+            return "needs a " + " and a ".join(missing)
+        if self.money.get(team, 0) < k.cost:
+            return f"needs {k.cost - self.money.get(team, 0)} more"
+        return ""
+
+    def produce(self, building: Unit, name: str) -> str:
+        """Add ``name`` to a building's queue, paying for it now; "" if it went in, else why not.
+        Units come out by the building and go to its rally point; a building made is waiting in
+        :attr:`ready` for :meth:`place`."""
+        reason = self.why_not(building.team, name, building)
+        if reason:
+            return reason
+        self.money[building.team] = self.money.get(building.team, 0) - self.kind(name).cost
+        building.queue.append(name)
+        return ""
+
+    def cancel(self, building: Unit, index: int = -1) -> str | None:
+        """Take one out of a building's queue (the last by default), giving back what wasn't spent
+        on it; the name, or None if the queue's empty."""
+        if not building.queue:
+            return None
+        index = index % len(building.queue)
+        name = building.queue.pop(index)
+        k = self.kind(name)
+        spent = building.progress / k.time if index == 0 else 0.0
+        self.money[building.team] = self.money.get(building.team, 0) + int(k.cost * (1 - min(1.0, spent)))
+        if index == 0:
+            building.progress = 0.0
+        return name
+
+    def can_place(self, team: int, name: str, x: int, y: int) -> str:
+        """Why the side can't put a ``name`` with its top left on tile ``(x, y)``, or "" if it can:
+        it must be ready, on open ground (not ore), clear of units, and within
+        :data:`NEAR_BASE` tiles of one of the side's buildings."""
+        k = self.kind(name)
+        if name not in self.ready.get(team, []):
+            return f"no {name} is ready"
+        cells = [(x + i, y + j) for j in range(k.size[1]) for i in range(k.size[0])]
+        for c in cells:
+            if not self.walkable(*c) or self.tile(*c) == ORE:
+                return "the ground's taken or can't be built on"
+        if any(u.alive and not u.kind.building and u.cell in cells for u in self.units):
+            return "units are in the way"
+        own = [u for u in self.units if u.alive and u.team == team and u.kind.building]
+        if own:
+            mid = (x + k.size[0] / 2, y + k.size[1] / 2)
+            near = min(max(0.0, (Unit(0, k, team, *mid).distance(b)) - max(k.size) / 2) for b in own)
+            if near > NEAR_BASE:
+                return "too far from your buildings"
+        return ""
+
+    def place(self, team: int, name: str, x: int, y: int) -> Unit:
+        """Put a ready building down (see :meth:`can_place`); a refinery's free harvester comes with
+        it, and starts harvesting."""
+        reason = self.can_place(team, name, x, y)
+        if reason:
+            raise HearthValueError(f"can't place the {name}: {reason}", value=(x, y))
+        self.ready[team].remove(name)
+        b = self.add(name, team, x, y)
+        self._event("placed", unit=b)
+        if b.kind.gives:
+            self._give(b)
+        return b
+
+    def _give(self, b: Unit) -> Unit | None:
+        spot = self._door(b)
+        if spot is None:
+            return None
+        u = self.add(b.kind.gives, b.team, *spot)
+        if u.kind.carry:
+            self.command([u], "harvest")
+        return u
+
+    def _door(self, b: Unit) -> tuple[float, float] | None:
+        """An open tile next to a building, below it if it can be."""
+        x0, y0, x1, y1 = (int(v) for v in b.box)
+        ring = [(x, y1) for x in range(x0, x1)] + [(x1, y) for y in range(y0, y1)] + \
+            [(x0 - 1, y) for y in range(y0, y1)] + [(x, y0 - 1) for x in range(x0, x1)]
+        for c in ring:
+            if self.walkable(*c) and not any(u.cell == c for u in self.units if u.alive and not u.kind.building):
+                return (c[0] + 0.5, c[1] + 0.5)
+        spots = self.spots((b.x, y1 + 0.5), 1)
+        return spots[0] if spots else None
+
+    def _produce(self, b: Unit, dt: float) -> None:
+        if not b.queue and b.auto and not self.why_not(b.team, b.auto, b):
+            self.produce(b, b.auto)
+        if not b.queue:
+            return
+        b.progress += dt * (LOW_POWER if self.low_power(b.team) else 1.0)
+        k = self.kind(b.queue[0])
+        if b.progress < k.time:
+            return
+        if k.building:
+            b.queue.pop(0)
+            b.progress = 0.0
+            self.ready.setdefault(b.team, []).append(k.name)
+            self._event("ready", team=b.team, kind=k.name, by=b)
+            return
+        spot = self._door(b)
+        if spot is None:
+            b.progress = k.time                            # waits for room at the door
+            return
+        b.queue.pop(0)
+        b.progress = 0.0
+        u = self.add(k.name, b.team, *spot)
+        if u.kind.carry:
+            self.command([u], "harvest")
+        elif b.rally is not None:
+            self.command([u], "move", at=b.rally)
+        self._event("made", unit=u, by=b)
+
+    def nearest_ore(self, at: tuple[float, float], around: tuple[float, float] | None = None) -> tuple[int, int] | None:
+        """The ore tile with ore left nearest ``at`` (near ``around``, the field it was digging,
+        first)."""
+        best, far = None, math.inf
+        for c, left in self.ore.items():
+            if left <= 0 or c in self.taken:
+                continue
+            d = math.hypot(c[0] + 0.5 - at[0], c[1] + 0.5 - at[1])
+            if around is not None:
+                d += 2 * math.hypot(c[0] + 0.5 - around[0], c[1] + 0.5 - around[1])
+            if d < far:
+                best, far = c, d
+        return best
+
+    def _harvest(self, u: Unit, o: Order, dt: float) -> None:
+        if u.load >= u.kind.carry:                         # full: back to the nearest refinery
+            home = min((b for b in self.units if b.alive and b.team == u.team and b.kind.refinery),
+                       key=lambda b: (u.distance(b), b.id), default=None)
+            if home is None:
+                return
+            if u.distance(home) <= 1.0:
+                self.money[u.team] = self.money.get(u.team, 0) + u.load
+                self._event("delivered", unit=u, amount=u.load, to=home)
+                u.load = 0
+                u.path, u.goal = [], None
+                return
+            door = self._door(home) or home.at
+            self._go(u, door, dt, near=0.3)
+            return
+        cell = (int(o.at[0]), int(o.at[1])) if o.at is not None else None
+        if cell is None or self.ore.get(cell, 0) <= 0:
+            cell = self.nearest_ore(u.at, around=o.at)
+            if cell is None:
+                if u.load:
+                    u.load = u.kind.carry                  # nothing left: take back what it has
+                return
+            o.at = (cell[0] + 0.5, cell[1] + 0.5)
+            u.path, u.goal = [], None
+        if u.cell != cell:
+            self._go(u, o.at, dt, near=0.3)
+            return
+        dig = min(self.ore[cell], u.kind.gather * dt + u.dug, u.kind.carry - u.load)
+        whole = int(dig)
+        u.dug = dig - whole
+        u.load += whole
+        self.ore[cell] -= whole
 
     # ----------------------------------------------------------------- orders
     def spots(self, at: tuple[float, float], n: int) -> list[tuple[float, float]]:
@@ -455,8 +820,9 @@ class Field:
         ``formation`` (see :meth:`formation`), facing the way it came; a group of :data:`CROWD`
         or more shares one flow field there. With ``together`` they keep to the slowest one's
         pace. A ``patrol`` goes between where each unit is (or its last waypoint) and ``points``
-        (or ``at``). Buildings take only ``stop``, and ``move`` sets their rally point. Returns
-        how many took the order."""
+        (or ``at``). ``harvest`` sends harvesters to dig ore (at ``at``, or the nearest) and bring
+        it to the nearest refinery, over and over. Buildings take only ``stop``, and ``move`` sets
+        their rally point. Returns how many took the order."""
         if formation not in FORMATIONS:
             raise HearthValueError("no such formation", value=formation, hint=", ".join(FORMATIONS))
         if kind not in ORDERS:
@@ -466,7 +832,7 @@ class Field:
         if kind in ("move", "attack_move", "patrol") and at is None and not points:
             raise HearthValueError(f"{kind} needs a place")
         group = [u for u in units if u.alive]
-        movers = [u for u in group if not u.kind.building]
+        movers = [u for u in group if not u.kind.building and (kind != "harvest" or u.kind.carry)]
         for b in group:
             if b.kind.building and kind == "move" and at is not None:
                 b.rally = (at[0], at[1])
@@ -519,7 +885,12 @@ class Field:
                 self._run(u, dt)
         self._spread(dt)
         for u in [u for u in self.units if not u.alive]:
-            self.units.remove(u)
+            self.remove(u)
+        for team in {u.team for u in self.units}:
+            low = self.low_power(team)
+            if low and not self._power_was.get(team, False):
+                self._event("low power", team=team)
+            self._power_was[team] = low
 
     def _event(self, name: str, **data) -> None:
         if self.on_event is not None:
@@ -528,7 +899,7 @@ class Field:
     def _run(self, u: Unit, dt: float) -> None:
         u.cool = max(0.0, u.cool - dt)
         if u.kind.building:
-            self._make(u, dt)
+            self._produce(u, dt)
             return
         if u.fighting is not None:                     # someone it took on by itself
             f = u.fighting
@@ -544,7 +915,11 @@ class Field:
                 return
         o = u.order
         if o is None:
-            self._idle(u, dt)
+            if u.kind.damage > 0:
+                self._idle(u, dt)
+            return
+        if o.kind == "harvest":
+            self._harvest(u, o, dt)
             return
         if o.kind == "move":
             if self._go(u, o.at, dt, via=o.via, pace=o.pace):
@@ -640,8 +1015,8 @@ class Field:
                         other.path, other.goal = [], None
                         other.home = (other.x, other.y)
         elif target.fighting is None and (target.order is None or target.order.kind in ("guard", "patrol")) \
-                and not target.kind.building and u.distance(target) <= target.kind.sight \
-                and self.sees(target.team, u):
+                and not target.kind.building and target.kind.damage > 0 \
+                and u.distance(target) <= target.kind.sight and self.sees(target.team, u):
             target.fighting = u                          # hit back
 
     def _go(self, u: Unit, at: tuple[float, float], dt: float, near: float = 0.15,
@@ -761,26 +1136,6 @@ class Field:
         """Is it on its way somewhere (not standing, holding or fighting)?"""
         return u.fighting is None and u.order is not None and u.order.kind in ("move", "attack_move", "patrol")
 
-    def _make(self, b: Unit, dt: float) -> None:
-        if not b.kind.makes:
-            return
-        made = sum(1 for u in self.units if u.alive and getattr(u, "maker", None) is b)
-        if made >= b.kind.limit:
-            b.making = 0.0
-            return
-        b.making += dt
-        if b.making < b.kind.build:
-            return
-        b.making = 0.0
-        spot = self.spots((b.x, b.y + 1.0), 1)
-        if not spot:
-            return
-        u = self.add(b.kind.makes, b.team, *spot[0])
-        u.maker = b                                     # type: ignore[attr-defined]
-        if b.rally is not None:
-            self.command([u], "move", at=b.rally)
-        self._event("made", unit=u, by=b)
-
 
 class Selection:
     """The units a player has chosen, and their control groups.
@@ -899,9 +1254,9 @@ class Selection:
 
 SKIRMISH = [
     "####################################################################################",
-    "#.......................................~~~~.......................................#",
-    "#.......TTTTT.............................~~~~.....................................#",
-    "#.....TTTTTTTTT..............,,,............~~~~........TTTTT......................#",
+    "#.......................................~~~~....*******............................#",
+    "#.......TTTTT.............................~~~~..*******............................#",
+    "#.....TTTTTTTTT..............,,,............~~~~*******.TTTTT......................#",
     "#.....TTTTTTTTT.............,,,,,............~~~~......TTTTTTT.....................#",
     "#.....TTTTTTTTT...#####......,,,.............~~~~......TTTTTTT.....................#",
     "#.......TTTTT....#######.....................~~~~......TTTTTTT..#####..............#",
@@ -928,9 +1283,9 @@ SKIRMISH = [
     "#....=...........###........~~~~..............................................=....#",
     "#....=........................~~~~............................................=....#",
     "#....==========================================================================....#",
-    "#.................................~~~~.............................................#",
-    "#...................................~~~~...........................................#",
-    "#....................................~~~~.......#####...............TTTTT..........#",
+    "#.......*********.................~~~~..........................*************......#",
+    "#.......*********...................~~~~........................*************......#",
+    "#.......*********....................~~~~.......#####...............TTTTT..........#",
     "#...........TTTTT............TTT......~~~~.....#######............TTTTTTTTT........#",
     "#.........TTTTTTTTT.........TTTTT......~~~~.....#####.............TTTTTTTTT........#",
     "#.........TTTTTTTTT..........TTT.......~~~~.......................TTTTTTTTT........#",
@@ -989,20 +1344,25 @@ def _shadowcast(rows: Sequence[str], x: int, y: int, radius: float, width: int, 
     return seen
 
 
-def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None) -> Field:
-    """The sample field: your side (team 1) on the west bank with a barracks, the other side's
-    (team 2) on the east, across a river with two road bridges (the southern one held)."""
-    f = Field(SKIRMISH, seed=seed, on_event=on_event)
-    b = f.add("barracks", 1, 8, 15)
-    b.rally = (12.5, 14.5)
-    for (x, y), k in zip(((12, 16), (13, 16), (14, 16), (12, 18), (13, 18), (15, 17)),
-                         ("soldier", "soldier", "soldier", "ranger", "ranger", "scout")):
-        f.add(k, 1, x, y)
-    e = f.add("barracks", 2, 74, 15)
-    e.rally = (70.5, 15.5)
-    for (x, y), k in zip(((62, 12), (62, 14), (64, 13), (47, 28), (48, 30), (60, 24)),
-                         ("soldier", "soldier", "ranger", "soldier", "soldier", "scout")):
-        f.add(k, 2, x, y)
+def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True) -> Field:
+    """The sample field: two bases, each with a yard, a power plant, a refinery with its
+    harvester, a barracks and a few units, and 1500 to spend; yours (team 1) on the west bank,
+    the other side's (team 2) on the east, across a river with two road bridges. Ore lies by
+    each base and up in the north."""
+    f = Field(SKIRMISH, seed=seed, on_event=on_event, fog=fog)
+    for team, (yard, plant, refinery, barracks, units, rally) in {
+            1: ((7, 15), (11, 15), (10, 26), (7, 19), ((13, 17), (14, 17), (15, 17), (13, 19), (14, 19), (15, 18)),
+                (16.5, 18.5)),
+            2: ((74, 15), (70, 15), (70, 26), (74, 19), ((66, 12), (66, 14), (67, 13), (47, 28), (48, 30), (60, 24)),
+                (68.5, 18.5))}.items():
+        f.money[team] = 1500
+        f.add("yard", team, *yard)
+        f.add("plant", team, *plant)
+        f._give(f.add("refinery", team, *refinery))
+        b = f.add("barracks", team, *barracks)
+        b.rally = rally
+        for (x, y), k in zip(units, ("soldier", "soldier", "soldier", "ranger", "ranger", "scout")):
+            f.add(k, team, x, y)
     return f
 
 

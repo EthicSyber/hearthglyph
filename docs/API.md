@@ -11197,18 +11197,19 @@ A battlefield: tiles, units and their orders.
 - `rows` — the map as text rows (see :data:`TILES`; :data:`WALLS` can't be walked on)
 - `kinds` — the kinds of unit, by name (:data:`KINDS` by default)
 - `seed` — for anything chosen at random
-- `on_event` — `fn(name, data)` for `"made"`, `"hit"`, `"died"`, `"arrived"` and
-    `"spotted"` (an enemy coming into a side's view)
+- `on_event` — `fn(name, data)` for `"made"` (a unit), `"ready"` (a building to place),
+    `"placed"`, `"hit"`, `"died"`, `"arrived"`, `"delivered"` (ore brought in),
+    `"spotted"` (an enemy coming into a side's view) and `"low power"`
 - `fog` — each side sees only what its units can see (see `visible`)
 
 - `.kind(name: str) -> UnitKind`
-- `.add(kind: str | UnitKind, team: int, x: float, y: float) -> Unit` — Put a unit in the middle of tile `(x, y)` (or at a point, if given as floats).
+- `.add(kind: str | UnitKind, team: int, x: float, y: float) -> Unit` — Put a unit in the middle of tile `(x, y)` (or at a point, if given as floats). A building's `(x, y)` is its top left tile, and it takes up its `size` from there (nothing else checked: see `can_place` for a player's building).
 - `.remove(unit: Unit) -> None`
 - `.alive(team: int | None = None) -> list[Unit]`
 - `.by_id(uid: int) -> Unit | None`
 - `.walkable(x: int, y: int) -> bool`
 - `.tile(x: int, y: int) -> str`
-- `.unit_at(x: float, y: float, reach: float = 0.75, team: int | None = None) -> Unit | None` — The living unit nearest the point, within `reach` (buildings count by their tile).
+- `.unit_at(x: float, y: float, reach: float = 0.75, team: int | None = None) -> Unit | None` — The living unit nearest the point, within `reach`; a building if the point's on it.
 - `.in_box(x0: float, y0: float, x1: float, y1: float, team: int | None = None) -> list[Unit]` — Living units whose middles are inside the box (corners either way round).
 - `.enemies_near(unit: Unit, reach: float) -> list[Unit]` — Enemies within `reach`, nearest first.
 - `.view(x: int, y: int, radius: float) -> frozenset` — The tiles seen from tile `(x, y)` within `radius` (rock and woods block the view); kept, as the map doesn't change.
@@ -11216,6 +11217,15 @@ A battlefield: tiles, units and their orders.
 - `.visible(team: int, x: float, y: float) -> bool` — Can `team` see the tile at `(x, y)` now? Always, without fog.
 - `.explored(team: int, x: float, y: float) -> bool` — Has `team` ever seen the tile at `(x, y)`? Always, without fog.
 - `.sees(team: int, unit: 'Unit') -> bool` — Can `team` see `unit`? A side always sees its own.
+- `.power(team: int) -> tuple[int, int]` — `(made, used)`: the power a side's buildings make and use.
+- `.low_power(team: int) -> bool`
+- `.has(team: int, name: str) -> bool` — Has the side a living one of this kind?
+- `.why_not(team: int, name: str, by: Unit | None = None) -> str` — Why the side can't start making `name` now (at `by`, if given), or "" if it can.
+- `.produce(building: Unit, name: str) -> str` — Add `name` to a building's queue, paying for it now; "" if it went in, else why not. Units come out by the building and go to its rally point; a building made is waiting in `ready` for `place`.
+- `.cancel(building: Unit, index: int = -1) -> str | None` — Take one out of a building's queue (the last by default), giving back what wasn't spent on it; the name, or None if the queue's empty.
+- `.can_place(team: int, name: str, x: int, y: int) -> str` — Why the side can't put a `name` with its top left on tile `(x, y)`, or "" if it can: it must be ready, on open ground (not ore), clear of units, and within :data:`NEAR_BASE` tiles of one of the side's buildings.
+- `.place(team: int, name: str, x: int, y: int) -> Unit` — Put a ready building down (see `can_place`); a refinery's free harvester comes with it, and starts harvesting.
+- `.nearest_ore(at: tuple[float, float], around: tuple[float, float] | None = None) -> tuple[int, int] | None` — The ore tile with ore left nearest `at` (near `around`, the field it was digging, first).
 - `.spots(at: tuple[float, float], n: int) -> list[tuple[float, float]]` — `n` open places round `at` for a group to stand, nearest first, so they don't all aim for one tile.
 - `.formation(at: tuple[float, float], n: int, kind: str = 'loose', facing: tuple[float, float] = (1.0, 0.0)) -> list[tuple[float, float]]` — `n` places for a group to stand at `at` in a formation, front ranks first: `loose` (rings round the place), `line` (abreast, ten to a rank), `column` (two abreast, one behind another), `box` (as square as can be) or `wedge` (a point in front, each rank wider). `facing` is the way it faces; places on rock or water move to the nearest open tile.
 - `.flow(goal: tuple[int, int]) -> FlowField` — The flow field to `goal` (kept, so a group shares one).
@@ -11233,22 +11243,33 @@ A unit or building on a `Field`.
 - `.cell`
 - `.order`
 - `.doing` — What it's doing, in words.
-- `.distance(other: 'Unit | tuple[float, float]') -> float`
+- `.box` — The tiles it covers, as `(x0, y0, x1, y1)`: a building its footprint, a unit a point.
+- `.cells` — The tiles it stands on.
+- `.distance(other: 'Unit | tuple[float, float]') -> float` — From this one to another (to a building's nearest edge) or to a point.
 
-### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, makes: str = '', build: float = 8.0, limit: int = 8)`
+### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '')`
 
 *class*
 
 A kind of unit or building.
 
 - `speed` — tiles a second (0 for buildings)
-- `reach` — how near it must be to hit (tiles, from middle to middle)
+- `reach` — how near it must be to hit (tiles, from its middle to the middle of a unit, or
+    the edge of a building)
 - `every` — seconds between hits
-- `sight` — how far it notices enemies
-- `makes` — for a building, the kind it makes, one every `build` seconds (`limit` alive
-    at once), sent to its rally point
+- `sight` — how far it sees and notices enemies
+- `cost` — money to make one; `time` seconds to make it
+- `size` — a building's tiles across and down
+- `power` — power a building makes (more than 0) or uses (less than 0)
+- `needs` — buildings a side must have before it can make this (the tech tree)
+- `builds` — what a building makes, in its production queue
+- `carry` — how much ore a harvester holds; `gather` how much it digs a second
+- `refinery` — harvesters bring their ore here
+- `gives` — a unit that comes free with the building, when it's placed
 
 - `.building`
+- `.to_data() -> dict` — As plain data, leaving out what's as it is by default.
+- `.from_data(data: dict) -> 'UnitKind'`
 
 ### `Order(kind: str, at: tuple[float, float] | None = None, target: 'Unit | None' = None, points: list[tuple[float, float]] = <factory>, step: int = 0, via: tuple[int, int] | None = None, pace: float | None = None)`
 
@@ -11279,12 +11300,36 @@ The units a player has chosen, and their control groups.
 - `.recall(group: str, now: float | None = None, twice: float = 0.4) -> bool` — Choose control group `group`; True when it's recalled twice within `twice` seconds (to look at it).
 - `.middle() -> tuple[float, float] | None`
 
-### `skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None) -> Field`
+### `skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True) -> Field`
 
 *function*
 
-The sample field: your side (team 1) on the west bank with a barracks, the other side's
-(team 2) on the east, across a river with two road bridges (the southern one held).
+The sample field: two bases, each with a yard, a power plant, a refinery with its
+harvester, a barracks and a few units, and 1500 to spend; yours (team 1) on the west bank,
+the other side's (team 2) on the east, across a river with two road bridges. Ore lies by
+each base and up in the north.
+
+### `kinds_to_data(kinds: dict[str, UnitKind]) -> list[dict]`
+
+*function*
+
+A side's kinds of unit as plain data, for a file.
+
+### `kinds_from_data(data: list) -> dict[str, UnitKind]`
+
+*function*
+
+Kinds of unit from plain data, checking that everything they build and need exists.
+
+### `load_kinds(path) -> dict[str, UnitKind]`
+
+*function*
+
+Kinds of unit from a JSON file (a list of kinds, as `kinds_to_data` gives).
+
+### `save_kinds(path, kinds: dict[str, UnitKind]) -> None`
+
+*function*
 
 ## Engine: procedural generation
 
