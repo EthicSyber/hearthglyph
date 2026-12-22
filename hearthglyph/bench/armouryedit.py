@@ -357,7 +357,7 @@ class Arena3D(Shooter3D):
     """
 
     def __init__(self, armoury: Armoury3D, foe: str, many: int = 1, weapons: tuple[str, ...] = tuple(WEAPONS), **more: Any):
-        lv = Level3D("The arena", sky="none", start=(0, 0.4, 10, 0), light=0.5, intro=f"{many} × {foe}. Enter starts again, esc goes back.")
+        lv = Level3D("The arena", sky="none", start=(0, 0.4, 6, 0), light=0.5, intro=f"{many} × {foe}. Enter starts again, esc goes back.")
         lv.add("room", low=[-13, 0, -13], high=[13, 6, 13], surface="stonework")
         for x in (-6, 6):
             for z in (-5, 5):
@@ -366,7 +366,7 @@ class Arena3D(Shooter3D):
         lv.add("block", low=[-2.5, 0.4, -1], high=[2.5, 1.3, 0], surface="stonework")
         lv.armoury = armoury
         for i in range(many):
-            lv.add("foe", at=[(i - (many - 1) / 2) * 2.2, 0.4, -9], foe=foe, turn=0)
+            lv.add("foe", at=[(i - (many - 1) / 2) * 2.2, 0.4, -6], foe=foe, turn=0)
         super().__init__(lv, weapons=weapons, ammo=dict.fromkeys((s for s in SUPPLIES if s != "health"), 200), **more)
 
     def handle(self, ev: Any) -> bool:

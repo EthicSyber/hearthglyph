@@ -72,9 +72,9 @@ Every app can be run headless in tests. [More](docs/CAPABILITIES.md#widgets)
 
 A pixel canvas up to eight dots a cell, images, motion and easing, particles and ability effects,
 light and field of view, weather, post-processing, text effects, cyber, retro and steampunk
-looks, and a synth with no dependencies. [More](docs/CAPABILITIES.md#motion)
+looks, true 3D with textures, lamps and fog, and a synth with no dependencies. [More](docs/CAPABILITIES.md#motion)
 
-![Particles, synthwave, digital rain, steampunk gears, a storm, and the announcer](docs/images/tour-pictures.gif)
+![Particles, synthwave, digital rain, steampunk gears, a storm, the announcer, and true 3D](docs/images/tour-pictures.gif)
 
 ## Games
 
@@ -83,17 +83,17 @@ platformer Ember Climb, Ember Arena, Ember Hold in true 3D, Ember Crypt, a first
 can draw yourself, Ember Duel, a fighting game, and Ember Delve, a roguelike under a town.
 [More](docs/CAPABILITIES.md#card-games)
 
-![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, and Ember Delve](docs/images/tour-games.gif)
+![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, and Ember Hold in true 3D](docs/images/tour-games.gif)
 
 ## Make your own
 
 A game engine (fixed-step loop, entities, physics, cameras, animation, scripts, replays,
-pathfinding, generated maps, behaviour trees, loot and quests), the RPG toolkit, fighting and
-roguelike engines, and editors for maps, sprites, levels, dungeons, abilities, fighters, moves,
-stages, monsters, loot and whole adventures, each with
+pathfinding, generated maps, behaviour trees, loot and quests), the RPG toolkit, fighting,
+roguelike and first-person 3D engines, and editors for maps, sprites, levels, dungeons, 3D levels
+and models, weapons and enemies, abilities, fighters, moves, stages, monsters, loot and whole adventures, each with
 a key to play what you've made. `hearthglyph new` starts a project. [More](docs/ENGINE.md)
 
-![The map, sprite, level, dungeon, FX, move, monster and adventure editors](docs/images/tour-workshops.gif)
+![The map, sprite, level, dungeon, FX, move, monster, 3D level, armoury and adventure editors](docs/images/tour-workshops.gif)
 
 ## Workbenches
 

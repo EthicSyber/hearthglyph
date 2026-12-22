@@ -33,29 +33,7 @@ release actually holds.
 | 0.12 | pixels and light: a pixel canvas to eight dots a cell, field of view, post-processing, text effects, weather, cyber, retro and steampunk looks, isometric maps, sprites that turn, distortion, Mode 7 and pseudo-3D roads, big text; UI 2.0 (menus, toolbars, windows, drag and drop, selection); a first-person sector engine, dungeons drawn as text, the dungeon editor, Ember Crypt and a first-person template |
 | 0.13 | fighting games: frame data, motions, cancels, combos, juggles, throws and supers; versus against the computer or a friend, stages with parallax, a sidestep lane, training, character select, an arcade ladder, combo trials and replays; the frame-data lab and the move, fighter and stage editors; Ember Duel and a fighter template |
 | 0.14 | worlds and minds: pathfinding, procedural generation, behaviour trees and utility AI, loot with rarities and affixes, generated names, overworlds and towns, quests and townsfolk's days; a turn-based roguelike engine, Ember Delve, a roguelike template, the monster and loot editors; Ashen Deep on the new field of view, generation and pathfinding |
-
-## Being built: 0.15, true 3D
-
-Done:
-- the renderer core: vectors and matrices, a camera, cutting at the near plane, triangles with a
-  depth buffer, flat and smooth shading, back faces left out, ready-made shapes, `hearthglyph 3d`
-- textures in perspective, fog, more lights (ambient, directional, point), and cylinders, cones
-  and land from noise
-- models: parts, colours, textures and keyframe clips in an OBJ file, and the model viewer
-- worlds: solid blocks, slopes and stairs to walk, jump and fall among, made by hand or from
-  sector levels and dungeons, drawing only what can be seen, `hearthglyph world`
-- props, surfaces and skies: trees, barrels, statues, houses, torches, clouds and stars
-- doors and lifts that move, keys, levels as files, and the 3D level editor, `hearthglyph worldedit`
-- the 3D model editor, `hearthglyph modeledit`: items and buildings from bricks, boxes and other
-  shapes, with parts that swing, slide and spin, to use in your levels
-- first-person fighting: weapons, enemies that hunt you, health and pickups, `hearthglyph shoot`
-- weapons and enemies as files, with an editor and an arena, `hearthglyph armouryedit`
-- a first-person template, `hearthglyph new my-game --template shooter`
-- Ember Hold, the showcase: three levels from the Ash Road to the Cinder Warden, `hearthglyph hold`
-- tutorial 24, a fight in true 3D: the Cold Smithy
-
-To do:
-- the release
+| 0.15 | true 3D: a software renderer with textures, lamps and fog; models with moving parts as OBJ files, the model viewer and model editor; worlds to walk, climb and jump in, with props, skies, doors and lifts; 3D levels as files and the 3D level editor; first-person fighting with kinds of damage, summoners and keys carried; weapons and enemies as an armoury with its editor and arena; Ember Hold, a shooter template and tutorial 24; the website, with the toolkit playing in the browser |
 
 ## After 0.15
 

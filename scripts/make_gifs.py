@@ -14,6 +14,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import random
+import shutil
 import sys
 import tempfile
 import time
@@ -1405,12 +1406,12 @@ def clip_deep() -> None:
 TOURS = {
     "tour-apps": [("showcase", 0, 3.5), ("palette", 0.4, 5.0), ("ui", 0.5, 7.0)],
     "tour-pictures": [("particles", 2.6, 4.0), ("retro", 0.2, 3.6), ("cyber", 0.2, 3.4), ("steampunk", 0.2, 3.4),
-                      ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2)],
+                      ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2), ("space3d", 4.0, 4.5)],
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
-                   ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0)],
+                   ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0), ("hold", 3.0, 7.0)],
     "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
                        ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("moveedit", 1.0, 5.0),
-                       ("monsteredit", 2.8, 5.0),
+                       ("monsteredit", 2.8, 5.0), ("worldedit", 0.5, 5.0), ("armouryedit", 2.5, 5.0),
                        ("adventure", 0.5, 4.0)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
                    ("pcap", -4.0, 4.0), ("netwatch", 1.0, 4.0)],
@@ -1455,6 +1456,104 @@ def tour(name: str) -> None:
     print(f"docs/images/{name}.gif  {len(out)} frames, {path.stat().st_size // 1024} KiB")
 
 
+def hold_bot(g, state: dict) -> None:
+    """One frame of a player for Ember Hold: fight what's in sight (the crossbow once it's carried),
+    else walk on to the next of ``state["goals"]``, turning no faster than a person would."""
+    import math
+
+    from hearthglyph.engine.math3d import Vec3
+    from hearthglyph.engine.shoot3d import Trail3D
+    b, you = g.battle, g.you
+    b.health = b.most_health                                   # the clip shows the way, not a death
+    if "way" not in state:
+        state["way"] = Trail3D(g.world, reach=110)
+
+    def face(yaw: float) -> bool:
+        turn = (yaw - you.yaw + 180) % 360 - 180
+        you.yaw += max(-9.0, min(9.0, turn))
+        return abs(turn) < 12
+    foes = [f for f in b.foes if f.alive and f.middle.distance(you.eyes) < 16 and g.world.sees(you.eyes, f.middle)]
+    if foes:
+        look = min(foes, key=lambda f: f.middle.distance(you.eyes)).middle - you.eyes
+        if face(math.degrees(math.atan2(look.x, -look.z))):
+            shoot = "crossbow" in b.weapons and (b.ammo.get("bolts") or b.loaded.get("crossbow"))
+            b.choose(b.weapons.index("crossbow") if shoot else 0)
+            b.fire(look)
+        if b.weapon.way == "swing" and look.length > 1.9:
+            you.walk(0.12)
+        return
+    goals = state["goals"]
+    while goals and Vec3(goals[0][0] - you.at.x, 0, goals[0][2] - you.at.z).length < 0.8:
+        goals.pop(0)
+    if not goals:
+        return
+    state["way"].update(goals[0], 300)
+    step = (state["way"].onward(you.at) or Vec3(*goals[0])) - you.at
+    far = math.hypot(step.x, step.z)
+    if far > 0.05 and face(math.degrees(math.atan2(step.x, -step.z))):
+        you.move(step.x / far * 0.16, step.z / far * 0.16)
+
+
+def clip_hold() -> None:
+    """Ember Hold: up the Ash Road at dusk, past the village to the crossbow, wolves and wisps on the way."""
+    from hearthglyph.games.hold import EmberHold
+    from hearthglyph.term.sound import Player
+    g = EmberHold(save=False, seed=1, mode="quadrant", sounds=Player(enabled=False))
+    state = {"goals": [(0, 0, 26), (6.4, 0, 14.2), (6.8, 0, 2.6), (0, 0, -21)]}
+    update = g.update
+
+    def playing(dt: float) -> None:
+        hold_bot(g, state)
+        update(dt)
+    g.update = playing                                        # type: ignore[method-assign]
+    record("hold", g, (90, 26), [("wait", 16.0)], "hearthglyph hold", fps=10)
+
+
+def clip_space3d() -> None:
+    """The 3D gallery: the solids turning, textures, lamps round a dark hall, and hills in the haze."""
+    from hearthglyph.bench.space3d_ui import Space3DScene
+    script: list = [("wait", 2.5), "5", ("wait", 2.5), "6", ("wait", 3.0), "7"]
+    script += [("wait", 1.0)] + [k for k in ("left",) * 12 for k in (k, ("wait", 0.15))] + [("wait", 1.0)]
+    record("space3d", Space3DScene(mode="quadrant"), (100, 30), script, "hearthglyph 3d", fps=10)
+
+
+def clip_worldedit() -> None:
+    """The 3D level editor on the Lantern Keep: the views as the cross moves, one view big, then played."""
+    from hearthglyph.bench.worldedit import WorldEditor
+    ed = WorldEditor("lantern-keep", mode="quadrant")
+    script: list = [("wait", 1.0)] + [k for k in ("left",) * 6 + ("up",) * 4 for k in (k, ("wait", 0.15))]
+    script += ["tab", ("wait", 0.4), "tab", ("wait", 0.4), "tab", ("wait", 0.4), "v", ("wait", 1.2), "v", ("wait", 0.6)]
+    script += ["f5", ("wait", 0.8)] + [k for k in ("up",) * 14 for k in (k, ("wait", 0.12))]
+    script += [k for k in ("left",) * 6 for k in (k, ("wait", 0.12))] + [("wait", 0.8), "escape", ("wait", 0.8)]
+    record("worldedit", ed, (120, 36), script, "hearthglyph worldedit lantern-keep", fps=10)
+
+
+def clip_armouryedit() -> None:
+    """The armoury editor on Ember Hold's: a wolf turning, the sums of each fight, then the arena."""
+    from hearthglyph.bench.armouryedit import ArmouryEditor
+    from hearthglyph.games.hold import level_files
+    here = os.getcwd()
+    os.chdir(tempfile.mkdtemp())                              # (a plain "armoury.json" in the title)
+    try:
+        shutil.copytree(level_files()[0].parent, "hold")
+        os.chdir("hold")
+        ed = ArmouryEditor("armoury.json", mode="quadrant")
+        script: list = [("wait", 1.5), "tab", ("wait", 0.8)] + [k for k in ("down",) * 3 for k in (k, ("wait", 0.6))]
+        def fight(app: App) -> None:                          # the arena, played by the same bot as Ember Hold
+            arena, state = app.scene, {"goals": []}
+            arena.battle.rng = random.Random(7)                   # (the arena isn't seeded)
+            update = arena.update
+
+            def playing(dt: float) -> None:
+                hold_bot(arena, state)
+                update(dt)
+            arena.update = playing                            # type: ignore[method-assign]
+        script += [("wait", 1.0), "g", ("call", fight), ("wait", 6.0), "escape", ("wait", 0.6)]
+        record("armouryedit", ed, (110, 32), script, "hearthglyph armouryedit armoury.json", fps=10)
+    finally:
+        os.chdir(here)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1465,7 +1564,8 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,
          "weather": clip_weather, "bigtext": clip_bigtext, "crypt": clip_crypt, "dungeonedit": clip_dungeonedit,
          "duel": clip_duel, "moveedit": clip_moveedit, "training": clip_training, "delve": clip_delve,
-         "monsteredit": clip_monsteredit, "genlab": clip_genlab, "minds": clip_minds, "deep": clip_deep}
+         "monsteredit": clip_monsteredit, "genlab": clip_genlab, "minds": clip_minds, "deep": clip_deep,
+         "hold": clip_hold, "space3d": clip_space3d, "worldedit": clip_worldedit, "armouryedit": clip_armouryedit}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

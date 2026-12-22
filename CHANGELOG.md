@@ -6,7 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-21
+
+True 3D. A software renderer in pure Python draws textured, lit and fogged triangles with a depth
+buffer on the pixel canvas; models with moving parts are OBJ files, built from simple pieces in the
+model editor; worlds of blocks, slopes, stairs, doors and lifts are walked, climbed and jumped
+about in first person, with props and skies, and kept as level files made in the 3D level editor.
+Weapons and enemies that hunt you turn a level into a fight, with kinds of damage, summoners and
+keys carried, edited as an armoury with the sums of each fight and an arena. Ember Hold, three
+levels from the Ash Road to the Cinder Warden, is made with it, and the shooter template and
+tutorial 24 let you make your own. The website puts the docs online and plays the toolkit in the
+browser.
+
 ### Added
+
+#### The renderer
 
 - True 3D on the pixel canvas, in pure Python. `hearthglyph.engine.render3d` has a `Camera3D`
   that looks any way (turn, move, orbit, look at a point) and a `Renderer3D` that draws
@@ -22,67 +36,37 @@ All notable changes are recorded here. The format follows
   squares left out. `Renderer3D` takes `lights` (`SunLight`, `PointLight`), `fog` with
   `fog_start` and `fog_end`, and `textures=False` to compare. `Object3D(glow=True)` ignores the
   light, for lamps and flames.
+- More 3D shapes: `cylinder` (cones and tapers too), `heightfield` for ground from rows of
+  heights, and `hills` for land from noise, coloured by height.
+- `lathe` (a profile spun round, for pots and columns) and `lump` (rocks, bushes, treetops).
+- `brickwork()`: a finer brick texture with lit edges and shadows, for walls seen close to. The
+  3D gallery's columns wear it, between stone bases and capitals.
+- `Renderer3D(skip_hidden=True)` draws the nearest things first and leaves out whatever is wholly
+  behind them, so big levels stay quick. `Object3D.light` dims one object.
+- `hearthglyph 3d`: a gallery of spinning solids, flat and smooth shading side by side, shapes
+  passing through each other (with the depth buffer to look at), a field of pillars to fly
+  among, a textured crate, globe and column, a dark hall with two lamps going round it, and
+  hills in the haze.
+
+#### Models, props and skies
+
+- 3D models. `hearthglyph.engine.model3d` has `Model3D` (named parts with pivots and parents,
+  materials with colours and textures), `Clip3D` keyframe animations, and `Actor3D`, which plays
+  them, easing from one to the next. The file is an ordinary OBJ, with the parts' joints,
+  colours and clips in comment lines other programs skip, so models from other programs load as
+  they are (with the colours of their `.mtl`). Three samples: a golem, a chest and a windmill.
+- `hearthglyph models [FILE.obj]`: the model viewer. Turn it, play and step through its clips,
+  pick out its parts; the file is read again whenever it's saved.
 - `hearthglyph modeledit [FILE.obj]`: a 3D model editor. Build items and buildings from boxes,
   bricks, wedges, cylinders, cones, balls, rings, roofs, arches and rocks, in the same four views
   as the level editor; turn, mirror, colour and texture them, and walk round the result. The
   file is an ordinary OBJ model.
 - `hearthglyph.engine.kit3d`: `Kit3D`, a model as a list of such pieces, with what's solid and
   what gives light worked out, and ten to start from, among them a cottage, a trunk, a water wheel and a skeleton.
-- First-person fighting in 3D levels. `hearthglyph.engine.shoot3d` has `Shooter3D`, a scene with a
-  sword, a crossbow and a fire staff in your hand, skeletons, wisps and golems that see, hear and hunt
-  you, health, ammunition, reloading and things to pick up; `Battle3D`, the fight by itself; and
-  `Weapon3D` and `FoeKind3D` for your own. Aim with the mouse or the keys, with some help, which `h`
-  changes. `hearthglyph shoot` plays the Bone Cellar.
-- 3D levels can have `foe`, `weapon` and `supply` items, and the level editor puts them down.
-- Weapons and enemies of your own as a file. An `armoury.json` beside a 3D level adds to the ones there
-  are, or changes them (`hearthglyph.engine.armoury3d`). `hearthglyph armouryedit` edits it: each
-  one's model, how many hits and seconds a fight takes, and an arena to try it in.
-- **Ember Hold** (`hearthglyph hold`, and in the title menu): first person in true 3D, from the Ash Road
-  through the Cinder Halls to the Cinder Warden's forge. It has its own ash wolves, spiders and a black
-  widow queen, four kinds of wraith up to a wraith king, a war axe and a maul, and achievements and
-  best times. The Forge's door shuts behind you, and the Warden's stone hardly feels bolts. A guard
-  golem keeps the gate key and calls shades to help it, the village is of stone, a hidden shrine in
-  the Cinder Halls holds a cinder lord, and the Warden is a golem titan.
-- Enemies in 3D can summon others as they're hurt (`FoeKind3D.summons`, `summon_at`), and a level's
-  enemy can carry a key it drops when beaten (`carries`). Both are in the armoury and level editors.
-- Enemies further off than `SEEN` (36 m) aren't drawn, and their ways to you share the work each
-  frame, so open levels stay quicker.
-- Kinds of damage in 3D fights: weapons cut, pierce, hit blunt or burn (`Weapon3D.hits`), and enemies
-  take more or less of each (`FoeKind3D.takes`). The armoury file and editor have both.
-- `HeldKeys.settled(key)`: is a key surely held, not only maybe?
-- Tutorial 24, "A fight in true 3D" (`docs/tutorials/24-smithy.md`, `examples/t24_smithy.py`):
-  the Cold Smithy, with a beetle and a hammer built from pieces in code, kinds of damage, and a
-  golem that summons beetles and carries the key to the back gate.
-- `hearthglyph new NAME --template shooter`: a first-person fighting game to start from, with two
-  levels, an enemy and an axe of its own, best times, achievements and tests.
-- `Campaign3D` plays 3D levels one after another, and what you have comes with you.
-  `WorldEditor(play_with=)` plays a level in your own scene.
-- Mouse aiming turns sooner and faster.
-- Without key releases (Apple Terminal), a tapped turn key in 3D turns a little, not for half a second,
-  and walking carries on while you turn.
-- The shooter template's axe held its edge upwards.
-- The monster and loot editors, and the new one, take clicks and the wheel, and scroll when the window's
-  too small for every field.
-- `o` while playing a 3D level changes its controls: arrow keys or WASD, any key for any action, what
-  the mouse does and how fast you turn. `Controls` can have whole `layouts` to choose from, and
-  `GameOptions` keeps a game's own settings and shows them in the `SettingsScene`.
-- `Trail3D`: the way to someone who moves, through a 3D world, for any number of followers.
 - Models you build can move. `hearthglyph modeledit` has parts, joints, thirteen ready-made movements
   (swing open, lift the lid, spin round…) and keys of your own on a timeline; `Kit3D` has `animate`,
   `joint` and `key`. In a level a movement plays all the time, when someone comes near, or when it's
   used: `Gadget3D` is a chest, a door or a lever that opens and shuts, and can work a door elsewhere.
-- 3D levels can use your own models: any OBJ file in the level's folder is a prop.
-- `hearthglyph worldedit [LEVEL.json]`: a 3D level editor, with the level from above, the front,
-  the side and in 3D at once. Put down blocks, rooms, holes, ramps, stairs, doors, lifts, props,
-  lamps and keys with the keyboard or the mouse, drag them about and stretch them by their
-  corners, change their settings, take the roofs off, and play it with `F5`. `?` explains it.
-- Levels in 3D as files. `hearthglyph.engine.level3d` has `Level3D`, a list of things in a JSON
-  file that builds into a `World3D`, and `LevelWalk3D`, a scene to play one: keys, locked doors,
-  notes and a way out. `hearthglyph world lantern-keep` is the sample.
-- Doors and lifts in 3D worlds: `door3d`, `lift3d` and `Machine3D`. They carry and push whoever is
-  in the way, open again rather than shut on someone, and can need a key. `World3D` has `use`,
-  `take`, `drop`, `zones` and `on_change`, and `World3D.from_dungeon` makes a dungeon's doors, lifts,
-  keys and way out work.
 - 3D props. `hearthglyph.engine.props3d` has eighteen things to stand in a world, each a model with
   textures and the solid shape you bump into: barrels, crates, pots, statues, oaks, pines,
   bushes, grass and flowers, boulders, bones, burning torches, lamp posts, wells, timbered
@@ -92,33 +76,77 @@ All notable changes are recorded here. The format follows
   cobbles, rock, plaster, timber framing, roof tiles, bark, leaves and iron.
 - `hearthglyph.engine.sky3d`: skies for 3D worlds, with a sun or moon, drifting clouds and stars,
   and four ready-made (day, overcast, dusk, night). Painted only where nothing covers them.
-- `lathe` (a profile spun round, for pots and columns) and `lump` (rocks, bushes, treetops).
+
+#### Worlds and levels
+
 - 3D worlds. `hearthglyph.engine.world3d` has `World3D`, made of solid `block`s, `ramp`s and
   `stairs` (or any convex mesh), with floors above floors; `Mover3D`, who walks, slides along
   walls, climbs steps and slopes, jumps and falls; `trace`, `ray` and `sees` to ask what's in the
   way; `Sprite3D` for pixel art that faces you; lamps and a sky. `World3D.from_level` and
   `from_dungeon` turn the sector levels and text dungeons you have into true 3D.
-- `Renderer3D(skip_hidden=True)` draws the nearest things first and leaves out whatever is wholly
-  behind them, so big levels stay quick. `Object3D.light` dims one object.
 - `hearthglyph world [DUNGEON.txt]`: a yard with a tower to climb, a bridge to walk under and
   over and a pit, the sector gallery's keep, and the Ember Cellar, or a dungeon of yours.
-- 3D models. `hearthglyph.engine.model3d` has `Model3D` (named parts with pivots and parents,
-  materials with colours and textures), `Clip3D` keyframe animations, and `Actor3D`, which plays
-  them, easing from one to the next. The file is an ordinary OBJ, with the parts' joints,
-  colours and clips in comment lines other programs skip, so models from other programs load as
-  they are (with the colours of their `.mtl`). Three samples: a golem, a chest and a windmill.
-- `hearthglyph models [FILE.obj]`: the model viewer. Turn it, play and step through its clips,
-  pick out its parts; the file is read again whenever it's saved.
-- `brickwork()`: a finer brick texture with lit edges and shadows, for walls seen close to. The
-  3D gallery's columns wear it, between stone bases and capitals.
-- More 3D shapes: `cylinder` (cones and tapers too), `heightfield` for ground from rows of
-  heights, and `hills` for land from noise, coloured by height.
-- `hearthglyph 3d`: a gallery of spinning solids, flat and smooth shading side by side, shapes
-  passing through each other (with the depth buffer to look at), a field of pillars to fly
-  among, a textured crate, globe and column, a dark hall with two lamps going round it, and
-  hills in the haze.
-- The public roadmap plans phones and tablets: on-screen keys and touch gestures for the play
-  page, a phone layout, the toolkit on phone terminals, and a play page that works offline.
+- Doors and lifts in 3D worlds: `door3d`, `lift3d` and `Machine3D`. They carry and push whoever is
+  in the way, open again rather than shut on someone, and can need a key. `World3D` has `use`,
+  `take`, `drop`, `zones` and `on_change`, and `World3D.from_dungeon` makes a dungeon's doors, lifts,
+  keys and way out work.
+- Levels in 3D as files. `hearthglyph.engine.level3d` has `Level3D`, a list of things in a JSON
+  file that builds into a `World3D`, and `LevelWalk3D`, a scene to play one: keys, locked doors,
+  notes and a way out. `hearthglyph world lantern-keep` is the sample.
+- `hearthglyph worldedit [LEVEL.json]`: a 3D level editor, with the level from above, the front,
+  the side and in 3D at once. Put down blocks, rooms, holes, ramps, stairs, doors, lifts, props,
+  lamps and keys with the keyboard or the mouse, drag them about and stretch them by their
+  corners, change their settings, take the roofs off, and play it with `F5`. `?` explains it.
+- 3D levels can use your own models: any OBJ file in the level's folder is a prop.
+
+#### Fighting in first person
+
+- First-person fighting in 3D levels. `hearthglyph.engine.shoot3d` has `Shooter3D`, a scene with a
+  sword, a crossbow and a fire staff in your hand, skeletons, wisps and golems that see, hear and hunt
+  you, health, ammunition, reloading and things to pick up; `Battle3D`, the fight by itself; and
+  `Weapon3D` and `FoeKind3D` for your own. Aim with the mouse or the keys, with some help, which `h`
+  changes. `hearthglyph shoot` plays the Bone Cellar.
+- 3D levels can have `foe`, `weapon` and `supply` items, and the level editor puts them down.
+- Weapons and enemies of your own as a file. An `armoury.json` beside a 3D level adds to the ones there
+  are, or changes them (`hearthglyph.engine.armoury3d`). `hearthglyph armouryedit` edits it: each
+  one's model, how many hits and seconds a fight takes, and an arena to try it in.
+- Kinds of damage in 3D fights: weapons cut, pierce, hit blunt or burn (`Weapon3D.hits`), and enemies
+  take more or less of each (`FoeKind3D.takes`). The armoury file and editor have both.
+- Enemies in 3D can summon others as they're hurt (`FoeKind3D.summons`, `summon_at`), and a level's
+  enemy can carry a key it drops when beaten (`carries`). Both are in the armoury and level editors.
+- Enemies further off than `SEEN` (36 m) aren't drawn, and their ways to you share the work each
+  frame, so open levels stay quicker.
+- `Trail3D`: the way to someone who moves, through a 3D world, for any number of followers.
+- `Campaign3D` plays 3D levels one after another, and what you have comes with you.
+  `WorldEditor(play_with=)` plays a level in your own scene.
+- `o` while playing a 3D level changes its controls: arrow keys or WASD, any key for any action, what
+  the mouse does and how fast you turn. `Controls` can have whole `layouts` to choose from, and
+  `GameOptions` keeps a game's own settings and shows them in the `SettingsScene`.
+
+#### Ember Hold and your own
+
+- **Ember Hold** (`hearthglyph hold`, and in the title menu): first person in true 3D, from the Ash Road
+  through the Cinder Halls to the Cinder Warden's forge. It has its own ash wolves, spiders and a black
+  widow queen, four kinds of wraith up to a wraith king, a war axe and a maul, and achievements and
+  best times. The Forge's door shuts behind you, and the Warden's stone hardly feels bolts. A guard
+  golem keeps the gate key and calls shades to help it, the village is of stone, a hidden shrine in
+  the Cinder Halls holds a cinder lord, and the Warden is a golem titan.
+- `hearthglyph new NAME --template shooter`: a first-person fighting game to start from, with two
+  levels, an enemy and an axe of its own, best times, achievements and tests.
+- Tutorial 24, "A fight in true 3D" (`docs/tutorials/24-smithy.md`, `examples/t24_smithy.py`):
+  the Cold Smithy, with a beetle and a hammer built from pieces in code, kinds of damage, and a
+  golem that summons beetles and carries the key to the back gate.
+
+#### The toolkit
+
+- `HeldKeys.settled(key)`: is a key surely held, not only maybe?
+- Without key releases (Apple Terminal), a tapped turn key in 3D turns a little, not for half a second,
+  and walking carries on while you turn.
+- The monster and loot editors, and the new one, take clicks and the wheel, and scroll when the window's
+  too small for every field.
+
+#### The website
+
 - The website, [ethicsyber.github.io/hearthglyph](https://ethicsyber.github.io/hearthglyph/), built
   from the repo's own docs by `scripts/make_site.py` and published by a GitHub Pages workflow on
   every push. Every guide, tutorial and reference is a themed page with a sidebar, contents and
@@ -128,6 +156,8 @@ All notable changes are recorded here. The format follows
   `term/theme.py`, with a picker. The play page runs the real package in the browser under
   Pyodide (`site/play/bridge.py`): the launcher, the showcase, games, workshops, galleries and
   workbenches, and code you write yourself, drawn into a terminal made of HTML.
+- The public roadmap plans phones and tablets: on-screen keys and touch gestures for the play
+  page, a phone layout, the toolkit on phone terminals, and a play page that works offline.
 
 ### Fixed
 
@@ -2118,7 +2148,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.11.0...v0.12.0

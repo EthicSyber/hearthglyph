@@ -222,6 +222,12 @@ in a level and it's a first-person fight (`hearthglyph.engine.shoot3d`): `hearth
 arena to try them in. `hearthglyph new my-shooter --template shooter` starts a game of your own from two
 levels, an enemy and a weapon, and [tutorial 24](tutorials/24-smithy.md) builds a small one in code.
 
+![The 3D gallery: the solids turning, textures in perspective, lamps round a dark hall, and hills in the haze](images/space3d.gif)
+
+| | |
+|---|---|
+| ![The 3D level editor on the Lantern Keep: from above, the front, the side and in 3D, then played](images/worldedit.gif) | ![The armoury editor on Ember Hold's: the sums of each fight, then two wolves in the arena](images/armouryedit.gif) |
+
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
 pushback and hit-stop, played a frame at a time. `hearthglyph frames` is a lab to watch it: a
@@ -664,6 +670,8 @@ glance off, and a wraith king who guards the way out. The Forge's door shuts beh
 the Cinder Halls a hidden shrine holds a cinder lord. Your weapons, bolts, embers and health come with you from level to level, and a fall
 starts that level again with what you brought. Aim with the mouse, or use the keys (`o` changes
 them). Each level keeps a best time, and `0` shows the achievements.
+
+![Up the Ash Road at dusk, through the village, with ash wolves on the way](images/hold.gif)
 
 ```sh
 hearthglyph hold                      # play
