@@ -40,9 +40,9 @@ release actually holds.
 Done:
 - choosing units (a click, a box, every one of a kind, control groups) and their orders: move,
   attack, attack-move, patrol, guard, hold and stop, waypoints and rally points, `hearthglyph rts`
+- moving as a crowd: formations, a shared flow field, steering round each other, keeping together
 
 To do:
-- moving as a crowd: flow fields, steering round each other, formations
 - fog of war and a minimap you can click
 - money, harvesters and bases: buildings on the grid, power, production and a tech tree, as data
 - fighting: kinds of unit and armour, ranges, shots and turrets

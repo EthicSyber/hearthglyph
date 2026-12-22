@@ -3,7 +3,8 @@ import math
 
 import pytest
 
-from hearthglyph.engine.rts import (KINDS, ORDERS, SKIRMISH, Field, Selection, UnitKind, skirmish)
+from hearthglyph.engine.rts import (CROWD, FORMATIONS, KINDS, ORDERS, SKIRMISH, Field, Selection, UnitKind,
+                                    skirmish)
 from hearthglyph.errors import HearthValueError
 from hearthglyph.term import App, Key, Mouse
 
@@ -65,6 +66,7 @@ def test_attack_and_attack_move():
     run(f, 20, until=lambda: not b.alive)
     assert not b.alive and not a.orders
     c = f.add("ranger", 2, 14, 7)
+    a.hp = a.kind.hp                               # (a fresh fight)
     f.command([a], "attack_move", at=(26.5, 7.5))
     run(f, 40, until=lambda: not a.orders or not a.alive)
     assert not c.alive and a.alive                 # fought on the way, then went on
@@ -213,6 +215,63 @@ def test_what_a_field_refuses_and_keeps_the_same():
     assert play() == play()
 
 
+def test_formations():
+    f = Field(OPEN)
+    line = f.formation((14.5, 7.5), 5, "line", facing=(1, 0))        # facing east: a rank north to south
+    assert {x for x, _ in line} == {14.5} and sorted(y for _, y in line) == [5.5, 6.5, 7.5, 8.5, 9.5]
+    line = f.formation((14.5, 7.5), 5, "line", facing=(0, 1))
+    assert {y for _, y in line} == {7.5}
+    col = f.formation((14.5, 7.5), 6, "column", facing=(1, 0))
+    assert len({x for x, _ in col}) == 3 and len({y for _, y in col}) == 2
+    box = f.formation((14.5, 7.5), 9, "box", facing=(1, 0))
+    assert len({x for x, _ in box}) == 3 and len({y for _, y in box}) == 3
+    wedge = f.formation((14.5, 7.5), 6, "wedge", facing=(1, 0))
+    assert wedge[0] == (14.5, 7.5) and all(x < 14.5 for x, _ in wedge[1:])   # the point in front
+    for kind in FORMATIONS:
+        spots = f.formation((2.5, 1.5), 12, kind, facing=(-1, -1))       # into a corner: all still open
+        assert len(set(spots)) == 12 and all(f.walkable(int(x), int(y)) for x, y in spots)
+    with pytest.raises(HearthValueError):
+        f.formation((5.5, 5.5), 3, "phalanx")
+    rangers = [f.add("ranger", 1, 2, y) for y in (2, 3)]
+    soldiers = [f.add("soldier", 1, 3, y) for y in (2, 3, 4)]
+    f.command(rangers + soldiers, "move", at=(20.5, 7.5), formation="column")
+    by_x = sorted(rangers + soldiers, key=lambda u: -u.order.at[0])
+    assert by_x[0].order.at[0] == 20.5 and all(u.kind.name == "soldier" for u in by_x[:2])   # in front
+    assert by_x[-1].kind.name == "ranger"                                                    # at the back
+    with pytest.raises(HearthValueError):
+        f.command(soldiers, "move", at=(9.5, 9.5), formation="phalanx")
+
+
+def test_a_crowd_shares_a_flow_field_and_crosses_a_bridge():
+    f = Field(SKIRMISH)
+    cells = [(x, y) for y in range(13, 27) for x in range(8, 18) if f.walkable(x, y)]
+    crowd = [f.add("soldier", 1, x, y) for x, y in cells[:40]]
+    f.command(crowd, "move", at=(62.5, 20.5), formation="box")
+    slots = {u.id: u.order.at for u in crowd}
+    f.step(1 / 30)
+    assert len({u.order.via for u in crowd}) == 1 and len(f._flows) == 1
+    t = run(f, 60, until=lambda: not any(u.orders for u in crowd))
+    assert t < 45
+    run(f, 10)                                               # the last shuffle into place
+    assert all(math.dist(u.at, slots[u.id]) < 0.8 for u in crowd)
+    few = crowd[:CROWD - 1]
+    f.command(few, "move", at=(20.5, 20.5))
+    assert all(u.order.via is None for u in few)           # a few find their own ways
+
+
+def test_keeping_together():
+    f = Field(OPEN)
+    fast = f.add("scout", 1, 2, 3)
+    slow = f.add("soldier", 1, 2, 5)
+    f.command([fast, slow], "move", at=(25.5, 4.5), together=True)
+    assert fast.order.pace == slow.order.pace == slow.kind.speed
+    run(f, 4)
+    assert abs(fast.x - slow.x) < 1.0
+    f.command([fast, slow], "move", at=(2.5, 4.5))
+    run(f, 2)
+    assert fast.x < slow.x - 3                                # each at its own pace
+
+
 def test_the_lab():
     from hearthglyph.bench.rts_ui import RtsScene
     clock = [0.0]
@@ -263,6 +322,11 @@ def test_the_lab():
     assert sc.sel.units == [barracks]
     feed(Mouse(*at(barracks.x + 4, barracks.y), "right", "press"))
     assert barracks.rally is not None and "Rally" in sc.message
+    feed(Key.parse("o"), Key.parse("o"), Key.parse("j"))
+    assert sc.formation == "column" and sc.together
+    n = len(sc.field.alive(1))
+    feed(Key.parse("x"))
+    assert len(sc.field.alive(1)) == n + 20
     feed(Key.parse("space"))
     t = sc.field.time
     app.step(dt=0.5)

@@ -17,9 +17,10 @@ the control groups 1 to 9.
     for _ in range(300):
         field.step(1 / 30)
 
-Positions are in tiles, with ``(x + 0.5, y + 0.5)`` the middle of tile ``(x, y)``. Moving as a
-crowd, fog of war, money, buildings to place and the computer's side come in later releases'
-steps; here units find their own ways by A* and keep a little apart.
+Positions are in tiles, with ``(x + 0.5, y + 0.5)`` the middle of tile ``(x, y)``. A group sent
+somewhere stands in a formation, shares one flow field most of the way and finds its own place
+at the end; units steer round others standing in their way, and friends with nothing to do give
+way. Fog of war, money, buildings to place and the computer's side come in later steps.
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field as _field
 
 from ..errors import HearthValueError
-from .paths import Grid, astar
+from .paths import DijkstraMap, FlowField, Grid, astar
 
 ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop")
 WALLS = "#~T"                       # rock, water and woods can't be walked on
@@ -37,6 +38,10 @@ TILES = {".": "grass", ",": "dirt", "#": "rock", "~": "water", "T": "woods", "="
 SLOW = {",": 1.3}                   # dirt is a little slower to cross; roads are quickest
 CHASE = 6.0                         # how far a guard, or an idle unit, goes after someone before coming back
 GROUPS = "123456789"
+FORMATIONS = ("loose", "line", "column", "box", "wedge")
+CROWD = 4                           # a group this big shares one flow field instead of an A* each
+FLOWS = 12                          # flow fields kept, newest first
+LEAVE = 3.5                         # how near the group's goal a unit leaves the flow field for its own place
 
 
 @dataclass(frozen=True)
@@ -91,6 +96,8 @@ class Order:
     target: "Unit | None" = None
     points: list[tuple[float, float]] = _field(default_factory=list)
     step: int = 0
+    via: tuple[int, int] | None = None      # the group's shared goal, followed by flow field
+    pace: float | None = None               # the group's speed, when keeping together
 
     def __post_init__(self):
         if self.kind not in ORDERS:
@@ -116,6 +123,8 @@ class Unit:
         self.rally: tuple[float, float] | None = None
         self.facing = 0.0
         self.hits = 0                                  # hits landed (for veterans, later)
+        self.best = math.inf                           # nearest it's been to where it's going, and when
+        self.since = 0.0
 
     def __repr__(self) -> str:
         return f"Unit({self.id}, {self.kind.name!r}, team {self.team}, at {self.x:.1f}, {self.y:.1f})"
@@ -179,6 +188,8 @@ class Field:
         self.on_event = on_event
         self.time = 0.0
         self._next = 1
+        self._flows: dict[tuple[int, int], FlowField] = {}
+        self._near: dict[tuple[int, int], list[Unit]] = {}
 
     # ------------------------------------------------------------------ units
     def kind(self, name: str) -> UnitKind:
@@ -264,23 +275,99 @@ class Field:
             ring = nxt
         return out
 
-    def _nearest_open(self, x: int, y: int) -> tuple[int, int] | None:
+    def formation(self, at: tuple[float, float], n: int, kind: str = "loose",
+                  facing: tuple[float, float] = (1.0, 0.0)) -> list[tuple[float, float]]:
+        """``n`` places for a group to stand at ``at`` in a formation, front ranks first:
+        ``loose`` (rings round the place), ``line`` (abreast, ten to a rank), ``column`` (two
+        abreast, one behind another), ``box`` (as square as can be) or ``wedge`` (a point in front,
+        each rank wider). ``facing`` is the way it faces; places on rock or water move to the
+        nearest open tile."""
+        if kind not in FORMATIONS:
+            raise HearthValueError("no such formation", value=kind, hint=", ".join(FORMATIONS))
+        if n <= 0:
+            return []
+        if kind == "loose":
+            return self.spots(at, n)
+        fx, fy = facing
+        d = math.hypot(fx, fy) or 1.0
+        fx, fy = fx / d, fy / d
+        sx, sy = -fy, fx                                   # to the right of facing
+        offsets: list[tuple[float, float]] = []            # (forward, side)
+        if kind == "wedge":
+            rank = 0
+            while len(offsets) < n:
+                offsets += [(-rank, j - rank / 2) for j in range(rank + 1)][:n - len(offsets)]
+                rank += 1
+        else:
+            per = {"line": min(n, 10), "column": min(n, 2), "box": max(1, math.ceil(math.sqrt(n)))}[kind]
+            for i in range(n):
+                row, col = divmod(i, per)
+                across = min(per, n - row * per)
+                offsets.append((-row, col - (across - 1) / 2))
+        out: list[tuple[float, float]] = []
+        taken: set[tuple[int, int]] = set()
+        for fwd, side in offsets:
+            x, y = at[0] + fx * fwd + sx * side, at[1] + fy * fwd + sy * side
+            cell = (int(math.floor(x)), int(math.floor(y)))
+            if not self.walkable(*cell) or cell in taken:
+                cell = self._nearest_open(*cell, avoid=taken)
+                if cell is None:
+                    continue
+            taken.add(cell)
+            out.append((cell[0] + 0.5, cell[1] + 0.5))
+        return out
+
+    @staticmethod
+    def _assign(units: Sequence[Unit], slots: Sequence[tuple[float, float]]) -> dict[int, tuple[float, float]]:
+        """Which unit takes which place: shorter reach to the front ranks, and within that, each
+        place to the nearest unit left."""
+        out: dict[int, tuple[float, float]] = {}
+        order = sorted(units, key=lambda u: (u.kind.reach, u.id))
+        i = 0
+        while i < len(order) and i < len(slots):
+            band = [u for u in order[i:] if u.kind.reach == order[i].kind.reach]
+            mine = list(slots[i:i + len(band)])
+            left = list(band)
+            for spot in mine:
+                u = min(left, key=lambda u: (math.dist(u.at, spot), u.id))
+                left.remove(u)
+                out[u.id] = spot
+            i += len(band)
+        return out
+
+    def flow(self, goal: tuple[int, int]) -> FlowField:
+        """The flow field to ``goal`` (kept, so a group shares one)."""
+        f = self._flows.pop(goal, None)
+        if f is None:
+            f = FlowField(DijkstraMap(self.grid, [goal]))
+        self._flows[goal] = f
+        while len(self._flows) > FLOWS:
+            self._flows.pop(next(iter(self._flows)))
+        return f
+
+    def _nearest_open(self, x: int, y: int, avoid: set[tuple[int, int]] | None = None) -> tuple[int, int] | None:
         for r in range(1, max(self.width, self.height)):
-            for dy in range(-r, r + 1):
-                for dx in range(-r, r + 1):
-                    if max(abs(dx), abs(dy)) == r and self.walkable(x + dx, y + dy):
-                        return (x + dx, y + dy)
+            ring = [(x + dx, y + dy) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if max(abs(dx), abs(dy)) == r]
+            ring.sort(key=lambda c: (math.hypot(c[0] - x, c[1] - y), c[1], c[0]))
+            for c in ring:
+                if self.walkable(*c) and (avoid is None or c not in avoid):
+                    return c
         return None
 
     def command(self, units: Iterable[Unit], kind: str, at: tuple[float, float] | None = None,
                 target: Unit | None = None, queue: bool = False,
-                points: Sequence[tuple[float, float]] = ()) -> int:
+                points: Sequence[tuple[float, float]] = (), formation: str = "loose",
+                together: bool = False) -> int:
         """Give ``units`` an order; with ``queue`` it goes after the ones they have (a waypoint).
 
-        ``move``, ``attack_move`` and ``guard`` of a spot spread the group round ``at``; a
-        ``patrol`` goes between where each unit is (or its last waypoint) and ``points`` (or
-        ``at``). Buildings take only ``stop``, and ``move`` sets their rally point. Returns how
-        many took the order."""
+        ``move``, ``attack_move`` and ``guard`` of a spot place the group at ``at`` in a
+        ``formation`` (see :meth:`formation`), facing the way it came; a group of :data:`CROWD`
+        or more shares one flow field there. With ``together`` they keep to the slowest one's
+        pace. A ``patrol`` goes between where each unit is (or its last waypoint) and ``points``
+        (or ``at``). Buildings take only ``stop``, and ``move`` sets their rally point. Returns
+        how many took the order."""
+        if formation not in FORMATIONS:
+            raise HearthValueError("no such formation", value=formation, hint=", ".join(FORMATIONS))
         if kind not in ORDERS:
             raise HearthValueError("no such order", value=kind, hint=", ".join(ORDERS))
         if kind == "attack" and target is None:
@@ -294,11 +381,19 @@ class Field:
                 b.rally = (at[0], at[1])
             elif b.kind.building and kind == "stop":
                 b.rally = None
-        spread = self.spots(at, len(movers)) if at is not None and kind in ("move", "attack_move", "guard") \
-            and target is None else []
-        movers.sort(key=lambda u: (u.distance(at) if at else 0.0, u.id))
-        for i, u in enumerate(movers):
-            spot = spread[i] if i < len(spread) else at
+        places: dict[int, tuple[float, float]] = {}
+        via = None
+        if at is not None and kind in ("move", "attack_move", "guard") and target is None and movers:
+            starts = [u.orders[-1].at if queue and u.orders and u.orders[-1].at else u.at for u in movers]
+            mx, my = sum(p[0] for p in starts) / len(starts), sum(p[1] for p in starts) / len(starts)
+            facing = (at[0] - mx, at[1] - my) if math.dist((mx, my), at) > 0.5 else (1.0, 0.0)
+            places = self._assign(movers, self.formation(at, len(movers), formation, facing))
+            if len(movers) >= CROWD and kind != "guard":
+                via = (int(at[0]), int(at[1])) if self.walkable(int(at[0]), int(at[1])) else \
+                    self._nearest_open(int(at[0]), int(at[1]))
+        pace = min(u.kind.speed for u in movers) if together and movers else None
+        for u in movers:
+            spot = places.get(u.id, at)
             if kind == "stop":
                 o = None
             elif kind == "patrol":
@@ -307,11 +402,12 @@ class Field:
             elif kind == "hold":
                 o = Order("hold", at=(u.x, u.y))
             else:
-                o = Order(kind, at=spot, target=target)
+                o = Order(kind, at=spot, target=target, via=via, pace=pace)
             if not queue or kind in ("stop", "hold"):
                 u.orders.clear()
                 u.fighting = None
                 u.path, u.goal = [], None
+                u.best, u.since = math.inf, self.time
             if o is not None:
                 u.orders.append(o)
             u.home = (u.x, u.y)
@@ -321,6 +417,10 @@ class Field:
     def step(self, dt: float) -> None:
         """Move the world on by ``dt`` seconds."""
         self.time += dt
+        self._near = {}
+        for u in self.units:
+            if u.alive:
+                self._near.setdefault(u.cell, []).append(u)
         for u in list(self.units):
             if u.alive:
                 self._run(u, dt)
@@ -345,6 +445,7 @@ class Field:
                         and math.dist(f.at, self._anchor(u)) > CHASE + u.kind.reach):
                 u.fighting = None
                 u.path, u.goal = [], None
+                u.best, u.since = math.inf, self.time
             else:
                 self._fight(u, f, dt, chase=not (u.order and u.order.kind == "hold"))
                 return
@@ -353,7 +454,7 @@ class Field:
             self._idle(u, dt)
             return
         if o.kind == "move":
-            if self._go(u, o.at, dt):
+            if self._go(u, o.at, dt, via=o.via, pace=o.pace):
                 self._done(u)
         elif o.kind == "attack":
             if o.target is None or not o.target.alive:
@@ -362,13 +463,14 @@ class Field:
                 self._fight(u, o.target, dt)
         elif o.kind == "attack_move":
             if not self._engage(u):
-                if self._go(u, o.at, dt):
+                if self._go(u, o.at, dt, via=o.via, pace=o.pace):
                     self._done(u)
         elif o.kind == "patrol":
             if not self._engage(u):
                 if self._go(u, o.points[o.step], dt):
                     o.step = (o.step + 1) % len(o.points)
                     u.path, u.goal = [], None
+                    u.best, u.since = math.inf, self.time
         elif o.kind == "guard":
             spot = o.target.at if o.target is not None and o.target.alive else o.at
             if o.target is not None and not o.target.alive:
@@ -391,7 +493,8 @@ class Field:
     def _done(self, u: Unit) -> None:
         o = u.orders.pop(0)
         u.path, u.goal = [], None
-        u.home = (u.x, u.y)
+        u.best, u.since = math.inf, self.time
+        u.home = o.at if o.kind == "move" and o.at and self.walkable(int(o.at[0]), int(o.at[1])) else (u.x, u.y)
         if o.kind == "move":
             self._event("arrived", unit=u, at=o.at)
 
@@ -413,6 +516,7 @@ class Field:
                 return False
         u.fighting = target
         u.path, u.goal = [], None
+        u.best, u.since = math.inf, self.time
         return True
 
     def _fight(self, u: Unit, target: Unit, dt: float, chase: bool = True) -> None:
@@ -446,8 +550,10 @@ class Field:
                 and not target.kind.building and u.distance(target) <= target.kind.sight:
             target.fighting = u                          # hit back
 
-    def _go(self, u: Unit, at: tuple[float, float], dt: float, near: float = 0.15) -> bool:
-        """Walk towards ``at``; True once there (within ``near``)."""
+    def _go(self, u: Unit, at: tuple[float, float], dt: float, near: float = 0.15,
+            via: tuple[int, int] | None = None, pace: float | None = None) -> bool:
+        """Walk towards ``at``; True once there (within ``near``). With ``via``, follow the
+        group's flow field there while still far off, then find the way to ``at`` itself."""
         if math.dist(at, u.at) <= near:
             return True
         goal = (int(at[0]), int(at[1]))
@@ -457,27 +563,76 @@ class Field:
                 return True
             goal = open_
             at = (goal[0] + 0.5, goal[1] + 0.5)
+        speed = (pace or u.kind.speed) * dt / SLOW.get(self.tile(*u.cell), 1.0)
+        if via is not None and u.goal != goal and math.dist(u.at, (via[0] + 0.5, via[1] + 0.5)) > LEAVE:
+            dx, dy = self.flow(via).direction(*u.cell)
+            if (dx, dy) != (0, 0):
+                self._step_to(u, (u.cell[0] + dx + 0.5, u.cell[1] + dy + 0.5), speed, snap=False)
+                return False
+        left = math.dist(at, u.at)
+        if left < u.best - 0.05:
+            u.best, u.since = left, self.time
+        elif left < 1.5 and 2.0 < self.time - u.since < 5.0:
+            return True                                   # near enough, and the way's crowded: done
+        elif self.time - u.since >= 5.0:
+            u.best, u.since = left, self.time             # (and then, now and then, try again)
         if u.goal != goal or (not u.path and u.cell != goal):
             route = astar(self.grid, u.cell, goal, limit=4000) if self.walkable(*u.cell) else [goal]
             u.goal = goal
             u.path = (route or [goal])[1:]
         target = (u.path[0][0] + 0.5, u.path[0][1] + 0.5) if u.path else at
+        if self._step_to(u, target, speed) and u.path:
+            u.path.pop(0)
+        return not u.path and math.dist(at, u.at) <= near
+
+    def _step_to(self, u: Unit, target: tuple[float, float], pace: float, snap: bool = True) -> bool:
+        """Move ``pace`` towards ``target``, steering round anyone standing in the way; True if
+        it got there."""
         dx, dy = target[0] - u.x, target[1] - u.y
         d = math.hypot(dx, dy)
-        pace = u.kind.speed * dt / SLOW.get(self.tile(*u.cell), 1.0)
+        if d < 1e-9:
+            return True
+        ux, uy = dx / d, dy / d
         if d <= pace:
-            u.x, u.y = target
-            if u.path:
-                u.path.pop(0)
-            return not u.path and math.dist(at, u.at) <= near
-        u.x += dx / d * pace
-        u.y += dy / d * pace
-        u.facing = math.atan2(dy, dx)
-        return False
+            if snap:
+                u.x, u.y = target
+                return True
+            steer = None
+        else:
+            steer = self._avoid(u, ux, uy)
+        if steer is not None:
+            ux, uy = steer
+        step = min(pace, d) if steer is None else pace
+        nx, ny = u.x + ux * step, u.y + uy * step
+        if not self.walkable(int(nx), int(ny)):
+            nx, ny = u.x + dx / d * min(pace, d), u.y + dy / d * min(pace, d)
+        u.x, u.y = nx, ny
+        u.facing = math.atan2(uy, ux)
+        return d <= pace and steer is None
+
+    def _avoid(self, u: Unit, ux: float, uy: float) -> tuple[float, float] | None:
+        """A way round a unit standing just ahead (one that isn't going anywhere), or None."""
+        cx, cy = u.cell
+        for oy in (-1, 0, 1):
+            for ox in (-1, 0, 1):
+                for v in self._near.get((cx + ox, cy + oy), ()):
+                    if v is u or not v.alive or (v.order is not None and v.order.kind not in ("hold", "guard")
+                                                 and v.fighting is None and not v.kind.building):
+                        continue
+                    if v.team == u.team and v.order is None and v.fighting is None and not v.kind.building:
+                        continue                                  # a friend with nothing to do gives way
+                    rx, ry = v.x - u.x, v.y - u.y
+                    ahead = rx * ux + ry * uy
+                    across = ux * ry - uy * rx
+                    if 0 < ahead < 0.95 and abs(across) < 0.6:
+                        side = -1.0 if across > 0 else 1.0       # away from it
+                        sx, sy = ux - uy * side * 1.1, uy + ux * side * 1.1
+                        n = math.hypot(sx, sy)
+                        return (sx / n, sy / n)
+        return None
 
     def _spread(self, dt: float) -> None:
-        """Units that stand on top of each other step a little apart (crowds move properly in
-        the next step of this release)."""
+        """Units that stand on top of each other step a little apart."""
         movers = [u for u in self.units if u.alive and not u.kind.building]
         cells: dict[tuple[int, int], list[Unit]] = {}
         for u in movers:
@@ -498,10 +653,19 @@ class Field:
                         else:
                             ux, uy = (v.x - u.x) / d, (v.y - u.y) / d
                         push = min(0.35, (0.7 - d)) * 0.5 * min(1.0, dt * 8)
-                        for w, sign in ((u, -1), (v, 1)):
+                        pair = ((u, -1), (v, 1))
+                        if u.team == v.team and self._going(u) != self._going(v):
+                            pair = tuple(p for p in pair if not self._going(p[0]))   # the idle one gives way
+                            push *= 2
+                        for w, sign in pair:
                             nx, ny = w.x + sign * ux * push, w.y + sign * uy * push
                             if self.walkable(int(nx), int(ny)):
                                 w.x, w.y = nx, ny
+
+    @staticmethod
+    def _going(u: Unit) -> bool:
+        """Is it on its way somewhere (not standing, holding or fighting)?"""
+        return u.fighting is None and u.order is not None and u.order.kind in ("move", "attack_move", "patrol")
 
     def _make(self, b: Unit, dt: float) -> None:
         if not b.kind.makes:
@@ -700,5 +864,5 @@ def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None)
     return f
 
 
-__all__ = ["CHASE", "GROUPS", "KINDS", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
+__all__ = ["CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]

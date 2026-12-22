@@ -11,7 +11,9 @@ Your side is blue, on the west bank; the other side is red, across the river. Wi
   anywhere else, move there. With a building chosen it sets the rally point its new units go to.
 
 Keys: ``a`` attack-move, ``m`` move, ``p`` patrol and ``g`` guard (each then a click on the place),
-``h`` hold, ``s`` stop; ``w`` turns waypoints on, so orders queue up after the ones they have;
+``h`` hold, ``s`` stop; ``o`` picks a formation (loose, line, column, box, wedge), ``j`` keeps a
+group to its slowest one's pace, ``x`` brings twenty more soldiers to try a crowd with;
+``w`` turns waypoints on, so orders queue up after the ones they have;
 ``e`` chooses every one of the chosen kind on screen; ``1``–``9`` choose a control group (twice to
 look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
 further), ``f`` looks at what's chosen, space pauses, ``r`` starts again, ``q`` quits.
@@ -20,7 +22,7 @@ from __future__ import annotations
 
 import time
 
-from ..engine.rts import Field, Selection, Unit, skirmish
+from ..engine.rts import FORMATIONS, Field, Selection, Unit, skirmish
 from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.keys import SHIFT
 
@@ -55,6 +57,8 @@ class RtsScene(Scene):
         self.cam = [0, 0]
         self.mode = ""                  # an order waiting for its place
         self.queue = False              # waypoints
+        self.formation = "loose"
+        self.together = False           # keep to the slowest one's pace
         self.adding = False             # the + mode, for terminals that keep shift-clicks
         self.assigning = False          # c pressed: the next number makes a group
         self.paused = False
@@ -115,7 +119,8 @@ class RtsScene(Scene):
             self.say("Choose some of your units first.")
             return 0
         q = self.queue if queue is None else queue
-        n = self.field.command(units, kind, at=at, target=target, queue=q)
+        n = self.field.command(units, kind, at=at, target=target, queue=q, formation=self.formation,
+                               together=self.together)
         if at is not None and n:
             self.pings.append((at[0], at[1], kind, self.field.time))
         words = {"move": "moving", "attack": "attacking", "attack_move": "attack-moving", "patrol": "patrolling",
@@ -125,6 +130,16 @@ class RtsScene(Scene):
         elif n:
             self.say(f"{n} {words}" + (" (after their other orders)" if q and kind not in ("hold", "stop") else ""))
         return n
+
+    def reinforce(self, n: int) -> list[Unit]:
+        """``n`` more soldiers for your side, round your barracks (or your first unit)."""
+        home = next((u for u in self.field.alive(self.sel.team) if u.kind.building), None) \
+            or next(iter(self.field.alive(self.sel.team)), None)
+        if home is None:
+            return []
+        spots = [p for p in self.field.spots((home.x + 4, home.y), n + 8)
+                 if self.field.unit_at(*p, reach=0.5) is None][:n]
+        return [self.field.add("soldier", self.sel.team, *p) for p in spots]
 
     def smart(self, at: tuple[float, float]) -> None:
         """A right-click's order."""
@@ -195,6 +210,16 @@ class RtsScene(Scene):
             self.order("hold")
         elif k == "s":
             self.order("stop")
+        elif k == "o":
+            self.formation = FORMATIONS[(FORMATIONS.index(self.formation) + 1) % len(FORMATIONS)]
+            self.say(f"Formation: {self.formation}.")
+        elif k == "j":
+            self.together = not self.together
+            self.say("Together: groups keep to the slowest one's pace." if self.together else
+                     "Together off: each goes at its own pace.")
+        elif k == "x":
+            made = self.reinforce(20)
+            self.say(f"{len(made)} more soldiers by the barracks: try moving a crowd.")
         elif k == "w":
             self.queue = not self.queue
             self.say("Waypoints on: orders queue up." if self.queue else "Waypoints off: orders replace the last.")
@@ -368,6 +393,10 @@ class RtsScene(Scene):
         bits = []
         if self.mode:
             bits.append(f"{self.mode.replace('_', '-')}: click a place · esc cancels")
+        if self.formation != "loose":
+            bits.append(f"formation {self.formation}")
+        if self.together:
+            bits.append("together")
         if self.queue:
             bits.append("waypoints on")
         if self.adding:
@@ -382,7 +411,8 @@ class RtsScene(Scene):
         s.text(0, row + 1, " " * W, "on #161a22")
         s.text(1, row + 1, line[:W - 2], "#a8a090 on #161a22")
         key_hints(s, H - 1, [("drag", "choose"), ("right-click", "order"), ("a", "attack-move"), ("p", "patrol"),
-                             ("g", "guard"), ("h", "hold"), ("s", "stop"), ("w", "waypoints"), ("c 1-9", "group"),
+                             ("g", "guard"), ("h", "hold"), ("s", "stop"), ("o", "formation"), ("w", "waypoints"),
+                             ("c 1-9", "group"), ("x", "more"),
                              ("arrows", "look"), ("space", "pause"), ("q", "quit")], 1)
 
     def _cell(self, x: float, y: float) -> tuple[int, int] | None:

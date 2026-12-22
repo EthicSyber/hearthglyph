@@ -11210,7 +11210,9 @@ A battlefield: tiles, units and their orders.
 - `.in_box(x0: float, y0: float, x1: float, y1: float, team: int | None = None) -> list[Unit]` — Living units whose middles are inside the box (corners either way round).
 - `.enemies_near(unit: Unit, reach: float) -> list[Unit]` — Enemies within `reach`, nearest first.
 - `.spots(at: tuple[float, float], n: int) -> list[tuple[float, float]]` — `n` open places round `at` for a group to stand, nearest first, so they don't all aim for one tile.
-- `.command(units: Iterable[Unit], kind: str, at: tuple[float, float] | None = None, target: Unit | None = None, queue: bool = False, points: Sequence[tuple[float, float]] = ()) -> int` — Give `units` an order; with `queue` it goes after the ones they have (a waypoint).
+- `.formation(at: tuple[float, float], n: int, kind: str = 'loose', facing: tuple[float, float] = (1.0, 0.0)) -> list[tuple[float, float]]` — `n` places for a group to stand at `at` in a formation, front ranks first: `loose` (rings round the place), `line` (abreast, ten to a rank), `column` (two abreast, one behind another), `box` (as square as can be) or `wedge` (a point in front, each rank wider). `facing` is the way it faces; places on rock or water move to the nearest open tile.
+- `.flow(goal: tuple[int, int]) -> FlowField` — The flow field to `goal` (kept, so a group shares one).
+- `.command(units: Iterable[Unit], kind: str, at: tuple[float, float] | None = None, target: Unit | None = None, queue: bool = False, points: Sequence[tuple[float, float]] = (), formation: str = 'loose', together: bool = False) -> int` — Give `units` an order; with `queue` it goes after the ones they have (a waypoint).
 - `.step(dt: float) -> None` — Move the world on by `dt` seconds.
 
 ### `Unit(uid: int, kind: UnitKind, team: int, x: float, y: float)`
@@ -11241,7 +11243,7 @@ A kind of unit or building.
 
 - `.building`
 
-### `Order(kind: str, at: tuple[float, float] | None = None, target: 'Unit | None' = None, points: list[tuple[float, float]] = <factory>, step: int = 0)`
+### `Order(kind: str, at: tuple[float, float] | None = None, target: 'Unit | None' = None, points: list[tuple[float, float]] = <factory>, step: int = 0, via: tuple[int, int] | None = None, pace: float | None = None)`
 
 *class*
 

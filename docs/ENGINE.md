@@ -2520,9 +2520,40 @@ woods can't be walked on, `,` dirt is slower, and `.` grass and `=` road are ope
 
 With `queue=True` the order goes after the ones they have, so a run of them are waypoints; a
 patrol queued after a move starts from that move's end. A group sent to one place spreads out
-round it (`field.spots`), each to its own tile. Units with nothing to do still take on enemies
-who come in sight and go back to where they stood; anyone hit hits back. Each finds its own way
-by A*; moving as a crowd comes in the next step.
+round it, each to its own tile. Units with nothing to do still take on enemies who come in sight
+and go back to where they stood; anyone hit hits back.
+
+### Moving as a crowd
+
+`command` takes a `formation` (`FORMATIONS`): `loose` (rings round the place, the default),
+`line` (abreast, ten to a rank), `column` (two abreast), `box` or `wedge` (a point in front,
+each rank wider). It faces the way the group came, shorter reach goes in front (soldiers
+before rangers), and each place goes to the nearest unit left; places on rock or water move to
+the nearest open tile. `field.formation(at, n, kind, facing)` gives the places by themselves.
+
+A group of `CROWD` (4) or more shares one flow field to the place (`field.flow`, kept for the
+last `FLOWS`), so a hundred units cost hardly more than one; within `LEAVE` tiles of it each
+finds the way to its own place. With `together=True` they keep to the slowest one's pace.
+
+On the way, a unit steers round anyone standing in its path; friends with nothing to do give
+way and step back afterwards, so a crowd passes through those who got there first. A unit near
+its place that can't get closer for two seconds counts as there, and shuffles in once there's
+room. A hundred and twenty soldiers crossing the sample map's bridge take about 1.5 ms a step.
+
+```python
+from hearthglyph.engine.rts import Field
+
+MAP = ["#" * 30] + ["#" + "." * 28 + "#" for _ in range(14)] + ["#" * 30]
+field = Field(MAP)
+crowd = [field.add("soldier", 1, x, y) for x in range(2, 6) for y in range(2, 7)]
+field.command(crowd, "move", at=(22.5, 7.5), formation="wedge")
+for _ in range(30 * 15):
+    field.step(1 / 30)
+assert not any(u.orders for u in crowd)
+```
+
+In the lab, `o` picks the formation, `j` keeps groups together and `x` brings twenty more
+soldiers to try a crowd with.
 
 A unit kind (`UnitKind`) has health, speed, reach, damage, time between hits and sight; `KINDS`
 has a soldier, a ranger (who shoots from five tiles), a quick scout and a barracks. A building

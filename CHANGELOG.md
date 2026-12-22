@@ -15,6 +15,10 @@ All notable changes are recorded here. The format follows
   back; anyone hit hits back; a barracks makes units and sends them to its rally point.
   `Selection` chooses units by a click, a box or their kind, with control groups 1 to 9.
   `hearthglyph rts` is the strategy lab to try it in.
+- Moving as a crowd in real-time strategy: formations (loose, line, column, box, wedge, with
+  shorter reach in front), one shared flow field for a group instead of a path each, steering
+  round units in the way, friends giving way, and keeping to the slowest one's pace. A hundred
+  and twenty units cross a bridge at about 1.5 ms a step.
 
 ## [0.15.0] - 2026-12-21
 
