@@ -51,6 +51,7 @@ Done:
 - first-person fighting: weapons, enemies that hunt you, health and pickups, `hearthglyph shoot`
 - weapons and enemies as files, with an editor and an arena, `hearthglyph armouryedit`
 - a first-person template, `hearthglyph new my-game --template shooter`
+- Ember Hold, the showcase: three levels from the Ash Road to the Cinder Warden, `hearthglyph hold`
 
 To do:
 - a showcase and a tutorial

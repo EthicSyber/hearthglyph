@@ -310,8 +310,8 @@ def test_aiming_with_the_mouse():
         app.step(dt=0.01)
     move(40, 11)
     assert sc.pointer is None                                              # it has to move to take over
-    move(46, 11)
-    assert sc.pointer == (46, 11)
+    move(44, 11)
+    assert sc.pointer == (44, 11)
     yaw = sc.you.yaw
     for _ in range(5):
         app.step(dt=0.05)
@@ -319,7 +319,7 @@ def test_aiming_with_the_mouse():
     move(78, 11)
     for _ in range(10):
         app.step(dt=0.05)
-    assert 20 < sc.you.yaw < 120
+    assert 40 < sc.you.yaw < 170
     for _ in range(80):
         app.step(dt=0.1)
     yaw = sc.you.yaw

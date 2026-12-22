@@ -220,11 +220,13 @@
 <rect x="644.0" y="480.8" width="76.0" height="18.6" fill="#0f0b09"/>
 <rect x="14.0" y="499.0" width="8.8" height="18.6" fill="#0f0b09"/>
 <rect x="22.4" y="499.0" width="34.0" height="18.6" fill="#4a3426"/>
-<rect x="56.0" y="499.0" width="76.0" height="18.6" fill="#0f0b09"/>
+<rect x="56.0" y="499.0" width="34.0" height="18.6" fill="#0f0b09"/>
+<rect x="89.6" y="499.0" width="42.4" height="18.6" fill="#1d1815"/>
 <rect x="131.6" y="499.0" width="59.2" height="18.6" fill="#4a3426"/>
-<rect x="190.4" y="499.0" width="59.2" height="18.6" fill="#0f0b09"/>
+<rect x="190.4" y="499.0" width="59.2" height="18.6" fill="#1d1815"/>
 <rect x="249.2" y="499.0" width="25.6" height="18.6" fill="#4a3426"/>
-<rect x="274.4" y="499.0" width="445.6" height="18.6" fill="#0f0b09"/>
+<rect x="274.4" y="499.0" width="370.0" height="18.6" fill="#1d1815"/>
+<rect x="644.0" y="499.0" width="76.0" height="18.6" fill="#0f0b09"/>
 <g xml:space="preserve" style="white-space:pre">
 <text x="30.8" y="58.2" fill="#e04a1a" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
 <text x="173.6" y="58.2" fill="#e04a1a" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
@@ -292,32 +294,38 @@
 <text x="400.4" y="385.8" fill="#8a8178" textLength="117.6" lengthAdjust="spacingAndGlyphs">three dungeons</text>
 <text x="526.4" y="385.8" fill="#8a8178">·</text>
 <text x="543.2" y="385.8" fill="#8a8178" textLength="84.0" lengthAdjust="spacingAndGlyphs">the Warden</text>
-<text x="131.6" y="404.0" fill="#e8e0d4" textLength="109.2" lengthAdjust="spacingAndGlyphs">8. Ember Duel</text>
-<text x="316.4" y="404.0" fill="#8a8178" textLength="67.2" lengthAdjust="spacingAndGlyphs">fighting</text>
-<text x="392.0" y="404.0" fill="#8a8178">·</text>
-<text x="408.8" y="404.0" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">arcade</text>
+<text x="131.6" y="404.0" fill="#e8e0d4" textLength="109.2" lengthAdjust="spacingAndGlyphs">8. Ember Hold</text>
+<text x="274.4" y="404.0" fill="#8a8178" textLength="58.8" lengthAdjust="spacingAndGlyphs">true 3D</text>
+<text x="341.6" y="404.0" fill="#8a8178">·</text>
+<text x="358.4" y="404.0" fill="#8a8178" textLength="100.8" lengthAdjust="spacingAndGlyphs">the Ash Road</text>
 <text x="467.6" y="404.0" fill="#8a8178">·</text>
-<text x="484.4" y="404.0" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">versus</text>
-<text x="543.2" y="404.0" fill="#8a8178">·</text>
-<text x="560.0" y="404.0" fill="#8a8178" textLength="67.2" lengthAdjust="spacingAndGlyphs">training</text>
+<text x="484.4" y="404.0" fill="#8a8178" textLength="142.8" lengthAdjust="spacingAndGlyphs">the Cinder Warden</text>
 <text x="14.0" y="422.2" fill="#ffcf5a">·</text>
-<text x="131.6" y="422.2" fill="#e8e0d4" textLength="117.6" lengthAdjust="spacingAndGlyphs">9. Ember Delve</text>
-<text x="274.4" y="422.2" fill="#8a8178" textLength="75.6" lengthAdjust="spacingAndGlyphs">roguelike</text>
-<text x="358.4" y="422.2" fill="#8a8178">·</text>
-<text x="375.2" y="422.2" fill="#8a8178" textLength="100.8" lengthAdjust="spacingAndGlyphs">a town above</text>
-<text x="484.4" y="422.2" fill="#8a8178">·</text>
-<text x="501.2" y="422.2" fill="#8a8178" textLength="126.0" lengthAdjust="spacingAndGlyphs">six floors down</text>
+<text x="131.6" y="422.2" fill="#e8e0d4" textLength="109.2" lengthAdjust="spacingAndGlyphs">9. Ember Duel</text>
+<text x="316.4" y="422.2" fill="#8a8178" textLength="67.2" lengthAdjust="spacingAndGlyphs">fighting</text>
+<text x="392.0" y="422.2" fill="#8a8178">·</text>
+<text x="408.8" y="422.2" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">arcade</text>
+<text x="467.6" y="422.2" fill="#8a8178">·</text>
+<text x="484.4" y="422.2" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">versus</text>
+<text x="543.2" y="422.2" fill="#8a8178">·</text>
+<text x="560.0" y="422.2" fill="#8a8178" textLength="67.2" lengthAdjust="spacingAndGlyphs">training</text>
 <text x="660.8" y="422.2" fill="#ffcf5a">✦</text>
-<text x="123.2" y="440.4" fill="#e8e0d4" textLength="176.4" lengthAdjust="spacingAndGlyphs">10. Terminal Showcase</text>
-<text x="484.4" y="440.4" fill="#8a8178" textLength="142.8" lengthAdjust="spacingAndGlyphs">engine test bench</text>
-<text x="123.2" y="458.6" fill="#e8e0d4" textLength="92.4" lengthAdjust="spacingAndGlyphs">11. Options</text>
-<text x="518.0" y="458.6" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">theme</text>
-<text x="568.4" y="458.6" fill="#8a8178">·</text>
-<text x="585.2" y="458.6" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">speed</text>
+<text x="123.2" y="440.4" fill="#e8e0d4" textLength="126.0" lengthAdjust="spacingAndGlyphs">10. Ember Delve</text>
+<text x="274.4" y="440.4" fill="#8a8178" textLength="75.6" lengthAdjust="spacingAndGlyphs">roguelike</text>
+<text x="358.4" y="440.4" fill="#8a8178">·</text>
+<text x="375.2" y="440.4" fill="#8a8178" textLength="100.8" lengthAdjust="spacingAndGlyphs">a town above</text>
+<text x="484.4" y="440.4" fill="#8a8178">·</text>
+<text x="501.2" y="440.4" fill="#8a8178" textLength="126.0" lengthAdjust="spacingAndGlyphs">six floors down</text>
+<text x="123.2" y="458.6" fill="#e8e0d4" textLength="176.4" lengthAdjust="spacingAndGlyphs">11. Terminal Showcase</text>
+<text x="484.4" y="458.6" fill="#8a8178" textLength="142.8" lengthAdjust="spacingAndGlyphs">engine test bench</text>
 <text x="652.4" y="458.6" fill="#ffe6a0" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
 <text x="694.4" y="458.6" fill="#ffe6a0" textLength="8.4" lengthAdjust="spacingAndGlyphs">*</text>
-<text x="123.2" y="476.8" fill="#e8e0d4" textLength="67.2" lengthAdjust="spacingAndGlyphs">12. Quit</text>
+<text x="123.2" y="476.8" fill="#e8e0d4" textLength="92.4" lengthAdjust="spacingAndGlyphs">12. Options</text>
+<text x="518.0" y="476.8" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">theme</text>
+<text x="568.4" y="476.8" fill="#8a8178">·</text>
+<text x="585.2" y="476.8" fill="#8a8178" textLength="42.0" lengthAdjust="spacingAndGlyphs">speed</text>
 <text x="677.6" y="476.8" fill="#ffe6a0">·</text>
+<text x="123.2" y="495.0" fill="#e8e0d4" textLength="67.2" lengthAdjust="spacingAndGlyphs">13. Quit</text>
 <text x="30.8" y="513.2" fill="#e8e0d4">↑</text>
 <text x="39.2" y="513.2" fill="#e8e0d4">↓</text>
 <text x="64.4" y="513.2" fill="#8a8178" textLength="50.4" lengthAdjust="spacingAndGlyphs">choose</text>
@@ -325,6 +333,4 @@
 <text x="198.8" y="513.2" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">open</text>
 <text x="257.6" y="513.2" fill="#e8e0d4" textLength="8.4" lengthAdjust="spacingAndGlyphs">q</text>
 <text x="282.8" y="513.2" fill="#8a8178" textLength="33.6" lengthAdjust="spacingAndGlyphs">quit</text>
-<text x="467.6" y="513.2" fill="#ffe6a0">·</text>
-<text x="610.4" y="513.2" fill="#ffe6a0">·</text>
 </g></svg>

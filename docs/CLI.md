@@ -38,8 +38,8 @@ positional arguments:
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
-                        bigtext, road, monsteredit, lootedit, delve, crypt,
-                        dungeon, dungeonedit, stageedit, fighteredit,
+                        bigtext, road, monsteredit, lootedit, delve, hold,
+                        crypt, dungeon, dungeonedit, stageedit, fighteredit,
                         moveedit, duel, trials, replay, arcade, fight,
                         training, versus, frames, paths, atlas, loot, minds,
                         genlab, sectors, 3d, world, shoot, worldedit,
@@ -286,6 +286,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `monsteredit` | the monster editor: a roguelike's monsters, with the odds of a fight on each floor and a trial fight |
 | `lootedit` | the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit |
 | `delve` | Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom |
+| `hold` | Ember Hold: first person in true 3D: the Ash Road, the Cinder Halls and the Warden's forge; hold N starts in level N |
 | `crypt` | Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt |
 | `dungeon` | first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt] |
 | `dungeonedit` | the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt] |

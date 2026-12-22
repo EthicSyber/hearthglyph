@@ -44,6 +44,7 @@ TARGETS = {
     "monsteredit": "the monster editor: a roguelike's monsters, with the odds of a fight on each floor and a trial fight",
     "lootedit": "the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit",
     "delve": "Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom",
+    "hold": "Ember Hold: first person in true 3D: the Ash Road, the Cinder Halls and the Warden's forge; hold N starts in level N",
     "crypt": "Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt",
     "dungeon": "first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt]",
     "dungeonedit": "the dungeon editor: paint from above, watch it from inside, play it: hearthglyph dungeonedit [FILE.txt]",
@@ -82,7 +83,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -398,6 +399,14 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.delve import delve
         from .games.options import sounds
         return delve(args.seed, sounds=sounds()), "Ember Delve"
+    if w == "hold":
+        from .games.hold import hold, level_files
+        from .games.options import sounds
+        from .errors import HearthValueError
+        first = args.args[0] if args.args else "1"
+        if not first.isdigit() or not 1 <= int(first) <= len(level_files()):
+            raise HearthValueError(f"there's no level {first}", hint=f"1 to {len(level_files())}")
+        return hold(int(first) - 1, sounds=sounds()), "Ember Hold"
     if w == "crypt":
         from .games.crypt import crypt
         from .games.options import sounds

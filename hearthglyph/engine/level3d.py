@@ -628,9 +628,9 @@ class LevelWalk3D(Scene):
             x, y = (self.pointer[0] + 0.5) * 2 / W - 1, 1 - (self.pointer[1] - 0.5) * 2 / H
             fast = self.options["mouse_speed"] / 5
             if self.t - self._pointed < 3:                         # it may have left the window: don't spin for ever
-                for v, rest, most, go in ((x, 0.2, 170, you.turn), (y, 0.45, 70, you.look)):
+                for v, rest, most, go in ((x, 0.14, 250, you.turn), (y, 0.4, 85, you.look)):
                     over = max(0.0, abs(v) - rest) / (1 - rest)
-                    go(math.copysign(over ** 1.5 * most * fast * dt, v))
+                    go(math.copysign(over ** 1.25 * most * fast * dt, v))
             if abs(y) < 0.4 and not self.held("look_down", "look_up"):
                 you.look(max(-20 * dt, min(20 * dt, -you.pitch)))   # and the view comes level again
         ahead, aside = self.held("back", "forward"), self.held("step_left", "step_right")

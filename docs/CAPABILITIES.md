@@ -393,6 +393,7 @@ hearthglyph arcade                   # climb a ladder of opponents to the boss a
 hearthglyph trials                   # combo trials to land on the dummy
 hearthglyph replay FIGHT.json        # watch a saved fight again
 hearthglyph stageedit shrine         # a fighting stage's sky, floor and layers
+hearthglyph hold                     # Ember Hold: true 3D, the Ash Road to the Cinder Warden
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph duel                     # Ember Duel: a fighting game, four fighters and the Cinder Warden
 hearthglyph delve                    # Ember Delve: a roguelike, a town above and six floors below
@@ -652,6 +653,26 @@ hearthglyph fxedit my-looks/ember.json  # change Ember's look, then play again
 
 [Tutorial 19](tutorials/19-spells.md) builds a spell of your own from the same pieces.
 
+## Ember Hold
+
+First person in true 3D, made only with the game engine. The hearth of Ember Hold has gone cold.
+Walk the Ash Road at dusk up to the hold's gate, find the key to the forge stair in the Cinder Halls,
+and put out the Cinder Warden in the Forge: it carries the key to the way out. Ash hounds run at you
+low and fast, ash wraiths keep their distance and throw cinders, and the hold's old skeletons still
+keep watch. Your weapons, bolts, embers and health come with you from level to level, and a fall
+starts that level again with what you brought. Aim with the mouse, or use the keys (`o` changes
+them). Each level keeps a best time, and `0` shows the achievements.
+
+```sh
+hearthglyph hold                      # play
+hearthglyph hold 3                    # start in the Forge, with only a sword
+hearthglyph worldedit my-hold.json    # make a level: F5 fights in it
+hearthglyph armouryedit               # make weapons and enemies, and try them in an arena
+```
+
+The levels, the enemies and their models are files in `hearthglyph/games/hold/levels/`, made with the
+level, armoury and model editors. `hearthglyph new my-game --template shooter` starts a game like it.
+
 ## Ember Crypt
 
 A first-person crawl made only with the game engine: below the hearth, the cellar stair goes
@@ -759,7 +780,7 @@ hearthglyph/
               worlds and minds (pathfinding, generation, behaviour trees, loot, places, town
               life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
-              Ember Arena, Ember Crypt, Ember Duel, Ember Delve
+              Ember Arena, Ember Crypt, Ember Hold, Ember Duel, Ember Delve
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t23)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
