@@ -27,24 +27,26 @@ def test_the_levels():
     assert [Level3D.load(p).name for p in files] == ["The Ash Road", "The Cinder Halls", "The Forge"]
     arm = Level3D.load(files[0]).armoury
     assert set(arm.foes) == {"ash wolf", "ash spider", "black widow", "cinder wisp", "shade", "royal wraith", "armoured wraith", "wraith king",
-                             "cinder warden"}
-    assert set(arm.weapons) == {"war axe", "maul", "cinder", "violet fire", "venom", "king's fire"}
+                             "guard golem", "stone golem", "cinder lord", "cinder warden"}
+    assert set(arm.weapons) == {"war axe", "maul", "cinder", "violet fire", "venom", "king's fire", "ember storm"}
     warden, kinds = arm.kinds["cinder warden"], arm.arms
     assert hits(kinds["crossbow"], warden) > 100 and hits(kinds["maul"], warden) <= 8 and hits(kinds["staff"], warden) <= 11   # bolts hardly scratch it
     for i, path in enumerate(files):
         w = Level3D.load(path).build()
-        keys = {p.data["key"] for p in w.pickups if "key" in p.data}
+        keys = {p.data["key"] for p in w.pickups if "key" in p.data} | {m.data["carries"] for m in w.marks if m.data.get("carries")}
         locks = {m.key for m in w.machines if m.key}
-        assert locks <= keys | ({"ember"} if i == 2 else set())                # the Warden carries the last one
+        assert locks and locks <= keys                                          # every lock has its key, on the ground or carried
         assert any(f.kind.name == "cinder warden" for f in EmberHold(first=i, save=False).battle.foes) == (i == 2)
 
 
-def go(g, app, goal, seconds=90):
-    """Walk somewhere, opening doors and fighting what's in sight."""
+def go(g, app, goal, seconds=90, tough=False):
+    """Walk somewhere, opening doors and fighting what's in sight (``tough``: whatever it costs)."""
     way = Trail3D(g.world, reach=110)
     end = g.time + seconds
     while g.time < end and g.battle.alive and not g.finished:
         b, you = g.battle, g.you
+        if tough:
+            b.health = b.most_health
         foes = [f for f in b.foes if f.alive and f.middle.distance(you.eyes) < 16 and g.world.sees(you.eyes, f.middle)]
         if foes:
             look = min(foes, key=lambda f: f.middle.distance(you.eyes)).middle - you.eyes
@@ -71,8 +73,9 @@ def go(g, app, goal, seconds=90):
 
 def test_up_the_ash_road():
     g, app = start()
-    for goal in ((0, 0.06, 28), (-6.5, 0, 16), (0, 0, -27)):
-        assert go(g, app, goal), goal
+    for goal in ((0, 0, 26), (6.4, 0, 14.2), (6.8, 0, 2.6), (0, 0, -21), (0, 0, -27)):  # the crossbow is beside a cottage
+        assert go(g, app, goal, tough=True), goal
+    assert "gate" in g.keys and any(f.kind.name == "shade" for f in g.battle.foes)   # the guard golem called for help, and dropped the key
     for _ in range(30):
         g.world.use(g.you, g.keys)
         app.step(dt=1 / 30)
@@ -98,9 +101,9 @@ def test_the_warden_carries_the_last_key():
     app.step(dt=0.05)
     assert "ember" in g.keys and "drops the ember key" in g.message
     assert g.trophies.has("warden") and g.trophies.has("axe")
-    g.you.at = Vec3(0, 0.4, -22.2)
-    g.you.yaw = 0
-    assert g.world.use(g.you, g.keys) == "opening"
+    g.you.at = Vec3(17.4, 0.4, -11)
+    g.you.yaw = 90
+    assert g.world.use(g.you, g.keys) == "opening"                          # the way out, past the wraiths
 
 
 def test_the_forge_door_shuts_behind_you():
@@ -121,6 +124,21 @@ def test_the_forge_door_shuts_behind_you():
     g.you.yaw = 180
     g.you.at = Vec3(0, 0.4, -0.6)
     assert g.world.use(g.you, g.keys) != "opening"
+
+
+def test_the_hidden_shrine():
+    g, app = start(1)
+    g.records = Stats("hold-test", save=False)
+    g.trophies = trophies(g.records, save=False)
+    lord = next(f for f in g.battle.foes if f.kind.name == "cinder lord")
+    assert lord.kind.taken("fire") == 0.2 and lord.kind.summons == "cinder wisp"
+    wisps = sum(f.kind.name == "cinder wisp" for f in g.battle.foes)
+    g.battle.harm(lord, 140)
+    app.step(dt=0.05)
+    assert sum(f.kind.name == "cinder wisp" for f in g.battle.foes) == wisps + 1 and "answers the call" in g.message
+    g.battle.harm(lord, 1000)
+    app.step(dt=0.05)
+    assert g.trophies.has("lord")
 
 
 def test_the_command_and_the_menu():

@@ -59,6 +59,8 @@ class Armoury3D:
                 _model_name(thing.model, thing.name)
             there[thing.name] = thing                                                      # type: ignore[index]
         for k in self.foes.values():
+            if k.summons and k.summons not in self.foes and k.summons not in FOES:
+                raise HearthValueError(f"{k.name} summons {k.summons!r}, and there's no enemy called that")
             t = k.throws
             if t is not None and t != STOCK.get(t.name) and self.weapons.setdefault(t.name, t) != t:
                 raise HearthValueError(f"{k.name} throws a {t.name} that isn't the {t.name} here")
@@ -191,6 +193,10 @@ def _read(cls: type, record: dict[str, Any], arms: dict[str, Weapon3D] | None = 
             if not isinstance(v, dict) or not all(isinstance(n, str) and _number(x) for n, x in v.items()):
                 raise HearthValueError(f"{whose} takes a share of each kind of damage, such as {{\"pierce\": 0.2}}")
             v = tuple(sorted((n, float(x)) for n, x in v.items()))
+        elif k == "summon_at":
+            if not isinstance(v, (list, tuple)) or not all(_number(n) for n in v):
+                raise HearthValueError(f"{whose}'s summon_at is a list of shares of its health, such as [0.66, 0.33]")
+            v = tuple(float(n) for n in v)
         elif k == "held":
             if not isinstance(v, (list, tuple)) or len(v) != 4 or not all(_number(n) for n in v):
                 raise HearthValueError(f"{whose}'s held is four numbers: right, up, ahead and its size")

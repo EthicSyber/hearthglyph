@@ -40,7 +40,13 @@ All notable changes are recorded here. The format follows
 - **Ember Hold** (`hearthglyph hold`, and in the title menu): first person in true 3D, from the Ash Road
   through the Cinder Halls to the Cinder Warden's forge. It has its own ash wolves, spiders and a black
   widow queen, four kinds of wraith up to a wraith king, a war axe and a maul, and achievements and
-  best times. The Forge's door shuts behind you, and the Warden's stone hardly feels bolts.
+  best times. The Forge's door shuts behind you, and the Warden's stone hardly feels bolts. A guard
+  golem keeps the gate key and calls shades to help it, the village is of stone, a hidden shrine in
+  the Cinder Halls holds a cinder lord, and the Warden is a golem titan.
+- Enemies in 3D can summon others as they're hurt (`FoeKind3D.summons`, `summon_at`), and a level's
+  enemy can carry a key it drops when beaten (`carries`). Both are in the armoury and level editors.
+- Enemies further off than `SEEN` (36 m) aren't drawn, and their ways to you share the work each
+  frame, so open levels stay quicker.
 - Kinds of damage in 3D fights: weapons cut, pierce, hit blunt or burn (`Weapon3D.hits`), and enemies
   take more or less of each (`FoeKind3D.takes`). The armoury file and editor have both.
 - `HeldKeys.settled(key)`: is a key surely held, not only maybe?

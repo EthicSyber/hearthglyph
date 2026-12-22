@@ -50,6 +50,8 @@ STAY = 14.0
 # ------------------------------------------------------------------------------- what there is
 DAMAGE = ("cut", "pierce", "blunt", "fire")
 """The kinds of damage there are."""
+SEEN = 36.0
+"""How far off an enemy is drawn from: further, it's lost in the fog anyway, and only takes time."""
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,8 @@ class FoeKind3D:
     :param flinch: the chance, 0 to 1, that being hurt stops what it's doing
     :param takes: how much of each kind of damage it takes, as ``((kind, share), ...)``; 1 for any kind
         not said. Stone takes little from bolts: ``(("pierce", 0.15), ("blunt", 1.6))``
+    :param summons: the name of an enemy it calls to its side as it's hurt, each time its health
+        falls to one of ``summon_at`` (shares of all it had, such as ``(0.66, 0.33)``)
     """
     name: str
     model: str = "skeleton"
@@ -137,6 +141,8 @@ class FoeKind3D:
     flinch: float = 0.6
     sound: str = "bump"
     takes: tuple[tuple[str, float], ...] = ()
+    summons: str = ""
+    summon_at: tuple[float, ...] = ()
 
     def taken(self, kind: str) -> float:
         """The share of a kind of damage it takes."""
@@ -146,6 +152,8 @@ class FoeKind3D:
         for kind, share in self.takes:
             if kind not in DAMAGE or not share >= 0:
                 raise HearthValueError(f"{self.name} takes {', '.join(DAMAGE)}, each 0 or more, not {kind!r} {share!r}")
+        if any(not 0 < s < 1 for s in self.summon_at) or bool(self.summon_at) != bool(self.summons):
+            raise HearthValueError(f"{self.name} summons something at shares of its health between 0 and 1, or nothing")
         if not (self.hp > 0 and self.height > 0 and self.radius > 0 and self.scale > 0 and self.speed >= 0 and self.every > 0):
             raise HearthValueError(f"{self.name}'s numbers don't make sense")
 
@@ -361,8 +369,11 @@ class Foe3D:
     plays its clips, and a mind of its own. Its ``state`` is ``"idle"``, ``"hunt"``, ``"attack"``,
     ``"hurt"`` or ``"dead"``."""
 
-    def __init__(self, world: World3D, kind: FoeKind3D, at: Sequence[float], yaw: float = 0.0, name: str = ""):
+    def __init__(self, world: World3D, kind: FoeKind3D, at: Sequence[float], yaw: float = 0.0, name: str = "", carries: str = ""):
         self.kind, self.name = kind, name
+        self.carries = carries
+        """The name of a key it drops when it's beaten."""
+        self.summoned = 0                                          # how many of kind.summon_at have been called
         lift = kind.fly
         self.body = Mover3D(world, (at[0], at[1] + lift, at[2]), yaw, kind.height, kind.radius, eye=kind.height * 0.85, gravity=0.0 if lift else 20.0)
         self.actor = Actor3D(model_of(kind.model), scale=kind.scale)
@@ -416,6 +427,7 @@ class Foe3D:
         things = self.actor.objects()
         for o, p in zip(things, self.actor.model.order):
             o.glow = p.glow or self.flash > 0
+            o.seen = SEEN
         return things
 
     def _face(self, at: Vec3, dt: float, speed: float = 360.0) -> float:
@@ -571,11 +583,13 @@ class Battle3D:
 
     def __init__(self, world: World3D, you: Mover3D, foes: Iterable[Foe3D] = (), weapons: Sequence[str] = ("sword",),
                  ammo: Mapping[str, int] | None = None, on_event: Callable[[str, Any], Any] | None = None, help: str = "gentle",
-                 arms: Mapping[str, Weapon3D] | None = None, seed: int | None = None):
+                 arms: Mapping[str, Weapon3D] | None = None, seed: int | None = None, kinds: Mapping[str, FoeKind3D] | None = None):
         if help not in HELP:
             raise HearthValueError(f"no such help with aiming: {help!r}", hint=", ".join(HELP))
         self.world, self.you, self.foes = world, you, list(foes)
         self.arms = {**WEAPONS, **(arms or {})}
+        self.kinds = {**FOES, **(kinds or {})}
+        """The enemies there are, for those that summon others."""
         self.on_event, self.help = on_event, help
         self.rng = random.Random(seed)
         self.health = self.most_health
@@ -785,13 +799,35 @@ class Battle3D:
             foe._play("fall")
             self.beaten += 1
             self.tell("dead", foe)
+            if foe.carries:
+                self.tell("drop", foe)
             return
         self.tell("hit", foe)
+        self._summon(foe)
         if foe.state == "idle":
             foe.wake(self)
         if foe.state != "hurt" and self.rng.random() < foe.kind.flinch:
             foe._become("hurt")
             foe._play("hurt", "idle")
+
+    def _summon(self, foe: Foe3D) -> None:
+        k = foe.kind
+        marks = sorted(k.summon_at, reverse=True)
+        while foe.summoned < len(marks) and foe.hp <= k.hp * marks[foe.summoned]:
+            foe.summoned += 1
+            kind = self.kinds.get(k.summons)
+            if kind is None:
+                return
+            for turn in (90, -90, 180, 45, -45, 0):                 # beside it, wherever there's room
+                a = math.radians(foe.body.yaw + turn)
+                at = foe.body.at + Vec3(math.sin(a), 0, -math.cos(a)) * (k.radius + kind.radius + 0.6)
+                if self.world.trace(foe.middle, Vec3(at.x, foe.middle.y, at.z), (kind.radius, kind.height / 3, kind.radius)).fraction >= 1:
+                    break
+            new = Foe3D(self.world, kind, (at.x, foe.body.at.y, at.z), foe.body.yaw)
+            self.foes.append(new)
+            new.wake(self)
+            self.spark(new.middle, "#c8a0ff", 16, Vec3(0, 1, 0))
+            self.tell("summon", new)
 
     def hurt(self, damage: float, source: Sequence[float] | None = None) -> None:
         """Hurt you, from somewhere."""
@@ -837,9 +873,10 @@ class Battle3D:
             self._swing = (left - dt, aim) if left > dt else None
             if self._swing is None and w is not None and self.alive:
                 self._slash(w, aim or self.aim())
-        if self.alive and any(f.state not in ("idle", "dead") for f in self.foes):
-            for t in self.trails.values():
-                t.update(self.you.at)
+        if self.alive:                                             # only the trails hunters use, sharing the work
+            busy = {id(t): t for t in (self.trail_for(f.kind.radius) for f in self.foes if f.state not in ("idle", "dead"))}
+            for t in busy.values():
+                t.update(self.you.at, max(12, 40 // len(busy)))
         for f in self.foes:
             f.update(dt, self)
         self.foes = [f for f in self.foes if f.alive or f.since < STAY]
@@ -983,8 +1020,8 @@ class Shooter3D(LevelWalk3D):
         foes = []
         for m in self.world.marks:
             if m.kind == "foe":
-                foes.append(Foe3D(self.world, self.kinds[m.name], m.at, 180 - m.turn, m.data.get("name", "")))
-        self.battle = Battle3D(self.world, self.you, foes, *self.starting, on_event=self.event, help=self.help or self.options["aim_help"], arms=self.arms, seed=self.seed)
+                foes.append(Foe3D(self.world, self.kinds[m.name], m.at, 180 - m.turn, m.data.get("name", ""), m.data.get("carries", "")))
+        self.battle = Battle3D(self.world, self.you, foes, *self.starting, on_event=self.event, help=self.help or self.options["aim_help"], arms=self.arms, seed=self.seed, kinds=self.kinds)
         self.foes = len(foes)
         self.walked = 0.0
         self.firing = 0.0
@@ -996,7 +1033,8 @@ class Shooter3D(LevelWalk3D):
         """Something in the fight: a sound, or a word."""
         sound = {"fire": getattr(what, "sound", ""), "empty": "bump", "reload": "hum", "ready": "select", "hit": "hit", "miss": "bump",
                  "dead": "splash" if event == "dead" and what.kind.fly else "thud", "burst": "explosion", "hurt": "hurt", "throw": "zap",
-                 "spot": "hiss", "died": "explosion"}.get(event, "")
+                 "spot": "thud" if event == "spot" and (what.kind.hp >= 200 or what.kind.radius >= 0.6) else "hiss", "died": "explosion",
+                 "summon": "cast", "drop": "coin"}.get(event, "")
         if sound:
             self.play(sound)
         if event == "empty":
@@ -1005,6 +1043,12 @@ class Shooter3D(LevelWalk3D):
             self.say("You fall. Enter tries again.")
         elif event == "dead" and self.battle.left == 0:
             self.say("All quiet.")
+        elif event == "summon":
+            self.foes += 1
+            self.say(f"A {what.kind.name} answers the call!")
+        elif event == "drop":
+            self.keys.add(what.carries)
+            self.say(f"The {what.name or what.kind.name} drops the {what.carries} key.")
         elif event == "shrug" and self.time >= self._shrugged:
             self._shrugged = self.time + 4
             self.say(f"The {what.kind.name} hardly feels {'that' if self.battle.weapon.way == 'swing' else 'those'}. Try something else.")
@@ -1189,10 +1233,10 @@ class Shooter3D(LevelWalk3D):
             for dx, dy in ((-3, 0), (3, 0), (0, -2), (0, 2)) if ready else ((-4, 0), (4, 0), (0, -3), (0, 3)):
                 c.set(mx + dx, my + dy, "#fff0c8" if ready else "#a89878")
         since, source = b.hurt_from
-        if since < 0.45 or not b.alive:                             # red at the side it came from
+        if since < 0.8 or not b.alive:                              # red at the side it came from
             way = source - self.you.at
             off = (math.degrees(math.atan2(way.x, -way.z)) - self.you.yaw + 180) % 360 - 180
-            deep = max(1, round(c.width * 0.03 * (1.4 - since)) if b.alive else c.width // 40)
+            deep = max(1, round(c.width * 0.03 * (1.6 - since)) if b.alive else c.width // 40)
             red = "#c01a1a"
             tall = max(1, round(deep / c.aspect))
             if not b.alive or -150 < off < -30:

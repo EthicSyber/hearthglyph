@@ -1709,6 +1709,16 @@ maul = Weapon3D("maul", "swing", "sword", damage=50, hits="blunt")
 assert stone.taken("pierce") == 0.1 and maul.kind == "blunt"
 ```
 
+**Summoning, and keys carried.** An enemy can call others to its side as it's hurt, and a level can
+give one a key to drop when it's beaten:
+
+```python
+guard = replace(FOES["golem"], name="guard", summons="skeleton", summon_at=(0.66, 0.33))
+```
+
+That guard calls a skeleton when it's down to two thirds of its health, and another at a third. In a
+level, `level.add("foe", at=[0, 0.4, -4], foe="guard", carries="gate")` makes it carry the gate key.
+
 In an `armoury.json` that's `"hits": "blunt"` and `"takes": {"pierce": 0.1}`. The armoury editor has a
 field for each, and its sums count them. When something hardly feels a hit, the player is told.
 

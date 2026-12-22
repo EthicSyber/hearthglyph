@@ -74,7 +74,7 @@ KINDS: dict[str, dict[str, Any]] = {
     "prop": {"at": None, "prop": "barrel", "turn": 0.0, "scale": 1.0, "name": ""},
     "lamp": {"at": None, "reach": 7.0, "strength": 1.0, "name": ""},
     "key": {"at": None, "name": "gold"},
-    "foe": {"at": None, "foe": "skeleton", "turn": 0.0, "name": ""},
+    "foe": {"at": None, "foe": "skeleton", "turn": 0.0, "name": "", "carries": ""},
     "weapon": {"at": None, "weapon": "crossbow", "amount": 0},
     "supply": {"at": None, "supply": "health", "amount": 0},
 }
@@ -319,7 +319,7 @@ class Level3D:
             elif kind == "key":
                 w.drop("key", PROPS["key"](), item["at"], key=value(item, "name"), **data)
             elif kind == "foe":
-                w.marks.append(Mark3D("foe", value(item, "foe"), Vec3(*item["at"]), value(item, "turn"), {"name": value(item, "name"), **data}))
+                w.marks.append(Mark3D("foe", value(item, "foe"), Vec3(*item["at"]), value(item, "turn"), {"name": value(item, "name"), "carries": value(item, "carries"), **data}))
             elif kind in ("weapon", "supply"):
                 from .shoot3d import pickup_model                  # which plays these levels
                 w.drop(value(item, kind), pickup_model(kind, value(item, kind), self.armoury.arms if kind == "weapon" else None), item["at"], gives=value(item, kind),

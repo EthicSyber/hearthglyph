@@ -194,6 +194,11 @@ def test_editing_the_armoury(tmp_path):
     takes = {f.label: f for f in ed.fields("enemies")}
     assert ed.set_value(takes["takes pierce"], 0.2) and ed.item["takes"] == {"pierce": 0.2} and ed.value(takes["takes cut"]) == 1.0
     assert ed.set_value(takes["takes pierce"], 1.0) and "takes" not in ed.item
+    assert ed.set_value(takes["summons"], "skeleton") and ed.item["summon_at"] == [0.5]
+    assert ed.set_value(takes["summons at"], "66% 33%")
+    assert ed.item["summon_at"] == [0.66, 0.33] and ed.value(takes["summons at"]) == "66% 33%" and ed.thing.summon_at == (0.66, 0.33)
+    assert not ed.set_value(takes["summons at"], "lots")
+    assert ed.set_value(takes["summons at"], "") and "summons" not in ed.item and "summon_at" not in ed.item
     ed.set_value(field("throws"), "staff")
     ed.set_value(field("name"), "hurler")
     assert ed.thing.throws == WEAPONS["staff"]

@@ -1,0 +1,338 @@
+# a hearthglyph model: an OBJ file, with more in the lines starting #:
+#: model long_house
+#: color m1 #a8a094
+#: texture m1 0.16 a=#6f6961 b=#7c766d c=#7f796f d=#827c72 e=#8a8378 f=#908a7e g=#918a7f h=#968f84 i=#999286 j=#a0998d k=#a2998c l=#a9a092 m=#aea497
+#: | llllllllllllllcakkkkkkkkkkkkkkba
+#: | liiifiiiifiiiicakggeggggeggggeba
+#: | liiiifiiiifiiicakgggeggggeggggba
+#: | liiifiiiifiiiicakggeggggeggggeba
+#: | cccccccccccccccabbbbbbbbbbbbbbba
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | mmmmmmdallllllllllllllcammmmmmmm
+#: | jjjjhjdalfiiiifiiiifiicamjjjjhjj
+#: | jjjhjjdaliiiifiiiifiiicamjjjhjjj
+#: | jjjjhjdalfiiiifiiiifiicamjjjjhjj
+#: | dddddddacccccccccccccccadddddddd
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | mmmmmmmmmmmmmmdallllllllllllllca
+#: | mjjjhjjjjhjjjjdaliifiiiifiiiifca
+#: | mjjhjjjjhjjjjhdalifiiiifiiiifica
+#: | mjjjhjjjjhjjjjdaliifiiiifiiiifca
+#: | dddddddddddddddaccccccccccccccca
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | kkkkkkbammmmmmmmmmmmmmdakkkkkkkk
+#: | ggggegbamhjjjjhjjjjjjjdakggegggg
+#: | gggeggbamjjjjhjjjjhjjjdakgggeggg
+#: | ggegggbamjjjhjjjjhjjjjdakggegggg
+#: | bbbbbbbadddddddddddddddabbbbbbbb
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: color m2 #5a4a3a
+#: texture m2 0.0666666666667 a=#4c352e b=#4e372e c=#4f372e d=#644033 e=#684334 f=#6a4333 g=#794836 h=#7d4d38 i=#7d503d j=#814e37 k=#82543f l=#85553e m=#855c48 n=#895f49 o=#8b6049
+#: | aaaaaaadbbbbbbbecccccccf
+#: | miiggggdnkkhhhheolljjjjf
+#: | miiggggdnkkhhhheolljjjjf
+#: | miiggggdnkkhhhheolljjjjf
+#: | ammmmmmabnnnnnnbcooooooc
+#: | aaigggaabbkhhhbbccljjjcc
+#: | cccfaaaaaaadbbbbbbbecccc
+#: | jjjfmiiggggdnkkhhhheollj
+#: | jjjfmiiggggdnkkhhhheollj
+#: | jjjfmiiggggdnkkhhhheollj
+#: | ooocammmmmmabnnnnnnbcooo
+#: | jjccaaigggaabbkhhhbbcclj
+#: | bbbbbbbecccccccfaaaaaaad
+#: | nkkhhhheolljjjjfmiiggggd
+#: | nkkhhhheolljjjjfmiiggggd
+#: | nkkhhhheolljjjjfmiiggggd
+#: | bnnnnnnbcoooooocammmmmma
+#: | bbkhhhbbccljjjccaaigggaa
+#: | aaadbbbbbbbecccccccfaaaa
+#: | gggdnkkhhhheolljjjjfmiig
+#: | gggdnkkhhhheolljjjjfmiig
+#: | gggdnkkhhhheolljjjjfmiig
+#: | mmmabnnnnnnbcoooooocammm
+#: | ggaabbkhhhbbccljjjccaaig
+#: color m3 #6a4428
+#: texture m3 0.05 a=#513722 b=#6a472b c=#724f31 d=#7a5738
+#: | aaaadbbadccabbba
+#: | dccadbbadccaaaaa
+#: | dccadbbadccabbba
+#: | cccabbbacdcabdba
+#: | cccabbbacdcabdba
+#: | cccabbbacdcabdba
+#: | dccadbbaaaaadbba
+#: | dccadbbadccadbba
+#: | dccadbbadccadbba
+#: | cccabbbacccabdba
+#: | cccabbbacccabdba
+#: | cccaaaaacccabdba
+#: | cccadbbadccadbba
+#: | cccadbbadccadbba
+#: | cccadbbadccadbba
+#: | cccabbbacccabdba
+#: color m4 #ffd890
+#: texture m4 0.0625 a=#907755 b=#a98759 c=#b9b6a1 d=#be9e6e e=#c5c5b1 f=#e8d8b1
+#: | dddddddddddddddd
+#: | dbbbbbbbbbbbbbba
+#: | dbaaaaabbaaaaaba
+#: | dbaeeffbbaeeffba
+#: | dbaeffebbaeffeba
+#: | dbaffeebbaffeeba
+#: | dbafeecbbafeecba
+#: | dbbbbbbbbbbbbbba
+#: | dbbbbbbbbbbbbbba
+#: | dbaaaaabbaaaaaba
+#: | dbaeeffbbaeeffba
+#: | dbaeffebbaeffeba
+#: | dbaffeebbaffeeba
+#: | dbafeecbbafeecba
+#: | dbbbbbbbbbbbbbba
+#: | daaaaaaaaaaaaaaa
+#: color m5 #7a726a
+#: texture m5 0.14 a=#59534d b=#666059 c=#69635b d=#6c655e e=#736c64 f=#7a736a g=#7f786f h=#827b71 i=#898278 j=#8b8277 k=#91887d l=#968d82
+#: | kkkkkkkkkkkkkkcajjjjjjjjjjjjjjba
+#: | khhhfhhhhfhhhhcajffeffffeffffeba
+#: | khhhhfhhhhfhhhcajfffeffffeffffba
+#: | khhhfhhhhfhhhhcajffeffffeffffeba
+#: | cccccccccccccccabbbbbbbbbbbbbbba
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | lllllldakkkkkkkkkkkkkkcallllllll
+#: | iiiigidakfhhhhfhhhhfhhcaliiiigii
+#: | iiigiidakhhhhfhhhhfhhhcaliiigiii
+#: | iiiigidakfhhhhfhhhhfhhcaliiiigii
+#: | dddddddacccccccccccccccadddddddd
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | lllllllllllllldakkkkkkkkkkkkkkca
+#: | liiigiiiigiiiidakhhfhhhhfhhhhfca
+#: | liigiiiigiiiigdakhfhhhhfhhhhfhca
+#: | liiigiiiigiiiidakhhfhhhhfhhhhfca
+#: | dddddddddddddddaccccccccccccccca
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: | jjjjjjballlllllllllllldajjjjjjjj
+#: | ffffefbalgiiiigiiiiiiidajffeffff
+#: | fffeffbaliiiigiiiigiiidajfffefff
+#: | ffefffbaliiigiiiigiiiidajffeffff
+#: | bbbbbbbadddddddddddddddabbbbbbbb
+#: | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+#: color m6 #8a847c
+#: texture m6 0.125 a=#615d57 b=#726d66 c=#7a756e d=#817c74
+#: | ccccdccabbbbbbba
+#: | cccccccabbbbbbba
+#: | cccccccabbbbbbba
+#: | cccdcccadbbbbdba
+#: | cccccccabbbbbbba
+#: | cccdcccadbbbbdba
+#: | cccccccabbbbbbba
+#: | aaaaaaaaaaaaaaaa
+#: | bbbbacccccccaccc
+#: | bbbdacccdcccadcc
+#: | bbbbacccccccaccc
+#: | bbbdacccdcccadcc
+#: | bbbbacccccccaccc
+#: | bbbbacccccccaccc
+#: | bbbbacccccccaccc
+#: | aaaaaaaaaaaaaaaa
+
+o body
+s off
+v -4 0 2.3
+v 4 0 2.3
+v 4 3 2.3
+v -4 3 2.3
+v -4 0 -2.3
+v 4 0 -2.3
+v 4 3 -2.3
+v -4 3 -2.3
+v 2.6 3 4.3
+v 2.6 3 -4.3
+v -2.6 3 -4.3
+v -2.6 3 4.3
+v 0 6.36 4.3
+v 0 6.36 -4.3
+v -0.5 0 2.36
+v 0.5 0 2.36
+v 0.5 2 2.36
+v -0.5 2 2.36
+v -0.5 0 2.3
+v 0.5 0 2.3
+v 0.5 2 2.3
+v -0.5 2 2.3
+v -3.5 1 2.35
+v -2.7 1 2.35
+v -2.7 1.7 2.35
+v -3.5 1.7 2.35
+v -3.5 1 2.3
+v -2.7 1 2.3
+v -2.7 1.7 2.3
+v -3.5 1.7 2.3
+v 2.7 1 2.35
+v 3.5 1 2.35
+v 3.5 1.7 2.35
+v 2.7 1.7 2.35
+v 2.7 1 2.3
+v 3.5 1 2.3
+v 3.5 1.7 2.3
+v 2.7 1.7 2.3
+v 2.9 3 -0.55
+v 3.5 3 -0.55
+v 3.5 7 -0.55
+v 2.9 7 -0.55
+v 2.9 3 -1.15
+v 3.5 3 -1.15
+v 3.5 7 -1.15
+v 2.9 7 -1.15
+v -0.7 0 2.9
+v 0.7 0 2.9
+v 0.7 0.15 2.9
+v -0.7 0.15 2.9
+v -0.7 0 2.3
+v 0.7 0 2.3
+v 0.7 0.15 2.3
+v -0.7 0.15 2.3
+vt -0.78125 1
+vt 0.78125 1
+vt 0.78125 1.78125
+vt -0.78125 1.78125
+vt -0.44922 1
+vt 0.44922 1
+vt 0.44922 1.78125
+vt -0.44922 1.78125
+vt -0.78125 0.40104
+vt 0.78125 0.40104
+vt 0.78125 1.59896
+vt -0.78125 1.59896
+vt -2.6875 -0.05
+vt 2.6875 -0.05
+vt 2.6875 2.05
+vt -2.6875 2.05
+vt -1.625 -0.05
+vt 1.625 -0.05
+vt 0 2.05
+vt -2.6875 -0.625
+vt 2.6875 -0.625
+vt 2.6875 2.625
+vt -2.6875 2.625
+vt -0.625 1
+vt 0.625 1
+vt 0.625 3.5
+vt -0.625 3.5
+vt -2.95 1
+vt -2.875 1
+vt -2.875 3.5
+vt -2.95 3.5
+vt 2.875 1
+vt 2.95 1
+vt 2.95 3.5
+vt 2.875 3.5
+vt -0.625 -1.95
+vt 0.625 -1.95
+vt 0.625 -1.875
+vt -0.625 -1.875
+vt -0.625 3.875
+vt 0.625 3.875
+vt 0.625 3.95
+vt -0.625 3.95
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0.64732 1.89286
+vt 0.78125 1.89286
+vt 0.78125 3.08333
+vt 0.64732 3.08333
+vt -0.78125 1.89286
+vt -0.64732 1.89286
+vt -0.64732 3.08333
+vt -0.78125 3.08333
+vt 0.12277 1.89286
+vt 0.2567 1.89286
+vt 0.2567 3.08333
+vt 0.12277 3.08333
+vt -0.2567 1.89286
+vt -0.12277 1.89286
+vt -0.12277 3.08333
+vt -0.2567 3.08333
+vt 0.64732 1.16369
+vt 0.78125 1.16369
+vt 0.78125 1.34226
+vt 0.64732 1.34226
+vt 0.64732 0.65774
+vt 0.78125 0.65774
+vt 0.78125 0.83631
+vt 0.64732 0.83631
+vt -0.35 1
+vt 0.35 1
+vt 0.35 1.075
+vt -0.35 1.075
+vt -1.45 1
+vt -1.15 1
+vt -1.15 1.075
+vt -1.45 1.075
+vt 1.15 1
+vt 1.45 1
+vt 1.45 1.075
+vt 1.15 1.075
+vt -0.35 -0.45
+vt 0.35 -0.45
+vt 0.35 -0.15
+vt -0.35 -0.15
+vt -0.35 2.15
+vt 0.35 2.15
+vt 0.35 2.45
+vt -0.35 2.45
+usemtl m1
+f 1/1 2/2 3/3 4/4
+f 6/1 5/2 8/3 7/4
+f 2/5 6/6 7/7 3/8
+f 5/5 1/6 4/7 8/8
+f 4/9 3/10 7/11 8/12
+f 5/9 6/10 2/11 1/12
+usemtl m2
+f 9/13 10/14 14/15 13/16
+f 11/13 12/14 13/15 14/16
+f 10/17 11/18 14/19
+f 12/17 9/18 13/19
+f 12/20 11/21 10/22 9/23
+usemtl m3
+f 15/24 16/25 17/26 18/27
+f 20/24 19/25 22/26 21/27
+f 16/28 20/29 21/30 17/31
+f 19/32 15/33 18/34 22/35
+f 18/36 17/37 21/38 22/39
+f 19/40 20/41 16/42 15/43
+usemtl m4
+f 23/44 24/45 25/46 26/47
+f 28/44 27/45 30/46 29/47
+f 24/44 28/45 29/46 25/47
+f 27/44 23/45 26/46 30/47
+f 26/44 25/45 29/46 30/47
+f 27/44 28/45 24/46 23/47
+f 31/44 32/45 33/46 34/47
+f 36/44 35/45 38/46 37/47
+f 32/44 36/45 37/46 33/47
+f 35/44 31/45 34/46 38/47
+f 34/44 33/45 37/46 38/47
+f 35/44 36/45 32/46 31/47
+usemtl m5
+f 39/48 40/49 41/50 42/51
+f 44/52 43/53 46/54 45/55
+f 40/56 44/57 45/58 41/59
+f 43/60 39/61 42/62 46/63
+f 42/64 41/65 45/66 46/67
+f 43/68 44/69 40/70 39/71
+usemtl m6
+f 47/72 48/73 49/74 50/75
+f 52/72 51/73 54/74 53/75
+f 48/76 52/77 53/78 49/79
+f 51/80 47/81 50/82 54/83
+f 50/84 49/85 53/86 54/87
+f 51/88 52/89 48/90 47/91
+
+#: kit {"name": "long house", "solid": true}
+#: piece {"kind": "box", "name": "walls", "low": [-4.0, 0.0, -2.3], "high": [4.0, 3.0, 2.3], "surface": "stonework", "color": "#a8a094", "grain": 1.6}
+#: piece {"kind": "roof", "name": "roof", "low": [-4.3, 3.0, -2.6], "high": [4.3, 6.36, 2.6], "color": "#5a4a3a", "turn": 90.0}
+#: piece {"kind": "box", "name": "door", "low": [-0.5, 0.0, 2.3], "high": [0.5, 2.0, 2.36], "surface": "planks", "color": "#6a4428", "grain": 0.4}
+#: piece {"kind": "box", "name": "window", "low": [-3.5, 1.0, 2.3], "high": [-2.7, 1.7, 2.35], "surface": "window", "color": "#ffd890"}
+#: piece {"kind": "box", "name": "window", "low": [2.7, 1.0, 2.3], "high": [3.5, 1.7, 2.35], "surface": "window", "color": "#ffd890"}
+#: piece {"kind": "box", "name": "chimney", "low": [2.9, 3.0, -1.15], "high": [3.5, 7.0, -0.55], "surface": "stonework", "color": "#7a726a", "grain": 1.4}
+#: piece {"kind": "box", "name": "step", "low": [-0.7, 0.0, 2.3], "high": [0.7, 0.15, 2.9], "surface": "flagstones", "color": "#8a847c"}

@@ -7,6 +7,7 @@ import pytest
 from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.bench.worldedit import WorldEditor
 from hearthglyph.engine.level3d import FOE_NAMES, SUPPLIES, WEAPON_NAMES, Level3D, LevelWalk3D, load_level3d
+from hearthglyph.engine.armoury3d import Armoury3D
 from hearthglyph.engine.math3d import Vec3
 from hearthglyph.engine.render3d import Camera3D, Renderer3D
 from hearthglyph.engine.settings import SettingsScene
@@ -384,6 +385,34 @@ def test_changing_the_controls():
     sc.options.set("aim_help", "off")
     app.step(dt=0.05)
     assert sc.battle.help == "off"
+
+
+def test_enemies_that_summon_and_carry_keys():
+    lv = Level3D("Hall", sky="none", start=(0, 0.4, 5, 0))
+    lv.add("room", low=[-6, 0, -9], high=[6, 4, 7])
+    lv.add("door", low=[-1, 0.4, -9.2], high=[1, 3, -8.6], key="brass")
+    lv.armoury = Armoury3D(foes=[replace(FOES["golem"], name="caller", hp=100, summons="skeleton", summon_at=(0.75, 0.25), sight=0.1)])
+    lv.add("foe", at=[0, 0.4, -4], foe="caller", carries="brass")
+    sc = Shooter3D(lv, mode="quadrant")
+    app = App(sc, headless=(80, 24))
+    app.step(dt=0.01)
+    b = sc.battle
+    caller = b.foes[0]
+    b.harm(caller, 10)
+    assert len(b.foes) == 1
+    b.harm(caller, 70)                                                       # past both marks at once
+    app.step(dt=0.01)
+    assert [f.kind.name for f in b.foes] == ["caller", "skeleton", "skeleton"] and sc.foes == 3 and all(f.state == "hunt" for f in b.foes[1:])
+    assert all(f.body.at.distance(caller.body.at) < 2.5 for f in b.foes[1:])
+    b.harm(caller, 50)
+    app.step(dt=0.01)
+    assert "brass" in sc.keys and "drops the brass key" in sc.message
+    with pytest.raises(HearthValueError):
+        replace(FOES["golem"], summon_at=(0.5,))                              # summons nothing
+    with pytest.raises(HearthValueError):
+        replace(FOES["golem"], summons="skeleton", summon_at=(1.5,))
+    with pytest.raises(HearthValueError):
+        Armoury3D(foes=[replace(FOES["golem"], name="x", summons="dragon", summon_at=(0.5,))])
 
 
 def test_level_after_level():

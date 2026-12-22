@@ -1,7 +1,7 @@
 """Ember Hold: first person in true 3D, made only with the game engine.
 
-The hearth of Ember Hold has gone cold. Walk the Ash Road up to its gate, find the key to the
-forge stair in the Cinder Halls, and put out the Cinder Warden in the Forge. Ash hounds, ash wraiths
+The hearth of Ember Hold has gone cold. Walk the Ash Road through the village to its gate, find the key
+to the forge stair in the Cinder Halls, and put out the Cinder Warden in the Forge. Ash hounds, ash wraiths
 and the hold's old skeletons stand in the way. The levels, the enemies and their models are files in
 ``levels/``, made with the level editor, the armoury editor and the model editor::
 
@@ -37,6 +37,7 @@ def trophies(stats: Stats, app: Any = None, save: bool = True) -> Achievements:
               Achievement("standing", "Still standing", "Get through all three without falling"),
               Achievement("unhurt", "Not a scratch", "Leave a level without being hurt"),
               Achievement("axe", "Woodcutter", "Beat the Warden with the war axe", hidden=True),
+              Achievement("lord", "Embers out", "Find the hidden shrine and beat the cinder lord", hidden=True),
               Achievement("foes", "Ash to ash", "Beat 60 enemies", stat="beaten", goal=60)]
     return Achievements(GAME, stats, found, app=app, save=save)
 
@@ -79,10 +80,9 @@ class EmberHold(Campaign3D):
         super().event(event, what)
         if event == "dead":
             self.records.add("beaten")
+            if what.kind.name == "cinder lord" and self.trophies is not None:
+                self.trophies.unlock("lord")
             if what.kind.name == "cinder warden":
-                self.keys.add("ember")                            # it carries the key to the way out
-                self.play("coin")
-                self.say("The Warden crumbles, and drops the ember key.")
                 if self.trophies is not None:
                     self.trophies.unlock("warden")
                     if self.battle.weapon.name == "war axe":

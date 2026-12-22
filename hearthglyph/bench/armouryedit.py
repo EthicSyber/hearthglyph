@@ -52,7 +52,8 @@ FOE_FIELDS = (
     Field("hovers at", "fly", "float", 0.1, 0, 5, default=0.0), Field("tall", "height", "float", 0.1, 0.2, 6, default=1.7),
     Field("half as wide", "radius", "float", 0.05, 0.1, 2, default=0.35), Field("model size", "scale", "float", 0.05, 0.1, 6, default=1.0),
     Field("flinches", "flinch", "float", 0.05, 0, 1, default=0.6), Field("sound", "sound", "choice", choices=tuple(SOUNDS), default="bump"),
-    *(Field(f"takes {k}", f"takes {k}", "float", 0.05, 0, 5, default=1.0) for k in DAMAGE))
+    *(Field(f"takes {k}", f"takes {k}", "float", 0.05, 0, 5, default=1.0) for k in DAMAGE),
+    Field("summons", "summons", "choice", default=""), Field("summons at", "summon_at", "text", default=""))
 STOCK_ROWS = {"weapons": {n: to_record(w) for n, w in STOCK.items()}, "enemies": {n: to_record(k) for n, k in FOES.items()}}
 
 
@@ -96,6 +97,8 @@ class ArmouryEditor(DataEditor):
             if f.key == "model":
                 stock = ("sword", "crossbow", "staff", "") if list_name == "weapons" else ()
                 f = replace(f, choices=(*here, *stock, *(m for m in (*SAMPLES, *KITS) if m not in stock)))
+            elif f.key == "summons":
+                f = replace(f, choices=("", *(e["name"] for e in self.lists["enemies"])))
             elif f.key == "throws":
                 f = replace(f, choices=("", *(w["name"] for w in self.lists["weapons"] if w.get("way", "shot") == "bolt")))
             out.append(f)
@@ -118,6 +121,8 @@ class ArmouryEditor(DataEditor):
         self.armoury()
 
     def value(self, f: Field) -> Any:
+        if f.key == "summon_at":
+            return " ".join(f"{s:.0%}" for s in self.item.get("summon_at", ()))
         if f.key.startswith("takes "):
             return dict(self.item.get("takes", {})).get(f.key[6:], 1.0)
         if f.key.startswith("held "):
@@ -125,6 +130,20 @@ class ArmouryEditor(DataEditor):
         return super().value(f)
 
     def set_value(self, f: Field, value: Any) -> bool:
+        if f.key == "summon_at":
+            try:
+                shares = sorted({round(float(w.rstrip("%")) / (100 if "%" in w or float(w.rstrip("%")) > 1 else 1), 3)
+                                 for w in str(value or "").replace(",", " ").split()}, reverse=True)
+            except ValueError:
+                self.note("as shares of its health, such as 66% 33%")
+                return False
+            if not shares:
+                return self.change(lambda: (self.item.pop("summon_at", None), self.item.pop("summons", None)))
+            return self.change(lambda: self.item.__setitem__("summon_at", shares))
+        if f.key == "summons":                                    # what it summons, and when: both or neither
+            if not value:
+                return self.change(lambda: (self.item.pop("summon_at", None), self.item.pop("summons", None)))
+            return self.change(lambda: (self.item.__setitem__("summons", value), self.item.setdefault("summon_at", [0.5])))
         if f.key.startswith("takes "):
             takes = dict(self.item.get("takes", {}))
             if value is None or value == 1.0:

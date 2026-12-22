@@ -10102,7 +10102,7 @@ Enter goes on once you're out. The parameters are `Shooter3D`'s, but for:
 
 How a `Campaign3D` has gone so far.
 
-### `Battle3D(world: World3D, you: Mover3D, foes: Iterable[Foe3D] = (), weapons: Sequence[str] = ('sword',), ammo: Mapping[str, int] | None = None, on_event: Callable[[str, Any], Any] | None = None, help: str = 'gentle', arms: Mapping[str, Weapon3D] | None = None, seed: int | None = None)`
+### `Battle3D(world: World3D, you: Mover3D, foes: Iterable[Foe3D] = (), weapons: Sequence[str] = ('sword',), ammo: Mapping[str, int] | None = None, on_event: Callable[[str, Any], Any] | None = None, help: str = 'gentle', arms: Mapping[str, Weapon3D] | None = None, seed: int | None = None, kinds: Mapping[str, FoeKind3D] | None = None)`
 
 *class*
 
@@ -10155,7 +10155,7 @@ How a weapon behaves.
 
 - `.kind` — The kind of damage it does.
 
-### `FoeKind3D(name: str, model: str = 'skeleton', hp: float = 50.0, speed: float = 2.6, damage: float = 10.0, sight: float = 18.0, reach: float = 1.7, every: float = 1.4, windup: float = 0.42, throws: Weapon3D | None = None, keep: float = 0.0, fly: float = 0.0, height: float = 1.7, radius: float = 0.35, scale: float = 1.0, flinch: float = 0.6, sound: str = 'bump', takes: tuple[tuple[str, float], ...] = ())`
+### `FoeKind3D(name: str, model: str = 'skeleton', hp: float = 50.0, speed: float = 2.6, damage: float = 10.0, sight: float = 18.0, reach: float = 1.7, every: float = 1.4, windup: float = 0.42, throws: Weapon3D | None = None, keep: float = 0.0, fly: float = 0.0, height: float = 1.7, radius: float = 0.35, scale: float = 1.0, flinch: float = 0.6, sound: str = 'bump', takes: tuple[tuple[str, float], ...] = (), summons: str = '', summon_at: tuple[float, ...] = ())`
 
 *class*
 
@@ -10171,10 +10171,12 @@ How an enemy behaves.
 - `flinch` — the chance, 0 to 1, that being hurt stops what it's doing
 - `takes` — how much of each kind of damage it takes, as `((kind, share), ...)`; 1 for any kind
     not said. Stone takes little from bolts: `(("pierce", 0.15), ("blunt", 1.6))`
+- `summons` — the name of an enemy it calls to its side as it's hurt, each time its health
+    falls to one of `summon_at` (shares of all it had, such as `(0.66, 0.33)`)
 
 - `.taken(kind: str) -> float` — The share of a kind of damage it takes.
 
-### `Foe3D(world: World3D, kind: FoeKind3D, at: Sequence[float], yaw: float = 0.0, name: str = '')`
+### `Foe3D(world: World3D, kind: FoeKind3D, at: Sequence[float], yaw: float = 0.0, name: str = '', carries: str = '')`
 
 *class*
 
