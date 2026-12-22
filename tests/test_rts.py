@@ -235,6 +235,63 @@ def test_harvesting():
     assert f.command([s, h], "harvest") == 1                         # only harvesters harvest
 
 
+def test_weapons_armour_shots_and_splash():
+    f = Field(OPEN)
+    tank = f.add("tank", 1, 3, 7)
+    soldier = f.add("soldier", 2, 6, 7)
+    assert f.harm(tank, 9, "blade") == 3 and f.harm(soldier, 30, "shell") == 15      # blades barely scratch a tank
+    assert f.harm(soldier, 8, "arrow") == 8 and f.harm(tank, 8, "arrow") == 2
+    f.remove(soldier)
+    r = f.add("ranger", 1, 3, 3)
+    target = f.add("soldier", 2, 7, 3)
+    f.command([target], "hold")
+    shots = []
+    f.on_event = lambda name, data: shots.append(name) if name in ("shot", "hit") else None
+    f.command([r], "attack", target=target)
+    f.step(1 / 30)
+    assert shots == ["shot"] and len(f.shots) == 1 and target.hp == target.kind.hp      # in the air
+    run(f, 0.5)
+    assert shots[:2] == ["shot", "hit"] and not f.shots and target.hp == target.kind.hp - 8
+    f.remove(r)
+    f.remove(target)
+    crowd = [f.add("soldier", 2, x, y) for x, y in ((10, 7), (11, 7), (10, 8), (14, 7))]
+    for c in crowd:
+        f.command([c], "hold")
+    f.command([tank], "attack", target=crowd[0])
+    run(f, 1.5)
+    assert crowd[0].hp == 60 - 15 and crowd[1].hp == 60 - 8 and crowd[2].hp == 60 - 8   # half from the splash
+    assert crowd[3].hp == 60
+    f.versus = {**f.versus, "shell": {**f.versus["shell"], "none": 2.0}}
+    assert f.harm(crowd[3], 30, "shell") == 60
+    g = Field(OPEN)
+    gone = g.add("scout", 2, 20, 12)
+    g.command([gone], "hold")
+    g.add("ranger", 1, 16, 12)
+    run(g, 0.1, until=lambda: g.shots)                  # it notices, then shoots
+    assert len(g.shots) == 1
+    gone.hp = 0                                         # dies before the shot gets there: it lands on nothing
+    run(g, 1)
+    assert not g.shots
+
+
+def test_turrets():
+    f = Field(OPEN)
+    f.add("plant", 1, 2, 2)
+    turret = f.add("turret", 1, 10, 7)
+    assert turret.kind.building and f.power(1) == (100, 15)
+    raider = f.add("soldier", 2, 24, 7)
+    f.command([raider], "move", at=(14.5, 7.5))
+    run(f, 10, until=lambda: not raider.alive)
+    assert not raider.alive and turret.hits >= 5
+    for i in range(6):
+        f.add("turret", 1, 2 + i, 12)                   # 7 × 15 = 105 used: low power, and the turrets go quiet
+    assert f.low_power(1)
+    second = f.add("soldier", 2, 15, 7)
+    f.command([second], "hold")
+    run(f, 3)
+    assert second.hp == second.kind.hp
+
+
 def test_kinds_as_data(tmp_path):
     from hearthglyph.engine.rts import kinds_from_data, kinds_to_data, load_kinds, save_kinds
     from hearthglyph.errors import CorruptSaveError, StorageError
@@ -251,6 +308,9 @@ def test_kinds_as_data(tmp_path):
         kinds_from_data([{"name": "a", "glyph": "a", "needs": ["b"]}, {"name": "b", "glyph": "b"}])
     with pytest.raises(CorruptSaveError):
         kinds_from_data([{"name": "a", "glyph": "a", "speed": 2, "size": [2, 2]}])
+    with pytest.raises(CorruptSaveError):
+        kinds_from_data([{"name": "a", "glyph": "a", "weapon": "banana"}])
+    assert UnitKind.from_data(KINDS["tank"].to_data()) == KINDS["tank"]
     with pytest.raises(StorageError):
         load_kinds(tmp_path / "missing.json")
     f = Field(OPEN, kinds=kinds_from_data(data[:1] + [{"name": "hut", "glyph": "H", "speed": 0, "builds": ["soldier"]}]))

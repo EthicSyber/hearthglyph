@@ -2650,3 +2650,29 @@ your yard) makes, with the cost, how far along, or why not: click to make one, r
 one fewer. A building made shows as ready; click it, then the ground (green where it can go,
 red where it can't). `b` goes through your buildings that make things, and `[`, `]`, enter and
 backspace do the list from the keyboard.
+
+### Fighting
+
+Every kind has a `weapon` and an `armour`, and a hit does `damage` scaled by
+`VERSUS[weapon][armour]` (at least 1, unless the share is 0); `field.harm(unit, damage, weapon)`
+works it out, and `field.versus` can be set to a table of your own.
+
+| weapon | none | light | heavy | building |
+|---|---|---|---|---|
+| `blade` (soldiers, scouts) | 1 | 0.8 | 0.35 | 0.4 |
+| `arrow` (rangers) | 1 | 0.7 | 0.25 | 0.15 |
+| `shell` (tanks) | 0.5 | 0.9 | 1 | 1.2 |
+| `bolt` (turrets) | 1 | 1 | 0.6 | 0.5 |
+
+So soldiers die to tanks, tanks shrug off arrows, and shells knock buildings down. A kind with
+a `shot_speed` fires shots (`field.shots`, each a `Shot`) that fly at that speed and follow
+their target, landing when they reach it (on nothing, if it's died meanwhile); with `splash`,
+enemies within that many tiles of where it lands take half its damage. Reach is measured to a
+unit's middle, or to the nearest edge of a building.
+
+A building with `damage` is a turret: it shoots the nearest enemy in reach, units first, and
+falls quiet while its side is low on power. In `KINDS` the yard builds turrets once there's a
+barracks. Events: `"shot"` when one's fired, then `"hit"` (with the damage that got through)
+when it lands.
+
+The lab draws shots as they fly: arrows `·`, shells `●`, bolts `•`.

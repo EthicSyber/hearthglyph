@@ -11199,7 +11199,8 @@ A battlefield: tiles, units and their orders.
 - `seed` — for anything chosen at random
 - `on_event` — `fn(name, data)` for `"made"` (a unit), `"ready"` (a building to place),
     `"placed"`, `"hit"`, `"died"`, `"arrived"`, `"delivered"` (ore brought in),
-    `"spotted"` (an enemy coming into a side's view) and `"low power"`
+    `"spotted"` (an enemy coming into a side's view), `"shot"` (a shot fired) and
+    `"low power"` (a side starting to use more power than it makes)
 - `fog` — each side sees only what its units can see (see `visible`)
 
 - `.kind(name: str) -> UnitKind`
@@ -11231,6 +11232,7 @@ A battlefield: tiles, units and their orders.
 - `.flow(goal: tuple[int, int]) -> FlowField` — The flow field to `goal` (kept, so a group shares one).
 - `.command(units: Iterable[Unit], kind: str, at: tuple[float, float] | None = None, target: Unit | None = None, queue: bool = False, points: Sequence[tuple[float, float]] = (), formation: str = 'loose', together: bool = False) -> int` — Give `units` an order; with `queue` it goes after the ones they have (a waypoint).
 - `.step(dt: float) -> None` — Move the world on by `dt` seconds.
+- `.harm(unit: Unit, damage: int, weapon: str = 'blade') -> int` — How much of `damage` from `weapon` gets through `unit`'s armour.
 
 ### `Unit(uid: int, kind: UnitKind, team: int, x: float, y: float)`
 
@@ -11247,7 +11249,7 @@ A unit or building on a `Field`.
 - `.cells` — The tiles it stands on.
 - `.distance(other: 'Unit | tuple[float, float]') -> float` — From this one to another (to a building's nearest edge) or to a point.
 
-### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '')`
+### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0)`
 
 *class*
 
@@ -11266,6 +11268,10 @@ A kind of unit or building.
 - `carry` — how much ore a harvester holds; `gather` how much it digs a second
 - `refinery` — harvesters bring their ore here
 - `gives` — a unit that comes free with the building, when it's placed
+- `weapon` — what it hits with (a key of :data:`VERSUS`); `armour` what it wears
+    (:data:`ARMOURS`): damage is scaled by `VERSUS[weapon][armour]`
+- `shot_speed` — tiles a second its shots fly (0: the hit lands at once)
+- `splash` — how far round where a shot lands enemies take half its damage
 
 - `.building`
 - `.to_data() -> dict` — As plain data, leaving out what's as it is by default.
@@ -11277,6 +11283,14 @@ A kind of unit or building.
 
 One order: `kind` from :data:`ORDERS`, a place `at`, a `target` unit, and for a
 patrol its `points` (`step` is the one it's heading for).
+
+### `Shot(by: 'Unit', target: 'Unit', x: float, y: float, speed: float, damage: int, weapon: str, splash: float, team: int)`
+
+*class*
+
+A shot in flight, from `by` towards `target` (it follows it), at `(x, y)`.
+
+- `.at`
 
 ### `Selection(field: Field, team: int = 1)`
 

@@ -28,6 +28,9 @@ All notable changes are recorded here. The format follows
   a queue, paid for up front and slower on low power; buildings made are placed near your
   others; a tech tree of what needs what; and kinds of unit as plain data, in a file if you
   like. The strategy lab has a sidebar with money, power, the minimap and what to build.
+- Fighting in real-time strategy: weapons against armour (blades, arrows, shells and bolts
+  against none, light, heavy and buildings), shots you can see flying, splash from tank shells,
+  and turrets that fall quiet on low power. Rangers, tanks and turrets join the sample sides.
 
 ## [0.15.0] - 2026-12-21
 

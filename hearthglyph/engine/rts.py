@@ -27,8 +27,9 @@ Positions are in tiles, with ``(x + 0.5, y + 0.5)`` the middle of tile ``(x, y)`
 somewhere stands in a formation, shares one flow field most of the way and finds its own place
 at the end; units steer round others standing in their way, and friends with nothing to do give
 way. With fog of war (on by default) each side sees only what its units can see, past rock and
-woods, and remembers what it has explored. Kinds of armour and the computer's side come in
-later steps.
+woods, and remembers what it has explored. Each kind hits with a weapon against the other's
+armour (:data:`VERSUS`); ranged ones fire shots that fly (:class:`Shot`), some splashing those
+nearby, and turrets are buildings that shoot. The computer's side comes in a later step.
 """
 from __future__ import annotations
 
@@ -57,6 +58,13 @@ OPAQUE = "#T"                       # rock and woods block sight (water doesn't)
 LOOK_EVERY = 0.2                    # seconds between working out what each side can see
 NEAR_BASE = 5                       # a new building must be within this many tiles of one of yours
 LOW_POWER = 0.5                     # how fast production goes when a side uses more power than it makes
+ARMOURS = ("none", "light", "heavy", "building")
+VERSUS = {                          # how much of a weapon's damage gets through each armour
+    "blade": {"none": 1.0, "light": 0.8, "heavy": 0.35, "building": 0.4},
+    "arrow": {"none": 1.0, "light": 0.7, "heavy": 0.25, "building": 0.15},
+    "shell": {"none": 0.5, "light": 0.9, "heavy": 1.0, "building": 1.2},
+    "bolt": {"none": 1.0, "light": 1.0, "heavy": 0.6, "building": 0.5},
+}
 
 
 @dataclass(frozen=True)
@@ -76,6 +84,10 @@ class UnitKind:
     :param carry: how much ore a harvester holds; ``gather`` how much it digs a second
     :param refinery: harvesters bring their ore here
     :param gives: a unit that comes free with the building, when it's placed
+    :param weapon: what it hits with (a key of :data:`VERSUS`); ``armour`` what it wears
+        (:data:`ARMOURS`): damage is scaled by ``VERSUS[weapon][armour]``
+    :param shot_speed: tiles a second its shots fly (0: the hit lands at once)
+    :param splash: how far round where a shot lands enemies take half its damage
     """
     name: str
     glyph: str
@@ -95,12 +107,21 @@ class UnitKind:
     gather: float = 0.0
     refinery: bool = False
     gives: str = ""
+    weapon: str = "blade"
+    armour: str = "none"
+    shot_speed: float = 0.0
+    splash: float = 0.0
 
     def __post_init__(self):
         if len(self.glyph) != 1:
             raise HearthValueError("a unit's glyph is one character", value=self.glyph)
         if self.hp < 1 or self.speed < 0 or self.reach <= 0 or self.every <= 0 or self.sight < 0:
             raise HearthValueError("a unit kind needs health, reach and time between hits", value=self.name)
+        if self.weapon not in VERSUS or self.armour not in ARMOURS:
+            raise HearthValueError("no such weapon or armour", value=(self.weapon, self.armour),
+                                   hint="weapons " + ", ".join(VERSUS) + "; armour " + ", ".join(ARMOURS))
+        if self.shot_speed < 0 or self.splash < 0:
+            raise HearthValueError("a shot's speed and splash can't be below 0", value=self.name)
         if self.cost < 0 or self.time <= 0 or self.carry < 0 or self.gather < 0:
             raise HearthValueError("a unit kind's cost, time and carrying can't be below 0", value=self.name)
         if len(self.size) != 2 or min(self.size) < 1 or (self.speed > 0 and tuple(self.size) != (1, 1)):
@@ -186,23 +207,26 @@ def save_kinds(path, kinds: dict[str, UnitKind]) -> None:
 
 KINDS = {k.name: k for k in (
     UnitKind("soldier", "s", hp=60, speed=3.0, reach=1.5, damage=9, every=1.0, sight=7, cost=100, time=5),
-    UnitKind("ranger", "r", hp=40, speed=3.2, reach=5.0, damage=7, every=1.3, sight=8, cost=150, time=6,
-             needs=("refinery",)),
-    UnitKind("scout", "k", hp=30, speed=5.5, reach=1.5, damage=4, every=0.8, sight=10, cost=120, time=4),
+    UnitKind("ranger", "r", hp=40, speed=3.2, reach=5.0, damage=8, every=1.3, sight=8, cost=150, time=6,
+             needs=("refinery",), weapon="arrow", shot_speed=14),
+    UnitKind("scout", "k", hp=30, speed=5.5, reach=1.5, damage=4, every=0.8, sight=10, cost=120, time=4,
+             armour="light"),
     UnitKind("harvester", "h", hp=160, speed=2.4, reach=1.5, damage=0, sight=5, cost=700, time=10,
-             carry=100, gather=25),
-    UnitKind("tank", "t", hp=220, speed=2.2, reach=4.0, damage=22, every=2.0, sight=7, cost=600, time=10,
-             needs=("factory",)),
+             carry=100, gather=25, armour="heavy"),
+    UnitKind("tank", "t", hp=220, speed=2.2, reach=4.5, damage=30, every=2.0, sight=7, cost=600, time=10,
+             needs=("factory",), weapon="shell", armour="heavy", shot_speed=9, splash=1.0),
     UnitKind("yard", "Y", hp=1000, speed=0, reach=1.0, damage=0, sight=7, size=(3, 3), power=20,
-             builds=("plant", "refinery", "barracks", "factory")),
+             builds=("plant", "refinery", "barracks", "factory", "turret"), armour="building"),
     UnitKind("plant", "P", hp=400, speed=0, reach=1.0, damage=0, sight=4, size=(2, 2), power=100,
-             cost=300, time=8),
+             cost=300, time=8, armour="building"),
     UnitKind("refinery", "R", hp=600, speed=0, reach=1.0, damage=0, sight=5, size=(3, 2), power=-30,
-             cost=1000, time=12, refinery=True, gives="harvester", needs=("plant",)),
+             cost=1000, time=12, refinery=True, gives="harvester", needs=("plant",), armour="building"),
     UnitKind("barracks", "B", hp=500, speed=0, reach=1.0, damage=0, sight=5, size=(2, 2), power=-20,
-             cost=300, time=8, needs=("plant",), builds=("soldier", "ranger", "scout")),
+             cost=300, time=8, needs=("plant",), builds=("soldier", "ranger", "scout"), armour="building"),
     UnitKind("factory", "F", hp=600, speed=0, reach=1.0, damage=0, sight=5, size=(3, 2), power=-30,
-             cost=800, time=12, needs=("refinery",), builds=("harvester", "tank")),
+             cost=800, time=12, needs=("refinery",), builds=("harvester", "tank"), armour="building"),
+    UnitKind("turret", "T", hp=300, speed=0, reach=5.5, damage=12, every=1.0, sight=6, power=-15,
+             cost=500, time=10, needs=("barracks",), weapon="bolt", armour="building", shot_speed=16),
 )}
 
 
@@ -221,6 +245,24 @@ class Order:
     def __post_init__(self):
         if self.kind not in ORDERS:
             raise HearthValueError("no such order", value=self.kind, hint=", ".join(ORDERS))
+
+
+@dataclass
+class Shot:
+    """A shot in flight, from ``by`` towards ``target`` (it follows it), at ``(x, y)``."""
+    by: "Unit"
+    target: "Unit"
+    x: float
+    y: float
+    speed: float
+    damage: int
+    weapon: str
+    splash: float
+    team: int
+
+    @property
+    def at(self) -> tuple[float, float]:
+        return (self.x, self.y)
 
 
 class Unit:
@@ -322,7 +364,8 @@ class Field:
     :param seed: for anything chosen at random
     :param on_event: ``fn(name, data)`` for ``"made"`` (a unit), ``"ready"`` (a building to place),
         ``"placed"``, ``"hit"``, ``"died"``, ``"arrived"``, ``"delivered"`` (ore brought in),
-        ``"spotted"`` (an enemy coming into a side's view) and ``"low power"``
+        ``"spotted"`` (an enemy coming into a side's view), ``"shot"`` (a shot fired) and
+        ``"low power"`` (a side starting to use more power than it makes)
     :param fog: each side sees only what its units can see (see :meth:`visible`)
     """
 
@@ -336,6 +379,8 @@ class Field:
         self.kinds = dict(KINDS if kinds is None else kinds)
         self.grid = Grid(width, self.height, lambda x, y: self.rows[y][x] not in WALLS,
                          cost=lambda x, y: SLOW.get(self.rows[y][x], 1.0), diagonal=True)
+        self.shots: list[Shot] = []
+        self.versus = VERSUS
         self.taken: dict[tuple[int, int], Unit] = {}                 # tiles under buildings
         self.ore = {(x, y): ORE_AMOUNT for y, r in enumerate(self.rows) for x, c in enumerate(r) if c == ORE}
         self.money: dict[int, int] = {}
@@ -883,6 +928,7 @@ class Field:
         for u in list(self.units):
             if u.alive:
                 self._run(u, dt)
+        self._fly(dt)
         self._spread(dt)
         for u in [u for u in self.units if not u.alive]:
             self.remove(u)
@@ -900,6 +946,10 @@ class Field:
         u.cool = max(0.0, u.cool - dt)
         if u.kind.building:
             self._produce(u, dt)
+            if u.kind.damage > 0 and not self.low_power(u.team):     # a turret: shoots what comes near
+                near = self.enemies_near(u, u.kind.reach)
+                if near:
+                    self._hit(u, next((e for e in near if not e.kind.building), near[0]))
             return
         if u.fighting is not None:                     # someone it took on by itself
             f = u.fighting
@@ -995,13 +1045,30 @@ class Field:
             self._go(u, target.at, dt, near=u.kind.reach * 0.8)
 
     def _hit(self, u: Unit, target: Unit) -> None:
+        """Strike or shoot at ``target``, if ready."""
         u.facing = math.atan2(target.y - u.y, target.x - u.x)
         if u.cool > 0 or u.kind.damage <= 0:
             return
         u.cool = u.kind.every
-        target.hp -= u.kind.damage
+        if u.kind.shot_speed > 0:
+            self.shots.append(Shot(u, target, u.x, u.y, u.kind.shot_speed, u.kind.damage, u.kind.weapon,
+                                   u.kind.splash, u.team))
+            self._event("shot", unit=u, target=target)
+        else:
+            self._land(u, target, u.kind.damage, u.kind.weapon)
+
+    def harm(self, unit: Unit, damage: int, weapon: str = "blade") -> int:
+        """How much of ``damage`` from ``weapon`` gets through ``unit``'s armour."""
+        share = self.versus.get(weapon, {}).get(unit.kind.armour, 1.0)
+        return max(1, round(damage * share)) if share > 0 and damage > 0 else 0
+
+    def _land(self, u: Unit, target: Unit, damage: int, weapon: str) -> None:
+        if not target.alive:
+            return
+        got = self.harm(target, damage, weapon)
+        target.hp -= got
         u.hits += 1
-        self._event("hit", unit=u, target=target, damage=u.kind.damage)
+        self._event("hit", unit=u, target=target, damage=got)
         if target.hp <= 0:
             target.hp = 0
             self._event("died", unit=target, by=u)
@@ -1014,10 +1081,31 @@ class Field:
                     if other.order is not first:
                         other.path, other.goal = [], None
                         other.home = (other.x, other.y)
-        elif target.fighting is None and (target.order is None or target.order.kind in ("guard", "patrol")) \
+        elif u.alive and target.fighting is None and (target.order is None or target.order.kind in ("guard", "patrol")) \
                 and not target.kind.building and target.kind.damage > 0 \
                 and u.distance(target) <= target.kind.sight and self.sees(target.team, u):
             target.fighting = u                          # hit back
+
+    def _fly(self, dt: float) -> None:
+        """Shots move on, and land when they reach what they're after (or where it fell)."""
+        for shot in list(self.shots):
+            tx, ty = shot.target.at
+            dx, dy = tx - shot.x, ty - shot.y
+            d = math.hypot(dx, dy)
+            pace = shot.speed * dt
+            if d > pace:
+                shot.x += dx / d * pace
+                shot.y += dy / d * pace
+                continue
+            shot.x, shot.y = tx, ty
+            self.shots.remove(shot)
+            if shot.target.alive:
+                self._land(shot.by, shot.target, shot.damage, shot.weapon)
+            if shot.splash > 0:
+                for other in self.units:
+                    if other.alive and other is not shot.target and other.team != shot.team \
+                            and other.distance((tx, ty)) <= shot.splash:
+                        self._land(shot.by, other, shot.damage // 2, shot.weapon)
 
     def _go(self, u: Unit, at: tuple[float, float], dt: float, near: float = 0.15,
             via: tuple[int, int] | None = None, pace: float | None = None) -> bool:
@@ -1366,5 +1454,5 @@ def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None,
     return f
 
 
-__all__ = ["CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
+__all__ = ["ARMOURS", "VERSUS", "Shot", "CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]

@@ -42,6 +42,7 @@ LOOK = {".": ("  ", "#2a3a22", "#22321c"), ",": ("  ", "#4a3c28", "#3e3222"), "=
 MARK = {"move": ("○", "#8ad07a"), "attack_move": ("✕", "#ff8a6a"), "patrol": ("↻", "#d0b05a"),
         "guard": ("◇", "#7ab0ff"), "attack": ("✕", "#ff5a4a"), "hold": ("■", "#c8c0b0")}
 MODES = {"a": "attack_move", "m": "move", "p": "patrol", "g": "guard"}
+SHOTS = {"arrow": ("·", "#e8d8a0"), "shell": ("●", "#ffa040"), "bolt": ("•", "#80e0ff"), "blade": ("·", "#ffffff")}
 STEP = 1 / 30
 DARK = "#06080c"                    # what nobody has seen yet
 MINI = 42                           # the minimap's widest, in cells
@@ -581,6 +582,10 @@ class RtsScene(Scene):
                 pip = "▁▂▃▄▅▆▇"[min(6, int(share * 7))]
                 self._put(s, u.x, u.y, pip, "#7ad06a" if share > 0.5 else "#e0b040" if share > 0.25 else "#ff5a4a",
                           keep_bg=True, right=True)
+        for shot in f.shots:                              # in flight, where your side can see
+            if shot.team == team or f.visible(team, shot.x, shot.y):
+                mark, colour = SHOTS.get(shot.weapon, ("·", "#ffffff"))
+                self._put(s, shot.x, shot.y, mark, f"bold {colour}", keep_bg=True, right=shot.x % 1 >= 0.5)
         if self.placing and self.hover is not None:
             k = f.kind(self.placing)
             x0 = int(self.hover[0]) - (k.size[0] - 1) // 2
