@@ -39,20 +39,20 @@ positional arguments:
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
                         bigtext, road, monsteredit, defence, mission, rtsmap,
-                        unitedit, lootedit, delve, hold, crypt, dungeon,
-                        dungeonedit, stageedit, fighteredit, moveedit, duel,
-                        trials, replay, arcade, fight, training, versus,
-                        frames, paths, rts, atlas, loot, minds, genlab,
-                        sectors, 3d, world, shoot, worldedit, armouryedit,
-                        modeledit, models, distort, sprites, iso, steampunk,
-                        weather, sounds, fxedit, a card game key, or a Python
-                        file
+                        unitedit, lootedit, delve, front, hold, crypt,
+                        dungeon, dungeonedit, stageedit, fighteredit,
+                        moveedit, duel, trials, replay, arcade, fight,
+                        training, versus, frames, paths, rts, atlas, loot,
+                        minds, genlab, sectors, 3d, world, shoot, worldedit,
+                        armouryedit, modeledit, models, distort, sprites, iso,
+                        steampunk, weather, sounds, fxedit, a card game key,
+                        or a Python file
   ARG                   a file for play, climb, crypt, models, world, shoot,
                         worldedit, armouryedit, modeledit, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, dungeon,
                         dungeonedit, spriteedit, sounds, fxedit or view, a
-                        folder for arena, a name for new, or arguments for a
-                        Python file
+                        folder for arena or front (or front's mission number),
+                        a name for new, or arguments for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -291,6 +291,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `unitedit` | the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom |
 | `lootedit` | the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit |
 | `delve` | Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom |
+| `front` | Ember Front: real-time strategy, a campaign of four missions and skirmishes on any map; front N starts mission N, front FOLDER adds your maps |
 | `hold` | Ember Hold: first person in true 3D: the Ash Road, the Cinder Halls and the Warden's forge; hold N starts in level N |
 | `crypt` | Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt |
 | `dungeon` | first person: find the key and the way out of the Ember Cellar, or your own: hearthglyph dungeon [FILE.txt] |

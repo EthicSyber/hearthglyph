@@ -50,6 +50,11 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Ember Front (`hearthglyph front`), real-time strategy made only with the strategy engine: a
+  campaign of four missions (a base and a squad; medics and an APC over a guarded ford; rocketeers
+  and hackers against a tank works; a storm spire) and skirmishes on any map, either side, against
+  the computer at five levels, with best times and achievements. The strategy lab's scene takes
+  `team`, `on_over` and `lab=False` for games like it.
 - Sounds for real-time strategy, all made by the synth: each weapon firing, hits on each kind
   of armour, soldiers, machines, ships and buildings dying, the clicks of choosing and ordering,
   units and buildings ready, and warnings (under attack, low power, their superweapon ready, a

@@ -62,9 +62,10 @@ Done:
   muzzle flashes, hits, smoke and blasts
 - a drawing for each building, burning when hurt; a siege tank and a glass-tanked harvester
 - sounds made by the synth: shots, hits, deaths, clicks, things made and warnings
+- Ember Front, the showcase: a campaign of four missions and skirmishes, `hearthglyph front`
 
 To do:
-- the showcase skirmish with a sidebar, a template and a tutorial
+- a strategy template and a tutorial
 - a 3D view of the same game, on the true-3D renderer: units as real models with moving parts,
   or as pictures drawn from several sides standing in the 3D scene (cheaper to draw and to make),
   chosen for each kind

@@ -100,13 +100,19 @@ class RtsScene(Scene):
     :param level: the computer's level on the other side (0 for none)
     :param back: called to leave (escape with nothing chosen, or q), when another scene opened this one
     :param title: what the top line calls it
+    :param mission: a mission to play instead of a skirmish
+    :param sounds: a :class:`~hearthglyph.term.sound.Player` for the battle's sounds (None: silent)
+    :param team: your side in a skirmish (a mission says its own)
+    :param on_over: ``fn(result, seconds)`` once, when it's ``"won"`` or ``"lost"``
+    :param lab: False for a game: the lab's own tools (``x``, ``z``, ``v`` and ``l``) are off
     """
 
     animated = True
     mouse_moves = True                  # to show where a building would go
 
     def __init__(self, make=None, seed: int = 1, clock=time.monotonic, level: int = 2, back=None,
-                 title: str = "Strategy lab", mission: Mission | None = None, sounds=None):
+                 title: str = "Strategy lab", mission: Mission | None = None, sounds=None, team: int = 1,
+                 on_over=None, lab: bool = True):
         super().__init__()
         self.new_field = make or (lambda: skirmish(seed=seed, on_event=self._event))
         self.clock = clock
@@ -116,6 +122,9 @@ class RtsScene(Scene):
         self.title = mission.title if mission is not None and title == "Strategy lab" else title
         self.seed = seed
         self.sounds = sounds            # a Player for the game's sounds (None: silent)
+        self.team = team                # your side, in a skirmish (a mission says its own)
+        self.on_over = on_over          # fn(result, seconds) once it's won or lost
+        self.lab = lab                  # False in a game: no free soldiers, watching, fog or level keys
         self.hearing = True             # n turns the sounds off and on
         self.reset()
 
@@ -129,7 +138,7 @@ class RtsScene(Scene):
             self.field = self.new_field()
         if self.field.on_event is None:
             self.field.on_event = self._event
-        self.sel = Selection(self.field, team=self.mission.player if self.mission is not None else 1)
+        self.sel = Selection(self.field, team=self.mission.player if self.mission is not None else self.team)
         self.briefing = bool(self.mission is not None and self.mission.briefing)   # shown first, paused
         if self.field.fog:
             self.field.look()
@@ -531,6 +540,8 @@ class RtsScene(Scene):
                 self.say(f"Formation: {self.formation}, taken up where they're going.")
             else:
                 self.say(f"Formation: {self.formation}, for the next order.")
+        elif k in ("z", "l", "v", "x") and not self.lab:
+            self.say("That's one of the lab's tools: not in a game.")
         elif k == "z":
             self.watch(not self.watching)
         elif k == "l" and self.run is not None:
@@ -781,9 +792,8 @@ class RtsScene(Scene):
                 c.update(STEP)
         if self.run is not None:
             if self.run.result and not self.over:
-                self.over = self.run.result
-                self.say(f"You {self.over}: {self.run.why} r plays again.")
-                self.click(self.over)
+                self.say(f"You {self.run.result}: {self.run.why} r plays again.")
+                self.finish(self.run.result)
             self._tidy()
             return
         if self.them is not None and self.them.waves > self._heard:
@@ -795,11 +805,19 @@ class RtsScene(Scene):
             mine = any(u.kind.building for u in self.field.alive(self.sel.team))
             theirs = any(u.kind.building for u in self.field.alive() if u.team != self.sel.team)
             if not theirs or not mine:
-                self.over = "won" if mine else "lost"
                 self.say("You won: their last building's down. r plays again." if mine else
                          "You lost your last building. r plays again.")
-                self.click(self.over)
+                self.finish("won" if mine else "lost")
         self._tidy()
+
+    def finish(self, result: str) -> None:
+        """The game's over: ``"won"`` or ``"lost"``, with its sound, and ``on_over`` told."""
+        if self.over:
+            return
+        self.over = result
+        self.click(result)
+        if self.on_over is not None:
+            self.on_over(result, self.field.time)
 
     def _tidy(self) -> None:
         self.pings = [p for p in self.pings if self.field.time - p[3] < 0.8]

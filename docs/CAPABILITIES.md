@@ -400,6 +400,7 @@ hearthglyph trials                   # combo trials to land on the dummy
 hearthglyph replay FIGHT.json        # watch a saved fight again
 hearthglyph stageedit shrine         # a fighting stage's sky, floor and layers
 hearthglyph hold                     # Ember Hold: true 3D, the Ash Road to the Cinder Warden
+hearthglyph front                    # Ember Front: real-time strategy, a campaign and skirmishes
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph duel                     # Ember Duel: a fighting game, four fighters and the Cinder Warden
 hearthglyph delve                    # Ember Delve: a roguelike, a town above and six floors below
@@ -688,6 +689,28 @@ hearthglyph armouryedit               # make weapons and enemies, and try them i
 The levels, the enemies and their models are files in `hearthglyph/games/hold/levels/`, made with the
 level, armoury and model editors. `hearthglyph new my-game --template shooter` starts a game like it.
 
+## Ember Front
+
+Real-time strategy, made only with the strategy engine. The last of the raiders hold the east,
+behind a ford, a frozen lake and a lava flow, with a storm spire at Ashfall. The campaign is four
+missions, each opening when the one before is won, and each bringing something new: building a
+base and a squad in *First light*; medics and an APC getting a squad over a guarded ford in *The
+ford*; rocketeers and hackers against a tank works in *Cold iron*; and their storm spire, which
+charges and strikes anywhere, in *Storm over Ashfall*. A skirmish is any map (the river crossing,
+Frost pass, Ashfall, or yours) on either side, against the computer at five levels. Every unit is a
+sprite up close, every fight has its sounds, and missions keep best times; there are achievements
+too.
+
+```sh
+hearthglyph front                     # play
+hearthglyph front 3                   # straight into Cold iron
+hearthglyph rtsmap maps/mine.json     # make a map of your own...
+hearthglyph front maps                # ...and fight a skirmish on it
+```
+
+The maps and missions are files in `hearthglyph/games/front/`: maps for the map editor, missions
+in the mission format, with their briefings, objectives and triggers.
+
 ## Ember Crypt
 
 A first-person crawl made only with the game engine: below the hearth, the cellar stair goes
@@ -795,7 +818,7 @@ hearthglyph/
               worlds and minds (pathfinding, generation, behaviour trees, loot, places, town
               life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
-              Ember Arena, Ember Crypt, Ember Hold, Ember Duel, Ember Delve
+              Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t24)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py

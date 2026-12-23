@@ -3121,6 +3121,13 @@ crossing": knock down their yard while keeping yours, with a raid at 1:40, cryst
 the north and a tank column for bringing it in. `save_mission("crossing.json",
 sample_mission())` gives a file to start your own from.
 
+The same scene plays a game's battles. `RtsScene(make=lambda: battle.field(), level=3, team=2,
+lab=False, on_over=fn, back=fn, sounds=player)` is a skirmish on a `BattleMap`: `team` is your side,
+`level` the computer's on the other, `lab=False` turns off the lab's own tools (free soldiers,
+watching, fog and level keys), and `on_over(result, seconds)` is told once when it's won or lost,
+to keep records. Ember Front (`hearthglyph front`) is a campaign of missions and skirmishes built
+this way.
+
 ### Tower defence
 
 Tower defence is a mission: enemies trickle down a road (`spawn` with a `gap` and a `move` to
