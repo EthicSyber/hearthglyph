@@ -50,6 +50,10 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Specialists in real-time strategy: the medic heals soldiers near by; the sniper's rail rifle
+  and the rocketeer's rockets (new weapons, rail and rocket); the hacker takes a vehicle, ship or
+  turret over for 45 seconds; the APC carries six soldiers (`board`, `unload`); the quick buggy
+  sees far; and the armory, which the sniper, rocketeer and hacker need. Each has its own sprite.
 - Real-time strategy up close: the strategy lab zooms in (`=` and `-`) to 2×, 3× and 4×, where
   units are hand-drawn pixel sprites in plated energy armour, grey with their side's colour as
   trim, glowing visors and energy cells and a shadow (standing, moving, firing and dying, seen

@@ -57,6 +57,7 @@ Done:
 - missions: a briefing, objectives and triggers, as data, `hearthglyph mission`
 - superweapons: the storm spire, which charges and then strikes anywhere
 - tower defence: towers beside a winding road, waves, lives and bounties, `hearthglyph defence`
+- specialists: medic, sniper, rocketeer, hacker, APC that carries soldiers, buggy, and the armory
 - up close: zoom in to pixel sprites for every unit (standing, moving, firing, dying), shot looks,
   muzzle flashes, hits, smoke and blasts
 

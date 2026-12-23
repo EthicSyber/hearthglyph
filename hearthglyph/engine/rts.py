@@ -44,7 +44,8 @@ from ..errors import CorruptSaveError, HearthValueError, StorageError
 from ..term.fov import Vision
 from .paths import DijkstraMap, FlowField, Grid, astar
 
-ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop", "harvest")
+ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop", "harvest", "board", "unload")
+HACK_TIME = 3.0                     # seconds a hacker needs beside a machine to take it over
 LIQUIDS = ("", "water", "lava", "mud")     # what a kind of ground is, if it isn't solid
 MONEY = "money"                             # the store that pays for things by default
 MOVES = ("land", "water", "both")           # how a kind gets about: on foot, by boat, or either
@@ -214,6 +215,8 @@ ABOUT = {                           # what each weapon and armour is, in words
     "arrow": "Shot from afar: deadly to the unarmoured, all but useless against plate and walls.",
     "shell": "Explodes where it lands, splashing those beside it: made for armour and buildings.",
     "bolt": "A turret's quick shot: steady against anything but heavy armour.",
+    "rail": "A sniper's rail shot from far off: tears through the unarmoured, glances off plate and walls.",
+    "rocket": "A shoulder-fired rocket: made for tanks and buildings, wasted on soldiers.",
     "none": "Cloth and leather: everything hurts.",
     "light": "Mail or a light hull: takes the edge off blades and arrows.",
     "heavy": "Plate and steel: shrugs off blades and arrows, but shells get through.",
@@ -233,6 +236,8 @@ VERSUS = {                          # how much of a weapon's damage gets through
     "arrow": {"none": 1.0, "light": 0.7, "heavy": 0.25, "building": 0.15},
     "shell": {"none": 0.5, "light": 0.9, "heavy": 1.0, "building": 1.2},
     "bolt": {"none": 1.0, "light": 1.0, "heavy": 0.6, "building": 0.5},
+    "rail": {"none": 1.6, "light": 1.0, "heavy": 0.3, "building": 0.2},
+    "rocket": {"none": 0.35, "light": 1.2, "heavy": 1.6, "building": 1.2},
 }
 
 
@@ -257,6 +262,10 @@ class UnitKind:
     :param moves: one of :data:`MOVES`: ``"land"`` (ground that can be walked), ``"water"`` (a
         ship: ground whose liquid is water) or ``"both"`` (amphibious)
     :param shore: a building that must stand by water (a shipyard; ships it makes come out there)
+    :param heal: health a second a medic gives back to the most hurt of its side's soldiers in reach
+    :param hacks: a hacker: seconds a machine (a vehicle, ship or turret) it takes over stays its
+        side's; it takes :data:`HACK_TIME` beside it to do it
+    :param holds: how many soldiers it carries (an APC): ``board`` it, ``unload`` them
     :param charge: a superweapon: seconds it takes to charge (half as fast on low power); then
         :meth:`Field.strike` hits everything within ``blast`` tiles of anywhere on the map for its
         ``damage``, with its ``weapon``
@@ -301,8 +310,13 @@ class UnitKind:
     shore: bool = False
     charge: float = 0.0
     blast: float = 0.0
+    heal: float = 0.0
+    hacks: float = 0.0
+    holds: int = 0
 
     def __post_init__(self):
+        if self.heal < 0 or self.hacks < 0 or self.holds < 0:
+            raise HearthValueError("healing, hacking and carrying are 0 or more", value=self.name)
         if self.charge < 0 or self.blast < 0 or (self.charge > 0 and (self.speed > 0 or self.blast <= 0)):
             raise HearthValueError("a superweapon is a building with a charge time and a blast", value=self.name)
         if self.moves not in MOVES:
@@ -560,18 +574,33 @@ KINDS = {k.name: k for k in (
     UnitKind("tank", "t", hp=220, speed=2.2, reach=4.5, damage=30, every=2.0, sight=7, cost=600, time=10,
              needs=("factory",), weapon="shell", armour="heavy", shot_speed=9, splash=1.0),
     UnitKind("yard", "Y", hp=1000, speed=0, reach=1.0, damage=0, sight=7, size=(3, 3), power=20,
-             builds=("plant", "refinery", "barracks", "factory", "turret", "shipyard", "spire"),
+             builds=("plant", "refinery", "barracks", "factory", "armory", "turret", "shipyard", "spire"),
              armour="building"),
     UnitKind("plant", "P", hp=400, speed=0, reach=1.0, damage=0, sight=4, size=(2, 2), power=100,
              cost=300, time=8, armour="building"),
     UnitKind("refinery", "R", hp=600, speed=0, reach=1.0, damage=0, sight=5, size=(3, 2), power=-30,
              cost=1000, time=12, refinery=True, gives="harvester", needs=("plant",), armour="building"),
     UnitKind("barracks", "B", hp=500, speed=0, reach=1.0, damage=0, sight=5, size=(2, 2), power=-20,
-             cost=300, time=8, needs=("plant",), builds=("soldier", "ranger", "scout"), armour="building"),
+             cost=300, time=8, needs=("plant",), builds=("soldier", "ranger", "scout", "medic", "sniper", "rocketeer",
+                                                         "hacker"), armour="building"),
     UnitKind("factory", "F", hp=600, speed=0, reach=1.0, damage=0, sight=5, size=(3, 2), power=-30,
-             cost=800, time=12, needs=("refinery",), builds=("harvester", "tank", "lancer"), armour="building"),
+             cost=800, time=12, needs=("refinery",), builds=("harvester", "tank", "lancer", "apc", "buggy"), armour="building"),
     UnitKind("lancer", "l", hp=120, speed=3.6, reach=4.0, damage=24, every=1.5, sight=8, cost=400, time=9,
              needs=("factory",), weapon="bolt", armour="light", shot_speed=18, costs={"crystal": 100}),
+    UnitKind("medic", "+", hp=70, speed=3.2, reach=2.5, damage=0, sight=7, cost=250, time=7, needs=("barracks",),
+             armour="light", heal=3.0),
+    UnitKind("sniper", "n", hp=50, speed=2.6, reach=9.0, damage=30, every=2.6, sight=10, cost=450, time=9,
+             needs=("armory",), weapon="rail", shot_speed=30),
+    UnitKind("rocketeer", "x", hp=70, speed=2.8, reach=5.0, damage=36, every=2.4, sight=7, cost=350, time=8,
+             needs=("armory",), weapon="rocket", armour="light", shot_speed=12, splash=0.4),
+    UnitKind("hacker", "c", hp=45, speed=3.6, reach=2.0, damage=0, sight=8, cost=500, time=10,
+             needs=("armory",), hacks=45.0),
+    UnitKind("apc", "A", hp=320, speed=3.8, reach=4.0, damage=6, every=0.5, sight=7, cost=600, time=10,
+             needs=("factory",), weapon="bolt", armour="heavy", shot_speed=16, holds=6),
+    UnitKind("buggy", "u", hp=110, speed=6.0, reach=3.5, damage=7, every=0.45, sight=13, cost=300, time=6,
+             needs=("factory",), weapon="bolt", armour="light", shot_speed=16),
+    UnitKind("armory", "M", hp=700, speed=0, reach=1.0, damage=0, sight=5, size=(2, 2), power=-25, cost=700,
+             time=12, needs=("barracks",), builds=(), armour="building"),
     UnitKind("shipyard", "D", hp=600, speed=0, reach=1.0, damage=0, sight=6, size=(3, 2), power=-20,
              cost=600, time=12, needs=("refinery",), builds=("gunboat", "hover"), armour="building", shore=True),
     UnitKind("gunboat", "g", hp=200, speed=3.4, reach=5.5, damage=18, every=1.6, sight=8, cost=500, time=9,
@@ -592,6 +621,13 @@ _WORDS = {
     "gunboat": ("ship", "Sails deep water and shallows and shells the shore from five tiles out."),
     "hover": ("vehicle", "Skims over land and water alike: quick, lightly armoured, and good for raids."),
     "shipyard": ("structure", "Stands by the water and launches gunboats and hovercraft."),
+    "medic": ("infantry", "Heals the most hurt of your soldiers near by, and goes to the hurt it sees."),
+    "sniper": ("infantry", "Kneels far back and picks soldiers off with a rail rifle; useless against armour."),
+    "rocketeer": ("infantry", "Shoulder rockets that break tanks and buildings, and little else."),
+    "hacker": ("infantry", "Gets beside a vehicle, ship or turret and takes it over for a while."),
+    "apc": ("vehicle", "Six wheels and heavy plate: carries six soldiers and lets them out where they're needed."),
+    "buggy": ("vehicle", "Quick and light, with a radar dish that sees a long way: for scouting and raids."),
+    "armory": ("structure", "Weapons and know-how: lets the barracks train snipers, rocketeers and hackers."),
     "spire": ("defence", "A storm spire: charges for three minutes, then strikes anywhere you can name."),
     "lancer": ("vehicle", "A quick skimmer with a bolt lance: costs crystal as well as money."),
     "tank": ("vehicle", "Heavy armour and a shell that splashes: breaks lines and buildings."),
@@ -665,6 +701,14 @@ class Unit:
         self.dug = 0.0
         self.tag = ""                                  # a name a mission knows it by
         self.charged = 0.0                             # a superweapon's charge so far, in seconds
+        self.cargo: list[Unit] = []                    # who's aboard (an APC)
+        self.aboard: Unit | None = None                # what it's aboard
+        self.healing: Unit | None = None               # who a medic's healing now
+        self.mended = 0.0                              # healing not yet whole
+        self.hacking: Unit | None = None               # what a hacker's taking over, and how far it's got
+        self.hacked = 0.0
+        self.taken_from = 0                            # a machine taken over: the side it goes back to
+        self.taken_until = 0.0
         self.facing = 0.0
         self.hits = 0                                  # hits landed
         self.kills = 0                                 # enemies it's finished off (for its rank)
@@ -697,6 +741,10 @@ class Unit:
             return "dead"
         if self.fighting is not None:
             return f"fighting {self.fighting.kind.name}"
+        if self.hacking is not None:
+            return f"hacking a {self.hacking.kind.name} ({int(100 * self.hacked / HACK_TIME)}%)"
+        if self.healing is not None:
+            return f"healing a {self.healing.kind.name}"
         o = self.order
         if o is None:
             if self.queue:
@@ -707,7 +755,9 @@ class Unit:
                 f"harvesting {self.carrying}".strip()
         return {"move": "moving", "attack": f"attacking {o.target.kind.name if o.target else ''}".strip(),
                 "attack_move": "attack-moving", "patrol": "patrolling", "guard": "guarding",
-                "hold": "holding", "stop": "stopping"}[o.kind]
+                "hold": "holding", "stop": "stopping",
+                "board": f"boarding the {o.target.kind.name if o.target else ''}".strip(),
+                "unload": "taking them to unload"}[o.kind]
 
     @property
     def rank(self) -> int:
@@ -1378,12 +1428,18 @@ class Field:
             raise HearthValueError("no such formation", value=formation, hint=", ".join(FORMATIONS))
         if kind not in ORDERS:
             raise HearthValueError("no such order", value=kind, hint=", ".join(ORDERS))
-        if kind == "attack" and target is None:
-            raise HearthValueError("attack needs a target (attack_move goes to a place)")
+        if kind in ("attack", "board") and target is None:
+            raise HearthValueError(f"{kind} needs a target" + (" (attack_move goes to a place)" if kind == "attack" else ""))
         if kind in ("move", "attack_move", "patrol") and at is None and not points:
             raise HearthValueError(f"{kind} needs a place")
         group = [u for u in units if u.alive]
-        movers = [u for u in group if not u.kind.building and (kind != "harvest" or u.kind.carry)]
+        movers = [u for u in group if not u.kind.building and (kind != "harvest" or u.kind.carry)
+                  and (kind != "board" or self.can_board(u, target))
+                  and (kind != "unload" or u.kind.holds)]
+        if kind == "unload" and at is None:
+            for u in movers:
+                self.unload(u)
+            return len(movers)
         for b in group:
             if b.kind.building and kind == "move" and at is not None:
                 b.rally = (at[0], at[1])
@@ -1411,6 +1467,8 @@ class Field:
                 o = Order("patrol", points=[start, *(points or [at])])
             elif kind == "hold":
                 o = Order("hold", at=(u.x, u.y))
+            elif kind == "board":
+                o = Order("board", target=target)
             else:
                 o = Order(kind, at=spot, target=target, via=vias.get(u.kind.moves), pace=pace)
             if not queue or kind in ("stop", "hold"):
@@ -1439,6 +1497,8 @@ class Field:
         self._fly(dt)
         self._spread(dt)
         for u in [u for u in self.units if not u.alive]:
+            if u.cargo:                                 # those aboard scramble out, hurt
+                self.unload(u, hurt=0.5)
             self.remove(u)
         for team in {u.team for u in self.units}:
             low = self.low_power(team)
@@ -1452,6 +1512,8 @@ class Field:
 
     def _run(self, u: Unit, dt: float) -> None:
         u.cool = max(0.0, u.cool - dt)
+        if u.taken_until and self.time >= u.taken_until:
+            self._release(u)
         if u.rank >= 2 and u.hp < u.kind.hp:
             u.heal = getattr(u, "heal", 0.0) + ELITE_HEAL * dt
             if u.heal >= 1:
@@ -1478,6 +1540,10 @@ class Field:
                 if near:
                     self._hit(u, next((e for e in near if not e.kind.building), near[0]))
             return
+        if u.kind.heal and self._mend(u, dt):
+            return
+        if u.kind.hacks and self._hack(u, dt):
+            return
         if u.fighting is not None:                     # someone it took on by itself
             f = u.fighting
             gone = not f.alive or u.distance(f) > u.kind.sight + 2
@@ -1498,11 +1564,25 @@ class Field:
         if o.kind == "harvest":
             self._harvest(u, o, dt)
             return
+        if o.kind == "board":
+            c = o.target
+            if c is None or not c.alive or c.team != u.team or len(c.cargo) >= c.kind.holds:
+                self._done(u)
+            elif u.distance(c) <= 1.4:
+                self.board(u, c)
+            else:
+                self._go(u, c.at, dt, near=1.0)
+            return
+        if o.kind == "unload":
+            if o.at is None or self._go(u, o.at, dt, via=o.via):
+                self.unload(u)
+                self._done(u)
+            return
         if o.kind == "move":
             if self._go(u, o.at, dt, via=o.via, pace=o.pace):
                 self._done(u)
         elif o.kind == "attack":
-            if o.target is None or not o.target.alive:
+            if o.target is None or not o.target.alive or o.target.team == u.team:
                 self._done(u)
             else:
                 self._fight(u, o.target, dt)
@@ -1566,6 +1646,9 @@ class Field:
         return True
 
     def _fight(self, u: Unit, target: Unit, dt: float, chase: bool = True) -> None:
+        if target.team == u.team:                      # taken over: it's ours now
+            u.fighting = None
+            return
         if u.distance(target) <= u.kind.reach:
             u.path, u.goal = [], None
             self._hit(u, target)
@@ -1589,6 +1672,138 @@ class Field:
         """How much of ``damage`` from ``weapon`` gets through ``unit``'s armour."""
         share = self.versus.get(weapon, {}).get(unit.kind.armour, 1.0)
         return max(1, round(damage * share)) if share > 0 and damage > 0 else 0
+
+    # ---------------------------------------------------------- medics, hackers and carriers
+    def _mend(self, u: Unit, dt: float) -> bool:
+        """A medic heals the most hurt of its side's soldiers in reach; idle, it goes to one it
+        can see. True if that took its turn."""
+        hurt = [v for v in self._near_units(u, u.kind.sight) if v.team == u.team and v is not u and
+                self.can_heal(v) and v.hp < v.kind.hp]
+        near = [v for v in hurt if u.distance(v) <= u.kind.reach]
+        u.healing = min(near, key=lambda v: (v.hp / v.kind.hp, v.id)) if near else None
+        if u.healing is not None:
+            v = u.healing
+            u.mended += u.kind.heal * dt
+            if u.mended >= 1:
+                v.hp = min(v.kind.hp, v.hp + int(u.mended))
+                u.mended -= int(u.mended)
+                u.cool = 0.4
+            return False
+        if u.order is None and hurt:
+            v = min(hurt, key=lambda v: (u.distance(v), v.id))
+            self._go(u, v.at, dt, near=u.kind.reach * 0.8)
+            return True
+        return False
+
+    def can_heal(self, v: Unit) -> bool:
+        """Whether a medic can heal ``v``: a soldier (no machines, no buildings)."""
+        return not v.kind.building and (v.kind.role == "infantry" or v.kind.armour == "none") and v.kind.moves == "land"
+
+    def can_hack(self, target: Unit) -> bool:
+        """Whether a hacker can take ``target`` over: a machine (a vehicle, ship, harvester or a
+        turret), not a soldier, and not another building."""
+        k = target.kind
+        if k.building:
+            return k.damage > 0 and not k.charge
+        return k.role in ("vehicle", "ship", "harvester") or k.armour == "heavy" or k.moves != "land" or k.carry > 0
+
+    def _hack(self, u: Unit, dt: float) -> bool:
+        """A hacker works on the machine it was sent to (or, idle, one in reach) and takes it
+        over after :data:`HACK_TIME` beside it. True if that took its turn."""
+        o = u.order
+        target = None
+        if o is not None and o.kind == "attack" and o.target is not None and o.target.alive \
+                and o.target.team != u.team and self.can_hack(o.target):
+            target = o.target
+        elif o is None or o.kind in ("guard", "hold"):
+            near = [v for v in self.enemies_near(u, u.kind.reach) if self.can_hack(v)]
+            target = min(near, key=lambda v: (u.distance(v), v.id)) if near else None
+        if target is None:
+            u.hacking, u.hacked = None, 0.0
+            return False
+        if u.distance(target) > u.kind.reach + (max(target.kind.size) / 2 if target.kind.building else 0):
+            u.hacking, u.hacked = None, 0.0
+            if o is not None and o.kind == "attack":
+                self._go(u, target.at, dt, near=u.kind.reach * 0.8)
+                return True
+            return False
+        if u.hacking is not target:
+            u.hacking, u.hacked = target, 0.0
+        u.path, u.goal = [], None
+        u.hacked += dt
+        u.cool = 0.3
+        if u.hacked >= HACK_TIME:
+            self.take_over(target, u.team, u.kind.hacks, by=u)
+            u.hacking, u.hacked = None, 0.0
+            if o is not None and o.kind == "attack":
+                self._done(u)
+        return True
+
+    def take_over(self, target: Unit, team: int, seconds: float, by: Unit | None = None) -> None:
+        """``team`` takes ``target`` over for ``seconds`` (0: for good); taken back by its own
+        side, it's theirs for good again."""
+        old = target.team
+        if target.taken_from and team == target.taken_from:
+            target.taken_from, target.taken_until = 0, 0.0
+        else:
+            if not target.taken_from:
+                target.taken_from = old
+            target.taken_until = self.time + seconds if seconds else 0.0
+            if not seconds:
+                target.taken_from = 0
+        target.team = team
+        target.orders.clear()
+        target.fighting = None
+        target.path, target.goal = [], None
+        if target.kind.building:
+            target.queue.clear()
+        self._event("hacked", unit=target, by=by, team=team, was=old, until=target.taken_until)
+
+    def _release(self, u: Unit) -> None:
+        back = u.taken_from
+        u.taken_from, u.taken_until = 0, 0.0
+        was, u.team = u.team, back
+        u.orders.clear()
+        u.fighting = None
+        u.path, u.goal = [], None
+        self._event("released", unit=u, team=back, was=was)
+
+    def can_board(self, u: Unit, carrier: Unit) -> bool:
+        """Whether ``u`` can get into ``carrier``: one of its side's soldiers, and there's room."""
+        return carrier.alive and carrier.kind.holds > len(carrier.cargo) and u.team == carrier.team \
+            and u is not carrier and not u.kind.holds and self.can_heal(u) and not u.kind.carry
+
+    def board(self, u: Unit, carrier: Unit) -> bool:
+        """Put ``u`` aboard ``carrier`` now (it leaves the field until it's let out)."""
+        if not self.can_board(u, carrier):
+            return False
+        u.orders.clear()
+        u.fighting = None
+        u.path, u.goal = [], None
+        u.aboard = carrier
+        carrier.cargo.append(u)
+        self.remove(u)
+        self._event("boarded", unit=u, carrier=carrier)
+        return True
+
+    def unload(self, carrier: Unit, hurt: float = 0.0) -> list[Unit]:
+        """Let everyone aboard ``carrier`` out round it (each losing ``hurt`` of its health)."""
+        out = []
+        spots = self.spots(carrier.at, len(carrier.cargo)) if carrier.cargo else []
+        for u, spot in zip(list(carrier.cargo), spots):
+            u.x, u.y = spot
+            u.aboard = None
+            u.hp = max(1, int(u.hp * (1 - hurt)))
+            u.home = spot
+            self.units.append(u)
+            out.append(u)
+        carrier.cargo = carrier.cargo[len(out):]
+        if out:
+            self._event("unloaded", unit=carrier, out=out)
+        return out
+
+    def _near_units(self, u: Unit, radius: float) -> list[Unit]:
+        return [v for v in self.alive() if v is not u and u.distance(v) <= radius]
 
     def ready_to_strike(self, u: Unit) -> bool:
         """Whether a superweapon is charged."""
@@ -2337,7 +2552,7 @@ def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None,
     return SKIRMISH_MAP.field(seed=seed, on_event=on_event, fog=fog)
 
 
-__all__ = ["BattleMap", "LIQUIDS", "MONEY", "RESOURCES", "Resource", "resources_from_data", "MIRRORS", "TERRAINS", "Terrain", "terrain_from_data", "Placed", "SKIRMISH_MAP", "load_map", "save_map", "ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
+__all__ = ["HACK_TIME", "BattleMap", "LIQUIDS", "MONEY", "RESOURCES", "Resource", "resources_from_data", "MIRRORS", "TERRAINS", "Terrain", "terrain_from_data", "Placed", "SKIRMISH_MAP", "load_map", "save_map", "ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
            "ARMOURS", "VERSUS", "Shot", "check_versus", "load_rules", "rules_from_data", "rules_to_data",
            "save_rules", "CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]

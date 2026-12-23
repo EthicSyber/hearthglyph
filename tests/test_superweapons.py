@@ -2,7 +2,7 @@ import pytest
 
 from hearthglyph.bench.rts_ui import RtsScene
 from hearthglyph.bench.unitedit import UnitEditor
-from hearthglyph.engine.commander import Commander
+from hearthglyph.engine.commander import BUILD_ORDER, Commander
 from hearthglyph.engine.rts import KINDS, Field, UnitKind, skirmish
 from hearthglyph.errors import HearthValueError
 from hearthglyph.term import App, Key, Mouse
@@ -71,9 +71,9 @@ def test_the_computer_builds_one_when_rich():
     f = skirmish(fog=False)
     me = Commander(f, 1, level=5)
     f.add("factory", 1, 14, 22)
-    for name in ("plant", "barracks", "refinery", "plant", "turret", "barracks", "plant", "turret", "refinery",
-                 "plant", "turret"):
-        f.ready.setdefault(1, []).append(name)
+    for name in BUILD_ORDER:                                        # the whole build order up
+        if name != "factory":
+            f.ready.setdefault(1, []).append(name)
     me.think()
     f.money[1], f.stock[1] = 9000, {"crystal": 500}
     yard = next(u for u in f.units if u.kind.name == "yard" and u.team == 1)

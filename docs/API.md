@@ -11247,6 +11247,12 @@ A battlefield: tiles, units and their orders.
 - `.command(units: Iterable[Unit], kind: str, at: tuple[float, float] | None = None, target: Unit | None = None, queue: bool = False, points: Sequence[tuple[float, float]] = (), formation: str = 'loose', together: bool = False) -> int` — Give `units` an order; with `queue` it goes after the ones they have (a waypoint).
 - `.step(dt: float) -> None` — Move the world on by `dt` seconds.
 - `.harm(unit: Unit, damage: int, weapon: str = 'blade') -> int` — How much of `damage` from `weapon` gets through `unit`'s armour.
+- `.can_heal(v: Unit) -> bool` — Whether a medic can heal `v`: a soldier (no machines, no buildings).
+- `.can_hack(target: Unit) -> bool` — Whether a hacker can take `target` over: a machine (a vehicle, ship, harvester or a turret), not a soldier, and not another building.
+- `.take_over(target: Unit, team: int, seconds: float, by: Unit | None = None) -> None` — `team` takes `target` over for `seconds` (0: for good); taken back by its own side, it's theirs for good again.
+- `.can_board(u: Unit, carrier: Unit) -> bool` — Whether `u` can get into `carrier`: one of its side's soldiers, and there's room.
+- `.board(u: Unit, carrier: Unit) -> bool` — Put `u` aboard `carrier` now (it leaves the field until it's let out).
+- `.unload(carrier: Unit, hurt: float = 0.0) -> list[Unit]` — Let everyone aboard `carrier` out round it (each losing `hurt` of its health).
 - `.ready_to_strike(u: Unit) -> bool` — Whether a superweapon is charged.
 - `.strike(u: Unit, at: tuple[float, float]) -> list[Unit]` — Fire a charged superweapon at `at`: everything within its `blast` (yours too) takes its damage through its armour. Returns what was hit; raises if it isn't charged.
 
@@ -11268,7 +11274,7 @@ A unit or building on a `Field`.
 - `.cells` — The tiles it stands on.
 - `.distance(other: 'Unit | tuple[float, float]') -> float` — From this one to another (to a building's nearest edge) or to a point.
 
-### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0, title: str = '', about: str = '', role: str = '', costs: tuple[tuple[str, int], ...] = (), digs: tuple[str, ...] = (), moves: str = 'land', shore: bool = False, charge: float = 0.0, blast: float = 0.0)`
+### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0, title: str = '', about: str = '', role: str = '', costs: tuple[tuple[str, int], ...] = (), digs: tuple[str, ...] = (), moves: str = 'land', shore: bool = False, charge: float = 0.0, blast: float = 0.0, heal: float = 0.0, hacks: float = 0.0, holds: int = 0)`
 
 *class*
 
@@ -11291,6 +11297,10 @@ A kind of unit or building.
 - `moves` — one of :data:`MOVES`: `"land"` (ground that can be walked), `"water"` (a
     ship: ground whose liquid is water) or `"both"` (amphibious)
 - `shore` — a building that must stand by water (a shipyard; ships it makes come out there)
+- `heal` — health a second a medic gives back to the most hurt of its side's soldiers in reach
+- `hacks` — a hacker: seconds a machine (a vehicle, ship or turret) it takes over stays its
+    side's; it takes :data:`HACK_TIME` beside it to do it
+- `holds` — how many soldiers it carries (an APC): `board` it, `unload` them
 - `charge` — a superweapon: seconds it takes to charge (half as fast on low power); then
     `Field.strike` hits everything within `blast` tiles of anywhere on the map for its
     `damage`, with its `weapon`
@@ -11519,7 +11529,7 @@ What each weapon and armour is, from a rules file's data (:data:`ABOUT` if it do
 
 `hearthglyph.engine.commander` — A computer opponent for a strategy field: it builds, harvests, scouts, defends and attacks in waves.
 
-### `Commander(field: Field, team: int, level: int | Level = 3, order: tuple[str, ...] = BUILD_ORDER, mix: tuple[tuple[str, int], ...] = (('soldier', 4), ('ranger', 3), ('tank', 3), ('lancer', 2), ('scout', 1)), seed: int = 1, waves: int = 0, known: dict[int, tuple[float, float, str]] = <factory>, log: list[str] = <factory>, saving: int = 0)`
+### `Commander(field: Field, team: int, level: int | Level = 3, order: tuple[str, ...] = BUILD_ORDER, mix: tuple[tuple[str, int], ...] = MIX, seed: int = 1, waves: int = 0, known: dict[int, tuple[float, float, str]] = <factory>, log: list[str] = <factory>, saving: int = 0)`
 
 *class*
 

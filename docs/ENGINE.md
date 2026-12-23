@@ -2855,6 +2855,35 @@ particles of a fight at every zoom: a cyan flash where a shot leaves (orange for
 or a burst of debris where it lands, debris and smoke where a machine or building dies, dust for
 a soldier, and a ring where a superweapon strikes.
 
+### Medics, snipers, rocketeers, hackers and carriers
+
+Some kinds do more than shoot:
+
+- a kind with `heal` (the **medic**: 3 health a second) heals the most hurt of its side's
+  soldiers within its reach, and, with no orders, goes to one it can see; it never heals machines
+  or buildings (`field.can_heal(unit)`), and `unit.healing` says who it's healing;
+- a kind with `hacks` (the **hacker**) sent to `attack` a machine (a vehicle, ship, harvester or
+  turret: `field.can_hack(unit)`), or idle beside one, works on it for `HACK_TIME` (3 seconds)
+  and then takes it over for `hacks` seconds (45 for the hacker): it fights for your side until
+  it goes back (`"hacked"`, `"released"`; `unit.taken_until`). Taken back by its own side, it's
+  theirs for good again. `field.take_over(unit, team, seconds)` does it directly;
+- a kind with `holds` (the **APC**: six) carries soldiers. The `board` order sends them to it
+  and in (`field.can_board`, `field.board`); while aboard they're off the field, in
+  `carrier.cargo`. `unload` (with a place: go there first) or `field.unload(carrier)` lets them
+  out round it; if the carrier's destroyed they scramble out with half their health.
+
+Two weapons go with them: the sniper's **rail** (deadly to the unarmoured, little use against
+plate or walls) and the rocketeer's **rocket** (for tanks and buildings, wasted on soldiers).
+The **sniper**, **rocketeer** and **hacker** need an **armory**, which the yard builds once
+there's a barracks; the factory makes the **APC** and the **buggy**, quick and light, with a
+radar dish that sees 13 tiles. The computer builds an armory late in its build order and puts
+rocketeers in its mix.
+
+In the strategy lab, a right-click on one of your APCs with soldiers chosen puts them aboard, and
+`d` lets out everyone in the chosen APCs; a right-click on an enemy machine with a hacker chosen
+sends it to take it over. Medics glow green over who they heal and hackers spark over what
+they're working on.
+
 ### Superweapons
 
 A building with a `charge` is a superweapon: it charges for that many seconds (half as fast on

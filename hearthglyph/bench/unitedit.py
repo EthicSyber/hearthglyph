@@ -49,7 +49,10 @@ COST = (Field("cost", "cost", "int", 50, 0, default=0), Field("also costs", "cos
 UNIT_ONLY = (Field("speed", "speed", "float", 0.25, 0.25, 12, default=3.0),
              Field("carries", "carry", "int", 10, 0, default=0), Field("gathers", "gather", "float", 1, 0, default=0.0),
              Field("digs", "digs", "tags", default=[]),
-             Field("moves", "moves", "choice", choices=MOVES, default="land"))
+             Field("moves", "moves", "choice", choices=MOVES, default="land"),
+             Field("heals a second", "heal", "float", 1, 0, 100, default=0.0),
+             Field("hacks for", "hacks", "float", 5, 0, 600, default=0.0),
+             Field("seats", "holds", "int", 1, 0, 30, default=0))
 BUILDING_ONLY = (Field("size", "size", "pair", default=[1, 1]), Field("power", "power", "int", 5, default=0),
                  Field("makes", "builds", "tags", default=[]), Field("refinery", "refinery", "bool", default=False),
                  Field("takes", "digs", "tags", default=[]), Field("comes with", "gives", "text", default=""),

@@ -23,7 +23,8 @@ group to its slowest one's pace, ``x`` brings twenty more soldiers to try a crow
 begin with), and ``z`` lets it play yours too, to watch; ``w`` turns waypoints on, so orders queue up after the ones they have; ``v`` turns fog of war
 off and on, ``tab`` the minimap (click it to look there, right-click it to send what's chosen);
 ``=`` and ``-`` come in closer and go back out (from 2× to 4×, units are pixel sprites:
-:mod:`.rtslooks`); ``e`` chooses every one of the chosen kind on screen; ``u`` fires a charged superweapon (a
+:mod:`.rtslooks`); a right-click on one of your APCs with soldiers chosen puts them aboard, and ``d`` lets out
+everyone in the chosen APCs; ``e`` chooses every one of the chosen kind on screen; ``u`` fires a charged superweapon (a
 spire) that's chosen, at the next place clicked; ``1``–``9`` choose a control group (twice to
 look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
 further), ``f`` looks at what's chosen, space pauses, ``r`` starts again, ``q`` quits.
@@ -40,6 +41,7 @@ from ..engine.rts import FORMATIONS, MONEY, TEAM_COLOURS, TERRAINS, Field, Selec
 from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.chroma import mix
 from ..term.keys import SHIFT
+from ..term.particles import preset
 from .rtslooks import DIE_SECONDS, Effects, Layer, building_sprite, look_for, shot_pixels, sprite
 from ..term.pixels import PixelCanvas
 
@@ -168,7 +170,20 @@ class RtsScene(Scene):
         fx = getattr(self, "fx", None)
         if fx is not None and name in ("shot", "hit", "died", "strike"):
             self._effect(name, data)
-        if name == "through":
+        if name == "hacked":
+            u = data["unit"]
+            if data["team"] == team:
+                self.say(f"Your hacker took their {u.kind.name}" + (f" for {int(u.taken_until - self.field.time)} s."
+                                                                      if u.taken_until else ".") if data["by"] else
+                         f"The {u.kind.name} is yours.")
+            elif data["was"] == team:
+                self.say(f"Their hacker took your {u.kind.name}!")
+            self.pings.append((u.x, u.y, "attack", self.field.time))
+        elif name == "released":
+            u = data["unit"]
+            if team in (data["team"], data["was"]):
+                self.say(f"The {u.kind.name} is {'back with you' if data['team'] == team else 'theirs again'}.")
+        elif name == "through":
             self.say(f"One got through the gate: {data['count']} so far.")
         elif name == "charged":
             self.say(f"Your {data['unit'].kind.name} is charged: choose it and press u." if data["team"] == team
@@ -324,6 +339,8 @@ class RtsScene(Scene):
     def smart(self, at: tuple[float, float]) -> None:
         """A right-click's order."""
         under = self.seen_at(*at)
+        if under is not None and under.team == self.sel.team and under.kind.holds and self._board(under):
+            return
         if under is not None and under.team != self.sel.team:
             self.order("attack", target=under, at=under.at)
         elif under is not None and under not in self.sel and not under.kind.building:
@@ -332,6 +349,18 @@ class RtsScene(Scene):
             return
         else:
             self.order("move", at=at)
+
+    def _board(self, carrier) -> bool:
+        """Chosen soldiers sent aboard one of your carriers (a right-click on it)."""
+        f = self.field
+        riders = [u for u in self.sel.ours if u is not carrier and f.can_board(u, carrier)]
+        if not riders or self.watching:
+            return False
+        room = carrier.kind.holds - len(carrier.cargo)
+        f.command(riders[:room], "board", target=carrier)
+        self.say(f"{min(room, len(riders))} boarding the {carrier.kind.name}"
+                 + (f"; {len(riders) - room} more won't fit." if len(riders) > room else "."))
+        return True
 
     def _dig(self, at: tuple[float, float]) -> bool:
         """Chosen harvesters sent to dig where a right-click lands, if there's something to dig."""
@@ -435,6 +464,13 @@ class RtsScene(Scene):
         elif k == "c":
             self.assigning = True
             self.say("Which group? Press 1 to 9.")
+        elif k == "d":
+            carriers = [u for u in self.sel.ours if u.kind.holds]
+            if not carriers:
+                self.say("Choose a carrier first (an APC); right-click it with soldiers to fill it.")
+            else:
+                out = sum(len(self.field.unload(c)) for c in carriers)
+                self.say(f"{out} let out." if out else "Nobody's aboard.")
         elif k == "u":
             spires = [u for u in self.sel.ours if u.kind.charge]
             if not spires:
@@ -685,8 +721,21 @@ class RtsScene(Scene):
         elif name == "strike":
             self.fx.struck(data["at"][0], data["at"][1], u.kind.blast)
 
+    def _sparkle(self) -> None:
+        """Green motes on whoever a medic heals; sparks on what a hacker's working on."""
+        f, team = self.field, self.sel.team
+        for u in f.alive():
+            target = u.healing or u.hacking
+            if target is not None and f.sees(team, target):
+                at = self.fx.at(target.x, target.y)
+                colours = ("#e0ffe8", "#6af08a", "#2a8a4a") if u.healing is not None else \
+                    ("#ffffff", "#a8f0ff", "#62c8ff")
+                self.fx.particles.add(preset("hit_spark", at=at, burst=3, colors=colours))
+
     def update(self, dt: float) -> None:
         self.fx.update(0 if self.paused or self.briefing else dt)
+        if not (self.paused or self.briefing) and int(self.field.time * 3) != int((self.field.time - dt) * 3):
+            self._sparkle()
         if self.paused or self.briefing:
             return
         self.acc = min(self.acc + dt, 0.25)
@@ -735,6 +784,10 @@ class RtsScene(Scene):
             side = "yours" if u.team == self.sel.team else "theirs"
             rank = f", {u.rank_name}" if u.rank else ""
             kills = f" · {u.kills} beaten" if u.kills else ""
+            if u.kind.holds:
+                kills += f" · carrying {len(u.cargo)}/{u.kind.holds} (d lets them out)"
+            if u.taken_until:
+                kills += f" · taken for {max(0, int(u.taken_until - self.field.time))} s more"
             if u.kind.charge:
                 kills += " · charged: u strikes" if self.field.ready_to_strike(u) else \
                     f" · {int(100 * u.charged / u.kind.charge)}% charged"
@@ -900,7 +953,9 @@ class RtsScene(Scene):
             last = self.was.get(u.id)
             moved[u.id] = (u.x, u.y)
             going = last is not None and (abs(last[0] - u.x) + abs(last[1] - u.y)) > 1e-3
-            state = "attack" if u.cool > u.kind.every - 0.15 and u.kind.damage > 0 and u.hits else \
+            busy = u.healing is not None or u.hacking is not None
+            state = "attack" if busy and frame % 3 else \
+                "attack" if u.cool > u.kind.every - 0.15 and u.kind.damage > 0 and u.hits else \
                 "move" if going or (u.path and u.order is not None) else "idle"
             pix = sprite(look_for(u.kind), state, frame, u.facing, (pw, ph), TEAM.get(u.team, "#c8c0b0"))
             layer.add(pix, *at(u.x, u.y, pw, ph))

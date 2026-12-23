@@ -423,7 +423,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "DIAGONAL"],
      "A*, Dijkstra maps and flow fields on a grid, for chasing, fleeing and flanking."),
     ("Engine: real-time strategy", "hearthglyph.engine.rts",
-     ["Field", "Unit", "UnitKind", "Order", "Shot", "Selection", "skirmish", "BattleMap", "Placed", "SKIRMISH_MAP", "MIRRORS",
+     ["Field", "Unit", "UnitKind", "Order", "Shot", "Selection", "skirmish", "HACK_TIME", "BattleMap", "Placed", "SKIRMISH_MAP", "MIRRORS",
       "Terrain", "TERRAINS", "LIQUIDS", "terrain_from_data", "Resource", "RESOURCES", "MONEY",
       "resources_from_data", "MOVES",
       "load_map", "save_map", "kinds_to_data", "kinds_from_data",

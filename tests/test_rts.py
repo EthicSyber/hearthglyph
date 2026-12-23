@@ -357,7 +357,8 @@ def test_words_and_colours():
     with pytest.raises(HearthValueError):
         UnitKind("x", "x", role="wizard")
     data = rules_to_data(KINDS)
-    assert set(data["about"]) == {"blade", "arrow", "shell", "bolt", "none", "light", "heavy", "building"}
+    assert set(data["about"]) == {"blade", "arrow", "shell", "bolt", "rail", "rocket", "none", "light", "heavy",
+                                  "building"}
     assert about_from_data(data) == ABOUT and about_from_data(data["kinds"]) == ABOUT
     mine = {**ABOUT, "flame": "Hot."}
     versus = {**{w: dict(r) for w, r in VERSUS.items()}, "flame": {"none": 1, "light": 1, "heavy": 1, "building": 1}}
@@ -439,7 +440,8 @@ def test_what_a_field_refuses_and_keeps_the_same():
         f.add("dragon", 1, 3, 3)
     with pytest.raises(HearthValueError):
         UnitKind("x", "xx")
-    assert set(ORDERS) == {"move", "attack", "attack_move", "patrol", "guard", "hold", "stop", "harvest"}
+    assert set(ORDERS) == {"move", "attack", "attack_move", "patrol", "guard", "hold", "stop", "harvest", "board",
+                           "unload"}
     assert len({len(r) for r in SKIRMISH}) == 1
 
     def play():
