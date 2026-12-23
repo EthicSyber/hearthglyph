@@ -2,7 +2,7 @@
 
     hearthglyph unitedit [rules.json]
 
-Five lists (``tab`` goes from one to the next):
+Six lists (``tab`` goes from one to the next):
 
 - **units**: everything that moves, with its numbers, its weapon and armour, what it needs and
   its words (title, role, what it is);
@@ -11,7 +11,10 @@ Five lists (``tab`` goes from one to the next):
 - **weapons**: what each does to every armour, and what it is;
 - **armours**: what each is (a new one starts at full damage from every weapon);
 - **ground**: each kind of ground on a map: its key, whether it can be walked, how slow, built on
-  or seen past, whether it burns, whether it's a liquid, and how it looks.
+  or seen past, whether it burns, whether it's a liquid, what it yields, and how it looks;
+- **resources**: what harvesters dig: how much in a tile, the store it fills (money, or its own)
+  and what each is worth there. A unit's ``also costs`` takes from those stores
+  (``crystal 100``).
 
 On the right: for a unit, who beats whom: how long it takes one of it to beat one of each
 other kind, and the other way round; for a building, where it sits in the tech tree; for a
@@ -26,8 +29,9 @@ import math
 from pathlib import Path
 from typing import Any, Callable
 
-from ..engine.rts import (ABOUT, KINDS, LIQUIDS, ROLES, TERRAINS, VERSUS, Field as Battlefield, Terrain, UnitKind,
-                          _KIND_DEFAULTS, about_from_data, rules_from_data, save_rules, terrain_from_data)
+from ..engine.rts import (ABOUT, KINDS, LIQUIDS, MONEY, RESOURCES, ROLES, TERRAINS, VERSUS, Field as Battlefield,
+                          Resource, Terrain, UnitKind, _KIND_DEFAULTS, about_from_data, resources_from_data,
+                          rules_from_data, save_rules, terrain_from_data)
 from ..errors import CorruptSaveError, HearthValueError
 from ..term import Surface
 from .dataedit import DataEditor, Field, read_json
@@ -40,13 +44,14 @@ FIGHT = (Field("health", "hp", "int", 10, 1, default=60), Field("reach", "reach"
          Field("sight", "sight", "float", 1, 0, 30, default=7.0))
 SHOT = (Field("shot speed", "shot_speed", "float", 1, 0, 60, default=0.0),
         Field("splash", "splash", "float", 0.25, 0, 5, default=0.0))
-COST = (Field("cost", "cost", "int", 50, 0, default=0), Field("build time", "time", "float", 1, 1, 120, default=5.0),
-        Field("needs", "needs", "tags", default=[]))
+COST = (Field("cost", "cost", "int", 50, 0, default=0), Field("also costs", "costs", "stats", default={}),
+        Field("build time", "time", "float", 1, 1, 120, default=5.0), Field("needs", "needs", "tags", default=[]))
 UNIT_ONLY = (Field("speed", "speed", "float", 0.25, 0.25, 12, default=3.0),
-             Field("carries", "carry", "int", 10, 0, default=0), Field("gathers", "gather", "float", 1, 0, default=0.0))
+             Field("carries", "carry", "int", 10, 0, default=0), Field("gathers", "gather", "float", 1, 0, default=0.0),
+             Field("digs", "digs", "tags", default=[]))
 BUILDING_ONLY = (Field("size", "size", "pair", default=[1, 1]), Field("power", "power", "int", 5, default=0),
                  Field("makes", "builds", "tags", default=[]), Field("refinery", "refinery", "bool", default=False),
-                 Field("comes with", "gives", "text", default=""))
+                 Field("takes", "digs", "tags", default=[]), Field("comes with", "gives", "text", default=""))
 ARENA = 4                       # of each side in a trial
 GROUND = (Field("key", "key", "text"), Field("name", "name", "text"), Field("about", "about", "text", default=""),
           Field("walk", "walk", "bool", default=True), Field("slowness", "slow", "float", 0.1, 0.25, 10, default=1.0),
@@ -76,10 +81,10 @@ class UnitEditor(DataEditor):
         if path is not None and Path(path).exists():
             data = read_json(path)
             kinds, versus = rules_from_data(data)
-            about, terrain = about_from_data(data), terrain_from_data(data)
+            about, terrain, resources = about_from_data(data), terrain_from_data(data), resources_from_data(data)
         else:
             kinds, versus, about = dict(KINDS), {w: dict(r) for w, r in VERSUS.items()}, dict(ABOUT)
-            terrain = dict(TERRAINS)
+            terrain, resources = dict(TERRAINS), dict(RESOURCES)
         armours = list(dict.fromkeys(a for row in versus.values() for a in row))
         lists = {
             "units": [k.to_data() for k in kinds.values() if not k.building],
@@ -88,6 +93,7 @@ class UnitEditor(DataEditor):
                         for w, row in versus.items()],
             "armours": [{"name": a, "about": about.get(a, "")} for a in armours],
             "ground": [_ground_item(t) for t in terrain.values()],
+            "resources": [r.to_data() for r in resources.values()],
         }
         for b in lists["buildings"]:
             b.setdefault("speed", 0)
@@ -122,7 +128,7 @@ class UnitEditor(DataEditor):
         ground = [Terrain(str(g.get("key", "")), str(g.get("name", "")), g.get("walk", True), g.get("slow", 1.0),
                           g.get("build", True), g.get("sight", False), g.get("harm", 0.0), g.get("liquid", ""),
                           (str(g.get("text", "  ")).ljust(2)[:2], str(g.get("colour", "#888888")),
-                           str(g.get("under", "#222222"))), g.get("about", "")) for g in items]
+                           str(g.get("under", "#222222"))), g.get("about", ""), g.get("yields", "")) for g in items]
         keys = [t.key for t in ground]
         if len(set(keys)) != len(keys):
             raise CorruptSaveError("two kinds of ground share a key")
@@ -130,9 +136,31 @@ class UnitEditor(DataEditor):
             raise CorruptSaveError("one kind of ground at least must be impassable, for a map's edge")
         return {t.key: t for t in ground}
 
+    def resources(self) -> dict[str, Resource]:
+        """The resources as the list stands (raises if they don't make sense)."""
+        found = [Resource(str(r.get("name", "")), str(r.get("into", "")), r.get("worth", 1), r.get("amount", 500),
+                          str(r.get("glyph", "◆")), str(r.get("colour", "#ffd27a")), str(r.get("about", "")))
+                 for r in self.lists["resources"]]
+        if len({r.name for r in found}) != len(found):
+            raise CorruptSaveError("two resources share a name")
+        return {r.name: r for r in found}
+
+    def stores(self) -> list[str]:
+        """Every store a cost can be paid from, besides money."""
+        return sorted({r.get("into") or r["name"] for r in self.lists["resources"]} - {MONEY})
+
     def check(self) -> None:
-        self.rules()
+        kinds = self.rules()[0]
         self.terrain()
+        resources = self.resources()
+        stores = set(self.stores())
+        for k in kinds.values():
+            odd = [n for n, _ in k.costs if n not in stores]
+            if odd:
+                raise CorruptSaveError(f"the {k.name} costs {', '.join(odd)}, which no resource fills")
+            odd = [n for n in k.digs if n not in resources]
+            if odd:
+                raise CorruptSaveError(f"the {k.name} digs {', '.join(odd)}, which isn't a resource")
 
     def fields(self, list_name: str) -> list[Field]:
         weapon = Field("weapon", "weapon", "choice", choices=tuple(self.weapons()), default="blade")
@@ -147,7 +175,15 @@ class UnitEditor(DataEditor):
             return [Field("name", "name", "text"), Field("about", "about", "text", default="")] + \
                 [Field(f"vs {a}", f"vs {a}", "float", 0.05, 0, 5, default=1.0) for a in self.armours()]
         if list_name == "ground":
-            return list(GROUND)
+            return [*GROUND, Field("yields", "yields", "choice", default="",
+                                   choices=("",) + tuple(r["name"] for r in self.lists["resources"]))]
+        if list_name == "resources":
+            return [Field("name", "name", "text"), Field("about", "about", "text", default=""),
+                    Field("into", "into", "choice", default="",
+                          choices=("", MONEY) + tuple(r["name"] for r in self.lists["resources"])),
+                    Field("worth", "worth", "int", 1, 1, 100, default=1),
+                    Field("in a tile", "amount", "int", 50, 1, 100000, default=500),
+                    Field("glyph", "glyph", "text", default="◆"), Field("colour", "colour", "text", default="#ffd27a")]
         return [Field("name", "name", "text"), Field("about", "about", "text", default="")]
 
     def blank(self, list_name: str) -> dict:
@@ -157,6 +193,8 @@ class UnitEditor(DataEditor):
             return {"name": "hut", "glyph": "H", "speed": 0, "damage": 0}
         if list_name == "weapons":
             return {"name": "club", **{f"vs {a}": 1.0 for a in self.armours()}}
+        if list_name == "resources":
+            return {"name": f"resource-{len(self.lists['resources']) + 1}"}
         if list_name == "ground":
             return {"key": self._free_key(), "name": "new ground", "text": "  ", "colour": "#888888", "under": "#3a3a3a"}
         return {"name": "hide"}
@@ -170,11 +208,15 @@ class UnitEditor(DataEditor):
             return f"{item.get('glyph', '?')} {item.get('name')}"
         if list_name == "ground":
             return f"{item.get('key')} {item.get('name')}"
+        if list_name == "resources":
+            return f"{item.get('glyph', '◆')} {item.get('name')}"
         return str(item.get("name"))
 
     def value(self, f: Field) -> Any:
-        if self.names[self.which] == "ground":
+        if self.names[self.which] in ("ground", "resources"):
             return super().value(f)
+        if f.key == "costs":
+            return dict(self.item.get("costs", {}))
         if f.key in _KIND_DEFAULTS and f.key not in self.item:
             default = _KIND_DEFAULTS[f.key]
             return list(default) if isinstance(default, tuple) else default
@@ -182,7 +224,7 @@ class UnitEditor(DataEditor):
 
     def save_to(self, path: Any) -> None:
         kinds, versus, about = self.rules()
-        save_rules(path, kinds, versus, about, self.terrain())
+        save_rules(path, kinds, versus, about, self.terrain(), self.resources())
 
     # ---------------------------------------------------------------- changes
     def set_value(self, f: Field, value: Any) -> bool:
@@ -376,6 +418,24 @@ class UnitEditor(DataEditor):
                 say(f"burns {t.harm:g} a second", "#ff8a4a")
             if t.liquid:
                 say(f"liquid: {t.liquid}" + (" (ships will sail it)" if t.liquid == "water" else ""))
+            if t.yields:
+                say(f"harvesters dig {t.yields} from it", "#e8c050")
+        elif which == "resources":
+            try:
+                r = self.resources()[item["name"]]
+            except (CorruptSaveError, HearthValueError, KeyError):
+                return
+            say(f"{r.glyph} {r.name}", f"bold {r.colour}")
+            for chunk in _wrap(r.about, width):
+                say(chunk)
+            line += 1
+            say(f"{r.amount} in each tile of its ground")
+            say(f"brought in as {r.worth} {r.store} each" if r.worth != 1 else f"brought in as {r.store}")
+            ground = [t.name for t in self.terrain().values() if t.yields == r.name]
+            say(f"found in: {', '.join(ground) or 'no ground yet'}", "#a8a090" if ground else "#ff8a6a")
+            wanting = [k.name for k in kinds.values() if r.store in dict(k.costs)]
+            if r.store != MONEY:
+                say(f"needed by: {', '.join(wanting) or 'nothing yet'}")
         else:
             say(item["name"], "bold #ffd27a")
             for chunk in _wrap(item.get("about", ""), width):

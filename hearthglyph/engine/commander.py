@@ -33,7 +33,7 @@ from .rts import Field, Unit
 
 BUILD_ORDER = ("plant", "barracks", "refinery", "plant", "factory", "turret", "barracks", "plant",
                "turret", "refinery", "plant", "turret")
-MIX = (("soldier", 4), ("ranger", 3), ("tank", 3), ("scout", 1))
+MIX = (("soldier", 4), ("ranger", 3), ("tank", 3), ("lancer", 2), ("scout", 1))
 DANGER = 9.0                        # enemies this near one of its buildings mean defending
 
 

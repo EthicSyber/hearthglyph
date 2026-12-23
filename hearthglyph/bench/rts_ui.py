@@ -13,7 +13,8 @@ the same from the keyboard, ``b`` goes to your next building that makes things).
   **shift** (or ``+`` mode) adds to what's chosen, a **double click** chooses every one of that
   kind on screen;
 - **right-click** gives the usual order: on an enemy, attack it; on one of yours, guard it;
-  anywhere else, move there. With a building chosen it sets the rally point its new units go to.
+  on gold or crystal (or ore) with harvesters chosen, dig it; anywhere else, move there. With a
+  building chosen it sets the rally point its new units go to.
 
 Keys: ``a`` attack-move, ``m`` move, ``p`` patrol and ``g`` guard (each then a click on the place),
 ``h`` hold, ``s`` stop; ``o`` picks a formation (loose, line, column, box, wedge), ``j`` keeps a
@@ -32,7 +33,7 @@ import math
 import time
 
 from ..engine.commander import LEVELS, Commander
-from ..engine.rts import FORMATIONS, TEAM_COLOURS, TERRAINS, Field, Selection, Unit, skirmish
+from ..engine.rts import FORMATIONS, MONEY, TEAM_COLOURS, TERRAINS, Field, Selection, Unit, skirmish
 from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.chroma import mix
 from ..term.keys import SHIFT
@@ -47,6 +48,22 @@ SHOTS = {"arrow": ("·", "#e8d8a0"), "shell": ("●", "#ffa040"), "bolt": ("•"
 STEP = 1 / 30
 DARK = "#06080c"                    # what nobody has seen yet
 MINI = 42                           # the minimap's widest, in cells
+
+
+def dug(f: Field, x: int, y: int, tile: str) -> str:
+    """How a tile shows: ground that yields, dug out, shows as dirt."""
+    if f.terrain[tile].yields and f.deposits.get((x, y), 0) <= 0:
+        return "," if "," in f.terrain else tile
+    return tile
+
+
+def price(f: Field, k) -> str:
+    """What a kind costs, short: ``$400 ◆100``."""
+    bits = [f"${k.cost}"] if k.cost or not k.costs else []
+    for store, amount in k.costs:
+        res = next((r for r in f.resources.values() if r.store == store), None)
+        bits.append(f"{res.glyph if res else '◆'}{amount}")
+    return " ".join(bits)
 
 
 @functools.lru_cache(maxsize=256)
@@ -253,8 +270,24 @@ class RtsScene(Scene):
             self.order("attack", target=under, at=under.at)
         elif under is not None and under not in self.sel and not under.kind.building:
             self.order("guard", target=under, at=under.at)
+        elif self._dig(at):
+            return
         else:
             self.order("move", at=at)
+
+    def _dig(self, at: tuple[float, float]) -> bool:
+        """Chosen harvesters sent to dig where a right-click lands, if there's something to dig."""
+        f = self.field
+        what = f.yields(int(at[0]), int(at[1]))
+        diggers = [u for u in self.sel.ours if u.kind.carry and u.kind.takes(what)] if what else []
+        if not diggers or self.watching:
+            return False
+        f.command(diggers, "harvest", at=(int(at[0]) + 0.5, int(at[1]) + 0.5))
+        rest = [u for u in self.sel.ours if u not in diggers]
+        if rest:
+            f.command(rest, "move", at=at, formation=self.formation, together=self.together)
+        self.say(f"{len(diggers)} harvester{'s' if len(diggers) > 1 else ''} to dig {what} there.")
+        return True
 
     def place(self, at: tuple[float, float]) -> None:
         """A left-click while an order waits for its place."""
@@ -604,8 +637,7 @@ class RtsScene(Scene):
                 if wx >= f.width:
                     break
                 tile = f.rows[wy][wx]
-                if tile == "*" and f.ore.get((wx, wy), 0) <= 0:
-                    tile = ","                          # dug out
+                tile = dug(f, wx, wy, tile)
                 text, fg, bg = f.terrain[tile].look
                 if not f.visible(self.sel.team, wx, wy):
                     if f.explored(self.sel.team, wx, wy):
@@ -649,7 +681,9 @@ class RtsScene(Scene):
             else:
                 self._put(s, u.x, u.y, glyph, f"bold {colour}", keep_bg=True)
             if u.load:
-                self._put(s, u.x, u.y, "∴", "#e8c050", keep_bg=True, right=True)
+                res = f.resources.get(u.carrying)
+                self._put(s, u.x, u.y, res.glyph if res else "∴", res.colour if res else "#e8c050",
+                          keep_bg=True, right=True)
             elif u.rank and u.hp == u.kind.hp:
                 self._put(s, u.x, u.y, "'" if u.rank == 1 else '"', "bold #ffd27a", keep_bg=True, right=True)
             elif u.hp < u.kind.hp:
@@ -726,6 +760,14 @@ class RtsScene(Scene):
         s.text(x0, 1, "│", f"#2a3040 on {bg}")
         made, used = f.power(team)
         s.text(x0 + 2, 1, f"$ {f.money.get(team, 0)}", f"bold #e8c050 on {bg}")
+        at = x0 + 2
+        for store, amount in self.stores(team).items():
+            res = next((r for r in f.resources.values() if r.store == store), None)
+            text = f"{res.glyph if res else '◆'} {amount} {store}"
+            if at + len(text) > x0 + SIDE - 1:
+                break
+            s.text(at, 2, text, f"bold {res.colour if res else '#c8c0b0'} on {bg}")
+            at += len(text) + 2
         low = used > made
         s.text(x0 + 13, 1, f"⚡ {made}/{used}" + (" LOW" if low else ""),
                f"bold {'#ff6a5a' if low else '#7ad06a'} on {bg}")
@@ -761,12 +803,19 @@ class RtsScene(Scene):
             elif reason and not reason.startswith("needs ") or (reason and "more" not in reason):
                 status, colour = reason.replace("needs a ", "needs "), "#6a6470"
             else:
-                status, colour = f"${k.cost}", "#e8e0d0" if not reason else "#a08060"
+                status, colour = price(f, k), "#e8e0d0" if not reason else "#a08060"
             self.items.append((y, "make", name))
             self._item(s, x0, y, f"{k.glyph} {name}", status, colour, bg)
             y += 1
         if y < bottom:
             s.text(x0 + 2, y, "click makes · right undoes"[:SIDE - 3], f"#6a6470 on {bg}")
+
+    def stores(self, team: int) -> dict[str, int]:
+        """The stores besides money worth showing: those something costs, or the side holds."""
+        f = self.field
+        wanted = {n for k in f.kinds.values() for n, _ in k.costs}
+        return {n: v for n, v in f.stores(team).items() if n != MONEY and (n in wanted or v)} | \
+            {n: 0 for n in sorted(wanted) if n not in f.stores(team)}
 
     def _item(self, s: Surface, x0: int, y: int, label: str, status: str, colour: str, bg: str) -> None:
         picked = self.items and self.items[min(self.pick, len(self.items) - 1)][0] == y
@@ -809,8 +858,7 @@ class RtsScene(Scene):
             for px in range(pw):
                 wx, wy = min(f.width - 1, px * k + k // 2), min(f.height - 1, py * k + k // 2)
                 tile = f.rows[wy][wx]
-                if tile == "*" and f.ore.get((wx, wy), 0) <= 0:
-                    tile = ","
+                tile = dug(f, wx, wy, tile)
                 colour = f.terrain[tile].look[1]
                 if not f.visible(team, wx, wy):
                     colour = dim(colour) if f.explored(team, wx, wy) else DARK

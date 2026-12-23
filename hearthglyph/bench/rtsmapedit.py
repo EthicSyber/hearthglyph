@@ -31,8 +31,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..engine.rts import (KINDS, MIRRORS, TEAM_COLOURS, TERRAINS, VERSUS, BattleMap, Placed, SKIRMISH_MAP,
-                          load_map, rules_from_data, save_map, terrain_from_data)
+from ..engine.rts import (KINDS, MIRRORS, RESOURCES, TEAM_COLOURS, TERRAINS, VERSUS, BattleMap, Placed, SKIRMISH_MAP,
+                          load_map, resources_from_data, rules_from_data, save_map, terrain_from_data)
 from ..errors import HearthglyphException
 from ..term import Key, Mouse, Scene, Surface, alert, ask_text, key_hints
 from .dataedit import read_json
@@ -59,8 +59,10 @@ class RtsMapEditor(Scene):
         if rules is not None:
             data = read_json(rules)
             (self.kinds, self.versus), self.terrain = rules_from_data(data), terrain_from_data(data)
+            self.resources = resources_from_data(data)
         else:
             self.kinds, self.versus, self.terrain = dict(KINDS), dict(VERSUS), dict(TERRAINS)
+            self.resources = dict(RESOURCES)
         self.map = load_map(path) if path is not None and Path(path).exists() else copy.deepcopy(SKIRMISH_MAP)
         self.mode = "ground"
         self.brush, self.size = ".", 1
@@ -302,8 +304,8 @@ class RtsMapEditor(Scene):
             return
         from .rts_ui import RtsScene
         battle, kinds, versus = copy.deepcopy(self.map), self.kinds, self.versus
-        terrain = self.terrain
-        self.app.push(RtsScene(make=lambda: battle.field(kinds, versus, terrain=terrain), back=lambda: self.app.pop(self.app.scene),
+        terrain, resources = self.terrain, self.resources
+        self.app.push(RtsScene(make=lambda: battle.field(kinds, versus, terrain=terrain, resources=resources), back=lambda: self.app.pop(self.app.scene),
                                title=battle.title or "Your map"))
 
     def save(self) -> None:
@@ -438,7 +440,8 @@ class RtsMapEditor(Scene):
             t = self.terrain.get(self.brush)
             if t is not None:
                 bits = ["can't walk" if not t.walk else f"slow ×{t.slow:g}" if t.slow != 1 else "open",
-                        "" if t.build else "no building", "burns" if t.harm else "", "hides" if t.sight else ""]
+                        "" if t.build else "no building", "burns" if t.harm else "", "hides" if t.sight else "",
+                        f"yields {t.yields}" if t.yields else ""]
                 say(f"{t.name}: " + ", ".join(b for b in bits if b), "#f0e0c0 on #12161e")
             say(f"brush {self.size}×{self.size}")
         else:

@@ -52,9 +52,9 @@ Done:
 - maps of your own as data, made fair by mirroring, and the skirmish map editor, `hearthglyph rtsmap`
 - kinds of ground as data: swamp, lava and volcanic rock, ash, snow and ice, desert sand, shallows
   and cliffs, with your own in the rules file
+- resources: ore, gold and crystal, stores beside money, and kinds that cost more than money
 
 To do:
-- more than one resource, each with its own fields, harvesters and stores
 - ships and shipyards, and units that cross both land and water
 - missions with briefings and objectives, tower defence and superweapons
 - the showcase skirmish with a sidebar, a template and a tutorial

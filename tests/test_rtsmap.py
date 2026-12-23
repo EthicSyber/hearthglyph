@@ -67,7 +67,7 @@ def test_what_would_spoil_a_game():
     assert "sides 1 and 2 can't reach each other" in walled.problems()
     bare = BattleMap(["....", "...."], [Placed("soldier", 1, 0, 0)])
     assert set(bare.problems()) == {"it needs two sides at least", "side 1 has no buildings",
-                                    "there's no ore to harvest"}
+                                    "there's nothing to harvest"}
 
 
 def test_mirrored_maps_are_fair():

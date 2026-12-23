@@ -2624,10 +2624,11 @@ A kind's `needs` are buildings a side must have before it can make it, which mak
 tree: in `KINDS`, a refinery and a barracks need a power plant, a factory needs a refinery, and
 rangers need a refinery and tanks a factory.
 
-Ore is `*` on the map (`ORE_AMOUNT` in each tile, in `field.ore`). A harvester (a kind with
+Ore is `*` on the map (500 in each tile, in `field.deposits`). A harvester (a kind with
 `carry` and `gather`) given `harvest` digs the nearest ore, takes it to the nearest refinery
 when full and goes back, over and over; the money arrives with it. A refinery comes with a free
 harvester (`gives`). Events: `"made"`, `"ready"`, `"placed"`, `"delivered"` and `"low power"`.
+There's more to dig than ore: see "Resources and stores", below.
 
 Kinds of unit are plain data, so a game can keep them in a file:
 
@@ -2651,6 +2652,33 @@ your yard) makes, with the cost, how far along, or why not: click to make one, r
 one fewer. A building made shows as ready; click it, then the ground (green where it can go,
 red where it can't). `b` goes through your buildings that make things, and `[`, `]`, enter and
 backspace do the list from the keyboard.
+
+### Resources and stores
+
+What harvesters dig is a `Resource`, and `RESOURCES` holds hearthglyph's: **ore** (`*` on the
+map), brought in as money; **gold** (`$`), rarer veins brought in as money at three times the
+worth; and **crystal** (`&`), kept as crystal. A kind of ground `yields` a resource; there's
+`amount` of it in each tile to begin with; `into` names the store it fills (`MONEY`, or its own
+name if "") and `worth` how much of the store each unit dug makes.
+
+A side's stores are `field.money[team]` and `field.stock[team]` for the rest; `field.stores(team)`
+gives them all (money first), `field.held(team, store)` one, and `field.give(team, store, n)`
+adds (or takes). A kind's `cost` is money; its `costs` take from the other stores
+(`UnitKind(..., costs={"crystal": 100})`), `kind.price` gives the lot, and `produce`, `cancel`
+and `why_not` ("needs 100 more crystal") go by all of it. In `KINDS`, the factory's **lancer**
+costs 400 money and 100 crystal.
+
+A harvester digs whatever its kind `digs` (anything, if it names nothing), and a refinery takes
+what its `digs` names (anything, if nothing). Given `harvest` with no place, a harvester goes for
+whatever fills money first; given a place (`at`), it digs what's there, bringing back any part
+load of something else first, and keeps to that resource when the tile runs out. `field.yields(x,
+y)` says what a tile has left to dig, and `"delivered"` says the `resource`, the `store` and the
+`amount`. In the strategy lab, a right-click with harvesters chosen on gold or crystal sends them
+to dig it; the sidebar shows crystal beside your money, and each kind's price in full.
+
+`Field(..., resources=...)` plays with resources of your own, and the rules file keeps them
+(`rules_to_data(..., resources=...)`, `save_rules`, `resources_from_data`); the unit editor has a
+list for them, and its units have **also costs** (typed `crystal 100, spice 20`) and **digs**.
 
 ### Fighting
 
@@ -2777,12 +2805,13 @@ that stands for it in a map:
 | `-` | shallows: slow, wadeable | | `_` | ice: quicker, no building |
 | `T` | woods: impassable, hides | | `;` | sand: a little slower |
 | `*` | ore: no building | | `\|` | cliff: impassable, but seen over |
+| `$` | gold: no building | | `&` | crystal: no building |
 
 A `Terrain(key, name, walk, slow, build, sight, harm, liquid, look, about)` says whether units
 can walk on it, how many times as long it takes to cross (`slow`), whether buildings can stand on
 it, whether it blocks sight, how much it burns a unit standing on it each second (`harm`; no
 armour helps, and `on_event` hears `"burned"`), whether it's a liquid (`"water"`, which ships
-will sail; `"lava"`; `"mud"`), and its `look`: two characters, a colour and a ground colour.
+will sail; `"lava"`; `"mud"`), what resource it `yields`, and its `look`: two characters, a colour and a ground colour.
 Paths keep off ground that burns unless there's no other way (`cost`).
 
 `Field(rows, terrain=...)` plays on kinds of ground of your own; `field.ground(x, y)` says
@@ -2791,7 +2820,7 @@ what's on a tile. They go in the rules file with the rest: `rules_to_data(..., t
 if the file doesn't say). One kind at least must be impassable, for a map's edge. `WALLS`,
 `OPAQUE`, `SLOW` and `TILES` say the same of hearthglyph's own, as before.
 
-The unit editor has a fifth list, **ground**, for all of it, with a swatch of each; the map
+The unit editor has a list, **ground**, for all of it, with a swatch of each; the map
 editor's palette comes from the rules file it's given.
 
 ### Maps of your own
@@ -2857,7 +2886,7 @@ against the computer, and `q` comes back.
 ### The unit editor
 
 `hearthglyph unitedit [rules.json]` edits a whole rules file: without one it starts from
-hearthglyph's own, and ctrl+s saves (asking where if it has nowhere yet). `tab` goes through five
+hearthglyph's own, and ctrl+s saves (asking where if it has nowhere yet). `tab` goes through six
 lists:
 
 - **units**: what it's called and what it is, health, reach, damage and how often, sight, weapon
@@ -2870,7 +2899,9 @@ lists:
 - **armours**: what each is. A new one starts at full damage from every weapon; removing one takes
   it out of every weapon's row;
 - **ground**: each kind of ground (see "Kinds of ground"), with a swatch of how it looks; a new
-  one gets a key nothing else has.
+  one gets a key nothing else has;
+- **resources**: each resource (see "Resources and stores"), with where it's found and what needs
+  it. A cost from a store no resource fills is refused.
 
 `n` copies the chosen one and `x` removes it. Renaming a kind changes it everywhere it's needed
 or made, and renaming a weapon or armour changes every kind that carries it. A change that would

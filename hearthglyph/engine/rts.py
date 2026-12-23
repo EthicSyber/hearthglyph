@@ -46,6 +46,59 @@ from .paths import DijkstraMap, FlowField, Grid, astar
 
 ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop", "harvest")
 LIQUIDS = ("", "water", "lava", "mud")     # what a kind of ground is, if it isn't solid
+MONEY = "money"                             # the store that pays for things by default
+
+
+@dataclass(frozen=True)
+class Resource:
+    """Something harvesters dig out of the ground (a :class:`Terrain` that ``yields`` it) and
+    bring to a refinery.
+
+    :param into: the store it fills when it's brought in (:data:`MONEY`, or its own name if "")
+    :param worth: how much of the store each unit dug is worth
+    :param amount: how much there is in each tile of its ground to begin with
+    :param glyph: one character to show it by, with ``colour``
+    """
+    name: str
+    into: str = ""
+    worth: int = 1
+    amount: int = 500
+    glyph: str = "◆"
+    colour: str = "#ffd27a"
+    about: str = ""
+
+    def __post_init__(self):
+        if not self.name or self.worth < 1 or self.amount < 1 or len(self.glyph) != 1:
+            raise HearthValueError(f"the resource {self.name!r} doesn't make sense", value=self.name)
+
+    @property
+    def store(self) -> str:
+        """The store it fills."""
+        return self.into or self.name
+
+    def to_data(self) -> dict:
+        data = {"name": self.name}
+        for f in ("into", "worth", "amount", "glyph", "colour", "about"):
+            if getattr(self, f) != _RESOURCE_DEFAULTS[f]:
+                data[f] = getattr(self, f)
+        return data
+
+    @classmethod
+    def from_data(cls, data: dict) -> "Resource":
+        try:
+            return cls(str(data["name"]), **{f: data[f] for f in _RESOURCE_DEFAULTS if f in data})
+        except (KeyError, TypeError) as e:
+            raise CorruptSaveError(f"a resource doesn't make sense: {data!r}") from e
+        except HearthValueError as e:
+            raise CorruptSaveError(str(e)) from None
+
+
+_RESOURCE_DEFAULTS = {"into": "", "worth": 1, "amount": 500, "glyph": "◆", "colour": "#ffd27a", "about": ""}
+RESOURCES = {r.name: r for r in (
+    Resource("ore", MONEY, 1, 500, "∴", "#e8c050", "Dug from ore fields and brought in as money."),
+    Resource("gold", MONEY, 3, 200, "●", "#ffe070", "Rich veins: each load is worth three of ore."),
+    Resource("crystal", "", 1, 300, "◆", "#c08aff", "Rare crystal, kept as crystal for the things that need it."),
+)}
 
 
 @dataclass(frozen=True)
@@ -58,6 +111,7 @@ class Terrain:
     :param sight: whether it blocks sight
     :param harm: damage a second to a unit standing on it (lava); paths keep off it where they can
     :param liquid: one of :data:`LIQUIDS` (``"water"`` is what ships will float on)
+    :param yields: a resource harvesters dig out of it (a name in :data:`RESOURCES`), or ""
     :param look: ``(two characters, colour, ground colour)`` for a game to draw it with
     """
     key: str
@@ -70,6 +124,7 @@ class Terrain:
     liquid: str = ""
     look: tuple[str, str, str] = ("  ", "#2a3a22", "#22321c")
     about: str = ""
+    yields: str = ""
 
     def __post_init__(self):
         if len(self.key) != 1 or self.key.isspace():
@@ -87,7 +142,7 @@ class Terrain:
 
     def to_data(self) -> dict:
         data = {"key": self.key, "name": self.name, "look": list(self.look)}
-        for f in ("walk", "slow", "build", "sight", "harm", "liquid", "about"):
+        for f in ("walk", "slow", "build", "sight", "harm", "liquid", "about", "yields"):
             if getattr(self, f) != _GROUND_DEFAULTS[f]:
                 data[f] = getattr(self, f)
         return data
@@ -103,7 +158,8 @@ class Terrain:
             raise CorruptSaveError(str(e)) from None
 
 
-_GROUND_DEFAULTS = {"walk": True, "slow": 1.0, "build": True, "sight": False, "harm": 0.0, "liquid": "", "about": ""}
+_GROUND_DEFAULTS = {"walk": True, "slow": 1.0, "build": True, "sight": False, "harm": 0.0, "liquid": "", "about": "",
+                    "yields": ""}
 TERRAINS = {t.key: t for t in (
     Terrain(".", "grass", look=("  ", "#2a3a22", "#22321c"), about="Open ground."),
     Terrain(",", "dirt", slow=1.3, look=("  ", "#4a3c28", "#3e3222"), about="Bare earth, a little slower."),
@@ -116,7 +172,11 @@ TERRAINS = {t.key: t for t in (
             about="Water you can wade through slowly; ships sail it too."),
     Terrain("T", "woods", walk=False, build=False, sight=True, look=("♣♣", "#3a8a34", "#1a3416"),
             about="Thick trees: no way through, and no seeing past."),
-    Terrain("*", "ore", build=False, look=("∴ ", "#e8c050", "#3a3420"), about="Ore for harvesters to dig."),
+    Terrain("*", "ore", build=False, look=("∴ ", "#e8c050", "#3a3420"), about="Ore for harvesters to dig.",
+            yields="ore"),
+    Terrain("$", "gold", build=False, look=("● ", "#ffe070", "#4a3a10"), about="A rich gold vein.", yields="gold"),
+    Terrain("&", "crystal", build=False, look=("◆ ", "#c08aff", "#2a1a3a"), about="A crystal field.",
+            yields="crystal"),
     Terrain('"', "swamp", slow=2.0, build=False, liquid="mud", look=("ʬ ", "#6a8a3a", "#26301a"),
             about="Sucking mud and reeds: slow going, and nothing will stand on it."),
     Terrain("%", "lava", slow=1.5, build=False, harm=12.0, liquid="lava", look=("≋ ", "#ffb040", "#8a2a0a"),
@@ -135,7 +195,7 @@ WALLS = "".join(k for k, t in TERRAINS.items() if not t.walk)      # can't be wa
 TILES = {k: t.name for k, t in TERRAINS.items()}
 SLOW = {k: t.slow for k, t in TERRAINS.items() if t.slow != 1.0}
 ORE = "*"                           # ore to harvest; walkable, but nothing can be built on it
-ORE_AMOUNT = 500                    # money in each ore tile to begin with
+ORE_AMOUNT = 500                    # ore in each ore tile to begin with (RESOURCES["ore"].amount)
 CHASE = 6.0                         # how far a guard, or an idle unit, goes after someone before coming back
 GROUPS = "123456789"
 FORMATIONS = ("loose", "line", "column", "box", "wedge")
@@ -184,13 +244,15 @@ class UnitKind:
         the edge of a building)
     :param every: seconds between hits
     :param sight: how far it sees and notices enemies
-    :param cost: money to make one; ``time`` seconds to make it
+    :param cost: money to make one; ``time`` seconds to make it; ``costs`` what else it takes
+        from a side's stores (``{"crystal": 50}``)
     :param size: a building's tiles across and down
     :param power: power a building makes (more than 0) or uses (less than 0)
     :param needs: buildings a side must have before it can make this (the tech tree)
     :param builds: what a building makes, in its production queue
-    :param carry: how much ore a harvester holds; ``gather`` how much it digs a second
-    :param refinery: harvesters bring their ore here
+    :param carry: how much a harvester holds; ``gather`` how much it digs a second
+    :param refinery: harvesters bring what they dig here
+    :param digs: the resources a harvester digs, or a refinery takes (all, if none named)
     :param gives: a unit that comes free with the building, when it's placed
     :param weapon: what it hits with, and ``armour`` what it wears: names in the field's table
         of weapons against armour (:data:`VERSUS` unless it has its own); damage is scaled by
@@ -226,8 +288,20 @@ class UnitKind:
     title: str = ""
     about: str = ""
     role: str = ""
+    costs: tuple[tuple[str, int], ...] = ()
+    digs: tuple[str, ...] = ()
 
     def __post_init__(self):
+        costs = self.costs.items() if isinstance(self.costs, dict) else self.costs
+        try:
+            costs = tuple(sorted((str(n), int(v)) for n, v in costs if int(v)))
+        except (TypeError, ValueError):
+            raise HearthValueError("a unit kind's costs are {store: amount}", value=self.name) from None
+        if any(v < 0 for _, v in costs) or any(n == MONEY for n, _ in costs):
+            raise HearthValueError("a unit kind's other costs are above 0, and money is its cost",
+                                   value=self.name)
+        object.__setattr__(self, "costs", costs)
+        object.__setattr__(self, "digs", tuple(self.digs))
         if self.role and self.role not in ROLES:
             raise HearthValueError("no such role", value=self.role, hint=", ".join(ROLES))
         if len(self.glyph) != 1:
@@ -255,13 +329,22 @@ class UnitKind:
         """Its name to show."""
         return self.title or self.name.capitalize()
 
+    @property
+    def price(self) -> dict[str, int]:
+        """Everything it takes to make one, store by store (money first)."""
+        return {**({MONEY: self.cost} if self.cost else {}), **dict(self.costs)}
+
+    def takes(self, resource: str) -> bool:
+        """Whether a harvester of this kind digs ``resource`` (or a refinery takes it)."""
+        return not self.digs or resource in self.digs
+
     def to_data(self) -> dict:
         """As plain data, leaving out what's as it is by default."""
         out: dict = {"name": self.name, "glyph": self.glyph}
         for f in _KIND_FIELDS[2:]:
             value = getattr(self, f)
             if value != _KIND_DEFAULTS[f]:
-                out[f] = list(value) if isinstance(value, tuple) else value
+                out[f] = dict(value) if f == "costs" else list(value) if isinstance(value, tuple) else value
         return out
 
     @classmethod
@@ -340,10 +423,10 @@ def kinds_from_data(data: list, versus: dict | None = None) -> dict[str, UnitKin
 
 
 def rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None,
-                  terrain: dict[str, Terrain] | None = None) -> dict:
+                  terrain: dict[str, Terrain] | None = None, resources: dict[str, Resource] | None = None) -> dict:
     """A side's kinds of unit, its weapons against armour and what each weapon and armour is
-    (``about``: name → words; :data:`ABOUT` by default), and the kinds of ground if given, as
-    plain data for one file."""
+    (``about``: name → words; :data:`ABOUT` by default), and the kinds of ground and resources if
+    given, as plain data for one file."""
     table = VERSUS if versus is None else versus
     words = ABOUT if about is None else about
     names = set(table) | {a for row in table.values() for a in row}
@@ -352,7 +435,21 @@ def rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about:
             "kinds": kinds_to_data(kinds)}
     if terrain is not None:
         data["ground"] = [t.to_data() for t in terrain.values()]
+    if resources is not None:
+        data["resources"] = [r.to_data() for r in resources.values()]
     return data
+
+
+def resources_from_data(data) -> dict[str, Resource]:
+    """The resources from a rules file's data (:data:`RESOURCES` if it doesn't say)."""
+    if not isinstance(data, dict) or "resources" not in data:
+        return dict(RESOURCES)
+    if not isinstance(data["resources"], list) or not all(isinstance(r, dict) for r in data["resources"]):
+        raise CorruptSaveError("a rules file's \"resources\" is a list of {\"name\": ...}")
+    found = [Resource.from_data(r) for r in data["resources"]]
+    if len({r.name for r in found}) != len(found):
+        raise CorruptSaveError("two resources share a name")
+    return {r.name: r for r in found}
 
 
 def terrain_from_data(data) -> dict[str, Terrain]:
@@ -427,12 +524,12 @@ def load_rules(path) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]:
 
 
 def save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None,
-               terrain: dict[str, Terrain] | None = None) -> None:
+               terrain: dict[str, Terrain] | None = None, resources: dict[str, Resource] | None = None) -> None:
     """Kinds of unit, weapons against armour, what each weapon and armour is and, if given, the
-    kinds of ground, in one JSON file."""
+    kinds of ground and the resources, in one JSON file."""
     import json
     from ..term.store import atomic_write
-    data = rules_to_data(kinds, versus, about, terrain)
+    data = rules_to_data(kinds, versus, about, terrain, resources)
     check_versus(data["versus"], kinds.values())
     atomic_write(path, json.dumps(data, indent=1) + "\n")
 
@@ -456,7 +553,9 @@ KINDS = {k.name: k for k in (
     UnitKind("barracks", "B", hp=500, speed=0, reach=1.0, damage=0, sight=5, size=(2, 2), power=-20,
              cost=300, time=8, needs=("plant",), builds=("soldier", "ranger", "scout"), armour="building"),
     UnitKind("factory", "F", hp=600, speed=0, reach=1.0, damage=0, sight=5, size=(3, 2), power=-30,
-             cost=800, time=12, needs=("refinery",), builds=("harvester", "tank"), armour="building"),
+             cost=800, time=12, needs=("refinery",), builds=("harvester", "tank", "lancer"), armour="building"),
+    UnitKind("lancer", "l", hp=120, speed=3.6, reach=4.0, damage=24, every=1.5, sight=8, cost=400, time=9,
+             needs=("factory",), weapon="bolt", armour="light", shot_speed=18, costs={"crystal": 100}),
     UnitKind("turret", "T", hp=300, speed=0, reach=5.5, damage=12, every=1.0, sight=6, power=-15,
              cost=500, time=10, needs=("barracks",), weapon="bolt", armour="building", shot_speed=16),
 )}
@@ -464,11 +563,12 @@ _WORDS = {
     "soldier": ("infantry", "Cheap and plentiful, with a blade: good against the unarmoured."),
     "ranger": ("infantry", "Shoots arrows from five tiles: thins out soldiers before they arrive."),
     "scout": ("infantry", "The quickest on the field and sees furthest: for finding things, not fights."),
-    "harvester": ("harvester", "Digs ore and brings it to a refinery: your money. Can't fight."),
+    "harvester": ("harvester", "Digs ore, gold or crystal and brings it to a refinery. Can't fight."),
+    "lancer": ("vehicle", "A quick skimmer with a bolt lance: costs crystal as well as money."),
     "tank": ("vehicle", "Heavy armour and a shell that splashes: breaks lines and buildings."),
     "yard": ("structure", "Your base's heart: it builds every other building."),
     "plant": ("structure", "Makes power. Without enough, everything takes twice as long."),
-    "refinery": ("structure", "Where harvesters bring ore. Comes with a harvester."),
+    "refinery": ("structure", "Where harvesters bring what they dig. Comes with a harvester."),
     "barracks": ("structure", "Trains soldiers, rangers and scouts."),
     "factory": ("structure", "Builds harvesters and tanks."),
     "turret": ("defence", "Shoots whoever comes in reach; goes quiet when power's low."),
@@ -531,7 +631,8 @@ class Unit:
         self.queue: list[str] = []                     # what a building is making, first first
         self.progress = 0.0                            # seconds spent on the first
         self.auto = ""                                 # a kind a building keeps making while it can pay
-        self.load = 0                                  # ore a harvester carries
+        self.load = 0                                  # what a harvester carries
+        self.carrying = ""                             # and of which resource
         self.dug = 0.0
         self.facing = 0.0
         self.hits = 0                                  # hits landed
@@ -571,7 +672,8 @@ class Unit:
                 return f"making {self.queue[0]}"
             return "waiting"
         if o.kind == "harvest":
-            return "taking ore back" if self.load >= self.kind.carry else "harvesting"
+            return f"taking {self.carrying or 'ore'} back" if self.load >= self.kind.carry else \
+                f"harvesting {self.carrying}".strip()
         return {"move": "moving", "attack": f"attacking {o.target.kind.name if o.target else ''}".strip(),
                 "attack_move": "attack-moving", "patrol": "patrolling", "guard": "guarding",
                 "hold": "holding", "stop": "stopping"}[o.kind]
@@ -637,7 +739,8 @@ class Field:
 
     def __init__(self, rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1,
                  on_event: Callable[[str, dict], None] | None = None, fog: bool = True,
-                 versus: dict | None = None, terrain: dict[str, Terrain] | None = None):
+                 versus: dict | None = None, terrain: dict[str, Terrain] | None = None,
+                 resources: dict[str, Resource] | None = None):
         if not rows or not rows[0]:
             raise HearthValueError("a field needs at least one row")
         width = max(len(r) for r in rows)
@@ -659,8 +762,13 @@ class Field:
         self.shots: list[Shot] = []
         self.versus = check_versus(VERSUS if versus is None else versus, self.kinds.values())
         self.taken: dict[tuple[int, int], Unit] = {}                 # tiles under buildings
-        self.ore = {(x, y): ORE_AMOUNT for y, r in enumerate(self.rows) for x, c in enumerate(r) if c == ORE}
+        self.resources = dict(RESOURCES if resources is None else resources)
+        self.deposits = {(x, y): self.resources[self.terrain[c].yields].amount
+                         for y, r in enumerate(self.rows) for x, c in enumerate(r)
+                         if self.terrain[c].yields in self.resources}
+        self.ore = self.deposits                       # (its old name)
         self.money: dict[int, int] = {}
+        self.stock: dict[int, dict[str, int]] = {}     # each side's stores other than money
         self.ready: dict[int, list[str]] = {}                        # buildings made, waiting to be placed
         self._power_was: dict[int, bool] = {}
         self.units: list[Unit] = []
@@ -874,9 +982,27 @@ class Field:
         missing = [n for n in k.needs if not self.has(team, n)]
         if missing:
             return "needs a " + " and a ".join(missing)
-        if self.money.get(team, 0) < k.cost:
-            return f"needs {k.cost - self.money.get(team, 0)} more"
+        for store, need in k.price.items():
+            have = self.held(team, store)
+            if have < need:
+                return f"needs {need - have} more" + ("" if store == MONEY else f" {store}")
         return ""
+
+    def held(self, team: int, store: str = MONEY) -> int:
+        """How much of a store a side has (money, or a resource kept as itself)."""
+        return self.money.get(team, 0) if store == MONEY else self.stock.get(team, {}).get(store, 0)
+
+    def stores(self, team: int) -> dict[str, int]:
+        """Each store a side has, money first."""
+        return {MONEY: self.money.get(team, 0), **self.stock.get(team, {})}
+
+    def give(self, team: int, store: str, amount: int) -> None:
+        """Add to (or, below 0, take from) a side's store."""
+        if store == MONEY:
+            self.money[team] = self.money.get(team, 0) + amount
+        else:
+            mine = self.stock.setdefault(team, {})
+            mine[store] = mine.get(store, 0) + amount
 
     def produce(self, building: Unit, name: str) -> str:
         """Add ``name`` to a building's queue, paying for it now; "" if it went in, else why not.
@@ -885,7 +1011,8 @@ class Field:
         reason = self.why_not(building.team, name, building)
         if reason:
             return reason
-        self.money[building.team] = self.money.get(building.team, 0) - self.kind(name).cost
+        for store, need in self.kind(name).price.items():
+            self.give(building.team, store, -need)
         building.queue.append(name)
         return ""
 
@@ -898,7 +1025,8 @@ class Field:
         name = building.queue.pop(index)
         k = self.kind(name)
         spent = building.progress / k.time if index == 0 else 0.0
-        self.money[building.team] = self.money.get(building.team, 0) + int(k.cost * (1 - min(1.0, spent)))
+        for store, paid in k.price.items():
+            self.give(building.team, store, int(paid * (1 - min(1.0, spent))))
         if index == 0:
             building.progress = 0.0
         return name
@@ -985,13 +1113,24 @@ class Field:
             self.command([u], "move", at=b.rally)
         self._event("made", unit=u, by=b)
 
-    def nearest_ore(self, at: tuple[float, float], around: tuple[float, float] | None = None) -> tuple[int, int] | None:
-        """The ore tile with ore left nearest ``at`` (near ``around``, the field it was digging,
-        first)."""
+    def yields(self, x: int, y: int) -> str:
+        """The resource tile ``(x, y)`` gives, if it has any left ("" if not)."""
+        if self.deposits.get((x, y), 0) <= 0:
+            return ""
+        return self.ground(x, y).yields
+
+    def nearest_ore(self, at: tuple[float, float], around: tuple[float, float] | None = None,
+                    digger: UnitKind | None = None, resource: str = "") -> tuple[int, int] | None:
+        """The tile with something left to dig nearest ``at`` (near ``around``, the field it was
+        digging, first): only what ``digger`` digs, and only ``resource`` if named."""
         best, far = None, math.inf
-        for c, left in self.ore.items():
+        for c, left in self.deposits.items():
             if left <= 0 or c in self.taken:
                 continue
+            if digger is not None or resource:
+                what = self.ground(*c).yields
+                if (resource and what != resource) or (digger is not None and not digger.takes(what)):
+                    continue
             d = math.hypot(c[0] + 0.5 - at[0], c[1] + 0.5 - at[1])
             if around is not None:
                 d += 2 * math.hypot(c[0] + 0.5 - around[0], c[1] + 0.5 - around[1])
@@ -1000,23 +1139,37 @@ class Field:
         return best
 
     def _harvest(self, u: Unit, o: Order, dt: float) -> None:
-        if u.load >= u.kind.carry:                         # full: back to the nearest refinery
-            home = min((b for b in self.units if b.alive and b.team == u.team and b.kind.refinery),
+        sent = (int(o.at[0]), int(o.at[1])) if o.at is not None else None
+        other = u.load and sent is not None and self.yields(*sent) not in ("", u.carrying)
+        if u.load >= u.kind.carry or other:                # full, or sent to dig something else: back first
+            home = min((b for b in self.units if b.alive and b.team == u.team and b.kind.refinery
+                        and b.kind.takes(u.carrying)),
                        key=lambda b: (u.distance(b), b.id), default=None)
             if home is None:
                 return
             if u.distance(home) <= 1.0:
-                self.money[u.team] = self.money.get(u.team, 0) + u.load
-                self._event("delivered", unit=u, amount=u.load, to=home)
+                res = self.resources.get(u.carrying)
+                store, worth = (res.store, res.worth) if res is not None else (MONEY, 1)
+                self.give(u.team, store, u.load * worth)
+                self._event("delivered", unit=u, amount=u.load * worth, to=home, resource=u.carrying, store=store)
                 u.load = 0
                 u.path, u.goal = [], None
                 return
             door = self._door(home) or home.at
             self._go(u, door, dt, near=0.3)
             return
-        cell = (int(o.at[0]), int(o.at[1])) if o.at is not None else None
-        if cell is None or self.ore.get(cell, 0) <= 0:
-            cell = self.nearest_ore(u.at, around=o.at)
+        cell = sent
+        what = self.yields(*cell) if cell is not None else ""
+        if not what or not u.kind.takes(what) or (u.load and what != u.carrying):
+            was = u.carrying or (self.ground(*cell).yields if cell is not None else "")
+            tries = [was] if was else []
+            if not u.load:                                 # money first, then anything
+                tries += [r.name for r in self.resources.values() if r.store == MONEY and r.name != was] + [""]
+            cell = None
+            for resource in tries:
+                cell = self.nearest_ore(u.at, around=o.at, digger=u.kind, resource=resource)
+                if cell is not None:
+                    break
             if cell is None:
                 if u.load:
                     u.load = u.kind.carry                  # nothing left: take back what it has
@@ -1026,11 +1179,13 @@ class Field:
         if u.cell != cell:
             self._go(u, o.at, dt, near=0.3)
             return
-        dig = min(self.ore[cell], u.kind.gather * dt + u.dug, u.kind.carry - u.load)
+        if not u.load:
+            u.carrying = self.ground(*cell).yields
+        dig = min(self.deposits[cell], u.kind.gather * dt + u.dug, u.kind.carry - u.load)
         whole = int(dig)
         u.dug = dig - whole
         u.load += whole
-        self.ore[cell] -= whole
+        self.deposits[cell] -= whole
 
     # ----------------------------------------------------------------- orders
     def spots(self, at: tuple[float, float], n: int) -> list[tuple[float, float]]:
@@ -1656,9 +1811,9 @@ class Selection:
 
 SKIRMISH = [
     "####################################################################################",
-    "#.......................................~~~~....*******............................#",
-    "#.......TTTTT.............................~~~~..*******............................#",
-    "#.....TTTTTTTTT..............,,,............~~~~*******.TTTTT......................#",
+    "#.......................................~~~~....****&&&............................#",
+    "#.......TTTTT.............................~~~~..****&&&............................#",
+    "#.....TTTTTTTTT..............,,,............~~~~****&&&.TTTTT......................#",
     "#.....TTTTTTTTT.............,,,,,............~~~~......TTTTTTT.....................#",
     "#.....TTTTTTTTT...#####......,,,.............~~~~......TTTTTTT.....................#",
     "#.......TTTTT....#######.....................~~~~......TTTTTTT..#####..............#",
@@ -1811,10 +1966,11 @@ class BattleMap:
 
     def field(self, kinds: dict[str, UnitKind] | None = None, versus: dict | None = None, seed: int = 1,
               on_event: Callable[[str, dict], None] | None = None, fog: bool = True,
-              terrain: dict[str, Terrain] | None = None) -> Field:
+              terrain: dict[str, Terrain] | None = None, resources: dict[str, Resource] | None = None) -> Field:
         """A field to play on: everything put down in order (a refinery's harvester comes with
         it, as when one's built), rally points set, and the money given."""
-        f = Field(self.rows, kinds=kinds, seed=seed, on_event=on_event, fog=fog, versus=versus, terrain=terrain)
+        f = Field(self.rows, kinds=kinds, seed=seed, on_event=on_event, fog=fog, versus=versus, terrain=terrain,
+                  resources=resources)
         for team in self.teams:
             f.money[team] = self.money.get(team, 0)
         for t in self.things:
@@ -1886,8 +2042,8 @@ class BattleMap:
             for b in sides[i + 1:]:
                 if regions[a] and regions[b] and not regions[a] & regions[b]:
                     out.append(f"sides {a} and {b} can't reach each other")
-        if not any(ORE in r for r in self.rows):
-            out.append("there's no ore to harvest")
+        if not any(terrain[c].yields for r in self.rows for c in set(r) if c in terrain):
+            out.append("there's nothing to harvest")
         return out
 
     def _around(self, t: Placed, kinds: dict) -> list[tuple[int, int]]:
@@ -2066,7 +2222,7 @@ def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None,
     return SKIRMISH_MAP.field(seed=seed, on_event=on_event, fog=fog)
 
 
-__all__ = ["BattleMap", "LIQUIDS", "MIRRORS", "TERRAINS", "Terrain", "terrain_from_data", "Placed", "SKIRMISH_MAP", "load_map", "save_map", "ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
+__all__ = ["BattleMap", "LIQUIDS", "MONEY", "RESOURCES", "Resource", "resources_from_data", "MIRRORS", "TERRAINS", "Terrain", "terrain_from_data", "Placed", "SKIRMISH_MAP", "load_map", "save_map", "ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
            "ARMOURS", "VERSUS", "Shot", "check_versus", "load_rules", "rules_from_data", "rules_to_data",
            "save_rules", "CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]

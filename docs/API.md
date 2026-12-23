@@ -11191,7 +11191,7 @@ What walking `path` costs.
 
 `hearthglyph.engine.rts` — A battlefield of units and their orders, moved a fixed step at a time, and the units a player has chosen.
 
-### `Field(rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True, versus: dict | None = None, terrain: dict[str, Terrain] | None = None)`
+### `Field(rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True, versus: dict | None = None, terrain: dict[str, Terrain] | None = None, resources: dict[str, Resource] | None = None)`
 
 *class*
 
@@ -11228,11 +11228,15 @@ A battlefield: tiles, units and their orders.
 - `.low_power(team: int) -> bool`
 - `.has(team: int, name: str) -> bool` — Has the side a living one of this kind?
 - `.why_not(team: int, name: str, by: Unit | None = None) -> str` — Why the side can't start making `name` now (at `by`, if given), or "" if it can.
+- `.held(team: int, store: str = 'money') -> int` — How much of a store a side has (money, or a resource kept as itself).
+- `.stores(team: int) -> dict[str, int]` — Each store a side has, money first.
+- `.give(team: int, store: str, amount: int) -> None` — Add to (or, below 0, take from) a side's store.
 - `.produce(building: Unit, name: str) -> str` — Add `name` to a building's queue, paying for it now; "" if it went in, else why not. Units come out by the building and go to its rally point; a building made is waiting in `ready` for `place`.
 - `.cancel(building: Unit, index: int = -1) -> str | None` — Take one out of a building's queue (the last by default), giving back what wasn't spent on it; the name, or None if the queue's empty.
 - `.can_place(team: int, name: str, x: int, y: int) -> str` — Why the side can't put a `name` with its top left on tile `(x, y)`, or "" if it can: it must be ready, on open ground (not ore), clear of units, and within :data:`NEAR_BASE` tiles of one of the side's buildings.
 - `.place(team: int, name: str, x: int, y: int) -> Unit` — Put a ready building down (see `can_place`); a refinery's free harvester comes with it, and starts harvesting.
-- `.nearest_ore(at: tuple[float, float], around: tuple[float, float] | None = None) -> tuple[int, int] | None` — The ore tile with ore left nearest `at` (near `around`, the field it was digging, first).
+- `.yields(x: int, y: int) -> str` — The resource tile `(x, y)` gives, if it has any left ("" if not).
+- `.nearest_ore(at: tuple[float, float], around: tuple[float, float] | None = None, digger: UnitKind | None = None, resource: str = '') -> tuple[int, int] | None` — The tile with something left to dig nearest `at` (near `around`, the field it was digging, first): only what `digger` digs, and only `resource` if named.
 - `.spots(at: tuple[float, float], n: int) -> list[tuple[float, float]]` — `n` open places round `at` for a group to stand, nearest first, so they don't all aim for one tile.
 - `.formation(at: tuple[float, float], n: int, kind: str = 'loose', facing: tuple[float, float] = (1.0, 0.0)) -> list[tuple[float, float]]` — `n` places for a group to stand at `at` in a formation, front ranks first: `loose` (rings round the place), `line` (abreast, ten to a rank), `column` (two abreast, one behind another), `box` (as square as can be) or `wedge` (a point in front, each rank wider). `facing` is the way it faces; places on rock or water move to the nearest open tile.
 - `.flow(goal: tuple[int, int]) -> FlowField` — The flow field to `goal` (kept, so a group shares one).
@@ -11258,7 +11262,7 @@ A unit or building on a `Field`.
 - `.cells` — The tiles it stands on.
 - `.distance(other: 'Unit | tuple[float, float]') -> float` — From this one to another (to a building's nearest edge) or to a point.
 
-### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0, title: str = '', about: str = '', role: str = '')`
+### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0, title: str = '', about: str = '', role: str = '', costs: tuple[tuple[str, int], ...] = (), digs: tuple[str, ...] = ())`
 
 *class*
 
@@ -11269,13 +11273,15 @@ A kind of unit or building.
     the edge of a building)
 - `every` — seconds between hits
 - `sight` — how far it sees and notices enemies
-- `cost` — money to make one; `time` seconds to make it
+- `cost` — money to make one; `time` seconds to make it; `costs` what else it takes
+    from a side's stores (`{"crystal": 50}`)
 - `size` — a building's tiles across and down
 - `power` — power a building makes (more than 0) or uses (less than 0)
 - `needs` — buildings a side must have before it can make this (the tech tree)
 - `builds` — what a building makes, in its production queue
-- `carry` — how much ore a harvester holds; `gather` how much it digs a second
-- `refinery` — harvesters bring their ore here
+- `carry` — how much a harvester holds; `gather` how much it digs a second
+- `refinery` — harvesters bring what they dig here
+- `digs` — the resources a harvester digs, or a refinery takes (all, if none named)
 - `gives` — a unit that comes free with the building, when it's placed
 - `weapon` — what it hits with, and `armour` what it wears: names in the field's table
     of weapons against armour (:data:`VERSUS` unless it has its own); damage is scaled by
@@ -11288,6 +11294,8 @@ A kind of unit or building.
 
 - `.building`
 - `.label` — Its name to show.
+- `.price` — Everything it takes to make one, store by store (money first).
+- `.takes(resource: str) -> bool` — Whether a harvester of this kind digs `resource` (or a refinery takes it).
 - `.to_data() -> dict` — As plain data, leaving out what's as it is by default.
 - `.from_data(data: dict) -> 'UnitKind'`
 
@@ -11352,7 +11360,7 @@ what would spoil a game on it; `mirrored` copies one side's half onto the other'
 - `.width`
 - `.height`
 - `.teams`
-- `.field(kinds: dict[str, UnitKind] | None = None, versus: dict | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True, terrain: dict[str, Terrain] | None = None) -> Field` — A field to play on: everything put down in order (a refinery's harvester comes with it, as when one's built), rally points set, and the money given.
+- `.field(kinds: dict[str, UnitKind] | None = None, versus: dict | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True, terrain: dict[str, Terrain] | None = None, resources: dict[str, Resource] | None = None) -> Field` — A field to play on: everything put down in order (a refinery's harvester comes with it, as when one's built), rally points set, and the money given.
 - `.cells(thing: Placed, kinds: dict[str, UnitKind] | None = None) -> list[tuple[int, int]]` — The tiles a thing stands on.
 - `.at(x: int, y: int, kinds: dict[str, UnitKind] | None = None) -> Placed | None` — What's standing on tile `(x, y)`, if anything.
 - `.problems(kinds: dict[str, UnitKind] | None = None, terrain: dict[str, Terrain] | None = None) -> list[str]` — What would spoil a game here, in words ([] if nothing): ground or things the rules don't know, things off the map, on ground they can't stand on, or on top of each other; fewer than two sides; a side with no buildings; sides that can't reach each other; no ore.
@@ -11371,7 +11379,7 @@ with its top left there; `rally` is where a building sends what it makes.
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'Placed'`
 
-### `Terrain(key: str, name: str, walk: bool = True, slow: float = 1.0, build: bool = True, sight: bool = False, harm: float = 0.0, liquid: str = '', look: tuple[str, str, str] = ('  ', '#2a3a22', '#22321c'), about: str = '')`
+### `Terrain(key: str, name: str, walk: bool = True, slow: float = 1.0, build: bool = True, sight: bool = False, harm: float = 0.0, liquid: str = '', look: tuple[str, str, str] = ('  ', '#2a3a22', '#22321c'), about: str = '', yields: str = '')`
 
 *class*
 
@@ -11383,6 +11391,7 @@ A kind of ground, shown on a map as its `key`, one character.
 - `sight` — whether it blocks sight
 - `harm` — damage a second to a unit standing on it (lava); paths keep off it where they can
 - `liquid` — one of :data:`LIQUIDS` (`"water"` is what ships will float on)
+- `yields` — a resource harvesters dig out of it (a name in :data:`RESOURCES`), or ""
 - `look` — `(two characters, colour, ground colour)` for a game to draw it with
 
 - `.cost` — What a path pays to cross it: its slowness, and a lot more if it harms.
@@ -11394,6 +11403,28 @@ A kind of ground, shown on a map as its `key`, one character.
 *function*
 
 The kinds of ground from a rules file's data (:data:`TERRAINS` if it doesn't say).
+
+### `Resource(name: str, into: str = '', worth: int = 1, amount: int = 500, glyph: str = '◆', colour: str = '#ffd27a', about: str = '')`
+
+*class*
+
+Something harvesters dig out of the ground (a `Terrain` that `yields` it) and
+bring to a refinery.
+
+- `into` — the store it fills when it's brought in (:data:`MONEY`, or its own name if "")
+- `worth` — how much of the store each unit dug is worth
+- `amount` — how much there is in each tile of its ground to begin with
+- `glyph` — one character to show it by, with `colour`
+
+- `.store` — The store it fills.
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Resource'`
+
+### `resources_from_data(data) -> dict[str, Resource]`
+
+*function*
+
+The resources from a rules file's data (:data:`RESOURCES` if it doesn't say).
 
 ### `load_map(path) -> BattleMap`
 
@@ -11429,13 +11460,13 @@ whole rules file, whose kinds it takes).
 
 *function*
 
-### `rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None, terrain: dict[str, Terrain] | None = None) -> dict`
+### `rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None, terrain: dict[str, Terrain] | None = None, resources: dict[str, Resource] | None = None) -> dict`
 
 *function*
 
 A side's kinds of unit, its weapons against armour and what each weapon and armour is
-(`about`: name → words; :data:`ABOUT` by default), and the kinds of ground if given, as
-plain data for one file.
+(`about`: name → words; :data:`ABOUT` by default), and the kinds of ground and resources if
+given, as plain data for one file.
 
 ### `rules_from_data(data) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]`
 
@@ -11450,12 +11481,12 @@ keeps :data:`VERSUS`).
 
 `(kinds, versus)` from a JSON file written by `save_rules`.
 
-### `save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None, terrain: dict[str, Terrain] | None = None) -> None`
+### `save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None, terrain: dict[str, Terrain] | None = None, resources: dict[str, Resource] | None = None) -> None`
 
 *function*
 
 Kinds of unit, weapons against armour, what each weapon and armour is and, if given, the
-kinds of ground, in one JSON file.
+kinds of ground and the resources, in one JSON file.
 
 ### `check_versus(versus: dict, kinds: Iterable[UnitKind] = ()) -> dict[str, dict[str, float]]`
 
@@ -11475,7 +11506,7 @@ What each weapon and armour is, from a rules file's data (:data:`ABOUT` if it do
 
 `hearthglyph.engine.commander` — A computer opponent for a strategy field: it builds, harvests, scouts, defends and attacks in waves.
 
-### `Commander(field: Field, team: int, level: int | Level = 3, order: tuple[str, ...] = BUILD_ORDER, mix: tuple[tuple[str, int], ...] = (('soldier', 4), ('ranger', 3), ('tank', 3), ('scout', 1)), seed: int = 1, waves: int = 0, known: dict[int, tuple[float, float, str]] = <factory>, log: list[str] = <factory>, saving: int = 0)`
+### `Commander(field: Field, team: int, level: int | Level = 3, order: tuple[str, ...] = BUILD_ORDER, mix: tuple[tuple[str, int], ...] = (('soldier', 4), ('ranger', 3), ('tank', 3), ('lancer', 2), ('scout', 1)), seed: int = 1, waves: int = 0, known: dict[int, tuple[float, float, str]] = <factory>, log: list[str] = <factory>, saving: int = 0)`
 
 *class*
 
@@ -11563,6 +11594,8 @@ The unit editor (see the module's notes).
 - `.weapons() -> list[str]`
 - `.rules() -> tuple[dict[str, UnitKind], dict[str, dict[str, float]], dict[str, str]]` — `(kinds, versus, about)` as the lists stand (raises if they don't make sense).
 - `.terrain() -> dict[str, Terrain]` — The kinds of ground as the list stands (raises if they don't make sense).
+- `.resources() -> dict[str, Resource]` — The resources as the list stands (raises if they don't make sense).
+- `.stores() -> list[str]` — Every store a cost can be paid from, besides money.
 - `.check() -> None` — Raise if the data is wrong (a `HearthglyphException` with a message).
 - `.fields(list_name: str) -> list[Field]`
 - `.blank(list_name: str) -> dict`

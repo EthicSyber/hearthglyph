@@ -50,6 +50,11 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Resources in real-time strategy, as data: ore and gold veins brought in as money, and crystal
+  kept as its own store, each on its own ground. Kinds can cost crystal as well as money (the
+  new lancer does), harvesters and refineries can keep to some resources, and harvesters go for
+  money first unless sent to dig something else (a right-click in the strategy lab). The unit
+  editor has a list for resources, and the sidebar shows each store.
 - Maps of your own in real-time strategy: `BattleMap` holds a map's tiles, each side's start and
   money as data, says what would spoil a game on it, and mirrors part of it to make it fair: east
   onto west or west onto east, north onto south or back, turned half round, or one quarter onto

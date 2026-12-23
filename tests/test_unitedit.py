@@ -4,7 +4,7 @@ import math
 from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.bench.rts_ui import RtsScene
 from hearthglyph.bench.unitedit import ARENA, UnitEditor
-from hearthglyph.engine.rts import (ABOUT, KINDS, TERRAINS, VERSUS, about_from_data, load_rules, save_rules,
+from hearthglyph.engine.rts import (ABOUT, KINDS, RESOURCES, TERRAINS, VERSUS, about_from_data, load_rules, save_rules,
                                     terrain_from_data)
 from hearthglyph.term import App, Key
 
@@ -21,7 +21,8 @@ def field(ed, key):
 
 def test_the_four_lists_and_who_beats_whom():
     ed = UnitEditor()
-    assert ed.names == ["units", "buildings", "weapons", "armours", "ground"]
+    assert ed.names == ["units", "buildings", "weapons", "armours", "ground", "resources"]
+    assert ed.resources() == RESOURCES and ed.stores() == ["crystal"]
     assert ed.terrain() == TERRAINS
     assert {u["name"] for u in ed.lists["units"]} == {k.name for k in KINDS.values() if not k.building}
     assert {b["name"] for b in ed.lists["buildings"]} == {k.name for k in KINDS.values() if k.building}
@@ -69,7 +70,7 @@ def test_new_armours_and_weapons():
     assert all(versus[new] == 1.0 for versus in ed.rules()[1].values())
     press(app, "x")
     assert new not in ed.armours() and all(new not in r for r in ed.rules()[1].values())
-    press(app, "tab", "tab", "n")                                   # units: a copy of the soldier
+    press(app, "tab", "tab", "tab", "n")                            # units: a copy of the soldier
     assert ed.item["name"] == "soldier-copy" and "soldier-copy" in ed.rules()[0]
 
 
@@ -136,6 +137,36 @@ def test_kinds_of_ground(tmp_path):
             ed.row = row
             ed.set_value(field(ed, "walk"), True)
     assert any(not t.walk for t in ed.terrain().values())
+
+
+def test_resources_and_other_costs(tmp_path):
+    path = tmp_path / "rules.json"
+    ed = UnitEditor(path)
+    app = App(ed, headless=(120, 34))
+    for _ in range(5):
+        press(app, "tab")
+    assert ed.names[ed.which] == "resources"
+    ed.row = [r["name"] for r in ed.items].index("crystal")
+    app.step(dt=0)
+    assert "needed by: lancer" in app.screen.front.text() and "found in: crystal" in app.screen.front.text()
+    press(app, "n")
+    assert ed.item["name"] == "crystal-copy"
+    assert ed.set_value(field(ed, "name"), "spice") and ed.set_value(field(ed, "worth"), 2)
+    assert "spice" in ed.stores() and "found in: no ground yet" in (app.step(dt=0) or app.screen.front.text())
+    ed.which, ed.row = 0, [u["name"] for u in ed.lists["units"]].index("lancer")
+    assert not ed.set_value(field(ed, "costs"), {"mithril": 5})     # nothing fills it
+    assert ed.set_value(field(ed, "costs"), {"spice": 40, "crystal": 10})
+    assert ed.rules()[0]["lancer"].price == {"money": 400, "crystal": 10, "spice": 40}
+    ed.row = [u["name"] for u in ed.lists["units"]].index("harvester")
+    assert not ed.set_value(field(ed, "digs"), ["mithril"])
+    assert ed.set_value(field(ed, "digs"), ["ore", "spice"])
+    ed.which, ed.row = 4, [g["key"] for g in ed.lists["ground"]].index("&")
+    assert ed.set_value(field(ed, "yields"), "spice")
+    ed.save()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    from hearthglyph.engine.rts import resources_from_data
+    assert resources_from_data(data)["spice"].worth == 2 and terrain_from_data(data)["&"].yields == "spice"
+    assert UnitEditor(path).rules()[0]["harvester"].digs == ("ore", "spice")
 
 
 def test_from_the_command_line(tmp_path):
