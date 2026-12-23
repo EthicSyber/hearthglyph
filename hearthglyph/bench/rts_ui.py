@@ -22,7 +22,7 @@ group to its slowest one's pace, ``x`` brings twenty more soldiers to try a crow
 ``l`` sets how well the computer plays the other side (1 to 5, or 0 for not at all; 2 to
 begin with), and ``z`` lets it play yours too, to watch; ``w`` turns waypoints on, so orders queue up after the ones they have; ``v`` turns fog of war
 off and on, ``tab`` the minimap (click it to look there, right-click it to send what's chosen);
-``=`` and ``-`` come in closer and go back out (at 2× and 3×, units are pixel sprites:
+``=`` and ``-`` come in closer and go back out (from 2× to 4×, units are pixel sprites:
 :mod:`.rtslooks`); ``e`` chooses every one of the chosen kind on screen; ``u`` fires a charged superweapon (a
 spire) that's chosen, at the next place clicked; ``1``–``9`` choose a control group (twice to
 look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
@@ -87,7 +87,7 @@ def dim(colour: str) -> str:
     return mix(colour, "#0a0c12", 0.45)
 DOUBLE = 0.4
 PANEL = 3                           # rows at the bottom
-ZOOMS = (1, 2, 3)                   # how close the lab can come: at 2 and 3, units are sprites
+ZOOMS = (1, 2, 3, 4)                # how close the lab can come: from 2 on, units are sprites
 SIDE = 28                           # the sidebar's width
 
 

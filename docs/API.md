@@ -11649,22 +11649,29 @@ Rules for tower defence: hearthglyph's own kinds, with a workshop that builds to
 
 `hearthglyph.bench.rtslooks` — Pixel sprites for a strategy game's units and buildings, the look of shots, and the effects of a fight.
 
-### `Look(shape: str, body: str = '', trim: str = '#e8dcc0', dark: str = '#2a2a30', gun: str = '#9a9aa8', flash: str = '#fff2a8')`
+### `Look(shape: str, armour: str = '#8a94a6', glow: str = '#62d8f8', flash: str = '#e8fdff', edge: str = '#62c8ff', trim: str = '#e8ecf0')`
 
 *class*
 
-A kind's sprite, as a shape and its colours.
+A kind's sprite: a shape and the colours of its energy armour.
 
 - `shape` — one of :data:`SHAPES`
-- `body` — the main colour ("" for the side's own); `trim` and `dark` for details
-- `gun` — the colour of a weapon or barrel; `flash` its muzzle flash
+- `armour` — the plating (the side's colour is its trim); `glow` its visor and energy
+    cells; `flash` the muzzle flash and `edge` the flash's edge; `trim` white details
 
-### `art(shape: str, state: str, frame: int, size: tuple[int, int]) -> list[str]`
+### `art(shape: str, state: str, frame: int, size: tuple[int, int], view: str = 'e') -> list[str]`
 
 *function*
 
-The hand-drawn rows for a shape in a state at a size (another size is scaled from the
-nearest drawn; a state it hasn't is shown as idle).
+The letters for a shape in a state, frame and view at a size (16×8 as drawn, smaller ones
+worked out from it). A state it hasn't is shown as idle.
+
+### `side(facing: float) -> str`
+
+*function*
+
+Which drawing a unit facing `facing` (radians; 0 east, y down) shows: `"e"`, `"w"`,
+`"n"` or `"s"` (going diagonally, it's seen from the side).
 
 ### `look_for(kind) -> Look`
 

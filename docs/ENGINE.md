@@ -2825,27 +2825,35 @@ editor's palette comes from the rules file it's given.
 
 ### Up close: sprites and effects
 
-In the strategy lab, `=` comes in closer and `-` goes back out (`ZOOMS`: 1, 2 and 3). At 2× a
-tile is 4 cells across and 2 down, 8×4 quadrant pixels; at 3× it's 6×3 cells, 12×6 pixels; and
-there every unit is a pixel sprite and every building a little block of walls, roof and windows
-in its side's colour. Clicks, boxes, orders and placing work the same at any zoom.
+In the strategy lab, `=` comes in closer and `-` goes back out (`ZOOMS`: 1 to 4). At 2× a tile is
+4 cells across and 2 down, 8×4 quadrant pixels; at 3× 12×6; at 4× 16×8; and there every unit
+is a pixel sprite in plated energy armour, grey plates with its side's colour as trim, a
+glowing visor and energy cells, and a shadow on the ground; every building is grey plating with
+stripes in its side's colour and glowing windows. Clicks, boxes, orders and placing work the
+same at any zoom.
 
 `hearthglyph.bench.rtslooks` holds the looks. A `Look` is a shape (`SHAPES`: soldier, archer,
-runner, tank, skimmer, digger, boat, hover, building, tower) and its colours (body, trim, dark,
-gun, flash); each shape is drawn by hand at both sizes in `ART`, facing east, with letters for
-the side's colour and its darker and lighter shades. `sprite(look, state, frame, facing, size,
-team_colour, dying)` gives a sprite's pixels in one of `STATES`: `idle`; `move`, two frames of
-legs, treads or wake; `attack`, the flash at the muzzle as it fires; `die`, sinking and going
-dark over `DIE_SECONDS`. It faces west by turning the drawing round. `LOOKS` gives
-hearthglyph's own units theirs and `look_for(kind)` works one out for any other kind from what
-it is (a ship, a harvester, armoured, an archer, quick). `building_sprite` draws a building over
-its tiles. A `Layer` gathers a frame's sprites and puts them on the screen together, so two
-sharing a cell share it properly.
+runner, tank, skimmer, digger, boat, hover, building, tower) and its colours (`armour`, `glow`,
+`flash`, `edge`, `trim`). Each shape is drawn by hand in `ART` at 16×8 from three sides, east,
+north and south (west is east turned round), with letters for the outline, the plates in light
+and shadow, the side's colour, the glow, the gun and the treads; `FLASH` says where its muzzle
+flash goes. `side(facing)` says which drawing a unit shows (going diagonally, it's seen from the
+side). `drawn` makes a state's frame from the drawing (`move` strides the legs, runs the treads
+or skirts, fires the thrusters or leaves a wake; `attack` puts the flash on; a shadow goes
+under), and the smaller sizes are shrunk from it keeping the telling details first (`KEEP`:
+flashes, glows and the side's colour before the plates). `sprite(look, state, frame, facing,
+size, team_colour, dying)` gives the colours in one of `STATES` (`idle`, `move`, `attack`, and
+`die`, sinking and going dark over `DIE_SECONDS`). `LOOKS` gives hearthglyph's own units theirs
+and `look_for(kind)` works one out for any other kind from what it is. `building_sprite` draws a
+building over its tiles. A `Layer` gathers a frame's sprites and puts them on the screen
+together, so two sharing a cell share it properly; a `SHADOW` pixel darkens the ground under it
+and never covers what's drawn.
 
-Shots have a look too (`SHOT_LOOKS`: arrows thin, shells fat with a glowing tail, bolts a
-violet streak; `shot_pixels`), and `Effects` plays the particles of a fight at every zoom: a
-flash where a shot leaves, sparks or a burst of debris where it lands, debris and smoke where a
-machine or building dies, dust for a soldier, and a ring where a superweapon strikes.
+Shots have a look too (`SHOT_LOOKS`: rifle rounds a cyan streak, shells fat and glowing with a
+smoky tail, bolts white-hot with a long blue trail; `shot_pixels`), and `Effects` plays the
+particles of a fight at every zoom: a cyan flash where a shot leaves (orange for a shell), sparks
+or a burst of debris where it lands, debris and smoke where a machine or building dies, dust for
+a soldier, and a ring where a superweapon strikes.
 
 ### Superweapons
 
