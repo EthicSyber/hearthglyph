@@ -42,6 +42,7 @@ TARGETS = {
     "bigtext": "big text from pixel fonts: a title screen, an announcer, the fonts, and your own words",
     "road": "pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island",
     "monsteredit": "the monster editor: a roguelike's monsters, with the odds of a fight on each floor and a trial fight",
+    "unitedit": "the unit editor: a strategy game's units, buildings, weapons, armours and tech tree, with who beats whom",
     "lootedit": "the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit",
     "delve": "Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom",
     "hold": "Ember Hold: first person in true 3D: the Ash Road, the Cinder Halls and the Warden's forge; hold N starts in level N",
@@ -390,6 +391,9 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.options import sounds
         kw = {"p1": Character.load(args.args[0])} if args.args else {}
         return TrainingScene(stage=args.stage, lanes=args.lanes, sounds=sounds(), seed=args.seed, **kw), "training"
+    if w == "unitedit":
+        from .bench.unitedit import UnitEditor
+        return UnitEditor(args.args[0] if args.args else None), "unitedit"
     if w == "monsteredit":
         from .bench.monsteredit import MonsterEditor
         return MonsterEditor(args.args[0] if args.args else None), "monsteredit"

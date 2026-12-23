@@ -318,11 +318,11 @@ def load_rules(path) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]:
     return rules_from_data(_read_json(path))
 
 
-def save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None) -> None:
-    """Kinds of unit and weapons against armour in one JSON file."""
+def save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None) -> None:
+    """Kinds of unit, weapons against armour and what each weapon and armour is, in one JSON file."""
     import json
     from ..term.store import atomic_write
-    data = rules_to_data(kinds, versus)
+    data = rules_to_data(kinds, versus, about)
     check_versus(data["versus"], kinds.values())
     atomic_write(path, json.dumps(data, indent=1) + "\n")
 

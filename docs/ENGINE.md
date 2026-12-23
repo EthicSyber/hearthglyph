@@ -2760,3 +2760,35 @@ map, level 5 knocks down level 1's last building in about eight minutes from eit
 
 The strategy lab gives the computer the other side at level 2; `l` changes the level (0 for none).
 It tells you when a wave is coming, and when one side's lost its last building.
+
+### The unit editor
+
+`hearthglyph unitedit [rules.json]` edits a whole rules file: without one it starts from
+hearthglyph's own, and ctrl+s saves (asking where if it has nowhere yet). `tab` goes through four
+lists:
+
+- **units**: what it's called and what it is, health, reach, damage and how often, sight, weapon
+  and armour, shot speed and splash, speed, what a harvester carries and digs, cost, build time
+  and what it needs;
+- **buildings**: the same words, health, armour, cost and needs, then size, power (made, or used
+  if below 0), what it makes, whether harvesters bring ore to it and what comes free with it, and
+  a turret's gun;
+- **weapons**: each one's share of damage against every armour, and what it is;
+- **armours**: what each is. A new one starts at full damage from every weapon; removing one takes
+  it out of every weapon's row.
+
+`n` copies the chosen one and `x` removes it. Renaming a kind changes it everywhere it's needed
+or made, and renaming a weapon or armour changes every kind that carries it. A change that would
+break the rules (a name taken twice, a unit with no speed, something needed that doesn't exist)
+is refused with a note, and ctrl+z undoes.
+
+On the right, a unit shows who beats whom: for every other unit, how long one of it takes to beat
+one of them standing still, and how long the other way (green where it wins). A building shows
+its place in the tech tree: what makes it, what it needs, what it makes and what it lets you
+make. A weapon shows a bar for each armour and who carries it; an armour, what each weapon does to
+it and who wears it.
+
+`g` tries the chosen unit in the strategy lab: four of yours against four of another kind on a
+small open field, both sides attack-moving (`v` chooses the other kind first); `q` comes back.
+`UnitEditor(path, back=...)` can be opened from a game of your own, and so can
+`RtsScene(make, level=0, back=..., title=...)`.

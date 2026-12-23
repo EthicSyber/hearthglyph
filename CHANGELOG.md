@@ -42,6 +42,9 @@ All notable changes are recorded here. The format follows
   harder (and, elite, healing). Kinds of unit carry a title, a description and a role; weapons
   and armours have descriptions in the rules file; each side has its colours. In the strategy
   lab, `z` lets the computer play both sides to watch.
+- The unit editor (`hearthglyph unitedit [rules.json]`): a strategy game's units, buildings,
+  weapons and armours in one rules file, with renames followed through, who beats whom one on
+  one, each building's place in the tech tree, and `g` to try a unit in the strategy lab.
 
 ## [0.15.0] - 2026-12-21
 

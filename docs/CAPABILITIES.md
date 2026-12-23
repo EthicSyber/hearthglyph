@@ -407,6 +407,7 @@ hearthglyph monsteredit              # a roguelike's monsters, with the odds of 
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
 hearthglyph paths                    # pathfinding: hunters, flankers, runaways and a crowd
 hearthglyph rts                      # the strategy lab: choose units, control groups and orders
+hearthglyph unitedit                 # a strategy game's units, buildings, weapons and tech tree
 hearthglyph genlab                   # the generator lab: rooms, caves, terrain, maps from an example
 hearthglyph minds                    # guards on behaviour trees, goblins weighing their needs
 hearthglyph loot                     # loot tables: rarities, affixes and the odds

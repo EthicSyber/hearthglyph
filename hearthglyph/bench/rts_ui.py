@@ -60,16 +60,24 @@ SIDE = 28                           # the sidebar's width
 
 
 class RtsScene(Scene):
-    """The lab. ``field`` is made by ``make()`` (the sample skirmish by default)."""
+    """The lab. ``field`` is made by ``make()`` (the sample skirmish by default).
+
+    :param level: the computer's level on the other side (0 for none)
+    :param back: called to leave (escape with nothing chosen, or q), when another scene opened this one
+    :param title: what the top line calls it
+    """
 
     animated = True
     mouse_moves = True                  # to show where a building would go
 
-    def __init__(self, make=None, seed: int = 1, clock=time.monotonic, level: int = 2):
+    def __init__(self, make=None, seed: int = 1, clock=time.monotonic, level: int = 2, back=None,
+                 title: str = "Strategy lab"):
         super().__init__()
         self.new_field = make or (lambda: skirmish(seed=seed, on_event=self._event))
         self.clock = clock
         self.level = level              # the computer's, 0 for none
+        self.back = back                # called to leave, when another scene opened this one
+        self.title = title
         self.seed = seed
         self.reset()
 
@@ -393,9 +401,9 @@ class RtsScene(Scene):
             elif self.sel.units:
                 self.sel.clear()
             else:
-                self.app.quit()
+                self.leave()
         elif k == "q":
-            self.app.quit()
+            self.leave()
         else:
             return False
         return True
@@ -503,6 +511,12 @@ class RtsScene(Scene):
         self.say(self._summary() if u else "")
 
     # ------------------------------------------------------------------ time
+    def leave(self) -> None:
+        if self.back is not None:
+            self.back()
+        elif self.app is not None:
+            self.app.quit()
+
     def set_level(self, level: int) -> None:
         """The computer plays the other side at ``level`` (1 to 5), or not at all (0)."""
         self.level = level
@@ -579,7 +593,7 @@ class RtsScene(Scene):
         them = f"computer level {self.level}" if self.them else "computer off"
         if self.watching:
             them = f"watching level {self.watching[0].level} against level {self.them.level if self.them else 0}"
-        s.text(1, 0, f"Strategy lab · {int(f.time) // 60}:{int(f.time) % 60:02d} · yours {mine} · theirs {theirs}"
+        s.text(1, 0, f"{self.title} · {int(f.time) // 60}:{int(f.time) % 60:02d} · yours {mine} · theirs {theirs}"
                      f" · {them}" + (f" · you {self.over}" if self.over else "")
                      + (" · paused" if self.paused else ""), "#c8c0b0 on #10141c")
         for ty in range(vh):

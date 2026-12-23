@@ -141,6 +141,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: pathfinding](#engine-pathfinding)
 - [Engine: real-time strategy](#engine-real-time-strategy)
 - [Engine: the computer's side in strategy](#engine-the-computers-side-in-strategy)
+- [Workbench: the unit editor](#workbench-the-unit-editor)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
 - [Engine: loot](#engine-loot)
@@ -11378,11 +11379,11 @@ keeps :data:`VERSUS`).
 
 `(kinds, versus)` from a JSON file written by `save_rules`.
 
-### `save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None) -> None`
+### `save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None) -> None`
 
 *function*
 
-Kinds of unit and weapons against armour in one JSON file.
+Kinds of unit, weapons against armour and what each weapon and armour is, in one JSON file.
 
 ### `check_versus(versus: dict, kinds: Iterable[UnitKind] = ()) -> dict[str, dict[str, float]]`
 
@@ -11436,6 +11437,38 @@ How a `Commander` plays.
 - `harvesters` — harvesters it keeps for each refinery
 - `reserve` — money it keeps back for buildings before making units
 - `build` — how far down its build order it goes (0 to 1)
+
+## Workbench: the unit editor
+
+`hearthglyph.bench.unitedit` — Units, buildings, weapons, armours and the tech tree of a strategy game, with who beats whom.
+
+### `UnitEditor(path: Any = None, back: Callable[[], Any] | None = None)`
+
+*class* · extends `DataEditor`
+
+The unit editor (see the module's notes).
+
+- `path` — a rules file to open (and save to); without one, hearthglyph's own rules
+- `back` — called to leave, when another scene opened this one
+
+- `.armours() -> list[str]`
+- `.weapons() -> list[str]`
+- `.rules() -> tuple[dict[str, UnitKind], dict[str, dict[str, float]], dict[str, str]]` — `(kinds, versus, about)` as the lists stand (raises if they don't make sense).
+- `.check() -> None` — Raise if the data is wrong (a `HearthglyphException` with a message).
+- `.fields(list_name: str) -> list[Field]`
+- `.blank(list_name: str) -> dict`
+- `.label(list_name: str, item: dict) -> str`
+- `.value(f: Field) -> Any`
+- `.save_to(path: Any) -> None`
+- `.set_value(f: Field, value: Any) -> bool`
+- `.list_key(k: str) -> bool`
+- `.more_keys(k: str) -> bool` — Keys a particular editor adds.
+- `.others() -> list[str]`
+- `.trial()` — The strategy lab: :data:`ARENA` of the chosen unit (yours) against as many of another kind, set to fight in the middle (esc or q comes back).
+- `.duel(a: UnitKind, b: UnitKind, versus: dict) -> float` — Seconds for one `a` to beat one `b` standing still (inf if it can't).
+- `.draw_preview(s: Surface, x: int, y: int, width: int, height: int) -> None`
+- `.hints() -> list`
+- `.leave() -> None`
 
 ## Engine: procedural generation
 

@@ -1,0 +1,114 @@
+import json
+import math
+
+from hearthglyph.__main__ import _scene, build_parser
+from hearthglyph.bench.rts_ui import RtsScene
+from hearthglyph.bench.unitedit import ARENA, UnitEditor
+from hearthglyph.engine.rts import ABOUT, KINDS, VERSUS, about_from_data, load_rules, save_rules
+from hearthglyph.term import App, Key
+
+
+def press(app, *keys):
+    for k in keys:
+        app.feed(Key.parse(k))
+    app.step(dt=0)
+
+
+def field(ed, key):
+    return next(f for f in ed.fields(ed.names[ed.which]) if f.key == key)
+
+
+def test_the_four_lists_and_who_beats_whom():
+    ed = UnitEditor()
+    assert ed.names == ["units", "buildings", "weapons", "armours"]
+    assert {u["name"] for u in ed.lists["units"]} == {k.name for k in KINDS.values() if not k.building}
+    assert {b["name"] for b in ed.lists["buildings"]} == {k.name for k in KINDS.values() if k.building}
+    assert ed.weapons() == list(VERSUS) and set(ed.armours()) == {a for r in VERSUS.values() for a in r}
+    kinds, versus, about = ed.rules()
+    assert kinds == KINDS and versus == VERSUS and about == ABOUT
+    tank, soldier = KINDS["tank"], KINDS["soldier"]
+    assert ed.duel(tank, soldier, versus) < ed.duel(soldier, tank, versus)
+    assert ed.duel(soldier, KINDS["harvester"], versus) < math.inf
+    assert ed.duel(KINDS["harvester"], soldier, versus) == math.inf
+
+
+def test_changes_that_break_the_rules_are_refused():
+    ed = UnitEditor()
+    app = App(ed, headless=(120, 34))
+    ed.row = [u["name"] for u in ed.items].index("tank")
+    assert not ed.set_value(field(ed, "name"), "soldier")          # taken
+    assert not ed.set_value(field(ed, "speed"), 0)                 # a unit must move
+    assert ed.set_value(field(ed, "damage"), 45) and ed.rules()[0]["tank"].damage == 45
+    press(app, "ctrl+z")
+    assert ed.rules()[0]["tank"].damage == KINDS["tank"].damage
+
+
+def test_renames_follow_through():
+    ed = UnitEditor()
+    ed.which, ed.row = 1, [b["name"] for b in ed.lists["buildings"]].index("barracks")
+    assert ed.set_value(field(ed, "name"), "hall")
+    kinds = ed.rules()[0]
+    assert "hall" in kinds and all("barracks" not in (k.needs + k.builds) for k in kinds.values())
+    assert any("hall" in k.builds for k in kinds.values())
+    ed.which, ed.row = 3, ed.armours().index("heavy")
+    assert ed.set_value(field(ed, "name"), "plate")
+    kinds, versus, _ = ed.rules()
+    assert kinds["tank"].armour == "plate" and versus["shell"]["plate"] == VERSUS["shell"]["heavy"]
+    ed.which, ed.row = 2, ed.weapons().index("bolt")
+    assert ed.set_value(field(ed, "name"), "lance")
+    assert all(k.weapon != "bolt" for k in ed.rules()[0].values())
+
+
+def test_new_armours_and_weapons():
+    ed = UnitEditor()
+    app = App(ed, headless=(120, 34))
+    press(app, "tab", "tab", "tab", "n")
+    new = ed.item["name"]
+    assert all(versus[new] == 1.0 for versus in ed.rules()[1].values())
+    press(app, "x")
+    assert new not in ed.armours() and all(new not in r for r in ed.rules()[1].values())
+    press(app, "tab", "n")                                          # units: a copy of the soldier
+    assert ed.item["name"] == "soldier-copy" and "soldier-copy" in ed.rules()[0]
+
+
+def test_save_and_open_again(tmp_path):
+    path = tmp_path / "rules.json"
+    ed = UnitEditor(path)
+    App(ed, headless=(120, 34))
+    ed.which, ed.row = 2, 0
+    assert ed.set_value(field(ed, "about"), "Old and sharp.")
+    ed.which, ed.row = 0, 0
+    assert ed.set_value(field(ed, "hp"), 75)
+    ed.save()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert about_from_data(data)["blade"] == "Old and sharp."
+    kinds, versus = load_rules(path)
+    assert kinds["soldier"].hp == 75 and versus == VERSUS
+    again = UnitEditor(path)
+    assert again.rules()[0]["soldier"].hp == 75 and again.rules()[2]["blade"] == "Old and sharp."
+    save_rules(tmp_path / "plain.json", KINDS, VERSUS)
+    assert UnitEditor(tmp_path / "plain.json").rules()[:2] == (KINDS, VERSUS)
+
+
+def test_a_trial_in_the_lab_and_back():
+    ed = UnitEditor()
+    app = App(ed, headless=(120, 34))
+    ed.row = [u["name"] for u in ed.items].index("tank")
+    press(app, "v")
+    assert ed.others()[ed.against] == "ranger"
+    press(app, "g")
+    lab = app.scene
+    assert isinstance(lab, RtsScene) and lab.title == f"{ARENA} tanks against {ARENA} rangers"
+    mine = [u for u in lab.field.units if u.team == 1]
+    assert len(mine) == ARENA and all(u.kind.name == "tank" for u in mine)
+    for _ in range(30 * 30):
+        lab.field.step(1 / 30)
+    assert not any(u.alive for u in lab.field.units if u.team == 2)
+    press(app, "q")
+    assert app.scene is ed
+
+
+def test_from_the_command_line(tmp_path):
+    scene, name = _scene("unitedit", build_parser().parse_args(["unitedit", str(tmp_path / "r.json")]))
+    assert isinstance(scene, UnitEditor) and name == "unitedit" and scene.path == str(tmp_path / "r.json")
+    App(scene, headless=(120, 34)).step(dt=0)

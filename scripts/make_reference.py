@@ -432,6 +432,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Engine: the computer's side in strategy", "hearthglyph.engine.commander",
      ["Commander", "Level", "LEVELS", "BUILD_ORDER", "MIX", "DANGER"],
      "A computer opponent for a strategy field: it builds, harvests, scouts, defends and attacks in waves."),
+    ("Workbench: the unit editor", "hearthglyph.bench.unitedit", ["UnitEditor", "ARENA"],
+     "Units, buildings, weapons, armours and the tech tree of a strategy game, with who beats whom."),
     ("Engine: procedural generation", "hearthglyph.engine.generate",
      ["Map", "Room", "rooms", "caves", "terrain", "learn", "wfc", "Rules", "regions", "ends", "place", "value_noise",
       "fractal", "BIOMES", "WALL", "FLOOR", "DOOR", "CORRIDOR"],

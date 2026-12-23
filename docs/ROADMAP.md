@@ -47,10 +47,11 @@ Done:
 - weapons and armours of your own, kept with the kinds of unit in one rules file
 - the computer's side: build orders, scouting, attack waves, how hard it is
 - veterans, watching the computer play both sides, and words for units, weapons and armour
+- the unit editor: units, buildings, weapons, armours and the tech tree, with who beats whom and a
+  trial fight, `hearthglyph unitedit`
 
 To do:
-- missions with briefings and objectives, a skirmish map editor, a unit, building and tech-tree
-  editor, tower defence and superweapons
+- missions with briefings and objectives, a skirmish map editor, tower defence and superweapons
 - the showcase skirmish with a sidebar, a template and a tutorial
 - a 3D view of the same game, on the true-3D renderer: units as real models with moving parts,
   or as pictures drawn from several sides standing in the 3D scene (cheaper to draw and to make),
