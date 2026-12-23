@@ -45,6 +45,11 @@ All notable changes are recorded here. The format follows
 - The unit editor (`hearthglyph unitedit [rules.json]`): a strategy game's units, buildings,
   weapons and armours in one rules file, with renames followed through, who beats whom one on
   one, each building's place in the tech tree, and `g` to try a unit in the strategy lab.
+- Kinds of ground in real-time strategy, as data: grass, dirt, road, rock, deep water, shallows,
+  woods and ore, and now swamp, lava (which burns), volcanic rock, ash, snow, ice, desert sand and
+  cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
+  past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
+  has a list for them and the map editor paints with them.
 - Maps of your own in real-time strategy: `BattleMap` holds a map's tiles, each side's start and
   money as data, says what would spoil a game on it, and mirrors part of it to make it fair: east
   onto west or west onto east, north onto south or back, turned half round, or one quarter onto

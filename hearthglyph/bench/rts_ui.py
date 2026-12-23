@@ -32,15 +32,14 @@ import math
 import time
 
 from ..engine.commander import LEVELS, Commander
-from ..engine.rts import FORMATIONS, TEAM_COLOURS, Field, Selection, Unit, skirmish
+from ..engine.rts import FORMATIONS, TEAM_COLOURS, TERRAINS, Field, Selection, Unit, skirmish
 from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.chroma import mix
 from ..term.keys import SHIFT
 from ..term.pixels import PixelCanvas
 
 TEAM = {team: colours[0] for team, colours in TEAM_COLOURS.items()}
-LOOK = {".": ("  ", "#2a3a22", "#22321c"), ",": ("  ", "#4a3c28", "#3e3222"), "=": ("  ", "#5a5040", "#4e4636"),
-        "#": ("▓▓", "#6a6470", "#3e3a44"), "*": ("∴ ", "#e8c050", "#3a3420"), "~": ("≈ ", "#5a8ad0", "#1e3c6a"), "T": ("♣♣", "#3a8a34", "#1a3416")}
+LOOK = {k: t.look for k, t in TERRAINS.items()}      # each kind of ground's (text, colour, ground colour)
 MARK = {"move": ("○", "#8ad07a"), "attack_move": ("✕", "#ff8a6a"), "patrol": ("↻", "#d0b05a"),
         "guard": ("◇", "#7ab0ff"), "attack": ("✕", "#ff5a4a"), "hold": ("■", "#c8c0b0")}
 MODES = {"a": "attack_move", "m": "move", "p": "patrol", "g": "guard"}
@@ -607,7 +606,7 @@ class RtsScene(Scene):
                 tile = f.rows[wy][wx]
                 if tile == "*" and f.ore.get((wx, wy), 0) <= 0:
                     tile = ","                          # dug out
-                text, fg, bg = LOOK.get(tile, LOOK["."])
+                text, fg, bg = f.terrain[tile].look
                 if not f.visible(self.sel.team, wx, wy):
                     if f.explored(self.sel.team, wx, wy):
                         fg, bg = dim(fg), dim(bg)
@@ -812,7 +811,7 @@ class RtsScene(Scene):
                 tile = f.rows[wy][wx]
                 if tile == "*" and f.ore.get((wx, wy), 0) <= 0:
                     tile = ","
-                colour = LOOK.get(tile, LOOK["."])[1]
+                colour = f.terrain[tile].look[1]
                 if not f.visible(team, wx, wy):
                     colour = dim(colour) if f.explored(team, wx, wy) else DARK
                 canvas.set(px, py, colour)
@@ -846,7 +845,7 @@ class RtsScene(Scene):
             return
         cx = c[0] + (1 if right else 0)
         if keep_bg:
-            bg = LOOK.get(self.field.tile(int(x), int(y)), LOOK["."])[2]
+            bg = self.field.ground(int(x), int(y)).look[2]
             style = f"{style} on {bg}"
         s.text(cx, c[1], text, style)
 

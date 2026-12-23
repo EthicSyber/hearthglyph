@@ -2,19 +2,21 @@
 
     hearthglyph unitedit [rules.json]
 
-Four lists (``tab`` goes from one to the next):
+Five lists (``tab`` goes from one to the next):
 
 - **units**: everything that moves, with its numbers, its weapon and armour, what it needs and
   its words (title, role, what it is);
 - **buildings**: what doesn't move: size, power, what it needs and what it makes, a refinery
   and what comes free with it, and a turret's gun;
 - **weapons**: what each does to every armour, and what it is;
-- **armours**: what each is (a new one starts at full damage from every weapon).
+- **armours**: what each is (a new one starts at full damage from every weapon);
+- **ground**: each kind of ground on a map: its key, whether it can be walked, how slow, built on
+  or seen past, whether it burns, whether it's a liquid, and how it looks.
 
 On the right: for a unit, who beats whom: how long it takes one of it to beat one of each
 other kind, and the other way round; for a building, where it sits in the tech tree; for a
-weapon or armour, its shares. ``g`` tries the chosen unit in the strategy lab: four of it
-against four of another kind (``v`` chooses which). A change that would break the rules (a
+weapon or armour, its shares; for ground, how it looks and what it does. ``g`` tries the
+chosen unit in the strategy lab: four of it against four of another kind (``v`` chooses which). A change that would break the rules (a
 name something else uses, a weapon with no share for an armour) is refused with a note.
 ctrl+s saves the whole rules file (:func:`~hearthglyph.engine.rts.save_rules`).
 """
@@ -24,9 +26,9 @@ import math
 from pathlib import Path
 from typing import Any, Callable
 
-from ..engine.rts import (ABOUT, KINDS, ROLES, VERSUS, Field as Battlefield, UnitKind, _KIND_DEFAULTS,
-                          about_from_data, rules_from_data, save_rules)
-from ..errors import CorruptSaveError
+from ..engine.rts import (ABOUT, KINDS, LIQUIDS, ROLES, TERRAINS, VERSUS, Field as Battlefield, Terrain, UnitKind,
+                          _KIND_DEFAULTS, about_from_data, rules_from_data, save_rules, terrain_from_data)
+from ..errors import CorruptSaveError, HearthValueError
 from ..term import Surface
 from .dataedit import DataEditor, Field, read_json
 
@@ -46,6 +48,20 @@ BUILDING_ONLY = (Field("size", "size", "pair", default=[1, 1]), Field("power", "
                  Field("makes", "builds", "tags", default=[]), Field("refinery", "refinery", "bool", default=False),
                  Field("comes with", "gives", "text", default=""))
 ARENA = 4                       # of each side in a trial
+GROUND = (Field("key", "key", "text"), Field("name", "name", "text"), Field("about", "about", "text", default=""),
+          Field("walk", "walk", "bool", default=True), Field("slowness", "slow", "float", 0.1, 0.25, 10, default=1.0),
+          Field("build on", "build", "bool", default=True), Field("blocks sight", "sight", "bool", default=False),
+          Field("burns", "harm", "float", 1, 0, 200, default=0.0),
+          Field("liquid", "liquid", "choice", choices=LIQUIDS, default=""),
+          Field("looks", "text", "text", default="  "), Field("colour", "colour", "text", default="#888888"),
+          Field("ground colour", "under", "text", default="#222222"))
+GROUND_KEYS = "!$&()+/0123456789<>?@ABCDEFGHIJKLMNOPQRSUVWXYZ`abcdefghijklmnopqrstuvwxyz{}"
+
+
+def _ground_item(t: Terrain) -> dict:
+    data = t.to_data()
+    text, colour, under = data.pop("look")
+    return {**data, "text": text, "colour": colour, "under": under}
 
 
 class UnitEditor(DataEditor):
@@ -60,9 +76,10 @@ class UnitEditor(DataEditor):
         if path is not None and Path(path).exists():
             data = read_json(path)
             kinds, versus = rules_from_data(data)
-            about = about_from_data(data)
+            about, terrain = about_from_data(data), terrain_from_data(data)
         else:
             kinds, versus, about = dict(KINDS), {w: dict(r) for w, r in VERSUS.items()}, dict(ABOUT)
+            terrain = dict(TERRAINS)
         armours = list(dict.fromkeys(a for row in versus.values() for a in row))
         lists = {
             "units": [k.to_data() for k in kinds.values() if not k.building],
@@ -70,6 +87,7 @@ class UnitEditor(DataEditor):
             "weapons": [{"name": w, "about": about.get(w, ""), **{f"vs {a}": row[a] for a in armours}}
                         for w, row in versus.items()],
             "armours": [{"name": a, "about": about.get(a, "")} for a in armours],
+            "ground": [_ground_item(t) for t in terrain.values()],
         }
         for b in lists["buildings"]:
             b.setdefault("speed", 0)
@@ -98,8 +116,23 @@ class UnitEditor(DataEditor):
                 raise CorruptSaveError(f"the {k.name} needs a speed of 0 to be a building, and more to be a unit")
         return kinds, versus, about
 
+    def terrain(self) -> dict[str, Terrain]:
+        """The kinds of ground as the list stands (raises if they don't make sense)."""
+        items = self.lists["ground"]
+        ground = [Terrain(str(g.get("key", "")), str(g.get("name", "")), g.get("walk", True), g.get("slow", 1.0),
+                          g.get("build", True), g.get("sight", False), g.get("harm", 0.0), g.get("liquid", ""),
+                          (str(g.get("text", "  ")).ljust(2)[:2], str(g.get("colour", "#888888")),
+                           str(g.get("under", "#222222"))), g.get("about", "")) for g in items]
+        keys = [t.key for t in ground]
+        if len(set(keys)) != len(keys):
+            raise CorruptSaveError("two kinds of ground share a key")
+        if not any(not t.walk for t in ground):
+            raise CorruptSaveError("one kind of ground at least must be impassable, for a map's edge")
+        return {t.key: t for t in ground}
+
     def check(self) -> None:
         self.rules()
+        self.terrain()
 
     def fields(self, list_name: str) -> list[Field]:
         weapon = Field("weapon", "weapon", "choice", choices=tuple(self.weapons()), default="blade")
@@ -113,6 +146,8 @@ class UnitEditor(DataEditor):
         if list_name == "weapons":
             return [Field("name", "name", "text"), Field("about", "about", "text", default="")] + \
                 [Field(f"vs {a}", f"vs {a}", "float", 0.05, 0, 5, default=1.0) for a in self.armours()]
+        if list_name == "ground":
+            return list(GROUND)
         return [Field("name", "name", "text"), Field("about", "about", "text", default="")]
 
     def blank(self, list_name: str) -> dict:
@@ -122,14 +157,24 @@ class UnitEditor(DataEditor):
             return {"name": "hut", "glyph": "H", "speed": 0, "damage": 0}
         if list_name == "weapons":
             return {"name": "club", **{f"vs {a}": 1.0 for a in self.armours()}}
+        if list_name == "ground":
+            return {"key": self._free_key(), "name": "new ground", "text": "  ", "colour": "#888888", "under": "#3a3a3a"}
         return {"name": "hide"}
+
+    def _free_key(self) -> str:
+        taken = {g.get("key") for g in self.lists["ground"]}
+        return next(c for c in GROUND_KEYS if c not in taken)
 
     def label(self, list_name: str, item: dict) -> str:
         if list_name in ("units", "buildings"):
             return f"{item.get('glyph', '?')} {item.get('name')}"
+        if list_name == "ground":
+            return f"{item.get('key')} {item.get('name')}"
         return str(item.get("name"))
 
     def value(self, f: Field) -> Any:
+        if self.names[self.which] == "ground":
+            return super().value(f)
         if f.key in _KIND_DEFAULTS and f.key not in self.item:
             default = _KIND_DEFAULTS[f.key]
             return list(default) if isinstance(default, tuple) else default
@@ -137,7 +182,7 @@ class UnitEditor(DataEditor):
 
     def save_to(self, path: Any) -> None:
         kinds, versus, about = self.rules()
-        save_rules(path, kinds, versus, about)
+        save_rules(path, kinds, versus, about, self.terrain())
 
     # ---------------------------------------------------------------- changes
     def set_value(self, f: Field, value: Any) -> bool:
@@ -169,6 +214,12 @@ class UnitEditor(DataEditor):
 
     def list_key(self, k: str) -> bool:
         which = self.names[self.which]
+        if k == "n" and which == "ground":
+            fresh = dict(self.item) if self.item else self.blank("ground")
+            fresh.update(key=self._free_key(), name=f"{fresh.get('name', 'ground')} (copy)")
+            if self.change(lambda: self.items.insert(self.row + 1, fresh)):
+                self.row += 1
+            return True
         if k == "n" and which == "armours":                # a new armour: every weapon hits it fully
             name = f"armour-{len(self.items) + 1}"
 
@@ -218,13 +269,14 @@ class UnitEditor(DataEditor):
         kind, set to fight in the middle (esc or q comes back)."""
         from .rts_ui import RtsScene
         kinds, versus, _ = self.rules()
+        terrain = self.terrain()
         mine = self.item["name"]
         others = self.others()
         theirs = others[self.against % len(others)] if others else mine
         rows = ["#" * 34] + ["#" + "." * 32 + "#" for _ in range(12)] + ["#" * 34]
 
         def make() -> Battlefield:
-            f = Battlefield(rows, kinds=kinds, versus=versus, fog=False)
+            f = Battlefield(rows, kinds=kinds, versus=versus, fog=False, terrain=terrain)
             ours = [f.add(mine, 1, 4, 3 + 2 * i) for i in range(ARENA)]
             foes = [f.add(theirs, 2, 29, 3 + 2 * i) for i in range(ARENA)]
             f.command(ours, "attack_move", at=(25.5, 6.5))
@@ -304,6 +356,26 @@ class UnitEditor(DataEditor):
             users = [k.name for k in kinds.values() if k.weapon == item["name"] and k.damage]
             line += 1
             say(f"used by: {', '.join(users) or 'nothing yet'}")
+        elif which == "ground":
+            try:
+                t = self.terrain()[item["key"]]
+            except (CorruptSaveError, HearthValueError, KeyError):
+                return
+            say(f"{t.key} {t.name}", "bold #ffd27a")
+            for chunk in _wrap(t.about, width):
+                say(chunk)
+            line += 1
+            for _ in range(3):
+                if line < y + height:
+                    s.text(x, line, t.look[0] * 6, f"{t.look[1]} on {t.look[2]}")
+                line += 1
+            line += 1
+            say("walk: " + ("no" if not t.walk else "yes" if t.slow == 1 else f"{t.slow:g} times as long"))
+            say(f"build: {'yes' if t.build else 'no'} · sight: {'blocked' if t.sight else 'clear'}")
+            if t.harm:
+                say(f"burns {t.harm:g} a second", "#ff8a4a")
+            if t.liquid:
+                say(f"liquid: {t.liquid}" + (" (ships will sail it)" if t.liquid == "water" else ""))
         else:
             say(item["name"], "bold #ffd27a")
             for chunk in _wrap(item.get("about", ""), width):

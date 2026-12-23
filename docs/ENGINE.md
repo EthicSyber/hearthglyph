@@ -2501,8 +2501,9 @@ choice.assign("1")                                     # control group 1
 ```
 
 Positions are in tiles, and `(x + 0.5, y + 0.5)` is the middle of tile `(x, y)`; `add` with
-whole numbers puts a unit in the middle of that tile. In the map, `#` rock, `~` water and `T`
-woods can't be walked on, `,` dirt is slower, and `.` grass and `=` road are open (`TILES`).
+whole numbers puts a unit in the middle of that tile. In the map, `#` rock, `~` deep water and
+`T` woods can't be walked on, `,` dirt is slower, and `.` grass and `=` road are open; the rest
+of the ground there is to paint with is under "Kinds of ground", below.
 
 ### Orders
 
@@ -2761,6 +2762,38 @@ map, level 5 knocks down level 1's last building in about eight minutes from eit
 The strategy lab gives the computer the other side at level 2; `l` changes the level (0 for none).
 It tells you when a wave is coming, and when one side's lost its last building.
 
+### Kinds of ground
+
+Each kind of ground is a `Terrain`, and `TERRAINS` holds hearthglyph's, keyed by the character
+that stands for it in a map:
+
+| key | ground | | key | ground |
+|---|---|---|---|---|
+| `.` | grass | | `"` | swamp: twice as slow, no building |
+| `,` | dirt: a little slower | | `%` | lava: burns 12 a second |
+| `=` | road | | `^` | volcanic rock: impassable, hides |
+| `#` | rock: impassable, hides | | `:` | ash: a little slower |
+| `~` | deep water: impassable | | `'` | snow: slower |
+| `-` | shallows: slow, wadeable | | `_` | ice: quicker, no building |
+| `T` | woods: impassable, hides | | `;` | sand: a little slower |
+| `*` | ore: no building | | `\|` | cliff: impassable, but seen over |
+
+A `Terrain(key, name, walk, slow, build, sight, harm, liquid, look, about)` says whether units
+can walk on it, how many times as long it takes to cross (`slow`), whether buildings can stand on
+it, whether it blocks sight, how much it burns a unit standing on it each second (`harm`; no
+armour helps, and `on_event` hears `"burned"`), whether it's a liquid (`"water"`, which ships
+will sail; `"lava"`; `"mud"`), and its `look`: two characters, a colour and a ground colour.
+Paths keep off ground that burns unless there's no other way (`cost`).
+
+`Field(rows, terrain=...)` plays on kinds of ground of your own; `field.ground(x, y)` says
+what's on a tile. They go in the rules file with the rest: `rules_to_data(..., terrain=...)` and
+`save_rules(..., terrain=...)` keep them, `terrain_from_data(data)` reads them back (`TERRAINS`
+if the file doesn't say). One kind at least must be impassable, for a map's edge. `WALLS`,
+`OPAQUE`, `SLOW` and `TILES` say the same of hearthglyph's own, as before.
+
+The unit editor has a fifth list, **ground**, for all of it, with a swatch of each; the map
+editor's palette comes from the rules file it's given.
+
 ### Maps of your own
 
 A `BattleMap` is a map to fight on as data: its `rows` of tiles, the `things` each side starts
@@ -2785,8 +2818,9 @@ field = fair.field()
 assert field.money == {1: 500, 2: 500}
 ```
 
-`problems(kinds)` says in words what would spoil a game: things the rules don't know, off the
-map, on rock, water or woods, or on top of each other; fewer than two sides; a side with no
+`problems(kinds, terrain)` says in words what would spoil a game: ground or things the rules
+don't know, things off the map, on ground they can't stand on (or, for buildings, build on), or
+on top of each other; fewer than two sides; a side with no
 buildings; sides that can't reach each other on foot; no ore.
 
 `mirrored(how=...)` makes a map fair by copying part of it, flipped, over the rest (`MIRRORS`
@@ -2806,14 +2840,15 @@ side is copied is `copied_side(how)`, the one with most in the part kept, unless
 a map it starts from a copy of the sample, and a rules file gives it your own kinds to put down.
 It has two modes (`tab`):
 
-- **ground**: `.` `,` `=` `#` `~` `T` `*` choose the tile; a click, a drag or enter paints it (`b`
-  for a 3 or 5 wide brush, `f` to fill the patch under the cursor), and a right-click picks up
-  the tile there;
+- **ground**: a kind of ground's key chooses it (the sidebar lists every one, with what it
+  does), or `[` and `]` go through them; a click, a drag or enter paints it (`b` for a 3 or 5
+  wide brush, `f` to fill the patch under the cursor), and a right-click picks up the ground
+  there. Ground whose key is one of the editor's own (a letter it uses) is chosen with `[` `]`;
 - **things**: `k` and `K` choose the kind, `t` the side; a click or enter puts one down (green
   where it fits, red where it doesn't), a right-click or `x` takes it away, and `r` on a building
   then a place sets its rally point.
 
-Arrows move the cursor (shift for five), `+` and `-` change the side's money, `m` then `w`, `e`,
+Arrows move the cursor (shift for five), `>` and `<` change the side's money, `m` then `w`, `e`,
 `n`, `s`, `t` or `c` makes the map fair that way (the sidebar lists them; esc thinks better of
 it), `n` and `a` give it a name and a description, ctrl+z undoes and ctrl+s saves. The sidebar
 lists the map's problems as you go; once there are none, `g` plays it in the strategy lab
@@ -2822,7 +2857,7 @@ against the computer, and `q` comes back.
 ### The unit editor
 
 `hearthglyph unitedit [rules.json]` edits a whole rules file: without one it starts from
-hearthglyph's own, and ctrl+s saves (asking where if it has nowhere yet). `tab` goes through four
+hearthglyph's own, and ctrl+s saves (asking where if it has nowhere yet). `tab` goes through five
 lists:
 
 - **units**: what it's called and what it is, health, reach, damage and how often, sight, weapon
@@ -2833,7 +2868,9 @@ lists:
   a turret's gun;
 - **weapons**: each one's share of damage against every armour, and what it is;
 - **armours**: what each is. A new one starts at full damage from every weapon; removing one takes
-  it out of every weapon's row.
+  it out of every weapon's row;
+- **ground**: each kind of ground (see "Kinds of ground"), with a swatch of how it looks; a new
+  one gets a key nothing else has.
 
 `n` copies the chosen one and `x` removes it. Renaming a kind changes it everywhere it's needed
 or made, and renaming a weapon or armour changes every kind that carries it. A change that would

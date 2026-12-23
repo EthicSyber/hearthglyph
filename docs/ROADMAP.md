@@ -50,10 +50,10 @@ Done:
 - the unit editor: units, buildings, weapons, armours and the tech tree, with who beats whom and a
   trial fight, `hearthglyph unitedit`
 - maps of your own as data, made fair by mirroring, and the skirmish map editor, `hearthglyph rtsmap`
+- kinds of ground as data: swamp, lava and volcanic rock, ash, snow and ice, desert sand, shallows
+  and cliffs, with your own in the rules file
 
 To do:
-- more kinds of ground, as data: swamp, lava and volcanic rock, ash, snow and ice, desert sand,
-  shallow and deep water, cliffs
 - more than one resource, each with its own fields, harvesters and stores
 - ships and shipyards, and units that cross both land and water
 - missions with briefings and objectives, tower defence and superweapons

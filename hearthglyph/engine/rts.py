@@ -45,9 +45,95 @@ from ..term.fov import Vision
 from .paths import DijkstraMap, FlowField, Grid, astar
 
 ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop", "harvest")
-WALLS = "#~T"                       # rock, water and woods can't be walked on
-TILES = {".": "grass", ",": "dirt", "#": "rock", "~": "water", "T": "woods", "=": "road", "*": "ore"}
-SLOW = {",": 1.3}                   # dirt is a little slower to cross; roads are quickest
+LIQUIDS = ("", "water", "lava", "mud")     # what a kind of ground is, if it isn't solid
+
+
+@dataclass(frozen=True)
+class Terrain:
+    """A kind of ground, shown on a map as its ``key``, one character.
+
+    :param walk: whether units can walk on it (rock, deep water, woods: no)
+    :param slow: how much longer it takes to cross than open ground (1 for the same)
+    :param build: whether buildings can stand on it
+    :param sight: whether it blocks sight
+    :param harm: damage a second to a unit standing on it (lava); paths keep off it where they can
+    :param liquid: one of :data:`LIQUIDS` (``"water"`` is what ships will float on)
+    :param look: ``(two characters, colour, ground colour)`` for a game to draw it with
+    """
+    key: str
+    name: str
+    walk: bool = True
+    slow: float = 1.0
+    build: bool = True
+    sight: bool = False
+    harm: float = 0.0
+    liquid: str = ""
+    look: tuple[str, str, str] = ("  ", "#2a3a22", "#22321c")
+    about: str = ""
+
+    def __post_init__(self):
+        if len(self.key) != 1 or self.key.isspace():
+            raise HearthValueError(f"a kind of ground's key is one character, not {self.key!r}", value=self.key)
+        if self.slow < 0.25 or self.harm < 0 or self.liquid not in LIQUIDS:
+            raise HearthValueError(f"the {self.name} doesn't make sense", value=self.name)
+        if len(self.look) != 3 or len(self.look[0]) != 2:
+            raise HearthValueError(f"the {self.name}'s look is (two characters, colour, ground colour)",
+                                   value=self.look)
+
+    @property
+    def cost(self) -> float:
+        """What a path pays to cross it: its slowness, and a lot more if it harms."""
+        return self.slow * (1 + self.harm / 4)
+
+    def to_data(self) -> dict:
+        data = {"key": self.key, "name": self.name, "look": list(self.look)}
+        for f in ("walk", "slow", "build", "sight", "harm", "liquid", "about"):
+            if getattr(self, f) != _GROUND_DEFAULTS[f]:
+                data[f] = getattr(self, f)
+        return data
+
+    @classmethod
+    def from_data(cls, data: dict) -> "Terrain":
+        try:
+            extra = {f: data[f] for f in _GROUND_DEFAULTS if f in data}
+            return cls(str(data["key"]), str(data["name"]), look=tuple(data.get("look", cls.look)), **extra)
+        except (KeyError, TypeError) as e:
+            raise CorruptSaveError(f"a kind of ground doesn't make sense: {data!r}") from e
+        except HearthValueError as e:
+            raise CorruptSaveError(str(e)) from None
+
+
+_GROUND_DEFAULTS = {"walk": True, "slow": 1.0, "build": True, "sight": False, "harm": 0.0, "liquid": "", "about": ""}
+TERRAINS = {t.key: t for t in (
+    Terrain(".", "grass", look=("  ", "#2a3a22", "#22321c"), about="Open ground."),
+    Terrain(",", "dirt", slow=1.3, look=("  ", "#4a3c28", "#3e3222"), about="Bare earth, a little slower."),
+    Terrain("=", "road", look=("  ", "#5a5040", "#4e4636"), about="Quick going."),
+    Terrain("#", "rock", walk=False, build=False, sight=True, look=("▓▓", "#6a6470", "#3e3a44"),
+            about="Crags nobody gets over or sees past."),
+    Terrain("~", "deep water", walk=False, build=False, liquid="water", look=("≈ ", "#5a8ad0", "#1e3c6a"),
+            about="Too deep to wade; ships will sail it."),
+    Terrain("-", "shallows", slow=1.8, build=False, liquid="water", look=("~ ", "#7aaae0", "#2a527e"),
+            about="Water you can wade through slowly; ships sail it too."),
+    Terrain("T", "woods", walk=False, build=False, sight=True, look=("♣♣", "#3a8a34", "#1a3416"),
+            about="Thick trees: no way through, and no seeing past."),
+    Terrain("*", "ore", build=False, look=("∴ ", "#e8c050", "#3a3420"), about="Ore for harvesters to dig."),
+    Terrain('"', "swamp", slow=2.0, build=False, liquid="mud", look=("ʬ ", "#6a8a3a", "#26301a"),
+            about="Sucking mud and reeds: slow going, and nothing will stand on it."),
+    Terrain("%", "lava", slow=1.5, build=False, harm=12.0, liquid="lava", look=("≋ ", "#ffb040", "#8a2a0a"),
+            about="Molten rock: it burns whatever crosses it."),
+    Terrain("^", "volcanic rock", walk=False, build=False, sight=True, look=("▲▲", "#4a3a3a", "#1e1616"),
+            about="Black, jagged rock round the lava."),
+    Terrain(":", "ash", slow=1.15, look=("··", "#8a8480", "#3a3634"), about="Grey ash fields, a little slow."),
+    Terrain("'", "snow", slow=1.4, look=("  ", "#e8eef4", "#c8d4e0"), about="Deep snow, slow to wade through."),
+    Terrain("_", "ice", slow=0.8, build=False, look=("  ", "#c0e0f0", "#8ab8d0"),
+            about="Quick but too slippery to build on."),
+    Terrain(";", "sand", slow=1.25, look=("  ", "#d8c080", "#b8a060"), about="Desert sand, a little slow."),
+    Terrain("|", "cliff", walk=False, build=False, look=("▔▔", "#8a7a6a", "#4a4036"),
+            about="A drop nobody can climb, but you can see over it."),
+)}
+WALLS = "".join(k for k, t in TERRAINS.items() if not t.walk)      # can't be walked on
+TILES = {k: t.name for k, t in TERRAINS.items()}
+SLOW = {k: t.slow for k, t in TERRAINS.items() if t.slow != 1.0}
 ORE = "*"                           # ore to harvest; walkable, but nothing can be built on it
 ORE_AMOUNT = 500                    # money in each ore tile to begin with
 CHASE = 6.0                         # how far a guard, or an idle unit, goes after someone before coming back
@@ -56,7 +142,7 @@ FORMATIONS = ("loose", "line", "column", "box", "wedge")
 CROWD = 4                           # a group this big shares one flow field instead of an A* each
 FLOWS = 12                          # flow fields kept, newest first
 LEAVE = 3.5                         # how near the group's goal a unit leaves the flow field for its own place
-OPAQUE = "#T"                       # rock and woods block sight (water doesn't)
+OPAQUE = "".join(k for k, t in TERRAINS.items() if t.sight)      # rock and woods block sight (water doesn't)
 LOOK_EVERY = 0.2                    # seconds between working out what each side can see
 NEAR_BASE = 5                       # a new building must be within this many tiles of one of yours
 LOW_POWER = 0.5                     # how fast production goes when a side uses more power than it makes
@@ -253,15 +339,37 @@ def kinds_from_data(data: list, versus: dict | None = None) -> dict[str, UnitKin
     return kinds
 
 
-def rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None) -> dict:
+def rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None,
+                  terrain: dict[str, Terrain] | None = None) -> dict:
     """A side's kinds of unit, its weapons against armour and what each weapon and armour is
-    (``about``: name → words; :data:`ABOUT` by default), as plain data for one file."""
+    (``about``: name → words; :data:`ABOUT` by default), and the kinds of ground if given, as
+    plain data for one file."""
     table = VERSUS if versus is None else versus
     words = ABOUT if about is None else about
     names = set(table) | {a for row in table.values() for a in row}
-    return {"versus": {w: dict(row) for w, row in table.items()},
+    data = {"versus": {w: dict(row) for w, row in table.items()},
             "about": {n: words[n] for n in sorted(names) if n in words},
             "kinds": kinds_to_data(kinds)}
+    if terrain is not None:
+        data["ground"] = [t.to_data() for t in terrain.values()]
+    return data
+
+
+def terrain_from_data(data) -> dict[str, Terrain]:
+    """The kinds of ground from a rules file's data (:data:`TERRAINS` if it doesn't say)."""
+    if not isinstance(data, dict) or "ground" not in data:
+        return dict(TERRAINS)
+    if not isinstance(data["ground"], list) or not data["ground"]:
+        raise CorruptSaveError("a rules file's \"ground\" is a list of kinds of ground")
+    ground = [Terrain.from_data(t) if isinstance(t, dict) else None for t in data["ground"]]
+    if None in ground:
+        raise CorruptSaveError("each kind of ground is {\"key\": ..., \"name\": ...}")
+    keys = [t.key for t in ground]
+    if len(set(keys)) != len(keys):
+        raise CorruptSaveError("two kinds of ground share a key")
+    if all(t.walk for t in ground):
+        raise CorruptSaveError("one kind of ground at least must be impassable, for a map's edge")
+    return {t.key: t for t in ground}
 
 
 def about_from_data(data) -> dict[str, str]:
@@ -318,11 +426,13 @@ def load_rules(path) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]:
     return rules_from_data(_read_json(path))
 
 
-def save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None) -> None:
-    """Kinds of unit, weapons against armour and what each weapon and armour is, in one JSON file."""
+def save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None,
+               terrain: dict[str, Terrain] | None = None) -> None:
+    """Kinds of unit, weapons against armour, what each weapon and armour is and, if given, the
+    kinds of ground, in one JSON file."""
     import json
     from ..term.store import atomic_write
-    data = rules_to_data(kinds, versus, about)
+    data = rules_to_data(kinds, versus, about, terrain)
     check_versus(data["versus"], kinds.values())
     atomic_write(path, json.dumps(data, indent=1) + "\n")
 
@@ -527,15 +637,25 @@ class Field:
 
     def __init__(self, rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1,
                  on_event: Callable[[str, dict], None] | None = None, fog: bool = True,
-                 versus: dict | None = None):
+                 versus: dict | None = None, terrain: dict[str, Terrain] | None = None):
         if not rows or not rows[0]:
             raise HearthValueError("a field needs at least one row")
         width = max(len(r) for r in rows)
-        self.rows = [r.ljust(width, "#") for r in rows]
+        self.terrain = dict(TERRAINS if terrain is None else terrain)
+        edge = next((k for k, t in self.terrain.items() if not t.walk), "#")
+        self.rows = [r.ljust(width, edge) for r in rows]
+        odd = sorted({c for r in self.rows for c in r} - set(self.terrain))
+        if odd:
+            raise HearthValueError(f"ground the field doesn't know: {''.join(odd)}", value=odd)
+        self.walls = frozenset(k for k, t in self.terrain.items() if not t.walk)
+        self.opaque = frozenset(k for k, t in self.terrain.items() if t.sight)
+        self._slow = {k: t.slow for k, t in self.terrain.items()}
+        self._harm = {k: t.harm for k, t in self.terrain.items() if t.harm > 0}
         self.width, self.height = width, len(self.rows)
         self.kinds = dict(KINDS if kinds is None else kinds)
-        self.grid = Grid(width, self.height, lambda x, y: self.rows[y][x] not in WALLS,
-                         cost=lambda x, y: SLOW.get(self.rows[y][x], 1.0), diagonal=True)
+        costs = {k: t.cost for k, t in self.terrain.items()}
+        self.grid = Grid(width, self.height, lambda x, y: self.rows[y][x] not in self.walls,
+                         cost=lambda x, y: costs[self.rows[y][x]], diagonal=True)
         self.shots: list[Shot] = []
         self.versus = check_versus(VERSUS if versus is None else versus, self.kinds.values())
         self.taken: dict[tuple[int, int], Unit] = {}                 # tiles under buildings
@@ -598,7 +718,7 @@ class Field:
         mine = [c for c, u in self.taken.items() if u is unit]
         for c in mine:
             del self.taken[c]
-            self.grid.set(*c, self.rows[c[1]][c[0]] not in WALLS)
+            self.grid.set(*c, self.rows[c[1]][c[0]] not in self.walls)
         if mine:
             self._flows.clear()
 
@@ -609,11 +729,15 @@ class Field:
         return next((u for u in self.units if u.id == uid and u.alive), None)
 
     def walkable(self, x: int, y: int) -> bool:
-        return 0 <= x < self.width and 0 <= y < self.height and self.rows[y][x] not in WALLS \
+        return 0 <= x < self.width and 0 <= y < self.height and self.rows[y][x] not in self.walls \
             and (x, y) not in self.taken
 
     def tile(self, x: int, y: int) -> str:
         return self.rows[y][x] if 0 <= x < self.width and 0 <= y < self.height else "#"
+
+    def ground(self, x: int, y: int) -> Terrain:
+        """The kind of ground on tile ``(x, y)`` (rock off the map)."""
+        return self.terrain.get(self.tile(x, y)) or TERRAINS["#"]
 
     def unit_at(self, x: float, y: float, reach: float = 0.75, team: int | None = None) -> Unit | None:
         """The living unit nearest the point, within ``reach``; a building if the point's on it."""
@@ -655,7 +779,7 @@ class Field:
                 got = frozenset((x + dx, y + dy) for dy in range(-r, r + 1) for dx in range(-r, r + 1)
                                 if dx * dx + dy * dy <= reach and 0 <= x + dx < self.width and 0 <= y + dy < self.height)
             else:
-                got = frozenset(_shadowcast(self.rows, x, y, radius, self.width, self.height))
+                got = frozenset(_shadowcast(self.rows, x, y, radius, self.width, self.height, self.opaque))
             if len(self._views) > 6000:
                 self._views.clear()
             self._views[key] = got
@@ -674,7 +798,7 @@ class Field:
             for yy in range(self.height):
                 row = self.rows[yy]
                 for xx in range(self.width):
-                    sums[(yy + 1) * w + xx + 1] = (row[xx] in OPAQUE) + sums[yy * w + xx + 1] + \
+                    sums[(yy + 1) * w + xx + 1] = (row[xx] in self.opaque) + sums[yy * w + xx + 1] + \
                         sums[(yy + 1) * w + xx] - sums[yy * w + xx]
             self._blocks = sums
         w, s = self.width + 1, self._blocks
@@ -788,7 +912,7 @@ class Field:
             return f"no {name} is ready"
         cells = [(x + i, y + j) for j in range(k.size[1]) for i in range(k.size[0])]
         for c in cells:
-            if not self.walkable(*c) or self.tile(*c) == ORE:
+            if not self.walkable(*c) or not self.ground(*c).build:
                 return "the ground's taken or can't be built on"
         if any(u.alive and not u.kind.building and u.cell in cells for u in self.units):
             return "units are in the way"
@@ -1106,6 +1230,15 @@ class Field:
             if u.heal >= 1:
                 u.hp = min(u.kind.hp, u.hp + int(u.heal))
                 u.heal -= int(u.heal)
+        if self._harm and not u.kind.building:
+            burn = self._harm.get(self.tile(*u.cell), 0.0)
+            if burn:
+                u.burn = getattr(u, "burn", 0.0) + burn * dt
+                if u.burn >= 1:
+                    self._scorch(u, int(u.burn))
+                    u.burn -= int(u.burn)
+                    if not u.alive:
+                        return
         if u.kind.building:
             self._produce(u, dt)
             if u.kind.damage > 0 and not self.low_power(u.team):     # a turret: shoots what comes near
@@ -1224,6 +1357,20 @@ class Field:
         share = self.versus.get(weapon, {}).get(unit.kind.armour, 1.0)
         return max(1, round(damage * share)) if share > 0 and damage > 0 else 0
 
+    def _scorch(self, u: Unit, damage: int) -> None:
+        """The ground burns a unit (no armour helps)."""
+        u.hp -= damage
+        self._event("burned", unit=u, damage=damage, ground=self.ground(*u.cell).name)
+        if u.hp <= 0:
+            u.hp = 0
+            self._event("died", unit=u, by=None)
+            for other in self.units:
+                if other.fighting is u:
+                    other.fighting = None
+                if any(o.kind == "attack" and o.target is u for o in other.orders):
+                    other.orders = [o for o in other.orders if not (o.kind == "attack" and o.target is u)]
+                    other.path, other.goal = [], None
+
     def _land(self, u: Unit, target: Unit, damage: int, weapon: str) -> None:
         if not target.alive:
             return
@@ -1287,7 +1434,7 @@ class Field:
                 return True
             goal = open_
             at = (goal[0] + 0.5, goal[1] + 0.5)
-        speed = (pace or u.kind.speed) * dt / SLOW.get(self.tile(*u.cell), 1.0)
+        speed = (pace or u.kind.speed) * dt / self._slow.get(self.tile(*u.cell), 1.0)
         if via is not None and u.goal != goal and math.dist(u.at, (via[0] + 0.5, via[1] + 0.5)) > LEAVE:
             dx, dy = self.flow(via).direction(*u.cell)
             if (dx, dy) != (0, 0):
@@ -1555,7 +1702,8 @@ _OCTANTS = ((1, 0, 0, 1), (0, 1, 1, 0), (0, -1, 1, 0), (-1, 0, 0, 1),
             (-1, 0, 0, -1), (0, -1, -1, 0), (0, 1, -1, 0), (1, 0, 0, -1))
 
 
-def _shadowcast(rows: Sequence[str], x: int, y: int, radius: float, width: int, height: int) -> set[tuple[int, int]]:
+def _shadowcast(rows: Sequence[str], x: int, y: int, radius: float, width: int, height: int,
+                opaque=OPAQUE) -> set[tuple[int, int]]:
     """What's seen from ``(x, y)`` within ``radius``, by recursive shadow-casting in floating point:
     quicker than :func:`hearthglyph.term.fov.fov` (exact fractions, and symmetric), and close
     enough for fog of war. Opaque tiles are seen themselves and hide what's behind them."""
@@ -1580,7 +1728,7 @@ def _shadowcast(rows: Sequence[str], x: int, y: int, radius: float, width: int, 
                 inside = 0 <= cx < width and 0 <= cy < height
                 if inside and dx * dx + dy * dy <= reach:
                     seen.add((cx, cy))
-                wall = not inside or rows[cy][cx] in OPAQUE
+                wall = not inside or rows[cy][cx] in opaque
                 if blocked:
                     if wall:
                         new_start = right
@@ -1646,9 +1794,8 @@ class BattleMap:
             raise HearthValueError("a map needs at least one row")
         width = max(len(r) for r in self.rows)
         self.rows = [r.ljust(width, "#") for r in self.rows]
-        odd = {c for r in self.rows for c in r} - set(TILES)
-        if odd:
-            raise HearthValueError(f"tiles hearthglyph doesn't know: {''.join(sorted(odd))}", value=sorted(odd))
+        if any(c.isspace() for r in self.rows for c in r):
+            raise HearthValueError("a map's tiles can't be spaces")
 
     @property
     def width(self) -> int:
@@ -1663,10 +1810,11 @@ class BattleMap:
         return sorted({t.team for t in self.things} | set(self.money))
 
     def field(self, kinds: dict[str, UnitKind] | None = None, versus: dict | None = None, seed: int = 1,
-              on_event: Callable[[str, dict], None] | None = None, fog: bool = True) -> Field:
+              on_event: Callable[[str, dict], None] | None = None, fog: bool = True,
+              terrain: dict[str, Terrain] | None = None) -> Field:
         """A field to play on: everything put down in order (a refinery's harvester comes with
         it, as when one's built), rally points set, and the money given."""
-        f = Field(self.rows, kinds=kinds, seed=seed, on_event=on_event, fog=fog, versus=versus)
+        f = Field(self.rows, kinds=kinds, seed=seed, on_event=on_event, fog=fog, versus=versus, terrain=terrain)
         for team in self.teams:
             f.money[team] = self.money.get(team, 0)
         for t in self.things:
@@ -1690,12 +1838,17 @@ class BattleMap:
                 return t
         return None
 
-    def problems(self, kinds: dict[str, UnitKind] | None = None) -> list[str]:
-        """What would spoil a game here, in words ([] if nothing): things the rules don't know,
-        off the map, on rock, water or woods, or on top of each other; fewer than two sides; a side
-        with no buildings; sides that can't reach each other; no ore."""
-        kinds = kinds or KINDS
+    def problems(self, kinds: dict[str, UnitKind] | None = None,
+                 terrain: dict[str, Terrain] | None = None) -> list[str]:
+        """What would spoil a game here, in words ([] if nothing): ground or things the rules don't
+        know, things off the map, on ground they can't stand on, or on top of each other; fewer than
+        two sides; a side with no buildings; sides that can't reach each other; no ore."""
+        kinds, terrain = kinds or KINDS, terrain or TERRAINS
+        walls = {k for k, t in terrain.items() if not t.walk}
         out, taken = [], {}
+        odd = sorted({c for r in self.rows for c in r} - set(terrain))
+        if odd:
+            return [f"the rules have no ground {''.join(odd)}"]
         for t in self.things:
             k = kinds.get(t.kind)
             if k is None:
@@ -1705,8 +1858,9 @@ class BattleMap:
                 if not (0 <= x < self.width and 0 <= y < self.height):
                     out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} is off the map")
                     break
-                if self.rows[y][x] in WALLS:
-                    out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} is on {TILES[self.rows[y][x]]}")
+                ground = terrain[self.rows[y][x]]
+                if not ground.walk or (k.building and not ground.build):
+                    out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} is on {ground.name}")
                     break
                 if (x, y) in taken:
                     out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} is on top of a {taken[x, y].kind}")
@@ -1724,7 +1878,7 @@ class BattleMap:
             if not any(kinds[t.kind].building for t in own):
                 out.append(f"side {team} has no buildings")
             homes[team] = own
-        reach = self._reach(taken)
+        reach = self._reach(taken, walls)
         regions = {team: {reach.get(c) for t in own for c in self._around(t, kinds)} - {None}
                    for team, own in homes.items() if own}
         sides = list(regions)
@@ -1743,12 +1897,12 @@ class BattleMap:
         near = {(x + dx, y + dy) for x, y in cells for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
         return sorted(near - set(cells))
 
-    def _reach(self, taken: dict) -> dict[tuple[int, int], int]:
+    def _reach(self, taken: dict, walls=WALLS) -> dict[tuple[int, int], int]:
         """Each open tile's region: tiles reachable from each other share a number."""
         region, n = {}, 0
         for y in range(self.height):
             for x in range(self.width):
-                if (x, y) in region or self.rows[y][x] in WALLS or (x, y) in taken:
+                if (x, y) in region or self.rows[y][x] in walls or (x, y) in taken:
                     continue
                 n += 1
                 todo = [(x, y)]
@@ -1757,7 +1911,7 @@ class BattleMap:
                     cx, cy = todo.pop()
                     for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
                         if 0 <= nx < self.width and 0 <= ny < self.height and (nx, ny) not in region \
-                                and self.rows[ny][nx] not in WALLS and (nx, ny) not in taken:
+                                and self.rows[ny][nx] not in walls and (nx, ny) not in taken:
                             region[nx, ny] = n
                             todo.append((nx, ny))
         return region
@@ -1912,7 +2066,7 @@ def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None,
     return SKIRMISH_MAP.field(seed=seed, on_event=on_event, fog=fog)
 
 
-__all__ = ["BattleMap", "MIRRORS", "Placed", "SKIRMISH_MAP", "load_map", "save_map", "ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
+__all__ = ["BattleMap", "LIQUIDS", "MIRRORS", "TERRAINS", "Terrain", "terrain_from_data", "Placed", "SKIRMISH_MAP", "load_map", "save_map", "ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
            "ARMOURS", "VERSUS", "Shot", "check_versus", "load_rules", "rules_from_data", "rules_to_data",
            "save_rules", "CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]

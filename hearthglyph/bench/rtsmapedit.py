@@ -5,8 +5,9 @@
 Without a map file it starts from the sample map (the river crossing). Two modes, ``tab`` to
 change:
 
-- **ground**: a tile key (``.`` grass, ``,`` dirt, ``=`` road, ``#`` rock, ``~`` water, ``T``
-  woods, ``*`` ore) chooses what to paint; **click** or **drag**, or **enter** at the cursor, paints
+- **ground**: a kind of ground's key chooses what to paint (the sidebar lists them: grass ``.``,
+  rock ``#``, deep water ``~``, shallows ``-``, swamp ``"``, lava ``%``, snow ``'``, sand ``;`` and
+  the rest, or a rules file's own), or ``[`` and ``]`` go through them; **click** or **drag**, or **enter** at the cursor, paints
   it; ``b`` makes the brush bigger (1, 3 or 5 tiles across); ``f`` fills the patch under the
   cursor; a **right-click** picks up the tile there.
 - **things**: ``k`` and ``K`` go through the kinds in the rules, ``t`` through the sides (1 to 4);
@@ -14,7 +15,7 @@ change:
   or ``x`` takes away what's there; ``r`` sets where the building under the cursor sends what it
   makes (then a click or enter on the place).
 
-In either: arrows move the cursor (shift for five), ``+`` and ``-`` change the chosen side's
+In either: arrows move the cursor (shift for five), ``>`` and ``<`` change the chosen side's
 money, ``m`` makes the map fair, then a key says how: ``w`` the west half copied, flipped, onto
 the east, ``e`` the east onto the west, ``n`` the north onto the south, ``s`` the south onto the
 north, ``t`` the west half turned half round onto the east, ``c`` the north-west quarter onto all
@@ -30,15 +31,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..engine.rts import (KINDS, MIRRORS, TEAM_COLOURS, TILES, VERSUS, WALLS, BattleMap, Placed, SKIRMISH_MAP,
-                          load_map, load_rules, save_map)
+from ..engine.rts import (KINDS, MIRRORS, TEAM_COLOURS, TERRAINS, VERSUS, BattleMap, Placed, SKIRMISH_MAP,
+                          load_map, rules_from_data, save_map, terrain_from_data)
 from ..errors import HearthglyphException
 from ..term import Key, Mouse, Scene, Surface, alert, ask_text, key_hints
-from .rts_ui import LOOK
+from .dataedit import read_json
 
 SIDE = 30                       # the sidebar's width
 BRUSHES = (1, 3, 5)
-PAINT = ".,=#~T*"
+OWN = set("qmnagbftkKxr<>[]")       # the editor's own keys: ground with these keys is chosen with [ and ]
 MONEY_STEP = 250
 TEAMS = (1, 2, 3, 4)
 MIRROR_KEYS = {"w": "west", "e": "east", "n": "north", "s": "south", "t": "turn", "c": "corners"}
@@ -55,7 +56,11 @@ class RtsMapEditor(Scene):
 
     def __init__(self, path: Any = None, rules: Any = None, back: Callable[[], Any] | None = None):
         self.path, self.back = path, back
-        self.kinds, self.versus = load_rules(rules) if rules is not None else (dict(KINDS), dict(VERSUS))
+        if rules is not None:
+            data = read_json(rules)
+            (self.kinds, self.versus), self.terrain = rules_from_data(data), terrain_from_data(data)
+        else:
+            self.kinds, self.versus, self.terrain = dict(KINDS), dict(VERSUS), dict(TERRAINS)
         self.map = load_map(path) if path is not None and Path(path).exists() else copy.deepcopy(SKIRMISH_MAP)
         self.mode = "ground"
         self.brush, self.size = ".", 1
@@ -66,8 +71,9 @@ class RtsMapEditor(Scene):
         self.dirty = False
         self.rallying: Placed | None = None
         self.mirroring = False                          # m pressed: the next key says which way
-        self.problems = self.map.problems(self.kinds)
+        self.problems = self.map.problems(self.kinds, self.terrain)
         self.screen = (100, 30)
+        self.brush = "." if "." in self.terrain else next(iter(self.terrain))
         self._stroke = False                            # a drag paints as one change
 
     # ------------------------------------------------------------------ changes
@@ -77,7 +83,7 @@ class RtsMapEditor(Scene):
             del self.undo[:-200]
         fn()
         self.dirty = True
-        self.problems = self.map.problems(self.kinds)
+        self.problems = self.map.problems(self.kinds, self.terrain)
 
     def paint(self, x: int, y: int, keep: bool = True) -> None:
         r = self.size // 2
@@ -113,7 +119,7 @@ class RtsMapEditor(Scene):
         """Put the chosen kind down for the chosen side, if there's room."""
         thing = Placed(self.kind, self.team, x, y)
         for cx, cy in self.map.cells(thing, self.kinds):
-            if not (0 <= cx < self.map.width and 0 <= cy < self.map.height) or self.map.rows[cy][cx] in WALLS:
+            if not self.fits(thing.kind, cx, cy):
                 self.note(f"a {self.kind} can't stand there")
                 return False
             if self.map.at(cx, cy, self.kinds) is not None:
@@ -151,6 +157,21 @@ class RtsMapEditor(Scene):
         whose = "everyone else" if how == "corners" else f"side {1 if team == 2 else 2}"
         self.note(f"{MIRRORS[how][0].upper()}{MIRRORS[how][1:]}, and side {team}'s start given to {whose}.")
 
+    def look(self, key: str) -> tuple[str, str, str]:
+        t = self.terrain.get(key)
+        return t.look if t is not None else ("??", "#ff4040", "#400000")
+
+    def ground_name(self, x: int, y: int) -> str:
+        t = self.terrain.get(self.map.rows[y][x])
+        return t.name if t is not None else f"unknown ground {self.map.rows[y][x]!r}"
+
+    def fits(self, kind: str, x: int, y: int) -> bool:
+        """Whether a ``kind`` can stand on tile ``(x, y)``'s ground."""
+        if not (0 <= x < self.map.width and 0 <= y < self.map.height):
+            return False
+        t, k = self.terrain.get(self.map.rows[y][x]), self.kinds.get(kind)
+        return t is not None and t.walk and (k is None or not k.building or t.build)
+
     def note(self, text: str) -> None:
         if getattr(self, "app", None) is not None:
             self.app.toast(text[:90], "info", 2.5)
@@ -178,7 +199,7 @@ class RtsMapEditor(Scene):
         elif k == "ctrl+z":
             if self.undo:
                 self.map = self.undo.pop()
-                self.problems = self.map.problems(self.kinds)
+                self.problems = self.map.problems(self.kinds, self.terrain)
         elif k == "escape" and self.rallying is not None:
             self.rallying = None
         elif k in ("q", "escape"):
@@ -187,9 +208,9 @@ class RtsMapEditor(Scene):
             self.mode = "things" if self.mode == "ground" else "ground"
         elif k == "enter":
             self.act(x, y)
-        elif k == "+":
+        elif k == ">":
             self.set_money(MONEY_STEP)
-        elif k == "-":
+        elif k == "<":
             self.set_money(-MONEY_STEP)
         elif k == "m":
             self.mirroring = True
@@ -203,8 +224,12 @@ class RtsMapEditor(Scene):
                 lambda: setattr(self.map, "about", t.strip())), value=self.map.about)
         elif k == "t":
             self.team = TEAMS[(TEAMS.index(self.team) + 1) % len(TEAMS)]
-        elif self.mode == "ground" and k in PAINT:
+        elif self.mode == "ground" and k in self.terrain and k not in OWN:
             self.brush = k
+        elif self.mode == "ground" and k in ("[", "]"):
+            keys = list(self.terrain)
+            i = keys.index(self.brush) if self.brush in keys else 0
+            self.brush = keys[(i + (1 if k == "]" else -1)) % len(keys)]
         elif self.mode == "ground" and k == "b":
             self.size = BRUSHES[(BRUSHES.index(self.size) + 1) % len(BRUSHES)]
         elif self.mode == "ground" and k == "f":
@@ -277,7 +302,8 @@ class RtsMapEditor(Scene):
             return
         from .rts_ui import RtsScene
         battle, kinds, versus = copy.deepcopy(self.map), self.kinds, self.versus
-        self.app.push(RtsScene(make=lambda: battle.field(kinds, versus), back=lambda: self.app.pop(self.app.scene),
+        terrain = self.terrain
+        self.app.push(RtsScene(make=lambda: battle.field(kinds, versus, terrain=terrain), back=lambda: self.app.pop(self.app.scene),
                                title=battle.title or "Your map"))
 
     def save(self) -> None:
@@ -333,7 +359,7 @@ class RtsMapEditor(Scene):
         for ty in range(min(vh, m.height - self.cam[1])):
             row = m.rows[ty + self.cam[1]]
             for tx in range(min(vw, m.width - self.cam[0])):
-                text, fg, bg = LOOK.get(row[tx + self.cam[0]], LOOK["."])
+                text, fg, bg = self.look(row[tx + self.cam[0]])
                 s.text(tx * 2, ty + 1, text, f"{fg} on {bg}")
         for t in m.things:
             colour = TEAM_COLOURS.get(t.team, ("#c8c0b0",))[0]
@@ -352,10 +378,10 @@ class RtsMapEditor(Scene):
         self._side(s, W - SIDE + 1, H)
         hints = [("tab", "things" if self.mode == "ground" else "ground")]
         if self.mode == "ground":
-            hints += [(".,=#~T*", "tile"), ("b", "brush"), ("f", "fill")]
+            hints += [("[]", "ground"), ("b", "brush"), ("f", "fill")]
         else:
             hints += [("k", "kind"), ("t", "side"), ("x", "remove"), ("r", "rally")]
-        hints += [("+-", "money"), ("m", "mirror"), ("g", "play"), ("^s", "save"), ("^z", "undo"), ("q", "quit")]
+        hints += [("<>", "money"), ("m", "mirror"), ("g", "play"), ("^s", "save"), ("^z", "undo"), ("q", "quit")]
         key_hints(s, H - 1, hints, 1)
 
     def _cell(self, x: int, y: int) -> tuple[int, int] | None:
@@ -367,8 +393,7 @@ class RtsMapEditor(Scene):
         x, y = self.cursor
         if self.mode == "things" and self.rallying is None:
             cells = self.map.cells(Placed(self.kind, self.team, x, y), self.kinds)
-            ok = all(0 <= cx < self.map.width and 0 <= cy < self.map.height and self.map.rows[cy][cx] not in WALLS
-                     and self.map.at(cx, cy, self.kinds) is None for cx, cy in cells)
+            ok = all(self.fits(self.kind, cx, cy) and self.map.at(cx, cy, self.kinds) is None for cx, cy in cells)
             k = self.kinds.get(self.kind)
             for i, (cx, cy) in enumerate(cells):
                 c = self._cell(cx, cy)
@@ -381,7 +406,7 @@ class RtsMapEditor(Scene):
             for i in range(-r, r + 1):
                 c = self._cell(x + i, y + j)
                 if c is not None:
-                    text = LOOK.get(self.brush, LOOK["."])[0] if self.rallying is None else "⚑ "
+                    text = self.look(self.brush)[0] if self.rallying is None else "⚑ "
                     s.text(c[0], c[1], text, "bold #10141c on #ffd27a")
 
     def _side(self, s: Surface, x: int, H: int) -> None:
@@ -397,14 +422,24 @@ class RtsMapEditor(Scene):
             line += 1
         say(f"mode: {self.mode}", "bold #ffd27a on #12161e")
         if self.mode == "ground":
-            for key in PAINT:
-                text, fg, bg = LOOK[key]
-                on = key == self.brush
-                at = line
-                say(f"     {TILES[key]}" + ("  ◂" if on else ""), "#f0e0c0 on #12161e" if on else "#a8a090 on #12161e")
-                if at < H - 1:
-                    s.text(x, at, key, "bold #ffd27a on #12161e" if on else "#6a6258 on #12161e")
-                    s.text(x + 2, at, text, f"{fg} on {bg}")
+            keys = list(self.terrain)
+            half = SIDE // 2 - 1
+            for i in range(0, len(keys), 2):
+                for j, key in enumerate(keys[i:i + 2]):
+                    t = self.terrain[key]
+                    on = key == self.brush
+                    cx = x + j * half
+                    if line < H - 1:
+                        s.text(cx, line, key, "bold #ffd27a on #12161e" if on else "#8a8278 on #12161e")
+                        s.text(cx + 1, line, t.look[0], f"{t.look[1]} on {t.look[2]}")
+                        s.text(cx + 3, line, t.name[:half - 4].ljust(half - 4),
+                               "bold #10141c on #ffd27a" if on else "#a8a090 on #12161e")
+                line += 1
+            t = self.terrain.get(self.brush)
+            if t is not None:
+                bits = ["can't walk" if not t.walk else f"slow ×{t.slow:g}" if t.slow != 1 else "open",
+                        "" if t.build else "no building", "burns" if t.harm else "", "hides" if t.sight else ""]
+                say(f"{t.name}: " + ", ".join(b for b in bits if b), "#f0e0c0 on #12161e")
             say(f"brush {self.size}×{self.size}")
         else:
             k = self.kinds.get(self.kind)
@@ -424,7 +459,7 @@ class RtsMapEditor(Scene):
             say("esc   not now")
         line += 1
         here = m.at(*self.cursor, self.kinds)
-        for chunk in _wrap(f"at {self.cursor[0]},{self.cursor[1]}: {TILES[m.rows[self.cursor[1]][self.cursor[0]]]}"
+        for chunk in _wrap(f"at {self.cursor[0]},{self.cursor[1]}: {self.ground_name(*self.cursor)}"
                            + (f", side {here.team}'s {here.kind}" if here else ""), SIDE - 2):
             say(chunk)
         line += 1

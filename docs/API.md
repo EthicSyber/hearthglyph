@@ -11191,7 +11191,7 @@ What walking `path` costs.
 
 `hearthglyph.engine.rts` — A battlefield of units and their orders, moved a fixed step at a time, and the units a player has chosen.
 
-### `Field(rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True, versus: dict | None = None)`
+### `Field(rows: Sequence[str], kinds: dict[str, UnitKind] | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True, versus: dict | None = None, terrain: dict[str, Terrain] | None = None)`
 
 *class*
 
@@ -11215,6 +11215,7 @@ A battlefield: tiles, units and their orders.
 - `.by_id(uid: int) -> Unit | None`
 - `.walkable(x: int, y: int) -> bool`
 - `.tile(x: int, y: int) -> str`
+- `.ground(x: int, y: int) -> Terrain` — The kind of ground on tile `(x, y)` (rock off the map).
 - `.unit_at(x: float, y: float, reach: float = 0.75, team: int | None = None) -> Unit | None` — The living unit nearest the point, within `reach`; a building if the point's on it.
 - `.in_box(x0: float, y0: float, x1: float, y1: float, team: int | None = None) -> list[Unit]` — Living units whose middles are inside the box (corners either way round).
 - `.enemies_near(unit: Unit, reach: float) -> list[Unit]` — Enemies within `reach`, nearest first.
@@ -11351,10 +11352,10 @@ what would spoil a game on it; `mirrored` copies one side's half onto the other'
 - `.width`
 - `.height`
 - `.teams`
-- `.field(kinds: dict[str, UnitKind] | None = None, versus: dict | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True) -> Field` — A field to play on: everything put down in order (a refinery's harvester comes with it, as when one's built), rally points set, and the money given.
+- `.field(kinds: dict[str, UnitKind] | None = None, versus: dict | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True, terrain: dict[str, Terrain] | None = None) -> Field` — A field to play on: everything put down in order (a refinery's harvester comes with it, as when one's built), rally points set, and the money given.
 - `.cells(thing: Placed, kinds: dict[str, UnitKind] | None = None) -> list[tuple[int, int]]` — The tiles a thing stands on.
 - `.at(x: int, y: int, kinds: dict[str, UnitKind] | None = None) -> Placed | None` — What's standing on tile `(x, y)`, if anything.
-- `.problems(kinds: dict[str, UnitKind] | None = None) -> list[str]` — What would spoil a game here, in words ([] if nothing): things the rules don't know, off the map, on rock, water or woods, or on top of each other; fewer than two sides; a side with no buildings; sides that can't reach each other; no ore.
+- `.problems(kinds: dict[str, UnitKind] | None = None, terrain: dict[str, Terrain] | None = None) -> list[str]` — What would spoil a game here, in words ([] if nothing): ground or things the rules don't know, things off the map, on ground they can't stand on, or on top of each other; fewer than two sides; a side with no buildings; sides that can't reach each other; no ore.
 - `.copied_side(how: str = 'west', kinds: dict[str, UnitKind] | None = None) -> int` — The side `mirrored` copies when it isn't told: the one with most of its things in the part kept (side 1, or side 2 for east and south, when nobody's there).
 - `.mirrored(kinds: dict[str, UnitKind] | None = None, how: str = 'west', team: int | None = None, other: int | None = None) -> 'BattleMap'` — A fair map from part of this one (see :data:`MIRRORS`): `how` says which part is kept and copied, flipped, over the rest: `"west"` (the west half onto the east), `"east"`, `"north"` (onto the south), `"south"`, `"turn"` (the west half turned half round onto the east, so north and south swap too), or `"corners"` (the north-west quarter onto all four, for four sides). `team`'s things and money are copied for `other` (for corners, for each other side of 1 to 4, clockwise from the north-east); their own are dropped. Without a `team`, it's the side with most of its things in the kept part; `other` is the other of 1 and 2.
 - `.to_data() -> dict`
@@ -11369,6 +11370,30 @@ with its top left there; `rally` is where a building sends what it makes.
 
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'Placed'`
+
+### `Terrain(key: str, name: str, walk: bool = True, slow: float = 1.0, build: bool = True, sight: bool = False, harm: float = 0.0, liquid: str = '', look: tuple[str, str, str] = ('  ', '#2a3a22', '#22321c'), about: str = '')`
+
+*class*
+
+A kind of ground, shown on a map as its `key`, one character.
+
+- `walk` — whether units can walk on it (rock, deep water, woods: no)
+- `slow` — how much longer it takes to cross than open ground (1 for the same)
+- `build` — whether buildings can stand on it
+- `sight` — whether it blocks sight
+- `harm` — damage a second to a unit standing on it (lava); paths keep off it where they can
+- `liquid` — one of :data:`LIQUIDS` (`"water"` is what ships will float on)
+- `look` — `(two characters, colour, ground colour)` for a game to draw it with
+
+- `.cost` — What a path pays to cross it: its slowness, and a lot more if it harms.
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Terrain'`
+
+### `terrain_from_data(data) -> dict[str, Terrain]`
+
+*function*
+
+The kinds of ground from a rules file's data (:data:`TERRAINS` if it doesn't say).
 
 ### `load_map(path) -> BattleMap`
 
@@ -11404,12 +11429,13 @@ whole rules file, whose kinds it takes).
 
 *function*
 
-### `rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None) -> dict`
+### `rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None, terrain: dict[str, Terrain] | None = None) -> dict`
 
 *function*
 
 A side's kinds of unit, its weapons against armour and what each weapon and armour is
-(`about`: name → words; :data:`ABOUT` by default), as plain data for one file.
+(`about`: name → words; :data:`ABOUT` by default), and the kinds of ground if given, as
+plain data for one file.
 
 ### `rules_from_data(data) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]`
 
@@ -11424,11 +11450,12 @@ keeps :data:`VERSUS`).
 
 `(kinds, versus)` from a JSON file written by `save_rules`.
 
-### `save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None) -> None`
+### `save_rules(path, kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None, terrain: dict[str, Terrain] | None = None) -> None`
 
 *function*
 
-Kinds of unit, weapons against armour and what each weapon and armour is, in one JSON file.
+Kinds of unit, weapons against armour, what each weapon and armour is and, if given, the
+kinds of ground, in one JSON file.
 
 ### `check_versus(versus: dict, kinds: Iterable[UnitKind] = ()) -> dict[str, dict[str, float]]`
 
@@ -11505,6 +11532,9 @@ The skirmish map editor (see the module's notes).
 - `.rally(x: int, y: int) -> None`
 - `.set_money(by: int) -> None`
 - `.mirror(how: str = 'west') -> None` — Make the map fair (see `hearthglyph.engine.rts.BattleMap.mirrored`): the start of the side with most in the part kept is copied for the other side (or the others).
+- `.look(key: str) -> tuple[str, str, str]`
+- `.ground_name(x: int, y: int) -> str`
+- `.fits(kind: str, x: int, y: int) -> bool` — Whether a `kind` can stand on tile `(x, y)`'s ground.
 - `.note(text: str) -> None`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.act(x: int, y: int, keep: bool = True) -> None` — What a click or enter does at a tile, in the mode it's in.
@@ -11532,6 +11562,7 @@ The unit editor (see the module's notes).
 - `.armours() -> list[str]`
 - `.weapons() -> list[str]`
 - `.rules() -> tuple[dict[str, UnitKind], dict[str, dict[str, float]], dict[str, str]]` — `(kinds, versus, about)` as the lists stand (raises if they don't make sense).
+- `.terrain() -> dict[str, Terrain]` — The kinds of ground as the list stands (raises if they don't make sense).
 - `.check() -> None` — Raise if the data is wrong (a `HearthglyphException` with a message).
 - `.fields(list_name: str) -> list[Field]`
 - `.blank(list_name: str) -> dict`

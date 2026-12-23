@@ -4,7 +4,8 @@ import math
 from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.bench.rts_ui import RtsScene
 from hearthglyph.bench.unitedit import ARENA, UnitEditor
-from hearthglyph.engine.rts import ABOUT, KINDS, VERSUS, about_from_data, load_rules, save_rules
+from hearthglyph.engine.rts import (ABOUT, KINDS, TERRAINS, VERSUS, about_from_data, load_rules, save_rules,
+                                    terrain_from_data)
 from hearthglyph.term import App, Key
 
 
@@ -20,7 +21,8 @@ def field(ed, key):
 
 def test_the_four_lists_and_who_beats_whom():
     ed = UnitEditor()
-    assert ed.names == ["units", "buildings", "weapons", "armours"]
+    assert ed.names == ["units", "buildings", "weapons", "armours", "ground"]
+    assert ed.terrain() == TERRAINS
     assert {u["name"] for u in ed.lists["units"]} == {k.name for k in KINDS.values() if not k.building}
     assert {b["name"] for b in ed.lists["buildings"]} == {k.name for k in KINDS.values() if k.building}
     assert ed.weapons() == list(VERSUS) and set(ed.armours()) == {a for r in VERSUS.values() for a in r}
@@ -67,7 +69,7 @@ def test_new_armours_and_weapons():
     assert all(versus[new] == 1.0 for versus in ed.rules()[1].values())
     press(app, "x")
     assert new not in ed.armours() and all(new not in r for r in ed.rules()[1].values())
-    press(app, "tab", "n")                                          # units: a copy of the soldier
+    press(app, "tab", "tab", "n")                                   # units: a copy of the soldier
     assert ed.item["name"] == "soldier-copy" and "soldier-copy" in ed.rules()[0]
 
 
@@ -106,6 +108,34 @@ def test_a_trial_in_the_lab_and_back():
     assert not any(u.alive for u in lab.field.units if u.team == 2)
     press(app, "q")
     assert app.scene is ed
+
+
+def test_kinds_of_ground(tmp_path):
+    path = tmp_path / "rules.json"
+    ed = UnitEditor(path)
+    app = App(ed, headless=(120, 34))
+    press(app, "tab", "tab", "tab", "tab")
+    assert ed.names[ed.which] == "ground" and "grass" in app.screen.front.text()
+    ed.row = [g["key"] for g in ed.items].index("%")
+    app.step(dt=0)
+    assert "burns 12 a second" in app.screen.front.text()
+    assert not ed.set_value(field(ed, "key"), "%%")                 # one character
+    assert not ed.set_value(field(ed, "key"), ".")                  # grass has it
+    assert ed.set_value(field(ed, "harm"), 30.0)
+    press(app, "n")
+    new = ed.item
+    assert len(new["key"]) == 1 and new["key"] not in TERRAINS and new["name"] == "lava (copy)"
+    assert ed.set_value(field(ed, "name"), "magma") and ed.set_value(field(ed, "text"), "^^")
+    ed.save()
+    ground = terrain_from_data(json.loads(path.read_text(encoding="utf-8")))
+    assert ground["%"].harm == 30 and ground[new["key"]].name == "magma" and ground[new["key"]].look[0] == "^^"
+    again = UnitEditor(path)
+    assert again.terrain() == ground
+    for row in range(len(ed.items)):                               # every impassable one gone: refused
+        if not ed.lists["ground"][row].get("walk", True):
+            ed.row = row
+            ed.set_value(field(ed, "walk"), True)
+    assert any(not t.walk for t in ed.terrain().values())
 
 
 def test_from_the_command_line(tmp_path):
