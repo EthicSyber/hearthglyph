@@ -410,6 +410,7 @@ hearthglyph rts                      # the strategy lab: choose units, control g
 hearthglyph unitedit                 # a strategy game's units, buildings, weapons and tech tree
 hearthglyph rtsmap                   # paint a strategy map, set out each side's start, play it
 hearthglyph mission                  # a strategy mission: a briefing, objectives and triggers
+hearthglyph defence                  # tower defence: towers beside a winding road, six waves
 hearthglyph genlab                   # the generator lab: rooms, caves, terrain, maps from an example
 hearthglyph minds                    # guards on behaviour trees, goblins weighing their needs
 hearthglyph loot                     # loot tables: rarities, affixes and the odds

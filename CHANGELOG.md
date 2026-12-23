@@ -50,6 +50,10 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Tower defence (`hearthglyph defence`): "The long road", six waves down a winding road to your
+  gate, with a workshop that builds watchtowers, cannons and boltcasters beside it. Missions
+  gained what it's made of: a `hold` objective with lives, waves that trickle in (`gap`),
+  bounties for kills, building anywhere off the road, and no fog.
 - Superweapons in real-time strategy: a building that charges for a while, then strikes
   anywhere for heavy damage in a blast. The storm spire (2000 money and 200 crystal) strikes
   every three minutes; the computer builds one when it's rich and aims it well, and the strategy

@@ -56,9 +56,9 @@ Done:
 - ships and a shipyard, and hovercraft that cross land and water alike
 - missions: a briefing, objectives and triggers, as data, `hearthglyph mission`
 - superweapons: the storm spire, which charges and then strikes anywhere
+- tower defence: towers beside a winding road, waves, lives and bounties, `hearthglyph defence`
 
 To do:
-- tower defence
 - the showcase skirmish with a sidebar, a template and a tutorial
 - a 3D view of the same game, on the true-3D renderer: units as real models with moving parts,
   or as pictures drawn from several sides standing in the 3D scene (cheaper to draw and to make),

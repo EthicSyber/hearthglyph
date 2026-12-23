@@ -11236,7 +11236,7 @@ A battlefield: tiles, units and their orders.
 - `.give(team: int, store: str, amount: int) -> None` — Add to (or, below 0, take from) a side's store.
 - `.produce(building: Unit, name: str) -> str` — Add `name` to a building's queue, paying for it now; "" if it went in, else why not. Units come out by the building and go to its rally point; a building made is waiting in `ready` for `place`.
 - `.cancel(building: Unit, index: int = -1) -> str | None` — Take one out of a building's queue (the last by default), giving back what wasn't spent on it; the name, or None if the queue's empty.
-- `.can_place(team: int, name: str, x: int, y: int) -> str` — Why the side can't put a `name` with its top left on tile `(x, y)`, or "" if it can: it must be ready, on open ground (not ore), clear of units, and within :data:`NEAR_BASE` tiles of one of the side's buildings.
+- `.can_place(team: int, name: str, x: int, y: int) -> str` — Why the side can't put a `name` with its top left on tile `(x, y)`, or "" if it can: it must be ready, on open ground (not ore), clear of units, and within :data:`NEAR_BASE` tiles of one of the side's buildings (`field.near_base`; None for anywhere), and off `field.no_build`.
 - `.place(team: int, name: str, x: int, y: int) -> Unit` — Put a ready building down (see `can_place`); a refinery's free harvester comes with it, and starts harvesting.
 - `.yields(x: int, y: int) -> str` — The resource tile `(x, y)` gives, if it has any left ("" if not).
 - `.nearest_ore(at: tuple[float, float], around: tuple[float, float] | None = None, digger: UnitKind | None = None, resource: str = '') -> tuple[int, int] | None` — The tile with something left to dig nearest `at` (near `around`, the field it was digging, first): only what `digger` digs, and only `resource` if named.
@@ -11557,7 +11557,7 @@ How a `Commander` plays.
 
 `hearthglyph.engine.mission` — A strategy map made a mission: a briefing, objectives and triggers, as data, and a run that plays it.
 
-### `Mission(title: str, battle: BattleMap, objectives: list[Objective], triggers: list[Trigger] = <factory>, briefing: str = '', player: int = 1, computer: dict[int, int] = <factory>, rules: dict | None = None)`
+### `Mission(title: str, battle: BattleMap, objectives: list[Objective], triggers: list[Trigger] = <factory>, briefing: str = '', player: int = 1, computer: dict[int, int] = <factory>, rules: dict | None = None, bounty: float = 0.0, anywhere: bool = False, no_build: str = '', fog: bool = True)`
 
 *class*
 
@@ -11566,11 +11566,15 @@ A mission to play (see the module's notes).
 - `computer` — side → how well the computer plays it (1 to 5; 0 for its units only)
 - `rules` — a rules file's data (kinds, weapons, ground, resources), or None for
     hearthglyph's own
+- `bounty` — the share of what a beaten enemy cost (in money) the player's paid for it
+- `anywhere` — the player can build anywhere, not only near their buildings
+- `no_build` — kinds of ground (their keys) nothing may be built on (`"="`: the road)
+- `fog` — whether there's fog of war
 
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'Mission'`
 
-### `MissionRun(mission: Mission, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, on_say: Callable[[str], None] | None = None, fog: bool = True)`
+### `MissionRun(mission: Mission, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, on_say: Callable[[str], None] | None = None, fog: bool | None = None)`
 
 *class*
 
@@ -11580,16 +11584,18 @@ until it's `"won"` or `"lost"`, `said` holds what triggers have said (and
 `"failed"`.
 
 - `on_event` — passed to the field, as for any `hearthglyph.engine.rts.Field`
+- `fog` — fog of war or not (the mission's say, if None)
 
 - `.player`
 - `.objectives() -> list[tuple[Objective, str]]` — The objectives shown so far, with how each stands.
+- `.note(o: Objective) -> str` — A few words on how an objective's going (`"3/10 through"` for a hold), or "".
 - `.step(dt: float) -> None`
 - `.say(text: str) -> None`
 - `.check() -> None`
 - `.holds(when: dict) -> bool`
 - `.progress(o: Objective) -> str`
 - `.do(action: dict) -> None`
-- `.spawn(arg: dict) -> list` — Units put down by a trigger, round `at`, and sent on if it says where.
+- `.spawn(arg: dict) -> list` — Units put down by a trigger, round `at`, and sent on if it says where; with a `gap`, one at a time, that many seconds apart, each sent on by itself.
 - `.end(result: str, why: str) -> None`
 
 ### `Objective(id: str, kind: str, text: str, team: int = 0, tag: str = '', what: str = '', amount: float = 0, area: tuple[float, float, float] | None = None, optional: bool = False, hidden: bool = False)`
@@ -11624,6 +11630,19 @@ When `when` all holds, do `then` (once, unless it has `every`).
 
 The sample mission on the river crossing: knock down their yard while keeping yours, with
 a raid, a crystal find and reinforcements along the way.
+
+### `sample_defence() -> Mission`
+
+*function*
+
+The sample tower defence, "The long road": six waves down a winding road to your gate,
+and ten may get through.
+
+### `defence_rules() -> dict`
+
+*function*
+
+Rules for tower defence: hearthglyph's own kinds, with a workshop that builds towers fast.
 
 ## Workbench: the skirmish map editor
 

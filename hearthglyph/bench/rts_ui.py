@@ -158,7 +158,9 @@ class RtsScene(Scene):
 
     def _event(self, name: str, data: dict) -> None:
         team = getattr(getattr(self, "sel", None), "team", 1)
-        if name == "charged":
+        if name == "through":
+            self.say(f"One got through the gate: {data['count']} so far.")
+        elif name == "charged":
             self.say(f"Your {data['unit'].kind.name} is charged: choose it and press u." if data["team"] == team
                      else f"Warning: their {data['unit'].kind.name} is charged!")
         elif name == "strike" and data["team"] != team:
@@ -848,7 +850,9 @@ class RtsScene(Scene):
         lines += [("Objectives", "bold #c8c0b0")]
         for o, state in self.run.objectives():
             mark = {"done": "✓", "failed": "✗"}.get(state, "○")
-            for i, chunk in enumerate(_wrap(o.text + (" (if you can)" if o.optional else ""), w - 8)):
+            note = self.run.note(o)
+            for i, chunk in enumerate(_wrap(o.text + (" (if you can)" if o.optional else "") +
+                                            (f" ({note})" if note else ""), w - 8)):
                 lines.append((f"  {mark if i == 0 else ' '} {chunk}", "#a8a090" if o.optional else "#e8e0d0"))
         lines += [("", ""), ("enter or space to begin · i shows this again · q quits", "#6a6470")]
         h = len(lines) + 2
@@ -864,7 +868,8 @@ class RtsScene(Scene):
         rows = []
         for o, state in self.run.objectives():
             mark, colour = {"done": ("✓", "#6ad06a"), "failed": ("✗", "#ff6a5a")}.get(state, ("○", "#e8e0d0"))
-            for i, chunk in enumerate(_wrap(o.text, SIDE - 6)):
+            note = self.run.note(o)
+            for i, chunk in enumerate(_wrap(o.text + (f" ({note})" if note else ""), SIDE - 6)):
                 rows.append((f"{mark if i == 0 else ' '} {chunk}", colour if not o.optional or state else "#a8a090"))
         start = max(top, bottom - len(rows) - 1)
         if start >= bottom - 1:
@@ -940,7 +945,8 @@ class RtsScene(Scene):
     def stores(self, team: int) -> dict[str, int]:
         """The stores besides money worth showing: those something costs, or the side holds."""
         f = self.field
-        wanted = {n for k in f.kinds.values() for n, _ in k.costs}
+        makes = {n for b in f.alive(team) if b.kind.building for n in b.kind.builds}
+        wanted = {n for k in f.kinds.values() if k.name in makes or not makes for n, _ in k.costs}
         return {n: v for n, v in f.stores(team).items() if n != MONEY and (n in wanted or v)} | \
             {n: 0 for n in sorted(wanted) if n not in f.stores(team)}
 

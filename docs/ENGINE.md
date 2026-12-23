@@ -2936,6 +2936,7 @@ An `Objective(id, kind, text, ...)` is one of:
 | `reach` | one of the side's units is within the area | `area=(x, y, radius)`, `team`, `what` |
 | `gather` | the side holds that much of a store | `what` (a store), `amount` |
 | `build` | the side has that many of a kind | `what`, `amount` |
+| `hold` | (fails when `amount` enemies have got within the area) | `area`, `amount` |
 
 One can be `optional` (not needed to win) or `hidden` (not shown, nor needed, until a trigger
 reveals it). The mission's won when every needed objective is done (what's protected only has to
@@ -2945,7 +2946,8 @@ A `Trigger(when, then)` fires once when everything in `when` holds: `time` (seco
 `every` (so many seconds, over and over), `enters` (`{"area": [x, y, r], "team": 1, "kind":
 ...}`), `destroyed` (a tag gone), `done` or `failed` (an objective), `fewer` (`{"team": 2,
 "than": 5, "kind": ...}`). Then it does each of `then`, in order: `say` (words for the player),
-`spawn` (`{"kind", "team", "at": [x, y], "count", "tag", "attack": [x, y]}`, or `"move"`), `give`
+`spawn` (`{"kind", "team", "at": [x, y], "count", "tag", "attack": [x, y]}`, or `"move"`; with
+`"gap"`, one at a time, so many seconds apart, each sent on by itself), `give`
 (`{"team", "store", "amount"}`), `reveal`, `complete` or `fail` (an objective), `level`
 (`{"team", "level"}`), `win` or `lose` (words).
 
@@ -2969,6 +2971,10 @@ while not run.result:
 assert run.result == "won"
 ```
 
+A mission can also pay a `bounty` (a share of what each beaten enemy cost, in money), let the
+player build `anywhere` rather than only near their buildings, forbid building on some ground
+(`no_build="="`: the road; `field.no_build` holds the tiles), and turn `fog` off.
+
 `MissionRun(mission, seed, on_event, on_say)` plays one: `step(dt)` moves the field and the
 computer's sides on and looks at the triggers and objectives four times a second; `result` is
 `"won"` or `"lost"` (and `why`), `said` what's been said, `objectives()` the ones shown with how
@@ -2981,6 +2987,21 @@ what triggers say along the bottom. Without a file it plays `sample_mission()`, 
 crossing": knock down their yard while keeping yours, with a raid at 1:40, crystal to find in
 the north and a tank column for bringing it in. `save_mission("crossing.json",
 sample_mission())` gives a file to start your own from.
+
+### Tower defence
+
+Tower defence is a mission: enemies trickle down a road (`spawn` with a `gap` and a `move` to
+the gate), and a `hold` objective counts those that get within the gate's area, taking them off
+the field; it fails when too many have. Towers are buildings with guns, built anywhere off the
+road (`anywhere`, `no_build`), paid for by a `bounty` and what triggers `give`. `run.note(o)`
+says how a hold's going (`"3/10 through"`), and `on_event` hears `"through"`.
+
+`hearthglyph defence` plays `sample_defence()`, "The long road": a road that winds three times
+through rock to your gate, six waves (soldiers, scouts, rangers, lancers, tanks, hovercraft), and
+ten may get through. Each wave pays 250 and each kill a quarter of what it cost. Its rules
+(`defence_rules()`) are hearthglyph's own kinds plus `TOWERS`: a **workshop** that builds towers
+in seconds, the cheap **watchtower** (arrows), the **cannon** (shells that splash) and the
+long-reaching **boltcaster**.
 
 ### The unit editor
 

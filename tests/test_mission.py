@@ -6,8 +6,8 @@ from hearthglyph.__main__ import _scene, build_parser
 from hearthglyph.bench.rts_ui import RtsScene
 from hearthglyph.bench.rtsmapedit import RtsMapEditor
 from hearthglyph.engine.commander import Commander
-from hearthglyph.engine.mission import (Mission, MissionRun, Objective, Trigger, load_mission, sample_mission,
-                                        save_mission)
+from hearthglyph.engine.mission import (TOWERS, Mission, MissionRun, Objective, Trigger, load_mission, sample_defence,
+                                        sample_mission, save_mission)
 from hearthglyph.engine.rts import BattleMap, Placed
 from hearthglyph.errors import CorruptSaveError, HearthValueError
 from hearthglyph.term import App, Key
@@ -181,3 +181,54 @@ def test_tags_in_the_map_editor_and_the_command_line(tmp_path):
     assert isinstance(scene, RtsScene) and name == "mission" and scene.title == "Hold the crossing"
     scene, _ = _scene("mission", build_parser().parse_args(["mission"]))
     assert scene.mission.title == "Hold the crossing"
+
+
+def test_hold_waves_and_bounties():
+    rows = ["####################",
+            "#..................#",
+            "#==================#",
+            "#..................#",
+            "#..................#",
+            "####################"]
+    battle = BattleMap(rows, [Placed("plant", 1, 1, 3)], {1: 0})
+    m = Mission("Hold", battle, [Objective("gate", "hold", "Hold the gate", area=(1.5, 2.5, 1.2), amount=3)],
+                [Trigger({"time": 0.5}, [{"spawn": {"kind": "soldier", "team": 2, "at": [18, 2], "count": 4,
+                                                    "gap": 1.0, "move": [1, 2]}}]),
+                 Trigger({"time": 30, "fewer": {"team": 2, "than": 1}}, [{"win": "Quiet."}])],
+                bounty=0.5, anywhere=True, no_build="=", fog=False)
+    assert Mission.from_data(json.loads(json.dumps(m.to_data()))).to_data() == m.to_data()
+    r = MissionRun(m)
+    f = r.field
+    assert f.near_base is None and (5, 2) in f.no_build and not f.fog
+    f.ready[1] = ["turret", "turret"]
+    assert f.can_place(1, "turret", 5, 2) == "nothing can be built there"
+    assert f.can_place(1, "turret", 15, 1) == ""                   # far from the plant: fine here
+    run(r, 2)
+    assert len(f.alive(2)) == 2 and len(r.pending) == 2              # trickling in
+    run(r, 12)
+    assert r.leaked["gate"] == 3 and r.result == "lost" and r.note(m.objectives[0]) == "3/3 through"
+    r = MissionRun(m)
+    r.field.ready[1] = ["turret", "turret", "turret"]
+    for x in (15, 11, 7):
+        r.field.place(1, "turret", x, 1)
+    run(r, 40)
+    assert r.result == "won" and r.leaked["gate"] < 3
+    assert r.field.money[1] == 50 * (4 - r.leaked["gate"])          # half of each soldier's 100
+
+
+def test_the_sample_defence():
+    m = sample_defence()
+    assert m.bounty == 0.25 and m.anywhere and m.no_build == "=" and not m.fog
+    assert {"workshop", "watchtower", "cannon", "boltcaster"} <= set(TOWERS)
+    r = MissionRun(m)
+    f = r.field
+    assert f.kind("workshop").builds == ("watchtower", "cannon", "boltcaster")
+    while not r.result:
+        r.step(1 / 30)
+    assert r.result == "lost" and f.time < 120                     # nothing built: it falls
+    scene = RtsScene(mission=sample_defence())
+    app = App(scene, headless=(110, 32))
+    app.step(dt=0)
+    assert "(0/10 through)" in app.screen.front.text() and "crystal" not in app.screen.front.text()
+    scene, name = _scene("defence", build_parser().parse_args(["defence"]))
+    assert name == "defence" and scene.mission.title == "The long road"

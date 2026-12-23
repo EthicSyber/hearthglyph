@@ -802,6 +802,8 @@ class Field:
                          if self.terrain[c].yields in self.resources}
         self.ore = self.deposits                       # (its old name)
         self.money: dict[int, int] = {}
+        self.near_base: float | None = NEAR_BASE      # how near your buildings a new one must be (None: anywhere)
+        self.no_build: set[tuple[int, int]] = set()    # tiles nothing may be built on, whatever the ground
         self.stock: dict[int, dict[str, int]] = {}     # each side's stores other than money
         self.ready: dict[int, list[str]] = {}                        # buildings made, waiting to be placed
         self._power_was: dict[int, bool] = {}
@@ -1091,7 +1093,8 @@ class Field:
     def can_place(self, team: int, name: str, x: int, y: int) -> str:
         """Why the side can't put a ``name`` with its top left on tile ``(x, y)``, or "" if it can:
         it must be ready, on open ground (not ore), clear of units, and within
-        :data:`NEAR_BASE` tiles of one of the side's buildings."""
+        :data:`NEAR_BASE` tiles of one of the side's buildings (``field.near_base``; None for
+        anywhere), and off ``field.no_build``."""
         k = self.kind(name)
         if name not in self.ready.get(team, []):
             return f"no {name} is ready"
@@ -1099,15 +1102,17 @@ class Field:
         for c in cells:
             if not self.walkable(*c) or not self.ground(*c).build:
                 return "the ground's taken or can't be built on"
+            if c in self.no_build:
+                return "nothing can be built there"
         if k.shore and not self.on_shore(x, y, k.size):
             return "it must stand by water"
         if any(u.alive and not u.kind.building and u.cell in cells for u in self.units):
             return "units are in the way"
         own = [u for u in self.units if u.alive and u.team == team and u.kind.building]
-        if own:
+        if own and self.near_base is not None:
             mid = (x + k.size[0] / 2, y + k.size[1] / 2)
             near = min(max(0.0, (Unit(0, k, team, *mid).distance(b)) - max(k.size) / 2) for b in own)
-            if near > NEAR_BASE:
+            if near > self.near_base:
                 return "too far from your buildings"
         return ""
 
