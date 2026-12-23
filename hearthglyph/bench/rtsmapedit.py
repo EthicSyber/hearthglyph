@@ -13,7 +13,8 @@ change:
 - **things**: ``k`` and ``K`` go through the kinds in the rules, ``t`` through the sides (1 to 4);
   **click** or **enter** puts one down (a building's top left at the cursor); a **right-click**
   or ``x`` takes away what's there; ``r`` sets where the building under the cursor sends what it
-  makes (then a click or enter on the place).
+  makes (then a click or enter on the place); ``l`` gives what's under the cursor a tag, a name a
+  mission's objectives and triggers know it by.
 
 In either: arrows move the cursor (shift for five), ``>`` and ``<`` change the chosen side's
 money, ``m`` makes the map fair, then a key says how: ``w`` the west half copied, flipped, onto
@@ -39,7 +40,7 @@ from .dataedit import read_json
 
 SIDE = 30                       # the sidebar's width
 BRUSHES = (1, 3, 5)
-OWN = set("qmnagbftkKxr<>[]")       # the editor's own keys: ground with these keys is chosen with [ and ]
+OWN = set("qmnagbftkKxrl<>[]")       # the editor's own keys: ground with these keys is chosen with [ and ]
 MONEY_STEP = 250
 TEAMS = (1, 2, 3, 4)
 MIRROR_KEYS = {"w": "west", "e": "east", "n": "north", "s": "south", "t": "turn", "c": "corners"}
@@ -147,6 +148,14 @@ class RtsMapEditor(Scene):
         if b in self.map.things:
             self.change(do)
 
+    def tag(self, thing: Placed, tag: str) -> None:
+        """Give something on the map a tag, for a mission's objectives and triggers."""
+        if thing not in self.map.things:
+            return
+        i = self.map.things.index(thing)
+        self.change(lambda: self.map.things.__setitem__(i, Placed(thing.kind, thing.team, thing.x, thing.y,
+                                                                    thing.rally, tag)))
+
     def set_money(self, by: int) -> None:
         now = self.map.money.get(self.team, 0)
         self.change(lambda: self.map.money.__setitem__(self.team, max(0, now + by)))
@@ -247,6 +256,13 @@ class RtsMapEditor(Scene):
             self.kind = names[(i + (1 if k == "k" else -1)) % len(names)]
         elif self.mode == "things" and k == "x":
             self.take(x, y)
+        elif self.mode == "things" and k == "l":
+            thing = self.map.at(x, y, self.kinds)
+            if thing is None:
+                self.note("Put the cursor on something first.")
+            else:
+                ask_text(self.app, "Tag", "a name a mission knows it by (empty for none)",
+                         lambda t: self.tag(thing, t.strip()), value=thing.tag)
         elif self.mode == "things" and k == "r":
             thing = self.map.at(x, y, self.kinds)
             if thing is None or not self.kinds[thing.kind].building:
@@ -387,7 +403,7 @@ class RtsMapEditor(Scene):
         if self.mode == "ground":
             hints += [("[]", "ground"), ("b", "brush"), ("f", "fill")]
         else:
-            hints += [("k", "kind"), ("t", "side"), ("x", "remove"), ("r", "rally")]
+            hints += [("k", "kind"), ("t", "side"), ("x", "remove"), ("r", "rally"), ("l", "tag")]
         hints += [("<>", "money"), ("m", "mirror"), ("g", "play"), ("^s", "save"), ("^z", "undo"), ("q", "quit")]
         key_hints(s, H - 1, hints, 1)
 
@@ -468,7 +484,8 @@ class RtsMapEditor(Scene):
         line += 1
         here = m.at(*self.cursor, self.kinds)
         for chunk in _wrap(f"at {self.cursor[0]},{self.cursor[1]}: {self.ground_name(*self.cursor)}"
-                           + (f", side {here.team}'s {here.kind}" if here else ""), SIDE - 2):
+                           + (f", side {here.team}'s {here.kind}" if here else "")
+                           + (f" «{here.tag}»" if here and here.tag else ""), SIDE - 2):
             say(chunk)
         line += 1
         for team in m.teams or [1, 2]:

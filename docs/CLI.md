@@ -38,7 +38,7 @@ positional arguments:
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
-                        bigtext, road, monsteredit, rtsmap, unitedit,
+                        bigtext, road, monsteredit, mission, rtsmap, unitedit,
                         lootedit, delve, hold, crypt, dungeon, dungeonedit,
                         stageedit, fighteredit, moveedit, duel, trials,
                         replay, arcade, fight, training, versus, frames,
@@ -284,6 +284,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `bigtext` | big text from pixel fonts: a title screen, an announcer, the fonts, and your own words |
 | `road` | pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island |
 | `monsteredit` | the monster editor: a roguelike's monsters, with the odds of a fight on each floor and a trial fight |
+| `mission` | a real-time strategy mission: a briefing, objectives and things happening along the way |
 | `rtsmap` | the skirmish map editor: paint a strategy map's ground, put down each side's start, and play it |
 | `unitedit` | the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom |
 | `lootedit` | the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit |

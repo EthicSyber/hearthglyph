@@ -2893,14 +2893,79 @@ It has two modes (`tab`):
   wide brush, `f` to fill the patch under the cursor), and a right-click picks up the ground
   there. Ground whose key is one of the editor's own (a letter it uses) is chosen with `[` `]`;
 - **things**: `k` and `K` choose the kind, `t` the side; a click or enter puts one down (green
-  where it fits, red where it doesn't), a right-click or `x` takes it away, and `r` on a building
-  then a place sets its rally point.
+  where it fits, red where it doesn't), a right-click or `x` takes it away, `r` on a building
+  then a place sets its rally point, and `l` gives what's under the cursor a tag for a mission.
 
 Arrows move the cursor (shift for five), `>` and `<` change the side's money, `m` then `w`, `e`,
 `n`, `s`, `t` or `c` makes the map fair that way (the sidebar lists them; esc thinks better of
 it), `n` and `a` give it a name and a description, ctrl+z undoes and ctrl+s saves. The sidebar
 lists the map's problems as you go; once there are none, `g` plays it in the strategy lab
 against the computer, and `q` comes back.
+
+### Missions
+
+`hearthglyph.engine.mission` makes a game of a map: a `Mission` has a `title`, a `battle` (a
+`BattleMap`), a `briefing` to read first, the `player`'s side, the sides the `computer` plays
+(side → level, 0 for its units only), `objectives`, `triggers`, and, if it likes, its own
+`rules` (a rules file's data: kinds, weapons, ground, resources). Things on its map can carry a
+`tag` (`Placed(..., tag="their-yard")`; `l` in the map editor) for objectives and triggers to
+name.
+
+An `Objective(id, kind, text, ...)` is one of:
+
+| kind | done when | with |
+|---|---|---|
+| `destroy` | everything tagged is gone, or every building of a side | `tag`, or `team` (and `what`) |
+| `protect` | (fails when what's tagged is lost) | `tag` |
+| `survive` | so many seconds have gone | `amount` |
+| `reach` | one of the side's units is within the area | `area=(x, y, radius)`, `team`, `what` |
+| `gather` | the side holds that much of a store | `what` (a store), `amount` |
+| `build` | the side has that many of a kind | `what`, `amount` |
+
+One can be `optional` (not needed to win) or `hidden` (not shown, nor needed, until a trigger
+reveals it). The mission's won when every needed objective is done (what's protected only has to
+last till then); it's lost when a needed one fails, or the player has nothing left.
+
+A `Trigger(when, then)` fires once when everything in `when` holds: `time` (seconds gone),
+`every` (so many seconds, over and over), `enters` (`{"area": [x, y, r], "team": 1, "kind":
+...}`), `destroyed` (a tag gone), `done` or `failed` (an objective), `fewer` (`{"team": 2,
+"than": 5, "kind": ...}`). Then it does each of `then`, in order: `say` (words for the player),
+`spawn` (`{"kind", "team", "at": [x, y], "count", "tag", "attack": [x, y]}`, or `"move"`), `give`
+(`{"team", "store", "amount"}`), `reveal`, `complete` or `fail` (an objective), `level`
+(`{"team", "level"}`), `win` or `lose` (words).
+
+```python
+from hearthglyph.engine.mission import Mission, MissionRun, Objective, Trigger
+from hearthglyph.engine.rts import BattleMap, Placed
+
+rows = ["#" * 20] + ["#" + "." * 18 + "#" for _ in range(4)] + ["#" * 20]
+rows[2] = "#.*" + "." * 16 + "#"
+battle = BattleMap(rows, [Placed("plant", 1, 1, 1), Placed("soldier", 1, 4, 2, tag="hero"),
+                          Placed("plant", 2, 16, 1, tag="theirs")])
+mission = Mission("Get across", battle,
+                  [Objective("go", "reach", "Get the hero to the east", area=(14, 2, 2)),
+                   Objective("keep", "protect", "Keep the hero alive", tag="hero")],
+                  [Trigger({"time": 1}, [{"say": "Go east!"}])], "A short walk.")
+run = MissionRun(mission, on_say=print)
+hero = next(u for u in run.field.units if u.tag == "hero")
+run.field.command([hero], "move", at=(14.5, 2.5))
+while not run.result:
+    run.step(1 / 30)
+assert run.result == "won"
+```
+
+`MissionRun(mission, seed, on_event, on_say)` plays one: `step(dt)` moves the field and the
+computer's sides on and looks at the triggers and objectives four times a second; `result` is
+`"won"` or `"lost"` (and `why`), `said` what's been said, `objectives()` the ones shown with how
+each stands. `Mission.to_data`, `from_data`, `save_mission` and `load_mission` keep one in a
+JSON file.
+
+`hearthglyph mission [mission.json]` plays one in the strategy lab (`RtsScene(mission=...)`):
+the briefing first, paused (`i` shows it again), the objectives at the foot of the sidebar, and
+what triggers say along the bottom. Without a file it plays `sample_mission()`, "Hold the
+crossing": knock down their yard while keeping yours, with a raid at 1:40, crystal to find in
+the north and a tank column for bringing it in. `save_mission("crossing.json",
+sample_mission())` gives a file to start your own from.
 
 ### The unit editor
 

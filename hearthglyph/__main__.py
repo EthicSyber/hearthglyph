@@ -42,6 +42,7 @@ TARGETS = {
     "bigtext": "big text from pixel fonts: a title screen, an announcer, the fonts, and your own words",
     "road": "pseudo-3D: an arcade road race, a Mode 7 kart track and a flight over an island",
     "monsteredit": "the monster editor: a roguelike's monsters, with the odds of a fight on each floor and a trial fight",
+    "mission": "a real-time strategy mission: a briefing, objectives and things happening along the way",
     "rtsmap": "the skirmish map editor: paint a strategy map's ground, put down each side's start, and play it",
     "unitedit": "the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom",
     "lootedit": "the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit",
@@ -392,6 +393,11 @@ def _scene(w: str, args: argparse.Namespace):
         from .games.options import sounds
         kw = {"p1": Character.load(args.args[0])} if args.args else {}
         return TrainingScene(stage=args.stage, lanes=args.lanes, sounds=sounds(), seed=args.seed, **kw), "training"
+    if w == "mission":
+        from .bench.rts_ui import RtsScene
+        from .engine.mission import load_mission, sample_mission
+        a = args.args or []
+        return RtsScene(mission=load_mission(a[0]) if a else sample_mission()), "mission"
     if w == "rtsmap":
         from .bench.rtsmapedit import RtsMapEditor
         a = args.args or []

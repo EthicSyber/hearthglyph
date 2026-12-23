@@ -651,6 +651,7 @@ class Unit:
         self.load = 0                                  # what a harvester carries
         self.carrying = ""                             # and of which resource
         self.dug = 0.0
+        self.tag = ""                                  # a name a mission knows it by
         self.facing = 0.0
         self.hits = 0                                  # hits landed
         self.kills = 0                                 # enemies it's finished off (for its rank)
@@ -1962,17 +1963,21 @@ def _shadowcast(rows: Sequence[str], x: int, y: int, radius: float, width: int, 
 @dataclass(frozen=True)
 class Placed:
     """Something on a :class:`BattleMap` at the start: a unit in tile ``(x, y)``, or a building
-    with its top left there; ``rally`` is where a building sends what it makes."""
+    with its top left there; ``rally`` is where a building sends what it makes, and ``tag`` a
+    name a mission knows it by."""
     kind: str
     team: int
     x: int
     y: int
     rally: tuple[float, float] | None = None
+    tag: str = ""
 
     def to_data(self) -> dict:
         data = {"kind": self.kind, "team": self.team, "at": [self.x, self.y]}
         if self.rally is not None:
             data["rally"] = list(self.rally)
+        if self.tag:
+            data["tag"] = self.tag
         return data
 
     @classmethod
@@ -1980,7 +1985,7 @@ class Placed:
         try:
             rally = data.get("rally")
             return cls(str(data["kind"]), int(data["team"]), int(data["at"][0]), int(data["at"][1]),
-                       (float(rally[0]), float(rally[1])) if rally else None)
+                       (float(rally[0]), float(rally[1])) if rally else None, str(data.get("tag", "")))
         except (KeyError, IndexError, TypeError, ValueError) as e:
             raise CorruptSaveError(f"something placed on the map doesn't make sense: {data!r}") from e
 
@@ -2036,6 +2041,7 @@ class BattleMap:
                 f._give(u)
             if t.rally is not None:
                 u.rally = t.rally
+            u.tag = t.tag
         return f
 
     def cells(self, thing: Placed, kinds: dict[str, UnitKind] | None = None) -> list[tuple[int, int]]:

@@ -141,6 +141,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: pathfinding](#engine-pathfinding)
 - [Engine: real-time strategy](#engine-real-time-strategy)
 - [Engine: the computer's side in strategy](#engine-the-computers-side-in-strategy)
+- [Engine: missions in strategy](#engine-missions-in-strategy)
 - [Workbench: the skirmish map editor](#workbench-the-skirmish-map-editor)
 - [Workbench: the unit editor](#workbench-the-unit-editor)
 - [Engine: procedural generation](#engine-procedural-generation)
@@ -11374,12 +11375,13 @@ what would spoil a game on it; `mirrored` copies one side's half onto the other'
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'BattleMap'`
 
-### `Placed(kind: str, team: int, x: int, y: int, rally: tuple[float, float] | None = None)`
+### `Placed(kind: str, team: int, x: int, y: int, rally: tuple[float, float] | None = None, tag: str = '')`
 
 *class*
 
 Something on a `BattleMap` at the start: a unit in tile `(x, y)`, or a building
-with its top left there; `rally` is where a building sends what it makes.
+with its top left there; `rally` is where a building sends what it makes, and `tag` a
+name a mission knows it by.
 
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'Placed'`
@@ -11546,6 +11548,78 @@ How a `Commander` plays.
 - `reserve` — money it keeps back for buildings before making units
 - `build` — how far down its build order it goes (0 to 1)
 
+## Engine: missions in strategy
+
+`hearthglyph.engine.mission` — A strategy map made a mission: a briefing, objectives and triggers, as data, and a run that plays it.
+
+### `Mission(title: str, battle: BattleMap, objectives: list[Objective], triggers: list[Trigger] = <factory>, briefing: str = '', player: int = 1, computer: dict[int, int] = <factory>, rules: dict | None = None)`
+
+*class*
+
+A mission to play (see the module's notes).
+
+- `computer` — side → how well the computer plays it (1 to 5; 0 for its units only)
+- `rules` — a rules file's data (kinds, weapons, ground, resources), or None for
+    hearthglyph's own
+
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Mission'`
+
+### `MissionRun(mission: Mission, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, on_say: Callable[[str], None] | None = None, fog: bool = True)`
+
+*class*
+
+A mission being played. Call `step` with each step of time; `result` is ""
+until it's `"won"` or `"lost"`, `said` holds what triggers have said (and
+`on_say` hears each as it comes), `status` each objective's `""`, `"done"` or
+`"failed"`.
+
+- `on_event` — passed to the field, as for any `hearthglyph.engine.rts.Field`
+
+- `.player`
+- `.objectives() -> list[tuple[Objective, str]]` — The objectives shown so far, with how each stands.
+- `.step(dt: float) -> None`
+- `.say(text: str) -> None`
+- `.check() -> None`
+- `.holds(when: dict) -> bool`
+- `.progress(o: Objective) -> str`
+- `.do(action: dict) -> None`
+- `.spawn(arg: dict) -> list` — Units put down by a trigger, round `at`, and sent on if it says where.
+- `.end(result: str, why: str) -> None`
+
+### `Objective(id: str, kind: str, text: str, team: int = 0, tag: str = '', what: str = '', amount: float = 0, area: tuple[float, float, float] | None = None, optional: bool = False, hidden: bool = False)`
+
+*class*
+
+Something the player must (or may) do; see the module's notes for each `kind`.
+
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Objective'`
+
+### `Trigger(when: dict, then: list, name: str = '')`
+
+*class*
+
+When `when` all holds, do `then` (once, unless it has `every`).
+
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Trigger'`
+
+### `load_mission(path) -> Mission`
+
+*function*
+
+### `save_mission(path, mission: Mission) -> None`
+
+*function*
+
+### `sample_mission() -> Mission`
+
+*function*
+
+The sample mission on the river crossing: knock down their yard while keeping yours, with
+a raid, a crystal find and reinforcements along the way.
+
 ## Workbench: the skirmish map editor
 
 `hearthglyph.bench.rtsmapedit` — Paint a strategy map's ground, put down each side's start, and play it.
@@ -11566,6 +11640,7 @@ The skirmish map editor (see the module's notes).
 - `.put(x: int, y: int) -> bool` — Put the chosen kind down for the chosen side, if there's room.
 - `.take(x: int, y: int) -> bool`
 - `.rally(x: int, y: int) -> None`
+- `.tag(thing: Placed, tag: str) -> None` — Give something on the map a tag, for a mission's objectives and triggers.
 - `.set_money(by: int) -> None`
 - `.mirror(how: str = 'west') -> None` — Make the map fair (see `hearthglyph.engine.rts.BattleMap.mirrored`): the start of the side with most in the part kept is copied for the other side (or the others).
 - `.look(key: str) -> tuple[str, str, str]`

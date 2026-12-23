@@ -50,6 +50,12 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Missions in real-time strategy (`hearthglyph mission [mission.json]`): a map, a briefing,
+  objectives (destroy, protect, survive, reach, gather, build; optional or hidden) and triggers
+  (after a time, every so often, when units enter an area, when something tagged is destroyed or
+  an objective's done, when a side's down to a few) that say things, send in units, give money,
+  reveal objectives, or win and lose, all as data. The map editor tags things for them, and a
+  sample mission, "Hold the crossing", comes with it.
 - Ships and water in real-time strategy: kinds move on land, on water or both, each with its own
   paths; buildings can be made to stand by water; the shipyard launches gunboats and hovercraft.
   Maps count sides joined only by water as reachable when something can sail, and units no

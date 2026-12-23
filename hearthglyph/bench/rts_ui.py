@@ -33,6 +33,7 @@ import math
 import time
 
 from ..engine.commander import LEVELS, Commander
+from ..engine.mission import Mission, MissionRun
 from ..engine.rts import FORMATIONS, MONEY, TEAM_COLOURS, TERRAINS, Field, Selection, Unit, skirmish
 from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.chroma import mix
@@ -66,6 +67,17 @@ def price(f: Field, k) -> str:
     return " ".join(bits)
 
 
+def _wrap(text: str, width: int) -> list[str]:
+    out, line = [], ""
+    for word in (text or "").split():
+        if line and len(line) + 1 + len(word) > width:
+            out.append(line)
+            line = word
+        else:
+            line = f"{line} {word}".strip()
+    return out + ([line] if line else [])
+
+
 @functools.lru_cache(maxsize=256)
 def dim(colour: str) -> str:
     """A colour seen before but not now."""
@@ -87,22 +99,31 @@ class RtsScene(Scene):
     mouse_moves = True                  # to show where a building would go
 
     def __init__(self, make=None, seed: int = 1, clock=time.monotonic, level: int = 2, back=None,
-                 title: str = "Strategy lab"):
+                 title: str = "Strategy lab", mission: Mission | None = None):
         super().__init__()
         self.new_field = make or (lambda: skirmish(seed=seed, on_event=self._event))
         self.clock = clock
         self.level = level              # the computer's, 0 for none
         self.back = back                # called to leave, when another scene opened this one
-        self.title = title
+        self.mission = mission          # played instead of a plain skirmish, if given
+        self.title = mission.title if mission is not None and title == "Strategy lab" else title
         self.seed = seed
         self.reset()
 
     # ------------------------------------------------------------------ state
     def reset(self) -> None:
-        self.field: Field = self.new_field()
+        self.run: MissionRun | None = None
+        if self.mission is not None:
+            self.run = MissionRun(self.mission, seed=self.seed, on_event=self._event, on_say=self.say)
+            self.field: Field = self.run.field
+        else:
+            self.field = self.new_field()
         if self.field.on_event is None:
             self.field.on_event = self._event
-        self.sel = Selection(self.field, team=1)
+        self.sel = Selection(self.field, team=self.mission.player if self.mission is not None else 1)
+        self.briefing = bool(self.mission is not None and self.mission.briefing)   # shown first, paused
+        if self.field.fog:
+            self.field.look()
         self.them: Commander | None = None
         self._heard = 0
         self.over = ""                  # "won" or "lost"
@@ -317,6 +338,15 @@ class RtsScene(Scene):
         if not isinstance(ev, Key):
             return False
         k = str(ev)
+        if self.briefing:
+            if k == "q":
+                self.leave()
+            elif k in ("enter", "space", "escape", "i"):
+                self.briefing = False
+            return True
+        if k == "i" and self.mission is not None:
+            self.briefing = True
+            return True
         if self.assigning and k in "123456789" and len(k) == 1:
             self.assigning = False
             n = self.sel.assign(k)
@@ -385,6 +415,8 @@ class RtsScene(Scene):
                 self.say(f"Formation: {self.formation}, for the next order.")
         elif k == "z":
             self.watch(not self.watching)
+        elif k == "l" and self.run is not None:
+            self.say("The mission says how well the computer plays.")
         elif k == "l":
             self.set_level((self.level + 1) % (len(LEVELS) + 1))
             self.say(f"The computer plays at level {self.level}." if self.level else "The computer's stopped playing.")
@@ -397,6 +429,8 @@ class RtsScene(Scene):
             self.together = not self.together
             self.say("Together: groups keep to the slowest one's pace." if self.together else
                      "Together off: each goes at its own pace.")
+        elif k == "x" and self.run is not None:
+            self.say("No free soldiers in a mission.")
         elif k == "x":
             made = self.reinforce(20)
             self.say(f"{len(made)} more soldiers by the barracks: try moving a crowd.")
@@ -552,6 +586,9 @@ class RtsScene(Scene):
     def set_level(self, level: int) -> None:
         """The computer plays the other side at ``level`` (1 to 5), or not at all (0)."""
         self.level = level
+        if self.run is not None:
+            self.them = None                                # the mission says who the computer plays
+            return
         others = sorted({u.team for u in self.field.units if u.team != self.sel.team})
         self.them = Commander(self.field, others[0], level, seed=self.seed) if level and others else None
         self._heard = 0
@@ -572,16 +609,25 @@ class RtsScene(Scene):
             self.say("Your side's yours again.")
 
     def update(self, dt: float) -> None:
-        if self.paused:
+        if self.paused or self.briefing:
             return
         self.acc = min(self.acc + dt, 0.25)
         while self.acc >= STEP:
             self.acc -= STEP
-            self.field.step(STEP)
+            if self.run is not None:
+                self.run.step(STEP)
+            else:
+                self.field.step(STEP)
             if self.them is not None:
                 self.them.update(STEP)
             for c in self.watching:
                 c.update(STEP)
+        if self.run is not None:
+            if self.run.result and not self.over:
+                self.over = self.run.result
+                self.say(f"You {self.over}: {self.run.why} r plays again.")
+            self._tidy()
+            return
         if self.them is not None and self.them.waves > self._heard:
             self._heard = self.them.waves
             out = sum(1 for i in self.them._wave_ids if self.field.by_id(i) is not None)
@@ -593,6 +639,9 @@ class RtsScene(Scene):
                 self.over = "won" if mine else "lost"
                 self.say("You won: their last building's down. r plays again." if mine else
                          "You lost your last building. r plays again.")
+        self._tidy()
+
+    def _tidy(self) -> None:
         self.pings = [p for p in self.pings if self.field.time - p[3] < 0.8]
         hidden = [u for u in self.sel.units if not self.field.sees(self.sel.team, u)]
         if hidden:
@@ -623,6 +672,9 @@ class RtsScene(Scene):
         mine, theirs = len(f.alive(1)), len(f.alive(2))
         s.text(0, 0, " " * W, "on #10141c")
         them = f"computer level {self.level}" if self.them else "computer off"
+        if self.run is not None:
+            levels = sorted({c.level for c in self.run.commanders.values()})
+            them = "computer level " + "/".join(map(str, levels)) if levels else "no computer"
         if self.watching:
             them = f"watching level {self.watching[0].level} against level {self.them.level if self.them else 0}"
         s.text(1, 0, f"{self.title} · {int(f.time) // 60}:{int(f.time) % 60:02d} · yours {mine} · theirs {theirs}"
@@ -713,6 +765,8 @@ class RtsScene(Scene):
         if self.drag is not None:
             self._box(s, *self.drag)
         self._side(s)
+        if self.briefing:
+            self._briefing(s)
         row = H - PANEL
         s.text(0, row, " " * W, "on #161a22")
         s.text(1, row, self._summary()[:W - 2], "#e8e0d0 on #161a22")
@@ -747,7 +801,48 @@ class RtsScene(Scene):
         key_hints(s, H - 1, [("drag", "choose"), ("right-click", "order"), ("a", "attack-move"), ("p", "patrol"),
                              ("g", "guard"), ("h", "hold"), ("s", "stop"), ("o", "formation"), ("w", "waypoints"),
                              ("c 1-9", "group"), ("b", "buildings"), ("l", "level"), ("z", "watch"), ("v", "fog"), ("tab", "map"), ("x", "more"),
-                             ("arrows", "look"), ("space", "pause"), ("q", "quit")], 1)
+                             ("arrows", "look"), ("space", "pause"), ("q", "quit")]
+                  if self.mission is None else
+                  [("drag", "choose"), ("right-click", "order"), ("i", "briefing"), ("a", "attack-move"),
+                   ("p", "patrol"), ("g", "guard"), ("h", "hold"), ("s", "stop"), ("o", "formation"),
+                   ("c 1-9", "group"), ("b", "buildings"), ("tab", "map"), ("arrows", "look"), ("space", "pause"),
+                   ("r", "again"), ("q", "quit")], 1)
+
+    def _briefing(self, s: Surface) -> None:
+        """The mission's briefing and objectives, in a box over the field."""
+        m = self.mission
+        W, H = s.width, s.height
+        w = min(70, W - 4)
+        lines = [(m.title, "bold #ffd27a")] + [("", "")]
+        lines += [(chunk, "#e8e0d0") for chunk in _wrap(m.briefing, w - 4)] + [("", "")]
+        lines += [("Objectives", "bold #c8c0b0")]
+        for o, state in self.run.objectives():
+            mark = {"done": "✓", "failed": "✗"}.get(state, "○")
+            for i, chunk in enumerate(_wrap(o.text + (" (if you can)" if o.optional else ""), w - 8)):
+                lines.append((f"  {mark if i == 0 else ' '} {chunk}", "#a8a090" if o.optional else "#e8e0d0"))
+        lines += [("", ""), ("enter or space to begin · i shows this again · q quits", "#6a6470")]
+        h = len(lines) + 2
+        x0, y0 = (W - w) // 2, max(1, (H - h) // 2)
+        for j in range(h):
+            s.text(x0, y0 + j, " " * w, "on #161a26")
+        for j, (text, style) in enumerate(lines):
+            if text:
+                s.text(x0 + 2, y0 + 1 + j, text[:w - 4], f"{style} on #161a26")
+
+    def _objectives(self, s: Surface, x0: int, top: int, bottom: int, bg: str) -> int:
+        """The mission's objectives at the foot of the sidebar; the row they start on."""
+        rows = []
+        for o, state in self.run.objectives():
+            mark, colour = {"done": ("✓", "#6ad06a"), "failed": ("✗", "#ff6a5a")}.get(state, ("○", "#e8e0d0"))
+            for i, chunk in enumerate(_wrap(o.text, SIDE - 6)):
+                rows.append((f"{mark if i == 0 else ' '} {chunk}", colour if not o.optional or state else "#a8a090"))
+        start = max(top, bottom - len(rows) - 1)
+        if start >= bottom - 1:
+            return bottom
+        s.text(x0 + 2, start, "Objectives (i)", f"bold #c8c0b0 on {bg}")
+        for j, (text, colour) in enumerate(rows[:bottom - start - 1]):
+            s.text(x0 + 2, start + 1 + j, text, f"{colour} on {bg}")
+        return start
 
     def _side(self, s: Surface) -> None:
         """The sidebar: money and power, the minimap, and what the chosen building makes."""
@@ -758,6 +853,8 @@ class RtsScene(Scene):
         for y in range(1, bottom):
             s.text(x0, y, " " * SIDE, f"on {bg}")
         s.text(x0, 1, "│", f"#2a3040 on {bg}")
+        if self.run is not None:
+            bottom = self._objectives(s, x0, 12, bottom, bg)
         made, used = f.power(team)
         s.text(x0 + 2, 1, f"$ {f.money.get(team, 0)}", f"bold #e8c050 on {bg}")
         at = x0 + 2

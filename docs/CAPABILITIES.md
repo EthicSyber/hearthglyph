@@ -409,6 +409,7 @@ hearthglyph paths                    # pathfinding: hunters, flankers, runaways 
 hearthglyph rts                      # the strategy lab: choose units, control groups and orders
 hearthglyph unitedit                 # a strategy game's units, buildings, weapons and tech tree
 hearthglyph rtsmap                   # paint a strategy map, set out each side's start, play it
+hearthglyph mission                  # a strategy mission: a briefing, objectives and triggers
 hearthglyph genlab                   # the generator lab: rooms, caves, terrain, maps from an example
 hearthglyph minds                    # guards on behaviour trees, goblins weighing their needs
 hearthglyph loot                     # loot tables: rarities, affixes and the odds
