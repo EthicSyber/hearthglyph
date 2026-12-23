@@ -11200,7 +11200,8 @@ A battlefield: tiles, units and their orders.
 - `seed` — for anything chosen at random
 - `on_event` — `fn(name, data)` for `"made"` (a unit), `"ready"` (a building to place),
     `"placed"`, `"hit"`, `"died"`, `"arrived"`, `"delivered"` (ore brought in),
-    `"spotted"` (an enemy coming into a side's view), `"shot"` (a shot fired) and
+    `"spotted"` (an enemy coming into a side's view), `"shot"` (a shot fired),
+    `"promoted"` (a unit reaching a new rank) and
     `"low power"` (a side starting to use more power than it makes)
 - `fog` — each side sees only what its units can see (see `visible`)
 - `versus` — weapons against armour (:data:`VERSUS` by default; see `check_versus`)
@@ -11247,11 +11248,14 @@ A unit or building on a `Field`.
 - `.cell`
 - `.order`
 - `.doing` — What it's doing, in words.
+- `.rank` — 0 a recruit, 1 a veteran, 2 elite (see :data:`RANKS`); buildings stay 0.
+- `.rank_name`
+- `.damage` — What it hits for, with its rank.
 - `.box` — The tiles it covers, as `(x0, y0, x1, y1)`: a building its footprint, a unit a point.
 - `.cells` — The tiles it stands on.
 - `.distance(other: 'Unit | tuple[float, float]') -> float` — From this one to another (to a building's nearest edge) or to a point.
 
-### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0)`
+### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0, title: str = '', about: str = '', role: str = '')`
 
 *class*
 
@@ -11275,8 +11279,12 @@ A kind of unit or building.
     `versus[weapon][armour]`
 - `shot_speed` — tiles a second its shots fly (0: the hit lands at once)
 - `splash` — how far round where a shot lands enemies take half its damage
+- `title` — its name to show (its `name` with a capital, if not given)
+- `about` — what it is and what it's good for, in a sentence or two
+- `role` — one of :data:`ROLES` (or "")
 
 - `.building`
+- `.label` — Its name to show.
 - `.to_data() -> dict` — As plain data, leaving out what's as it is by default.
 - `.from_data(data: dict) -> 'UnitKind'`
 
@@ -11350,11 +11358,12 @@ whole rules file, whose kinds it takes).
 
 *function*
 
-### `rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None) -> dict`
+### `rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None) -> dict`
 
 *function*
 
-A side's kinds of unit and its weapons against armour, as plain data for one file.
+A side's kinds of unit, its weapons against armour and what each weapon and armour is
+(`about`: name → words; :data:`ABOUT` by default), as plain data for one file.
 
 ### `rules_from_data(data) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]`
 
@@ -11382,6 +11391,12 @@ Kinds of unit and weapons against armour in one JSON file.
 Check a table of weapons against armour: every weapon gives a share (0 or more) for every
 armour any weapon names, and every kind's weapon and armour is in it. Returns it with the
 shares as floats; raises `HearthValueError` naming what's wrong.
+
+### `about_from_data(data) -> dict[str, str]`
+
+*function*
+
+What each weapon and armour is, from a rules file's data (:data:`ABOUT` if it doesn't say).
 
 ## Engine: the computer's side in strategy
 

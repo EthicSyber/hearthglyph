@@ -38,6 +38,10 @@ All notable changes are recorded here. The format follows
   side by the same rules as you: it builds by its build order, keeps its harvesters and power
   up, saves for what it needs, scouts, defends its base and attacks in growing waves, at five
   levels. The strategy lab plays against you, and says when a wave is coming and who's won.
+- Veterans in real-time strategy: units rise to veteran and elite as they beat enemies, hitting
+  harder (and, elite, healing). Kinds of unit carry a title, a description and a role; weapons
+  and armours have descriptions in the rules file; each side has its colours. In the strategy
+  lab, `z` lets the computer play both sides to watch.
 
 ## [0.15.0] - 2026-12-21
 

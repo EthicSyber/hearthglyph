@@ -29,14 +29,16 @@ at the end; units steer round others standing in their way, and friends with not
 way. With fog of war (on by default) each side sees only what its units can see, past rock and
 woods, and remembers what it has explored. Each kind hits with a weapon against the other's
 armour (:data:`VERSUS`); ranged ones fire shots that fly (:class:`Shot`), some splashing those
-nearby, and turrets are buildings that shoot. The computer's side comes in a later step.
+nearby, and turrets are buildings that shoot. Units that keep finishing enemies off become
+veterans, then elite (:data:`RANKS`). Kinds carry their own words (``title``, ``about``,
+``role``), and :data:`ABOUT` says what each weapon and armour is.
 """
 from __future__ import annotations
 
 import math
 import random
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field as _field
+from dataclasses import dataclass, field as _field, replace
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 from ..term.fov import Vision
@@ -59,6 +61,26 @@ LOOK_EVERY = 0.2                    # seconds between working out what each side
 NEAR_BASE = 5                       # a new building must be within this many tiles of one of yours
 LOW_POWER = 0.5                     # how fast production goes when a side uses more power than it makes
 ARMOURS = ("none", "light", "heavy", "building")
+ROLES = ("infantry", "vehicle", "harvester", "structure", "defence")
+ABOUT = {                           # what each weapon and armour is, in words
+    "blade": "Swords and knives: fine against the unarmoured, poor against plate and walls.",
+    "arrow": "Shot from afar: deadly to the unarmoured, all but useless against plate and walls.",
+    "shell": "Explodes where it lands, splashing those beside it: made for armour and buildings.",
+    "bolt": "A turret's quick shot: steady against anything but heavy armour.",
+    "none": "Cloth and leather: everything hurts.",
+    "light": "Mail or a light hull: takes the edge off blades and arrows.",
+    "heavy": "Plate and steel: shrugs off blades and arrows, but shells get through.",
+    "building": "Stone and timber: blades and arrows barely mark it; shells knock it down.",
+}
+TEAM_COLOURS = {                    # each side's colours: main, dark, light
+    1: ("#6ab0ff", "#2a5a9a", "#c0e0ff"),
+    2: ("#ff6a5a", "#9a3a2a", "#ffc0b0"),
+    3: ("#7ad06a", "#3a7a2a", "#c8f0c0"),
+    4: ("#e8c050", "#8a6a20", "#f8e8a8"),
+}
+RANKS = ((0, "recruit"), (3, "veteran"), (7, "elite"))   # kills needed for each rank
+RANK_DAMAGE = 0.2                   # more damage for each rank above recruit
+ELITE_HEAL = 1.0                    # health an elite unit gets back each second
 VERSUS = {                          # how much of a weapon's damage gets through each armour
     "blade": {"none": 1.0, "light": 0.8, "heavy": 0.35, "building": 0.4},
     "arrow": {"none": 1.0, "light": 0.7, "heavy": 0.25, "building": 0.15},
@@ -89,6 +111,9 @@ class UnitKind:
         ``versus[weapon][armour]``
     :param shot_speed: tiles a second its shots fly (0: the hit lands at once)
     :param splash: how far round where a shot lands enemies take half its damage
+    :param title: its name to show (its ``name`` with a capital, if not given)
+    :param about: what it is and what it's good for, in a sentence or two
+    :param role: one of :data:`ROLES` (or "")
     """
     name: str
     glyph: str
@@ -112,8 +137,13 @@ class UnitKind:
     armour: str = "none"
     shot_speed: float = 0.0
     splash: float = 0.0
+    title: str = ""
+    about: str = ""
+    role: str = ""
 
     def __post_init__(self):
+        if self.role and self.role not in ROLES:
+            raise HearthValueError("no such role", value=self.role, hint=", ".join(ROLES))
         if len(self.glyph) != 1:
             raise HearthValueError("a unit's glyph is one character", value=self.glyph)
         if self.hp < 1 or self.speed < 0 or self.reach <= 0 or self.every <= 0 or self.sight < 0:
@@ -133,6 +163,11 @@ class UnitKind:
     @property
     def building(self) -> bool:
         return self.speed == 0
+
+    @property
+    def label(self) -> str:
+        """Its name to show."""
+        return self.title or self.name.capitalize()
 
     def to_data(self) -> dict:
         """As plain data, leaving out what's as it is by default."""
@@ -218,10 +253,25 @@ def kinds_from_data(data: list, versus: dict | None = None) -> dict[str, UnitKin
     return kinds
 
 
-def rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None) -> dict:
-    """A side's kinds of unit and its weapons against armour, as plain data for one file."""
-    return {"versus": {w: dict(row) for w, row in (VERSUS if versus is None else versus).items()},
+def rules_to_data(kinds: dict[str, UnitKind], versus: dict | None = None, about: dict | None = None) -> dict:
+    """A side's kinds of unit, its weapons against armour and what each weapon and armour is
+    (``about``: name → words; :data:`ABOUT` by default), as plain data for one file."""
+    table = VERSUS if versus is None else versus
+    words = ABOUT if about is None else about
+    names = set(table) | {a for row in table.values() for a in row}
+    return {"versus": {w: dict(row) for w, row in table.items()},
+            "about": {n: words[n] for n in sorted(names) if n in words},
             "kinds": kinds_to_data(kinds)}
+
+
+def about_from_data(data) -> dict[str, str]:
+    """What each weapon and armour is, from a rules file's data (:data:`ABOUT` if it doesn't say)."""
+    if isinstance(data, dict) and "about" in data:
+        about = data["about"]
+        if not isinstance(about, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in about.items()):
+            raise CorruptSaveError("a rules file's \"about\" is name → words")
+        return dict(about)
+    return dict(ABOUT)
 
 
 def rules_from_data(data) -> tuple[dict[str, UnitKind], dict[str, dict[str, float]]]:
@@ -300,6 +350,21 @@ KINDS = {k.name: k for k in (
     UnitKind("turret", "T", hp=300, speed=0, reach=5.5, damage=12, every=1.0, sight=6, power=-15,
              cost=500, time=10, needs=("barracks",), weapon="bolt", armour="building", shot_speed=16),
 )}
+_WORDS = {
+    "soldier": ("infantry", "Cheap and plentiful, with a blade: good against the unarmoured."),
+    "ranger": ("infantry", "Shoots arrows from five tiles: thins out soldiers before they arrive."),
+    "scout": ("infantry", "The quickest on the field and sees furthest: for finding things, not fights."),
+    "harvester": ("harvester", "Digs ore and brings it to a refinery: your money. Can't fight."),
+    "tank": ("vehicle", "Heavy armour and a shell that splashes: breaks lines and buildings."),
+    "yard": ("structure", "Your base's heart: it builds every other building."),
+    "plant": ("structure", "Makes power. Without enough, everything takes twice as long."),
+    "refinery": ("structure", "Where harvesters bring ore. Comes with a harvester."),
+    "barracks": ("structure", "Trains soldiers, rangers and scouts."),
+    "factory": ("structure", "Builds harvesters and tanks."),
+    "turret": ("defence", "Shoots whoever comes in reach; goes quiet when power's low."),
+}
+KINDS = {name: replace(k, role=_WORDS[name][0], about=_WORDS[name][1], title="Construction yard" if name == "yard"
+                       else "Power plant" if name == "plant" else "") for name, k in KINDS.items()}
 
 
 @dataclass
@@ -359,7 +424,8 @@ class Unit:
         self.load = 0                                  # ore a harvester carries
         self.dug = 0.0
         self.facing = 0.0
-        self.hits = 0                                  # hits landed (for veterans, later)
+        self.hits = 0                                  # hits landed
+        self.kills = 0                                 # enemies it's finished off (for its rank)
         self.best = math.inf                           # nearest it's been to where it's going, and when
         self.since = 0.0
 
@@ -401,6 +467,22 @@ class Unit:
                 "hold": "holding", "stop": "stopping"}[o.kind]
 
     @property
+    def rank(self) -> int:
+        """0 a recruit, 1 a veteran, 2 elite (see :data:`RANKS`); buildings stay 0."""
+        if self.kind.building:
+            return 0
+        return max(i for i, (needed, _) in enumerate(RANKS) if self.kills >= needed)
+
+    @property
+    def rank_name(self) -> str:
+        return RANKS[self.rank][1]
+
+    @property
+    def damage(self) -> int:
+        """What it hits for, with its rank."""
+        return round(self.kind.damage * (1 + RANK_DAMAGE * self.rank))
+
+    @property
     def box(self) -> tuple[float, float, float, float]:
         """The tiles it covers, as ``(x0, y0, x1, y1)``: a building its footprint, a unit a point."""
         w, h = self.kind.size
@@ -436,7 +518,8 @@ class Field:
     :param seed: for anything chosen at random
     :param on_event: ``fn(name, data)`` for ``"made"`` (a unit), ``"ready"`` (a building to place),
         ``"placed"``, ``"hit"``, ``"died"``, ``"arrived"``, ``"delivered"`` (ore brought in),
-        ``"spotted"`` (an enemy coming into a side's view), ``"shot"`` (a shot fired) and
+        ``"spotted"`` (an enemy coming into a side's view), ``"shot"`` (a shot fired),
+        ``"promoted"`` (a unit reaching a new rank) and
         ``"low power"`` (a side starting to use more power than it makes)
     :param fog: each side sees only what its units can see (see :meth:`visible`)
     :param versus: weapons against armour (:data:`VERSUS` by default; see :func:`check_versus`)
@@ -1018,6 +1101,11 @@ class Field:
 
     def _run(self, u: Unit, dt: float) -> None:
         u.cool = max(0.0, u.cool - dt)
+        if u.rank >= 2 and u.hp < u.kind.hp:
+            u.heal = getattr(u, "heal", 0.0) + ELITE_HEAL * dt
+            if u.heal >= 1:
+                u.hp = min(u.kind.hp, u.hp + int(u.heal))
+                u.heal -= int(u.heal)
         if u.kind.building:
             self._produce(u, dt)
             if u.kind.damage > 0 and not self.low_power(u.team):     # a turret: shoots what comes near
@@ -1125,11 +1213,11 @@ class Field:
             return
         u.cool = u.kind.every
         if u.kind.shot_speed > 0:
-            self.shots.append(Shot(u, target, u.x, u.y, u.kind.shot_speed, u.kind.damage, u.kind.weapon,
+            self.shots.append(Shot(u, target, u.x, u.y, u.kind.shot_speed, u.damage, u.kind.weapon,
                                    u.kind.splash, u.team))
             self._event("shot", unit=u, target=target)
         else:
-            self._land(u, target, u.kind.damage, u.kind.weapon)
+            self._land(u, target, u.damage, u.kind.weapon)
 
     def harm(self, unit: Unit, damage: int, weapon: str = "blade") -> int:
         """How much of ``damage`` from ``weapon`` gets through ``unit``'s armour."""
@@ -1146,6 +1234,11 @@ class Field:
         if target.hp <= 0:
             target.hp = 0
             self._event("died", unit=target, by=u)
+            if u.team != target.team and not u.kind.building:
+                was = u.rank
+                u.kills += 1
+                if u.rank > was:
+                    self._event("promoted", unit=u, rank=u.rank_name)
             for other in self.units:
                 if other.fighting is target:
                     other.fighting = None
@@ -1528,6 +1621,7 @@ def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None,
     return f
 
 
-__all__ = ["ARMOURS", "VERSUS", "Shot", "check_versus", "load_rules", "rules_from_data", "rules_to_data",
+__all__ = ["ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
+           "ARMOURS", "VERSUS", "Shot", "check_versus", "load_rules", "rules_from_data", "rules_to_data",
            "save_rules", "CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]

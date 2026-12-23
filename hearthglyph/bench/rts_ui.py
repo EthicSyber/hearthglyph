@@ -19,7 +19,7 @@ Keys: ``a`` attack-move, ``m`` move, ``p`` patrol and ``g`` guard (each then a c
 ``h`` hold, ``s`` stop; ``o`` picks a formation (loose, line, column, box, wedge), ``j`` keeps a
 group to its slowest one's pace, ``x`` brings twenty more soldiers to try a crowd with;
 ``l`` sets how well the computer plays the other side (1 to 5, or 0 for not at all; 2 to
-begin with); ``w`` turns waypoints on, so orders queue up after the ones they have; ``v`` turns fog of war
+begin with), and ``z`` lets it play yours too, to watch; ``w`` turns waypoints on, so orders queue up after the ones they have; ``v`` turns fog of war
 off and on, ``tab`` the minimap (click it to look there, right-click it to send what's chosen);
 ``e`` chooses every one of the chosen kind on screen; ``1``–``9`` choose a control group (twice to
 look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
@@ -32,13 +32,13 @@ import math
 import time
 
 from ..engine.commander import LEVELS, Commander
-from ..engine.rts import FORMATIONS, Field, Selection, Unit, skirmish
+from ..engine.rts import FORMATIONS, TEAM_COLOURS, Field, Selection, Unit, skirmish
 from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.chroma import mix
 from ..term.keys import SHIFT
 from ..term.pixels import PixelCanvas
 
-TEAM = {1: "#6ab0ff", 2: "#ff6a5a"}
+TEAM = {team: colours[0] for team, colours in TEAM_COLOURS.items()}
 LOOK = {".": ("  ", "#2a3a22", "#22321c"), ",": ("  ", "#4a3c28", "#3e3222"), "=": ("  ", "#5a5040", "#4e4636"),
         "#": ("▓▓", "#6a6470", "#3e3a44"), "*": ("∴ ", "#e8c050", "#3a3420"), "~": ("≈ ", "#5a8ad0", "#1e3c6a"), "T": ("♣♣", "#3a8a34", "#1a3416")}
 MARK = {"move": ("○", "#8ad07a"), "attack_move": ("✕", "#ff8a6a"), "patrol": ("↻", "#d0b05a"),
@@ -82,6 +82,7 @@ class RtsScene(Scene):
         self.them: Commander | None = None
         self._heard = 0
         self.over = ""                  # "won" or "lost"
+        self.watching: list[Commander] = []     # the computer playing your side too
         self.set_level(self.level)
         self.cam = [0, 0]
         self.mode = ""                  # an order waiting for its place
@@ -206,6 +207,9 @@ class RtsScene(Scene):
         units = self.sel.ours
         if not units:
             self.say("Choose some of your units first.")
+            return 0
+        if self.watching:
+            self.say("You're watching: z takes your side back.")
             return 0
         q = self.queue if queue is None else queue
         n = self.field.command(units, kind, at=at, target=target, queue=q, formation=self.formation,
@@ -339,6 +343,8 @@ class RtsScene(Scene):
                 self.say(f"Formation: {self.formation}, taken up where they're going.")
             else:
                 self.say(f"Formation: {self.formation}, for the next order.")
+        elif k == "z":
+            self.watch(not self.watching)
         elif k == "l":
             self.set_level((self.level + 1) % (len(LEVELS) + 1))
             self.say(f"The computer plays at level {self.level}." if self.level else "The computer's stopped playing.")
@@ -504,6 +510,21 @@ class RtsScene(Scene):
         self.them = Commander(self.field, others[0], level, seed=self.seed) if level and others else None
         self._heard = 0
 
+    def watch(self, on: bool) -> None:
+        """Let the computer play your side as well (at the other side's level, or 3), fog off, to
+        watch; or take your side back."""
+        if on:
+            self.watching = [Commander(self.field, self.sel.team, self.level or 3, seed=self.seed + 7)]
+            if self.them is None:
+                self.set_level(3)
+            self.field.fog = False
+            self.sel.clear()
+            self.say("Watching the computer play both sides. z takes your side back.")
+        else:
+            self.watching = []
+            self.field.fog = True
+            self.say("Your side's yours again.")
+
     def update(self, dt: float) -> None:
         if self.paused:
             return
@@ -513,6 +534,8 @@ class RtsScene(Scene):
             self.field.step(STEP)
             if self.them is not None:
                 self.them.update(STEP)
+            for c in self.watching:
+                c.update(STEP)
         if self.them is not None and self.them.waves > self._heard:
             self._heard = self.them.waves
             out = sum(1 for i in self.them._wave_ids if self.field.by_id(i) is not None)
@@ -537,7 +560,9 @@ class RtsScene(Scene):
         if len(units) == 1:
             u = units[0]
             side = "yours" if u.team == self.sel.team else "theirs"
-            return f"{u.kind.name} ({side}) · {u.hp}/{u.kind.hp} · {u.doing}"
+            rank = f", {u.rank_name}" if u.rank else ""
+            kills = f" · {u.kills} beaten" if u.kills else ""
+            return f"{u.kind.label} ({side}{rank}) · {u.hp}/{u.kind.hp} · {u.doing}{kills}"
         counts: dict[str, int] = {}
         for u in units:
             counts[u.kind.name] = counts.get(u.kind.name, 0) + 1
@@ -552,6 +577,8 @@ class RtsScene(Scene):
         mine, theirs = len(f.alive(1)), len(f.alive(2))
         s.text(0, 0, " " * W, "on #10141c")
         them = f"computer level {self.level}" if self.them else "computer off"
+        if self.watching:
+            them = f"watching level {self.watching[0].level} against level {self.them.level if self.them else 0}"
         s.text(1, 0, f"Strategy lab · {int(f.time) // 60}:{int(f.time) % 60:02d} · yours {mine} · theirs {theirs}"
                      f" · {them}" + (f" · you {self.over}" if self.over else "")
                      + (" · paused" if self.paused else ""), "#c8c0b0 on #10141c")
@@ -610,6 +637,8 @@ class RtsScene(Scene):
                 self._put(s, u.x, u.y, glyph, f"bold {colour}", keep_bg=True)
             if u.load:
                 self._put(s, u.x, u.y, "∴", "#e8c050", keep_bg=True, right=True)
+            elif u.rank and u.hp == u.kind.hp:
+                self._put(s, u.x, u.y, "'" if u.rank == 1 else '"', "bold #ffd27a", keep_bg=True, right=True)
             elif u.hp < u.kind.hp:
                 share = u.hp / u.kind.hp
                 pip = "▁▂▃▄▅▆▇"[min(6, int(share * 7))]
@@ -663,11 +692,14 @@ class RtsScene(Scene):
         fresh = self.message if self.message != self._summary() and f.time - self.messages_at < 4 \
             and not (self.placing and self.message.startswith("Placing")) else ""
         line = " · ".join(([fresh] if fresh else []) + bits)
+        if not line and len(self.sel.units) == 1:
+            u = self.sel.units[0]
+            line = f"{u.kind.role} · {u.kind.about}" if u.kind.role else u.kind.about
         s.text(0, row + 1, " " * W, "on #161a22")
         s.text(1, row + 1, line[:W - 2], "#a8a090 on #161a22")
         key_hints(s, H - 1, [("drag", "choose"), ("right-click", "order"), ("a", "attack-move"), ("p", "patrol"),
                              ("g", "guard"), ("h", "hold"), ("s", "stop"), ("o", "formation"), ("w", "waypoints"),
-                             ("c 1-9", "group"), ("b", "buildings"), ("l", "level"), ("v", "fog"), ("tab", "map"), ("x", "more"),
+                             ("c 1-9", "group"), ("b", "buildings"), ("l", "level"), ("z", "watch"), ("v", "fog"), ("tab", "map"), ("x", "more"),
                              ("arrows", "look"), ("space", "pause"), ("q", "quit")], 1)
 
     def _side(self, s: Surface) -> None:

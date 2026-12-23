@@ -326,11 +326,53 @@ def test_weapons_and_armour_of_your_own(tmp_path):
         save_rules(tmp_path / "bad.json", kinds)                # flame isn't in the stock table
 
 
+def test_veterans():
+    from hearthglyph.engine.rts import RANKS
+    f = Field(OPEN)
+    hero = f.add("soldier", 1, 3, 7)
+    assert hero.rank == 0 and hero.rank_name == "recruit" and hero.damage == 9
+    promoted = []
+    f.on_event = lambda name, data: promoted.append(data["rank"]) if name == "promoted" else None
+    for i in range(RANKS[2][0]):
+        foe = f.add("scout", 2, 5, 7)
+        foe.hp = 1
+        f.command([foe], "hold")
+        run(f, 3, until=lambda: not foe.alive)
+        assert not foe.alive
+    assert hero.kills == 7 and promoted == ["veteran", "elite"] and hero.rank == 2
+    assert hero.damage == round(9 * 1.4)
+    hero.hp = 30
+    run(f, 5)
+    assert 34 <= hero.hp <= 36                             # elites heal a little
+    tower = f.add("turret", 1, 20, 3)
+    tower.kills = 50
+    assert tower.rank == 0                                  # buildings don't rise
+
+
+def test_words_and_colours():
+    from hearthglyph.engine.rts import ABOUT, ROLES, TEAM_COLOURS, VERSUS, about_from_data, rules_to_data
+    from hearthglyph.errors import CorruptSaveError
+    assert KINDS["yard"].label == "Construction yard" and KINDS["soldier"].label == "Soldier"
+    assert all(k.role in ROLES and k.about for k in KINDS.values())
+    with pytest.raises(HearthValueError):
+        UnitKind("x", "x", role="wizard")
+    data = rules_to_data(KINDS)
+    assert set(data["about"]) == {"blade", "arrow", "shell", "bolt", "none", "light", "heavy", "building"}
+    assert about_from_data(data) == ABOUT and about_from_data(data["kinds"]) == ABOUT
+    mine = {**ABOUT, "flame": "Hot."}
+    versus = {**{w: dict(r) for w, r in VERSUS.items()}, "flame": {"none": 1, "light": 1, "heavy": 1, "building": 1}}
+    assert about_from_data(rules_to_data(KINDS, versus, mine))["flame"] == "Hot."
+    with pytest.raises(CorruptSaveError):
+        about_from_data({"about": {"blade": 3}})
+    assert len(TEAM_COLOURS) >= 2 and all(len(c) == 3 for c in TEAM_COLOURS.values())
+
+
 def test_kinds_as_data(tmp_path):
     from hearthglyph.engine.rts import kinds_from_data, kinds_to_data, load_kinds, save_kinds
     from hearthglyph.errors import CorruptSaveError, StorageError
     data = kinds_to_data(KINDS)
-    assert {"name": "soldier", "glyph": "s", "damage": 9, "cost": 100} == data[0]
+    assert {"name": "soldier", "glyph": "s", "damage": 9, "cost": 100, "role": "infantry",
+            "about": KINDS["soldier"].about} == data[0]
     assert kinds_from_data(data) == KINDS
     save_kinds(tmp_path / "kinds.json", KINDS)
     assert load_kinds(tmp_path / "kinds.json") == KINDS

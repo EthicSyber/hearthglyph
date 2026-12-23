@@ -2698,6 +2698,24 @@ assert field.harm(field.add("wizard", 2, 3, 3), 10, "flame") == 1
 `save_rules(path, kinds, versus)` and `load_rules(path)` write and read such a file;
 `load_kinds` takes the kinds from either kind of file.
 
+### Words, colours and ranks
+
+A kind can say what it is: `title` (its name to show; `label` gives the title, or the name with
+a capital), `about` (a sentence or two) and `role`, one of `ROLES` (infantry, vehicle, harvester,
+structure, defence). `ABOUT` says in words what each weapon and armour is;
+`rules_to_data(kinds, versus, about)` keeps such words in the rules file, and
+`about_from_data(data)` reads them back. `TEAM_COLOURS` gives each side a main, a dark and a
+light colour, for a game to draw with.
+
+Units that finish enemies off rise in rank (`RANKS`): a veteran after 3, elite after 7.
+`unit.kills`, `unit.rank` (0 to 2) and `unit.rank_name` say where one stands; each rank adds a
+fifth to its damage (`unit.damage`, `RANK_DAMAGE`), elite units slowly heal (`ELITE_HEAL` a
+second), and `on_event` hears `"promoted"`. Buildings don't rise.
+
+The lab shows a veteran with `'` and an elite with `"` beside it, says a chosen unit's rank, how
+many it's beaten and what it is; `z` lets the computer play your side too, with the fog off, to
+watch the two of them.
+
 ### The computer's side
 
 `hearthglyph.engine.commander` has `Commander(field, team, level)`, which plays one side. It

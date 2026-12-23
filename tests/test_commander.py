@@ -121,3 +121,26 @@ def test_the_lab_plays_against_you():
     sc.field.step(1 / 30)
     app.step(dt=1 / 30)
     assert sc.over == "won" and "You won" in sc.message
+
+
+def test_watching_the_computer_play_both_sides():
+    from hearthglyph.bench.rts_ui import RtsScene
+    sc = RtsScene()
+    app = App(sc, headless=(120, 34))
+    app.step(dt=0)
+    sc.sel.box(0, 0, 40, 40)
+    app.feed(Key.parse("z"))
+    app.step(dt=0)
+    assert sc.watching and sc.watching[0].team == 1 and not sc.field.fog and not sc.sel.units
+    sc.sel.box(0, 0, 40, 40)
+    assert sc.order("move", at=(30.5, 14.5)) == 0 and "watching" in sc.message
+    for _ in range(30 * 20):
+        app.step(dt=1 / 30)
+    assert sc.watching[0].log and sc.them.log                 # both sides at work
+    soldier = next(u for u in sc.field.alive(1) if u.kind.name == "soldier")
+    soldier.kills = 3
+    sc.sel.set([soldier])
+    assert "veteran" in sc._summary() and "3 beaten" in sc._summary()
+    app.feed(Key.parse("z"))
+    app.step(dt=0)
+    assert not sc.watching and sc.field.fog
