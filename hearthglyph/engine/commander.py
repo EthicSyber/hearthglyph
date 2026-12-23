@@ -33,6 +33,7 @@ from .rts import Field, Unit
 
 BUILD_ORDER = ("plant", "barracks", "refinery", "plant", "factory", "turret", "barracks", "plant",
                "turret", "refinery", "plant", "turret")
+SUPERWEAPONS = ("spire",)           # built once its build order's done, if there's money to spare
 MIX = (("soldier", 4), ("ranger", 3), ("tank", 3), ("lancer", 2), ("scout", 1))
 DANGER = 9.0                        # enemies this near one of its buildings mean defending
 
@@ -175,6 +176,32 @@ class Commander:
         self._muster()
         self._scout()
         self._attack()
+        self._strike()
+
+    def _strike(self) -> None:
+        """Fire any charged superweapon where it hurts them most and its own side least: at the
+        thickest of their buildings it knows of and their units it can see."""
+        f, team = self.field, self.team
+        ready = [u for u in self.mine() if f.ready_to_strike(u)]
+        if not ready:
+            return
+        theirs = [(x, y, 3.0) for x, y, _ in self.known.values()]
+        theirs += [(u.x, u.y, 1.0) for u in f.alive() if u.team != team and not u.kind.building and f.sees(team, u)]
+        ours = [(u.x, u.y) for u in f.alive(team)]
+        for spire in ready:
+            reach = spire.kind.blast + 1
+
+            def worth(spot: tuple[float, float]) -> float:
+                gain = sum(w for x, y, w in theirs if math.dist(spot, (x, y)) <= reach)
+                loss = sum(2.0 for x, y in ours if math.dist(spot, (x, y)) <= reach)
+                return gain - loss
+            spots = [(x, y) for x, y, _ in theirs]
+            if not spots:
+                return
+            best = max(spots, key=lambda p: (worth(p), -p[0], -p[1]))
+            if worth(best) >= 3.0:
+                f.strike(spire, best)
+                self._say(f"struck at {best[0]:.0f},{best[1]:.0f}")
 
     def _remember(self) -> None:
         f = self.field
@@ -244,6 +271,7 @@ class Commander:
                 self._say(f"placed a {name}")
         name = self.wants()
         if name is None:
+            self._luxury()
             return
         maker = next((b for b in self.buildings() if name in b.kind.builds and not b.queue), None)
         if maker is not None and not f.why_not(team, name, maker):
@@ -251,6 +279,22 @@ class Commander:
             self._say(f"building a {name}")
         elif maker is not None:
             self.saving += f.kind(name).cost
+
+    def _luxury(self) -> None:
+        """With its whole build order up (at the top levels), a superweapon, if it's rich."""
+        f, team = self.field, self.team
+        if self.play.build < 1.0:
+            return
+        for name in SUPERWEAPONS:
+            if name not in f.kinds or self._making(name) or any(b.kind.name == name for b in self.buildings()):
+                continue
+            k = f.kind(name)
+            maker = next((b for b in self.buildings() if name in b.kind.builds and not b.queue), None)
+            if maker is not None and f.money.get(team, 0) - self.play.reserve >= k.cost + 1000 \
+                    and not f.why_not(team, name, maker):
+                f.produce(maker, name)
+                self._say(f"building a {name}")
+            return
 
     def site(self, name: str) -> tuple[int, int] | None:
         """Where to put a ready building: near its base, with a tile of room all round so units
@@ -260,7 +304,7 @@ class Commander:
         home = self.base()
         if home is None:
             return None
-        aim = self.target() if k.damage > 0 else home
+        aim = self.target() if k.damage > 0 and not k.charge else home
         best, far = None, math.inf
         hx, hy = int(home[0]), int(home[1])
         for r in range(2, 14):

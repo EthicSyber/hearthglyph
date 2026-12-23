@@ -53,7 +53,9 @@ UNIT_ONLY = (Field("speed", "speed", "float", 0.25, 0.25, 12, default=3.0),
 BUILDING_ONLY = (Field("size", "size", "pair", default=[1, 1]), Field("power", "power", "int", 5, default=0),
                  Field("makes", "builds", "tags", default=[]), Field("refinery", "refinery", "bool", default=False),
                  Field("takes", "digs", "tags", default=[]), Field("comes with", "gives", "text", default=""),
-                 Field("by water", "shore", "bool", default=False))
+                 Field("by water", "shore", "bool", default=False),
+                 Field("charges", "charge", "float", 10, 0, 3600, default=0.0),
+                 Field("blast", "blast", "float", 0.5, 0, 20, default=0.0))
 ARENA = 4                       # of each side in a trial
 GROUND = (Field("key", "key", "text"), Field("name", "name", "text"), Field("about", "about", "text", default=""),
           Field("walk", "walk", "bool", default=True), Field("slowness", "slow", "float", 0.1, 0.25, 10, default=1.0),
@@ -391,7 +393,10 @@ class UnitEditor(DataEditor):
             say(f"power: {'+' if k.power > 0 else ''}{k.power}" if k.power else "power: none")
             if k.gives:
                 say(f"comes with a {k.gives}")
-            if k.damage:
+            if k.charge:
+                say(f"a superweapon: {k.damage} ({k.weapon}) within {k.blast:g} tiles, every {k.charge:g} s",
+                    "#ff8a4a")
+            elif k.damage:
                 say(f"shoots for {k.damage} ({k.weapon}) at {k.reach:g} tiles")
         elif which == "weapons":
             say(item["name"], "bold #ffd27a")

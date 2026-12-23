@@ -433,7 +433,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "RANKS", "RANK_DAMAGE", "ELITE_HEAL", "CHASE", "CROWD", "LEAVE", "FLOWS", "OPAQUE", "LOOK_EVERY", "GROUPS", "SKIRMISH"],
      "A battlefield of units and their orders, moved a fixed step at a time, and the units a player has chosen."),
     ("Engine: the computer's side in strategy", "hearthglyph.engine.commander",
-     ["Commander", "Level", "LEVELS", "BUILD_ORDER", "MIX", "DANGER"],
+     ["Commander", "Level", "LEVELS", "BUILD_ORDER", "MIX", "DANGER", "SUPERWEAPONS"],
      "A computer opponent for a strategy field: it builds, harvests, scouts, defends and attacks in waves."),
     ("Engine: missions in strategy", "hearthglyph.engine.mission",
      ["Mission", "MissionRun", "Objective", "Trigger", "load_mission", "save_mission", "sample_mission", "OBJECTIVES",

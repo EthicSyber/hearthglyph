@@ -2823,6 +2823,21 @@ if the file doesn't say). One kind at least must be impassable, for a map's edge
 The unit editor has a list, **ground**, for all of it, with a swatch of each; the map
 editor's palette comes from the rules file it's given.
 
+### Superweapons
+
+A building with a `charge` is a superweapon: it charges for that many seconds (half as fast on
+low power; `unit.charged` says how far it's got, and `on_event` hears `"charged"` when it's
+done), then `field.strike(unit, at)` hits everything within its `blast` of anywhere on the map,
+yours as well, for its `damage` through each one's armour (`"strike"`), and it starts again.
+`field.ready_to_strike(unit)` says whether it can. It doesn't shoot like a turret.
+
+In `KINDS`, the yard builds a **storm spire** (`Z`, needs a factory): 2000 money and 200
+crystal, uses 60 power, and every three minutes strikes for 300 with shells within 3½ tiles.
+The computer, at the top levels, puts one up once its build order's done and it has money to
+spare, and fires it at the thickest of your buildings and units it knows of, where it won't
+hurt its own. In the strategy lab, choose your spire and press `u`, then click where; you're
+warned when theirs is charged, and shown where it strikes.
+
 ### Ships and water
 
 A kind `moves` one of three ways (`MOVES`): `"land"` (the ground units walk on), `"water"` (a
@@ -2978,7 +2993,7 @@ lists:
   (land, water or both), cost and other costs, build time and what it needs;
 - **buildings**: the same words, health, armour, cost and needs, then size, power (made, or used
   if below 0), what it makes, whether harvesters bring ore to it and what comes free with it,
-  whether it stands by water, and a turret's gun;
+  whether it stands by water, a turret's gun, and a superweapon's charge time and blast;
 - **weapons**: each one's share of damage against every armour, and what it is;
 - **armours**: what each is. A new one starts at full damage from every weapon; removing one takes
   it out of every weapon's row;

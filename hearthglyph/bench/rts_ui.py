@@ -22,7 +22,8 @@ group to its slowest one's pace, ``x`` brings twenty more soldiers to try a crow
 ``l`` sets how well the computer plays the other side (1 to 5, or 0 for not at all; 2 to
 begin with), and ``z`` lets it play yours too, to watch; ``w`` turns waypoints on, so orders queue up after the ones they have; ``v`` turns fog of war
 off and on, ``tab`` the minimap (click it to look there, right-click it to send what's chosen);
-``e`` chooses every one of the chosen kind on screen; ``1``–``9`` choose a control group (twice to
+``e`` chooses every one of the chosen kind on screen; ``u`` fires a charged superweapon (a
+spire) that's chosen, at the next place clicked; ``1``–``9`` choose a control group (twice to
 look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
 further), ``f`` looks at what's chosen, space pauses, ``r`` starts again, ``q`` quits.
 """
@@ -157,7 +158,13 @@ class RtsScene(Scene):
 
     def _event(self, name: str, data: dict) -> None:
         team = getattr(getattr(self, "sel", None), "team", 1)
-        if name == "ready" and data["team"] == team:
+        if name == "charged":
+            self.say(f"Your {data['unit'].kind.name} is charged: choose it and press u." if data["team"] == team
+                     else f"Warning: their {data['unit'].kind.name} is charged!")
+        elif name == "strike" and data["team"] != team:
+            self.pings.append((data["at"][0], data["at"][1], "attack", self.field.time))
+            self.say(f"Their {data['unit'].kind.name} struck: {data['hit']} hit.")
+        elif name == "ready" and data["team"] == team:
             self.say(f"A {data['kind']} is ready: click it in the sidebar to place it.")
         elif name == "low power" and data["team"] == team:
             self.say("Low power: build a plant, or things take twice as long.")
@@ -313,6 +320,14 @@ class RtsScene(Scene):
     def place(self, at: tuple[float, float]) -> None:
         """A left-click while an order waits for its place."""
         mode = self.mode
+        if mode == "strike":
+            self.mode = ""
+            spire = next((u for u in self.sel.ours if self.field.ready_to_strike(u)), None)
+            if spire is not None:
+                hit = self.field.strike(spire, at)
+                self.pings.append((at[0], at[1], "attack", self.field.time))
+                self.say(f"Strike! {len(hit)} hit.")
+            return
         if mode == "patrol":
             self.order("patrol", at=at)
         elif mode == "guard":
@@ -390,6 +405,18 @@ class RtsScene(Scene):
         elif k == "c":
             self.assigning = True
             self.say("Which group? Press 1 to 9.")
+        elif k == "u":
+            spires = [u for u in self.sel.ours if u.kind.charge]
+            if not spires:
+                self.say("Choose a superweapon first (a spire).")
+            elif not any(self.field.ready_to_strike(u) for u in spires):
+                u = spires[0]
+                self.say(f"The {u.kind.name} is {int(100 * u.charged / u.kind.charge)}% charged.")
+            elif self.watching:
+                self.say("You're watching: z takes your side back.")
+            else:
+                self.mode = "strike"
+                self.say("Strike: click where, anywhere you can see or have seen. Esc thinks better of it.")
         elif k in MODES:
             if not self.sel.ours:
                 self.say("Choose some of your units first.")
@@ -657,6 +684,9 @@ class RtsScene(Scene):
             side = "yours" if u.team == self.sel.team else "theirs"
             rank = f", {u.rank_name}" if u.rank else ""
             kills = f" · {u.kills} beaten" if u.kills else ""
+            if u.kind.charge:
+                kills += " · charged: u strikes" if self.field.ready_to_strike(u) else \
+                    f" · {int(100 * u.charged / u.kind.charge)}% charged"
             return f"{u.kind.label} ({side}{rank}) · {u.hp}/{u.kind.hp} · {u.doing}{kills}"
         counts: dict[str, int] = {}
         for u in units:

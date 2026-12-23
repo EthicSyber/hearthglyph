@@ -257,6 +257,9 @@ class UnitKind:
     :param moves: one of :data:`MOVES`: ``"land"`` (ground that can be walked), ``"water"`` (a
         ship: ground whose liquid is water) or ``"both"`` (amphibious)
     :param shore: a building that must stand by water (a shipyard; ships it makes come out there)
+    :param charge: a superweapon: seconds it takes to charge (half as fast on low power); then
+        :meth:`Field.strike` hits everything within ``blast`` tiles of anywhere on the map for its
+        ``damage``, with its ``weapon``
     :param gives: a unit that comes free with the building, when it's placed
     :param weapon: what it hits with, and ``armour`` what it wears: names in the field's table
         of weapons against armour (:data:`VERSUS` unless it has its own); damage is scaled by
@@ -296,8 +299,12 @@ class UnitKind:
     digs: tuple[str, ...] = ()
     moves: str = "land"
     shore: bool = False
+    charge: float = 0.0
+    blast: float = 0.0
 
     def __post_init__(self):
+        if self.charge < 0 or self.blast < 0 or (self.charge > 0 and (self.speed > 0 or self.blast <= 0)):
+            raise HearthValueError("a superweapon is a building with a charge time and a blast", value=self.name)
         if self.moves not in MOVES:
             raise HearthValueError("no such way of moving", value=self.moves, hint=", ".join(MOVES))
         costs = self.costs.items() if isinstance(self.costs, dict) else self.costs
@@ -553,7 +560,8 @@ KINDS = {k.name: k for k in (
     UnitKind("tank", "t", hp=220, speed=2.2, reach=4.5, damage=30, every=2.0, sight=7, cost=600, time=10,
              needs=("factory",), weapon="shell", armour="heavy", shot_speed=9, splash=1.0),
     UnitKind("yard", "Y", hp=1000, speed=0, reach=1.0, damage=0, sight=7, size=(3, 3), power=20,
-             builds=("plant", "refinery", "barracks", "factory", "turret", "shipyard"), armour="building"),
+             builds=("plant", "refinery", "barracks", "factory", "turret", "shipyard", "spire"),
+             armour="building"),
     UnitKind("plant", "P", hp=400, speed=0, reach=1.0, damage=0, sight=4, size=(2, 2), power=100,
              cost=300, time=8, armour="building"),
     UnitKind("refinery", "R", hp=600, speed=0, reach=1.0, damage=0, sight=5, size=(3, 2), power=-30,
@@ -570,6 +578,9 @@ KINDS = {k.name: k for k in (
              weapon="shell", armour="heavy", shot_speed=11, splash=0.5, moves="water"),
     UnitKind("hover", "v", hp=90, speed=4.4, reach=3.5, damage=10, every=1.0, sight=8, cost=350, time=7,
              weapon="bolt", armour="light", shot_speed=16, moves="both"),
+    UnitKind("spire", "Z", hp=800, speed=0, reach=1.0, damage=300, sight=6, size=(2, 2), power=-60,
+             cost=2000, time=25, needs=("factory",), weapon="shell", armour="building", costs={"crystal": 200},
+             charge=180.0, blast=3.5),
     UnitKind("turret", "T", hp=300, speed=0, reach=5.5, damage=12, every=1.0, sight=6, power=-15,
              cost=500, time=10, needs=("barracks",), weapon="bolt", armour="building", shot_speed=16),
 )}
@@ -581,6 +592,7 @@ _WORDS = {
     "gunboat": ("ship", "Sails deep water and shallows and shells the shore from five tiles out."),
     "hover": ("vehicle", "Skims over land and water alike: quick, lightly armoured, and good for raids."),
     "shipyard": ("structure", "Stands by the water and launches gunboats and hovercraft."),
+    "spire": ("defence", "A storm spire: charges for three minutes, then strikes anywhere you can name."),
     "lancer": ("vehicle", "A quick skimmer with a bolt lance: costs crystal as well as money."),
     "tank": ("vehicle", "Heavy armour and a shell that splashes: breaks lines and buildings."),
     "yard": ("structure", "Your base's heart: it builds every other building."),
@@ -652,6 +664,7 @@ class Unit:
         self.carrying = ""                             # and of which resource
         self.dug = 0.0
         self.tag = ""                                  # a name a mission knows it by
+        self.charged = 0.0                             # a superweapon's charge so far, in seconds
         self.facing = 0.0
         self.hits = 0                                  # hits landed
         self.kills = 0                                 # enemies it's finished off (for its rank)
@@ -1450,7 +1463,12 @@ class Field:
                         return
         if u.kind.building:
             self._produce(u, dt)
-            if u.kind.damage > 0 and not self.low_power(u.team):     # a turret: shoots what comes near
+            if u.kind.charge:                              # a superweapon: charges up
+                was = u.charged
+                u.charged = min(u.kind.charge, u.charged + dt * (LOW_POWER if self.low_power(u.team) else 1.0))
+                if was < u.kind.charge <= u.charged:
+                    self._event("charged", unit=u, team=u.team)
+            elif u.kind.damage > 0 and not self.low_power(u.team):     # a turret: shoots what comes near
                 near = self.enemies_near(u, u.kind.reach)
                 if near:
                     self._hit(u, next((e for e in near if not e.kind.building), near[0]))
@@ -1566,6 +1584,22 @@ class Field:
         """How much of ``damage`` from ``weapon`` gets through ``unit``'s armour."""
         share = self.versus.get(weapon, {}).get(unit.kind.armour, 1.0)
         return max(1, round(damage * share)) if share > 0 and damage > 0 else 0
+
+    def ready_to_strike(self, u: Unit) -> bool:
+        """Whether a superweapon is charged."""
+        return u.alive and u.kind.charge > 0 and u.charged >= u.kind.charge
+
+    def strike(self, u: Unit, at: tuple[float, float]) -> list[Unit]:
+        """Fire a charged superweapon at ``at``: everything within its ``blast`` (yours too) takes
+        its damage through its armour. Returns what was hit; raises if it isn't charged."""
+        if not self.ready_to_strike(u):
+            raise HearthValueError(f"the {u.kind.name} isn't charged", value=round(u.charged, 1))
+        u.charged = 0.0
+        hit = [v for v in self.alive() if v is not u and math.dist(v.at, at) <= u.kind.blast + max(v.kind.size) / 2]
+        self._event("strike", unit=u, team=u.team, at=at, hit=len(hit))
+        for v in hit:
+            self._land(u, v, u.kind.damage, u.kind.weapon)
+        return hit
 
     def _scorch(self, u: Unit, damage: int) -> None:
         """The ground burns a unit (no armour helps)."""

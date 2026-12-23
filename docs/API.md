@@ -11246,6 +11246,8 @@ A battlefield: tiles, units and their orders.
 - `.command(units: Iterable[Unit], kind: str, at: tuple[float, float] | None = None, target: Unit | None = None, queue: bool = False, points: Sequence[tuple[float, float]] = (), formation: str = 'loose', together: bool = False) -> int` — Give `units` an order; with `queue` it goes after the ones they have (a waypoint).
 - `.step(dt: float) -> None` — Move the world on by `dt` seconds.
 - `.harm(unit: Unit, damage: int, weapon: str = 'blade') -> int` — How much of `damage` from `weapon` gets through `unit`'s armour.
+- `.ready_to_strike(u: Unit) -> bool` — Whether a superweapon is charged.
+- `.strike(u: Unit, at: tuple[float, float]) -> list[Unit]` — Fire a charged superweapon at `at`: everything within its `blast` (yours too) takes its damage through its armour. Returns what was hit; raises if it isn't charged.
 
 ### `Unit(uid: int, kind: UnitKind, team: int, x: float, y: float)`
 
@@ -11265,7 +11267,7 @@ A unit or building on a `Field`.
 - `.cells` — The tiles it stands on.
 - `.distance(other: 'Unit | tuple[float, float]') -> float` — From this one to another (to a building's nearest edge) or to a point.
 
-### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0, title: str = '', about: str = '', role: str = '', costs: tuple[tuple[str, int], ...] = (), digs: tuple[str, ...] = (), moves: str = 'land', shore: bool = False)`
+### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0, title: str = '', about: str = '', role: str = '', costs: tuple[tuple[str, int], ...] = (), digs: tuple[str, ...] = (), moves: str = 'land', shore: bool = False, charge: float = 0.0, blast: float = 0.0)`
 
 *class*
 
@@ -11288,6 +11290,9 @@ A kind of unit or building.
 - `moves` — one of :data:`MOVES`: `"land"` (ground that can be walked), `"water"` (a
     ship: ground whose liquid is water) or `"both"` (amphibious)
 - `shore` — a building that must stand by water (a shipyard; ships it makes come out there)
+- `charge` — a superweapon: seconds it takes to charge (half as fast on low power); then
+    `Field.strike` hits everything within `blast` tiles of anywhere on the map for its
+    `damage`, with its `weapon`
 - `gives` — a unit that comes free with the building, when it's placed
 - `weapon` — what it hits with, and `armour` what it wears: names in the field's table
     of weapons against armour (:data:`VERSUS` unless it has its own); damage is scaled by

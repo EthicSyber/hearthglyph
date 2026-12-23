@@ -50,6 +50,10 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Superweapons in real-time strategy: a building that charges for a while, then strikes
+  anywhere for heavy damage in a blast. The storm spire (2000 money and 200 crystal) strikes
+  every three minutes; the computer builds one when it's rich and aims it well, and the strategy
+  lab fires yours with `u` and warns you when theirs is charged.
 - Missions in real-time strategy (`hearthglyph mission [mission.json]`): a map, a briefing,
   objectives (destroy, protect, survive, reach, gather, build; optional or hidden) and triggers
   (after a time, every so often, when units enter an area, when something tagged is destroyed or
