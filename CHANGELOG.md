@@ -50,6 +50,10 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Real-time strategy up close: the strategy lab zooms in (`=` and `-`) to 2× and 3×, where units
+  are hand-drawn pixel sprites in their side's colours (standing, moving, firing and dying,
+  facing the way they go) and buildings show walls, roofs and windows. Shots have their own looks
+  and trails, and fights have muzzle flashes, sparks, debris, smoke and blasts at every zoom.
 - Tower defence (`hearthglyph defence`): "The long road", six waves down a winding road to your
   gate, with a workshop that builds watchtowers, cannons and boltcasters beside it. Missions
   gained what it's made of: a `hold` objective with lives, waves that trickle in (`gap`),

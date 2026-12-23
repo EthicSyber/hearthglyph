@@ -142,6 +142,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: real-time strategy](#engine-real-time-strategy)
 - [Engine: the computer's side in strategy](#engine-the-computers-side-in-strategy)
 - [Engine: missions in strategy](#engine-missions-in-strategy)
+- [Workbench: strategy up close](#workbench-strategy-up-close)
 - [Workbench: the skirmish map editor](#workbench-the-skirmish-map-editor)
 - [Workbench: the unit editor](#workbench-the-unit-editor)
 - [Engine: procedural generation](#engine-procedural-generation)
@@ -11643,6 +11644,71 @@ and ten may get through.
 *function*
 
 Rules for tower defence: hearthglyph's own kinds, with a workshop that builds towers fast.
+
+## Workbench: strategy up close
+
+`hearthglyph.bench.rtslooks` — Pixel sprites for a strategy game's units and buildings, the look of shots, and the effects of a fight.
+
+### `Look(shape: str, body: str = '', trim: str = '#e8dcc0', dark: str = '#2a2a30', gun: str = '#9a9aa8', flash: str = '#fff2a8')`
+
+*class*
+
+A kind's sprite, as a shape and its colours.
+
+- `shape` — one of :data:`SHAPES`
+- `body` — the main colour ("" for the side's own); `trim` and `dark` for details
+- `gun` — the colour of a weapon or barrel; `flash` its muzzle flash
+
+### `art(shape: str, state: str, frame: int, size: tuple[int, int]) -> list[str]`
+
+*function*
+
+The hand-drawn rows for a shape in a state at a size (another size is scaled from the
+nearest drawn; a state it hasn't is shown as idle).
+
+### `look_for(kind) -> Look`
+
+*function*
+
+The look for a kind of unit: :data:`LOOKS` by name, else one worked out from what it is.
+
+### `Layer()`
+
+*class*
+
+Sprites gathered for one frame, then put on the screen together in quadrant pixels, so
+sprites sharing a cell share it properly.
+
+- `.add(pixels, px: int, py: int) -> None` — Pixels with their top left at quadrant pixel `(px, py)` (two to a cell each way).
+- `.draw(s: Surface, origin: tuple[int, int], clip: tuple[int, int, int, int], bg) -> int` — Put the layer on `s` with cell (0, 0) at `origin`; `bg(cx, cy)` is the colour behind a cell's clear pixels. Only cells within `clip` (x0, y0, x1, y1) are drawn.
+
+### `ShotLook(head: str, trail: tuple[str, ...] = (), size: int = 1)`
+
+*class*
+
+How a weapon's shot looks in flight up close: a head, and a trail behind it fading.
+
+### `shot_pixels(weapon: str, dx: float, dy: float) -> list[tuple[int, int, str]]`
+
+*function*
+
+A shot's pixels relative to its head, going `(dx, dy)`: `(x, y, colour)`.
+
+### `Effects(tile: tuple[int, int] = (2, 1), particles: ParticleSystem = <factory>)`
+
+*class*
+
+The particles of a fight, in the field's own cells (`tile` cells to a tile): a flash
+where a shot leaves, sparks, dust or a burst where it lands, smoke and debris where something
+dies, and a ring where a superweapon strikes. Clear it when the zoom changes.
+
+- `.at(x: float, y: float) -> tuple[float, float]`
+- `.fired(x: float, y: float, weapon: str) -> None`
+- `.landed(x: float, y: float, weapon: str, big: bool = False) -> None`
+- `.died(x: float, y: float, machine: bool, building: bool = False) -> None`
+- `.struck(x: float, y: float, blast: float) -> None`
+- `.update(dt: float) -> None`
+- `.draw(s: Surface, origin: tuple[float, float]) -> int`
 
 ## Workbench: the skirmish map editor
 

@@ -22,7 +22,8 @@ group to its slowest one's pace, ``x`` brings twenty more soldiers to try a crow
 ``l`` sets how well the computer plays the other side (1 to 5, or 0 for not at all; 2 to
 begin with), and ``z`` lets it play yours too, to watch; ``w`` turns waypoints on, so orders queue up after the ones they have; ``v`` turns fog of war
 off and on, ``tab`` the minimap (click it to look there, right-click it to send what's chosen);
-``e`` chooses every one of the chosen kind on screen; ``u`` fires a charged superweapon (a
+``=`` and ``-`` come in closer and go back out (at 2× and 3×, units are pixel sprites:
+:mod:`.rtslooks`); ``e`` chooses every one of the chosen kind on screen; ``u`` fires a charged superweapon (a
 spire) that's chosen, at the next place clicked; ``1``–``9`` choose a control group (twice to
 look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
 further), ``f`` looks at what's chosen, space pauses, ``r`` starts again, ``q`` quits.
@@ -39,6 +40,7 @@ from ..engine.rts import FORMATIONS, MONEY, TEAM_COLOURS, TERRAINS, Field, Selec
 from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.chroma import mix
 from ..term.keys import SHIFT
+from .rtslooks import DIE_SECONDS, Effects, Layer, building_sprite, look_for, shot_pixels, sprite
 from ..term.pixels import PixelCanvas
 
 TEAM = {team: colours[0] for team, colours in TEAM_COLOURS.items()}
@@ -85,6 +87,7 @@ def dim(colour: str) -> str:
     return mix(colour, "#0a0c12", 0.45)
 DOUBLE = 0.4
 PANEL = 3                           # rows at the bottom
+ZOOMS = (1, 2, 3)                   # how close the lab can come: at 2 and 3, units are sprites
 SIDE = 28                           # the sidebar's width
 
 
@@ -155,9 +158,16 @@ class RtsScene(Scene):
         self.maker_id: int | None = None # the building whose list the sidebar shows
         self.mini_at: tuple[int, int, int, int, int] | None = None     # x, y, cols, rows, tiles a pixel
         self.known: dict[int, tuple[float, float, str, int]] = {}    # enemy buildings seen: id → x, y, glyph, team
+        self.zoom = getattr(self, "zoom", 1)                          # 1, 2 or 3: how close (kept on r)
+        self.fx = Effects(tile=self.tile())
+        self.dying: list[tuple[float, float, float, object, int, float]] = []   # time, x, y, kind, team, facing
+        self.was: dict[int, tuple[float, float]] = {}                 # where each unit was last frame
 
     def _event(self, name: str, data: dict) -> None:
         team = getattr(getattr(self, "sel", None), "team", 1)
+        fx = getattr(self, "fx", None)
+        if fx is not None and name in ("shot", "hit", "died", "strike"):
+            self._effect(name, data)
         if name == "through":
             self.say(f"One got through the gate: {data['count']} so far.")
         elif name == "charged":
@@ -178,9 +188,26 @@ class RtsScene(Scene):
         self.messages_at = self.field.time
 
     # ----------------------------------------------------------- coordinates
+    def tile(self) -> tuple[int, int]:
+        """Cells to a tile, across and down, at this zoom."""
+        z = getattr(self, "zoom", 1)
+        return 2 * z, z
+
     def view_tiles(self) -> tuple[int, int]:
         W, H = self.size
-        return max(1, (W - SIDE) // 2), max(1, H - 1 - PANEL)
+        tw, th = self.tile()
+        return max(1, (W - SIDE) // tw), max(1, (H - 1 - PANEL) // th)
+
+    def set_zoom(self, zoom: int) -> None:
+        """Come in closer (2 or 3: units as sprites) or go back out (1), keeping the middle."""
+        zoom = max(ZOOMS[0], min(ZOOMS[-1], zoom))
+        if zoom == self.zoom:
+            return
+        x0, y0, x1, y1 = self.on_screen()
+        self.zoom = zoom
+        self.fx = Effects(tile=self.tile())
+        self.look_at(((x0 + x1) / 2, (y0 + y1) / 2))
+        self.say(f"Zoom {zoom}×" + (": units drawn as sprites." if zoom > 1 else "."))
 
     # ------------------------------------------------------------- building
     def maker(self) -> Unit | None:
@@ -232,8 +259,9 @@ class RtsScene(Scene):
     def to_world(self, x: int, y: int) -> tuple[float, float] | None:
         """The point in the world under screen cell ``(x, y)``, or None off the map."""
         vw, vh = self.view_tiles()
-        tx, ty = x // 2, y - 1
-        if not (0 <= tx < vw and 0 <= ty < vh):
+        tw, th = self.tile()
+        tx, ty = x // tw, (y - 1) // th
+        if y < 1 or not (0 <= tx < vw and 0 <= ty < vh):
             return None
         wx, wy = tx + self.cam[0], ty + self.cam[1]
         if not (0 <= wx < self.field.width and 0 <= wy < self.field.height):
@@ -449,6 +477,10 @@ class RtsScene(Scene):
         elif k == "l":
             self.set_level((self.level + 1) % (len(LEVELS) + 1))
             self.say(f"The computer plays at level {self.level}." if self.level else "The computer's stopped playing.")
+        elif k == "=":
+            self.set_zoom(self.zoom + 1)
+        elif k == "-":
+            self.set_zoom(self.zoom - 1)
         elif k == "v":
             self.field.fog = not self.field.fog
             self.say("Fog of war on: you see what your units see." if self.field.fog else "Fog of war off.")
@@ -637,7 +669,24 @@ class RtsScene(Scene):
             self.field.fog = True
             self.say("Your side's yours again.")
 
+    def _effect(self, name: str, data: dict) -> None:
+        f, u = self.field, data["unit"]
+        team = self.sel.team
+        if name == "shot" and f.sees(team, u):
+            self.fx.fired(u.x + math.cos(u.facing) * 0.4, u.y + math.sin(u.facing) * 0.4, u.kind.weapon)
+        elif name == "hit" and f.sees(team, data["target"]) and data["target"].alive:
+            t = data["target"]
+            self.fx.landed(t.x, t.y, u.kind.weapon, big=u.kind.splash > 0)
+        elif name == "died" and (f.sees(team, u) or u.team == team):
+            machine = u.kind.armour in ("heavy", "light") and u.kind.role != "infantry" or u.kind.moves != "land"
+            self.fx.died(u.x, u.y, machine, u.kind.building)
+            if not u.kind.building:
+                self.dying.append((f.time, u.x, u.y, u.kind, u.team, u.facing))
+        elif name == "strike":
+            self.fx.struck(data["at"][0], data["at"][1], u.kind.blast)
+
     def update(self, dt: float) -> None:
+        self.fx.update(0 if self.paused or self.briefing else dt)
         if self.paused or self.briefing:
             return
         self.acc = min(self.acc + dt, 0.25)
@@ -728,7 +777,19 @@ class RtsScene(Scene):
                         fg, bg = dim(fg), dim(bg)
                     else:
                         text, fg, bg = "  ", DARK, DARK
-                s.text(tx * 2, ty + 1, text, f"{fg} on {bg}")
+                if self.zoom == 1:
+                    s.text(tx * 2, ty + 1, text, f"{fg} on {bg}")
+                else:
+                    line = text * self.zoom
+                    for j in range(self.zoom):
+                        s.text(tx * 2 * self.zoom, ty * self.zoom + 1 + j, line, f"{fg} on {bg}")
+        if self.zoom > 1:
+            self._close_up(s)
+            self._side(s)
+            if self.briefing:
+                self._briefing(s)
+            self._panel(s)
+            return
         chosen = self.sel.units
         for u in chosen:                                  # paths and orders of what's chosen
             if u.team != self.sel.team:
@@ -799,6 +860,116 @@ class RtsScene(Scene):
         self._side(s)
         if self.briefing:
             self._briefing(s)
+        self._panel(s)
+
+    def _close_up(self, s: Surface) -> None:
+        """The field at 2× or 3×: buildings and units as sprites in quadrant pixels, shots with
+        their trails, the dying going down, and the effects; marks over them."""
+        f, team = self.field, self.sel.team
+        tw, th = self.tile()
+        pw, ph = tw * 2, th * 2                                # quadrant pixels to a tile
+        vw, vh = self.view_tiles()
+        cx0, cy0 = self.cam
+        layer = Layer()
+        now = f.time
+        frame = int(now * 6)
+
+        def at(x: float, y: float, w: int, h: int) -> tuple[int, int]:
+            return round((x - cx0) * pw - w / 2), round((y - cy0) * ph - h / 2)
+        for uid, (x, y, name, side) in list(self.known.items()):
+            if not f.visible(team, x, y):
+                k = f.kind(name)
+                pix = building_sprite(name, (pw, ph), k.size, dim(TEAM.get(side, "#c8c0b0")))
+                layer.add(pix, *at(x, y, pw * k.size[0], ph * k.size[1]))
+        alive = f.alive()
+        for u in alive:
+            if u.kind.building and f.sees(team, u):
+                pix = building_sprite(u.kind.name, (pw, ph), u.kind.size, TEAM.get(u.team, "#c8c0b0"), u in self.sel,
+                                      u.kind.damage > 0 and not u.kind.charge)
+                layer.add(pix, *at(u.x, u.y, pw * u.kind.size[0], ph * u.kind.size[1]))
+        self.dying = [d for d in self.dying if now - d[0] < DIE_SECONDS]
+        for t0, x, y, kind, side, facing in self.dying:
+            if f.visible(team, x, y):
+                share = round((now - t0) / DIE_SECONDS * 4) / 4
+                pix = sprite(look_for(kind), "die", 0, facing, (pw, ph), TEAM.get(side, "#c8c0b0"), share)
+                layer.add(pix, *at(x, y, pw, ph))
+        moved = {}
+        for u in alive:
+            if u.kind.building or not f.sees(team, u):
+                continue
+            last = self.was.get(u.id)
+            moved[u.id] = (u.x, u.y)
+            going = last is not None and (abs(last[0] - u.x) + abs(last[1] - u.y)) > 1e-3
+            state = "attack" if u.cool > u.kind.every - 0.15 and u.kind.damage > 0 and u.hits else \
+                "move" if going or (u.path and u.order is not None) else "idle"
+            pix = sprite(look_for(u.kind), state, frame, u.facing, (pw, ph), TEAM.get(u.team, "#c8c0b0"))
+            layer.add(pix, *at(u.x, u.y, pw, ph))
+        self.was = moved
+        for shot in f.shots:
+            if shot.team == team or f.visible(team, shot.x, shot.y):
+                hx, hy = at(shot.x, shot.y, 0, 0)
+                tx, ty = shot.target.x - shot.x, shot.target.y - shot.y
+                for dx, dy, colour in shot_pixels(shot.weapon, tx, ty):
+                    layer.add(((colour,),), hx + dx, hy + dy)
+        W = s.width
+        view = (0, 1, min(vw * tw, W - SIDE), 1 + vh * th)
+
+        def ground(sx: int, sy: int) -> str:
+            wx, wy = int(sx / tw) + cx0, int((sy - 1) / th) + cy0
+            if not (0 <= wx < f.width and 0 <= wy < f.height):
+                return DARK
+            look = f.terrain[dug(f, wx, wy, f.rows[wy][wx])].look
+            if f.visible(team, wx, wy):
+                return look[2]
+            return dim(look[2]) if f.explored(team, wx, wy) else DARK
+        layer.draw(s, (0, 1), view, ground)
+        self.fx.draw(s, origin=(-cx0 * tw, -cy0 * th + 1))
+        for u in alive:                                       # what's chosen, and health
+            if not f.sees(team, u):
+                continue
+            w, h = u.kind.size if u.kind.building else (1, 1)
+            left = round((u.x - w / 2 - cx0) * tw)
+            top = round((u.y - h / 2 - cy0) * th) + 1
+            right, bottom = left + w * tw - 1, top + h * th - 1
+            if u in self.sel:
+                for x, y, ch in ((left, top, "▛"), (right, bottom, "▟")):
+                    if view[0] <= x < view[2] and view[1] <= y < view[3]:
+                        s.text(x, y, ch, f"#ffd27a on {ground(x, y)}")
+            if u.hp < u.kind.hp and view[0] <= right < view[2] and view[1] <= top < view[3]:
+                share = u.hp / u.kind.hp
+                s.text(right, top, "▁▂▃▄▅▆▇"[min(6, int(share * 7))],
+                       f"{'#7ad06a' if share > 0.5 else '#e0b040' if share > 0.25 else '#ff5a4a'} on {ground(right, top)}")
+        for u in self.sel.units:                                # where they're going
+            if u.team != team:
+                continue
+            for o in u.orders:
+                for p in (o.points if o.kind == "patrol" else ([o.at] if o.at else [])):
+                    mark, colour = MARK.get(o.kind, ("○", "#c8c0b0"))
+                    self._put(s, p[0], p[1], mark, colour, keep_bg=True)
+            if u.kind.building and u.rally:
+                self._put(s, u.rally[0], u.rally[1], "⚑", "#ffd27a", keep_bg=True)
+        if self.placing and self.hover is not None:
+            k = f.kind(self.placing)
+            x0 = int(self.hover[0]) - (k.size[0] - 1) // 2
+            y0 = int(self.hover[1]) - (k.size[1] - 1) // 2
+            ok = not f.can_place(team, self.placing, x0, y0)
+            for j in range(k.size[1] * th):
+                for i in range(k.size[0] * tw):
+                    x, y = (x0 - cx0) * tw + i, (y0 - cy0) * th + 1 + j
+                    if view[0] <= x < view[2] and view[1] <= y < view[3]:
+                        s.text(x, y, k.glyph if (i, j) == (0, 0) else " ",
+                               f"bold #10141c on {'#5ac05a' if ok else '#d05a4a'}")
+        for x, y, kind, t in self.pings:
+            if int((f.time - t) * 8) % 2 == 0:
+                mark, colour = MARK.get(kind, ("○", "#ffffff"))
+                self._put(s, x, y, mark, "bold " + colour, keep_bg=True)
+        if self.drag is not None:
+            self._box(s, *self.drag)
+
+    def _panel(self, s: Surface) -> None:
+        """The two lines at the foot: what's chosen, then news and what's on, and the keys."""
+        W, H = s.width, s.height
+        f = self.field
         row = H - PANEL
         s.text(0, row, " " * W, "on #161a22")
         s.text(1, row, self._summary()[:W - 2], "#e8e0d0 on #161a22")
@@ -832,13 +1003,13 @@ class RtsScene(Scene):
         s.text(1, row + 1, line[:W - 2], "#a8a090 on #161a22")
         key_hints(s, H - 1, [("drag", "choose"), ("right-click", "order"), ("a", "attack-move"), ("p", "patrol"),
                              ("g", "guard"), ("h", "hold"), ("s", "stop"), ("o", "formation"), ("w", "waypoints"),
-                             ("c 1-9", "group"), ("b", "buildings"), ("l", "level"), ("z", "watch"), ("v", "fog"), ("tab", "map"), ("x", "more"),
+                             ("c 1-9", "group"), ("b", "buildings"), ("l", "level"), ("z", "watch"), ("v", "fog"), ("tab", "map"), ("= -", "zoom"), ("x", "more"),
                              ("arrows", "look"), ("space", "pause"), ("q", "quit")]
                   if self.mission is None else
                   [("drag", "choose"), ("right-click", "order"), ("i", "briefing"), ("a", "attack-move"),
                    ("p", "patrol"), ("g", "guard"), ("h", "hold"), ("s", "stop"), ("o", "formation"),
-                   ("c 1-9", "group"), ("b", "buildings"), ("tab", "map"), ("arrows", "look"), ("space", "pause"),
-                   ("r", "again"), ("q", "quit")], 1)
+                   ("c 1-9", "group"), ("b", "buildings"), ("tab", "map"), ("= -", "zoom"), ("arrows", "look"),
+                   ("space", "pause"), ("r", "again"), ("q", "quit")], 1)
 
     def _briefing(self, s: Surface) -> None:
         """The mission's briefing and objectives, in a box over the field."""
@@ -1013,11 +1184,13 @@ class RtsScene(Scene):
         return my + rows
 
     def _cell(self, x: float, y: float) -> tuple[int, int] | None:
+        """The cell a tile's mark goes in: the tile itself at 1×, its middle when closer."""
         vw, vh = self.view_tiles()
+        tw, th = self.tile()
         tx, ty = int(x) - self.cam[0], int(y) - self.cam[1]
         if not (0 <= tx < vw and 0 <= ty < vh):
             return None
-        return (tx * 2, ty + 1)
+        return (tx * tw + (tw // 2 - 1 if tw > 2 else 0), ty * th + 1 + th // 2)
 
     def _put(self, s: Surface, x: float, y: float, text: str, style: str, keep_bg: bool = False,
              right: bool = False, raw: bool = False) -> None:
@@ -1034,8 +1207,9 @@ class RtsScene(Scene):
         lo_x, hi_x = sorted((int(x0), int(x1)))
         lo_y, hi_y = sorted((int(y0), int(y1)))
         vw, vh = self.view_tiles()
-        a = (max(0, lo_x - self.cam[0]) * 2, max(0, lo_y - self.cam[1]) + 1)
-        b = (min(vw - 1, hi_x - self.cam[0]) * 2 + 1, min(vh - 1, hi_y - self.cam[1]) + 1)
+        tw, th = self.tile()
+        a = (max(0, lo_x - self.cam[0]) * tw, max(0, lo_y - self.cam[1]) * th + 1)
+        b = (min(vw - 1, hi_x - self.cam[0]) * tw + tw - 1, min(vh - 1, hi_y - self.cam[1]) * th + th)
         if a[0] > b[0] or a[1] > b[1]:
             return
         style = "bold #ffd27a"

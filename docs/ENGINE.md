@@ -2823,6 +2823,30 @@ if the file doesn't say). One kind at least must be impassable, for a map's edge
 The unit editor has a list, **ground**, for all of it, with a swatch of each; the map
 editor's palette comes from the rules file it's given.
 
+### Up close: sprites and effects
+
+In the strategy lab, `=` comes in closer and `-` goes back out (`ZOOMS`: 1, 2 and 3). At 2× a
+tile is 4 cells across and 2 down, 8×4 quadrant pixels; at 3× it's 6×3 cells, 12×6 pixels; and
+there every unit is a pixel sprite and every building a little block of walls, roof and windows
+in its side's colour. Clicks, boxes, orders and placing work the same at any zoom.
+
+`hearthglyph.bench.rtslooks` holds the looks. A `Look` is a shape (`SHAPES`: soldier, archer,
+runner, tank, skimmer, digger, boat, hover, building, tower) and its colours (body, trim, dark,
+gun, flash); each shape is drawn by hand at both sizes in `ART`, facing east, with letters for
+the side's colour and its darker and lighter shades. `sprite(look, state, frame, facing, size,
+team_colour, dying)` gives a sprite's pixels in one of `STATES`: `idle`; `move`, two frames of
+legs, treads or wake; `attack`, the flash at the muzzle as it fires; `die`, sinking and going
+dark over `DIE_SECONDS`. It faces west by turning the drawing round. `LOOKS` gives
+hearthglyph's own units theirs and `look_for(kind)` works one out for any other kind from what
+it is (a ship, a harvester, armoured, an archer, quick). `building_sprite` draws a building over
+its tiles. A `Layer` gathers a frame's sprites and puts them on the screen together, so two
+sharing a cell share it properly.
+
+Shots have a look too (`SHOT_LOOKS`: arrows thin, shells fat with a glowing tail, bolts a
+violet streak; `shot_pixels`), and `Effects` plays the particles of a fight at every zoom: a
+flash where a shot leaves, sparks or a burst of debris where it lands, debris and smoke where a
+machine or building dies, dust for a soldier, and a ring where a superweapon strikes.
+
 ### Superweapons
 
 A building with a `charge` is a superweapon: it charges for that many seconds (half as fast on

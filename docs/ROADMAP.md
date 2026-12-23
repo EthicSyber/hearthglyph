@@ -57,8 +57,11 @@ Done:
 - missions: a briefing, objectives and triggers, as data, `hearthglyph mission`
 - superweapons: the storm spire, which charges and then strikes anywhere
 - tower defence: towers beside a winding road, waves, lives and bounties, `hearthglyph defence`
+- up close: zoom in to pixel sprites for every unit (standing, moving, firing, dying), shot looks,
+  muzzle flashes, hits, smoke and blasts
 
 To do:
+- sounds for the strategy game: shots, hits, deaths, building and warnings, made by the synth
 - the showcase skirmish with a sidebar, a template and a tutorial
 - a 3D view of the same game, on the true-3D renderer: units as real models with moving parts,
   or as pictures drawn from several sides standing in the 3D scene (cheaper to draw and to make),
