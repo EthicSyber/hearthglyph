@@ -2761,6 +2761,55 @@ map, level 5 knocks down level 1's last building in about eight minutes from eit
 The strategy lab gives the computer the other side at level 2; `l` changes the level (0 for none).
 It tells you when a wave is coming, and when one side's lost its last building.
 
+### Maps of your own
+
+A `BattleMap` is a map to fight on as data: its `rows` of tiles, the `things` each side starts
+with (each a `Placed(kind, team, x, y, rally)`: a unit's tile, or a building's top left, and where
+a building sends what it makes), each side's `money`, and a `title` and `about`. `field(kinds,
+versus, seed, fog=...)` makes a field from it, putting everything down in order; a refinery's
+harvester comes with it, as when one's built. `SKIRMISH_MAP` is the sample map, and `skirmish()`
+is `SKIRMISH_MAP.field()`.
+
+```python
+from hearthglyph.engine.rts import BattleMap, Placed, load_map, save_map
+
+rows = ["############",
+        "#..........#",
+        "#...*..*...#",
+        "#..........#",
+        "############"]
+battle = BattleMap(rows, [Placed("plant", 1, 1, 1), Placed("soldier", 1, 3, 3)], {1: 500}, "A field")
+fair = battle.mirrored()                          # side 1's start copied for side 2
+assert fair.problems() == []
+field = fair.field()
+assert field.money == {1: 500, 2: 500}
+```
+
+`problems(kinds)` says in words what would spoil a game: things the rules don't know, off the
+map, on rock, water or woods, or on top of each other; fewer than two sides; a side with no
+buildings; sides that can't reach each other on foot; no ore. `mirrored()` makes a map fair: the
+west half's tiles copied, flipped, onto the east, and side 1's things and money copied for side 2.
+`at(x, y)` says what stands on a tile. `to_data` and `BattleMap.from_data`, `save_map` and
+`load_map` keep one in a JSON file.
+
+### The skirmish map editor
+
+`hearthglyph rtsmap [map.json [rules.json]]` paints a map and sets out each side's start; without
+a map it starts from a copy of the sample, and a rules file gives it your own kinds to put down.
+It has two modes (`tab`):
+
+- **ground**: `.` `,` `=` `#` `~` `T` `*` choose the tile; a click, a drag or enter paints it (`b`
+  for a 3 or 5 wide brush, `f` to fill the patch under the cursor), and a right-click picks up
+  the tile there;
+- **things**: `k` and `K` choose the kind, `t` the side; a click or enter puts one down (green
+  where it fits, red where it doesn't), a right-click or `x` takes it away, and `r` on a building
+  then a place sets its rally point.
+
+Arrows move the cursor (shift for five), `+` and `-` change the side's money, `m` makes the map
+fair, `n` and `a` give it a name and a description, ctrl+z undoes and ctrl+s saves. The sidebar
+lists the map's problems as you go; once there are none, `g` plays it in the strategy lab
+against the computer, and `q` comes back.
+
 ### The unit editor
 
 `hearthglyph unitedit [rules.json]` edits a whole rules file: without one it starts from

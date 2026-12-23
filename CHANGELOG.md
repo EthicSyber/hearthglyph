@@ -45,6 +45,10 @@ All notable changes are recorded here. The format follows
 - The unit editor (`hearthglyph unitedit [rules.json]`): a strategy game's units, buildings,
   weapons and armours in one rules file, with renames followed through, who beats whom one on
   one, each building's place in the tech tree, and `g` to try a unit in the strategy lab.
+- Maps of your own in real-time strategy: `BattleMap` holds a map's tiles, each side's start and
+  money as data, says what would spoil a game on it, and mirrors one side's half to make it fair.
+  The skirmish map editor (`hearthglyph rtsmap [map.json [rules.json]]`) paints the ground, puts
+  down each side's start with rally points, and plays the map against the computer.
 
 ## [0.15.0] - 2026-12-21
 

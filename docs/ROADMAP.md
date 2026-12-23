@@ -49,9 +49,10 @@ Done:
 - veterans, watching the computer play both sides, and words for units, weapons and armour
 - the unit editor: units, buildings, weapons, armours and the tech tree, with who beats whom and a
   trial fight, `hearthglyph unitedit`
+- maps of your own as data, made fair by mirroring, and the skirmish map editor, `hearthglyph rtsmap`
 
 To do:
-- missions with briefings and objectives, a skirmish map editor, tower defence and superweapons
+- missions with briefings and objectives, tower defence and superweapons
 - the showcase skirmish with a sidebar, a template and a tutorial
 - a 3D view of the same game, on the true-3D renderer: units as real models with moving parts,
   or as pictures drawn from several sides standing in the 3D scene (cheaper to draw and to make),

@@ -141,6 +141,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: pathfinding](#engine-pathfinding)
 - [Engine: real-time strategy](#engine-real-time-strategy)
 - [Engine: the computer's side in strategy](#engine-the-computers-side-in-strategy)
+- [Workbench: the skirmish map editor](#workbench-the-skirmish-map-editor)
 - [Workbench: the unit editor](#workbench-the-unit-editor)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
@@ -11330,10 +11331,53 @@ The units a player has chosen, and their control groups.
 
 *function*
 
-The sample field: two bases, each with a yard, a power plant, a refinery with its
-harvester, a barracks and a few units, and 1500 to spend; yours (team 1) on the west bank,
-the other side's (team 2) on the east, across a river with two road bridges. Ore lies by
-each base and up in the north.
+The sample field (:data:`SKIRMISH_MAP`): two bases, each with a yard, a power plant, a
+refinery with its harvester, a barracks and a few units, and 1500 to spend; yours (team 1) on
+the west bank, the other side's (team 2) on the east, across a river with two road bridges.
+Ore lies by each base and up in the north.
+
+### `BattleMap(rows: list[str], things: list[Placed] = <factory>, money: dict[int, int] = <factory>, title: str = '', about: str = '')`
+
+*class*
+
+A map to fight on, as data: its tiles (see :data:`TILES`), what each side has at the start,
+and each side's money. `field` makes a `Field` from it; `problems` says
+what would spoil a game on it; `mirrored` copies one side's half onto the other's.
+
+- `rows` — one string a row; ragged rows are filled out with rock
+- `things` — what's on it at the start, in the order it's put down
+- `money` — each side's at the start (a side with things but no money here gets 0)
+
+- `.width`
+- `.height`
+- `.teams`
+- `.field(kinds: dict[str, UnitKind] | None = None, versus: dict | None = None, seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True) -> Field` — A field to play on: everything put down in order (a refinery's harvester comes with it, as when one's built), rally points set, and the money given.
+- `.cells(thing: Placed, kinds: dict[str, UnitKind] | None = None) -> list[tuple[int, int]]` — The tiles a thing stands on.
+- `.at(x: int, y: int, kinds: dict[str, UnitKind] | None = None) -> Placed | None` — What's standing on tile `(x, y)`, if anything.
+- `.problems(kinds: dict[str, UnitKind] | None = None) -> list[str]` — What would spoil a game here, in words ([] if nothing): things the rules don't know, off the map, on rock, water or woods, or on top of each other; fewer than two sides; a side with no buildings; sides that can't reach each other; no ore.
+- `.mirrored(kinds: dict[str, UnitKind] | None = None, team: int = 1, other: int = 2) -> 'BattleMap'` — A fair map from one side's half: the west half's tiles copied, flipped, onto the east, and `team`'s things (and money) copied for `other`, whose own are dropped.
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'BattleMap'`
+
+### `Placed(kind: str, team: int, x: int, y: int, rally: tuple[float, float] | None = None)`
+
+*class*
+
+Something on a `BattleMap` at the start: a unit in tile `(x, y)`, or a building
+with its top left there; `rally` is where a building sends what it makes.
+
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Placed'`
+
+### `load_map(path) -> BattleMap`
+
+*function*
+
+A `BattleMap` from a JSON file written by `save_map`.
+
+### `save_map(path, battle: BattleMap) -> None`
+
+*function*
 
 ### `kinds_to_data(kinds: dict[str, UnitKind]) -> list[dict]`
 
@@ -11437,6 +11481,39 @@ How a `Commander` plays.
 - `harvesters` — harvesters it keeps for each refinery
 - `reserve` — money it keeps back for buildings before making units
 - `build` — how far down its build order it goes (0 to 1)
+
+## Workbench: the skirmish map editor
+
+`hearthglyph.bench.rtsmapedit` — Paint a strategy map's ground, put down each side's start, and play it.
+
+### `RtsMapEditor(path: Any = None, rules: Any = None, back: Callable[[], Any] | None = None)`
+
+*class* · extends `Scene`
+
+The skirmish map editor (see the module's notes).
+
+- `path` — a map file to open (and save to); without one, a copy of the sample map
+- `rules` — a rules file (`hearthglyph.engine.rts.save_rules`) for the kinds to put down
+- `back` — called to leave, when another scene opened this one
+
+- `.change(fn: Callable[[], Any], keep: bool = True) -> None`
+- `.paint(x: int, y: int, keep: bool = True) -> None`
+- `.fill(x: int, y: int) -> None`
+- `.put(x: int, y: int) -> bool` — Put the chosen kind down for the chosen side, if there's room.
+- `.take(x: int, y: int) -> bool`
+- `.rally(x: int, y: int) -> None`
+- `.set_money(by: int) -> None`
+- `.mirror() -> None`
+- `.note(text: str) -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.act(x: int, y: int, keep: bool = True) -> None` — What a click or enter does at a tile, in the mode it's in.
+- `.tile_at(cx: int, cy: int) -> tuple[int, int] | None` — The map tile under screen cell `(cx, cy)`.
+- `.click(ev: Mouse) -> bool`
+- `.play() -> None` — Play the map in the strategy lab, against the computer at level 2.
+- `.save() -> None`
+- `.leave() -> None`
+- `.view() -> tuple[int, int]`
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Workbench: the unit editor
 

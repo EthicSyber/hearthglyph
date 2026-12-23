@@ -1599,29 +1599,249 @@ def _shadowcast(rows: Sequence[str], x: int, y: int, radius: float, width: int, 
     return seen
 
 
-def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True) -> Field:
-    """The sample field: two bases, each with a yard, a power plant, a refinery with its
-    harvester, a barracks and a few units, and 1500 to spend; yours (team 1) on the west bank,
-    the other side's (team 2) on the east, across a river with two road bridges. Ore lies by
-    each base and up in the north."""
-    f = Field(SKIRMISH, seed=seed, on_event=on_event, fog=fog)
+@dataclass(frozen=True)
+class Placed:
+    """Something on a :class:`BattleMap` at the start: a unit in tile ``(x, y)``, or a building
+    with its top left there; ``rally`` is where a building sends what it makes."""
+    kind: str
+    team: int
+    x: int
+    y: int
+    rally: tuple[float, float] | None = None
+
+    def to_data(self) -> dict:
+        data = {"kind": self.kind, "team": self.team, "at": [self.x, self.y]}
+        if self.rally is not None:
+            data["rally"] = list(self.rally)
+        return data
+
+    @classmethod
+    def from_data(cls, data: dict) -> "Placed":
+        try:
+            rally = data.get("rally")
+            return cls(str(data["kind"]), int(data["team"]), int(data["at"][0]), int(data["at"][1]),
+                       (float(rally[0]), float(rally[1])) if rally else None)
+        except (KeyError, IndexError, TypeError, ValueError) as e:
+            raise CorruptSaveError(f"something placed on the map doesn't make sense: {data!r}") from e
+
+
+@dataclass
+class BattleMap:
+    """A map to fight on, as data: its tiles (see :data:`TILES`), what each side has at the start,
+    and each side's money. :meth:`field` makes a :class:`Field` from it; :meth:`problems` says
+    what would spoil a game on it; :meth:`mirrored` copies one side's half onto the other's.
+
+    :param rows: one string a row; ragged rows are filled out with rock
+    :param things: what's on it at the start, in the order it's put down
+    :param money: each side's at the start (a side with things but no money here gets 0)
+    """
+    rows: list[str]
+    things: list[Placed] = _field(default_factory=list)
+    money: dict[int, int] = _field(default_factory=dict)
+    title: str = ""
+    about: str = ""
+
+    def __post_init__(self):
+        if not self.rows or not any(self.rows):
+            raise HearthValueError("a map needs at least one row")
+        width = max(len(r) for r in self.rows)
+        self.rows = [r.ljust(width, "#") for r in self.rows]
+        odd = {c for r in self.rows for c in r} - set(TILES)
+        if odd:
+            raise HearthValueError(f"tiles hearthglyph doesn't know: {''.join(sorted(odd))}", value=sorted(odd))
+
+    @property
+    def width(self) -> int:
+        return len(self.rows[0])
+
+    @property
+    def height(self) -> int:
+        return len(self.rows)
+
+    @property
+    def teams(self) -> list[int]:
+        return sorted({t.team for t in self.things} | set(self.money))
+
+    def field(self, kinds: dict[str, UnitKind] | None = None, versus: dict | None = None, seed: int = 1,
+              on_event: Callable[[str, dict], None] | None = None, fog: bool = True) -> Field:
+        """A field to play on: everything put down in order (a refinery's harvester comes with
+        it, as when one's built), rally points set, and the money given."""
+        f = Field(self.rows, kinds=kinds, seed=seed, on_event=on_event, fog=fog, versus=versus)
+        for team in self.teams:
+            f.money[team] = self.money.get(team, 0)
+        for t in self.things:
+            u = f.add(t.kind, t.team, t.x, t.y)
+            if u.kind.building and u.kind.gives:
+                f._give(u)
+            if t.rally is not None:
+                u.rally = t.rally
+        return f
+
+    def cells(self, thing: Placed, kinds: dict[str, UnitKind] | None = None) -> list[tuple[int, int]]:
+        """The tiles a thing stands on."""
+        k = (kinds or KINDS).get(thing.kind)
+        w, h = k.size if k is not None and k.building else (1, 1)
+        return [(thing.x + i, thing.y + j) for j in range(h) for i in range(w)]
+
+    def at(self, x: int, y: int, kinds: dict[str, UnitKind] | None = None) -> Placed | None:
+        """What's standing on tile ``(x, y)``, if anything."""
+        for t in reversed(self.things):
+            if (x, y) in self.cells(t, kinds):
+                return t
+        return None
+
+    def problems(self, kinds: dict[str, UnitKind] | None = None) -> list[str]:
+        """What would spoil a game here, in words ([] if nothing): things the rules don't know,
+        off the map, on rock, water or woods, or on top of each other; fewer than two sides; a side
+        with no buildings; sides that can't reach each other; no ore."""
+        kinds = kinds or KINDS
+        out, taken = [], {}
+        for t in self.things:
+            k = kinds.get(t.kind)
+            if k is None:
+                out.append(f"the rules have no {t.kind}")
+                continue
+            for x, y in self.cells(t, kinds):
+                if not (0 <= x < self.width and 0 <= y < self.height):
+                    out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} is off the map")
+                    break
+                if self.rows[y][x] in WALLS:
+                    out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} is on {TILES[self.rows[y][x]]}")
+                    break
+                if (x, y) in taken:
+                    out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} is on top of a {taken[x, y].kind}")
+                    break
+            else:
+                if k.building:
+                    for c in self.cells(t, kinds):
+                        taken[c] = t
+        teams = self.teams
+        if len(teams) < 2:
+            out.append("it needs two sides at least")
+        homes = {}
+        for team in teams:
+            own = [t for t in self.things if t.team == team and t.kind in kinds]
+            if not any(kinds[t.kind].building for t in own):
+                out.append(f"side {team} has no buildings")
+            homes[team] = own
+        reach = self._reach(taken)
+        regions = {team: {reach.get(c) for t in own for c in self._around(t, kinds)} - {None}
+                   for team, own in homes.items() if own}
+        sides = list(regions)
+        for i, a in enumerate(sides):
+            for b in sides[i + 1:]:
+                if regions[a] and regions[b] and not regions[a] & regions[b]:
+                    out.append(f"sides {a} and {b} can't reach each other")
+        if not any(ORE in r for r in self.rows):
+            out.append("there's no ore to harvest")
+        return out
+
+    def _around(self, t: Placed, kinds: dict) -> list[tuple[int, int]]:
+        cells = self.cells(t, kinds)
+        if not kinds[t.kind].building:
+            return cells
+        near = {(x + dx, y + dy) for x, y in cells for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        return sorted(near - set(cells))
+
+    def _reach(self, taken: dict) -> dict[tuple[int, int], int]:
+        """Each open tile's region: tiles reachable from each other share a number."""
+        region, n = {}, 0
+        for y in range(self.height):
+            for x in range(self.width):
+                if (x, y) in region or self.rows[y][x] in WALLS or (x, y) in taken:
+                    continue
+                n += 1
+                todo = [(x, y)]
+                region[x, y] = n
+                while todo:
+                    cx, cy = todo.pop()
+                    for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                        if 0 <= nx < self.width and 0 <= ny < self.height and (nx, ny) not in region \
+                                and self.rows[ny][nx] not in WALLS and (nx, ny) not in taken:
+                            region[nx, ny] = n
+                            todo.append((nx, ny))
+        return region
+
+    def mirrored(self, kinds: dict[str, UnitKind] | None = None, team: int = 1, other: int = 2) -> "BattleMap":
+        """A fair map from one side's half: the west half's tiles copied, flipped, onto the east, and
+        ``team``'s things (and money) copied for ``other``, whose own are dropped."""
+        half = (self.width + 1) // 2
+        rows = [r[:half] + r[:self.width - half][::-1] for r in self.rows]
+        things = [t for t in self.things if t.team != other]
+        for t in self.things:
+            if t.team == team:
+                cells = self.cells(t, kinds)
+                w = max(x for x, _ in cells) - t.x + 1
+                rally = (self.width - t.rally[0], t.rally[1]) if t.rally else None
+                things.append(Placed(t.kind, other, self.width - t.x - w, t.y, rally))
+        money = dict(self.money)
+        if team in money:
+            money[other] = money[team]
+        return BattleMap(rows, things, money, self.title, self.about)
+
+    def to_data(self) -> dict:
+        data = {"rows": list(self.rows), "things": [t.to_data() for t in self.things],
+                "money": {str(k): v for k, v in sorted(self.money.items())}}
+        if self.title:
+            data["title"] = self.title
+        if self.about:
+            data["about"] = self.about
+        return data
+
+    @classmethod
+    def from_data(cls, data: dict) -> "BattleMap":
+        if not isinstance(data, dict) or not isinstance(data.get("rows"), list):
+            raise CorruptSaveError("a map needs its rows")
+        try:
+            money = {int(k): int(v) for k, v in (data.get("money") or {}).items()}
+        except (TypeError, ValueError, AttributeError) as e:
+            raise CorruptSaveError("a map's money doesn't make sense") from e
+        try:
+            return cls([str(r) for r in data["rows"]], [Placed.from_data(t) for t in data.get("things", [])],
+                       money, str(data.get("title", "")), str(data.get("about", "")))
+        except HearthValueError as e:
+            raise CorruptSaveError(f"the map doesn't make sense: {e}") from e
+
+
+def load_map(path) -> BattleMap:
+    """A :class:`BattleMap` from a JSON file written by :func:`save_map`."""
+    return BattleMap.from_data(_read_json(path))
+
+
+def save_map(path, battle: BattleMap) -> None:
+    import json
+    from ..term.store import atomic_write
+    atomic_write(path, json.dumps(battle.to_data(), indent=1) + "\n")
+
+
+def _sample() -> BattleMap:
+    things = []
     for team, (yard, plant, refinery, barracks, units, rally) in {
             1: ((7, 15), (11, 15), (10, 26), (7, 19), ((13, 17), (14, 17), (15, 17), (13, 19), (14, 19), (15, 18)),
                 (16.5, 18.5)),
             2: ((74, 15), (70, 15), (70, 26), (74, 19), ((66, 12), (66, 14), (67, 13), (47, 28), (48, 30), (60, 24)),
                 (68.5, 18.5))}.items():
-        f.money[team] = 1500
-        f.add("yard", team, *yard)
-        f.add("plant", team, *plant)
-        f._give(f.add("refinery", team, *refinery))
-        b = f.add("barracks", team, *barracks)
-        b.rally = rally
-        for (x, y), k in zip(units, ("soldier", "soldier", "soldier", "ranger", "ranger", "scout")):
-            f.add(k, team, x, y)
-    return f
+        things += [Placed("yard", team, *yard), Placed("plant", team, *plant), Placed("refinery", team, *refinery),
+                   Placed("barracks", team, *barracks, rally=rally)]
+        things += [Placed(k, team, x, y) for (x, y), k in
+                   zip(units, ("soldier", "soldier", "soldier", "ranger", "ranger", "scout"))]
+    return BattleMap(list(SKIRMISH), things, {1: 1500, 2: 1500}, "The river crossing",
+                     "Two bases either side of a winding river, with two road bridges, ore by each "
+                     "base and more up in the north.")
 
 
-__all__ = ["ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
+SKIRMISH_MAP = _sample()
+
+
+def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None, fog: bool = True) -> Field:
+    """The sample field (:data:`SKIRMISH_MAP`): two bases, each with a yard, a power plant, a
+    refinery with its harvester, a barracks and a few units, and 1500 to spend; yours (team 1) on
+    the west bank, the other side's (team 2) on the east, across a river with two road bridges.
+    Ore lies by each base and up in the north."""
+    return SKIRMISH_MAP.field(seed=seed, on_event=on_event, fog=fog)
+
+
+__all__ = ["BattleMap", "Placed", "SKIRMISH_MAP", "load_map", "save_map", "ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
            "ARMOURS", "VERSUS", "Shot", "check_versus", "load_rules", "rules_from_data", "rules_to_data",
            "save_rules", "CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]
