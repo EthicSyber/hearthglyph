@@ -50,6 +50,12 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Buildings up close in real-time strategy: each building has its own drawing (a command post
+  under a glowing dome, a glowing sphere in struts, tanks and pipes, a fenced yard with a flag, a
+  saw-tooth factory with a robot arm, a bunker, a slipway under a gantry crane, the storm spire,
+  a twin-barrelled turret that turns to fire, and the tower-defence towers), grimed, scorched and
+  burning as they're hurt. The tank is redrawn as a siege tank and the harvester with a glass
+  tank of ore and a drill.
 - Specialists in real-time strategy: the medic heals soldiers near by; the sniper's rail rifle
   and the rocketeer's rockets (new weapons, rail and rocket); the hacker takes a vehicle, ship or
   turret over for 45 seconds; the APC carries six soldiers (`board`, `unload`); the quick buggy

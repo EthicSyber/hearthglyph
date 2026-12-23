@@ -937,8 +937,11 @@ class RtsScene(Scene):
         alive = f.alive()
         for u in alive:
             if u.kind.building and f.sees(team, u):
+                hurt = 1 - u.hp / u.kind.hp if u.kind.hp else 0.0
+                hurt = 0.0 if hurt <= 0.5 else 0.6 if hurt <= 0.75 else 0.9     # three looks, so few to keep
                 pix = building_sprite(u.kind.name, (pw, ph), u.kind.size, TEAM.get(u.team, "#c8c0b0"), u in self.sel,
-                                      u.kind.damage > 0 and not u.kind.charge)
+                                      u.kind.damage > 0 and not u.kind.charge, hurt, frame % 2 if hurt > 0.75 else 0,
+                                      0.0 if math.cos(u.facing) >= -0.2 else math.pi)
                 layer.add(pix, *at(u.x, u.y, pw * u.kind.size[0], ph * u.kind.size[1]))
         self.dying = [d for d in self.dying if now - d[0] < DIE_SECONDS]
         for t0, x, y, kind, side, facing in self.dying:

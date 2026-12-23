@@ -60,6 +60,7 @@ Done:
 - specialists: medic, sniper, rocketeer, hacker, APC that carries soldiers, buggy, and the armory
 - up close: zoom in to pixel sprites for every unit (standing, moving, firing, dying), shot looks,
   muzzle flashes, hits, smoke and blasts
+- a drawing for each building, burning when hurt; a siege tank and a glass-tanked harvester
 
 To do:
 - sounds for the strategy game: shots, hits, deaths, building and warnings, made by the synth

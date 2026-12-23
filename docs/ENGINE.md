@@ -2828,8 +2828,8 @@ editor's palette comes from the rules file it's given.
 In the strategy lab, `=` comes in closer and `-` goes back out (`ZOOMS`: 1 to 4). At 2× a tile is
 4 cells across and 2 down, 8×4 quadrant pixels; at 3× 12×6; at 4× 16×8; and there every unit
 is a pixel sprite in plated energy armour, grey plates with its side's colour as trim, a
-glowing visor and energy cells, and a shadow on the ground; every building is grey plating with
-stripes in its side's colour and glowing windows. Clicks, boxes, orders and placing work the
+glowing visor and energy cells, and a shadow on the ground; and every building has a drawing of
+its own (below). Clicks, boxes, orders and placing work the
 same at any zoom.
 
 `hearthglyph.bench.rtslooks` holds the looks. A `Look` is a shape (`SHAPES`: soldier, archer,
@@ -2845,7 +2845,7 @@ flashes, glows and the side's colour before the plates). `sprite(look, state, fr
 size, team_colour, dying)` gives the colours in one of `STATES` (`idle`, `move`, `attack`, and
 `die`, sinking and going dark over `DIE_SECONDS`). `LOOKS` gives hearthglyph's own units theirs
 and `look_for(kind)` works one out for any other kind from what it is. `building_sprite` draws a
-building over its tiles. A `Layer` gathers a frame's sprites and puts them on the screen
+building over its tiles (see "Buildings up close"). A `Layer` gathers a frame's sprites and puts them on the screen
 together, so two sharing a cell share it properly; a `SHADOW` pixel darkens the ground under it
 and never covers what's drawn.
 
@@ -2854,6 +2854,34 @@ smoky tail, bolts white-hot with a long blue trail; `shot_pixels`), and `Effects
 particles of a fight at every zoom: a cyan flash where a shot leaves (orange for a shell), sparks
 or a burst of debris where it lands, debris and smoke where a machine or building dies, dust for
 a soldier, and a ring where a superweapon strikes.
+
+#### Buildings up close
+
+Each building is drawn by hand in `BUILDING_ART`, at 16×8 quadrant pixels a tile, so a 3×2
+factory is 48×16, in the letters of `ART` and four of its own (`Y` hazard yellow, `R` a red lamp,
+`U` water and `u` its foam):
+
+- the yard is a command post under a glowing dome, with a radar mast, a vent and wide doors;
+- the plant is a glowing sphere held in struts over a base, with a cooling stack each side;
+- the refinery is a hall with an intake for harvesters, two tall tanks and the pipes between;
+- the barracks is a hall behind a fenced yard, with the side's flag flying;
+- the factory has a saw-tooth roof over a bay with a robot arm at work;
+- the armory is a low bunker with racks of rounds and a red lamp over its door;
+- the shipyard is a shed and a slipway, a hull half built under a yellow gantry crane, on water;
+- the storm spire tapers up through glowing coils to its orb;
+- the turret is a stepped tower with a twin-barrelled gun head, turned round to fire west;
+- in tower defence, the workshop, the watchtower on its legs, the squat cannon and the
+  boltcaster with its charged coil.
+
+`building_sprite(name, size, tiles, team_colour, chosen, turret, hurt, frame, facing)` gives the
+colours: the drawing worked out at the zoom's size, or stretched over other tiles if a kind from
+the rules file is made bigger. A kind with no drawing of its own looks a turret if it has a gun,
+or else a plain block of plates and windows. Chosen, its plates are lit. Hurt past half its
+health it's grimed over and scorched; past three quarters it burns, the flames flickering and
+smoke going up, though its lights and colours stay on.
+
+The tank is drawn as a siege tank, a long barrel over road wheels, and the harvester as a glass
+tank full of ore on treads with a drill out in front.
 
 ### Medics, snipers, rocketeers, hackers and carriers
 

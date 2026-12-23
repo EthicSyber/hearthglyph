@@ -441,7 +441,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "CONDITIONS", "ACTIONS", "CHECK_EVERY"],
      "A strategy map made a mission: a briefing, objectives and triggers, as data, and a run that plays it."),
     ("Workbench: strategy up close", "hearthglyph.bench.rtslooks",
-     ["Look", "LOOKS", "SHAPES", "STATES", "ART", "FLASH", "KEEP", "PEOPLE", "SHADOW", "DIE_SECONDS", "sprite", "art",
+     ["Look", "LOOKS", "SHAPES", "STATES", "ART", "BUILDING_ART", "FLASH", "KEEP", "PEOPLE", "SHADOW", "DIE_SECONDS", "sprite", "art",
       "drawn", "side", "look_for", "building_sprite",
       "Layer", "ShotLook", "SHOT_LOOKS", "shot_pixels", "Effects"],
      "Pixel sprites for a strategy game's units and buildings, the look of shots, and the effects of a fight."),

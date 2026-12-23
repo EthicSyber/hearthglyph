@@ -20,7 +20,7 @@ def test_every_shape_is_drawn_from_three_sides():
         assert set(ART[shape]) == {"e", "n", "s"}
         for rows in ART[shape].values():
             assert len(rows) == 8 and all(len(r) == 16 for r in rows), shape
-            assert set("".join(rows)) <= set(".OAaHTtVGgKkW"), shape
+            assert set("".join(rows)) <= set(".OAaHTtVGgKkWY"), shape
         for view, spots in FLASH[shape].items():
             assert all(0 <= x < 16 and 0 <= y < 8 for x, y in spots)
     for size in ((16, 8), (12, 6), (8, 4)):
@@ -68,8 +68,8 @@ def test_looks_for_every_kind():
     assert look_for(UnitKind("quick", "q", speed=5.0)).shape == "runner"
     assert look_for(UnitKind("bowman", "b", weapon="arrow")).shape == "archer"
     assert look_for(TOWERS["cannon"]).shape == "tower"
-    yard = building_sprite("yard", (8, 4), (3, 2), BLUE)
-    assert len(yard) == 8 and len(yard[0]) == 24 and BLUE in sum(yard, ()) and SHADOW in yard[-1]
+    yard = building_sprite("yard", (8, 4), (3, 3), BLUE)
+    assert len(yard) == 12 and len(yard[0]) == 24 and BLUE in sum(yard, ()) and SHADOW in yard[-1]
     assert "#62d8f8" in sum(yard, ())                                                  # glowing windows
 
 

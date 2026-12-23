@@ -189,30 +189,31 @@ ART: dict[str, dict[str, list[str]]] = {
     },
     "tank": {
         "e": ["................",
-              "....OOOOOO......",
-              "...OHAVAAHOGGgg.",
-              ".OOOAATTTTAAOOO.",
-              "OAAAAAATTAAAAAAO",
-              "OKkKkKkKkKkKkKKO",
-              ".OKkKkKkKkKkKkO.",
+              "...OOOOOOO......",
+              "..OHHAAVVAOGGGGg",
+              ".OAATTTTTAAOOO..",
+              "OHAAAAAAAAAAAAHO",
+              "OKOkOkOkOkOkOkKO",
+              ".OKKKKKKKKKKKKO.",
               "................"],
         "n": ["......OggO......",
               "......OGGO......",
-              "...OOOAAAAOOO...",
-              "..OKOHAVVAHOKO..",
-              "..OkOATTTTAOkO..",
-              "..OKOAATTAAOKO..",
-              "..OkOAAAAAAOkO..",
-              "...OOOOOOOOOO..."],
-        "s": ["...OOOOOOOOOO...",
-              "..OkOAAAAAAOkO..",
-              "..OKOAATTAAOKO..",
-              "..OkOATTTTAOkO..",
-              "..OKOHAVVAHOKO..",
-              "...OOOAGGAOOO...",
+              "..OOOOAAAAOOOO..",
+              ".OKOHAVVVVAHOKO.",
+              ".OkOATTTTTTAOkO.",
+              ".OKOAAAAAAAAOKO.",
+              ".OkOOOOOOOOOOkO.",
+              "................"],
+        "s": ["................",
+              "..OOOOOOOOOOOO..",
+              ".OkOAAAAAAAAOkO.",
+              ".OKOATTTTTTAOKO.",
+              ".OkOHAVVVVAHOkO.",
+              ".OKOOOAGGAOOOKO.",
               "......OggO......",
               "......OggO......"],
     },
+
     "skimmer": {
         "e": ["................",
               "......OOOO......",
@@ -241,30 +242,31 @@ ART: dict[str, dict[str, list[str]]] = {
     },
     "digger": {
         "e": ["................",
-              "..OOOOOOOO......",
-              ".OAAAAAAAAOO....",
-              ".OATTgggTAHAOO..",
-              ".OAAAAAAAAAAGGO.",
-              ".OKkKkKkKkKkOGO.",
-              "..OKkKkKkKkO....",
+              ".OOOOOOOO.......",
+              "OHWVVVVVHO......",
+              "OVYYYYYYVOOKk...",
+              "OAAAATTAAOKkKkO.",
+              "OAATTTTAAOkKkKkW",
+              "OKkKkKkKkOKkO...",
               "................"],
         "n": ["....OOOOOOOO....",
-              "...OAAAAAAAAO...",
-              "..OKOAgggAAOKO..",
-              "..OkOATTTTAOkO..",
-              "..OKOAAAAAAOKO..",
-              "..OkOAAHHAAOkO..",
-              "...OOGGOOGGOO...",
+              "...OWVVVVVVHO...",
+              "..OKOYYYYYYOKO..",
+              "..OkOVVVVVVOkO..",
+              "..OKOATTTTAOKO..",
+              "..OkOAAAAAAOkO..",
+              "...OOOOOOOOOO...",
               "................"],
-        "s": ["................",
-              "...OOGGOOGGOO...",
-              "..OkOAAHHAAOkO..",
-              "..OKOAAAAAAOKO..",
+        "s": ["....OOOOOOOO....",
+              "...OWVVVVVVHO...",
+              "..OKOYYYYYYOKO..",
               "..OkOATTTTAOkO..",
-              "..OKOAgggAAOKO..",
-              "...OAAAAAAAAO...",
-              "....OOOOOOOO...."],
+              "..OKOHAVVAHOKO..",
+              "...OOOKkKkOOO...",
+              ".....OkKkKO.....",
+              "......OKkO......"],
     },
+
     "boat": {
         "e": ["................",
               "......OOO.......",
@@ -440,7 +442,7 @@ FLASH: dict[str, dict[str, list[tuple[int, int]]]] = {
 }
 PEOPLE = ("soldier", "archer", "runner", "rocket", "hacker")
 # Which letters a smaller size keeps first, when several fall in one of its pixels.
-KEEP = "FfVgTtHGWAakKwO"
+KEEP = "FfVgYRTtHGWAakKwuUO"
 
 
 def side(facing: float) -> str:
@@ -541,7 +543,7 @@ def sprite(look: Look, state: str, frame: int, facing: float, size: tuple[int, i
     palette = {"O": "#14181f", "A": look.armour, "a": _mix(look.armour, "#000000", 0.35),
                "H": _mix(look.armour, "#ffffff", 0.4), "T": team_colour, "t": _mix(team_colour, "#000000", 0.4),
                "V": look.glow, "G": "#3e4652", "g": look.glow, "F": look.flash, "f": look.edge, "K": "#2a2e36",
-               "k": "#5a606a", "W": look.trim, "w": "#c8e0ff", "S": SHADOW}
+               "k": "#5a606a", "W": look.trim, "w": "#c8e0ff", "Y": "#e8b830", "S": SHADOW}
     rows = art(look.shape, "idle" if state == "die" else state, frame, size, side(facing))
     w, h = size
     sink = int(round(dying * h * 0.6)) if state == "die" else 0
@@ -559,12 +561,338 @@ def sprite(look: Look, state: str, frame: int, facing: float, size: tuple[int, i
     return tuple(out)
 
 
-@lru_cache(maxsize=1024)
-def building_sprite(kind_name: str, size: tuple[int, int], tiles: tuple[int, int], team_colour: str,
-                    chosen: bool = False, turret: bool = False) -> tuple[tuple[str | None, ...], ...]:
-    """A building's sprite over all its tiles, in the same plated armour as the units: a roof of
-    grey plates with the side's colour in stripes along it, walls with glowing windows, a dark
-    door, and a shadow along its foot; a turret has its energy gun on top."""
+class _Pad:
+    """A drawing being made in letters (as :data:`ART`), with a few shapes to make it from."""
+
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        self.g = [["."] * w for _ in range(h)]
+
+    def put(self, x, y, c):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.g[y][x] = c
+
+    def rect(self, x0, y0, x1, y1, c, edge=None):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                on = edge and (x in (x0, x1) or y in (y0, y1))
+                self.put(x, y, edge if on else c)
+
+    def hline(self, x0, x1, y, c):
+        for x in range(x0, x1 + 1):
+            self.put(x, y, c)
+
+    def vline(self, x, y0, y1, c):
+        for y in range(y0, y1 + 1):
+            self.put(x, y, c)
+
+    def oval(self, cx, cy, rx, ry, c, edge=None, light=None, top=False):
+        for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+            for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+                dx, dy = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+                d = dx * dx + dy * dy
+                if d <= 1 and (not top or y + 0.5 <= cy):
+                    col = c
+                    if light and dx < -0.15 and dy < -0.15 and d < 0.55:
+                        col = light
+                    if edge and d > 0.62:
+                        col = edge
+                    self.put(x, y, col)
+
+    def line(self, x0, y0, x1, y1, c):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(n + 1):
+            self.put(round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n), c)
+
+    def every(self, x0, x1, y, step, c):
+        for x in range(x0, x1 + 1, step):
+            self.put(x, y, c)
+
+    def shadow(self):
+        """A shadow on the row under the lowest one drawn, a pixel wider to the right."""
+        low = max(y for y in range(self.h - 1) if any(c != "." for c in self.g[y]))
+        above, under = self.g[low], self.g[low + 1]
+        for x in range(self.w):
+            if under[x] == "." and (above[x] != "." or (x and above[x - 1] != ".")):
+                under[x] = "S"
+
+    def rows(self):
+        return ["".join(r) for r in self.g]
+
+
+def _yard():
+    p = _Pad(48, 24)
+    p.rect(2, 9, 45, 22, "A", "O")                     # the base block
+    p.rect(3, 10, 44, 12, "H")                         # its lit top edge
+    p.hline(3, 44, 13, "a")
+    p.rect(3, 15, 44, 16, "T")                         # side colour band
+    p.hline(3, 44, 17, "t")
+    p.every(6, 44, 10, 6, "a")
+    for x in (6, 12, 34, 40):                          # windows
+        p.rect(x, 19, x + 2, 19, "V")
+    p.rect(20, 17, 27, 22, "K", "O")                   # the doors
+    p.vline(23, 18, 22, "O")
+    p.hline(21, 26, 17, "g")
+    p.oval(24, 11, 11, 9, "V", "O", "W", top=True)     # the glowing dome
+    for x in range(14, 35):                            # the dome's rim
+        p.put(x, 11, "G")
+    p.hline(13, 35, 12, "O")
+    p.vline(24, 0, 2, "k")                             # aerial
+    p.put(24, 0, "R")
+    p.rect(4, 5, 8, 9, "A", "O")                       # radar mast on the left
+    p.line(3, 3, 9, 5, "k")
+    p.put(9, 5, "W")
+    p.rect(39, 6, 43, 9, "a", "O")                     # vent on the right
+    p.every(40, 42, 7, 2, "g")
+    p.shadow()
+    return p.rows()
+
+
+def _plant():
+    p = _Pad(32, 16)
+    p.rect(1, 10, 30, 14, "a", "O")                    # the base
+    p.hline(2, 29, 10, "H")
+    p.rect(2, 12, 29, 12, "T")
+    p.every(4, 28, 13, 4, "g")
+    for x0, x1 in ((4, 9), (27, 22)):                  # struts holding the sphere
+        p.line(x0, 10, x1, 4, "G")
+    p.oval(16, 6.5, 7.5, 6, "V", "O", "W")             # the glowing sphere
+    p.hline(10, 22, 7, "g")                            # a band round it
+    p.rect(2, 6, 4, 10, "A", "O")                      # cooling stacks
+    p.rect(27, 6, 29, 10, "A", "O")
+    p.put(3, 5, "w")
+    p.put(28, 5, "w")
+    p.shadow()
+    return p.rows()
+
+
+def _refinery():
+    p = _Pad(48, 16)
+    p.rect(1, 4, 22, 14, "A", "O")                     # the hall
+    p.rect(2, 5, 21, 6, "H")
+    p.rect(2, 8, 21, 8, "T")
+    p.rect(9, 10, 15, 14, "K", "O")                    # the intake door
+    p.hline(10, 14, 10, "Y")
+    p.rect(3, 10, 6, 11, "V")
+    p.rect(18, 10, 20, 11, "V")
+    for cx in (28, 37):                                # two tanks
+        p.rect(cx - 4, 2, cx + 4, 14, "A", "O")
+        p.oval(cx, 2.5, 4.5, 2, "H", "O")
+        p.vline(cx - 2, 4, 13, "H")
+        p.vline(cx + 3, 4, 13, "a")
+        p.hline(cx - 3, cx + 3, 9, "T")
+    p.rect(42, 7, 46, 14, "a", "O")                    # a pump house
+    p.rect(43, 9, 45, 10, "g")
+    for y in (6, 11):                                  # pipes between them
+        p.hline(22, 42, y, "k")
+    p.put(33, 6, "Y")
+    p.vline(14, 0, 4, "k")                             # a chimney
+    p.put(14, 0, "w")
+    p.shadow()
+    return p.rows()
+
+
+def _barracks():
+    p = _Pad(32, 16)
+    p.rect(3, 2, 28, 9, "A", "O")                      # the hall at the back
+    p.rect(4, 3, 27, 4, "H")
+    p.rect(4, 6, 27, 6, "T")
+    p.every(6, 26, 8, 4, "V")
+    p.rect(13, 6, 18, 9, "K", "O")
+    p.hline(1, 30, 11, "k")                            # fence round the yard
+    p.hline(1, 30, 14, "k")
+    p.every(1, 30, 12, 4, "G")
+    p.every(1, 30, 13, 4, "G")
+    p.vline(1, 9, 14, "G")
+    p.vline(30, 9, 14, "G")
+    p.vline(26, 0, 6, "k")                             # a flag
+    p.rect(27, 0, 30, 2, "T")
+    p.put(27, 2, "t")
+    p.put(9, 12, "a")                                  # crates
+    p.rect(20, 12, 22, 13, "a", "O")
+    p.shadow()
+    return p.rows()
+
+
+def _factory():
+    p = _Pad(48, 16)
+    p.rect(1, 5, 46, 14, "A", "O")                     # the hall
+    for x in range(1, 46, 9):                          # a saw-tooth roof
+        p.line(x, 5, x + 8, 1, "H")
+        p.vline(x + 8, 1, 5, "O")
+        for y in range(2, 5):
+            for xx in range(x + 1, x + 8):
+                if (xx - x) * 4 // 8 > 4 - y and p.g[y][xx] == ".":
+                    p.put(xx, y, "a")
+    p.rect(2, 6, 45, 6, "T")
+    p.rect(14, 8, 33, 14, "K", "O")                    # the big bay door
+    for x in range(15, 33):
+        p.put(x, 8, "Y" if (x // 2) % 2 else "O")
+    p.line(18, 13, 22, 10, "G")                        # a robot arm in the bay
+    p.line(22, 10, 27, 11, "G")
+    p.put(27, 12, "g")
+    p.put(28, 11, "g")
+    p.rect(4, 9, 10, 11, "V")
+    p.rect(37, 9, 43, 11, "V")
+    p.shadow()
+    return p.rows()
+
+
+def _armory():
+    p = _Pad(32, 16)
+    p.rect(2, 6, 29, 14, "A", "O")                     # a low bunker
+    p.line(2, 6, 7, 2, "O")
+    p.line(29, 6, 24, 2, "O")
+    p.hline(7, 24, 2, "O")
+    for y in range(3, 6):
+        p.hline(8 - (y - 2), 23 + (y - 2), y, "H" if y < 5 else "a")
+    p.rect(3, 8, 28, 8, "T")
+    p.rect(12, 10, 19, 14, "K", "O")
+    p.hline(13, 18, 10, "R")
+    for x in (4, 22):                                  # racks of rounds
+        p.rect(x, 10, x + 5, 12, "G")
+        p.every(x, x + 5, 11, 2, "Y")
+    p.every(10, 22, 3, 4, "g")
+    p.shadow()
+    return p.rows()
+
+
+def _shipyard():
+    p = _Pad(48, 16)
+    p.rect(0, 12, 47, 15, "U")                         # water in front
+    p.every(2, 46, 14, 5, "u")
+    p.rect(1, 6, 13, 12, "A", "O")                     # the shed
+    p.rect(2, 7, 12, 7, "H")
+    p.rect(2, 9, 12, 9, "T")
+    p.rect(4, 10, 6, 11, "V")
+    p.rect(14, 10, 46, 12, "k", "O")                   # the slipway
+    p.oval(30, 9.5, 10, 2.5, "a", "O")                 # a hull being built
+    p.hline(22, 38, 8, "T")
+    for x in (17, 43):                                 # the crane's legs
+        p.vline(x, 1, 10, "Y")
+    p.hline(15, 46, 1, "Y")                            # its beam
+    p.every(18, 42, 1, 3, "O")
+    p.rect(27, 2, 29, 3, "K")                          # the trolley and hook
+    p.vline(28, 4, 6, "k")
+    p.put(28, 7, "g")
+    p.shadow()
+    return p.rows()
+
+
+def _spire():
+    p = _Pad(32, 16)
+    p.rect(6, 11, 25, 14, "A", "O")                    # the plinth
+    p.hline(7, 24, 11, "H")
+    p.hline(7, 24, 13, "T")
+    for y in range(3, 11):                             # the tapering spire
+        half = 2 + (y - 3) // 2
+        p.hline(16 - half, 15 + half, y, "a")
+        p.put(16 - half, y, "O")
+        p.put(15 + half, y, "O")
+        p.put(16 - half + 1, y, "H")
+    for y in (5, 7, 9):                                # coils round it
+        half = 3 + (y - 3) // 2
+        p.hline(16 - half, 15 + half, y, "g")
+    p.oval(16, 1.5, 3, 2, "V", None, "W")              # the storm orb
+    p.line(9, 3, 12, 1, "w")                           # sparks
+    p.line(23, 3, 20, 1, "w")
+    p.shadow()
+    return p.rows()
+
+
+def _turret():
+    return [".....OOOOOO.....",                       # a gun head with twin barrels
+            ".....OGVGGOKKKKg",
+            "....OOGGGGOKKKKg",
+            "...OHHHHHHHHO...",                       # on a stepped tower
+            "...OAAAAAAAAO...",
+            "..OTTTTTTTTTTO..",
+            "..OaaaaaaaaaaO..",
+            "...SSSSSSSSSSSS."]
+
+
+def _watchtower():
+    p = _Pad(16, 8)
+    p.vline(5, 3, 6, "G")                              # legs
+    p.vline(10, 3, 6, "G")
+    p.line(5, 6, 10, 3, "k")
+    p.rect(3, 0, 12, 2, "A", "O")                      # the lookout
+    p.hline(4, 11, 1, "T")
+    p.put(6, 1, "V")
+    p.hline(13, 15, 1, "K")
+    p.rect(4, 6, 11, 6, "a")
+    p.shadow()
+    return p.rows()
+
+
+def _cannon():
+    p = _Pad(16, 8)
+    p.oval(8, 5, 6.5, 2.2, "a", "O")                   # a squat round base
+    p.hline(3, 13, 5, "T")
+    p.oval(7, 3, 3.5, 2, "A", "O", "H")                # the breech
+    p.rect(9, 2, 15, 3, "K", "O")                      # one big barrel
+    p.put(15, 2, "g")
+    p.shadow()
+    return p.rows()
+
+
+def _boltcaster():
+    p = _Pad(16, 8)
+    p.rect(4, 4, 11, 6, "a", "O")
+    p.hline(5, 10, 5, "T")
+    p.rect(6, 2, 9, 3, "G", "O")
+    p.oval(8, 1.2, 2.5, 1.6, "V", None, "W")           # its charged coil
+    p.put(4, 1, "w")
+    p.put(12, 1, "w")
+    p.shadow()
+    return p.rows()
+
+
+def _workshop():
+    p = _Pad(32, 16)
+    p.rect(3, 5, 28, 14, "A", "O")
+    p.line(3, 5, 15, 1, "O")
+    p.line(28, 5, 16, 1, "O")
+    for y in range(2, 5):
+        for x in range(4, 28):
+            if abs(x - 15.5) < (y - 1) * 3 and p.g[y][x] == ".":
+                p.put(x, y, "H" if x < 16 else "a")
+    p.rect(4, 7, 27, 7, "T")
+    p.rect(12, 9, 19, 14, "K", "O")
+    p.put(15, 11, "g")
+    p.put(16, 11, "g")
+    p.rect(5, 9, 9, 11, "V")
+    p.rect(22, 9, 26, 11, "V")
+    p.oval(15.5, 3.2, 1.5, 1.2, "g")                   # a gear window
+    p.shadow()
+    return p.rows()
+
+
+# Each building drawn by hand at 16×8 quadrant pixels a tile (4× zoom), in the letters of
+# :data:`ART` and a few of its own: Y yellow (hazard paint, cranes), R a red lamp, U water and
+# u its foam. Smaller zooms are worked out from these as the units are.
+BUILDING_ART: dict[str, tuple[str, ...]] = {name: tuple(f()) for name, f in (
+    ("yard", _yard),
+    ("plant", _plant),
+    ("refinery", _refinery),
+    ("barracks", _barracks),
+    ("factory", _factory),
+    ("armory", _armory),
+    ("shipyard", _shipyard),
+    ("spire", _spire),
+    ("turret", _turret),
+    ("watchtower", _watchtower),
+    ("cannon", _cannon),
+    ("boltcaster", _boltcaster),
+    ("workshop", _workshop),
+)}
+
+
+def _plain_building(kind_name: str, size: tuple[int, int], tiles: tuple[int, int], team_colour: str,
+                    chosen: bool, turret: bool) -> list[list[str | None]]:
+    """A building with no drawing of its own: a roof of grey plates with the side's colour in
+    stripes along it, walls with glowing windows, a dark door, and a shadow along its foot; a
+    turret has its energy gun on top."""
     tw, th = tiles
     w, h = size[0] * tw, size[1] * th
     wall = "#5a6474" if not chosen else "#7a8696"
@@ -593,8 +921,55 @@ def building_sprite(kind_name: str, size: tuple[int, int], tiles: tuple[int, int
             if turret and math.hypot(u - 0.5, (v - 0.32) * h / w) < 0.2:
                 c = "#3e4652" if math.hypot(u - 0.5, (v - 0.32) * h / w) > 0.1 else "#62d8f8"
             row.append(c)
-        out.append(tuple(row))
-    return tuple(out)
+        out.append(row)
+    return out
+
+
+@lru_cache(maxsize=1024)
+def building_sprite(kind_name: str, size: tuple[int, int], tiles: tuple[int, int], team_colour: str,
+                    chosen: bool = False, turret: bool = False, hurt: float = 0.0, frame: int = 0,
+                    facing: float = 0.0) -> tuple[tuple[str | None, ...], ...]:
+    """A building's sprite over all its tiles (``tiles`` across and down, each ``size`` quadrant
+    pixels), in the same plated armour as the units: its drawing from :data:`BUILDING_ART`, or a
+    turret's if it has a gun and none of its own, or a plain block of plates and windows.
+
+    ``chosen`` lights its plates; ``hurt`` (0 to 1, the share of its health gone) scorches it
+    past a half and sets it burning past three quarters, the flames flickering with ``frame``; a
+    gun facing west (``facing``, radians) is turned round."""
+    tw, th = tiles
+    w, h = size[0] * tw, size[1] * th
+    drawing = BUILDING_ART.get(kind_name) or (BUILDING_ART["turret"] if turret else None)
+    if drawing is None:
+        out = _plain_building(kind_name, size, tiles, team_colour, chosen, turret)
+    else:
+        rows = list(drawing) if (len(drawing[0]), len(drawing)) == (w, h) else _shrink(drawing, (w, h))
+        if turret and math.cos(facing) < -0.2:
+            rows = [r[::-1] for r in rows]
+        plate = "#a8b2c2" if chosen else "#8a94a6"
+        palette = {"O": "#14181f", "A": plate, "a": _mix(plate, "#000000", 0.35), "H": _mix(plate, "#ffffff", 0.4),
+                   "T": team_colour, "t": _mix(team_colour, "#000000", 0.4), "V": "#62d8f8", "g": "#62d8f8",
+                   "G": "#3e4652", "K": "#2a2e36", "k": "#5a606a", "W": "#e8ecf0", "w": "#c8e0ff", "Y": "#e8b830",
+                   "R": "#ff5040", "U": "#2a4a78", "u": "#6a8ab8", "F": "#ffd060", "f": "#ff7030", "S": SHADOW}
+        out = [[palette.get(c) if c != "." else None for c in r] for r in rows]
+    if hurt > 0.5:
+        dark = 0.15 if hurt <= 0.75 else 0.3                              # grimed over, lights still on
+        out = [[c if c in (None, SHADOW, "#62d8f8", team_colour) else _mix(c, "#000000", dark) for c in r]
+               for r in out]
+        solid = [(i, j) for j in range(h * 2 // 3) for i in range(w) if out[j][i] not in (None, SHADOW)]
+        seed = sum(map(ord, kind_name))
+        for n in range(2 if hurt <= 0.75 else 4):
+            if not solid:
+                break
+            i, j = solid[(seed * (n + 3) * 7919) % len(solid)]
+            for x in (i, i + 1):                                          # a scorch mark
+                if x < w and out[j][x] not in (None, SHADOW):
+                    out[j][x] = "#2a2420"
+            if hurt > 0.75:                                               # burning, smoke above
+                for dy, c in ((1, "#ffd060" if (frame + n) % 2 else "#ff7030"),
+                              (2, "#ff7030" if (frame + n) % 2 else "#ffd060"), (3, "#4a4644")):
+                    if j - dy >= 0:
+                        out[j - dy][i + (frame + n) % 2 if dy == 3 and i + 1 < w else i] = c
+    return tuple(tuple(r) for r in out)
 
 
 class Layer:
@@ -724,5 +1099,5 @@ def _names() -> set[str]:
     return set(PRESETS)
 
 
-__all__ = ["ART", "DIE_SECONDS", "FLASH", "KEEP", "LOOKS", "PEOPLE", "SHADOW", "SHAPES", "SHOT_LOOKS", "STATES", "Effects", "Layer", "Look",
+__all__ = ["ART", "BUILDING_ART", "DIE_SECONDS", "FLASH", "KEEP", "LOOKS", "PEOPLE", "SHADOW", "SHAPES", "SHOT_LOOKS", "STATES", "Effects", "Layer", "Look",
            "ShotLook", "art", "building_sprite", "drawn", "look_for", "side", "shot_pixels", "sprite"]
