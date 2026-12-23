@@ -78,6 +78,35 @@ def test_mirrored_maps_are_fair():
     assert fair.money == {1: 500, 2: 500} and fair.problems() == []
 
 
+def test_mirrors_every_way():
+    rows = ["##########",
+            "#~.......#",
+            "#........#",
+            "#........#",
+            "#.......*#",
+            "##########"]
+    m = BattleMap(rows, [Placed("plant", 2, 6, 3, rally=(6.0, 2.0))], {2: 900})
+    east = m.mirrored(how="east")                       # side 2 is in the east, so it's copied
+    assert east.rows[4] == "#*......*#" and east.rows[1] == "#........#"
+    assert [(t.team, t.x, t.y, t.rally) for t in east.things] == [(2, 6, 3, (6.0, 2.0)), (1, 2, 3, (4.0, 2.0))]
+    assert east.money == {1: 900, 2: 900}
+    south = m.mirrored(how="south")
+    assert south.rows[1] == "#.......*#" and [(t.team, t.x, t.y) for t in south.things][1] == (1, 6, 1)
+    north = m.mirrored(how="north", team=2, other=3)
+    assert north.rows[4] == "#~.......#" and (3, 6, 1) in [(t.team, t.x, t.y) for t in north.things]
+    turn = m.mirrored(how="turn")                       # side 2 has nothing in the west: side 1 copied
+    assert turn.rows[4] == "#.......~#" and turn.things == [] and turn.money == {}
+    m.things[0] = Placed("plant", 1, 1, 2)
+    turn = m.mirrored(how="turn")
+    assert turn.rows[1] == "#~......*#"[:0] + turn.rows[1] and turn.rows[4] == "#.......~#"
+    assert [(t.team, t.x, t.y) for t in turn.things] == [(1, 1, 2), (2, 7, 2)]
+    corners = m.mirrored(how="corners")
+    assert sorted((t.team, t.x, t.y) for t in corners.things) == [(1, 1, 2), (2, 7, 2), (3, 1, 2), (4, 7, 2)]
+    assert corners.rows[4] == "#~......~#" and corners.rows[1] == "#~......~#"
+    with pytest.raises(HearthValueError):
+        m.mirrored(how="sideways")
+
+
 def test_painting_and_putting_things_down():
     ed = RtsMapEditor()
     app = App(ed, headless=(110, 32))
@@ -118,6 +147,20 @@ def test_the_mouse_paints_in_one_stroke():
     assert ed.brush == ed.map.rows[5 + ed.cam[1]][20 + ed.cam[0]]
 
 
+def test_mirroring_in_the_editor():
+    ed = RtsMapEditor()
+    app = App(ed, headless=(110, 32))
+    ed.cursor = [80, 5]
+    press(app, "~", "enter", "m")
+    assert ed.mirroring and "mirror which way?" in app.screen.front.text()
+    press(app, "e")
+    assert not ed.mirroring and ed.map.rows[5][3] == "~" and ed.map.problems() == []
+    assert ed.map.copied_side("east") == 2
+    assert {t.team for t in ed.map.things} == {1, 2}
+    press(app, "m", "escape")
+    assert app.scene is ed and not ed.mirroring and len(ed.undo) == 2
+
+
 def test_rally_points_and_problems_in_the_editor():
     ed = RtsMapEditor()
     app = App(ed, headless=(110, 32))
@@ -147,7 +190,7 @@ def test_save_open_and_other_rules(tmp_path):
     assert "giant" in ed.kinds
     ed.cursor = [30, 5]
     ed.kind = "giant"
-    press(app, "tab", "enter", "m", "ctrl+s")
+    press(app, "tab", "enter", "m", "w", "ctrl+s")
     saved = load_map(path)
     assert {(t.kind, t.team) for t in saved.things if t.kind == "giant"} == {("giant", 1), ("giant", 2)}
     scene, name = _scene("rtsmap", build_parser().parse_args(["rtsmap", str(path), str(rules)]))

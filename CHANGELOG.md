@@ -46,7 +46,9 @@ All notable changes are recorded here. The format follows
   weapons and armours in one rules file, with renames followed through, who beats whom one on
   one, each building's place in the tech tree, and `g` to try a unit in the strategy lab.
 - Maps of your own in real-time strategy: `BattleMap` holds a map's tiles, each side's start and
-  money as data, says what would spoil a game on it, and mirrors one side's half to make it fair.
+  money as data, says what would spoil a game on it, and mirrors part of it to make it fair: east
+  onto west or west onto east, north onto south or back, turned half round, or one quarter onto
+  all four corners for four sides.
   The skirmish map editor (`hearthglyph rtsmap [map.json [rules.json]]`) paints the ground, puts
   down each side's start with rally points, and plays the map against the computer.
 

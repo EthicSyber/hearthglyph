@@ -1762,22 +1762,87 @@ class BattleMap:
                             todo.append((nx, ny))
         return region
 
-    def mirrored(self, kinds: dict[str, UnitKind] | None = None, team: int = 1, other: int = 2) -> "BattleMap":
-        """A fair map from one side's half: the west half's tiles copied, flipped, onto the east, and
-        ``team``'s things (and money) copied for ``other``, whose own are dropped."""
-        half = (self.width + 1) // 2
-        rows = [r[:half] + r[:self.width - half][::-1] for r in self.rows]
-        things = [t for t in self.things if t.team != other]
+    def _kept(self, how: str) -> Callable[[int, int], bool]:
+        W, H = self.width, self.height
+
+        def kept(x: int, y: int) -> bool:
+            if how == "west":
+                return x < (W + 1) // 2
+            if how == "east":
+                return x >= W // 2
+            if how == "north":
+                return y < (H + 1) // 2
+            if how == "south":
+                return y >= H // 2
+            if how == "turn":
+                return x < W // 2 or (W % 2 == 1 and x == W // 2 and y < (H + 1) // 2)
+            return x < (W + 1) // 2 and y < (H + 1) // 2
+
+        return kept
+
+    def copied_side(self, how: str = "west", kinds: dict[str, UnitKind] | None = None) -> int:
+        """The side :meth:`mirrored` copies when it isn't told: the one with most of its things in
+        the part kept (side 1, or side 2 for east and south, when nobody's there)."""
+        if how not in MIRRORS:
+            raise HearthValueError(f"mirror {how}? one of {', '.join(MIRRORS)}", value=how)
+        kept = self._kept(how)
+        inside: dict[int, int] = {}
         for t in self.things:
-            if t.team == team:
+            inside[t.team] = inside.get(t.team, 0) + sum(1 for c in self.cells(t, kinds) if kept(*c))
+        best = max(inside.values(), default=0)
+        return min(t for t, n in inside.items() if n == best) if best else (2 if how in ("east", "south") else 1)
+
+    def mirrored(self, kinds: dict[str, UnitKind] | None = None, how: str = "west", team: int | None = None,
+                 other: int | None = None) -> "BattleMap":
+        """A fair map from part of this one (see :data:`MIRRORS`): ``how`` says which part is kept
+        and copied, flipped, over the rest: ``"west"`` (the west half onto the east), ``"east"``,
+        ``"north"`` (onto the south), ``"south"``, ``"turn"`` (the west half turned half round onto
+        the east, so north and south swap too), or ``"corners"`` (the north-west quarter onto all
+        four, for four sides). ``team``'s things and money are copied for ``other`` (for corners,
+        for each other side of 1 to 4, clockwise from the north-east); their own are dropped.
+        Without a ``team``, it's the side with most of its things in the kept part; ``other`` is
+        the other of 1 and 2."""
+        if how not in MIRRORS:
+            raise HearthValueError(f"mirror {how}? one of {', '.join(MIRRORS)}", value=how)
+        W, H = self.width, self.height
+
+        kept = self._kept(how)
+        if team is None:
+            team = self.copied_side(how, kinds)
+        if how == "corners":
+            rest = [t for t in (1, 2, 3, 4) if t != team]
+            copies = [(rest[0], True, False), (rest[2], True, True), (rest[1], False, True)]
+        else:
+            copies = [(other if other is not None else (1 if team == 2 else 2),
+                       how in ("west", "east", "turn"), how in ("north", "south", "turn"))]
+
+        def source(x: int, y: int) -> tuple[int, int]:
+            if kept(x, y):
+                return x, y
+            if how in ("west", "east"):
+                return W - 1 - x, y
+            if how in ("north", "south"):
+                return x, H - 1 - y
+            if how == "turn":
+                return W - 1 - x, H - 1 - y
+            return (x if x < (W + 1) // 2 else W - 1 - x), (y if y < (H + 1) // 2 else H - 1 - y)
+        rows = ["".join(self.rows[sy][sx] for sx, sy in (source(x, y) for x in range(W))) for y in range(H)]
+        receivers = {c[0] for c in copies}
+        things = [t for t in self.things if t.team not in receivers]
+        money = {t: v for t, v in self.money.items() if t not in receivers}
+        for side, fx, fy in copies:
+            for t in self.things:
+                if t.team != team:
+                    continue
                 cells = self.cells(t, kinds)
                 w = max(x for x, _ in cells) - t.x + 1
-                rally = (self.width - t.rally[0], t.rally[1]) if t.rally else None
-                things.append(Placed(t.kind, other, self.width - t.x - w, t.y, rally))
-        money = dict(self.money)
-        if team in money:
-            money[other] = money[team]
-        return BattleMap(rows, things, money, self.title, self.about)
+                h = max(y for _, y in cells) - t.y + 1
+                rally = (W - t.rally[0] if fx else t.rally[0], H - t.rally[1] if fy else t.rally[1]) \
+                    if t.rally else None
+                things.append(Placed(t.kind, side, W - t.x - w if fx else t.x, H - t.y - h if fy else t.y, rally))
+            if team in self.money:
+                money[side] = self.money[team]
+        return BattleMap(rows, things, dict(sorted(money.items())), self.title, self.about)
 
     def to_data(self) -> dict:
         data = {"rows": list(self.rows), "things": [t.to_data() for t in self.things],
@@ -1801,6 +1866,12 @@ class BattleMap:
                        money, str(data.get("title", "")), str(data.get("about", "")))
         except HearthValueError as e:
             raise CorruptSaveError(f"the map doesn't make sense: {e}") from e
+
+
+MIRRORS = {"west": "the west half onto the east", "east": "the east half onto the west",
+           "north": "the north half onto the south", "south": "the south half onto the north",
+           "turn": "the west half turned half round onto the east",
+           "corners": "the north-west quarter onto all four corners"}
 
 
 def load_map(path) -> BattleMap:
@@ -1841,7 +1912,7 @@ def skirmish(seed: int = 1, on_event: Callable[[str, dict], None] | None = None,
     return SKIRMISH_MAP.field(seed=seed, on_event=on_event, fog=fog)
 
 
-__all__ = ["BattleMap", "Placed", "SKIRMISH_MAP", "load_map", "save_map", "ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
+__all__ = ["BattleMap", "MIRRORS", "Placed", "SKIRMISH_MAP", "load_map", "save_map", "ABOUT", "ELITE_HEAL", "RANKS", "RANK_DAMAGE", "ROLES", "TEAM_COLOURS", "about_from_data",
            "ARMOURS", "VERSUS", "Shot", "check_versus", "load_rules", "rules_from_data", "rules_to_data",
            "save_rules", "CHASE", "CROWD", "FORMATIONS", "GROUPS", "KINDS", "LEAVE", "LOOK_EVERY", "OPAQUE", "ORDERS", "SKIRMISH", "SLOW", "TILES", "WALLS", "Field", "Order",
            "Selection", "Unit", "UnitKind", "skirmish"]

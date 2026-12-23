@@ -2787,8 +2787,16 @@ assert field.money == {1: 500, 2: 500}
 
 `problems(kinds)` says in words what would spoil a game: things the rules don't know, off the
 map, on rock, water or woods, or on top of each other; fewer than two sides; a side with no
-buildings; sides that can't reach each other on foot; no ore. `mirrored()` makes a map fair: the
-west half's tiles copied, flipped, onto the east, and side 1's things and money copied for side 2.
+buildings; sides that can't reach each other on foot; no ore.
+
+`mirrored(how=...)` makes a map fair by copying part of it, flipped, over the rest (`MIRRORS`
+says each in words): `"west"` (the west half onto the east, the default), `"east"`, `"north"`
+(onto the south), `"south"`, `"turn"` (the west half turned half round onto the east, so a base
+in the north-west faces one in the south-east), or `"corners"` (the north-west quarter onto all
+four, for four sides). One side's things and money are copied for the other, whose own are
+dropped; for corners, for each of the other three sides, clockwise from the north-east. Which
+side is copied is `copied_side(how)`, the one with most in the part kept, unless you give
+`team` (and `other`).
 `at(x, y)` says what stands on a tile. `to_data` and `BattleMap.from_data`, `save_map` and
 `load_map` keep one in a JSON file.
 
@@ -2805,8 +2813,9 @@ It has two modes (`tab`):
   where it fits, red where it doesn't), a right-click or `x` takes it away, and `r` on a building
   then a place sets its rally point.
 
-Arrows move the cursor (shift for five), `+` and `-` change the side's money, `m` makes the map
-fair, `n` and `a` give it a name and a description, ctrl+z undoes and ctrl+s saves. The sidebar
+Arrows move the cursor (shift for five), `+` and `-` change the side's money, `m` then `w`, `e`,
+`n`, `s`, `t` or `c` makes the map fair that way (the sidebar lists them; esc thinks better of
+it), `n` and `a` give it a name and a description, ctrl+z undoes and ctrl+s saves. The sidebar
 lists the map's problems as you go; once there are none, `g` plays it in the strategy lab
 against the computer, and `q` comes back.
 

@@ -52,6 +52,10 @@ Done:
 - maps of your own as data, made fair by mirroring, and the skirmish map editor, `hearthglyph rtsmap`
 
 To do:
+- more kinds of ground, as data: swamp, lava and volcanic rock, ash, snow and ice, desert sand,
+  shallow and deep water, cliffs
+- more than one resource, each with its own fields, harvesters and stores
+- ships and shipyards, and units that cross both land and water
 - missions with briefings and objectives, tower defence and superweapons
 - the showcase skirmish with a sidebar, a template and a tutorial
 - a 3D view of the same game, on the true-3D renderer: units as real models with moving parts,

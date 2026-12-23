@@ -15,8 +15,11 @@ change:
   makes (then a click or enter on the place).
 
 In either: arrows move the cursor (shift for five), ``+`` and ``-`` change the chosen side's
-money, ``m`` makes the map fair (the west half copied onto the east, flipped, and side 1's start
-given to side 2), ``n`` names it and ``a`` says what it is, ``g`` plays it in the strategy lab
+money, ``m`` makes the map fair, then a key says how: ``w`` the west half copied, flipped, onto
+the east, ``e`` the east onto the west, ``n`` the north onto the south, ``s`` the south onto the
+north, ``t`` the west half turned half round onto the east, ``c`` the north-west quarter onto all
+four corners for four sides; the start of the side with most in the part kept is copied for the
+other (or the others), ``n`` names it and ``a`` says what it is, ``g`` plays it in the strategy lab
 against the computer, ctrl+z undoes, ctrl+s saves and ``q`` quits. The sidebar lists anything
 that would spoil a game (sides that can't reach each other, a side with no buildings, no ore).
 """
@@ -27,7 +30,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..engine.rts import (KINDS, TEAM_COLOURS, TILES, VERSUS, WALLS, BattleMap, Placed, SKIRMISH_MAP,
+from ..engine.rts import (KINDS, MIRRORS, TEAM_COLOURS, TILES, VERSUS, WALLS, BattleMap, Placed, SKIRMISH_MAP,
                           load_map, load_rules, save_map)
 from ..errors import HearthglyphException
 from ..term import Key, Mouse, Scene, Surface, alert, ask_text, key_hints
@@ -38,6 +41,7 @@ BRUSHES = (1, 3, 5)
 PAINT = ".,=#~T*"
 MONEY_STEP = 250
 TEAMS = (1, 2, 3, 4)
+MIRROR_KEYS = {"w": "west", "e": "east", "n": "north", "s": "south", "t": "turn", "c": "corners"}
 
 
 class RtsMapEditor(Scene):
@@ -61,6 +65,7 @@ class RtsMapEditor(Scene):
         self.undo: list[BattleMap] = []
         self.dirty = False
         self.rallying: Placed | None = None
+        self.mirroring = False                          # m pressed: the next key says which way
         self.problems = self.map.problems(self.kinds)
         self.screen = (100, 30)
         self._stroke = False                            # a drag paints as one change
@@ -138,9 +143,13 @@ class RtsMapEditor(Scene):
         now = self.map.money.get(self.team, 0)
         self.change(lambda: self.map.money.__setitem__(self.team, max(0, now + by)))
 
-    def mirror(self) -> None:
-        self.change(lambda: setattr(self, "map", self.map.mirrored(self.kinds)))
-        self.note("The west half copied onto the east, and side 1's start given to side 2.")
+    def mirror(self, how: str = "west") -> None:
+        """Make the map fair (see :meth:`~hearthglyph.engine.rts.BattleMap.mirrored`): the start
+        of the side with most in the part kept is copied for the other side (or the others)."""
+        team = self.map.copied_side(how, self.kinds)
+        self.change(lambda: setattr(self, "map", self.map.mirrored(self.kinds, how, team)))
+        whose = "everyone else" if how == "corners" else f"side {1 if team == 2 else 2}"
+        self.note(f"{MIRRORS[how][0].upper()}{MIRRORS[how][1:]}, and side {team}'s start given to {whose}.")
 
     def note(self, text: str) -> None:
         if getattr(self, "app", None) is not None:
@@ -154,6 +163,11 @@ class RtsMapEditor(Scene):
             return False
         k = str(ev)
         x, y = self.cursor
+        if self.mirroring:
+            self.mirroring = False
+            if k in MIRROR_KEYS:
+                self.mirror(MIRROR_KEYS[k])
+            return True
         if k in ("up", "down", "left", "right", "shift+up", "shift+down", "shift+left", "shift+right"):
             step = 5 if "shift" in k else 1
             dx = {"left": -1, "right": 1}.get(k.split("+")[-1], 0) * step
@@ -178,7 +192,7 @@ class RtsMapEditor(Scene):
         elif k == "-":
             self.set_money(-MONEY_STEP)
         elif k == "m":
-            self.mirror()
+            self.mirroring = True
         elif k == "g":
             self.play()
         elif k == "n":
@@ -401,6 +415,13 @@ class RtsMapEditor(Scene):
                 say(f"{k.size[0]}×{k.size[1]}" if k.building else f"cost {k.cost}")
         if self.rallying is not None:
             say(f"rally for the {self.rallying.kind}: a place", "bold #ffd27a on #12161e")
+        if self.mirroring:
+            line += 1
+            say("mirror which way?", "bold #ffd27a on #12161e")
+            for key, how in MIRROR_KEYS.items():
+                for i, chunk in enumerate(_wrap(MIRRORS[how], SIDE - 6)):
+                    say(f"{key if i == 0 else ' '}   {chunk}", "#f0e0c0 on #12161e")
+            say("esc   not now")
         line += 1
         here = m.at(*self.cursor, self.kinds)
         for chunk in _wrap(f"at {self.cursor[0]},{self.cursor[1]}: {TILES[m.rows[self.cursor[1]][self.cursor[0]]]}"
@@ -432,4 +453,4 @@ def _wrap(text: str, width: int) -> list[str]:
     return out + ([line] if line else [])
 
 
-__all__ = ["BRUSHES", "MONEY_STEP", "RtsMapEditor"]
+__all__ = ["BRUSHES", "MIRROR_KEYS", "MONEY_STEP", "RtsMapEditor"]

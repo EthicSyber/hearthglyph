@@ -11355,7 +11355,8 @@ what would spoil a game on it; `mirrored` copies one side's half onto the other'
 - `.cells(thing: Placed, kinds: dict[str, UnitKind] | None = None) -> list[tuple[int, int]]` — The tiles a thing stands on.
 - `.at(x: int, y: int, kinds: dict[str, UnitKind] | None = None) -> Placed | None` — What's standing on tile `(x, y)`, if anything.
 - `.problems(kinds: dict[str, UnitKind] | None = None) -> list[str]` — What would spoil a game here, in words ([] if nothing): things the rules don't know, off the map, on rock, water or woods, or on top of each other; fewer than two sides; a side with no buildings; sides that can't reach each other; no ore.
-- `.mirrored(kinds: dict[str, UnitKind] | None = None, team: int = 1, other: int = 2) -> 'BattleMap'` — A fair map from one side's half: the west half's tiles copied, flipped, onto the east, and `team`'s things (and money) copied for `other`, whose own are dropped.
+- `.copied_side(how: str = 'west', kinds: dict[str, UnitKind] | None = None) -> int` — The side `mirrored` copies when it isn't told: the one with most of its things in the part kept (side 1, or side 2 for east and south, when nobody's there).
+- `.mirrored(kinds: dict[str, UnitKind] | None = None, how: str = 'west', team: int | None = None, other: int | None = None) -> 'BattleMap'` — A fair map from part of this one (see :data:`MIRRORS`): `how` says which part is kept and copied, flipped, over the rest: `"west"` (the west half onto the east), `"east"`, `"north"` (onto the south), `"south"`, `"turn"` (the west half turned half round onto the east, so north and south swap too), or `"corners"` (the north-west quarter onto all four, for four sides). `team`'s things and money are copied for `other` (for corners, for each other side of 1 to 4, clockwise from the north-east); their own are dropped. Without a `team`, it's the side with most of its things in the kept part; `other` is the other of 1 and 2.
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'BattleMap'`
 
@@ -11503,7 +11504,7 @@ The skirmish map editor (see the module's notes).
 - `.take(x: int, y: int) -> bool`
 - `.rally(x: int, y: int) -> None`
 - `.set_money(by: int) -> None`
-- `.mirror() -> None`
+- `.mirror(how: str = 'west') -> None` — Make the map fair (see `hearthglyph.engine.rts.BattleMap.mirrored`): the start of the side with most in the part kept is copied for the other side (or the others).
 - `.note(text: str) -> None`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.act(x: int, y: int, keep: bool = True) -> None` — What a click or enter does at a tile, in the mode it's in.
