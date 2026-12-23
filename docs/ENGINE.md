@@ -2823,6 +2823,25 @@ if the file doesn't say). One kind at least must be impassable, for a map's edge
 The unit editor has a list, **ground**, for all of it, with a swatch of each; the map
 editor's palette comes from the rules file it's given.
 
+### Ships and water
+
+A kind `moves` one of three ways (`MOVES`): `"land"` (the ground units walk on), `"water"` (a
+ship: ground whose `liquid` is water, deep water and shallows), or `"both"` (amphibious). Each
+way has its own grid for paths (`field.grid_for(moves)`), and `field.walkable(x, y, moves)` says
+where one can be; flow fields, formations and the places a group stands go by it too, so a
+mixed group sent somewhere splits up by how it gets about. Nothing ever moves onto ground it
+can't be on: a ship sent inland stops at the nearest water, a soldier sent out to sea at the
+shore.
+
+A building with `shore` must stand by water (`field.on_shore(x, y, size)`; `can_place` says "it
+must stand by water"), and ships it makes come out on the water beside it. In `KINDS`, the yard
+builds a **shipyard** (`D`, needs a refinery), which launches the **gunboat** (`g`: sails, shells
+the shore from five tiles out) and the **hover** (`v`: quick, light, over land and water alike).
+
+On a map, ships start on water, and sides that can only reach each other by water are fine as
+long as the rules have something that sails (or skims); a shore building not by water is a
+problem.
+
 ### Maps of your own
 
 A `BattleMap` is a map to fight on as data: its `rows` of tiles, the `things` each side starts
@@ -2890,11 +2909,11 @@ hearthglyph's own, and ctrl+s saves (asking where if it has nowhere yet). `tab` 
 lists:
 
 - **units**: what it's called and what it is, health, reach, damage and how often, sight, weapon
-  and armour, shot speed and splash, speed, what a harvester carries and digs, cost, build time
-  and what it needs;
+  and armour, shot speed and splash, speed, what a harvester carries and digs, how it gets about
+  (land, water or both), cost and other costs, build time and what it needs;
 - **buildings**: the same words, health, armour, cost and needs, then size, power (made, or used
-  if below 0), what it makes, whether harvesters bring ore to it and what comes free with it, and
-  a turret's gun;
+  if below 0), what it makes, whether harvesters bring ore to it and what comes free with it,
+  whether it stands by water, and a turret's gun;
 - **weapons**: each one's share of damage against every armour, and what it is;
 - **armours**: what each is. A new one starts at full damage from every weapon; removing one takes
   it out of every weapon's row;
@@ -2915,6 +2934,7 @@ make. A weapon shows a bar for each armour and who carries it; an armour, what e
 it and who wears it.
 
 `g` tries the chosen unit in the strategy lab: four of yours against four of another kind on a
-small open field, both sides attack-moving (`v` chooses the other kind first); `q` comes back.
+small open field (shallows, if either sails), both sides attack-moving (`v` chooses the other
+kind first); `q` comes back.
 `UnitEditor(path, back=...)` can be opened from a game of your own, and so can
 `RtsScene(make, level=0, back=..., title=...)`.

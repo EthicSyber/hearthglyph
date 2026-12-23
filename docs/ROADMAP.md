@@ -53,9 +53,9 @@ Done:
 - kinds of ground as data: swamp, lava and volcanic rock, ash, snow and ice, desert sand, shallows
   and cliffs, with your own in the rules file
 - resources: ore, gold and crystal, stores beside money, and kinds that cost more than money
+- ships and a shipyard, and hovercraft that cross land and water alike
 
 To do:
-- ships and shipyards, and units that cross both land and water
 - missions with briefings and objectives, tower defence and superweapons
 - the showcase skirmish with a sidebar, a template and a tutorial
 - a 3D view of the same game, on the true-3D renderer: units as real models with moving parts,

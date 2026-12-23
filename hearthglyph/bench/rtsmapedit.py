@@ -172,7 +172,12 @@ class RtsMapEditor(Scene):
         if not (0 <= x < self.map.width and 0 <= y < self.map.height):
             return False
         t, k = self.terrain.get(self.map.rows[y][x]), self.kinds.get(kind)
-        return t is not None and t.walk and (k is None or not k.building or t.build)
+        if t is None:
+            return False
+        wet = t.liquid == "water"
+        moves = k.moves if k is not None else "land"
+        stands = t.walk if moves == "land" else wet if moves == "water" else t.walk or wet
+        return stands and (k is None or not k.building or t.build)
 
     def note(self, text: str) -> None:
         if getattr(self, "app", None) is not None:

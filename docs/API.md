@@ -11213,7 +11213,9 @@ A battlefield: tiles, units and their orders.
 - `.remove(unit: Unit) -> None`
 - `.alive(team: int | None = None) -> list[Unit]`
 - `.by_id(uid: int) -> Unit | None`
-- `.walkable(x: int, y: int) -> bool`
+- `.walkable(x: int, y: int, moves: str = 'land') -> bool` — Whether a unit that `moves` so can be on tile `(x, y)` (no building there).
+- `.grid_for(moves: str = 'land') -> Grid` — The grid paths are found on, for units that move so.
+- `.on_shore(x: int, y: int, size: tuple[int, int] = (1, 1)) -> bool` — Whether a building of `size` with its top left on tile `(x, y)` stands by water.
 - `.tile(x: int, y: int) -> str`
 - `.ground(x: int, y: int) -> Terrain` — The kind of ground on tile `(x, y)` (rock off the map).
 - `.unit_at(x: float, y: float, reach: float = 0.75, team: int | None = None) -> Unit | None` — The living unit nearest the point, within `reach`; a building if the point's on it.
@@ -11237,9 +11239,9 @@ A battlefield: tiles, units and their orders.
 - `.place(team: int, name: str, x: int, y: int) -> Unit` — Put a ready building down (see `can_place`); a refinery's free harvester comes with it, and starts harvesting.
 - `.yields(x: int, y: int) -> str` — The resource tile `(x, y)` gives, if it has any left ("" if not).
 - `.nearest_ore(at: tuple[float, float], around: tuple[float, float] | None = None, digger: UnitKind | None = None, resource: str = '') -> tuple[int, int] | None` — The tile with something left to dig nearest `at` (near `around`, the field it was digging, first): only what `digger` digs, and only `resource` if named.
-- `.spots(at: tuple[float, float], n: int) -> list[tuple[float, float]]` — `n` open places round `at` for a group to stand, nearest first, so they don't all aim for one tile.
-- `.formation(at: tuple[float, float], n: int, kind: str = 'loose', facing: tuple[float, float] = (1.0, 0.0)) -> list[tuple[float, float]]` — `n` places for a group to stand at `at` in a formation, front ranks first: `loose` (rings round the place), `line` (abreast, ten to a rank), `column` (two abreast, one behind another), `box` (as square as can be) or `wedge` (a point in front, each rank wider). `facing` is the way it faces; places on rock or water move to the nearest open tile.
-- `.flow(goal: tuple[int, int]) -> FlowField` — The flow field to `goal` (kept, so a group shares one).
+- `.spots(at: tuple[float, float], n: int, moves: str = 'land') -> list[tuple[float, float]]` — `n` open places round `at` for a group to stand, nearest first, so they don't all aim for one tile (places on water, for ships).
+- `.formation(at: tuple[float, float], n: int, kind: str = 'loose', facing: tuple[float, float] = (1.0, 0.0), moves: str = 'land') -> list[tuple[float, float]]` — `n` places for a group to stand at `at` in a formation, front ranks first: `loose` (rings round the place), `line` (abreast, ten to a rank), `column` (two abreast, one behind another), `box` (as square as can be) or `wedge` (a point in front, each rank wider). `facing` is the way it faces; places on rock or water move to the nearest open tile.
+- `.flow(goal: tuple[int, int], moves: str = 'land') -> FlowField` — The flow field to `goal` (kept, so a group shares one).
 - `.command(units: Iterable[Unit], kind: str, at: tuple[float, float] | None = None, target: Unit | None = None, queue: bool = False, points: Sequence[tuple[float, float]] = (), formation: str = 'loose', together: bool = False) -> int` — Give `units` an order; with `queue` it goes after the ones they have (a waypoint).
 - `.step(dt: float) -> None` — Move the world on by `dt` seconds.
 - `.harm(unit: Unit, damage: int, weapon: str = 'blade') -> int` — How much of `damage` from `weapon` gets through `unit`'s armour.
@@ -11262,7 +11264,7 @@ A unit or building on a `Field`.
 - `.cells` — The tiles it stands on.
 - `.distance(other: 'Unit | tuple[float, float]') -> float` — From this one to another (to a building's nearest edge) or to a point.
 
-### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0, title: str = '', about: str = '', role: str = '', costs: tuple[tuple[str, int], ...] = (), digs: tuple[str, ...] = ())`
+### `UnitKind(name: str, glyph: str, hp: int = 60, speed: float = 3.0, reach: float = 1.5, damage: int = 8, every: float = 1.0, sight: float = 7.0, cost: int = 0, time: float = 5.0, size: tuple[int, int] = (1, 1), power: int = 0, needs: tuple[str, ...] = (), builds: tuple[str, ...] = (), carry: int = 0, gather: float = 0.0, refinery: bool = False, gives: str = '', weapon: str = 'blade', armour: str = 'none', shot_speed: float = 0.0, splash: float = 0.0, title: str = '', about: str = '', role: str = '', costs: tuple[tuple[str, int], ...] = (), digs: tuple[str, ...] = (), moves: str = 'land', shore: bool = False)`
 
 *class*
 
@@ -11282,6 +11284,9 @@ A kind of unit or building.
 - `carry` — how much a harvester holds; `gather` how much it digs a second
 - `refinery` — harvesters bring what they dig here
 - `digs` — the resources a harvester digs, or a refinery takes (all, if none named)
+- `moves` — one of :data:`MOVES`: `"land"` (ground that can be walked), `"water"` (a
+    ship: ground whose liquid is water) or `"both"` (amphibious)
+- `shore` — a building that must stand by water (a shipyard; ships it makes come out there)
 - `gives` — a unit that comes free with the building, when it's placed
 - `weapon` — what it hits with, and `armour` what it wears: names in the field's table
     of weapons against armour (:data:`VERSUS` unless it has its own); damage is scaled by

@@ -29,7 +29,7 @@ import math
 from pathlib import Path
 from typing import Any, Callable
 
-from ..engine.rts import (ABOUT, KINDS, LIQUIDS, MONEY, RESOURCES, ROLES, TERRAINS, VERSUS, Field as Battlefield,
+from ..engine.rts import (ABOUT, KINDS, LIQUIDS, MONEY, MOVES, RESOURCES, ROLES, TERRAINS, VERSUS, Field as Battlefield,
                           Resource, Terrain, UnitKind, _KIND_DEFAULTS, about_from_data, resources_from_data,
                           rules_from_data, save_rules, terrain_from_data)
 from ..errors import CorruptSaveError, HearthValueError
@@ -48,10 +48,12 @@ COST = (Field("cost", "cost", "int", 50, 0, default=0), Field("also costs", "cos
         Field("build time", "time", "float", 1, 1, 120, default=5.0), Field("needs", "needs", "tags", default=[]))
 UNIT_ONLY = (Field("speed", "speed", "float", 0.25, 0.25, 12, default=3.0),
              Field("carries", "carry", "int", 10, 0, default=0), Field("gathers", "gather", "float", 1, 0, default=0.0),
-             Field("digs", "digs", "tags", default=[]))
+             Field("digs", "digs", "tags", default=[]),
+             Field("moves", "moves", "choice", choices=MOVES, default="land"))
 BUILDING_ONLY = (Field("size", "size", "pair", default=[1, 1]), Field("power", "power", "int", 5, default=0),
                  Field("makes", "builds", "tags", default=[]), Field("refinery", "refinery", "bool", default=False),
-                 Field("takes", "digs", "tags", default=[]), Field("comes with", "gives", "text", default=""))
+                 Field("takes", "digs", "tags", default=[]), Field("comes with", "gives", "text", default=""),
+                 Field("by water", "shore", "bool", default=False))
 ARENA = 4                       # of each side in a trial
 GROUND = (Field("key", "key", "text"), Field("name", "name", "text"), Field("about", "about", "text", default=""),
           Field("walk", "walk", "bool", default=True), Field("slowness", "slow", "float", 0.1, 0.25, 10, default=1.0),
@@ -296,8 +298,8 @@ class UnitEditor(DataEditor):
         if k == "g" and self.app is not None:
             try:
                 self.app.push(self.trial())
-            except (CorruptSaveError, ValueError) as e:
-                self.note(str(e))
+            except (CorruptSaveError, HearthValueError, ValueError) as e:
+                self.note(e.describe() if isinstance(e, HearthValueError) else str(e))
             return True
         return False
 
@@ -315,7 +317,12 @@ class UnitEditor(DataEditor):
         mine = self.item["name"]
         others = self.others()
         theirs = others[self.against % len(others)] if others else mine
-        rows = ["#" * 34] + ["#" + "." * 32 + "#" for _ in range(12)] + ["#" * 34]
+        sailing = any(kinds[n].moves == "water" for n in (mine, theirs))
+        floor = next((k for k, t in terrain.items() if t.walk and t.liquid == "water"), None) if sailing else None
+        if sailing and floor is None:
+            raise ValueError("ships need ground that's both water and walkable (shallows) for a trial")
+        floor = floor or next((k for k, t in terrain.items() if t.walk and not t.harm), ".")
+        rows = ["#" * 34] + ["#" + floor * 32 + "#" for _ in range(12)] + ["#" * 34]
 
         def make() -> Battlefield:
             f = Battlefield(rows, kinds=kinds, versus=versus, fog=False, terrain=terrain)

@@ -50,6 +50,10 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Ships and water in real-time strategy: kinds move on land, on water or both, each with its own
+  paths; buildings can be made to stand by water; the shipyard launches gunboats and hovercraft.
+  Maps count sides joined only by water as reachable when something can sail, and units no
+  longer slip onto ground they can't be on when there's no way to where they're sent.
 - Resources in real-time strategy, as data: ore and gold veins brought in as money, and crystal
   kept as its own store, each on its own ground. Kinds can cost crystal as well as money (the
   new lancer does), harvesters and refineries can keep to some resources, and harvesters go for

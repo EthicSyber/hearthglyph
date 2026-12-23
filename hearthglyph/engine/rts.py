@@ -47,6 +47,7 @@ from .paths import DijkstraMap, FlowField, Grid, astar
 ORDERS = ("move", "attack", "attack_move", "patrol", "guard", "hold", "stop", "harvest")
 LIQUIDS = ("", "water", "lava", "mud")     # what a kind of ground is, if it isn't solid
 MONEY = "money"                             # the store that pays for things by default
+MOVES = ("land", "water", "both")           # how a kind gets about: on foot, by boat, or either
 
 
 @dataclass(frozen=True)
@@ -207,7 +208,7 @@ LOOK_EVERY = 0.2                    # seconds between working out what each side
 NEAR_BASE = 5                       # a new building must be within this many tiles of one of yours
 LOW_POWER = 0.5                     # how fast production goes when a side uses more power than it makes
 ARMOURS = ("none", "light", "heavy", "building")
-ROLES = ("infantry", "vehicle", "harvester", "structure", "defence")
+ROLES = ("infantry", "vehicle", "harvester", "structure", "defence", "ship")
 ABOUT = {                           # what each weapon and armour is, in words
     "blade": "Swords and knives: fine against the unarmoured, poor against plate and walls.",
     "arrow": "Shot from afar: deadly to the unarmoured, all but useless against plate and walls.",
@@ -253,6 +254,9 @@ class UnitKind:
     :param carry: how much a harvester holds; ``gather`` how much it digs a second
     :param refinery: harvesters bring what they dig here
     :param digs: the resources a harvester digs, or a refinery takes (all, if none named)
+    :param moves: one of :data:`MOVES`: ``"land"`` (ground that can be walked), ``"water"`` (a
+        ship: ground whose liquid is water) or ``"both"`` (amphibious)
+    :param shore: a building that must stand by water (a shipyard; ships it makes come out there)
     :param gives: a unit that comes free with the building, when it's placed
     :param weapon: what it hits with, and ``armour`` what it wears: names in the field's table
         of weapons against armour (:data:`VERSUS` unless it has its own); damage is scaled by
@@ -290,8 +294,12 @@ class UnitKind:
     role: str = ""
     costs: tuple[tuple[str, int], ...] = ()
     digs: tuple[str, ...] = ()
+    moves: str = "land"
+    shore: bool = False
 
     def __post_init__(self):
+        if self.moves not in MOVES:
+            raise HearthValueError("no such way of moving", value=self.moves, hint=", ".join(MOVES))
         costs = self.costs.items() if isinstance(self.costs, dict) else self.costs
         try:
             costs = tuple(sorted((str(n), int(v)) for n, v in costs if int(v)))
@@ -545,7 +553,7 @@ KINDS = {k.name: k for k in (
     UnitKind("tank", "t", hp=220, speed=2.2, reach=4.5, damage=30, every=2.0, sight=7, cost=600, time=10,
              needs=("factory",), weapon="shell", armour="heavy", shot_speed=9, splash=1.0),
     UnitKind("yard", "Y", hp=1000, speed=0, reach=1.0, damage=0, sight=7, size=(3, 3), power=20,
-             builds=("plant", "refinery", "barracks", "factory", "turret"), armour="building"),
+             builds=("plant", "refinery", "barracks", "factory", "turret", "shipyard"), armour="building"),
     UnitKind("plant", "P", hp=400, speed=0, reach=1.0, damage=0, sight=4, size=(2, 2), power=100,
              cost=300, time=8, armour="building"),
     UnitKind("refinery", "R", hp=600, speed=0, reach=1.0, damage=0, sight=5, size=(3, 2), power=-30,
@@ -556,6 +564,12 @@ KINDS = {k.name: k for k in (
              cost=800, time=12, needs=("refinery",), builds=("harvester", "tank", "lancer"), armour="building"),
     UnitKind("lancer", "l", hp=120, speed=3.6, reach=4.0, damage=24, every=1.5, sight=8, cost=400, time=9,
              needs=("factory",), weapon="bolt", armour="light", shot_speed=18, costs={"crystal": 100}),
+    UnitKind("shipyard", "D", hp=600, speed=0, reach=1.0, damage=0, sight=6, size=(3, 2), power=-20,
+             cost=600, time=12, needs=("refinery",), builds=("gunboat", "hover"), armour="building", shore=True),
+    UnitKind("gunboat", "g", hp=200, speed=3.4, reach=5.5, damage=18, every=1.6, sight=8, cost=500, time=9,
+             weapon="shell", armour="heavy", shot_speed=11, splash=0.5, moves="water"),
+    UnitKind("hover", "v", hp=90, speed=4.4, reach=3.5, damage=10, every=1.0, sight=8, cost=350, time=7,
+             weapon="bolt", armour="light", shot_speed=16, moves="both"),
     UnitKind("turret", "T", hp=300, speed=0, reach=5.5, damage=12, every=1.0, sight=6, power=-15,
              cost=500, time=10, needs=("barracks",), weapon="bolt", armour="building", shot_speed=16),
 )}
@@ -564,6 +578,9 @@ _WORDS = {
     "ranger": ("infantry", "Shoots arrows from five tiles: thins out soldiers before they arrive."),
     "scout": ("infantry", "The quickest on the field and sees furthest: for finding things, not fights."),
     "harvester": ("harvester", "Digs ore, gold or crystal and brings it to a refinery. Can't fight."),
+    "gunboat": ("ship", "Sails deep water and shallows and shells the shore from five tiles out."),
+    "hover": ("vehicle", "Skims over land and water alike: quick, lightly armoured, and good for raids."),
+    "shipyard": ("structure", "Stands by the water and launches gunboats and hovercraft."),
     "lancer": ("vehicle", "A quick skimmer with a bolt lance: costs crystal as well as money."),
     "tank": ("vehicle", "Heavy armour and a shell that splashes: breaks lines and buildings."),
     "yard": ("structure", "Your base's heart: it builds every other building."),
@@ -751,17 +768,20 @@ class Field:
         if odd:
             raise HearthValueError(f"ground the field doesn't know: {''.join(odd)}", value=odd)
         self.walls = frozenset(k for k, t in self.terrain.items() if not t.walk)
+        water = {k for k, t in self.terrain.items() if t.liquid == "water"}
+        self.passes = {"land": frozenset(self.terrain) - self.walls, "water": frozenset(water),
+                       "both": frozenset(self.terrain) - self.walls | water}
         self.opaque = frozenset(k for k, t in self.terrain.items() if t.sight)
         self._slow = {k: t.slow for k, t in self.terrain.items()}
         self._harm = {k: t.harm for k, t in self.terrain.items() if t.harm > 0}
         self.width, self.height = width, len(self.rows)
         self.kinds = dict(KINDS if kinds is None else kinds)
-        costs = {k: t.cost for k, t in self.terrain.items()}
-        self.grid = Grid(width, self.height, lambda x, y: self.rows[y][x] not in self.walls,
-                         cost=lambda x, y: costs[self.rows[y][x]], diagonal=True)
+        self._costs = {k: t.cost for k, t in self.terrain.items()}
+        self.taken: dict[tuple[int, int], Unit] = {}                 # tiles under buildings
+        self.grids: dict[str, Grid] = {}
+        self.grid = self.grid_for("land")
         self.shots: list[Shot] = []
         self.versus = check_versus(VERSUS if versus is None else versus, self.kinds.values())
-        self.taken: dict[tuple[int, int], Unit] = {}                 # tiles under buildings
         self.resources = dict(RESOURCES if resources is None else resources)
         self.deposits = {(x, y): self.resources[self.terrain[c].yields].amount
                          for y, r in enumerate(self.rows) for x, c in enumerate(r)
@@ -776,7 +796,7 @@ class Field:
         self.on_event = on_event
         self.time = 0.0
         self._next = 1
-        self._flows: dict[tuple[int, int], FlowField] = {}
+        self._flows: dict[tuple, FlowField] = {}
         self._near: dict[tuple[int, int], list[Unit]] = {}
         self.fog = fog
         self.vision: dict[int, Vision] = {}
@@ -805,13 +825,14 @@ class Field:
             u = Unit(self._next, k, team, x + k.size[0] / 2, y + k.size[1] / 2)
             for c in cells:
                 self.taken[c] = u
-                self.grid.set(*c, False)
+                for grid in self.grids.values():
+                    grid.set(*c, False)
             self._flows.clear()
         else:
             if isinstance(x, int) and isinstance(y, int):
                 x, y = x + 0.5, y + 0.5
-            if not self.walkable(int(x), int(y)):
-                raise HearthValueError("a unit can't stand there", value=(int(x), int(y)))
+            if not self.walkable(int(x), int(y), k.moves):
+                raise HearthValueError(f"a {k.name} can't stand there", value=(int(x), int(y)))
             u = Unit(self._next, k, team, x, y)
         self._next += 1
         self.units.append(u)
@@ -826,7 +847,8 @@ class Field:
         mine = [c for c, u in self.taken.items() if u is unit]
         for c in mine:
             del self.taken[c]
-            self.grid.set(*c, self.rows[c[1]][c[0]] not in self.walls)
+            for moves, grid in self.grids.items():
+                grid.set(*c, self.rows[c[1]][c[0]] in self.passes[moves])
         if mine:
             self._flows.clear()
 
@@ -836,9 +858,30 @@ class Field:
     def by_id(self, uid: int) -> Unit | None:
         return next((u for u in self.units if u.id == uid and u.alive), None)
 
-    def walkable(self, x: int, y: int) -> bool:
-        return 0 <= x < self.width and 0 <= y < self.height and self.rows[y][x] not in self.walls \
+    def walkable(self, x: int, y: int, moves: str = "land") -> bool:
+        """Whether a unit that ``moves`` so can be on tile ``(x, y)`` (no building there)."""
+        return 0 <= x < self.width and 0 <= y < self.height and self.rows[y][x] in self.passes[moves] \
             and (x, y) not in self.taken
+
+    def grid_for(self, moves: str = "land") -> Grid:
+        """The grid paths are found on, for units that move so."""
+        grid = self.grids.get(moves)
+        if grid is None:
+            ok, costs = self.passes[moves], self._costs
+            cost = (lambda x, y: costs[self.rows[y][x]]) if moves == "land" else \
+                (lambda x, y: 1.0 if self.rows[y][x] in self.walls else costs[self.rows[y][x]])
+            grid = self.grids[moves] = Grid(self.width, self.height,
+                                             lambda x, y: self.rows[y][x] in ok and (x, y) not in self.taken,
+                                             cost=cost, diagonal=True)
+        return grid
+
+    def on_shore(self, x: int, y: int, size: tuple[int, int] = (1, 1)) -> bool:
+        """Whether a building of ``size`` with its top left on tile ``(x, y)`` stands by water."""
+        w, h = size
+        ring = [(x + i, y - 1) for i in range(-1, w + 1)] + [(x + i, y + h) for i in range(-1, w + 1)] + \
+            [(x - 1, y + j) for j in range(h)] + [(x + w, y + j) for j in range(h)]
+        return any(0 <= cx < self.width and 0 <= cy < self.height and self.rows[cy][cx] in self.passes["water"]
+                   for cx, cy in ring)
 
     def tile(self, x: int, y: int) -> str:
         return self.rows[y][x] if 0 <= x < self.width and 0 <= y < self.height else "#"
@@ -1042,6 +1085,8 @@ class Field:
         for c in cells:
             if not self.walkable(*c) or not self.ground(*c).build:
                 return "the ground's taken or can't be built on"
+        if k.shore and not self.on_shore(x, y, k.size):
+            return "it must stand by water"
         if any(u.alive and not u.kind.building and u.cell in cells for u in self.units):
             return "units are in the way"
         own = [u for u in self.units if u.alive and u.team == team and u.kind.building]
@@ -1066,7 +1111,7 @@ class Field:
         return b
 
     def _give(self, b: Unit) -> Unit | None:
-        spot = self._door(b)
+        spot = self._door(b, self.kind(b.kind.gives).moves)
         if spot is None:
             return None
         u = self.add(b.kind.gives, b.team, *spot)
@@ -1074,15 +1119,20 @@ class Field:
             self.command([u], "harvest")
         return u
 
-    def _door(self, b: Unit) -> tuple[float, float] | None:
-        """An open tile next to a building, below it if it can be."""
+    def _door(self, b: Unit, moves: str = "land") -> tuple[float, float] | None:
+        """An open tile next to a building, below it if it can be, for a unit that ``moves`` so (a
+        ship comes out on the water by a shipyard)."""
         x0, y0, x1, y1 = (int(v) for v in b.box)
         ring = [(x, y1) for x in range(x0, x1)] + [(x1, y) for y in range(y0, y1)] + \
             [(x0 - 1, y) for y in range(y0, y1)] + [(x, y0 - 1) for x in range(x0, x1)]
+        if moves != "land":
+            ring += [(x0 - 1, y0 - 1), (x1, y0 - 1), (x0 - 1, y1), (x1, y1)]
         for c in ring:
-            if self.walkable(*c) and not any(u.cell == c for u in self.units if u.alive and not u.kind.building):
+            if self.walkable(*c, moves) and not any(u.cell == c for u in self.units if u.alive and not u.kind.building):
                 return (c[0] + 0.5, c[1] + 0.5)
-        spots = self.spots((b.x, y1 + 0.5), 1)
+        spots = self.spots((b.x, y1 + 0.5), 1, moves)
+        if moves != "land" and spots and math.dist(spots[0], (b.x, b.y)) > max(b.kind.size) + 3:
+            return None                                # no water near enough
         return spots[0] if spots else None
 
     def _produce(self, b: Unit, dt: float) -> None:
@@ -1100,7 +1150,7 @@ class Field:
             self.ready.setdefault(b.team, []).append(k.name)
             self._event("ready", team=b.team, kind=k.name, by=b)
             return
-        spot = self._door(b)
+        spot = self._door(b, k.moves)
         if spot is None:
             b.progress = k.time                            # waits for room at the door
             return
@@ -1155,7 +1205,7 @@ class Field:
                 u.load = 0
                 u.path, u.goal = [], None
                 return
-            door = self._door(home) or home.at
+            door = self._door(home, u.kind.moves) or home.at
             self._go(u, door, dt, near=0.3)
             return
         cell = sent
@@ -1188,12 +1238,12 @@ class Field:
         self.deposits[cell] -= whole
 
     # ----------------------------------------------------------------- orders
-    def spots(self, at: tuple[float, float], n: int) -> list[tuple[float, float]]:
+    def spots(self, at: tuple[float, float], n: int, moves: str = "land") -> list[tuple[float, float]]:
         """``n`` open places round ``at`` for a group to stand, nearest first, so they don't all
-        aim for one tile."""
+        aim for one tile (places on water, for ships)."""
         cx, cy = int(at[0]), int(at[1])
-        if not self.walkable(cx, cy):
-            near = self._nearest_open(cx, cy)
+        if not self.walkable(cx, cy, moves):
+            near = self._nearest_open(cx, cy, moves=moves)
             if near is None:
                 return []
             cx, cy = near
@@ -1205,7 +1255,7 @@ class Field:
             for x, y in ring:
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)):
                     c = (x + dx, y + dy)
-                    if c not in seen and self.walkable(*c):
+                    if c not in seen and self.walkable(*c, moves):
                         seen.add(c)
                         nxt.append(c)
             nxt.sort(key=lambda c: (abs(c[0] - cx) + abs(c[1] - cy), c[1], c[0]))
@@ -1213,7 +1263,7 @@ class Field:
         return out
 
     def formation(self, at: tuple[float, float], n: int, kind: str = "loose",
-                  facing: tuple[float, float] = (1.0, 0.0)) -> list[tuple[float, float]]:
+                  facing: tuple[float, float] = (1.0, 0.0), moves: str = "land") -> list[tuple[float, float]]:
         """``n`` places for a group to stand at ``at`` in a formation, front ranks first:
         ``loose`` (rings round the place), ``line`` (abreast, ten to a rank), ``column`` (two
         abreast, one behind another), ``box`` (as square as can be) or ``wedge`` (a point in front,
@@ -1224,7 +1274,7 @@ class Field:
         if n <= 0:
             return []
         if kind == "loose":
-            return self.spots(at, n)
+            return self.spots(at, n, moves)
         fx, fy = facing
         d = math.hypot(fx, fy) or 1.0
         fx, fy = fx / d, fy / d
@@ -1246,8 +1296,8 @@ class Field:
         for fwd, side in offsets:
             x, y = at[0] + fx * fwd + sx * side, at[1] + fy * fwd + sy * side
             cell = (int(math.floor(x)), int(math.floor(y)))
-            if not self.walkable(*cell) or cell in taken:
-                cell = self._nearest_open(*cell, avoid=taken)
+            if not self.walkable(*cell, moves) or cell in taken:
+                cell = self._nearest_open(*cell, avoid=taken, moves=moves)
                 if cell is None:
                     continue
             taken.add(cell)
@@ -1272,22 +1322,23 @@ class Field:
             i += len(band)
         return out
 
-    def flow(self, goal: tuple[int, int]) -> FlowField:
+    def flow(self, goal: tuple[int, int], moves: str = "land") -> FlowField:
         """The flow field to ``goal`` (kept, so a group shares one)."""
-        f = self._flows.pop(goal, None)
+        f = self._flows.pop((goal, moves), None)
         if f is None:
-            f = FlowField(DijkstraMap(self.grid, [goal]))
-        self._flows[goal] = f
+            f = FlowField(DijkstraMap(self.grid_for(moves), [goal]))
+        self._flows[goal, moves] = f
         while len(self._flows) > FLOWS:
             self._flows.pop(next(iter(self._flows)))
         return f
 
-    def _nearest_open(self, x: int, y: int, avoid: set[tuple[int, int]] | None = None) -> tuple[int, int] | None:
+    def _nearest_open(self, x: int, y: int, avoid: set[tuple[int, int]] | None = None,
+                      moves: str = "land") -> tuple[int, int] | None:
         for r in range(1, max(self.width, self.height)):
             ring = [(x + dx, y + dy) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if max(abs(dx), abs(dy)) == r]
             ring.sort(key=lambda c: (math.hypot(c[0] - x, c[1] - y), c[1], c[0]))
             for c in ring:
-                if self.walkable(*c) and (avoid is None or c not in avoid):
+                if self.walkable(*c, moves) and (avoid is None or c not in avoid):
                     return c
         return None
 
@@ -1320,15 +1371,17 @@ class Field:
             elif b.kind.building and kind == "stop":
                 b.rally = None
         places: dict[int, tuple[float, float]] = {}
-        via = None
+        vias: dict[str, tuple[int, int] | None] = {}
         if at is not None and kind in ("move", "attack_move", "guard") and target is None and movers:
             starts = [u.orders[-1].at if queue and u.orders and u.orders[-1].at else u.at for u in movers]
             mx, my = sum(p[0] for p in starts) / len(starts), sum(p[1] for p in starts) / len(starts)
             facing = (at[0] - mx, at[1] - my) if math.dist((mx, my), at) > 0.5 else (1.0, 0.0)
-            places = self._assign(movers, self.formation(at, len(movers), formation, facing))
-            if len(movers) >= CROWD and kind != "guard":
-                via = (int(at[0]), int(at[1])) if self.walkable(int(at[0]), int(at[1])) else \
-                    self._nearest_open(int(at[0]), int(at[1]))
+            for moves in sorted({u.kind.moves for u in movers}):
+                some = [u for u in movers if u.kind.moves == moves]
+                places.update(self._assign(some, self.formation(at, len(some), formation, facing, moves)))
+                if len(some) >= CROWD and kind != "guard":
+                    vias[moves] = (int(at[0]), int(at[1])) if self.walkable(int(at[0]), int(at[1]), moves) else \
+                        self._nearest_open(int(at[0]), int(at[1]), moves=moves)
         pace = min(u.kind.speed for u in movers) if together and movers else None
         for u in movers:
             spot = places.get(u.id, at)
@@ -1340,7 +1393,7 @@ class Field:
             elif kind == "hold":
                 o = Order("hold", at=(u.x, u.y))
             else:
-                o = Order(kind, at=spot, target=target, via=via, pace=pace)
+                o = Order(kind, at=spot, target=target, via=vias.get(u.kind.moves), pace=pace)
             if not queue or kind in ("stop", "hold"):
                 u.orders.clear()
                 u.fighting = None
@@ -1462,7 +1515,8 @@ class Field:
         o = u.orders.pop(0)
         u.path, u.goal = [], None
         u.best, u.since = math.inf, self.time
-        u.home = o.at if o.kind == "move" and o.at and self.walkable(int(o.at[0]), int(o.at[1])) else (u.x, u.y)
+        u.home = o.at if o.kind == "move" and o.at and self.walkable(int(o.at[0]), int(o.at[1]), u.kind.moves) \
+            else (u.x, u.y)
         if o.kind == "move":
             self._event("arrived", unit=u, at=o.at)
 
@@ -1583,15 +1637,16 @@ class Field:
         if math.dist(at, u.at) <= near:
             return True
         goal = (int(at[0]), int(at[1]))
-        if not self.walkable(*goal):
-            open_ = self._nearest_open(*goal)
+        moves = u.kind.moves
+        if not self.walkable(*goal, moves):
+            open_ = self._nearest_open(*goal, moves=moves)
             if open_ is None:
                 return True
             goal = open_
             at = (goal[0] + 0.5, goal[1] + 0.5)
         speed = (pace or u.kind.speed) * dt / self._slow.get(self.tile(*u.cell), 1.0)
         if via is not None and u.goal != goal and math.dist(u.at, (via[0] + 0.5, via[1] + 0.5)) > LEAVE:
-            dx, dy = self.flow(via).direction(*u.cell)
+            dx, dy = self.flow(via, moves).direction(*u.cell)
             if (dx, dy) != (0, 0):
                 self._step_to(u, (u.cell[0] + dx + 0.5, u.cell[1] + dy + 0.5), speed, snap=False)
                 return False
@@ -1603,7 +1658,7 @@ class Field:
         elif self.time - u.since >= 5.0:
             u.best, u.since = left, self.time             # (and then, now and then, try again)
         if u.goal != goal or (not u.path and u.cell != goal):
-            route = astar(self.grid, u.cell, goal, limit=4000) if self.walkable(*u.cell) else [goal]
+            route = astar(self.grid_for(moves), u.cell, goal, limit=4000) if self.walkable(*u.cell, moves) else [goal]
             u.goal = goal
             u.path = (route or [goal])[1:]
         target = (u.path[0][0] + 0.5, u.path[0][1] + 0.5) if u.path else at
@@ -1630,8 +1685,10 @@ class Field:
             ux, uy = steer
         step = min(pace, d) if steer is None else pace
         nx, ny = u.x + ux * step, u.y + uy * step
-        if not self.walkable(int(nx), int(ny)):
+        if not self.walkable(int(nx), int(ny), u.kind.moves):
             nx, ny = u.x + dx / d * min(pace, d), u.y + dy / d * min(pace, d)
+            if not self.walkable(int(nx), int(ny), u.kind.moves) and self.walkable(*u.cell, u.kind.moves):
+                return False                               # (never onto ground it can't be on)
         u.x, u.y = nx, ny
         u.facing = math.atan2(uy, ux)
         return d <= pace and steer is None
@@ -1685,7 +1742,7 @@ class Field:
                             push *= 2
                         for w, sign in pair:
                             nx, ny = w.x + sign * ux * push, w.y + sign * uy * push
-                            if self.walkable(int(nx), int(ny)):
+                            if self.walkable(int(nx), int(ny), w.kind.moves):
                                 w.x, w.y = nx, ny
 
     @staticmethod
@@ -2001,6 +2058,7 @@ class BattleMap:
         two sides; a side with no buildings; sides that can't reach each other; no ore."""
         kinds, terrain = kinds or KINDS, terrain or TERRAINS
         walls = {k for k, t in terrain.items() if not t.walk}
+        wet = {k for k, t in terrain.items() if t.liquid == "water"}
         out, taken = [], {}
         odd = sorted({c for r in self.rows for c in r} - set(terrain))
         if odd:
@@ -2015,7 +2073,8 @@ class BattleMap:
                     out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} is off the map")
                     break
                 ground = terrain[self.rows[y][x]]
-                if not ground.walk or (k.building and not ground.build):
+                stands = {"land": ground.walk, "water": ground.key in wet, "both": ground.walk or ground.key in wet}
+                if not stands[k.moves] or (k.building and not ground.build):
                     out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} is on {ground.name}")
                     break
                 if (x, y) in taken:
@@ -2025,6 +2084,8 @@ class BattleMap:
                 if k.building:
                     for c in self.cells(t, kinds):
                         taken[c] = t
+                    if k.shore and not self._by_water(t, kinds, wet):
+                        out.append(f"side {t.team}'s {t.kind} at {t.x},{t.y} must stand by water")
         teams = self.teams
         if len(teams) < 2:
             out.append("it needs two sides at least")
@@ -2037,14 +2098,23 @@ class BattleMap:
         reach = self._reach(taken, walls)
         regions = {team: {reach.get(c) for t in own for c in self._around(t, kinds)} - {None}
                    for team, own in homes.items() if own}
+        sailing = any(k.moves != "land" for k in kinds.values())
+        by_sea = self._reach(taken, walls - wet) if sailing else {}
+        seas = {team: {by_sea.get(c) for t in own for c in self._around(t, kinds)} - {None}
+                for team, own in homes.items() if own}
         sides = list(regions)
         for i, a in enumerate(sides):
             for b in sides[i + 1:]:
-                if regions[a] and regions[b] and not regions[a] & regions[b]:
+                if regions[a] and regions[b] and not regions[a] & regions[b] and not seas[a] & seas[b]:
                     out.append(f"sides {a} and {b} can't reach each other")
         if not any(terrain[c].yields for r in self.rows for c in set(r) if c in terrain):
             out.append("there's nothing to harvest")
         return out
+
+    def _by_water(self, t: Placed, kinds: dict, wet: set) -> bool:
+        cells = set(self.cells(t, kinds))
+        return any(0 <= x < self.width and 0 <= y < self.height and self.rows[y][x] in wet
+                   for x, y in self._around(t, kinds) if (x, y) not in cells)
 
     def _around(self, t: Placed, kinds: dict) -> list[tuple[int, int]]:
         cells = self.cells(t, kinds)
