@@ -406,7 +406,7 @@ hearthglyph delve                    # Ember Delve: a roguelike, a town above an
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
 hearthglyph paths                    # pathfinding: hunters, flankers, runaways and a crowd
-hearthglyph rts                      # the strategy lab: choose units, control groups and orders
+hearthglyph rts                      # the strategy lab: choose units, control groups and orders, with sounds
 hearthglyph unitedit                 # a strategy game's units, buildings, weapons and tech tree
 hearthglyph rtsmap                   # paint a strategy map, set out each side's start, play it
 hearthglyph mission                  # a strategy mission: a briefing, objectives and triggers

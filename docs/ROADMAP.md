@@ -61,9 +61,9 @@ Done:
 - up close: zoom in to pixel sprites for every unit (standing, moving, firing, dying), shot looks,
   muzzle flashes, hits, smoke and blasts
 - a drawing for each building, burning when hurt; a siege tank and a glass-tanked harvester
+- sounds made by the synth: shots, hits, deaths, clicks, things made and warnings
 
 To do:
-- sounds for the strategy game: shots, hits, deaths, building and warnings, made by the synth
 - the showcase skirmish with a sidebar, a template and a tutorial
 - a 3D view of the same game, on the true-3D renderer: units as real models with moving parts,
   or as pictures drawn from several sides standing in the 3D scene (cheaper to draw and to make),

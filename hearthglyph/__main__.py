@@ -64,7 +64,7 @@ TARGETS = {
     "versus": "a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]]",
     "frames": "fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json]",
     "paths": "pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow",
-    "rts": "real-time strategy: choose units with a box or a click, control groups, and orders to move, attack, patrol, guard and hold",
+    "rts": "real-time strategy: choose units with a box or a click, control groups, and orders to move, attack, patrol, guard and hold, with sounds (n turns them off)",
     "atlas": "the atlas: generated names, an overworld of towns and roads, each town's streets, its people's days and its quests",
     "loot": "loot: chests, rats and a boss dropping finds of every rarity, with the odds",
     "minds": "minds: guards on behaviour trees, goblins weighing hunger, greed and fear (utility AI)",
@@ -397,12 +397,14 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "defence":
         from .bench.rts_ui import RtsScene
         from .engine.mission import sample_defence
-        return RtsScene(mission=sample_defence()), "defence"
+        from .games.options import sounds
+        return RtsScene(mission=sample_defence(), sounds=sounds()), "defence"
     if w == "mission":
         from .bench.rts_ui import RtsScene
         from .engine.mission import load_mission, sample_mission
+        from .games.options import sounds
         a = args.args or []
-        return RtsScene(mission=load_mission(a[0]) if a else sample_mission()), "mission"
+        return RtsScene(mission=load_mission(a[0]) if a else sample_mission(), sounds=sounds()), "mission"
     if w == "rtsmap":
         from .bench.rtsmapedit import RtsMapEditor
         a = args.args or []
@@ -470,7 +472,8 @@ def _scene(w: str, args: argparse.Namespace):
         return GenLab(seed=args.seed if args.seed is not None else 1), "genlab"
     if w == "rts":
         from .bench.rts_ui import RtsScene
-        return RtsScene(seed=args.seed if args.seed is not None else 1), "rts"
+        from .games.options import sounds
+        return RtsScene(seed=args.seed if args.seed is not None else 1, sounds=sounds()), "rts"
     if w == "paths":
         from .bench.paths_ui import PathsScene
         return PathsScene(seed=args.seed if args.seed is not None else 7), "paths"

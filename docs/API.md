@@ -143,6 +143,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: the computer's side in strategy](#engine-the-computers-side-in-strategy)
 - [Engine: missions in strategy](#engine-missions-in-strategy)
 - [Workbench: strategy up close](#workbench-strategy-up-close)
+- [Workbench: the sounds of battle](#workbench-the-sounds-of-battle)
 - [Workbench: the skirmish map editor](#workbench-the-skirmish-map-editor)
 - [Workbench: the unit editor](#workbench-the-unit-editor)
 - [Engine: procedural generation](#engine-procedural-generation)
@@ -11726,6 +11727,44 @@ dies, and a ring where a superweapon strikes. Clear it when the zoom changes.
 - `.struck(x: float, y: float, blast: float) -> None`
 - `.update(dt: float) -> None`
 - `.draw(s: Surface, origin: tuple[float, float]) -> int`
+
+## Workbench: the sounds of battle
+
+`hearthglyph.bench.rtssounds` — A strategy game's sounds, made by the synth, and a board that plays the few that matter each frame.
+
+### `Soundboard(player=None, field=None, team: int = 1, per_frame: int = 3, per_second: int = 12, gap: float = 0.1)`
+
+*class*
+
+Plays a strategy game's sounds through a `hearthglyph.term.sound.Player`.
+
+- `player` — what plays them (None: silence, but what would have played is still kept in
+    `played`, for tests)
+- `field` — the battle, to know what `team` can see (it can be changed later)
+- `team` — whose ears
+- `per_frame` — the most sounds started in one `flush`
+- `per_second` — the most started in a second (warnings, wins and losses always play)
+- `gap` — seconds before the same sound plays again
+
+- `.hear(name: str, data: dict) -> None` — A field's event (`field.on_event` can be this).
+- `.ui(name: str) -> None` — A sound of the screen's own (a click, an order taken, a `cant`), heard in the middle.
+- `.warn(name: str) -> bool` — A warning (`"warn.attack"`...), unless the same one sounded in the last :data:`WARNING_GAP` seconds.
+- `.level(at: tuple[float, float] | None, view: tuple[float, float, float, float]) -> tuple[float, float]` — How loud (0 for not at all) and from which side (-1 left to 1 right) a sound at `at` is, looking at `view`: full on screen, quieter off it, gone far away.
+- `.flush(view: tuple[float, float, float, float]) -> list[tuple[str, float, float]]` — Play what's been heard since last time (call once a frame): the most important first, no more than `per_frame` now or `per_second` in a second, and not the same sound twice inside `gap`. Warnings of attacks off the screen are given here too. Returns what it played.
+
+### `Heard(name: str, at: tuple[float, float] | None = None, priority: int = 0)`
+
+*class*
+
+A sound waiting to be played: where it came from (None: everywhere, as a warning).
+
+### `sound_for(name: str, data: dict, team: int) -> str | None`
+
+*function*
+
+The sound a field's event makes for `team` (None for none): `"shot"` fires the
+shooter's weapon, `"hit"` sounds on the armour hit, `"died"` by what died, and so on;
+things only the team should hear (its units made, its money in) are only heard by it.
 
 ## Workbench: the skirmish map editor
 

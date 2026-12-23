@@ -27,7 +27,7 @@ off and on, ``tab`` the minimap (click it to look there, right-click it to send 
 everyone in the chosen APCs; ``e`` chooses every one of the chosen kind on screen; ``u`` fires a charged superweapon (a
 spire) that's chosen, at the next place clicked; ``1``–``9`` choose a control group (twice to
 look at it), ``ctrl`` and a number, or ``c`` then a number, make one; arrows look about (shift for
-further), ``f`` looks at what's chosen, space pauses, ``r`` starts again, ``q`` quits.
+further), ``f`` looks at what's chosen, ``n`` turns the sounds off and on (:mod:`.rtssounds`), space pauses, ``r`` starts again, ``q`` quits.
 """
 from __future__ import annotations
 
@@ -42,6 +42,7 @@ from ..term import Key, Mouse, Scene, Surface, key_hints
 from ..term.chroma import mix
 from ..term.keys import SHIFT
 from ..term.particles import preset
+from .rtssounds import Soundboard
 from .rtslooks import DIE_SECONDS, Effects, Layer, building_sprite, look_for, shot_pixels, sprite
 from ..term.pixels import PixelCanvas
 
@@ -105,7 +106,7 @@ class RtsScene(Scene):
     mouse_moves = True                  # to show where a building would go
 
     def __init__(self, make=None, seed: int = 1, clock=time.monotonic, level: int = 2, back=None,
-                 title: str = "Strategy lab", mission: Mission | None = None):
+                 title: str = "Strategy lab", mission: Mission | None = None, sounds=None):
         super().__init__()
         self.new_field = make or (lambda: skirmish(seed=seed, on_event=self._event))
         self.clock = clock
@@ -114,6 +115,8 @@ class RtsScene(Scene):
         self.mission = mission          # played instead of a plain skirmish, if given
         self.title = mission.title if mission is not None and title == "Strategy lab" else title
         self.seed = seed
+        self.sounds = sounds            # a Player for the game's sounds (None: silent)
+        self.hearing = True             # n turns the sounds off and on
         self.reset()
 
     # ------------------------------------------------------------------ state
@@ -135,6 +138,8 @@ class RtsScene(Scene):
         self.over = ""                  # "won" or "lost"
         self.watching: list[Commander] = []     # the computer playing your side too
         self.set_level(self.level)
+        self.board = Soundboard(self.sounds, self.field, self.sel.team)
+        self.board.on = self.hearing
         self.cam = [0, 0]
         self.mode = ""                  # an order waiting for its place
         self.queue = False              # waypoints
@@ -168,6 +173,9 @@ class RtsScene(Scene):
     def _event(self, name: str, data: dict) -> None:
         team = getattr(getattr(self, "sel", None), "team", 1)
         fx = getattr(self, "fx", None)
+        board = getattr(self, "board", None)
+        if board is not None and board.field is self.field:
+            board.hear(name, data)
         if fx is not None and name in ("shot", "hit", "died", "strike"):
             self._effect(name, data)
         if name == "hacked":
@@ -197,6 +205,12 @@ class RtsScene(Scene):
             self.say("Low power: build a plant, or things take twice as long.")
         if name == "died":
             self.losses[data["unit"].team] = self.losses.get(data["unit"].team, 0) + 1
+
+    def click(self, name: str) -> None:
+        """A sound of the screen's own: ``choose``, ``ack.move``, ``ack.attack``, ``cant``..."""
+        board = getattr(self, "board", None)
+        if board is not None:
+            board.ui(name)
 
     def say(self, text: str) -> None:
         self.message = text
@@ -243,9 +257,11 @@ class RtsScene(Scene):
         b = self.maker()
         if b is None:
             self.say("Nothing of yours can make that.")
+            self.click("cant")
             return False
         reason = self.field.produce(b, name)
         self.say(f"{name} on the way." if not reason else f"Can't make a {name}: {reason}.")
+        self.click("cant" if reason else "choose")
         return not reason
 
     def unmake(self, name: str) -> None:
@@ -265,6 +281,7 @@ class RtsScene(Scene):
         reason = self.field.can_place(self.sel.team, self.placing, x, y)
         if reason:
             self.say(f"Can't put the {self.placing} there: {reason}.")
+            self.click("cant")
             return False
         self.field.place(self.sel.team, self.placing, x, y)
         self.say(f"The {self.placing} is up.")
@@ -304,6 +321,7 @@ class RtsScene(Scene):
         units = self.sel.ours
         if not units:
             self.say("Choose some of your units first.")
+            self.click("cant")
             return 0
         if self.watching:
             self.say("You're watching: z takes your side back.")
@@ -313,6 +331,8 @@ class RtsScene(Scene):
                                together=self.together)
         if at is not None and n:
             self.pings.append((at[0], at[1], kind, self.field.time))
+        if n:
+            self.click("ack.attack" if kind in ("attack", "attack_move") else "ack.move")
         words = {"move": "moving", "attack": "attacking", "attack_move": "attack-moving", "patrol": "patrolling",
                  "guard": "guarding", "hold": "holding", "stop": "stopping"}[kind]
         if all(u.kind.building for u in units) and kind == "move":
@@ -358,6 +378,7 @@ class RtsScene(Scene):
             return False
         room = carrier.kind.holds - len(carrier.cargo)
         f.command(riders[:room], "board", target=carrier)
+        self.click("ack.move")
         self.say(f"{min(room, len(riders))} boarding the {carrier.kind.name}"
                  + (f"; {len(riders) - room} more won't fit." if len(riders) > room else "."))
         return True
@@ -370,6 +391,7 @@ class RtsScene(Scene):
         if not diggers or self.watching:
             return False
         f.command(diggers, "harvest", at=(int(at[0]) + 0.5, int(at[1]) + 0.5))
+        self.click("ack.move")
         rest = [u for u in self.sel.ours if u not in diggers]
         if rest:
             f.command(rest, "move", at=at, formation=self.formation, together=self.together)
@@ -495,6 +517,9 @@ class RtsScene(Scene):
             self.order("hold")
         elif k == "s":
             self.order("stop")
+        elif k == "n":
+            self.hearing = self.board.on = not self.hearing
+            self.say("Sounds on." if self.hearing else "Sounds off.")
         elif k == "o":
             self.formation = FORMATIONS[(FORMATIONS.index(self.formation) + 1) % len(FORMATIONS)]
             movers = [u for u in self.sel.ours if not u.kind.building]
@@ -643,6 +668,8 @@ class RtsScene(Scene):
                 (lx, hx), (ly, hy) = sorted((x0, x1)), sorted((y0, y1))
                 found = self.sel.box(lx - 0.5, ly - 0.5, hx + 0.5, hy + 0.5, add=adding)
                 self.say(self._summary() if found else "Nothing of yours there.")
+                if found:
+                    self.click("choose")
             return True
         if ev.action == "press" and ev.button == "right":
             self.mode = ""
@@ -672,6 +699,8 @@ class RtsScene(Scene):
             self.say(f"{len(same)} {u.kind.name}s on screen.")
             return
         self.say(self._summary() if u else "")
+        if u is not None and u.team == self.sel.team:
+            self.click("choose")
 
     # ------------------------------------------------------------------ time
     def leave(self) -> None:
@@ -733,6 +762,7 @@ class RtsScene(Scene):
                 self.fx.particles.add(preset("hit_spark", at=at, burst=3, colors=colours))
 
     def update(self, dt: float) -> None:
+        self.board.flush(self.on_screen())
         self.fx.update(0 if self.paused or self.briefing else dt)
         if not (self.paused or self.briefing) and int(self.field.time * 3) != int((self.field.time - dt) * 3):
             self._sparkle()
@@ -753,12 +783,14 @@ class RtsScene(Scene):
             if self.run.result and not self.over:
                 self.over = self.run.result
                 self.say(f"You {self.over}: {self.run.why} r plays again.")
+                self.click(self.over)
             self._tidy()
             return
         if self.them is not None and self.them.waves > self._heard:
             self._heard = self.them.waves
             out = sum(1 for i in self.them._wave_ids if self.field.by_id(i) is not None)
             self.say(f"Their wave {self.them.waves} is coming: {out} units.")
+            self.board.warn("warn.wave")
         if not self.over:
             mine = any(u.kind.building for u in self.field.alive(self.sel.team))
             theirs = any(u.kind.building for u in self.field.alive() if u.team != self.sel.team)
@@ -766,6 +798,7 @@ class RtsScene(Scene):
                 self.over = "won" if mine else "lost"
                 self.say("You won: their last building's down. r plays again." if mine else
                          "You lost your last building. r plays again.")
+                self.click(self.over)
         self._tidy()
 
     def _tidy(self) -> None:

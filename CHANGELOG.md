@@ -50,6 +50,13 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- Sounds for real-time strategy, all made by the synth: each weapon firing, hits on each kind
+  of armour, soldiers, machines, ships and buildings dying, the clicks of choosing and ordering,
+  units and buildings ready, and warnings (under attack, low power, their superweapon ready, a
+  wave coming). `hearthglyph.bench.rtssounds.Soundboard` plays the few that matter most each
+  frame, louder near what's on the screen and from its side, and nothing from the fog. The
+  strategy lab, missions and tower defence have them (`n` turns them off), and a medic starting
+  on a soldier is the field's `"healing"` event.
 - Buildings up close in real-time strategy: each building has its own drawing (a command post
   under a glowing dome, a glowing sphere in struts, tanks and pipes, a fenced yard with a flag, a
   saw-tooth factory with a robot arm, a bunker, a slipway under a gantry crane, the storm spire,

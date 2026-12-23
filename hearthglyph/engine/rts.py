@@ -1680,7 +1680,10 @@ class Field:
         hurt = [v for v in self._near_units(u, u.kind.sight) if v.team == u.team and v is not u and
                 self.can_heal(v) and v.hp < v.kind.hp]
         near = [v for v in hurt if u.distance(v) <= u.kind.reach]
+        was = u.healing
         u.healing = min(near, key=lambda v: (v.hp / v.kind.hp, v.id)) if near else None
+        if u.healing is not None and u.healing is not was:
+            self._event("healing", unit=u, target=u.healing)
         if u.healing is not None:
             v = u.healing
             u.mended += u.kind.heal * dt

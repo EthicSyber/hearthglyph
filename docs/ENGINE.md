@@ -2912,6 +2912,50 @@ In the strategy lab, a right-click on one of your APCs with soldiers chosen puts
 sends it to take it over. Medics glow green over who they heal and hackers spark over what
 they're working on.
 
+### The sounds of battle
+
+`hearthglyph.bench.rtssounds` gives a strategy game its sounds, all made by the synth
+(`hearthglyph.term.sound`), so there are no sound files. `RTS_SOUNDS` holds each one as plain
+data, a `Sound` or a `Tune`:
+
+- `fire.<weapon>` for each weapon firing: the energy rifle's crack (`arrow`), the tank gun's
+  boom (`shell`), a zap (`bolt`), a swish (`blade`), the rail rifle's ringing crack (`rail`) and
+  a rocket's whoosh (`rocket`);
+- `hit.<armour>` for what a shot lands on: a thwack on a soldier, a rattle on light plate, a
+  clang on heavy plate, a thud on a building;
+- `die.soldier`, `die.vehicle`, `die.ship` (a blast and a splash) and `die.building` (a long,
+  low explosion);
+- the clicks of `choose`, `ack.move` and `ack.attack` when orders are taken, `cant` when they
+  can't be, and `place` as a building goes down;
+- `made` and `built` (short chimes), `deliver` (money in), `promote`, `heal`, `hack`, `board`,
+  `charged`, and `strike`, a superweapon's thunder, heard all over the field;
+- warnings: `warn.attack` (under attack off the screen), `warn.power`, `warn.charged` (theirs is
+  ready), `warn.wave` (a wave coming), `warn.through` (one got past, in tower defence), and
+  `won` and `lost`.
+
+`sound_for(name, data, team)` says which sound a field's event makes for a side: a shot fires
+the shooter's weapon, a hit sounds on the armour hit, a death by what died; a side only hears
+its own units made, its own money in and its own power going down. A weapon or armour of your
+own sounds like the rifle or light plate (`STAND_IN`) until `fire.<name>` or `hit.<name>` is
+added.
+
+A `Soundboard(player, field, team)` hears the events (`hear(name, data)`, or as the field's
+`on_event`), and `flush(view)`, once a frame with the tiles on the screen, plays them: the most
+important first (`PRIORITY`: warnings, then a superweapon, deaths, the screen's own clicks, and
+hits before shots), no more than `per_frame` at once or `per_second` in a second, and never the
+same sound again inside `gap`. A battle of a hundred guns is a few sounds a frame, not a hundred.
+How loud each is goes by how far it is from what's on the screen (`level`): full on it, quieter
+just off it, softer further, nothing far away; and it comes from the left or right as it is on
+the screen. Nothing is heard from the fog, and the small sounds (`ON_SCREEN`: money in, healing,
+boarding) only from the screen. When one of yours is hit off the screen, `warn.attack` sounds,
+and no warning comes again inside `WARNING_GAP` seconds. `ui(name)` plays one of the screen's
+own, and `played` keeps what played, for tests.
+
+A medic starting on a new soldier is the field's `"healing"` event.
+
+The strategy lab, missions and tower defence play these through the games' sound player at the
+effects volume; `n` turns them off and on.
+
 ### Superweapons
 
 A building with a `charge` is a superweapon: it charges for that many seconds (half as fast on
