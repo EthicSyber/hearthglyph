@@ -166,3 +166,17 @@ def test_the_sound_maker(tmp_path, monkeypatch):
     app = App(broken, headless=(100, 24))
     app.step(frames=2)
     assert "Couldn't open" in app.snapshot()
+
+
+def test_the_later_knobs():
+    from hearthglyph.bench.soundmaker import KNOBS, get, put, shown, turn
+    knobs = {k.key: k for k in KNOBS}
+    s = Sound(wave="sine")
+    for key in ("fm_depth", "drop_semis", "decay", "trem_depth", "resonance", "bandpass", "sweep", "duty_slide"):
+        assert shown(s, knobs[key]) == "off"
+    s = turn(s, knobs["fm_depth"], 4)
+    s = turn(s, knobs["fm_ratio"], 6)
+    assert s.fm == (1.5, 0.2) and get(s, "fm_ratio") == 1.5
+    s = put(s, "trem_depth", 0.5)
+    assert s.tremolo[0] == 0.5 and "tremolo" in s.to_data()
+    assert put(s, "wave", 6).wave == "pink"

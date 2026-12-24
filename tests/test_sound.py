@@ -120,3 +120,50 @@ def test_an_ability_plays_its_sounds(tmp_path):
     for _ in range(60):
         cast.update(1 / 30)
     assert p.played[:3] == ["charge", "cast", "zap"] and len(heard) == 3
+
+
+def test_the_later_settings_stay_out_of_older_sounds():
+    from hearthglyph.term.sound import EXTRAS
+    plain = Sound(wave="square", freq=330)
+    assert not set(EXTRAS) & set(plain.to_data())                              # older sounds keep their keys
+    full = Sound(wave="sine", fm=(2, 0.5), drop=(12, 0.05), decay=0.1, level=0.4, tremolo=(0.5, 6), resonance=0.5,
+                 bandpass=900, sweep=3000, duty_slide=0.5)
+    assert Sound.from_data(full.to_data()) == full and full.to_data()["fm"] == [2.0, 0.5]
+    assert list(render(Sound(wave="sine", fm=(3, 0)))) == list(render(Sound(wave="sine")))   # no depth: no change
+    for bad in ({"level": 1.5}, {"resonance": 1.0}, {"tremolo": (2, 3)}, {"decay": -1}, {"bandpass": -5}):
+        with pytest.raises(HearthValueError):
+            Sound(**bad)
+
+
+def _crossings(samples) -> int:
+    return sum(1 for a, b in zip(samples, samples[1:]) if (a < 0) != (b < 0))
+
+
+def test_noise_colours_drops_and_decays():
+    white, pink, brown = (render(Sound(wave=w, freq=11000, sustain=1, release=0)) for w in ("noise", "pink", "brown"))
+    assert _crossings(white) > _crossings(pink) > _crossings(brown)              # each one deeper than the last
+    assert all(-1 <= v <= 1 for v in pink) and list(pink) == list(render(Sound(wave="pink", freq=11000, sustain=1,
+                                                                                release=0)))
+    kick = render(Sound(wave="sine", freq=55, drop=(36, 0.1), sustain=0.3, release=0))
+    rate = 22050
+    assert _crossings(kick[:int(0.05 * rate)]) > 3 * _crossings(kick[int(0.15 * rate):int(0.2 * rate)])
+    held = render(Sound(wave="square", attack=0, sustain=1, release=0, decay=0.2, level=0.25, volume=1))
+    assert abs(held[100]) > 0.9 and abs(abs(held[int(0.6 * rate)]) - 0.25) < 0.02
+    wobble = render(Sound(wave="square", sustain=1, release=0, tremolo=(1, 4), volume=1))
+    peaks = [max(abs(v) for v in wobble[i:i + 200]) for i in range(0, rate, 200)]
+    assert min(peaks) < 0.1 and max(peaks) > 0.9
+
+
+def test_resonant_filters_sweeps_and_the_pulse_slide():
+    rate = 22050
+    low_band, high_band = (_crossings(render(Sound(wave="noise", freq=11000, sustain=1, release=0, bandpass=f,
+                                                    resonance=0.8))) for f in (400, 3000))
+    assert 2 * low_band < high_band                                            # the band sets the pitch
+    rising = render(Sound(wave="noise", freq=11000, sustain=1, release=0, lowpass=200, sweep=8000, resonance=0.3))
+    assert _crossings(rising[-rate // 4:]) > 4 * _crossings(rising[:rate // 4])
+    wah = render(Sound(wave="pulse", freq=100, duty=0.1, duty_slide=0.8, sustain=1, release=0, volume=1))
+    high = lambda part: sum(1 for v in part if v > 0) / len(part)               # noqa: E731
+    assert high(wah[:rate // 10]) < 0.2 and high(wah[-rate // 10:]) > 0.75
+    ring = render(Sound(wave="saw", freq=110, lowpass=900, resonance=0.9, sustain=0.5, release=0))
+    flat = render(Sound(wave="saw", freq=110, lowpass=900, sustain=0.5, release=0))
+    assert max(abs(v) for v in ring) > max(abs(v) for v in flat)                 # the peak rings

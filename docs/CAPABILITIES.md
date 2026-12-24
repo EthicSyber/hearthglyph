@@ -305,8 +305,10 @@ phases and their cues on a timeline, an inspector for each, behaviours and shape
 particles, the ready-made ones to start from, and a stage that plays it as you work.
 
 `hearthglyph.term.sound` makes sound with no dependencies: a small synthesiser in pure Python
-(sine, square, triangle, saw, pulse and noise; slides, jumps and vibrato; an envelope with
-punch; filters; a bit-crusher) writes WAV files, and the player the computer already has plays
+(sine, square, triangle, saw, pulse, and white, pink and brown noise; slides, jumps, vibrato, FM
+and a pitch drop; an envelope with punch, decay to a held level and tremolo; low-pass, high-pass,
+resonant and band-pass filters that can sweep; a pulse width that slides; a bit-crusher) writes
+WAV files, and the player the computer already has plays
 them (`afplay` on macOS, `paplay`, `pw-play` or `aplay` on Linux, `winsound` on Windows), several
 at once, without waiting. Where there's no player, or `HEARTHGLYPH_SOUND=0`, it stays quiet.
 `player.play("coin")`; an ability's sound cues play through it. The games have sound now: menus

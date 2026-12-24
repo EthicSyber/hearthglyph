@@ -1107,6 +1107,39 @@ Unlocking shows a toast (`on_unlock=` for your own fanfare) and is kept; ones al
 saved stats unlock quietly when the game starts. Stats save as they change, at most every
 couple of seconds (`stats.save()` writes at once, at the end of a level).
 
+## Sound
+
+`hearthglyph.term.sound` makes every sound from a `Sound`: a wave, a pitch, an envelope and what
+shapes it. `render(sound)` gives the samples, `wav(sound)` the file, and a `Player` plays them.
+The first settings are the wave (`"sine"`, `"square"`, `"triangle"`, `"saw"`, `"pulse"` with its
+`duty`, `"noise"`), `freq`, `slide`, `jump`, `vibrato`, `attack`, `sustain`, `release`, `punch`,
+`volume`, `lowpass`, `highpass` and `crush`. The later ones are off until you set them, so a
+sound written before them sounds and saves exactly as it did:
+
+| Setting | What it does |
+|---|---|
+| `wave="pink"`, `"brown"` | deeper noise: pink is softer than white, brown a rumble (wind, the sea, engines); `freq` doesn't matter |
+| `fm=(ratio, depth)` | a second wave at `ratio` × the pitch bends the first by `depth` cycles: bells at 3.5, metal at odd ratios, growls low |
+| `drop=(semitones, seconds)` | starts that many semitones higher and falls to the pitch: a kick at `(36, 0.08)`, a zap, a beam firing |
+| `decay`, `level` | after the attack, falls over `decay` seconds to `level` (0 to 1) and holds it till the release |
+| `tremolo=(depth, speed)` | the volume wavers `speed` times a second: hums, engines, a shimmer |
+| `resonance` | 0 to 0.95: the filter rings at its cut-off, the edge of a synth bass or a plasma hum |
+| `bandpass` | keeps a band around this many Hz: radios, wind through a gap, a hollow voice |
+| `sweep` | the filter's cut-off moves from where it starts (the low-pass, else the band, else 200 Hz) to this many Hz over the sound: risers, wah, a door opening |
+| `duty_slide` | the pulse width changes this much a second, 0.05 to 0.95: the classic chip "wow" |
+
+```python
+from hearthglyph.term.sound import Player, Sound
+
+hum = Sound(wave="saw", freq=55, sustain=1.5, lowpass=400, resonance=0.7, tremolo=(0.3, 7))
+bell = Sound(wave="sine", freq=660, fm=(3.5, 0.8), decay=0.8, level=0, sustain=0.8, release=0.4)
+riser = Sound(wave="pink", sustain=1.2, release=0.1, lowpass=200, sweep=6000, resonance=0.4)
+Player().play(bell)
+```
+
+`hearthglyph sounds` has a slider for each of them (the panel scrolls), and the code for the
+sound you've made shows under its wave.
+
 ## Music
 
 `hearthglyph.term.music` gives a game songs on the same synth as its sounds. A `Song` is a few

@@ -37,6 +37,11 @@ release actually holds.
 | 0.16 | real-time strategy: choosing units and their orders, moving as a crowd, fog of war and a minimap, harvesters and bases with power and a tech tree, weapons against armour, veterans and specialists, ships, kinds of ground and resources, a computer opponent at five levels, missions, superweapons and tower defence; every unit a pixel sprite up close, every building its own drawing, sounds from the synth; the unit and map editors; Ember Front, a strategy template and tutorial 25 |
 | 0.17 | tactics and music: grid tactics with ten jobs, height, facing, ground and the weapon triangle in every strike, a forecast and a computer opponent; an isometric board up close with a pixel sprite for every unit, the white and black knights with their heroes and winged riders; the battle-map and job editors; Ember Banners, a tactics template and tutorial 26; songs for the synth, the tracker, and music under the games |
 
+## Being built: 0.18, sound
+
+- the synth's new voice: pink and brown noise, FM, a pitch drop, decay to a held level, tremolo,
+  resonant and band-pass filters that sweep, and a sliding pulse width, all in the sound maker
+
 ## After 0.17
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
@@ -55,9 +60,8 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.18, sound:**
-- the synth grown: pink and brown noise, a second oscillator and FM, a pitch envelope, decay to a
-  sustain level, tremolo, resonant and band-pass filters that sweep, unison and stacked intervals
-  (power chords), drive, ring modulation and echo; new sounds made with them (aliens, beams,
+- the synth grown: a second oscillator, unison and stacked intervals (power chords), drive, ring
+  modulation and echo; new sounds made with them (aliens, beams,
   plasma, phasing, a shadow cloak, sword clashes)
 - mixing: buses with their own volumes, ducking, fades, voice limits and variation
 - sound in the world: distance, muffling, ambience beds and reverb by place

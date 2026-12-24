@@ -6,6 +6,13 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- The synth's new voice: pink and brown noise, FM (`fm=(ratio, depth)`), a pitch drop
+  (`drop=(semitones, seconds)`), decay to a held `level`, `tremolo`, a resonant filter
+  (`resonance`), `bandpass`, a filter `sweep` and a sliding pulse width (`duty_slide`). They're
+  off until set, so older sounds play, save and cache exactly as before.
+- Sliders for all of them in the sound maker, whose panel now scrolls.
+
 ## [0.17.0] - 2026-12-24
 
 Tactics and music. Grid tactics a unit at a time: ten jobs that move, jump and reach their own

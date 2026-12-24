@@ -54,7 +54,23 @@ KNOBS = (
     Knob("lowpass", "Low-pass", 0, 10000, 100, "Hz", off_at_zero=True),
     Knob("highpass", "High-pass", 0, 6000, 50, "Hz", off_at_zero=True),
     Knob("crush", "Crush", 0, 1, 0.05, off_at_zero=True),
+    Knob("fm_depth", "FM depth", 0, 3, 0.05, "cycles", off_at_zero=True),
+    Knob("fm_ratio", "FM ratio", 0, 12, 0.25, "×"),
+    Knob("drop_semis", "Pitch drop", -48, 48, 1, "st", off_at_zero=True),
+    Knob("drop_time", "Drop time", 0, 1, 0.01, "s"),
+    Knob("decay", "Decay", 0, 3, 0.01, "s", off_at_zero=True),
+    Knob("level", "Held level", 0, 1, 0.05),
+    Knob("trem_depth", "Tremolo", 0, 1, 0.05, off_at_zero=True),
+    Knob("trem_speed", "Tremolo speed", 0, 40, 0.5, "/s"),
+    Knob("resonance", "Resonance", 0, 0.95, 0.05, off_at_zero=True),
+    Knob("bandpass", "Band-pass", 0, 8000, 100, "Hz", off_at_zero=True),
+    Knob("sweep", "Filter sweep", 0, 12000, 100, "Hz", off_at_zero=True),
+    Knob("duty_slide", "Pulse slide", -3, 3, 0.1, "/s", off_at_zero=True),
 )
+#: Knobs that are one half of a pair of settings: ``(setting, which half)``.
+PAIRS = {"vib_depth": ("vibrato", 0), "vib_speed": ("vibrato", 1), "fm_ratio": ("fm", 0), "fm_depth": ("fm", 1),
+         "drop_semis": ("drop", 0), "drop_time": ("drop", 1), "trem_depth": ("tremolo", 0),
+         "trem_speed": ("tremolo", 1)}
 
 
 def get(s: Sound, key: str) -> float:
@@ -65,10 +81,9 @@ def get(s: Sound, key: str) -> float:
         return s.jump[0] if s.jump else 0.0
     if key == "jump_by":
         return s.jump[1] if s.jump else 1.5
-    if key == "vib_depth":
-        return s.vibrato[0]
-    if key == "vib_speed":
-        return s.vibrato[1]
+    if key in PAIRS:
+        name, half = PAIRS[key]
+        return getattr(s, name)[half]
     return float(getattr(s, key))
 
 
@@ -80,9 +95,11 @@ def put(s: Sound, key: str, v: float) -> Sound:
         at, by = get(s, "jump_at"), get(s, "jump_by")
         at, by = (v, by) if key == "jump_at" else (at, v)
         return s.with_(jump=[at, by] if at > 0 else None)
-    if key in ("vib_depth", "vib_speed"):
-        d, sp = s.vibrato
-        return s.with_(vibrato=[v, sp] if key == "vib_depth" else [d, v])
+    if key in PAIRS:
+        name, half = PAIRS[key]
+        pair = list(getattr(s, name))
+        pair[half] = v
+        return s.with_(**{name: pair})
     return s.with_(**{key: v})
 
 
@@ -330,10 +347,9 @@ class SoundMaker(Scene):
         name = (self.path.name if self.path else self.kind) + (" *" if self.dirty else "")
         knobs = panel(s, Rect(0, 0, left_w, H - 1), f"Sound · {name}", focus=True)
         bar_w = max(6, knobs.width - 26)
-        for i, kn in enumerate(KNOBS):
-            if i >= knobs.height:
-                break
-            on = i == self.index
+        first = max(0, min(self.index - knobs.height // 2, len(KNOBS) - knobs.height))   # scrolled to the chosen
+        for i, kn in enumerate(KNOBS[first:first + knobs.height]):
+            on = first + i == self.index
             knobs.text(0, i, ("▶ " if on else "  ") + kn.label, th.accent if on else th.text)
             v = get(self.sound, kn.key)
             if kn.log:

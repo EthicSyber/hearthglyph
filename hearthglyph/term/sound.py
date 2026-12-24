@@ -37,10 +37,14 @@ from typing import Any, Callable, Sequence
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 
-__all__ = ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "WAVES", "set_ui_sounds", "ui_sound", "render", "wav", "mix", "find_player", "sound_on",
+__all__ = ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "WAVES", "EXTRAS", "set_ui_sounds", "ui_sound", "render", "wav", "mix", "find_player", "sound_on",
            "note_freq", "random_sound", "mutate", "RANDOM_KINDS", "pan_for", "read_wav"]
 
-WAVES = ("sine", "square", "triangle", "saw", "noise", "pulse")
+WAVES = ("sine", "square", "triangle", "saw", "noise", "pulse", "pink", "brown")
+#: Settings added after the first sounds were saved, at their "off" values: a sound's data leaves
+#: them out while they're off, so older sounds keep their keys (and their caches).
+EXTRAS = {"fm": (0.0, 0.0), "drop": (0.0, 0.0), "decay": 0.0, "level": 1.0, "tremolo": (0.0, 0.0),
+          "resonance": 0.0, "bandpass": 0.0, "sweep": 0.0, "duty_slide": 0.0}
 RATE = 22050                                       # samples a second: plenty for game sounds
 
 
@@ -65,6 +69,22 @@ class Sound:
     :param crush: 0-1, fewer levels for a rougher sound
     :param min_freq: the pitch stops sliding here
     :param seed: for ``noise``, which noise
+    :param fm: ``(ratio, depth)``: a second, hidden tone at ``ratio`` times the pitch bends the
+        wave's phase by up to ``depth`` cycles: bells, metal and alien warbles (0: off)
+    :param drop: ``(semitones, seconds)``: the pitch starts that many semitones higher (negative:
+        lower) and glides to ``freq`` over that time: the snap of a kick or a laser
+    :param decay: seconds after the attack to fall to ``level``, where it's held
+    :param level: the loudness held after the decay (0-1)
+    :param tremolo: ``(depth, speed)``: the loudness dips by ``depth`` (0-1) ``speed`` times a second
+    :param resonance: 0-0.95, a ringing peak at the filter's cut-off (the low-pass, band-pass or
+        sweep), for zaps and wows
+    :param bandpass: keep only the sound around this many Hz (0: off): radios and telephones
+    :param sweep: the filter's cut-off moves to this many Hz over the sound (0: off): from the
+        low-pass's, or the band-pass's, or 200 Hz if neither is set
+    :param duty_slide: for ``pulse``, how the duty moves each second (the chiptune "wah")
+
+    ``pink`` and ``brown`` are softer, deeper noises than ``noise``, a new value every sample:
+    rain and wind, rumbles and a shadow's hiss.
     """
     wave: str = "square"
     freq: float = 440.0
@@ -82,11 +102,20 @@ class Sound:
     crush: float = 0.0
     min_freq: float = 20.0
     seed: int = 1
+    fm: tuple[float, float] = (0.0, 0.0)
+    drop: tuple[float, float] = (0.0, 0.0)
+    decay: float = 0.0
+    level: float = 1.0
+    tremolo: tuple[float, float] = (0.0, 0.0)
+    resonance: float = 0.0
+    bandpass: float = 0.0
+    sweep: float = 0.0
+    duty_slide: float = 0.0
     name: str = field(default="", compare=False)
 
     def __post_init__(self):
         for f in ("freq", "slide", "duty", "attack", "sustain", "release", "punch", "volume", "lowpass", "highpass",
-                  "crush", "min_freq"):
+                  "crush", "min_freq", "decay", "level", "resonance", "bandpass", "sweep", "duty_slide"):
             setattr(self, f, float(getattr(self, f)))           # 440 and 440.0 are the same sound
         if self.wave not in WAVES:
             raise HearthValueError(f"unknown wave {self.wave!r}", hint=", ".join(WAVES), value=self.wave)
@@ -102,6 +131,17 @@ class Sound:
         if self.jump is not None:
             self.jump = (float(self.jump[0]), float(self.jump[1]))
         self.vibrato = (float(self.vibrato[0]), float(self.vibrato[1]))
+        for k in ("fm", "drop", "tremolo"):
+            pair = getattr(self, k)
+            setattr(self, k, (float(pair[0]), float(pair[1])))
+        if self.decay < 0 or self.drop[1] < 0 or self.tremolo[1] < 0 or self.fm[0] < 0:
+            raise HearthValueError("a time, speed or ratio can't be negative")
+        if not 0 <= self.level <= 1 or not 0 <= self.tremolo[0] <= 1:
+            raise HearthValueError("a level or a depth is 0 to 1")
+        if not 0 <= self.resonance <= 0.95:
+            raise HearthValueError("resonance is 0 to 0.95", value=self.resonance)
+        if self.bandpass < 0 or self.sweep < 0:
+            raise HearthValueError("a filter's frequency can't be negative")
 
     @property
     def length(self) -> float:
@@ -112,6 +152,11 @@ class Sound:
         d = asdict(self)
         d["vibrato"] = list(self.vibrato)
         d["jump"] = list(self.jump) if self.jump else None
+        for k, off in EXTRAS.items():
+            if d[k] == off:
+                del d[k]                         # left out while off, so older sounds keep their keys
+            elif isinstance(off, tuple):
+                d[k] = list(d[k])
         return d
 
     @classmethod
@@ -119,7 +164,7 @@ class Sound:
         """:raises CorruptSaveError: it isn't a sound"""
         known = {f.name for f in fields(cls)}
         try:
-            return cls(**{k: (tuple(v) if k in ("jump", "vibrato") and v is not None else v)
+            return cls(**{k: (tuple(v) if k in ("jump", "vibrato", "fm", "drop", "tremolo") and v is not None else v)
                           for k, v in dict(data).items() if k in known})
         except (TypeError, ValueError, HearthValueError) as e:
             raise CorruptSaveError(f"not a sound: {e}", cause=e) from e
@@ -140,6 +185,8 @@ class Sound:
 # ------------------------------------------------------------------------------- synth
 def render(s: Sound, rate: int = RATE) -> array.array:
     """The sound's samples, floats from -1 to 1."""
+    if s.wave in ("pink", "brown") or any(getattr(s, k) != off for k, off in EXTRAS.items()):
+        return _render_more(s, rate)
     n = max(1, int(s.length * rate))
     out = array.array("f", bytes(4 * n))
     rng = random.Random(s.seed)
@@ -186,6 +233,111 @@ def render(s: Sound, rate: int = RATE) -> array.array:
             env = max(0.0, 1 - (i - s_end) / max(1.0, n - s_end))
         v *= env
         if lp:
+            low += lp * (v - low)
+            v = low
+        if hp:
+            high_out = hp * (high_out + v - high_in)
+            high_in = v
+            v = high_out
+        if levels:
+            v = round(v * levels) / levels
+        out[i] = max(-1.0, min(1.0, v * s.volume))
+        freq = max(s.min_freq, freq + slide)
+    return out
+
+
+def _render_more(s: Sound, rate: int) -> array.array:
+    """:func:`render` for a sound using the later settings (FM, the pitch drop, decay, tremolo,
+    the resonant filters, the duty slide, pink and brown noise)."""
+    n = max(1, int(s.length * rate))
+    out = array.array("f", bytes(4 * n))
+    rng = random.Random(s.seed)
+    tau = math.tau
+    phase, mod_phase, freq = 0.0, 0.0, s.freq
+    noise_val, noise_phase = rng.uniform(-1, 1), 0.0
+    b0 = b1 = b2 = brown = 0.0                               # pink and brown noise's memory
+    jump_at = int(s.jump[0] * rate) if s.jump else -1
+    vdepth, vspeed = s.vibrato
+    fm_ratio, fm_depth = s.fm
+    drop_semis, drop_n = s.drop[0], s.drop[1] * rate
+    tdepth, tspeed = s.tremolo
+    a_end, s_end = s.attack * rate, (s.attack + s.sustain) * rate
+    d_end = a_end + s.decay * rate
+    duty, duty_step = s.duty, s.duty_slide / rate
+    resonant = s.resonance > 0 or s.bandpass > 0 or s.sweep > 0
+    start_cut = s.bandpass or s.lowpass or 200.0
+    band_mode = s.bandpass > 0
+    lp = 0.0 if resonant else _one_pole(s.lowpass, rate)
+    hp = 1 - _one_pole(s.highpass, rate) if s.highpass else 0.0
+    low = high_in = high_out = 0.0
+    sv_low = sv_band = 0.0
+    damp = 2.0 * (1.0 - s.resonance)                       # the state-variable filter's damping
+    levels = 2 ** max(1, int(16 - 14 * s.crush)) if s.crush > 0 else 0
+    slide = s.slide / rate
+    held = 1.0
+    w = s.wave
+    for i in range(n):
+        if i == jump_at:
+            freq *= s.jump[1]
+        f = freq * (1 + vdepth * math.sin(tau * vspeed * i / rate)) if vdepth else freq
+        if drop_n and i < drop_n:
+            f *= 2 ** (drop_semis * (1 - i / drop_n) / 12)
+        phase += f / rate
+        if phase >= 1.0:
+            phase -= int(phase)
+        p = phase
+        if fm_depth:
+            mod_phase += f * fm_ratio / rate
+            p = (phase + fm_depth * math.sin(tau * mod_phase)) % 1.0
+        if w == "sine":
+            v = math.sin(tau * p)
+        elif w == "square":
+            v = 1.0 if p < 0.5 else -1.0
+        elif w == "pulse":
+            v = 1.0 if p < duty else -1.0
+            if duty_step:
+                duty = min(0.95, max(0.05, duty + duty_step))
+        elif w == "triangle":
+            v = 4 * p - 1 if p < 0.5 else 3 - 4 * p
+        elif w == "saw":
+            v = 2 * p - 1
+        elif w == "pink":                                # a light pink filter on white noise
+            white = rng.uniform(-1, 1)
+            b0 = 0.99765 * b0 + white * 0.0990460
+            b1 = 0.96300 * b1 + white * 0.2965164
+            b2 = 0.57000 * b2 + white * 1.0526913
+            v = (b0 + b1 + b2 + white * 0.1848) * 0.16
+        elif w == "brown":                               # white noise, summed and leaking back
+            brown = (brown + 0.02 * rng.uniform(-1, 1)) / 1.02
+            v = brown * 3.5
+        else:
+            noise_phase += f / rate
+            if noise_phase >= 1.0:
+                noise_phase -= int(noise_phase)
+                noise_val = rng.uniform(-1, 1)
+            v = noise_val
+        if i < a_end:
+            env = i / a_end
+        elif i < s_end:
+            env = 1.0 + s.punch * (1 - (i - a_end) / max(1.0, s_end - a_end))
+            if s.decay:
+                held = s.level + (1 - s.level) * max(0.0, 1 - (i - a_end) / max(1.0, d_end - a_end))
+            elif s.level < 1:
+                held = s.level
+            env *= held
+        else:
+            env = held * max(0.0, 1 - (i - s_end) / max(1.0, n - s_end))
+        if tdepth:
+            env *= 1 - tdepth * (0.5 - 0.5 * math.cos(tau * tspeed * i / rate))
+        v *= env
+        if resonant:
+            cut = start_cut * (s.sweep / start_cut) ** (i / n) if s.sweep else start_cut
+            g = 2 * math.sin(math.pi * min(cut, rate / 6) / rate)
+            sv_low += g * sv_band
+            high = v - sv_low - damp * sv_band
+            sv_band += g * high
+            v = sv_band if band_mode else sv_low
+        elif lp:
             low += lp * (v - low)
             v = low
         if hp:

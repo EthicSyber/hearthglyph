@@ -1978,7 +1978,7 @@ The result is plain data: change it, save it, load it.
 
 `hearthglyph.term.sound` — A synthesiser in pure Python writing WAV files, played by the computer's own player without waiting; silent where there isn't one.
 
-### `Sound(wave: str = 'square', freq: float = 440.0, slide: float = 0.0, jump: tuple[float, float] | None = None, vibrato: tuple[float, float] = (0.0, 0.0), duty: float = 0.5, attack: float = 0.0, sustain: float = 0.12, release: float = 0.12, punch: float = 0.0, volume: float = 0.6, lowpass: float = 0.0, highpass: float = 0.0, crush: float = 0.0, min_freq: float = 20.0, seed: int = 1, name: str = '')`
+### `Sound(wave: str = 'square', freq: float = 440.0, slide: float = 0.0, jump: tuple[float, float] | None = None, vibrato: tuple[float, float] = (0.0, 0.0), duty: float = 0.5, attack: float = 0.0, sustain: float = 0.12, release: float = 0.12, punch: float = 0.0, volume: float = 0.6, lowpass: float = 0.0, highpass: float = 0.0, crush: float = 0.0, min_freq: float = 20.0, seed: int = 1, fm: tuple[float, float] = (0.0, 0.0), drop: tuple[float, float] = (0.0, 0.0), decay: float = 0.0, level: float = 1.0, tremolo: tuple[float, float] = (0.0, 0.0), resonance: float = 0.0, bandpass: float = 0.0, sweep: float = 0.0, duty_slide: float = 0.0, name: str = '')`
 
 *class*
 
@@ -2001,6 +2001,22 @@ One sound effect, described.
 - `crush` — 0-1, fewer levels for a rougher sound
 - `min_freq` — the pitch stops sliding here
 - `seed` — for `noise`, which noise
+- `fm` — `(ratio, depth)`: a second, hidden tone at `ratio` times the pitch bends the
+    wave's phase by up to `depth` cycles: bells, metal and alien warbles (0: off)
+- `drop` — `(semitones, seconds)`: the pitch starts that many semitones higher (negative:
+    lower) and glides to `freq` over that time: the snap of a kick or a laser
+- `decay` — seconds after the attack to fall to `level`, where it's held
+- `level` — the loudness held after the decay (0-1)
+- `tremolo` — `(depth, speed)`: the loudness dips by `depth` (0-1) `speed` times a second
+- `resonance` — 0-0.95, a ringing peak at the filter's cut-off (the low-pass, band-pass or
+    sweep), for zaps and wows
+- `bandpass` — keep only the sound around this many Hz (0: off): radios and telephones
+- `sweep` — the filter's cut-off moves to this many Hz over the sound (0: off): from the
+    low-pass's, or the band-pass's, or 200 Hz if neither is set
+- `duty_slide` — for `pulse`, how the duty moves each second (the chiptune "wah")
+
+`pink` and `brown` are softer, deeper noises than `noise`, a new value every sample:
+rain and wind, rumbles and a shadow's hiss.
 
 - `.length` — Seconds, start to finish.
 - `.to_data() -> dict`
