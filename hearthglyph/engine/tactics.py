@@ -228,6 +228,7 @@ class Unit:
     acted: bool = False
     gains: dict[str, int] = _field(default_factory=dict)      # stat points got from levels
     id: int = 0
+    look: str = ""                    # how a screen draws it, past its job ("hero", say); no effect on fighting
 
     @property
     def at(self) -> Cell:
@@ -745,7 +746,8 @@ def jobs_from_data(data: list) -> dict[str, Job]:
 
 @dataclass
 class Placed:
-    """A unit on a :class:`TacticsMap` at the start."""
+    """A unit on a :class:`TacticsMap` at the start. ``look`` picks a special sprite in its
+    side's faction (a hero, or a griffon rider), and changes nothing else."""
     job: str
     team: int
     x: int
@@ -753,6 +755,7 @@ class Placed:
     facing: str = "e"
     name: str = ""
     leader: bool = False
+    look: str = ""
 
     def to_data(self) -> dict:
         data = {"job": self.job, "team": self.team, "at": [self.x, self.y], "facing": self.facing}
@@ -760,21 +763,26 @@ class Placed:
             data["name"] = self.name
         if self.leader:
             data["leader"] = True
+        if self.look:
+            data["look"] = self.look
         return data
 
     @classmethod
     def from_data(cls, data: dict) -> "Placed":
         try:
             return cls(str(data["job"]), int(data["team"]), int(data["at"][0]), int(data["at"][1]),
-                       str(data.get("facing", "e")), str(data.get("name", "")), bool(data.get("leader", False)))
+                       str(data.get("facing", "e")), str(data.get("name", "")), bool(data.get("leader", False)),
+                       str(data.get("look", "")))
         except (KeyError, IndexError, TypeError, ValueError) as e:
             raise CorruptSaveError(f"a placed unit isn't right: {e}", cause=e) from e
 
 
 @dataclass
 class TacticsMap:
-    """A battle as data: the board's rows and heights, who stands where, the goal, and the
-    battle's own jobs if it has any (else :data:`JOBS`)."""
+    """A battle as data: the board's rows and heights, who stands where, the goal, the battle's
+    own jobs if it has any (else :data:`JOBS`), and how each side looks: ``factions`` maps a side
+    to a faction's name (``"white"``, ``"black"``; see :mod:`hearthglyph.bench.tactics_factions`),
+    for a screen to draw it in, and doesn't change the fighting."""
     rows: list[str]
     heights: list[str] = _field(default_factory=list)
     units: list[Placed] = _field(default_factory=list)
@@ -782,6 +790,7 @@ class TacticsMap:
     title: str = ""
     about: str = ""
     jobs: list[dict] | None = None
+    factions: dict[int, str] = _field(default_factory=dict)
 
     def board(self) -> Board:
         return Board(self.rows, self.heights)
@@ -789,7 +798,8 @@ class TacticsMap:
     def battle(self, seed: int = 0, player: int = 1) -> Battle:
         """A :class:`Battle` from this map."""
         jobs = jobs_from_data(self.jobs) if self.jobs else None
-        return Battle(self.board(), [Unit(p.job, p.team, p.x, p.y, p.facing, p.name, p.leader) for p in self.units],
+        return Battle(self.board(), [Unit(p.job, p.team, p.x, p.y, p.facing, p.name, p.leader, look=p.look)
+                                     for p in self.units],
                       jobs, self.goal, player, seed)
 
     def to_data(self) -> dict:
@@ -798,6 +808,8 @@ class TacticsMap:
                 "units": [p.to_data() for p in self.units]}
         if self.jobs:
             data["jobs"] = self.jobs
+        if self.factions:
+            data["factions"] = {str(team): name for team, name in sorted(self.factions.items())}
         return data
 
     @classmethod
@@ -807,8 +819,9 @@ class TacticsMap:
         try:
             return cls([str(r) for r in data["rows"]], [str(r) for r in data.get("heights", [])],
                        [Placed.from_data(p) for p in data.get("units", [])], str(data.get("goal", "rout")),
-                       str(data.get("title", "")), str(data.get("about", "")), data.get("jobs"))
-        except (KeyError, TypeError) as e:
+                       str(data.get("title", "")), str(data.get("about", "")), data.get("jobs"),
+                       {int(team): str(name) for team, name in (data.get("factions") or {}).items()})
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
             raise CorruptSaveError(f"a tactics battle isn't right: {e}", cause=e) from e
 
 
@@ -854,14 +867,15 @@ SAMPLE = TacticsMap(
         "00000000000000012000",
         "00000000000000122100",
     ],
-    units=[Placed("knight", 1, 3, 8, "n", "Hale", leader=True), Placed("swordsman", 1, 5, 8, "n", "Rook"),
+    units=[Placed("knight", 1, 3, 8, "n", "Hale", leader=True, look="hero"), Placed("swordsman", 1, 5, 8, "n", "Rook"),
            Placed("archer", 1, 6, 9, "n", "Wren"), Placed("cleric", 1, 4, 9, "n", "Ama"),
            Placed("cavalier", 1, 7, 7, "n", "Dace"), Placed("flier", 1, 2, 7, "n", "Kite"),
            Placed("fighter", 2, 9, 1, "s", "Brag", leader=True), Placed("soldier", 2, 10, 2, "s"),
-           Placed("soldier", 2, 7, 2, "s"), Placed("archer", 2, 16, 1, "s"), Placed("mage", 2, 13, 3, "s"),
+           Placed("swordsman", 2, 7, 2, "s", "Mordane", look="hero"), Placed("archer", 2, 16, 1, "s"), Placed("mage", 2, 13, 3, "s"),
            Placed("thief", 2, 3, 2, "s")],
     goal="rout", title="The ford",
-    about="Raiders hold the far bank of a river crossed by one bridge, with archers on the hill.")
+    about="Raiders hold the far bank of a river crossed by one bridge, with archers on the hill.",
+    factions={1: "white", 2: "black"})
 
 __all__ = ["Battle", "Board", "Forecast", "Ground", "GROUNDS", "Job", "JOBS", "Placed", "Strike", "TacticsMap",
            "Unit", "FACINGS", "GOALS", "STATS", "TRIANGLE", "WEAPONS", "SAMPLE", "side_struck", "job_to_data",

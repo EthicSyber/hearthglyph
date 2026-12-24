@@ -242,7 +242,7 @@ def test_up_close_turning_zooming_and_clicking():
         app.feed(Key("t"))
     app.feed(Key("+"))
     app.step(dt=0)
-    assert scene.iso.view.turn == 0 and scene.iso.view.tile == 12
+    assert scene.iso.view.turn == 0 and scene.iso.view.tile == 16
     u = scene.ready()[1]
     col, row = scene.iso.cell_of(scene.canvas, u.x + 0.5, u.y + 0.5)
     app.feed(Mouse(col, row + 1, "left", "press"))                           # the tile it stands on
@@ -251,3 +251,45 @@ def test_up_close_turning_zooming_and_clicking():
     app.feed(Key("v"))
     app.step(dt=0)
     assert scene.look == "top" and "[" in app.screen.front.text()
+
+
+def test_the_white_and_black_knights():
+    from hearthglyph.bench.tactics_factions import FACTIONS, FH, FW, MW
+    from hearthglyph.bench.tactics_looks import faction_palette, shrink, sprite_for
+    assert set(FACTIONS) == {"white", "black"}
+    for f in FACTIONS.values():
+        for name in JOBS:
+            for rows in f.sprites[name]:
+                width = MW if name in ("cavalier", "flier") else FW
+                assert len(rows) == FH and all(len(r) == width for r in rows), (f.name, name)
+                assert set("".join(rows)) - {"."} <= set(f.palette), (f.name, name)
+    assert FACTIONS["white"].palette["P"] != FACTIONS["black"].palette["P"]        # blue plumes, red plumes
+    assert sprite_for("knight", (1, 1), "black")[0] == FACTIONS["black"].sprites["knight"][0]
+    assert sprite_for("knight", (1, 1), "nobody")[0] != FACTIONS["black"].sprites["knight"][0]
+    assert dict(faction_palette("white", spent=True))["P"] != FACTIONS["white"].palette["P"]
+    assert {"hero", "pegasus", "griffon", "sentinel"} <= set(FACTIONS["white"].sprites)
+    assert "hero" in FACTIONS["black"].sprites and FACTIONS["black"].palette["V"] != FACTIONS["white"].palette["V"]
+    assert sprite_for("knight", (1, 1), "black", "hero")[0] == FACTIONS["black"].sprites["hero"][0]
+    assert sprite_for("flier", (1, 1), "black", "griffon")[0] == FACTIONS["black"].sprites["flier"][0]
+    assert shrink(("AAB.", "AAB.", "....", "...."), 2, 2) == ("AB", "..")       # half clear still shows
+    assert shrink(("AB", "BB"), 1, 1) == ("B",) and shrink(("A.", ".."), 1, 1) == (".",)
+    assert shrink(("AB",), 5, 5) == ("AB",)                                            # never bigger
+
+
+def test_battles_say_how_each_side_looks(tmp_path):
+    assert SAMPLE.factions == {1: "white", 2: "black"}
+    path = tmp_path / "ford.json"
+    save_tactics(path, SAMPLE)
+    back = load_tactics(path)
+    assert back.factions == {1: "white", 2: "black"} and back.units[0].look == "hero"
+    assert SAMPLE.battle().units[0].look == "hero"
+    assert TacticsMap.from_data({**SAMPLE.to_data(), "factions": None}).factions == {}
+    with pytest.raises(CorruptSaveError):
+        TacticsMap.from_data({**SAMPLE.to_data(), "factions": {"one": "white"}})
+    scene = TacticsScene(seed=3)
+    app = App(scene, headless=(100, 30))
+    app.step(dt=0)
+    assert {f.faction for f in scene.figures()} == {"white", "black"}
+    app.feed(Key("f"))
+    app.step(dt=0)
+    assert {f.faction for f in scene.figures()} == {None} and "factions" in app.screen.front.text()

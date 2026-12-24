@@ -44,6 +44,8 @@ Done so far:
   `hearthglyph tactics`
 - tactics up close: an isometric board where you see the height, turned and zoomed, with a pixel
   sprite for each job in its side's colours, turned the way it faces
+- the white and black knights: two factions with a sprite for every job, each with a hero, and
+  the white knights' winged riders (pegasus, griffon, hawk)
 
 To do:
 - the battle-map and job editors

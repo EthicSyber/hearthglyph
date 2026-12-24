@@ -11,6 +11,7 @@ import math
 from dataclasses import dataclass
 from functools import lru_cache
 
+from .tactics_factions import FACTIONS
 from ..term.iso import GRASS, SAND, STONE, WATER, IsoMap, IsoTile, IsoTree, IsoView, rippling
 
 W, H = 9, 14                     # every sprite's size in pixels
@@ -232,11 +233,26 @@ def _mix_grey(c: str) -> str:
     return "#" + "".join(f"{round(v * 0.35 + m * 0.65):02x}" for v in (r, g, b))
 
 
-def sprite_for(job: str, facing: tuple[float, float]) -> tuple[tuple[str, ...], bool]:
+@lru_cache(maxsize=64)
+def faction_palette(name: str, spent: bool = False, chosen: bool = False) -> tuple[tuple[str, str], ...]:
+    """A faction's palette (as pairs), greyed when ``spent``, brighter when ``chosen``."""
+    pal = dict(FACTIONS[name].palette)
+    if spent:
+        pal = {k: _shade(_mix_grey(v), -0.15) for k, v in pal.items()}
+    elif chosen:
+        pal = {k: _shade(v, 0.15) for k, v in pal.items()}
+    return tuple(pal.items())
+
+
+def sprite_for(job: str, facing: tuple[float, float], faction: str | None = None,
+               look: str = "") -> tuple[tuple[str, ...], bool]:
     """The sprite to show and whether to flip it, for a unit of ``job`` facing ``facing`` as seen
-    on screen: (right, down), so (1, 1) is towards the viewer and to the right. A job with no
-    sprite of its own looks a soldier."""
-    front, back = SPRITES.get(job, SPRITES["soldier"])
+    on screen: (right, down), so (1, 1) is towards the viewer and to the right. With a
+    ``faction`` (a key of :data:`~.tactics_factions.FACTIONS`) it's that faction's sprite, and
+    its special ``look`` (``"hero"``) when the faction has one. A job with no sprite of its own
+    looks a soldier."""
+    sprites = FACTIONS[faction].sprites if faction in FACTIONS else SPRITES
+    front, back = sprites.get(look) or sprites.get(job, sprites["soldier"])
     right, down = facing
     return (front if down >= 0 else back), right < 0
 
@@ -290,11 +306,38 @@ def _shadow(canvas, cx: float, cy: float, rx: float, ry: float) -> None:
                     canvas.set(x, y, _shade(c, -0.4))
 
 
+@lru_cache(maxsize=512)
+def shrink(rows: tuple[str, ...], width: int, height: int) -> tuple[str, ...]:
+    """Pixel art made smaller to ``width`` × ``height`` by keeping the commonest letter in each
+    block (and leaving it clear when most of the block is), so thin lines and outlines last
+    better than they would picking one pixel in each."""
+    sh, sw = len(rows), max((len(r) for r in rows), default=0)
+    width, height = max(1, min(width, sw)), max(1, min(height, sh))
+    out = []
+    for ty in range(height):
+        y0, y1 = ty * sh // height, max(ty * sh // height + 1, (ty + 1) * sh // height)
+        line = []
+        for tx in range(width):
+            x0, x1 = tx * sw // width, max(tx * sw // width + 1, (tx + 1) * sw // width)
+            seen: dict[str, int] = {}
+            for y in range(y0, y1):
+                r = rows[y]
+                for x in range(x0, x1):
+                    c = r[x] if x < len(r) else "."
+                    seen[c] = seen.get(c, 0) + 1
+            clear = seen.pop(".", 0)
+            line.append("." if not seen or clear * 2 > (y1 - y0) * (x1 - x0) else max(seen, key=seen.get))
+        out.append("".join(line))
+    return tuple(out)
+
+
 @dataclass(eq=False)
 class Figure:
     """A unit on the isometric map: its job's sprite, the way it faces, a health bar over it, a
     star over a leader, and a ring round its feet when it is chosen. ``x`` and ``y`` are the
-    middle of its tile; ``face`` is its facing as seen on screen, (right, down)."""
+    middle of its tile; ``face`` is its facing as seen on screen, (right, down). With a
+    ``faction`` it wears that faction's look, with a thin ring of its side's ``colour`` round
+    its feet so two sides in the same faction can still be told apart."""
     x: float
     y: float
     job: str
@@ -306,19 +349,35 @@ class Figure:
     chosen: bool = False
     ring: str | None = None
     z: float | None = None
+    faction: str | None = None
+    look: str = ""
 
     def draw(self, canvas, sx: float, sy: float, look) -> None:
-        rows, flip = sprite_for(self.job, self.face)
+        faction = self.faction if self.faction in FACTIONS else None
+        rows, flip = sprite_for(self.job, self.face, faction, self.look)
         if flip:
-            rows = tuple(r[::-1] for r in rows)
-        px = max(0.5, look.width * 0.8 / (H * look.aspect))      # one sprite pixel, in canvas rows
-        w, h = W * px * look.aspect, H * px
+            width = max(len(r) for r in rows)
+            rows = tuple(r.ljust(width, ".")[::-1] for r in rows)
+        sw, sh = max(len(r) for r in rows), len(rows)
+        tall = 0.8 * sh / H if faction is None else 1.0          # factions stand a tile tall
+        px = max(0.5, look.width * tall / (sh * look.aspect))     # one sprite pixel, in canvas rows
+        w, h = sw * px * look.aspect, sh * px
         if self.ring:
             canvas.ellipse(sx, sy, look.width * 0.36, max(1.0, look.width * 0.18 / look.aspect), self.ring)
-        _shadow(canvas, sx, sy, max(1.0, w * 0.4), max(0.5, w * 0.2 / look.aspect))
+        elif faction:                                             # its side's colour, small, at its feet
+            canvas.ellipse(sx, sy, look.width * 0.24, max(1.0, look.width * 0.12 / look.aspect), self.colour)
+        foot = min(w, look.width * 0.5)
+        _shadow(canvas, sx, sy, max(1.0, foot * 0.4), max(0.5, foot * 0.2 / look.aspect))
         top = sy - h + px * 0.5
-        canvas.blit_scaled(sx - w / 2, top, rows, dict(palette_for(self.colour, self.spent, self.chosen)), w, h)
-        bar = max(3, round(w))
+        palette = dict(faction_palette(faction, self.spent, self.chosen) if faction
+                       else palette_for(self.colour, self.spent, self.chosen))
+        tw, th = round(w), round(h)
+        if tw < sw or th < sh:                   # smaller than drawn: keep the commonest colour of each block
+            small = shrink(rows, tw, th)
+            canvas.blit(round(sx - len(small[0]) / 2), round(top), small, palette)
+        else:
+            canvas.blit_scaled(sx - w / 2, top, rows, palette, w, h)
+        bar = max(3, round(foot))
         bx, by = round(sx - bar / 2), math.floor(top) - 2
         canvas.fill("#202020", bx, by, bar, 1)
         good = "#60d060" if self.health > 0.5 else "#e0c040" if self.health > 0.25 else "#e05040"
@@ -328,4 +387,5 @@ class Figure:
 
 
 __all__ = ["SPRITES", "PALETTE", "TOPS", "W", "H", "Figure", "iso_map", "iso_tiles", "palette_for", "sprite_for",
+           "faction_palette", "shrink",
            "trees"]

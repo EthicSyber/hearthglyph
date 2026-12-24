@@ -21,6 +21,14 @@ All notable changes are recorded here. The format follows
   the back the way it faces, with a health bar; `t` turns the map, `+` and `-` zoom, `v` switches
   to the view from above. The sprites and the board-to-map pieces are in
   `hearthglyph.bench.tactics_looks` (`SPRITES`, `sprite_for`, `palette_for`, `iso_map`, `Figure`).
+- The white and black knights (`hearthglyph.bench.tactics_factions`): two factions drawn as pixel
+  sprites for every tactics job, from the project's own concept art. The white knights wear
+  bright steel with blue plumes and gold; the black knights dark iron with red plumes and
+  red-lined cloaks. Each has a hero (the black knight's visor glows), and the white knights have
+  pegasus, griffon and hawk riders. A battle says which faction each side is (`factions`) and a
+  unit can wear a special `look`; the sample ford is now white against black, each with its hero.
+  `f` in the lab swaps to the plain sprites, and `shrink` makes pixel art smaller without losing
+  its thin lines.
 
 ### Changed
 

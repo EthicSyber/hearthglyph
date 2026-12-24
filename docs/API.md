@@ -149,6 +149,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: grid tactics](#engine-grid-tactics)
 - [Workbench: the tactics lab](#workbench-the-tactics-lab)
 - [Workbench: how tactics units look](#workbench-how-tactics-units-look)
+- [Workbench: the white and black knights](#workbench-the-white-and-black-knights)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
 - [Engine: loot](#engine-loot)
@@ -11896,7 +11897,7 @@ Tiles of ground with heights.
 - `.h(c: Cell) -> int`
 - `.neighbours(c: Cell) -> list[Cell]`
 
-### `Unit(job: str, team: int, x: int, y: int, facing: str = 'e', name: str = '', leader: bool = False, level: int = 1, xp: int = 0, hp: int = -1, moved: bool = False, acted: bool = False, gains: dict[str, int] = <factory>, id: int = 0)`
+### `Unit(job: str, team: int, x: int, y: int, facing: str = 'e', name: str = '', leader: bool = False, level: int = 1, xp: int = 0, hp: int = -1, moved: bool = False, acted: bool = False, gains: dict[str, int] = <factory>, id: int = 0, look: str = '')`
 
 *class*
 
@@ -11949,23 +11950,26 @@ back), and the answer it would get (another Forecast, or None).
 
 One blow struck in an exchange.
 
-### `TacticsMap(rows: list[str], heights: list[str] = <factory>, units: list[Placed] = <factory>, goal: str = 'rout', title: str = '', about: str = '', jobs: list[dict] | None = None)`
+### `TacticsMap(rows: list[str], heights: list[str] = <factory>, units: list[Placed] = <factory>, goal: str = 'rout', title: str = '', about: str = '', jobs: list[dict] | None = None, factions: dict[int, str] = <factory>)`
 
 *class*
 
-A battle as data: the board's rows and heights, who stands where, the goal, and the
-battle's own jobs if it has any (else :data:`JOBS`).
+A battle as data: the board's rows and heights, who stands where, the goal, the battle's
+own jobs if it has any (else :data:`JOBS`), and how each side looks: `factions` maps a side
+to a faction's name (`"white"`, `"black"`; see :mod:`hearthglyph.bench.tactics_factions`),
+for a screen to draw it in, and doesn't change the fighting.
 
 - `.board() -> Board`
 - `.battle(seed: int = 0, player: int = 1) -> Battle` — A `Battle` from this map.
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'TacticsMap'`
 
-### `Placed(job: str, team: int, x: int, y: int, facing: str = 'e', name: str = '', leader: bool = False)`
+### `Placed(job: str, team: int, x: int, y: int, facing: str = 'e', name: str = '', leader: bool = False, look: str = '')`
 
 *class*
 
-A unit on a `TacticsMap` at the start.
+A unit on a `TacticsMap` at the start. `look` picks a special sprite in its
+side's faction (a hero, or a griffon rider), and changes nothing else.
 
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'Placed'`
@@ -12054,13 +12058,15 @@ The tactics lab.
 
 `hearthglyph.bench.tactics_looks` — A pixel sprite for each tactics job, and the board as an isometric map.
 
-### `sprite_for(job: str, facing: tuple[float, float]) -> tuple[tuple[str, ...], bool]`
+### `sprite_for(job: str, facing: tuple[float, float], faction: str | None = None, look: str = '') -> tuple[tuple[str, ...], bool]`
 
 *function*
 
 The sprite to show and whether to flip it, for a unit of `job` facing `facing` as seen
-on screen: (right, down), so (1, 1) is towards the viewer and to the right. A job with no
-sprite of its own looks a soldier.
+on screen: (right, down), so (1, 1) is towards the viewer and to the right. With a
+`faction` (a key of :data:`~.tactics_factions.FACTIONS`) it's that faction's sprite, and
+its special `look` (`"hero"`) when the faction has one. A job with no sprite of its own
+looks a soldier.
 
 ### `iso_map(board, tile: float = 10) -> IsoMap`
 
@@ -12082,15 +12088,28 @@ level higher than the map says, so it reads as a block.
 A tree at the back corner of each forest tile (back as seen after the turn, so a unit on
 the tile stands in front of it).
 
-### `Figure(x: float, y: float, job: str, colour: str, face: tuple[float, float] = (1.0, 1.0), health: float = 1.0, leader: bool = False, spent: bool = False, chosen: bool = False, ring: str | None = None, z: float | None = None)`
+### `Figure(x: float, y: float, job: str, colour: str, face: tuple[float, float] = (1.0, 1.0), health: float = 1.0, leader: bool = False, spent: bool = False, chosen: bool = False, ring: str | None = None, z: float | None = None, faction: str | None = None, look: str = '')`
 
 *class*
 
 A unit on the isometric map: its job's sprite, the way it faces, a health bar over it, a
 star over a leader, and a ring round its feet when it is chosen. `x` and `y` are the
-middle of its tile; `face` is its facing as seen on screen, (right, down).
+middle of its tile; `face` is its facing as seen on screen, (right, down). With a
+`faction` it wears that faction's look, with a thin ring of its side's `colour` round
+its feet so two sides in the same faction can still be told apart.
 
 - `.draw(canvas, sx: float, sy: float, look) -> None`
+
+## Workbench: the white and black knights
+
+`hearthglyph.bench.tactics_factions` — Two knight factions as pixel sprites for every tactics job, with heroes and winged riders.
+
+### `Faction(name: str, title: str, palette: dict[str, str], sprites: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = <factory>)`
+
+*class*
+
+A look for one side: `sprites` maps each job to `(front, back)` and `palette` says
+what each letter in them is. Sprites can be any size (mounted ones are wider).
 
 ## Engine: procedural generation
 

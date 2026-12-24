@@ -3266,8 +3266,11 @@ phase.
 
 A battle is data as a `TacticsMap` (rows, heights, placed units with their facing, name and
 leader, the goal, and its own jobs if it has any): `save_tactics` and `load_tactics` keep it as
-JSON, and `hearthglyph tactics battle.json` plays one. `SAMPLE` is a ford held by raiders, with
-archers on a hill.
+JSON, and `hearthglyph tactics battle.json` plays one. Two things in it are only for the eyes:
+`factions` dresses each side as a faction (`{1: "white", 2: "black"}`), and a placed unit's
+`look` picks a special sprite in its faction (`"hero"`); neither changes a strike. `SAMPLE` is a
+ford held by raiders, with archers on a hill: the white knights led by their hero, Hale, against
+the black knights, with their own hero, Mordane, among them.
 
 ### The tactics lab
 
@@ -3295,3 +3298,18 @@ front and a back for each job (nine pixels across, fourteen down, `T` and `t` fo
 colour), `sprite_for(job, facing)` picks one for a facing on screen, `palette_for(colour)` fills
 in a side's colour, `iso_map(board)` turns a `Board` into an `IsoMap`, `trees(board, map)` puts a
 tree in each forest, and `Figure` is a unit standing on the map, ready for `IsoMap.draw`.
+
+The factions are in `hearthglyph.bench.tactics_factions`. `FACTIONS["white"]` and
+`FACTIONS["black"]` each have a palette and a front and a back for every job, twelve pixels
+across and eighteen down (sixteen across on horseback or wings), built from parts: a great helm
+with a plume, a horned or winged helm, a hood or a cowl; plate, a robe or leather; a cloak; a
+sword, greatsword, spear, halberd, axe, bow, staff, fire or daggers; a kite, round or tower shield;
+a horse. The white knights are bright steel with blue plumes and gold trim, their healers in
+cream; the black knights are dark iron with red plumes and red-lined cloaks, their scouts hooded.
+Each has a `"hero"` look: the white knight in gold with a blue cape and a cross on his shield,
+and the black knight, his match, in gilded dark iron with a visor that glows violet. The white
+knights also have winged riders as looks: `"pegasus"`, `"griffon"` (an eagle's head and talons,
+a lion's back) and `"sentinel"` (an archer on a great hawk). A unit a tile tall drawn smaller
+than its art goes through `shrink`, which keeps the commonest colour of each block, so plumes
+and visors last. In the lab, `f` swaps between the factions and the plain sprites in the sides'
+colours.

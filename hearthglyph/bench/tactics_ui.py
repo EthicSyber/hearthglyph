@@ -5,7 +5,9 @@ Up close (the default) the board is an isometric map (:mod:`hearthglyph.term.iso
 see the height, with a pixel sprite for each unit in its side's colour (:mod:`.tactics_looks`),
 turned the way it faces, a health bar over it and a gold mark over a leader. ``t`` and ``T`` turn
 the map a quarter, ``+`` and ``-`` zoom; the arrows then move along the board's edges as you see
-them (up goes up and to the right). ``v`` switches to the view from above, where each tile is
+them (up goes up and to the right). A battle can dress each side as a faction (the white or
+the black knights, :mod:`.tactics_factions`); ``f`` switches between those and plain sprites in
+the sides' colours. ``v`` switches to the view from above, where each tile is
 four cells across and two down, in its ground's colour, brighter the higher it stands, with its
 height in its corner, and each unit is its job's letter with an arrow for the way it faces.
 
@@ -63,7 +65,8 @@ class TacticsScene(Scene):
                  on_over=None, view: str = "iso"):
         self.map = battle or SAMPLE
         self.look = view if view in ("iso", "top") else "iso"
-        self.zoom = 2
+        self.zoom = 3
+        self.dressed = True           # wear the battle's factions (f takes them off)
         self.turned = 0
         self.canvas: PixelCanvas | None = None
         self.t = 0.0
@@ -273,6 +276,9 @@ class TacticsScene(Scene):
         if self.look == "iso" and k in ("t", "T"):
             self.turn(1 if k == "t" else -1)
             return True
+        if self.look == "iso" and k == "f":
+            self.dressed = not self.dressed
+            return True
         if self.look == "iso" and k in ("+", "=", "-"):
             self.zoom = max(0, min(len(ZOOMS) - 1, self.zoom + (-1 if k == "-" else 1)))
             self.iso.view.tile = ZOOMS[self.zoom]
@@ -376,7 +382,8 @@ class TacticsScene(Scene):
             out.append(Figure(x + 0.5, y + 0.5, j.name, TEAMS.get(u.team, "#c8c0b0"),
                               self.on_screen(u.facing), u.hp / max(1, b.stat(u, "hp")), u.leader,
                               spent=u.acted and u.team == b.phase, chosen=u is self.chosen,
-                              ring="#ffffff" if u is self.chosen else None, z=bob))
+                              ring="#ffffff" if u is self.chosen else None, z=bob,
+                              faction=self.map.factions.get(u.team) if self.dressed else None, look=u.look))
         return out
 
     def draw_iso(self, s: Surface, w: int, h: int) -> None:
@@ -531,8 +538,11 @@ class TacticsScene(Scene):
         self.draw_side(s, s.width - SIDE, 1, SIDE, s.height - 3)
         s.text(0, s.height - 2, self.message[:s.width].ljust(s.width), th.text)
         hints = {"idle": [("enter", "choose"), ("n", "next"), ("e", "end phase")] +
-                         ([("t", "turn"), ("+−", "zoom")] if self.look == "iso" else []) +
-                         [("v", "above" if self.look == "iso" else "close"), ("r", "again"), ("q", "leave")],
+                         ([("t", "turn"), ("+−", "zoom")] + ([("f", "colours" if self.dressed else "factions")]
+                                                             if self.map.factions else [])
+                          if self.look == "iso" else []) +
+                         [("v", "above" if self.look == "iso" else "close")] +
+                         ([] if self.look == "iso" else [("r", "again")]) + [("q", "leave")],
                  "move": [("enter", "go here"), ("esc", "back")],
                  "act": list(self.actions) + [("esc", "back")],
                  "target": [("←→", "whom"), ("enter", "go"), ("esc", "back")],
