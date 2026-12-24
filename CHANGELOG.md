@@ -34,6 +34,10 @@ All notable changes are recorded here. The format follows
   sides as factions, see it up close as the lab draws it, and play it. `TacticsMap.problems`
   lists what would spoil a battle (one side, units in the water or on each other, no leader when
   the goal is the leader), and the editor shows them as you go.
+- The job editor, `hearthglyph jobedit [battle.json]`: a battle's jobs (stats, move and jump,
+  weapon and reach, healing, flying, growth), with the job's sprites and how it fares against
+  every other job face to face (`fare`). Saving writes the jobs into the battle; renaming a job
+  follows into its units, and a job a unit is can't be taken away.
 
 ### Changed
 

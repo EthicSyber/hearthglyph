@@ -150,6 +150,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the tactics lab](#workbench-the-tactics-lab)
 - [Workbench: how tactics units look](#workbench-how-tactics-units-look)
 - [Workbench: the battle-map editor](#workbench-the-battle-map-editor)
+- [Workbench: the job editor](#workbench-the-job-editor)
 - [Workbench: the white and black knights](#workbench-the-white-and-black-knights)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
@@ -12150,6 +12151,43 @@ The battle-map editor (see the module's notes).
 *function*
 
 The special looks a faction has beyond its jobs (`""` first, for none).
+
+## Workbench: the job editor
+
+`hearthglyph.bench.jobedit` — A tactics battle's jobs, with how each fares against the rest.
+
+### `JobEditor(path: Any = None, back: Callable[[], Any] | None = None)`
+
+*class* · extends `DataEditor`
+
+The job editor (see the module's notes).
+
+- `path` — a battle file to open (and save to); without one, a copy of the sample battle
+- `back` — called to leave, when another scene opened this one
+
+- `.jobs() -> dict` — The jobs as they are now (`hearthglyph.engine.tactics.Job` by name).
+- `.fields(list_name: str) -> list[Field]`
+- `.label(list_name: str, item: dict) -> str`
+- `.blank(list_name: str) -> dict`
+- `.check() -> None` — Raise if the data is wrong (a `HearthglyphException` with a message).
+- `.value(f: Field) -> Any`
+- `.set_value(f: Field, value: Any) -> bool`
+- `.nudge(f: Field, by: int) -> None`
+- `.with_jobs() -> TacticsMap` — The battle, carrying these jobs.
+- `.save_to(path: Any) -> None`
+- `.more_keys(k: str) -> bool` — Keys a particular editor adds.
+- `.play() -> None` — Play the battle with these jobs in the tactics lab.
+- `.hints() -> list`
+- `.leave() -> None`
+- `.draw_preview(s: Surface, x: int, y: int, width: int, height: int) -> None`
+
+### `fare(jobs: dict, mine: str, theirs: str)`
+
+*function*
+
+How a unit of job `mine` fares striking one of `theirs` face to face on open ground,
+at its nearest reach: the `hearthglyph.engine.tactics.Forecast` (or None when it
+heals instead).
 
 ## Workbench: the white and black knights
 

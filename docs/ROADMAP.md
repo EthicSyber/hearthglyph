@@ -48,9 +48,10 @@ Done so far:
   the white knights' winged riders (pegasus, griffon, hawk)
 - the battle-map editor: paint the ground and heights, set out the units, their leaders and
   looks, dress the sides as factions, and play it; `hearthglyph tacticsmap`
+- the job editor: each job's stats, move, weapon, reach and growth, with how it fares against
+  every other job; `hearthglyph jobedit`
 
 To do:
-- the job editor
 - a grid tactics showcase, a template and a tutorial
 - a tracker for chiptune songs, and music for the games
 

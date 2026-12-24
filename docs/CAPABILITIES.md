@@ -431,6 +431,7 @@ hearthglyph paths                    # pathfinding: hunters, flankers, runaways 
 hearthglyph rts                      # the strategy lab: choose units, control groups and orders, with sounds
 hearthglyph tactics                  # grid tactics up close: jobs, height, facing and ground, against the computer
 hearthglyph tacticsmap               # paint a tactics board and its heights, set out the units, play it
+hearthglyph jobedit                  # a tactics battle's jobs, with how each fares against the rest
 hearthglyph unitedit                 # a strategy game's units, buildings, weapons and tech tree
 hearthglyph rtsmap                   # paint a strategy map, set out each side's start, play it
 hearthglyph mission                  # a strategy mission: a briefing, objectives and triggers

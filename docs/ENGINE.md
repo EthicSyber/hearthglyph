@@ -3333,3 +3333,17 @@ The sidebar lists what would spoil the battle, from `TacticsMap.problems(faction
 two sides, units off the board, on one another or on ground they can't stand on (fliers cross
 water), jobs that don't exist, a side with no leader when the goal is the leader, and factions
 that don't exist. `g` won't play a battle with problems.
+
+### The job editor
+
+`hearthglyph jobedit [battle.json]` edits the jobs a battle fights with. They're kept in its file
+(a battle without its own uses the ten in `JOBS`), and saving writes them back into it with the
+board and units untouched. Each job has its letter, title and what it is, its seven stats, move
+and jump, weapon and reach (typed as `1-1`, or `2-3` for a bow; `←` and `→` move the far end),
+the strength of its healing (0 for a fighter), whether it flies, and the chance in 100 of each
+stat growing at a level (`grows str` and so on). Beside it, the job in plain colours and as the
+white and black knights, and how it fares against every job face to face on open ground: the
+damage it does with its chance to hit (×2 when it strikes twice), and the answer it gets back,
+from `fare(jobs, mine, theirs)`. `n` copies a job and `x` takes one away, but not while a unit in
+the battle is one; a new name follows into the battle's units. `g` plays the battle with these
+jobs in the tactics lab.
