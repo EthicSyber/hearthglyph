@@ -29,6 +29,11 @@ All notable changes are recorded here. The format follows
   unit can wear a special `look`; the sample ford is now white against black, each with its hero.
   `f` in the lab swaps to the plain sprites, and `shrink` makes pixel art smaller without losing
   its thin lines.
+- The battle-map editor, `hearthglyph tacticsmap [battle.json]`: paint a tactics board's ground
+  and heights, put each side's units down with their facing, leader, name and look, dress the
+  sides as factions, see it up close as the lab draws it, and play it. `TacticsMap.problems`
+  lists what would spoil a battle (one side, units in the water or on each other, no leader when
+  the goal is the leader), and the editor shows them as you go.
 
 ### Changed
 

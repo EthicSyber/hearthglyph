@@ -3313,3 +3313,23 @@ a lion's back) and `"sentinel"` (an archer on a great hawk). A unit a tile tall 
 than its art goes through `shrink`, which keeps the commonest colour of each block, so plumes
 and visors last. In the lab, `f` swaps between the factions and the plain sprites in the sides'
 colours.
+
+### The battle-map editor
+
+`hearthglyph tacticsmap [battle.json]` makes a tactics battle, starting from the ford without a
+file. It has three modes, with `tab` to change. **Ground** paints a ground by its key (`.` grass,
+`,` road, `=` bridge, `T` forest, `^` hill, `"` marsh, `_` sand, `F` fort, `~` water, `#` rock;
+`[` and `]` go through them), with a click, a drag or `enter`, and `f` fills a patch.
+**Height** paints a height chosen by digit, and `+` and `-` raise and lower the tile under the
+cursor. **Units** puts down units of a job (`j`) and side (`t`), facing the way `o` chooses; on a
+unit, `o` turns it, `l` makes it its side's only leader, `N` names it and `k` goes through the
+special looks its side's faction has, and `F` dresses the chosen side as the white knights, the
+black knights or neither. A right-click picks up the ground or height under it, or takes a unit
+away. `v` shows the board up close as the lab draws it, sprites and all (`r` turns it), `G`
+switches the goal between a rout and felling the leader, `s` resizes the board, `n` and `a` name
+and describe it, `g` plays it in the lab, ctrl+z undoes and ctrl+s saves.
+
+The sidebar lists what would spoil the battle, from `TacticsMap.problems(factions)`: fewer than
+two sides, units off the board, on one another or on ground they can't stand on (fliers cross
+water), jobs that don't exist, a side with no leader when the goal is the leader, and factions
+that don't exist. `g` won't play a battle with problems.

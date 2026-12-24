@@ -46,9 +46,11 @@ Done so far:
   sprite for each job in its side's colours, turned the way it faces
 - the white and black knights: two factions with a sprite for every job, each with a hero, and
   the white knights' winged riders (pegasus, griffon, hawk)
+- the battle-map editor: paint the ground and heights, set out the units, their leaders and
+  looks, dress the sides as factions, and play it; `hearthglyph tacticsmap`
 
 To do:
-- the battle-map and job editors
+- the job editor
 - a grid tactics showcase, a template and a tutorial
 - a tracker for chiptune songs, and music for the games
 

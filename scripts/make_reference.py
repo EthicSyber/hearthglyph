@@ -463,6 +463,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["SPRITES", "PALETTE", "sprite_for", "palette_for", "faction_palette", "shrink", "iso_map", "iso_tiles",
       "trees", "Figure"],
      "A pixel sprite for each tactics job, and the board as an isometric map."),
+    ("Workbench: the battle-map editor", "hearthglyph.bench.tacticsmapedit", ["TacticsMapEditor", "looks_of"],
+     "Paint a tactics board's ground and heights, set out each side's units and factions, and play it."),
     ("Workbench: the white and black knights", "hearthglyph.bench.tactics_factions",
      ["FACTIONS", "Faction", "WHITE", "BLACK"],
      "Two knight factions as pixel sprites for every tactics job, with heroes and winged riders."),

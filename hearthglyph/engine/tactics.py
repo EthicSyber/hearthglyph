@@ -41,7 +41,7 @@ import random
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field as _field
 
-from ..errors import CorruptSaveError, HearthValueError, StorageError
+from ..errors import CorruptSaveError, HearthglyphException, HearthValueError, StorageError
 
 Cell = tuple[int, int]
 FACINGS = {"n": (0, -1), "e": (1, 0), "s": (0, 1), "w": (-1, 0)}
@@ -801,6 +801,47 @@ class TacticsMap:
         return Battle(self.board(), [Unit(p.job, p.team, p.x, p.y, p.facing, p.name, p.leader, look=p.look)
                                      for p in self.units],
                       jobs, self.goal, player, seed)
+
+    def problems(self, factions: "set[str] | None" = None) -> list[str]:
+        """What would spoil the battle, in words (empty when it's ready to play): fewer than two
+        sides, units off the board, on top of each other or on ground they can't stand on, jobs
+        that don't exist, a side with no leader when the goal is the leader, and factions not in
+        ``factions`` (when given)."""
+        out: list[str] = []
+        try:
+            board = self.board()
+            jobs = jobs_from_data(self.jobs) if self.jobs else JOBS
+        except HearthglyphException as e:
+            return [str(e)]
+        if self.goal not in GOALS:
+            out.append(f"there's no goal {self.goal!r}")
+        teams = sorted({p.team for p in self.units})
+        if len(teams) < 2:
+            out.append("it needs units on at least two sides")
+        seen: set[tuple[int, int]] = set()
+        for p in self.units:
+            who = p.name or f"side {p.team}'s {p.job}"
+            if p.job not in jobs:
+                out.append(f"{who}: there's no job {p.job!r}")
+                continue
+            if not board.inside((p.x, p.y)):
+                out.append(f"{who} is off the board")
+                continue
+            if (p.x, p.y) in seen:
+                out.append(f"two units at {p.x},{p.y}")
+            seen.add((p.x, p.y))
+            g = board.ground((p.x, p.y))
+            if g.wall or not (g.walk or jobs[p.job].flying):
+                out.append(f"{who} can't stand on {g.name} at {p.x},{p.y}")
+        if self.goal == "leader":
+            for team in teams:
+                if not any(p.leader for p in self.units if p.team == team):
+                    out.append(f"side {team} has no leader")
+        if factions is not None:
+            for team, name in sorted(self.factions.items()):
+                if name not in factions:
+                    out.append(f"side {team}: there's no faction {name!r}")
+        return out
 
     def to_data(self) -> dict:
         data = {"format": "hearthglyph-tactics", "version": 1, "title": self.title, "about": self.about,

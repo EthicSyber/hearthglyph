@@ -149,6 +149,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: grid tactics](#engine-grid-tactics)
 - [Workbench: the tactics lab](#workbench-the-tactics-lab)
 - [Workbench: how tactics units look](#workbench-how-tactics-units-look)
+- [Workbench: the battle-map editor](#workbench-the-battle-map-editor)
 - [Workbench: the white and black knights](#workbench-the-white-and-black-knights)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
@@ -11961,6 +11962,7 @@ for a screen to draw it in, and doesn't change the fighting.
 
 - `.board() -> Board`
 - `.battle(seed: int = 0, player: int = 1) -> Battle` — A `Battle` from this map.
+- `.problems(factions: 'set[str] | None' = None) -> list[str]` — What would spoil the battle, in words (empty when it's ready to play): fewer than two sides, units off the board, on top of each other or on ground they can't stand on, jobs that don't exist, a side with no leader when the goal is the leader, and factions not in `factions` (when given).
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'TacticsMap'`
 
@@ -12099,6 +12101,55 @@ middle of its tile; `face` is its facing as seen on screen, (right, down). With 
 its feet so two sides in the same faction can still be told apart.
 
 - `.draw(canvas, sx: float, sy: float, look) -> None`
+
+## Workbench: the battle-map editor
+
+`hearthglyph.bench.tacticsmapedit` — Paint a tactics board's ground and heights, set out each side's units and factions, and play it.
+
+### `TacticsMapEditor(path: Any = None, back: Callable[[], Any] | None = None)`
+
+*class* · extends `Scene`
+
+The battle-map editor (see the module's notes).
+
+- `path` — a battle file to open (and save to); without one, a copy of the sample battle
+- `back` — called to leave, when another scene opened this one
+
+- `.map_width`
+- `.map_height`
+- `.jobs`
+- `.ground_at(x: int, y: int)`
+- `.height_at(x: int, y: int) -> int`
+- `.unit_at(x: int, y: int) -> Placed | None`
+- `.inside(x: int, y: int) -> bool`
+- `.change(fn: Callable[[], Any], keep: bool = True) -> None`
+- `.paint(x: int, y: int, keep: bool = True) -> None` — Paint the ground or the height (by the mode) at a tile.
+- `.fill(x: int, y: int) -> None` — Paint the ground over the patch of the same ground under `(x, y)`.
+- `.lift(x: int, y: int, by: int) -> None`
+- `.put(x: int, y: int) -> None` — Put a unit of the chosen job and side at a tile (in place of one there).
+- `.take(x: int, y: int) -> None`
+- `.turn_unit(p: Placed) -> None`
+- `.lead(p: Placed) -> None` — Make `p` its side's leader (the side's only one), or not.
+- `.next_look(p: Placed) -> None`
+- `.dress(team: int) -> None` — Dress side `team` as the next faction, or none after the last.
+- `.resize(text: str) -> None` — Make the board `W×H` (`20x10`): new tiles are grass at height 0; units left off it go.
+- `.note(text: str) -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.step(dx: int, dy: int) -> tuple[int, int]` — An arrow's step on the board: turned with the map up close, as in the lab.
+- `.act(x: int, y: int, keep: bool = True) -> None` — What a click or enter does at a tile, in the mode it's in.
+- `.tile_at(cx: int, cy: int) -> tuple[int, int] | None` — The board tile under screen cell `(cx, cy)`.
+- `.click(ev: Mouse) -> bool`
+- `.play() -> None` — Play the battle in the tactics lab.
+- `.save() -> None`
+- `.leave() -> None`
+- `.view() -> tuple[int, int]`
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `looks_of(faction: str | None) -> list[str]`
+
+*function*
+
+The special looks a faction has beyond its jobs (`""` first, for none).
 
 ## Workbench: the white and black knights
 

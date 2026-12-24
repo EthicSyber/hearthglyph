@@ -66,6 +66,7 @@ TARGETS = {
     "frames": "fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json]",
     "paths": "pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow",
     "tactics": "grid tactics up close (v for above): jobs with their own moves and reach, height, facing and ground on the board, against the computer; tactics FILE.json plays a saved battle",
+    "tacticsmap": "the battle-map editor: paint a tactics board's ground and heights, put the units down, dress the sides as factions, and play it; tacticsmap FILE.json edits a saved battle",
     "rts": "real-time strategy: choose units with a box or a click, control groups, and orders to move, attack, patrol, guard and hold, with sounds (n turns them off)",
     "atlas": "the atlas: generated names, an overworld of towns and roads, each town's streets, its people's days and its quests",
     "loot": "loot: chests, rats and a boss dropping finds of every rarity, with the odds",
@@ -482,6 +483,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "genlab":
         from .bench.genlab import GenLab
         return GenLab(seed=args.seed if args.seed is not None else 1), "genlab"
+    if w == "tacticsmap":
+        from .bench.tacticsmapedit import TacticsMapEditor
+        return TacticsMapEditor(args.args[0] if args.args else None), "tacticsmap"
     if w == "tactics":
         from .bench.tactics_ui import TacticsScene
         from .engine.tactics import load_tactics
