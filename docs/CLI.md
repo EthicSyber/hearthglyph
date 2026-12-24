@@ -311,7 +311,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `versus` | a fighting match against the computer (or a friend, --two): versus [P1.json [P2.json]] |
 | `frames` | fighting-game frame data: attack a dummy and watch every frame, hit boxes and the advantage: frames [FIGHTER.json] |
 | `paths` | pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow |
-| `tactics` | grid tactics: jobs with their own moves and reach, height, facing and ground on the board, against the computer; tactics FILE.json plays a saved battle |
+| `tactics` | grid tactics up close (v for above): jobs with their own moves and reach, height, facing and ground on the board, against the computer; tactics FILE.json plays a saved battle |
 | `rts` | real-time strategy: choose units with a box or a click, control groups, and orders to move, attack, patrol, guard and hold, with sounds (n turns them off) |
 | `atlas` | the atlas: generated names, an overworld of towns and roads, each town's streets, its people's days and its quests |
 | `loot` | loot: chests, rats and a boss dropping finds of every rarity, with the odds |

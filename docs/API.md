@@ -148,6 +148,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the unit editor](#workbench-the-unit-editor)
 - [Engine: grid tactics](#engine-grid-tactics)
 - [Workbench: the tactics lab](#workbench-the-tactics-lab)
+- [Workbench: how tactics units look](#workbench-how-tactics-units-look)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
 - [Engine: loot](#engine-loot)
@@ -12006,9 +12007,9 @@ Every job as plain data, for a JSON file.
 
 ## Workbench: the tactics lab
 
-`hearthglyph.bench.tactics_ui` — Play a tactics battle from above, with the forecast of every strike.
+`hearthglyph.bench.tactics_ui` — Play a tactics battle up close or from above, with the forecast of every strike.
 
-### `TacticsScene(battle: TacticsMap | None = None, seed: int = 1, back=None, title: str = 'Tactics lab', on_over=None)`
+### `TacticsScene(battle: TacticsMap | None = None, seed: int = 1, back=None, title: str = 'Tactics lab', on_over=None, view: str = 'iso')`
 
 *class* · extends `Scene`
 
@@ -12019,6 +12020,7 @@ The tactics lab.
 - `back` — called when it's left (else the app quits)
 - `title` — what the top line calls it
 - `on_over` — `fn(result, turns)` once, when it's `"won"` or `"lost"`
+- `view` — `"iso"` up close, or `"top"` from above (`v` switches)
 
 - `.reset() -> None`
 - `.say(text: str) -> None`
@@ -12033,6 +12035,13 @@ The tactics lab.
 - `.end_phase() -> None`
 - `.judge() -> bool`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.turn(by: int) -> None` — Turn the isometric map `by` quarters clockwise.
+- `.on_board(dx: int, dy: int) -> tuple[int, int]` — An arrow's step on the board: as it is from above, and turned with the map up close.
+- `.screen_step(k: str) -> tuple[int, int]`
+- `.on_screen(facing: str) -> tuple[float, float]` — Which way `facing` looks on screen, (right, down), with the map's turn.
+- `.figures() -> list[Figure]`
+- `.draw_iso(s: Surface, w: int, h: int) -> None` — The board up close, on `w` × `h` cells from row 1.
+- `.reach_and_danger() -> tuple[dict, set]`
 - `.leave() -> None`
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.style(spec: str) -> Style`
@@ -12040,6 +12049,48 @@ The tactics lab.
 - `.cell_at(x: int, y: int)`
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 - `.draw_side(s: Surface, x: int, y: int, w: int, h: int) -> None`
+
+## Workbench: how tactics units look
+
+`hearthglyph.bench.tactics_looks` — A pixel sprite for each tactics job, and the board as an isometric map.
+
+### `sprite_for(job: str, facing: tuple[float, float]) -> tuple[tuple[str, ...], bool]`
+
+*function*
+
+The sprite to show and whether to flip it, for a unit of `job` facing `facing` as seen
+on screen: (right, down), so (1, 1) is towards the viewer and to the right. A job with no
+sprite of its own looks a soldier.
+
+### `iso_map(board, tile: float = 10) -> IsoMap`
+
+*function*
+
+The board as an `IsoMap`, with the heights it was given.
+
+### `iso_tiles(grounds) -> dict[str, IsoTile]`
+
+*function*
+
+An `IsoTile` for each of a board's grounds (`{character: Ground}`): rock stands a
+level higher than the map says, so it reads as a block.
+
+### `trees(board, m: IsoMap) -> list[IsoTree]`
+
+*function*
+
+A tree at the back corner of each forest tile (back as seen after the turn, so a unit on
+the tile stands in front of it).
+
+### `Figure(x: float, y: float, job: str, colour: str, face: tuple[float, float] = (1.0, 1.0), health: float = 1.0, leader: bool = False, spent: bool = False, chosen: bool = False, ring: str | None = None, z: float | None = None)`
+
+*class*
+
+A unit on the isometric map: its job's sprite, the way it faces, a health bar over it, a
+star over a leader, and a ring round its feet when it is chosen. `x` and `y` are the
+middle of its tile; `face` is its facing as seen on screen, (right, down).
+
+- `.draw(canvas, sx: float, sy: float, look) -> None`
 
 ## Engine: procedural generation
 

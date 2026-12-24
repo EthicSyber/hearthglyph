@@ -1,8 +1,13 @@
-"""The tactics lab: play a grid tactics battle (:mod:`hearthglyph.engine.tactics`) from above.
+"""The tactics lab: play a grid tactics battle (:mod:`hearthglyph.engine.tactics`) up close or
+from above.
 
-Each tile is four cells across and two down, in its ground's colour, brighter the higher it
-stands, with its height in its corner; each unit is its job's letter in its side's colour with an
-arrow for the way it faces.
+Up close (the default) the board is an isometric map (:mod:`hearthglyph.term.iso`) where you can
+see the height, with a pixel sprite for each unit in its side's colour (:mod:`.tactics_looks`),
+turned the way it faces, a health bar over it and a gold mark over a leader. ``t`` and ``T`` turn
+the map a quarter, ``+`` and ``-`` zoom; the arrows then move along the board's edges as you see
+them (up goes up and to the right). ``v`` switches to the view from above, where each tile is
+four cells across and two down, in its ground's colour, brighter the higher it stands, with its
+height in its corner, and each unit is its job's letter with an arrow for the way it faces.
 
 Keys: the arrows (or ``hjkl``) move the cursor, or click a tile. ``enter`` (or space) on one of
 your units shows where it can go (blue) and whom it could strike from there (red); ``enter`` on
@@ -18,15 +23,21 @@ by the computer, one unit at a time.
 """
 from __future__ import annotations
 
+import math
+
 from ..engine.tactics import SAMPLE, Battle, TacticsMap, Unit
 from ..term import Key, Mouse, Scene, Style, Surface, key_hints
 from ..term import current_theme as theme
+from ..term.pixels import PixelCanvas, pixel_mode
+from .tactics_looks import Figure, iso_map, trees
 
 TW, TH = 4, 2                      # cells a tile across and down
 SIDE = 30                          # the side panel's width
 TEAMS = {1: "#6fb8ff", 2: "#ff6a5a", 3: "#7ccf6b", 4: "#e8c14c"}
 ARROWS = {"n": "▲", "e": "▶", "s": "▼", "w": "◀"}
 AI_PAUSE = 0.45                    # seconds between the computer's units
+ZOOMS = (6, 8, 10, 12, 16)         # tile widths in cells, up close
+FACES = {"n": (0, -1), "e": (1, 0), "s": (0, 1), "w": (-1, 0)}
 
 
 def _mix(a: str, b: str, k: float) -> str:
@@ -43,13 +54,19 @@ class TacticsScene(Scene):
     :param back: called when it's left (else the app quits)
     :param title: what the top line calls it
     :param on_over: ``fn(result, turns)`` once, when it's ``"won"`` or ``"lost"``
+    :param view: ``"iso"`` up close, or ``"top"`` from above (``v`` switches)
     """
 
     animated = True
 
     def __init__(self, battle: TacticsMap | None = None, seed: int = 1, back=None, title: str = "Tactics lab",
-                 on_over=None):
+                 on_over=None, view: str = "iso"):
         self.map = battle or SAMPLE
+        self.look = view if view in ("iso", "top") else "iso"
+        self.zoom = 2
+        self.turned = 0
+        self.canvas: PixelCanvas | None = None
+        self.t = 0.0
         self.seed, self.back, self.title, self.on_over = seed, back, title, on_over
         self._styles: dict[str, Style] = {}
         self.reset()
@@ -58,6 +75,9 @@ class TacticsScene(Scene):
     def reset(self) -> None:
         self.battle: Battle = self.map.battle(seed=self.seed)
         self.battle.on_event = self._event
+        self.iso = iso_map(self.battle.board, ZOOMS[self.zoom])
+        self.iso.view.turn = self.turned
+        self.trees = trees(self.battle.board, self.iso)
         self.player = self.battle.player
         mine = self.battle.alive(self.player)
         self.cursor = mine[0].at if mine else (0, 0)
@@ -247,15 +267,27 @@ class TacticsScene(Scene):
         if k == "r":
             self.reset()
             return True
+        if k == "v":
+            self.look = "top" if self.look == "iso" else "iso"
+            return True
+        if self.look == "iso" and k in ("t", "T"):
+            self.turn(1 if k == "t" else -1)
+            return True
+        if self.look == "iso" and k in ("+", "=", "-"):
+            self.zoom = max(0, min(len(ZOOMS) - 1, self.zoom + (-1 if k == "-" else 1)))
+            self.iso.view.tile = ZOOMS[self.zoom]
+            return True
         if self.mode in ("ai", "over"):
             return True
         moves = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0),
                  "k": (0, -1), "j": (0, 1), "h": (-1, 0), "l": (1, 0)}
+        if k in moves:
+            moves[k] = self.on_board(*moves[k])
         if self.mode == "face" and k in moves:
             self.battle.face(self.chosen, {(0, -1): "n", (0, 1): "s", (-1, 0): "w", (1, 0): "e"}[moves[k]])
             return True
         if self.mode == "target" and k in moves:
-            dx, dy = moves[k]
+            dx, dy = self.screen_step(k)
             self.pick = (self.pick + (1 if dx + dy > 0 else -1)) % len(self.options)
             self.cursor = self.options[self.pick].at
             return True
@@ -305,6 +337,80 @@ class TacticsScene(Scene):
             return True
         return False
 
+    # ----------------------------------------------------------------- up close
+    def turn(self, by: int) -> None:
+        """Turn the isometric map ``by`` quarters clockwise."""
+        self.turned = (self.turned + by) % 4
+        self.iso.view.turn = self.turned
+        self.trees = trees(self.battle.board, self.iso)
+
+    def on_board(self, dx: int, dy: int) -> tuple[int, int]:
+        """An arrow's step on the board: as it is from above, and turned with the map up close."""
+        if self.look != "iso":
+            return dx, dy
+        m = self.iso
+        ox, oy = m.unturn(0, 0)
+        x, y = m.unturn(dx, dy)
+        return round(x - ox), round(y - oy)
+
+    def screen_step(self, k: str) -> tuple[int, int]:
+        return {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0),
+                "k": (0, -1), "j": (0, 1), "h": (-1, 0), "l": (1, 0)}[k]
+
+    def on_screen(self, facing: str) -> tuple[float, float]:
+        """Which way ``facing`` looks on screen, (right, down), with the map's turn."""
+        fx, fy = FACES[facing]
+        m = self.iso
+        u0, v0 = m.turn(0, 0)
+        u, v = m.turn(fx, fy)
+        du, dv = u - u0, v - v0
+        return du - dv, du + dv
+
+    def figures(self) -> list[Figure]:
+        b = self.battle
+        out = []
+        for u in b.alive():
+            x, y = u.at
+            j = b.job(u)
+            bob = 0.35 + 0.08 * math.sin(self.t * 3 + x) if j.flying else None      # fliers hover
+            out.append(Figure(x + 0.5, y + 0.5, j.name, TEAMS.get(u.team, "#c8c0b0"),
+                              self.on_screen(u.facing), u.hp / max(1, b.stat(u, "hp")), u.leader,
+                              spent=u.acted and u.team == b.phase, chosen=u is self.chosen,
+                              ring="#ffffff" if u is self.chosen else None, z=bob))
+        return out
+
+    def draw_iso(self, s: Surface, w: int, h: int) -> None:
+        """The board up close, on ``w`` × ``h`` cells from row 1."""
+        m = self.iso
+        c = PixelCanvas.for_cells(w, h, pixel_mode(), fill="#141a24")
+        self.canvas = c
+        cx, cy = self.cursor
+        m.look_at(cx + 0.5, cy + 0.5)
+        marks = {}
+        reach, danger = self.reach_and_danger()
+        for p in reach:
+            marks[p] = "#3a7ae8"
+        for p in danger | ({v.at for v in self.options} if self.mode == "target" else set()):
+            marks[p] = "#e84a3a"
+        m.draw(c, self.trees + self.figures(), t=self.t, marks=marks, mark_amount=0.5)
+        m.outline(c, cx, cy, "#ffffff")
+        c.draw(s, 0, 1)
+        for x, y, text, colour, _ in self.floats:
+            col, row = m.cell_of(c, x + 0.5, y + 0.5, m.level(x, y) + 2.4)
+            if 0 <= row < h and 0 <= col < w - len(text):
+                s.text(col, 1 + row, text[:6], self.style(f"bold {colour}"))
+
+    def reach_and_danger(self) -> tuple[dict, set]:
+        b = self.battle
+        reach = b.reach(self.chosen) if self.mode == "move" and self.chosen else {}
+        danger = set()
+        if self.mode == "move" and self.chosen:
+            for c in reach:
+                for v in b.alive():
+                    if v.team != self.chosen.team and b.in_reach(self.chosen, v.at, c):
+                        danger.add(v.at)
+        return reach, danger
+
     def leave(self) -> None:
         if self.back is not None:
             self.back()
@@ -312,6 +418,7 @@ class TacticsScene(Scene):
             self.app.quit()
 
     def update(self, dt: float) -> None:
+        self.t += dt
         for f in self.floats:
             f[4] -= dt
         self.floats = [f for f in self.floats if f[4] > 0]
@@ -366,6 +473,11 @@ class TacticsScene(Scene):
         return sx, sy, across, down
 
     def cell_at(self, x: int, y: int):
+        if self.look == "iso":
+            if self.canvas is None or y < 1:
+                return None
+            c = self.iso.pick_cell(self.canvas, x, y, 0, 1)
+            return c if c is not None and self.battle.board.inside(c) else None
         sx, sy, across, down = self.view()
         col, row = x // TW, (y - 1) // TH
         if x < 0 or y < 1 or col >= across or row >= down:
@@ -379,13 +491,10 @@ class TacticsScene(Scene):
         sx, sy, across, down = self.view()
         s.text(0, 0, f" {self.title} · {self.map.title} · turn {b.turn} · "
                      f"{'your' if b.phase == self.player else 'their'} phase ".ljust(s.width)[:s.width], th.title)
-        reach = b.reach(self.chosen) if self.mode == "move" and self.chosen else {}
-        danger = set()
-        if self.mode == "move" and self.chosen:
-            for c in reach:
-                for v in b.alive():
-                    if v.team != self.chosen.team and b.in_reach(self.chosen, v.at, c):
-                        danger.add(v.at)
+        if self.look == "iso":
+            self.draw_iso(s, s.width - SIDE, s.height - 3)
+            down = 0
+        reach, danger = self.reach_and_danger()
         targets = {v.at for v in self.options} if self.mode == "target" else set()
         for row in range(down):
             for col in range(across):
@@ -416,12 +525,14 @@ class TacticsScene(Scene):
                 if c == self.cursor:
                     s.text(x0, y0 + 1, "[", self.style(f"bold #ffffff on {bg}"))
                     s.text(x0 + 3, y0 + 1, "]", self.style(f"bold #ffffff on {bg}"))
-        for x, y, text, colour, _ in self.floats:
+        for x, y, text, colour, _ in self.floats if self.look == "top" else ():
             if sx <= x < sx + across and sy <= y < sy + down:
                 s.text((x - sx) * TW, 1 + (y - sy) * TH, text[:6], self.style(f"bold {colour}"))
         self.draw_side(s, s.width - SIDE, 1, SIDE, s.height - 3)
         s.text(0, s.height - 2, self.message[:s.width].ljust(s.width), th.text)
-        hints = {"idle": [("enter", "choose"), ("n", "next"), ("e", "end phase"), ("r", "again"), ("q", "leave")],
+        hints = {"idle": [("enter", "choose"), ("n", "next"), ("e", "end phase")] +
+                         ([("t", "turn"), ("+−", "zoom")] if self.look == "iso" else []) +
+                         [("v", "above" if self.look == "iso" else "close"), ("r", "again"), ("q", "leave")],
                  "move": [("enter", "go here"), ("esc", "back")],
                  "act": list(self.actions) + [("esc", "back")],
                  "target": [("←→", "whom"), ("enter", "go"), ("esc", "back")],

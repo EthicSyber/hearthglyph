@@ -207,3 +207,47 @@ def test_taking_a_move_back_and_the_command(tmp_path):
     save_tactics(tmp_path / "b.json", SAMPLE)
     s, title = _scene("tactics", build_parser().parse_args(["tactics", str(tmp_path / "b.json")]))
     assert isinstance(s, TacticsScene) and title == "tactics"
+
+
+def test_a_sprite_for_every_job_and_which_way_it_looks():
+    from hearthglyph.bench.tactics_looks import PALETTE, SPRITES, H, W, palette_for, sprite_for
+    for name in JOBS:
+        front, back = SPRITES[name]
+        for rows in (front, back):
+            assert len(rows) == H and all(len(r) == W for r in rows)
+            assert set("".join(rows)) <= set(PALETTE) | {"T", "t", "."}
+    assert sprite_for("knight", (1, 1)) == (SPRITES["knight"][0], False)        # towards us, to the right
+    assert sprite_for("knight", (-1, -1)) == (SPRITES["knight"][1], True)       # away, to the left
+    assert sprite_for("someone new", (1, 1))[0] == SPRITES["soldier"][0]
+    blue, grey = dict(palette_for("#3a7ae8")), dict(palette_for("#3a7ae8", spent=True))
+    assert blue["T"] == "#3a7ae8" and grey["T"] != blue["T"]
+
+
+def test_up_close_turning_zooming_and_clicking():
+    from hearthglyph.term import Mouse
+    scene = TacticsScene(seed=3)
+    app = App(scene, headless=(100, 30))
+    app.step(dt=0)
+    assert scene.look == "iso" and scene.canvas is not None
+    assert scene.on_board(0, -1) == (0, -1) and scene.on_screen("e") == (1, 1)
+    app.feed(Key("t"))
+    app.step(dt=0)
+    assert scene.iso.view.turn == 1 and scene.on_board(0, -1) != (0, -1)
+    up = scene.on_board(0, -1)
+    x, y = scene.cursor
+    app.feed(Key("up"))
+    app.step(dt=0)
+    assert scene.cursor == (x + up[0], y + up[1]) or not scene.battle.board.inside((x + up[0], y + up[1]))
+    for _ in range(3):
+        app.feed(Key("t"))
+    app.feed(Key("+"))
+    app.step(dt=0)
+    assert scene.iso.view.turn == 0 and scene.iso.view.tile == 12
+    u = scene.ready()[1]
+    col, row = scene.iso.cell_of(scene.canvas, u.x + 0.5, u.y + 0.5)
+    app.feed(Mouse(col, row + 1, "left", "press"))                           # the tile it stands on
+    app.step(dt=0)
+    assert scene.chosen is u and scene.mode == "move"
+    app.feed(Key("v"))
+    app.step(dt=0)
+    assert scene.look == "top" and "[" in app.screen.front.text()

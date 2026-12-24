@@ -39,12 +39,13 @@ release actually holds.
 ## Being built: 0.17, tactics and music
 
 Done so far:
-- grid tactics: nine jobs with their own move, jump and reach; height, facing, ground and the
+- grid tactics: ten jobs with their own move, jump and reach; height, facing, ground and the
   weapon triangle in every strike, with a forecast; turns by phases and a computer opponent;
   `hearthglyph tactics`
+- tactics up close: an isometric board where you see the height, turned and zoomed, with a pixel
+  sprite for each job in its side's colours, turned the way it faces
 
 To do:
-- tactics up close (an isometric view with height), and more to fight with
 - the battle-map and job editors
 - a grid tactics showcase, a template and a tutorial
 - a tracker for chiptune songs, and music for the games

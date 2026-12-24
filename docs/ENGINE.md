@@ -3271,13 +3271,27 @@ archers on a hill.
 
 ### The tactics lab
 
-`hearthglyph tactics` plays a battle from above: each tile four cells across and two down, in its
-ground's colour, lighter the higher it stands, with its height in its corner; each unit is its
-job's letter in its side's colour with an arrow for its facing, and a star on a leader. The
-arrows move the cursor (or click a tile); `enter` on one of your units shows where it can go in
+`hearthglyph tactics` plays a battle up close: the board is an isometric map
+(`hearthglyph.term.iso`), so hills and ledges stand up as they are, with trees in the forest and
+the water rippling. Each unit is a pixel sprite of its job in its side's colours, seen from the
+front or the back and turned the way it faces, with a health bar over it and a gold mark over a
+leader; one that has acted this phase is greyed. `t` and `T` turn the map a quarter either way
+and `+` and `-` zoom; the camera follows the cursor, and the arrows move along the board's edges
+as you see them (up goes up and to the right), so they stay the same whichever way it's turned.
+`v` switches to the view from above: each tile four cells across and two down, in its ground's
+colour, lighter the higher it stands, with its height in its corner; each unit its job's letter
+with an arrow for its facing, and a star on a leader.
+
+The arrows move the cursor (or click a tile); `enter` on one of your units shows where it can go in
 blue and whom it could strike from there in red; `enter` on a tile moves it there; then `a`
 attacks, `h` heals or `w` waits. Choosing a target goes through who's in reach, with the forecast
 in the side panel (damage, hit, critical, how many times, from which side, and the answer); then
 the arrows choose which way it faces. `esc` goes back a step, and takes a move back until the unit
 acts. `n` finds the next of your units still to act, `e` ends your phase, and the computer plays
 the other side a unit at a time.
+
+The looks are in `hearthglyph.bench.tactics_looks`, for a game of your own: `SPRITES` holds a
+front and a back for each job (nine pixels across, fourteen down, `T` and `t` for the side's
+colour), `sprite_for(job, facing)` picks one for a facing on screen, `palette_for(colour)` fills
+in a side's colour, `iso_map(board)` turns a `Board` into an `IsoMap`, `trees(board, map)` puts a
+tree in each forest, and `Figure` is a unit standing on the map, ready for `IsoMap.draw`.
