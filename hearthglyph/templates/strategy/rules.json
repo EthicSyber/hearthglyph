@@ -1,0 +1,794 @@
+{
+ "versus": {
+  "blade": {
+   "none": 1.0,
+   "light": 0.8,
+   "heavy": 0.35,
+   "building": 0.4
+  },
+  "arrow": {
+   "none": 1.0,
+   "light": 0.7,
+   "heavy": 0.25,
+   "building": 0.15
+  },
+  "shell": {
+   "none": 0.5,
+   "light": 0.9,
+   "heavy": 1.0,
+   "building": 1.2
+  },
+  "bolt": {
+   "none": 1.0,
+   "light": 1.0,
+   "heavy": 0.6,
+   "building": 0.5
+  },
+  "rail": {
+   "none": 1.6,
+   "light": 1.0,
+   "heavy": 0.3,
+   "building": 0.2
+  },
+  "rocket": {
+   "none": 0.35,
+   "light": 1.2,
+   "heavy": 1.6,
+   "building": 1.2
+  }
+ },
+ "about": {
+  "arrow": "Shot from afar: deadly to the unarmoured, all but useless against plate and walls.",
+  "blade": "Swords and knives: fine against the unarmoured, poor against plate and walls.",
+  "bolt": "A turret's quick shot: steady against anything but heavy armour.",
+  "building": "Stone and timber: blades and arrows barely mark it; shells knock it down.",
+  "heavy": "Plate and steel: shrugs off blades and arrows, but shells get through.",
+  "light": "Mail or a light hull: takes the edge off blades and arrows.",
+  "none": "Cloth and leather: everything hurts.",
+  "rail": "A sniper's rail shot from far off: tears through the unarmoured, glances off plate and walls.",
+  "rocket": "A shoulder-fired rocket: made for tanks and buildings, wasted on soldiers.",
+  "shell": "Explodes where it lands, splashing those beside it: made for armour and buildings."
+ },
+ "kinds": [
+  {
+   "name": "soldier",
+   "glyph": "s",
+   "damage": 9,
+   "cost": 100,
+   "about": "Cheap and plentiful, with a blade: good against the unarmoured.",
+   "role": "infantry"
+  },
+  {
+   "name": "ranger",
+   "glyph": "r",
+   "hp": 40,
+   "speed": 3.2,
+   "reach": 5.0,
+   "every": 1.3,
+   "sight": 8,
+   "cost": 150,
+   "time": 6,
+   "needs": [
+    "refinery"
+   ],
+   "weapon": "arrow",
+   "shot_speed": 14,
+   "about": "Shoots arrows from five tiles: thins out soldiers before they arrive.",
+   "role": "infantry"
+  },
+  {
+   "name": "scout",
+   "glyph": "k",
+   "hp": 30,
+   "speed": 5.5,
+   "damage": 4,
+   "every": 0.8,
+   "sight": 10,
+   "cost": 120,
+   "time": 4,
+   "armour": "light",
+   "about": "The quickest on the field and sees furthest: for finding things, not fights.",
+   "role": "infantry"
+  },
+  {
+   "name": "harvester",
+   "glyph": "h",
+   "hp": 160,
+   "speed": 2.4,
+   "damage": 0,
+   "sight": 5,
+   "cost": 700,
+   "time": 10,
+   "carry": 100,
+   "gather": 25,
+   "armour": "heavy",
+   "about": "Digs ore, gold or crystal and brings it to a refinery. Can't fight.",
+   "role": "harvester"
+  },
+  {
+   "name": "tank",
+   "glyph": "t",
+   "hp": 220,
+   "speed": 2.2,
+   "reach": 4.5,
+   "damage": 30,
+   "every": 2.0,
+   "cost": 600,
+   "time": 10,
+   "needs": [
+    "factory"
+   ],
+   "weapon": "shell",
+   "armour": "heavy",
+   "shot_speed": 9,
+   "splash": 1.0,
+   "about": "Heavy armour and a shell that splashes: breaks lines and buildings.",
+   "role": "vehicle"
+  },
+  {
+   "name": "yard",
+   "glyph": "Y",
+   "hp": 1000,
+   "speed": 0,
+   "reach": 1.0,
+   "damage": 0,
+   "size": [
+    3,
+    3
+   ],
+   "power": 20,
+   "builds": [
+    "plant",
+    "refinery",
+    "barracks",
+    "factory",
+    "armory",
+    "turret",
+    "shipyard",
+    "spire"
+   ],
+   "armour": "building",
+   "title": "Construction yard",
+   "about": "Your base's heart: it builds every other building.",
+   "role": "structure"
+  },
+  {
+   "name": "plant",
+   "glyph": "P",
+   "hp": 400,
+   "speed": 0,
+   "reach": 1.0,
+   "damage": 0,
+   "sight": 4,
+   "cost": 300,
+   "time": 8,
+   "size": [
+    2,
+    2
+   ],
+   "power": 100,
+   "armour": "building",
+   "title": "Power plant",
+   "about": "Makes power. Without enough, everything takes twice as long.",
+   "role": "structure"
+  },
+  {
+   "name": "refinery",
+   "glyph": "R",
+   "hp": 600,
+   "speed": 0,
+   "reach": 1.0,
+   "damage": 0,
+   "sight": 5,
+   "cost": 1000,
+   "time": 12,
+   "size": [
+    3,
+    2
+   ],
+   "power": -30,
+   "needs": [
+    "plant"
+   ],
+   "refinery": true,
+   "gives": "harvester",
+   "armour": "building",
+   "about": "Where harvesters bring what they dig. Comes with a harvester.",
+   "role": "structure"
+  },
+  {
+   "name": "barracks",
+   "glyph": "B",
+   "hp": 500,
+   "speed": 0,
+   "reach": 1.0,
+   "damage": 0,
+   "sight": 5,
+   "cost": 300,
+   "time": 8,
+   "size": [
+    2,
+    2
+   ],
+   "power": -20,
+   "needs": [
+    "plant"
+   ],
+   "builds": [
+    "soldier",
+    "ranger",
+    "scout",
+    "medic",
+    "sniper",
+    "rocketeer",
+    "hacker"
+   ],
+   "armour": "building",
+   "about": "Trains soldiers, rangers and scouts.",
+   "role": "structure"
+  },
+  {
+   "name": "factory",
+   "glyph": "F",
+   "hp": 600,
+   "speed": 0,
+   "reach": 1.0,
+   "damage": 0,
+   "sight": 5,
+   "cost": 800,
+   "time": 12,
+   "size": [
+    3,
+    2
+   ],
+   "power": -30,
+   "needs": [
+    "refinery"
+   ],
+   "builds": [
+    "harvester",
+    "tank",
+    "lancer",
+    "apc",
+    "buggy",
+    "mortar"
+   ],
+   "armour": "building",
+   "about": "Builds harvesters and tanks.",
+   "role": "structure"
+  },
+  {
+   "name": "lancer",
+   "glyph": "l",
+   "hp": 120,
+   "speed": 3.6,
+   "reach": 4.0,
+   "damage": 24,
+   "every": 1.5,
+   "sight": 8,
+   "cost": 400,
+   "time": 9,
+   "needs": [
+    "factory"
+   ],
+   "weapon": "bolt",
+   "armour": "light",
+   "shot_speed": 18,
+   "about": "A quick skimmer with a bolt lance: costs crystal as well as money.",
+   "role": "vehicle",
+   "costs": {
+    "crystal": 100
+   }
+  },
+  {
+   "name": "medic",
+   "glyph": "+",
+   "hp": 70,
+   "speed": 3.2,
+   "reach": 2.5,
+   "damage": 0,
+   "cost": 250,
+   "time": 7,
+   "needs": [
+    "barracks"
+   ],
+   "armour": "light",
+   "about": "Heals the most hurt of your soldiers near by, and goes to the hurt it sees.",
+   "role": "infantry",
+   "heal": 3.0
+  },
+  {
+   "name": "sniper",
+   "glyph": "n",
+   "hp": 50,
+   "speed": 2.6,
+   "reach": 9.0,
+   "damage": 30,
+   "every": 2.6,
+   "sight": 10,
+   "cost": 450,
+   "time": 9,
+   "needs": [
+    "armory"
+   ],
+   "weapon": "rail",
+   "shot_speed": 30,
+   "about": "Kneels far back and picks soldiers off with a rail rifle; useless against armour.",
+   "role": "infantry"
+  },
+  {
+   "name": "rocketeer",
+   "glyph": "x",
+   "hp": 70,
+   "speed": 2.8,
+   "reach": 5.0,
+   "damage": 36,
+   "every": 2.4,
+   "cost": 350,
+   "time": 8,
+   "needs": [
+    "armory"
+   ],
+   "weapon": "rocket",
+   "armour": "light",
+   "shot_speed": 12,
+   "splash": 0.4,
+   "about": "Shoulder rockets that break tanks and buildings, and little else.",
+   "role": "infantry"
+  },
+  {
+   "name": "hacker",
+   "glyph": "c",
+   "hp": 45,
+   "speed": 3.6,
+   "reach": 2.0,
+   "damage": 0,
+   "sight": 8,
+   "cost": 500,
+   "time": 10,
+   "needs": [
+    "armory"
+   ],
+   "about": "Gets beside a vehicle, ship or turret and takes it over for a while.",
+   "role": "infantry",
+   "hacks": 45.0
+  },
+  {
+   "name": "apc",
+   "glyph": "A",
+   "hp": 320,
+   "speed": 3.8,
+   "reach": 4.0,
+   "damage": 6,
+   "every": 0.5,
+   "cost": 600,
+   "time": 10,
+   "needs": [
+    "factory"
+   ],
+   "weapon": "bolt",
+   "armour": "heavy",
+   "shot_speed": 16,
+   "about": "Six wheels and heavy plate: carries six soldiers and lets them out where they're needed.",
+   "role": "vehicle",
+   "holds": 6
+  },
+  {
+   "name": "buggy",
+   "glyph": "u",
+   "hp": 110,
+   "speed": 6.0,
+   "reach": 3.5,
+   "damage": 7,
+   "every": 0.45,
+   "sight": 13,
+   "cost": 300,
+   "time": 6,
+   "needs": [
+    "factory"
+   ],
+   "weapon": "bolt",
+   "armour": "light",
+   "shot_speed": 16,
+   "about": "Quick and light, with a radar dish that sees a long way: for scouting and raids.",
+   "role": "vehicle"
+  },
+  {
+   "name": "armory",
+   "glyph": "M",
+   "hp": 700,
+   "speed": 0,
+   "reach": 1.0,
+   "damage": 0,
+   "sight": 5,
+   "cost": 700,
+   "time": 12,
+   "size": [
+    2,
+    2
+   ],
+   "power": -25,
+   "needs": [
+    "barracks"
+   ],
+   "armour": "building",
+   "about": "Weapons and know-how: lets the barracks train snipers, rocketeers and hackers.",
+   "role": "structure"
+  },
+  {
+   "name": "shipyard",
+   "glyph": "D",
+   "hp": 600,
+   "speed": 0,
+   "reach": 1.0,
+   "damage": 0,
+   "sight": 6,
+   "cost": 600,
+   "time": 12,
+   "size": [
+    3,
+    2
+   ],
+   "power": -20,
+   "needs": [
+    "refinery"
+   ],
+   "builds": [
+    "gunboat",
+    "hover"
+   ],
+   "armour": "building",
+   "about": "Stands by the water and launches gunboats and hovercraft.",
+   "role": "structure",
+   "shore": true
+  },
+  {
+   "name": "gunboat",
+   "glyph": "g",
+   "hp": 200,
+   "speed": 3.4,
+   "reach": 5.5,
+   "damage": 18,
+   "every": 1.6,
+   "sight": 8,
+   "cost": 500,
+   "time": 9,
+   "weapon": "shell",
+   "armour": "heavy",
+   "shot_speed": 11,
+   "splash": 0.5,
+   "about": "Sails deep water and shallows and shells the shore from five tiles out.",
+   "role": "ship",
+   "moves": "water"
+  },
+  {
+   "name": "hover",
+   "glyph": "v",
+   "hp": 90,
+   "speed": 4.4,
+   "reach": 3.5,
+   "damage": 10,
+   "sight": 8,
+   "cost": 350,
+   "time": 7,
+   "weapon": "bolt",
+   "armour": "light",
+   "shot_speed": 16,
+   "about": "Skims over land and water alike: quick, lightly armoured, and good for raids.",
+   "role": "vehicle",
+   "moves": "both"
+  },
+  {
+   "name": "spire",
+   "glyph": "Z",
+   "hp": 800,
+   "speed": 0,
+   "reach": 1.0,
+   "damage": 300,
+   "sight": 6,
+   "cost": 2000,
+   "time": 25,
+   "size": [
+    2,
+    2
+   ],
+   "power": -60,
+   "needs": [
+    "factory"
+   ],
+   "weapon": "shell",
+   "armour": "building",
+   "about": "A storm spire: charges for three minutes, then strikes anywhere you can name.",
+   "role": "defence",
+   "costs": {
+    "crystal": 200
+   },
+   "charge": 180.0,
+   "blast": 3.5
+  },
+  {
+   "name": "turret",
+   "glyph": "T",
+   "hp": 300,
+   "speed": 0,
+   "reach": 5.5,
+   "damage": 12,
+   "sight": 6,
+   "cost": 500,
+   "time": 10,
+   "power": -15,
+   "needs": [
+    "barracks"
+   ],
+   "weapon": "bolt",
+   "armour": "building",
+   "shot_speed": 16,
+   "about": "Shoots whoever comes in reach; goes quiet when power's low.",
+   "role": "defence"
+  },
+  {
+   "name": "mortar",
+   "glyph": "w",
+   "hp": 90,
+   "speed": 2.2,
+   "reach": 9.0,
+   "damage": 30,
+   "every": 3.5,
+   "sight": 6,
+   "cost": 500,
+   "time": 10,
+   "needs": [
+    "factory"
+   ],
+   "weapon": "shell",
+   "armour": "light",
+   "shot_speed": 10,
+   "splash": 0.8,
+   "title": "Mortar",
+   "about": "Lobs shells a long way over walls and woods; slow, thin-skinned, and no good up close.",
+   "role": "vehicle"
+  }
+ ],
+ "ground": [
+  {
+   "key": ".",
+   "name": "grass",
+   "look": [
+    "  ",
+    "#2a3a22",
+    "#22321c"
+   ],
+   "about": "Open ground."
+  },
+  {
+   "key": ",",
+   "name": "dirt",
+   "look": [
+    "  ",
+    "#4a3c28",
+    "#3e3222"
+   ],
+   "slow": 1.3,
+   "about": "Bare earth, a little slower."
+  },
+  {
+   "key": "=",
+   "name": "road",
+   "look": [
+    "  ",
+    "#5a5040",
+    "#4e4636"
+   ],
+   "about": "Quick going."
+  },
+  {
+   "key": "#",
+   "name": "rock",
+   "look": [
+    "\u2593\u2593",
+    "#6a6470",
+    "#3e3a44"
+   ],
+   "walk": false,
+   "build": false,
+   "sight": true,
+   "about": "Crags nobody gets over or sees past."
+  },
+  {
+   "key": "~",
+   "name": "deep water",
+   "look": [
+    "\u2248 ",
+    "#5a8ad0",
+    "#1e3c6a"
+   ],
+   "walk": false,
+   "build": false,
+   "liquid": "water",
+   "about": "Too deep to wade; ships will sail it."
+  },
+  {
+   "key": "-",
+   "name": "shallows",
+   "look": [
+    "~ ",
+    "#7aaae0",
+    "#2a527e"
+   ],
+   "slow": 1.8,
+   "build": false,
+   "liquid": "water",
+   "about": "Water you can wade through slowly; ships sail it too."
+  },
+  {
+   "key": "T",
+   "name": "woods",
+   "look": [
+    "\u2663\u2663",
+    "#3a8a34",
+    "#1a3416"
+   ],
+   "walk": false,
+   "build": false,
+   "sight": true,
+   "about": "Thick trees: no way through, and no seeing past."
+  },
+  {
+   "key": "*",
+   "name": "ore",
+   "look": [
+    "\u2234 ",
+    "#e8c050",
+    "#3a3420"
+   ],
+   "build": false,
+   "about": "Ore for harvesters to dig.",
+   "yields": "ore"
+  },
+  {
+   "key": "$",
+   "name": "gold",
+   "look": [
+    "\u25cf ",
+    "#ffe070",
+    "#4a3a10"
+   ],
+   "build": false,
+   "about": "A rich gold vein.",
+   "yields": "gold"
+  },
+  {
+   "key": "&",
+   "name": "crystal",
+   "look": [
+    "\u25c6 ",
+    "#c08aff",
+    "#2a1a3a"
+   ],
+   "build": false,
+   "about": "A crystal field.",
+   "yields": "crystal"
+  },
+  {
+   "key": "\"",
+   "name": "swamp",
+   "look": [
+    "\u02ac ",
+    "#6a8a3a",
+    "#26301a"
+   ],
+   "slow": 2.0,
+   "build": false,
+   "liquid": "mud",
+   "about": "Sucking mud and reeds: slow going, and nothing will stand on it."
+  },
+  {
+   "key": "%",
+   "name": "lava",
+   "look": [
+    "\u224b ",
+    "#ffb040",
+    "#8a2a0a"
+   ],
+   "slow": 1.5,
+   "build": false,
+   "harm": 12.0,
+   "liquid": "lava",
+   "about": "Molten rock: it burns whatever crosses it."
+  },
+  {
+   "key": "^",
+   "name": "volcanic rock",
+   "look": [
+    "\u25b2\u25b2",
+    "#4a3a3a",
+    "#1e1616"
+   ],
+   "walk": false,
+   "build": false,
+   "sight": true,
+   "about": "Black, jagged rock round the lava."
+  },
+  {
+   "key": ":",
+   "name": "ash",
+   "look": [
+    "\u00b7\u00b7",
+    "#8a8480",
+    "#3a3634"
+   ],
+   "slow": 1.15,
+   "about": "Grey ash fields, a little slow."
+  },
+  {
+   "key": "'",
+   "name": "snow",
+   "look": [
+    "  ",
+    "#e8eef4",
+    "#c8d4e0"
+   ],
+   "slow": 1.4,
+   "about": "Deep snow, slow to wade through."
+  },
+  {
+   "key": "_",
+   "name": "ice",
+   "look": [
+    "  ",
+    "#c0e0f0",
+    "#8ab8d0"
+   ],
+   "slow": 0.8,
+   "build": false,
+   "about": "Quick but too slippery to build on."
+  },
+  {
+   "key": ";",
+   "name": "sand",
+   "look": [
+    "  ",
+    "#d8c080",
+    "#b8a060"
+   ],
+   "slow": 1.25,
+   "about": "Desert sand, a little slow."
+  },
+  {
+   "key": "|",
+   "name": "cliff",
+   "look": [
+    "\u2594\u2594",
+    "#8a7a6a",
+    "#4a4036"
+   ],
+   "walk": false,
+   "build": false,
+   "about": "A drop nobody can climb, but you can see over it."
+  }
+ ],
+ "resources": [
+  {
+   "name": "ore",
+   "into": "money",
+   "glyph": "\u2234",
+   "colour": "#e8c050",
+   "about": "Dug from ore fields and brought in as money."
+  },
+  {
+   "name": "gold",
+   "into": "money",
+   "worth": 3,
+   "amount": 200,
+   "glyph": "\u25cf",
+   "colour": "#ffe070",
+   "about": "Rich veins: each load is worth three of ore."
+  },
+  {
+   "name": "crystal",
+   "amount": 300,
+   "colour": "#c08aff",
+   "about": "Rare crystal, kept as crystal for the things that need it."
+  }
+ ]
+}

@@ -50,6 +50,11 @@ All notable changes are recorded here. The format follows
   cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
   past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
   has a list for them and the map editor paints with them.
+- `hearthglyph new my-game --template strategy`: a real-time strategy game made of files, with
+  two maps, a mission, rules with a unit of its own (the mortar), skirmishes against the computer,
+  best times, the map and unit editors, and its tests.
+- Tutorial 25, "Real-time strategy of your own": the bridge at Emberford, a map as text, a unit of
+  your own, a mission with waves, a skirmish on the same map, and the files for the editors.
 - Ember Front (`hearthglyph front`), real-time strategy made only with the strategy engine: a
   campaign of four missions (a base and a squad; medics and an APC over a guarded ford; rocketeers
   and hackers against a tank works; a storm spire) and skirmishes on any map, either side, against

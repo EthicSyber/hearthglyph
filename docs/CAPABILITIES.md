@@ -709,7 +709,9 @@ hearthglyph front maps                # ...and fight a skirmish on it
 ```
 
 The maps and missions are files in `hearthglyph/games/front/`: maps for the map editor, missions
-in the mission format, with their briefings, objectives and triggers.
+in the mission format, with their briefings, objectives and triggers. `hearthglyph new my-game
+--template strategy` starts a game like it, with two maps, a mission, rules with a unit of its own and
+the editors, and [tutorial 25](tutorials/25-emberford.md) builds a smaller one from the pieces.
 
 ## Ember Crypt
 
@@ -820,7 +822,7 @@ hearthglyph/
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t24)
+examples/     the finished tutorial programs (t01–t25)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
 tests/        the test suite (runs headless in seconds)
 ```

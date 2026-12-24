@@ -30,10 +30,12 @@ TEMPLATES = {
                  "and the monster and loot editors",
     "shooter": "a first-person fight in true 3D: two levels, an enemy and a weapon of its own, and the level, "
                "armoury and model editors, with best times and achievements",
+    "strategy": "a real-time strategy game made of files: two maps, a mission, rules with a unit of its own, "
+                "skirmishes against the computer, and the map and unit editors",
 }
 
 #: Templates kept as real folders in hearthglyph/templates (copied, with placeholders filled in).
-FOLDER_TEMPLATES = ("platformer", "dungeon", "fighter", "roguelike", "shooter")
+FOLDER_TEMPLATES = ("platformer", "dungeon", "fighter", "roguelike", "shooter", "strategy")
 _FILLED = (".py", ".md", ".txt", ".toml", ".json")
 
 _ADVENTURE_README = """# {title}

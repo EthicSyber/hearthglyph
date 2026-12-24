@@ -93,6 +93,21 @@ That one is a first-person fight in [true 3D](#true-3d): a yard at dusk and the 
 an enemy and an axe of its own, their models, best times and achievements. Everything but the rules
 is a file in `levels/`.
 
+```sh
+hearthglyph new my-war --template strategy
+cd my-war
+python game.py                          # the menu: a skirmish, the mission, the editors
+python game.py --map 2 --level 3        # a skirmish on the second map, against level 3
+python game.py --edit maps/1-meadow.json    # the map editor, g plays it
+python game.py --units                  # the unit editor on rules.json
+pytest                                  # its tests
+```
+
+That one is [real-time strategy](#real-time-strategy): two maps, a mission with a briefing,
+objectives and triggers, and `rules.json` with every kind of unit and building, the weapons and the
+ground, including a mortar of its own made at the factory. Skirmishes count wins and missions keep
+best times.
+
 ## The game loop
 
 A terminal app redraws when it can: 30 times a second on one computer, 12 on a slow link,

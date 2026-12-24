@@ -633,3 +633,42 @@ def test_t24_smithy(tmp_path, monkeypatch):
     app.feed(Key("f5"))
     app.step(dt=0)
     assert isinstance(app.scene, mod.Smithy)
+
+
+def test_t25_emberford(tmp_path, monkeypatch):
+    from hearthglyph.engine import Stats
+    from hearthglyph.engine.commander import Commander
+    from hearthglyph.engine.mission import MissionRun, load_mission
+    from hearthglyph.engine.rts import load_map, load_rules
+    monkeypatch.chdir(tmp_path)
+    mod = load("t25_emberford")
+    files = mod.save()
+    assert [p.name for p in files] == ["map.json", "rules.json", "mission.json"]
+    kinds, versus = load_rules(tmp_path / "emberford" / "rules.json")
+    assert "mortar" in kinds["factory"].builds and kinds["mortar"].reach == 9.0
+    assert load_map(tmp_path / "emberford" / "map.json").problems(kinds) == []
+    m = load_mission(tmp_path / "emberford" / "mission.json")
+    run = MissionRun(m, seed=2)
+    you = Commander(run.field, 1, 3, seed=3)
+    while not run.result and run.field.time < 400:
+        run.step(1 / 30)
+        you.update(1 / 30)
+    assert run.result == "won" and run.field.time >= 240                        # held for four minutes
+    idle = MissionRun(m, seed=2)
+    while not idle.result and idle.field.time < 400:
+        idle.step(1 / 30)
+    assert idle.result == "lost"                                                  # the waves take it if you do nothing
+    records = Stats("emberford", save=False)
+    scene = mod.play(records)
+    app = App(scene, headless=(110, 32))
+    app.step(dt=0)
+    assert not scene.lab and scene.briefing
+    app.feed(Key("enter"))                                                         # past the briefing
+    app.step(dt=0)
+    scene.field.time = 250.0
+    scene.run.end("won", "Held.")
+    app.step(dt=1 / 30)
+    assert records["time"] == 250.0
+    sk = mod.skirmish(3)
+    App(sk, headless=(110, 32)).step(dt=0)
+    assert sk.them is not None and sk.them.level == 3 and "mortar" in sk.field.kinds
