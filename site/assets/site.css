@@ -101,13 +101,20 @@ img { max-width: 100%; height: auto; }
 .icon-btn:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 6px 18px var(--glow-soft); color: var(--fg); text-decoration: none; }
 .icon-btn svg { width: 19px; height: 19px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* The Python logo beside API (from site/assets/python.svg, when it's there), in the theme's two colours */
-.links .pymark { display: inline-block; width: 17px; height: 17px; vertical-align: -3px; margin-right: 6px;
-  background: linear-gradient(135deg, var(--accent2), var(--accent));
-  -webkit-mask: url(python.svg) center / contain no-repeat; mask: url(python.svg) center / contain no-repeat;
-  filter: drop-shadow(0 0 4px var(--glow)); transition: transform .2s; }
-.links a:hover .pymark { transform: scale(1.12); }
+/* The kindling flame beside API, in the theme's colours */
+.links .kindle { display: inline-block; width: 17px; height: 17px; vertical-align: -3px; margin-right: 5px;
+  overflow: visible; filter: drop-shadow(0 0 4px var(--glow)); transform-origin: 50% 90%; transition: transform .2s; }
+.kindle-flame { fill: var(--accent); }
+.kindle-core { fill: color-mix(in srgb, var(--accent) 30%, #fff8e8); }
+.kindle-log { fill: none; stroke: var(--accent2, var(--muted)); stroke-width: 1.8; stroke-linecap: round; }
+.links a:hover .kindle { transform: scale(1.12) rotate(-4deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .links a:hover .kindle-core { animation: kindle 0.9s ease-in-out infinite alternate; transform-origin: 50% 80%; }
+}
+@keyframes kindle { from { transform: scale(1, 1); } to { transform: scale(0.88, 1.08); } }
 .theme-pick { position: relative; }
+.icon-btn.pypi .pypi-flame { fill: var(--accent); filter: drop-shadow(0 0 3px var(--glow)); transform-box: fill-box; transform-origin: 50% 100%; transition: transform .2s; }
+.icon-btn.pypi:hover .pypi-flame { transform: scale(1.12, 1.18); }
 .theme-pick > .icon-btn { color: var(--accent); }           /* the flame, in the theme's own colour */
 .theme-pick > .icon-btn svg { fill: color-mix(in srgb, var(--accent) 22%, transparent); filter: drop-shadow(0 0 5px var(--glow)); }
 .theme-pick > .icon-btn:hover { color: var(--accent2); }

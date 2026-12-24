@@ -26,9 +26,9 @@ between cyan brackets, its two colours. They're made from the originals here by
 `python scripts/make_brand.py` (with Pillow), which turns the hue and fades the darkest pixels into
 each theme's background; run it again after changing an original.
 
-The website's header shows the Python logo beside API when `site/assets/python.svg` is there: put a
-copy of the logo in that file (it isn't drawn by hearthglyph, and it's the Python Software
-Foundation's trademark). It's shown as a mask filled with the theme's two colours, so its own
-colours don't matter, only its shape.
+The website's header shows a little kindling flame beside API: hearthglyph's own, drawn in
+`scripts/make_site.py` (`KINDLE_MARK`), with the flame in the theme's accent and a pale core. The
+PyPI button beside GitHub is hearthglyph's own too (`PYPI_MARK`): a crate of kindling with its
+flame rising out, in the header's line style, rather than PyPI's logo.
 
 ![Kindle, the hearthglyph mascot](mascot-square.png)

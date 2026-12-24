@@ -49,6 +49,24 @@ def plain(md: str) -> str:
     return md.strip()
 
 
+#: The kindling flame beside API in the header: an outer flame in the theme's accent with a pale
+#: core, drawn here (24 by 24), so it's hearthglyph's own.
+KINDLE_MARK = ('<svg class="kindle" viewBox="0 0 24 24" aria-hidden="true">'
+               '<path class="kindle-flame" d="M12 1.5c.9 3.6 6.3 6 6.3 12.3a6.3 6.3 0 0 1-12.6 0c0-3 1.9-5.1 '
+               '3-6.9.4 1.9 1.4 3 2.6 3.2-.4-3.1-.3-5.6.7-8.6z"/>'
+               '<path class="kindle-core" d="M12.2 10.6c.6 2.1 3 3.1 3 5.9a3.2 3.2 0 0 1-6.4 0c0-1.5.9-2.5 '
+               '1.5-3.4.3 1 .8 1.5 1.4 1.6-.2-1.5-.1-2.8.5-4.1z"/>'
+               '<path class="kindle-log" d="M6.5 21.2l11-1.6M7 19.6l10.5 1.8"/></svg>')
+
+#: The PyPI button in the header: hearthglyph as a crate of kindling with its flame rising out,
+#: drawn here (24 by 24) in the header's line style, not PyPI's own logo.
+PYPI_MARK = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+             'stroke-linejoin="round"><path d="M3.5 11h17v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/>'
+             '<path d="M3.5 11l2.5-3h3.2M20.5 11L18 8h-3.2M9 15h6"/>'
+             '<path class="pypi-flame" stroke="none" d="M12 .8c.6 2.3 3.7 3.8 3.7 6.9a3.7 3.7 0 0 1-7.4 0c0-1.7 1.1-2.8 '
+             '1.7-3.9.3 1.1.9 1.7 1.6 1.8-.3-1.8-.2-3.2.4-4.8z"/></svg>')
+
+
 @dataclass
 class Heading:
     level: int
@@ -548,11 +566,8 @@ class Site:
         self.theme_names: list[str] = []
         self.missing: list[tuple[str, str]] = []
         self.stamps: dict[str, str] = {}
-        # The Python logo beside API, if site/assets/python.svg is there (it's not drawn here: put
-        # in a copy of the logo you're allowed to use). It's shown through a mask, so it takes the
-        # theme's colours.
-        self.python_mark = ('<span class="pymark" aria-hidden="true"></span><span class="vh">Python </span>'
-                            if (ROOT / "site" / "assets" / "python.svg").exists() else "")
+        # A little kindling flame beside API, hearthglyph's own, in the theme's colours.
+        self.kindle_mark = KINDLE_MARK
         for group, items in DOC_GROUPS:
             for src, title in items:
                 self.docs[src] = Doc(src, self._url_for(src), title, group)
@@ -711,13 +726,14 @@ class Site:
     <div class="drop"><button class="menu-btn" type="button" aria-expanded="false" aria-haspopup="true">Features ▾</button>
       <div class="drop-menu" role="menu">{topics}</div></div>
     <a href="{a('docs/index.html')}"{on('docs')}>Docs</a>
-    <a href="{a('api.html')}"{on('api')}>{self.python_mark}API</a>
+    <a href="{a('api.html')}"{on('api')}>{self.kindle_mark}API</a>
     <a href="{a('play.html')}"{on('play')}>Play</a>
   </nav>
   <span class="spacer"></span>
   <div class="search" role="search"><input type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off"><kbd>/</kbd><div class="results" role="listbox"></div></div>
   <div class="drop theme-pick"><button class="icon-btn" type="button" aria-label="Theme" aria-expanded="false" title="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3c-1 4-6 6-6 11a6 6 0 0 0 12 0c0-3-2-5-3-7-1 2-2 3-3 3 0-3 1-5 0-7z"/></svg></button>
     <div class="drop-menu theme-menu" role="menu">{swatches}</div></div>
+  <a class="icon-btn pypi" href="{PYPI}" aria-label="hearthglyph on PyPI" title="PyPI" rel="noopener">{PYPI_MARK}</a>
   <a class="icon-btn" href="{GITHUB}" aria-label="hearthglyph on GitHub" title="GitHub" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.2-3.1-.13-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.24 2.76.12 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.4-5.27 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg></a>
   <button class="icon-btn burger" type="button" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>

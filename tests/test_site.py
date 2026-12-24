@@ -149,8 +149,9 @@ def test_themes_search_and_api(built):
             if name != "ember":
                 assert (out / "assets" / "images" / "brand" / "themes" / name / file).exists(), (name, file)
     assert "themes/" in (out / "assets" / "site.js").read_text(encoding="utf-8")
-    has_logo = (ROOT / "site" / "assets" / "python.svg").exists()   # the Python logo beside API, if it's there
-    assert ('class="pymark"' in index_page) == has_logo and ".links .pymark" in (out / "assets" / "site.css").read_text(encoding="utf-8")
+    assert 'class="kindle"' in index_page and ".links .kindle" in (out / "assets" / "site.css").read_text(encoding="utf-8")
+    assert 'class="icon-btn pypi" href="https://pypi.org/project/hearthglyph/"' in index_page and "pypi-flame" in index_page
+    assert "python.svg" not in index_page and "pymark" not in (out / "assets" / "site.css").read_text(encoding="utf-8")
     assert ".theme-pick > .icon-btn { color: var(--accent); }" in (out / "assets" / "site.css").read_text(encoding="utf-8")
     index = json.loads((out / "assets" / "search.json").read_text(encoding="utf-8"))
     assert any(e["u"].startswith("api.html#") for e in index) and any(e["h"] == "The game engine" for e in index)
