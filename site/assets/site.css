@@ -100,6 +100,13 @@ img { max-width: 100%; height: auto; }
 }
 .icon-btn:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 6px 18px var(--glow-soft); color: var(--fg); text-decoration: none; }
 .icon-btn svg { width: 19px; height: 19px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The Python logo beside API (from site/assets/python.svg, when it's there), in the theme's two colours */
+.links .pymark { display: inline-block; width: 17px; height: 17px; vertical-align: -3px; margin-right: 6px;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  -webkit-mask: url(python.svg) center / contain no-repeat; mask: url(python.svg) center / contain no-repeat;
+  filter: drop-shadow(0 0 4px var(--glow)); transition: transform .2s; }
+.links a:hover .pymark { transform: scale(1.12); }
 .theme-pick { position: relative; }
 .theme-pick > .icon-btn { color: var(--accent); }           /* the flame, in the theme's own colour */
 .theme-pick > .icon-btn svg { fill: color-mix(in srgb, var(--accent) 22%, transparent); filter: drop-shadow(0 0 5px var(--glow)); }

@@ -26,4 +26,9 @@ between cyan brackets, its two colours. They're made from the originals here by
 `python scripts/make_brand.py` (with Pillow), which turns the hue and fades the darkest pixels into
 each theme's background; run it again after changing an original.
 
+The website's header shows the Python logo beside API when `site/assets/python.svg` is there: put a
+copy of the logo in that file (it isn't drawn by hearthglyph, and it's the Python Software
+Foundation's trademark). It's shown as a mask filled with the theme's two colours, so its own
+colours don't matter, only its shape.
+
 ![Kindle, the hearthglyph mascot](mascot-square.png)

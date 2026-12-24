@@ -548,6 +548,11 @@ class Site:
         self.theme_names: list[str] = []
         self.missing: list[tuple[str, str]] = []
         self.stamps: dict[str, str] = {}
+        # The Python logo beside API, if site/assets/python.svg is there (it's not drawn here: put
+        # in a copy of the logo you're allowed to use). It's shown through a mask, so it takes the
+        # theme's colours.
+        self.python_mark = ('<span class="pymark" aria-hidden="true"></span><span class="vh">Python </span>'
+                            if (ROOT / "site" / "assets" / "python.svg").exists() else "")
         for group, items in DOC_GROUPS:
             for src, title in items:
                 self.docs[src] = Doc(src, self._url_for(src), title, group)
@@ -706,7 +711,7 @@ class Site:
     <div class="drop"><button class="menu-btn" type="button" aria-expanded="false" aria-haspopup="true">Features ▾</button>
       <div class="drop-menu" role="menu">{topics}</div></div>
     <a href="{a('docs/index.html')}"{on('docs')}>Docs</a>
-    <a href="{a('api.html')}"{on('api')}>API</a>
+    <a href="{a('api.html')}"{on('api')}>{self.python_mark}API</a>
     <a href="{a('play.html')}"{on('play')}>Play</a>
   </nav>
   <span class="spacer"></span>
