@@ -1978,7 +1978,7 @@ The result is plain data: change it, save it, load it.
 
 `hearthglyph.term.sound` — A synthesiser in pure Python writing WAV files, played by the computer's own player without waiting; silent where there isn't one.
 
-### `Sound(wave: str = 'square', freq: float = 440.0, slide: float = 0.0, jump: tuple[float, float] | None = None, vibrato: tuple[float, float] = (0.0, 0.0), duty: float = 0.5, attack: float = 0.0, sustain: float = 0.12, release: float = 0.12, punch: float = 0.0, volume: float = 0.6, lowpass: float = 0.0, highpass: float = 0.0, crush: float = 0.0, min_freq: float = 20.0, seed: int = 1, fm: tuple[float, float] = (0.0, 0.0), drop: tuple[float, float] = (0.0, 0.0), decay: float = 0.0, level: float = 1.0, tremolo: tuple[float, float] = (0.0, 0.0), resonance: float = 0.0, bandpass: float = 0.0, sweep: float = 0.0, duty_slide: float = 0.0, name: str = '')`
+### `Sound(wave: str = 'square', freq: float = 440.0, slide: float = 0.0, jump: tuple[float, float] | None = None, vibrato: tuple[float, float] = (0.0, 0.0), duty: float = 0.5, attack: float = 0.0, sustain: float = 0.12, release: float = 0.12, punch: float = 0.0, volume: float = 0.6, lowpass: float = 0.0, highpass: float = 0.0, crush: float = 0.0, min_freq: float = 20.0, seed: int = 1, fm: tuple[float, float] = (0.0, 0.0), drop: tuple[float, float] = (0.0, 0.0), decay: float = 0.0, level: float = 1.0, tremolo: tuple[float, float] = (0.0, 0.0), resonance: float = 0.0, bandpass: float = 0.0, sweep: float = 0.0, duty_slide: float = 0.0, wave2: str = '', osc2: tuple[float, float] = (0.0, 0.0), unison: tuple[float, float] = (1.0, 0.0), chord: tuple[float, ...] = (), drive: float = 0.0, ring: tuple[float, float] = (0.0, 0.0), echo: tuple[float, float] = (0.0, 0.0), name: str = '')`
 
 *class*
 
@@ -2014,11 +2014,24 @@ One sound effect, described.
 - `sweep` — the filter's cut-off moves to this many Hz over the sound (0: off): from the
     low-pass's, or the band-pass's, or 200 Hz if neither is set
 - `duty_slide` — for `pulse`, how the duty moves each second (the chiptune "wah")
+- `wave2` — the second oscillator's wave, one of :data:`TONES` (`""`: the same as `wave`)
+- `osc2` — `(semitones, mix)`: a second oscillator that many semitones from the first,
+    mixed in by `mix` (0-1; 0: off): thickness, an octave below, a fifth above
+- `unison` — `(voices, cents)`: up to 7 copies of the wave, spread over `cents` either
+    side, for a thick, shimmering sound (1: off)
+- `chord` — semitones above the pitch played at once, up to 5: `(0, 7, 12)` is a power
+    chord, `(0, 4, 7)` a major one (empty: one note)
+- `drive` — 0-1, overdrive: the sound pushed and rounded off, from warm to fuzz
+- `ring` — `(hz, mix)`: ring modulation, the sound times a tone at `hz`, mixed by `mix`
+    (0-1): metal, robots and alien voices
+- `echo` — `(seconds, feedback)`: repeats that far apart, each `feedback` (0-0.9) as loud
+    as the last; the sound is longer by its tail (0: off)
 
 `pink` and `brown` are softer, deeper noises than `noise`, a new value every sample:
 rain and wind, rumbles and a shadow's hiss.
 
-- `.length` — Seconds, start to finish.
+- `.length` — Seconds, start to finish (with an echo's tail).
+- `.tail` — Seconds the echo goes on after the sound, till it's too quiet to hear (at most 4).
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'Sound'` — :raises CorruptSaveError: it isn't a sound
 - `.key() -> str` — A short name for exactly this sound (for caching).

@@ -180,3 +180,21 @@ def test_the_later_knobs():
     s = put(s, "trem_depth", 0.5)
     assert s.tremolo[0] == 0.5 and "tremolo" in s.to_data()
     assert put(s, "wave", 6).wave == "pink"
+
+
+def test_the_stacking_knobs():
+    from hearthglyph.bench.soundmaker import KNOBS, shown, turn
+    knobs = {k.key: k for k in KNOBS}
+    s = Sound(wave="saw")
+    assert shown(s, knobs["wave2"]) == "same" and shown(s, knobs["chord"]) == "one note"
+    assert shown(s, knobs["unison_voices"]) == "off" and shown(s, knobs["echo_time"]) == "off"
+    for _ in range(3):
+        s = turn(s, knobs["chord"], 1)
+    assert s.chord == (0, 7, 12) and shown(s, knobs["chord"]) == "power"
+    s = turn(turn(s, knobs["unison_voices"], 2), knobs["unison_cents"], 15)
+    assert s.unison == (3, 15) and shown(s, knobs["unison_voices"]) == "3 voices"
+    s = turn(turn(s, knobs["wave2"], 1), knobs["osc2_mix"], 10)
+    assert s.wave2 == "sine" and s.osc2 == (0, 0.5)
+    assert shown(Sound(chord=(0, 2, 9)), knobs["chord"]) == "0 2 9"
+    long = Sound(sustain=2.5, release=2)
+    assert turn(turn(long, knobs["echo_feedback"], 18), knobs["echo_time"], 100).length <= 10   # kept under 10 s

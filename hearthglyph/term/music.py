@@ -48,6 +48,8 @@ INSTRUMENTS: dict[str, Sound] = {
     "bell": Sound(wave="sine", attack=0.003, sustain=0.05, release=0.45, punch=0.3, volume=0.34),
     "pluck": Sound(wave="pulse", duty=0.35, attack=0.002, sustain=0.03, release=0.18, volume=0.32, lowpass=3200),
     "bass": Sound(wave="triangle", attack=0.006, sustain=0, release=0.06, volume=0.5, lowpass=1800),
+    "power": Sound(wave="saw", chord=(0, 7, 12), drive=0.6, attack=0.004, sustain=0, release=0.08, volume=0.3,
+                   lowpass=2600),
     "pad": Sound(wave="saw", attack=0.12, sustain=0, release=0.3, vibrato=(0.004, 5), volume=0.18, lowpass=1400),
     "kick": Sound(wave="sine", freq=150, slide=-900, sustain=0.03, release=0.12, punch=0.4, volume=0.6, min_freq=40),
     "snare": Sound(wave="noise", freq=3800, sustain=0.02, release=0.12, punch=0.4, volume=0.42, highpass=600),

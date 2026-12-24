@@ -41,6 +41,9 @@ release actually holds.
 
 - the synth's new voice: pink and brown noise, FM, a pitch drop, decay to a held level, tremolo,
   resonant and band-pass filters that sweep, and a sliding pulse width, all in the sound maker
+- stacking: a second oscillator, unison, chords (power chords), drive, ring modulation and echo;
+  new sounds made with them (an alien, beaming up, plasma, phasing in and out, a shadow cloak, a
+  sword clash, a heavier bolt), a power-chord instrument for the tracker, random aliens and beams
 
 ## After 0.17
 
@@ -60,9 +63,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.18, sound:**
-- the synth grown: a second oscillator, unison and stacked intervals (power chords), drive, ring
-  modulation and echo; new sounds made with them (aliens, beams,
-  plasma, phasing, a shadow cloak, sword clashes)
 - mixing: buses with their own volumes, ducking, fades, voice limits and variation
 - sound in the world: distance, muffling, ambience beds and reverb by place
 - music that follows the game: layers by intensity, changes on the beat, stingers, an intro and

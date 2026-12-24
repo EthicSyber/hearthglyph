@@ -37,14 +37,18 @@ from typing import Any, Callable, Sequence
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 
-__all__ = ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "WAVES", "EXTRAS", "set_ui_sounds", "ui_sound", "render", "wav", "mix", "find_player", "sound_on",
+__all__ = ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "WAVES", "EXTRAS", "TONES", "set_ui_sounds", "ui_sound", "render", "wav", "mix", "find_player", "sound_on",
            "note_freq", "random_sound", "mutate", "RANDOM_KINDS", "pan_for", "read_wav"]
 
 WAVES = ("sine", "square", "triangle", "saw", "noise", "pulse", "pink", "brown")
 #: Settings added after the first sounds were saved, at their "off" values: a sound's data leaves
 #: them out while they're off, so older sounds keep their keys (and their caches).
 EXTRAS = {"fm": (0.0, 0.0), "drop": (0.0, 0.0), "decay": 0.0, "level": 1.0, "tremolo": (0.0, 0.0),
-          "resonance": 0.0, "bandpass": 0.0, "sweep": 0.0, "duty_slide": 0.0}
+          "resonance": 0.0, "bandpass": 0.0, "sweep": 0.0, "duty_slide": 0.0, "wave2": "", "osc2": (0.0, 0.0),
+          "unison": (1.0, 0.0), "chord": (), "drive": 0.0, "ring": (0.0, 0.0), "echo": (0.0, 0.0)}
+#: The waves with a pitch: the ones a second oscillator, unison and chords can use.
+TONES = ("sine", "square", "triangle", "saw", "pulse")
+_PAIRS = ("jump", "vibrato", "fm", "drop", "tremolo", "osc2", "unison", "ring", "echo", "chord")
 RATE = 22050                                       # samples a second: plenty for game sounds
 
 
@@ -82,6 +86,18 @@ class Sound:
     :param sweep: the filter's cut-off moves to this many Hz over the sound (0: off): from the
         low-pass's, or the band-pass's, or 200 Hz if neither is set
     :param duty_slide: for ``pulse``, how the duty moves each second (the chiptune "wah")
+    :param wave2: the second oscillator's wave, one of :data:`TONES` (``""``: the same as ``wave``)
+    :param osc2: ``(semitones, mix)``: a second oscillator that many semitones from the first,
+        mixed in by ``mix`` (0-1; 0: off): thickness, an octave below, a fifth above
+    :param unison: ``(voices, cents)``: up to 7 copies of the wave, spread over ``cents`` either
+        side, for a thick, shimmering sound (1: off)
+    :param chord: semitones above the pitch played at once, up to 5: ``(0, 7, 12)`` is a power
+        chord, ``(0, 4, 7)`` a major one (empty: one note)
+    :param drive: 0-1, overdrive: the sound pushed and rounded off, from warm to fuzz
+    :param ring: ``(hz, mix)``: ring modulation, the sound times a tone at ``hz``, mixed by ``mix``
+        (0-1): metal, robots and alien voices
+    :param echo: ``(seconds, feedback)``: repeats that far apart, each ``feedback`` (0-0.9) as loud
+        as the last; the sound is longer by its tail (0: off)
 
     ``pink`` and ``brown`` are softer, deeper noises than ``noise``, a new value every sample:
     rain and wind, rumbles and a shadow's hiss.
@@ -111,11 +127,18 @@ class Sound:
     bandpass: float = 0.0
     sweep: float = 0.0
     duty_slide: float = 0.0
+    wave2: str = ""
+    osc2: tuple[float, float] = (0.0, 0.0)
+    unison: tuple[float, float] = (1.0, 0.0)
+    chord: tuple[float, ...] = ()
+    drive: float = 0.0
+    ring: tuple[float, float] = (0.0, 0.0)
+    echo: tuple[float, float] = (0.0, 0.0)
     name: str = field(default="", compare=False)
 
     def __post_init__(self):
         for f in ("freq", "slide", "duty", "attack", "sustain", "release", "punch", "volume", "lowpass", "highpass",
-                  "crush", "min_freq", "decay", "level", "resonance", "bandpass", "sweep", "duty_slide"):
+                  "crush", "min_freq", "decay", "level", "resonance", "bandpass", "sweep", "duty_slide", "drive"):
             setattr(self, f, float(getattr(self, f)))           # 440 and 440.0 are the same sound
         if self.wave not in WAVES:
             raise HearthValueError(f"unknown wave {self.wave!r}", hint=", ".join(WAVES), value=self.wave)
@@ -126,14 +149,25 @@ class Sound:
             raise HearthValueError("the pitch must be above 0 Hz", value=self.freq)
         if not 0 <= self.volume <= 1:
             raise HearthValueError("volume is 0 to 1", value=self.volume)
+        for k in ("fm", "drop", "tremolo", "osc2", "unison", "ring", "echo"):
+            pair = getattr(self, k)
+            setattr(self, k, (float(pair[0]), float(pair[1])))
+        self.chord = tuple(float(c) for c in self.chord)
+        if self.wave2 and self.wave2 not in TONES:
+            raise HearthValueError(f"the second oscillator's wave is one of {', '.join(TONES)}", value=self.wave2)
+        if not 0 <= self.osc2[1] <= 1 or not 0 <= self.ring[1] <= 1 or not 0 <= self.drive <= 1:
+            raise HearthValueError("a mix or the drive is 0 to 1")
+        if abs(self.osc2[0]) > 48 or len(self.chord) > 5 or any(abs(c) > 48 for c in self.chord):
+            raise HearthValueError("the second oscillator and a chord's notes are within 48 semitones")
+        if self.unison[0] not in (1, 2, 3, 4, 5, 6, 7) or not 0 <= self.unison[1] <= 100:
+            raise HearthValueError("unison is 1 to 7 voices, spread 0 to 100 cents", value=self.unison)
+        if self.ring[0] < 0 or not 0 <= self.echo[0] <= 1 or not 0 <= self.echo[1] <= 0.9:
+            raise HearthValueError("ring is above 0 Hz; an echo is 0 to 1 s apart, its feedback 0 to 0.9")
         if self.length > 10:
             raise HearthValueError("a sound effect lasts 10 seconds at most", value=self.length)
         if self.jump is not None:
             self.jump = (float(self.jump[0]), float(self.jump[1]))
         self.vibrato = (float(self.vibrato[0]), float(self.vibrato[1]))
-        for k in ("fm", "drop", "tremolo"):
-            pair = getattr(self, k)
-            setattr(self, k, (float(pair[0]), float(pair[1])))
         if self.decay < 0 or self.drop[1] < 0 or self.tremolo[1] < 0 or self.fm[0] < 0:
             raise HearthValueError("a time, speed or ratio can't be negative")
         if not 0 <= self.level <= 1 or not 0 <= self.tremolo[0] <= 1:
@@ -145,8 +179,16 @@ class Sound:
 
     @property
     def length(self) -> float:
-        """Seconds, start to finish."""
-        return self.attack + self.sustain + self.release
+        """Seconds, start to finish (with an echo's tail)."""
+        return self.attack + self.sustain + self.release + self.tail
+
+    @property
+    def tail(self) -> float:
+        """Seconds the echo goes on after the sound, till it's too quiet to hear (at most 4)."""
+        gap, fb = self.echo
+        if not gap or not fb:
+            return 0.0
+        return min(4.0, gap * math.ceil(math.log(0.02) / math.log(fb)))
 
     def to_data(self) -> dict:
         d = asdict(self)
@@ -164,7 +206,7 @@ class Sound:
         """:raises CorruptSaveError: it isn't a sound"""
         known = {f.name for f in fields(cls)}
         try:
-            return cls(**{k: (tuple(v) if k in ("jump", "vibrato", "fm", "drop", "tremolo") and v is not None else v)
+            return cls(**{k: (tuple(v) if k in _PAIRS and v is not None else v)
                           for k, v in dict(data).items() if k in known})
         except (TypeError, ValueError, HearthValueError) as e:
             raise CorruptSaveError(f"not a sound: {e}", cause=e) from e
@@ -248,8 +290,10 @@ def render(s: Sound, rate: int = RATE) -> array.array:
 
 def _render_more(s: Sound, rate: int) -> array.array:
     """:func:`render` for a sound using the later settings (FM, the pitch drop, decay, tremolo,
-    the resonant filters, the duty slide, pink and brown noise)."""
+    the resonant filters, the duty slide, pink and brown noise, the second oscillator, unison,
+    chords, drive, ring modulation and echo)."""
     n = max(1, int(s.length * rate))
+    end = n if not s.tail else max(1, int((s.length - s.tail) * rate))       # the sound, before its echo
     out = array.array("f", bytes(4 * n))
     rng = random.Random(s.seed)
     tau = math.tau
@@ -276,7 +320,13 @@ def _render_more(s: Sound, rate: int) -> array.array:
     slide = s.slide / rate
     held = 1.0
     w = s.wave
-    for i in range(n):
+    stack, noise_gain, norm = _voices(s)
+    ph = [random.Random(s.seed + k).random() if s.unison[0] > 1 else 0.0 for k in range(len(stack))]
+    mph = [0.0] * len(stack)
+    ring_f, ring_mix = s.ring
+    drive_k = 1 + 12 * s.drive
+    drive_n = math.tanh(drive_k)
+    for i in range(end):
         if i == jump_at:
             freq *= s.jump[1]
         f = freq * (1 + vdepth * math.sin(tau * vspeed * i / rate)) if vdepth else freq
@@ -316,6 +366,28 @@ def _render_more(s: Sound, rate: int) -> array.array:
                 noise_phase -= int(noise_phase)
                 noise_val = rng.uniform(-1, 1)
             v = noise_val
+        if stack:
+            acc = v * noise_gain
+            for k, (mult, vw, gain) in enumerate(stack):
+                q = ph[k] + f * mult / rate
+                q -= int(q)
+                ph[k] = q
+                if fm_depth:
+                    mph[k] += f * mult * fm_ratio / rate
+                    q = (q + fm_depth * math.sin(tau * mph[k])) % 1.0
+                if vw == "sine":
+                    acc += gain * math.sin(tau * q)
+                elif vw == "square":
+                    acc += gain if q < 0.5 else -gain
+                elif vw == "pulse":
+                    acc += gain if q < duty else -gain
+                elif vw == "triangle":
+                    acc += gain * (4 * q - 1 if q < 0.5 else 3 - 4 * q)
+                else:
+                    acc += gain * (2 * q - 1)
+            v = acc * norm
+        if ring_mix:
+            v *= 1 - ring_mix + ring_mix * math.sin(tau * ring_f * i / rate)
         if i < a_end:
             env = i / a_end
         elif i < s_end:
@@ -326,12 +398,12 @@ def _render_more(s: Sound, rate: int) -> array.array:
                 held = s.level
             env *= held
         else:
-            env = held * max(0.0, 1 - (i - s_end) / max(1.0, n - s_end))
+            env = held * max(0.0, 1 - (i - s_end) / max(1.0, end - s_end))
         if tdepth:
             env *= 1 - tdepth * (0.5 - 0.5 * math.cos(tau * tspeed * i / rate))
         v *= env
         if resonant:
-            cut = start_cut * (s.sweep / start_cut) ** (i / n) if s.sweep else start_cut
+            cut = start_cut * (s.sweep / start_cut) ** (i / end) if s.sweep else start_cut
             g = 2 * math.sin(math.pi * min(cut, rate / 6) / rate)
             sv_low += g * sv_band
             high = v - sv_low - damp * sv_band
@@ -344,11 +416,39 @@ def _render_more(s: Sound, rate: int) -> array.array:
             high_out = hp * (high_out + v - high_in)
             high_in = v
             v = high_out
+        if s.drive:
+            v = math.tanh(v * drive_k) / drive_n
         if levels:
             v = round(v * levels) / levels
         out[i] = max(-1.0, min(1.0, v * s.volume))
         freq = max(s.min_freq, freq + slide)
+    if s.tail:
+        gap, fb = int(s.echo[0] * rate), s.echo[1]
+        for i in range(gap, n):                         # each repeat feeds the next
+            out[i] = max(-1.0, min(1.0, out[i] + fb * out[i - gap]))
     return out
+
+
+def _voices(s: Sound) -> tuple[list[tuple[float, str, float]], float, float]:
+    """The oscillators a stacked sound plays, ``(pitch ×, wave, loudness)`` each, how loud the
+    noise is beside them, and what the sum is scaled by. No stack for a sound of one wave."""
+    voices, cents = int(s.unison[0]), s.unison[1]
+    semis2, mix2 = s.osc2
+    if voices == 1 and not mix2 and not s.chord:
+        return [], 1.0, 1.0
+    notes = s.chord or (0.0,)
+    stack = []
+    if s.wave in TONES:
+        spread = [cents * (2 * k / (voices - 1) - 1) if voices > 1 else 0.0 for k in range(voices)]
+        stack += [(2 ** (c / 12 + d / 1200), s.wave, 1.0) for c in notes for d in spread]
+        noise_gain = 0.0
+    else:
+        noise_gain = 1.0                                # noise keeps its own voice; the chord doesn't touch it
+    if mix2:
+        w2 = s.wave2 or (s.wave if s.wave in TONES else "sine")
+        stack += [(2 ** ((c + semis2) / 12), w2, mix2) for c in notes]
+    total = noise_gain + sum(g for _, _, g in stack)
+    return stack, noise_gain, 1 / total ** 0.75
 
 
 def _one_pole(cutoff: float, rate: int) -> float:
@@ -433,6 +533,23 @@ SOUNDS: dict[str, Sound] = {
     "card": _s(wave="noise", freq=7000, slide=-20000, sustain=0.015, release=0.05, volume=0.35, highpass=1800),
     "step": _s(wave="triangle", freq=180, slide=-300, sustain=0.02, release=0.04, volume=0.3),
     "bump": _s(wave="square", freq=110, sustain=0.03, release=0.05, volume=0.25, lowpass=900),
+    # stacked and shaped: the synth's later voice
+    "alien": _s(wave="sine", freq=330, fm=(1.5, 1.1), vibrato=(0.12, 7), tremolo=(0.4, 11), ring=(47, 0.5),
+                attack=0.04, sustain=0.45, release=0.3, volume=0.45),
+    "beam": _s(wave="pulse", freq=196, slide=520, duty=0.2, duty_slide=1.2, chord=(0, 7, 12), tremolo=(0.6, 18),
+               attack=0.25, sustain=0.7, release=0.45, volume=0.38, lowpass=3200),
+    "plasma": _s(wave="saw", freq=55, unison=(3, 18), tremolo=(0.25, 9), drive=0.3, lowpass=520, resonance=0.75,
+                 attack=0.12, sustain=0.9, release=0.35, volume=0.42),
+    "phase_out": _s(wave="saw", freq=220, slide=-110, unison=(5, 30), tremolo=(0.5, 14), lowpass=6000, sweep=160,
+                    resonance=0.6, sustain=0.5, release=0.3, volume=0.4),
+    "phase_in": _s(wave="saw", freq=110, slide=220, unison=(5, 30), tremolo=(0.5, 14), lowpass=160, sweep=6000,
+                   resonance=0.6, attack=0.1, sustain=0.5, release=0.15, volume=0.4),
+    "cloak": _s(wave="noise", freq=11000, bandpass=2400, sweep=320, resonance=0.3, tremolo=(0.35, 6),
+                echo=(0.11, 0.35), attack=0.3, sustain=0.35, release=0.55, volume=0.6),
+    "clash": _s(wave="square", freq=1250, fm=(2.76, 1.4), ring=(1730, 0.7), punch=0.8, sustain=0.02, release=0.6,
+                highpass=900, echo=(0.07, 0.3), volume=0.42),
+    "bolt": _s(wave="saw", freq=1500, slide=-4200, unison=(3, 25), osc2=(-12, 0.6), drive=0.5, lowpass=4200,
+               sweep=500, resonance=0.5, sustain=0.08, release=0.22, punch=0.5, min_freq=90, volume=0.45),
 }
 for _name, _sound in SOUNDS.items():
     _sound.name = _name
@@ -559,7 +676,7 @@ for _name, _tune in TUNES.items():
 
 # ------------------------------------------------------------------------------ random
 #: The kinds :func:`random_sound` makes, as in sfxr.
-RANDOM_KINDS = ("coin", "laser", "explosion", "powerup", "hit", "jump", "blip")
+RANDOM_KINDS = ("coin", "laser", "explosion", "powerup", "hit", "jump", "blip", "alien", "beam")
 
 
 def random_sound(kind: str = "coin", seed: int | None = None) -> Sound:
@@ -589,6 +706,17 @@ def random_sound(kind: str = "coin", seed: int | None = None) -> Sound:
         return Sound(wave=r.choice(["noise", "square", "saw"]), freq=u(200, 2500), slide=-u(1000, 8000),
                      sustain=u(0.02, 0.08), release=u(0.05, 0.2), punch=u(0.3, 0.9), volume=0.55,
                      lowpass=r.choice([0.0, u(1500, 6000)]), seed=r.randrange(1000))
+    if kind == "alien":
+        return Sound(wave=r.choice(["sine", "triangle"]), freq=u(150, 700),
+                     fm=(r.choice([0.5, 1.5, 2.5, 3.5]), u(0.4, 1.6)),
+                     vibrato=(u(0.05, 0.25), u(4, 14)), tremolo=(u(0.2, 0.6), u(5, 16)),
+                     ring=(u(20, 120), u(0.3, 0.8)) if r.random() < 0.5 else (0.0, 0.0), attack=u(0.02, 0.1),
+                     sustain=u(0.2, 0.6), release=u(0.15, 0.4), volume=0.45)
+    if kind == "beam":
+        return Sound(wave=r.choice(["pulse", "saw", "square"]), freq=u(120, 400), slide=u(200, 900), duty=u(0.1, 0.4),
+                     duty_slide=u(0.5, 1.5), chord=r.choice([(), (0, 7), (0, 7, 12), (0, 12)]),
+                     tremolo=(u(0.3, 0.7), u(10, 24)), attack=u(0.1, 0.3), sustain=u(0.4, 0.8), release=u(0.2, 0.5),
+                     volume=0.38, lowpass=u(2000, 4000))
     if kind == "jump":
         return Sound(wave=r.choice(["square", "pulse"]), freq=u(200, 500), slide=u(800, 2400), duty=u(0.2, 0.5),
                      sustain=u(0.06, 0.14), release=u(0.05, 0.15), volume=0.4)

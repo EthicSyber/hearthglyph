@@ -192,7 +192,7 @@ march = Song(bpm=132, patterns={"A": [["C5", "E4", "C3", "kick"], ["", "", "", "
 
 A cell is a note (`"C#4"`), a note on another instrument with how loud (`"C#4 bass 6"`), a drum on
 its own (`"kick"`), `"off"`, or nothing (the note before goes on). `INSTRUMENTS` are lead, square,
-soft, bell, pluck, bass, pad, kick, snare, hat and tom; `Song(instruments={...})` adds your own.
+soft, bell, pluck, bass, power, pad, kick, snare, hat and tom; `Song(instruments={...})` adds your own.
 
 ### Give an ability its look
 

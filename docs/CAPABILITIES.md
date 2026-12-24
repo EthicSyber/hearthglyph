@@ -307,8 +307,8 @@ particles, the ready-made ones to start from, and a stage that plays it as you w
 `hearthglyph.term.sound` makes sound with no dependencies: a small synthesiser in pure Python
 (sine, square, triangle, saw, pulse, and white, pink and brown noise; slides, jumps, vibrato, FM
 and a pitch drop; an envelope with punch, decay to a held level and tremolo; low-pass, high-pass,
-resonant and band-pass filters that can sweep; a pulse width that slides; a bit-crusher) writes
-WAV files, and the player the computer already has plays
+resonant and band-pass filters that can sweep; a pulse width that slides; a second oscillator,
+unison, chords, drive, ring modulation and echo; a bit-crusher) writes WAV files, and the player the computer already has plays
 them (`afplay` on macOS, `paplay`, `pw-play` or `aplay` on Linux, `winsound` on Windows), several
 at once, without waiting. Where there's no player, or `HEARTHGLYPH_SOUND=0`, it stays quiet.
 `player.play("coin")`; an ability's sound cues play through it. The games have sound now: menus
@@ -318,7 +318,7 @@ screen, and Ember Climb jumps, collects, strikes and celebrates. Options has the
 right by where things are, short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
 C6:1.5")`, chords with `+`), and `play_file` plays your own recordings. `hearthglyph sounds` is
 the sound maker: sliders for every setting, playing as you change them, random coins, lasers,
-explosions, power-ups, hits, jumps and blips, a nudge for "a little different", and saving as
+explosions, power-ups, hits, jumps, blips, aliens and beams, a nudge for "a little different", and saving as
 JSON.
 
 `hearthglyph.term.music` writes songs for the same synth, as a tracker does: a few channels (a

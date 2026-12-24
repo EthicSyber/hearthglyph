@@ -1127,6 +1127,12 @@ sound written before them sounds and saves exactly as it did:
 | `bandpass` | keeps a band around this many Hz: radios, wind through a gap, a hollow voice |
 | `sweep` | the filter's cut-off moves from where it starts (the low-pass, else the band, else 200 Hz) to this many Hz over the sound: risers, wah, a door opening |
 | `duty_slide` | the pulse width changes this much a second, 0.05 to 0.95: the classic chip "wow" |
+| `osc2=(semitones, mix)`, `wave2` | a second oscillator that many semitones away, mixed in by `mix`; `wave2` is its wave (one of `TONES`; empty: the same) |
+| `unison=(voices, cents)` | up to 7 copies of the wave spread that many cents either side: thick leads, shimmer, a crowd of engines |
+| `chord` | semitones played together: `(0, 7, 12)` is a power chord, `(0, 4, 7)` a major one, up to 5 notes |
+| `drive` | 0 to 1: pushes the sound into a soft clip, from warm to fuzz |
+| `ring=(hz, mix)` | multiplies the sound by a tone at `hz`: metal, robots, an alien's voice |
+| `echo=(seconds, feedback)` | repeats that far apart, each `feedback` (up to 0.9) as loud as the last; `length` grows by the `tail` |
 
 ```python
 from hearthglyph.term.sound import Player, Sound
@@ -1134,8 +1140,15 @@ from hearthglyph.term.sound import Player, Sound
 hum = Sound(wave="saw", freq=55, sustain=1.5, lowpass=400, resonance=0.7, tremolo=(0.3, 7))
 bell = Sound(wave="sine", freq=660, fm=(3.5, 0.8), decay=0.8, level=0, sustain=0.8, release=0.4)
 riser = Sound(wave="pink", sustain=1.2, release=0.1, lowpass=200, sweep=6000, resonance=0.4)
+riff = Sound(wave="saw", freq=82, chord=(0, 7, 12), drive=0.6, sustain=0.4, lowpass=2500)
 Player().play(bell)
 ```
+
+The ready-made `SOUNDS` include ones made this way: `alien`, `beam` (beaming up), `plasma`,
+`phase_in` and `phase_out`, `cloak`, `clash` (sword on sword) and `bolt`, a heavier laser.
+`random_sound` makes aliens and beams as well as coins, lasers and the rest. Stacked sounds take
+longer to make, about as long as they last for a power chord with unison, so play them through a
+`Player`, which makes each one once and keeps it.
 
 `hearthglyph sounds` has a slider for each of them (the panel scrolls), and the code for the
 sound you've made shows under its wave.
@@ -1164,7 +1177,7 @@ self.music.stop()
 
 Instruments are `Sound`s. One with `sustain=0` is held as long as its note, until the next note or
 `off` on its channel; any other plays its own length, as a drum does. `INSTRUMENTS` has lead,
-square, soft, bell, pluck, bass, pad, kick, snare, hat and tom, and `Song(instruments={...})` adds
+square, soft, bell, pluck, bass, power (a driven power chord), pad, kick, snare, hat and tom, and `Song(instruments={...})` adds
 your own. `song.render()` is its samples one time through, exactly its length, so it loops without
 a gap; `Music` makes them once, keeps the WAV, and plays it on a one-voice `Player` of its own, so
 music never takes a voice from the sound effects. Playing the song already playing carries on

@@ -167,3 +167,59 @@ def test_resonant_filters_sweeps_and_the_pulse_slide():
     ring = render(Sound(wave="saw", freq=110, lowpass=900, resonance=0.9, sustain=0.5, release=0))
     flat = render(Sound(wave="saw", freq=110, lowpass=900, sustain=0.5, release=0))
     assert max(abs(v) for v in ring) > max(abs(v) for v in flat)                 # the peak rings
+
+
+def test_stacking_settings_stay_out_of_older_sounds_and_check_their_ranges():
+    full = Sound(wave="saw", wave2="sine", osc2=(-12, 0.5), unison=(3, 20), chord=(0, 7, 12), drive=0.4,
+                 ring=(60, 0.5), echo=(0.1, 0.4))
+    assert Sound.from_data(json.loads(json.dumps(full.to_data()))) == full
+    assert not {"wave2", "osc2", "unison", "chord", "drive", "ring", "echo"} & set(Sound().to_data())
+    for bad in ({"wave2": "noise"}, {"osc2": (0, 2)}, {"unison": (8, 10)}, {"unison": (2.5, 10)},
+                {"chord": (0, 4, 7, 11, 14, 17)}, {"drive": 1.5}, {"ring": (-1, 0.5)}, {"echo": (0.2, 0.95)}):
+        with pytest.raises(HearthValueError):
+            Sound(**bad)
+
+
+def test_a_chord_of_one_note_is_the_plain_sound_and_more_notes_are_not():
+    for shape in ("sine", "saw", "pulse"):
+        plain = Sound(wave=shape, freq=330, sustain=0.2)
+        assert list(render(plain.with_(chord=[0]))) == list(render(plain))
+        assert list(render(plain.with_(chord=[0, 7, 12]))) != list(render(plain))
+    one = render(Sound(wave="saw", freq=220, sustain=0.2, volume=0.3))
+    two = render(Sound(wave="saw", freq=220, sustain=0.2, volume=0.3, osc2=(0, 1)))
+    assert all(abs(b - a * 2 / 2 ** 0.75) < 1e-5 for a, b in zip(one, two))    # the same wave, twice: louder
+
+
+def test_unison_shimmers_drive_squares_ring_multiplies_and_echo_repeats():
+    rate = 22050
+
+    def loudness(samples, size=441):
+        return [max(abs(v) for v in samples[i:i + size]) for i in range(0, len(samples) - size, size)]
+    plain = loudness(render(Sound(wave="saw", freq=220, sustain=1, release=0, volume=1)))
+    thick = loudness(render(Sound(wave="saw", freq=220, sustain=1, release=0, volume=1, unison=(3, 30))))
+    assert max(plain) - min(plain) < 0.05 < max(thick) - min(thick)             # the voices beat against each other
+    soft, driven = (render(Sound(wave="sine", freq=200, sustain=0.5, release=0, volume=1, drive=d)) for d in (0, 1))
+    assert sum(abs(v) > 0.9 for v in driven) > 3 * sum(abs(v) > 0.9 for v in soft)
+    ringed = render(Sound(wave="sine", freq=441, sustain=0.3, release=0, volume=1, ring=(441, 1)))
+    assert min(ringed) > -1e-3 and max(ringed) > 0.9                            # a sine times itself: never below 0
+    blip = Sound(wave="square", freq=440, sustain=0.05, release=0, volume=0.5, echo=(0.2, 0.5))
+    assert abs(blip.length - (0.05 + blip.tail)) < 1e-9 and blip.tail == pytest.approx(0.2 * 6)
+    out = render(blip)
+    repeats = [max(abs(v) for v in out[int((0.2 * k) * rate):int((0.2 * k + 0.05) * rate)]) for k in range(4)]
+    assert repeats[0] == pytest.approx(0.5) and repeats[1] == pytest.approx(0.25, abs=0.01)
+    assert repeats[0] > repeats[1] > repeats[2] > repeats[3] > 0
+    assert max(abs(v) for v in out[int(0.06 * rate):int(0.19 * rate)]) == 0       # silence between the repeats
+
+
+def test_the_new_sound_pack_and_the_power_instrument():
+    from hearthglyph.term.music import INSTRUMENTS
+    from hearthglyph.term.sound import RANDOM_KINDS, random_sound
+    for name in ("alien", "beam", "plasma", "phase_in", "phase_out", "cloak", "clash", "bolt"):
+        out = render(SOUNDS[name])
+        assert SOUNDS[name].name == name and 0.1 < max(abs(v) for v in out) <= 1
+    assert INSTRUMENTS["power"].chord == (0, 7, 12) and INSTRUMENTS["power"].sustain == 0
+    assert {"alien", "beam"} <= set(RANDOM_KINDS)
+    for kind in ("alien", "beam"):
+        for seed in range(5):
+            s = random_sound(kind, seed)
+            assert max(abs(v) for v in render(s)) > 0.05 and random_sound(kind, seed) == s

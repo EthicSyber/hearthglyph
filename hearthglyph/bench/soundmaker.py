@@ -3,7 +3,7 @@
     hearthglyph sounds [FILE.json]
 
 ↑↓ choose a setting · ←→ change it (shift for big steps, or [ and ]) · space plays it ·
-1-7 a new random coin, laser, explosion, powerup, hit, jump or blip · r another of the same
+1-9 a new random coin, laser, explosion, powerup, hit, jump, blip, alien or beam · r another of the same
 kind · m a little different · l a ready-made sound to start from · ctrl+z undoes ·
 ctrl+s saves (JSON) · ctrl+o opens · c copies the Python · a plays on every change (on) · q quits.
 """
@@ -18,7 +18,7 @@ from typing import Any, Callable
 from ..errors import HearthglyphException
 from ..term import Command, Key, Rect, Scene, Surface, alert, confirm, key_hints, open_palette, panel, pick_file
 from ..term import current_theme as theme
-from ..term.sound import RANDOM_KINDS, SOUNDS, WAVES, Player, Sound, mutate, random_sound
+from ..term.sound import RANDOM_KINDS, SOUNDS, TONES, WAVES, Player, Sound, mutate, random_sound
 from ..term.store import atomic_write
 from ..term.width import truncate
 
@@ -66,17 +66,40 @@ KNOBS = (
     Knob("bandpass", "Band-pass", 0, 8000, 100, "Hz", off_at_zero=True),
     Knob("sweep", "Filter sweep", 0, 12000, 100, "Hz", off_at_zero=True),
     Knob("duty_slide", "Pulse slide", -3, 3, 0.1, "/s", off_at_zero=True),
+    Knob("wave2", "Second wave", 0, len(TONES), 1),
+    Knob("osc2_semis", "Second pitch", -24, 24, 1, "st"),
+    Knob("osc2_mix", "Second mix", 0, 1, 0.05, off_at_zero=True),
+    Knob("unison_voices", "Unison", 1, 7, 1),
+    Knob("unison_cents", "Unison spread", 0, 100, 1, "¢"),
+    Knob("chord", "Chord", 0, 6, 1),
+    Knob("drive", "Drive", 0, 1, 0.05, off_at_zero=True),
+    Knob("ring_freq", "Ring", 0, 3000, 10, "Hz", off_at_zero=True),
+    Knob("ring_mix", "Ring mix", 0, 1, 0.05),
+    Knob("echo_time", "Echo", 0, 1, 0.01, "s", off_at_zero=True),
+    Knob("echo_feedback", "Echo feedback", 0, 0.9, 0.05),
 )
+#: The chords the Chord knob steps through: ``(name, semitones)``.
+CHORDS = (("one note", ()), ("octave", (0, 12)), ("fifth", (0, 7)), ("power", (0, 7, 12)), ("major", (0, 4, 7)),
+          ("minor", (0, 3, 7)), ("sus4", (0, 5, 7)))
+#: Knobs that step through names: what they're stepping through.
+CHOICES = {"wave": WAVES, "wave2": ("same",) + TONES, "chord": tuple(n for n, _ in CHORDS)}
 #: Knobs that are one half of a pair of settings: ``(setting, which half)``.
 PAIRS = {"vib_depth": ("vibrato", 0), "vib_speed": ("vibrato", 1), "fm_ratio": ("fm", 0), "fm_depth": ("fm", 1),
          "drop_semis": ("drop", 0), "drop_time": ("drop", 1), "trem_depth": ("tremolo", 0),
-         "trem_speed": ("tremolo", 1)}
+         "trem_speed": ("tremolo", 1), "osc2_semis": ("osc2", 0), "osc2_mix": ("osc2", 1),
+         "unison_voices": ("unison", 0), "unison_cents": ("unison", 1), "ring_freq": ("ring", 0),
+         "ring_mix": ("ring", 1), "echo_time": ("echo", 0), "echo_feedback": ("echo", 1)}
 
 
 def get(s: Sound, key: str) -> float:
     """A knob's value on a sound."""
     if key == "wave":
         return float(WAVES.index(s.wave))
+    if key == "wave2":
+        return float(CHOICES["wave2"].index(s.wave2 or "same"))
+    if key == "chord":
+        shapes = [tuple(float(c) for c in c_) for _, c_ in CHORDS]
+        return float(shapes.index(s.chord)) if s.chord in shapes else 0.0
     if key == "jump_at":
         return s.jump[0] if s.jump else 0.0
     if key == "jump_by":
@@ -91,6 +114,11 @@ def put(s: Sound, key: str, v: float) -> Sound:
     """The sound with a knob set to ``v``."""
     if key == "wave":
         return s.with_(wave=WAVES[int(v) % len(WAVES)])
+    if key == "wave2":
+        name = CHOICES["wave2"][int(v) % len(CHOICES["wave2"])]
+        return s.with_(wave2="" if name == "same" else name)
+    if key == "chord":
+        return s.with_(chord=list(CHORDS[int(v) % len(CHORDS)][1]))
     if key in ("jump_at", "jump_by"):
         at, by = get(s, "jump_at"), get(s, "jump_by")
         at, by = (v, by) if key == "jump_at" else (at, v)
@@ -106,8 +134,8 @@ def put(s: Sound, key: str, v: float) -> Sound:
 def turn(s: Sound, knob: Knob, by: float) -> Sound:
     """The sound with ``knob`` moved ``by`` steps (and kept in its range and below 10 seconds)."""
     v = get(s, knob.key)
-    if knob.key == "wave":
-        return put(s, "wave", (v + (1 if by > 0 else -1)) % len(WAVES))
+    if knob.key in CHOICES:
+        return put(s, knob.key, (v + (1 if by > 0 else -1)) % len(CHOICES[knob.key]))
     if knob.log:
         v = v * math.exp(knob.step * by)
     else:
@@ -122,8 +150,12 @@ def turn(s: Sound, knob: Knob, by: float) -> Sound:
 def shown(s: Sound, knob: Knob) -> str:
     """A knob's value as text."""
     v = get(s, knob.key)
-    if knob.key == "wave":
-        return WAVES[int(v)]
+    if knob.key in CHOICES:
+        if knob.key == "chord" and s.chord and CHOICES["chord"][int(v)] == "one note":
+            return " ".join(f"{c:g}" for c in s.chord)          # a chord of its own
+        return CHOICES[knob.key][int(v)]
+    if knob.key == "unison_voices":
+        return "off" if v == 1 else f"{v:.0f} voices"
     if knob.off_at_zero and v == 0:
         return "off"
     if knob.key == "jump_by" and not s.jump:
@@ -365,7 +397,7 @@ class SoundMaker(Scene):
                       focus=False)
         self._wave(right.sub(0, 0, right.width, max(3, right.height - 3)))
         right.text(0, right.height - 2, truncate(python(self.sound), right.width), th.muted)
-        key_hints(s, H - 1, [("↑↓", "choose"), ("←→", "change"), ("space", "play"), ("1-7", "random"),
+        key_hints(s, H - 1, [("↑↓", "choose"), ("←→", "change"), ("space", "play"), ("1-9", "random"),
                              ("r", "again"), ("m", "nudge"), ("l", "ready-made"), ("ctrl+s", "save"),
                              ("c", "copy"), ("q", "quit")], 1)
 

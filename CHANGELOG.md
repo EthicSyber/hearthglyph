@@ -12,6 +12,12 @@ All notable changes are recorded here. The format follows
   (`resonance`), `bandpass`, a filter `sweep` and a sliding pulse width (`duty_slide`). They're
   off until set, so older sounds play, save and cache exactly as before.
 - Sliders for all of them in the sound maker, whose panel now scrolls.
+- Stacking: a second oscillator (`osc2=(semitones, mix)`, `wave2`), `unison=(voices, cents)`,
+  `chord` (power chords and the rest), `drive`, ring modulation (`ring=(hz, mix)`) and
+  `echo=(seconds, feedback)`, whose tail adds to the sound's `length`. Also off until set.
+- New ready-made sounds made with them: `alien`, `beam`, `plasma`, `phase_in`, `phase_out`,
+  `cloak`, `clash` and `bolt`; a `power` instrument for the tracker; aliens and beams among the
+  random kinds (keys 1 to 9 in the sound maker), and knobs for every stacking setting.
 
 ## [0.17.0] - 2026-12-24
 
