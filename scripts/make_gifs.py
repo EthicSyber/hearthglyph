@@ -1408,11 +1408,12 @@ TOURS = {
     "tour-pictures": [("particles", 2.6, 4.0), ("retro", 0.2, 3.6), ("cyber", 0.2, 3.4), ("steampunk", 0.2, 3.4),
                       ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2), ("space3d", 4.0, 4.5)],
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
-                   ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0), ("hold", 3.0, 7.0)],
+                   ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0), ("hold", 3.0, 7.0),
+                   ("front", 2.0, 7.0)],
     "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
                        ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("moveedit", 1.0, 5.0),
                        ("monsteredit", 2.8, 5.0), ("worldedit", 0.5, 5.0), ("armouryedit", 2.5, 5.0),
-                       ("adventure", 0.5, 4.0)],
+                       ("rtsmap", 1.0, 5.0), ("unitedit", 0.5, 5.0), ("adventure", 0.5, 4.0)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
                    ("pcap", -4.0, 4.0), ("netwatch", 1.0, 4.0)],
 }
@@ -1554,6 +1555,89 @@ def clip_armouryedit() -> None:
         os.chdir(here)
 
 
+def _fighting(field, team: int) -> "tuple[float, float] | None":
+    """Where the most of ``team``'s units are fighting, or None."""
+    busy = [u for u in field.alive() if not u.kind.building and u.order is not None and u.order.kind == "attack"]
+    busy = busy or [u for u in field.alive() if not u.kind.building and u.cool > 0 and u.kind.damage > 0]
+    if not busy:
+        return None
+    x = sorted(u.x for u in busy)[len(busy) // 2]
+    y = sorted(u.y for u in busy)[len(busy) // 2]
+    return (x, y)
+
+
+def _watched(scene, warm: float, zoom: int, follow: bool = True):
+    """Both sides played by the computer, fog off, warmed up unrecorded until there's a fight."""
+    def setup(app: App) -> None:
+        scene.watch(True)
+        scene.say("")
+        while scene.field.time < warm or (_fighting(scene.field, 1) is None and scene.field.time < warm + 240):
+            app.step(dt=1 / 10)
+        scene.set_zoom(zoom)
+        at = _fighting(scene.field, 1)
+        if at is not None:
+            scene.look_at(at)
+        scene.say("")
+    def look(app: App) -> None:
+        at = _fighting(scene.field, 1)
+        if follow and at is not None:
+            scene.look_at(at)
+    return setup, look
+
+
+def clip_front() -> None:
+    """Ember Front: a skirmish on Ashfall up close, both sides played by the computer."""
+    from hearthglyph.games.front import maps
+    from hearthglyph.bench.rts_ui import RtsScene
+    battle = next(m for m in maps() if m.title == "Ashfall")
+    scene = RtsScene(make=lambda: battle.field(seed=3), level=4, seed=3, lab=True,
+                     title="Ember Front · Ashfall · level 4")
+    setup, look = _watched(scene, 150, 3)
+    script: list = []
+    for _ in range(6):
+        script += [("call", look), ("wait", 2.0)]
+    record("front", scene, (110, 32), script, "hearthglyph front", fps=10, setup=setup)
+
+
+def clip_rts() -> None:
+    """The strategy lab from afar: two bases built up by the computer, waves crossing the river."""
+    from hearthglyph.bench.rts_ui import RtsScene
+    scene = RtsScene(level=3, seed=5)
+    setup, look = _watched(scene, 240, 1)
+    script: list = [("wait", 4.0), "=", ("wait", 3.0), "=", ("call", look), ("wait", 4.0)]
+    record("rts", scene, (110, 32), script, "hearthglyph rts", fps=10, setup=setup)
+
+
+def clip_rtsmap() -> None:
+    """The map editor: a lake painted, the west half mirrored onto the east, then played."""
+    from hearthglyph.bench.rtsmapedit import RtsMapEditor
+    here = os.getcwd()
+    os.chdir(tempfile.mkdtemp())
+    try:
+        ed = RtsMapEditor()
+        script: list = [("wait", 1.0), "%", "b", "b"]
+        for k in ("left",) * 16 + ("up",) * 6:
+            script += [k, ("wait", 0.05)]
+        for k in ("enter", "right", "enter", "right", "enter", "down", "enter", "left", "enter", "left", "enter"):
+            script += [k, ("wait", 0.15)]
+        script += [("wait", 0.8), "m", ("wait", 0.8), "w", ("wait", 2.0), "g", ("wait", 3.0), "q", ("wait", 0.6)]
+        record("rtsmap", ed, (110, 32), script, "hearthglyph rtsmap", fps=10)
+    finally:
+        os.chdir(here)
+
+
+def clip_unitedit() -> None:
+    """The unit editor: down the units with who beats whom, then a trial fight."""
+    from hearthglyph.bench.unitedit import UnitEditor
+    ed = UnitEditor()
+    script: list = [("wait", 1.2)]
+    for _ in range(4):
+        script += ["down", ("wait", 0.8)]
+    script += ["g", ("wait", 0.4), "=", ("wait", 9.0), "q", ("wait", 0.6), "tab", ("wait", 1.2), "tab",
+               ("wait", 1.2)]
+    record("unitedit", ed, (110, 32), script, "hearthglyph unitedit", fps=10)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1565,7 +1649,8 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "weather": clip_weather, "bigtext": clip_bigtext, "crypt": clip_crypt, "dungeonedit": clip_dungeonedit,
          "duel": clip_duel, "moveedit": clip_moveedit, "training": clip_training, "delve": clip_delve,
          "monsteredit": clip_monsteredit, "genlab": clip_genlab, "minds": clip_minds, "deep": clip_deep,
-         "hold": clip_hold, "space3d": clip_space3d, "worldedit": clip_worldedit, "armouryedit": clip_armouryedit}
+         "hold": clip_hold, "space3d": clip_space3d, "worldedit": clip_worldedit, "armouryedit": clip_armouryedit,
+         "front": clip_front, "rts": clip_rts, "rtsmap": clip_rtsmap, "unitedit": clip_unitedit}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

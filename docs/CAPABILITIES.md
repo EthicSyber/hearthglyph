@@ -228,6 +228,27 @@ levels, an enemy and a weapon, and [tutorial 24](tutorials/24-smithy.md) builds 
 |---|---|
 | ![The 3D level editor on the Lantern Keep: from above, the front, the side and in 3D, then played](images/worldedit.gif) | ![The armoury editor on Ember Hold's: the sums of each fight, then two wolves in the arena](images/armouryedit.gif) |
 
+`hearthglyph.engine.rts` is real-time strategy: units chosen by a click, a box or a control group,
+given orders (move, attack, attack-move, patrol, guard, hold) and moving as a crowd in formations
+on one shared flow field; fog of war and a minimap; harvesters bringing in ore, gold and crystal;
+bases of buildings with power, production and a tech tree; weapons against armour, veterans,
+medics, hackers, carriers, ships, hovercraft and a superweapon; and kinds of ground from swamp to
+lava. Every kind of unit, building, weapon, armour and ground is data, kept in one rules file.
+`hearthglyph.engine.commander` plays a side at five levels, building, scouting and attacking in
+waves, and `hearthglyph.engine.mission` turns a map into a mission with a briefing, objectives and
+triggers (tower defence is one: `hearthglyph defence`). `hearthglyph rts` is the lab to try it in:
+from afar every unit is a letter; zoomed in, a hand-drawn pixel sprite in energy armour, every
+building has its own drawing and burns as it's hurt, and every shot, hit and death has a sound
+made by the synth. `hearthglyph rtsmap` paints maps and mirrors them fair, `hearthglyph unitedit`
+edits the rules with who beats whom and a trial fight, `hearthglyph new my-war --template strategy`
+starts a game of your own, and [tutorial 25](tutorials/25-emberford.md) builds a small one in code.
+
+![The strategy lab: two bases built up by the computer from afar, then closer, the waves meeting at the bridge](images/rts.gif)
+
+| | |
+|---|---|
+| ![The map editor: lava painted, the west half mirrored onto the east, then played](images/rtsmap.gif) | ![The unit editor: down the units with who beats whom, then tanks against soldiers in a trial](images/unitedit.gif) |
+
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
 pushback and hit-stop, played a frame at a time. `hearthglyph frames` is a lab to watch it: a
@@ -700,6 +721,8 @@ charges and strikes anywhere, in *Storm over Ashfall*. A skirmish is any map (th
 Frost pass, Ashfall, or yours) on either side, against the computer at five levels. Every unit is a
 sprite up close, every fight has its sounds, and missions keep best times; there are achievements
 too.
+
+![An Ember Front skirmish on Ashfall up close: armoured squads, tanks and a buggy fighting by the lava](images/front.gif)
 
 ```sh
 hearthglyph front                     # play

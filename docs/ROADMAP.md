@@ -34,43 +34,12 @@ release actually holds.
 | 0.13 | fighting games: frame data, motions, cancels, combos, juggles, throws and supers; versus against the computer or a friend, stages with parallax, a sidestep lane, training, character select, an arcade ladder, combo trials and replays; the frame-data lab and the move, fighter and stage editors; Ember Duel and a fighter template |
 | 0.14 | worlds and minds: pathfinding, procedural generation, behaviour trees and utility AI, loot with rarities and affixes, generated names, overworlds and towns, quests and townsfolk's days; a turn-based roguelike engine, Ember Delve, a roguelike template, the monster and loot editors; Ashen Deep on the new field of view, generation and pathfinding |
 | 0.15 | true 3D: a software renderer with textures, lamps and fog; models with moving parts as OBJ files, the model viewer and model editor; worlds to walk, climb and jump in, with props, skies, doors and lifts; 3D levels as files and the 3D level editor; first-person fighting with kinds of damage, summoners and keys carried; weapons and enemies as an armoury with its editor and arena; Ember Hold, a shooter template and tutorial 24; the website, with the toolkit playing in the browser |
-
-## Being built: 0.16, real-time strategy
-
-Done:
-- choosing units (a click, a box, every one of a kind, control groups) and their orders: move,
-  attack, attack-move, patrol, guard, hold and stop, waypoints and rally points, `hearthglyph rts`
-- moving as a crowd: formations, a shared flow field, steering round each other, keeping together
-- fog of war and a minimap you can click
-- money, harvesters and bases: buildings on the grid, power, production and a tech tree, as data
-- fighting: kinds of unit and armour, ranges, shots and turrets
-- weapons and armours of your own, kept with the kinds of unit in one rules file
-- the computer's side: build orders, scouting, attack waves, how hard it is
-- veterans, watching the computer play both sides, and words for units, weapons and armour
-- the unit editor: units, buildings, weapons, armours and the tech tree, with who beats whom and a
-  trial fight, `hearthglyph unitedit`
-- maps of your own as data, made fair by mirroring, and the skirmish map editor, `hearthglyph rtsmap`
-- kinds of ground as data: swamp, lava and volcanic rock, ash, snow and ice, desert sand, shallows
-  and cliffs, with your own in the rules file
-- resources: ore, gold and crystal, stores beside money, and kinds that cost more than money
-- ships and a shipyard, and hovercraft that cross land and water alike
-- missions: a briefing, objectives and triggers, as data, `hearthglyph mission`
-- superweapons: the storm spire, which charges and then strikes anywhere
-- tower defence: towers beside a winding road, waves, lives and bounties, `hearthglyph defence`
-- specialists: medic, sniper, rocketeer, hacker, APC that carries soldiers, buggy, and the armory
-- up close: zoom in to pixel sprites for every unit (standing, moving, firing, dying), shot looks,
-  muzzle flashes, hits, smoke and blasts
-- a drawing for each building, burning when hurt; a siege tank and a glass-tanked harvester
-- sounds made by the synth: shots, hits, deaths, clicks, things made and warnings
-- Ember Front, the showcase: a campaign of four missions and skirmishes, `hearthglyph front`
-- a strategy template (`hearthglyph new --template strategy`) and tutorial 25
-
-To do:
-- a 3D view of the same game, on the true-3D renderer: units as real models with moving parts,
-  or as pictures drawn from several sides standing in the 3D scene (cheaper to draw and to make),
-  chosen for each kind
+| 0.16 | real-time strategy: choosing units and their orders, moving as a crowd, fog of war and a minimap, harvesters and bases with power and a tech tree, weapons against armour, veterans and specialists, ships, kinds of ground and resources, a computer opponent at five levels, missions, superweapons and tower defence; every unit a pixel sprite up close, every building its own drawing, sounds from the synth; the unit and map editors; Ember Front, a strategy template and tutorial 25 |
 
 ## After 0.16
+
+**Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
+moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
 
 **Fighting, later:** online versus with rollback netcode, tag-team and finishing moves.
 

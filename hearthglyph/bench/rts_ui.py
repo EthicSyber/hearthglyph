@@ -148,6 +148,8 @@ class RtsScene(Scene):
         self.watching: list[Commander] = []     # the computer playing your side too
         self.set_level(self.level)
         self.board = Soundboard(self.sounds, self.field, self.sel.team)
+        teams = {u.team for u in self.field.units if u.kind.building}
+        self.bases = self.sel.team in teams and len(teams) > 1   # won and lost by buildings only if both have some
         self.board.on = self.hearing
         self.cam = [0, 0]
         self.mode = ""                  # an order waiting for its place
@@ -801,7 +803,7 @@ class RtsScene(Scene):
             out = sum(1 for i in self.them._wave_ids if self.field.by_id(i) is not None)
             self.say(f"Their wave {self.them.waves} is coming: {out} units.")
             self.board.warn("warn.wave")
-        if not self.over:
+        if not self.over and self.bases:
             mine = any(u.kind.building for u in self.field.alive(self.sel.team))
             theirs = any(u.kind.building for u in self.field.alive() if u.team != self.sel.team)
             if not theirs or not mine:

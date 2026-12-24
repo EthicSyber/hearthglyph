@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hearthglyph"
-version = "0.15.0"
-description = "A from-scratch terminal toolkit for Python with zero dependencies: flicker-free rendering, modern input, widgets, menus, windows and forms; workbenches for logs, decoding, URLs, HTTP and colour; network tools for IP, DNS, mail, headers, sockets, ports and packet capture; a pixel canvas, true 3D, motion, particles and sound; map, sprite, level, dungeon, 3D, fighter and monster editors; card-game and RPG libraries; and a game engine with a platformer, first-person games, a fighting game and a roguelike."
+version = "0.16.0"
+description = "A from-scratch terminal toolkit for Python with zero dependencies: flicker-free rendering, modern input, widgets, menus and forms; workbenches for logs, decoding, URLs, HTTP and colour; network tools for IP, DNS, mail, headers, sockets, ports and packet capture; a pixel canvas, true 3D, motion, particles and sound; map, sprite, level, 3D, fighter and strategy editors; card-game and RPG libraries; and a game engine with a platformer, first-person games, a fighting game, a roguelike and real-time strategy."
 dynamic = ["readme"]
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "EthicSyber" }]
-keywords = ["terminal", "tui", "cli", "widgets", "ansi", "console", "log-viewer", "decoder", "http", "networking", "dns", "subnet-calculator", "email-headers", "port-scanner", "pcap", "packet-capture", "color", "pixel-art", "sprite-editor", "png", "particles", "animation", "card-games", "multiplayer", "roguelike", "rpg", "turn-based", "dialogue", "game-engine", "platformer", "level-editor", "physics", "game-loop", "sound-effects", "synthesizer", "visual-effects", "first-person", "raycaster", "dungeon-crawler", "pixel-art-canvas", "fighting-game", "frame-data", "arcade", "procedural-generation", "pathfinding", "behavior-tree", "loot", "3d", "software-renderer", "first-person-shooter", "obj"]
+keywords = ["terminal", "tui", "cli", "widgets", "ansi", "console", "log-viewer", "decoder", "http", "networking", "dns", "subnet-calculator", "email-headers", "port-scanner", "pcap", "packet-capture", "color", "pixel-art", "sprite-editor", "png", "particles", "animation", "card-games", "multiplayer", "roguelike", "rpg", "turn-based", "dialogue", "game-engine", "platformer", "level-editor", "physics", "game-loop", "sound-effects", "synthesizer", "visual-effects", "first-person", "raycaster", "dungeon-crawler", "pixel-art-canvas", "fighting-game", "frame-data", "arcade", "procedural-generation", "pathfinding", "behavior-tree", "loot", "3d", "software-renderer", "first-person-shooter", "obj", "rts", "real-time-strategy", "tower-defense"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",

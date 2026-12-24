@@ -104,6 +104,8 @@ def test_a_trial_in_the_lab_and_back():
     assert isinstance(lab, RtsScene) and lab.title == f"{ARENA} tanks against {ARENA} rangers"
     mine = [u for u in lab.field.units if u.team == 1]
     assert len(mine) == ARENA and all(u.kind.name == "tank" for u in mine)
+    app.step(dt=1 / 30)
+    assert not lab.over                                               # no buildings: not lost at once
     for _ in range(30 * 30):
         lab.field.step(1 / 30)
     assert not any(u.alive for u in lab.field.units if u.team == 2)

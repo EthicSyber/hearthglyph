@@ -6,7 +6,22 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-23
+
+Real-time strategy. Units are chosen with a click, a box or a control group and given orders, and
+move as a crowd in formations on a shared flow field, under fog of war. Harvesters bring in ore,
+gold and crystal; bases grow with power, production and a tech tree; weapons meet armour, and
+veterans, medics, hackers, carriers, ships and a storm spire join the fight across swamp, snow and
+lava. Every kind of unit, building, weapon and ground is data in one rules file, edited in the unit
+editor, and maps are painted and mirrored fair in the map editor. A computer opponent plays at five
+levels, and missions add briefings, objectives and triggers, tower defence among them. Up close,
+every unit is a hand-drawn pixel sprite and every building has its own drawing, and every shot has
+a sound made by the synth. Ember Front, a campaign of four missions and skirmishes, is made with it,
+and the strategy template and tutorial 25 let you make your own.
+
 ### Added
+
+#### The battlefield
 
 - Real-time strategy, to begin with: `hearthglyph.engine.rts` has `Field`, a battlefield of
   units on a map of tiles moved a fixed step at a time, and their orders: move, attack,
@@ -23,6 +38,23 @@ All notable changes are recorded here. The format follows
   remembers what it has explored; units only take on what their side can see. The strategy lab
   draws the fog, remembers enemy buildings, and has a minimap you can click to look and
   right-click to send units.
+- Kinds of ground in real-time strategy, as data: grass, dirt, road, rock, deep water, shallows,
+  woods and ore, and now swamp, lava (which burns), volcanic rock, ash, snow, ice, desert sand and
+  cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
+  past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
+  has a list for them and the map editor paints with them.
+- Resources in real-time strategy, as data: ore and gold veins brought in as money, and crystal
+  kept as its own store, each on its own ground. Kinds can cost crystal as well as money (the
+  new lancer does), harvesters and refineries can keep to some resources, and harvesters go for
+  money first unless sent to dig something else (a right-click in the strategy lab). The unit
+  editor has a list for resources, and the sidebar shows each store.
+- Ships and water in real-time strategy: kinds move on land, on water or both, each with its own
+  paths; buildings can be made to stand by water; the shipyard launches gunboats and hovercraft.
+  Maps count sides joined only by water as reachable when something can sail, and units no
+  longer slip onto ground they can't be on when there's no way to where they're sent.
+
+#### Bases, fighting and the computer
+
 - Money, harvesters and bases in real-time strategy: harvesters dig ore and bring it to a
   refinery; buildings take up ground, make and use power, and make units and other buildings in
   a queue, paid for up front and slower on low power; buildings made are placed near your
@@ -42,24 +74,29 @@ All notable changes are recorded here. The format follows
   harder (and, elite, healing). Kinds of unit carry a title, a description and a role; weapons
   and armours have descriptions in the rules file; each side has its colours. In the strategy
   lab, `z` lets the computer play both sides to watch.
-- The unit editor (`hearthglyph unitedit [rules.json]`): a strategy game's units, buildings,
-  weapons and armours in one rules file, with renames followed through, who beats whom one on
-  one, each building's place in the tech tree, and `g` to try a unit in the strategy lab.
-- Kinds of ground in real-time strategy, as data: grass, dirt, road, rock, deep water, shallows,
-  woods and ore, and now swamp, lava (which burns), volcanic rock, ash, snow, ice, desert sand and
-  cliffs, each saying whether it can be walked, how slow it is, whether it can be built on or seen
-  past, whether it burns and whether it's a liquid. Your own go in the rules file; the unit editor
-  has a list for them and the map editor paints with them.
-- `hearthglyph new my-game --template strategy`: a real-time strategy game made of files, with
-  two maps, a mission, rules with a unit of its own (the mortar), skirmishes against the computer,
-  best times, the map and unit editors, and its tests.
-- Tutorial 25, "Real-time strategy of your own": the bridge at Emberford, a map as text, a unit of
-  your own, a mission with waves, a skirmish on the same map, and the files for the editors.
-- Ember Front (`hearthglyph front`), real-time strategy made only with the strategy engine: a
-  campaign of four missions (a base and a squad; medics and an APC over a guarded ford; rocketeers
-  and hackers against a tank works; a storm spire) and skirmishes on any map, either side, against
-  the computer at five levels, with best times and achievements. The strategy lab's scene takes
-  `team`, `on_over` and `lab=False` for games like it.
+- Specialists in real-time strategy: the medic heals soldiers near by; the sniper's rail rifle
+  and the rocketeer's rockets (new weapons, rail and rocket); the hacker takes a vehicle, ship or
+  turret over for 45 seconds; the APC carries six soldiers (`board`, `unload`); the quick buggy
+  sees far; and the armory, which the sniper, rocketeer and hacker need. Each has its own sprite.
+- Superweapons in real-time strategy: a building that charges for a while, then strikes
+  anywhere for heavy damage in a blast. The storm spire (2000 money and 200 crystal) strikes
+  every three minutes; the computer builds one when it's rich and aims it well, and the strategy
+  lab fires yours with `u` and warns you when theirs is charged.
+
+#### Up close
+
+- Real-time strategy up close: the strategy lab zooms in (`=` and `-`) to 2×, 3× and 4×, where
+  units are hand-drawn pixel sprites in plated energy armour, grey with their side's colour as
+  trim, glowing visors and energy cells and a shadow (standing, moving, firing and dying, seen
+  from the side, front or back as they go), and buildings are plated with glowing windows. Shots
+  have their own looks and trails, and fights have cyan muzzle flashes, sparks, debris, smoke and
+  blasts at every zoom.
+- Buildings up close in real-time strategy: each building has its own drawing (a command post
+  under a glowing dome, a glowing sphere in struts, tanks and pipes, a fenced yard with a flag, a
+  saw-tooth factory with a robot arm, a bunker, a slipway under a gantry crane, the storm spire,
+  a twin-barrelled turret that turns to fire, and the tower-defence towers), grimed, scorched and
+  burning as they're hurt. The tank is redrawn as a siege tank and the harvester with a glass
+  tank of ore and a drill.
 - Sounds for real-time strategy, all made by the synth: each weapon firing, hits on each kind
   of armour, soldiers, machines, ships and buildings dying, the clicks of choosing and ordering,
   units and buildings ready, and warnings (under attack, low power, their superweapon ready, a
@@ -67,51 +104,44 @@ All notable changes are recorded here. The format follows
   frame, louder near what's on the screen and from its side, and nothing from the fog. The
   strategy lab, missions and tower defence have them (`n` turns them off), and a medic starting
   on a soldier is the field's `"healing"` event.
-- Buildings up close in real-time strategy: each building has its own drawing (a command post
-  under a glowing dome, a glowing sphere in struts, tanks and pipes, a fenced yard with a flag, a
-  saw-tooth factory with a robot arm, a bunker, a slipway under a gantry crane, the storm spire,
-  a twin-barrelled turret that turns to fire, and the tower-defence towers), grimed, scorched and
-  burning as they're hurt. The tank is redrawn as a siege tank and the harvester with a glass
-  tank of ore and a drill.
-- Specialists in real-time strategy: the medic heals soldiers near by; the sniper's rail rifle
-  and the rocketeer's rockets (new weapons, rail and rocket); the hacker takes a vehicle, ship or
-  turret over for 45 seconds; the APC carries six soldiers (`board`, `unload`); the quick buggy
-  sees far; and the armory, which the sniper, rocketeer and hacker need. Each has its own sprite.
-- Real-time strategy up close: the strategy lab zooms in (`=` and `-`) to 2×, 3× and 4×, where
-  units are hand-drawn pixel sprites in plated energy armour, grey with their side's colour as
-  trim, glowing visors and energy cells and a shadow (standing, moving, firing and dying, seen
-  from the side, front or back as they go), and buildings are plated with glowing windows. Shots
-  have their own looks and trails, and fights have cyan muzzle flashes, sparks, debris, smoke and
-  blasts at every zoom.
-- Tower defence (`hearthglyph defence`): "The long road", six waves down a winding road to your
-  gate, with a workshop that builds watchtowers, cannons and boltcasters beside it. Missions
-  gained what it's made of: a `hold` objective with lives, waves that trickle in (`gap`),
-  bounties for kills, building anywhere off the road, and no fog.
-- Superweapons in real-time strategy: a building that charges for a while, then strikes
-  anywhere for heavy damage in a blast. The storm spire (2000 money and 200 crystal) strikes
-  every three minutes; the computer builds one when it's rich and aims it well, and the strategy
-  lab fires yours with `u` and warns you when theirs is charged.
+
+#### Missions and tower defence
+
 - Missions in real-time strategy (`hearthglyph mission [mission.json]`): a map, a briefing,
   objectives (destroy, protect, survive, reach, gather, build; optional or hidden) and triggers
   (after a time, every so often, when units enter an area, when something tagged is destroyed or
   an objective's done, when a side's down to a few) that say things, send in units, give money,
   reveal objectives, or win and lose, all as data. The map editor tags things for them, and a
   sample mission, "Hold the crossing", comes with it.
-- Ships and water in real-time strategy: kinds move on land, on water or both, each with its own
-  paths; buildings can be made to stand by water; the shipyard launches gunboats and hovercraft.
-  Maps count sides joined only by water as reachable when something can sail, and units no
-  longer slip onto ground they can't be on when there's no way to where they're sent.
-- Resources in real-time strategy, as data: ore and gold veins brought in as money, and crystal
-  kept as its own store, each on its own ground. Kinds can cost crystal as well as money (the
-  new lancer does), harvesters and refineries can keep to some resources, and harvesters go for
-  money first unless sent to dig something else (a right-click in the strategy lab). The unit
-  editor has a list for resources, and the sidebar shows each store.
+- Tower defence (`hearthglyph defence`): "The long road", six waves down a winding road to your
+  gate, with a workshop that builds watchtowers, cannons and boltcasters beside it. Missions
+  gained what it's made of: a `hold` objective with lives, waves that trickle in (`gap`),
+  bounties for kills, building anywhere off the road, and no fog.
+
+#### Workshops
+
+- The unit editor (`hearthglyph unitedit [rules.json]`): a strategy game's units, buildings,
+  weapons and armours in one rules file, with renames followed through, who beats whom one on
+  one, each building's place in the tech tree, and `g` to try a unit in the strategy lab.
 - Maps of your own in real-time strategy: `BattleMap` holds a map's tiles, each side's start and
   money as data, says what would spoil a game on it, and mirrors part of it to make it fair: east
   onto west or west onto east, north onto south or back, turned half round, or one quarter onto
   all four corners for four sides.
   The skirmish map editor (`hearthglyph rtsmap [map.json [rules.json]]`) paints the ground, puts
   down each side's start with rally points, and plays the map against the computer.
+
+#### Ember Front and your own
+
+- Ember Front (`hearthglyph front`), real-time strategy made only with the strategy engine: a
+  campaign of four missions (a base and a squad; medics and an APC over a guarded ford; rocketeers
+  and hackers against a tank works; a storm spire) and skirmishes on any map, either side, against
+  the computer at five levels, with best times and achievements. The strategy lab's scene takes
+  `team`, `on_over` and `lab=False` for games like it.
+- `hearthglyph new my-game --template strategy`: a real-time strategy game made of files, with
+  two maps, a mission, rules with a unit of its own (the mortar), skirmishes against the computer,
+  best times, the map and unit editors, and its tests.
+- Tutorial 25, "Real-time strategy of your own": the bridge at Emberford, a map as text, a unit of
+  your own, a mission with waves, a skirmish on the same map, and the files for the editors.
 
 ## [0.15.0] - 2026-12-21
 
@@ -2255,7 +2285,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.12.0...v0.13.0
