@@ -709,9 +709,15 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .games.options import apply
     from .cards.game import REGISTRY
     apply(app, sound=w in GAMES or w in REGISTRY)    # the saved theme and speed; menus' sounds in games
+    from .games.options import SONG_FOR, play_music, stop_music
+    if w in SONG_FOR and w != "title":                # the title plays its own when it starts
+        play_music(app, SONG_FOR[w])
     if args.record:
         app.record(args.record, fps=args.record_fps)
-    app.run()
+    try:
+        app.run()
+    finally:
+        stop_music()
     _report(app)
     return 0
 

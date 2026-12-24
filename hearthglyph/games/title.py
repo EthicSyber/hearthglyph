@@ -35,12 +35,25 @@ class TitleScene(Scene):
             MenuItem("Ember Duel", "duel", hint="fighting · arcade · versus · training"),
             MenuItem("Ember Delve", "delve", hint="roguelike · a town above · six floors down"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
-            MenuItem("Options", "options", hint="theme · speed"),
+            MenuItem("Options", "options", hint="theme · speed · volume · music"),
             MenuItem("Quit", "quit"),
         ], on_select=self._go, numbered=True)
 
+    def on_enter(self) -> None:
+        self._music("title")
+
+    def on_resume(self) -> None:
+        self._music("title")                    # back from a game: the title's song again
+
+    def _music(self, name: str) -> None:
+        from .options import play_music
+        play_music(self.app, name)
+
     def _go(self, item: MenuItem) -> None:
         v = item.value
+        from .options import SONG_FOR
+        if v in SONG_FOR:
+            self._music(SONG_FOR[v])
         if v == "realm":
             from ..realm.ui import RealmStartScene
             self.app.push(RealmStartScene())

@@ -2174,6 +2174,7 @@ stops it. Playing the same song again carries on rather than starting over.
 
 - `.playing`
 - `.play(song: Song, volume: float | None = None) -> bool` — Start `song` (its sound is made once and kept); False if nothing plays.
+- `.set_volume(volume: float) -> None` — Change how loud it is, 0 to 1; a song playing starts again at the new volume (its sound is made at a volume).
 - `.update() -> None` — Start it again if it has ended and loops (or let it go if it doesn't).
 - `.at() -> float` — Seconds into the song, this time round (0 when nothing plays).
 - `.stop() -> None`
@@ -2197,7 +2198,7 @@ Read a cell's text (see the module's notes), with `default` the channel's instru
 
 *function*
 
-Keep `song` as a JSON file (the tracker opens it).
+Keep `song` as a JSON file, a row to a line (the tracker opens it).
 
 ### `load_song(path) -> Song`
 
@@ -9293,6 +9294,7 @@ share the file) never lose a change made here, or the other way round.
 - `.apply() -> None` — Make reduced motion take effect (it's shared with the whole toolkit).
 - `.volume(kind: str = 'effects') -> float` — How loud, 0 to 1: the volume times the `"effects"` or `"music"` share (or the volume alone with `"master"`).
 - `.sounds` — A `hearthglyph.term.sound.Player` at the effects volume (kept, and its volume following the setting): `settings.sounds.play("coin")`.
+- `.music` — A `hearthglyph.term.music.Music` at the music volume (kept, with a player of its own, its volume following the setting): `settings.music.play(song)`.
 - `.play(sound: Any, **kw: Any) -> bool` — Play a sound at the effects volume (`settings.play("jump")`); False if silent.
 - `.shake_scale` — How much of a shake to show: 1, 0.5 or 0 (and 0 with reduced motion).
 - `.flashes` — Whether full-screen flashes may be shown (off with reduced motion too).

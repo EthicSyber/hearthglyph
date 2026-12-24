@@ -58,6 +58,11 @@ All notable changes are recorded here. The format follows
   as a piano (notes sound as they go in), an order of patterns to copy and rearrange, the
   instruments down the side (and any sound from the sound maker brought in), play from the start
   or from the cursor with a play head, and write the song as a WAV file.
+- Music for the games: the title screen, Ember Banners, Ember Front and Ember Hold, Ember Climb,
+  Ember Crypt and Ember Delve, and the card table each have a song, written as tracker files in
+  `hearthglyph/games/songs/`, played round and round under the game and stopped when it ends.
+  Options has a Music volume, `GameSettings().music` is the music kept at it, and
+  `Music.set_volume` changes it as it plays.
 - Tutorial 26, the Greyfen causeway: grid tactics of your own, with a board and its heights, a
   halberdier that strikes over a friend, factions, the forecast, a harder setting through
   `prepare`, the files for the editors, and testing with `play_ai`.

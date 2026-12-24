@@ -1147,6 +1147,13 @@ an empty pattern and `k` a copy, and `x` takes a place away. `p` sets the tempo,
 length, `f` brings in a sound from the sound maker as an instrument, ctrl+e writes a WAV and ctrl+s
 saves.
 
+`GameSettings().music` is a `Music` kept at the music volume (the volume times its Music share,
+which Options sets), like `settings.sounds` for effects; `set_volume` starts a playing song again
+at the new volume. hearthglyph's own games play theirs through `hearthglyph.games.options`:
+`play_music(app, "march")` makes the song's sound off the app's thread the first time, keeps it
+going round with a timer on the app, and stops it when the program ends. The songs are tracker
+files in `hearthglyph/games/songs/` (`title`, `march`, `front`, `climb`, `crypt`, `cards`).
+
 ## The level editor
 
 ```sh

@@ -6,6 +6,8 @@ opens, and they can be changed from the title screen's Options.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from ..errors import HearthglyphException
 from ..term import Key, Menu, MenuItem, Rect, Scene, Surface, key_hints, panel, current_theme as theme
 from ..term.store import Settings, Store, data_dir
@@ -14,7 +16,7 @@ from ..term.theme import THEMES, set_theme
 
 #: Speed names and how fast scene time runs for each.
 SPEEDS = {"slow": 0.6, "normal": 1.0, "fast": 1.5, "fastest": 2.5}
-DEFAULTS = {"theme": "ember", "speed": "normal", "reduce_motion": "off", "volume": 80}
+DEFAULTS = {"theme": "ember", "speed": "normal", "reduce_motion": "off", "volume": 80, "music_volume": 70}
 VOLUMES = list(range(0, 101, 10))
 ON_OFF = ["off", "on"]
 
@@ -55,6 +57,60 @@ def play(sound, **kw) -> bool:
         return game_settings().play(sound, **kw)
     except HearthglyphException:
         return False
+
+
+SONGS = Path(__file__).resolve().parent / "songs"
+#: Which song plays under each game (and the title screen), by the ``hearthglyph`` command's name.
+SONG_FOR = {"title": "title", "banners": "march", "front": "front", "hold": "front", "climb": "climb",
+            "crypt": "crypt", "delve": "crypt", "cards": "cards"}
+_songs: dict = {}
+_stopping = False
+
+
+def song(name: str):
+    """One of the games' songs (``title``, ``march``, ``front``, ``climb``, ``crypt``, ``cards``),
+    read once; they're tracker files in ``hearthglyph/games/songs``."""
+    if name not in _songs:
+        from ..term.music import load_song
+        _songs[name] = load_song(SONGS / f"{name}.json")
+    return _songs[name]
+
+
+def music():
+    """The games' music, at the saved volume."""
+    return game_settings().music
+
+
+def play_music(app, name: str) -> bool:
+    """Play a song under the games, round and round (its sound is made off the app's thread the
+    first time). The same song already playing carries on. False where there's no sound."""
+    global _stopping
+    try:
+        m, s = music(), song(name)
+    except HearthglyphException:
+        return False
+    if not m.player.available or m.volume <= 0:
+        return False
+    if app is not None and getattr(app, "_music_timer", None) is None:
+        app._music_timer = app.every(0.5, m.update)          # round again when it ends
+    if not _stopping:
+        import atexit
+        atexit.register(stop_music)                          # never left playing after the game
+        _stopping = True
+    if m.song is not None and m.song.key() == s.key():
+        return True
+    if app is None:
+        return m.play(s)
+    app.run_in_thread(lambda: m.player.file(s, m.volume, None), on_done=lambda _path: m.play(s),
+                      on_error=lambda _e: None)
+    return True
+
+
+def stop_music() -> None:
+    """Stop the games' music."""
+    m = game_settings().__dict__.get("_music") if _shared is not None else None
+    if m is not None:
+        m.stop()
 
 
 def apply(app=None, opts: Settings | None = None, sound: bool = False) -> None:
@@ -106,13 +162,14 @@ class OptionsScene(Scene):
             MenuItem(f"Speed   ‹ {self._get('speed')} ›", "speed", hint="←→ change"),
             MenuItem(f"Reduce motion ‹ {self._get('reduce_motion')} ›", "reduce_motion", hint="←→ change"),
             MenuItem(f"Volume  ‹ {self._get('volume')} ›", "volume", hint="←→ change"),
+            MenuItem(f"Music   ‹ {self._get('music_volume')} ›", "music_volume", hint="←→ change"),
             MenuItem("Back", "back"),
         ], keep=True)
 
     def _change(self, key: str, step: int) -> None:
-        if key == "volume":
-            cur = self._get("volume")
-            cur = cur if isinstance(cur, int) and 0 <= cur <= 100 else DEFAULTS["volume"]
+        if key in ("volume", "music_volume"):
+            cur = self._get(key)
+            cur = cur if isinstance(cur, int) and 0 <= cur <= 100 else DEFAULTS[key]
             value = max(0, min(100, cur + 10 * step))
         else:
             values = list(THEMES) if key == "theme" else ON_OFF if key == "reduce_motion" else list(SPEEDS)
@@ -129,6 +186,11 @@ class OptionsScene(Scene):
         elif key == "volume":
             game_settings().reload()
             play("coin")                       # hear how loud
+            music()
+        elif key == "music_volume":
+            game_settings().reload()
+            if music().volume > 0 and not music().playing:
+                play_music(self.app, "title")
         else:
             self.app.speed = SPEEDS[value]
         self._load()
@@ -146,7 +208,7 @@ class OptionsScene(Scene):
                 return True
             cur = self.menu.current
             if ev in ("left", "right", "h", "l", "a", "d") and cur and cur.value in ("theme", "speed", "reduce_motion",
-                                                                                     "volume"):
+                                                                                     "volume", "music_volume"):
                 self._change(cur.value, -1 if ev in ("left", "h", "a") else 1)
                 return True
         return self.menu.handle(ev)
@@ -156,8 +218,8 @@ class OptionsScene(Scene):
         r = Rect(0, 0, s.width, s.height).centered(min(60, s.width), min(18, s.height))
         inner = panel(s, r, "Options", focus=True)
         inner.text(0, 0, "For every game. Changes apply at once and are saved.", th.muted)
-        self.menu.draw(inner.sub(0, 2, inner.width, 5))
-        y = 8
+        self.menu.draw(inner.sub(0, 2, inner.width, 6))
+        y = 9
         if y + 4 <= inner.height:
             inner.text(0, y, "Theme preview", th.title)
             inner.text(0, y + 1, "Text", th.text)

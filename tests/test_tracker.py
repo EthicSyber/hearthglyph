@@ -181,3 +181,37 @@ def test_saving_writing_a_wav_and_the_command(tmp_path):
     assert (tmp_path / "tune.wav").read_bytes()[:4] == b"RIFF"
     scene, name = _scene("tracker", build_parser().parse_args(["tracker", str(path)]))
     assert isinstance(scene, Tracker) and name == "tracker" and scene.song.bpm == 150
+
+
+def test_the_games_songs_and_their_music(tmp_path, monkeypatch):
+    from hearthglyph.engine.settings import GameSettings
+    from hearthglyph.games import options
+    from hearthglyph.games.title import TitleScene
+    for name in set(options.SONG_FOR.values()):
+        s = options.song(name)
+        assert 15 < s.length < 60 and s.loop, name
+        samples = s.render()
+        assert max(abs(v) for v in samples) < 0.999, name                    # nothing clips
+    played = []
+    settings = GameSettings(folder=tmp_path)
+    now = [0.0]
+    settings.music = Music(Player(command=played.append, enabled=True), clock=lambda: now[0])
+    monkeypatch.setattr(options, "_shared", settings)
+    t = TitleScene()
+    app = App(t, headless=(84, 30))
+    app.step(dt=0)
+    app.wait_until(lambda: played, timeout=10)
+    m = settings.music
+    assert m.playing and m.song.title == "Ember" and len(played) == 1
+    assert m.volume == settings.volume("music")
+    t.menu.index = [i.value for i in t.menu.items].index("banners")
+    app.feed(Key("enter"))
+    app.step(dt=0)
+    app.wait_until(lambda: len(played) == 2, timeout=10)
+    assert m.song.title == "The white banners"
+    now[0] = m.song.length + 0.1
+    app.wait_until(lambda: len(played) == 3, timeout=5)                         # round again
+    m.set_volume(0.2)
+    assert len(played) == 4 and m.volume == 0.2                                 # again, quieter
+    options.stop_music()
+    assert not m.playing

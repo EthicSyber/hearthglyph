@@ -178,6 +178,22 @@ class GameSettings:
         """Use another player (one that only listens, in tests)."""
         self.__dict__["_player"] = player
 
+    @property
+    def music(self):
+        """A :class:`~hearthglyph.term.music.Music` at the music volume (kept, with a player of
+        its own, its volume following the setting): ``settings.music.play(song)``."""
+        from ..term.music import Music
+        music = self.__dict__.get("_music")
+        if music is None:
+            music = self.__dict__["_music"] = Music()
+        music.set_volume(self.volume("music"))
+        return music
+
+    @music.setter
+    def music(self, music) -> None:
+        """Use another :class:`~hearthglyph.term.music.Music` (one that only listens, in tests)."""
+        self.__dict__["_music"] = music
+
     def play(self, sound: Any, **kw: Any) -> bool:
         """Play a sound at the effects volume (``settings.play("jump")``); False if silent."""
         return self.sounds.play(sound, **kw)

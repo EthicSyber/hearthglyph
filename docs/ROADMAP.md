@@ -56,9 +56,10 @@ Done so far:
   Greyfen causeway
 
 - songs for the synth (`Song`, `Music`) and the tracker to write them in; `hearthglyph tracker`
+- music for the games, with its own volume in Options
 
 To do:
-- music for the games
+- the 0.17.0 release, with pictures of tactics up close, the editors and the tracker
 
 ## After 0.16
 

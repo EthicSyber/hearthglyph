@@ -306,7 +306,7 @@ at once, without waiting. Where there's no player, or `HEARTHGLYPH_SOUND=0`, it 
 `player.play("coin")`; an ability's sound cues play through it. The games have sound now: menus
 click as you move through them, Alien Chase steps, catches and wins, the card table deals and
 plays its cards, Ashen Deep's blows land with their element's sound from their side of the
-screen, and Ember Climb jumps, collects, strikes and celebrates. Options has the volume. Sounds can be panned left and
+screen, and Ember Climb jumps, collects, strikes and celebrates. Options has the volume, and the music's. Sounds can be panned left and
 right by where things are, short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
 C6:1.5")`, chords with `+`), and `play_file` plays your own recordings. `hearthglyph sounds` is
 the sound maker: sliders for every setting, playing as you change them, random coins, lasers,
@@ -320,6 +320,11 @@ is held as long as its note, a drum plays its own length, and any sound from the
 be one. `Music().play(song)` plays a song under a game, round and round, and `hearthglyph
 tracker` is the tracker to write them in: the keyboard is a piano, notes sound as you write them,
 space plays the song with a play head running down the rows, and ctrl+e writes it as a WAV file.
+The games have music now: the title screen, Ember Banners, Ember Front and Ember Hold, Ember
+Climb, Ember Crypt and Ember Delve, and the card table each have a song, made off the game's
+thread the first time and played round and round under it, with its own volume in Options. The
+songs are tracker files in `hearthglyph/games/songs/`, so `hearthglyph tracker
+hearthglyph/games/songs/title.json` opens the title's.
 
 ```python
 fx.add(Lightning((10, 0), (70, 58), branches=3))

@@ -34,8 +34,8 @@ from typing import Any
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 from .sound import RATE, Player, Sound, mix, note_freq, render
 
-__all__ = ["Song", "Cell", "Music", "INSTRUMENTS", "CHANNELS", "parse_cell", "save_song", "load_song", "MAX_SECONDS",
-           "MIX"]
+__all__ = ["Song", "Cell", "Music", "INSTRUMENTS", "CHANNELS", "parse_cell", "save_song", "load_song", "song_json",
+           "MAX_SECONDS", "MIX"]
 
 MAX_SECONDS = 180.0                     # a song lasts three minutes at most
 MIX = 0.45                              # every note's share, so four channels at once don't clip
@@ -275,10 +275,22 @@ class Song:
             raise CorruptSaveError(f"a song isn't right: {e}", cause=e) from e
 
 
+def song_json(song: Song) -> str:
+    """``song`` as JSON text, a pattern's row to a line, so a file reads (and changes) row by row."""
+    data = song.to_data()
+    patterns = data.pop("patterns")
+    head = json.dumps(data, indent=1)[:-2]                    # without the closing brace
+    blocks = []
+    for name, rows in patterns.items():
+        lines = ",\n".join("   " + json.dumps(row) for row in rows)
+        blocks.append(f"  {json.dumps(name)}: [\n{lines}\n  ]")
+    return head + ',\n "patterns": {\n' + ",\n".join(blocks) + "\n }\n}\n"
+
+
 def save_song(path, song: Song) -> None:
-    """Keep ``song`` as a JSON file (the tracker opens it)."""
+    """Keep ``song`` as a JSON file, a row to a line (the tracker opens it)."""
     from .store import atomic_write
-    atomic_write(path, json.dumps(song.to_data(), indent=1) + "\n")
+    atomic_write(path, song_json(song))
 
 
 def load_song(path) -> Song:
@@ -330,6 +342,17 @@ class Music:
         self.started = self.clock()
         self.rounds += 1
         return self.player.play(self.song, self.volume)
+
+    def set_volume(self, volume: float) -> None:
+        """Change how loud it is, 0 to 1; a song playing starts again at the new volume (its
+        sound is made at a volume)."""
+        volume = max(0.0, min(1.0, float(volume)))
+        if abs(volume - self.volume) < 1e-9:
+            return
+        self.volume = volume
+        if self.song is not None:
+            self.player.stop()
+            self._start()
 
     def update(self) -> None:
         """Start it again if it has ended and loops (or let it go if it doesn't)."""
