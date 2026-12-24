@@ -3194,3 +3194,90 @@ small open field (shallows, if either sails), both sides attack-moving (`v` choo
 kind first); `q` comes back.
 `UnitEditor(path, back=...)` can be opened from a game of your own, and so can
 `RtsScene(make, level=0, back=..., title=...)`.
+
+## Grid tactics
+
+`hearthglyph.engine.tactics` is turn-based tactics on a grid of tiles with height, in the manner
+of Fire Emblem and Final Fantasy Tactics. `hearthglyph tactics` is the lab to play it in.
+
+A `Board` is rows of ground (`GROUNDS`) and, if you like, rows of heights `0` to `9`:
+
+| | ground | move cost | cover | armour | |
+|---|---|---|---|---|---|
+| `.` | grass | 1 | | | |
+| `,` `=` | road, bridge | 1 | | | |
+| `T` | forest | 2 | 20 | 1 | a cavalier pays 1 more |
+| `^` | hill | 2 | 10 | 1 | |
+| `"` | marsh | 3 | −10 | | |
+| `_` | sand | 2 | −5 | | |
+| `F` | fort | 1 | 20 | 2 | heals a fifth of its health each turn |
+| `~` | water | | | | only fliers |
+| `#` | rock | | | | nothing |
+
+Cover comes off the chance to hit whoever stands there, armour off the damage they take.
+
+A `Job` is what a unit is: health, attack, defence, magic, resistance, speed, skill, move, jump
+(the most height it can climb or drop in one step), its weapon, its reach (nearest and furthest
+tile), and how its stats grow. `JOBS` has nine: the knight (heavy, slow, poor at climbing), the
+soldier and fighter (lance and axe), the swordsman (quick, often strikes twice), the archer (two
+or three tiles), the mage (fire at one or two, against resistance), the cleric (heals, can't
+fight), the thief (quick, climbs anything, deadly from behind), the cavalier (fast on the flat)
+and the flier (over water and cliffs, brought down by arrows).
+
+```python
+from hearthglyph.engine.tactics import Battle, Board, Unit
+
+board = Board(["..T...", "..~...", "......"], ["000300", "000000", "000000"])
+battle = Battle(board, [Unit("knight", 1, 0, 0, leader=True), Unit("fighter", 2, 5, 2, "w")], goal="leader")
+knight, fighter = battle.units
+battle.reach(knight)               # every tile it can end its move on, and what it costs
+battle.move(knight, (1, 0))
+battle.forecast(knight, fighter)   # damage, hit, crit, times, side, height, and the answer
+battle.end_phase()                 # side 2's phase; battle.play_ai() plays it for the computer
+```
+
+The sides take turns by phases: in a side's phase each of its units may move once and act once
+(attack, heal or wait), and the phase ends when `end_phase` is called. A unit can pass its
+friends but not stop on them, and can't pass its enemies.
+
+What a strike does (`forecast`, then `attack`) depends on:
+
+- **height**: from higher it hits harder (a tenth more for each level, up to three tenths), from
+  lower softer; bows and tomes reach a tile further from two or more higher, and a blow can't
+  reach up or down further than the striker could jump;
+- **facing**: each unit faces a way, the way it last went or struck; a blow from the side hits a
+  quarter harder and surer, from behind half harder, surer still, more often critical, and isn't
+  answered; whoever's struck turns to face whoever struck them, so getting behind takes doing;
+- **ground**: cover and armour, as above;
+- **weapons**: swords beat axes, axes beat lances, lances beat swords (`TRIANGLE`: more damage and
+  surer for the winner); bows hit fliers twice as hard; magic goes against resistance;
+- **answers and speed**: a unit struck from the front or side strikes back if it can reach; one
+  four or more faster than the other strikes twice.
+
+Units gain experience (more for a kill) and go up a level each hundred, each stat growing by its
+job's chance. `outcome()` is `"won"` or `"lost"` for the player's side: by routing the other side
+(`goal="rout"`), or by beating their leader (`goal="leader"`, where losing yours loses).
+
+`plan(unit)` is the computer's choice for a unit: it weighs every tile the unit could reach and
+everyone it could strike from there (the damage it would likely do, a kill, striking from the
+side or behind, the answer it would take, cover and height), or else closes in on the nearest
+foe; healers look after the most hurt. `play(unit)` carries it out, and `play_ai()` plays a whole
+phase.
+
+A battle is data as a `TacticsMap` (rows, heights, placed units with their facing, name and
+leader, the goal, and its own jobs if it has any): `save_tactics` and `load_tactics` keep it as
+JSON, and `hearthglyph tactics battle.json` plays one. `SAMPLE` is a ford held by raiders, with
+archers on a hill.
+
+### The tactics lab
+
+`hearthglyph tactics` plays a battle from above: each tile four cells across and two down, in its
+ground's colour, lighter the higher it stands, with its height in its corner; each unit is its
+job's letter in its side's colour with an arrow for its facing, and a star on a leader. The
+arrows move the cursor (or click a tile); `enter` on one of your units shows where it can go in
+blue and whom it could strike from there in red; `enter` on a tile moves it there; then `a`
+attacks, `h` heals or `w` waits. Choosing a target goes through who's in reach, with the forecast
+in the side panel (damage, hit, critical, how many times, from which side, and the answer); then
+the arrows choose which way it faces. `esc` goes back a step, and takes a move back until the unit
+acts. `n` finds the next of your units still to act, `e` ends your phase, and the computer plays
+the other side a unit at a time.

@@ -146,6 +146,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the sounds of battle](#workbench-the-sounds-of-battle)
 - [Workbench: the skirmish map editor](#workbench-the-skirmish-map-editor)
 - [Workbench: the unit editor](#workbench-the-unit-editor)
+- [Engine: grid tactics](#engine-grid-tactics)
+- [Workbench: the tactics lab](#workbench-the-tactics-lab)
 - [Engine: procedural generation](#engine-procedural-generation)
 - [Engine: minds](#engine-minds)
 - [Engine: loot](#engine-loot)
@@ -11837,6 +11839,207 @@ The unit editor (see the module's notes).
 - `.draw_preview(s: Surface, x: int, y: int, width: int, height: int) -> None`
 - `.hints() -> list`
 - `.leave() -> None`
+
+## Engine: grid tactics
+
+`hearthglyph.engine.tactics` — Turn-based tactics on a grid with height, facing, ground and jobs, and a computer opponent.
+
+### `Battle(board: Board, units: Iterable[Unit], jobs: dict[str, Job] | None = None, goal: str = 'rout', player: int = 1, seed: int = 0)`
+
+*class*
+
+A tactics battle without a screen.
+
+- `board` — where it's fought
+- `units` — who's on it (their `hp` is filled to full, `id` numbered)
+- `jobs` — the kinds of unit (:data:`JOBS` unless given)
+- `goal` — `rout` (beat every one of theirs) or `leader` (beat their leader; lose if yours falls)
+- `player` — whose side wins and loses
+- `seed` — for the dice
+
+- `.add(u: Unit) -> Unit`
+- `.teams`
+- `.alive(team: int | None = None) -> list[Unit]`
+- `.unit_at(c: Cell) -> Unit | None`
+- `.job(u: Unit) -> Job`
+- `.stat(u: Unit, name: str) -> int`
+- `.can_stand(u: Unit, c: Cell) -> bool`
+- `.step_cost(u: Unit, a: Cell, b: Cell) -> int | None` — Move points to step from `a` to `b` (None: it can't).
+- `.reach(u: Unit) -> dict[Cell, int]` — Every tile `u` can end its move on, with what it costs (its own tile at 0); it can pass its friends but not stop on them, and can't pass its enemies.
+- `.path(u: Unit, to: Cell) -> list[Cell]` — The tiles `u` walks through to get to `to` (from its own, both included); [] if it can't.
+- `.move(u: Unit, to: Cell) -> list[Cell]` — Move `u` to `to` (it must be in `reach`); it ends up facing the way it went. Returns the path.
+- `.in_reach(u: Unit, target: Cell, frm: Cell | None = None) -> bool` — Can `u`, standing at `frm` (where it is unless given), strike or heal at `target`? Bows and tomes reach a tile further from two or more higher.
+- `.targets(u: Unit, frm: Cell | None = None) -> list[Unit]` — Who `u` could strike (or, a healer, heal) from `frm`.
+- `.forecast(u: Unit, v: Unit, frm: Cell | None = None, answer: bool = True) -> Forecast` — What `u` striking (or healing) `v` from `frm` would do, with `v`'s answer.
+- `.attack(u: Unit, v: Unit) -> list[Strike]` — `u` strikes `v` (and `v` answers, as `forecast` says); `u` turns to face `v` and has acted, and `v`, if it stands, turns to face `u`.
+- `.heal(u: Unit, v: Unit) -> int` — `u` heals `v`; returns how much.
+- `.wait(u: Unit, facing: str | None = None) -> None` — `u` is done for this phase, facing `facing` if given.
+- `.face(u: Unit, facing: str) -> None` — Turn `u` (it costs nothing; a unit done for the phase still chooses its facing).
+- `.end_phase() -> int` — End this side's phase and start the next side's: its units can move and act again, and those in forts heal. Returns whose phase it is.
+- `.outcome() -> str | None` — `"won"` or `"lost"` for `player`, or None while it goes on.
+- `.plan(u: Unit) -> tuple[Cell, Unit | None, str]` — What `u` should do: where to move, whom to strike or heal (None: no one), and which way to face. It weighs each tile it can reach and each target from there: damage it would likely do, a kill, the answer it would take, cover and height.
+- `.play(u: Unit) -> list[Strike]` — Carry out `plan` for `u`: move, strike or heal (or wait), and face.
+- `.play_ai(team: int | None = None) -> None` — Play the whole phase of `team` (the side whose phase it is unless given), unit by unit, then end it.
+
+### `Board(rows: list[str], heights: list[str] | None = None, grounds: dict[str, Ground] | None = None)`
+
+*class*
+
+Tiles of ground with heights.
+
+- `rows` — one character a tile (keys of `grounds`); ragged rows are filled with rock
+- `heights` — one digit a tile, the same size (missing: all 0)
+
+- `.inside(c: Cell) -> bool`
+- `.ground(c: Cell) -> Ground`
+- `.h(c: Cell) -> int`
+- `.neighbours(c: Cell) -> list[Cell]`
+
+### `Unit(job: str, team: int, x: int, y: int, facing: str = 'e', name: str = '', leader: bool = False, level: int = 1, xp: int = 0, hp: int = -1, moved: bool = False, acted: bool = False, gains: dict[str, int] = <factory>, id: int = 0)`
+
+*class*
+
+Someone on the board. `hp` starts full; `leader` matters when the goal is the leader.
+
+- `.at`
+- `.alive`
+- `.done`
+
+### `Job(name: str, glyph: str, hp: int, atk: int, defence: int, magic: int, res: int, speed: int, skill: int, move: int, jump: int, weapon: str, reach: tuple[int, int] = (1, 1), heals: int = 0, flying: bool = False, title: str = '', about: str = '', growth: dict[str, int] = <factory>)`
+
+*class*
+
+What a unit is: its stats, how it moves, and what it fights with.
+
+- `move` — move points a turn
+- `jump` — the most height it can climb or drop in one step
+- `reach` — (nearest, furthest) tiles it can strike at
+- `heals` — strength of its healing (0: it fights instead)
+- `flying` — crosses water and any height, pays 1 for any ground, but bows hit it hard
+- `growth` — the chance in 100 of each stat going up a point at each level
+
+- `.magical`
+
+### `Ground(name: str, cost: int = 1, cover: int = 0, armour: int = 0, walk: bool = True, wall: bool = False, heal: float = 0.0, look: tuple[str, str] = ('#88aa66', '#4a6a38'))`
+
+*class*
+
+A kind of tile.
+
+- `cost` — move points to step onto it (fliers always pay 1)
+- `cover` — taken off the chance to hit whoever stands on it
+- `armour` — taken off the damage they take
+- `walk` — can units on foot stand on it (fliers can, unless `wall`)
+- `wall` — nothing goes on it, not even fliers
+- `heal` — share of full health got back by whoever starts their side's phase on it
+- `look` — (foreground, background) colours for a screen
+
+### `Forecast(damage: int, hit: int, crit: int, times: int, side: str, height: int, heal: int = 0, answer: 'Forecast | None' = None)`
+
+*class*
+
+What a strike would do: `damage` a hit (doubled on a critical), the chances in 100 to hit
+and to strike a critical, how many `times` it strikes, from which `side` (front, side or
+back), and the answer it would get (another Forecast, or None).
+
+### `Strike(by: Unit, at: Unit, hit: bool, crit: bool, damage: int, killed: bool)`
+
+*class*
+
+One blow struck in an exchange.
+
+### `TacticsMap(rows: list[str], heights: list[str] = <factory>, units: list[Placed] = <factory>, goal: str = 'rout', title: str = '', about: str = '', jobs: list[dict] | None = None)`
+
+*class*
+
+A battle as data: the board's rows and heights, who stands where, the goal, and the
+battle's own jobs if it has any (else :data:`JOBS`).
+
+- `.board() -> Board`
+- `.battle(seed: int = 0, player: int = 1) -> Battle` — A `Battle` from this map.
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'TacticsMap'`
+
+### `Placed(job: str, team: int, x: int, y: int, facing: str = 'e', name: str = '', leader: bool = False)`
+
+*class*
+
+A unit on a `TacticsMap` at the start.
+
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Placed'`
+
+### `side_struck(attacker: Cell, defender: Cell, facing: str) -> str`
+
+*function*
+
+`front`, `side` or `back`: where a blow from `attacker` lands on a unit at
+`defender` facing `facing`.
+
+### `save_tactics(path, battle: TacticsMap) -> None`
+
+*function*
+
+### `load_tactics(path) -> TacticsMap`
+
+*function*
+
+A `TacticsMap` from a JSON file written by `save_tactics`.
+
+### `jobs_to_data(jobs: dict[str, Job]) -> list[dict]`
+
+*function*
+
+Every job as plain data, for a JSON file.
+
+### `jobs_from_data(data: list) -> dict[str, Job]`
+
+*function*
+
+### `job_to_data(j: Job) -> dict`
+
+*function*
+
+### `job_from_data(data: dict) -> Job`
+
+*function*
+
+## Workbench: the tactics lab
+
+`hearthglyph.bench.tactics_ui` — Play a tactics battle from above, with the forecast of every strike.
+
+### `TacticsScene(battle: TacticsMap | None = None, seed: int = 1, back=None, title: str = 'Tactics lab', on_over=None)`
+
+*class* · extends `Scene`
+
+The tactics lab.
+
+- `battle` — what to play (the sample battle unless given)
+- `seed` — for the dice
+- `back` — called when it's left (else the app quits)
+- `title` — what the top line calls it
+- `on_over` — `fn(result, turns)` once, when it's `"won"` or `"lost"`
+
+- `.reset() -> None`
+- `.say(text: str) -> None`
+- `.ready() -> list[Unit]`
+- `.choose(c) -> None` — Enter on tile `c`, by the mode.
+- `.open_actions() -> None`
+- `.act(what: str) -> None`
+- `.strike() -> None`
+- `.finish() -> None`
+- `.end_turn_of_unit() -> None`
+- `.undo_move() -> None`
+- `.end_phase() -> None`
+- `.judge() -> bool`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.leave() -> None`
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.style(spec: str) -> Style`
+- `.view() -> tuple[int, int, int, int]` — (left, top, tiles across, tiles down) of the board on screen.
+- `.cell_at(x: int, y: int)`
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.draw_side(s: Surface, x: int, y: int, w: int, h: int) -> None`
 
 ## Engine: procedural generation
 

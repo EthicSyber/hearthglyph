@@ -6,6 +6,17 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Grid tactics: `hearthglyph.engine.tactics` has `Battle`, turn-based tactics on a `Board` of
+  tiles with height and ground (forest, hills, marsh, sand, forts that heal, water and rock), with
+  units of nine jobs (knight, soldier, fighter, swordsman, archer, mage, cleric, thief, cavalier,
+  flier) that each move, jump and reach their own way. Every strike weighs height, facing (from
+  the side or behind hits harder and isn't answered), cover and armour, and the weapon triangle,
+  and `forecast` shows it all before you choose; units answer, strike twice when much faster, and
+  go up levels. `plan` and `play_ai` are a computer opponent, and battles are JSON files
+  (`TacticsMap`, `save_tactics`, `load_tactics`). `hearthglyph tactics` is the lab to play in.
+
 ### Changed
 
 - The website shows Kindle in the colours of the theme it's in: the icon, the favicon and the

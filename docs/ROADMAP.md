@@ -36,6 +36,19 @@ release actually holds.
 | 0.15 | true 3D: a software renderer with textures, lamps and fog; models with moving parts as OBJ files, the model viewer and model editor; worlds to walk, climb and jump in, with props, skies, doors and lifts; 3D levels as files and the 3D level editor; first-person fighting with kinds of damage, summoners and keys carried; weapons and enemies as an armoury with its editor and arena; Ember Hold, a shooter template and tutorial 24; the website, with the toolkit playing in the browser |
 | 0.16 | real-time strategy: choosing units and their orders, moving as a crowd, fog of war and a minimap, harvesters and bases with power and a tech tree, weapons against armour, veterans and specialists, ships, kinds of ground and resources, a computer opponent at five levels, missions, superweapons and tower defence; every unit a pixel sprite up close, every building its own drawing, sounds from the synth; the unit and map editors; Ember Front, a strategy template and tutorial 25 |
 
+## Being built: 0.17, tactics and music
+
+Done so far:
+- grid tactics: nine jobs with their own move, jump and reach; height, facing, ground and the
+  weapon triangle in every strike, with a forecast; turns by phases and a computer opponent;
+  `hearthglyph tactics`
+
+To do:
+- tactics up close (an isometric view with height), and more to fight with
+- the battle-map and job editors
+- a grid tactics showcase, a template and a tutorial
+- a tracker for chiptune songs, and music for the games
+
 ## After 0.16
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
@@ -52,11 +65,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - the toolkit on phone terminals (Termux on Android, Blink and a-Shell on iOS): bigger targets
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
-
-**0.17, music and tactics:**
-- a tracker for chiptune songs
-- tactics with height, facing and classes
-- a grid tactics showcase
 
 **0.18, arcade:** a shoot-'em-up, an Out Run style racer, falling-block and match-3 puzzles, and their templates.
 
