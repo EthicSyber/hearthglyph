@@ -1,0 +1,174 @@
+{
+ "format": "hearthglyph-tactics",
+ "version": 1,
+ "title": "The hill fort",
+ "about": "The vanguard broken, the road climbs to an old hill fort where Varek holds the gate. Tamsin, a thief who knows the back ways, joins you. Fell Varek inside the walls; mind the archers on them.",
+ "goal": "leader",
+ "rows": [
+  "TTT.....^^^^^^^.....",
+  "TT.....^^#FFF#^^....",
+  "T......^^#F.F#^^..TT",
+  ".......^^^F.F^^^..TT",
+  "........^^^,^^^.....",
+  "..TT.......,........",
+  "..TT.......,....\"\"..",
+  "...........,....\"\"..",
+  "..,,,,,,,,,,........",
+  "..,................."
+ ],
+ "heights": [
+  "00000000122222100000",
+  "00000001233333210000",
+  "00000001233333210000",
+  "00000001213331210000",
+  "00000000112221100000",
+  "00000000000100000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000"
+ ],
+ "units": [
+  {
+   "job": "knight",
+   "team": 1,
+   "at": [
+    3,
+    9
+   ],
+   "facing": "n",
+   "name": "Hale",
+   "leader": true,
+   "look": "hero"
+  },
+  {
+   "job": "swordsman",
+   "team": 1,
+   "at": [
+    4,
+    8
+   ],
+   "facing": "n",
+   "name": "Rook"
+  },
+  {
+   "job": "archer",
+   "team": 1,
+   "at": [
+    2,
+    9
+   ],
+   "facing": "n",
+   "name": "Wren"
+  },
+  {
+   "job": "cleric",
+   "team": 1,
+   "at": [
+    1,
+    8
+   ],
+   "facing": "n",
+   "name": "Ama"
+  },
+  {
+   "job": "cavalier",
+   "team": 1,
+   "at": [
+    6,
+    9
+   ],
+   "facing": "e",
+   "name": "Dace"
+  },
+  {
+   "job": "flier",
+   "team": 1,
+   "at": [
+    1,
+    6
+   ],
+   "facing": "n",
+   "name": "Kite"
+  },
+  {
+   "job": "thief",
+   "team": 1,
+   "at": [
+    5,
+    9
+   ],
+   "facing": "n",
+   "name": "Tamsin"
+  },
+  {
+   "job": "fighter",
+   "team": 2,
+   "at": [
+    11,
+    2
+   ],
+   "facing": "s",
+   "name": "Varek",
+   "leader": true
+  },
+  {
+   "job": "soldier",
+   "team": 2,
+   "at": [
+    11,
+    4
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "archer",
+   "team": 2,
+   "at": [
+    10,
+    1
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "archer",
+   "team": 2,
+   "at": [
+    12,
+    3
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "knight",
+   "team": 2,
+   "at": [
+    7,
+    5
+   ],
+   "facing": "w"
+  },
+  {
+   "job": "soldier",
+   "team": 2,
+   "at": [
+    15,
+    6
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "mage",
+   "team": 2,
+   "at": [
+    16,
+    3
+   ],
+   "facing": "s"
+  }
+ ],
+ "factions": {
+  "1": "white",
+  "2": "black"
+ }
+}

@@ -39,8 +39,8 @@ positional arguments:
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
                         bigtext, road, monsteredit, defence, mission, rtsmap,
-                        unitedit, lootedit, delve, front, hold, crypt,
-                        dungeon, dungeonedit, stageedit, fighteredit,
+                        unitedit, lootedit, delve, banners, front, hold,
+                        crypt, dungeon, dungeonedit, stageedit, fighteredit,
                         moveedit, duel, trials, replay, arcade, fight,
                         training, versus, frames, paths, tactics, jobedit,
                         tacticsmap, rts, atlas, loot, minds, genlab, sectors,
@@ -294,6 +294,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `unitedit` | the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom |
 | `lootedit` | the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit |
 | `delve` | Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom |
+| `banners` | Ember Banners: grid tactics, a campaign of four battles where your units keep their levels and the fallen stay fallen; banners N practises battle N |
 | `front` | Ember Front: real-time strategy, a campaign of four missions and skirmishes on any map; front N starts mission N, front FOLDER adds your maps |
 | `hold` | Ember Hold: first person in true 3D: the Ash Road, the Cinder Halls and the Warden's forge; hold N starts in level N |
 | `crypt` | Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt |

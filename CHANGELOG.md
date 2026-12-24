@@ -38,6 +38,12 @@ All notable changes are recorded here. The format follows
   weapon and reach, healing, flying, growth), with the job's sprites and how it fares against
   every other job face to face (`fare`). Saving writes the jobs into the battle; renaming a job
   follows into its units, and a job a unit is can't be taken away.
+- Ember Banners, `hearthglyph banners`: a grid tactics campaign of four battles, the white
+  knights under Hale against Mordane's black knights. Units carry their levels, experience and
+  gains from battle to battle, others join on the way, and the fallen are gone for good unless the
+  battle is fought again straight away; any battle can be practised, and there are achievements.
+  The tactics lab takes `prepare` (to set up a battle's units each time it starts) and
+  `again=False` (no starting over), for games like it.
 
 ### Changed
 

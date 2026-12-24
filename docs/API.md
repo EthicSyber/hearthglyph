@@ -12016,7 +12016,7 @@ Every job as plain data, for a JSON file.
 
 `hearthglyph.bench.tactics_ui` — Play a tactics battle up close or from above, with the forecast of every strike.
 
-### `TacticsScene(battle: TacticsMap | None = None, seed: int = 1, back=None, title: str = 'Tactics lab', on_over=None, view: str = 'iso')`
+### `TacticsScene(battle: TacticsMap | None = None, seed: int = 1, back=None, title: str = 'Tactics lab', on_over=None, view: str = 'iso', prepare=None, again: bool = True)`
 
 *class* · extends `Scene`
 
@@ -12028,6 +12028,9 @@ The tactics lab.
 - `title` — what the top line calls it
 - `on_over` — `fn(result, turns)` once, when it's `"won"` or `"lost"`
 - `view` — `"iso"` up close, or `"top"` from above (`v` switches)
+- `prepare` — `fn(battle)` each time the battle starts (and starts again with `r`),
+    before the first phase: a campaign puts its units' levels in here
+- `again` — whether `r` starts the battle again (a campaign may want it off)
 
 - `.reset() -> None`
 - `.say(text: str) -> None`

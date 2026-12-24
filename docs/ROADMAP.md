@@ -50,9 +50,11 @@ Done so far:
   looks, dress the sides as factions, and play it; `hearthglyph tacticsmap`
 - the job editor: each job's stats, move, weapon, reach and growth, with how it fares against
   every other job; `hearthglyph jobedit`
+- Ember Banners: four battles of the white knights against the black, with levels carried and
+  the fallen gone for good; `hearthglyph banners`
 
 To do:
-- a grid tactics showcase, a template and a tutorial
+- a grid tactics template and a tutorial
 - a tracker for chiptune songs, and music for the games
 
 ## After 0.16

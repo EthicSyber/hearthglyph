@@ -1,0 +1,223 @@
+{
+ "format": "hearthglyph-tactics",
+ "version": 1,
+ "title": "The black gate",
+ "about": "Mordane's keep stands over the last bridge, and Bram of the old guard rides in to stand with you. The black knight himself holds the gate. Cross under the walls, break his line and fell Mordane.",
+ "goal": "leader",
+ "rows": [
+  "##########FFFF######",
+  "#.......#F..F#.....#",
+  "#.......#....#.....#",
+  "#....,,,,,,,,,,....#",
+  "~~~~~~~~~==~~~~~~~~~",
+  "......,,,,,,,.......",
+  "..TT.....,......TT..",
+  ".TTT.....,.....^^T..",
+  "..T......,....^^^...",
+  ".........,.........."
+ ],
+ "heights": [
+  "33333333332221333333",
+  "31111111322223111113",
+  "31111111322223111113",
+  "31111111111111111113",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000012000",
+  "00000000000000112000",
+  "00000000000000000000"
+ ],
+ "units": [
+  {
+   "job": "knight",
+   "team": 1,
+   "at": [
+    9,
+    9
+   ],
+   "facing": "n",
+   "name": "Hale",
+   "leader": true,
+   "look": "hero"
+  },
+  {
+   "job": "swordsman",
+   "team": 1,
+   "at": [
+    8,
+    8
+   ],
+   "facing": "n",
+   "name": "Rook"
+  },
+  {
+   "job": "archer",
+   "team": 1,
+   "at": [
+    10,
+    8
+   ],
+   "facing": "n",
+   "name": "Wren"
+  },
+  {
+   "job": "cleric",
+   "team": 1,
+   "at": [
+    9,
+    8
+   ],
+   "facing": "n",
+   "name": "Ama"
+  },
+  {
+   "job": "cavalier",
+   "team": 1,
+   "at": [
+    7,
+    9
+   ],
+   "facing": "n",
+   "name": "Dace"
+  },
+  {
+   "job": "flier",
+   "team": 1,
+   "at": [
+    2,
+    8
+   ],
+   "facing": "n",
+   "name": "Kite"
+  },
+  {
+   "job": "thief",
+   "team": 1,
+   "at": [
+    11,
+    9
+   ],
+   "facing": "n",
+   "name": "Tamsin"
+  },
+  {
+   "job": "flier",
+   "team": 1,
+   "at": [
+    17,
+    8
+   ],
+   "facing": "n",
+   "name": "Ilsa",
+   "look": "griffon"
+  },
+  {
+   "job": "knight",
+   "team": 1,
+   "at": [
+    12,
+    9
+   ],
+   "facing": "n",
+   "name": "Bram"
+  },
+  {
+   "job": "swordsman",
+   "team": 2,
+   "at": [
+    10,
+    1
+   ],
+   "facing": "s",
+   "name": "Mordane",
+   "leader": true,
+   "look": "hero"
+  },
+  {
+   "job": "knight",
+   "team": 2,
+   "at": [
+    10,
+    3
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "knight",
+   "team": 2,
+   "at": [
+    11,
+    3
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "archer",
+   "team": 2,
+   "at": [
+    4,
+    2
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "archer",
+   "team": 2,
+   "at": [
+    16,
+    2
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "mage",
+   "team": 2,
+   "at": [
+    12,
+    2
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "cleric",
+   "team": 2,
+   "at": [
+    9,
+    2
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "thief",
+   "team": 2,
+   "at": [
+    6,
+    3
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "soldier",
+   "team": 2,
+   "at": [
+    15,
+    3
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "flier",
+   "team": 2,
+   "at": [
+    2,
+    1
+   ],
+   "facing": "s"
+  }
+ ],
+ "factions": {
+  "1": "white",
+  "2": "black"
+ }
+}

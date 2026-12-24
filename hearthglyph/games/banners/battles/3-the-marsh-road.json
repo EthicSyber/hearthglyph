@@ -1,0 +1,194 @@
+{
+ "format": "hearthglyph-tactics",
+ "version": 1,
+ "title": "The marsh road",
+ "about": "Beyond the fort the road crosses the marsh, where black riders on dark wings hunt. Ilsa of the griffon riders comes to your banner. Sorrel waits at the far side; fell her, and watch the archers' bows.",
+ "goal": "leader",
+ "rows": [
+  "\"\"\"\"\"..TT..\"\"\"\"\"..TT",
+  "\"\"~~\"...T...\"\"~~\"...",
+  "\"~~~~\"......\"~~~~\"..",
+  "\"\"~~\"..,,,,,,\"\"~\"\"..",
+  "..\"\"\"..,....,..\"\"...",
+  ".......,.TT.,.......",
+  "..TT...,.TT.,...\"\"..",
+  "..TT...,....,..\"\"~\"\"",
+  ".......,,,,,,...\"~~\"",
+  "..................\"\""
+ ],
+ "heights": [
+  "00000001100000000011",
+  "00000000100000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000011000000000",
+  "00110000011000000000",
+  "00110000000000000000",
+  "00000000000000000000",
+  "00000000000000000000"
+ ],
+ "units": [
+  {
+   "job": "knight",
+   "team": 1,
+   "at": [
+    2,
+    9
+   ],
+   "facing": "n",
+   "name": "Hale",
+   "leader": true,
+   "look": "hero"
+  },
+  {
+   "job": "swordsman",
+   "team": 1,
+   "at": [
+    3,
+    8
+   ],
+   "facing": "n",
+   "name": "Rook"
+  },
+  {
+   "job": "archer",
+   "team": 1,
+   "at": [
+    1,
+    9
+   ],
+   "facing": "n",
+   "name": "Wren"
+  },
+  {
+   "job": "cleric",
+   "team": 1,
+   "at": [
+    0,
+    8
+   ],
+   "facing": "n",
+   "name": "Ama"
+  },
+  {
+   "job": "cavalier",
+   "team": 1,
+   "at": [
+    5,
+    9
+   ],
+   "facing": "n",
+   "name": "Dace"
+  },
+  {
+   "job": "flier",
+   "team": 1,
+   "at": [
+    0,
+    6
+   ],
+   "facing": "n",
+   "name": "Kite"
+  },
+  {
+   "job": "thief",
+   "team": 1,
+   "at": [
+    4,
+    9
+   ],
+   "facing": "n",
+   "name": "Tamsin"
+  },
+  {
+   "job": "flier",
+   "team": 1,
+   "at": [
+    6,
+    8
+   ],
+   "facing": "n",
+   "name": "Ilsa",
+   "look": "griffon"
+  },
+  {
+   "job": "swordsman",
+   "team": 2,
+   "at": [
+    17,
+    0
+   ],
+   "facing": "s",
+   "name": "Sorrel",
+   "leader": true
+  },
+  {
+   "job": "archer",
+   "team": 2,
+   "at": [
+    14,
+    3
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "archer",
+   "team": 2,
+   "at": [
+    9,
+    1
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "flier",
+   "team": 2,
+   "at": [
+    18,
+    4
+   ],
+   "facing": "w"
+  },
+  {
+   "job": "flier",
+   "team": 2,
+   "at": [
+    12,
+    0
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "soldier",
+   "team": 2,
+   "at": [
+    10,
+    4
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "thief",
+   "team": 2,
+   "at": [
+    15,
+    6
+   ],
+   "facing": "w"
+  },
+  {
+   "job": "mage",
+   "team": 2,
+   "at": [
+    19,
+    2
+   ],
+   "facing": "s"
+  }
+ ],
+ "factions": {
+  "1": "white",
+  "2": "black"
+ }
+}

@@ -31,6 +31,7 @@ class TitleScene(Scene):
             MenuItem("Ember Crypt", "crypt", hint="first person · three dungeons · the Warden"),
             MenuItem("Ember Hold", "hold", hint="true 3D · the Ash Road · the Cinder Warden"),
             MenuItem("Ember Front", "front", hint="real-time strategy · a campaign · skirmishes"),
+            MenuItem("Ember Banners", "banners", hint="grid tactics · four battles · the black knights"),
             MenuItem("Ember Duel", "duel", hint="fighting · arcade · versus · training"),
             MenuItem("Ember Delve", "delve", hint="roguelike · a town above · six floors down"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
@@ -67,6 +68,9 @@ class TitleScene(Scene):
             from .front import front
             from .options import sounds
             self.app.push(front(sounds=sounds()))
+        elif v == "banners":
+            from .banners import banners
+            self.app.push(banners())
         elif v == "duel":
             from .duel import DuelMenu
             from .options import sounds

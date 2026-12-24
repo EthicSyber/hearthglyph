@@ -48,6 +48,7 @@ TARGETS = {
     "unitedit": "the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom",
     "lootedit": "the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit",
     "delve": "Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom",
+    "banners": "Ember Banners: grid tactics, a campaign of four battles where your units keep their levels and the fallen stay fallen; banners N practises battle N",
     "front": "Ember Front: real-time strategy, a campaign of four missions and skirmishes on any map; front N starts mission N, front FOLDER adds your maps",
     "hold": "Ember Hold: first person in true 3D: the Ash Road, the Cinder Halls and the Warden's forge; hold N starts in level N",
     "crypt": "Ember Crypt: first person, three dungeons down past rats, ghouls and wisps to the Warden; or yours: crypt FILE.txt",
@@ -92,7 +93,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -444,6 +445,15 @@ def _scene(w: str, args: argparse.Namespace):
                 raise HearthValueError(f"there's no mission {given}", hint=f"1 to {len(missions())}")
             return front(int(given) - 1, sounds=sounds()), "Ember Front"
         return front(sounds=sounds(), folder=given), "Ember Front"
+    if w == "banners":
+        from .games.banners import banners, battles
+        from .errors import HearthValueError
+        given = args.args[0] if args.args else None
+        if given is not None:
+            if not given.isdigit() or not 1 <= int(given) <= len(battles()):
+                raise HearthValueError(f"there's no battle {given}", hint=f"1 to {len(battles())}")
+            return banners(int(given) - 1), "Ember Banners"
+        return banners(), "Ember Banners"
     if w == "crypt":
         from .games.crypt import crypt
         from .games.options import sounds

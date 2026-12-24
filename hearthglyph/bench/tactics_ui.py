@@ -57,12 +57,16 @@ class TacticsScene(Scene):
     :param title: what the top line calls it
     :param on_over: ``fn(result, turns)`` once, when it's ``"won"`` or ``"lost"``
     :param view: ``"iso"`` up close, or ``"top"`` from above (``v`` switches)
+    :param prepare: ``fn(battle)`` each time the battle starts (and starts again with ``r``),
+        before the first phase: a campaign puts its units' levels in here
+    :param again: whether ``r`` starts the battle again (a campaign may want it off)
     """
 
     animated = True
 
     def __init__(self, battle: TacticsMap | None = None, seed: int = 1, back=None, title: str = "Tactics lab",
-                 on_over=None, view: str = "iso"):
+                 on_over=None, view: str = "iso", prepare=None, again: bool = True):
+        self.prepare, self.again = prepare, again
         self.map = battle or SAMPLE
         self.look = view if view in ("iso", "top") else "iso"
         self.zoom = 3
@@ -77,6 +81,8 @@ class TacticsScene(Scene):
     # ----------------------------------------------------------------- state
     def reset(self) -> None:
         self.battle: Battle = self.map.battle(seed=self.seed)
+        if self.prepare is not None:
+            self.prepare(self.battle)
         self.battle.on_event = self._event
         self.iso = iso_map(self.battle.board, ZOOMS[self.zoom])
         self.iso.view.turn = self.turned
@@ -233,7 +239,8 @@ class TacticsScene(Scene):
         if self.over is None:
             self.over = result
             self.mode = "over"
-            self.say(("You won" if result == "won" else "You lost") + f" in {self.battle.turn} turns. r plays again.")
+            self.say(("You won" if result == "won" else "You lost") + f" in {self.battle.turn} turns."
+                     + (" r plays again." if self.again else " q goes on."))
             if self.on_over is not None:
                 self.on_over(result, self.battle.turn)
         return True
@@ -267,7 +274,7 @@ class TacticsScene(Scene):
         if k in ("q", "ctrl+c"):
             self.leave()
             return True
-        if k == "r":
+        if k == "r" and self.again:
             self.reset()
             return True
         if k == "v":
@@ -542,12 +549,12 @@ class TacticsScene(Scene):
                                                              if self.map.factions else [])
                           if self.look == "iso" else []) +
                          [("v", "above" if self.look == "iso" else "close")] +
-                         ([] if self.look == "iso" else [("r", "again")]) + [("q", "leave")],
+                         ([] if self.look == "iso" or not self.again else [("r", "again")]) + [("q", "leave")],
                  "move": [("enter", "go here"), ("esc", "back")],
                  "act": list(self.actions) + [("esc", "back")],
                  "target": [("←→", "whom"), ("enter", "go"), ("esc", "back")],
                  "face": [("arrows", "face"), ("enter", "done")],
-                 "ai": [("q", "leave")], "over": [("r", "again"), ("q", "leave")]}[self.mode]
+                 "ai": [("q", "leave")], "over": ([("r", "again")] if self.again else []) + [("q", "leave")]}[self.mode]
         key_hints(s, s.height - 1, hints, 1)
 
     def draw_side(self, s: Surface, x: int, y: int, w: int, h: int) -> None:

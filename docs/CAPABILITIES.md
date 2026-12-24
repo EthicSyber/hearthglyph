@@ -422,6 +422,7 @@ hearthglyph replay FIGHT.json        # watch a saved fight again
 hearthglyph stageedit shrine         # a fighting stage's sky, floor and layers
 hearthglyph hold                     # Ember Hold: true 3D, the Ash Road to the Cinder Warden
 hearthglyph front                    # Ember Front: real-time strategy, a campaign and skirmishes
+hearthglyph banners                  # Ember Banners: grid tactics, four battles with the white and black knights
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph duel                     # Ember Duel: a fighting game, four fighters and the Cinder Warden
 hearthglyph delve                    # Ember Delve: a roguelike, a town above and six floors below
@@ -738,6 +739,24 @@ The maps and missions are files in `hearthglyph/games/front/`: maps for the map 
 in the mission format, with their briefings, objectives and triggers. `hearthglyph new my-game
 --template strategy` starts a game like it, with two maps, a mission, rules with a unit of its own and
 the editors, and [tutorial 25](tutorials/25-emberford.md) builds a smaller one from the pieces.
+
+## Ember Banners
+
+Grid tactics made only with the tactics engine. Mordane's black knights hold the river country,
+and Hale leads the white knights back through four battles: over *The ford*, up to *The hill
+fort*, along *The marsh road* where riders on dark wings hunt, and to *The black gate*, where
+Mordane himself waits. In each, fell the other side's captain and keep Hale alive. Your units
+carry their levels from battle to battle, Tamsin, Ilsa on her griffon and Bram join on the way,
+and one who falls is gone for good, unless you fight that battle again straight away to save
+them. Any battle can be practised with nothing kept, and there are achievements.
+
+```sh
+hearthglyph banners                   # play
+hearthglyph banners 3                 # practise The marsh road
+hearthglyph tacticsmap hearthglyph/games/banners/battles/4-the-black-gate.json   # see how one's made
+```
+
+The battles are files in `hearthglyph/games/banners/battles/`, made for the battle-map editor.
 
 ## Ember Crypt
 

@@ -3293,6 +3293,13 @@ the arrows choose which way it faces. `esc` goes back a step, and takes a move b
 acts. `n` finds the next of your units still to act, `e` ends your phase, and the computer plays
 the other side a unit at a time.
 
+A game plays its battles in the same scene: `TacticsScene(battle, back=fn, on_over=fn,
+prepare=fn, again=False)`. `on_over(result, turns)` is told once when it's won or lost,
+`prepare(battle)` runs each time the battle starts, before the first phase (a campaign gives its
+units their levels there), and `again=False` turns off `r`, so a won battle can't be fought twice
+for twice the experience. Ember Banners (`hearthglyph banners`) is a campaign built this way: its
+`Campaign` keeps the next battle, each unit's level, experience and gains, and who has fallen.
+
 The looks are in `hearthglyph.bench.tactics_looks`, for a game of your own: `SPRITES` holds a
 front and a back for each job (nine pixels across, fourteen down, `T` and `t` for the side's
 colour), `sprite_for(job, facing)` picks one for a facing on screen, `palette_for(colour)` fills
