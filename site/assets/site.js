@@ -19,7 +19,19 @@
     document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
       b.setAttribute("aria-checked", b.getAttribute("data-theme-choice") === name ? "true" : "false");
     });
+    brand(name);
     window.dispatchEvent(new CustomEvent("hg-theme", { detail: name }));
+  }
+  // Kindle in the theme's colours: the icon, the favicon and the banner each have a picture for
+  // every theme but ember (whose are the originals), in images/brand/themes/<theme>/.
+  function brand(name) {
+    document.querySelectorAll("[data-brand]").forEach(function (el) {
+      var attr = el.tagName === "LINK" ? "href" : "src";
+      var now = el.getAttribute(attr), file = el.getAttribute("data-brand");
+      var base = now.slice(0, now.indexOf("images/brand/") + "images/brand/".length);
+      var want = base + (name === "ember" ? "" : "themes/" + name + "/") + file;
+      if (now !== want) el.setAttribute(attr, want);
+    });
   }
   window.hgTheme = function () { return document.documentElement.getAttribute("data-theme") || "ember"; };
   document.querySelectorAll("[data-theme-choice]").forEach(function (b) {

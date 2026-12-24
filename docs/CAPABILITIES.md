@@ -846,6 +846,6 @@ hearthglyph/
               Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t25)
-scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py
+scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py
 tests/        the test suite (runs headless in seconds)
 ```

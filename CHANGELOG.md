@@ -6,6 +6,13 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The website shows Kindle in the colours of the theme it's in: the icon, the favicon and the
+  banner turn icy blue in frost, old gold in brass and silver in mono, and in cyber Kindle is
+  neon magenta between cyan brackets, and the flame on the theme button glows in the theme's own
+  colour. `scripts/make_brand.py` makes the pictures from the originals.
+
 ## [0.16.0] - 2026-12-23
 
 Real-time strategy. Units are chosen with a click, a box or a control group and given orders, and

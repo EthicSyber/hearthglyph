@@ -101,6 +101,9 @@ img { max-width: 100%; height: auto; }
 .icon-btn:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 6px 18px var(--glow-soft); color: var(--fg); text-decoration: none; }
 .icon-btn svg { width: 19px; height: 19px; }
 .theme-pick { position: relative; }
+.theme-pick > .icon-btn { color: var(--accent); }           /* the flame, in the theme's own colour */
+.theme-pick > .icon-btn svg { fill: color-mix(in srgb, var(--accent) 22%, transparent); filter: drop-shadow(0 0 5px var(--glow)); }
+.theme-pick > .icon-btn:hover { color: var(--accent2); }
 .theme-menu { left: auto; right: 0; min-width: 210px; }
 .theme-menu button {
   display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 9px;

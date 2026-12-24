@@ -142,6 +142,14 @@ def test_themes_search_and_api(built):
     for name in THEMES:
         assert f'[data-theme="{name}"]' in css and f'[data-swatch="{name}"]' in css
     assert "--accent:#ff8c42" in css                               # ember's own accent
+    index_page = (out / "index.html").read_text(encoding="utf-8")
+    for file in ("icon-128.png", "banner-wide.jpg"):                # Kindle in each theme's colours
+        assert f'data-brand="{file}"' in index_page
+        for name in THEMES:
+            if name != "ember":
+                assert (out / "assets" / "images" / "brand" / "themes" / name / file).exists(), (name, file)
+    assert "themes/" in (out / "assets" / "site.js").read_text(encoding="utf-8")
+    assert ".theme-pick > .icon-btn { color: var(--accent); }" in (out / "assets" / "site.css").read_text(encoding="utf-8")
     index = json.loads((out / "assets" / "search.json").read_text(encoding="utf-8"))
     assert any(e["u"].startswith("api.html#") for e in index) and any(e["h"] == "The game engine" for e in index)
     api = (out / "api.html").read_text(encoding="utf-8")

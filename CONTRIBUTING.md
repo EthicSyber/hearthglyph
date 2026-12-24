@@ -43,7 +43,9 @@ python scripts/make_reference.py --check
 If the last one fails, run `python scripts/make_reference.py` to regenerate the API, command-line
 and card-rules pages, and commit them. If you changed how something looks, regenerate the
 pictures too: `python scripts/make_screenshots.py` for the stills and `python scripts/make_gifs.py`
-for the animations (or `python scripts/make_gifs.py cards shop` for just some).
+for the animations (or `python scripts/make_gifs.py cards shop` for just some). After changing
+Kindle's pictures in `docs/images/brand`, `python scripts/make_brand.py` makes the website's
+version for each theme.
 
 Then add a line to the **Unreleased** section of [CHANGELOG.md](CHANGELOG.md) saying what changed,
 in words a user would understand.

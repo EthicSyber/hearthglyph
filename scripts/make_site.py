@@ -691,7 +691,7 @@ class Site:
 <meta property="og:image" content="{SITE_URL}assets/images/brand/social-preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#15110f">
-<link rel="icon" href="{a('assets/images/brand/icon-128.png')}">
+<link rel="icon" href="{a('assets/images/brand/icon-128.png')}" data-brand="icon-128.png">
 <link rel="stylesheet" href="{v('assets/themes.css')}">
 <link rel="stylesheet" href="{v('assets/site.css')}">
 <script>window.HG_THEMES={json.dumps(self.theme_names)};try{{var t=localStorage.getItem("hg-theme");if(t&&window.HG_THEMES.indexOf(t)>=0)document.documentElement.setAttribute("data-theme",t)}}catch(e){{}}</script>
@@ -700,7 +700,7 @@ class Site:
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="nav">
-  <a class="brand" href="{a('index.html')}" aria-label="hearthglyph home"><img src="{a('assets/images/brand/icon-128.png')}" alt="" width="34" height="34"><span>hearth<b>glyph</b></span></a>
+  <a class="brand" href="{a('index.html')}" aria-label="hearthglyph home"><img src="{a('assets/images/brand/icon-128.png')}" data-brand="icon-128.png" alt="" width="34" height="34"><span>hearth<b>glyph</b></span></a>
   <nav class="links" aria-label="Main">
     <a href="{a('index.html')}"{on('home')}>Home</a>
     <div class="drop"><button class="menu-btn" type="button" aria-expanded="false" aria-haspopup="true">Features ▾</button>
@@ -722,7 +722,7 @@ class Site:
 <footer>
   <div class="wrap">
     <div class="cols">
-      <div><a class="brand" href="{a('index.html')}"><img src="{a('assets/images/brand/icon-128.png')}" alt="" width="28" height="28"><span>hearth<b>glyph</b></span></a>
+      <div><a class="brand" href="{a('index.html')}"><img src="{a('assets/images/brand/icon-128.png')}" data-brand="icon-128.png" alt="" width="28" height="28"><span>hearth<b>glyph</b></span></a>
         <p>A terminal toolkit for Python, written from scratch with zero dependencies. Version {html.escape(self.version)}.</p></div>
       <div><h5>Explore</h5>{"".join(f'<a href="{a(t.id + ".html")}">{t.title}</a>' for t in TOPICS)}<a href="{a('security/index.html')}">The security track</a></div>
       <div><h5>Learn</h5><a href="{a('docs/quickstart.html')}">Getting started</a><a href="{a('docs/tutorials/index.html')}">Tutorials</a><a href="{a('docs/cookbook.html')}">Cookbook</a><a href="{a('api.html')}">API</a><a href="{a('docs/engine.html')}">The game engine</a></div>
@@ -758,7 +758,7 @@ class Site:
 <section class="hero">
   <canvas class="embers" data-density="1.2" aria-hidden="true"></canvas>
   <div class="wrap">
-    <img class="logo" src="assets/images/brand/banner-wide.jpg" alt="hearthglyph: Kindle the ember inside the angle brackets of a prompt" width="1600" height="504">
+    <img class="logo" src="assets/images/brand/banner-wide.jpg" data-brand="banner-wide.jpg" alt="hearthglyph: Kindle the ember inside the angle brackets of a prompt" width="1600" height="504">
     <h1>Make the terminal a place you <em>want to stay</em>.</h1>
     <p class="lead">A terminal toolkit for Python, written from scratch with zero dependencies: flicker-free rendering, modern input, widgets and an app framework, with workbenches, editors, a game engine and games built on top.</p>
     <div class="cta">

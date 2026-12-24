@@ -19,4 +19,11 @@ build a terminal program on. Kindle's story is in [the lore of Kindle](../../KIN
 
 The palette matches the default `ember` theme: accent `#ff8c42` on a near-black `#15110f`.
 
+The website has a Kindle for each of its other themes, in `themes/<theme>/` (`icon-128.png`,
+`icon-512.png`, `banner-wide.jpg`), and shows the one that goes with the theme it's in: icy blue
+for `frost`, old gold for `brass`, silver for `mono`, and for `cyber` a neon magenta Kindle
+between cyan brackets, its two colours. They're made from the originals here by
+`python scripts/make_brand.py` (with Pillow), which turns the hue and fades the darkest pixels into
+each theme's background; run it again after changing an original.
+
 ![Kindle, the hearthglyph mascot](mascot-square.png)
