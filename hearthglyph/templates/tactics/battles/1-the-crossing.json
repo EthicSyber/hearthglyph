@@ -1,0 +1,132 @@
+{
+ "format": "hearthglyph-tactics",
+ "version": 1,
+ "title": "The crossing",
+ "about": "Bandits hold the far side of the river. Cross by the bridge and fell their warlord; your ranger can shoot over the water from four tiles away.",
+ "goal": "leader",
+ "rows": [
+  "..TT....^^^.....",
+  ".TTT...^^^^^....",
+  "........^^^.....",
+  "................",
+  "~~~~~~==~~~~~~~~",
+  "~~~~~~==~~~~~~~~",
+  "................",
+  "..TT.......\"\"...",
+  ".TTT.......\"\"...",
+  "................"
+ ],
+ "heights": [
+  "0000000011100000",
+  "0000000122210000",
+  "0000000011100000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000"
+ ],
+ "units": [
+  {
+   "job": "knight",
+   "team": 1,
+   "at": [
+    6,
+    8
+   ],
+   "facing": "n",
+   "name": "Captain",
+   "leader": true
+  },
+  {
+   "job": "swordsman",
+   "team": 1,
+   "at": [
+    5,
+    8
+   ],
+   "facing": "n"
+  },
+  {
+   "job": "ranger",
+   "team": 1,
+   "at": [
+    7,
+    9
+   ],
+   "facing": "n",
+   "name": "Ash"
+  },
+  {
+   "job": "cleric",
+   "team": 1,
+   "at": [
+    4,
+    9
+   ],
+   "facing": "n"
+  },
+  {
+   "job": "cavalier",
+   "team": 1,
+   "at": [
+    8,
+    8
+   ],
+   "facing": "n"
+  },
+  {
+   "job": "fighter",
+   "team": 2,
+   "at": [
+    9,
+    1
+   ],
+   "facing": "s",
+   "name": "Warlord",
+   "leader": true
+  },
+  {
+   "job": "soldier",
+   "team": 2,
+   "at": [
+    6,
+    2
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "archer",
+   "team": 2,
+   "at": [
+    10,
+    2
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "thief",
+   "team": 2,
+   "at": [
+    3,
+    1
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "mage",
+   "team": 2,
+   "at": [
+    12,
+    2
+   ],
+   "facing": "s"
+  }
+ ],
+ "factions": {
+  "1": "white",
+  "2": "black"
+ }
+}

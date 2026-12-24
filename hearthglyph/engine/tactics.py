@@ -802,15 +802,16 @@ class TacticsMap:
                                      for p in self.units],
                       jobs, self.goal, player, seed)
 
-    def problems(self, factions: "set[str] | None" = None) -> list[str]:
+    def problems(self, factions: "set[str] | None" = None, jobs: "dict[str, Job] | None" = None) -> list[str]:
         """What would spoil the battle, in words (empty when it's ready to play): fewer than two
         sides, units off the board, on top of each other or on ground they can't stand on, jobs
         that don't exist, a side with no leader when the goal is the leader, and factions not in
-        ``factions`` (when given)."""
+        ``factions`` (when given). Its own jobs count first, then ``jobs`` (a game's shared ones),
+        then :data:`JOBS`."""
         out: list[str] = []
         try:
             board = self.board()
-            jobs = jobs_from_data(self.jobs) if self.jobs else JOBS
+            jobs = jobs_from_data(self.jobs) if self.jobs else (jobs or JOBS)
         except HearthglyphException as e:
             return [str(e)]
         if self.goal not in GOALS:
@@ -871,6 +872,28 @@ def save_tactics(path, battle: TacticsMap) -> None:
     atomic_write(path, json.dumps(battle.to_data(), indent=1) + "\n")
 
 
+def save_jobs(path, jobs: dict[str, Job]) -> None:
+    """Keep ``jobs`` as a JSON file of their own, for a game whose battles share them (the job
+    editor opens it)."""
+    from ..term.store import atomic_write
+    atomic_write(path, json.dumps({"format": "hearthglyph-jobs", "version": 1, "jobs": jobs_to_data(jobs)},
+                                  indent=1) + "\n")
+
+
+def load_jobs(path) -> dict[str, Job]:
+    """Jobs from a file written by :func:`save_jobs`."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except OSError as e:
+        raise StorageError(f"can't read {path}: {e.strerror or e}", cause=e) from e
+    except json.JSONDecodeError as e:
+        raise CorruptSaveError(f"{path} isn't JSON: {e}", cause=e) from e
+    if not isinstance(data, dict) or data.get("format") != "hearthglyph-jobs" or not isinstance(data.get("jobs"), list):
+        raise CorruptSaveError(f"{path} isn't a file of jobs")
+    return jobs_from_data(data["jobs"])
+
+
 def load_tactics(path) -> TacticsMap:
     """A :class:`TacticsMap` from a JSON file written by :func:`save_tactics`."""
     try:
@@ -920,4 +943,4 @@ SAMPLE = TacticsMap(
 
 __all__ = ["Battle", "Board", "Forecast", "Ground", "GROUNDS", "Job", "JOBS", "Placed", "Strike", "TacticsMap",
            "Unit", "FACINGS", "GOALS", "STATS", "TRIANGLE", "WEAPONS", "SAMPLE", "side_struck", "job_to_data",
-           "job_from_data", "jobs_to_data", "jobs_from_data", "save_tactics", "load_tactics"]
+           "job_from_data", "jobs_to_data", "jobs_from_data", "save_jobs", "load_jobs", "save_tactics", "load_tactics"]

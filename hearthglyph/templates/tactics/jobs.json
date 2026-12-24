@@ -1,0 +1,316 @@
+{
+ "format": "hearthglyph-jobs",
+ "version": 1,
+ "jobs": [
+  {
+   "name": "knight",
+   "glyph": "K",
+   "hp": 26,
+   "atk": 9,
+   "defence": 11,
+   "magic": 0,
+   "res": 2,
+   "speed": 3,
+   "skill": 6,
+   "move": 4,
+   "jump": 1,
+   "weapon": "lance",
+   "reach": [
+    1,
+    1
+   ],
+   "title": "Knight",
+   "about": "Heavy armour and a lance: hard to hurt, slow to move, poor at climbing.",
+   "growth": {
+    "hp": 80,
+    "atk": 45,
+    "defence": 60,
+    "res": 15,
+    "speed": 20,
+    "skill": 35
+   }
+  },
+  {
+   "name": "soldier",
+   "glyph": "S",
+   "hp": 22,
+   "atk": 8,
+   "defence": 7,
+   "magic": 0,
+   "res": 3,
+   "speed": 6,
+   "skill": 7,
+   "move": 5,
+   "jump": 2,
+   "weapon": "lance",
+   "reach": [
+    1,
+    1
+   ],
+   "title": "Soldier",
+   "about": "A lance and a shield: steady, and good against swords.",
+   "growth": {
+    "hp": 75,
+    "atk": 45,
+    "defence": 40,
+    "res": 20,
+    "speed": 35,
+    "skill": 45
+   }
+  },
+  {
+   "name": "fighter",
+   "glyph": "F",
+   "hp": 25,
+   "atk": 11,
+   "defence": 5,
+   "magic": 0,
+   "res": 1,
+   "speed": 7,
+   "skill": 5,
+   "move": 5,
+   "jump": 2,
+   "weapon": "axe",
+   "reach": [
+    1,
+    1
+   ],
+   "title": "Fighter",
+   "about": "An axe: hits hard, misses more, and good against lances.",
+   "growth": {
+    "hp": 85,
+    "atk": 60,
+    "defence": 30,
+    "res": 10,
+    "speed": 35,
+    "skill": 30
+   }
+  },
+  {
+   "name": "swordsman",
+   "glyph": "W",
+   "hp": 21,
+   "atk": 8,
+   "defence": 5,
+   "magic": 0,
+   "res": 3,
+   "speed": 11,
+   "skill": 11,
+   "move": 5,
+   "jump": 2,
+   "weapon": "sword",
+   "reach": [
+    1,
+    1
+   ],
+   "title": "Swordsman",
+   "about": "A sword: fast and sure, often striking twice, and good against axes.",
+   "growth": {
+    "hp": 65,
+    "atk": 40,
+    "defence": 25,
+    "res": 25,
+    "speed": 60,
+    "skill": 60
+   }
+  },
+  {
+   "name": "archer",
+   "glyph": "A",
+   "hp": 19,
+   "atk": 8,
+   "defence": 4,
+   "magic": 0,
+   "res": 3,
+   "speed": 7,
+   "skill": 10,
+   "move": 5,
+   "jump": 2,
+   "weapon": "bow",
+   "reach": [
+    2,
+    3
+   ],
+   "title": "Archer",
+   "about": "A bow, at two or three tiles (further from high ground): deadly to fliers, helpless up close.",
+   "growth": {
+    "hp": 60,
+    "atk": 45,
+    "defence": 25,
+    "res": 20,
+    "speed": 40,
+    "skill": 60
+   }
+  },
+  {
+   "name": "mage",
+   "glyph": "M",
+   "hp": 17,
+   "atk": 0,
+   "defence": 2,
+   "magic": 10,
+   "res": 7,
+   "speed": 7,
+   "skill": 8,
+   "move": 5,
+   "jump": 2,
+   "weapon": "tome",
+   "reach": [
+    1,
+    2
+   ],
+   "title": "Mage",
+   "about": "Fire from a tome, at one or two tiles, against resistance: it burns through armour.",
+   "growth": {
+    "hp": 55,
+    "magic": 60,
+    "defence": 15,
+    "res": 45,
+    "speed": 40,
+    "skill": 40
+   }
+  },
+  {
+   "name": "cleric",
+   "glyph": "C",
+   "hp": 17,
+   "atk": 0,
+   "defence": 2,
+   "magic": 7,
+   "res": 9,
+   "speed": 6,
+   "skill": 6,
+   "move": 5,
+   "jump": 2,
+   "weapon": "staff",
+   "reach": [
+    1,
+    1
+   ],
+   "heals": 10,
+   "title": "Cleric",
+   "about": "A staff that heals a friend beside them; can't fight at all.",
+   "growth": {
+    "hp": 55,
+    "magic": 50,
+    "defence": 15,
+    "res": 55,
+    "speed": 35,
+    "skill": 35
+   }
+  },
+  {
+   "name": "thief",
+   "glyph": "T",
+   "hp": 18,
+   "atk": 6,
+   "defence": 3,
+   "magic": 0,
+   "res": 2,
+   "speed": 12,
+   "skill": 10,
+   "move": 6,
+   "jump": 3,
+   "weapon": "sword",
+   "reach": [
+    1,
+    1
+   ],
+   "title": "Thief",
+   "about": "Quick and light, climbs anything: weak alone, deadly from behind.",
+   "growth": {
+    "hp": 55,
+    "atk": 35,
+    "defence": 20,
+    "res": 20,
+    "speed": 70,
+    "skill": 55
+   }
+  },
+  {
+   "name": "cavalier",
+   "glyph": "V",
+   "hp": 24,
+   "atk": 9,
+   "defence": 7,
+   "magic": 0,
+   "res": 2,
+   "speed": 8,
+   "skill": 7,
+   "move": 7,
+   "jump": 1,
+   "weapon": "sword",
+   "reach": [
+    1,
+    1
+   ],
+   "title": "Cavalier",
+   "about": "On horseback: covers ground fast on the flat, but the horse won't climb or take to forest well.",
+   "growth": {
+    "hp": 75,
+    "atk": 45,
+    "defence": 35,
+    "res": 20,
+    "speed": 45,
+    "skill": 40
+   }
+  },
+  {
+   "name": "flier",
+   "glyph": "P",
+   "hp": 19,
+   "atk": 7,
+   "defence": 4,
+   "magic": 0,
+   "res": 7,
+   "speed": 10,
+   "skill": 9,
+   "move": 7,
+   "jump": 9,
+   "weapon": "lance",
+   "reach": [
+    1,
+    1
+   ],
+   "flying": true,
+   "title": "Flier",
+   "about": "On wings: over water, walls of cliff and anything else; arrows bring it down.",
+   "growth": {
+    "hp": 60,
+    "atk": 40,
+    "defence": 20,
+    "res": 50,
+    "speed": 55,
+    "skill": 45
+   }
+  },
+  {
+   "name": "ranger",
+   "glyph": "R",
+   "hp": 18,
+   "atk": 6,
+   "defence": 3,
+   "magic": 0,
+   "res": 2,
+   "speed": 8,
+   "skill": 9,
+   "move": 5,
+   "jump": 3,
+   "weapon": "bow",
+   "reach": [
+    2,
+    4
+   ],
+   "title": "Ranger",
+   "about": "A longbow that reaches four tiles, and quick over rough ground.",
+   "growth": {
+    "hp": 55,
+    "atk": 45,
+    "defence": 15,
+    "res": 20,
+    "speed": 50,
+    "skill": 55
+   }
+  }
+ ]
+}

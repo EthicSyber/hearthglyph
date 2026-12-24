@@ -11963,7 +11963,7 @@ for a screen to draw it in, and doesn't change the fighting.
 
 - `.board() -> Board`
 - `.battle(seed: int = 0, player: int = 1) -> Battle` — A `Battle` from this map.
-- `.problems(factions: 'set[str] | None' = None) -> list[str]` — What would spoil the battle, in words (empty when it's ready to play): fewer than two sides, units off the board, on top of each other or on ground they can't stand on, jobs that don't exist, a side with no leader when the goal is the leader, and factions not in `factions` (when given).
+- `.problems(factions: 'set[str] | None' = None, jobs: 'dict[str, Job] | None' = None) -> list[str]` — What would spoil the battle, in words (empty when it's ready to play): fewer than two sides, units off the board, on top of each other or on ground they can't stand on, jobs that don't exist, a side with no leader when the goal is the leader, and factions not in `factions` (when given). Its own jobs count first, then `jobs` (a game's shared ones), then :data:`JOBS`.
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'TacticsMap'`
 
@@ -12110,7 +12110,7 @@ its feet so two sides in the same faction can still be told apart.
 
 `hearthglyph.bench.tacticsmapedit` — Paint a tactics board's ground and heights, set out each side's units and factions, and play it.
 
-### `TacticsMapEditor(path: Any = None, back: Callable[[], Any] | None = None)`
+### `TacticsMapEditor(path: Any = None, back: Callable[[], Any] | None = None, jobs: dict | None = None)`
 
 *class* · extends `Scene`
 
@@ -12118,7 +12118,10 @@ The battle-map editor (see the module's notes).
 
 - `path` — a battle file to open (and save to); without one, a copy of the sample battle
 - `back` — called to leave, when another scene opened this one
+- `jobs` — a game's own jobs, for a battle without its own (they aren't saved into it, but
+    they're what it's played and checked with)
 
+- `.check() -> list[str]`
 - `.map_width`
 - `.map_height`
 - `.jobs`
@@ -12159,14 +12162,16 @@ The special looks a faction has beyond its jobs (`""` first, for none).
 
 `hearthglyph.bench.jobedit` — A tactics battle's jobs, with how each fares against the rest.
 
-### `JobEditor(path: Any = None, back: Callable[[], Any] | None = None)`
+### `JobEditor(path: Any = None, back: Callable[[], Any] | None = None, battle: TacticsMap | None = None)`
 
 *class* · extends `DataEditor`
 
 The job editor (see the module's notes).
 
-- `path` — a battle file to open (and save to); without one, a copy of the sample battle
+- `path` — a battle file, or a file of jobs, to open (and save to); without one, a copy of
+    the sample battle
 - `back` — called to leave, when another scene opened this one
+- `battle` — with a file of jobs, the battle `g` plays with them
 
 - `.jobs() -> dict` — The jobs as they are now (`hearthglyph.engine.tactics.Job` by name).
 - `.fields(list_name: str) -> list[Field]`
@@ -12176,7 +12181,7 @@ The job editor (see the module's notes).
 - `.value(f: Field) -> Any`
 - `.set_value(f: Field, value: Any) -> bool`
 - `.nudge(f: Field, by: int) -> None`
-- `.with_jobs() -> TacticsMap` — The battle, carrying these jobs.
+- `.with_jobs() -> TacticsMap | None` — The battle, carrying these jobs (None for a file of jobs given no battle).
 - `.save_to(path: Any) -> None`
 - `.more_keys(k: str) -> bool` — Keys a particular editor adds.
 - `.play() -> None` — Play the battle with these jobs in the tactics lab.

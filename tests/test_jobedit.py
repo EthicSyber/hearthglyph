@@ -92,3 +92,24 @@ def test_saving_into_the_battle_and_playing(tmp_path):
     assert next(i for i in again.lists["jobs"] if i["name"] == "knight")["move"] == 6
     scene, name = _scene("jobedit", build_parser().parse_args(["jobedit", str(path)]))
     assert isinstance(scene, JobEditor) and name == "jobedit"
+
+
+def test_a_file_of_jobs_on_its_own(tmp_path):
+    from hearthglyph.engine.tactics import load_jobs, save_jobs
+    from hearthglyph.errors import CorruptSaveError
+    import pytest
+    path = tmp_path / "jobs.json"
+    save_jobs(path, JOBS)
+    assert load_jobs(path)["knight"] == JOBS["knight"]
+    ed, app = editor(path)
+    assert ed.shared and ed.battle is None
+    ed.set_value(FIELDS[field(ed, "name")], "paladin")                       # nothing to follow it into
+    ed._save(path)
+    assert "paladin" in load_jobs(path) and "knight" not in load_jobs(path)
+    press(app, "g")
+    assert app.scene is ed                                                    # no battle to play
+    with_battle = JobEditor(path, battle=SAMPLE)
+    assert with_battle.with_jobs().jobs and any(j["name"] == "paladin" for j in with_battle.with_jobs().jobs)
+    save_tactics(tmp_path / "b.json", SAMPLE)
+    with pytest.raises(CorruptSaveError):
+        load_jobs(tmp_path / "b.json")

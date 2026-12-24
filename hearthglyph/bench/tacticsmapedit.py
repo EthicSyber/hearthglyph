@@ -33,8 +33,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..engine.tactics import FACINGS, GOALS, GROUNDS, JOBS, SAMPLE, Placed, TacticsMap, jobs_from_data, load_tactics, \
-    save_tactics
+from ..engine.tactics import FACINGS, GOALS, GROUNDS, JOBS, SAMPLE, Placed, TacticsMap, jobs_from_data, jobs_to_data, \
+    load_tactics, save_tactics
 from ..errors import HearthglyphException
 from ..term import Key, Mouse, Scene, Surface, alert, ask_text, key_hints
 from ..term.pixels import PixelCanvas, pixel_mode
@@ -70,11 +70,13 @@ class TacticsMapEditor(Scene):
 
     :param path: a battle file to open (and save to); without one, a copy of the sample battle
     :param back: called to leave, when another scene opened this one
+    :param jobs: a game's own jobs, for a battle without its own (they aren't saved into it, but
+        they're what it's played and checked with)
     """
     mouse_moves = True
 
-    def __init__(self, path: Any = None, back: Callable[[], Any] | None = None):
-        self.path, self.back = path, back
+    def __init__(self, path: Any = None, back: Callable[[], Any] | None = None, jobs: dict | None = None):
+        self.path, self.back, self.shared = path, back, jobs
         self.map = load_tactics(path) if path is not None and Path(path).exists() else copy.deepcopy(SAMPLE)
         self._square()
         self.mode = "ground"
@@ -89,7 +91,10 @@ class TacticsMapEditor(Scene):
         self.canvas: PixelCanvas | None = None
         self.screen = (100, 30)
         self._stroke = False
-        self.problems = self.map.problems(set(FACTIONS))
+        self.problems = self.check()
+
+    def check(self) -> list[str]:
+        return self.map.problems(set(FACTIONS), self.shared)
 
     # ------------------------------------------------------------------ the board
     @property
@@ -109,7 +114,7 @@ class TacticsMapEditor(Scene):
 
     @property
     def jobs(self) -> dict:
-        return jobs_from_data(self.map.jobs) if self.map.jobs else JOBS
+        return jobs_from_data(self.map.jobs) if self.map.jobs else (self.shared or JOBS)
 
     def ground_at(self, x: int, y: int):
         return GROUNDS.get(self.map.rows[y][x], GROUNDS["#"])
@@ -130,7 +135,7 @@ class TacticsMapEditor(Scene):
             del self.undo[:-200]
         fn()
         self.dirty = True
-        self.problems = self.map.problems(set(FACTIONS))
+        self.problems = self.check()
 
     def _set(self, rows: list[str], x: int, y: int, ch: str) -> None:
         rows[y] = rows[y][:x] + ch + rows[y][x + 1:]
@@ -257,7 +262,7 @@ class TacticsMapEditor(Scene):
         elif k == "ctrl+z":
             if self.undo:
                 self.map = self.undo.pop()
-                self.problems = self.map.problems(set(FACTIONS))
+                self.problems = self.check()
         elif k in ("q", "escape"):
             self.leave()
         elif k == "tab":
@@ -394,6 +399,8 @@ class TacticsMapEditor(Scene):
             return
         from .tactics_ui import TacticsScene
         battle = copy.deepcopy(self.map)
+        if not battle.jobs and self.shared:
+            battle.jobs = jobs_to_data(self.shared)
         self.app.push(TacticsScene(battle, back=lambda: self.app.pop(self.app.scene),
                                    title=battle.title or "Your battle"))
 

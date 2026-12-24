@@ -108,6 +108,20 @@ objectives and triggers, and `rules.json` with every kind of unit and building, 
 ground, including a mortar of its own made at the factory. Skirmishes count wins and missions keep
 best times.
 
+```sh
+hearthglyph new my-march --template tactics
+cd my-march
+python game.py                          # the menu: the battles in order, the editors
+python game.py --battle 2               # straight into the second battle
+python game.py --edit battles/2-the-mill.json    # the battle-map editor, g plays it
+python game.py --jobs                   # the job editor on jobs.json
+pytest                                  # its tests
+```
+
+That one is [grid tactics](#grid-tactics): two battles of the white knights against the black,
+each opening when the one before is won, with the fewest turns kept, and `jobs.json` with every
+job, including a ranger of its own whose longbow reaches four tiles.
+
 ## The game loop
 
 A terminal app redraws when it can: 30 times a second on one computer, 12 on a slow link,
@@ -3343,7 +3357,7 @@ that don't exist. `g` won't play a battle with problems.
 
 ### The job editor
 
-`hearthglyph jobedit [battle.json]` edits the jobs a battle fights with. They're kept in its file
+`hearthglyph jobedit [battle.json | jobs.json]` edits the jobs a battle fights with. They're kept in its file
 (a battle without its own uses the ten in `JOBS`), and saving writes them back into it with the
 board and units untouched. Each job has its letter, title and what it is, its seven stats, move
 and jump, weapon and reach (typed as `1-1`, or `2-3` for a bow; `←` and `→` move the far end),
@@ -3354,3 +3368,9 @@ damage it does with its chance to hit (×2 when it strikes twice), and the answe
 from `fare(jobs, mine, theirs)`. `n` copies a job and `x` takes one away, but not while a unit in
 the battle is one; a new name follows into the battle's units. `g` plays the battle with these
 jobs in the tactics lab.
+
+A game whose battles share their jobs keeps them in a file of their own: `save_jobs(path, jobs)`
+and `load_jobs(path)`. The job editor opens one of those too (`JobEditor(path, battle=b)`, where
+`g` plays `b` with them), the battle-map editor takes them for battles without their own
+(`TacticsMapEditor(path, jobs=...)`, which checks and plays with them but doesn't save them in),
+and `TacticsMap.problems(factions, jobs)` counts them.

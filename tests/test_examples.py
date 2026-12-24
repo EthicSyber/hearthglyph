@@ -672,3 +672,44 @@ def test_t25_emberford(tmp_path, monkeypatch):
     sk = mod.skirmish(3)
     App(sk, headless=(110, 32)).step(dt=0)
     assert sk.them is not None and sk.them.level == 3 and "mortar" in sk.field.kinds
+
+
+def test_t26_causeway(tmp_path, monkeypatch):
+    from hearthglyph.engine import Stats
+    from hearthglyph.engine.tactics import load_jobs, load_tactics
+    monkeypatch.chdir(tmp_path)
+    mod = load("t26_causeway")
+    b = mod.battle()
+    assert b.problems({"white", "black"}) == [] and b.goal == "leader"
+    fight = b.battle(seed=1)
+    garrow = next(u for u in fight.units if u.name == "Garrow")
+    assert fight.job(garrow).reach == (1, 2)
+    thief = next(u for u in fight.units if u.job == "thief")
+    f = fight.forecast(garrow, thief, (thief.x - 2, thief.y))
+    assert f.damage > 0 and f.answer is None                                    # two tiles off: no answer
+
+    def wins(levels):
+        n = 0
+        for seed in range(6):
+            s = b.battle(seed=seed)
+            mod.harder(levels)(s)
+            while s.outcome() is None and s.turn < 40:
+                s.play_ai()
+            n += s.outcome() == "won"
+        return n
+    easy, hard = wins(0), wins(3)
+    assert easy >= 4 and hard < easy
+    files = mod.save()
+    assert [p.name for p in files] == ["battle.json", "jobs.json"]
+    assert load_tactics(tmp_path / "causeway" / "battle.json").units[1].job == "halberdier"
+    assert "halberdier" in load_jobs(tmp_path / "causeway" / "jobs.json")
+    records = Stats("causeway", save=False)
+    scene = mod.play(records, levels=1)
+    app = App(scene, headless=(100, 30))
+    app.step(dt=0)
+    assert scene.battle.units[-1].level == 2                                     # prepared a level on
+    for u in scene.battle.units:
+        if u.team == 2 and u.leader:
+            u.hp = 0
+    scene.judge()
+    assert records["turns"] == 1

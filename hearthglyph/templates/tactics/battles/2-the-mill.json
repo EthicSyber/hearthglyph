@@ -1,0 +1,150 @@
+{
+ "format": "hearthglyph-tactics",
+ "version": 1,
+ "title": "The mill",
+ "about": "The bandits' chief has walled himself into the old mill. Get in by the gate on its east side and fell him; mind the archers on the walls and the hill.",
+ "goal": "leader",
+ "rows": [
+  "####....TT......",
+  "#FF#....TT..^^..",
+  "#F.#.......^^^^.",
+  "#..=........^^..",
+  "#####...........",
+  "......,,,,,,....",
+  "..TT..,....,....",
+  "..TT..,....,.\"\".",
+  "......,,,,,,.\"\".",
+  "................"
+ ],
+ "heights": [
+  "2222000000000000",
+  "2222000000001100",
+  "2222000000012210",
+  "2222100000001100",
+  "2222200000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000"
+ ],
+ "units": [
+  {
+   "job": "knight",
+   "team": 1,
+   "at": [
+    6,
+    9
+   ],
+   "facing": "n",
+   "name": "Captain",
+   "leader": true
+  },
+  {
+   "job": "swordsman",
+   "team": 1,
+   "at": [
+    5,
+    9
+   ],
+   "facing": "n"
+  },
+  {
+   "job": "ranger",
+   "team": 1,
+   "at": [
+    7,
+    9
+   ],
+   "facing": "n",
+   "name": "Ash"
+  },
+  {
+   "job": "cleric",
+   "team": 1,
+   "at": [
+    4,
+    9
+   ],
+   "facing": "n"
+  },
+  {
+   "job": "cavalier",
+   "team": 1,
+   "at": [
+    8,
+    9
+   ],
+   "facing": "n"
+  },
+  {
+   "job": "flier",
+   "team": 1,
+   "at": [
+    10,
+    9
+   ],
+   "facing": "n"
+  },
+  {
+   "job": "swordsman",
+   "team": 2,
+   "at": [
+    1,
+    2
+   ],
+   "facing": "s",
+   "name": "Miller",
+   "leader": true
+  },
+  {
+   "job": "archer",
+   "team": 2,
+   "at": [
+    2,
+    1
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "soldier",
+   "team": 2,
+   "at": [
+    3,
+    3
+   ],
+   "facing": "e"
+  },
+  {
+   "job": "fighter",
+   "team": 2,
+   "at": [
+    9,
+    2
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "archer",
+   "team": 2,
+   "at": [
+    13,
+    2
+   ],
+   "facing": "s"
+  },
+  {
+   "job": "thief",
+   "team": 2,
+   "at": [
+    12,
+    6
+   ],
+   "facing": "w"
+  }
+ ],
+ "factions": {
+  "1": "white",
+  "2": "black"
+ }
+}

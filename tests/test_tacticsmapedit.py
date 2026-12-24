@@ -122,3 +122,24 @@ def test_saving_playing_and_the_command(tmp_path):
     assert app.scene is ed                                                    # one side: it won't play
     scene, name = _scene("tacticsmap", build_parser().parse_args(["tacticsmap", str(path)]))
     assert isinstance(scene, TacticsMapEditor) and name == "tacticsmap" and scene.map.factions[1] == "black"
+
+
+def test_a_games_shared_jobs():
+    from dataclasses import replace
+    from hearthglyph.engine.tactics import JOBS, TacticsMap
+    ranger = replace(JOBS["archer"], name="ranger", glyph="R", reach=(2, 4))
+    shared = {**JOBS, "ranger": ranger}
+    battle = TacticsMap(["......"] * 4, units=[Placed("ranger", 1, 0, 0, leader=True),
+                                               Placed("knight", 2, 5, 3, leader=True)])
+    assert any("no job 'ranger'" in p for p in battle.problems())
+    assert battle.problems(jobs=shared) == []
+    ed = TacticsMapEditor(jobs=shared)
+    app = App(ed, headless=(100, 30))
+    app.step(dt=0)
+    ed.map = battle
+    ed.change(lambda: None)
+    assert ed.problems == [] and "ranger" in ed.jobs
+    press(app, "g")
+    from hearthglyph.bench.tactics_ui import TacticsScene
+    assert isinstance(app.scene, TacticsScene) and app.scene.battle.jobs["ranger"].reach == (2, 4)
+    assert ed.map.jobs is None                                               # not saved into the battle

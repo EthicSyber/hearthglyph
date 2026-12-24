@@ -15,16 +15,21 @@ and how it fares against every job on open ground, face to face: the damage it d
 chance to hit (×2 when it strikes twice), and the answer it gets. ``n`` copies a job, ``x``
 takes it away (not while a unit in the battle is one), ``[`` and ``]`` move it; a new name
 follows into the battle's units. ``g`` plays the battle with these jobs in the tactics lab.
+
+A game whose battles share their jobs keeps them in a file of their own
+(:func:`~hearthglyph.engine.tactics.save_jobs`); given one of those, this edits it, and ``g``
+plays the battle it was given (``battle=``) with them.
 """
 from __future__ import annotations
 
 import copy
+import json
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable
 
 from ..engine.tactics import JOBS, SAMPLE, STATS, WEAPONS, Board, Battle, TacticsMap, Unit, job_to_data, \
-    jobs_from_data, load_tactics, save_tactics
+    jobs_from_data, load_jobs, load_tactics, save_jobs, save_tactics
 from ..errors import CorruptSaveError
 from ..term import Surface
 from ..term.pixels import PixelCanvas, pixel_mode
@@ -60,14 +65,21 @@ def fare(jobs: dict, mine: str, theirs: str):
 class JobEditor(DataEditor):
     """The job editor (see the module's notes).
 
-    :param path: a battle file to open (and save to); without one, a copy of the sample battle
+    :param path: a battle file, or a file of jobs, to open (and save to); without one, a copy of
+        the sample battle
     :param back: called to leave, when another scene opened this one
+    :param battle: with a file of jobs, the battle ``g`` plays with them
     """
     title = "Jobs"
 
-    def __init__(self, path: Any = None, back: Callable[[], Any] | None = None):
-        self.battle = load_tactics(path) if path is not None and Path(path).exists() else copy.deepcopy(SAMPLE)
-        jobs = jobs_from_data(self.battle.jobs) if self.battle.jobs else JOBS
+    def __init__(self, path: Any = None, back: Callable[[], Any] | None = None, battle: TacticsMap | None = None):
+        self.shared = path is not None and _is_jobs_file(path)        # a file of jobs, not a battle
+        if self.shared:
+            jobs = load_jobs(path)
+            self.battle = copy.deepcopy(battle) if battle is not None else None
+        else:
+            self.battle = load_tactics(path) if path is not None and Path(path).exists() else copy.deepcopy(SAMPLE)
+            jobs = jobs_from_data(self.battle.jobs) if self.battle.jobs else JOBS
         super().__init__({"jobs": [self._flat(job_to_data(j)) for j in jobs.values()]}, path)
         self.back = back
 
@@ -113,6 +125,8 @@ class JobEditor(DataEditor):
         if any(len(str(i.get("glyph", ""))) != 1 for i in self.lists["jobs"]):
             raise CorruptSaveError("a job's letter is one character")
         jobs = self.jobs()
+        if self.shared:
+            return
         used = next((p for p in self.battle.units if p.job not in jobs), None)
         if used is not None:
             raise CorruptSaveError(f"{used.name or 'a unit'} in the battle is a {used.job}: it can't go")
@@ -125,7 +139,7 @@ class JobEditor(DataEditor):
     def set_value(self, f: Field, value: Any) -> bool:
         if f.key == "name":
             old, new = self.item.get("name"), str(value or "").strip()
-            if new and old and new != old:
+            if new and old and new != old and not self.shared:
                 def rename():                                  # follow the name into the battle's units
                     self.item["name"] = new
                     self.battle.units = [replace(p, job=new) if p.job == old else p for p in self.battle.units]
@@ -146,15 +160,20 @@ class JobEditor(DataEditor):
             return
         super().nudge(f, by)
 
-    def with_jobs(self) -> TacticsMap:
-        """The battle, carrying these jobs."""
+    def with_jobs(self) -> TacticsMap | None:
+        """The battle, carrying these jobs (None for a file of jobs given no battle)."""
+        if self.battle is None:
+            return None
         out = copy.deepcopy(self.battle)
         out.jobs = [self._nested(i) for i in self.lists["jobs"]]
         return out
 
     def save_to(self, path: Any) -> None:
         self.check()
-        save_tactics(path, self.with_jobs())
+        if self.shared:
+            save_jobs(path, self.jobs())
+        else:
+            save_tactics(path, self.with_jobs())
 
     def more_keys(self, k: str) -> bool:
         if k == "g":
@@ -165,6 +184,9 @@ class JobEditor(DataEditor):
     def play(self) -> None:
         """Play the battle with these jobs in the tactics lab."""
         battle = self.with_jobs()
+        if battle is None:
+            self.note("There's no battle to play these jobs in.")
+            return
         problems = battle.problems(set(FACTIONS))
         if problems:
             self.note(f"Can't play it yet: {problems[0]}.")
@@ -229,6 +251,14 @@ class JobEditor(DataEditor):
             c.blit(i * across + max(0, (across - len(small[0])) // 2), 0, small, palette)
         c.draw(s, x, y)
         return y + rows + 1
+
+
+def _is_jobs_file(path: Any) -> bool:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and data.get("format") == "hearthglyph-jobs"
 
 
 __all__ = ["FIELDS", "JobEditor", "fare"]

@@ -44,6 +44,14 @@ All notable changes are recorded here. The format follows
   battle is fought again straight away; any battle can be practised, and there are achievements.
   The tactics lab takes `prepare` (to set up a battle's units each time it starts) and
   `again=False` (no starting over), for games like it.
+- A grid tactics template, `hearthglyph new my-war --template tactics`: two battles of the white
+  knights against the black, opening one after another, a ranger of its own in `jobs.json`, and
+  the battle-map and job editors. Jobs a game's battles share can be kept in a file of their own
+  (`save_jobs`, `load_jobs`), which the job editor opens and the battle-map editor uses
+  (`jobs=`).
+- Tutorial 26, the Greyfen causeway: grid tactics of your own, with a board and its heights, a
+  halberdier that strikes over a friend, factions, the forecast, a harder setting through
+  `prepare`, the files for the editors, and testing with `play_ai`.
 
 ### Changed
 

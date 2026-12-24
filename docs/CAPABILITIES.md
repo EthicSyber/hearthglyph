@@ -249,6 +249,16 @@ starts a game of your own, and [tutorial 25](tutorials/25-emberford.md) builds a
 |---|---|
 | ![The map editor: lava painted, the west half mirrored onto the east, then played](images/rtsmap.gif) | ![The unit editor: down the units with who beats whom, then tanks against soldiers in a trial](images/unitedit.gif) |
 
+`hearthglyph.engine.tactics` is grid tactics, a unit at a time: jobs with their own stats, move,
+jump and reach, ground that slows, hides and heals, height that helps the one above, facing that
+makes a strike from the side or behind count for more, the weapon triangle, a forecast of every
+strike before it's made, levels that grow by each job's chances, and a computer side that plans
+with the forecast. `hearthglyph tactics` plays a battle up close on an isometric board, every unit
+a pixel sprite, with the white and black knights as factions to dress each side in;
+`hearthglyph tacticsmap` paints battles, `hearthglyph jobedit` edits jobs with how each fares
+against the rest, `hearthglyph new my-war --template tactics` starts a game of your own, and
+[tutorial 26](tutorials/26-causeway.md) builds a small one in code.
+
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
 pushback and hit-stop, played a frame at a time. `hearthglyph frames` is a lab to watch it: a
@@ -757,6 +767,9 @@ hearthglyph tacticsmap hearthglyph/games/banners/battles/4-the-black-gate.json  
 ```
 
 The battles are files in `hearthglyph/games/banners/battles/`, made for the battle-map editor.
+`hearthglyph new my-game --template tactics` starts a game like it, with two battles, jobs with one of
+its own and the editors, and [tutorial 26](tutorials/26-causeway.md) builds a smaller one from the
+pieces.
 
 ## Ember Crypt
 

@@ -52,9 +52,10 @@ Done so far:
   every other job; `hearthglyph jobedit`
 - Ember Banners: four battles of the white knights against the black, with levels carried and
   the fallen gone for good; `hearthglyph banners`
+- a grid tactics template (`hearthglyph new my-war --template tactics`) and tutorial 26, the
+  Greyfen causeway
 
 To do:
-- a grid tactics template and a tutorial
 - a tracker for chiptune songs, and music for the games
 
 ## After 0.16

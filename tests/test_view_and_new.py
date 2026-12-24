@@ -286,6 +286,25 @@ def test_a_new_strategy_game_plays_and_its_tests_pass(tmp_path, capsys):
     assert "strategy" in TEMPLATES
 
 
+def test_a_new_tactics_game_plays_and_its_tests_pass(tmp_path, capsys):
+    folder = tmp_path / "river march"
+    assert main(["new", str(folder), "--template", "tactics"]) == 0
+    out = capsys.readouterr().out
+    assert "python game.py --jobs" in out and "python game.py --edit" in out
+    names = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+    assert names == {"game.py", "test_game.py", "conftest.py", "README.md", "requirements.txt", "pyproject.toml",
+                     "jobs.json", "battles/1-the-crossing.json", "battles/2-the-mill.json"}
+    game = (folder / "game.py").read_text("utf-8")
+    assert 'TITLE = "River march"' in game and 'GAME = "river-march"' in game and "__TITLE__" not in game
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(root)}
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
+                         capture_output=True, text=True, encoding="utf-8", env=env, timeout=240)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "5 passed" in run.stdout
+    assert "tactics" in TEMPLATES
+
+
 def test_a_new_fighting_game_plays_and_its_tests_pass(tmp_path, capsys):
     folder = tmp_path / "back alley"
     assert main(["new", str(folder), "--template", "fighter"]) == 0
