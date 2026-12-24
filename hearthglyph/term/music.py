@@ -1,0 +1,350 @@
+"""Songs for the synth: patterns of notes on a few channels, played in order, as a tracker
+writes them, and :class:`Music` to play one under a game, looping.
+
+A :class:`Song` has channels (four by default: a lead, a harmony, a bass and drums), patterns
+(rows down, a cell for each channel in each row) and an order (which pattern plays next). Each
+row lasts the same time: ``60 / bpm / rows_per_beat`` seconds. A cell is text:
+
+- ``""`` (nothing): the note before goes on sounding;
+- ``"C#4"``: a note, on the channel's own instrument;
+- ``"C#4 bass"``: a note on another instrument;
+- ``"C#4 bass 6"``: and how loud, 1 to 9 (9 unless given);
+- ``"kick"``: an instrument on its own pitch (for drums);
+- ``"off"``: the note before stops.
+
+An instrument is a :class:`~hearthglyph.term.sound.Sound`. One whose ``sustain`` is 0 is held for
+as long as its note lasts (until the next note or ``off`` on its channel); any other plays its own
+length, as a drum does. :data:`INSTRUMENTS` are ready-made, and a song can have its own::
+
+    song = Song(title="Little march", bpm=120, patterns={"A": [
+        ["C5", "E4", "C3", "kick"], ["", "", "", "hat"], ["G4", "", "", "snare"], ["", "", "", "hat"]]},
+        order=["A", "A"])
+    Music().play(song)          # under a game, looping, until stop()
+"""
+from __future__ import annotations
+
+import array
+import hashlib
+import json
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..errors import CorruptSaveError, HearthValueError, StorageError
+from .sound import RATE, Player, Sound, mix, note_freq, render
+
+__all__ = ["Song", "Cell", "Music", "INSTRUMENTS", "CHANNELS", "parse_cell", "save_song", "load_song", "MAX_SECONDS",
+           "MIX"]
+
+MAX_SECONDS = 180.0                     # a song lasts three minutes at most
+MIX = 0.45                              # every note's share, so four channels at once don't clip
+
+#: Ready-made instruments, by name. Those with ``sustain=0`` are held as long as their note.
+INSTRUMENTS: dict[str, Sound] = {
+    "lead": Sound(wave="pulse", duty=0.25, attack=0.004, sustain=0, release=0.06, volume=0.34, lowpass=5000),
+    "square": Sound(wave="pulse", duty=0.5, attack=0.004, sustain=0, release=0.06, volume=0.3, lowpass=4000),
+    "soft": Sound(wave="triangle", attack=0.02, sustain=0, release=0.12, volume=0.38),
+    "bell": Sound(wave="sine", attack=0.003, sustain=0.05, release=0.45, punch=0.3, volume=0.34),
+    "pluck": Sound(wave="pulse", duty=0.35, attack=0.002, sustain=0.03, release=0.18, volume=0.32, lowpass=3200),
+    "bass": Sound(wave="triangle", attack=0.006, sustain=0, release=0.06, volume=0.5, lowpass=1800),
+    "pad": Sound(wave="saw", attack=0.12, sustain=0, release=0.3, vibrato=(0.004, 5), volume=0.18, lowpass=1400),
+    "kick": Sound(wave="sine", freq=150, slide=-900, sustain=0.03, release=0.12, punch=0.4, volume=0.6, min_freq=40),
+    "snare": Sound(wave="noise", freq=3800, sustain=0.02, release=0.12, punch=0.4, volume=0.42, highpass=600),
+    "hat": Sound(wave="noise", freq=9000, sustain=0.005, release=0.04, volume=0.22, highpass=5000),
+    "tom": Sound(wave="sine", freq=220, slide=-300, sustain=0.03, release=0.16, punch=0.4, volume=0.5),
+}
+for _name, _ins in INSTRUMENTS.items():
+    _ins.name = _name
+
+#: The channels a new song has, and each one's own instrument.
+CHANNELS = (("lead", "lead"), ("harmony", "soft"), ("bass", "bass"), ("drums", "kick"))
+
+
+@dataclass(frozen=True)
+class Cell:
+    """A cell, read: ``kind`` is ``"note"``, ``"off"`` or ``"empty"``; ``freq`` is None for an
+    instrument on its own pitch."""
+    kind: str
+    freq: float | None = None
+    instrument: str = ""
+    volume: int = 9
+
+
+def parse_cell(text: str, default: str, instruments: dict[str, Sound]) -> Cell:
+    """Read a cell's text (see the module's notes), with ``default`` the channel's instrument.
+
+    :raises HearthValueError: a note, an instrument or a volume that isn't right
+    """
+    words = str(text or "").split()
+    if not words:
+        return Cell("empty")
+    if words[0].lower() == "off":
+        if len(words) > 1:
+            raise HearthValueError(f"nothing comes after off: {text!r}")
+        return Cell("off")
+    freq, ins, volume = None, default, 9
+    rest = words
+    if rest[0] not in instruments:
+        freq = note_freq(rest[0])
+        rest = rest[1:]
+    if rest and not rest[0].isdigit():
+        if rest[0] not in instruments:
+            raise HearthValueError(f"there's no instrument {rest[0]!r}", hint=", ".join(instruments))
+        ins, rest = rest[0], rest[1:]
+    if rest:
+        if len(rest) > 1 or not rest[0].isdigit() or not 1 <= int(rest[0]) <= 9:
+            raise HearthValueError(f"a volume is 1 to 9, last in the cell: {text!r}")
+        volume = int(rest[0])
+    if ins not in instruments:
+        raise HearthValueError(f"there's no instrument {ins!r}", hint=", ".join(instruments))
+    return Cell("note", freq, ins, volume)
+
+
+@dataclass
+class Song:
+    """A song (see the module's notes).
+
+    :param channels: the channels' names, left to right
+    :param defaults: each channel's own instrument
+    :param instruments: the song's own instruments (on top of :data:`INSTRUMENTS`)
+    :param patterns: ``{name: rows}``, each row a list of cells, one a channel
+    :param order: the patterns, in the order they play
+    :param loop: whether a game plays it round again
+    """
+    title: str = ""
+    bpm: float = 120.0
+    rows_per_beat: int = 4
+    channels: list[str] = field(default_factory=lambda: [c for c, _ in CHANNELS])
+    defaults: list[str] = field(default_factory=lambda: [i for _, i in CHANNELS])
+    instruments: dict[str, Sound] = field(default_factory=dict)
+    patterns: dict[str, list[list[str]]] = field(default_factory=dict)
+    order: list[str] = field(default_factory=list)
+    loop: bool = True
+    name: str = field(default="", compare=False)
+
+    def __post_init__(self) -> None:
+        self.bpm, self.rows_per_beat = float(self.bpm), int(self.rows_per_beat)
+        if not 20 <= self.bpm <= 400:
+            raise HearthValueError("a song's tempo is 20 to 400 beats a minute", value=self.bpm)
+        if not 1 <= self.rows_per_beat <= 16:
+            raise HearthValueError("a beat is 1 to 16 rows", value=self.rows_per_beat)
+        if not self.channels or len(self.defaults) != len(self.channels):
+            raise HearthValueError("a song needs channels, each with its own instrument")
+        if not self.patterns:
+            self.patterns = {"A": self.blank()}
+        if not self.order:
+            self.order = [next(iter(self.patterns))]
+        self.check()
+
+    # ------------------------------------------------------------------ reading
+    @property
+    def kit(self) -> dict[str, Sound]:
+        """Every instrument it can use: the ready-made ones and its own."""
+        return {**INSTRUMENTS, **self.instruments}
+
+    @property
+    def row_seconds(self) -> float:
+        return 60.0 / self.bpm / self.rows_per_beat
+
+    def blank(self, rows: int = 16) -> list[list[str]]:
+        """An empty pattern of ``rows`` rows."""
+        return [[""] * len(self.channels) for _ in range(rows)]
+
+    def cell(self, pattern: str, row: int, channel: int) -> Cell:
+        return parse_cell(self.patterns[pattern][row][channel], self.defaults[channel], self.kit)
+
+    def check(self) -> None:
+        """Raise :class:`~hearthglyph.errors.HearthValueError` if anything in it isn't right."""
+        kit = self.kit
+        for d in self.defaults:
+            if d not in kit:
+                raise HearthValueError(f"there's no instrument {d!r}", hint=", ".join(kit))
+        for name, rows in self.patterns.items():
+            if not rows or len(rows) > 256:
+                raise HearthValueError(f"pattern {name} has 1 to 256 rows", value=len(rows))
+            for r, row in enumerate(rows):
+                if len(row) != len(self.channels):
+                    raise HearthValueError(f"pattern {name}, row {r}: a cell for each of {len(self.channels)} channels")
+                for c, text in enumerate(row):
+                    try:
+                        parse_cell(text, self.defaults[c], kit)
+                    except HearthValueError as e:
+                        raise HearthValueError(f"pattern {name}, row {r}, {self.channels[c]}: {e}") from None
+        for p in self.order:
+            if p not in self.patterns:
+                raise HearthValueError(f"the order plays pattern {p!r}, which isn't there")
+        if self.length > MAX_SECONDS:
+            raise HearthValueError(f"a song lasts {MAX_SECONDS / 60:.0f} minutes at most", value=round(self.length))
+
+    def rows(self, order: list[str] | None = None) -> list[tuple[str, int]]:
+        """Every row it plays, in order, as ``(pattern, row)``."""
+        return [(p, r) for p in (self.order if order is None else order) for r in range(len(self.patterns[p]))]
+
+    @property
+    def length(self) -> float:
+        """Seconds, start to finish (one time through)."""
+        return sum(len(self.patterns[p]) for p in self.order) * self.row_seconds
+
+    def notes(self, order: list[str] | None = None, start: int = 0) -> list[tuple[float, float, Sound, int]]:
+        """``(start_seconds, held_seconds, instrument, channel)`` for every note it plays, from row
+        ``start`` of ``order`` (the song's own unless given). The instrument has its note's pitch
+        and loudness in it already."""
+        rows = self.rows(order)[start:]
+        spr, kit = self.row_seconds, self.kit
+        sounding: list[tuple[int, Cell] | None] = [None] * len(self.channels)
+        out: list[tuple[float, float, Sound, int]] = []
+
+        def close(ch: int, at: int) -> None:
+            begun = sounding[ch]
+            if begun is None:
+                return
+            i, cell = begun
+            ins = kit[cell.instrument]
+            held = (at - i) * spr
+            loud = ins.volume * cell.volume / 9 * MIX
+            if ins.sustain == 0:
+                hold = max(0.0, min(held - ins.attack, 10 - ins.attack - ins.release))
+                note = ins.with_(sustain=hold, volume=loud)
+            else:
+                note = ins.with_(volume=loud)
+            if cell.freq is not None:
+                note = note.with_(freq=cell.freq)
+            out.append((i * spr, held, note, ch))
+            sounding[ch] = None
+        for i, (p, r) in enumerate(rows):
+            for ch in range(len(self.channels)):
+                cell = parse_cell(self.patterns[p][r][ch], self.defaults[ch], kit)
+                if cell.kind == "empty":
+                    continue
+                close(ch, i)
+                if cell.kind == "note":
+                    sounding[ch] = (i, cell)
+        for ch in range(len(self.channels)):
+            close(ch, len(rows))
+        return out
+
+    # ---------------------------------------------------------------- the sound
+    def render(self, rate: int = RATE, order: list[str] | None = None, start: int = 0) -> array.array:
+        """The song's samples, one time through (or from row ``start`` of ``order``), exactly its
+        length: a note still sounding at the end is cut there, so it loops without a gap."""
+        cache: dict[str, array.array] = {}
+        parts = []
+        for at, _held, note, _ch in self.notes(order, start):
+            key = note.key()
+            if key not in cache:
+                cache[key] = render(note, rate)
+            parts.append((cache[key], at))
+        n = int(len(self.rows(order)[start:]) * self.row_seconds * rate)
+        out = mix(parts, rate) if parts else array.array("f")
+        if len(out) < n:
+            out.extend(array.array("f", bytes(4 * (n - len(out)))))
+        del out[n:]
+        return out
+
+    def key(self) -> str:
+        """A short name for exactly this song (for caching its sound)."""
+        return hashlib.sha1(json.dumps(self.to_data(), sort_keys=True).encode()).hexdigest()[:16]
+
+    # ---------------------------------------------------------------- as data
+    def to_data(self) -> dict:
+        data: dict[str, Any] = {"format": "hearthglyph-song", "version": 1, "title": self.title, "bpm": self.bpm,
+                                "rows_per_beat": self.rows_per_beat, "channels": list(self.channels),
+                                "defaults": list(self.defaults), "patterns": self.patterns, "order": list(self.order),
+                                "loop": self.loop}
+        if self.instruments:
+            data["instruments"] = {n: {k: v for k, v in s.to_data().items() if k != "name"}
+                                   for n, s in self.instruments.items()}
+        return data
+
+    @classmethod
+    def from_data(cls, data: dict) -> "Song":
+        if not isinstance(data, dict) or data.get("format") != "hearthglyph-song":
+            raise CorruptSaveError("that isn't a song")
+        try:
+            instruments = {str(n): Sound.from_data(s) for n, s in dict(data.get("instruments") or {}).items()}
+            for n, s in instruments.items():
+                s.name = n
+            patterns = {str(n): [[str(c) for c in row] for row in rows] for n, rows in dict(data["patterns"]).items()}
+            return cls(str(data.get("title", "")), float(data.get("bpm", 120)), int(data.get("rows_per_beat", 4)),
+                       [str(c) for c in data["channels"]], [str(d) for d in data["defaults"]], instruments, patterns,
+                       [str(p) for p in data["order"]], bool(data.get("loop", True)))
+        except (KeyError, TypeError, ValueError) as e:
+            raise CorruptSaveError(f"a song isn't right: {e}", cause=e) from e
+        except HearthValueError as e:
+            raise CorruptSaveError(f"a song isn't right: {e}", cause=e) from e
+
+
+def save_song(path, song: Song) -> None:
+    """Keep ``song`` as a JSON file (the tracker opens it)."""
+    from .store import atomic_write
+    atomic_write(path, json.dumps(song.to_data(), indent=1) + "\n")
+
+
+def load_song(path) -> Song:
+    """A :class:`Song` from a file written by :func:`save_song`."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except OSError as e:
+        raise StorageError(f"can't read {path}: {e.strerror or e}", cause=e) from e
+    except json.JSONDecodeError as e:
+        raise CorruptSaveError(f"{path} isn't JSON: {e}", cause=e) from e
+    return Song.from_data(data)
+
+
+class Music:
+    """Plays a song under a game, round and round, without waiting: :meth:`play` starts it,
+    :meth:`update` (each frame, or now and then) starts it again when it ends, :meth:`stop`
+    stops it. Playing the same song again carries on rather than starting over.
+
+    :param player: what plays it (a :class:`~hearthglyph.term.sound.Player` of its own, one voice,
+        unless given)
+    :param volume: 0 to 1 (a game's setting: ``settings.volume("music")``)
+    :param clock: the time in seconds (``time.monotonic`` unless given; tests give their own)
+    """
+
+    def __init__(self, player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None):
+        self.player = player if player is not None else Player(voices=1)
+        self.volume = float(volume)
+        self.clock = clock or time.monotonic
+        self.song: Song | None = None
+        self.started = 0.0
+        self.rounds = 0
+
+    @property
+    def playing(self) -> bool:
+        return self.song is not None
+
+    def play(self, song: Song, volume: float | None = None) -> bool:
+        """Start ``song`` (its sound is made once and kept); False if nothing plays."""
+        if volume is not None:
+            self.volume = float(volume)
+        if self.song is not None and self.song.key() == song.key():
+            return True
+        self.stop()
+        self.song, self.rounds = song, 0
+        return self._start()
+
+    def _start(self) -> bool:
+        self.started = self.clock()
+        self.rounds += 1
+        return self.player.play(self.song, self.volume)
+
+    def update(self) -> None:
+        """Start it again if it has ended and loops (or let it go if it doesn't)."""
+        if self.song is None or self.clock() - self.started < self.song.length:
+            return
+        if self.song.loop:
+            self._start()
+        else:
+            self.song = None
+
+    def at(self) -> float:
+        """Seconds into the song, this time round (0 when nothing plays)."""
+        return 0.0 if self.song is None else min(self.song.length, self.clock() - self.started)
+
+    def stop(self) -> None:
+        if self.song is not None:
+            self.player.stop()
+        self.song = None

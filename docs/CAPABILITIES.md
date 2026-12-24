@@ -313,6 +313,14 @@ the sound maker: sliders for every setting, playing as you change them, random c
 explosions, power-ups, hits, jumps and blips, a nudge for "a little different", and saving as
 JSON.
 
+`hearthglyph.term.music` writes songs for the same synth, as a tracker does: a few channels (a
+lead, a harmony, a bass and drums to start with), patterns of rows with a note or a drum in each
+cell, and an order the patterns play in. Instruments are sounds; one with no sustain of its own
+is held as long as its note, a drum plays its own length, and any sound from the sound maker can
+be one. `Music().play(song)` plays a song under a game, round and round, and `hearthglyph
+tracker` is the tracker to write them in: the keyboard is a piano, notes sound as you write them,
+space plays the song with a play head running down the rows, and ctrl+e writes it as a WAV file.
+
 ```python
 fx.add(Lightning((10, 0), (70, 58), branches=3))
 fx.add(Beam((8, 30), (90, 30), color="#ff3a5a"))
@@ -401,6 +409,7 @@ hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and 
 hearthglyph fx                       # lightning, lasers, explosions, particles: try them, copy the Python
 hearthglyph particles                # 21 ready-made particles in cells: fire, smoke, rain, runes…
 hearthglyph sounds                   # make sound effects by ear: sliders, random, save as JSON
+hearthglyph tracker                  # write chiptune songs: patterns, an order, a keyboard piano
 hearthglyph fxedit                   # build an ability's look phase by phase, and watch it play
 hearthglyph weather                  # rain, storms, snow, leaves, embers and fog over animated tiles
 hearthglyph cyber                    # digital rain, glitches, neon signs, a HUD, holograms, a boot log

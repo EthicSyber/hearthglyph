@@ -49,6 +49,15 @@ All notable changes are recorded here. The format follows
   the battle-map and job editors. Jobs a game's battles share can be kept in a file of their own
   (`save_jobs`, `load_jobs`), which the job editor opens and the battle-map editor uses
   (`jobs=`).
+- Songs for the synth, `hearthglyph.term.music`: a `Song` is channels, patterns of rows (a note,
+  a drum, `off` or nothing in each cell) and an order, with ready-made instruments (`INSTRUMENTS`)
+  and room for your own sounds; held notes last until the next, drums their own length.
+  `Music().play(song)` plays one under a game, round and round (`update` starts it again).
+  `save_song` and `load_song` keep songs as JSON.
+- The tracker, `hearthglyph tracker [song.json]`: write songs a row at a time with the keyboard
+  as a piano (notes sound as they go in), an order of patterns to copy and rearrange, the
+  instruments down the side (and any sound from the sound maker brought in), play from the start
+  or from the cursor with a play head, and write the song as a WAV file.
 - Tutorial 26, the Greyfen causeway: grid tactics of your own, with a board and its heights, a
   halberdier that strikes over a friend, factions, the forecast, a harder setting through
   `prepare`, the files for the editors, and testing with `play_ai`.

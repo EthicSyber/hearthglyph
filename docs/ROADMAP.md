@@ -55,8 +55,10 @@ Done so far:
 - a grid tactics template (`hearthglyph new my-war --template tactics`) and tutorial 26, the
   Greyfen causeway
 
+- songs for the synth (`Song`, `Music`) and the tracker to write them in; `hearthglyph tracker`
+
 To do:
-- a tracker for chiptune songs, and music for the games
+- music for the games
 
 ## After 0.16
 

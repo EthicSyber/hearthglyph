@@ -1107,6 +1107,46 @@ Unlocking shows a toast (`on_unlock=` for your own fanfare) and is kept; ones al
 saved stats unlock quietly when the game starts. Stats save as they change, at most every
 couple of seconds (`stats.save()` writes at once, at the end of a level).
 
+## Music
+
+`hearthglyph.term.music` gives a game songs on the same synth as its sounds. A `Song` is a few
+channels (a lead, a harmony, a bass and drums to start with), patterns (rows down, a cell for each
+channel) and an `order`, the patterns as they play. Every row lasts `60 / bpm / rows_per_beat`
+seconds, and a cell is text: a note (`"C#4"`), a note on another instrument and how loud,
+1 to 9 (`"C#4 bass 6"`), a drum on its own pitch (`"kick"`), `"off"`, or nothing, which lets the
+note before go on.
+
+```python
+from hearthglyph.term.music import Music, Song
+
+song = Song(title="Little march", bpm=132, patterns={"A": [
+    ["C5", "E4", "C3", "kick"], ["", "", "", "hat"], ["G4", "", "", "snare"], ["", "", "", "hat"]]},
+    order=["A", "A"])
+self.music = Music(volume=self.settings.volume("music"))
+self.music.play(song)                  # returns at once, and goes on under the game
+...
+self.music.update()                    # each frame: starts it again when it ends
+self.music.stop()
+```
+
+Instruments are `Sound`s. One with `sustain=0` is held as long as its note, until the next note or
+`off` on its channel; any other plays its own length, as a drum does. `INSTRUMENTS` has lead,
+square, soft, bell, pluck, bass, pad, kick, snare, hat and tom, and `Song(instruments={...})` adds
+your own. `song.render()` is its samples one time through, exactly its length, so it loops without
+a gap; `Music` makes them once, keeps the WAV, and plays it on a one-voice `Player` of its own, so
+music never takes a voice from the sound effects. Playing the song already playing carries on
+rather than starting over. `save_song` and `load_song` keep songs as JSON.
+
+**The tracker.** `hearthglyph tracker [song.json]` writes them. The keyboard is a piano (`z s x d
+c v g b h n j m` an octave from C, `q 2 w 3 e r 5 t 6 y 7 u` the one above): a key writes the note
+under the cursor, sounds it and moves down. `1` writes `off`, backspace clears, `-` and `=` change
+the octave, `9` and `0` choose the instrument, `k` makes it the channel's own, and `,` and `.`
+change how loud the note is. Space plays the song with a play head running down the rows, enter
+plays from the cursor. `o` goes to the order, where `←→` change the pattern a place plays, `i` adds
+an empty pattern and `k` a copy, and `x` takes a place away. `p` sets the tempo, `l` a pattern's
+length, `f` brings in a sound from the sound maker as an instrument, ctrl+e writes a WAV and ctrl+s
+saves.
+
 ## The level editor
 
 ```sh

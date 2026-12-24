@@ -176,6 +176,24 @@ self.sounds.play_file("sounds/door.wav", volume=0.7)                     # a rec
 self.sounds.add("boom", Sound.from_data(json.loads(Path("boom.json").read_text(encoding="utf-8"))))
 ```
 
+### Play music under a game
+
+```python
+from hearthglyph.term.music import Music, Song, load_song
+
+self.music = Music(volume=settings.volume("music"))     # a player of its own
+self.music.play(load_song("songs/title.json"))          # written in `hearthglyph tracker`
+# ...and in update(): self.music.update(), which starts it again when it ends
+self.music.stop()
+
+march = Song(bpm=132, patterns={"A": [["C5", "E4", "C3", "kick"], ["", "", "", "hat"],
+                                      ["G4", "", "", "snare"], ["", "", "", "hat"]]}, order=["A", "A"])
+```
+
+A cell is a note (`"C#4"`), a note on another instrument with how loud (`"C#4 bass 6"`), a drum on
+its own (`"kick"`), `"off"`, or nothing (the note before goes on). `INSTRUMENTS` are lead, square,
+soft, bell, pluck, bass, pad, kick, snare, hat and tom; `Song(instruments={...})` adds your own.
+
 ### Give an ability its look
 
 ```python

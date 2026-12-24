@@ -22,6 +22,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Particles](#particles)
 - [Ability effects](#ability-effects)
 - [Sound](#sound)
+- [Music](#music)
+- [Workbench: the tracker](#workbench-the-tracker)
 - [Cyber](#cyber)
 - [Retro](#retro)
 - [Big text](#big-text)
@@ -2126,6 +2128,142 @@ How this system plays a WAV file: a command (`["afplay"]`), `"winsound"`, or Non
 *function*
 
 False when `HEARTHGLYPH_SOUND` is `0`/`off`/`no` (or the tests are running).
+
+## Music
+
+`hearthglyph.term.music` — Songs for the synth as a tracker writes them: channels, patterns of rows and an order, played under a game round and round.
+
+### `Song(title: str = '', bpm: float = 120.0, rows_per_beat: int = 4, channels: list[str] = <factory>, defaults: list[str] = <factory>, instruments: dict[str, Sound] = <factory>, patterns: dict[str, list[list[str]]] = <factory>, order: list[str] = <factory>, loop: bool = True, name: str = '')`
+
+*class*
+
+A song (see the module's notes).
+
+- `channels` — the channels' names, left to right
+- `defaults` — each channel's own instrument
+- `instruments` — the song's own instruments (on top of :data:`INSTRUMENTS`)
+- `patterns` — `{name: rows}`, each row a list of cells, one a channel
+- `order` — the patterns, in the order they play
+- `loop` — whether a game plays it round again
+
+- `.kit` — Every instrument it can use: the ready-made ones and its own.
+- `.row_seconds`
+- `.blank(rows: int = 16) -> list[list[str]]` — An empty pattern of `rows` rows.
+- `.cell(pattern: str, row: int, channel: int) -> Cell`
+- `.check() -> None` — Raise `hearthglyph.errors.HearthValueError` if anything in it isn't right.
+- `.rows(order: list[str] | None = None) -> list[tuple[str, int]]` — Every row it plays, in order, as `(pattern, row)`.
+- `.length` — Seconds, start to finish (one time through).
+- `.notes(order: list[str] | None = None, start: int = 0) -> list[tuple[float, float, Sound, int]]` — `(start_seconds, held_seconds, instrument, channel)` for every note it plays, from row `start` of `order` (the song's own unless given). The instrument has its note's pitch and loudness in it already.
+- `.render(rate: int = 22050, order: list[str] | None = None, start: int = 0) -> array.array` — The song's samples, one time through (or from row `start` of `order`), exactly its length: a note still sounding at the end is cut there, so it loops without a gap.
+- `.key() -> str` — A short name for exactly this song (for caching its sound).
+- `.to_data() -> dict`
+- `.from_data(data: dict) -> 'Song'`
+
+### `Music(player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None)`
+
+*class*
+
+Plays a song under a game, round and round, without waiting: `play` starts it,
+`update` (each frame, or now and then) starts it again when it ends, `stop`
+stops it. Playing the same song again carries on rather than starting over.
+
+- `player` — what plays it (a `hearthglyph.term.sound.Player` of its own, one voice,
+    unless given)
+- `volume` — 0 to 1 (a game's setting: `settings.volume("music")`)
+- `clock` — the time in seconds (`time.monotonic` unless given; tests give their own)
+
+- `.playing`
+- `.play(song: Song, volume: float | None = None) -> bool` — Start `song` (its sound is made once and kept); False if nothing plays.
+- `.update() -> None` — Start it again if it has ended and loops (or let it go if it doesn't).
+- `.at() -> float` — Seconds into the song, this time round (0 when nothing plays).
+- `.stop() -> None`
+
+### `Cell(kind: str, freq: float | None = None, instrument: str = '', volume: int = 9)`
+
+*class*
+
+A cell, read: `kind` is `"note"`, `"off"` or `"empty"`; `freq` is None for an
+instrument on its own pitch.
+
+### `parse_cell(text: str, default: str, instruments: dict[str, Sound]) -> Cell`
+
+*function*
+
+Read a cell's text (see the module's notes), with `default` the channel's instrument.
+
+:raises HearthValueError: a note, an instrument or a volume that isn't right
+
+### `save_song(path, song: Song) -> None`
+
+*function*
+
+Keep `song` as a JSON file (the tracker opens it).
+
+### `load_song(path) -> Song`
+
+*function*
+
+A `Song` from a file written by `save_song`.
+
+## Workbench: the tracker
+
+`hearthglyph.bench.tracker` — Write chiptune songs a row at a time on a keyboard piano, and play them.
+
+### `Tracker(path: Any = None, back: Callable[[], Any] | None = None, player: Player | None = None, clock: Callable[[], float] | None = None)`
+
+*class* · extends `Scene`
+
+The tracker (see the module's notes).
+
+- `path` — a song file to open (and save to); without one, a new song
+- `back` — called to leave, when another scene opened this one
+- `player` — what plays it (a one-voice `Player` unless given)
+- `clock` — the time in seconds, for the play head (`time.monotonic` unless given)
+
+- `.pattern`
+- `.rows`
+- `.instruments() -> list[str]`
+- `.change(fn: Callable[[], Any]) -> bool`
+- `.put(text: str, advance: bool = True) -> None` — Write `text` in the cell under the cursor (and move down by the step).
+- `.play_key(semitones: int) -> None`
+- `.audition(note: str) -> None` — Play one note on the chosen instrument, as it's written.
+- `.louder(by: int) -> None`
+- `.new_pattern(copy_this: bool) -> None` — A new pattern (empty, or a copy of this one) after this place in the order.
+- `.cycle_pattern(by: int) -> None`
+- `.drop_place() -> None`
+- `.set_length(text: str) -> None`
+- `.set_tempo(text: str) -> None`
+- `.bring_in(text: str) -> None` — Add an instrument from a sound file (the sound maker's), named after the file.
+- `.note(text: str) -> None`
+- `.play(from_cursor: bool) -> bool` — Play the song from the start, or from the cursor on; again stops it.
+- `.stop() -> None`
+- `.head() -> tuple[str, int] | None` — The `(pattern, row)` sounding now, or None.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.order_key(k: str) -> bool`
+- `.pattern_key(k: str) -> bool`
+- `.click(ev: Mouse) -> bool`
+- `.save() -> None`
+- `.export(path: Any) -> None` — Write the song, one time through, as a WAV file.
+- `.leave() -> None`
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `Clip(song: Song, order: list[str], start: int = 0)`
+
+*class*
+
+Part of a song to play: the song from row `start` of `order` (what a `Player`
+needs: a key and the samples).
+
+- `.key() -> str`
+- `.render()`
+- `.length`
+
+### `note_name(semitones: int, octave: int) -> str`
+
+*function*
+
+`C4` and the like: `semitones` above C in `octave`.
 
 ## Cyber
 
