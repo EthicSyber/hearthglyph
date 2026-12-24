@@ -259,6 +259,12 @@ a pixel sprite, with the white and black knights as factions to dress each side 
 against the rest, `hearthglyph new my-war --template tactics` starts a game of your own, and
 [tutorial 26](tutorials/26-causeway.md) builds a small one in code.
 
+![The tactics lab up close: the ford, the white knights against the black, the computer playing both sides](images/tactics.gif)
+
+| The battle-map editor | The job editor |
+|---|---|
+| ![The battle-map editor: a forest painted, a hill raised, a knight put down as the white hero, then up close and turned](images/tacticsmap.gif) | ![The job editor: down the jobs with how each fares against the rest, then a knight made stronger](images/jobedit.gif) |
+
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
 pushback and hit-stop, played a frame at a time. `hearthglyph frames` is a lab to watch it: a
@@ -325,6 +331,8 @@ Climb, Ember Crypt and Ember Delve, and the card table each have a song, made of
 thread the first time and played round and round under it, with its own volume in Options. The
 songs are tracker files in `hearthglyph/games/songs/`, so `hearthglyph tracker
 hearthglyph/games/songs/title.json` opens the title's.
+
+![The tracker: the starter tune played with its play head, a line written on the piano, a copy of the pattern in the order](images/tracker.gif)
 
 ```python
 fx.add(Lightning((10, 0), (70, 58), branches=3))
@@ -773,6 +781,9 @@ Mordane himself waits. In each, fell the other side's captain and keep Hale aliv
 carry their levels from battle to battle, Tamsin, Ilsa on her griffon and Bram join on the way,
 and one who falls is gone for good, unless you fight that battle again straight away to save
 them. Any battle can be practised with nothing kept, and there are achievements.
+
+
+![Ember Banners: the title, then the ford fought up close](images/banners.gif)
 
 ```sh
 hearthglyph banners                   # play

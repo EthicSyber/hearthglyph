@@ -84,17 +84,18 @@ first-person crawl through dungeons you can draw yourself, Ember Duel, a fightin
 roguelike under a town.
 [More](docs/CAPABILITIES.md#card-games)
 
-![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, and an Ember Front battle up close](docs/images/tour-games.gif)
+![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, and Ember Banners' white knights at the ford](docs/images/tour-games.gif)
 
 ## Make your own
 
 A game engine (fixed-step loop, entities, physics, cameras, animation, scripts, replays,
 pathfinding, generated maps, behaviour trees, loot and quests), the RPG toolkit, fighting,
-roguelike, first-person 3D and real-time strategy engines, and editors for maps, sprites, levels, dungeons,
-3D levels and models, weapons and enemies, abilities, fighters, moves, stages, monsters, loot, strategy maps
-and units, and whole adventures, each with a key to play what you've made. `hearthglyph new` starts a project. [More](docs/ENGINE.md)
+roguelike, first-person 3D, real-time strategy and grid tactics engines, songs for the synth, and editors for
+maps, sprites, levels, dungeons, 3D levels and models, weapons and enemies, abilities, fighters, moves, stages,
+monsters, loot, strategy maps and units, tactics battles and jobs, songs (a tracker), and whole adventures,
+each with a key to play what you've made. `hearthglyph new` starts a project. [More](docs/ENGINE.md)
 
-![The map, sprite, level, dungeon, FX, move, monster, 3D level, armoury, strategy map, unit and adventure editors](docs/images/tour-workshops.gif)
+![The map, sprite, level, dungeon, FX, move, monster, 3D level, armoury, strategy map, unit, battle-map and job editors, the tracker, and the adventure editor](docs/images/tour-workshops.gif)
 
 ## Workbenches
 

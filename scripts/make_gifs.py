@@ -1409,11 +1409,12 @@ TOURS = {
                       ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2), ("space3d", 4.0, 4.5)],
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
                    ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0), ("hold", 3.0, 7.0),
-                   ("front", 2.0, 7.0)],
+                   ("front", 2.0, 7.0), ("banners", 4.5, 7.0)],
     "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
                        ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("moveedit", 1.0, 5.0),
                        ("monsteredit", 2.8, 5.0), ("worldedit", 0.5, 5.0), ("armouryedit", 2.5, 5.0),
-                       ("rtsmap", 1.0, 5.0), ("unitedit", 0.5, 5.0), ("adventure", 0.5, 4.0)],
+                       ("rtsmap", 1.0, 5.0), ("unitedit", 0.5, 5.0), ("tacticsmap", 0.5, 5.0),
+                       ("jobedit", 0.5, 4.0), ("tracker", 0.5, 5.0), ("adventure", 0.5, 4.0)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
                    ("pcap", -4.0, 4.0), ("netwatch", 1.0, 4.0)],
 }
@@ -1638,6 +1639,111 @@ def clip_unitedit() -> None:
     record("unitedit", ed, (110, 32), script, "hearthglyph unitedit", fps=10)
 
 
+def _both_sides(scene) -> Callable[[App], None]:
+    """A call for a script: the computer plays the player's side too, when it's their phase."""
+    def go(app: App) -> None:
+        if scene.mode == "idle":
+            scene.mode, scene.ai_wait = "ai", 0.3
+    return go
+
+
+def clip_tactics() -> None:
+    """The tactics lab up close: the ford, the white knights against the black, the computer playing
+    both sides; the board turned once."""
+    from hearthglyph.bench.tactics_ui import TacticsScene
+    scene = TacticsScene(seed=3)
+    go = _both_sides(scene)
+    script: list = []
+    for i in range(12):
+        script += [("call", go), ("wait", 1.0)]
+        if i == 6:
+            script += ["t", ("wait", 0.4)]
+    record("tactics", scene, (110, 32), script, "hearthglyph tactics", fps=10)
+
+
+def clip_banners() -> None:
+    """Ember Banners: the title, the first battle's briefing, then the ford fought up close."""
+    from hearthglyph.engine import Stats
+    from hearthglyph.games.banners import BannersMenu
+    menu = BannersMenu(stats=Stats("banners", save=False), save=False)
+    state: dict = {}
+
+    def fight(app: App) -> None:
+        state["scene"] = app.scene.fight()
+
+    def go(app: App) -> None:
+        _both_sides(state["scene"])(app)
+    script: list = [("wait", 1.5), "enter", ("wait", 2.5), ("call", fight)]
+    for _ in range(10):
+        script += [("call", go), ("wait", 1.0)]
+    record("banners", menu, (110, 32), script, "hearthglyph banners", fps=10)
+
+
+def clip_tacticsmap() -> None:
+    """The battle-map editor: a forest painted, a hill raised, a knight put down as the white hero, then up
+    close and turned."""
+    from hearthglyph.bench.tacticsmapedit import TacticsMapEditor
+    here = os.getcwd()
+    os.chdir(tempfile.mkdtemp())
+    try:
+        ed = TacticsMapEditor()
+        script: list = [("wait", 1.0), "T"]
+        for k in ("left",) * 3 + ("down",) * 2:
+            script += [k, ("wait", 0.05)]
+        for k in ("enter", "right", "enter", "down", "enter", "left", "enter"):
+            script += [k, ("wait", 0.15)]
+        script += ["tab", ("wait", 0.5), "3"]
+        for k in ("enter", "right", "enter", "+", "+"):
+            script += [k, ("wait", 0.2)]
+        script += ["tab", ("wait", 0.5)]
+        for k in ("j",) * 9:
+            script += [k, ("wait", 0.08)]
+        script += ["down", "enter", ("wait", 0.4), "k", ("wait", 0.6), "v", ("wait", 2.5), "r", ("wait", 2.0),
+                   "v", ("wait", 0.8)]
+        record("tacticsmap", ed, (110, 32), script, "hearthglyph tacticsmap", fps=10)
+    finally:
+        os.chdir(here)
+
+
+def clip_jobedit() -> None:
+    """The job editor: down the jobs with how each fares against the rest, then a knight made stronger."""
+    from hearthglyph.bench.jobedit import JobEditor
+    ed = JobEditor()
+    script: list = [("wait", 1.2)]
+    for _ in range(4):
+        script += ["down", ("wait", 0.9)]
+    for _ in range(4):
+        script += ["up", ("wait", 0.15)]
+    script += ["right", ("wait", 0.5)]
+    for _ in range(4):
+        script += ["down", ("wait", 0.15)]
+    for _ in range(3):
+        script += ["shift+right", ("wait", 0.6)]
+    script += [("wait", 1.5)]
+    record("jobedit", ed, (110, 32), script, "hearthglyph jobedit", fps=10)
+
+
+def clip_tracker() -> None:
+    """The tracker: the starter tune played with its play head, a line written on the piano, a copy
+    of the pattern in the order."""
+    from hearthglyph.bench.tracker import Tracker
+    from hearthglyph.term.sound import Player
+    now = [0.0]
+    ed = Tracker(player=Player(command=lambda p: None, enabled=False), clock=lambda: now[0])
+
+    def tick(app: App) -> None:
+        now[0] += 0.1
+    script: list = [("wait", 0.8), " "]
+    for _ in range(30):
+        script += [("call", tick), ("wait", 0.1)]
+    script += [" ", ("wait", 0.4), "tab"]
+    for k in ("z", "c", "b", "c", "q", "b", "c", "z"):
+        script += [k, ("wait", 0.25)]
+    script += [("wait", 0.6), "o", ("wait", 0.4), "k", ("wait", 0.8), "o", ("wait", 0.6), "0", ("wait", 0.3), "0",
+               ("wait", 1.0)]
+    record("tracker", ed, (110, 32), script, "hearthglyph tracker", fps=10)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1650,7 +1756,9 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "duel": clip_duel, "moveedit": clip_moveedit, "training": clip_training, "delve": clip_delve,
          "monsteredit": clip_monsteredit, "genlab": clip_genlab, "minds": clip_minds, "deep": clip_deep,
          "hold": clip_hold, "space3d": clip_space3d, "worldedit": clip_worldedit, "armouryedit": clip_armouryedit,
-         "front": clip_front, "rts": clip_rts, "rtsmap": clip_rtsmap, "unitedit": clip_unitedit}
+         "front": clip_front, "rts": clip_rts, "rtsmap": clip_rtsmap, "unitedit": clip_unitedit,
+         "tactics": clip_tactics, "banners": clip_banners, "tacticsmap": clip_tacticsmap, "jobedit": clip_jobedit,
+         "tracker": clip_tracker}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

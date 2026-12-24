@@ -120,6 +120,9 @@ def test_writing_with_the_piano():
     app.step(dt=0)
     assert t.rows[0][0] == "E4 bell"
     app.feed(Key("tab"))
+    app.step(dt=0)
+    assert t.instrument == "soft"                                                # the harmony's own
+    app.feed(Key("0"))
     app.feed(Key("k"))
     app.step(dt=0)
     assert t.song.defaults[1] == "bell"

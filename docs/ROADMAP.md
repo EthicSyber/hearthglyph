@@ -35,33 +35,9 @@ release actually holds.
 | 0.14 | worlds and minds: pathfinding, procedural generation, behaviour trees and utility AI, loot with rarities and affixes, generated names, overworlds and towns, quests and townsfolk's days; a turn-based roguelike engine, Ember Delve, a roguelike template, the monster and loot editors; Ashen Deep on the new field of view, generation and pathfinding |
 | 0.15 | true 3D: a software renderer with textures, lamps and fog; models with moving parts as OBJ files, the model viewer and model editor; worlds to walk, climb and jump in, with props, skies, doors and lifts; 3D levels as files and the 3D level editor; first-person fighting with kinds of damage, summoners and keys carried; weapons and enemies as an armoury with its editor and arena; Ember Hold, a shooter template and tutorial 24; the website, with the toolkit playing in the browser |
 | 0.16 | real-time strategy: choosing units and their orders, moving as a crowd, fog of war and a minimap, harvesters and bases with power and a tech tree, weapons against armour, veterans and specialists, ships, kinds of ground and resources, a computer opponent at five levels, missions, superweapons and tower defence; every unit a pixel sprite up close, every building its own drawing, sounds from the synth; the unit and map editors; Ember Front, a strategy template and tutorial 25 |
+| 0.17 | tactics and music: grid tactics with ten jobs, height, facing, ground and the weapon triangle in every strike, a forecast and a computer opponent; an isometric board up close with a pixel sprite for every unit, the white and black knights with their heroes and winged riders; the battle-map and job editors; Ember Banners, a tactics template and tutorial 26; songs for the synth, the tracker, and music under the games |
 
-## Being built: 0.17, tactics and music
-
-Done so far:
-- grid tactics: ten jobs with their own move, jump and reach; height, facing, ground and the
-  weapon triangle in every strike, with a forecast; turns by phases and a computer opponent;
-  `hearthglyph tactics`
-- tactics up close: an isometric board where you see the height, turned and zoomed, with a pixel
-  sprite for each job in its side's colours, turned the way it faces
-- the white and black knights: two factions with a sprite for every job, each with a hero, and
-  the white knights' winged riders (pegasus, griffon, hawk)
-- the battle-map editor: paint the ground and heights, set out the units, their leaders and
-  looks, dress the sides as factions, and play it; `hearthglyph tacticsmap`
-- the job editor: each job's stats, move, weapon, reach and growth, with how it fares against
-  every other job; `hearthglyph jobedit`
-- Ember Banners: four battles of the white knights against the black, with levels carried and
-  the fallen gone for good; `hearthglyph banners`
-- a grid tactics template (`hearthglyph new my-war --template tactics`) and tutorial 26, the
-  Greyfen causeway
-
-- songs for the synth (`Song`, `Music`) and the tracker to write them in; `hearthglyph tracker`
-- music for the games, with its own volume in Options
-
-To do:
-- the 0.17.0 release, with pictures of tactics up close, the editors and the tracker
-
-## After 0.16
+## After 0.17
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
@@ -78,13 +54,28 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
-**0.18, arcade:** a shoot-'em-up, an Out Run style racer, falling-block and match-3 puzzles, and their templates.
+**0.18, sound:**
+- the synth grown: pink and brown noise, a second oscillator and FM, a pitch envelope, decay to a
+  sustain level, tremolo, resonant and band-pass filters that sweep, unison and stacked intervals
+  (power chords), drive, ring modulation and echo; new sounds made with them (aliens, beams,
+  plasma, phasing, a shadow cloak, sword clashes)
+- mixing: buses with their own volumes, ducking, fades, voice limits and variation
+- sound in the world: distance, muffling, ambience beds and reverb by place
+- music that follows the game: layers by intensity, changes on the beat, stingers, an intro and
+  a loop
+- the tracker grown: an effects column, copy, paste and transpose, an instrument editor, MIDI in
+  and out
+- voices: blips as text types, a robot voice, recorded voices edited and pitched
+- sound to see: waveforms and spectra, beat sync, captions for sounds
+- a rhythm game, a step sequencer, a sound template and a tutorial
 
-**0.19, story and cards:** a deckbuilder, a metroidvania, a visual novel, translations, and packing a game into a single file.
+**0.19, arcade:** a shoot-'em-up, an Out Run style racer, falling-block and match-3 puzzles, and their templates.
+
+**0.20, story and cards:** a deckbuilder, a metroidvania, a visual novel, translations, and packing a game into a single file.
 
 ## The security track
 
-**0.20, capture 2.0:**
+**0.21, capture 2.0:**
 - filters compiled for the kernel
 - Windows capture
 - stream reassembly
@@ -92,13 +83,13 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - expert analysis and anomaly checks
 - a dissector kit
 
-**0.21, scanning and scripts:**
+**0.22, scanning and scripts:**
 - host discovery
 - port scans and service detection
 - a scripting engine with a library of safe checks
 - scan diffs and exports
 
-**0.22, firewall:**
+**0.23, firewall:**
 - reading the rules of pf, nftables and Windows Firewall in one form
 - an audit and a "would this be allowed?" simulator
 - one rule language
@@ -107,13 +98,13 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a live packet filter on Linux
 - per-application rules
 
-**0.23, SIEM core:**
+**0.24, SIEM core:**
 - ingest from files, syslog, journald, the macOS log and Windows event logs
 - parsing into common fields
 - storage on sqlite with search
 - a forwarder
 
-**0.24, SIEM detection and response:**
+**0.25, SIEM detection and response:**
 - detection rules, including Sigma
 - correlation and risk scores
 - threat intelligence

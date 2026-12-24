@@ -8,7 +8,7 @@ order the patterns play in, and the right the instruments.
 
 Writing: the keyboard is a piano. ``z s x d c v g b h n j m`` are an octave from C, ``q 2 w 3 e
 r 5 t 6 y 7 u`` the one above; a key puts that note in the cell under the cursor, on the chosen
-instrument, and moves down a row. ``1`` stops the note before (``off``), backspace clears the
+instrument (a channel's own when you move to it), and moves down a row. ``1`` stops the note before (``off``), backspace clears the
 cell, ``-`` and ``=`` change the octave, ``9`` and ``0`` choose the instrument (``k`` makes it
 this channel's own), and ``,`` and ``.`` make the note under the cursor quieter or louder. The
 arrows move (shift for a beat at a time), tab goes to the next channel, and a click puts the
@@ -337,6 +337,7 @@ class Tracker(Scene):
         elif k in ("left", "right", "tab", "shift+tab"):
             by = 1 if k in ("right", "tab") else -1
             self.channel = (self.channel + by) % len(self.song.channels)
+            self.instrument = self.song.defaults[self.channel]          # each channel starts on its own
         elif k == "1":
             self.put("off")
         elif k in ("backspace", "delete"):

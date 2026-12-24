@@ -6,7 +6,22 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-24
+
+Tactics and music. Grid tactics a unit at a time: ten jobs that move, jump and reach their own
+way, ground that slows, hides and heals, height that helps the one above, facing that makes a
+strike from the side or behind count for more, and the weapon triangle, all in a forecast shown
+before every strike, with turns by phases and a computer opponent. Up close the board is an
+isometric map you can turn and zoom, and every unit is a pixel sprite: the white knights and the
+black knights, each with a hero, and the white knights' pegasus, griffon and hawk riders. Battles
+are painted in the battle-map editor and jobs tuned in the job editor. Ember Banners, a campaign
+of four battles where your units keep their levels and the fallen stay fallen, is made with it,
+and the tactics template and tutorial 26 let you make your own. And music: songs for the synth
+written as a tracker writes them, the tracker to write them in, and a song under each game.
+
 ### Added
+
+#### Grid tactics
 
 - Grid tactics: `hearthglyph.engine.tactics` has `Battle`, turn-based tactics on a `Board` of
   tiles with height and ground (forest, hills, marsh, sand, forts that heal, water and rock), with
@@ -29,6 +44,9 @@ All notable changes are recorded here. The format follows
   unit can wear a special `look`; the sample ford is now white against black, each with its hero.
   `f` in the lab swaps to the plain sprites, and `shrink` makes pixel art smaller without losing
   its thin lines.
+
+#### Workshops
+
 - The battle-map editor, `hearthglyph tacticsmap [battle.json]`: paint a tactics board's ground
   and heights, put each side's units down with their facing, leader, name and look, dress the
   sides as factions, see it up close as the lab draws it, and play it. `TacticsMap.problems`
@@ -38,6 +56,9 @@ All notable changes are recorded here. The format follows
   weapon and reach, healing, flying, growth), with the job's sprites and how it fares against
   every other job face to face (`fare`). Saving writes the jobs into the battle; renaming a job
   follows into its units, and a job a unit is can't be taken away.
+
+#### Ember Banners and your own
+
 - Ember Banners, `hearthglyph banners`: a grid tactics campaign of four battles, the white
   knights under Hale against Mordane's black knights. Units carry their levels, experience and
   gains from battle to battle, others join on the way, and the fallen are gone for good unless the
@@ -49,6 +70,12 @@ All notable changes are recorded here. The format follows
   the battle-map and job editors. Jobs a game's battles share can be kept in a file of their own
   (`save_jobs`, `load_jobs`), which the job editor opens and the battle-map editor uses
   (`jobs=`).
+- Tutorial 26, the Greyfen causeway: grid tactics of your own, with a board and its heights, a
+  halberdier that strikes over a friend, factions, the forecast, a harder setting through
+  `prepare`, the files for the editors, and testing with `play_ai`.
+
+#### Music
+
 - Songs for the synth, `hearthglyph.term.music`: a `Song` is channels, patterns of rows (a note,
   a drum, `off` or nothing in each cell) and an order, with ready-made instruments (`INSTRUMENTS`)
   and room for your own sounds; held notes last until the next, drums their own length.
@@ -63,9 +90,6 @@ All notable changes are recorded here. The format follows
   `hearthglyph/games/songs/`, played round and round under the game and stopped when it ends.
   Options has a Music volume, `GameSettings().music` is the music kept at it, and
   `Music.set_volume` changes it as it plays.
-- Tutorial 26, the Greyfen causeway: grid tactics of your own, with a board and its heights, a
-  halberdier that strikes over a friend, factions, the forecast, a harder setting through
-  `prepare`, the files for the editors, and testing with `play_ai`.
 
 ### Changed
 
@@ -2355,7 +2379,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.13.0...v0.14.0
