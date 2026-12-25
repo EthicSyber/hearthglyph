@@ -2580,6 +2580,7 @@ The voice lab (see the module's notes).
 - `player` — what plays (a `Player` of its own unless given)
 - `back` — called to leave, when another scene opened this one
 
+- `.animated` — Redraw every tick while a line types out.
 - `.speaker`
 - `.choose(by: int) -> None`
 - `.say() -> bool`
@@ -2606,6 +2607,7 @@ The voice lab (see the module's notes).
 
 The step sequencer (see the module's notes).
 
+- `.animated` — Redraw every tick while the beat plays (the head moves).
 - `.song() -> Song`
 - `.load(song: Song) -> None` — Read a song saved here back onto the grid (rows it doesn't have stay empty; a tuned row with no steps on keeps its own note, as the song has none for it).
 - `.changed() -> None`
@@ -2646,6 +2648,7 @@ The tracker (see the module's notes).
 - `player` — what plays it (a one-voice `Player` unless given)
 - `clock` — the time in seconds, for the play head (`time.monotonic` unless given)
 
+- `.animated` — Redraw every tick while the play head runs.
 - `.pattern`
 - `.rows`
 - `.instruments() -> list[str]`

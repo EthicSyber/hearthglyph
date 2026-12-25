@@ -171,6 +171,8 @@ class BeatScene(Scene):
     """One song played. ``music`` plays it (``settings.music`` unless given); ``offset`` moves
     the notes later (+) or earlier (-), in seconds; ``clock`` is for tests."""
 
+    animated = True
+
     def __init__(self, name: str = "title", difficulty: str = "normal", music: Music | None = None,
                  song: Song | None = None, offset: float = 0.0, folder: Any = None,
                  back: Callable[[], Any] | None = None, clock: Callable[[], float] | None = None):

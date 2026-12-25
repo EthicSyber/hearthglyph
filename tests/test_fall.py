@@ -148,3 +148,44 @@ def test_the_scene_plays_burns_and_keeps_the_best(tmp_path):
     app.feed(Key("enter"))
     app.step(dt=0)
     assert isinstance(app.scene, FallScene) and app.scene is not scene and not app.scene.game.over
+
+
+def test_a_landing_piece_flares_and_puffs_embers(tmp_path):
+    scene = FallScene(seed=4, folder=tmp_path, music=False)
+    app = App(scene, headless=(70, 26))
+    app.step(dt=0)
+    g = scene.game
+    g.board = [[None] * WIDTH for _ in range(HEIGHT + HIDDEN)]
+    g.piece = Piece("fork", x=3, y=2)
+    app.feed(Key("space"))
+    app.step(dt=0.02)
+    assert len(scene.landed) == 4 and scene.land_t > 0 and scene.sparks and scene.shake.active
+    assert "▟▙" in app.snapshot() and "██" not in app.snapshot()                # rounded coals, not squares
+    app.step(dt=0.5)
+    assert scene.land_t == 0
+
+
+def test_scenes_that_move_on_their_own_ask_to_be_redrawn(tmp_path):
+    """A scene that changes without a key must say so (``animated``), or a real terminal only
+    redraws it when a key is pressed."""
+    from hearthglyph.bench.sequencer import Sequencer
+    from hearthglyph.bench.tracker import Tracker
+    from hearthglyph.bench.voicelab import VoiceLab
+    from hearthglyph.games.beat import BeatScene
+    from hearthglyph.term.music import Music
+    from hearthglyph.term.sound import Player
+    quiet = Player(command=lambda p: None, enabled=True)
+    assert FallScene(folder=tmp_path, music=False).animated
+    assert BeatScene("title", music=Music(quiet), folder=tmp_path).animated
+    t = Tracker(player=quiet, clock=lambda: 0.0)
+    assert not t.animated
+    t.playing = (0.0, [], 1.0)
+    assert t.animated
+    seq = Sequencer(music=Music(quiet))
+    assert not seq.animated
+    seq.playing = True
+    assert seq.animated
+    lab = VoiceLab(player=quiet)
+    assert not lab.animated
+    lab.typing = 0.0
+    assert lab.animated

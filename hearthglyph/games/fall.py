@@ -41,6 +41,8 @@ BLAST_TIME = 0.3                 # seconds a cinder's blast shows
 LOCK_TIME = 0.5                  # seconds a piece rests before it's set
 LOCK_MOVES = 15                  # moves that put off setting it, at most
 CINDER_CHANCE = 0.22
+LAND_TIME = 0.3                  # seconds a piece glows as it lands
+COAL = "▟▙"                      # a cell: a lump of coal, rounded on top
 
 #: The pieces of kindling: (cells on an n×n grid, n, colour).
 SHAPES = {
@@ -134,6 +136,7 @@ class FallGame:
         self.chain = 0
         self.events: list[tuple] = []
         self.soft = False
+        self._hard = False
         self._next_piece()
 
     # ------------------------------------------------------------------ pieces
@@ -218,7 +221,9 @@ class FallGame:
         self.piece.y += d
         self.score += 2 * d
         self.events.append(("drop", d))
+        self._hard = True
         self._lock()
+        self._hard = False
         return d
 
     def hold(self) -> bool:
@@ -270,7 +275,7 @@ class FallGame:
             if y >= 0:
                 self.board[y][x] = Cell(p.colour, cinder)
         self.piece = None
-        self.events.append(("lock", p.kind))
+        self.events.append(("lock", p.kind, [(x, y) for x, y, _ in p.cells()], self._hard))
         if all(y < HIDDEN for _, y, _ in p.cells()):              # set wholly above the pit: out
             self.over = True
             self.events.append(("over",))
@@ -359,6 +364,8 @@ class FallScene(Scene):
     """Ember Fall, played. ``seed`` fixes the pieces; ``folder`` keeps the best score (the game
     data folder unless given)."""
 
+    animated = True
+
     def __init__(self, seed: int | None = None, folder: Any = None, back: Callable[[], Any] | None = None,
                  music: bool = True):
         self.game = FallGame(seed)
@@ -372,6 +379,8 @@ class FallScene(Scene):
         self.t = 0.0
         self.best = self._best()
         self.saved = False
+        self.landed: set[tuple[int, int]] = set()
+        self.land_t = 0.0
 
     def _store(self) -> Store:
         return Store("hearthglyph", kind="progress", folder=self.folder if self.folder is not None
@@ -433,6 +442,7 @@ class FallScene(Scene):
 
     def update(self, dt: float) -> None:
         self.t += dt
+        self.land_t = max(0.0, self.land_t - dt)
         self.shake.update(dt)
         for s in self.sparks:
             s.x += s.vx * dt
@@ -449,7 +459,15 @@ class FallScene(Scene):
         for ev in g.events:
             kind = ev[0]
             if kind == "lock":
-                options.play("thud", volume=0.5)
+                options.play("thud", volume=0.7 if ev[3] else 0.45)
+                self.landed, self.land_t = set(ev[2]), LAND_TIME
+                cells = set(ev[2])
+                for x, y in ev[2]:                       # embers puff out from under it
+                    if (x, y + 1) not in cells:
+                        for _ in range(3 if ev[3] else 1):
+                            self._spark(x + 0.5, y - HIDDEN + 0.9, up=None)
+                if ev[3]:
+                    self.shake.add(0.12)
             elif kind == "drop" and ev[1] > 2:
                 options.play("whoosh", volume=0.5)
             elif kind == "burn":
@@ -469,15 +487,19 @@ class FallScene(Scene):
                 self._finish()
         g.events.clear()
 
-    def _spark(self, x: float, y: float, up: bool) -> None:
+    def _spark(self, x: float, y: float, up: bool | None) -> None:
+        """A spark: rising from a fire (``up``), flung from a blast (False), or puffed sideways
+        as a piece lands (None)."""
         if reduce_motion() and len(self.sparks) > 30:
             return
         r = self.rng
         if up:
-            vx, vy = r.uniform(-1.5, 1.5), r.uniform(-9, -4)
+            vx, vy, life = r.uniform(-1.5, 1.5), r.uniform(-9, -4), r.uniform(0.4, 0.9)
+        elif up is None:
+            vx, vy, life = r.choice((-1, 1)) * r.uniform(2, 6), r.uniform(-3, -1), r.uniform(0.2, 0.45)
         else:
-            vx, vy = r.uniform(-8, 8), r.uniform(-8, 4)
-        self.sparks.append(Spark(x, y, vx, vy, r.uniform(0.4, 0.9), r.choice(FLAME[:4])))
+            vx, vy, life = r.uniform(-8, 8), r.uniform(-8, 4), r.uniform(0.4, 0.9)
+        self.sparks.append(Spark(x, y, vx, vy, life, r.choice(FLAME[:4])))
 
     def _finish(self) -> None:
         if self.saved:
@@ -520,23 +542,37 @@ class FallScene(Scene):
                 elif c is not None:
                     if c.cinder:
                         self._cell(s, ox, oy, x, y - HIDDEN, "◆◆", f"{cinder_style} on #5a1a0a")
+                    elif self.land_t and (x, y) in self.landed:      # just landed: flaring, then cooling
+                        k = self.land_t / LAND_TIME
+                        colour = FLAME[0] if k > 0.66 else FLAME[1] if k > 0.33 else c.colour
+                        self._cell(s, ox, oy, x, y - HIDDEN, COAL, "bold " + colour)
                     else:
-                        self._cell(s, ox, oy, x, y - HIDDEN, "██", c.colour)
+                        self._cell(s, ox, oy, x, y - HIDDEN, COAL, c.colour)
             if on_fire and y - HIDDEN - 1 >= 0 and p < 0.8:      # flames licking the row above
                 for x in range(WIDTH):
                     if self.rng.random() < 0.5 - p * 0.5 and g.board[y - 1][x] is None:
                         self._cell(s, ox, oy, x, y - HIDDEN - 1, self.rng.choice(("^ ", " ^", "⌃⌃")),
                                    self.rng.choice(FLAME[:3]))
-        if g.blasts:                                          # the cinders going off
+        for sp in self.sparks:                               # over empty cells only
+            sx, sy = int(sp.x), int(sp.y)
+            if 0 <= sx < WIDTH and 0 <= sy < HEIGHT and g.board[sy + HIDDEN][sx] is None:
+                s.text(ox + 1 + sx * 2 + (1 if sp.x - sx > 0.5 else 0), oy + 1 + sy, "•" if sp.life > 0.3 else "·",
+                       sp.colour)
+        if g.blasts:                                          # the cinders going off: a flash, a ring, smoke
             q = min(1.0, g.anim / BLAST_TIME)
             for bx, by in g.blasts:
                 for yy in range(by - 1, by + 2):
                     for xx in range(bx - 1, bx + 2):
-                        if 0 <= xx < WIDTH and yy >= HIDDEN:
-                            ring = max(abs(xx - bx), abs(yy - by))
-                            lit = q < 0.5 if ring else q < 0.8
-                            style = "bold #ffffff on #ff9a3a" if lit else "#ff5a2a on #2a1208"
-                            self._cell(s, ox, oy, xx, yy - HIDDEN, "✶✶" if lit else "░░", style)
+                        if not (0 <= xx < WIDTH and HIDDEN <= yy < HEIGHT + HIDDEN):
+                            continue
+                        ring = max(abs(xx - bx), abs(yy - by))
+                        if q < 0.33:
+                            look = ("▒▒", "#ff9a3a on #3a1a0a") if ring else ("✶✶", "bold #ffffff on #ffd27a")
+                        elif q < 0.66:
+                            look = ("✶✶", "bold #fff2b0 on #ff7a2a") if ring else ("░░", "#ffd27a on #5a2a0a")
+                        else:
+                            look = ("░░", "#6a4a3a") if self.rng.random() < 0.7 else ("··", "#8a6a5a")
+                        self._cell(s, ox, oy, xx, yy - HIDDEN, *look)
         if g.piece is not None and not g.over:
             d = g.ghost()
             for x, y, _ in g.piece.cells(y=g.piece.y + d):
@@ -545,12 +581,7 @@ class FallScene(Scene):
                 if cinder:
                     self._cell(s, ox, oy, x, y - HIDDEN, "◆◆", f"{cinder_style} on #5a1a0a")
                 else:
-                    self._cell(s, ox, oy, x, y - HIDDEN, "██", g.piece.colour)
-        for sp in self.sparks:
-            sx, sy = int(sp.x), int(sp.y)
-            if 0 <= sx < WIDTH and 0 <= sy < HEIGHT:
-                s.text(ox + 1 + sx * 2 + (1 if sp.x - sx > 0.5 else 0), oy + 1 + sy, "•" if sp.life > 0.3 else "·",
-                       sp.colour)
+                    self._cell(s, ox, oy, x, y - HIDDEN, COAL, g.piece.colour)
         side = Rect(ox + bw + 2, oy, 22, bh)
         if side.x + side.w <= W:
             info = panel(s, side, "Kindling", focus=False)
@@ -583,7 +614,7 @@ class FallScene(Scene):
         rows = max(cy for _, cy in base) + 1
         for i, (cx, cy) in enumerate(base):
             style = "bold #fff2b0" if i == piece.cinder else colour
-            s.text(1 + cx * 2, y + cy, "◆◆" if i == piece.cinder else "██", style)
+            s.text(1 + cx * 2, y + cy, "◆◆" if i == piece.cinder else COAL, style)
         return y + rows
 
 

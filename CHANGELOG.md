@@ -11,7 +11,14 @@ All notable changes are recorded here. The format follows
   Full rows catch fire and burn away; cinders in them detonate, blasting the cells around them,
   and what's left settles and can burn again in a chain. Brands of five cells fall now and then,
   pieces can be held, the level rises every ten rows, and the best score is kept.
-  `FallGame` holds the rules without the screen.
+  `FallGame` holds the rules without the screen. Its cells are rounded coals; a piece flares as
+  it lands, embers puffing from under it, and a cinder's blast goes from a white flash to a ring
+  of sparks to smoke.
+
+### Fixed
+- Ember Beat, Ember Fall and tutorial 27 redraw on their own, and the tracker, the step sequencer
+  and the voice lab while they play or type: in a real terminal they had only redrawn when a key
+  was pressed, so notes, pieces and play heads seemed to stand still.
 
 ## [0.18.0] - 2026-12-24
 

@@ -911,8 +911,9 @@ code, with rules of its own.
 
 ## Ember Fall
 
-A falling-block puzzle that burns. Pieces of kindling fall into a pit ten wide: move them, turn
-them, drop them, hold one for later, and fill whole rows. A full row catches fire and burns away
+A falling-block puzzle that burns. Pieces of kindling, lumps of coal rounded on top, fall into a
+pit ten wide: move them, turn them, drop them, hold one for later, and fill whole rows. A piece
+flares white-hot as it lands and cools to its colour, embers puffing out from under it. A full row catches fire and burns away
 cell by cell, sparks flying up, and the rows above drop into its place. Some pieces carry a
 cinder, a glowing cell: when its row burns, the cinder detonates, blasting the cells around it
 away with a shake, and what's left above settles into the gaps; if that fills another row, it

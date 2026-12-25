@@ -761,3 +761,7 @@ def test_t27_bonfire(tmp_path, monkeypatch):
     from hearthglyph.term.music import save_song
     save_song(path, s)
     assert load_song(path).layers == s.layers
+
+
+def test_t27_bonfire_redraws_on_its_own():
+    assert load("t27_bonfire").Bonfire.animated is True

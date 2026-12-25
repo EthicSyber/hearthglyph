@@ -82,7 +82,9 @@ def on_beat(music: Music, within: float = 0.18) -> bool:
     return part <= within or part >= 1 - within
 ```
 
-`music.beat()` is how many beats into the song it is: 3.1 is just after the fourth. A press
+The scene says `animated = True`: it changes without a key being pressed (the flames, the
+music's beat), and a scene that does must say so, or the terminal only redraws it when a key
+comes in. `music.beat()` is how many beats into the song it is: 3.1 is just after the fourth. A press
 counts as on the beat within a fifth of a beat either side. The flames flicker with
 `music.pulse()`, which is 1 on each beat and falls away, and `music.new_beats()` says how many
 beats began since the last frame, so the fire can burn down a little every bar when nobody feeds

@@ -40,6 +40,11 @@ class VoiceLab(Scene):
     :param back: called to leave, when another scene opened this one
     """
 
+    @property
+    def animated(self) -> bool:
+        """Redraw every tick while a line types out."""
+        return self.typing is not None
+
     def __init__(self, path: "str | Path | None" = None, player: Player | None = None,
                  back: Callable[[], Any] | None = None):
         self.player = player if player is not None else Player(voices=4)

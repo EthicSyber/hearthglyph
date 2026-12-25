@@ -52,6 +52,11 @@ def beat_song(grid: list[list[int]], notes: list[str | None], bpm: float, title:
 class Sequencer(Scene):
     """The step sequencer (see the module's notes)."""
 
+    @property
+    def animated(self) -> bool:
+        """Redraw every tick while the beat plays (the head moves)."""
+        return self.playing
+
     def __init__(self, path: Any = None, music: Music | None = None, back: Callable[[], Any] | None = None,
                  seed: int | None = None):
         self.path = Path(path) if path is not None else None

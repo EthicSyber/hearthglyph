@@ -91,6 +91,12 @@ class Tracker(Scene):
     :param player: what plays it (a one-voice :class:`Player` unless given)
     :param clock: the time in seconds, for the play head (``time.monotonic`` unless given)
     """
+
+    @property
+    def animated(self) -> bool:
+        """Redraw every tick while the play head runs."""
+        return self.playing is not None
+
     mouse_moves = False
 
     def __init__(self, path: Any = None, back: Callable[[], Any] | None = None, player: Player | None = None,

@@ -57,6 +57,8 @@ def on_beat(music: Music, within: float = 0.18) -> bool:
 class Bonfire(Scene):
     """Feed the fire in time. ``music``, ``player`` and ``ambience`` are made unless given."""
 
+    animated = True                     # the flames move without a key
+
     def __init__(self, records: Stats | None = None, music: Music | None = None, player: Player | None = None,
                  ambience: Ambience | None = None):
         self.records = records if records is not None else Stats("bonfire")
