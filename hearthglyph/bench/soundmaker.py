@@ -192,10 +192,12 @@ def python(s: Sound) -> str:
 class SoundMaker(Scene):
     """Make a sound effect by ear."""
 
-    def __init__(self, path: "str | Path | None" = None, player: Player | None = None, seed: int | None = None):
+    def __init__(self, path: "str | Path | None" = None, player: Player | None = None, seed: int | None = None,
+                 sound: Sound | None = None, done: Callable[[Sound], Any] | None = None):
         self.player = player if player is not None else Player()
         self.path = Path(path) if path is not None else None
-        self.sound = SOUNDS["coin"].with_()
+        self.done = done
+        self.sound = (sound or SOUNDS["coin"]).with_()
         self.kind = "coin"
         self.index = 1
         self.autoplay = True
@@ -291,6 +293,11 @@ class SoundMaker(Scene):
             action()
 
     def quit(self) -> None:
+        if self.done is not None:                   # opened to edit something: what's made goes back
+            if self.dirty:
+                self.done(self.sound)
+            self._leave()
+            return
         self._unless_dirty(self._leave)
 
     def _leave(self) -> None:
@@ -399,7 +406,7 @@ class SoundMaker(Scene):
         right.text(0, right.height - 2, truncate(python(self.sound), right.width), th.muted)
         key_hints(s, H - 1, [("↑↓", "choose"), ("←→", "change"), ("space", "play"), ("1-9", "random"),
                              ("r", "again"), ("m", "nudge"), ("l", "ready-made"), ("ctrl+s", "save"),
-                             ("c", "copy"), ("q", "quit")], 1)
+                             ("c", "copy"), ("q", "keep" if self.done else "quit")], 1)
 
     def _wave(self, s: Surface) -> None:
         """The sound's shape: how loud it is along its length (an outline, top and bottom)."""

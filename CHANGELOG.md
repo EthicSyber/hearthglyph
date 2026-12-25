@@ -36,6 +36,12 @@ All notable changes are recorded here. The format follows
 - Music that follows the game: `Song(intro=, beats=, layers=)`, `Song.opening()` and
   `Song.only()`; `Music.play(on="beat"|"bar"|"end", layer=)`, `Music.layer(name, on=)`,
   `Music.sting(sound, on=, duck=)` and `Music.next(on)`. Songs without these keep their keys.
+- Effects in a song's cells: `/7` and `\7` slide, `~` vibrato, `+4,7` a chord (`parse_effect`,
+  `effect_text`, `Cell.effects`), and `transpose` to move a cell's note.
+- The tracker: `M` marks a block, `C` `X` `V` copy, cut and paste it, `[` `]` `{` `}` move notes
+  by the semitone or octave, `;` sets a note's effects, and `I` edits the chosen instrument in the
+  sound maker, keeping it in the song. `SoundMaker(sound=, done=)` opens a sound to edit and hands
+  it back.
 
 ### Changed
 - `Music.set_volume` carries on from where the song is instead of starting it again.

@@ -20,6 +20,13 @@ The order: ``o`` goes to it and back. There, ↑↓ choose a place, ←→ chang
 there, ``i`` puts a new empty pattern after it, ``k`` a copy of this one, and ``x`` takes the
 place away.
 
+Editing: ``M`` marks the row under the cursor; the rows from the mark to the cursor are then the
+block (without a mark, just the cursor's row). ``C`` copies the block, ``X`` cuts it, ``V`` pastes
+at the cursor, every channel. ``[`` and ``]`` move the block's notes (or the note under the cursor,
+without a mark) a semitone down or up, ``{`` and ``}`` an octave. ``;`` sets the effects on the note
+under the cursor: ``/7`` slides up 7 semitones (``\\7`` down), ``~`` adds vibrato, ``+4,7`` a chord.
+``I`` opens the instrument chosen in the sound maker, and keeps what you make there in the song.
+
 The song: ``p`` sets the tempo, ``l`` the pattern's length in rows, ``a`` the title, ``f`` brings
 in an instrument from a sound file (the sound maker's: ``hearthglyph sounds``), ctrl+e writes the
 song as a WAV file, ctrl+s saves, ctrl+z undoes, and Esc leaves.
@@ -35,7 +42,7 @@ from typing import Any
 
 from ..errors import HearthglyphException, HearthValueError
 from ..term import Key, Mouse, Scene, Surface, alert, ask_text, key_hints
-from ..term.music import INSTRUMENTS, Song, load_song, parse_cell, save_song
+from ..term.music import EFFECT_MARKS, INSTRUMENTS, Song, load_song, parse_cell, save_song, transpose
 from ..term.sound import Player, Sound, wav
 
 #: The piano: each key's semitone above C in the octave chosen (12 and up: the one above).
@@ -102,6 +109,8 @@ class Tracker(Scene):
         self.dirty = False
         self.playing: tuple[float, list[tuple[str, int]], float] | None = None   # started, rows, length
         self.screen = (100, 30)
+        self.mark: tuple[str, int] | None = None          # (pattern, row)
+        self.clip: list[list[str]] | None = None
 
     # ------------------------------------------------------------------ reading
     @property
@@ -163,11 +172,85 @@ class Tracker(Scene):
         if cell.kind != "note":
             self.note("Put the cursor on a note first.")
             return
-        words = text.split()
+        words = [w for w in text.split() if w[0] not in EFFECT_MARKS]
+        effects = [w for w in text.split() if w[0] in EFFECT_MARKS]
         if words and words[-1].isdigit():
             words = words[:-1]
         vol = max(1, min(9, cell.volume + by))
-        self.put(" ".join(words + ([] if vol == 9 else [str(vol)])), advance=False)
+        self.put(" ".join(words + ([] if vol == 9 else [str(vol)]) + effects), advance=False)
+
+    # -------------------------------------------------------------- the block
+    def block(self) -> tuple[int, int]:
+        """The rows from the mark to the cursor (the cursor's row alone without a mark here)."""
+        if self.mark is None or self.mark[0] != self.pattern:
+            return self.row, self.row
+        a = min(self.mark[1], len(self.rows) - 1)
+        return min(a, self.row), max(a, self.row)
+
+    def set_mark(self) -> None:
+        here = (self.pattern, self.row)
+        self.mark = None if self.mark == here else here
+        self.note("Marked: move to choose the block." if self.mark else "Mark taken away.")
+
+    def copy_block(self, cut: bool = False) -> None:
+        lo, hi = self.block()
+        self.clip = copy.deepcopy(self.rows[lo:hi + 1])
+        n = hi - lo + 1
+        if cut:
+            p, width = self.pattern, len(self.song.channels)
+            self.change(lambda: self.song.patterns[p].__setitem__(slice(lo, hi + 1), [[""] * width for _ in range(n)]))
+        self.mark = None
+        self.note(f"{'Cut' if cut else 'Copied'} {n} row{'s' * (n != 1)}.")
+
+    def paste(self) -> None:
+        if not self.clip:
+            self.note("Copy (C) or cut (X) some rows first.")
+            return
+        p, r, clip = self.pattern, self.row, copy.deepcopy(self.clip)
+
+        def do():
+            rows = self.song.patterns[p]
+            for i, row in enumerate(clip[:len(rows) - r]):
+                rows[r + i] = (row + [""] * len(rows[r + i]))[:len(rows[r + i])]
+        if self.change(do):
+            self.note(f"Pasted {min(len(clip), len(self.rows) - r)} rows.")
+
+    def shift_notes(self, semitones: int) -> None:
+        """Move the block's notes (the note under the cursor without a mark) up or down."""
+        p = self.pattern
+        if self.mark is not None and self.mark[0] == p:
+            lo, hi = self.block()
+            cells = [(r, c) for r in range(lo, hi + 1) for c in range(len(self.song.channels))]
+        else:
+            cells = [(self.row, self.channel)]
+
+        def do():
+            rows = self.song.patterns[p]
+            for r, c in cells:
+                rows[r][c] = transpose(rows[r][c], semitones)
+        self.change(do)
+
+    def set_effects(self, text: str) -> None:
+        cell_text = self.rows[self.row][self.channel]
+        words = [w for w in cell_text.split() if w[0] not in EFFECT_MARKS]
+        if parse_cell(cell_text, self.song.defaults[self.channel], self.song.kit).kind != "note":
+            self.note("Put the cursor on a note first.")
+            return
+        self.put(" ".join(words + text.split()), advance=False)
+
+    def edit_instrument(self) -> None:
+        """Open the chosen instrument in the sound maker; what's made there is kept in the song."""
+        from .soundmaker import SoundMaker
+        name = self.instrument
+        start = self.song.kit[name]
+
+        def keep(sound: Sound) -> None:
+            sound = sound.with_()
+            sound.name = name
+            self.change(lambda: self.song.instruments.__setitem__(name, sound))
+            self.note(f"{name} kept in the song.")
+        self.app.push(SoundMaker(player=Player(command=self.player.command, enabled=self.player.enabled,
+                                               folder=self.player.folder), sound=start, done=keep))
 
     def new_pattern(self, copy_this: bool) -> None:
         """A new pattern (empty, or a copy of this one) after this place in the order."""
@@ -362,6 +445,20 @@ class Tracker(Scene):
                      lambda t: self.change(lambda: setattr(self.song, "title", t.strip())), value=self.song.title)
         elif k == "f":
             ask_text(self.app, "An instrument", "a sound file, from the sound maker", lambda t: self.bring_in(t))
+        elif k == "M":
+            self.set_mark()
+        elif k in ("C", "X"):
+            self.copy_block(cut=k == "X")
+        elif k == "V":
+            self.paste()
+        elif k in ("[", "]", "{", "}"):
+            self.shift_notes({"[": -1, "]": 1, "{": -12, "}": 12}[k])
+        elif k == ";":
+            current = " ".join(w for w in self.rows[self.row][self.channel].split() if w[0] in EFFECT_MARKS)
+            ask_text(self.app, "Effects", "/7 slide up, \\7 down, ~ vibrato, +4,7 a chord", self.set_effects,
+                     value=current)
+        elif k == "I":
+            self.edit_instrument()
         else:
             return False
         return True
@@ -442,7 +539,8 @@ class Tracker(Scene):
             hints = [("↑↓", "place"), ("←→", "pattern"), ("i", "new"), ("k", "copy"), ("x", "remove"), ("o", "back")]
         else:
             hints = [("z-m q-u", "notes"), ("1", "off"), ("-=", "octave"), ("90", "instr"), ("space", "play"),
-                     ("⏎", "here"), ("o", "order"), ("^s", "save"), ("esc", "leave")]
+                     ("⏎", "here"), ("M C X V", "block"), ("[ ]", "move"), ("o", "order"), ("^s", "save"),
+                     ("esc", "leave")]
         key_hints(s, H - 1, hints, 1)
 
     def _order(self, s: Surface, H: int) -> None:
@@ -459,6 +557,7 @@ class Tracker(Scene):
             s.text(x0 + 4 + c * CELL, 2, name[:CELL - 1].ljust(CELL - 1),
                    "bold #f0e0c0" if c == self.channel else "#8a8278")
         first = self._first()
+        lo, hi = self.block() if self.mark is not None and self.mark[0] == self.pattern else (-1, -2)
         for i in range(max(0, H - 5)):
             r = first + i
             if r >= len(self.rows):
@@ -466,7 +565,7 @@ class Tracker(Scene):
             y = 3 + i
             beat = r % song.rows_per_beat == 0
             here = head is not None and head == (self.pattern, r)
-            row_bg = "on #3a2a10" if here else ("on #161b26" if beat else "")
+            row_bg = "on #3a2a10" if here else ("on #24345a" if lo <= r <= hi else ("on #161b26" if beat else ""))
             s.text(x0, y, f"{r:>3} ", f"{'#ffd27a' if beat else '#6a6a6a'} {row_bg}".strip())
             for c in range(len(song.channels)):
                 text = self.rows[r][c]
@@ -504,6 +603,7 @@ class Tracker(Scene):
         c = self.channel
         for text, style in ((f"{self.song.channels[c]}: own {self.song.defaults[c]}", "#f0e0c0"),
                             ("k makes the chosen its own", "#6a6a6a"), (", . quieter, louder", "#6a6a6a"),
+                            ("; effects  I edit instrument", "#6a6a6a"), ("[ ] { } move notes", "#6a6a6a"),
                             ("p tempo  l length  a title", "#6a6a6a"), ("f a sound file  ^e WAV", "#6a6a6a")):
             if line < H - 2:
                 s.text(x, line, text[:width], style)

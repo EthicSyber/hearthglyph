@@ -10,7 +10,10 @@ row lasts the same time: ``60 / bpm / rows_per_beat`` seconds. A cell is text:
 - ``"C#4 bass"``: a note on another instrument;
 - ``"C#4 bass 6"``: and how loud, 1 to 9 (9 unless given);
 - ``"kick"``: an instrument on its own pitch (for drums);
-- ``"off"``: the note before stops.
+- ``"off"``: the note before stops;
+- after a note, effects: ``/7`` slides up 7 semitones over the note (``\\5`` down 5), ``~`` adds
+  vibrato (``~3`` deeper, 1 to 9), and ``+4,7`` plays those semitones above it too (a chord):
+  ``"C4 bass 6 /12"``, ``"E4 ~ +3,7"``.
 
 An instrument is a :class:`~hearthglyph.term.sound.Sound`. One whose ``sustain`` is 0 is held for
 as long as its note lasts (until the next note or ``off`` on its channel); any other plays its own
@@ -37,8 +40,8 @@ from typing import Any
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 from .sound import RATE, Player, Sound, faded, mix, note_freq, render
 
-__all__ = ["Song", "Cell", "Music", "INSTRUMENTS", "CHANNELS", "parse_cell", "save_song", "load_song", "song_json",
-           "MAX_SECONDS", "MIX"]
+__all__ = ["transpose", "parse_effect", "effect_text", "Song", "Cell", "Music", "INSTRUMENTS", "CHANNELS",
+           "parse_cell", "save_song", "load_song", "song_json", "MAX_SECONDS", "MIX"]
 
 MAX_SECONDS = 180.0                     # a song lasts three minutes at most
 MIX = 0.45                              # every note's share, so four channels at once don't clip
@@ -74,6 +77,63 @@ class Cell:
     freq: float | None = None
     instrument: str = ""
     volume: int = 9
+    effects: tuple = ()          # ("slide", semitones), ("vibrato", depth 1-9), ("chord", (semitones, ...))
+
+
+#: What an effect in a cell starts with.
+EFFECT_MARKS = "/\\~+"
+
+
+def parse_effect(word: str) -> tuple:
+    """An effect's word read: ``("slide", 7)``, ``("vibrato", 5)`` or ``("chord", (4, 7))``.
+
+    :raises HearthValueError: it isn't one
+    """
+    mark, rest = word[0], word[1:]
+    try:
+        if mark in "/\\":
+            n = int(rest)
+            if not 1 <= n <= 24:
+                raise ValueError
+            return ("slide", n if mark == "/" else -n)
+        if mark == "~":
+            n = int(rest) if rest else 5
+            if not 1 <= n <= 9:
+                raise ValueError
+            return ("vibrato", n)
+        if mark == "+":
+            steps = tuple(int(x) for x in rest.split(","))
+            if not 1 <= len(steps) <= 4 or any(abs(x) > 24 for x in steps):
+                raise ValueError
+            return ("chord", steps)
+    except ValueError:
+        pass
+    raise HearthValueError(f"not an effect: {word!r}", hint="/7 or \\7 to slide, ~ or ~3 for vibrato, +4,7 a chord")
+
+
+def effect_text(effect: tuple) -> str:
+    kind, v = effect
+    if kind == "slide":
+        return f"/{v}" if v > 0 else f"\\{-v}"
+    if kind == "vibrato":
+        return "~" if v == 5 else f"~{v}"
+    return "+" + ",".join(str(x) for x in v)
+
+
+def transpose(text: str, semitones: int) -> str:
+    """A cell's text with its note moved ``semitones`` up (or down), kept within octaves 0 to 8;
+    anything else in the cell, and cells without a note, as they were."""
+    words = str(text or "").split()
+    if not words or words[0].lower() == "off" or words[0][0].upper() not in "ABCDEFG":
+        return text
+    try:
+        freq = note_freq(words[0])
+    except HearthValueError:
+        return text
+    number = round(69 + 12 * math.log2(freq / 440.0)) + semitones
+    number = max(12, min(119, number))
+    words[0] = f"{('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B')[number % 12]}{number // 12 - 1}"
+    return " ".join(words)
 
 
 def parse_cell(text: str, default: str, instruments: dict[str, Sound]) -> Cell:
@@ -88,6 +148,10 @@ def parse_cell(text: str, default: str, instruments: dict[str, Sound]) -> Cell:
         if len(words) > 1:
             raise HearthValueError(f"nothing comes after off: {text!r}")
         return Cell("off")
+    effects = tuple(parse_effect(w) for w in words if w[0] in EFFECT_MARKS)
+    words = [w for w in words if w[0] not in EFFECT_MARKS]
+    if not words:
+        raise HearthValueError(f"an effect goes after a note: {text!r}")
     freq, ins, volume = None, default, 9
     rest = words
     if rest[0] not in instruments:
@@ -103,7 +167,7 @@ def parse_cell(text: str, default: str, instruments: dict[str, Sound]) -> Cell:
         volume = int(rest[0])
     if ins not in instruments:
         raise HearthValueError(f"there's no instrument {ins!r}", hint=", ".join(instruments))
-    return Cell("note", freq, ins, volume)
+    return Cell("note", freq, ins, volume, effects)
 
 
 @dataclass
@@ -262,6 +326,15 @@ class Song:
                 note = ins.with_(volume=loud)
             if cell.freq is not None:
                 note = note.with_(freq=cell.freq)
+            for kind, v in cell.effects:
+                if kind == "slide":
+                    target = note.freq * 2 ** (v / 12)
+                    note = note.with_(slide=(target - note.freq) / max(0.05, note.length),
+                                      min_freq=min(note.min_freq, target * 0.9))
+                elif kind == "vibrato":
+                    note = note.with_(vibrato=(0.006 * v, 6))
+                else:
+                    note = note.with_(chord=[0, *v])
             out.append((i * spr, held, note, ch))
             sounding[ch] = None
         for i, (p, r) in enumerate(rows):

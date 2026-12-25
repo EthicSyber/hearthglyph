@@ -1277,6 +1277,15 @@ an empty pattern and `k` a copy, and `x` takes a place away. `p` sets the tempo,
 length, `f` brings in a sound from the sound maker as an instrument, ctrl+e writes a WAV and ctrl+s
 saves.
 
+A cell can carry effects after its note: `/7` slides up 7 semitones over the note (`\7` down),
+`~` adds vibrato (`~3` gentler, `~9` wider), and `+4,7` plays those semitones above it too, a
+chord on one channel: `"C4 bass 6 /12"`, `"E4 ~ +3,7"`. In the tracker `;` sets them on the note
+under the cursor. `M` marks a row, and the rows from the mark to the cursor are the block: `C`
+copies it, `X` cuts it and `V` pastes at the cursor, every channel. `[` and `]` move the block's
+notes (or, without a mark, the note under the cursor) a semitone, `{` and `}` an octave. `I`
+opens the chosen instrument in the sound maker, and what you make there is kept in the song as
+its own (shown with ✦). `transpose(text, semitones)` moves a cell's note in code.
+
 `GameSettings().music` is a `Music` kept at the music volume (the volume times its Music share,
 which Options sets), like `settings.sounds` for effects; `set_volume` starts a playing song again
 at the new volume. hearthglyph's own games play theirs through `hearthglyph.games.options`:

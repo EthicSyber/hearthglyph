@@ -218,3 +218,93 @@ def test_the_games_songs_and_their_music(tmp_path, monkeypatch):
     assert len(played) == 4 and m.volume == 0.2                                 # again, quieter
     options.stop_music()
     assert not m.playing
+
+
+def test_effects_in_cells():
+    from hearthglyph.term.music import effect_text, parse_effect, transpose
+    c = parse_cell("C4 bass 6 /12 ~3 +4,7", "lead", INSTRUMENTS)
+    assert c.volume == 6 and c.effects == (("slide", 12), ("vibrato", 3), ("chord", (4, 7)))
+    assert parse_cell("E4 \\5 ~", "lead", INSTRUMENTS).effects == (("slide", -5), ("vibrato", 5))
+    for word in ("/7", "\\5", "~", "~3", "+4,7"):
+        assert effect_text(parse_effect(word)) == word
+    for bad in ("C4 /30", "C4 ~0", "C4 +", "C4 +1,2,3,4,5", "/7", "kick ~x"):
+        with pytest.raises(HearthValueError):
+            parse_cell(bad, "lead", INSTRUMENTS)
+    s = Song(patterns={"A": [["C4 /12", "E4 ~", "C3 +7,12", "kick \\12"], ["", "", "", ""]]})
+    notes = {ch: note for _, _, note, ch in s.notes()}
+    assert notes[0].slide > 0 and notes[1].vibrato[0] > 0 and notes[2].chord == (0, 7, 12) and notes[3].slide < 0
+    held = notes[0]
+    end = held.freq + held.slide * held.length
+    assert end == pytest.approx(2 * held.freq, rel=0.01)                          # an octave up by the end
+    assert transpose("Eb3 bass 6 /2", 13) == "E4 bass 6 /2" and transpose("B8", 3) == "B8"
+    assert transpose("kick", 2) == "kick" and transpose("off", 1) == "off" and transpose("", 5) == ""
+    plain = Song(patterns={"A": [["C4", "", "", ""]]})
+    assert plain.key() == Song(patterns={"A": [["C4", "", "", ""]]}).key()
+
+
+def test_the_block_paste_transpose_and_effects_keys(monkeypatch):
+    t = Tracker(player=Player(command=lambda p: None, enabled=True), clock=lambda: 0.0)
+    app = App(t, headless=(110, 30))
+    app.step(dt=0)
+
+    def press(*keys):
+        for k in keys:
+            app.feed(Key(k))
+        app.step(dt=0)
+    first = [list(r) for r in t.rows[:4]]
+    press("M", "down", "down", "down")
+    assert t.block() == (0, 3)
+    press("C")
+    assert t.clip == first and t.mark is None and t.block() == (3, 3)
+    t.row = 8
+    press("V")
+    assert t.rows[8:12] == first
+    t.row = 14
+    press("V")
+    assert t.rows[14:16] == first[:2] and len(t.rows) == 16                       # cut off at the end
+    t.row = 8
+    press("]")
+    assert t.rows[8][0] == "C#5" and t.rows[8][1] == "E4"                         # only the cursor's note
+    press("M", "down", "}")
+    assert t.rows[8][0] == "C#6" and t.rows[9][3] == "hat" and t.rows[8][2] == "C4"
+    press("M", "X")                                                               # a mark, the row cut
+    assert t.rows[9] == ["", "", "", ""] and t.clip == [["", "", "", "hat"]]
+    t.row, t.channel = 0, 0
+    asked = {}
+    monkeypatch.setattr("hearthglyph.bench.tracker.ask_text", lambda app, title, hint, then, value="": asked.update(
+        title=title, then=then, value=value))
+    press(";")
+    asked["then"]("/7 ~")
+    assert t.rows[0][0] == "C5 /7 ~"
+    press(";")
+    assert asked["value"] == "/7 ~"
+    asked["then"]("+4,7")
+    assert t.rows[0][0] == "C5 +4,7"
+    press(",")
+    assert t.rows[0][0] == "C5 8 +4,7"                                            # quieter, the effect kept
+    asked["then"]("/99")
+    assert t.rows[0][0] == "C5 8 +4,7"                                            # not an effect: unchanged
+    t.row = 1
+    asked["then"]("~")
+    assert t.rows[1][0] == ""                                                     # no note here
+
+
+def test_editing_an_instrument_in_the_sound_maker():
+    from hearthglyph.bench.soundmaker import SoundMaker
+    t = Tracker(player=Player(command=lambda p: None, enabled=True), clock=lambda: 0.0)
+    app = App(t, headless=(110, 30))
+    app.step(dt=0)
+    app.feed(Key("I"))
+    app.step(dt=0)
+    maker = app.stack[-1]
+    assert isinstance(maker, SoundMaker) and maker.sound.wave == INSTRUMENTS["lead"].wave
+    maker.set(maker.sound.with_(wave="saw"), play=False)
+    app.feed(Key("q"))
+    app.step(dt=0)
+    assert app.stack[-1] is t and t.song.instruments["lead"].wave == "saw" and t.dirty
+    assert t.song.kit["lead"].wave == "saw" and t.song.instruments["lead"].name == "lead"
+    app.feed(Key("I"))
+    app.step(dt=0)
+    app.feed(Key("q"))                                                            # nothing changed: nothing kept
+    app.step(dt=0)
+    assert len(t.undo) == 1

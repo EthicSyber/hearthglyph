@@ -2301,7 +2301,7 @@ them, so call it each frame for them to land in time.
 - `.at() -> float` — Seconds into the song, this time round (0 when nothing plays).
 - `.stop() -> None` — Stop the song, and forget any change waiting for its beat.
 
-### `Cell(kind: str, freq: float | None = None, instrument: str = '', volume: int = 9)`
+### `Cell(kind: str, freq: float | None = None, instrument: str = '', volume: int = 9, effects: tuple = ())`
 
 *class*
 
@@ -2327,6 +2327,25 @@ Keep `song` as a JSON file, a row to a line (the tracker opens it).
 *function*
 
 A `Song` from a file written by `save_song`.
+
+### `transpose(text: str, semitones: int) -> str`
+
+*function*
+
+A cell's text with its note moved `semitones` up (or down), kept within octaves 0 to 8;
+anything else in the cell, and cells without a note, as they were.
+
+### `parse_effect(word: str) -> tuple`
+
+*function*
+
+An effect's word read: `("slide", 7)`, `("vibrato", 5)` or `("chord", (4, 7))`.
+
+:raises HearthValueError: it isn't one
+
+### `effect_text(effect: tuple) -> str`
+
+*function*
 
 ## Ambience
 
@@ -2405,6 +2424,13 @@ The tracker (see the module's notes).
 - `.play_key(semitones: int) -> None`
 - `.audition(note: str) -> None` — Play one note on the chosen instrument, as it's written.
 - `.louder(by: int) -> None`
+- `.block() -> tuple[int, int]` — The rows from the mark to the cursor (the cursor's row alone without a mark here).
+- `.set_mark() -> None`
+- `.copy_block(cut: bool = False) -> None`
+- `.paste() -> None`
+- `.shift_notes(semitones: int) -> None` — Move the block's notes (the note under the cursor without a mark) up or down.
+- `.set_effects(text: str) -> None`
+- `.edit_instrument() -> None` — Open the chosen instrument in the sound maker; what's made there is kept in the song.
 - `.new_pattern(copy_this: bool) -> None` — A new pattern (empty, or a copy of this one) after this place in the order.
 - `.cycle_pattern(by: int) -> None`
 - `.drop_place() -> None`

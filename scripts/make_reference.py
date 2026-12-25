@@ -85,7 +85,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "A synthesiser in pure Python writing WAV files, played by the computer's own player without "
      "waiting; silent where there isn't one."),
     ("Music", "hearthglyph.term.music",
-     ["Song", "Music", "Cell", "parse_cell", "INSTRUMENTS", "CHANNELS", "save_song", "load_song", "MAX_SECONDS"],
+     ["Song", "Music", "Cell", "parse_cell", "INSTRUMENTS", "CHANNELS", "save_song", "load_song", "MAX_SECONDS",
+      "transpose", "parse_effect", "effect_text"],
      "Songs for the synth as a tracker writes them: channels, patterns of rows and an order, played "
      "under a game round and round."),
     ("Ambience", "hearthglyph.term.ambience", ["Ambience", "Bed", "Extra", "BEDS", "seamless"],
