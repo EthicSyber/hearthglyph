@@ -1409,7 +1409,8 @@ TOURS = {
                       ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2), ("space3d", 4.0, 4.5)],
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
                    ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0), ("hold", 3.0, 7.0),
-                   ("front", 2.0, 7.0), ("banners", 4.5, 7.0), ("beat", 3.0, 6.0)],
+                   ("front", 2.0, 7.0), ("banners", 4.5, 7.0), ("beat", 3.0, 6.0),
+                   ("fall", 1.6, 4.5)],
     "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
                        ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("moveedit", 1.0, 5.0),
                        ("monsteredit", 2.8, 5.0), ("worldedit", 0.5, 5.0), ("armouryedit", 2.5, 5.0),
@@ -1816,6 +1817,33 @@ def clip_sounds() -> None:
     record("sounds", maker, (100, 30), script, "hearthglyph sounds", fps=10)
 
 
+def clip_fall() -> None:
+    """Ember Fall: a stack nearly full, pieces landing with a flare, two rows burning away, a
+    cinder going off and what's left settling."""
+    from hearthglyph.games.fall import HEIGHT, HIDDEN, SHAPES, WIDTH, Cell, FallScene, Piece
+    scene = FallScene(seed=11, folder=OUT / ".fall", music=False)
+    g = scene.game
+    rng = random.Random(4)
+    colours = [c for _, _, c in SHAPES.values()]
+    bottom = HEIGHT + HIDDEN - 1
+    for y in range(bottom - 5, bottom + 1):
+        for x in range(WIDTH):
+            full = y >= bottom - 1
+            if (full and x != 9) or (not full and rng.random() < 0.55 and x < 8):
+                g.board[y][x] = Cell(rng.choice(colours), cinder=(full and x == 3 and y == bottom))
+    g.queue = [Piece("spar"), Piece("fork"), Piece("hook")] + g.queue
+    g.piece = Piece("log", x=4, y=2)
+
+    def put(kind, x, turn=0):
+        def go(app: App) -> None:
+            g.piece = Piece(kind, turn=turn, x=x, y=2)
+        return go
+    script: list = [("wait", 0.8), "left", ("wait", 0.2), "left", ("wait", 0.3), "space", ("wait", 0.9),
+                    ("call", put("spar", 7, 1)), ("wait", 0.6), "space", ("wait", 2.4),
+                    ("call", put("fork", 3)), ("wait", 0.5), "up", ("wait", 0.4), "space", ("wait", 1.4)]
+    record("fall", scene, (60, 25), script, "hearthglyph fall", fps=12)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1831,7 +1859,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "front": clip_front, "rts": clip_rts, "rtsmap": clip_rtsmap, "unitedit": clip_unitedit,
          "tactics": clip_tactics, "banners": clip_banners, "tacticsmap": clip_tacticsmap, "jobedit": clip_jobedit,
          "tracker": clip_tracker, "beat": clip_beat, "sequencer": clip_sequencer, "voices": clip_voices,
-         "sounds": clip_sounds}
+         "sounds": clip_sounds, "fall": clip_fall}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

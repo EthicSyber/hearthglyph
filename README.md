@@ -85,7 +85,7 @@ roguelike under a town, Ember Beat, a rhythm game to the games' own songs, and E
 whose full rows catch fire.
 [More](docs/CAPABILITIES.md#card-games)
 
-![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, and Ember Beat's notes falling in time](docs/images/tour-games.gif)
+![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, Ember Beat's notes falling in time, and Ember Fall's rows burning](docs/images/tour-games.gif)
 
 ## Make your own
 

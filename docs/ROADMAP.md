@@ -41,7 +41,8 @@ release actually holds.
 ## Being built: 0.19, arcade
 
 - Ember Fall, a falling-block puzzle that burns: full rows catch fire, cinders detonate and
-  blast the cells around them, what's left settles and can burn again in a chain
+  blast the cells around them, what's left settles and can burn again in a chain (out early,
+  in 0.18.1)
 
 ## After 0.18
 

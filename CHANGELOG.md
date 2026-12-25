@@ -6,14 +6,19 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-25
+
+Ember Beat's notes now fall on their own (in 0.18.0 the screen only moved when a key was
+pressed), and Ember Fall, the first game of 0.19, comes out early.
+
 ### Added
 - Ember Fall (`hearthglyph fall`, and on the title screen): a falling-block puzzle that burns.
   Full rows catch fire and burn away; cinders in them detonate, blasting the cells around them,
   and what's left settles and can burn again in a chain. Brands of five cells fall now and then,
   pieces can be held, the level rises every ten rows, and the best score is kept.
-  `FallGame` holds the rules without the screen. Its cells are embers glowing through a dark tint of their colour, each flickering; a piece flares as
-  it lands, embers puffing from under it, and a cinder's blast goes from a white flash to a ring
-  of sparks to smoke.
+  `FallGame` holds the rules without the screen. Its cells are embers glowing through a dark
+  tint of their colour, each flickering; a piece flares as it lands, embers puffing from under
+  it, and a cinder's blast goes from a white flash to a ring of sparks to smoke.
 
 ### Fixed
 - Ember Beat, Ember Fall and tutorial 27 redraw on their own, and the tracker, the step sequencer
@@ -2487,7 +2492,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.15.0...v0.16.0

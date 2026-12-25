@@ -7,5 +7,5 @@
 """
 from .errors import HearthErrorGroup, HearthglyphException
 
-__version__ = "0.18.0"
+__version__ = "0.18.1"
 __all__ = ["HearthglyphException", "HearthErrorGroup", "__version__"]

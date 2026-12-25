@@ -924,6 +924,8 @@ five cells. Every ten rows the level rises and the pieces fall faster; the best 
 hearthglyph fall
 ```
 
+![Ember Fall: pieces landing with a flare, two rows burning away, a cinder going off and what's left settling](images/fall.gif)
+
 ## Ember Beat
 
 A rhythm game to the games' own songs. Notes fall down four lanes in time with the music: the
