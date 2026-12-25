@@ -58,6 +58,7 @@ release actually holds.
 - sound you can see: waveforms, spectra and levels to draw, music to keep time with (beats, bars,
   a pulse), captions for every sound with the side it came from, and mono sound
 - Ember Beat, a rhythm game charted from the games' songs, and a step sequencer
+- a rhythm game template, and tutorial 27: a bonfire fed in time with the music
 
 ## After 0.17
 
@@ -75,9 +76,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - the toolkit on phone terminals (Termux on Android, Blink and a-Shell on iOS): bigger targets
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
-
-**0.18, sound:**
-- a sound template and a tutorial
 
 **0.19, arcade:** a shoot-'em-up, an Out Run style racer, falling-block and match-3 puzzles, and their templates.
 

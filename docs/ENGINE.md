@@ -122,6 +122,20 @@ That one is [grid tactics](#grid-tactics): two battles of the white knights agai
 each opening when the one before is won, with the fewest turns kept, and `jobs.json` with every
 job, including a ranger of its own whose longbow reaches four tiles.
 
+```sh
+hearthglyph new my-drums --template rhythm
+cd my-drums
+python game.py                          # the menu: the songs, how hard, the best scores
+python game.py --song 2 --hard          # straight into the second song
+python game.py --tracker 1              # write the first song in the tracker
+python game.py --beat                   # a new beat in the step sequencer, saved in songs/
+pytest                                  # its tests
+```
+
+That one is a rhythm game: two songs in `songs/`, charted into notes falling down four lanes (the
+kick on the left, the snare on the right, the tune between), with best scores kept. A song written
+in the tracker or the sequencer, or brought in from a MIDI file, is a song to play.
+
 ## The game loop
 
 A terminal app redraws when it can: 30 times a second on one computer, 12 on a slow link,

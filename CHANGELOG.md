@@ -60,6 +60,10 @@ All notable changes are recorded here. The format follows
   the title screen too. `chart`, `Judge` and `grade` in `hearthglyph.games.beat`.
 - The step sequencer (`hearthglyph sequencer [FILE.json]`): eight rows of sixteen steps,
   accents, tuned rows, a random beat, changes heard from the next time round, saved as a song.
+- `hearthglyph new NAME --template rhythm`: a rhythm game made of files, two songs charted into
+  notes, best scores, and the tracker and sequencer to write more.
+- Tutorial 27, the bonfire: sounds and a song of its own, layers changing on the bar, a stinger,
+  keeping time, ambience and captions.
 
 ### Changed
 - `Music.set_volume` carries on from where the song is instead of starting it again.

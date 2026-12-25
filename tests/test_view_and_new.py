@@ -374,3 +374,22 @@ def test_pilot_waits_for_background_work(pilot):
     assert p.wait_for("done") is p
     with pytest.raises(AssertionError, match="didn't happen"):
         p.wait_for(lambda: False, timeout=0.05)
+
+
+def test_a_new_rhythm_game_plays_and_its_tests_pass(tmp_path, capsys):
+    folder = tmp_path / "night drums"
+    assert main(["new", str(folder), "--template", "rhythm"]) == 0
+    out = capsys.readouterr().out
+    assert "python game.py --tracker 1" in out and "python game.py --beat" in out
+    names = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+    assert names == {"game.py", "test_game.py", "conftest.py", "README.md", "requirements.txt", "pyproject.toml",
+                     "songs/1-first-light.json", "songs/2-ember-run.json"}
+    game = (folder / "game.py").read_text("utf-8")
+    assert 'TITLE = "Night drums"' in game and 'GAME = "night-drums"' in game and "__TITLE__" not in game
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(root)}
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
+                         capture_output=True, text=True, encoding="utf-8", env=env, timeout=240)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "3 passed" in run.stdout
+    assert "rhythm" in TEMPLATES

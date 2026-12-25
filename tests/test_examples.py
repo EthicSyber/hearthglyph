@@ -713,3 +713,51 @@ def test_t26_causeway(tmp_path, monkeypatch):
             u.hp = 0
     scene.judge()
     assert records["turns"] == 1
+
+
+def test_t27_bonfire(tmp_path, monkeypatch):
+    from hearthglyph.engine import Stats
+    from hearthglyph.term.ambience import Ambience
+    from hearthglyph.term.music import Music, load_song
+    from hearthglyph.term.sound import Player
+    monkeypatch.chdir(tmp_path)
+    mod = load("t27_bonfire")
+    s = mod.song()
+    assert s.intro == ["I"] and set(s.layers) == {"embers", "blaze"} and s.bar_seconds == pytest.approx(2.4)
+    assert all(abs(v) < 1 for v in s.opening().render())
+    now = [0.0]
+    heard = []
+    player = Player(command=heard.append, enabled=True, clock=lambda: now[0], folder=tmp_path / "s")
+    music = Music(Player(command=lambda p: None, enabled=True), clock=lambda: now[0], follows=player)
+    amb = Ambience(Player(command=lambda p: None, enabled=True), clock=lambda: now[0], seed=1)
+    records = Stats("bonfire", save=False)
+    scene = mod.play(records, music=music, player=player, ambience=amb)
+    app = App(scene, headless=(70, 24))
+    app.step(dt=0)
+    assert music.layer_name == "embers" and amb.bed.name == "fire" and scene.heat == 3
+    beat = s.beat_seconds
+    for i in range(1, 9):                                                          # eight on the beat
+        now[0] = i * beat + 0.02
+        app.feed(Key("space"))
+        app.step(dt=0)
+    assert scene.streak == 8 and scene.heat == 11 and scene.blazing and records["streak"] == 8
+    assert music.layer_name == "embers"                                            # waiting for the bar
+    now[0] = 4 * s.bar_seconds
+    app.step(dt=0)
+    assert music.layer_name == "blaze" and music.share() < 1                       # the chime, the music ducked
+    assert "fire crackles" in " ".join(t for t, _ in scene.captions.current()) or "chime" in app.snapshot()
+    now[0] += beat / 2                                                             # off the beat
+    app.feed(Key("space"))
+    app.step(dt=0)
+    assert scene.streak == 0 and scene.heat == 9 and records["streak"] == 8
+    assert "fire sinks" in app.snapshot()
+    for _ in range(2):
+        now[0] += beat
+        app.feed(Key("space"))
+        app.step(dt=0)                                                             # half a beat off each time
+    assert scene.heat == 5 and not scene.blazing
+    assert "streak 0" in app.snapshot()
+    path = tmp_path / "bonfire.json"
+    from hearthglyph.term.music import save_song
+    save_song(path, s)
+    assert load_song(path).layers == s.layers

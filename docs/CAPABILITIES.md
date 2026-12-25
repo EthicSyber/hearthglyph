@@ -925,7 +925,10 @@ hearthglyph sequencer                 # a beat on a grid, saved as a song the tr
 `hearthglyph sequencer` is a step sequencer: eight rows (kick, snare, hat, tom, bass, lead, bell
 and power chords) of sixteen steps, switched on and off, accented, played round and round, with
 changes heard from the next time round so the beat never stops; `r` makes a random beat to start
-from, and ctrl+s saves it as a song, a channel a row.
+from, and ctrl+s saves it as a song, a channel a row. `hearthglyph new my-drums --template rhythm`
+starts a rhythm game of your own, with two songs to change and room for more, and
+[tutorial 27](tutorials/27-bonfire.md) builds a fire you feed in time with the music: sounds and a
+song of its own, layers changing on the bar, a stinger, ambience and captions.
 
 ## Project layout
 
@@ -954,7 +957,7 @@ hearthglyph/
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t25)
+examples/     the finished tutorial programs (t01–t27)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py
 tests/        the test suite (runs headless in seconds)
 ```
