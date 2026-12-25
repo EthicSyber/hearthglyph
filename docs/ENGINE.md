@@ -1153,6 +1153,28 @@ longer to make, about as long as they last for a power chord with unison, so pla
 `hearthglyph sounds` has a slider for each of them (the panel scrolls), and the code for the
 sound you've made shows under its wave.
 
+### The mix
+
+A `Player` sends each sound through a **bus**: `"effects"` unless `play(bus=...)` names another
+(`"ui"`, `"voice"`, `"music"`, or any name of your own). Each bus has a volume, and can be ducked:
+
+```python
+player.set_bus("ui", 0.6)                        # menus a little quieter
+player.duck("effects", by=0.3, seconds=1.5)      # everything else down while the boss roars
+player.duck_under("voice", ("music", "effects"), by=0.35)   # speech always heard over the rest
+player.limit("step", voices=2, gap=0.08)         # footsteps never pile up
+player.play("step", vary=0.75)                   # a quarter-step pitch change at random, each time
+player.play("charge", pitch=-5, fade_in=0.2)     # lower and slower, fading in
+player.play("alarm", priority=10)                # stops the least important sound if voices are full
+```
+
+Each sound is its own file played by the computer's player, so its volume is settled as it
+starts: a duck or a bus change is heard on sounds started after it. Music is the exception: a
+`Music` that `follows` the player carries on from where it is at the new level (below).
+`pitch` and `vary` change a sound as a tape would, faster and higher or slower and lower, and
+each quarter step is made once and kept. `repitch(samples, semitones)` and
+`faded(samples, fade_in, fade_out)` do the same to samples of your own.
+
 ## Music
 
 `hearthglyph.term.music` gives a game songs on the same synth as its sounds. A `Song` is a few
@@ -1182,6 +1204,13 @@ your own. `song.render()` is its samples one time through, exactly its length, s
 a gap; `Music` makes them once, keeps the WAV, and plays it on a one-voice `Player` of its own, so
 music never takes a voice from the sound effects. Playing the song already playing carries on
 rather than starting over. `save_song` and `load_song` keep songs as JSON.
+
+Music can move without starting over. `music.set_volume(0.4)` carries on from where it is,
+`music.duck(0.4, seconds=3)` turns it down and back up, `music.fade_out(2)` fades away and stops,
+and `music.play(song, fade_in=1.5)` fades in. `Music(follows=player)` follows that player's
+`"music"` bus, its volume and its ducks, so `player.duck_under("voice")` lowers the music under
+every line of speech; a game's `settings.music` already follows `settings.sounds`. These are
+heard at the next `update()`, with a moment's break as the song carries on from its place.
 
 **The tracker.** `hearthglyph tracker [song.json]` writes them. The keyboard is a piano (`z s x d
 c v g b h n j m` an octave from C, `q 2 w 3 e r 5 t 6 y 7 u` the one above): a key writes the note

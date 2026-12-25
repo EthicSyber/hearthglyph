@@ -181,11 +181,12 @@ class GameSettings:
     @property
     def music(self):
         """A :class:`~hearthglyph.term.music.Music` at the music volume (kept, with a player of
-        its own, its volume following the setting): ``settings.music.play(song)``."""
+        its own, its volume following the setting, and following the ``"music"`` bus of
+        :attr:`sounds`, so a duck there turns it down): ``settings.music.play(song)``."""
         from ..term.music import Music
         music = self.__dict__.get("_music")
         if music is None:
-            music = self.__dict__["_music"] = Music()
+            music = self.__dict__["_music"] = Music(follows=self.sounds)
         music.set_volume(self.volume("music"))
         return music
 

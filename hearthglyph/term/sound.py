@@ -37,7 +37,7 @@ from typing import Any, Callable, Sequence
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 
-__all__ = ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "WAVES", "EXTRAS", "TONES", "set_ui_sounds", "ui_sound", "render", "wav", "mix", "find_player", "sound_on",
+__all__ = ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "WAVES", "EXTRAS", "TONES", "repitch", "faded", "set_ui_sounds", "ui_sound", "render", "wav", "mix", "find_player", "sound_on",
            "note_freq", "random_sound", "mutate", "RANDOM_KINDS", "pan_for", "read_wav"]
 
 WAVES = ("sine", "square", "triangle", "saw", "noise", "pulse", "pink", "brown")
@@ -496,6 +496,37 @@ def wav(samples: Sequence[float], rate: int = RATE, volume: float = 1.0, pan: fl
     return buf.getvalue()
 
 
+def repitch(samples: Sequence[float], semitones: float) -> array.array:
+    """``samples`` played ``semitones`` higher (and shorter) or lower (and longer), as a tape
+    sped up or slowed down would."""
+    step = 2 ** (semitones / 12)
+    n = max(1, int(len(samples) / step))
+    out = array.array("f", bytes(4 * n))
+    last = len(samples) - 1
+    for i in range(n):
+        x = i * step
+        j = int(x)
+        if j >= last:
+            out[i] = samples[last]
+        else:
+            t = x - j
+            out[i] = samples[j] * (1 - t) + samples[j + 1] * t
+    return out
+
+
+def faded(samples: Sequence[float], fade_in: float = 0.0, fade_out: float = 0.0, rate: int = RATE) -> array.array:
+    """``samples`` fading in over the first ``fade_in`` seconds and away over the last
+    ``fade_out`` (a copy; the same samples if neither is set)."""
+    out = array.array("f", samples)
+    n = len(out)
+    a, b = min(n, int(fade_in * rate)), min(n, int(fade_out * rate))
+    for i in range(a):
+        out[i] *= i / a
+    for i in range(b):
+        out[n - 1 - i] *= i / b
+    return out
+
+
 # ------------------------------------------------------------------------------- library
 def _s(**kw: Any) -> Sound:
     return Sound(**kw)
@@ -801,10 +832,29 @@ class Player:
     :param command: how to play a WAV (found by :func:`find_player` unless given); a function
         ``fn(path)`` works too, which is how tests listen in
     :param enabled: False for silence (``HEARTHGLYPH_SOUND=0`` also turns it off)
+    :param clock: the time in seconds (``time.monotonic`` unless given; tests give their own)
+    :param seed: for :meth:`play`'s ``vary`` (random unless given)
+
+    Sounds go through **buses**, ``"effects"`` unless ``play(bus=...)`` says otherwise: each
+    has a volume (:meth:`set_bus`), can be **ducked** for a while (:meth:`duck`), or ducked
+    whenever another bus plays (:meth:`duck_under`). :meth:`limit` keeps a sound from piling up
+    (footsteps, a machine gun), and ``priority`` decides what stops when the voices are full.
+    A sound's volume is settled as it starts: a duck or a bus change is heard on the sounds
+    started after it (and by :class:`~hearthglyph.term.music.Music` that follows this player).
     """
 
     def __init__(self, volume: float = 1.0, voices: int = 6, command: "list[str] | str | Callable | None" = None,
-                 enabled: bool | None = None, folder: "str | Path | None" = None):
+                 enabled: bool | None = None, folder: "str | Path | None" = None,
+                 clock: "Callable[[], float] | None" = None, seed: int | None = None):
+        import time as _time
+        self.clock = clock or _time.monotonic
+        self.rng = random.Random(seed)
+        self.buses: dict[str, float] = {"effects": 1.0, "ui": 1.0, "voice": 1.0, "music": 1.0}
+        self._ducks: dict[str, tuple[float, float, float]] = {}      # bus: (by, from, until)
+        self._duck_rules: dict[str, tuple[tuple[str, ...], float]] = {}
+        self._limits: dict[str, tuple[int, float]] = {}
+        self._live: dict[str, list[tuple[float, float]]] = {}         # name: [(started, ends)]
+        self._priority: list[int] = []                                # beside self.playing
         self.volume = float(volume)
         self.voices = max(1, int(voices))
         self.enabled = sound_on() if enabled is None else enabled
@@ -851,17 +901,95 @@ class Player:
         p = None if pan is None else round(max(-1.0, min(1.0, pan)), 1)
         return vol, p, f"{int(vol * 100)}" + ("" if p is None else f"p{int(p * 10):+d}")
 
-    def file(self, sound: "Sound | Tune", volume: float = 1.0, pan: float | None = None) -> Path:
-        """The WAV file for ``sound`` (or a :class:`Tune`) at ``volume`` and ``pan`` (made once,
-        kept)."""
+    def file(self, sound: "Sound | Tune", volume: float = 1.0, pan: float | None = None, pitch: float = 0.0,
+             fade_in: float = 0.0, fade_out: float = 0.0) -> Path:
+        """The WAV file for ``sound`` (or a :class:`Tune`) at ``volume`` and ``pan``, ``pitch``
+        semitones up or down (faster and higher, or slower and lower, as a tape would) and with
+        fades at either end (made once, kept)."""
         vol, p, tag = self._levels(volume, pan)
-        return self._cached(f"{sound.key()}-{tag}", lambda: wav(sound.render(), volume=vol, pan=p))
+        pitch = round(pitch * 4) / 4
+        if pitch or fade_in or fade_out:
+            tag += f"t{pitch:+g}i{fade_in:g}o{fade_out:g}"
 
-    def play(self, sound: "Sound | Tune | str", volume: float = 1.0, pan: float | None = None) -> bool:
+        def make() -> bytes:
+            samples = sound.render()
+            if pitch:
+                samples = repitch(samples, pitch)
+            return wav(faded(samples, fade_in, fade_out), volume=vol, pan=p)
+        return self._cached(f"{sound.key()}-{tag}", make)
+
+    # ------------------------------------------------------------------ the mix
+    def set_bus(self, bus: str, volume: float) -> None:
+        """How loud a bus is, 0 to 1 (a new bus is made by naming it)."""
+        self.buses[bus] = max(0.0, min(1.0, float(volume)))
+
+    def duck(self, bus: str, by: float = 0.5, seconds: float = 1.0) -> None:
+        """Turn a bus down to ``by`` of itself for ``seconds`` (a deeper duck already on wins)."""
+        now = self.clock()
+        by = max(0.0, min(1.0, float(by)))
+        old = self._ducks.get(bus)
+        if old and now < old[2]:
+            by, until = min(by, old[0]), max(now + seconds, old[2])
+        else:
+            until = now + seconds
+        self._ducks[bus] = (by, now, until)
+
+    def duck_under(self, bus: str, under: "str | Sequence[str]" = "music", by: float = 0.5) -> None:
+        """Whenever something plays on ``bus``, duck ``under`` (a bus or several) to ``by`` for as
+        long as it lasts: ``player.duck_under("voice", ("music", "effects"))`` so speech is
+        heard. ``by=1`` stops it."""
+        under = (under,) if isinstance(under, str) else tuple(under)
+        if by >= 1:
+            self._duck_rules.pop(bus, None)
+        else:
+            self._duck_rules[bus] = (under, float(by))
+
+    def level(self, bus: str = "effects") -> float:
+        """A bus's share now: its volume, ducked if a duck is on."""
+        share = self.buses.get(bus, 1.0)
+        d = self._ducks.get(bus)
+        if d and self.clock() < d[2]:
+            share *= d[0]
+        return share
+
+    def limit(self, name: str, voices: int = 1, gap: float = 0.0) -> None:
+        """At most ``voices`` of the sound called ``name`` at once, and at least ``gap`` seconds
+        between starts; more are skipped. ``voices=0`` takes the limit off."""
+        if voices <= 0:
+            self._limits.pop(name, None)
+        else:
+            self._limits[name] = (int(voices), float(gap))
+
+    def _allowed(self, name: str, length: float) -> bool:
+        rule = self._limits.get(name)
+        now = self.clock()
+        live = [(s, e) for s, e in self._live.get(name, []) if e > now]
+        if rule:
+            voices, gap = rule
+            if len(live) >= voices or (live and now - max(s for s, _ in live) < gap):
+                self._live[name] = live
+                return False
+        live.append((now, now + length))
+        self._live[name] = live
+        return True
+
+    def play(self, sound: "Sound | Tune | str", volume: float = 1.0, pan: float | None = None, *,
+             bus: str = "effects", priority: int = 0, pitch: float = 0.0, vary: float = 0.0,
+             fade_in: float = 0.0, fade_out: float = 0.0) -> bool:
         """Start a sound or a :class:`Tune` (or one from the library by name) and return at
         once, ``pan`` -1 (left) to 1 (right) if given (:func:`pan_for` works it out from a
         position). False if nothing played: sound off, no player here, a name it doesn't know,
-        or the volume at 0."""
+        the volume at 0, or a :meth:`limit` reached.
+
+        :param bus: which bus it goes through (its volume and ducks apply)
+        :param priority: when every voice is busy, the lowest priority stops for it (the oldest
+            of those); a sound lower than all that's playing doesn't start
+        :param pitch: semitones up (or down), faster and higher like a tape
+        :param vary: up to this many semitones up or down at random, in quarter steps, so a
+            sound heard often isn't the same every time (each step is made once and kept)
+        :param fade_in: seconds to fade in from silence
+        :param fade_out: seconds to fade away at the end
+        """
         if isinstance(sound, str):
             found = self.library.get(sound)
             self.played.append(sound)
@@ -870,16 +998,27 @@ class Player:
             sound = found
         else:
             self.played.append(sound.name or sound.key())
-        vol = self.volume * volume
+        vol = self.volume * volume * self.level(bus)
         if not self.available or vol <= 0:
             return False
+        if vary:
+            pitch += self.rng.randint(-int(vary * 4), int(vary * 4)) / 4
+        length = sound.length / 2 ** (round(pitch * 4) / 48)
+        if not self._allowed(sound.name or sound.key(), length):
+            return False
         try:
-            return self._start(self.file(sound, vol, pan))
+            started = self._start(self.file(sound, vol, pan, pitch, fade_in, fade_out), priority)
         except OSError:
             self.errors += 1
             return False
+        if started and bus in self._duck_rules:
+            under, by = self._duck_rules[bus]
+            for other in under:
+                self.duck(other, by, length)
+        return started
 
-    def play_file(self, path: "str | Path", volume: float = 1.0, pan: float | None = None) -> bool:
+    def play_file(self, path: "str | Path", volume: float = 1.0, pan: float | None = None, *,
+                  bus: str = "effects") -> bool:
         """Play an audio file of your own (anything the system's player can: WAV, and on macOS
         also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other
         files play as they are.
@@ -890,7 +1029,7 @@ class Player:
         if not path.is_file():
             raise StorageError(f"there's no sound file {path.name}", path=str(path))
         self.played.append(path.name)
-        vol = self.volume * volume
+        vol = self.volume * volume * self.level(bus)
         if not self.available or vol <= 0:
             return False
         try:
@@ -914,7 +1053,7 @@ class Player:
             self.errors += 1
             return False
 
-    def _start(self, path: Path) -> bool:
+    def _start(self, path: Path, priority: int = 0) -> bool:
         cmd = self.command
         if callable(cmd):
             cmd(path)
@@ -923,12 +1062,19 @@ class Player:
             import winsound
             winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
             return True
-        self.playing = [p for p in self.playing if p.poll() is None]
-        while len(self.playing) >= self.voices:
-            old = self.playing.pop(0)
-            old.terminate()
-        self.playing.append(subprocess.Popen([*cmd, str(path)], stdin=subprocess.DEVNULL,
-                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        if len(self._priority) != len(self.playing):
+            self._priority = [0] * len(self.playing)
+        kept = [(p, pr) for p, pr in zip(self.playing, self._priority) if p.poll() is None]
+        while len(kept) >= self.voices:
+            low = min(pr for _, pr in kept)
+            if priority < low:
+                self.playing, self._priority = [p for p, _ in kept], [pr for _, pr in kept]
+                return False                        # everything playing matters more
+            i = next(i for i, (_, pr) in enumerate(kept) if pr == low)
+            kept.pop(i)[0].terminate()
+        kept.append((subprocess.Popen([*cmd, str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL), priority))
+        self.playing, self._priority = [p for p, _ in kept], [pr for _, pr in kept]
         return True
 
     def stop(self) -> None:
@@ -936,7 +1082,7 @@ class Player:
         for p in self.playing:
             if p.poll() is None:
                 p.terminate()
-        self.playing = []
+        self.playing, self._priority, self._live = [], [], {}
         if self.command == "winsound":                  # pragma: no cover - Windows only
             import winsound
             winsound.PlaySound(None, 0)

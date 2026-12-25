@@ -44,6 +44,8 @@ release actually holds.
 - stacking: a second oscillator, unison, chords (power chords), drive, ring modulation and echo;
   new sounds made with them (an alien, beaming up, plasma, phasing in and out, a shadow cloak, a
   sword clash, a heavier bolt), a power-chord instrument for the tracker, random aliens and beams
+- the mix: buses with their own volumes, ducking, limits, priority, pitch, variation and fades;
+  music that ducks, fades and changes volume without starting over
 
 ## After 0.17
 
@@ -63,7 +65,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.18, sound:**
-- mixing: buses with their own volumes, ducking, fades, voice limits and variation
 - sound in the world: distance, muffling, ambience beds and reverb by place
 - music that follows the game: layers by intensity, changes on the beat, stingers, an intro and
   a loop

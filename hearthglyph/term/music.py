@@ -26,13 +26,15 @@ from __future__ import annotations
 import array
 import hashlib
 import json
+import sys
 import time
+import wave as wavemod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
-from .sound import RATE, Player, Sound, mix, note_freq, render
+from .sound import RATE, Player, Sound, faded, mix, note_freq, render
 
 __all__ = ["Song", "Cell", "Music", "INSTRUMENTS", "CHANNELS", "parse_cell", "save_song", "load_song", "song_json",
            "MAX_SECONDS", "MIX"]
@@ -316,54 +318,125 @@ class Music:
         unless given)
     :param volume: 0 to 1 (a game's setting: ``settings.volume("music")``)
     :param clock: the time in seconds (``time.monotonic`` unless given; tests give their own)
+    :param follows: a game's effects :class:`~hearthglyph.term.sound.Player` whose ``"music"``
+        bus it follows: that bus's volume, and its ducks (``player.duck_under("voice")`` turns the
+        music down while someone speaks)
+
+    A change of volume, a duck (:meth:`duck`, or the bus it follows) and :meth:`fade_out` carry
+    on from where the song is, at the next :meth:`update`.
     """
 
-    def __init__(self, player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None):
+    def __init__(self, player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None,
+                 follows: Player | None = None):
         self.player = player if player is not None else Player(voices=1)
         self.volume = float(volume)
         self.clock = clock or time.monotonic
+        self.follows = follows
         self.song: Song | None = None
         self.started = 0.0
         self.rounds = 0
+        self._applied = 1.0                     # the share it's playing at now
+        self._duck = (1.0, 0.0)                 # (by, until)
+        self._fade_end: float | None = None
+        self._samples: array.array | None = None
+        self._pcm: dict[float, array.array] = {}
+        self._flip = 0
 
     @property
     def playing(self) -> bool:
         return self.song is not None
 
-    def play(self, song: Song, volume: float | None = None) -> bool:
-        """Start ``song`` (its sound is made once and kept); False if nothing plays."""
+    def play(self, song: Song, volume: float | None = None, fade_in: float = 0.0) -> bool:
+        """Start ``song`` (its sound is made once and kept), fading in over ``fade_in`` seconds;
+        False if nothing plays."""
         if volume is not None:
             self.volume = float(volume)
-        if self.song is not None and self.song.key() == song.key():
+        if self.song is not None and self.song.key() == song.key() and self._fade_end is None:
             return True
         self.stop()
         self.song, self.rounds = song, 0
-        return self._start()
+        self._samples, self._pcm = None, {}
+        return self._start(fade_in)
 
-    def _start(self) -> bool:
+    def share(self) -> float:
+        """How much of its volume it should play at now: the bus it follows, and its own duck."""
+        s = self.follows.level("music") if self.follows is not None and self.follows is not self.player else 1.0
+        by, until = self._duck
+        return s * by if self.clock() < until else s
+
+    def _start(self, fade_in: float = 0.0) -> bool:
         self.started = self.clock()
         self.rounds += 1
-        return self.player.play(self.song, self.volume)
+        self._applied = self.share()
+        return self.player.play(self.song, self.volume * self._applied, bus="music", fade_in=fade_in)
+
+    def _play_from(self, pos: float, fade_out: float = 0.0) -> bool:
+        """Play on from ``pos`` seconds at the volume and share it should have now."""
+        if self._samples is None:
+            self._samples = self.song.render()
+        self._applied = self.share()
+        vol = round(self.volume * self._applied, 2)
+        pcm = self._pcm.get(vol)
+        if pcm is None:
+            pcm = self._pcm[vol] = array.array("h", (int(max(-1.0, min(1.0, v * vol)) * 32767)
+                                                     for v in self._samples))
+        start = min(len(pcm), int(pos * RATE))
+        part = pcm[start:]
+        if fade_out:
+            part = array.array("h", (int(v) for v in faded(part[:int(fade_out * RATE)], 0, fade_out)))
+        if sys.byteorder == "big":                      # pragma: no cover - WAV is little-endian
+            part.byteswap()
+        self._flip ^= 1
+        path = self.player.folder / f"music-{id(self)}-{self._flip}.wav"
+        self.player.folder.mkdir(parents=True, exist_ok=True)
+        with wavemod.open(str(path), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(RATE)
+            w.writeframes(part.tobytes())
+        self.player.stop()
+        self.started = self.clock() - pos
+        return self.player.play_file(path, bus="music")
 
     def set_volume(self, volume: float) -> None:
-        """Change how loud it is, 0 to 1; a song playing starts again at the new volume (its
-        sound is made at a volume)."""
+        """Change how loud it is, 0 to 1; a song playing carries on from where it is."""
         volume = max(0.0, min(1.0, float(volume)))
         if abs(volume - self.volume) < 1e-9:
             return
         self.volume = volume
-        if self.song is not None:
-            self.player.stop()
-            self._start()
+        if self.song is not None and self._fade_end is None:
+            self._play_from(self.at())
+
+    def duck(self, by: float = 0.4, seconds: float = 2.0) -> None:
+        """Turn it down to ``by`` of its volume for ``seconds`` (for a line of dialogue, a
+        fanfare), then back up; heard from the next :meth:`update`."""
+        self._duck = (max(0.0, min(1.0, float(by))), self.clock() + seconds)
+
+    def fade_out(self, seconds: float = 2.0) -> None:
+        """Fade away over ``seconds`` from where it is, then stop."""
+        if self.song is None or self._fade_end is not None:
+            return
+        self._fade_end = self.clock() + seconds
+        self._play_from(self.at(), fade_out=seconds)
 
     def update(self) -> None:
-        """Start it again if it has ended and loops (or let it go if it doesn't)."""
-        if self.song is None or self.clock() - self.started < self.song.length:
+        """Start it again if it has ended and loops (or let it go if it doesn't), follow a
+        duck or a fade."""
+        if self.song is None:
             return
-        if self.song.loop:
-            self._start()
-        else:
-            self.song = None
+        now = self.clock()
+        if self._fade_end is not None:
+            if now >= self._fade_end:
+                self.song, self._fade_end = None, None
+            return
+        if now - self.started >= self.song.length:
+            if self.song.loop:
+                self._start()
+            else:
+                self.song = None
+            return
+        if abs(self.share() - self._applied) > 0.02:
+            self._play_from(self.at())
 
     def at(self) -> float:
         """Seconds into the song, this time round (0 when nothing plays)."""
@@ -372,4 +445,4 @@ class Music:
     def stop(self) -> None:
         if self.song is not None:
             self.player.stop()
-        self.song = None
+        self.song, self._fade_end = None, None

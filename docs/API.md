@@ -2057,7 +2057,7 @@ beats (`:0.5` for half a beat), `+` between notes played together (`C4+E4+G4`), 
 - `.from_data(data: dict) -> 'Tune'`
 - `.key() -> str`
 
-### `Player(volume: float = 1.0, voices: int = 6, command: 'list[str] | str | Callable | None' = None, enabled: bool | None = None, folder: 'str | Path | None' = None)`
+### `Player(volume: float = 1.0, voices: int = 6, command: 'list[str] | str | Callable | None' = None, enabled: bool | None = None, folder: 'str | Path | None' = None, clock: 'Callable[[], float] | None' = None, seed: int | None = None)`
 
 *class*
 
@@ -2068,13 +2068,27 @@ Plays sounds without waiting for them.
 - `command` — how to play a WAV (found by `find_player` unless given); a function
     `fn(path)` works too, which is how tests listen in
 - `enabled` — False for silence (`HEARTHGLYPH_SOUND=0` also turns it off)
+- `clock` — the time in seconds (`time.monotonic` unless given; tests give their own)
+- `seed` — for `play`'s `vary` (random unless given)
+
+Sounds go through **buses**, `"effects"` unless `play(bus=...)` says otherwise: each
+has a volume (`set_bus`), can be **ducked** for a while (`duck`), or ducked
+whenever another bus plays (`duck_under`). `limit` keeps a sound from piling up
+(footsteps, a machine gun), and `priority` decides what stops when the voices are full.
+A sound's volume is settled as it starts: a duck or a bus change is heard on the sounds
+started after it (and by `hearthglyph.term.music.Music` that follows this player).
 
 - `.command` — How it plays a WAV (looked for the first time it's needed).
 - `.available` — Whether it can make a sound at all here.
 - `.add(name: str, sound: 'Sound | Tune') -> None` — Make `sound` (or a `Tune`) playable by `name` (replacing one already called that).
-- `.file(sound: 'Sound | Tune', volume: float = 1.0, pan: float | None = None) -> Path` — The WAV file for `sound` (or a `Tune`) at `volume` and `pan` (made once, kept).
-- `.play(sound: 'Sound | Tune | str', volume: float = 1.0, pan: float | None = None) -> bool` — Start a sound or a `Tune` (or one from the library by name) and return at once, `pan` -1 (left) to 1 (right) if given (`pan_for` works it out from a position). False if nothing played: sound off, no player here, a name it doesn't know, or the volume at 0.
-- `.play_file(path: 'str | Path', volume: float = 1.0, pan: float | None = None) -> bool` — Play an audio file of your own (anything the system's player can: WAV, and on macOS also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other files play as they are.
+- `.file(sound: 'Sound | Tune', volume: float = 1.0, pan: float | None = None, pitch: float = 0.0, fade_in: float = 0.0, fade_out: float = 0.0) -> Path` — The WAV file for `sound` (or a `Tune`) at `volume` and `pan`, `pitch` semitones up or down (faster and higher, or slower and lower, as a tape would) and with fades at either end (made once, kept).
+- `.set_bus(bus: str, volume: float) -> None` — How loud a bus is, 0 to 1 (a new bus is made by naming it).
+- `.duck(bus: str, by: float = 0.5, seconds: float = 1.0) -> None` — Turn a bus down to `by` of itself for `seconds` (a deeper duck already on wins).
+- `.duck_under(bus: str, under: 'str | Sequence[str]' = 'music', by: float = 0.5) -> None` — Whenever something plays on `bus`, duck `under` (a bus or several) to `by` for as long as it lasts: `player.duck_under("voice", ("music", "effects"))` so speech is heard. `by=1` stops it.
+- `.level(bus: str = 'effects') -> float` — A bus's share now: its volume, ducked if a duck is on.
+- `.limit(name: str, voices: int = 1, gap: float = 0.0) -> None` — At most `voices` of the sound called `name` at once, and at least `gap` seconds between starts; more are skipped. `voices=0` takes the limit off.
+- `.play(sound: 'Sound | Tune | str', volume: float = 1.0, pan: float | None = None, *, bus: str = 'effects', priority: int = 0, pitch: float = 0.0, vary: float = 0.0, fade_in: float = 0.0, fade_out: float = 0.0) -> bool` — Start a sound or a `Tune` (or one from the library by name) and return at once, `pan` -1 (left) to 1 (right) if given (`pan_for` works it out from a position). False if nothing played: sound off, no player here, a name it doesn't know, the volume at 0, or a `limit` reached.
+- `.play_file(path: 'str | Path', volume: float = 1.0, pan: float | None = None, *, bus: str = 'effects') -> bool` — Play an audio file of your own (anything the system's player can: WAV, and on macOS also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other files play as they are.
 - `.stop() -> None` — Stop everything playing.
 
 ### `set_ui_sounds(source: 'Player | Callable[[], Player | None] | None') -> None`
@@ -2188,7 +2202,7 @@ A song (see the module's notes).
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'Song'`
 
-### `Music(player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None)`
+### `Music(player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None, follows: Player | None = None)`
 
 *class*
 
@@ -2200,11 +2214,20 @@ stops it. Playing the same song again carries on rather than starting over.
     unless given)
 - `volume` — 0 to 1 (a game's setting: `settings.volume("music")`)
 - `clock` — the time in seconds (`time.monotonic` unless given; tests give their own)
+- `follows` — a game's effects `hearthglyph.term.sound.Player` whose `"music"`
+    bus it follows: that bus's volume, and its ducks (`player.duck_under("voice")` turns the
+    music down while someone speaks)
+
+A change of volume, a duck (`duck`, or the bus it follows) and `fade_out` carry
+on from where the song is, at the next `update`.
 
 - `.playing`
-- `.play(song: Song, volume: float | None = None) -> bool` — Start `song` (its sound is made once and kept); False if nothing plays.
-- `.set_volume(volume: float) -> None` — Change how loud it is, 0 to 1; a song playing starts again at the new volume (its sound is made at a volume).
-- `.update() -> None` — Start it again if it has ended and loops (or let it go if it doesn't).
+- `.play(song: Song, volume: float | None = None, fade_in: float = 0.0) -> bool` — Start `song` (its sound is made once and kept), fading in over `fade_in` seconds; False if nothing plays.
+- `.share() -> float` — How much of its volume it should play at now: the bus it follows, and its own duck.
+- `.set_volume(volume: float) -> None` — Change how loud it is, 0 to 1; a song playing carries on from where it is.
+- `.duck(by: float = 0.4, seconds: float = 2.0) -> None` — Turn it down to `by` of its volume for `seconds` (for a line of dialogue, a fanfare), then back up; heard from the next `update`.
+- `.fade_out(seconds: float = 2.0) -> None` — Fade away over `seconds` from where it is, then stop.
+- `.update() -> None` — Start it again if it has ended and loops (or let it go if it doesn't), follow a duck or a fade.
 - `.at() -> float` — Seconds into the song, this time round (0 when nothing plays).
 - `.stop() -> None`
 
@@ -9323,7 +9346,7 @@ share the file) never lose a change made here, or the other way round.
 - `.apply() -> None` — Make reduced motion take effect (it's shared with the whole toolkit).
 - `.volume(kind: str = 'effects') -> float` — How loud, 0 to 1: the volume times the `"effects"` or `"music"` share (or the volume alone with `"master"`).
 - `.sounds` — A `hearthglyph.term.sound.Player` at the effects volume (kept, and its volume following the setting): `settings.sounds.play("coin")`.
-- `.music` — A `hearthglyph.term.music.Music` at the music volume (kept, with a player of its own, its volume following the setting): `settings.music.play(song)`.
+- `.music` — A `hearthglyph.term.music.Music` at the music volume (kept, with a player of its own, its volume following the setting, and following the `"music"` bus of `sounds`, so a duck there turns it down): `settings.music.play(song)`.
 - `.play(sound: Any, **kw: Any) -> bool` — Play a sound at the effects volume (`settings.play("jump")`); False if silent.
 - `.shake_scale` — How much of a shake to show: 1, 0.5 or 0 (and 0 with reduced motion).
 - `.flashes` — Whether full-screen flashes may be shown (off with reduced motion too).

@@ -315,7 +315,10 @@ at once, without waiting. Where there's no player, or `HEARTHGLYPH_SOUND=0`, it 
 click as you move through them, Alien Chase steps, catches and wins, the card table deals and
 plays its cards, Ashen Deep's blows land with their element's sound from their side of the
 screen, and Ember Climb jumps, collects, strikes and celebrates. Options has the volume, and the music's. Sounds can be panned left and
-right by where things are, short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
+right by where things are, and go through buses with their own volumes: a voice can duck the
+music and the effects under it, footsteps can be limited so they never pile up, a sound heard
+often can vary its pitch a little each time, and the most important sound wins when every voice
+is busy. Music can duck, fade in and out, and change volume without starting over. Short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
 C6:1.5")`, chords with `+`), and `play_file` plays your own recordings. `hearthglyph sounds` is
 the sound maker: sliders for every setting, playing as you change them, random coins, lasers,
 explosions, power-ups, hits, jumps, blips, aliens and beams, a nudge for "a little different", and saving as

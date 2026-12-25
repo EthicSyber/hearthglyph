@@ -18,6 +18,16 @@ All notable changes are recorded here. The format follows
 - New ready-made sounds made with them: `alien`, `beam`, `plasma`, `phase_in`, `phase_out`,
   `cloak`, `clash` and `bolt`; a `power` instrument for the tracker; aliens and beams among the
   random kinds (keys 1 to 9 in the sound maker), and knobs for every stacking setting.
+- The mix: a `Player` sends sounds through buses (`play(bus=...)`, `set_bus`), ducks them for a
+  while (`duck`) or whenever another bus plays (`duck_under`), limits a sound's voices and how
+  close together it starts (`limit`), and stops the least important sound when the voices are
+  full (`priority=`). `play()` also takes `pitch`, `vary` (a little different each time),
+  `fade_in` and `fade_out`; `repitch` and `faded` do the same to samples.
+- `Music` ducks (`duck`), fades out (`fade_out`) and in (`play(fade_in=)`), follows a player's
+  `"music"` bus (`follows=`, which `settings.music` does), and changes volume from where it is.
+
+### Changed
+- `Music.set_volume` carries on from where the song is instead of starting it again.
 
 ## [0.17.0] - 2026-12-24
 
