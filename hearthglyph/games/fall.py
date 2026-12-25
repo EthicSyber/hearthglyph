@@ -32,7 +32,7 @@ from ..term.store import Store, data_dir
 from . import options
 
 __all__ = ["Piece", "FallGame", "FallScene", "SHAPES", "BRANDS", "WIDTH", "HEIGHT", "BURN_TIME", "BLAST_TIME",
-           "speed_for", "fall"]
+           "speed_for", "fall", "tint", "FLICKER"]
 
 WIDTH, HEIGHT = 10, 20
 HIDDEN = 2                       # rows above the top where pieces come in
@@ -42,7 +42,15 @@ LOCK_TIME = 0.5                  # seconds a piece rests before it's set
 LOCK_MOVES = 15                  # moves that put off setting it, at most
 CINDER_CHANCE = 0.22
 LAND_TIME = 0.3                  # seconds a piece glows as it lands
-COAL = "▟▙"                      # a cell: a lump of coal, rounded on top
+#: How a burning cell's glow looks, frame by frame: shading over a dark-tinted background, so it
+#: seems lit from inside and flickers.
+FLICKER = ("▒▒", "▒▓", "▓▒", "▒▒", "░▒", "▒░", "▓▓", "▒▒")
+
+
+def tint(colour: str, k: float) -> str:
+    """``colour`` (``#rrggbb``) darkened to ``k`` of itself (or brightened, above 1)."""
+    r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(max(0, min(255, round(v * k))) for v in (r, g, b))
 
 #: The pieces of kindling: (cells on an n×n grid, n, colour).
 SHAPES = {
@@ -514,6 +522,13 @@ class FallScene(Scene):
                 pass
 
     # ------------------------------------------------------------------ draw
+    def ember(self, x: int, y: int, colour: str, lit: bool = False) -> tuple[str, str]:
+        """How an ember cell looks now: its colour glowing through a dark tint of itself, the
+        shading shifting so each one flickers on its own (the falling piece a little brighter)."""
+        phase = (x * 7 + y * 13) % len(FLICKER)
+        frame = FLICKER[(int(self.t * 6) + phase) % len(FLICKER)] if not reduce_motion() else "▒▒"
+        return frame, f"{tint(colour, 1.15 if lit else 1.0)} on {tint(colour, 0.38 if lit else 0.3)}"
+
     def _cell(self, s: Surface, ox: int, oy: int, x: int, y: int, text: str, style: str) -> None:
         if y >= 0:
             s.text(ox + 1 + x * 2, oy + 1 + y, text, style)
@@ -545,9 +560,9 @@ class FallScene(Scene):
                     elif self.land_t and (x, y) in self.landed:      # just landed: flaring, then cooling
                         k = self.land_t / LAND_TIME
                         colour = FLAME[0] if k > 0.66 else FLAME[1] if k > 0.33 else c.colour
-                        self._cell(s, ox, oy, x, y - HIDDEN, COAL, "bold " + colour)
+                        self._cell(s, ox, oy, x, y - HIDDEN, "▓▓", f"bold {colour} on {tint(c.colour, 0.6)}")
                     else:
-                        self._cell(s, ox, oy, x, y - HIDDEN, COAL, c.colour)
+                        self._cell(s, ox, oy, x, y - HIDDEN, *self.ember(x, y, c.colour))
             if on_fire and y - HIDDEN - 1 >= 0 and p < 0.8:      # flames licking the row above
                 for x in range(WIDTH):
                     if self.rng.random() < 0.5 - p * 0.5 and g.board[y - 1][x] is None:
@@ -581,7 +596,7 @@ class FallScene(Scene):
                 if cinder:
                     self._cell(s, ox, oy, x, y - HIDDEN, "◆◆", f"{cinder_style} on #5a1a0a")
                 else:
-                    self._cell(s, ox, oy, x, y - HIDDEN, COAL, g.piece.colour)
+                    self._cell(s, ox, oy, x, y - HIDDEN, *self.ember(x, y, g.piece.colour, lit=True))
         side = Rect(ox + bw + 2, oy, 22, bh)
         if side.x + side.w <= W:
             info = panel(s, side, "Kindling", focus=False)
@@ -614,7 +629,10 @@ class FallScene(Scene):
         rows = max(cy for _, cy in base) + 1
         for i, (cx, cy) in enumerate(base):
             style = "bold #fff2b0" if i == piece.cinder else colour
-            s.text(1 + cx * 2, y + cy, "◆◆" if i == piece.cinder else COAL, style)
+            if i == piece.cinder:
+                s.text(1 + cx * 2, y + cy, "◆◆", style)
+            else:
+                s.text(1 + cx * 2, y + cy, "▒▒", f"{colour} on {tint(colour, 0.3)}")
         return y + rows
 
 

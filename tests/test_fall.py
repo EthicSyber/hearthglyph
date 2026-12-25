@@ -160,7 +160,7 @@ def test_a_landing_piece_flares_and_puffs_embers(tmp_path):
     app.feed(Key("space"))
     app.step(dt=0.02)
     assert len(scene.landed) == 4 and scene.land_t > 0 and scene.sparks and scene.shake.active
-    assert "▟▙" in app.snapshot() and "██" not in app.snapshot()                # rounded coals, not squares
+    assert "██" not in app.snapshot()                                            # glowing embers, not flat bricks
     app.step(dt=0.5)
     assert scene.land_t == 0
 
