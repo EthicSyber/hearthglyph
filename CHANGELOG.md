@@ -6,6 +6,13 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Ember Fall (`hearthglyph fall`, and on the title screen): a falling-block puzzle that burns.
+  Full rows catch fire and burn away; cinders in them detonate, blasting the cells around them,
+  and what's left settles and can burn again in a chain. Brands of five cells fall now and then,
+  pieces can be held, the level rises every ten rows, and the best score is kept.
+  `FallGame` holds the rules without the screen.
+
 ## [0.18.0] - 2026-12-24
 
 Sound. The synth grew a fuller voice (pink and brown noise, FM, a pitch drop, decay, tremolo,

@@ -48,6 +48,7 @@ TARGETS = {
     "unitedit": "the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom",
     "lootedit": "the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit",
     "delve": "Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom",
+    "fall": "Ember Fall: a falling-block puzzle that burns: full rows catch fire, cinders detonate, what's left settles and chains: hearthglyph fall",
     "beat": "Ember Beat: a rhythm game to the games' own songs, notes falling down four lanes: hearthglyph beat [SONG] [easy|normal|hard]",
     "banners": "Ember Banners: grid tactics, a campaign of four battles where your units keep their levels and the fallen stay fallen; banners N practises battle N",
     "front": "Ember Front: real-time strategy, a campaign of four missions and skirmishes on any map; front N starts mission N, front FOLDER adds your maps",
@@ -97,7 +98,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -313,6 +314,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "chase":
         from .games.chase import ChaseMenu
         return ChaseMenu(seed=args.seed), "Alien Chase"
+    if w == "fall":
+        from .games.fall import fall
+        return fall(), "Ember Fall"
     if w == "beat":
         from .games.beat import DIFFICULTIES, SONGS, beat
         from .errors import HearthValueError

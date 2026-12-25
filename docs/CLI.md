@@ -39,15 +39,15 @@ positional arguments:
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
                         bigtext, road, monsteredit, defence, mission, rtsmap,
-                        unitedit, lootedit, delve, beat, banners, front, hold,
-                        crypt, dungeon, dungeonedit, stageedit, fighteredit,
-                        moveedit, duel, trials, replay, arcade, fight,
-                        training, versus, frames, paths, tactics, jobedit,
-                        tracker, tacticsmap, rts, atlas, loot, minds, genlab,
-                        sectors, 3d, world, shoot, worldedit, armouryedit,
-                        modeledit, models, distort, sprites, iso, steampunk,
-                        weather, sounds, sequencer, voices, fxedit, a card
-                        game key, or a Python file
+                        unitedit, lootedit, delve, fall, beat, banners, front,
+                        hold, crypt, dungeon, dungeonedit, stageedit,
+                        fighteredit, moveedit, duel, trials, replay, arcade,
+                        fight, training, versus, frames, paths, tactics,
+                        jobedit, tracker, tacticsmap, rts, atlas, loot, minds,
+                        genlab, sectors, 3d, world, shoot, worldedit,
+                        armouryedit, modeledit, models, distort, sprites, iso,
+                        steampunk, weather, sounds, sequencer, voices, fxedit,
+                        a card game key, or a Python file
   ARG                   a file for play, climb, crypt, models, world, shoot,
                         worldedit, armouryedit, modeledit, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, dungeon,
@@ -300,6 +300,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `unitedit` | the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom |
 | `lootedit` | the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit |
 | `delve` | Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom |
+| `fall` | Ember Fall: a falling-block puzzle that burns: full rows catch fire, cinders detonate, what's left settles and chains: hearthglyph fall |
 | `beat` | Ember Beat: a rhythm game to the games' own songs, notes falling down four lanes: hearthglyph beat [SONG] [easy|normal|hard] |
 | `banners` | Ember Banners: grid tactics, a campaign of four battles where your units keep their levels and the fallen stay fallen; banners N practises battle N |
 | `front` | Ember Front: real-time strategy, a campaign of four missions and skirmishes on any map; front N starts mission N, front FOLDER adds your maps |

@@ -487,6 +487,7 @@ hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls
 hearthglyph duel                     # Ember Duel: a fighting game, four fighters and the Cinder Warden
 hearthglyph delve                    # Ember Delve: a roguelike, a town above and six floors below
 hearthglyph beat                     # Ember Beat: a rhythm game to the games' own songs
+hearthglyph fall                     # Ember Fall: falling blocks; full rows burn, cinders blast
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
@@ -908,6 +909,20 @@ the turn-based [roguelike engine](ENGINE.md#a-roguelike) that ties them together
 `hearthglyph lootedit` change, and [tutorial 23](tutorials/23-roguelike.md) builds a small one in
 code, with rules of its own.
 
+## Ember Fall
+
+A falling-block puzzle that burns. Pieces of kindling fall into a pit ten wide: move them, turn
+them, drop them, hold one for later, and fill whole rows. A full row catches fire and burns away
+cell by cell, sparks flying up, and the rows above drop into its place. Some pieces carry a
+cinder, a glowing cell: when its row burns, the cinder detonates, blasting the cells around it
+away with a shake, and what's left above settles into the gaps; if that fills another row, it
+burns too, a chain worth half as much again each time. Now and then a brand falls, a piece of
+five cells. Every ten rows the level rises and the pieces fall faster; the best score is kept.
+
+```sh
+hearthglyph fall
+```
+
 ## Ember Beat
 
 A rhythm game to the games' own songs. Notes fall down four lanes in time with the music: the
@@ -963,7 +978,8 @@ hearthglyph/
               worlds and minds (pathfinding, generation, behaviour trees, loot, places, town
               life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
-              Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat
+              Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat,
+              Ember Fall
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t27)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py

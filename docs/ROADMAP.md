@@ -38,6 +38,11 @@ release actually holds.
 | 0.17 | tactics and music: grid tactics with ten jobs, height, facing, ground and the weapon triangle in every strike, a forecast and a computer opponent; an isometric board up close with a pixel sprite for every unit, the white and black knights with their heroes and winged riders; the battle-map and job editors; Ember Banners, a tactics template and tutorial 26; songs for the synth, the tracker, and music under the games |
 | 0.18 | sound: a fuller synth (FM, pitch drops, decay, tremolo, resonant filters that sweep) that stacks (a second oscillator, unison, power chords, drive, ring modulation, echo) and new sounds made with it; buses, ducking, limits and variation; sound from a place in the world, muffled through walls and ringing in rooms; ambience beds; music with intros, layers, changes on the bar and stingers; the tracker with effects, blocks, transposing, an instrument editor and MIDI; voices (blips, a made voice, the voice lab); waveforms, spectra, captions and mono; Ember Beat, the step sequencer, a rhythm template and tutorial 27 |
 
+## Being built: 0.19, arcade
+
+- Ember Fall, a falling-block puzzle that burns: full rows catch fire, cinders detonate and
+  blast the cells around them, what's left settles and can burn again in a chain
+
 ## After 0.18
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
@@ -55,7 +60,8 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
-**0.19, arcade:** a shoot-'em-up, an Out Run style racer, falling-block and match-3 puzzles, and their templates.
+**0.19, arcade:** a shoot-'em-up, a road racer (the road curving and climbing towards the horizon), a match-3
+puzzle, and their templates.
 
 **0.20, story and cards:** a deckbuilder, a metroidvania, a visual novel, translations, and packing a game into a single file.
 
