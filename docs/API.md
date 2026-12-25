@@ -2228,7 +2228,7 @@ heard; the result is longer by the ring (up to 3 seconds).
 
 `hearthglyph.term.music` — Songs for the synth as a tracker writes them: channels, patterns of rows and an order, played under a game round and round.
 
-### `Song(title: str = '', bpm: float = 120.0, rows_per_beat: int = 4, channels: list[str] = <factory>, defaults: list[str] = <factory>, instruments: dict[str, Sound] = <factory>, patterns: dict[str, list[list[str]]] = <factory>, order: list[str] = <factory>, loop: bool = True, name: str = '')`
+### `Song(title: str = '', bpm: float = 120.0, rows_per_beat: int = 4, channels: list[str] = <factory>, defaults: list[str] = <factory>, instruments: dict[str, Sound] = <factory>, patterns: dict[str, list[list[str]]] = <factory>, order: list[str] = <factory>, loop: bool = True, intro: list[str] = <factory>, beats: int = 4, layers: dict[str, list[str]] = <factory>, name: str = '')`
 
 *class*
 
@@ -2240,6 +2240,10 @@ A song (see the module's notes).
 - `patterns` — `{name: rows}`, each row a list of cells, one a channel
 - `order` — the patterns, in the order they play
 - `loop` — whether a game plays it round again
+- `intro` — patterns played once before the order, the first time only
+- `beats` — beats to a bar (for changing song or layer on the bar)
+- `layers` — named sets of channels, `{"calm": ["lead", "bass"], "battle": [...]}`, for
+    `Music.layer` to bring in and take out as a game's mood changes
 
 - `.kit` — Every instrument it can use: the ready-made ones and its own.
 - `.row_seconds`
@@ -2247,14 +2251,19 @@ A song (see the module's notes).
 - `.cell(pattern: str, row: int, channel: int) -> Cell`
 - `.check() -> None` — Raise `hearthglyph.errors.HearthValueError` if anything in it isn't right.
 - `.rows(order: list[str] | None = None) -> list[tuple[str, int]]` — Every row it plays, in order, as `(pattern, row)`.
-- `.length` — Seconds, start to finish (one time through).
+- `.length` — Seconds, start to finish (one time through, without the intro).
+- `.intro_length` — Seconds the intro lasts (0 without one).
+- `.beat_seconds`
+- `.bar_seconds`
+- `.opening() -> 'Song'` — The song as it plays the first time: the intro, then the order once.
+- `.only(channels: 'list[str] | None') -> 'Song'` — The song with only `channels` playing (the rest left empty); all of it for None. A layer's name works too.
 - `.notes(order: list[str] | None = None, start: int = 0) -> list[tuple[float, float, Sound, int]]` — `(start_seconds, held_seconds, instrument, channel)` for every note it plays, from row `start` of `order` (the song's own unless given). The instrument has its note's pitch and loudness in it already.
 - `.render(rate: int = 22050, order: list[str] | None = None, start: int = 0) -> array.array` — The song's samples, one time through (or from row `start` of `order`), exactly its length: a note still sounding at the end is cut there, so it loops without a gap.
 - `.key() -> str` — A short name for exactly this song (for caching its sound).
 - `.to_data() -> dict`
 - `.from_data(data: dict) -> 'Song'`
 
-### `Music(player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None, follows: Player | None = None)`
+### `Music(player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None, follows: Player | None = None, stings: Player | None = None)`
 
 *class*
 
@@ -2273,15 +2282,24 @@ stops it. Playing the same song again carries on rather than starting over.
 A change of volume, a duck (`duck`, or the bus it follows) and `fade_out` carry
 on from where the song is, at the next `update`.
 
+It can follow a game's mood too: a song's intro plays once before it loops, `layer`
+brings channels in and takes them out (the drums when a fight starts), `play(on="bar")`
+changes song on the next bar, and `sting` plays a short sound on the beat with the
+music ducked under it. Changes on the beat or bar happen at the `update` that reaches
+them, so call it each frame for them to land in time.
+
 - `.playing`
-- `.play(song: Song, volume: float | None = None, fade_in: float = 0.0) -> bool` — Start `song` (its sound is made once and kept), fading in over `fade_in` seconds; False if nothing plays.
+- `.play(song: Song, volume: float | None = None, fade_in: float = 0.0, on: str = 'now', layer: str | None = None) -> bool` — Start `song` (its sound is made once and kept), fading in over `fade_in` seconds; False if nothing plays.
+- `.next(on: str) -> float` — When the next `"beat"`, `"bar"` or `"end"` (of this time round) comes, by the clock; now for `"now"`.
+- `.layer(name: str | None, on: str = 'now') -> None` — Play only the channels of one of the song's layers (all of them for None), carrying on from where it is, `on` the next beat or bar if asked.
+- `.sting(sound: 'Sound | str', on: str = 'beat', duck: float = 0.5) -> None` — Play a short sound (a fanfare, a hit, a jingle) over the music on the next beat or bar (or `"now"`), with the music ducked to `duck` under it.
 - `.share() -> float` — How much of its volume it should play at now: the bus it follows, and its own duck.
 - `.set_volume(volume: float) -> None` — Change how loud it is, 0 to 1; a song playing carries on from where it is.
 - `.duck(by: float = 0.4, seconds: float = 2.0) -> None` — Turn it down to `by` of its volume for `seconds` (for a line of dialogue, a fanfare), then back up; heard from the next `update`.
 - `.fade_out(seconds: float = 2.0) -> None` — Fade away over `seconds` from where it is, then stop.
-- `.update() -> None` — Start it again if it has ended and loops (or let it go if it doesn't), follow a duck or a fade.
+- `.update() -> None` — Start it again if it has ended and loops (or let it go if it doesn't), follow a duck or a fade, and make any change that's come due (a song, a layer, a sting).
 - `.at() -> float` — Seconds into the song, this time round (0 when nothing plays).
-- `.stop() -> None`
+- `.stop() -> None` — Stop the song, and forget any change waiting for its beat.
 
 ### `Cell(kind: str, freq: float | None = None, instrument: str = '', volume: int = 9)`
 

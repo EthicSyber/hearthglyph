@@ -318,7 +318,10 @@ screen, and Ember Climb jumps, collects, strikes and celebrates. Options has the
 right by where things are, and go through buses with their own volumes: a voice can duck the
 music and the effects under it, footsteps can be limited so they never pile up, a sound heard
 often can vary its pitch a little each time, and the most important sound wins when every voice
-is busy. Music can duck, fade in and out, and change volume without starting over. Sounds can
+is busy. Music can duck, fade in and out, and change volume without starting over,
+and follow a game's mood: an intro before the loop, layers of channels brought in and taken out
+(the drums when a fight starts), a change of song on the next bar or at the end of the loop, and
+stingers on the beat. Sounds can
 come from a place in the world: quieter with distance, from their side, muffled through each
 wall between, and ringing in the reverb of a cell, a room, a hall, a church or a cave. Ambience
 loops a bed under a place (wind, rain, fire, a cave, the sea, night, a machine) with drips,

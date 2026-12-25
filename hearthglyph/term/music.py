@@ -26,11 +26,12 @@ from __future__ import annotations
 import array
 import hashlib
 import json
+import math
 import sys
 import time
 import wave as wavemod
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
@@ -115,6 +116,10 @@ class Song:
     :param patterns: ``{name: rows}``, each row a list of cells, one a channel
     :param order: the patterns, in the order they play
     :param loop: whether a game plays it round again
+    :param intro: patterns played once before the order, the first time only
+    :param beats: beats to a bar (for changing song or layer on the bar)
+    :param layers: named sets of channels, ``{"calm": ["lead", "bass"], "battle": [...]}``, for
+        :meth:`Music.layer` to bring in and take out as a game's mood changes
     """
     title: str = ""
     bpm: float = 120.0
@@ -125,10 +130,15 @@ class Song:
     patterns: dict[str, list[list[str]]] = field(default_factory=dict)
     order: list[str] = field(default_factory=list)
     loop: bool = True
+    intro: list[str] = field(default_factory=list)
+    beats: int = 4
+    layers: dict[str, list[str]] = field(default_factory=dict)
     name: str = field(default="", compare=False)
 
     def __post_init__(self) -> None:
-        self.bpm, self.rows_per_beat = float(self.bpm), int(self.rows_per_beat)
+        self.bpm, self.rows_per_beat, self.beats = float(self.bpm), int(self.rows_per_beat), int(self.beats)
+        if not 1 <= self.beats <= 16:
+            raise HearthValueError("a bar is 1 to 16 beats", value=self.beats)
         if not 20 <= self.bpm <= 400:
             raise HearthValueError("a song's tempo is 20 to 400 beats a minute", value=self.bpm)
         if not 1 <= self.rows_per_beat <= 16:
@@ -175,10 +185,15 @@ class Song:
                         parse_cell(text, self.defaults[c], kit)
                     except HearthValueError as e:
                         raise HearthValueError(f"pattern {name}, row {r}, {self.channels[c]}: {e}") from None
-        for p in self.order:
+        for p in [*self.order, *self.intro]:
             if p not in self.patterns:
                 raise HearthValueError(f"the order plays pattern {p!r}, which isn't there")
-        if self.length > MAX_SECONDS:
+        for name, chans in self.layers.items():
+            for c in chans:
+                if c not in self.channels:
+                    raise HearthValueError(f"layer {name!r} has a channel {c!r} the song hasn't",
+                                           hint=", ".join(self.channels))
+        if self.length + self.intro_length > MAX_SECONDS:
             raise HearthValueError(f"a song lasts {MAX_SECONDS / 60:.0f} minutes at most", value=round(self.length))
 
     def rows(self, order: list[str] | None = None) -> list[tuple[str, int]]:
@@ -187,8 +202,41 @@ class Song:
 
     @property
     def length(self) -> float:
-        """Seconds, start to finish (one time through)."""
+        """Seconds, start to finish (one time through, without the intro)."""
         return sum(len(self.patterns[p]) for p in self.order) * self.row_seconds
+
+    @property
+    def intro_length(self) -> float:
+        """Seconds the intro lasts (0 without one)."""
+        return sum(len(self.patterns[p]) for p in self.intro) * self.row_seconds
+
+    @property
+    def beat_seconds(self) -> float:
+        return 60.0 / self.bpm
+
+    @property
+    def bar_seconds(self) -> float:
+        return self.beat_seconds * self.beats
+
+    def opening(self) -> "Song":
+        """The song as it plays the first time: the intro, then the order once."""
+        if not self.intro:
+            return self
+        return replace(self, order=[*self.intro, *self.order], intro=[], loop=False, layers={})
+
+    def only(self, channels: "list[str] | None") -> "Song":
+        """The song with only ``channels`` playing (the rest left empty); all of it for None. A
+        layer's name works too."""
+        if channels is None:
+            return self
+        if isinstance(channels, str):
+            if channels not in self.layers:
+                raise HearthValueError(f"there's no layer {channels!r}", hint=", ".join(self.layers) or "none")
+            channels = self.layers[channels]
+        keep = [c in channels for c in self.channels]
+        patterns = {n: [[cell if keep[i] else "" for i, cell in enumerate(row)] for row in rows]
+                    for n, rows in self.patterns.items()}
+        return replace(self, patterns=patterns, layers={})
 
     def notes(self, order: list[str] | None = None, start: int = 0) -> list[tuple[float, float, Sound, int]]:
         """``(start_seconds, held_seconds, instrument, channel)`` for every note it plays, from row
@@ -256,6 +304,12 @@ class Song:
                                 "rows_per_beat": self.rows_per_beat, "channels": list(self.channels),
                                 "defaults": list(self.defaults), "patterns": self.patterns, "order": list(self.order),
                                 "loop": self.loop}
+        if self.intro:                                       # only when used, so older songs keep their keys
+            data["intro"] = list(self.intro)
+        if self.beats != 4:
+            data["beats"] = self.beats
+        if self.layers:
+            data["layers"] = {n: list(c) for n, c in self.layers.items()}
         if self.instruments:
             data["instruments"] = {n: {k: v for k, v in s.to_data().items() if k != "name"}
                                    for n, s in self.instruments.items()}
@@ -272,7 +326,9 @@ class Song:
             patterns = {str(n): [[str(c) for c in row] for row in rows] for n, rows in dict(data["patterns"]).items()}
             return cls(str(data.get("title", "")), float(data.get("bpm", 120)), int(data.get("rows_per_beat", 4)),
                        [str(c) for c in data["channels"]], [str(d) for d in data["defaults"]], instruments, patterns,
-                       [str(p) for p in data["order"]], bool(data.get("loop", True)))
+                       [str(p) for p in data["order"]], bool(data.get("loop", True)),
+                       [str(p) for p in data.get("intro") or []], int(data.get("beats", 4)),
+                       {str(n): [str(c) for c in chans] for n, chans in dict(data.get("layers") or {}).items()})
         except (KeyError, TypeError, ValueError) as e:
             raise CorruptSaveError(f"a song isn't right: {e}", cause=e) from e
         except HearthValueError as e:
@@ -324,11 +380,18 @@ class Music:
 
     A change of volume, a duck (:meth:`duck`, or the bus it follows) and :meth:`fade_out` carry
     on from where the song is, at the next :meth:`update`.
+
+    It can follow a game's mood too: a song's intro plays once before it loops, :meth:`layer`
+    brings channels in and takes them out (the drums when a fight starts), ``play(on="bar")``
+    changes song on the next bar, and :meth:`sting` plays a short sound on the beat with the
+    music ducked under it. Changes on the beat or bar happen at the :meth:`update` that reaches
+    them, so call it each frame for them to land in time.
     """
 
     def __init__(self, player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None,
-                 follows: Player | None = None):
+                 follows: Player | None = None, stings: Player | None = None):
         self.player = player if player is not None else Player(voices=1)
+        self.stings = stings
         self.volume = float(volume)
         self.clock = clock or time.monotonic
         self.follows = follows
@@ -341,22 +404,114 @@ class Music:
         self._samples: array.array | None = None
         self._pcm: dict[float, array.array] = {}
         self._flip = 0
+        self.current: Song | None = None        # what's playing now: the song, its intro or a layer of it
+        self.layer_name: str | None = None
+        self._queue: list[tuple[float, str, Any]] = []      # (when, what, with)
 
     @property
     def playing(self) -> bool:
         return self.song is not None
 
-    def play(self, song: Song, volume: float | None = None, fade_in: float = 0.0) -> bool:
+    def play(self, song: Song, volume: float | None = None, fade_in: float = 0.0, on: str = "now",
+             layer: str | None = None) -> bool:
         """Start ``song`` (its sound is made once and kept), fading in over ``fade_in`` seconds;
-        False if nothing plays."""
+        False if nothing plays.
+
+        :param on: when a song is already playing, when to change: ``"now"``, on the next
+            ``"beat"`` or ``"bar"``, or at the ``"end"`` of its time round
+        :param layer: one of the song's layers to start with (all of it unless given)
+        """
         if volume is not None:
             self.volume = float(volume)
         if self.song is not None and self.song.key() == song.key() and self._fade_end is None:
             return True
+        if layer is not None:
+            song.only(layer)                                # an unknown layer is caught now
+        if self.song is not None and on != "now":
+            self._queue = [q for q in self._queue if q[1] != "play"]
+            self._queue.append((self.next(on), "play", (song, fade_in, layer)))
+            return True
         self.stop()
-        self.song, self.rounds = song, 0
-        self._samples, self._pcm = None, {}
+        self.song, self.rounds, self.layer_name = song, 0, layer
         return self._start(fade_in)
+
+    def next(self, on: str) -> float:
+        """When the next ``"beat"``, ``"bar"`` or ``"end"`` (of this time round) comes, by the
+        clock; now for ``"now"``.
+
+        :raises HearthValueError: it isn't one of those
+        """
+        now = self.clock()
+        if on == "now" or self.current is None:
+            return now
+        if on == "end":
+            return self.started + self.current.length
+        if on not in ("beat", "bar"):
+            raise HearthValueError("on is now, beat, bar or end", value=on)
+        unit = self.song.beat_seconds if on == "beat" else self.song.bar_seconds
+        gone = now - self.started
+        return self.started + math.ceil(gone / unit - 1e-9) * unit
+
+    def layer(self, name: str | None, on: str = "now") -> None:
+        """Play only the channels of one of the song's layers (all of them for None), carrying on
+        from where it is, ``on`` the next beat or bar if asked.
+
+        :raises HearthValueError: the song hasn't that layer
+        """
+        if self.song is None:
+            return
+        self.song.only(name)
+        if on != "now":
+            self._queue = [q for q in self._queue if q[1] != "layer"]
+            self._queue.append((self.next(on), "layer", name))
+            return
+        if name == self.layer_name:
+            return
+        self.layer_name = name
+        if self._fade_end is None:
+            pos = self.at()
+            self._choose(self.rounds == 1)
+            self._play_from(pos)
+
+    def sting(self, sound: "Sound | str", on: str = "beat", duck: float = 0.5) -> None:
+        """Play a short sound (a fanfare, a hit, a jingle) over the music on the next beat or bar
+        (or ``"now"``), with the music ducked to ``duck`` under it."""
+        self._queue.append((self.next(on) if self.song is not None else self.clock(), "sting", (sound, duck)))
+        self._due()
+
+    def _sting(self, sound: "Sound | str", duck: float) -> None:
+        if self.stings is None:
+            self.stings = Player(voices=2, command=self.player.command, enabled=self.player.enabled,
+                                 folder=self.player.folder)
+        found = sound if not isinstance(sound, str) else self.stings.library.get(sound)
+        if found is None:
+            return
+        self.stings.play(found, self.volume * self.share())
+        if self.song is not None and duck < 1:
+            self.duck(duck, found.length)
+
+    def _due(self) -> None:
+        now = self.clock()
+        for item in sorted([q for q in self._queue if q[0] <= now + 1e-9], key=lambda q: q[0]):
+            self._queue.remove(item)
+            _, what, arg = item
+            if what == "play":
+                song, fade_in, layer = arg
+                self._halt()
+                self.song, self.rounds, self.layer_name = song, 0, layer
+                self._start(fade_in)
+            elif what == "layer":
+                self.layer(arg)
+            else:
+                self._sting(*arg)
+
+    def _choose(self, first: bool) -> None:
+        """Settle what plays this time round: the intro the first time, and the layer."""
+        song = self.song.only(self.layer_name)
+        song = song.opening() if first and self.song.intro else song
+        if self.current is None or song.key() != self.current.key():
+            self._samples, self._pcm = None, {}
+        self.current = song
 
     def share(self) -> float:
         """How much of its volume it should play at now: the bus it follows, and its own duck."""
@@ -368,12 +523,13 @@ class Music:
         self.started = self.clock()
         self.rounds += 1
         self._applied = self.share()
-        return self.player.play(self.song, self.volume * self._applied, bus="music", fade_in=fade_in)
+        self._choose(self.rounds == 1)
+        return self.player.play(self.current, self.volume * self._applied, bus="music", fade_in=fade_in)
 
     def _play_from(self, pos: float, fade_out: float = 0.0) -> bool:
         """Play on from ``pos`` seconds at the volume and share it should have now."""
         if self._samples is None:
-            self._samples = self.song.render()
+            self._samples = self.current.render()
         self._applied = self.share()
         vol = round(self.volume * self._applied, 2)
         pcm = self._pcm.get(vol)
@@ -421,7 +577,8 @@ class Music:
 
     def update(self) -> None:
         """Start it again if it has ended and loops (or let it go if it doesn't), follow a
-        duck or a fade."""
+        duck or a fade, and make any change that's come due (a song, a layer, a sting)."""
+        self._due()
         if self.song is None:
             return
         now = self.clock()
@@ -429,7 +586,7 @@ class Music:
             if now >= self._fade_end:
                 self.song, self._fade_end = None, None
             return
-        if now - self.started >= self.song.length:
+        if now - self.started >= self.current.length:
             if self.song.loop:
                 self._start()
             else:
@@ -440,9 +597,14 @@ class Music:
 
     def at(self) -> float:
         """Seconds into the song, this time round (0 when nothing plays)."""
-        return 0.0 if self.song is None else min(self.song.length, self.clock() - self.started)
+        return 0.0 if self.song is None else min(self.current.length, self.clock() - self.started)
 
     def stop(self) -> None:
+        """Stop the song, and forget any change waiting for its beat."""
+        self._halt()
+        self._queue = []
+
+    def _halt(self) -> None:
         if self.song is not None:
             self.player.stop()
-        self.song, self._fade_end = None, None
+        self.song, self._fade_end, self.current = None, None, None

@@ -33,6 +33,9 @@ All notable changes are recorded here. The format follows
 - `hearthglyph.term.ambience`: `Ambience` loops a bed (`BEDS`: wind, rain, fire, cave, sea,
   night, machine) with `Extra` sounds over it at random times, follows an `"ambience"` bus, and
   `seamless` makes any samples loop without a seam.
+- Music that follows the game: `Song(intro=, beats=, layers=)`, `Song.opening()` and
+  `Song.only()`; `Music.play(on="beat"|"bar"|"end", layer=)`, `Music.layer(name, on=)`,
+  `Music.sting(sound, on=, duck=)` and `Music.next(on)`. Songs without these keep their keys.
 
 ### Changed
 - `Music.set_volume` carries on from where the song is instead of starting it again.

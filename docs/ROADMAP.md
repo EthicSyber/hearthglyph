@@ -48,6 +48,8 @@ release actually holds.
   music that ducks, fades and changes volume without starting over
 - sound in the world: distance and side, walls that muffle, reverb by place, and ambience beds
   (wind, rain, fire, cave, sea, night, machine) with drips, crackles and crickets over them
+- music that follows the game: an intro before the loop, layers of channels brought in and
+  taken out, changes of song or layer on the beat, bar or end, and stingers on the beat
 
 ## After 0.17
 
@@ -67,8 +69,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.18, sound:**
-- music that follows the game: layers by intensity, changes on the beat, stingers, an intro and
-  a loop
 - the tracker grown: an effects column, copy, paste and transpose, an instrument editor, MIDI in
   and out
 - voices: blips as text types, a robot voice, recorded voices edited and pitched

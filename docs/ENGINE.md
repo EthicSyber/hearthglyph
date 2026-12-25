@@ -1249,6 +1249,24 @@ and `music.play(song, fade_in=1.5)` fades in. `Music(follows=player)` follows th
 every line of speech; a game's `settings.music` already follows `settings.sounds`. These are
 heard at the next `update()`, with a moment's break as the song carries on from its place.
 
+**Following the game.** A song can have an `intro` (patterns played once, before the order
+loops), `beats` to a bar (4 unless given) and named `layers`, each a set of its channels:
+
+```python
+song = Song(title="Siege", bpm=140, patterns={...}, intro=["I"], order=["A", "B"],
+            layers={"explore": ["lead", "bass"], "fight": ["lead", "harmony", "bass", "drums"]})
+music.play(song, layer="explore")          # the intro, then the loop, without the drums
+music.layer("fight", on="bar")             # an enemy appears: the drums come in on the next bar
+music.play(victory, on="end")              # the victory song once this time round ends
+music.sting("coin", on="beat", duck=0.5)   # a short sound on the beat, the music under it
+```
+
+`on` is `"now"`, `"beat"`, `"bar"` or (for `play`) `"end"`, and `music.next(on)` says when that
+is. A layer change carries on from where the song is; changes on the beat or bar happen at the
+`update()` that reaches them, so call `update()` each frame for them to land in time.
+`song.only(channels)` (or a layer's name) and `song.opening()` (the intro and the order once) are
+the songs `Music` plays for these. The tracker keeps a song's intro and layers when it saves.
+
 **The tracker.** `hearthglyph tracker [song.json]` writes them. The keyboard is a piano (`z s x d
 c v g b h n j m` an octave from C, `q 2 w 3 e r 5 t 6 y 7 u` the one above): a key writes the note
 under the cursor, sounds it and moves down. `1` writes `off`, backspace clears, `-` and `=` change

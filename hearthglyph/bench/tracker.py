@@ -195,7 +195,7 @@ class Tracker(Scene):
 
         def do():
             gone = self.song.order.pop(at)
-            if gone not in self.song.order:            # nothing plays it now: let it go
+            if gone not in self.song.order and gone not in self.song.intro:     # nothing plays it now: let it go
                 del self.song.patterns[gone]
         self.change(do)
 
