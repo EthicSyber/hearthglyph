@@ -961,6 +961,11 @@ class Player:
         #: Where the sounds are: a name in :data:`ROOMS` or ``(size, wet)``, its reverb on every
         #: effect (``None``: none). ``play(room=...)`` overrides it for one sound.
         self.place: "str | tuple[float, float] | None" = None
+        #: True for mono: every sound in the middle, for one ear or one speaker.
+        self.mono = False
+        #: A :class:`~hearthglyph.term.soundview.Captions` that each sound played is captioned in
+        #: (even where there's no sound to hear), or None.
+        self.captions: Any = None
         self._ducks: dict[str, tuple[float, float, float]] = {}      # bus: (by, from, until)
         self._duck_rules: dict[str, tuple[tuple[str, ...], float]] = {}
         self._limits: dict[str, tuple[int, float]] = {}
@@ -1125,7 +1130,10 @@ class Player:
             sound = found
         else:
             self.played.append(sound.name or sound.key())
+        side, pan = pan, (None if self.mono else pan)          # captions still say which side
         vol = self.volume * volume * self.level(bus)
+        if self.captions is not None and vol > 0:
+            self.captions.heard(sound.name or "", side, getattr(sound, "text", None))
         if not self.available or vol <= 0:
             return False
         if vary:
@@ -1175,6 +1183,8 @@ class Player:
         if not path.is_file():
             raise StorageError(f"there's no sound file {path.name}", path=str(path))
         self.played.append(path.name)
+        if self.mono:
+            pan = None
         vol = self.volume * volume * self.level(bus)
         if not self.available or vol <= 0:
             return False

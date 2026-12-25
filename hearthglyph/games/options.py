@@ -16,7 +16,8 @@ from ..term.theme import THEMES, set_theme
 
 #: Speed names and how fast scene time runs for each.
 SPEEDS = {"slow": 0.6, "normal": 1.0, "fast": 1.5, "fastest": 2.5}
-DEFAULTS = {"theme": "ember", "speed": "normal", "reduce_motion": "off", "volume": 80, "music_volume": 70}
+DEFAULTS = {"theme": "ember", "speed": "normal", "reduce_motion": "off", "volume": 80, "music_volume": 70,
+            "captions": "off", "mono": "off"}
 VOLUMES = list(range(0, 101, 10))
 ON_OFF = ["off", "on"]
 
@@ -163,6 +164,8 @@ class OptionsScene(Scene):
             MenuItem(f"Reduce motion ‹ {self._get('reduce_motion')} ›", "reduce_motion", hint="←→ change"),
             MenuItem(f"Volume  ‹ {self._get('volume')} ›", "volume", hint="←→ change"),
             MenuItem(f"Music   ‹ {self._get('music_volume')} ›", "music_volume", hint="←→ change"),
+            MenuItem(f"Captions ‹ {self._get('captions')} ›", "captions", hint="←→ change"),
+            MenuItem(f"Mono sound ‹ {self._get('mono')} ›", "mono", hint="←→ change"),
             MenuItem("Back", "back"),
         ], keep=True)
 
@@ -172,7 +175,8 @@ class OptionsScene(Scene):
             cur = cur if isinstance(cur, int) and 0 <= cur <= 100 else DEFAULTS[key]
             value = max(0, min(100, cur + 10 * step))
         else:
-            values = list(THEMES) if key == "theme" else ON_OFF if key == "reduce_motion" else list(SPEEDS)
+            values = list(THEMES) if key == "theme" else ON_OFF if key in ("reduce_motion", "captions", "mono") \
+                else list(SPEEDS)
             value = _cycle(values, self._get(key), step)
         if self.opts is not None:
             try:
@@ -191,6 +195,10 @@ class OptionsScene(Scene):
             game_settings().reload()
             if music().volume > 0 and not music().playing:
                 play_music(self.app, "title")
+        elif key in ("captions", "mono"):
+            game_settings().reload()
+            game_settings().captions.attach(self.app)
+            play("coin", pan=-0.8 if key == "mono" else None)    # hear (or read) the change
         else:
             self.app.speed = SPEEDS[value]
         self._load()
@@ -207,19 +215,19 @@ class OptionsScene(Scene):
                 self.app.pop(self)
                 return True
             cur = self.menu.current
-            if ev in ("left", "right", "h", "l", "a", "d") and cur and cur.value in ("theme", "speed", "reduce_motion",
-                                                                                     "volume", "music_volume"):
+            if ev in ("left", "right", "h", "l", "a", "d") and cur and cur.value in (
+                    "theme", "speed", "reduce_motion", "volume", "music_volume", "captions", "mono"):
                 self._change(cur.value, -1 if ev in ("left", "h", "a") else 1)
                 return True
         return self.menu.handle(ev)
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        r = Rect(0, 0, s.width, s.height).centered(min(60, s.width), min(18, s.height))
+        r = Rect(0, 0, s.width, s.height).centered(min(60, s.width), min(20, s.height))
         inner = panel(s, r, "Options", focus=True)
         inner.text(0, 0, "For every game. Changes apply at once and are saved.", th.muted)
-        self.menu.draw(inner.sub(0, 2, inner.width, 6))
-        y = 9
+        self.menu.draw(inner.sub(0, 2, inner.width, 8))
+        y = 11
         if y + 4 <= inner.height:
             inner.text(0, y, "Theme preview", th.title)
             inner.text(0, y + 1, "Text", th.text)
@@ -235,6 +243,10 @@ class OptionsScene(Scene):
             if cur is not None and cur.value == "reduce_motion":
                 text = ("Reduce motion: no screen shake or freezes, no flickering flashes, numbers that "
                         "don't fly, and fades instead of slides.")
+            elif cur is not None and cur.value == "captions":
+                text = "Captions: each sound written on screen as it plays, with an arrow for its side."
+            elif cur is not None and cur.value == "mono":
+                text = "Mono sound: every sound in the middle, for one ear or one speaker."
             for i, line in enumerate(_wrap(text, inner.width)[: max(0, inner.height - y - 3)]):
                 inner.text(0, y + 3 + i, line, th.muted)
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("←→", "change"), ("esc", "back")], 1)

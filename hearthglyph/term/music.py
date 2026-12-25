@@ -668,6 +668,61 @@ class Music:
         if abs(self.share() - self._applied) > 0.02:
             self._play_from(self.at())
 
+    # ------------------------------------------------------------ keeping time
+    def beat(self) -> float:
+        """Beats into this time round (2.5: halfway through the third); 0 when nothing plays."""
+        return 0.0 if self.song is None else self.at() / self.song.beat_seconds
+
+    def bar(self) -> float:
+        """Bars into this time round."""
+        return 0.0 if self.song is None else self.at() / self.song.bar_seconds
+
+    def pulse(self, fall: float = 0.25) -> float:
+        """1 right on each beat, falling to 0 over ``fall`` of a beat: for a light, a bounce or a
+        border that throbs with the music (0 when nothing plays)."""
+        if self.song is None:
+            return 0.0
+        part = self.beat() % 1.0
+        return max(0.0, 1.0 - part / max(1e-6, fall))
+
+    def new_beats(self) -> int:
+        """How many beats have begun since this was last asked (0 the first time): call it each
+        frame and do something on each."""
+        if self.song is None:
+            self._beat_seen = None
+            return 0
+        now = (self.rounds, math.floor(self.beat() + 1e-9))
+        seen = getattr(self, "_beat_seen", None)
+        self._beat_seen = now
+        if seen is None:
+            return 0
+        if now[0] != seen[0]:                        # a new time round: its beats from its start
+            return now[1] + 1
+        return max(0, now[1] - seen[1])
+
+    def samples_now(self):
+        """The samples of what's playing (made the first time they're asked for)."""
+        if self.current is None:
+            return None
+        if self._samples is None:
+            self._samples = self.current.render()
+        return self._samples
+
+    def level(self) -> float:
+        """How loud the song is where it is now, 0 to 1 (0 when nothing plays)."""
+        from .soundview import level
+        smp = self.samples_now()
+        return 0.0 if smp is None else level(smp, self.at()) * self.volume * self.share()
+
+    def spectrum(self, bands: int = 16) -> list[float]:
+        """How strong each band of pitches is in the song where it is now (see
+        :func:`~hearthglyph.term.soundview.spectrum`); all 0 when nothing plays."""
+        from .soundview import spectrum
+        smp = self.samples_now()
+        if smp is None:
+            return [0.0] * bands
+        return spectrum(smp, bands, start=int(self.at() * RATE))
+
     def at(self) -> float:
         """Seconds into the song, this time round (0 when nothing plays)."""
         return 0.0 if self.song is None else min(self.current.length, self.clock() - self.started)

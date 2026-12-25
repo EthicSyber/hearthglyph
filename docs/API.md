@@ -25,6 +25,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Music](#music)
 - [MIDI](#midi)
 - [Ambience](#ambience)
+- [Sound you can see](#sound-you-can-see)
 - [Voices](#voices)
 - [Workbench: the voice lab](#workbench-the-voice-lab)
 - [Workbench: the tracker](#workbench-the-tracker)
@@ -2301,6 +2302,13 @@ them, so call it each frame for them to land in time.
 - `.duck(by: float = 0.4, seconds: float = 2.0) -> None` — Turn it down to `by` of its volume for `seconds` (for a line of dialogue, a fanfare), then back up; heard from the next `update`.
 - `.fade_out(seconds: float = 2.0) -> None` — Fade away over `seconds` from where it is, then stop.
 - `.update() -> None` — Start it again if it has ended and loops (or let it go if it doesn't), follow a duck or a fade, and make any change that's come due (a song, a layer, a sting).
+- `.beat() -> float` — Beats into this time round (2.5: halfway through the third); 0 when nothing plays.
+- `.bar() -> float` — Bars into this time round.
+- `.pulse(fall: float = 0.25) -> float` — 1 right on each beat, falling to 0 over `fall` of a beat: for a light, a bounce or a border that throbs with the music (0 when nothing plays).
+- `.new_beats() -> int` — How many beats have begun since this was last asked (0 the first time): call it each frame and do something on each.
+- `.samples_now()` — The samples of what's playing (made the first time they're asked for).
+- `.level() -> float` — How loud the song is where it is now, 0 to 1 (0 when nothing plays).
+- `.spectrum(bands: int = 16) -> list[float]` — How strong each band of pitches is in the song where it is now (see `hearthglyph.term.soundview.spectrum`); all 0 when nothing plays.
 - `.at() -> float` — Seconds into the song, this time round (0 when nothing plays).
 - `.stop() -> None` — Stop the song, and forget any change waiting for its beat.
 
@@ -2422,6 +2430,62 @@ A sound that comes now and then over a bed.
 
 `seconds` of `samples` (which must be `blend` seconds longer) that loop without a
 seam: what comes after the end is faded into the start.
+
+## Sound you can see
+
+`hearthglyph.term.soundview` — Waveforms, spectra and levels to draw, and captions for the sounds heard.
+
+### `peaks(samples: Sequence[float], columns: int) -> list[tuple[float, float]]`
+
+*function*
+
+`(lowest, highest)` of the samples in each of `columns` equal stretches.
+
+### `draw_wave(s: Any, samples: Sequence[float], style: str = '#ffd27a', at: float | None = None, mark: str = '#f0e0c0') -> None`
+
+*function*
+
+Draw the waveform over the whole of surface `s`: its highs above the middle line and its
+lows below, in eighth blocks; `at` (0 to 1) puts a play head there.
+
+### `spectrum(samples: Sequence[float], bands: int = 16, start: int = 0, size: int = 1024, rate: int = 22050, low: float = 60.0, high: float = 8000.0) -> list[float]`
+
+*function*
+
+How strong each band of pitches is, 0 to 1, in `size` samples from `start`: `bands`
+bands from `low` to `high` Hz, spaced as the ear hears them (each a step up the scale),
+on a decibel scale where 0 is 60 dB down and 1 full strength.
+
+### `draw_spectrum(s: Any, levels: Sequence[float], style: str = '#6ad0ff', peak: str = '#ffd27a') -> None`
+
+*function*
+
+Draw `levels` (0 to 1, low pitches first) as bars across surface `s`, rising from the
+bottom in eighth blocks; each bar's top in `peak`.
+
+### `level(samples: Sequence[float], at: float = 0.0, window: float = 0.05, rate: int = 22050) -> float`
+
+*function*
+
+How loud the samples are around `at` seconds (0 to 1, the loudest in `window` seconds).
+
+### `Captions(seconds: float = 2.5, lines: int = 4, clock: Callable[[], float] | None = None)`
+
+*class*
+
+Short captions for the sounds heard, each for a few seconds, with an arrow for the side it
+came from (◀ left, ▶ right); the same sound again soon counts up (`footsteps ×3`) instead of
+filling the screen.
+
+- `seconds` — how long a caption stays
+- `lines` — the most shown at once (the newest)
+- `clock` — the time in seconds (`time.monotonic` unless given)
+
+- `.add(text: str, pan: float | None = None, seconds: float | None = None) -> None` — Show `text` (`pan` -1 to 1 for its side).
+- `.heard(name: str, pan: float | None = None, words: str | None = None) -> None` — A sound called `name` played: caption it (by :data:`CAPTIONS`, or its own name); speech shows its `words`, for as long as they take to read.
+- `.current() -> list[tuple[str, int]]` — `(text, side)` for each caption showing, oldest first.
+- `.draw(s: Any) -> None` — Draw the captions in the bottom right of `s`, above its last row, in brackets.
+- `.attach(app: Any) -> None` — Draw the captions over every scene of `app` (once, however often it's asked).
 
 ## Voices
 
@@ -9628,6 +9692,7 @@ share the file) never lose a change made here, or the other way round.
 - `.apply() -> None` — Make reduced motion take effect (it's shared with the whole toolkit).
 - `.volume(kind: str = 'effects') -> float` — How loud, 0 to 1: the volume times the `"effects"` or `"music"` share (or the volume alone with `"master"`).
 - `.sounds` — A `hearthglyph.term.sound.Player` at the effects volume (kept, and its volume following the setting): `settings.sounds.play("coin")`.
+- `.captions` — The `hearthglyph.term.soundview.Captions` the sounds are written in when the Captions setting is on (kept): `settings.captions.attach(app)` draws them over every scene.
 - `.music` — A `hearthglyph.term.music.Music` at the music volume (kept, with a player of its own, its volume following the setting, and following the `"music"` bus of `sounds`, so a duck there turns it down): `settings.music.play(song)`.
 - `.play(sound: Any, **kw: Any) -> bool` — Play a sound at the effects volume (`settings.play("jump")`); False if silent.
 - `.shake_scale` — How much of a shake to show: 1, 0.5 or 0 (and 0 with reduced motion).

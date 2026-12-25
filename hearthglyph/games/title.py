@@ -35,7 +35,7 @@ class TitleScene(Scene):
             MenuItem("Ember Duel", "duel", hint="fighting · arcade · versus · training"),
             MenuItem("Ember Delve", "delve", hint="roguelike · a town above · six floors down"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
-            MenuItem("Options", "options", hint="theme · speed · volume · music"),
+            MenuItem("Options", "options", hint="theme · speed · volume · music · captions"),
             MenuItem("Quit", "quit"),
         ], on_select=self._go, numbered=True)
 
@@ -46,7 +46,8 @@ class TitleScene(Scene):
         self._music("title")                    # back from a game: the title's song again
 
     def _music(self, name: str) -> None:
-        from .options import play_music
+        from .options import game_settings, play_music
+        game_settings().captions.attach(self.app)        # shown when the Captions option is on
         play_music(self.app, name)
 
     def _go(self, item: MenuItem) -> None:

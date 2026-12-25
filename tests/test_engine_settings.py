@@ -193,8 +193,8 @@ def test_the_settings_menu_changes_and_rebinds(tmp_path):
     app.feed("down", "down", "down", "left")                   # colour aid back round
     app.step()
     assert s["color_aid"] == "high_contrast" and "stronger contrast" in app.snapshot()
-    for _ in range(6):
-        app.feed("down")                                       # to Jump
+    for _ in range(8):
+        app.feed("down")                                       # past captions and mono to Jump
     app.feed("enter")
     app.step()
     assert scene.binding == "jump" and "Press the new key" in app.snapshot()

@@ -19,6 +19,7 @@ from ..errors import HearthglyphException
 from ..term import Command, Key, Rect, Scene, Surface, alert, confirm, key_hints, open_palette, panel, pick_file
 from ..term import current_theme as theme
 from ..term.sound import RANDOM_KINDS, SOUNDS, TONES, WAVES, Player, Sound, mutate, random_sound
+from ..term.soundview import draw_spectrum, spectrum
 from ..term.store import atomic_write
 from ..term.width import truncate
 
@@ -402,11 +403,24 @@ class SoundMaker(Scene):
         right = panel(s, Rect(left_w, 0, W - left_w, H - 1),
                       f"{self.sound.length:.2f} s" + ("" if self.player.available else " · no sound here"),
                       focus=False)
-        self._wave(right.sub(0, 0, right.width, max(3, right.height - 3)))
+        tall = max(3, right.height - 3)
+        spec_h = 3 if tall >= 9 else 0
+        self._wave(right.sub(0, 0, right.width, tall - spec_h))
+        if spec_h:                                  # its pitches, low to high, where it's loudest
+            draw_spectrum(right.sub(0, tall - spec_h, right.width, spec_h), self._spectrum(right.width))
         right.text(0, right.height - 2, truncate(python(self.sound), right.width), th.muted)
         key_hints(s, H - 1, [("↑↓", "choose"), ("←→", "change"), ("space", "play"), ("1-9", "random"),
                              ("r", "again"), ("m", "nudge"), ("l", "ready-made"), ("ctrl+s", "save"),
                              ("c", "copy"), ("q", "keep" if self.done else "quit")], 1)
+
+    def _spectrum(self, bands: int) -> list[float]:
+        """The sound's spectrum where it's loudest (kept until the sound changes)."""
+        key = (self.sound.key(), bands)
+        if getattr(self, "_spec", (None,))[0] != key:
+            smp = self.sound.render()
+            loud = max(range(0, max(1, len(smp) - 1024), 256), key=lambda i: abs(smp[i]), default=0)
+            self._spec = (key, spectrum(smp, bands, start=loud))
+        return self._spec[1]
 
     def _wave(self, s: Surface) -> None:
         """The sound's shape: how loud it is along its length (an outline, top and bottom)."""

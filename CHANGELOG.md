@@ -49,6 +49,12 @@ All notable changes are recorded here. The format follows
   (a made voice), `VOICES` and `Voice`, and `Sample` (a recording trimmed, normalised, pitched,
   reversed, faded, on a radio, robotic or in a room). `hearthglyph voices [FILE.wav]` is the
   voice lab.
+- Sound you can see: `hearthglyph.term.soundview` with `peaks`, `draw_wave`, `spectrum`,
+  `draw_spectrum` and `level`; `Captions` (and `CAPTIONS`) written by a player that has them
+  (`player.captions`), drawn over every scene with `attach(app)`; `player.mono`. `Music.beat()`,
+  `bar()`, `pulse()`, `new_beats()`, `level()` and `spectrum()`. The sound maker shows a sound's
+  spectrum.
+- Captions and Mono sound in the games' Options and `GameSettings` (`settings.captions`).
 
 ### Changed
 - `Music.set_volume` carries on from where the song is instead of starting it again.

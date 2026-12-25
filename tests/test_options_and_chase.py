@@ -97,6 +97,12 @@ def test_options_screen_changes_and_saves(tmp_path):
     app.feed("down", "left")                            # Music: 70 → 60
     screen = app.step()
     assert "Music   ‹ 60 ›" in screen and settings(tmp_path)["music_volume"] == 60
+    app.feed("down", "right")                           # Captions: on
+    screen = app.step()
+    assert "Captions ‹ on ›" in screen and settings(tmp_path)["captions"] == "on" and "arrow for its side" in screen
+    app.feed("down", "right", "left")                   # Mono sound: on, then off
+    screen = app.step()
+    assert "Mono sound ‹ off ›" in screen and settings(tmp_path)["mono"] == "off"
     app.feed("down", "enter")                           # Back
     app.step()
     assert not app.stack

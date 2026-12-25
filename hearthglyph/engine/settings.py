@@ -44,14 +44,18 @@ COLOR_AIDS = ("off", "protanopia", "deuteranopia", "tritanopia", "high_contrast"
 SHAKES = {"full": 1.0, "half": 0.5, "off": 0.0}
 VOLUMES = ("volume", "effects_volume", "music_volume")
 DEFAULTS = {"volume": 80, "effects_volume": 100, "music_volume": 70, "color_aid": "off", "shake": "full",
-            "flashes": "on", "reduce_motion": "off"}
-CHOICES = {"color_aid": COLOR_AIDS, "shake": tuple(SHAKES), "flashes": ("on", "off"), "reduce_motion": ("off", "on")}
-LABELS = {"volume": "Volume", "effects_volume": "Effects", "music_volume": "Music", "color_aid": "Colour aid",
-          "shake": "Screen shake", "flashes": "Flashes", "reduce_motion": "Reduce motion"}
+            "flashes": "on", "reduce_motion": "off", "captions": "off", "mono": "off"}
+CHOICES = {"color_aid": COLOR_AIDS, "shake": tuple(SHAKES), "flashes": ("on", "off"), "reduce_motion": ("off", "on"),
+           "captions": ("off", "on"), "mono": ("off", "on")}
+LABELS = {"volume": "Volume", "effects_volume": "Effects", "music_volume": "Music", "captions": "Captions",
+          "mono": "Mono sound", "color_aid": "Colour aid", "shake": "Screen shake", "flashes": "Flashes",
+          "reduce_motion": "Reduce motion"}
 NOTES = {
     "volume": "How loud everything is.",
     "effects_volume": "Sound effects, as a share of the volume.",
     "music_volume": "Music, as a share of the volume.",
+    "captions": "Each sound written on screen as it plays, with an arrow for its side, and speech's words.",
+    "mono": "Every sound in the middle, for one ear or one speaker.",
     "color_aid": "Colours changed so they're easier to tell apart: for red-blind (protanopia), "
                  "green-blind (deuteranopia) or blue-blind (tritanopia) sight, or stronger contrast.",
     "shake": "How much the screen shakes on hits and explosions.",
@@ -171,7 +175,20 @@ class GameSettings:
         if player is None:
             player = self.__dict__["_player"] = Player()
         player.volume = self.volume("effects")
+        player.mono = self["mono"] == "on"
+        player.captions = self.captions if self["captions"] == "on" else None
         return player
+
+    @property
+    def captions(self):
+        """The :class:`~hearthglyph.term.soundview.Captions` the sounds are written in when the
+        Captions setting is on (kept): ``settings.captions.attach(app)`` draws them over every
+        scene."""
+        from ..term.soundview import Captions
+        captions = self.__dict__.get("_captions")
+        if captions is None:
+            captions = self.__dict__["_captions"] = Captions()
+        return captions
 
     @sounds.setter
     def sounds(self, player) -> None:

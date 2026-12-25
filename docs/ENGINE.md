@@ -1040,6 +1040,8 @@ title screen's Options and each game's menu agree:
 | `shake` | `full`, `half` or `off`: `settings.shake_scale` |
 | `flashes` | `on` or `off`: `settings.flashes` says whether full-screen flashes may be shown |
 | `reduce_motion` | `off` or `on`: shared with the whole toolkit (no shakes or freezes, fades for slides) |
+| `captions` | `off` or `on`: every sound played through `settings.sounds` is captioned in `settings.captions`; `settings.captions.attach(app)` draws them |
+| `mono` | `off` or `on`: every sound in the middle, for one ear or one speaker |
 
 `settings["volume"]` reads one; `settings.set("shake", "half")` changes, saves and applies it.
 `settings.apply_to(camera=camera, animation=hero[Animation])` sets a camera's `shake_scale` and
@@ -1245,6 +1247,40 @@ and `save(path)`. It plays like any sound, through `player.play(sample, bus="voi
 `hearthglyph voices` is the voice lab: choose a speaker, hear the line said, or typed out in
 blips. `hearthglyph voices line.wav` edits a recording: marks to trim between, and a key for each
 edit, ctrl+z to undo and ctrl+s to save a new WAV.
+
+### Sound you can see
+
+`hearthglyph.term.soundview` draws sound and writes it down:
+
+```python
+from hearthglyph.term.sound import SOUNDS, Player
+from hearthglyph.term.soundview import Captions, draw_spectrum, draw_wave, level, spectrum
+
+samples = SOUNDS["explosion"].render()
+loudness = level(samples, at=0.1)                 # 0 to 1, a tenth of a second in
+bands = spectrum(samples, bands=24)               # low pitches to high, each 0 to 1
+player = Player()
+player.captions = Captions()                      # [explosion] ▶ on screen as it plays
+player.play("explosion", pan=0.8)
+```
+
+`draw_wave(surface, samples, at=0.5)` fills a surface with the waveform (with a play head), and
+`draw_spectrum(surface, bands)` with bars rising from the bottom. `peaks(samples, columns)` gives
+the highs and lows to draw your own. The sound maker shows each sound's spectrum under its wave.
+
+**Captions.** A player with `captions` writes each sound it plays as a caption, in brackets, for
+a few seconds, with ◀ or ▶ when it came from a side; the same sound again soon counts up
+(`[footsteps ×3]`) rather than filling the screen, and speech shows its words for as long as
+they take to read. They're written even where there's no sound to hear. `CAPTIONS` names the
+ready-made sounds (`clash` is "swords clash"); others are captioned by their own name, and
+`captions.names[...]` changes one. `captions.attach(app)` draws them over every scene; a game's
+`settings.captions` does when its Captions setting is on, and the title screen attaches it.
+`player.mono = True` plays everything in the middle (the captions still say the side).
+
+**Keeping time.** `music.beat()` and `music.bar()` say how far into the song it is, `pulse()` is
+1 on each beat and falls away (for a light or a border that throbs with it), and `new_beats()`
+says how many beats began since you last asked, to do something on each. `music.level()` and
+`music.spectrum(bands)` are the song's loudness and pitches where it is now, for a visualiser.
 
 ## Music
 

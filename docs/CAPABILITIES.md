@@ -328,7 +328,10 @@ loops a bed under a place (wind, rain, fire, a cave, the sea, night, a machine) 
 crackles, crickets and gulls coming and going over it. Characters can have voices: blips as
 their words type out, a made voice that reads lines aloud (a robot, a spirit, a beast), and
 recordings trimmed, pitched, reversed, put on a radio or rung in a hall, by ear in the voice
-lab (`hearthglyph voices`). Short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
+lab (`hearthglyph voices`). Sound can be seen too: waveforms, spectra and levels to draw, a
+pulse on each beat of the music for things to move with, and captions for players who can't
+hear, each sound written on screen with an arrow for its side and speech's words shown, with
+a mono setting for one ear or one speaker. Both are in every game's Options. Short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
 C6:1.5")`, chords with `+`), and `play_file` plays your own recordings. `hearthglyph sounds` is
 the sound maker: sliders for every setting, playing as you change them, random coins, lasers,
 explosions, power-ups, hits, jumps, blips, aliens and beams, a nudge for "a little different", and saving as
