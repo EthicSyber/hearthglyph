@@ -34,6 +34,7 @@ class TitleScene(Scene):
             MenuItem("Ember Banners", "banners", hint="grid tactics · four battles · the black knights"),
             MenuItem("Ember Duel", "duel", hint="fighting · arcade · versus · training"),
             MenuItem("Ember Delve", "delve", hint="roguelike · a town above · six floors down"),
+            MenuItem("Ember Beat", "beat", hint="rhythm · six songs · three ways hard"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
             MenuItem("Options", "options", hint="theme · speed · volume · music · captions"),
             MenuItem("Quit", "quit"),
@@ -94,6 +95,9 @@ class TitleScene(Scene):
             from .delve import delve
             from .options import sounds
             self.app.push(delve(sounds=sounds(), back=lambda: self.app.pop(self.app.scene)))
+        elif v == "beat":
+            from .beat import BeatMenu
+            self.app.push(BeatMenu())
         elif v == "arena":
             from .arena import ArenaScene
             self.app.push(ArenaScene())

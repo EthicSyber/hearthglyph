@@ -482,6 +482,8 @@ hearthglyph banners                  # Ember Banners: grid tactics, four battles
 hearthglyph crypt                    # Ember Crypt: three dungeons, rats, ghouls, wisps and the Warden
 hearthglyph duel                     # Ember Duel: a fighting game, four fighters and the Cinder Warden
 hearthglyph delve                    # Ember Delve: a roguelike, a town above and six floors below
+hearthglyph beat                     # Ember Beat: a rhythm game to the games' own songs
+hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
 hearthglyph paths                    # pathfinding: hunters, flankers, runaways and a crowd
@@ -902,6 +904,29 @@ the turn-based [roguelike engine](ENGINE.md#a-roguelike) that ties them together
 `hearthglyph lootedit` change, and [tutorial 23](tutorials/23-roguelike.md) builds a small one in
 code, with rules of its own.
 
+## Ember Beat
+
+A rhythm game to the games' own songs. Notes fall down four lanes in time with the music: the
+kick drum down the left, the snare and toms down the right, the tune in the middle two, lower
+notes left and higher right. Press `d f j k` (or the arrows) as each reaches the line: right on
+the beat is perfect, a little off good, further off ok, and one let past a miss. Hits in a row
+build a combo that multiplies the score, the line throbs on every beat, and the song's spectrum
+dances beside the score. Easy keeps to the beat, normal adds the off-beats, hard everything, and
+the best score for each song and difficulty is kept. If the notes feel early or late on your
+speakers, `-` and `=` in the menu move them ten milliseconds at a time. The charts come from the
+songs themselves, so a song written in the tracker can be played.
+
+```sh
+hearthglyph beat                      # choose a song and how hard
+hearthglyph beat march hard           # straight in
+hearthglyph sequencer                 # a beat on a grid, saved as a song the tracker opens
+```
+
+`hearthglyph sequencer` is a step sequencer: eight rows (kick, snare, hat, tom, bass, lead, bell
+and power chords) of sixteen steps, switched on and off, accented, played round and round, with
+changes heard from the next time round so the beat never stops; `r` makes a random beat to start
+from, and ctrl+s saves it as a song, a channel a row.
+
 ## Project layout
 
 ```
@@ -927,7 +952,7 @@ hearthglyph/
               worlds and minds (pathfinding, generation, behaviour trees, loot, places, town
               life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
-              Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve
+              Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t25)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py

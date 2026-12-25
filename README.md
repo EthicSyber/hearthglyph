@@ -80,8 +80,8 @@ looks, true 3D with textures, lamps and fog, and a synth with no dependencies. [
 
 Fourteen card games with online play, an RPG with active-time battles, Alien Chase, the
 platformer Ember Climb, Ember Arena, Ember Hold in true 3D, Ember Front, real-time strategy, Ember Banners, grid tactics with the white and black knights, Ember Crypt, a
-first-person crawl through dungeons you can draw yourself, Ember Duel, a fighting game, and Ember Delve, a
-roguelike under a town.
+first-person crawl through dungeons you can draw yourself, Ember Duel, a fighting game, Ember Delve, a
+roguelike under a town, and Ember Beat, a rhythm game to the games' own songs.
 [More](docs/CAPABILITIES.md#card-games)
 
 ![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, and Ember Banners' white knights at the ford](docs/images/tour-games.gif)

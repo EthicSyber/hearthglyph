@@ -55,6 +55,11 @@ All notable changes are recorded here. The format follows
   `bar()`, `pulse()`, `new_beats()`, `level()` and `spectrum()`. The sound maker shows a sound's
   spectrum.
 - Captions and Mono sound in the games' Options and `GameSettings` (`settings.captions`).
+- Ember Beat (`hearthglyph beat [SONG] [easy|normal|hard]`): a rhythm game charted from the
+  games' songs, with perfect, good and ok, combos, grades, best scores and a timing offset; on
+  the title screen too. `chart`, `Judge` and `grade` in `hearthglyph.games.beat`.
+- The step sequencer (`hearthglyph sequencer [FILE.json]`): eight rows of sixteen steps,
+  accents, tuned rows, a random beat, changes heard from the next time round, saved as a song.
 
 ### Changed
 - `Music.set_volume` carries on from where the song is instead of starting it again.

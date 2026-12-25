@@ -48,6 +48,7 @@ TARGETS = {
     "unitedit": "the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom",
     "lootedit": "the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit",
     "delve": "Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom",
+    "beat": "Ember Beat: a rhythm game to the games' own songs, notes falling down four lanes: hearthglyph beat [SONG] [easy|normal|hard]",
     "banners": "Ember Banners: grid tactics, a campaign of four battles where your units keep their levels and the fallen stay fallen; banners N practises battle N",
     "front": "Ember Front: real-time strategy, a campaign of four missions and skirmishes on any map; front N starts mission N, front FOLDER adds your maps",
     "hold": "Ember Hold: first person in true 3D: the Ash Road, the Cinder Halls and the Warden's forge; hold N starts in level N",
@@ -89,13 +90,14 @@ TARGETS = {
     "steampunk": "brass gears, steam and gauges, a station board with Nixie clock and telegraph, airships, blueprints",
     "weather": "rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day",
     "sounds": "the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json]",
+    "sequencer": "the step sequencer: a beat on a grid of drums, bass, lead, bell and power chords, saved as a song: hearthglyph sequencer [FILE.json]",
     "voices": "the voice lab: blips as text types out, made speech in seven voices, and a recorded voice trimmed, pitched and given effects: hearthglyph voices [FILE.wav]",
     "fxedit": "the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json]",
 }
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -311,6 +313,16 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "chase":
         from .games.chase import ChaseMenu
         return ChaseMenu(seed=args.seed), "Alien Chase"
+    if w == "beat":
+        from .games.beat import DIFFICULTIES, SONGS, beat
+        from .errors import HearthValueError
+        name = args.args[0] if args.args else None
+        if name is not None and name not in dict(SONGS):
+            raise HearthValueError(f"there's no song {name!r}", hint=", ".join(dict(SONGS)))
+        level = args.args[1] if len(args.args) > 1 else "normal"
+        if level not in DIFFICULTIES:
+            raise HearthValueError(f"how hard is one of {', '.join(DIFFICULTIES)}", value=level)
+        return beat(name, level), "Ember Beat"
     if w == "arena":
         from .games.arena import arena
         return arena(args.args[0] if args.args else None, seed=args.seed), "Ember Arena"
@@ -575,6 +587,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "sounds":
         from .bench.soundmaker import SoundMaker
         return SoundMaker(args.args[0] if args.args else None), "sound maker"
+    if w == "sequencer":
+        from .bench.sequencer import Sequencer
+        return Sequencer(args.args[0] if args.args else None), "sequencer"
     if w == "voices":
         from .bench.voicelab import VoiceLab
         return VoiceLab(args.args[0] if args.args else None), "voice lab"

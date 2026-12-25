@@ -100,6 +100,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Blips as dialogue types out, a made speaking voice, and recorded voices edited."),
     ("Workbench: the voice lab", "hearthglyph.bench.voicelab", ["VoiceLab", "STEP"],
      "Hear the voices, and edit a recording by ear."),
+    ("Workbench: the step sequencer", "hearthglyph.bench.sequencer", ["Sequencer", "ROWS", "STEPS", "beat_song"],
+     "A beat on a grid of drums and tuned rows, played round and round and saved as a song."),
     ("Workbench: the tracker", "hearthglyph.bench.tracker", ["Tracker", "Clip", "note_name", "PIANO"],
      "Write chiptune songs a row at a time on a keyboard piano, and play them."),
     ("Cyber", "hearthglyph.term.cyber",

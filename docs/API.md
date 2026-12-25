@@ -28,6 +28,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Sound you can see](#sound-you-can-see)
 - [Voices](#voices)
 - [Workbench: the voice lab](#workbench-the-voice-lab)
+- [Workbench: the step sequencer](#workbench-the-step-sequencer)
 - [Workbench: the tracker](#workbench-the-tracker)
 - [Cyber](#cyber)
 - [Retro](#retro)
@@ -2594,6 +2595,41 @@ The voice lab (see the module's notes).
 - `.leave() -> None`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+## Workbench: the step sequencer
+
+`hearthglyph.bench.sequencer` — A beat on a grid of drums and tuned rows, played round and round and saved as a song.
+
+### `Sequencer(path: Any = None, music: Music | None = None, back: Callable[[], Any] | None = None, seed: int | None = None)`
+
+*class* · extends `Scene`
+
+The step sequencer (see the module's notes).
+
+- `.song() -> Song`
+- `.load(song: Song) -> None` — Read a song saved here back onto the grid (rows it doesn't have stay empty; a tuned row with no steps on keeps its own note, as the song has none for it).
+- `.changed() -> None`
+- `.toggle() -> None`
+- `.accent() -> None`
+- `.shift(semitones: int) -> None`
+- `.clear(everything: bool = False) -> None`
+- `.randomise() -> None` — A random beat that still sounds like one: kick on the downbeats, snare on two and four, hats on the eighths, a bass line and a few lead notes.
+- `.set_tempo(by: float) -> None`
+- `.play() -> None`
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.head() -> int | None` — The step playing now, or None.
+- `.save() -> None`
+- `.note(text: str) -> None`
+- `.leave() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `beat_song(grid: list[list[int]], notes: list[str | None], bpm: float, title: str = 'beat') -> Song`
+
+*function*
+
+The song a grid plays: a row a channel, a step a row of the pattern (1 on, 2 accented),
+each tuned note stopped at the next empty step.
 
 ## Workbench: the tracker
 

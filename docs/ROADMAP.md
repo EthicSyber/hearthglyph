@@ -57,6 +57,7 @@ release actually holds.
   recorded voices trimmed, pitched and given effects, in a voice lab
 - sound you can see: waveforms, spectra and levels to draw, music to keep time with (beats, bars,
   a pulse), captions for every sound with the side it came from, and mono sound
+- Ember Beat, a rhythm game charted from the games' songs, and a step sequencer
 
 ## After 0.17
 
@@ -76,7 +77,7 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.18, sound:**
-- a rhythm game, a step sequencer, a sound template and a tutorial
+- a sound template and a tutorial
 
 **0.19, arcade:** a shoot-'em-up, an Out Run style racer, falling-block and match-3 puzzles, and their templates.
 
