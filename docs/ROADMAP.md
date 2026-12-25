@@ -46,6 +46,8 @@ release actually holds.
   sword clash, a heavier bolt), a power-chord instrument for the tracker, random aliens and beams
 - the mix: buses with their own volumes, ducking, limits, priority, pitch, variation and fades;
   music that ducks, fades and changes volume without starting over
+- sound in the world: distance and side, walls that muffle, reverb by place, and ambience beds
+  (wind, rain, fire, cave, sea, night, machine) with drips, crackles and crickets over them
 
 ## After 0.17
 
@@ -65,7 +67,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.18, sound:**
-- sound in the world: distance, muffling, ambience beds and reverb by place
 - music that follows the game: layers by intensity, changes on the beat, stingers, an intro and
   a loop
 - the tracker grown: an effects column, copy, paste and transpose, an instrument editor, MIDI in

@@ -1175,6 +1175,43 @@ starts: a duck or a bus change is heard on sounds started after it. Music is the
 each quarter step is made once and kept. `repitch(samples, semitones)` and
 `faded(samples, fade_in, fade_out)` do the same to samples of your own.
 
+### Sound in the world
+
+`player.play_at(sound, at, listener, reach=30)` plays a sound from a place: quieter with distance
+(gone past `reach`), panned to its side, and half as loud and more muffled through each wall.
+Give `solid=lambda x, y: ...` and it counts the walls on the line between them; or say `walls=`.
+
+```python
+player.play_at("clash", (orc.x, orc.y), (hero.x, hero.y), reach=40, solid=level.blocked)
+player.place = "cave"                      # every sound from now on rings in the cave
+player.play("step", room=None)             # except this one
+player.play("door", muffle=600)            # heard from the next room
+```
+
+`ROOMS` names places by their reverb, `(size, wet)`: `cell`, `room`, `hall`, `church`, `cave` and
+`outside` (none). `hear(at, listener, reach)` gives the share and pan without playing anything,
+`walls_between(a, b, solid)` the count, and `muffled(samples, cutoff)` and `reverb(samples, size,
+wet)` work on samples of your own. Reverb makes a sound longer by its ring, up to three seconds.
+
+**Ambience.** `hearthglyph.term.ambience` loops a bed of sound under a place, with little sounds
+coming and going over it, each from a side:
+
+```python
+from hearthglyph.term.ambience import Ambience
+
+self.ambience = Ambience(follows=self.settings.sounds)
+self.ambience.play("rain", fade_in=2)       # returns at once
+...
+self.ambience.update()                      # each frame: loops it, plays the drips
+```
+
+`BEDS` has `wind`, `rain`, `fire` (with crackles), `cave` (drips, in the cave's reverb), `sea`
+(gulls now and then), `night` (crickets) and `machine` (a hum and its clanks). A `Bed` of your own
+is any `Sound` held for 1 to 9 seconds, blended at the end into its start so it goes round without
+a seam (`seamless` does that to any samples), with `Extra` sounds at random times: `Extra(sound,
+every=(2, 6), volume=1, spread=0.8, vary=0.5)`. Ambience plays on a player of its own, so it never
+takes an effect's voice, and follows the `"ambience"` bus of the player it `follows`.
+
 ## Music
 
 `hearthglyph.term.music` gives a game songs on the same synth as its sounds. A `Song` is a few

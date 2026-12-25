@@ -37,8 +37,10 @@ from typing import Any, Callable, Sequence
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 
-__all__ = ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "WAVES", "EXTRAS", "TONES", "repitch", "faded", "set_ui_sounds", "ui_sound", "render", "wav", "mix", "find_player", "sound_on",
-           "note_freq", "random_sound", "mutate", "RANDOM_KINDS", "pan_for", "read_wav"]
+__all__ = ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "WAVES", "EXTRAS", "TONES", "repitch", "faded",
+           "hear", "walls_between", "muffled", "reverb", "ROOMS", "set_ui_sounds", "ui_sound", "render", "wav",
+           "mix", "find_player", "sound_on", "note_freq", "random_sound", "mutate", "RANDOM_KINDS", "pan_for",
+           "read_wav", "room_shape"]
 
 WAVES = ("sine", "square", "triangle", "saw", "noise", "pulse", "pink", "brown")
 #: Settings added after the first sounds were saved, at their "off" values: a sound's data leaves
@@ -778,6 +780,112 @@ def pan_for(x: float, width: float) -> float:
     return max(-1.0, min(1.0, 2 * x / width - 1))
 
 
+def hear(at: "tuple[float, float]", listener: "tuple[float, float]" = (0.0, 0.0),
+         reach: float = 30.0) -> tuple[float, float]:
+    """How something at ``at`` sounds from ``listener``: ``(share of its volume, pan)``. The
+    share falls from 1 beside the listener to 0 at ``reach``, faster close by than far off, and
+    the pan leans to the side it's on (fully over at half the reach)."""
+    dx, dy = at[0] - listener[0], at[1] - listener[1]
+    d = math.hypot(dx, dy)
+    if reach <= 0 or d >= reach:
+        return 0.0, 0.0
+    return (1 - d / reach) ** 2, max(-1.0, min(1.0, dx / (reach / 2)))
+
+
+def walls_between(a: "tuple[float, float]", b: "tuple[float, float]", solid: "Callable[[int, int], bool]") -> int:
+    """How many solid cells lie on the straight line from ``a`` to ``b`` (not counting either
+    end): ``solid(x, y)`` says which are."""
+    x0, y0, x1, y1 = int(round(a[0])), int(round(a[1])), int(round(b[0])), int(round(b[1]))
+    dx, dy = abs(x1 - x0), -abs(y1 - y0)
+    sx, sy = (1 if x1 > x0 else -1), (1 if y1 > y0 else -1)
+    err, count = dx + dy, 0
+    x, y = x0, y0
+    while (x, y) != (x1, y1):
+        e2 = 2 * err
+        if e2 >= dy:
+            err += dy
+            x += sx
+        if e2 <= dx:
+            err += dx
+            y += sy
+        if (x, y) != (x1, y1) and solid(x, y):
+            count += 1
+    return count
+
+
+def muffled(samples: Sequence[float], cutoff: float = 800.0, rate: int = RATE) -> array.array:
+    """``samples`` with what's above ``cutoff`` Hz cut away, twice over, as a wall or a door
+    does to a sound behind it."""
+    a = _one_pole(cutoff, rate)
+    out = array.array("f", samples)
+    lo1 = lo2 = 0.0
+    for i, v in enumerate(out):
+        lo1 += a * (v - lo1)
+        lo2 += a * (lo1 - lo2)
+        out[i] = lo2
+    return out
+
+
+#: Places and their reverb, ``(size, wet)``: how big the space sounds (0 to 1) and how much of
+#: the reverb is heard. ``"outside"`` has none.
+ROOMS = {"cell": (0.15, 0.25), "room": (0.3, 0.2), "hall": (0.65, 0.3), "church": (0.85, 0.35),
+         "cave": (0.95, 0.4), "outside": (0.0, 0.0)}
+
+
+def room_shape(room: "str | tuple[float, float] | None") -> tuple[float, float]:
+    """``(size, wet)`` for a name in :data:`ROOMS`, a pair, or none."""
+    if not room:
+        return 0.0, 0.0
+    if isinstance(room, str):
+        if room not in ROOMS:
+            raise HearthValueError(f"there's no room called {room!r} (there's {', '.join(ROOMS)})")
+        return ROOMS[room]
+    size, wet = float(room[0]), float(room[1])
+    if not (0 <= size <= 1 and 0 <= wet <= 1):
+        raise HearthValueError("a room's size and wet are 0 to 1", value=room)
+    return size, wet
+
+
+def reverb(samples: Sequence[float], size: float = 0.5, wet: float = 0.3, rate: int = RATE) -> array.array:
+    """``samples`` in a room: four echoing combs and two blurring all-passes (a small Schroeder
+    reverb). ``size`` 0 to 1 is how big it sounds and how long it rings, ``wet`` how much is
+    heard; the result is longer by the ring (up to 3 seconds)."""
+    if wet <= 0:
+        return array.array("f", samples)
+    scale = rate / 44100 * (0.5 + size)
+    combs = [max(1, int(d * scale)) for d in (1116, 1188, 1277, 1356)]
+    feedback, damp = 0.7 + 0.27 * size, 0.25
+    passes = [max(1, int(d * scale)) for d in (556, 441)]
+    tail = int(min(3.0, 0.3 + 2.5 * size) * rate)
+    n = len(samples) + tail
+    lines = [array.array("f", bytes(4 * d)) for d in combs]
+    lows = [0.0] * 4
+    heads = [0] * 4
+    alines = [array.array("f", bytes(4 * d)) for d in passes]
+    aheads = [0, 0]
+    out = array.array("f", bytes(4 * n))
+    dry, gain = 1 - wet * 0.5, wet * 0.25
+    for i in range(n):
+        x = samples[i] if i < len(samples) else 0.0
+        acc = 0.0
+        for k in range(4):
+            line, h = lines[k], heads[k]
+            y = line[h]
+            lows[k] = y * (1 - damp) + lows[k] * damp
+            line[h] = x + lows[k] * feedback
+            heads[k] = h + 1 if h + 1 < combs[k] else 0
+            acc += y
+        for k in range(2):
+            line, h = alines[k], aheads[k]
+            b = line[h]
+            y = b - acc * 0.5
+            line[h] = acc + b * 0.5
+            aheads[k] = h + 1 if h + 1 < passes[k] else 0
+            acc = y
+        out[i] = max(-1.0, min(1.0, x * dry + acc * gain))
+    return out
+
+
 def read_wav(path: "str | Path") -> tuple[array.array, int, int]:
     """A WAV file's samples (floats, channels interleaved), its rate and how many channels.
     8- and 16-bit PCM.
@@ -849,7 +957,10 @@ class Player:
         import time as _time
         self.clock = clock or _time.monotonic
         self.rng = random.Random(seed)
-        self.buses: dict[str, float] = {"effects": 1.0, "ui": 1.0, "voice": 1.0, "music": 1.0}
+        self.buses: dict[str, float] = {"effects": 1.0, "ui": 1.0, "voice": 1.0, "music": 1.0, "ambience": 1.0}
+        #: Where the sounds are: a name in :data:`ROOMS` or ``(size, wet)``, its reverb on every
+        #: effect (``None``: none). ``play(room=...)`` overrides it for one sound.
+        self.place: "str | tuple[float, float] | None" = None
         self._ducks: dict[str, tuple[float, float, float]] = {}      # bus: (by, from, until)
         self._duck_rules: dict[str, tuple[tuple[str, ...], float]] = {}
         self._limits: dict[str, tuple[int, float]] = {}
@@ -902,19 +1013,31 @@ class Player:
         return vol, p, f"{int(vol * 100)}" + ("" if p is None else f"p{int(p * 10):+d}")
 
     def file(self, sound: "Sound | Tune", volume: float = 1.0, pan: float | None = None, pitch: float = 0.0,
-             fade_in: float = 0.0, fade_out: float = 0.0) -> Path:
+             fade_in: float = 0.0, fade_out: float = 0.0, muffle: float = 0.0,
+             room: "str | tuple[float, float] | None" = None) -> Path:
         """The WAV file for ``sound`` (or a :class:`Tune`) at ``volume`` and ``pan``, ``pitch``
-        semitones up or down (faster and higher, or slower and lower, as a tape would) and with
-        fades at either end (made once, kept)."""
+        semitones up or down (faster and higher, or slower and lower, as a tape would), with
+        fades at either end, muffled above ``muffle`` Hz (as through a wall) and with a room's
+        reverb (made once, kept)."""
         vol, p, tag = self._levels(volume, pan)
         pitch = round(pitch * 4) / 4
+        size, wet = room_shape(room)
+        muffle = round(muffle, -1)
         if pitch or fade_in or fade_out:
             tag += f"t{pitch:+g}i{fade_in:g}o{fade_out:g}"
+        if muffle:
+            tag += f"m{muffle:g}"
+        if wet:
+            tag += f"r{size:g},{wet:g}"
 
         def make() -> bytes:
             samples = sound.render()
             if pitch:
                 samples = repitch(samples, pitch)
+            if muffle:
+                samples = muffled(samples, muffle)
+            if wet:
+                samples = reverb(samples, size, wet)
             return wav(faded(samples, fade_in, fade_out), volume=vol, pan=p)
         return self._cached(f"{sound.key()}-{tag}", make)
 
@@ -975,7 +1098,8 @@ class Player:
 
     def play(self, sound: "Sound | Tune | str", volume: float = 1.0, pan: float | None = None, *,
              bus: str = "effects", priority: int = 0, pitch: float = 0.0, vary: float = 0.0,
-             fade_in: float = 0.0, fade_out: float = 0.0) -> bool:
+             fade_in: float = 0.0, fade_out: float = 0.0, muffle: float = 0.0,
+             room: "str | tuple[float, float] | None | bool" = True) -> bool:
         """Start a sound or a :class:`Tune` (or one from the library by name) and return at
         once, ``pan`` -1 (left) to 1 (right) if given (:func:`pan_for` works it out from a
         position). False if nothing played: sound off, no player here, a name it doesn't know,
@@ -989,6 +1113,9 @@ class Player:
             sound heard often isn't the same every time (each step is made once and kept)
         :param fade_in: seconds to fade in from silence
         :param fade_out: seconds to fade away at the end
+        :param muffle: cut the sound above this many Hz, as heard through a wall (0: not)
+        :param room: a room's reverb, a name in :data:`ROOMS` or ``(size, wet)``; ``True`` (the
+            default) is :attr:`place`, ``None`` or ``False`` none
         """
         if isinstance(sound, str):
             found = self.library.get(sound)
@@ -1006,8 +1133,9 @@ class Player:
         length = sound.length / 2 ** (round(pitch * 4) / 48)
         if not self._allowed(sound.name or sound.key(), length):
             return False
+        place = self.place if room is True else (room or None)
         try:
-            started = self._start(self.file(sound, vol, pan, pitch, fade_in, fade_out), priority)
+            started = self._start(self.file(sound, vol, pan, pitch, fade_in, fade_out, muffle, place), priority)
         except OSError:
             self.errors += 1
             return False
@@ -1017,8 +1145,26 @@ class Player:
                 self.duck(other, by, length)
         return started
 
+    def play_at(self, sound: "Sound | Tune | str", at: "tuple[float, float]",
+                listener: "tuple[float, float]" = (0.0, 0.0), reach: float = 30.0, walls: int = 0,
+                solid: "Callable[[int, int], bool] | None" = None, volume: float = 1.0, **kw: Any) -> bool:
+        """Play a sound from a place in the world, heard from ``listener``: quieter with distance
+        (silent past ``reach``), panned to its side, and through each wall between them half as
+        loud and more muffled. ``solid(x, y)`` (True for a wall) counts the walls on the line
+        between them for you; else give ``walls``. The rest is as :meth:`play`. False if it's too
+        far to hear."""
+        share, pan = hear(at, listener, reach)
+        if solid is not None:
+            walls = walls_between(at, listener, solid)
+        if walls:
+            share *= 0.5 ** walls
+            kw.setdefault("muffle", 1600.0 / 2 ** (min(walls, 4) - 1))
+        if share < 0.02:
+            return False
+        return self.play(sound, volume * share, pan, **kw)
+
     def play_file(self, path: "str | Path", volume: float = 1.0, pan: float | None = None, *,
-                  bus: str = "effects") -> bool:
+                  bus: str = "effects", priority: int = 0) -> bool:
         """Play an audio file of your own (anything the system's player can: WAV, and on macOS
         also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other
         files play as they are.
@@ -1048,7 +1194,7 @@ class Player:
                         raise CorruptSaveError(f"{path.name} has {ch} channels")
                     return wav(samples, rate, volume=v, pan=p)
                 target = self._cached(f"{key}-{tag}", make)
-            return self._start(target)
+            return self._start(target, priority)
         except (OSError, CorruptSaveError):
             self.errors += 1
             return False

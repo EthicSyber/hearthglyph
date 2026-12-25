@@ -23,6 +23,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Ability effects](#ability-effects)
 - [Sound](#sound)
 - [Music](#music)
+- [Ambience](#ambience)
 - [Workbench: the tracker](#workbench-the-tracker)
 - [Cyber](#cyber)
 - [Retro](#retro)
@@ -2081,14 +2082,15 @@ started after it (and by `hearthglyph.term.music.Music` that follows this player
 - `.command` — How it plays a WAV (looked for the first time it's needed).
 - `.available` — Whether it can make a sound at all here.
 - `.add(name: str, sound: 'Sound | Tune') -> None` — Make `sound` (or a `Tune`) playable by `name` (replacing one already called that).
-- `.file(sound: 'Sound | Tune', volume: float = 1.0, pan: float | None = None, pitch: float = 0.0, fade_in: float = 0.0, fade_out: float = 0.0) -> Path` — The WAV file for `sound` (or a `Tune`) at `volume` and `pan`, `pitch` semitones up or down (faster and higher, or slower and lower, as a tape would) and with fades at either end (made once, kept).
+- `.file(sound: 'Sound | Tune', volume: float = 1.0, pan: float | None = None, pitch: float = 0.0, fade_in: float = 0.0, fade_out: float = 0.0, muffle: float = 0.0, room: 'str | tuple[float, float] | None' = None) -> Path` — The WAV file for `sound` (or a `Tune`) at `volume` and `pan`, `pitch` semitones up or down (faster and higher, or slower and lower, as a tape would), with fades at either end, muffled above `muffle` Hz (as through a wall) and with a room's reverb (made once, kept).
 - `.set_bus(bus: str, volume: float) -> None` — How loud a bus is, 0 to 1 (a new bus is made by naming it).
 - `.duck(bus: str, by: float = 0.5, seconds: float = 1.0) -> None` — Turn a bus down to `by` of itself for `seconds` (a deeper duck already on wins).
 - `.duck_under(bus: str, under: 'str | Sequence[str]' = 'music', by: float = 0.5) -> None` — Whenever something plays on `bus`, duck `under` (a bus or several) to `by` for as long as it lasts: `player.duck_under("voice", ("music", "effects"))` so speech is heard. `by=1` stops it.
 - `.level(bus: str = 'effects') -> float` — A bus's share now: its volume, ducked if a duck is on.
 - `.limit(name: str, voices: int = 1, gap: float = 0.0) -> None` — At most `voices` of the sound called `name` at once, and at least `gap` seconds between starts; more are skipped. `voices=0` takes the limit off.
-- `.play(sound: 'Sound | Tune | str', volume: float = 1.0, pan: float | None = None, *, bus: str = 'effects', priority: int = 0, pitch: float = 0.0, vary: float = 0.0, fade_in: float = 0.0, fade_out: float = 0.0) -> bool` — Start a sound or a `Tune` (or one from the library by name) and return at once, `pan` -1 (left) to 1 (right) if given (`pan_for` works it out from a position). False if nothing played: sound off, no player here, a name it doesn't know, the volume at 0, or a `limit` reached.
-- `.play_file(path: 'str | Path', volume: float = 1.0, pan: float | None = None, *, bus: str = 'effects') -> bool` — Play an audio file of your own (anything the system's player can: WAV, and on macOS also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other files play as they are.
+- `.play(sound: 'Sound | Tune | str', volume: float = 1.0, pan: float | None = None, *, bus: str = 'effects', priority: int = 0, pitch: float = 0.0, vary: float = 0.0, fade_in: float = 0.0, fade_out: float = 0.0, muffle: float = 0.0, room: 'str | tuple[float, float] | None | bool' = True) -> bool` — Start a sound or a `Tune` (or one from the library by name) and return at once, `pan` -1 (left) to 1 (right) if given (`pan_for` works it out from a position). False if nothing played: sound off, no player here, a name it doesn't know, the volume at 0, or a `limit` reached.
+- `.play_at(sound: 'Sound | Tune | str', at: 'tuple[float, float]', listener: 'tuple[float, float]' = (0.0, 0.0), reach: float = 30.0, walls: int = 0, solid: 'Callable[[int, int], bool] | None' = None, volume: float = 1.0, **kw: Any) -> bool` — Play a sound from a place in the world, heard from `listener`: quieter with distance (silent past `reach`), panned to its side, and through each wall between them half as loud and more muffled. `solid(x, y)` (True for a wall) counts the walls on the line between them for you; else give `walls`. The rest is as `play`. False if it's too far to hear.
+- `.play_file(path: 'str | Path', volume: float = 1.0, pan: float | None = None, *, bus: str = 'effects', priority: int = 0) -> bool` — Play an audio file of your own (anything the system's player can: WAV, and on macOS also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other files play as they are.
 - `.stop() -> None` — Stop everything playing.
 
 ### `set_ui_sounds(source: 'Player | Callable[[], Player | None] | None') -> None`
@@ -2171,6 +2173,56 @@ How this system plays a WAV file: a command (`["afplay"]`), `"winsound"`, or Non
 *function*
 
 False when `HEARTHGLYPH_SOUND` is `0`/`off`/`no` (or the tests are running).
+
+### `repitch(samples: Sequence[float], semitones: float) -> array.array`
+
+*function*
+
+`samples` played `semitones` higher (and shorter) or lower (and longer), as a tape
+sped up or slowed down would.
+
+### `faded(samples: Sequence[float], fade_in: float = 0.0, fade_out: float = 0.0, rate: int = 22050) -> array.array`
+
+*function*
+
+`samples` fading in over the first `fade_in` seconds and away over the last
+`fade_out` (a copy; the same samples if neither is set).
+
+### `hear(at: 'tuple[float, float]', listener: 'tuple[float, float]' = (0.0, 0.0), reach: float = 30.0) -> tuple[float, float]`
+
+*function*
+
+How something at `at` sounds from `listener`: `(share of its volume, pan)`. The
+share falls from 1 beside the listener to 0 at `reach`, faster close by than far off, and
+the pan leans to the side it's on (fully over at half the reach).
+
+### `walls_between(a: 'tuple[float, float]', b: 'tuple[float, float]', solid: 'Callable[[int, int], bool]') -> int`
+
+*function*
+
+How many solid cells lie on the straight line from `a` to `b` (not counting either
+end): `solid(x, y)` says which are.
+
+### `muffled(samples: Sequence[float], cutoff: float = 800.0, rate: int = 22050) -> array.array`
+
+*function*
+
+`samples` with what's above `cutoff` Hz cut away, twice over, as a wall or a door
+does to a sound behind it.
+
+### `reverb(samples: Sequence[float], size: float = 0.5, wet: float = 0.3, rate: int = 22050) -> array.array`
+
+*function*
+
+`samples` in a room: four echoing combs and two blurring all-passes (a small Schroeder
+reverb). `size` 0 to 1 is how big it sounds and how long it rings, `wet` how much is
+heard; the result is longer by the ring (up to 3 seconds).
+
+### `room_shape(room: 'str | tuple[float, float] | None') -> tuple[float, float]`
+
+*function*
+
+`(size, wet)` for a name in :data:`ROOMS`, a pair, or none.
 
 ## Music
 
@@ -2257,6 +2309,60 @@ Keep `song` as a JSON file, a row to a line (the tracker opens it).
 *function*
 
 A `Song` from a file written by `save_song`.
+
+## Ambience
+
+`hearthglyph.term.ambience` — A bed of sound looping under a place, with little sounds coming and going over it.
+
+### `Ambience(player: Player | None = None, volume: float = 1.0, clock: Callable[[], float] | None = None, follows: Player | None = None, seed: int | None = None)`
+
+*class*
+
+Plays a `Bed`, looping, and its extras at random times.
+
+- `player` — what plays it (a `hearthglyph.term.sound.Player` of its own, three
+    voices, unless given)
+- `volume` — 0 to 1
+- `clock` — the time in seconds (`time.monotonic` unless given; tests give their own)
+- `follows` — a game's effects player whose `"ambience"` bus it follows
+- `seed` — for when the extras come and from where (random unless given)
+
+- `.playing`
+- `.share() -> float` — How much of its volume it plays at now: the `"ambience"` bus it follows.
+- `.play(bed: 'Bed | str', volume: float | None = None, fade_in: float = 0.0) -> bool` — Start a bed (or one of :data:`BEDS` by name), fading in over `fade_in` seconds; the bed already playing carries on. False if nothing plays.
+- `.set_volume(volume: float) -> None` — How loud, 0 to 1; the bed starts its loop again at the new volume.
+- `.update() -> None` — Loop the bed when it ends, follow the bus, and play any extras that are due.
+- `.stop() -> None`
+
+### `Bed(name: str, sound: Sound, seconds: float = 8.0, extras: tuple = (), room: 'str | tuple | None' = None)`
+
+*class*
+
+A place's ambience: `sound` held for `seconds` (1 to 9) and looped without a seam,
+with `extras` over it, heard in `room` (a name in :data:`~hearthglyph.term.sound.ROOMS`,
+for the extras' reverb).
+
+- `.key() -> str`
+- `.render() -> array.array` — The bed's samples, exactly `seconds` long, that loop without a seam.
+
+### `Extra(sound: 'Sound | str', every: tuple = (2.0, 6.0), volume: float = 1.0, spread: float = 0.8, vary: float = 0.5)`
+
+*class*
+
+A sound that comes now and then over a bed.
+
+- `sound` — a `hearthglyph.term.sound.Sound`, or a name in the player's library
+- `every` — `(soonest, latest)` seconds between one and the next, at random
+- `volume` — how loud, 0 to 1, beside the bed's own volume
+- `spread` — how far to either side it can come from (0: the middle, 1: anywhere)
+- `vary` — semitones it can vary up or down, so no two are quite the same
+
+### `seamless(samples: 'array.array | list[float]', seconds: float, blend: float = 0.5, rate: int = 22050) -> array.array`
+
+*function*
+
+`seconds` of `samples` (which must be `blend` seconds longer) that loop without a
+seam: what comes after the end is faded into the start.
 
 ## Workbench: the tracker
 

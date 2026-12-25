@@ -26,6 +26,14 @@ All notable changes are recorded here. The format follows
 - `Music` ducks (`duck`), fades out (`fade_out`) and in (`play(fade_in=)`), follows a player's
   `"music"` bus (`follows=`, which `settings.music` does), and changes volume from where it is.
 
+- Sound in the world: `Player.play_at` (distance, side, walls that halve and muffle, counted
+  with `solid=`), `Player.place` and `play(room=...)` for reverb by place (`ROOMS`: cell, room,
+  hall, church, cave, outside), `play(muffle=)`, and `hear`, `walls_between`, `muffled` and
+  `reverb` for your own use.
+- `hearthglyph.term.ambience`: `Ambience` loops a bed (`BEDS`: wind, rain, fire, cave, sea,
+  night, machine) with `Extra` sounds over it at random times, follows an `"ambience"` bus, and
+  `seamless` makes any samples loop without a seam.
+
 ### Changed
 - `Music.set_volume` carries on from where the song is instead of starting it again.
 

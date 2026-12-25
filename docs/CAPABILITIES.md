@@ -318,7 +318,11 @@ screen, and Ember Climb jumps, collects, strikes and celebrates. Options has the
 right by where things are, and go through buses with their own volumes: a voice can duck the
 music and the effects under it, footsteps can be limited so they never pile up, a sound heard
 often can vary its pitch a little each time, and the most important sound wins when every voice
-is busy. Music can duck, fade in and out, and change volume without starting over. Short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
+is busy. Music can duck, fade in and out, and change volume without starting over. Sounds can
+come from a place in the world: quieter with distance, from their side, muffled through each
+wall between, and ringing in the reverb of a cell, a room, a hall, a church or a cave. Ambience
+loops a bed under a place (wind, rain, fire, a cave, the sea, night, a machine) with drips,
+crackles, crickets and gulls coming and going over it. Short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
 C6:1.5")`, chords with `+`), and `play_file` plays your own recordings. `hearthglyph sounds` is
 the sound maker: sliders for every setting, playing as you change them, random coins, lasers,
 explosions, power-ups, hits, jumps, blips, aliens and beams, a nudge for "a little different", and saving as

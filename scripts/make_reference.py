@@ -80,13 +80,16 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "hit-stop, flashes, tints, sounds, events) played between a caster and a target."),
     ("Sound", "hearthglyph.term.sound",
      ["Sound", "Tune", "Player", "SOUNDS", "TUNES", "set_ui_sounds", "ui_sound", "WAVES", "render", "wav", "mix", "read_wav", "note_freq", "pan_for",
-      "random_sound", "mutate", "RANDOM_KINDS", "find_player", "sound_on"],
+      "random_sound", "mutate", "RANDOM_KINDS", "find_player", "sound_on", "EXTRAS", "TONES", "repitch", "faded",
+      "hear", "walls_between", "muffled", "reverb", "ROOMS", "room_shape"],
      "A synthesiser in pure Python writing WAV files, played by the computer's own player without "
      "waiting; silent where there isn't one."),
     ("Music", "hearthglyph.term.music",
      ["Song", "Music", "Cell", "parse_cell", "INSTRUMENTS", "CHANNELS", "save_song", "load_song", "MAX_SECONDS"],
      "Songs for the synth as a tracker writes them: channels, patterns of rows and an order, played "
      "under a game round and round."),
+    ("Ambience", "hearthglyph.term.ambience", ["Ambience", "Bed", "Extra", "BEDS", "seamless"],
+     "A bed of sound looping under a place, with little sounds coming and going over it."),
     ("Workbench: the tracker", "hearthglyph.bench.tracker", ["Tracker", "Clip", "note_name", "PIANO"],
      "Write chiptune songs a row at a time on a keyboard piano, and play them."),
     ("Cyber", "hearthglyph.term.cyber",
