@@ -84,18 +84,19 @@ first-person crawl through dungeons you can draw yourself, Ember Duel, a fightin
 roguelike under a town, and Ember Beat, a rhythm game to the games' own songs.
 [More](docs/CAPABILITIES.md#card-games)
 
-![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, and Ember Banners' white knights at the ford](docs/images/tour-games.gif)
+![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, and Ember Beat's notes falling in time](docs/images/tour-games.gif)
 
 ## Make your own
 
 A game engine (fixed-step loop, entities, physics, cameras, animation, scripts, replays,
 pathfinding, generated maps, behaviour trees, loot and quests), the RPG toolkit, fighting,
-roguelike, first-person 3D, real-time strategy and grid tactics engines, songs for the synth, and editors for
-maps, sprites, levels, dungeons, 3D levels and models, weapons and enemies, abilities, fighters, moves, stages,
-monsters, loot, strategy maps and units, tactics battles and jobs, songs (a tracker), and whole adventures,
+roguelike, first-person 3D, real-time strategy and grid tactics engines, a synth with music, voices and
+captions, and editors for maps, sprites, levels, dungeons, 3D levels and models, weapons and enemies, abilities,
+fighters, moves, stages, monsters, loot, strategy maps and units, tactics battles and jobs, songs (a tracker and a
+step sequencer), sounds, voices, and whole adventures,
 each with a key to play what you've made. `hearthglyph new` starts a project. [More](docs/ENGINE.md)
 
-![The map, sprite, level, dungeon, FX, move, monster, 3D level, armoury, strategy map, unit, battle-map and job editors, the tracker, and the adventure editor](docs/images/tour-workshops.gif)
+![The map, sprite, level, dungeon, FX, move, monster, 3D level, armoury, strategy map, unit, battle-map and job editors, the tracker, the step sequencer, the sound maker, the voice lab, and the adventure editor](docs/images/tour-workshops.gif)
 
 ## Workbenches
 

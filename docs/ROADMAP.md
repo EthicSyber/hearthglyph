@@ -36,31 +36,9 @@ release actually holds.
 | 0.15 | true 3D: a software renderer with textures, lamps and fog; models with moving parts as OBJ files, the model viewer and model editor; worlds to walk, climb and jump in, with props, skies, doors and lifts; 3D levels as files and the 3D level editor; first-person fighting with kinds of damage, summoners and keys carried; weapons and enemies as an armoury with its editor and arena; Ember Hold, a shooter template and tutorial 24; the website, with the toolkit playing in the browser |
 | 0.16 | real-time strategy: choosing units and their orders, moving as a crowd, fog of war and a minimap, harvesters and bases with power and a tech tree, weapons against armour, veterans and specialists, ships, kinds of ground and resources, a computer opponent at five levels, missions, superweapons and tower defence; every unit a pixel sprite up close, every building its own drawing, sounds from the synth; the unit and map editors; Ember Front, a strategy template and tutorial 25 |
 | 0.17 | tactics and music: grid tactics with ten jobs, height, facing, ground and the weapon triangle in every strike, a forecast and a computer opponent; an isometric board up close with a pixel sprite for every unit, the white and black knights with their heroes and winged riders; the battle-map and job editors; Ember Banners, a tactics template and tutorial 26; songs for the synth, the tracker, and music under the games |
+| 0.18 | sound: a fuller synth (FM, pitch drops, decay, tremolo, resonant filters that sweep) that stacks (a second oscillator, unison, power chords, drive, ring modulation, echo) and new sounds made with it; buses, ducking, limits and variation; sound from a place in the world, muffled through walls and ringing in rooms; ambience beds; music with intros, layers, changes on the bar and stingers; the tracker with effects, blocks, transposing, an instrument editor and MIDI; voices (blips, a made voice, the voice lab); waveforms, spectra, captions and mono; Ember Beat, the step sequencer, a rhythm template and tutorial 27 |
 
-## Being built: 0.18, sound
-
-- the synth's new voice: pink and brown noise, FM, a pitch drop, decay to a held level, tremolo,
-  resonant and band-pass filters that sweep, and a sliding pulse width, all in the sound maker
-- stacking: a second oscillator, unison, chords (power chords), drive, ring modulation and echo;
-  new sounds made with them (an alien, beaming up, plasma, phasing in and out, a shadow cloak, a
-  sword clash, a heavier bolt), a power-chord instrument for the tracker, random aliens and beams
-- the mix: buses with their own volumes, ducking, limits, priority, pitch, variation and fades;
-  music that ducks, fades and changes volume without starting over
-- sound in the world: distance and side, walls that muffle, reverb by place, and ambience beds
-  (wind, rain, fire, cave, sea, night, machine) with drips, crackles and crickets over them
-- music that follows the game: an intro before the loop, layers of channels brought in and
-  taken out, changes of song or layer on the beat, bar or end, and stingers on the beat
-- the tracker grown: effects in cells (slides, vibrato, chords), a block to copy, cut and paste,
-  notes moved by the semitone or the octave, instruments edited in the sound maker, and MIDI
-  files written and read
-- voices: blips as text types out, a made speaking voice in seven speakers (robotic too), and
-  recorded voices trimmed, pitched and given effects, in a voice lab
-- sound you can see: waveforms, spectra and levels to draw, music to keep time with (beats, bars,
-  a pulse), captions for every sound with the side it came from, and mono sound
-- Ember Beat, a rhythm game charted from the games' songs, and a step sequencer
-- a rhythm game template, and tutorial 27: a bonfire fed in time with the music
-
-## After 0.17
+## After 0.18
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.

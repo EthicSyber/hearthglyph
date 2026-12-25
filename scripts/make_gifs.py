@@ -1409,12 +1409,13 @@ TOURS = {
                       ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2), ("space3d", 4.0, 4.5)],
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
                    ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0), ("hold", 3.0, 7.0),
-                   ("front", 2.0, 7.0), ("banners", 4.5, 7.0)],
+                   ("front", 2.0, 7.0), ("banners", 4.5, 7.0), ("beat", 3.0, 6.0)],
     "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
                        ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("moveedit", 1.0, 5.0),
                        ("monsteredit", 2.8, 5.0), ("worldedit", 0.5, 5.0), ("armouryedit", 2.5, 5.0),
                        ("rtsmap", 1.0, 5.0), ("unitedit", 0.5, 5.0), ("tacticsmap", 0.5, 5.0),
-                       ("jobedit", 0.5, 4.0), ("tracker", 0.5, 5.0), ("adventure", 0.5, 4.0)],
+                       ("jobedit", 0.5, 4.0), ("tracker", 0.5, 5.0), ("sequencer", 1.2, 4.5),
+                       ("sounds", 0.5, 4.0), ("voices", 0.4, 4.0), ("adventure", 0.5, 4.0)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
                    ("pcap", -4.0, 4.0), ("netwatch", 1.0, 4.0)],
 }
@@ -1744,6 +1745,77 @@ def clip_tracker() -> None:
     record("tracker", ed, (110, 32), script, "hearthglyph tracker", fps=10)
 
 
+def clip_beat() -> None:
+    """Ember Beat: the march on normal, played by a steady hand: perfect after perfect, the combo
+    climbing, the line throbbing on the beat, the spectrum beside it."""
+    from hearthglyph.games.beat import BeatScene, LEAD_IN
+    from hearthglyph.term.music import Music
+    from hearthglyph.term.sound import Player
+    now = [0.0]
+    music = Music(Player(command=lambda p: None, enabled=True), clock=lambda: now[0])
+    scene = BeatScene("march", "normal", music, folder=OUT / ".beat")
+    fps = 15
+    pressed: set = set()
+
+    def tick(app: App) -> None:
+        if scene.started:
+            now[0] += 1 / fps
+        for i, n in enumerate(scene.notes):
+            if i not in pressed and scene.started and n.at <= scene.now() + 0.02:
+                pressed.add(i)
+                app.feed("dfjk"[n.lane])
+    script: list = []
+    for _ in range(round((LEAD_IN + 9) * fps)):
+        script += [("call", tick), ("wait", 1 / fps)]
+    record("beat", scene, (80, 26), script, "hearthglyph beat", fps=fps)
+
+
+def clip_sequencer() -> None:
+    """The step sequencer: a random beat, played with the head running along it, a kick and a lead
+    note added as it goes."""
+    from hearthglyph.bench.sequencer import Sequencer
+    from hearthglyph.term.music import Music
+    from hearthglyph.term.sound import Player
+    now = [0.0]
+    seq = Sequencer(music=Music(Player(command=lambda p: None, enabled=True), clock=lambda: now[0]), seed=3)
+
+    def tick(app: App) -> None:
+        now[0] += 0.1
+    script: list = [("wait", 0.6), "r", ("wait", 0.6), "enter"]
+    for _ in range(24):
+        script += [("call", tick), ("wait", 0.1)]
+    for k in ("down", "down", "down", "down", "down", "right", "right", "space", "right", "right", "space", "]"):
+        script += [k, ("call", tick), ("wait", 0.1)]
+    for _ in range(24):
+        script += [("call", tick), ("wait", 0.1)]
+    record("sequencer", seq, (96, 14), script, "hearthglyph sequencer", fps=10)
+
+
+def clip_voices() -> None:
+    """The voice lab: the guard's line typed out with each speaker's blips."""
+    from hearthglyph.bench.voicelab import VoiceLab
+    from hearthglyph.term.sound import Player
+    lab = VoiceLab(player=Player(command=lambda p: None, enabled=True))
+    script: list = [("wait", 0.5), "enter", ("wait", 2.4), "right", "right", "enter", ("wait", 2.4), "right",
+                    "right", "right", "enter", ("wait", 2.6)]
+    record("voices", lab, (80, 14), script, "hearthglyph voices", fps=10)
+
+
+def clip_sounds() -> None:
+    """The sound maker: random coins, lasers and aliens rolled, each with its wave and spectrum, and
+    a setting changed by ear."""
+    from hearthglyph.bench.soundmaker import SoundMaker
+    from hearthglyph.term.sound import Player
+    maker = SoundMaker(player=Player(command=lambda p: None, enabled=True), seed=5)
+    script: list = [("wait", 0.6)]
+    for k in ("2", "8", "9", "6"):
+        script += [k, ("wait", 0.9)]
+    for _ in range(6):
+        script += ["right", ("wait", 0.15)]
+    script += [("wait", 0.8)]
+    record("sounds", maker, (100, 30), script, "hearthglyph sounds", fps=10)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1758,7 +1830,8 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "hold": clip_hold, "space3d": clip_space3d, "worldedit": clip_worldedit, "armouryedit": clip_armouryedit,
          "front": clip_front, "rts": clip_rts, "rtsmap": clip_rtsmap, "unitedit": clip_unitedit,
          "tactics": clip_tactics, "banners": clip_banners, "tacticsmap": clip_tacticsmap, "jobedit": clip_jobedit,
-         "tracker": clip_tracker}
+         "tracker": clip_tracker, "beat": clip_beat, "sequencer": clip_sequencer, "voices": clip_voices,
+         "sounds": clip_sounds}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

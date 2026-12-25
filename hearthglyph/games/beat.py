@@ -283,10 +283,9 @@ class BeatScene(Scene):
                 box.text(x + lane_w // 2, y, "·", "#2a2f3a")
             key = "dfjk"[lane]
             if self.flash and self.judge.last and self.judge.last[1] == lane:
-                hit_style = f"bold #10141c on {COLOURS[lane]}"
+                box.text(x, line_y, " " * lane_w, f"on {COLOURS[lane]}")       # a hit lights the lane
             else:                                       # the line throbs on the beat
-                hit_style = ("bold " if pulse > 0.4 else "") + COLOURS[lane]
-            box.text(x, line_y, ("█" if pulse > 0.4 else "━") * lane_w, hit_style)
+                box.text(x, line_y, ("█" if pulse > 0.4 else "━") * lane_w, COLOURS[lane])
             box.text(x + lane_w // 2, line_y + 1, key, th.muted)
         for n in self.notes:
             if n.hit is not None:

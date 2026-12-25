@@ -337,6 +337,10 @@ the sound maker: sliders for every setting, playing as you change them, random c
 explosions, power-ups, hits, jumps, blips, aliens and beams, a nudge for "a little different", and saving as
 JSON.
 
+| | |
+|---|---|
+| ![The sound maker: a coin, a jump, an alien and a beam rolled at random, each with its wave and spectrum, then a pitch raised by ear](images/sounds.gif) | ![The voice lab: a guard's line typed out in the hero's, the child's and the beast's blips](images/voices.gif) |
+
 `hearthglyph.term.music` writes songs for the same synth, as a tracker does: a few channels (a
 lead, a harmony, a bass and drums to start with), patterns of rows with a note or a drum in each
 cell, and an order the patterns play in. Instruments are sounds; one with no sustain of its own
@@ -921,6 +925,10 @@ hearthglyph beat                      # choose a song and how hard
 hearthglyph beat march hard           # straight in
 hearthglyph sequencer                 # a beat on a grid, saved as a song the tracker opens
 ```
+
+| | |
+|---|---|
+| ![Ember Beat: the march on normal, perfect after perfect, the combo climbing, the line throbbing on the beat, the song's spectrum beside the score](images/beat.gif) | ![The step sequencer: a random beat played with the head running along it, a lead note added as it goes](images/sequencer.gif) |
 
 `hearthglyph sequencer` is a step sequencer: eight rows (kick, snare, hat, tom, bass, lead, bell
 and power chords) of sixteen steps, switched on and off, accented, played round and round, with

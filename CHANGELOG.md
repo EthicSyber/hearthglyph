@@ -6,7 +6,25 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-24
+
+Sound. The synth grew a fuller voice (pink and brown noise, FM, a pitch drop, decay, tremolo,
+resonant and band-pass filters that sweep) and learnt to stack (a second oscillator, unison,
+power chords, drive, ring modulation, echo), with new sounds made that way: an alien, beaming up,
+plasma, phasing, a shadow cloak, a sword clash. Sounds go through buses that duck and limit, come
+from a place in the world (quieter with distance, from their side, muffled through walls, ringing
+in a hall or a cave), and lie over ambience beds of wind, rain, fire and the sea. Music follows a
+game: an intro, layers brought in on the bar, stingers on the beat; the tracker gained effects,
+a block to copy and paste, transposing, an instrument editor and MIDI in and out. Characters can
+have voices (blips, a made voice, recordings edited in the voice lab), and sound can be seen:
+waveforms, spectra, a pulse on the beat, and captions with the side each sound came from, for
+players who can't hear. Ember Beat, a rhythm game charted from the games' own songs, the step
+sequencer, the rhythm template and tutorial 27 put it all to use.
+
 ### Added
+
+#### The synth
+
 - The synth's new voice: pink and brown noise, FM (`fm=(ratio, depth)`), a pitch drop
   (`drop=(semitones, seconds)`), decay to a held `level`, `tremolo`, a resonant filter
   (`resonance`), `bandpass`, a filter `sweep` and a sliding pulse width (`duty_slide`). They're
@@ -18,6 +36,9 @@ All notable changes are recorded here. The format follows
 - New ready-made sounds made with them: `alien`, `beam`, `plasma`, `phase_in`, `phase_out`,
   `cloak`, `clash` and `bolt`; a `power` instrument for the tracker; aliens and beams among the
   random kinds (keys 1 to 9 in the sound maker), and knobs for every stacking setting.
+
+#### The mix and the world
+
 - The mix: a `Player` sends sounds through buses (`play(bus=...)`, `set_bus`), ducks them for a
   while (`duck`) or whenever another bus plays (`duck_under`), limits a sound's voices and how
   close together it starts (`limit`), and stops the least important sound when the voices are
@@ -25,7 +46,6 @@ All notable changes are recorded here. The format follows
   `fade_in` and `fade_out`; `repitch` and `faded` do the same to samples.
 - `Music` ducks (`duck`), fades out (`fade_out`) and in (`play(fade_in=)`), follows a player's
   `"music"` bus (`follows=`, which `settings.music` does), and changes volume from where it is.
-
 - Sound in the world: `Player.play_at` (distance, side, walls that halve and muffle, counted
   with `solid=`), `Player.place` and `play(room=...)` for reverb by place (`ROOMS`: cell, room,
   hall, church, cave, outside), `play(muffle=)`, and `hear`, `walls_between`, `muffled` and
@@ -33,6 +53,9 @@ All notable changes are recorded here. The format follows
 - `hearthglyph.term.ambience`: `Ambience` loops a bed (`BEDS`: wind, rain, fire, cave, sea,
   night, machine) with `Extra` sounds over it at random times, follows an `"ambience"` bus, and
   `seamless` makes any samples loop without a seam.
+
+#### Music and the tracker
+
 - Music that follows the game: `Song(intro=, beats=, layers=)`, `Song.opening()` and
   `Song.only()`; `Music.play(on="beat"|"bar"|"end", layer=)`, `Music.layer(name, on=)`,
   `Music.sting(sound, on=, duck=)` and `Music.next(on)`. Songs without these keep their keys.
@@ -45,16 +68,25 @@ All notable changes are recorded here. The format follows
 - MIDI: `hearthglyph.term.midi` writes a song as a MIDI file (`song_to_midi`) and reads one as a
   song (`midi_to_song`); in the tracker `W` writes one, `F` brings one in, and `hearthglyph
   tracker tune.mid` opens one.
+
+#### Voices
+
 - Voices: `hearthglyph.term.voice` with `Talker` (blips as text types out), `Speech` and `speak`
   (a made voice), `VOICES` and `Voice`, and `Sample` (a recording trimmed, normalised, pitched,
   reversed, faded, on a radio, robotic or in a room). `hearthglyph voices [FILE.wav]` is the
   voice lab.
+
+#### Sound you can see
+
 - Sound you can see: `hearthglyph.term.soundview` with `peaks`, `draw_wave`, `spectrum`,
   `draw_spectrum` and `level`; `Captions` (and `CAPTIONS`) written by a player that has them
   (`player.captions`), drawn over every scene with `attach(app)`; `player.mono`. `Music.beat()`,
   `bar()`, `pulse()`, `new_beats()`, `level()` and `spectrum()`. The sound maker shows a sound's
   spectrum.
 - Captions and Mono sound in the games' Options and `GameSettings` (`settings.captions`).
+
+#### Ember Beat and your own
+
 - Ember Beat (`hearthglyph beat [SONG] [easy|normal|hard]`): a rhythm game charted from the
   games' songs, with perfect, good and ok, combos, grades, best scores and a timing offset; on
   the title screen too. `chart`, `Judge` and `grade` in `hearthglyph.games.beat`.
@@ -2441,7 +2473,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.14.0...v0.15.0
