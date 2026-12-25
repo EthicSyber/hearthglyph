@@ -46,8 +46,8 @@ positional arguments:
                         tracker, tacticsmap, rts, atlas, loot, minds, genlab,
                         sectors, 3d, world, shoot, worldedit, armouryedit,
                         modeledit, models, distort, sprites, iso, steampunk,
-                        weather, sounds, fxedit, a card game key, or a Python
-                        file
+                        weather, sounds, voices, fxedit, a card game key, or a
+                        Python file
   ARG                   a file for play, climb, crypt, models, world, shoot,
                         worldedit, armouryedit, modeledit, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, dungeon,
@@ -339,6 +339,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `steampunk` | brass gears, steam and gauges, a station board with Nixie clock and telegraph, airships, blueprints |
 | `weather` | rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day |
 | `sounds` | the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json] |
+| `voices` | the voice lab: blips as text types out, made speech in seven voices, and a recorded voice trimmed, pitched and given effects: hearthglyph voices [FILE.wav] |
 | `fxedit` | the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json] |
 
 ## Card games by key

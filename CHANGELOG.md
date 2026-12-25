@@ -45,6 +45,10 @@ All notable changes are recorded here. The format follows
 - MIDI: `hearthglyph.term.midi` writes a song as a MIDI file (`song_to_midi`) and reads one as a
   song (`midi_to_song`); in the tracker `W` writes one, `F` brings one in, and `hearthglyph
   tracker tune.mid` opens one.
+- Voices: `hearthglyph.term.voice` with `Talker` (blips as text types out), `Speech` and `speak`
+  (a made voice), `VOICES` and `Voice`, and `Sample` (a recording trimmed, normalised, pitched,
+  reversed, faded, on a radio, robotic or in a room). `hearthglyph voices [FILE.wav]` is the
+  voice lab.
 
 ### Changed
 - `Music.set_volume` carries on from where the song is instead of starting it again.

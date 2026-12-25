@@ -325,7 +325,10 @@ stingers on the beat. Sounds can
 come from a place in the world: quieter with distance, from their side, muffled through each
 wall between, and ringing in the reverb of a cell, a room, a hall, a church or a cave. Ambience
 loops a bed under a place (wind, rain, fire, a cave, the sea, night, a machine) with drips,
-crackles, crickets and gulls coming and going over it. Short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
+crackles, crickets and gulls coming and going over it. Characters can have voices: blips as
+their words type out, a made voice that reads lines aloud (a robot, a spirit, a beast), and
+recordings trimmed, pitched, reversed, put on a radio or rung in a hall, by ear in the voice
+lab (`hearthglyph voices`). Short tunes are written as notes (`Tune("C5:0.5 E5:0.5 G5:0.5
 C6:1.5")`, chords with `+`), and `play_file` plays your own recordings. `hearthglyph sounds` is
 the sound maker: sliders for every setting, playing as you change them, random coins, lasers,
 explosions, power-ups, hits, jumps, blips, aliens and beams, a nudge for "a little different", and saving as
@@ -438,6 +441,7 @@ hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and 
 hearthglyph fx                       # lightning, lasers, explosions, particles: try them, copy the Python
 hearthglyph particles                # 21 ready-made particles in cells: fire, smoke, rain, runes…
 hearthglyph sounds                   # make sound effects by ear: sliders, random, save as JSON
+hearthglyph voices [line.wav]        # voices: blips, made speech, a recording trimmed and pitched
 hearthglyph tracker                  # write chiptune songs: patterns, an order, a keyboard piano
 hearthglyph tracker tune.mid         # bring in a MIDI file as a song
 hearthglyph fxedit                   # build an ability's look phase by phase, and watch it play

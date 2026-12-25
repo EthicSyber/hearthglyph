@@ -53,6 +53,8 @@ release actually holds.
 - the tracker grown: effects in cells (slides, vibrato, chords), a block to copy, cut and paste,
   notes moved by the semitone or the octave, instruments edited in the sound maker, and MIDI
   files written and read
+- voices: blips as text types out, a made speaking voice in seven speakers (robotic too), and
+  recorded voices trimmed, pitched and given effects, in a voice lab
 
 ## After 0.17
 
@@ -72,7 +74,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.18, sound:**
-- voices: blips as text types, a robot voice, recorded voices edited and pitched
 - sound to see: waveforms and spectra, beat sync, captions for sounds
 - a rhythm game, a step sequencer, a sound template and a tutorial
 

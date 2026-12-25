@@ -89,6 +89,7 @@ TARGETS = {
     "steampunk": "brass gears, steam and gauges, a station board with Nixie clock and telegraph, airships, blueprints",
     "weather": "rain, storms, snow, leaves, embers and fog over a landscape of animated tiles, with the time of day",
     "sounds": "the sound maker: sliders, random coins, lasers and explosions, saved as JSON: hearthglyph sounds [FILE.json]",
+    "voices": "the voice lab: blips as text types out, made speech in seven voices, and a recorded voice trimmed, pitched and given effects: hearthglyph voices [FILE.wav]",
     "fxedit": "the FX editor: build an ability's look phase by phase and watch it: hearthglyph fxedit [FILE.json]",
 }
 
@@ -574,6 +575,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "sounds":
         from .bench.soundmaker import SoundMaker
         return SoundMaker(args.args[0] if args.args else None), "sound maker"
+    if w == "voices":
+        from .bench.voicelab import VoiceLab
+        return VoiceLab(args.args[0] if args.args else None), "voice lab"
     return None
 
 

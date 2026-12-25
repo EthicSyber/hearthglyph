@@ -1212,6 +1212,40 @@ a seam (`seamless` does that to any samples), with `Extra` sounds at random time
 every=(2, 6), volume=1, spread=0.8, vary=0.5)`. Ambience plays on a player of its own, so it never
 takes an effect's voice, and follows the `"ambience"` bus of the player it `follows`.
 
+### Voices
+
+`hearthglyph.term.voice` gives characters a voice, three ways:
+
+```python
+from hearthglyph.term.anim import typewriter
+from hearthglyph.term.sound import Player
+from hearthglyph.term.voice import Sample, Speech, Talker
+
+player = Player()
+talker = Talker(player, "elder")             # blips, a little tone a letter
+shown = typewriter("Mind the step, child.", 0.4)
+talker.typed(shown)                          # each frame, with the text shown so far
+player.play(Speech("Halt! Who goes there?", "robot"))       # a made voice reads it aloud
+```
+
+`VOICES` has `hero`, `elder`, `child`, `beast`, `sprite`, `robot` and `ghost`; a `Voice` of your
+own is a pitch in Hz, a speed, a size (above 1 small and bright, below 1 big and dark), how
+robotic it is, and the wave its blips use. `blip(char, voice)` is one letter's tone (the same
+letter always the same), and `Talker(every=2)` blips every second letter so it chatters rather
+than buzzes. `speak(text, voice)` gives the speech's samples: each letter sounded from a buzz
+through two resonances, as old speaking machines did, a sentence falling to its end and a
+question rising. It's a made voice, clear enough for a robot, a spirit or a gruff guard rather
+than a person.
+
+A recording is a `Sample`: `Sample.load("line.wav")`, then `trimmed(start, end)`,
+`trim_silence()`, `normalised()`, `louder(by)`, `pitched(semitones)`, `reversed()`,
+`faded(in, out)`, `radio()`, `robot(amount)` and `in_room("hall")`, each giving a new sample,
+and `save(path)`. It plays like any sound, through `player.play(sample, bus="voice")`.
+
+`hearthglyph voices` is the voice lab: choose a speaker, hear the line said, or typed out in
+blips. `hearthglyph voices line.wav` edits a recording: marks to trim between, and a key for each
+edit, ctrl+z to undo and ctrl+s to save a new WAV.
+
 ## Music
 
 `hearthglyph.term.music` gives a game songs on the same synth as its sounds. A `Song` is a few

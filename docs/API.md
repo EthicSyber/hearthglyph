@@ -25,6 +25,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Music](#music)
 - [MIDI](#midi)
 - [Ambience](#ambience)
+- [Voices](#voices)
+- [Workbench: the voice lab](#workbench-the-voice-lab)
 - [Workbench: the tracker](#workbench-the-tracker)
 - [Cyber](#cyber)
 - [Retro](#retro)
@@ -2420,6 +2422,114 @@ A sound that comes now and then over a bed.
 
 `seconds` of `samples` (which must be `blend` seconds longer) that loop without a
 seam: what comes after the end is faded into the start.
+
+## Voices
+
+`hearthglyph.term.voice` — Blips as dialogue types out, a made speaking voice, and recorded voices edited.
+
+### `Voice(pitch: float = 140.0, speed: float = 1.0, size: float = 1.0, robot: float = 0.0, wave: str = 'square', volume: float = 0.5)`
+
+*class*
+
+Who's speaking.
+
+- `pitch` — the voice's pitch in Hz (about 100 low, 220 high)
+- `speed` — how fast it talks (1 an ordinary pace)
+- `size` — resonances scaled by this (above 1 small and bright, below 1 big and dark)
+- `robot` — 0 to 1, how flat and metallic
+- `wave` — the blips' wave
+- `volume` — 0 to 1
+
+### `blip(char: str, voice: Voice = Voice(pitch=150, speed=1.0, size=1.0, robot=0.0, wave='square', volume=0.5)) -> Sound`
+
+*function*
+
+The little tone a letter makes as it types out, in `voice`: pitched by the letter (the
+same letter always the same), a vowel a touch longer.
+
+### `Talker(player: Player | None = None, voice: 'Voice | str' = 'hero', every: int = 2)`
+
+*class*
+
+Plays a voice's blips as text appears.
+
+- `player` — what plays them (`"voice"` is their bus)
+- `voice` — a `Voice` or a name in :data:`VOICES`
+- `every` — a blip every this many letters (spaces and marks don't count)
+
+- `.typed(shown: str) -> int` — Call with the text shown so far (each frame); blips for the letters new since last time, and returns how many played. Shorter text than before starts a new line.
+- `.say(text: str) -> bool` — Speak `text` aloud in the talker's voice (`Speech`).
+
+### `Speech(text: str, voice: 'Voice | str' = 'hero')`
+
+*class*
+
+`text` spoken in a voice, as a sound a `hearthglyph.term.sound.Player` plays
+(its samples are made the first time they're needed, then kept).
+
+- `.key() -> str`
+- `.render(rate: int = 22050) -> array.array`
+- `.length`
+
+### `speak(text: str, voice: 'Voice | str' = 'hero', rate: int = 22050) -> array.array`
+
+*function*
+
+`text` read aloud in `voice`: the samples. Letters are sounded one by one (a made
+voice, not a person), a sentence falls in pitch to its end and a question rises.
+
+### `Sample(samples: tuple, rate: int = 22050, name: str = 'sample')`
+
+*class*
+
+A recorded sound, a voice say, to edit and play. Each edit gives a new sample, so earlier
+ones are there to go back to. It plays like any sound: `player.play(sample)`.
+
+- `.load(path: 'str | Path') -> 'Sample'` — A WAV file (8- or 16-bit, mono or stereo, which is made mono).
+- `.key() -> str`
+- `.render(rate: int = 22050) -> array.array` — The samples at `rate` (resampled if it was recorded at another).
+- `.length`
+- `.save(path: 'str | Path') -> None` — Write it as a 16-bit mono WAV file.
+- `.trimmed(start: float = 0.0, end: float | None = None) -> 'Sample'` — Only the part from `start` to `end` seconds.
+- `.trim_silence(below: float = 0.02) -> 'Sample'` — Without the quiet at either end.
+- `.normalised(peak: float = 0.95) -> 'Sample'` — As loud as it can be without clipping (its loudest at `peak`).
+- `.louder(by: float) -> 'Sample'` — Times `by` (kept from clipping).
+- `.pitched(semitones: float) -> 'Sample'` — Higher and shorter, or lower and longer, as a tape sped up or slowed down.
+- `.reversed() -> 'Sample'`
+- `.faded(fade_in: float = 0.0, fade_out: float = 0.0) -> 'Sample'`
+- `.radio() -> 'Sample'` — Thin and boxy, as heard over a radio or a speaking tube: the lows and highs cut.
+- `.robot(amount: float = 1.0, hz: float = 60.0) -> 'Sample'` — Metallic: ring-modulated by a `hz` tone, `amount` 0 to 1.
+- `.in_room(room: 'str | tuple[float, float]' = 'hall') -> 'Sample'` — Rung in a room's reverb (a name in :data:`~hearthglyph.term.sound.ROOMS`); longer by its ring.
+
+## Workbench: the voice lab
+
+`hearthglyph.bench.voicelab` — Hear the voices, and edit a recording by ear.
+
+### `VoiceLab(path: 'str | Path | None' = None, player: Player | None = None, back: Callable[[], Any] | None = None)`
+
+*class* · extends `Scene`
+
+The voice lab (see the module's notes).
+
+- `path` — a WAV file to edit; without one, the voices to try
+- `player` — what plays (a `Player` of its own unless given)
+- `back` — called to leave, when another scene opened this one
+
+- `.speaker`
+- `.choose(by: int) -> None`
+- `.say() -> bool`
+- `.type_out() -> None`
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.edit(change: Callable[[Sample], Sample]) -> bool` — Apply an edit (undoable); the marks go back to its ends.
+- `.undo() -> None`
+- `.move_mark(which: str, by: float) -> None`
+- `.marked() -> Sample | None` — The part between the marks.
+- `.play() -> bool`
+- `.save() -> None`
+- `.note(text: str) -> None`
+- `.leave() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Workbench: the tracker
 
