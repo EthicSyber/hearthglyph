@@ -42,6 +42,9 @@ All notable changes are recorded here. The format follows
   by the semitone or octave, `;` sets a note's effects, and `I` edits the chosen instrument in the
   sound maker, keeping it in the song. `SoundMaker(sound=, done=)` opens a sound to edit and hands
   it back.
+- MIDI: `hearthglyph.term.midi` writes a song as a MIDI file (`song_to_midi`) and reads one as a
+  song (`midi_to_song`); in the tracker `W` writes one, `F` brings one in, and `hearthglyph
+  tracker tune.mid` opens one.
 
 ### Changed
 - `Music.set_volume` carries on from where the song is instead of starting it again.

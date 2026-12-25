@@ -340,6 +340,8 @@ tracker` is the tracker to write them in: the keyboard is a piano, notes sound a
 space plays the song with a play head running down the rows, and ctrl+e writes it as a WAV file.
 Notes can slide, waver and play as chords, rows copy, cut, paste and move up and down by the
 semitone or the octave, and an instrument opens in the sound maker to be reshaped for the song.
+Songs go out as MIDI files any music program opens, and MIDI files come in as songs, their parts
+shared out to the lead, harmony, bass and drums and their repeats turned into an order.
 The games have music now: the title screen, Ember Banners, Ember Front and Ember Hold, Ember
 Climb, Ember Crypt and Ember Delve, and the card table each have a song, made off the game's
 thread the first time and played round and round under it, with its own volume in Options. The
@@ -437,6 +439,7 @@ hearthglyph fx                       # lightning, lasers, explosions, particles:
 hearthglyph particles                # 21 ready-made particles in cells: fire, smoke, rain, runes…
 hearthglyph sounds                   # make sound effects by ear: sliders, random, save as JSON
 hearthglyph tracker                  # write chiptune songs: patterns, an order, a keyboard piano
+hearthglyph tracker tune.mid         # bring in a MIDI file as a song
 hearthglyph fxedit                   # build an ability's look phase by phase, and watch it play
 hearthglyph weather                  # rain, storms, snow, leaves, embers and fog over animated tiles
 hearthglyph cyber                    # digital rain, glitches, neon signs, a HUD, holograms, a boot log

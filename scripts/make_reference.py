@@ -89,6 +89,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
       "transpose", "parse_effect", "effect_text"],
      "Songs for the synth as a tracker writes them: channels, patterns of rows and an order, played "
      "under a game round and round."),
+    ("MIDI", "hearthglyph.term.midi", ["song_to_midi", "midi_to_song", "GM_PROGRAMS", "GM_DRUMS"],
+     "Songs written as Standard MIDI Files, and MIDI files read back as songs."),
     ("Ambience", "hearthglyph.term.ambience", ["Ambience", "Bed", "Extra", "BEDS", "seamless"],
      "A bed of sound looping under a place, with little sounds coming and going over it."),
     ("Workbench: the tracker", "hearthglyph.bench.tracker", ["Tracker", "Clip", "note_name", "PIANO"],

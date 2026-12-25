@@ -51,7 +51,8 @@ release actually holds.
 - music that follows the game: an intro before the loop, layers of channels brought in and
   taken out, changes of song or layer on the beat, bar or end, and stingers on the beat
 - the tracker grown: effects in cells (slides, vibrato, chords), a block to copy, cut and paste,
-  notes moved by the semitone or the octave, and instruments edited in the sound maker
+  notes moved by the semitone or the octave, instruments edited in the sound maker, and MIDI
+  files written and read
 
 ## After 0.17
 
@@ -71,7 +72,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.18, sound:**
-- the tracker grown: MIDI in and out
 - voices: blips as text types, a robot voice, recorded voices edited and pitched
 - sound to see: waveforms and spectra, beat sync, captions for sounds
 - a rhythm game, a step sequencer, a sound template and a tutorial

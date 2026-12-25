@@ -29,7 +29,9 @@ under the cursor: ``/7`` slides up 7 semitones (``\\7`` down), ``~`` adds vibrat
 
 The song: ``p`` sets the tempo, ``l`` the pattern's length in rows, ``a`` the title, ``f`` brings
 in an instrument from a sound file (the sound maker's: ``hearthglyph sounds``), ctrl+e writes the
-song as a WAV file, ctrl+s saves, ctrl+z undoes, and Esc leaves.
+song as a WAV file, ``W`` as a MIDI file any music program opens, ``F`` brings in a MIDI file
+in place of the song (ctrl+z takes it back), ctrl+s saves, ctrl+z undoes, and Esc leaves. Opening
+a ``.mid`` file (``hearthglyph tracker tune.mid``) reads it as a song, saved beside it as JSON.
 """
 from __future__ import annotations
 
@@ -94,7 +96,10 @@ class Tracker(Scene):
     def __init__(self, path: Any = None, back: Callable[[], Any] | None = None, player: Player | None = None,
                  clock: Callable[[], float] | None = None):
         self.path, self.back = path, back
-        if path is not None and Path(path).exists():
+        if path is not None and Path(path).suffix.lower() in (".mid", ".midi") and Path(path).exists():
+            self.song = self._midi(Path(path))
+            self.path = Path(path).with_suffix(".json")
+        elif path is not None and Path(path).exists():
             self.song = load_song(path)
         else:
             self.song = Song(title="", patterns=copy.deepcopy(STARTER), order=["A", "A"])
@@ -378,6 +383,12 @@ class Tracker(Scene):
         elif k == "ctrl+e":
             ask_text(self.app, "Write a WAV file", "where", lambda t: self.export(t.strip()) if t.strip() else None,
                      value=f"{(self.song.title or 'song').lower().replace(' ', '-')}.wav")
+        elif k == "W":
+            ask_text(self.app, "Write a MIDI file", "where",
+                     lambda t: self.export_midi(t.strip()) if t.strip() else None, value=f"{(self.song.title or 'song').lower().replace(' ', '-')}.mid")
+        elif k == "F":
+            ask_text(self.app, "Bring in a MIDI file", "a .mid file, in place of this song",
+                     lambda t: self.bring_in_midi(t.strip()) if t.strip() else None)
         elif k == " ":
             self.play(False)
         elif k == "enter" and self.focus == "pattern":
@@ -497,6 +508,38 @@ class Tracker(Scene):
         self.path, self.dirty = path, False
         self.note(f"Saved {Path(path).name}")
 
+    @staticmethod
+    def _midi(path: Path) -> Song:
+        from ..term.midi import midi_to_song
+        from ..errors import StorageError
+        try:
+            data = path.read_bytes()
+        except OSError as e:
+            raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
+        return midi_to_song(data, title=path.stem.replace("-", " ").replace("_", " "))
+
+    def bring_in_midi(self, text: str) -> None:
+        """Read a MIDI file in place of the song (undoable)."""
+        try:
+            song = self._midi(Path(text))
+        except HearthglyphException as e:
+            self.note(f"Not brought in: {e}")
+            return
+        self.undo.append(copy.deepcopy(self.song))
+        self.song, self.at, self.row, self.dirty = song, 0, 0, True
+        self.instrument = song.defaults[self.channel % len(song.defaults)]
+        self.note(f"{Path(text).name}: {len(song.order)} patterns, {song.length:.0f} s")
+
+    def export_midi(self, path: Any) -> None:
+        """Write the song as a MIDI file."""
+        from ..term.midi import song_to_midi
+        try:
+            Path(path).write_bytes(song_to_midi(self.song))
+        except OSError as e:
+            self.note(f"Not written: {e}")
+            return
+        self.note(f"Wrote {Path(path).name}")
+
     def export(self, path: Any) -> None:
         """Write the song, one time through, as a WAV file."""
         try:
@@ -604,7 +647,8 @@ class Tracker(Scene):
         for text, style in ((f"{self.song.channels[c]}: own {self.song.defaults[c]}", "#f0e0c0"),
                             ("k makes the chosen its own", "#6a6a6a"), (", . quieter, louder", "#6a6a6a"),
                             ("; effects  I edit instrument", "#6a6a6a"), ("[ ] { } move notes", "#6a6a6a"),
-                            ("p tempo  l length  a title", "#6a6a6a"), ("f a sound file  ^e WAV", "#6a6a6a")):
+                            ("p tempo  l length  a title", "#6a6a6a"), ("f a sound file  ^e WAV", "#6a6a6a"),
+                            ("W write MIDI  F bring one in", "#6a6a6a")):
             if line < H - 2:
                 s.text(x, line, text[:width], style)
             line += 1

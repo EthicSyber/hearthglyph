@@ -1286,6 +1286,29 @@ notes (or, without a mark, the note under the cursor) a semitone, `{` and `}` an
 opens the chosen instrument in the sound maker, and what you make there is kept in the song as
 its own (shown with ✦). `transpose(text, semitones)` moves a cell's note in code.
 
+**MIDI.** `W` in the tracker writes the song as a MIDI file any music program opens, `F` brings
+one in in place of the song (ctrl+z takes it back), and `hearthglyph tracker tune.mid` opens one,
+saving beside it as `tune.json`. In code, `hearthglyph.term.midi` has both ways:
+
+```python
+from pathlib import Path
+
+from hearthglyph.term.midi import midi_to_song, song_to_midi
+from hearthglyph.term.music import Song
+
+song = Song(title="March", bpm=116, patterns={"A": [["C5", "E4", "C3", "kick"], ["", "", "", "hat"]]})
+Path("march.mid").write_bytes(song_to_midi(song))       # a track a channel, drums on channel 10
+back = midi_to_song(Path("march.mid").read_bytes(), rows_per_beat=4)
+```
+
+Written out, each channel is a track with its instrument as the nearest General MIDI one
+(`GM_PROGRAMS`, `GM_DRUMS`), cell volumes as how hard notes are struck, and a chord's notes
+written too; slides and vibrato stay behind. Read in, notes land on the nearest row, the drum
+channel goes to the drums and the other parts to the lead, harmony and bass by how high they
+sit (by name, for a file the tracker wrote). A part's notes struck together become its lowest
+note with a chord above it, four bars make a pattern, and a pattern heard again is reused in
+the order. Instruments come back as each channel's own.
+
 `GameSettings().music` is a `Music` kept at the music volume (the volume times its Music share,
 which Options sets), like `settings.sounds` for effects; `set_volume` starts a playing song again
 at the new volume. hearthglyph's own games play theirs through `hearthglyph.games.options`:

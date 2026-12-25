@@ -318,7 +318,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `paths` | pathfinding: hunters by A*, flankers, runaways and a crowd on a flow field, and the maps they follow |
 | `tactics` | grid tactics up close (v for above): jobs with their own moves and reach, height, facing and ground on the board, against the computer; tactics FILE.json plays a saved battle |
 | `jobedit` | the job editor: a tactics battle's jobs, their stats, moves, weapons and growth, with how each fares against the rest; jobedit FILE.json edits a saved battle's jobs |
-| `tracker` | the tracker: write chiptune songs for the synth, a row at a time, on a keyboard piano, and play them; tracker FILE.json edits a saved song |
+| `tracker` | the tracker: write chiptune songs for the synth, a row at a time, on a keyboard piano, and play them; tracker FILE.json edits a saved song, tracker FILE.mid reads a MIDI file |
 | `tacticsmap` | the battle-map editor: paint a tactics board's ground and heights, put the units down, dress the sides as factions, and play it; tacticsmap FILE.json edits a saved battle |
 | `rts` | real-time strategy: choose units with a box or a click, control groups, and orders to move, attack, patrol, guard and hold, with sounds (n turns them off) |
 | `atlas` | the atlas: generated names, an overworld of towns and roads, each town's streets, its people's days and its quests |

@@ -23,6 +23,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Ability effects](#ability-effects)
 - [Sound](#sound)
 - [Music](#music)
+- [MIDI](#midi)
 - [Ambience](#ambience)
 - [Workbench: the tracker](#workbench-the-tracker)
 - [Cyber](#cyber)
@@ -2347,6 +2348,25 @@ An effect's word read: `("slide", 7)`, `("vibrato", 5)` or `("chord", (4, 7))`.
 
 *function*
 
+## MIDI
+
+`hearthglyph.term.midi` — Songs written as Standard MIDI Files, and MIDI files read back as songs.
+
+### `song_to_midi(song: Song) -> bytes`
+
+*function*
+
+`song` (its intro, then its order once) as a type 1 Standard MIDI File.
+
+### `midi_to_song(data: bytes, rows_per_beat: int = 4, title: str = '') -> Song`
+
+*function*
+
+A MIDI file as a song of four channels (lead, harmony, bass, drums), `rows_per_beat`
+rows to a beat; cut at the longest a song can be.
+
+:raises CorruptSaveError: it isn't a MIDI file this can read
+
 ## Ambience
 
 `hearthglyph.term.ambience` — A bed of sound looping under a place, with little sounds coming and going over it.
@@ -2447,6 +2467,8 @@ The tracker (see the module's notes).
 - `.pattern_key(k: str) -> bool`
 - `.click(ev: Mouse) -> bool`
 - `.save() -> None`
+- `.bring_in_midi(text: str) -> None` — Read a MIDI file in place of the song (undoable).
+- `.export_midi(path: Any) -> None` — Write the song as a MIDI file.
 - `.export(path: Any) -> None` — Write the song, one time through, as a WAV file.
 - `.leave() -> None`
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
