@@ -116,3 +116,15 @@ def test_the_scene_draws_burns_and_keeps_the_best(tmp_path):
     app.step(dt=0)
     assert isinstance(app.scene, DriveScene) and app.scene.game.state == "countdown"
     assert DriveScene.animated
+
+
+def test_steering_over_lets_go_of_the_other_arrow_where_releases_never_come(tmp_path):
+    scene = DriveScene(seed=1, folder=tmp_path, music=False)
+    app = App(scene, headless=(60, 24))
+    assert DriveScene.key_releases and DriveScene.key_latch <= 0.25
+    for _ in range(4):
+        app.feed(Key("left"))
+        app.step(dt=0.05)
+    app.feed(Key("right"))
+    app.step(dt=0.05)
+    assert scene.held("right") and not scene.held("left")

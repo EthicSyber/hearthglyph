@@ -332,6 +332,8 @@ class WingScene(Scene):
     """Ember Wing, played. ``seed`` fixes the waves; ``folder`` keeps the best score."""
 
     animated = True
+    key_releases = True                 # exact held keys where the terminal can say when one is let go
+    key_latch = 0.2                     # elsewhere, an arrow silenced by another key is let go soon
 
     def __init__(self, seed: int | None = None, folder: Any = None, back: Callable[[], Any] | None = None,
                  music: bool = True, mode: str | None = None):
@@ -390,6 +392,14 @@ class WingScene(Scene):
         held = getattr(self.app, "held", None)
         return bool(held and held.is_held(name))
 
+    def _turn(self, k: str) -> None:
+        """An arrow went down: where the terminal never says when a key is let go, the one
+        opposite it is let go now, so turning round is at once, never a stand-off."""
+        held = getattr(self.app, "held", None)
+        opposite = {"left": "right", "right": "left", "up": "down", "down": "up"}.get(k)
+        if held is not None and opposite and not held.releases:
+            held.release(opposite)
+
     def handle(self, ev) -> bool:
         if not isinstance(ev, Key):
             return False
@@ -402,8 +412,10 @@ class WingScene(Scene):
         elif k == "f":
             self.auto = not self.auto
             self._say("firing by itself" if self.auto else "space fires")
-        elif k not in ("left", "right", "up", "down", "space", " "):
-            return False                                           # read as held keys
+        elif k in ("left", "right", "up", "down"):
+            self._turn(k)                                          # then read as held keys
+        elif k not in ("space", " "):
+            return False
         return True
 
     def _say(self, text: str, seconds: float = 1.6) -> None:

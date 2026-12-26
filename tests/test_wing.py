@@ -125,3 +125,20 @@ def test_a_fast_laser_cannot_slip_through_a_foe_between_frames():
     g.foes = [Foe("drone", 30, 40, 1, path="fall", vy=0)]
     g.shots = [Shot(30, 60, 0, -400)]                           # 40 units in one step, past the drone
     assert "kill" in kinds(g.update(0.1))
+
+
+def test_turning_round_lets_go_of_the_other_arrow_where_releases_never_come(tmp_path):
+    scene = WingScene(seed=1, folder=tmp_path, music=False)
+    app = App(scene, headless=(60, 26))
+    assert WingScene.key_releases and WingScene.key_latch <= 0.25
+    app.step(dt=0.05)
+    for _ in range(4):                                         # holding right: a press and repeats
+        app.feed(Key("right"))
+        app.step(dt=0.05)
+    assert scene.held("right")
+    app.feed(Key("left"))                                      # straight over to left
+    app.step(dt=0.05)
+    assert scene.held("left") and not scene.held("right")
+    x = scene.game.x
+    app.step(dt=0.1)
+    assert scene.game.x < x                                    # going left at once, not stuck
