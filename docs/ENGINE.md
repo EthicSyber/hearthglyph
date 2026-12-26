@@ -16,7 +16,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Settings, controls and achievements](#settings-controls-and-achievements): what every game shares
 - [The level editor](#the-level-editor): paint a text level and play it where you are
 - [Visual novels](#visual-novels): stories as plain text, read with portraits, backgrounds and choices,
-  and an editor that maps their branches
+  an editor that maps their branches, and translations into other languages
 
 To see it all in one game, play Ember Climb (`hearthglyph climb`): three levels and a boss, made
 only with what this guide describes. Its code is in `hearthglyph/games/climb`, its levels are the
@@ -3818,3 +3818,54 @@ print(read_to(story, "trusted")["flags"])     # read up to a scene, choosing the
 kept = []                                     # what ctrl+s keeps (or give path= for a file)
 App(StoryEditor(STARTER, on_save=kept.append)).run()
 ```
+
+### Reading one in other languages
+
+A story is written once, in its own language, and translated into others by a file beside it
+named with the language's code: `tale.story` and `tale.es.story`. The translation holds every line
+a reader sees (the title, the cast's names, narration, what each person says, the questions, the
+choices and the endings' titles), each followed by `= ` and its translation:
+
+```
+language: es
+title: A new story
+= Una historia nueva
+
+== opening
+guide: You're awake. Good. We haven't much time.
+= Ya despiertas. Bien. No tenemos mucho tiempo.
+? What do you do?
+= ¿Qué haces?
+* Ask where you are
+= Preguntar dónde estás
+```
+
+Only the words change: the scenes, choices, flags and endings stay the story's own, so a save
+made in one language loads in another, and a line left as a bare `=` is shown as the story has
+it. `hearthglyph translate tale.story es` writes the file with every line ready to fill in; run
+it again when the story changes and it brings the translation up to date, keeping what's done,
+leaving new and changed lines to translate, and keeping lines the story no longer has at the
+end as comments. `hearthglyph storyedit tale.es.story` edits it in the story editor: the side
+shows how many lines each scene still has to translate, `ctrl+g` goes to the next one, and
+`ctrl+t` plays the story in that language. `hearthglyph novel tale.story --lang es` reads it,
+and `hearthglyph talos --lang es` reads Lady Talos from `talos.es.story` (which
+`hearthglyph translate talos es` starts in this folder).
+
+```python
+from hearthglyph.engine.novel import Reading, parse_story
+from hearthglyph.engine.storyedit import STARTER
+from hearthglyph.engine.translation import (check_translation, parse_translation, progress, translate,
+                                            translation_text)
+
+story = parse_story(STARTER)
+text = translation_text(story, "fr")           # every line, each with a bare "=" to fill in
+text = text.replace("title: A new story\n=\n", "title: A new story\n= Une nouvelle histoire\n")
+fr = parse_translation(text)
+print(progress(story, fr))                     # (1, 11): one line of eleven translated
+print(check_translation(story, fr)[-1])        # 10 of 11 lines aren't translated yet
+print(translate(story, fr).title)              # Une nouvelle histoire
+```
+
+`check_translation` also finds a `{flag}` that a translation dropped or added, and lines the
+story no longer has; `translations_for(path)` lists the translations beside a story and
+`load_translated(path, "fr")` reads a story in a language.

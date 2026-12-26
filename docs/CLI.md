@@ -6,10 +6,10 @@
 Installing hearthglyph adds a `hearthglyph` command (the same as `python -m hearthglyph`).
 
 ```text
-usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--seed SEED]
-                   [--no-mouse] [--fps FPS] [--debug] [--log FILE] [--host]
-                   [--players PLAYERS] [--port PORT] [--name NAME] [--as VIEW]
-                   [--follow]
+usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
+                   [--seed SEED] [--no-mouse] [--fps FPS] [--debug]
+                   [--log FILE] [--host] [--players PLAYERS] [--port PORT]
+                   [--name NAME] [--as VIEW] [--follow]
                    [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel}]
                    [--recipe STEPS] [--magic] [--describe] [--text TEXT]
                    [--list] [--own DOMAINS]
@@ -42,13 +42,13 @@ positional arguments:
                         unitedit, lootedit, delve, wing, drive, hearth, fall,
                         beat, banners, front, hold, crypt, dungeon,
                         dungeonedit, stageedit, fighteredit, moveedit, duel,
-                        trials, talos, novel, storyedit, replay, arcade,
-                        fight, training, versus, frames, paths, tactics,
-                        jobedit, tracker, tacticsmap, rts, atlas, loot, minds,
-                        genlab, sectors, 3d, world, shoot, worldedit,
-                        armouryedit, modeledit, models, distort, sprites, iso,
-                        steampunk, weather, sounds, sequencer, voices, fxedit,
-                        a card game key, or a Python file
+                        trials, talos, novel, translate, storyedit, replay,
+                        arcade, fight, training, versus, frames, paths,
+                        tactics, jobedit, tracker, tacticsmap, rts, atlas,
+                        loot, minds, genlab, sectors, 3d, world, shoot,
+                        worldedit, armouryedit, modeledit, models, distort,
+                        sprites, iso, steampunk, weather, sounds, sequencer,
+                        voices, fxedit, a card game key, or a Python file
   ARG                   a file for play, climb, crypt, models, world, shoot,
                         worldedit, armouryedit, modeledit, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, storyedit,
@@ -61,6 +61,8 @@ options:
   -h, --help            show this help message and exit
   --theme {ember,frost,mono,cyber,brass}
                         colour theme for every screen (default: ember)
+  --lang CODE           the language to read a story in (novel, talos), from
+                        its translation: es, fr, de...
   --seed SEED           random seed, for repeatable card deals and worlds
   --no-mouse            don't turn on mouse reporting
   --fps FPS             redraw rate for animated screens (1-240, default 30)
@@ -334,6 +336,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `trials` | combo trials: choose a fighter and land each combo on the dummy |
 | `talos` | Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos |
 | `novel` | read a visual novel written as a plain-text story: novel FILE.story |
+| `translate` | start or bring up to date a story's translation into a language: translate FILE.story LANG (or talos LANG); read it with --lang |
 | `storyedit` | the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos] |
 | `replay` | watch a saved fight again: replay FILE.json (fights save them with s when they're over) |
 | `arcade` | arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending |

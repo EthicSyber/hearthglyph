@@ -49,6 +49,8 @@ release actually holds.
   as you type, and playing it from any scene
 - a visual novel template (`hearthglyph new NAME --template novel`): a short story, portraits
   drawn in the sprite editor, moving backgrounds, and tests that read every path
+- stories in other languages: a translation file beside the story, written and kept up to date
+  by `hearthglyph translate`, translated in the story editor, read with `--lang`
 
 ## After 0.19
 
@@ -67,7 +69,7 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
-**0.20, story and cards:** translations, then a
+**0.20, story and cards:** the games' own words in other languages, then a
 deckbuilder, a metroidvania, and packing a game into a single file.
 
 ## The security track

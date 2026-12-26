@@ -28,7 +28,10 @@ from ..errors import HearthglyphException
 from ..term import Key, Rect, Scene, Surface, TextArea, atomic_write, confirm, key_hints, panel
 from ..term import current_theme as theme
 from ..term.width import wrap
-from .novel import Choice, Ending, NovelArt, NovelScene, Reading, Story, StoryError, check_story, parse_story
+from .novel import (Choice, Ending, NovelArt, NovelScene, Reading, Story, StoryError, check_story, load_story,
+                    parse_story)
+from .translation import (Translation, check_translation, original_for, parse_translation, progress, translate,
+                          translation_text, untranslated)
 
 __all__ = ["Exit", "StoryEditor", "STARTER", "endings_from", "path_to", "read_to", "scene_at", "scene_lines",
            "story_map", "storyedit"]
@@ -190,12 +193,19 @@ def read_to(story: Story, scene: str, limit: int = 20000) -> dict[str, Any] | No
 
 class StoryEditor(Scene):
     """Edit a story's ``text``. ``path`` is where ``ctrl+s`` writes it (or call ``on_save(text)``
-    instead); ``art`` is what the reader draws when you play it (silhouettes without)."""
+    instead); ``art`` is what the reader draws when you play it (silhouettes without).
+
+    With ``translating`` (the story itself), the text is a translation of it
+    (:mod:`hearthglyph.engine.translation`): the map shows how many lines each scene still has to
+    translate, ``ctrl+g`` goes to the next line not yet translated, and playing reads the story in
+    the translation's language."""
 
     def __init__(self, text: str = STARTER, path: "str | Path | None" = None,
-                 on_save: Callable[[str], Any] | None = None, art: NovelArt | None = None):
+                 on_save: Callable[[str], Any] | None = None, art: NovelArt | None = None,
+                 translating: Story | None = None):
         self.path = Path(path) if path is not None else None
-        self.on_save, self.art = on_save, art
+        self.on_save, self.art, self.translating = on_save, art, translating
+        self.translation: Translation | None = None
         self.original = text
         self.area = TextArea(text, line_numbers=True, tab_size=2, on_change=lambda _t: self._recheck())
         self.area.focused = True
@@ -214,6 +224,18 @@ class StoryEditor(Scene):
 
     def _recheck(self) -> None:
         text = self.text
+        if self.translating is not None:
+            try:
+                self.translation = parse_translation(text)
+            except StoryError as e:
+                self.problems = [str(e)]
+                self.readable = False
+                self.stale = self.story is not None
+                return
+            self.problems = check_translation(self.translating, self.translation)
+            self.story = translate(self.translating, self.translation)
+            self.readable, self.stale = True, False
+            return
         self.problems = check_story(text)
         missing: set[str] = set()
         for _ in range(50):                  # a jump to an unwritten scene still maps: stand one in
@@ -286,6 +308,8 @@ class StoryEditor(Scene):
 
     def follow(self) -> bool:
         """Go to the scene the jump or choice on the cursor's line leads to."""
+        if self.translating is not None:
+            return False
         m = _ARROW.search(self.area.lines[self.area.row])
         if not m:
             return False
@@ -296,8 +320,22 @@ class StoryEditor(Scene):
         self.area.goto(at - 1)
         return True
 
+    def next_untranslated(self) -> bool:
+        """Go to the next line of a translation still to fill in (a bare ``=``), round from the top."""
+        lines = self.area.lines
+        n = len(lines)
+        for k in range(1, n + 1):
+            i = (self.area.row + k) % n
+            if lines[i].strip() == "=":
+                self.area.goto(i, 1)
+                return True
+        return False
+
     def first_problem(self) -> bool:
-        """Go to the line of the first problem that names one."""
+        """Go to the line of the first problem that names one (in a translation with no mistakes,
+        to the next line still to translate)."""
+        if self.translating is not None and not self.errors:
+            return self.next_untranslated()
         for p in self.problems:
             m = re.match(r"line (\d+)", p)
             if m:
@@ -349,11 +387,22 @@ class StoryEditor(Scene):
     def map_lines(self) -> list[tuple[str, str]]:
         """The map as lines of text, each with what it is: ``scene``, ``here`` (the scene the
         cursor is in), ``go``, ``choice``, ``if``, ``end`` or ``missing`` (a jump to a scene
-        that isn't written yet)."""
+        that isn't written yet); for a translation, each scene with ``todo`` when it still has
+        lines to translate."""
         if self.story is None:
             return []
         out: list[tuple[str, str]] = []
         here = self.scene
+        if self.translating is not None and self.translation is not None:
+            left: dict[str, int] = {}
+            for scene, _line in untranslated(self.translating, self.translation):
+                left[scene] = left.get(scene, 0) + 1
+            for name in ["", *self.translating.scenes]:
+                label = name or "title and cast"
+                todo = left.get(name, 0)
+                kind = "here" if name == (here or "") else ("todo" if todo else "scene")
+                out.append((f"{label}: {todo} to translate" if todo else f"{label} ✓", kind))
+            return out
         for name, exits in story_map(self.story).items():
             if name in self.missing:
                 continue
@@ -375,6 +424,9 @@ class StoryEditor(Scene):
     def summary(self) -> str:
         if self.story is None:
             return ""
+        if self.translating is not None and self.translation is not None:
+            done, total = progress(self.translating, self.translation)
+            return f"{self.translation.language}: {done} of {total} lines translated"
         words = self.story.words()
         mins = max(1, round(words / WORDS_A_MINUTE))
         return f"{len(self.story.scenes)} scenes · {len(self.story.endings)} endings · {words} words · ~{mins} min"
@@ -395,14 +447,14 @@ class StoryEditor(Scene):
                 notes.append((mark + line, th.bad if bad else th.warn))
         low = min(len(notes) + 2, max(3, (s.height - 1) // 3)) if notes else 0
         right = Rect(s.width - side, 0, side, s.height - 1 - low)
-        title = "Map (as last read)" if self.stale else "Map"
+        title = "Map (as last read)" if self.stale else ("Translation" if self.translating is not None else "Map")
         box = panel(s, right, title)
         if box.height <= 0:
             return
         box.text(0, 0, self.summary()[:box.width], th.muted)
         here = self.scene
         y = 1
-        if self.story is not None and here in self.story.scenes and not self.stale:
+        if self.story is not None and here in self.story.scenes and not self.stale and self.translating is None:
             ends = endings_from(self.story, here)
             names = ", ".join(self.story.endings[e] for e in ends) or "none"
             for line in wrap(f"From {here}: {names}", box.width)[:2]:
@@ -418,23 +470,37 @@ class StoryEditor(Scene):
                 self.scroll = at - view + 1
             self.scroll = max(0, min(self.scroll, max(0, len(rows) - view)))
             styles = {"here": th.accent, "scene": th.text, "go": th.muted, "choice": th.text, "if": th.muted,
-                      "end": th.good, "missing": th.bad}
+                      "end": th.good, "missing": th.bad, "todo": th.warn}
             for i, (line, kind) in enumerate(rows[self.scroll:self.scroll + view]):
                 box.text(0, y + i, (("▶ " if kind == "here" else "") + line)[:box.width], styles[kind])
         if notes:
             pbox = panel(s, Rect(s.width - side, s.height - 1 - low, side, low), "Problems")
             for i, (line, style) in enumerate(notes[:pbox.height]):
                 pbox.text(0, i, line[:pbox.width], style)
-        key_hints(s, s.height - 1, [("ctrl+s", "keep"), ("ctrl+t", "play"), ("ctrl+p", "from here"),
-                                    ("ctrl+o", "follow"), ("ctrl+g", "mistake"), ("esc", "back")], 1)
+        if self.translating is not None:
+            hints = [("ctrl+s", "keep"), ("ctrl+t", "play"), ("ctrl+p", "from here"),
+                     ("ctrl+g", "next to translate" if not self.errors else "mistake"), ("esc", "back")]
+        else:
+            hints = [("ctrl+s", "keep"), ("ctrl+t", "play"), ("ctrl+p", "from here"), ("ctrl+o", "follow"),
+                     ("ctrl+g", "mistake"), ("esc", "back")]
+        key_hints(s, s.height - 1, hints, 1)
 
 
 def storyedit(path: "str | Path | None" = None, art: NovelArt | None = None) -> StoryEditor:
     """The story editor for a file: what it says if it's there, else a story to start from, kept
-    to that file (``story.story`` in this folder when no file is given)."""
+    to that file (``story.story`` in this folder when no file is given). A file named for a story
+    and a language beside that story (``talos.es.story`` beside ``talos.story``) is edited as its
+    translation, started for you if it isn't there yet."""
     p = Path(path) if path is not None else Path("story.story")
+    source = original_for(p)                       # talos.es.story beside talos.story: a translation
+    original = load_story(source) if source is not None else None
     try:
-        text = p.read_text("utf-8") if p.exists() else STARTER
+        if p.exists():
+            text = p.read_text("utf-8")
+        elif original is not None:
+            text = translation_text(original, p.stem.rpartition(".")[2], source=source.name)
+        else:
+            text = STARTER
     except OSError as e:
         raise StoryError(f"couldn't read {p}", hint=str(e)) from e
-    return StoryEditor(text, p, art=art)
+    return StoryEditor(text, p, art=art, translating=original)

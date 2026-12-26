@@ -168,6 +168,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: quests](#engine-quests)
 - [Engine: visual novels](#engine-visual-novels)
 - [Engine: the story editor](#engine-the-story-editor)
+- [Engine: translating a story](#engine-translating-a-story)
 - [Engine: the roguelike](#engine-the-roguelike)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
@@ -13614,12 +13615,17 @@ A mistake in a story, with the line it's on.
 
 `hearthglyph.engine.storyedit` — Writing a visual novel with a map of its scenes and branches, and playing it from any scene.
 
-### `StoryEditor(text: str = STARTER, path: 'str | Path | None' = None, on_save: Callable[[str], Any] | None = None, art: NovelArt | None = None)`
+### `StoryEditor(text: str = STARTER, path: 'str | Path | None' = None, on_save: Callable[[str], Any] | None = None, art: NovelArt | None = None, translating: Story | None = None)`
 
 *class* · extends `Scene`
 
 Edit a story's `text`. `path` is where `ctrl+s` writes it (or call `on_save(text)`
 instead); `art` is what the reader draws when you play it (silhouettes without).
+
+With `translating` (the story itself), the text is a translation of it
+(:mod:`hearthglyph.engine.translation`): the map shows how many lines each scene still has to
+translate, `ctrl+g` goes to the next line not yet translated, and playing reads the story in
+the translation's language.
 
 - `.text`
 - `.errors` — The problems that stop the story being read (the rest are warnings).
@@ -13628,10 +13634,11 @@ instead); `art` is what the reader draws when you play it (silhouettes without).
 - `.save() -> bool`
 - `.play(scene: str | None = None) -> bool` — Read the story in the reader, from `scene` (the start if None).
 - `.follow() -> bool` — Go to the scene the jump or choice on the cursor's line leads to.
-- `.first_problem() -> bool` — Go to the line of the first problem that names one.
+- `.next_untranslated() -> bool` — Go to the next line of a translation still to fill in (a bare `=`), round from the top.
+- `.first_problem() -> bool` — Go to the line of the first problem that names one (in a translation with no mistakes, to the next line still to translate).
 - `.leave() -> None`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
-- `.map_lines() -> list[tuple[str, str]]` — The map as lines of text, each with what it is: `scene`, `here` (the scene the cursor is in), `go`, `choice`, `if`, `end` or `missing` (a jump to a scene that isn't written yet).
+- `.map_lines() -> list[tuple[str, str]]` — The map as lines of text, each with what it is: `scene`, `here` (the scene the cursor is in), `go`, `choice`, `if`, `end` or `missing` (a jump to a scene that isn't written yet); for a translation, each scene with `todo` when it still has lines to translate.
 - `.summary() -> str`
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
@@ -13640,7 +13647,9 @@ instead); `art` is what the reader draws when you play it (silhouettes without).
 *function*
 
 The story editor for a file: what it says if it's there, else a story to start from, kept
-to that file (`story.story` in this folder when no file is given).
+to that file (`story.story` in this folder when no file is given). A file named for a story
+and a language beside that story (`talos.es.story` beside `talos.story`) is edited as its
+translation, started for you if it isn't there yet.
 
 ### `story_map(story: Story) -> dict[str, list[Exit]]`
 
@@ -13691,6 +13700,98 @@ the order they're written. Works on text with mistakes in it too.
 *function*
 
 The scene the given line (from 1) is in, or None before the first scene.
+
+## Engine: translating a story
+
+`hearthglyph.engine.translation` — A visual novel in other languages: a translation file beside the story, every line with its translation.
+
+### `Translation(language: str = '', lines: dict[tuple[str, str], str] = <factory>, at: dict[tuple[str, str], int] = <factory>)`
+
+*class*
+
+A story's words in another language: `language` (its code) and `lines`, the translation
+of each line keyed by `(scene, line)` as the story has it (scene `""` for the title and
+cast). `at` keeps the file's line number for each.
+
+- `.get(scene: str, line: str, default: str) -> str`
+
+### `parse_translation(text: str) -> Translation`
+
+*function*
+
+Read a translation file.
+
+:raises StoryError: for a mistake, naming the line (no `language:`, a translation with no
+    line above it, two lines in a row without a translation between)
+
+### `load_translation(path: 'str | Path') -> Translation`
+
+*function*
+
+Read a translation file (UTF-8).
+
+:raises StoryError: for a mistake in it, or a file that can't be read
+
+### `translate(story: Story, tr: Translation) -> Story`
+
+*function*
+
+The story with its words in `tr`'s language (lines not yet translated stay as they are).
+Scenes, choices, flags and endings are unchanged, so a save from one language loads in another.
+
+### `translation_text(story: Story, language: str, tr: Translation | None = None, source: str = '') -> str`
+
+*function*
+
+A translation file for `story` in `language`: every line it has, in order, each with
+its translation from `tr` if there is one (else a bare `=` to fill in). Lines in `tr` the
+story no longer has are kept at the end as comments, so no work is lost.
+
+### `check_translation(story: Story, tr: Translation) -> list[str]`
+
+*function*
+
+What's wrong with a translation of `story`, as messages (empty when it's complete and
+right): a `{flag}` missing or added in a line, lines the story no longer has, and how many
+lines aren't translated yet.
+
+### `progress(story: Story, tr: Translation) -> tuple[int, int]`
+
+*function*
+
+How many of the story's lines are translated, and how many there are.
+
+### `untranslated(story: Story, tr: Translation) -> list[tuple[str, str]]`
+
+*function*
+
+The story's lines not yet translated, as `(scene, line)`.
+
+### `translations_for(story_path: 'str | Path') -> dict[str, Path]`
+
+*function*
+
+The translations beside a story, as `{language: path}`.
+
+### `translation_path(story_path: 'str | Path', language: str) -> Path`
+
+*function*
+
+Where a story's translation into `language` goes: `talos.story` → `talos.es.story`.
+
+### `original_for(path: 'str | Path') -> Path | None`
+
+*function*
+
+The story a translation file belongs to (`talos.es.story` → `talos.story`), if it's there.
+
+### `load_translated(story_path: 'str | Path', language: str | None) -> Story`
+
+*function*
+
+A story read in `language` (its own words if None, or if it's the story's own).
+
+:raises StoryError: if there's no translation into that language beside it
 
 ## Engine: the roguelike
 

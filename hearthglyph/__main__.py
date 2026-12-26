@@ -66,6 +66,7 @@ TARGETS = {
     "trials": "combo trials: choose a fighter and land each combo on the dummy",
     "talos": "Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos",
     "novel": "read a visual novel written as a plain-text story: novel FILE.story",
+    "translate": "start or bring up to date a story's translation into a language: translate FILE.story LANG (or talos LANG); read it with --lang",
     "storyedit": "the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos]",
     "replay": "watch a saved fight again: replay FILE.json (fights save them with s when they're over)",
     "arcade": "arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending",
@@ -125,6 +126,8 @@ def build_parser() -> argparse.ArgumentParser:
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
                     help="colour theme for every screen (default: ember)")
+    ap.add_argument("--lang", metavar="CODE", default=None,
+                    help="the language to read a story in (novel, talos), from its translation: es, fr, de...")
     ap.add_argument("--seed", type=int, default=None,
                     help="random seed, for repeatable card deals and worlds")
     ap.add_argument("--no-mouse", action="store_true", help="don't turn on mouse reporting")
@@ -408,7 +411,7 @@ def _scene(w: str, args: argparse.Namespace):
         return trials(stats=Stats("trials"), sounds=sounds(), seed=args.seed), "trials"
     if w == "talos":
         from .games.talos import talos
-        return talos(), "Hearth Kingdom: Lady Talos"
+        return talos(lang=args.lang), "Hearth Kingdom: Lady Talos"
     if w == "novel":
         from .engine.novel import NovelScene, load_story
         from .errors import HearthValueError
@@ -416,7 +419,9 @@ def _scene(w: str, args: argparse.Namespace):
         from .term.store import Store, data_dir
         if not args.args:
             raise HearthValueError("novel needs a story file", hint="hearthglyph novel STORY.story")
-        story = load_story(args.args[0])
+        from .engine.translation import load_translated
+        load_story(args.args[0])                  # the story's own mistakes first
+        story = load_translated(args.args[0], args.lang)
         store = Store("hearthglyph", kind="progress", folder=data_dir("hearthglyph"))
         return NovelScene(story, sounds=options.sounds(), store=store,
                           name="novel-" + Path(args.args[0]).stem), story.title
@@ -726,6 +731,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         main_file = "app.py" if args.template == "app" else "tool.py"
         print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")
         return 0
+    if w == "translate":
+        return _translate(args)
     if w == "decode":
         return _decode(args, ap)
     if w == "url":
@@ -796,6 +803,37 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     finally:
         stop_music()
     _report(app)
+    return 0
+
+
+def _translate(args: argparse.Namespace) -> int:
+    """``hearthglyph translate STORY LANG``: write the translation file, or bring it up to date."""
+    from .engine.novel import load_story
+    from .engine.translation import (check_translation, load_translation, progress, translation_path,
+                                     translation_text)
+    from .errors import HearthValueError
+    from .term.store import atomic_write
+    if len(args.args) != 2:
+        raise HearthValueError("translate needs a story and a language", hint="hearthglyph translate my.story es")
+    source, lang = args.args
+    if source == "talos":                         # a copy of Lady Talos's script, beside its translation
+        from .games.talos import STORY
+        here = Path("talos.story")
+        if not here.exists():
+            atomic_write(here, STORY.read_text("utf-8"))
+        source = str(here)
+    story = load_story(source)
+    path = translation_path(source, lang)
+    old = load_translation(path) if path.exists() else None
+    if old is not None and old.language != lang:
+        raise HearthValueError(f"{path.name} says it's in {old.language}, not {lang}")
+    stale = sum(1 for p in check_translation(story, old) if "no longer has" in p) if old else 0
+    atomic_write(path, translation_text(story, lang, old, source=Path(source).name))
+    done, total = progress(story, load_translation(path))
+    print(f"{'brought up to date' if old else 'wrote'} {path}: {done} of {total} lines translated"
+          + (f"; {stale} the story no longer has, kept at the end as comments" if stale else ""))
+    print(f"\nnext:\n  hearthglyph storyedit {path}      # translate it, with what's left on the side\n"
+          f"  hearthglyph novel {source} --lang {lang}  # read it")
     return 0
 
 

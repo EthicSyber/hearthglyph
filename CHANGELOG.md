@@ -42,6 +42,14 @@ All notable changes are recorded here. The format follows
   move, in `backgrounds.py`; `python game.py --edit` for the story editor and `--check` for
   mistakes; and tests that read every path to every ending and check everything the story names
   is drawn.
+- Stories in other languages (`hearthglyph.engine.translation`): a translation sits beside its
+  story (`tale.es.story` beside `tale.story`) and holds every line the reader sees, each followed
+  by `= ` and its translation; only the words change, so saves carry across languages.
+  `hearthglyph translate STORY LANG` writes one ready to fill in and brings it up to date as the
+  story changes (what's done is kept, and lines the story no longer has are kept as comments);
+  `hearthglyph storyedit tale.es.story` translates it with the lines left to do on the side
+  (`ctrl+g` goes to the next) and plays it in that language; `--lang` reads a story (`novel`) or
+  Lady Talos (`talos`) in a language. `check_translation` finds dropped `{flag}`s and old lines.
 
 ## [0.19.0] - 2026-12-25
 

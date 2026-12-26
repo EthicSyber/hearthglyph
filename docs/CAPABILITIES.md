@@ -493,6 +493,8 @@ hearthglyph drive                    # Ember Drive: a road racer at night; laps 
 hearthglyph wing                     # Ember Wing: a shoot-'em-up, red lasers, waves and wardens
 hearthglyph novel my.story           # read a visual novel written as a plain-text story
 hearthglyph storyedit my.story       # write one, with a map of its scenes and branches, and play it
+hearthglyph translate my.story es    # start (or bring up to date) its Spanish translation
+hearthglyph novel my.story --lang es # read it in Spanish
 hearthglyph talos                    # Hearth Kingdom: Lady Talos, a visual novel with four endings
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
@@ -1067,6 +1069,13 @@ its scene. `hearthglyph storyedit talos` opens a copy of Lady Talos's script, pl
 to draw in the sprite editor (one file for each mood, a blink in a sprite's frames), backgrounds
 that move, written in `backgrounds.py`, `python game.py --edit` for the story editor, and tests
 that read every path to every ending.
+
+A story can be read in other languages. Its translation is a file beside it (`my.es.story`)
+holding every line the reader sees, each followed by its translation; only the words change, so
+saves carry across languages. `hearthglyph translate my.story es` writes it ready to fill in and
+brings it up to date when the story changes, keeping what's done; the story editor shows how many
+lines each scene still has to translate and plays it in that language; and
+`hearthglyph novel my.story --lang es` (or `hearthglyph talos --lang es`) reads it.
 
 ![The story editor on Lady Talos's script: the map lighting the scene the cursor is in, a jump to a scene not yet written marked in red, then the story played from that scene](images/storyedit.gif)
 

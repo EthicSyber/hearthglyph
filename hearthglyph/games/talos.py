@@ -17,7 +17,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from ..engine.novel import NovelScene, Story, load_story
+from ..engine.novel import NovelScene, Story, StoryError, load_story
+from ..engine.translation import load_translation, translate, translation_path
 from ..term.store import Store, data_dir
 from . import options
 from .talos_art import art
@@ -25,19 +26,30 @@ from .talos_art import art
 STORY = Path(__file__).resolve().parent / "stories" / "talos.story"
 
 
-def story() -> Story:
-    """The chapter, read from its file."""
-    return load_story(STORY)
+def story(lang: str | None = None) -> Story:
+    """The chapter, read from its file, in ``lang`` if given: from a translation beside the
+    story, or in this folder (``talos.es.story``, as ``hearthglyph translate talos es`` makes).
+
+    :raises StoryError: if there's no translation into that language
+    """
+    base = load_story(STORY)
+    if not lang:
+        return base
+    for path in (translation_path(STORY, lang), Path.cwd() / f"talos.{lang}.story"):
+        if path.exists():
+            return translate(base, load_translation(path))
+    raise StoryError(f"there's no {lang} translation of Lady Talos yet",
+                     hint=f"make one with: hearthglyph translate talos {lang}")
 
 
 class TalosScene(NovelScene):
     """The chapter on screen, with the games' sounds, music and saves."""
 
     def __init__(self, folder: Any = None, back: Callable[[], Any] | None = None, music: bool = True,
-                 mode: str | None = None):
+                 mode: str | None = None, lang: str | None = None):
         store = Store("hearthglyph", kind="progress", folder=folder if folder is not None else data_dir("hearthglyph"))
         self._music_on = music
-        super().__init__(story(), art(), sounds=options.sounds() if music else None, music=self._song, store=store,
+        super().__init__(story(lang), art(), sounds=options.sounds() if music else None, music=self._song, store=store,
                          name="talos", back=back, mode=mode)
 
     def _song(self, name: str) -> None:
@@ -58,9 +70,9 @@ class TalosScene(NovelScene):
             options.play_music(self.app, pending)
 
 
-def talos(folder: Any = None) -> TalosScene:
-    """Hearth Kingdom: Lady Talos, ready to run: ``App(talos()).run()``."""
-    return TalosScene(folder=folder)
+def talos(folder: Any = None, lang: str | None = None) -> TalosScene:
+    """Hearth Kingdom: Lady Talos, ready to run: ``App(talos()).run()`` (``lang`` for a translation)."""
+    return TalosScene(folder=folder, lang=lang)
 
 
 __all__ = ["TalosScene", "talos", "story", "STORY"]
