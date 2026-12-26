@@ -6,6 +6,16 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-25
+
+Arcade games. Ember Fall, falling blocks whose full rows burn, came out early in 0.18.1; now
+come Ember Hearth, a match-three that feeds a fire, Ember Drive, a road racer at night in a
+black car with ember lights, and Ember Wing, a shoot-'em-up in a sci-fi ember ship with red
+lasers. Each has a template for `hearthglyph new`, a game of your own made of one file, and the
+games behind them take pieces, roads and waves of your own. The title menu scrolls on a short
+screen, and the real-time games let go of an arrow at once where the terminal never says a key
+was let go.
+
 ### Added
 - Four arcade templates for `hearthglyph new`, each a game made of a file with three tests:
   `blocks`, a falling-block puzzle (its pieces in `pieces.json`; `python game.py --pieces` draws
@@ -2531,7 +2541,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.16.0...v0.17.0

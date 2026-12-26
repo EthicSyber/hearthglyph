@@ -86,7 +86,7 @@ whose full rows catch fire, Ember Hearth, a match-three that feeds a fire, Ember
 racer at night, and Ember Wing, a shoot-'em-up with red lasers.
 [More](docs/CAPABILITIES.md#card-games)
 
-![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, Ember Beat's notes falling in time, and Ember Fall's rows burning](docs/images/tour-games.gif)
+![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, Ember Beat's notes falling in time, and Ember Fall's rows burning, Ember Hearth's lines catching fire, Ember Drive's black car at night and Ember Wing's red lasers against a warden](docs/images/tour-games.gif)
 
 ## Make your own
 
@@ -96,7 +96,8 @@ roguelike, first-person 3D, real-time strategy and grid tactics engines, a synth
 captions, and editors for maps, sprites, levels, dungeons, 3D levels and models, weapons and enemies, abilities,
 fighters, moves, stages, monsters, loot, strategy maps and units, tactics battles and jobs, songs (a tracker and a
 step sequencer), sounds, voices, and whole adventures,
-each with a key to play what you've made. `hearthglyph new` starts a project. [More](docs/ENGINE.md)
+each with a key to play what you've made. `hearthglyph new` starts a project, among them arcade
+games made of one file: falling blocks, match-three, a road racer and a shoot-'em-up. [More](docs/ENGINE.md)
 
 ![The map, sprite, level, dungeon, FX, move, monster, 3D level, armoury, strategy map, unit, battle-map and job editors, the tracker, the step sequencer, the sound maker, the voice lab, and the adventure editor](docs/images/tour-workshops.gif)
 

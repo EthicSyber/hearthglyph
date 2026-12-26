@@ -1410,7 +1410,7 @@ TOURS = {
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
                    ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0), ("hold", 3.0, 7.0),
                    ("front", 2.0, 7.0), ("banners", 4.5, 7.0), ("beat", 3.0, 6.0),
-                   ("fall", 1.6, 4.5)],
+                   ("fall", 1.6, 4.5), ("hearth", 0.8, 5.0), ("drive", 2.5, 4.5), ("wing", 4.0, 4.5)],
     "tour-workshops": [("mapedit", 0.5, 5.0), ("spriteedit", 1.0, 5.0), ("leveledit", 0.5, 5.0),
                        ("dungeonedit", 2.5, 6.0), ("fxedit", 0.5, 5.0), ("moveedit", 1.0, 5.0),
                        ("monsteredit", 2.8, 5.0), ("worldedit", 0.5, 5.0), ("armouryedit", 2.5, 5.0),

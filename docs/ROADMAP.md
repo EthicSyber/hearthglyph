@@ -37,26 +37,9 @@ release actually holds.
 | 0.16 | real-time strategy: choosing units and their orders, moving as a crowd, fog of war and a minimap, harvesters and bases with power and a tech tree, weapons against armour, veterans and specialists, ships, kinds of ground and resources, a computer opponent at five levels, missions, superweapons and tower defence; every unit a pixel sprite up close, every building its own drawing, sounds from the synth; the unit and map editors; Ember Front, a strategy template and tutorial 25 |
 | 0.17 | tactics and music: grid tactics with ten jobs, height, facing, ground and the weapon triangle in every strike, a forecast and a computer opponent; an isometric board up close with a pixel sprite for every unit, the white and black knights with their heroes and winged riders; the battle-map and job editors; Ember Banners, a tactics template and tutorial 26; songs for the synth, the tracker, and music under the games |
 | 0.18 | sound: a fuller synth (FM, pitch drops, decay, tremolo, resonant filters that sweep) that stacks (a second oscillator, unison, power chords, drive, ring modulation, echo) and new sounds made with it; buses, ducking, limits and variation; sound from a place in the world, muffled through walls and ringing in rooms; ambience beds; music with intros, layers, changes on the bar and stingers; the tracker with effects, blocks, transposing, an instrument editor and MIDI; voices (blips, a made voice, the voice lab); waveforms, spectra, captions and mono; Ember Beat, the step sequencer, a rhythm template and tutorial 27 |
+| 0.19 | arcade: Ember Fall, falling blocks whose full rows burn and whose cinders blast; Ember Hearth, a match-three that feeds a fire, with brands, firepots and blazes; Ember Drive, a road racer at night in a black car with ember lights; Ember Wing, a shoot-'em-up in a sci-fi ember ship with red lasers and wardens; templates for each (blocks, match, racer and shmup), a game made of one file |
 
-## Being built: 0.19, arcade
-
-- Ember Fall, a falling-block puzzle that burns: full rows catch fire, cinders detonate and
-  blast the cells around them, what's left settles and can burn again in a chain (out early,
-  in 0.18.1)
-- Ember Hearth, a match-three that feeds a fire: lines of three burn away, the pieces above
-  tumble down and can burn again in a chain; four in a line leaves a brand that burns its row
-  or column, an L or T a firepot that bursts, five a blaze that burns every piece of a kind;
-  fill the hearth before the moves run out and it flares, and the next level starts
-- Ember Drive, a road racer at night: a metallic black car with ember lights and fire from its
-  exhausts, on a road that winds and climbs towards a glowing horizon with braziers beside it;
-  laps put time on the clock, passing cars and running flat out stoke a boost
-- Ember Wing, a shoot-'em-up in a sci-fi ember ship: gunmetal with orange running lights and
-  an engine burning orange, firing red lasers at waves of ash drones, gunships and cinder rocks,
-  with a warden ship every fifth wave that fires three ways
-- templates for `hearthglyph new`, each a game made of a file: `blocks` (falling blocks),
-  `match` (match-three), `racer` (a road racer) and `shmup` (a shoot-'em-up)
-
-## After 0.18
+## After 0.19
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
@@ -72,8 +55,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - the toolkit on phone terminals (Termux on Android, Blink and a-Shell on iOS): bigger targets
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
-
-**0.19, arcade:** templates for the arcade games.
 
 **0.20, story and cards:** a deckbuilder, a metroidvania, a visual novel, translations, and packing a game into a single file.
 
