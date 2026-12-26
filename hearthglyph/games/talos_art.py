@@ -8,12 +8,15 @@ lines) and finished with an outline, then turned into rows of letters and a pale
 from __future__ import annotations
 
 import math
+import random
 from collections.abc import Callable, Sequence
 
 from ..engine.novel import NovelArt
 from ..term.pixels import PixelCanvas
 
 W, H = 40, 54                     # every portrait's size
+TALL = 64                         # Talos's portrait, to mid-thigh, so her suit's legs show
+FRAMES = 4                        # frames of the flames along her blade
 
 # One palette for the whole cast; each letter is a colour.
 PALETTE = {
@@ -28,6 +31,7 @@ PALETTE = {
     "J": "#5e626e", "j": "#34363e",                                     # her grey cape
     "T": "#9a9eac", "k": "#646876", "l": "#c4c8d4",                     # her grey armour plates
     "D": "#4a424c",                                                     # a mouth seen through a beard
+    "O": "#a060ff",                                                     # Vlad's one violet eye
     "C": "#d8dce8", "c": "#9aa0b4",
     "P": "#ff3aa8", "p": "#ffe2f4", "Q": "#9a2a7a", "q": "#ff8ad0",
     "G": "#d4d8e4", "g": "#7a8094",
@@ -97,6 +101,47 @@ class Pix:
 
     def rows(self) -> tuple[str, ...]:
         return tuple("".join(r) for r in self.c)
+
+
+def _grain(p: Pix, base: str, dark: str, light: str, seed: int, density: float = 0.08) -> None:
+    """Texture: a scatter of darker and lighter pixels over everything drawn in ``base`` (worn
+    metal, woven cloth), the same every time for the same ``seed``."""
+    rng = random.Random(seed)
+    for y in range(p.h):
+        for x in range(p.w):
+            if p.c[y][x] == base and rng.random() < density:
+                p.c[y][x] = dark if rng.random() < 0.85 else light         # mostly wear, a rare glint
+
+
+def _rivets(p: Pix, pts: Sequence[tuple[float, float]], k: str = "Y") -> None:
+    for x, y in pts:
+        p.set(x, y, k)
+
+
+def _flames(p: Pix, x0: float, y0: float, x1: float, y1: float, frame: int) -> None:
+    """Fiery pink flames licking along a plasma blade: a different flicker for each ``frame``."""
+    rng = random.Random(frame * 97 + int(x0 * 7 + y0 * 3))
+    n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+    nx, ny = (y1 - y0), -(x1 - x0)
+    ln = math.hypot(nx, ny) or 1
+    nx, ny = nx / ln, ny / ln
+    for i in range(n + 1):
+        if rng.random() > 0.8:
+            continue
+        t = i / max(1, n)
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        for side in (-1, 1):
+            if rng.random() < 0.3:
+                continue
+            reach = rng.choice((1, 2, 2, 3))                          # a tongue of flame, 1 to 3 long
+            for j in range(reach):
+                d = 2.2 + j * 0.9
+                fx, fy = x + nx * d * side, y + ny * d * side - j * 0.8
+                k = "q" if j == 0 else ("P" if j == 1 else "Q")
+                if p.get(int(round(fx)), int(round(fy))) == ".":
+                    p.set(fx, fy, k)
+    if rng.random() < 0.7:                                            # sparks thrown off the tip
+        p.set(x1 + rng.uniform(-3, 3), y1 + rng.uniform(-1, 2), "p")
 
 
 # ------------------------------------------------------------------ shared parts
@@ -231,6 +276,8 @@ def _armour(p: Pix, main: str, dark: str, light: str, under: str = "K", trim: st
     if trim:
         p.line(9, 43 - r, 9, 53, trim)
         p.line(31, 43 - r, 31, 53, trim)
+    _rivets(p, [(x, y - r) for x, y in ((5, 33), (8, 31), (11, 29), (35, 33), (32, 31), (29, 29), (17, 45), (23, 45))])
+    _grain(p, main, dark, light, 21, 0.06)
 
 
 def _neck(p: Pix) -> None:
@@ -241,48 +288,71 @@ def _neck(p: Pix) -> None:
 # ------------------------------------------------------------------ the cast
 def _talos_body(p: Pix) -> None:
     """Her grey cape behind, the fitted dark greyish-violet bodysuit with its figure (a shaped
-    bust, a narrow waist, the hips below), and grey armour plates over it."""
-    p.poly([(4, 26), (36, 26), (40, 54), (0, 54)], "j")                        # the cape, in shadow behind her
-    p.line(4, 27, 0, 54, "J")
-    p.line(36, 27, 40, 54, "J")
-    p.line(6, 34, 4, 54, "J")
-    p.line(34, 34, 36, 54, "J")
-    p.poly([(9, 25), (31, 25), (31.5, 31), (30, 38), (27, 45), (26.5, 48), (29, 54), (11, 54), (13.5, 48),
-            (13, 45), (10, 38), (8.5, 31)], "V")                             # the bodysuit's figure
-    p.line(13.5, 44, 15, 50, "v")
+    bust, a narrow waist, the hips, and the suit's legs to mid-thigh), and grey armour over it."""
+    b = p.h
+    p.poly([(4, 26), (36, 26), (40, b), (0, b)], "j")                          # the cape, in shadow behind her
+    for x0, x1 in ((4, 0), (36, 40), (6, 3), (34, 37), (8, 6), (32, 34)):
+        p.line(x0, 27 + abs(x0 - 20) // 6, x1, b - 1, "J")
+    p.poly([(9, 25), (31, 25), (31.5, 31), (30, 38), (27, 45), (26.5, 48), (29.5, 54), (29.5, b), (11.5, b),
+            (10.5, 54), (13.5, 48), (13, 45), (10, 38), (8.5, 31)], "V")     # the bodysuit's figure
+    for cx in (15.3, 24.7):                                                  # the bust: lit above, shadow beneath
+        p.ell(cx, 34.2, 5.5, 4.4, "v", only="V")
+        p.ell(cx, 33.6, 5.4, 4.2, "u", only="Vv")
+        p.ell(cx, 34.3, 4.6, 3.4, "V", only="u")
+        p.set(cx - 1.5, 31.5, "l")                                           # a glint on the armoured fabric
+    p.line(20, 32, 20, 38, "v")
+    p.line(13.5, 44, 15, 50, "v")                                            # waist and hips
     p.line(26.5, 44, 25, 50, "v")
-    p.ell(15.3, 33.5, 5.4, 4.4, "u", only="V")                               # the curves of the bust, lit from above
-    p.ell(24.7, 33.5, 5.4, 4.4, "u", only="V")
-    p.ell(15.3, 34.6, 4.6, 3.4, "V", only="u")
-    p.ell(24.7, 34.6, 4.6, 3.4, "V", only="u")
-    p.line(15, 38, 17.5, 38.5, "v")                                          # shadow beneath them
-    p.line(25, 38, 22.5, 38.5, "v")
-    p.line(19.5, 33, 20.5, 38, "v")
+    p.line(11, 53, 14, 55, "u")
+    p.line(29, 53, 26, 55, "u")
+    # the suit's legs: a seam down each, light on the outer thigh, knee plates, a thigh pouch
+    p.line(20, 55, 20, b - 1, "o")
+    p.line(19.5, 54, 20.5, 54, "v")
+    for x in (15.5, 24.5):
+        p.line(x, 56, x, b - 1, "v")
+    p.line(12.5, 56, 12.5, b - 1, "u")
+    p.line(27.5, 56, 27.5, b - 1, "u")
+    p.rect(13, b - 3, 18, b - 1, "T")
+    p.rect(22, b - 3, 27, b - 1, "T")
+    p.line(13, b - 3, 18, b - 3, "l")
+    p.line(22, b - 3, 27, b - 3, "l")
+    p.rect(22, 56, 26, 59, "k")
+    p.line(21, 57, 28, 57, "k")
+    p.set(24, 58, "q")
     p.poly([(15, 24), (25, 24), (24, 27), (16, 27)], "K")                    # the high collar
-    # grey armour over the suit: pauldrons, a plate under the bust, a belt at the waist
+    # grey armour over the suit: pauldrons, a plated corset, a belt at the waist
     p.poly([(3, 30), (11, 24), (14, 26), (13, 31), (7, 35), (3, 36)], "T")
     p.poly([(37, 30), (29, 24), (26, 26), (27, 31), (33, 35), (37, 36)], "T")
     p.line(4, 30, 11, 25, "l")
     p.line(36, 30, 29, 25, "l")
     p.line(4, 34, 12, 30, "k")
     p.line(36, 34, 28, 30, "k")
-    for y, x0, x1 in ((40, 14.5, 25.5), (42, 15, 25)):                     # a plated corset at the waist
+    _rivets(p, ((6, 31), (9, 29), (34, 31), (31, 29)), "l")
+    for y, x0, x1 in ((40, 14.5, 25.5), (42, 15, 25)):
         p.line(x0, y, x1, y, "T")
         p.line(x0 + 0.5, y + 1, x1 - 0.5, y + 1, "k")
-    p.rect(13, 46, 27, 47, "k")                                               # the belt and its buckle
+    p.rect(13, 46, 27, 47, "k")
     p.rect(18, 45, 22, 48, "T")
     p.rect(19, 46, 21, 47, "q")
-    p.rect(11, 50, 14, 53, "k")                                               # a pouch at her hip
+    p.rect(11, 50, 14, 53, "k")
     p.line(9.5, 31, 13, 45, "q")                                              # pink seams of light
     p.line(30.5, 31, 27, 45, "q")
+    p.line(11, 49, 11.5, b - 4, "q")
+    p.line(29, 49, 28.5, b - 4, "q")
+    _grain(p, "V", "v", "u", 11, 0.05)                                        # the suit's weave
+    _grain(p, "j", "K", "J", 12, 0.06)                                        # the cape's cloth
+    _grain(p, "T", "k", "l", 13, 0.08)                                        # worn steel
 
 
-def talos(mood: str = "") -> tuple[str, ...]:
+def talos(mood: str = "", frame: int = 0) -> tuple[str, ...]:
     """Lady Talos: long silver hair, a fitted dark greyish-violet bodysuit under grey armour and a
     grey cape, the silver winged crest, the magenta ring-guarded plasma sword, and (when shielding)
-    the pink honeycomb holo-shield."""
-    p = Pix()
+    the pink honeycomb holo-shield. ``frame`` picks the flicker of the flames along the blade."""
+    p = Pix(W, TALL)
     _long_hair_back(p)
+    p.line(14, 8, 10, 42, "d")                        # strands in the hair behind
+    p.line(26, 8, 30, 42, "d")
+    p.line(17, 7, 13, 40, "h")
     _talos_body(p)
     _crest(p, 20, 28)
     _neck(p)
@@ -301,17 +371,21 @@ def talos(mood: str = "") -> tuple[str, ...]:
         _ring_hilt(p, 6, 23)
         p.rect(5, 30, 7, 34, "g")
         _blade(p, 6, 19, 6, 0)
+        _flames(p, 6, 19, 6, 0, frame)
     elif mood == "hurt":                              # the blade lowered, guttering
         p.rect(3, 44, 7, 48, "K")
         p.rect(4, 45, 6, 47, "u")
         _ring_hilt(p, 5, 41)
         _blade(p, 5, 37, 9, 24, colour="Q", core="q", glow="F")
+        if frame % 2:
+            _flames(p, 5, 37, 9, 24, frame)            # it gutters: flames only now and then
     else:                                             # the blade held up before her
         p.rect(4, 44, 8, 48, "K")
         p.rect(5, 45, 7, 47, "u")
         p.rect(5, 41, 7, 52, "g")
         _ring_hilt(p, 6, 39.5)
         _blade(p, 6, 36, 6, 1 if mood != "grim" else 4)
+        _flames(p, 6, 36, 6, 1 if mood != "grim" else 4, frame)
     if mood == "shield":
         p.rect(31, 40, 35, 44, "K")                   # her left gauntlet, and the shield it throws
         _holo_shield(p, 32, 38, 7, 10)
@@ -324,6 +398,7 @@ def halloran(mood: str = "") -> tuple[str, ...]:
     helm with silver wings and a blue plume, and the crested kite shield of the Guard."""
     p = Pix()
     p.poly([(4, 30), (36, 30), (39, 54), (1, 54)], "N")             # the cape behind
+    _grain(p, "N", "a", "n", 25, 0.06)
     _armour(p, "A", "a", "L", under="a", trim="B")
     p.line(2, 33, 12, 27, "Y")
     p.line(38, 33, 28, 27, "Y")                                      # silver edges on the pauldrons
@@ -434,6 +509,8 @@ def brannoc(mood: str = "") -> tuple[str, ...]:
     p.rect(14, 15, 26, 15, "B")
     p.poly([(14, 21), (26, 21), (24, 26), (16, 26)], "a")
     p.rect(18, 22, 22, 25, "B" if mood != "grim" else "n")           # vents on the jaw
+    _rivets(p, ((4, 31), (8, 29), (36, 31), (32, 29), (14, 41), (26, 41)))
+    _grain(p, "A", "a", "L", 22, 0.07)
     # the cannon over his right shoulder
     p.rect(26, 18, 39, 23, "a")
     p.rect(27, 19, 38, 22, "y")
@@ -465,9 +542,15 @@ def vlad(mood: str = "") -> tuple[str, ...]:
     p.line(14, 38 - r, 26, 38 - r, "Z")
     # the old crest, cut away: a scar where the wings were
     p.line(15, 34 - r, 25, 36 - r, "c")
+    _grain(p, "X", "x", "K", 23, 0.07)
+    _grain(p, "F", "Z", "X", 24, 0.05)
     _neck(p)
     p.ell(20, 8, 7, 5, "y")                                          # iron-grey hair, swept back
-    _face(p, "cold" if mood != "smile" else "smile", eyes="I", male=True, old=True)
+    _face(p, "cold" if mood != "smile" else "smile", eyes="O", male=True, old=True)
+    p.rect(21, 11, 25, 15, "K")                                      # the eye patch over his left eye
+    p.line(25, 11, 27, 9, "K")
+    p.line(21, 11, 14, 8, "K")                                       # and its strap across his brow
+    p.set(23, 13, "x")
     p.line(25, 9, 23, 17, "r")                                       # an old scar down his cheek
     p.poly([(15, 18.5), (25, 18.5), (24, 22), (21, 24), (19, 24), (16, 22)], "y", only="Ssm")  # a short grey beard
     p.rect(18, 19, 22, 19, "D")                                      # his mouth: a dark line in the beard
@@ -486,8 +569,7 @@ def vlad(mood: str = "") -> tuple[str, ...]:
         p.set(x, 5, "Z")
     p.set(20, 5, "I")
     if mood != "shaken":
-        p.set(16, 13, "i")
-        p.set(24, 13, "i")
+        p.set(16, 13, "w")                                           # a glint in the violet eye
     p.outline()
     return p.rows()
 
@@ -502,14 +584,16 @@ CAST: dict[str, tuple[Callable[[str], tuple[str, ...]], tuple[str, ...]]] = {
 }
 
 
-def portraits() -> dict[tuple[str, str], tuple[tuple[str, ...], dict]]:
+def portraits() -> dict[tuple[str, str], object]:
     """Every portrait in every mood, keyed as NovelArt wants them."""
     pal = {k: v for k, v in PALETTE.items() if v}
     out = {}
     for key, (draw, moods) in CAST.items():
-        out[(key, "")] = (draw(""), pal)
-        for mood in moods:
-            out[(key, mood)] = (draw(mood), pal)
+        for mood in ("",) + moods:
+            if key == "talos":                                       # her blade's flames flicker
+                out[(key, mood)] = [(talos(mood, f), pal) for f in range(FRAMES)]
+            else:
+                out[(key, mood)] = (draw(mood), pal)
     return out
 
 

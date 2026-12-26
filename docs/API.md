@@ -13557,17 +13557,18 @@ The story is over: which ending, and its title.
 
 Whether a condition holds for these flags (`a and b or c` reads as `(a and b) or c`).
 
-### `NovelArt(backgrounds: dict[str, Callable[[PixelCanvas, float], None]] = <factory>, portraits: dict[tuple[str, str], tuple[Sequence[str], Mapping[str, str]]] = <factory>)`
+### `NovelArt(backgrounds: dict[str, Callable[[PixelCanvas, float], None]] = <factory>, portraits: dict[tuple[str, str], Any] = <factory>, fps: float = 8.0)`
 
 *class*
 
 What a story looks like: `backgrounds` by name, each a function drawing it into a
 `hearthglyph.term.pixels.PixelCanvas` (`draw(canvas, t)`, `t` seconds, for
 flickering lights), and `portraits` by `(cast key, mood)` (or `(key, "")` for any
-mood), each pixel art rows and a palette as `PixelCanvas.blit` takes. Anyone without a
-portrait is drawn as a plain shape in their colour.
+mood), each pixel art rows and a palette as `PixelCanvas.blit` takes, or a list of such
+frames to animate (a flickering flame, a blink), played at `fps` frames a second. Anyone
+without a portrait is drawn as a plain shape in their colour.
 
-- `.portrait(key: str, mood: str) -> tuple[Sequence[str], Mapping[str, str]] | None`
+- `.portrait(key: str, mood: str, t: float = 0.0) -> tuple[Sequence[str], Mapping[str, str]] | None` — The portrait for `key` in `mood` (or their any-mood one) at `t` seconds.
 
 ### `NovelScene(story: Story, art: NovelArt | None = None, sounds: Any = None, music: Callable[[str], Any] | None = None, store: Any = None, name: str = '', back: Callable[[], Any] | None = None, on_end: Callable[[Ending], Any] | None = None, mode: str | None = None, sound_bank: Mapping[str, Any] | None = None)`
 
@@ -13578,8 +13579,8 @@ bottom that types itself out (with their voice's blips, if `sounds` plays them).
 
 enter, space or → go on (finishing the line first if it's still typing); ↑↓ and enter, or the
 numbers, choose; `b` shows what's been read; `a` reads on by itself; tab skips ahead to
-the next choice; `h` hides the words to see the picture; `s` saves and `l` loads (when
-`store` is given); esc leaves.
+the next choice; `h` hides the words to see the picture; `m` draws the pictures in the next
+pixel mode; `s` saves and `l` loads (when `store` is given); esc leaves.
 
 - `story` — the `Story`
 - `art` — how it looks (a `NovelArt`)
@@ -13598,6 +13599,7 @@ the next choice; `h` hides the words to see the picture; `s` saves and `l` loads
 - `.choose(index: int) -> None`
 - `.leave() -> None`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.next_mode() -> str` — Draw the pictures in the next pixel mode (`m`): some terminals draw some modes' characters more cleanly than others, without gaps between rows.
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 

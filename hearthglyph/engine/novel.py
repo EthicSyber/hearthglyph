@@ -59,7 +59,7 @@ from typing import Any
 from ..errors import HearthValueError
 from ..term import Key, Rect, Scene, Surface, key_hints, panel
 from ..term import current_theme as theme
-from ..term.pixels import PixelCanvas, pixel_mode
+from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
 from ..term.width import wrap
 
 __all__ = ["Story", "Step", "Character", "Option", "Line", "Choice", "Ending", "Reading", "NovelArt", "NovelScene",
@@ -588,13 +588,19 @@ class NovelArt:
     """What a story looks like: ``backgrounds`` by name, each a function drawing it into a
     :class:`~hearthglyph.term.pixels.PixelCanvas` (``draw(canvas, t)``, ``t`` seconds, for
     flickering lights), and ``portraits`` by ``(cast key, mood)`` (or ``(key, "")`` for any
-    mood), each pixel art rows and a palette as :meth:`PixelCanvas.blit` takes. Anyone without a
-    portrait is drawn as a plain shape in their colour."""
+    mood), each pixel art rows and a palette as :meth:`PixelCanvas.blit` takes, or a list of such
+    frames to animate (a flickering flame, a blink), played at ``fps`` frames a second. Anyone
+    without a portrait is drawn as a plain shape in their colour."""
     backgrounds: dict[str, Callable[[PixelCanvas, float], None]] = field(default_factory=dict)
-    portraits: dict[tuple[str, str], tuple[Sequence[str], Mapping[str, str]]] = field(default_factory=dict)
+    portraits: dict[tuple[str, str], Any] = field(default_factory=dict)
+    fps: float = 8.0
 
-    def portrait(self, key: str, mood: str) -> tuple[Sequence[str], Mapping[str, str]] | None:
-        return self.portraits.get((key, mood)) or self.portraits.get((key, ""))
+    def portrait(self, key: str, mood: str, t: float = 0.0) -> tuple[Sequence[str], Mapping[str, str]] | None:
+        """The portrait for ``key`` in ``mood`` (or their any-mood one) at ``t`` seconds."""
+        found = self.portraits.get((key, mood)) or self.portraits.get((key, ""))
+        if isinstance(found, list):                       # frames of an animation
+            return found[int(t * self.fps) % len(found)] if found else None
+        return found
 
 
 def _dim(colour: str, k: float = 0.45) -> str:
@@ -618,8 +624,8 @@ class NovelScene(Scene):
 
     enter, space or → go on (finishing the line first if it's still typing); ↑↓ and enter, or the
     numbers, choose; ``b`` shows what's been read; ``a`` reads on by itself; tab skips ahead to
-    the next choice; ``h`` hides the words to see the picture; ``s`` saves and ``l`` loads (when
-    ``store`` is given); esc leaves.
+    the next choice; ``h`` hides the words to see the picture; ``m`` draws the pictures in the next
+    pixel mode; ``s`` saves and ``l`` loads (when ``store`` is given); esc leaves.
 
     :param story: the :class:`Story`
     :param art: how it looks (a :class:`NovelArt`)
@@ -826,11 +832,23 @@ class NovelScene(Scene):
         elif k == "tab":
             self.skip = True
             self._say("Skipping to the next choice")
+        elif k == "m":
+            self.next_mode()
         elif k in ("b", "s", "l", "h"):
             return self._common(k)
         else:
             return False
         return True
+
+    def next_mode(self) -> str:
+        """Draw the pictures in the next pixel mode (``m``): some terminals draw some modes'
+        characters more cleanly than others, without gaps between rows."""
+        modes = list(pixel_modes())
+        if self.mode not in modes:
+            modes.append(self.mode)
+        self.mode = modes[(modes.index(self.mode) + 1) % len(modes)]
+        self._say(f"pixels: {self.mode}")
+        return self.mode
 
     def _common(self, k: str) -> bool:
         if k == "b":
@@ -911,7 +929,7 @@ class NovelScene(Scene):
             who = self.story.cast.get(key)
             if who is None:
                 continue
-            art = self.art.portrait(key, mood) or _silhouette(who.colour)
+            art = self.art.portrait(key, mood, self.t) or _silhouette(who.colour)
             rows, palette = art
             tall = max(1, len(rows))
             centre = {"left": 0.22, "centre": 0.5, "right": 0.78}.get(place, 0.5)

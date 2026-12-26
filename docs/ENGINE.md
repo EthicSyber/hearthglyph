@@ -3771,4 +3771,6 @@ one speaking bright, the rest dimmed; someone without a portrait drawn as a plai
 colour), and the words typing themselves out along the bottom in the speaker's voice. enter goes
 on, the arrows and enter choose, `b` reads back, `a` reads on by itself, tab skips to the next
 choice, `h` hides the words, and with a `Store`, `s` saves, `l` loads and the endings reached are
-kept. `hearthglyph novel STORY.story` reads any story file.
+kept. A portrait can also be a list of frames, played in turn at `NovelArt(fps=8)` (a flickering
+blade, a blink), and `m` draws the pictures in the next pixel mode, for terminals that draw one
+mode's characters more cleanly than another's. `hearthglyph novel STORY.story` reads any story file.

@@ -4,7 +4,7 @@ import pytest
 from hearthglyph.engine.novel import Choice, Ending, Line, Reading, check_story
 from hearthglyph.games import talos as game
 from hearthglyph.games.options import SONGS
-from hearthglyph.games.talos_art import BACKGROUNDS, CAST, H, PALETTE, W, art
+from hearthglyph.games.talos_art import BACKGROUNDS, CAST, FRAMES, H, PALETTE, TALL, W, art
 from hearthglyph.term import App, Key
 from hearthglyph.term.pixels import PixelCanvas
 from hearthglyph.term.sound import SOUNDS
@@ -70,10 +70,20 @@ def test_every_portrait_is_drawn_full_size_in_the_palette(who):
     draw, moods = CAST[who]
     for mood in ("",) + moods:
         rows = draw(mood)
-        assert len(rows) == H and all(len(r) == W for r in rows)
+        assert len(rows) == (TALL if who == "talos" else H) and all(len(r) == W for r in rows)
         used = set("".join(rows)) - {"."}
         assert used <= set(PALETTE), used - set(PALETTE)
         assert len(used) > 6
+
+
+def test_her_blade_flickers_and_vlad_wears_his_patch():
+    a = art()
+    frames = a.portraits[("talos", "grim")]
+    assert isinstance(frames, list) and len(frames) == FRAMES
+    assert len({f[0] for f in frames}) == FRAMES                          # every frame's flames differ
+    assert a.portrait("talos", "grim", 0.0) != a.portrait("talos", "grim", 1 / a.fps)
+    face = "".join(a.portrait("vlad", "cold")[0][11:16])
+    assert "O" in face and "I" not in face                               # one violet eye; the patch, no pink
 
 
 @pytest.mark.parametrize("name", sorted(BACKGROUNDS))

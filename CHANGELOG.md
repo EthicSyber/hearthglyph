@@ -14,15 +14,17 @@ All notable changes are recorded here. The format follows
   music, sounds, waits, shakes and flashes. `parse_story` names the line of any mistake and
   `check_story` also finds scenes nothing leads to; `Reading` walks a story without a screen
   (flags, the stage, the backlog, saves); `NovelScene` reads it with backgrounds and portraits
-  from a `NovelArt`, the speaker bright and the rest dimmed, the words typing out in their voice,
+  from a `NovelArt` (a portrait can be frames that play in turn; `m` switches the pixel mode), the
+  speaker bright and the rest
+  dimmed, the words typing out in their voice,
   a read-back, reading on by itself, skipping to the next choice, hiding the words, saves and the
   endings found.
 - Hearth Kingdom: Lady Talos (`hearthglyph talos`, and on the title screen), a visual novel. Lady
   Talos, heir of the Kingdom of Hearth, holds Helms Gate against the void knights of Vlad
   Wilhelmson, her father's old right hand, who crowned himself in the void and stole the colour of
   her birthstone for its light. Her choices lead to one of four endings. The cast are pixel
-  portraits in their moods, the backgrounds move, and the story is a plain text file in
-  `hearthglyph/games/stories`.
+  portraits in their moods, textured and helmed, with flames flickering along her blade; the
+  backgrounds move, and the story is a plain text file in `hearthglyph/games/stories`.
 - Two voices for `hearthglyph.term.voice`: `lady` and `void`.
 
 ## [0.19.0] - 2026-12-25

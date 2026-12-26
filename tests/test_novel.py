@@ -220,3 +220,23 @@ def test_a_tall_portrait_is_shrunk_to_fit_the_picture():
     app.step(dt=0)
     shot = app.screenshot("svg")
     assert "#ff0000" in shot.lower() and "#00ff00" in shot.lower()    # its head too, not lost above the top
+
+
+def test_a_portrait_can_be_frames_that_play_in_turn():
+    one, two = (["a"], {"a": "#ff0000"}), (["a"], {"a": "#00ff00"})
+    art = NovelArt(portraits={("x", ""): [one, two]}, fps=4)
+    assert art.portrait("x", "calm", 0.0) == one and art.portrait("x", "", 0.3) == two
+    assert art.portrait("x", "", 0.5) == one and art.portrait("y", "") is None
+    assert NovelArt(portraits={("x", ""): one}).portrait("x", "", 9.9) == one
+
+
+def test_m_draws_the_pictures_in_the_next_pixel_mode():
+    from hearthglyph.term.pixels import pixel_modes
+    scene = NovelScene(parse_story(STORY), mode="half")
+    app = App(scene, headless=(60, 20))
+    app.step(dt=0)
+    app.feed(Key("m"))
+    app.step(dt=0)
+    modes = list(pixel_modes())
+    assert scene.mode == modes[(modes.index("half") + 1) % len(modes)] if "half" in modes else scene.mode != "half"
+    assert "pixels:" in app.snapshot()
