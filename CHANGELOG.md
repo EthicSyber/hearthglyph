@@ -16,6 +16,14 @@ All notable changes are recorded here. The format follows
   fill it before the moves run out and it flares, the moves fill up and the next level asks for
   more. `h` shows a move, a board with none left is shaken up, and the best score is kept.
   `HearthGame` holds the rules without the screen.
+- Ember Drive (`hearthglyph drive`, and on the title screen): a road racer at night. A
+  metallic black car with ember tail lights, an ember strip between them and fire pouring from
+  its exhausts, on a road that winds and climbs towards a glowing horizon, braziers flickering
+  beside it. Get as far as you can before the clock runs out; each lap puts forty seconds back.
+  Passing cars and running flat out stoke the kindle meter, and space burns it for a boost, the
+  flames growing and licking off the car. Hit the scenery and you spin out; run into the back of
+  a car and you're slowed. The best distance is kept, and `DriveGame` holds the race without the
+  screen.
 
 ## [0.18.1] - 2026-12-25
 

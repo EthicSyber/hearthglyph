@@ -489,6 +489,7 @@ hearthglyph delve                    # Ember Delve: a roguelike, a town above an
 hearthglyph beat                     # Ember Beat: a rhythm game to the games' own songs
 hearthglyph fall                     # Ember Fall: falling blocks; full rows burn, cinders blast
 hearthglyph hearth                   # Ember Hearth: match three, feed the hearth before the moves run out
+hearthglyph drive                    # Ember Drive: a road racer at night; laps buy time, passing stokes a boost
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
@@ -947,6 +948,25 @@ hearthglyph hearth
 
 ![Ember Hearth: moves made one after another, lines burning in licking flames, pieces tumbling into the gaps, and the hearth filling until it flares](images/hearth.gif)
 
+## Ember Drive
+
+A road racer at night. Your car is metallic black, with ember tail lights, an ember strip
+between them and fire pouring from its exhausts; the road winds and climbs towards a horizon
+glowing like coals, braziers flickering beside it and dead trees beyond. Steer with the arrows,
+hold `↑` for speed and `↓` to brake (the throttle stays on by itself at first, as not every
+terminal says when a key is let go: `a` switches it). Get as far as you can before the clock
+runs out; every lap of the course puts forty seconds back. Passing other cars and running flat
+out stoke the kindle meter, and when it's full, space burns it: a boost, the flames growing
+and licking off the car's corners. Hit the scenery and you spin out; run into the back of a car
+and you're slowed. The best distance is kept. It's built on the
+[pseudo-3D road](COOKBOOK.md#a-racing-road-and-a-mode-7-floor) that `hearthglyph road` shows.
+
+```sh
+hearthglyph drive
+```
+
+![Ember Drive: the black car through bends and over a hill at night, passing cars, the kindle filling and burning for a boost](images/drive.gif)
+
 ## Ember Beat
 
 A rhythm game to the games' own songs. Notes fall down four lanes in time with the music: the
@@ -1003,7 +1023,7 @@ hearthglyph/
               life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat,
-              Ember Fall, Ember Hearth
+              Ember Fall, Ember Hearth, Ember Drive
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t27)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py

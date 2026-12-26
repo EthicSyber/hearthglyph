@@ -48,6 +48,7 @@ TARGETS = {
     "unitedit": "the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom",
     "lootedit": "the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit",
     "delve": "Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom",
+    "drive": "Ember Drive: a road racer at night in a black car with ember lights: laps buy time, passing stokes a boost: hearthglyph drive",
     "hearth": "Ember Hearth: a match-three that feeds a fire: lines burn, pieces tumble, brands, firepots and blazes, the hearth flares: hearthglyph hearth",
     "fall": "Ember Fall: a falling-block puzzle that burns: full rows catch fire, cinders detonate, what's left settles and chains: hearthglyph fall",
     "beat": "Ember Beat: a rhythm game to the games' own songs, notes falling down four lanes: hearthglyph beat [SONG] [easy|normal|hard]",
@@ -99,7 +100,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -315,6 +316,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "chase":
         from .games.chase import ChaseMenu
         return ChaseMenu(seed=args.seed), "Alien Chase"
+    if w == "drive":
+        from .games.drive import drive
+        return drive(), "Ember Drive"
     if w == "hearth":
         from .games.hearth import hearth
         return hearth(), "Ember Hearth"

@@ -1864,6 +1864,34 @@ def clip_hearth() -> None:
     record("hearth", scene, (76, 21), script, "hearthglyph hearth", fps=12)
 
 
+def clip_drive() -> None:
+    """Ember Drive: the black car through bends and over a hill at night, passing cars, the kindle
+    filling and burning for a boost."""
+    from hearthglyph.games.drive import DriveScene
+    scene = DriveScene(seed=3, folder=OUT / ".drive", music=False)
+    g = scene.game
+    g.state, g.clock = "racing", 0.0
+    g.car.speed = g.car.max_speed * 0.8
+    g.kindle = 0.75
+    L = g.road.segment_length
+
+    def lane() -> float:                       # the lane with no car close ahead, nearest first
+        ahead = [r.x for r in g.rivals if (r.z - g.car.z) % g.road.length < L * 12]
+        lanes = sorted((-0.55, 0.0, 0.55), key=lambda x: abs(x - g.car.x))
+        return next((x for x in lanes if all(abs(x - a) > 0.4 for a in ahead)), lanes[0])
+
+    def held(name: str) -> bool:               # a driver who keeps to a clear lane
+        want = lane() - g.car.x + g.road.segment_at(g.car.z).curve * 0.03
+        return (name == "right" and want > 0.06) or (name == "left" and want < -0.06)
+    scene.held = held
+
+    def burn(app: App) -> None:
+        g.kindle = 1.0
+        g.burn()
+        scene._said("boost")
+    record("drive", scene, (80, 24), [("wait", 3.0), ("call", burn), ("wait", 4.0)], "hearthglyph drive", fps=12)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1880,7 +1908,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "tactics": clip_tactics, "banners": clip_banners, "tacticsmap": clip_tacticsmap, "jobedit": clip_jobedit,
          "tracker": clip_tracker, "beat": clip_beat, "sequencer": clip_sequencer, "voices": clip_voices,
          "sounds": clip_sounds, "fall": clip_fall,
-         "hearth": clip_hearth}
+         "hearth": clip_hearth, "drive": clip_drive}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

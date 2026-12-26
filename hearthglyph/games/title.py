@@ -37,6 +37,7 @@ class TitleScene(Scene):
             MenuItem("Ember Beat", "beat", hint="rhythm · six songs · three ways hard"),
             MenuItem("Ember Fall", "fall", hint="falling blocks · rows burn · cinders blast"),
             MenuItem("Ember Hearth", "hearth", hint="match three · feed the hearth"),
+            MenuItem("Ember Drive", "drive", hint="a road racer at night · boost"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
             MenuItem("Options", "options", hint="theme · speed · volume · music · captions"),
             MenuItem("Quit", "quit"),
@@ -106,6 +107,9 @@ class TitleScene(Scene):
         elif v == "hearth":
             from .hearth import HearthScene
             self.app.push(HearthScene())
+        elif v == "drive":
+            from .drive import DriveScene
+            self.app.push(DriveScene())
         elif v == "arena":
             from .arena import ArenaScene
             self.app.push(ArenaScene())

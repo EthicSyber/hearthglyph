@@ -39,7 +39,7 @@ positional arguments:
                         http, ip, dns, sockets, ports, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
                         bigtext, road, monsteredit, defence, mission, rtsmap,
-                        unitedit, lootedit, delve, hearth, fall, beat,
+                        unitedit, lootedit, delve, drive, hearth, fall, beat,
                         banners, front, hold, crypt, dungeon, dungeonedit,
                         stageedit, fighteredit, moveedit, duel, trials,
                         replay, arcade, fight, training, versus, frames,
@@ -300,6 +300,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `unitedit` | the unit editor: a strategy game's units, buildings, weapons, armours, ground, resources and tech tree, with who beats whom |
 | `lootedit` | the loot editor: things, affixes and rarities, with drops rolled from the tables as you edit |
 | `delve` | Ember Delve: a roguelike: a town above, six new floors below, the Ember Heart at the bottom |
+| `drive` | Ember Drive: a road racer at night in a black car with ember lights: laps buy time, passing stokes a boost: hearthglyph drive |
 | `hearth` | Ember Hearth: a match-three that feeds a fire: lines burn, pieces tumble, brands, firepots and blazes, the hearth flares: hearthglyph hearth |
 | `fall` | Ember Fall: a falling-block puzzle that burns: full rows catch fire, cinders detonate, what's left settles and chains: hearthglyph fall |
 | `beat` | Ember Beat: a rhythm game to the games' own songs, notes falling down four lanes: hearthglyph beat [SONG] [easy|normal|hard] |
