@@ -23,7 +23,8 @@ All notable changes are recorded here. The format follows
   Talos, heir of the Kingdom of Hearth, holds Helms Gate against the void knights of Vlad
   Wilhelmson, her father's old right hand, who crowned himself in the void and stole the colour of
   her birthstone for its light. Her choices lead to one of four endings. The cast are pixel
-  portraits in their moods, textured and helmed, with flames flickering along her blade; the
+  portraits in their moods, head to mid-thigh, textured, the knights helmed in full plate, with
+  flames flickering along her blade; void knights in the breach; the
   backgrounds move, and the story is a plain text file in `hearthglyph/games/stories`.
 - Two voices for `hearthglyph.term.voice`: `lady` and `void`.
 

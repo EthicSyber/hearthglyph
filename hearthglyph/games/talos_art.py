@@ -14,8 +14,8 @@ from collections.abc import Callable, Sequence
 from ..engine.novel import NovelArt
 from ..term.pixels import PixelCanvas
 
-W, H = 40, 54                     # every portrait's size
-TALL = 64                         # Talos's portrait, to mid-thigh, so her suit's legs show
+W, H = 40, 64                     # every portrait's size: head to mid-thigh, so armoured legs show
+TALL = H
 FRAMES = 4                        # frames of the flames along her blade
 
 # One palette for the whole cast; each letter is a colour.
@@ -257,27 +257,52 @@ def _crest(p: Pix, cx: float, cy: float, metal: str = "C", shade: str = "c") -> 
 RAISE = 3                         # how far the shoulders sit above where they first did (a shorter neck)
 
 
-def _armour(p: Pix, main: str, dark: str, light: str, under: str = "K", trim: str = "") -> None:
-    """Shoulders and chest plate, with pauldrons and seams."""
-    r = RAISE
-
-    def up(pts):
-        return [(x, y - r) for x, y in pts]
-    p.poly(up([(2, 33), (12, 27), (28, 27), (38, 33), (39, 57), (1, 57)]), main)
-    p.poly(up([(2, 33), (11, 28), (14, 36), (7, 41), (1, 42)]), light)
-    p.poly(up([(38, 33), (29, 28), (26, 36), (33, 41), (39, 42)]), light)
-    p.poly(up([(3, 34), (10, 30), (12, 35), (6, 38)]), main)
-    p.poly(up([(37, 34), (30, 30), (28, 35), (34, 38)]), main)
-    p.poly(up([(15, 27), (25, 27), (24, 32), (16, 32)]), under)
-    p.rect(16, 42 - r, 24, 42 - r, dark)
-    p.rect(15, 47 - r, 25, 47 - r, dark)
-    p.rect(14, 52 - r, 26, 52 - r, dark)
-    p.line(20, 43 - r, 20, 53, dark)
-    if trim:
-        p.line(9, 43 - r, 9, 53, trim)
-        p.line(31, 43 - r, 31, 53, trim)
-    _rivets(p, [(x, y - r) for x, y in ((5, 33), (8, 31), (11, 29), (35, 33), (32, 31), (29, 29), (17, 45), (23, 45))])
-    _grain(p, main, dark, light, 21, 0.06)
+def _knight_body(p: Pix, main: str = "A", dark: str = "a", light: str = "L", edge: str = "Y", glow: str = "B",
+                 under: str = "a", heavy: bool = False, seed: int = 21) -> None:
+    """A knight in plate from the neck to mid-thigh: layered pauldrons, a shaped breastplate with a
+    centre ridge, lit on one side and shaded on the other, faulds at the waist, tassets, and
+    armoured thighs with knee guards; glowing trim and rivets, and worn steel."""
+    b = p.h
+    k = 3 if heavy else 0                                   # a heavy knight is broader everywhere
+    p.poly([(2 - k, 30), (12 - k, 24), (28 + k, 24), (38 + k, 30), (38 + k, 46), (2 - k, 46)], main)
+    p.poly([(15, 24), (25, 24), (24, 27), (16, 27)], under)                  # the gorget
+    p.line(15, 25, 25, 25, edge)
+    # the breastplate: a ridge down the middle, a lit side and a shaded side, a lower plate
+    p.poly([(9 - k, 27), (31 + k, 27), (30 + k, 38), (26 + k, 45), (14 - k, 45), (10 - k, 38)], main)
+    p.poly([(10 - k, 28), (19.5, 28), (19.5, 44), (14 - k, 44), (10.5 - k, 37)], light, only=main)
+    p.poly([(20.5, 28), (30 + k, 28), (29.5 + k, 37), (26 + k, 44), (20.5, 44)], main)
+    p.line(20, 27, 20, 45, edge)
+    p.line(10 - k, 38, 30 + k, 38, dark)
+    p.line(11 - k, 39, 29 + k, 39, light)
+    for x0, x1 in ((9 - k, 14 - k), (31 + k, 26 + k)):                      # glowing trim along its edges
+        p.line(x0, 28, x1, 45, glow)
+    # pauldrons: two lames each, with silver edges
+    for side in (-1, 1):
+        cx = 20 + side * (14 + k)
+        for j, y in enumerate((25, 29)):
+            p.poly([(cx - 6 - k, y + 2), (cx, y - 1), (cx + 6 + k, y + 2), (cx + 5 + k, y + 6), (cx - 5 - k, y + 6)],
+                   light if j == 0 else main)
+            p.line(cx - 6 - k, y + 2, cx + 6 + k, y + 2, edge)
+    # faulds: lames round the waist
+    for y in (46, 48, 50):
+        p.poly([(12 - k, y), (28 + k, y), (28.5 + k, y + 2), (11.5 - k, y + 2)], main)
+        p.line(12 - k, y, 28 + k, y, light)
+        p.line(11.5 - k, y + 2, 28.5 + k, y + 2, dark)
+    # tassets over the thighs, then the thighs and knee guards
+    p.rect(11 - k, 52, 19, b - 1, main)
+    p.rect(21, 52, 29 + k, b - 1, main)
+    p.line(20, 52, 20, b - 1, "o")
+    for x0, x1 in ((11 - k, 19), (21, 29 + k)):
+        p.poly([(x0, 52), (x1, 52), (x1, 56), (x0 + 1, 57)], light if x0 < 20 else main)
+        p.line(x0, 52, x1, 52, edge)
+        p.line(x0 + 1, 57, x1, 56, dark)
+        p.line(x0 + 1, 58, x0 + 1, b - 4, light)                          # light down the thigh plate
+        cx = (x0 + x1) / 2
+        p.ell(cx, b - 1.5, (x1 - x0) / 2 - 0.5, 2.6, light)                # the knee guard
+        p.line(x0 + 1, b - 4, x1 - 1, b - 4, edge)
+        p.set(cx, b - 2, glow)
+    _rivets(p, ((7 - k, 28), (33 + k, 28), (12, 40), (28, 40), (14, 47), (26, 47)), edge)
+    _grain(p, main, dark, light, seed, 0.05)
 
 
 def _neck(p: Pix) -> None:
@@ -397,9 +422,9 @@ def halloran(mood: str = "") -> tuple[str, ...]:
     """Captain Halloran of the Honor Guard: azure plate with silver edges, a blue cape, a closed great
     helm with silver wings and a blue plume, and the crested kite shield of the Guard."""
     p = Pix()
-    p.poly([(4, 30), (36, 30), (39, 54), (1, 54)], "N")             # the cape behind
+    p.poly([(4, 30), (36, 30), (40, 64), (0, 64)], "N")             # the cape behind
     _grain(p, "N", "a", "n", 25, 0.06)
-    _armour(p, "A", "a", "L", under="a", trim="B")
+    _knight_body(p, seed=31)
     p.line(2, 33, 12, 27, "Y")
     p.line(38, 33, 28, 27, "Y")                                      # silver edges on the pauldrons
     _crest(p, 20, 35 - RAISE, "C", "c")
@@ -449,7 +474,7 @@ def sera(mood: str = "") -> tuple[str, ...]:
     """Sera of the Azure Knights: closed steel-blue helm with a cyan slit and a blue plume, a cyan
     plasma sword, a hexagonal holo-shield."""
     p = Pix()
-    _armour(p, "A", "a", "L", under="a", trim="B")
+    _knight_body(p, seed=32)
     _crest(p, 20, 35 - RAISE)
     _azure_helm(p, plume="n")
     p.rect(30, 43, 34, 47, "a")
@@ -472,7 +497,7 @@ def kestrel(mood: str = "") -> tuple[str, ...]:
     """Kestrel, a plasma archer: light azure armour, a closed helm with a wide cyan visor under a blue
     cowl, and the bow's string of light."""
     p = Pix()
-    _armour(p, "A", "a", "L", under="a", trim="B")
+    _knight_body(p, seed=33)
     _crest(p, 20, 35 - RAISE)
     p.ell(20, 12.5, 8.5, 10.5, "n")                                    # the cowl
     p.line(11.5, 14, 13, 25, "N")
@@ -497,11 +522,7 @@ def brannoc(mood: str = "") -> tuple[str, ...]:
     """Brannoc of the Honor Battalion: heavy power armour, a cyan-visored helm, a plasma cannon on
     his shoulder and a tower shield."""
     p = Pix()
-    p.poly([(0, 30), (12, 24), (28, 24), (40, 30), (40, 54), (0, 54)], "A")
-    p.poly([(0, 30), (11, 25), (14, 36), (5, 42), (0, 42)], "L")
-    p.poly([(40, 30), (29, 25), (26, 36), (35, 42), (40, 42)], "L")
-    p.rect(13, 38, 27, 38, "a")
-    p.rect(12, 45, 28, 45, "a")
+    _knight_body(p, heavy=True, seed=34)
     _crest(p, 20, 32)
     p.ell(20, 14, 8.5, 9.5, "A")
     p.ell(17, 11, 3, 4, "L", only="A")
@@ -509,8 +530,6 @@ def brannoc(mood: str = "") -> tuple[str, ...]:
     p.rect(14, 15, 26, 15, "B")
     p.poly([(14, 21), (26, 21), (24, 26), (16, 26)], "a")
     p.rect(18, 22, 22, 25, "B" if mood != "grim" else "n")           # vents on the jaw
-    _rivets(p, ((4, 31), (8, 29), (36, 31), (32, 29), (14, 41), (26, 41)))
-    _grain(p, "A", "a", "L", 22, 0.07)
     # the cannon over his right shoulder
     p.rect(26, 18, 39, 23, "a")
     p.rect(27, 19, 38, 22, "y")
@@ -518,8 +537,9 @@ def brannoc(mood: str = "") -> tuple[str, ...]:
         p.rect(x, 19, x + 1, 22, "B")
     p.ell(39, 20.5, 1.2, 2.5, "b")
     # the tower shield on his left arm
-    p.poly([(0, 34), (9, 32), (11, 54), (0, 54)], "N")
-    p.line(4, 36, 5, 52, "B")
+    p.poly([(0, 34), (9, 32), (11, 60), (0, 62)], "N")
+    p.line(0, 34, 9, 32, "Y")
+    p.line(4, 36, 5, 58, "B")
     p.outline()
     return p.rows()
 
@@ -528,21 +548,24 @@ def vlad(mood: str = "") -> tuple[str, ...]:
     """Vlad Wilhelmson: once of the Honor Guard, now crowned in the void: black armour veined with
     deep violet, a crown of darkness, iron-grey hair, and eyes burning her stolen pink."""
     p = Pix()
-    p.poly([(3, 28), (37, 28), (40, 54), (0, 54)], "F")              # the void, wrapped round him
-    for x in range(2, 39, 5):
-        p.line(x, 54, x + (2 if x % 2 else -2), 44, "Z")
-    r = RAISE
-    p.poly([(2, 33 - r), (12, 27 - r), (28, 27 - r), (38, 33 - r), (39, 54), (1, 54)], "X")
-    p.poly([(2, 33 - r), (11, 28 - r), (14, 36 - r), (7, 41 - r), (1, 42 - r)], "x")
-    p.poly([(38, 33 - r), (29, 28 - r), (26, 36 - r), (33, 41 - r), (39, 42 - r)], "x")
-    p.poly([(15, 27 - r), (25, 27 - r), (24, 32 - r), (16, 32 - r)], "K")
-    p.line(9, 43 - r, 9, 53, "z")
-    p.line(31, 43 - r, 31, 53, "z")
-    p.line(20, 33 - r, 20, 53, "z")
-    p.line(14, 38 - r, 26, 38 - r, "Z")
+    p.poly([(3, 28), (37, 28), (40, 64), (0, 64)], "F")              # the void, wrapped round him
+    for x in range(1, 40, 4):
+        p.line(x, 63, x + (2 if x % 2 else -2), 48, "Z")
+    _knight_body(p, main="X", dark="K", light="x", edge="Z", glow="z", under="K", seed=35)
+    for side in (-1, 1):                                             # spikes on his pauldrons
+        cx = 20 + side * 14
+        for dx in (-3, 0, 3):
+            p.poly([(cx + dx - 1.2, 25), (cx + dx + 1.2, 25), (cx + dx + side * 1.5, 19)], "X")
+            p.set(cx + dx + side * 1.5, 20, "Z")
+    p.rect(15, 22, 25, 26, "x")                                      # a high black gorget
+    for y in (23, 25):
+        p.line(15, y, 25, y, "Z")
+    for y in (31, 35):                                               # violet seams in the breastplate
+        p.line(12, y, 28, y, "z")
+    p.line(13, 54, 13, 61, "z")
+    p.line(27, 54, 27, 61, "z")
     # the old crest, cut away: a scar where the wings were
-    p.line(15, 34 - r, 25, 36 - r, "c")
-    _grain(p, "X", "x", "K", 23, 0.07)
+    p.line(14, 30, 26, 33, "c")
     _grain(p, "F", "Z", "X", 24, 0.05)
     _neck(p)
     p.ell(20, 8, 7, 5, "y")                                          # iron-grey hair, swept back
@@ -653,6 +676,48 @@ def gate_hall(c: PixelCanvas, t: float) -> None:
     c.line(mid + shake, fy0 + 2, mid + shake, fy1 - 2, "#0c0d12")
 
 
+def _void_assassin() -> tuple[str, ...]:
+    """A void assassin, small, for the backdrop: hooded, cloaked, eyes of stolen pink, a violet
+    dagger in each hand."""
+    p = Pix(16, 26)
+    p.poly([(5, 2), (11, 2), (13, 7), (12, 11), (4, 11), (3, 7)], "X")       # the hood
+    p.rect(6, 6, 10, 8, "K")
+    p.set(6.5, 7, "I")
+    p.set(9.5, 7, "I")
+    p.poly([(3, 11), (13, 11), (15, 24), (1, 24)], "x")                     # the cloak
+    p.poly([(5, 11), (11, 11), (10, 19), (6, 19)], "X")
+    p.line(8, 11, 8, 19, "z")
+    p.rect(5, 19, 7, 25, "X")                                               # legs
+    p.rect(9, 19, 11, 25, "X")
+    p.line(2, 15, 0, 10, "z")                                               # the twin daggers
+    p.line(14, 15, 16, 10, "z")
+    p.set(0, 10, "i")
+    p.set(15, 11, "i")
+    p.outline()
+    return p.rows()
+
+
+def _void_soldier() -> tuple[str, ...]:
+    """A void soldier, small, for the backdrop: a black helm with a violet visor, plate, a rifle."""
+    p = Pix(18, 26)
+    p.ell(9, 5, 3.5, 4, "X")                                                # helm
+    p.rect(6, 4, 12, 5, "z")                                                # visor
+    p.poly([(3, 9), (15, 9), (14, 18), (4, 18)], "X")                       # breastplate
+    p.poly([(2, 9), (6, 8), (6, 12), (2, 12)], "x")                         # pauldrons
+    p.poly([(16, 9), (12, 8), (12, 12), (16, 12)], "x")
+    p.line(9, 9, 9, 18, "Z")
+    p.rect(5, 18, 8, 25, "X")
+    p.rect(10, 18, 13, 25, "X")
+    p.rect(1, 13, 17, 14, "K")                                              # the rifle across him
+    p.rect(14, 12, 17, 12, "z")
+    p.set(17, 13, "I")
+    p.outline()
+    return p.rows()
+
+
+_BACKDROP: dict[str, tuple[str, ...]] = {}
+
+
 def breach(c: PixelCanvas, t: float) -> None:
     """The breach: the great doors torn open, the void beyond, and its knights' stolen pink eyes."""
     fx0, fy0, fx1, fy1 = _corridor(c, t, "#ff2a2a", 0.4)
@@ -672,6 +737,16 @@ def breach(c: PixelCanvas, t: float) -> None:
         if flick:
             c.set(x - 1, y, "#ff5ac8")
             c.set(x + 1, y, "#ff5ac8")
+    if not _BACKDROP:
+        _BACKDROP["assassin"], _BACKDROP["soldier"] = _void_assassin(), _void_soldier()
+    pal = {k: v for k, v in PALETTE.items() if v}
+    glow = {**pal, "I": "#ff5ac8" if math.sin(t * 3) > -0.6 else "#8a2a6a"}
+    for name, at, bob in (("assassin", 0.3, 0.0), ("soldier", 0.72, 1.7)):  # in the doorway, close
+        rows = _BACKDROP[name]
+        scale = max(0.5, h * 0.8 / len(rows))
+        x = fx0 + w * at
+        y = fy1 + math.sin(t * 1.4 + bob) * 0.6
+        c.blit_transformed(x, y, rows, glow, scale=scale, pivot=(len(rows[0]) / 2, len(rows)))
     for k in range(14):                                           # dust falling
         x = (k * 37 + int(t * 9)) % c.width
         y = (k * 23 + int(t * 14)) % c.height
