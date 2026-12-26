@@ -6,6 +6,17 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Ember Hearth (`hearthglyph hearth`, and on the title screen): a match-three that feeds a fire.
+  Swap two pieces next to each other to make a line of three or more: kindling, coal, embers,
+  flame, runes and spirits. Lines burn away in licking flames, the pieces above tumble down, and
+  new lines burn in a chain worth more each time. Four in a line leaves a brand that burns its
+  whole row or column, an L or a T a firepot that bursts three by three, and five a blaze that,
+  swapped with any piece, burns every piece of that kind. Each burnt piece feeds the hearth;
+  fill it before the moves run out and it flares, the moves fill up and the next level asks for
+  more. `h` shows a move, a board with none left is shaken up, and the best score is kept.
+  `HearthGame` holds the rules without the screen.
+
 ## [0.18.1] - 2026-12-25
 
 Ember Beat's notes now fall on their own (in 0.18.0 the screen only moved when a key was

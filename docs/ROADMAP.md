@@ -43,6 +43,10 @@ release actually holds.
 - Ember Fall, a falling-block puzzle that burns: full rows catch fire, cinders detonate and
   blast the cells around them, what's left settles and can burn again in a chain (out early,
   in 0.18.1)
+- Ember Hearth, a match-three that feeds a fire: lines of three burn away, the pieces above
+  tumble down and can burn again in a chain; four in a line leaves a brand that burns its row
+  or column, an L or T a firepot that bursts, five a blaze that burns every piece of a kind;
+  fill the hearth before the moves run out and it flares, and the next level starts
 
 ## After 0.18
 
@@ -61,8 +65,8 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
-**0.19, arcade:** a shoot-'em-up, a road racer (the road curving and climbing towards the horizon), a match-3
-puzzle, and their templates.
+**0.19, arcade:** a shoot-'em-up, a road racer (the road curving and climbing towards the horizon), and
+their templates.
 
 **0.20, story and cards:** a deckbuilder, a metroidvania, a visual novel, translations, and packing a game into a single file.
 

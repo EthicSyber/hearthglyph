@@ -488,6 +488,7 @@ hearthglyph duel                     # Ember Duel: a fighting game, four fighter
 hearthglyph delve                    # Ember Delve: a roguelike, a town above and six floors below
 hearthglyph beat                     # Ember Beat: a rhythm game to the games' own songs
 hearthglyph fall                     # Ember Fall: falling blocks; full rows burn, cinders blast
+hearthglyph hearth                   # Ember Hearth: match three, feed the hearth before the moves run out
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
@@ -926,6 +927,26 @@ hearthglyph fall
 
 ![Ember Fall: pieces landing with a flare, two rows burning away, a cinder going off and what's left settling](images/fall.gif)
 
+## Ember Hearth
+
+A match-three that feeds a fire. The board is eight by eight, full of kindling, coal, embers,
+flame, runes and spirits. Move with the arrows, press enter to pick a piece up and an arrow to
+swap it with its neighbour: if that makes a line of three or more, the line burns away in licking
+flames, the pieces above tumble into the gap, new ones drop in from the top, and any lines they
+make burn too, a chain worth more each time. A swap that makes nothing slides back and costs no
+move. Four in a line leaves a brand behind, which burns its whole row or column when it goes; an
+L or a T leaves a firepot, which bursts three by three; five in a line leaves a blaze, which,
+swapped with any piece, burns every piece of that kind. Every burnt piece feeds the hearth beside
+the board: fill it before the moves run out and it flares, the moves fill up again and the next
+level asks for more. `h` shows a move if you're stuck, a board with none left is shaken up, and
+the best score is kept.
+
+```sh
+hearthglyph hearth
+```
+
+![Ember Hearth: moves made one after another, lines burning in licking flames, pieces tumbling into the gaps, and the hearth filling until it flares](images/hearth.gif)
+
 ## Ember Beat
 
 A rhythm game to the games' own songs. Notes fall down four lanes in time with the music: the
@@ -982,7 +1003,7 @@ hearthglyph/
               life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat,
-              Ember Fall
+              Ember Fall, Ember Hearth
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t27)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py

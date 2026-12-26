@@ -36,6 +36,7 @@ class TitleScene(Scene):
             MenuItem("Ember Delve", "delve", hint="roguelike · a town above · six floors down"),
             MenuItem("Ember Beat", "beat", hint="rhythm · six songs · three ways hard"),
             MenuItem("Ember Fall", "fall", hint="falling blocks · rows burn · cinders blast"),
+            MenuItem("Ember Hearth", "hearth", hint="match three · feed the hearth"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
             MenuItem("Options", "options", hint="theme · speed · volume · music · captions"),
             MenuItem("Quit", "quit"),
@@ -102,6 +103,9 @@ class TitleScene(Scene):
         elif v == "fall":
             from .fall import FallScene
             self.app.push(FallScene())
+        elif v == "hearth":
+            from .hearth import HearthScene
+            self.app.push(HearthScene())
         elif v == "arena":
             from .arena import ArenaScene
             self.app.push(ArenaScene())
@@ -158,7 +162,7 @@ class TitleScene(Scene):
         tagline = "terminal toolkit · card table · realm"
         s.text(x0 + (lw - len(tagline)) // 2, top + 3, tagline, Style.parse("#8a8178 on #0f0b09"))
         r = Rect(0, 0, W, H).centered(62, len(self.menu.items))
-        r = Rect(r.x, top + 6, r.w, r.h)
+        r = Rect(r.x, top + 6, r.w, max(3, min(r.h, H - 2 - (top + 6))))   # scrolls on a short screen
         s.fill(" ", th.panel, r.inset(-2, -1))
         self.menu.draw(s.sub(r))
         motto = "a little flame in the hearth"

@@ -1844,6 +1844,26 @@ def clip_fall() -> None:
     record("fall", scene, (60, 25), script, "hearthglyph fall", fps=12)
 
 
+def clip_hearth() -> None:
+    """Ember Hearth: a brand in the bottom row, moves found and made, lines burning, the brand
+    taking its row, pieces tumbling and the hearth filling."""
+    from hearthglyph.games.hearth import Gem, HearthScene
+    scene = HearthScene(seed=5, folder=OUT / ".hearth", music=False)
+    g = scene.game
+    g.heat = 44
+    g.board[7][3] = Gem(g.board[7][3].kind, "brand-row")
+
+    def move(app: App) -> None:
+        if g.state == "idle" and g.hint():
+            a, b = g.hint()
+            scene.cursor = b
+            g.swap(a, b)
+    script: list = [("wait", 0.8)]
+    for _ in range(5):
+        script += [("call", move), ("wait", 1.6)]
+    record("hearth", scene, (76, 21), script, "hearthglyph hearth", fps=12)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1859,7 +1879,8 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "front": clip_front, "rts": clip_rts, "rtsmap": clip_rtsmap, "unitedit": clip_unitedit,
          "tactics": clip_tactics, "banners": clip_banners, "tacticsmap": clip_tacticsmap, "jobedit": clip_jobedit,
          "tracker": clip_tracker, "beat": clip_beat, "sequencer": clip_sequencer, "voices": clip_voices,
-         "sounds": clip_sounds, "fall": clip_fall}
+         "sounds": clip_sounds, "fall": clip_fall,
+         "hearth": clip_hearth}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 
