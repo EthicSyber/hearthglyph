@@ -1892,6 +1892,28 @@ def clip_drive() -> None:
     record("drive", scene, (80, 24), [("wait", 3.0), ("call", burn), ("wait", 4.0)], "hearthglyph drive", fps=12)
 
 
+def clip_wing() -> None:
+    """Ember Wing: the ship with three red lasers against a warden firing back, until it falls."""
+    from hearthglyph.games.wing import BOSS_EVERY, WingScene
+    scene = WingScene(seed=2, folder=OUT / ".wing", music=False)
+    g = scene.game
+    g.wave, g.power, g.pause = BOSS_EVERY - 1, 3, 0.2
+
+    def held(name: str) -> bool:               # a pilot under the target, out of the embers' way
+        foe = g.foes[0] if g.foes else None
+        want = foe.x if foe else g.x
+        near = [s for s in g.shots if not s.mine and 0 < g.y - s.y < 18 and abs(s.x - g.x) < 5]
+        if near:
+            want = g.x + (6 if near[0].x < g.x else -6)
+        return (name == "right" and want > g.x + 1) or (name == "left" and want < g.x - 1)
+    scene.held = held
+
+    def finish(app: App) -> None:
+        if g.foes:
+            g.foes[0].hp = 1
+    record("wing", scene, (60, 26), [("wait", 6.0), ("call", finish), ("wait", 2.5)], "hearthglyph wing", fps=12)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1908,7 +1930,8 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "tactics": clip_tactics, "banners": clip_banners, "tacticsmap": clip_tacticsmap, "jobedit": clip_jobedit,
          "tracker": clip_tracker, "beat": clip_beat, "sequencer": clip_sequencer, "voices": clip_voices,
          "sounds": clip_sounds, "fall": clip_fall,
-         "hearth": clip_hearth, "drive": clip_drive}
+         "hearth": clip_hearth, "drive": clip_drive,
+         "wing": clip_wing}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

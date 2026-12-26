@@ -490,6 +490,7 @@ hearthglyph beat                     # Ember Beat: a rhythm game to the games' o
 hearthglyph fall                     # Ember Fall: falling blocks; full rows burn, cinders blast
 hearthglyph hearth                   # Ember Hearth: match three, feed the hearth before the moves run out
 hearthglyph drive                    # Ember Drive: a road racer at night; laps buy time, passing stokes a boost
+hearthglyph wing                     # Ember Wing: a shoot-'em-up, red lasers, waves and wardens
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
@@ -967,6 +968,23 @@ hearthglyph drive
 
 ![Ember Drive: the black car through bends and over a hill at night, passing cars, the kindle filling and burning for a boost](images/drive.gif)
 
+## Ember Wing
+
+A shoot-'em-up through the ash fields. Your ship is dark gunmetal, with orange running lights
+on its wings and nose and an engine burning orange, and it fires red lasers. Waves of ash drones
+sweep across, dive in a V and weave down in pairs; gunships hold the top of the screen and fire
+embers back at you; cinder rocks tumble through. Every fifth wave a warden ship comes, its core
+glowing, firing aimed bursts, fans and rings in turn. Shoot what comes and catch the sparks that
+fall from it: a second and third laser, or a shield that takes one hit. Losing a ship costs a
+laser and leaves you safe for a moment; lose all three and it's over. Fly with the arrows; space
+fires, or `f` leaves it firing by itself. The best score is kept.
+
+```sh
+hearthglyph wing
+```
+
+![Ember Wing: the ship with three red lasers against a warden firing rings of embers back, until the warden falls in a burst](images/wing.gif)
+
 ## Ember Beat
 
 A rhythm game to the games' own songs. Notes fall down four lanes in time with the music: the
@@ -1023,7 +1041,7 @@ hearthglyph/
               life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat,
-              Ember Fall, Ember Hearth, Ember Drive
+              Ember Fall, Ember Hearth, Ember Drive, Ember Wing
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t27)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py

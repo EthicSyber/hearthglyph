@@ -24,6 +24,14 @@ All notable changes are recorded here. The format follows
   flames growing and licking off the car. Hit the scenery and you spin out; run into the back of
   a car and you're slowed. The best distance is kept, and `DriveGame` holds the race without the
   screen.
+- Ember Wing (`hearthglyph wing`, and on the title screen): a shoot-'em-up. Your ship is dark
+  gunmetal with orange running lights and an engine burning orange, and it fires red lasers.
+  Waves of ash drones sweep, dive and weave down the screen; gunships hold the top and fire
+  embers back; cinder rocks tumble through; and every fifth wave a warden ship comes, firing
+  aimed bursts, fans and rings in turn. Catch the sparks that fall from what you shoot for a
+  second and third laser or a shield. Three ships, and the best score is kept; space fires, or
+  `f` leaves it firing by itself. `WingGame` holds the game without the screen, and a shot that
+  moves further than a foe is tall in one frame still hits it.
 
 ## [0.18.1] - 2026-12-25
 

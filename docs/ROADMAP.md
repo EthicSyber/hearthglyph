@@ -50,6 +50,9 @@ release actually holds.
 - Ember Drive, a road racer at night: a metallic black car with ember lights and fire from its
   exhausts, on a road that winds and climbs towards a glowing horizon with braziers beside it;
   laps put time on the clock, passing cars and running flat out stoke a boost
+- Ember Wing, a shoot-'em-up in a sci-fi ember ship: gunmetal with orange running lights and
+  an engine burning orange, firing red lasers at waves of ash drones, gunships and cinder rocks,
+  with a warden ship every fifth wave that fires three ways
 
 ## After 0.18
 
@@ -68,7 +71,7 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
-**0.19, arcade:** a shoot-'em-up, and templates for the arcade games.
+**0.19, arcade:** templates for the arcade games.
 
 **0.20, story and cards:** a deckbuilder, a metroidvania, a visual novel, translations, and packing a game into a single file.
 
