@@ -67,6 +67,8 @@ VOICES = {
     "sprite": Voice(420, 1.4, 1.5, wave="sine", volume=0.4),
     "robot": Voice(110, 0.9, 1.0, robot=1.0, wave="square"),
     "ghost": Voice(190, 0.7, 1.1, robot=0.3, wave="sine", volume=0.35),
+    "lady": Voice(215, 0.95, 1.15, wave="triangle"),
+    "void": Voice(85, 0.8, 0.75, robot=0.45, wave="saw", volume=0.5),
 }
 
 _VOWELS = "aeiouy"

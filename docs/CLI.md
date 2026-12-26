@@ -42,7 +42,7 @@ positional arguments:
                         unitedit, lootedit, delve, wing, drive, hearth, fall,
                         beat, banners, front, hold, crypt, dungeon,
                         dungeonedit, stageedit, fighteredit, moveedit, duel,
-                        trials, novel, replay, arcade, fight, training,
+                        trials, talos, novel, replay, arcade, fight, training,
                         versus, frames, paths, tactics, jobedit, tracker,
                         tacticsmap, rts, atlas, loot, minds, genlab, sectors,
                         3d, world, shoot, worldedit, armouryedit, modeledit,
@@ -327,6 +327,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `moveedit` | the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json] |
 | `duel` | Ember Duel: a fighting game in the Kindle world: arcade, versus, training, trials and replays |
 | `trials` | combo trials: choose a fighter and land each combo on the dummy |
+| `talos` | Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos |
 | `novel` | read a visual novel written as a plain-text story: novel FILE.story |
 | `replay` | watch a saved fight again: replay FILE.json (fights save them with s when they're over) |
 | `arcade` | arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending |

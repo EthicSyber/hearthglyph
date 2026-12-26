@@ -492,6 +492,7 @@ hearthglyph hearth                   # Ember Hearth: match three, feed the heart
 hearthglyph drive                    # Ember Drive: a road racer at night; laps buy time, passing stokes a boost
 hearthglyph wing                     # Ember Wing: a shoot-'em-up, red lasers, waves and wardens
 hearthglyph novel my.story           # read a visual novel written as a plain-text story
+hearthglyph talos                    # Hearth Kingdom: Lady Talos, a visual novel with four endings
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
@@ -1053,6 +1054,26 @@ skipping to the next choice, saves, and the endings you've found. A mistake in a
 line. `hearthglyph novel my.story` reads any story; [the guide](ENGINE.md#visual-novels) shows how
 to write one.
 
+## Hearth Kingdom: Lady Talos
+
+A visual novel. Lady Talos, heir of the Kingdom of Hearth, holds Helms Gate with the twenty
+knights she has left. The void knights hammering at the doors were her father's own; their
+commander, Vlad Wilhelmson of the Honor Guard, crowned himself in the void and stole the colour of
+her birthstone, pink tourmaline, for its light. Now he wants the heir of Hearth. Her choices
+decide who stands with her, what she says to him, and what she does at the gate's plasma core,
+and they lead to one of four endings; the endings found are kept. Everyone is drawn as pixel art
+in their moods (Talos with her ring-guarded magenta blade and honeycomb holo-shield, Captain
+Halloran, the Azure Knights, the Honor Battalion and Vlad in his crown of darkness), the
+backgrounds move (alarm lights, falling dust, a swinging lamp, the dawn), and everyone speaks in
+a voice of their own. The story is a plain text file, `hearthglyph/games/stories/talos.story`,
+read by the [visual novel engine](ENGINE.md#visual-novels).
+
+```sh
+hearthglyph talos
+```
+
+![Hearth Kingdom: Lady Talos: the alarms at Helms Gate, Talos taking the report, then Vlad Wilhelmson at the breach, his knights' eyes burning her stolen pink](images/talos.gif)
+
 ## Project layout
 
 ```
@@ -1079,7 +1100,8 @@ hearthglyph/
               life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat,
-              Ember Fall, Ember Hearth, Ember Drive, Ember Wing
+              Ember Fall, Ember Hearth, Ember Drive, Ember Wing, Hearth Kingdom: Lady Talos
+              (talos, talos_art and stories/)
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t27)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py

@@ -1914,6 +1914,27 @@ def clip_wing() -> None:
     record("wing", scene, (60, 26), [("wait", 6.0), ("call", finish), ("wait", 2.5)], "hearthglyph wing", fps=12)
 
 
+def clip_talos() -> None:
+    """Hearth Kingdom: Lady Talos: the alarm at Helms Gate, Halloran's report, then Vlad on the
+    speakers at the breach, his knights' eyes burning her stolen pink."""
+    from hearthglyph.games.talos import TalosScene
+    scene = TalosScene(folder=OUT / ".talos", music=False)
+
+    def jump(scene_name: str, lines: int):
+        def go(app: App) -> None:
+            r = scene.reading
+            r.current = None
+            r._goto(scene_name)
+            for _ in range(lines):
+                r.next()
+            scene.shown_chars = 0.0
+            scene._cues()
+        return go
+    script: list = [("wait", 2.2), "enter", ("wait", 0.6), "enter", ("wait", 2.4), "enter", ("wait", 2.6),
+                    ("call", jump("voice", 3)), ("wait", 2.0), "enter", ("wait", 1.6), "enter", ("wait", 2.6)]
+    record("talos", scene, (84, 26), script, "hearthglyph talos", fps=12)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1931,7 +1952,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "tracker": clip_tracker, "beat": clip_beat, "sequencer": clip_sequencer, "voices": clip_voices,
          "sounds": clip_sounds, "fall": clip_fall,
          "hearth": clip_hearth, "drive": clip_drive,
-         "wing": clip_wing}
+         "wing": clip_wing, "talos": clip_talos}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 
