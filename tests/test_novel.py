@@ -240,3 +240,22 @@ def test_m_draws_the_pictures_in_the_next_pixel_mode():
     modes = list(pixel_modes())
     assert scene.mode == modes[(modes.index("half") + 1) % len(modes)] if "half" in modes else scene.mode != "half"
     assert "pixels:" in app.snapshot()
+
+
+def test_portraits_keep_their_shape_in_every_pixel_mode(monkeypatch):
+    from hearthglyph.term.pixels import PixelCanvas
+    drawn = []
+    real = PixelCanvas.blit_scaled
+
+    def spy(self, x, y, pixels, palette, width, height, bottom=None):
+        drawn.append((self.aspect, width, height))
+        return real(self, x, y, pixels, palette, width, height, bottom)
+    monkeypatch.setattr(PixelCanvas, "blit_scaled", spy)
+    story = parse_story("cast wren = Wren, #8ad0ff\n== a\nshow wren\nwren: Hello.\nend e E")
+    art = NovelArt(portraits={("wren", ""): (["aaaa"] * 8, {"a": "#8ad0ff"})})
+    for mode in ("half", "quadrant", "sextant"):
+        app = App(NovelScene(story, art, mode=mode), headless=(60, 24))
+        app.step(dt=0)
+    for aspect, width, height in drawn:              # 4 wide, 8 tall: half as wide as tall, on screen
+        assert abs(width / (height * aspect) - 0.5) < 0.01
+    assert {round(a, 2) for a, _w, _h in drawn} == {1.0, 2.0, 1.33}

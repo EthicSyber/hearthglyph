@@ -934,16 +934,17 @@ class NovelScene(Scene):
             tall = max(1, len(rows))
             centre = {"left": 0.22, "centre": 0.5, "right": 0.78}.get(place, 0.5)
             dim = (lambda col: _dim(col)) if speaking and speaking != key else None
-            fit = c.height * 0.95 / tall                      # as tall as the picture allows
-            if fit >= 1:                                      # whole pixels when there's room
-                scale = int(fit)
-                width = max(len(row) for row in rows) * scale
-                c.blit(int(c.width * centre - width / 2), c.height - tall * scale, rows, palette, tint=dim,
-                       scale=scale, flip=place == "right")
-            else:                                             # shrunk to fit, its feet on the floor
-                c.blit_transformed(c.width * centre, c.height, rows, palette, scale=fit,
-                                   pivot=(max(len(row) for row in rows) / 2, tall), tint=dim,
-                                   flip=place == "right")
+            wide = max(len(row) for row in rows)
+            if place == "right":                              # facing in from the right
+                rows = [row[::-1].rjust(wide, ".") for row in rows]
+            if dim is not None:
+                palette = {k: dim(v) for k, v in palette.items()}
+            fit = c.height * 0.95 / tall                      # as tall as the picture allows,
+            if fit >= 1:                                      # in whole pixels when there's room
+                fit = int(fit)
+            height = tall * fit                               # drawn with square pixels on screen,
+            width = wide * fit * c.aspect                     # however tall the canvas's pixels are
+            c.blit_scaled(c.width * centre - width / 2, c.height - height, rows, palette, width, height)
         if self.flash:
             colour, left = self.flash
             if left > 0.18:

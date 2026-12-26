@@ -14,7 +14,8 @@ All notable changes are recorded here. The format follows
   music, sounds, waits, shakes and flashes. `parse_story` names the line of any mistake and
   `check_story` also finds scenes nothing leads to; `Reading` walks a story without a screen
   (flags, the stage, the backlog, saves); `NovelScene` reads it with backgrounds and portraits
-  from a `NovelArt` (a portrait can be frames that play in turn; `m` switches the pixel mode), the
+  from a `NovelArt` (a portrait can be frames that play in turn, and keeps its shape in every pixel
+  mode; `m` switches the pixel mode), the
   speaker bright and the rest
   dimmed, the words typing out in their voice,
   a read-back, reading on by itself, skipping to the next choice, hiding the words, saves and the
@@ -35,6 +36,12 @@ All notable changes are recorded here. The format follows
   quietly so the flags and the stage are set), follows the jump on your line (`ctrl+o`) and keeps
   it (`ctrl+s`). `story_map`, `endings_from`, `path_to`, `read_to`, `scene_lines` and `scene_at`
   give its pieces to tools of your own.
+- A visual novel template (`hearthglyph new NAME --template novel`): a short story in
+  `story.story` with two people, a choice that matters and two endings; their portraits as sprites
+  in `portraits/` (one file for each mood, to draw in `hearthglyph spriteedit`); backgrounds that
+  move, in `backgrounds.py`; `python game.py --edit` for the story editor and `--check` for
+  mistakes; and tests that read every path to every ending and check everything the story names
+  is drawn.
 
 ## [0.19.0] - 2026-12-25
 

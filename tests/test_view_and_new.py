@@ -395,7 +395,7 @@ def test_a_new_rhythm_game_plays_and_its_tests_pass(tmp_path, capsys):
     assert "rhythm" in TEMPLATES
 
 
-def _new_project_passes(tmp_path, capsys, template, name, expect_files, expect_next):
+def _new_project_passes(tmp_path, capsys, template, name, expect_files, expect_next, passed=3):
     folder = tmp_path / name
     assert main(["new", str(folder), "--template", template]) == 0
     out = capsys.readouterr().out
@@ -411,7 +411,7 @@ def _new_project_passes(tmp_path, capsys, template, name, expect_files, expect_n
     run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
                          capture_output=True, text=True, encoding="utf-8", env=env, timeout=240)
     assert run.returncode == 0, run.stdout + run.stderr
-    assert "3 passed" in run.stdout
+    assert f"{passed} passed" in run.stdout
     assert template in TEMPLATES
 
 
@@ -421,6 +421,15 @@ def test_a_new_falling_block_game_plays_and_its_tests_pass(tmp_path, capsys):
 
 def test_a_new_match_three_game_plays_and_its_tests_pass(tmp_path, capsys):
     _new_project_passes(tmp_path, capsys, "match", "garden gems", {"pieces.json"}, ["python game.py"])
+
+
+def test_a_new_visual_novel_reads_and_its_tests_pass(tmp_path, capsys):
+    _new_project_passes(tmp_path, capsys, "novel", "gull point", {
+        "story.story", "backgrounds.py", "portraits/ada.json", "portraits/ada-worried.json", "portraits/wren.json",
+        "portraits/wren-glad.json"}, ["python game.py --edit"], passed=4)
+    folder = tmp_path / "gull point"
+    story = (folder / "story.story").read_text("utf-8")
+    assert "title: Gull point" in story and "__TITLE__" not in story
 
 
 def test_a_new_road_racer_plays_and_its_tests_pass(tmp_path, capsys):

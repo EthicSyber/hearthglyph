@@ -152,6 +152,7 @@ pytest                                  # its tests
 
 hearthglyph new my-race --template racer      # the course in course.json
 hearthglyph new my-wing --template shmup      # the waves in waves.json
+hearthglyph new my-tale --template novel      # a visual novel: the story in story.story
 ```
 
 Those two are puzzles whose pieces are a file, `pieces.json`. In the falling-block one each piece
@@ -161,6 +162,14 @@ kind is a name, a symbol and a colour, from three kinds to eight. The racer's `c
 the road piece by piece (`["curve", 50, 3]`, `["hill", 60, 25]` and so on), the clock, the other
 cars, the scenery and the colours; the shoot-'em-up's `waves.json` holds the kinds of wave in
 turn, the wardens, the gunships, the ships and the colours of yours and its lasers.
+
+The visual novel's story is `story.story`, the plain text the [visual novel engine](#visual-novels)
+reads: a storm, a lighthouse with its lamp gone dark, two people and a choice, and two endings.
+Each person's look is a sprite in `portraits/`, one file for each mood (`wren.json` for any mood,
+`wren-glad.json` when glad), to draw in `hearthglyph spriteedit`; the backgrounds are functions in
+`backgrounds.py`, drawn every frame so the rain falls and the lighthouse beam turns.
+`python game.py --edit` opens it in the story editor, played with its own art, and its tests
+read every path to check each ending can be reached and everything the story names is drawn.
 
 ## The game loop
 
@@ -3773,7 +3782,9 @@ colour), and the words typing themselves out along the bottom in the speaker's v
 on, the arrows and enter choose, `b` reads back, `a` reads on by itself, tab skips to the next
 choice, `h` hides the words, and with a `Store`, `s` saves, `l` loads and the endings reached are
 kept. A portrait can also be a list of frames, played in turn at `NovelArt(fps=8)` (a flickering
-blade, a blink), and `m` draws the pictures in the next pixel mode, for terminals that draw one
+blade, a blink). Portraits are drawn with square pixels on screen whatever the pixel mode (in the
+quadrant and sextant modes a canvas's pixels are taller than they are wide), and `m` draws the
+pictures in the next pixel mode, for terminals that draw one
 mode's characters more cleanly than another's. `hearthglyph novel STORY.story` reads any story file.
 
 ### Writing one in the story editor

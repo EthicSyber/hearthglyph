@@ -521,6 +521,7 @@ hearthglyph new my-bricks --template blocks    # a falling-block puzzle whose pi
 hearthglyph new my-gems --template match       # a match-three puzzle whose pieces are a file
 hearthglyph new my-race --template racer       # a road racer whose course is a file
 hearthglyph new my-wing --template shmup       # a shoot-'em-up whose waves are a file
+hearthglyph new my-tale --template novel       # a visual novel whose story is a plain text file
 ```
 
 | | |
@@ -1060,6 +1061,12 @@ where it leads, redrawn as you type: the scene your cursor is in is lit, with th
 reachable from it, jumps to scenes not yet written are marked, and mistakes are listed as you
 make them. It plays the story from the start or from the scene you're in, and follows a jump to
 its scene. `hearthglyph storyedit talos` opens a copy of Lady Talos's script, played with her art.
+
+`hearthglyph new my-tale --template novel` starts a visual novel of your own: a short story in
+`story.story` (a lighthouse keeper, her apprentice, a storm and a ship, and two endings), portraits
+to draw in the sprite editor (one file for each mood, a blink in a sprite's frames), backgrounds
+that move, written in `backgrounds.py`, `python game.py --edit` for the story editor, and tests
+that read every path to every ending.
 
 ![The story editor on Lady Talos's script: the map lighting the scene the cursor is in, a jump to a scene not yet written marked in red, then the story played from that scene](images/storyedit.gif)
 

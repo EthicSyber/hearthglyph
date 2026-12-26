@@ -44,12 +44,14 @@ TEMPLATES = {
              "the colours and your car",
     "shmup": "a shoot-'em-up whose waves are a file: the waves in turn, wardens, gunships, lives, and your "
              "ship's and lasers' colours",
+    "novel": "a visual novel whose story is a plain text file: two people, a choice that matters, two endings, "
+             "portraits to draw in the sprite editor, moving backgrounds, and the story editor",
 }
 
 #: Templates kept as real folders in hearthglyph/templates (copied, with placeholders filled in).
 FOLDER_TEMPLATES = ("platformer", "dungeon", "fighter", "roguelike", "shooter", "strategy", "tactics", "rhythm",
-                    "blocks", "match", "racer", "shmup")
-_FILLED = (".py", ".md", ".txt", ".toml", ".json")
+                    "blocks", "match", "racer", "shmup", "novel")
+_FILLED = (".py", ".md", ".txt", ".toml", ".json", ".story")
 
 _ADVENTURE_README = """# {title}
 
