@@ -167,6 +167,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: town life](#engine-town-life)
 - [Engine: quests](#engine-quests)
 - [Engine: visual novels](#engine-visual-novels)
+- [Engine: the story editor](#engine-the-story-editor)
 - [Engine: the roguelike](#engine-the-roguelike)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
@@ -13608,6 +13609,88 @@ pixel mode; `s` saves and `l` loads (when `store` is given); esc leaves.
 *exception* · extends `HearthValueError`
 
 A mistake in a story, with the line it's on.
+
+## Engine: the story editor
+
+`hearthglyph.engine.storyedit` — Writing a visual novel with a map of its scenes and branches, and playing it from any scene.
+
+### `StoryEditor(text: str = STARTER, path: 'str | Path | None' = None, on_save: Callable[[str], Any] | None = None, art: NovelArt | None = None)`
+
+*class* · extends `Scene`
+
+Edit a story's `text`. `path` is where `ctrl+s` writes it (or call `on_save(text)`
+instead); `art` is what the reader draws when you play it (silhouettes without).
+
+- `.text`
+- `.errors` — The problems that stop the story being read (the rest are warnings).
+- `.changed`
+- `.scene` — The scene the cursor is in.
+- `.save() -> bool`
+- `.play(scene: str | None = None) -> bool` — Read the story in the reader, from `scene` (the start if None).
+- `.follow() -> bool` — Go to the scene the jump or choice on the cursor's line leads to.
+- `.first_problem() -> bool` — Go to the line of the first problem that names one.
+- `.leave() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.map_lines() -> list[tuple[str, str]]` — The map as lines of text, each with what it is: `scene`, `here` (the scene the cursor is in), `go`, `choice`, `if`, `end` or `missing` (a jump to a scene that isn't written yet).
+- `.summary() -> str`
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `storyedit(path: 'str | Path | None' = None, art: NovelArt | None = None) -> StoryEditor`
+
+*function*
+
+The story editor for a file: what it says if it's there, else a story to start from, kept
+to that file (`story.story` in this folder when no file is given).
+
+### `story_map(story: Story) -> dict[str, list[Exit]]`
+
+*function*
+
+Every scene of a story with its ways out, in the order they're written.
+
+### `Exit(kind: str, target: str, label: str = '')`
+
+*class*
+
+One way out of a scene: `kind` is `go` (`-> scene`), `if` (a jump when its
+condition holds), `choice` (a choice's option, `label` its words) or `end` (an ending,
+`target` its name and `label` its title).
+
+### `endings_from(story: Story, scene: str) -> list[str]`
+
+*function*
+
+The endings a reader could reach from `scene`, in the order they're written, taking
+every jump and choice as open (conditions aren't weighed).
+
+### `path_to(story: Story, start: str, scene: str) -> list[str] | None`
+
+*function*
+
+The shortest run of scenes from `start` to `scene` (both included), taking every jump
+and choice as open, or None if `scene` can't be reached from there.
+
+### `read_to(story: Story, scene: str, limit: int = 20000) -> dict[str, Any] | None`
+
+*function*
+
+Read `story` from its start to the beginning of `scene` and return the place as
+`Reading.save` data, with the flags set and the stage as they'd be by then; None if no
+way of choosing gets there. At each choice it tries the way that looks shortest first, and
+others when a condition turns the reading aside.
+
+### `scene_lines(text: str) -> dict[str, int]`
+
+*function*
+
+Where each scene starts in a story's text, as `{name: line}` (lines count from 1), in
+the order they're written. Works on text with mistakes in it too.
+
+### `scene_at(text: str, line: int) -> str | None`
+
+*function*
+
+The scene the given line (from 1) is in, or None before the first scene.
 
 ## Engine: the roguelike
 

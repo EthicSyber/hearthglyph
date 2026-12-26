@@ -1935,6 +1935,28 @@ def clip_talos() -> None:
     record("talos", scene, (84, 26), script, "hearthglyph talos", fps=12)
 
 
+def clip_storyedit() -> None:
+    """The story editor on Lady Talos's script: the map following the cursor, a jump followed to
+    its scene, a mistake typed and marked, then the story played from the scene you're in."""
+    from hearthglyph.engine.storyedit import StoryEditor
+    from hearthglyph.games.talos import STORY
+    from hearthglyph.games.talos_art import art
+    text = STORY.read_text("utf-8")
+    scene = StoryEditor(text, path=OUT / ".storyedit.story", art=art())
+    start = next(i for i, line in enumerate(text.splitlines()) if line.startswith("* Rally")) - 4
+
+    def to(row: int):
+        def go(app: App) -> None:
+            scene.area.goto(row)
+        return go
+    script: list = [("call", to(start)), ("wait", 1.0)]
+    script += [k for _ in range(4) for k in ("down", ("wait", 0.3))]
+    script += [("wait", 0.6), "ctrl+o", ("wait", 1.4), "end", "enter"]
+    script += [k for ch in "-> moor" for k in (ch, ("wait", 0.07))]
+    script += [("wait", 1.8)] + ["backspace"] * 8 + [("wait", 0.8), "ctrl+p", ("wait", 2.2), "enter", ("wait", 2.4)]
+    record("storyedit", scene, (100, 28), script, "hearthglyph storyedit talos", fps=12)
+
+
 CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, "palette": clip_palette,
          "mapedit": clip_mapedit, "adventure": clip_adventure, "spriteedit": clip_spriteedit, "chase": clip_chase, "realm": clip_realm, "zoom": clip_zoom, "light": clip_light, "fx": clip_fx, "battle": clip_battle,
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
@@ -1952,7 +1974,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "tracker": clip_tracker, "beat": clip_beat, "sequencer": clip_sequencer, "voices": clip_voices,
          "sounds": clip_sounds, "fall": clip_fall,
          "hearth": clip_hearth, "drive": clip_drive,
-         "wing": clip_wing, "talos": clip_talos}
+         "wing": clip_wing, "talos": clip_talos, "storyedit": clip_storyedit}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

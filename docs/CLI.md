@@ -42,19 +42,20 @@ positional arguments:
                         unitedit, lootedit, delve, wing, drive, hearth, fall,
                         beat, banners, front, hold, crypt, dungeon,
                         dungeonedit, stageedit, fighteredit, moveedit, duel,
-                        trials, talos, novel, replay, arcade, fight, training,
-                        versus, frames, paths, tactics, jobedit, tracker,
-                        tacticsmap, rts, atlas, loot, minds, genlab, sectors,
-                        3d, world, shoot, worldedit, armouryedit, modeledit,
-                        models, distort, sprites, iso, steampunk, weather,
-                        sounds, sequencer, voices, fxedit, a card game key, or
-                        a Python file
+                        trials, talos, novel, storyedit, replay, arcade,
+                        fight, training, versus, frames, paths, tactics,
+                        jobedit, tracker, tacticsmap, rts, atlas, loot, minds,
+                        genlab, sectors, 3d, world, shoot, worldedit,
+                        armouryedit, modeledit, models, distort, sprites, iso,
+                        steampunk, weather, sounds, sequencer, voices, fxedit,
+                        a card game key, or a Python file
   ARG                   a file for play, climb, crypt, models, world, shoot,
                         worldedit, armouryedit, modeledit, frames, moveedit,
-                        fighteredit, stageedit, mapedit, leveledit, dungeon,
-                        dungeonedit, spriteedit, sounds, fxedit or view, a
-                        folder for arena or front (or front's mission number),
-                        a name for new, or arguments for a Python file
+                        fighteredit, stageedit, mapedit, leveledit, storyedit,
+                        novel, dungeon, dungeonedit, spriteedit, sounds,
+                        fxedit or view, a folder for arena or front (or
+                        front's mission number), a name for new, or arguments
+                        for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -329,6 +330,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `trials` | combo trials: choose a fighter and land each combo on the dummy |
 | `talos` | Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos |
 | `novel` | read a visual novel written as a plain-text story: novel FILE.story |
+| `storyedit` | the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos] |
 | `replay` | watch a saved fight again: replay FILE.json (fights save them with s when they're over) |
 | `arcade` | arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending |
 | `fight` | choose fighters, costumes and a stage, then fight (the computer, or a friend with --two): fight [FIGHTER.json ...] |

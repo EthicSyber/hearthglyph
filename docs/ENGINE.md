@@ -15,7 +15,8 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Replays and ghosts](#replays-and-ghosts): playing a game back exactly, and racing your best run
 - [Settings, controls and achievements](#settings-controls-and-achievements): what every game shares
 - [The level editor](#the-level-editor): paint a text level and play it where you are
-- [Visual novels](#visual-novels): stories as plain text, read with portraits, backgrounds and choices
+- [Visual novels](#visual-novels): stories as plain text, read with portraits, backgrounds and choices,
+  and an editor that maps their branches
 
 To see it all in one game, play Ember Climb (`hearthglyph climb`): three levels and a boss, made
 only with what this guide describes. Its code is in `hearthglyph/games/climb`, its levels are the
@@ -3774,3 +3775,35 @@ choice, `h` hides the words, and with a `Store`, `s` saves, `l` loads and the en
 kept. A portrait can also be a list of frames, played in turn at `NovelArt(fps=8)` (a flickering
 blade, a blink), and `m` draws the pictures in the next pixel mode, for terminals that draw one
 mode's characters more cleanly than another's. `hearthglyph novel STORY.story` reads any story file.
+
+### Writing one in the story editor
+
+`hearthglyph storyedit my.story` opens a story (or a short one to start from, if the file isn't
+there yet) with its text on the left and a map on the right: every scene, where each one goes
+(its jumps, its conditions and its choices) and the endings, redrawn as you type. The scene your
+cursor is in is lit, with the endings that can still be reached from it, and a jump to a scene
+that isn't written yet shows in red. Mistakes are listed underneath as you make them; `ctrl+g`
+goes to the line, and the map keeps showing the last story that could be read until it's fixed.
+`ctrl+o` follows the jump or choice on your line to its scene. `ctrl+t` plays the story in the
+reader from the start, and `ctrl+p` from the scene you're in: it reads the story up to that scene
+quietly, taking the choices that lead there, so the flags, the background and who's on stage are
+as they would be (`read_to(story, scene)` gives that place as save data). esc in the reader comes
+back to the text. `ctrl+s` keeps it. `hearthglyph storyedit talos` puts a copy of
+Lady Talos's script in this folder and opens it, played with her art.
+
+The map is built from plain functions, for tools of your own:
+
+```python
+from hearthglyph.engine.novel import parse_story
+from hearthglyph.engine.storyedit import STARTER, StoryEditor, endings_from, read_to, scene_lines, story_map
+from hearthglyph.term import App
+
+story = parse_story(STARTER)                  # the story the editor starts from
+print(story_map(story)["opening"])            # its ways out: [Exit('choice', 'where', ...), ...]
+print(endings_from(story, "opening"))         # ['alone', 'together']
+print(scene_lines(STARTER))                   # where each scene starts: {'opening': 6, ...}
+print(read_to(story, "trusted")["flags"])     # read up to a scene, choosing the way: {'trust': 1}
+
+kept = []                                     # what ctrl+s keeps (or give path= for a file)
+App(StoryEditor(STARTER, on_save=kept.append)).run()
+```

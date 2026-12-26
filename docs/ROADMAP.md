@@ -45,6 +45,8 @@ release actually holds.
   endings, and a reader with read-back, saves and the endings found
 - Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void knights and their
   stolen light, four endings
+- the story editor: a visual novel's text beside a map of its scenes and branches, its mistakes
+  as you type, and playing it from any scene
 
 ## After 0.19
 
@@ -63,7 +65,7 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
-**0.20, story and cards:** a script editor and a visual novel template, then translations, a
+**0.20, story and cards:** a visual novel template, then translations, a
 deckbuilder, a metroidvania, and packing a game into a single file.
 
 ## The security track

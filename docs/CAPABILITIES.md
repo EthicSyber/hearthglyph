@@ -492,6 +492,7 @@ hearthglyph hearth                   # Ember Hearth: match three, feed the heart
 hearthglyph drive                    # Ember Drive: a road racer at night; laps buy time, passing stokes a boost
 hearthglyph wing                     # Ember Wing: a shoot-'em-up, red lasers, waves and wardens
 hearthglyph novel my.story           # read a visual novel written as a plain-text story
+hearthglyph storyedit my.story       # write one, with a map of its scenes and branches, and play it
 hearthglyph talos                    # Hearth Kingdom: Lady Talos, a visual novel with four endings
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
@@ -1053,6 +1054,14 @@ the words typing out in their voice, with a read-back of what's gone, reading on
 skipping to the next choice, saves, and the endings you've found. A mistake in a story names its
 line. `hearthglyph novel my.story` reads any story; [the guide](ENGINE.md#visual-novels) shows how
 to write one.
+
+The story editor (`hearthglyph storyedit my.story`) shows the text beside a map of every scene and
+where it leads, redrawn as you type: the scene your cursor is in is lit, with the endings still
+reachable from it, jumps to scenes not yet written are marked, and mistakes are listed as you
+make them. It plays the story from the start or from the scene you're in, and follows a jump to
+its scene. `hearthglyph storyedit talos` opens a copy of Lady Talos's script, played with her art.
+
+![The story editor on Lady Talos's script: the map lighting the scene the cursor is in, a jump to a scene not yet written marked in red, then the story played from that scene](images/storyedit.gif)
 
 ## Hearth Kingdom: Lady Talos
 

@@ -66,6 +66,7 @@ TARGETS = {
     "trials": "combo trials: choose a fighter and land each combo on the dummy",
     "talos": "Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos",
     "novel": "read a visual novel written as a plain-text story: novel FILE.story",
+    "storyedit": "the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos]",
     "replay": "watch a saved fight again: replay FILE.json (fights save them with s when they're over)",
     "arcade": "arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending",
     "fight": "choose fighters, costumes and a stage, then fight (the computer, or a friend with --two): fight [FIGHTER.json ...]",
@@ -119,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, crypt, models, world, shoot, worldedit, armouryedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena or front (or front's mission number), "
+                    help="a file for play, climb, crypt, models, world, shoot, worldedit, armouryedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, storyedit, novel, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena or front (or front's mission number), "
                          "a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
@@ -419,6 +420,18 @@ def _scene(w: str, args: argparse.Namespace):
         store = Store("hearthglyph", kind="progress", folder=data_dir("hearthglyph"))
         return NovelScene(story, sounds=options.sounds(), store=store,
                           name="novel-" + Path(args.args[0]).stem), story.title
+    if w == "storyedit":
+        from .engine.storyedit import storyedit
+        target = args.args[0] if args.args else None
+        if target == "talos":                     # a copy of Lady Talos's script, drawn with its art
+            from .games.talos import STORY
+            from .games.talos_art import art
+            here = Path("talos.story")
+            if not here.exists():
+                from .term.store import atomic_write
+                atomic_write(here, STORY.read_text("utf-8"))
+            return storyedit(here, art=art()), "story editor"
+        return storyedit(target), "story editor"
     if w == "replay":
         from .engine.versus import FightReplay, VersusScene
         from .games.options import sounds

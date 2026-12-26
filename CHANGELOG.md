@@ -27,6 +27,14 @@ All notable changes are recorded here. The format follows
   flames flickering along her blade; void knights in the breach; the
   backgrounds move, and the story is a plain text file in `hearthglyph/games/stories`.
 - Two voices for `hearthglyph.term.voice`: `lady` and `void`.
+- The story editor (`hearthglyph.engine.storyedit`, and `hearthglyph storyedit [FILE.story | talos]`):
+  a story's text beside a map of its scenes, their jumps, conditions, choices and endings, redrawn
+  as you type, with the scene you're in lit and the endings still reachable from it, jumps to
+  unwritten scenes marked, and mistakes listed as you make them (`ctrl+g` goes to the line). It
+  plays the story from the start (`ctrl+t`) or the scene you're in (`ctrl+p`, reading up to it
+  quietly so the flags and the stage are set), follows the jump on your line (`ctrl+o`) and keeps
+  it (`ctrl+s`). `story_map`, `endings_from`, `path_to`, `read_to`, `scene_lines` and `scene_at`
+  give its pieces to tools of your own.
 
 ## [0.19.0] - 2026-12-25
 
