@@ -516,6 +516,8 @@ hearthglyph new my-game --template platformer  # a platformer to play and change
 hearthglyph new my-crawl --template dungeon    # a first-person crawl: dungeons as text, an imp, tests
 hearthglyph new my-bricks --template blocks    # a falling-block puzzle whose pieces are a file
 hearthglyph new my-gems --template match       # a match-three puzzle whose pieces are a file
+hearthglyph new my-race --template racer       # a road racer whose course is a file
+hearthglyph new my-wing --template shmup       # a shoot-'em-up whose waves are a file
 ```
 
 | | |
@@ -980,6 +982,12 @@ hearthglyph drive
 
 ![Ember Drive: the black car through bends and over a hill at night, passing cars, the kindle filling and burning for a boost](images/drive.gif)
 
+`hearthglyph new my-race --template racer` starts a racer of your own, its course in
+`course.json`: the road piece by piece (straights, bends, hills), the clock, the other cars, the
+scenery, the road's colours and your car's. `road_from` makes a road from such a list, `DriveGame`
+takes it with `rivals`, `scenery`, `start_time` and `lap_time`, and `DriveScene` a game to make, a
+title, a name, `colours` and `car`.
+
 ## Ember Wing
 
 A shoot-'em-up through the ash fields. Your ship is dark gunmetal, with orange running lights
@@ -996,6 +1004,12 @@ hearthglyph wing
 ```
 
 ![Ember Wing: the ship with three red lasers against a warden firing rings of embers back, until the warden falls in a burst](images/wing.gif)
+
+`hearthglyph new my-wing --template shmup` starts a shoot-'em-up of your own, its game in
+`waves.json`: the kinds of wave in the order they come round, how often a warden comes, when the
+gunships join, how many ships, and your ship's and lasers' colours. `WingGame` takes `waves`,
+`lives`, `warden_every` and `gunships_from`, and `WingScene` a game to make, a title, a name,
+`ship` and `laser`.
 
 ## Ember Beat
 

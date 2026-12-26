@@ -22,7 +22,7 @@ TARGETS = {
     "watch": "watch a card game someone is hosting, without a seat: hearthglyph watch ADDRESS[:PORT]",
     "play": "play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast",
     "view": "look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2]",
-    "new": "start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon|fighter|roguelike|shooter|strategy|tactics|rhythm|blocks|match]",
+    "new": "start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon|fighter|roguelike|shooter|strategy|tactics|rhythm|blocks|match|racer|shmup]",
     "decode": "decode, encode, decompress and hash, step by step: hearthglyph decode [FILE]",
     "url": "take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE]",
     "http": "write, send and save HTTP requests: hearthglyph http [FILE.http | URL]",
@@ -684,7 +684,7 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if args.template == "blocks":
             print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --pieces\n  pytest")
             return 0
-        if args.template == "match":
+        if args.template in ("match", "racer", "shmup"):
             print(f"\nnext:\n  cd {folder}\n  python game.py\n  pytest")
             return 0
         if args.template == "strategy":

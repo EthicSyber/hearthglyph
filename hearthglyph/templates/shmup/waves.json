@@ -1,0 +1,8 @@
+{
+  "lives": 3,
+  "warden_every": 4,
+  "gunships_from": 2,
+  "waves": ["dive", "sweep", "weave", "rocks"],
+  "ship": {"hull": "#2a3a5a", "trim": "#4a6a9a", "lights": "#6ad0ff"},
+  "laser": "#3affa0"
+}

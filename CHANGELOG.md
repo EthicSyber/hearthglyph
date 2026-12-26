@@ -7,12 +7,18 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- Two templates for `hearthglyph new`: `blocks`, a falling-block puzzle, and `match`, a
-  match-three puzzle, each with its pieces in `pieces.json` and three tests (`python game.py
-  --pieces` draws a falling-block game's pieces to check them). `FallGame` takes `shapes`,
-  `brands` and `cinders` of your own, `HearthGame` takes `kinds` as `(name, symbol, colour)`, and
-  `FallScene` and `HearthScene` take `make` (the game to make, again on a new go), `title` and
-  `name` (where the best score is kept).
+- Four arcade templates for `hearthglyph new`, each a game made of a file with three tests:
+  `blocks`, a falling-block puzzle (its pieces in `pieces.json`; `python game.py --pieces` draws
+  them to check), `match`, a match-three puzzle (its kinds of piece in `pieces.json`), `racer`, a
+  road racer (the road piece by piece, the clock, the cars, the scenery and the colours in
+  `course.json`), and `shmup`, a shoot-'em-up (the waves in turn, the wardens, the gunships, the
+  ships and your colours in `waves.json`).
+- The games behind them take settings of your own: `FallGame` takes `shapes`, `brands` and
+  `cinders`; `HearthGame` takes `kinds` as `(name, symbol, colour)`; `road_from` makes a road from a
+  list of pieces, and `DriveGame` takes it with `rivals`, `scenery`, `start_time` and `lap_time`;
+  `WingGame` takes `waves`, `lives`, `warden_every` and `gunships_from`. Their scenes take `make`
+  (the game to make, again on a new go), `title` and `name` (where the best score is kept), and
+  `DriveScene` takes `colours` and `car`, `WingScene` `ship` and `laser`.
 - Ember Hearth (`hearthglyph hearth`, and on the title screen): a match-three that feeds a fire.
   Swap two pieces next to each other to make a line of three or more: kindling, coal, embers,
   flame, runes and spirits. Lines burn away in licking flames, the pieces above tumble down, and

@@ -16,10 +16,10 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
-from ..errors import HearthglyphException
+from ..errors import HearthglyphException, HearthValueError
 from ..term import Key, Scene, Surface, key_hints, panel, Rect
 from ..term import current_theme as theme
 from ..term.motion import Shake, reduce_motion
@@ -65,6 +65,42 @@ COLOURS = {"grass": ("#1c1410", "#17100d"), "kerb": ("#ff7a2a", "#2a1a14"), "roa
            "lane": ("#ffb060", None), "sky": ("#07040c", "#6a2410")}
 
 
+PIECES = ("straight", "curve", "hill", "level")
+SCENERY = ("braziers", "trees", "rocks")
+
+
+def road_from(pieces: "Sequence[Sequence[object]]") -> Road:
+    """A road from a list of pieces, as a course file holds them: ``["straight", 30]``,
+    ``["curve", 60, 4]`` (negative bends left; a fourth number climbs or dips as it bends),
+    ``["hill", 50, 20]`` (negative dips) and ``["level", 30]`` (back to flat ground).
+
+    :raises HearthValueError: for an unknown piece, a length that isn't 1 to 500 segments, or no pieces
+    """
+    road = Road()
+    if not pieces:
+        raise HearthValueError("a road needs at least one piece", hint="for example [\"straight\", 40]")
+    for p in pieces:
+        try:
+            kind, n, *rest = p
+            n = int(n)
+            rest = [float(v) for v in rest]
+        except (TypeError, ValueError):
+            raise HearthValueError(f"a piece of road is [kind, length, ...], got {p!r}") from None
+        if kind not in PIECES:
+            raise HearthValueError(f"there's no {kind!r} piece of road", hint=", ".join(PIECES))
+        if not 1 <= n <= 500:
+            raise HearthValueError(f"a piece of road is 1 to 500 segments long, got {n}")
+        if kind == "straight":
+            road.straight(n)
+        elif kind == "level":
+            road.level(n)
+        elif kind == "hill":
+            road.hill(n, *(rest[:1] or [20.0]))
+        else:
+            road.curve(n, *(rest[:1] or [4.0]), hill=(rest[1] if len(rest) > 1 else 0.0))
+    return road
+
+
 def course() -> Road:
     """Ember Drive's road: bends and hills towards the horizon, braziers, dead trees and rocks
     beside it, looping."""
@@ -84,15 +120,27 @@ class DriveGame:
     left) and ``"over"``. ``state`` is ``"countdown"``, ``"racing"`` or ``"over"``.
     """
 
-    def __init__(self, seed: int | None = None, rivals: int = len(RIVAL_COLOURS)):
+    def __init__(self, seed: int | None = None, rivals: int = len(RIVAL_COLOURS), road: Road | None = None,
+                 scenery: "Sequence[str]" = SCENERY, start_time: float = START_TIME, lap_time: float = LAP_TIME):
+        if not 0 <= rivals <= len(RIVAL_COLOURS):
+            raise HearthValueError(f"there can be 0 to {len(RIVAL_COLOURS)} other cars, got {rivals}")
+        unknown = [s for s in scenery if s not in SCENERY]
+        if unknown:
+            raise HearthValueError(f"there's no {unknown[0]!r} scenery", hint=", ".join(SCENERY))
+        if start_time <= 0 or lap_time < 0:
+            raise HearthValueError("the clock starts above 0, and a lap puts 0 seconds or more back")
         rng = random.Random(seed)
         self.rng = rng
-        self.road = course()
+        self.road = road if road is not None else course()
+        self.start_time, self.lap_bonus = float(start_time), float(lap_time)
         self.palette = dict(BRAZIER_PALETTE)          # shared by every brazier, so they flicker together
-        self.road.scenery(BRAZIER, self.palette, every=10, side=-1.5, width=500, name="brazier")
-        self.road.scenery(BRAZIER, self.palette, every=10, side=1.5, width=500, start=5, name="brazier")
-        self.road.scenery(DEAD_TREE, TREE_PALETTE, every=7, side=-2.1, width=1300, start=3, name="tree")
-        self.road.scenery(ROCK, ROCK_PALETTE, every=9, side=2.2, width=900, start=2, name="rock")
+        if "braziers" in scenery:
+            self.road.scenery(BRAZIER, self.palette, every=10, side=-1.5, width=500, name="brazier")
+            self.road.scenery(BRAZIER, self.palette, every=10, side=1.5, width=500, start=5, name="brazier")
+        if "trees" in scenery:
+            self.road.scenery(DEAD_TREE, TREE_PALETTE, every=7, side=-2.1, width=1300, start=3, name="tree")
+        if "rocks" in scenery:
+            self.road.scenery(ROCK, ROCK_PALETTE, every=9, side=2.2, width=900, start=2, name="rock")
         self.car = RoadCar(self.road, max_speed=MAX_SPEED, name="you")
         self.rivals: list[RoadCar] = []
         L = self.road.segment_length
@@ -106,7 +154,7 @@ class DriveGame:
             self.rivals.append(rival)
         self.state = "countdown"
         self.clock = COUNTDOWN
-        self.time = START_TIME
+        self.time = self.start_time
         self.distance = 0.0                           # road units, all laps together
         self.kindle = 0.0                             # 0 to 1: full, and a boost is ready
         self.boost = 0.0                              # seconds of boost left
@@ -167,7 +215,7 @@ class DriveGame:
                 self.car.max_speed = MAX_SPEED
                 self.kindle = max(0.0, self.kindle - 0.25)
             elif e == "lap":
-                self.time += LAP_TIME
+                self.time += self.lap_bonus
         self.distance += (self.car.z - before) % self.road.length
         was = self.kindle
         if self.boost <= 0 and self.car.speed >= MAX_SPEED * 0.95:
@@ -210,10 +258,17 @@ class DriveScene(Scene):
     key_latch = 0.2                     # elsewhere, an arrow silenced by another key is let go soon
 
     def __init__(self, seed: int | None = None, folder: Any = None, back: Callable[[], Any] | None = None,
-                 music: bool = True, mode: str | None = None):
+                 music: bool = True, mode: str | None = None, make: Callable[[], DriveGame] | None = None,
+                 title: str = "Ember Drive", name: str = "drive", colours: "dict | None" = None,
+                 car: "dict | None" = None):
+        # ``make`` makes the race (a road of your own); ``title`` and ``name`` (its best kept under);
+        # ``colours`` for the road as term.road's COLOURS, with "fog"; ``car`` over CAR_PALETTE
         self.seed = seed
-        self.game = DriveGame(seed)
-        self.view = RoadView(self.game.road, fog="#3a140c", colours=COLOURS)
+        self.make, self.title, self.name = make, title, name
+        self.colours, self.car_colours = dict(colours or {}), dict(car or {})
+        self.game = make() if make is not None else DriveGame(seed)
+        look = {**COLOURS, **self.colours}
+        self.view = RoadView(self.game.road, fog=look.pop("fog", "#3a140c"), colours=look)
         self.folder = folder
         self.back = back
         self.music = music
@@ -235,7 +290,7 @@ class DriveScene(Scene):
 
     def _best(self) -> float:
         try:
-            return float(self._store().load("drive", default={}).get("best", 0.0))
+            return float(self._store().load(self.name, default={}).get("best", 0.0))
         except HearthglyphException:
             return 0.0
 
@@ -247,7 +302,7 @@ class DriveScene(Scene):
             self.best = self.game.km
             try:
                 store = self._store()
-                store.save("drive", {**store.load("drive", default={}), "best": round(self.best, 3)})
+                store.save(self.name, {**store.load(self.name, default={}), "best": round(self.best, 3)})
             except HearthglyphException:
                 pass
 
@@ -283,7 +338,9 @@ class DriveScene(Scene):
             self.leave()
         elif g.state == "over":
             if k in ("enter", "space", " "):
-                self.app.replace(DriveScene(folder=self.folder, back=self.back, music=False, mode=self.mode))
+                self.app.replace(DriveScene(folder=self.folder, back=self.back, music=False, mode=self.mode,
+                                            make=self.make, title=self.title, name=self.name,
+                                            colours=self.colours, car=self.car_colours))
         elif k in ("space", " "):
             if g.burn():
                 self._said("boost")
@@ -339,7 +396,7 @@ class DriveScene(Scene):
             self.shake.add(0.2)
         elif e == "lap":
             options.play("chime")
-            self._say(f"Lap {self.game.car.lap - 1}!  +{LAP_TIME:.0f} seconds", 2.0)
+            self._say(f"Lap {self.game.car.lap - 1}!  +{self.game.lap_bonus:.0f} seconds", 2.0)
         elif e == "pass":
             options.play("blip", volume=0.25)
         elif e == "kindled":
@@ -371,7 +428,7 @@ class DriveScene(Scene):
         room = max(2, int(c.height * 0.08))                         # space under it for the flames
         cy = c.height - half - room + car.rumble + dy
         flicker = 0 if reduce_motion() else int(self.t * 20) % 3
-        pal = dict(CAR_PALETTE)
+        pal = {**CAR_PALETTE, **self.car_colours}
         if g.boost > 0:
             pal["e"] = FLAME[1 + flicker % 2]
             pal["t"] = FLAME[1]
@@ -448,7 +505,8 @@ class DriveScene(Scene):
             s.text((W - len(self.flash)) // 2, 2, self.flash, "bold #ffd27a")
         if g.state == "over" and abs(g.car.speed) < 1:
             r = Rect(0, 0, W, H).centered(min(W, 34), 7)
-            box = panel(s, r, "Out of time", focus=True)
+            box = panel(s, r, "Out of time" if self.title == "Ember Drive" else f"{self.title}: out of time",
+                        focus=True)
             box.text(1, 0, f"distance {g.km:.2f} km", th.accent)
             box.text(1, 1, f"best     {self.best:.2f} km", th.text)
             box.text(1, 2, f"laps {g.car.lap - 1}   passed {g.passed}", th.text)
@@ -462,5 +520,5 @@ def drive(seed: int | None = None, folder: Any = None) -> DriveScene:
     return DriveScene(seed=seed, folder=folder)
 
 
-__all__ = ["DriveGame", "DriveScene", "drive", "course", "CAR", "CAR_PALETTE", "MAX_SPEED", "BOOST_TIME",
+__all__ = ["DriveGame", "DriveScene", "drive", "course", "road_from", "PIECES", "SCENERY", "CAR", "CAR_PALETTE", "MAX_SPEED", "BOOST_TIME",
            "START_TIME", "LAP_TIME"]

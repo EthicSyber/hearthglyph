@@ -1,0 +1,26 @@
+{
+  "start_time": 45,
+  "lap_time": 35,
+  "rivals": 6,
+  "scenery": ["trees", "rocks"],
+  "road": [
+    ["straight", 30],
+    ["curve", 50, 3],
+    ["hill", 60, 25],
+    ["curve", 70, -4, -10],
+    ["straight", 25],
+    ["curve", 50, 5, 15],
+    ["curve", 40, -5],
+    ["hill", 60, -15],
+    ["level", 30]
+  ],
+  "colours": {
+    "sky": ["#1a1e4a", "#e8905a"],
+    "fog": "#d8885a",
+    "grass": ["#2e4a22", "#28421e"],
+    "kerb": ["#e8e8e8", "#c83a2a"],
+    "road": ["#3a3a44", "#36363f"],
+    "lane": ["#f0f0e0", null]
+  },
+  "car": {"body": "#1a2a5a", "shine": "#8aa8e8", "lights": "#ff3a2a"}
+}

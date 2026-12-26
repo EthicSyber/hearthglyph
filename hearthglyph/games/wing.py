@@ -15,18 +15,18 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..errors import HearthglyphException
+from ..errors import HearthglyphException, HearthValueError
 from ..term import Key, Rect, Scene, Surface, key_hints, panel
 from ..term import current_theme as theme
 from ..term.motion import Shake, reduce_motion
 from ..term.pixels import PixelCanvas, pixel_mode
 from ..term.store import Store, data_dir
 from . import options
-from .fall import FLAME
+from .fall import FLAME, tint
 
 WIDTH, HEIGHT = 64.0, 96.0          # the playfield, in units (a unit is about a pixel at 32 cells wide)
 SHIP_SPEED = 48.0                   # units a second
@@ -62,6 +62,9 @@ WARDEN = ["..aaaaaaaaaaa..",
           ".aab.a.a.a.baa.",
           "..aa.......aa.."]
 WARDEN_PALETTE = {"a": "#4a4048", "b": "#7a6a70", "c": "#ff8a3a", "r": "#ff2a1a"}
+
+#: The kinds of wave, taken in turn: a line sweeping across, a V diving, pairs weaving down, rocks.
+WAVES = ("sweep", "dive", "weave", "rocks")
 
 KINDS = {          # art, palette, hit points, score, how wide and tall (units)
     "drone": (DRONE, DRONE_PALETTE, 1, 100, 7, 5),
@@ -117,12 +120,30 @@ class WingGame:
     """The game, without the screen. ``update(dt, dx, dy, fire)`` flies for a moment (``dx``
     and ``dy`` −1 to 1) and returns what happened: ``"fire"``, ``"hit"``, ``"kill"`` (with the
     foe), ``"hurt"``, ``"shield-hit"``, ``"spark"`` (with its kind), ``"wave"``, ``"warden"``,
-    ``"over"``. ``state`` is ``"playing"`` or ``"over"``."""
+    ``"over"``. ``state`` is ``"playing"`` or ``"over"``.
 
-    def __init__(self, seed: int | None = None):
+    Your own game: ``waves`` is the kinds of wave in the order they come round (from
+    :data:`WAVES`), ``lives`` how many ships, ``warden_every`` how many waves to each warden (0 for
+    none) and ``gunships_from`` the first wave gunships join (0 for never).
+
+    :raises HearthValueError: for no waves or an unknown one, or lives outside 1 to 9
+    """
+
+    def __init__(self, seed: int | None = None, waves: "Sequence[str]" = WAVES, lives: int = LIVES,
+                 warden_every: int = BOSS_EVERY, gunships_from: int = 3):
+        waves = tuple(waves)
+        if not waves or any(w not in WAVES for w in waves):
+            bad = next((w for w in waves if w not in WAVES), None)
+            raise HearthValueError(f"there's no {bad!r} wave" if bad else "a game needs at least one kind of wave",
+                                   hint=", ".join(WAVES))
+        if not 1 <= lives <= 9:
+            raise HearthValueError(f"lives are 1 to 9, got {lives}")
+        if warden_every < 0 or gunships_from < 0:
+            raise HearthValueError("warden_every and gunships_from are 0 (never) or more")
+        self.waves, self.warden_every, self.gunships_from = waves, int(warden_every), int(gunships_from)
         self.rng = random.Random(seed)
         self.x, self.y = WIDTH / 2, HEIGHT - 10
-        self.lives = LIVES
+        self.lives = lives
         self.score = 0
         self.wave = 0
         self.power = 1                  # how many lasers at once: 1 to 3
@@ -141,13 +162,15 @@ class WingGame:
         self.wave += 1
         r = self.rng
         w = self.wave
-        if w % BOSS_EVERY == 0:
-            hp = KINDS["warden"][2] + 40 * (w // BOSS_EVERY - 1)
+        every = self.warden_every
+        if every and w % every == 0:
+            hp = KINDS["warden"][2] + 40 * (w // every - 1)
             self.foes.append(Foe("warden", WIDTH / 2, -8, hp, path="warden", vy=10, cool=1.2))
             self.events.append(("warden",))
             return
         self.events.append(("wave", w))
-        pattern = (w - 1) % 4
+        n = w - (w // every if every else 0)                   # waves so far, not counting wardens
+        pattern = WAVES.index(self.waves[(n - 1) % len(self.waves)])
         count = 5 + min(5, w // 2)
         speed = 16 + 2 * min(10, w)
         if pattern == 0:                # a line sweeping across
@@ -166,7 +189,7 @@ class WingGame:
             for i in range(count // 2):
                 self.foes.append(Foe("rock", r.uniform(6, WIDTH - 6), -6 - i * 12, 3, path="fall",
                                      vx=r.uniform(-6, 6), vy=speed * 0.7))
-        if w >= 3:
+        if self.gunships_from and w >= self.gunships_from:
             for i in range(1 + w // 4):
                 x = WIDTH * (i + 1) / (2 + w // 4)
                 self.foes.append(Foe("gunship", x, -10 - i * 6, KINDS["gunship"][2], path="hold", vy=14,
@@ -328,6 +351,12 @@ class WingGame:
             self.events.append(("over",))
 
 
+def _lighter(colour: str) -> str:
+    """``colour`` halfway to white: a laser's hot core."""
+    r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple((v + 255) // 2 for v in (r, g, b))
+
+
 class WingScene(Scene):
     """Ember Wing, played. ``seed`` fixes the waves; ``folder`` keeps the best score."""
 
@@ -336,8 +365,15 @@ class WingScene(Scene):
     key_latch = 0.2                     # elsewhere, an arrow silenced by another key is let go soon
 
     def __init__(self, seed: int | None = None, folder: Any = None, back: Callable[[], Any] | None = None,
-                 music: bool = True, mode: str | None = None):
-        self.game = WingGame(seed)
+                 music: bool = True, mode: str | None = None, make: Callable[[], WingGame] | None = None,
+                 title: str = "Ember Wing", name: str = "wing", ship: "dict | None" = None,
+                 laser: str = "#ff2a2a"):
+        # ``make`` makes the game (waves of your own); ``title`` and ``name`` (its best kept under);
+        # ``ship`` colours over SHIP_PALETTE (h hull, g trim, c cockpit, n nose; o and e burn);
+        # ``laser`` the lasers' colour
+        self.make, self.title, self.name = make, title, name
+        self.ship_colours, self.laser = dict(ship or {}), laser
+        self.game = make() if make is not None else WingGame(seed)
         self.folder = folder
         self.back = back
         self.music = music
@@ -361,7 +397,7 @@ class WingScene(Scene):
 
     def _best(self) -> int:
         try:
-            return int(self._store().load("wing", default={}).get("best", 0))
+            return int(self._store().load(self.name, default={}).get("best", 0))
         except HearthglyphException:
             return 0
 
@@ -373,7 +409,7 @@ class WingScene(Scene):
             self.best = self.game.score
             try:
                 store = self._store()
-                store.save("wing", {**store.load("wing", default={}), "best": self.best})
+                store.save(self.name, {**store.load(self.name, default={}), "best": self.best})
             except HearthglyphException:
                 pass
 
@@ -408,7 +444,9 @@ class WingScene(Scene):
             self.leave()
         elif self.game.state == "over":
             if k in ("enter", "space", " "):
-                self.app.replace(WingScene(folder=self.folder, back=self.back, music=False, mode=self.mode))
+                self.app.replace(WingScene(folder=self.folder, back=self.back, music=False, mode=self.mode,
+                                           make=self.make, title=self.title, name=self.name,
+                                           ship=self.ship_colours, laser=self.laser))
         elif k == "f":
             self.auto = not self.auto
             self._say("firing by itself" if self.auto else "space fires")
@@ -527,12 +565,13 @@ class WingScene(Scene):
             px, py = at(f.x, f.y)
             c.blit_transformed(px, py, pixels, palette, angle=(f.t * 90 if f.kind == "rock" else 0),
                                scale=art * (1.4 if f.kind == "warden" else 1.0), square=True)
+        core, tail = _lighter(self.laser), tint(self.laser, 0.45)
         for sh in g.shots:
             px, py = at(sh.x, sh.y)
             if sh.mine:                                             # red lasers, a hot core
                 n = max(3, int(5 * ky))
                 for i in range(n):
-                    c.set(px, py + i, "#ffb0a0" if i < n // 3 else "#ff2a2a" if i < n - 1 else "#8a1010")
+                    c.set(px, py + i, core if i < n // 3 else self.laser if i < n - 1 else tail)
                 c.set(px - 1, py + 1, "#6a1010")
                 c.set(px + 1, py + 1, "#6a1010")
             else:                                                   # their embers
@@ -545,7 +584,8 @@ class WingScene(Scene):
         if g.state != "over" and (g.safe <= 0 or int(self.t * 12) % 2):
             px, py = at(g.x, g.y)
             flick = 0 if reduce_motion() else int(self.t * 18) % 3
-            pal = {**SHIP_PALETTE, "o": FLAME[1] if flick else FLAME[2], "e": FLAME[1 + flick % 2]}
+            pal = {**SHIP_PALETTE, "o": FLAME[1] if flick else FLAME[2], "e": FLAME[1 + flick % 2],
+                   **self.ship_colours}
             c.blit_transformed(px, py, SHIP, pal, scale=art * 1.2, square=True)
             ex = art * 1.8                                          # the engine burning orange
             base = py + int(len(SHIP) * art * 1.2 / c.aspect / 2)
@@ -573,7 +613,8 @@ class WingScene(Scene):
             s.text((W - len(self.flash)) // 2, 2, self.flash, "bold #ffd27a")
         if g.state == "over":
             r = Rect(0, 0, W, H).centered(min(W, 32), 6)
-            box = panel(s, r, "The last ship is down", focus=True)
+            box = panel(s, r, "The last ship is down" if self.title == "Ember Wing" else f"{self.title}: game over",
+                        focus=True)
             box.text(1, 0, f"score {g.score:,}", th.accent)
             box.text(1, 1, f"best  {self.best:,}   wave {g.wave}", th.text)
             box.text(1, 3, "enter again · esc leave", th.muted)
@@ -587,5 +628,5 @@ def wing(seed: int | None = None, folder: Any = None) -> WingScene:
     return WingScene(seed=seed, folder=folder)
 
 
-__all__ = ["WingGame", "WingScene", "Foe", "Shot", "Spark", "wing", "KINDS", "WIDTH", "HEIGHT", "LIVES",
+__all__ = ["WingGame", "WingScene", "Foe", "Shot", "Spark", "wing", "KINDS", "WAVES", "WIDTH", "HEIGHT", "LIVES",
            "BOSS_EVERY"]

@@ -142,3 +142,37 @@ def test_turning_round_lets_go_of_the_other_arrow_where_releases_never_come(tmp_
     x = scene.game.x
     app.step(dt=0.1)
     assert scene.game.x < x                                    # going left at once, not stuck
+
+
+def test_waves_of_your_own_with_wardens_gunships_and_colours(tmp_path):
+    import pytest
+    from hearthglyph.errors import HearthValueError
+    g = WingGame(1, waves=["rocks", "dive"], lives=5, warden_every=3, gunships_from=0)
+    assert g.lives == 5
+    came = []
+    for _ in range(6):
+        g.foes.clear()
+        g.pause = 0
+        for e in g.update(0.01):
+            if e[0] in ("wave", "warden"):
+                came.append((e[0], {f.kind for f in g.foes}))
+    kinds = [k for _, k in came]
+    assert [c for c, _ in came] == ["wave", "wave", "warden", "wave", "wave", "warden"]
+    assert kinds[0] == {"rock"} and kinds[1] == {"drone"} and kinds[3] == {"rock"}   # no gunships, in order
+    assert WingGame(warden_every=0).warden_every == 0
+    for kw in ({"waves": []}, {"waves": ["spiral"]}, {"lives": 0}, {"warden_every": -1}):
+        with pytest.raises(HearthValueError):
+            WingGame(**kw)
+    scene = WingScene(folder=tmp_path, music=False, make=lambda: WingGame(2, lives=1), title="Star wing", name="star",
+                      ship={"h": "#2a3a5a"}, laser="#3affa0")
+    app = App(scene, headless=(50, 24))
+    for _ in range(30):
+        app.step(dt=0.05)
+    g = scene.game
+    g.safe = g.shield = 0
+    g.shots.append(Shot(g.x, g.y, 0, 0, mine=False))
+    app.step(dt=0.01)
+    assert "Star wing: game over" in app.snapshot()
+    app.feed(Key("enter"))
+    app.step(dt=0)
+    assert app.scene.laser == "#3affa0" and app.scene.name == "star" and app.scene.game.lives == 1

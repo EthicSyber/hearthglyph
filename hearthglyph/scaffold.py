@@ -40,11 +40,15 @@ TEMPLATES = {
               "and the best score kept",
     "match": "a match-three puzzle whose pieces are a file: lines that burn, brands, firepots and blazes, "
              "levels, and the best score kept",
+    "racer": "a road racer whose course is a file: the road piece by piece, the clock, the other cars, "
+             "the colours and your car",
+    "shmup": "a shoot-'em-up whose waves are a file: the waves in turn, wardens, gunships, lives, and your "
+             "ship's and lasers' colours",
 }
 
 #: Templates kept as real folders in hearthglyph/templates (copied, with placeholders filled in).
 FOLDER_TEMPLATES = ("platformer", "dungeon", "fighter", "roguelike", "shooter", "strategy", "tactics", "rhythm",
-                    "blocks", "match")
+                    "blocks", "match", "racer", "shmup")
 _FILLED = (".py", ".md", ".txt", ".toml", ".json")
 
 _ADVENTURE_README = """# {title}

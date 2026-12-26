@@ -147,12 +147,18 @@ hearthglyph new my-gems --template match
 cd my-gems
 python game.py                          # play
 pytest                                  # its tests
+
+hearthglyph new my-race --template racer      # the course in course.json
+hearthglyph new my-wing --template shmup      # the waves in waves.json
 ```
 
 Those two are puzzles whose pieces are a file, `pieces.json`. In the falling-block one each piece
 is its cells on a small grid and a colour, the shapes coming in shuffled bags and the brands now
 and then, with a chance of a cinder that blasts when its row burns; in the match-three one each
-kind is a name, a symbol and a colour, from three kinds to eight.
+kind is a name, a symbol and a colour, from three kinds to eight. The racer's `course.json` holds
+the road piece by piece (`["curve", 50, 3]`, `["hill", 60, 25]` and so on), the clock, the other
+cars, the scenery and the colours; the shoot-'em-up's `waves.json` holds the kinds of wave in
+turn, the wardens, the gunships, the ships and the colours of yours and its lasers.
 
 ## The game loop
 

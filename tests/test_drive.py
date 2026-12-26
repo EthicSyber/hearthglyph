@@ -128,3 +128,33 @@ def test_steering_over_lets_go_of_the_other_arrow_where_releases_never_come(tmp_
     app.feed(Key("right"))
     app.step(dt=0.05)
     assert scene.held("right") and not scene.held("left")
+
+
+def test_a_road_of_your_own_with_its_clock_cars_and_colours(tmp_path):
+    import pytest
+    from hearthglyph.errors import HearthValueError
+    from hearthglyph.games.drive import road_from
+    road = road_from([["straight", 20], ["curve", 30, -3, 10], ["hill", 25, -12], ["level", 10]])
+    assert len(road.segments) == 85 and any(s.curve < 0 for s in road.segments)
+    for bad in ([], [["loop", 5]], [["straight", 0]], [["curve"]], ["nonsense"]):
+        with pytest.raises(HearthValueError):
+            road_from(bad)
+    g = DriveGame(1, rivals=2, road=road, scenery=["rocks"], start_time=20, lap_time=5)
+    assert len(g.rivals) == 2 and g.time == 20 and g.lap_bonus == 5
+    assert {sp.name for s in road.segments for sp in s.sprites} <= {"rock"}
+    for kw in ({"rivals": 9}, {"scenery": ["castles"]}, {"start_time": 0}):
+        with pytest.raises(HearthValueError):
+            DriveGame(**kw)
+    scene = DriveScene(folder=tmp_path, music=False, make=lambda: DriveGame(1, road=road_from([["straight", 40]])),
+                       title="Dusk run", name="dusk", colours={"fog": "#d8885a", "sky": ("#1a1e4a", "#e8905a")},
+                       car={"a": "#1a2a5a"})
+    app = App(scene, headless=(60, 20))
+    app.step(dt=0.05)
+    assert scene.view.fog == "#d8885a" and scene.view.colours["sky"][0] == "#1a1e4a"
+    scene.game.state, scene.game.time = "racing", 0.01
+    for _ in range(80):
+        app.step(dt=0.05)
+    assert "Dusk run: out of time" in app.snapshot()
+    app.feed(Key("enter"))
+    app.step(dt=0)
+    assert app.scene.name == "dusk" and app.scene.car_colours == {"a": "#1a2a5a"}

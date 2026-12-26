@@ -421,3 +421,11 @@ def test_a_new_falling_block_game_plays_and_its_tests_pass(tmp_path, capsys):
 
 def test_a_new_match_three_game_plays_and_its_tests_pass(tmp_path, capsys):
     _new_project_passes(tmp_path, capsys, "match", "garden gems", {"pieces.json"}, ["python game.py"])
+
+
+def test_a_new_road_racer_plays_and_its_tests_pass(tmp_path, capsys):
+    _new_project_passes(tmp_path, capsys, "racer", "dusk run", {"course.json"}, ["python game.py"])
+
+
+def test_a_new_shoot_em_up_plays_and_its_tests_pass(tmp_path, capsys):
+    _new_project_passes(tmp_path, capsys, "shmup", "star wing", {"waves.json"}, ["python game.py"])
