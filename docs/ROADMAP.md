@@ -39,6 +39,11 @@ release actually holds.
 | 0.18 | sound: a fuller synth (FM, pitch drops, decay, tremolo, resonant filters that sweep) that stacks (a second oscillator, unison, power chords, drive, ring modulation, echo) and new sounds made with it; buses, ducking, limits and variation; sound from a place in the world, muffled through walls and ringing in rooms; ambience beds; music with intros, layers, changes on the bar and stingers; the tracker with effects, blocks, transposing, an instrument editor and MIDI; voices (blips, a made voice, the voice lab); waveforms, spectra, captions and mono; Ember Beat, the step sequencer, a rhythm template and tutorial 27 |
 | 0.19 | arcade: Ember Fall, falling blocks whose full rows burn and whose cinders blast; Ember Hearth, a match-three that feeds a fire, with brands, firepots and blazes; Ember Drive, a road racer at night in a black car with ember lights; Ember Wing, a shoot-'em-up in a sci-fi ember ship with red lasers and wardens; templates for each (blocks, match, racer and shmup), a game made of one file |
 
+## Being built: 0.20, story and cards
+
+- visual novels: stories written as plain text, with portraits, backgrounds, choices, flags and
+  endings, and a reader with read-back, saves and the endings found
+
 ## After 0.19
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
@@ -56,7 +61,9 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
-**0.20, story and cards:** a deckbuilder, a metroidvania, a visual novel, translations, and packing a game into a single file.
+**0.20, story and cards:** Hearth Kingdom: Lady Talos (a visual novel of the siege at Helms Gate), a
+script editor and a visual novel template, then translations, a deckbuilder, a metroidvania, and
+packing a game into a single file.
 
 ## The security track
 

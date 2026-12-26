@@ -15,6 +15,7 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [Replays and ghosts](#replays-and-ghosts): playing a game back exactly, and racing your best run
 - [Settings, controls and achievements](#settings-controls-and-achievements): what every game shares
 - [The level editor](#the-level-editor): paint a text level and play it where you are
+- [Visual novels](#visual-novels): stories as plain text, read with portraits, backgrounds and choices
 
 To see it all in one game, play Ember Climb (`hearthglyph climb`): three levels and a boss, made
 only with what this guide describes. Its code is in `hearthglyph/games/climb`, its levels are the
@@ -3691,3 +3692,83 @@ and `load_jobs(path)`. The job editor opens one of those too (`JobEditor(path, b
 `g` plays `b` with them), the battle-map editor takes them for battles without their own
 (`TacticsMapEditor(path, jobs=...)`, which checks and plays with them but doesn't save them in),
 and `TacticsMap.problems(factions, jobs)` counts them.
+
+## Visual novels
+
+`hearthglyph.engine.novel` reads stories written as plain text, with portraits, backgrounds and
+choices that change what comes next. A story is a file anyone can write in an editor:
+
+```text
+title: The Lantern
+cast keeper = The Keeper, #ffd27a, elder
+cast wren = Wren, #8ad0ff, child
+
+== door
+bg hall
+music crypt
+show keeper calm left
+The lamp in the hall gutters.
+keeper: You came back. I thought the dark had you.
+show wren worried right
+wren (worried): It nearly did.
+set courage += 1
+? What does Wren do?
+* Tell the truth -> truth {set honest}
+* Say nothing -> quiet
+* Show the key -> key [if found_key]
+
+== truth
+keeper: Then sit by the fire, {courage} brave step and all.
+end warm By the fire
+
+== quiet
+wren: ...
+end cold The cold hall
+
+== key
+-> truth
+```
+
+Scenes start with `==`. In them, `name: words` is someone in the cast speaking (`name (mood):
+words` changes their face as they do), and any other line is narration. A handful of short words
+set the stage: `bg`, `music` (or `music stop`), `sound`, `show name [mood] [left|centre|right]`,
+`hide name` (or `hide all`), `wait 1.5`, `shake` and `flash #ffffff`. `set flag`, `set flag = 3`,
+`set flag += 1` and `clear flag` keep track of what's happened; `-> scene` goes on to another
+scene and `if condition -> scene` does when the condition holds (`flag`, `not flag`, `flag >= 2`,
+joined with `and` and `or`). A `?` line asks a question and the `*` lines after it are the
+choices, each going to a scene, perhaps only `[if ...]` something holds and perhaps setting
+flags `{set ...; clear ...}`. `end name A title` ends the story at one of its endings. `{flag}` in
+any line shows the flag's value.
+
+```python
+from pathlib import Path
+
+from hearthglyph.engine.novel import NovelArt, NovelScene, check_story, load_story
+from hearthglyph.term import App
+
+Path("hello.story").write_text("""cast wren = Wren, #8ad0ff, child
+== hall
+bg hall
+show wren left
+wren: Hello! Shall we light the lamp?
+end lit The lamp is lit
+""", encoding="utf-8")
+story = load_story("hello.story")             # a mistake raises StoryError, naming its line
+print(check_story(Path("hello.story").read_text("utf-8")))   # [] when all's well
+
+WREN = ["..aa..", ".aaaa.", "..aa..", "aaaaaa", "aaaaaa", "aaaaaa"]
+art = NovelArt(backgrounds={"hall": lambda canvas, t: canvas.fill("#2a1a14")},
+               portraits={("wren", ""): (WREN, {"a": "#8ad0ff"})})
+App(NovelScene(story, art)).run()
+```
+
+`Reading` walks a story without a screen: `next()` gives the next `Line`, `Choice` or `Ending`,
+carrying out the stage lines on the way; `choose(i)` answers a choice; `flags`, `stage` (the
+background, the music, who's shown where and how), `backlog` and `save()` / `load()` are kept as
+it goes, so a game can test every path of its story. `NovelScene` reads it on screen: the
+background (drawn by its function each frame, so lights can flicker), whoever is on stage (the
+one speaking bright, the rest dimmed; someone without a portrait drawn as a plain shape in their
+colour), and the words typing themselves out along the bottom in the speaker's voice. enter goes
+on, the arrows and enter choose, `b` reads back, `a` reads on by itself, tab skips to the next
+choice, `h` hides the words, and with a `Store`, `s` saves, `l` loads and the endings reached are
+kept. `hearthglyph novel STORY.story` reads any story file.

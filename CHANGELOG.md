@@ -6,6 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Visual novels (`hearthglyph.engine.novel`, and `hearthglyph novel STORY.story`): stories
+  written as plain text, with scenes, people speaking (`name: words`, and `name (mood): words`),
+  narration, choices (`? prompt`, then `* text -> scene [if condition] {set flag}`), flags,
+  conditions, jumps and endings, and stage lines for the background, who's shown where and how,
+  music, sounds, waits, shakes and flashes. `parse_story` names the line of any mistake and
+  `check_story` also finds scenes nothing leads to; `Reading` walks a story without a screen
+  (flags, the stage, the backlog, saves); `NovelScene` reads it with backgrounds and portraits
+  from a `NovelArt`, the speaker bright and the rest dimmed, the words typing out in their voice,
+  a read-back, reading on by itself, skipping to the next choice, hiding the words, saves and the
+  endings found.
+
 ## [0.19.0] - 2026-12-25
 
 Arcade games. Ember Fall, falling blocks whose full rows burn, came out early in 0.18.1; now

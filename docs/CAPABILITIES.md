@@ -491,6 +491,7 @@ hearthglyph fall                     # Ember Fall: falling blocks; full rows bur
 hearthglyph hearth                   # Ember Hearth: match three, feed the hearth before the moves run out
 hearthglyph drive                    # Ember Drive: a road racer at night; laps buy time, passing stokes a boost
 hearthglyph wing                     # Ember Wing: a shoot-'em-up, red lasers, waves and wardens
+hearthglyph novel my.story           # read a visual novel written as a plain-text story
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
@@ -1040,6 +1041,17 @@ from, and ctrl+s saves it as a song, a channel a row. `hearthglyph new my-drums 
 starts a rhythm game of your own, with two songs to change and room for more, and
 [tutorial 27](tutorials/27-bonfire.md) builds a fire you feed in time with the music: sounds and a
 song of its own, layers changing on the bar, a stinger, ambience and captions.
+
+## Visual novels
+
+Stories written as plain text: scenes, people speaking, narration, choices that go to other
+scenes, flags that remember what you chose, and endings. A few short words set the stage (the
+background, who stands where and how they look, music, sounds, a shake or a flash), and the
+reader shows it: the background drawn each frame, the one speaking bright and the rest dimmed,
+the words typing out in their voice, with a read-back of what's gone, reading on by itself,
+skipping to the next choice, saves, and the endings you've found. A mistake in a story names its
+line. `hearthglyph novel my.story` reads any story; [the guide](ENGINE.md#visual-novels) shows how
+to write one.
 
 ## Project layout
 

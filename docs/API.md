@@ -166,6 +166,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: places](#engine-places)
 - [Engine: town life](#engine-town-life)
 - [Engine: quests](#engine-quests)
+- [Engine: visual novels](#engine-visual-novels)
 - [Engine: the roguelike](#engine-the-roguelike)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
@@ -13454,6 +13455,157 @@ A town's notices: `n` different quests (different givers where it can) from
 `make_quest`.
 
 - `.update(progress: Progress) -> list[str]`
+
+## Engine: visual novels
+
+`hearthglyph.engine.novel` — Stories written as plain text, read with portraits, backgrounds and choices.
+
+### `parse_story(text: str) -> Story`
+
+*function*
+
+Read a story from its text.
+
+:raises StoryError: for a mistake, naming the line (an unknown command or speaker, a choice
+    with nowhere to go, a jump to a scene that isn't there, no scenes)
+
+### `load_story(path: 'str | Path') -> Story`
+
+*function*
+
+Read a story from a file (UTF-8).
+
+:raises StoryError: for a mistake in it, or a file that can't be read
+
+### `check_story(text: str) -> list[str]`
+
+*function*
+
+What's wrong with a story's text, as messages (empty when it's fine): the first mistake
+that stops it being read, else scenes nothing leads to, and scenes that run off the end.
+
+### `Story(title: str = 'A story', start: str = '', cast: dict[str, Character] = <factory>, scenes: dict[str, list[Step]] = <factory>)`
+
+*class*
+
+A story: its title, cast, scenes (each a list of `Step`) and where it starts.
+
+- `.endings` — Every ending, as `{name: title}`, in the order they're written.
+- `.words() -> int` — How many words are read (spoken, narrated and offered).
+
+### `Character(key: str, name: str, colour: str = '#e8d0b0', voice: str = '')`
+
+*class*
+
+Someone in the cast: their key in the script, the name shown, their colour and voice.
+
+### `Step(kind: str, args: tuple = (), line: int = 0)`
+
+*class*
+
+One line of a scene, read: `kind` (`say`, `narrate`, `choice`, or a command) and
+what it carries, with the line it came from.
+
+### `Option(text: str, go: str, when: str = '', sets: tuple[str, ...] = ())`
+
+*class*
+
+One choice on offer: its text, where it goes, when it's offered, and what it sets.
+
+### `Reading(story: Story, flags: dict[str, Any] | None = None)`
+
+*class*
+
+A story being read. `next` goes on to the next thing to read (a `Line`, a
+`Choice` or an `Ending`), carrying out the stage lines on the way; `choose`
+answers a choice. `flags`, `stage` (background, music, who's shown where and how), the
+`backlog` of what's been read, and `cues` (sounds, waits, shakes and flashes the screen
+hasn't shown yet) are kept as it goes; `save` and `load` keep a place.
+
+:raises StoryError: if a story loops round with nothing to read (a hundred steps through
+    jumps with no line, choice or ending)
+
+- `.text(raw: str) -> str` — `raw` with `{flag}` filled in (unknown flags are left as written).
+- `.next() -> Line | Choice | Ending` — Go on to the next thing to read and return it (an `Ending` again once over).
+- `.choose(index: int) -> Line | Choice | Ending` — Answer the choice on offer with option `index` and go on.
+- `.over`
+- `.take_cues() -> list[tuple]` — The cues gathered since last asked (and forget them).
+- `.save() -> dict[str, Any]` — Where the reading is, as plain data (for a `hearthglyph.term.store.Store`).
+- `.load(data: Mapping[str, Any]) -> Line | Choice | Ending` — Go back to a saved place and return what's to read there.
+
+### `Line(who: str, text: str)`
+
+*class*
+
+Something to read: `who` (a cast key, or "" for narration) and the `text`.
+
+### `Choice(prompt: str, options: tuple[Option, ...])`
+
+*class*
+
+A choice to make: the prompt and the options on offer now.
+
+### `Ending(name: str, title: str)`
+
+*class*
+
+The story is over: which ending, and its title.
+
+### `condition_holds(text: str, flags: Mapping[str, Any]) -> bool`
+
+*function*
+
+Whether a condition holds for these flags (`a and b or c` reads as `(a and b) or c`).
+
+### `NovelArt(backgrounds: dict[str, Callable[[PixelCanvas, float], None]] = <factory>, portraits: dict[tuple[str, str], tuple[Sequence[str], Mapping[str, str]]] = <factory>)`
+
+*class*
+
+What a story looks like: `backgrounds` by name, each a function drawing it into a
+`hearthglyph.term.pixels.PixelCanvas` (`draw(canvas, t)`, `t` seconds, for
+flickering lights), and `portraits` by `(cast key, mood)` (or `(key, "")` for any
+mood), each pixel art rows and a palette as `PixelCanvas.blit` takes. Anyone without a
+portrait is drawn as a plain shape in their colour.
+
+- `.portrait(key: str, mood: str) -> tuple[Sequence[str], Mapping[str, str]] | None`
+
+### `NovelScene(story: Story, art: NovelArt | None = None, sounds: Any = None, music: Callable[[str], Any] | None = None, store: Any = None, name: str = '', back: Callable[[], Any] | None = None, on_end: Callable[[Ending], Any] | None = None, mode: str | None = None, sound_bank: Mapping[str, Any] | None = None)`
+
+*class* · extends `Scene`
+
+A story read on screen: the background, who's on stage, and a box of words along the
+bottom that types itself out (with their voice's blips, if `sounds` plays them).
+
+enter, space or → go on (finishing the line first if it's still typing); ↑↓ and enter, or the
+numbers, choose; `b` shows what's been read; `a` reads on by itself; tab skips ahead to
+the next choice; `h` hides the words to see the picture; `s` saves and `l` loads (when
+`store` is given); esc leaves.
+
+- `story` — the `Story`
+- `art` — how it looks (a `NovelArt`)
+- `sounds` — a `hearthglyph.term.sound.Player` for voices and `sound` lines
+- `music` — called with a song's name when a story's `music` changes ("" to stop)
+- `store` — a `hearthglyph.term.store.Store` for the save and the endings reached
+- `name` — what to keep them under in the store
+- `back` — called on leaving (the scene pops itself if not given)
+- `on_end` — called with the `Ending` when the story ends
+
+- `.endings_reached`
+- `.save() -> bool` — Keep the place (`s`); False with no store, or when it can't be written.
+- `.load() -> bool` — Go back to the kept place (`l`); False when there isn't one.
+- `.now`
+- `.advance() -> None` — What enter does: finish typing the line, else go on to the next.
+- `.choose(index: int) -> None`
+- `.leave() -> None`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `StoryError`
+
+*exception* · extends `HearthValueError`
+
+A mistake in a story, with the line it's on.
 
 ## Engine: the roguelike
 

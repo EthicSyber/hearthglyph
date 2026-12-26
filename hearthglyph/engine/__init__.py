@@ -11,6 +11,7 @@
 * :mod:`.replay` - replays that play a game back exactly, and ghosts of a best run
 * :mod:`.settings` - shared game settings, controls players can rebind, achievements and stats
 * :mod:`.leveledit` - text level files and the level editor, with playtesting in place
+* :mod:`.novel` - visual novels: stories as plain text, read with portraits, backgrounds and choices
 
 The platformer, fighter, RTS and other genres build on these. See docs/ENGINE.md.
 """

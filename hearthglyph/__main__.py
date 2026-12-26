@@ -64,6 +64,7 @@ TARGETS = {
     "moveedit": "the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json]",
     "duel": "Ember Duel: a fighting game in the Kindle world: arcade, versus, training, trials and replays",
     "trials": "combo trials: choose a fighter and land each combo on the dummy",
+    "novel": "read a visual novel written as a plain-text story: novel FILE.story",
     "replay": "watch a saved fight again: replay FILE.json (fights save them with s when they're over)",
     "arcade": "arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending",
     "fight": "choose fighters, costumes and a stage, then fight (the computer, or a friend with --two): fight [FIGHTER.json ...]",
@@ -101,7 +102,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "wing", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "wing", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "novel", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -403,6 +404,17 @@ def _scene(w: str, args: argparse.Namespace):
         from .engine.trials import trials
         from .games.options import sounds
         return trials(stats=Stats("trials"), sounds=sounds(), seed=args.seed), "trials"
+    if w == "novel":
+        from .engine.novel import NovelScene, load_story
+        from .errors import HearthValueError
+        from .games import options
+        from .term.store import Store, data_dir
+        if not args.args:
+            raise HearthValueError("novel needs a story file", hint="hearthglyph novel STORY.story")
+        story = load_story(args.args[0])
+        store = Store("hearthglyph", kind="progress", folder=data_dir("hearthglyph"))
+        return NovelScene(story, sounds=options.sounds(), store=store,
+                          name="novel-" + Path(args.args[0]).stem), story.title
     if w == "replay":
         from .engine.versus import FightReplay, VersusScene
         from .games.options import sounds
