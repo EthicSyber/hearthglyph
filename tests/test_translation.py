@@ -127,18 +127,31 @@ def test_the_translate_command_writes_and_updates(tmp_path, capsys, monkeypatch)
 def test_lady_talos_in_another_language(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     from hearthglyph.games import talos
-    with pytest.raises(StoryError, match="no es translation of Lady Talos"):
-        talos.story("es")
-    assert main(["translate", "talos", "es"]) == 0
-    text = (tmp_path / "talos.es.story").read_text("utf-8")
-    text = text.replace("talos: Report.\n=\n", "talos: Report.\n= Informe.\n")
-    text = text.replace("title: Hearth Kingdom: Lady Talos\n=\n", "title: Hearth Kingdom: Lady Talos\n= Reino de Hearth: Lady Talos\n")
-    (tmp_path / "talos.es.story").write_text(text, encoding="utf-8")
-    story = talos.story("es")
-    assert story.title == "Reino de Hearth: Lady Talos" and len(story.endings) == 4
+    with pytest.raises(StoryError, match="no fr translation of Lady Talos"):
+        talos.story("fr")
+    assert main(["translate", "talos", "fr"]) == 0
+    text = (tmp_path / "talos.fr.story").read_text("utf-8")
+    text = text.replace("talos: Report.\n=\n", "talos: Report.\n= Au rapport.\n")
+    (tmp_path / "talos.fr.story").write_text(text, encoding="utf-8")
+    story = talos.story("fr")                                       # found in this folder
+    assert story.title == "Hearth Kingdom: Lady Talos" and len(story.endings) == 4
     r = Reading(story)
     seen = [r.next() for _ in range(4)]
-    assert any(getattr(x, "text", "") == "Informe." for x in seen)
+    assert any(getattr(x, "text", "") == "Au rapport." for x in seen)
+
+
+def test_lady_talos_comes_in_spanish():
+    from hearthglyph.games import talos
+    from hearthglyph.games.talos import STORY
+    base = load_story(STORY)
+    tr = parse_translation(translation_path(STORY, "es").read_text("utf-8"))
+    assert check_translation(base, tr) == []                         # every line, every {flag}
+    es = talos.story("es")
+    assert es.title == "Reino de Hearth: Lady Talos" and es.endings["held"] == "La puerta resiste"
+    assert list(es.scenes) == list(base.scenes) and es.endings.keys() == base.endings.keys()
+    scene, _ = _scene("talos", build_parser().parse_args(["talos", "--lang", "es"]))
+    assert scene.story.title == "Reino de Hearth: Lady Talos"
+    assert scene.reading.current.text.startswith("Las alarmas")
 
 
 def test_the_story_editor_edits_a_translation(tmp_path):

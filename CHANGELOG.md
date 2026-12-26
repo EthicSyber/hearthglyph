@@ -50,6 +50,9 @@ All notable changes are recorded here. The format follows
   `hearthglyph storyedit tale.es.story` translates it with the lines left to do on the side
   (`ctrl+g` goes to the next) and plays it in that language; `--lang` reads a story (`novel`) or
   Lady Talos (`talos`) in a language. `check_translation` finds dropped `{flag}`s and old lines.
+  Lady Talos comes in Spanish (`hearthglyph talos --lang es`), and so does the visual novel
+  template's story (`python game.py --lang es`, and `--edit es` to translate it), as worked
+  examples; both are drafts for a Spanish speaker to read.
 
 ## [0.19.0] - 2026-12-25
 

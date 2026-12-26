@@ -1068,14 +1068,15 @@ its scene. `hearthglyph storyedit talos` opens a copy of Lady Talos's script, pl
 `story.story` (a lighthouse keeper, her apprentice, a storm and a ship, and two endings), portraits
 to draw in the sprite editor (one file for each mood, a blink in a sprite's frames), backgrounds
 that move, written in `backgrounds.py`, `python game.py --edit` for the story editor, and tests
-that read every path to every ending.
+that read every path to every ending, and the story in Spanish as well (`python game.py --lang es`).
 
 A story can be read in other languages. Its translation is a file beside it (`my.es.story`)
 holding every line the reader sees, each followed by its translation; only the words change, so
 saves carry across languages. `hearthglyph translate my.story es` writes it ready to fill in and
 brings it up to date when the story changes, keeping what's done; the story editor shows how many
 lines each scene still has to translate and plays it in that language; and
-`hearthglyph novel my.story --lang es` (or `hearthglyph talos --lang es`) reads it.
+`hearthglyph novel my.story --lang es` reads it. Lady Talos comes in Spanish
+(`hearthglyph talos --lang es`), as does the template's story, to show how it's done.
 
 ![The story editor on Lady Talos's script: the map lighting the scene the cursor is in, a jump to a scene not yet written marked in red, then the story played from that scene](images/storyedit.gif)
 
@@ -1095,6 +1096,7 @@ read by the [visual novel engine](ENGINE.md#visual-novels).
 
 ```sh
 hearthglyph talos
+hearthglyph talos --lang es          # in Spanish
 ```
 
 ![Hearth Kingdom: Lady Talos: the alarms at Helms Gate, Talos taking the report, then Vlad Wilhelmson at the breach, his knights' eyes burning her stolen pink](images/talos.gif)

@@ -50,7 +50,8 @@ release actually holds.
 - a visual novel template (`hearthglyph new NAME --template novel`): a short story, portraits
   drawn in the sprite editor, moving backgrounds, and tests that read every path
 - stories in other languages: a translation file beside the story, written and kept up to date
-  by `hearthglyph translate`, translated in the story editor, read with `--lang`
+  by `hearthglyph translate`, translated in the story editor, read with `--lang`; Lady Talos and
+  the visual novel template in Spanish
 
 ## After 0.19
 

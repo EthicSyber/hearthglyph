@@ -426,10 +426,12 @@ def test_a_new_match_three_game_plays_and_its_tests_pass(tmp_path, capsys):
 def test_a_new_visual_novel_reads_and_its_tests_pass(tmp_path, capsys):
     _new_project_passes(tmp_path, capsys, "novel", "gull point", {
         "story.story", "backgrounds.py", "portraits/ada.json", "portraits/ada-worried.json", "portraits/wren.json",
-        "portraits/wren-glad.json"}, ["python game.py --edit"], passed=4)
+        "portraits/wren-glad.json", "story.es.story"}, ["python game.py --edit"], passed=5)
     folder = tmp_path / "gull point"
     story = (folder / "story.story").read_text("utf-8")
     assert "title: Gull point" in story and "__TITLE__" not in story
+    spanish = (folder / "story.es.story").read_text("utf-8")
+    assert "title: Gull point\n= Gull point\n" in spanish and "__TITLE__" not in spanish
 
 
 def test_a_new_road_racer_plays_and_its_tests_pass(tmp_path, capsys):

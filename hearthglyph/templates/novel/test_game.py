@@ -30,6 +30,16 @@ def test_the_story_reads_cleanly_and_every_ending_can_be_reached():
     assert _every_ending(story) == set(story.endings)
 
 
+def test_the_spanish_translation_is_complete_and_reads_to_every_ending():
+    from hearthglyph.engine.translation import check_translation, load_translation
+    tr = load_translation(game.HERE / "story.es.story")
+    assert tr.language == "es"
+    assert check_translation(game.story(), tr) == []        # every line translated, every {flag} kept
+    es = game.story("es")
+    assert list(es.scenes) == list(game.story().scenes) and _every_ending(es) == set(es.endings)
+    assert es.cast["wren"].name and es.endings["keeper"] != game.story().endings["keeper"]
+
+
 def test_everything_the_story_names_is_drawn():
     story, art = game.story(), game.art()
     for steps in story.scenes.values():

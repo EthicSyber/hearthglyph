@@ -170,6 +170,8 @@ Each person's look is a sprite in `portraits/`, one file for each mood (`wren.js
 `backgrounds.py`, drawn every frame so the rain falls and the lighthouse beam turns.
 `python game.py --edit` opens it in the story editor, played with its own art, and its tests
 read every path to check each ending can be reached and everything the story names is drawn.
+`story.es.story` is the story in Spanish, to show how a translation is made
+(`python game.py --lang es`).
 
 ## The game loop
 
@@ -3847,9 +3849,12 @@ it again when the story changes and it brings the translation up to date, keepin
 leaving new and changed lines to translate, and keeping lines the story no longer has at the
 end as comments. `hearthglyph storyedit tale.es.story` edits it in the story editor: the side
 shows how many lines each scene still has to translate, `ctrl+g` goes to the next one, and
-`ctrl+t` plays the story in that language. `hearthglyph novel tale.story --lang es` reads it,
-and `hearthglyph talos --lang es` reads Lady Talos from `talos.es.story` (which
-`hearthglyph translate talos es` starts in this folder).
+`ctrl+t` plays the story in that language. `hearthglyph novel tale.story --lang es` reads it.
+Lady Talos comes with a Spanish translation, `hearthglyph/games/stories/talos.es.story`, read with
+`hearthglyph talos --lang es`; for another language, `hearthglyph translate talos fr` starts
+`talos.fr.story` in this folder, and `--lang fr` finds it there. The visual novel template comes
+with its story in Spanish too (`python game.py --lang es`, and `python game.py --edit es` to
+work on it).
 
 ```python
 from hearthglyph.engine.novel import Reading, parse_story

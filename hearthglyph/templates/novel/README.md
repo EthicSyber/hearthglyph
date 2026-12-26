@@ -6,7 +6,8 @@ A visual novel, made with [hearthglyph](https://github.com/EthicSyber/hearthglyp
 pip install -r requirements.txt
 python game.py                  # read it
 python game.py --edit           # write it, in the story editor
-python game.py --check          # what's wrong with it, if anything
+python game.py --lang es        # read it in Spanish
+python game.py --check          # what's wrong with it (and its translations), if anything
 pytest                          # the tests
 ```
 
@@ -52,6 +53,33 @@ goes, with the endings each scene can still reach, and mistakes listed as you ty
 to one). `ctrl+t` plays the story from the start and `ctrl+p` from the scene you're in; esc comes
 back to the text, and `ctrl+s` keeps it.
 
+## Other languages
+
+`story.es.story` is the story in Spanish. It lists every line a reader sees (the title, the
+names, the narration, what each person says, the questions, the choices and the endings), each
+followed by `= ` and the same line in Spanish:
+
+```
+== storm
+wren: Ada! There's a ship out there. I saw its light, past the rocks!
+= ¡Ada! Hay un barco ahí fuera. ¡He visto su luz, más allá de las rocas!
+? What does Wren do?
+= ¿Qué hace Wren?
+```
+
+A person writes the translations; the reader only swaps each line for its translation, so the
+scenes, choices and endings stay the same and a save works in either language. A line left as a
+bare `=` shows as written; the title is the same in both, until you give the Spanish its own.
+
+- `python game.py --lang es` reads it in Spanish.
+- `python game.py --edit es` opens the translation in the story editor, with how many lines each
+  scene has left to translate on the side; `ctrl+g` goes to the next one, `ctrl+t` plays it.
+- For another language, `python game.py --edit fr` starts `story.fr.story` with every line ready
+  to fill in. When you change the story, `hearthglyph translate story.story es` brings a
+  translation up to date: what's done is kept, and new or changed lines come back to translate.
+
+The Spanish is a draft, to show how it's done: have a Spanish speaker read it before you share it.
+
 ## Drawing
 
 - **Portraits** are sprites in `portraits/`: `wren.json` is how Wren looks in any mood and
@@ -63,5 +91,5 @@ back to the text, and `ctrl+s` keeps it.
 
 The game is `game.py`, using the engine's public API: `hearthglyph.engine.novel` reads and shows
 the story and `hearthglyph.engine.storyedit` is the editor. The tests in `test_game.py` check the
-story reads cleanly and every ending can be reached, everything it names is drawn, and it plays
-to an ending.
+story reads cleanly and every ending can be reached, the Spanish translation is complete, everything
+it names is drawn, and it plays to an ending.
