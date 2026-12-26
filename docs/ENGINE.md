@@ -136,6 +136,24 @@ That one is a rhythm game: two songs in `songs/`, charted into notes falling dow
 kick on the left, the snare on the right, the tune between), with best scores kept. A song written
 in the tracker or the sequencer, or brought in from a MIDI file, is a song to play.
 
+```sh
+hearthglyph new my-bricks --template blocks
+cd my-bricks
+python game.py                          # play
+python game.py --pieces                 # every piece drawn, to check them
+pytest                                  # its tests
+
+hearthglyph new my-gems --template match
+cd my-gems
+python game.py                          # play
+pytest                                  # its tests
+```
+
+Those two are puzzles whose pieces are a file, `pieces.json`. In the falling-block one each piece
+is its cells on a small grid and a colour, the shapes coming in shuffled bags and the brands now
+and then, with a chance of a cinder that blasts when its row burns; in the match-three one each
+kind is a name, a symbol and a colour, from three kinds to eight.
+
 ## The game loop
 
 A terminal app redraws when it can: 30 times a second on one computer, 12 on a slow link,

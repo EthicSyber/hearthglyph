@@ -514,6 +514,8 @@ hearthglyph ui                       # a notepad: menus, a toolbar, a status bar
 hearthglyph new my-tool --template tool        # a starter project with a test
 hearthglyph new my-game --template platformer  # a platformer to play and change: level, hero, tests
 hearthglyph new my-crawl --template dungeon    # a first-person crawl: dungeons as text, an imp, tests
+hearthglyph new my-bricks --template blocks    # a falling-block puzzle whose pieces are a file
+hearthglyph new my-gems --template match       # a match-three puzzle whose pieces are a file
 ```
 
 | | |
@@ -929,6 +931,12 @@ hearthglyph fall
 
 ![Ember Fall: pieces landing with a flare, two rows burning away, a cinder going off and what's left settling](images/fall.gif)
 
+`hearthglyph new my-bricks --template blocks` starts a falling-block game of your own: its pieces
+(their cells, their colours, which come now and then, how often one carries a cinder) are in
+`pieces.json`, and `python game.py --pieces` draws them all to check. `FallGame` takes
+`shapes`, `brands` and `cinders`, and `FallScene` a game to make, a title and a name to keep its
+best score under.
+
 ## Ember Hearth
 
 A match-three that feeds a fire. The board is eight by eight, full of kindling, coal, embers,
@@ -948,6 +956,10 @@ hearthglyph hearth
 ```
 
 ![Ember Hearth: moves made one after another, lines burning in licking flames, pieces tumbling into the gaps, and the hearth filling until it flares](images/hearth.gif)
+
+`hearthglyph new my-gems --template match` starts a match-three game of your own, its pieces (a
+name, a symbol and a colour for each, from three kinds to eight) in `pieces.json`. `HearthGame`
+takes `kinds` of your own, and `HearthScene` a game to make, a title and a name.
 
 ## Ember Drive
 

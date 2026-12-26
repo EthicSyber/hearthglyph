@@ -36,10 +36,15 @@ TEMPLATES = {
                "of its own, and the battle-map and job editors",
     "rhythm": "a rhythm game made of files: two songs charted into notes, best scores, and the tracker and step "
               "sequencer to write your own",
+    "blocks": "a falling-block puzzle whose pieces are a file: rows that burn, cinders that blast, chains, "
+              "and the best score kept",
+    "match": "a match-three puzzle whose pieces are a file: lines that burn, brands, firepots and blazes, "
+             "levels, and the best score kept",
 }
 
 #: Templates kept as real folders in hearthglyph/templates (copied, with placeholders filled in).
-FOLDER_TEMPLATES = ("platformer", "dungeon", "fighter", "roguelike", "shooter", "strategy", "tactics", "rhythm")
+FOLDER_TEMPLATES = ("platformer", "dungeon", "fighter", "roguelike", "shooter", "strategy", "tactics", "rhythm",
+                    "blocks", "match")
 _FILLED = (".py", ".md", ".txt", ".toml", ".json")
 
 _ADVENTURE_README = """# {title}

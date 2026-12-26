@@ -1,0 +1,10 @@
+{
+  "kinds": [
+    {"name": "sun",    "symbol": "●", "colour": "#ffd27a"},
+    {"name": "leaf",   "symbol": "♣", "colour": "#7ee08a"},
+    {"name": "drop",   "symbol": "◆", "colour": "#6ad0ff"},
+    {"name": "heart",  "symbol": "♥", "colour": "#ff6a7a"},
+    {"name": "star",   "symbol": "★", "colour": "#c98aff"},
+    {"name": "stone",  "symbol": "■", "colour": "#b0a090"}
+  ]
+}

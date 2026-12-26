@@ -53,6 +53,8 @@ release actually holds.
 - Ember Wing, a shoot-'em-up in a sci-fi ember ship: gunmetal with orange running lights and
   an engine burning orange, firing red lasers at waves of ash drones, gunships and cinder rocks,
   with a warden ship every fifth wave that fires three ways
+- templates for `hearthglyph new`: `blocks` (falling blocks) and `match` (match-three), their
+  pieces in a file; the racer and the shoot-'em-up next
 
 ## After 0.18
 

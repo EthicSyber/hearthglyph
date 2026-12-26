@@ -20,11 +20,11 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ..errors import HearthglyphException
+from ..errors import HearthglyphException, HearthValueError
 from ..term import Key, Rect, Scene, Surface, key_hints, panel
 from ..term import current_theme as theme
 from ..term.motion import Shake, reduce_motion
@@ -64,11 +64,24 @@ class Gem:
 
 class HearthGame:
     """The rules, without the screen. :meth:`swap` tries a move; :meth:`tick` moves time on
-    through swapping, burning and falling; what happens is added to :attr:`events`."""
+    through swapping, burning and falling; what happens is added to :attr:`events`.
 
-    def __init__(self, seed: int | None = None, kinds: int = len(KINDS)):
+    ``kinds`` is how many of :data:`KINDS` are on the board, or kinds of your own as
+    ``(name, symbol, colour)``: fewer kinds make more lines (from 3 to 8).
+
+    :raises HearthValueError: for fewer than three kinds, or more than eight
+    """
+
+    def __init__(self, seed: int | None = None, kinds: "int | Sequence[tuple[str, str, str]]" = len(KINDS)):
         self.rng = random.Random(seed)
-        self.kinds = kinds
+        pieces = tuple(KINDS[:kinds]) if isinstance(kinds, int) else tuple(tuple(k) for k in kinds)
+        if not 3 <= len(pieces) <= 8 or (isinstance(kinds, int) and kinds > len(KINDS)):
+            raise HearthValueError(f"a match-three board needs 3 to 8 kinds of piece, got {len(pieces)}")
+        for p in pieces:
+            if len(p) != 3 or len(str(p[1])) != 1:
+                raise HearthValueError(f"a kind of piece is (name, one symbol, colour), got {p!r}")
+        self.pieces = pieces                   # (name, symbol, colour) for each kind
+        self.kinds = len(pieces)
         self.level = 1
         self.score = 0
         self.moves = MOVES
@@ -334,8 +347,11 @@ class HearthScene(Scene):
     animated = True
 
     def __init__(self, seed: int | None = None, folder: Any = None, back: Callable[[], Any] | None = None,
-                 music: bool = True):
-        self.game = HearthGame(seed)
+                 music: bool = True, make: Callable[[], HearthGame] | None = None, title: str = "Ember Hearth",
+                 name: str = "hearth"):
+        # ``make`` makes the game (pieces of your own); ``title`` heads the board; ``name`` keeps its best
+        self.make, self.title, self.name = make, title, name
+        self.game = make() if make is not None else HearthGame(seed)
         self.folder = folder
         self.back = back
         self.music = music
@@ -356,7 +372,7 @@ class HearthScene(Scene):
 
     def _best(self) -> int:
         try:
-            return int(self._store().load("hearth", default={}).get("best", 0))
+            return int(self._store().load(self.name, default={}).get("best", 0))
         except HearthglyphException:
             return 0
 
@@ -380,7 +396,8 @@ class HearthScene(Scene):
             return True
         if g.state == "over":
             if k in ("enter", "space", " "):
-                self.app.replace(HearthScene(folder=self.folder, back=self.back, music=False))
+                self.app.replace(HearthScene(folder=self.folder, back=self.back, music=False, make=self.make,
+                                             title=self.title, name=self.name))
             return True
         moves = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
         if k in moves:
@@ -456,7 +473,7 @@ class HearthScene(Scene):
             self.best = self.game.score
             try:
                 store = self._store()
-                store.save("hearth", {**store.load("hearth", default={}), "best": self.best})
+                store.save(self.name, {**store.load(self.name, default={}), "best": self.best})
             except HearthglyphException:
                 pass
 
@@ -482,7 +499,7 @@ class HearthScene(Scene):
             return
         if burn is not None:                                       # burning: through the flames to ash
             stage = min(len(FLAME) - 1, int(burn * len(FLAME)))
-            sym = "✶" if gem.special == "blaze" else KINDS[gem.kind][1]
+            sym = "✶" if gem.special == "blaze" else self.game.pieces[gem.kind][1]
             heat = tint(FLAME[min(stage + 2, len(FLAME) - 1)], 0.55 - 0.08 * stage)
             lick = (int(self.t * 14) + phase) % 2 and not reduce_motion()
             if stage < 4:                                          # flames lick up off the piece
@@ -496,7 +513,7 @@ class HearthScene(Scene):
             hue = FLAME[int(self.t * 10 + phase) % 3]
             top, bottom, style = "✶✶✶✶", "✶✶✶✶", f"bold {hue} on #5a1a0a"
         else:
-            _, sym, colour = KINDS[gem.kind]
+            _, sym, colour = self.game.pieces[gem.kind]
             glow = 0.32 + 0.06 * math.sin(self.t * 4 + phase) if not reduce_motion() else 0.32
             bg = tint(colour, glow)
             if held:
@@ -524,7 +541,7 @@ class HearthScene(Scene):
         bw, bh = SIZE * (TILE_W + 1) + 3, SIZE * TILE_H + 2
         ox = max(0, (W - bw - 26) // 2) + dx
         oy = max(0, (H - 1 - bh) // 2) + dy
-        panel(s, Rect(ox, oy, bw, bh), "Ember Hearth", focus=True)
+        panel(s, Rect(ox, oy, bw, bh), self.title, focus=True)
         offs = self._offsets()
         burn = min(1.0, g.clock / BURN_TIME) if g.state == "burn" else None
         for y in range(SIZE):

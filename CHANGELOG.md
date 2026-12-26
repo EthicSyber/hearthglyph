@@ -7,6 +7,12 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Two templates for `hearthglyph new`: `blocks`, a falling-block puzzle, and `match`, a
+  match-three puzzle, each with its pieces in `pieces.json` and three tests (`python game.py
+  --pieces` draws a falling-block game's pieces to check them). `FallGame` takes `shapes`,
+  `brands` and `cinders` of your own, `HearthGame` takes `kinds` as `(name, symbol, colour)`, and
+  `FallScene` and `HearthScene` take `make` (the game to make, again on a new go), `title` and
+  `name` (where the best score is kept).
 - Ember Hearth (`hearthglyph hearth`, and on the title screen): a match-three that feeds a fire.
   Swap two pieces next to each other to make a line of three or more: kindling, coal, embers,
   flame, runes and spirits. Lines burn away in licking flames, the pieces above tumble down, and

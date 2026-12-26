@@ -189,3 +189,28 @@ def test_scenes_that_move_on_their_own_ask_to_be_redrawn(tmp_path):
     assert not lab.animated
     lab.typing = 0.0
     assert lab.animated
+
+
+def test_pieces_of_your_own_with_no_brands_and_the_scene_named_for_them(tmp_path):
+    import pytest
+    from hearthglyph.errors import HearthValueError
+    from hearthglyph.games.fall import FallGame, FallScene
+    from hearthglyph.term import App
+    shapes = {"bar": ([(0, 0), (1, 0), (2, 0)], 3, "#7ec8ff"), "dot": ([(0, 0)], 1, "#ffd27a")}
+    g = FallGame(1, shapes=shapes, brands={}, cinders=0)
+    kinds = set()
+    for _ in range(30):
+        kinds.add(g.queue.pop(0).kind)
+        g.queue.append(g._draw())
+    assert kinds == {"bar", "dot"} and g.piece.colour in ("#7ec8ff", "#ffd27a")
+    assert all(p.cinder is None for p in g.queue)
+    for bad in ({}, {"x": ([(3, 0)], 3, "#fff")}, {"x": ([(0, 0)], 9, "#fff")}, {"x": "nonsense"}):
+        with pytest.raises(HearthValueError):
+            FallGame(shapes=bad)
+    with pytest.raises(HearthValueError):
+        FallGame(cinders=2)
+    scene = FallScene(folder=tmp_path, music=False, make=lambda: FallGame(2, shapes=shapes), title="Bricks",
+                      name="bricks")
+    app = App(scene, headless=(60, 26))
+    app.step(dt=0)
+    assert "Bricks" in app.snapshot()

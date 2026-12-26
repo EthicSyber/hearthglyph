@@ -10,7 +10,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--seed SEED]
                    [--no-mouse] [--fps FPS] [--debug] [--log FILE] [--host]
                    [--players PLAYERS] [--port PORT] [--name NAME] [--as VIEW]
                    [--follow]
-                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm}]
+                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match}]
                    [--recipe STEPS] [--magic] [--describe] [--text TEXT]
                    [--list] [--own DOMAINS]
                    [--format {text,json,csv,markdown}] [--defang] [--refang]
@@ -78,7 +78,7 @@ view and new:
   --as VIEW             view: start with this viewer (table, tree, records,
                         lines, text, code, markdown, hex)
   --follow              view: follow a log file as it grows
-  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm}
+  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
                         command-line tool: a form from argparse, background
@@ -108,7 +108,12 @@ view and new:
                         knights, jobs with one of its own, and the battle-map
                         and job editors; rhythm = a rhythm game made of files:
                         two songs charted into notes, best scores, and the
-                        tracker and step sequencer to write your own
+                        tracker and step sequencer to write your own; blocks =
+                        a falling-block puzzle whose pieces are a file: rows
+                        that burn, cinders that blast, chains, and the best
+                        score kept; match = a match-three puzzle whose pieces
+                        are a file: lines that burn, brands, firepots and
+                        blazes, levels, and the best score kept
 
 decode:
   With --recipe, --magic or --describe the result is printed instead of opening the screen. Input: FILE, --text, or what's piped in.
@@ -275,7 +280,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `watch` | watch a card game someone is hosting, without a seat: hearthglyph watch ADDRESS[:PORT] |
 | `play` | play an adventure folder, or a .cast recording: hearthglyph play my-quest | FILE.cast |
 | `view` | look at a file in the right viewer, or compare two: hearthglyph view FILE [FILE2] |
-| `new` | start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon|fighter|roguelike|shooter|strategy|tactics|rhythm] |
+| `new` | start a project with a test: hearthglyph new NAME [--template app|tool|adventure|platformer|dungeon|fighter|roguelike|shooter|strategy|tactics|rhythm|blocks|match] |
 | `decode` | decode, encode, decompress and hash, step by step: hearthglyph decode [FILE] |
 | `url` | take a URL apart and weigh its warning signs, offline: hearthglyph url [URL | FILE] |
 | `http` | write, send and save HTTP requests: hearthglyph http [FILE.http | URL] |

@@ -393,3 +393,31 @@ def test_a_new_rhythm_game_plays_and_its_tests_pass(tmp_path, capsys):
     assert run.returncode == 0, run.stdout + run.stderr
     assert "3 passed" in run.stdout
     assert "rhythm" in TEMPLATES
+
+
+def _new_project_passes(tmp_path, capsys, template, name, expect_files, expect_next):
+    folder = tmp_path / name
+    assert main(["new", str(folder), "--template", template]) == 0
+    out = capsys.readouterr().out
+    assert all(line in out for line in expect_next)
+    names = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+    assert names == {"game.py", "test_game.py", "conftest.py", "README.md", "requirements.txt", "pyproject.toml",
+                     *expect_files}
+    game = (folder / "game.py").read_text("utf-8")
+    title = name[:1].upper() + name[1:]
+    assert f'TITLE = "{title}"' in game and "__TITLE__" not in game and "__SLUG__" not in game
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(root)}
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
+                         capture_output=True, text=True, encoding="utf-8", env=env, timeout=240)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "3 passed" in run.stdout
+    assert template in TEMPLATES
+
+
+def test_a_new_falling_block_game_plays_and_its_tests_pass(tmp_path, capsys):
+    _new_project_passes(tmp_path, capsys, "blocks", "night bricks", {"pieces.json"}, ["python game.py --pieces"])
+
+
+def test_a_new_match_three_game_plays_and_its_tests_pass(tmp_path, capsys):
+    _new_project_passes(tmp_path, capsys, "match", "garden gems", {"pieces.json"}, ["python game.py"])

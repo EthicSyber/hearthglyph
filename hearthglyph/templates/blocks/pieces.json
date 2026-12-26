@@ -1,0 +1,16 @@
+{
+  "cinders": 0.2,
+  "shapes": {
+    "pole":   {"cells": [[0, 1], [1, 1], [2, 1], [3, 1]], "size": 4, "colour": "#7ec8ff"},
+    "square": {"cells": [[0, 0], [1, 0], [0, 1], [1, 1]], "size": 2, "colour": "#ffd27a"},
+    "tee":    {"cells": [[1, 0], [0, 1], [1, 1], [2, 1]], "size": 3, "colour": "#c98aff"},
+    "stair":  {"cells": [[1, 0], [2, 0], [0, 1], [1, 1]], "size": 3, "colour": "#7ee08a"},
+    "step":   {"cells": [[0, 0], [1, 0], [1, 1], [2, 1]], "size": 3, "colour": "#ff7a6a"},
+    "crook":  {"cells": [[0, 0], [0, 1], [1, 1], [2, 1]], "size": 3, "colour": "#6a8aff"},
+    "hook":   {"cells": [[2, 0], [0, 1], [1, 1], [2, 1]], "size": 3, "colour": "#ffa35a"}
+  },
+  "brands": {
+    "corner": {"cells": [[0, 0], [1, 0], [0, 1]], "size": 2, "colour": "#e8e8f0"},
+    "plus":   {"cells": [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], "size": 3, "colour": "#ff6b9a"}
+  }
+}

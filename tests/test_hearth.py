@@ -166,3 +166,25 @@ def test_the_scene_picks_up_swaps_hints_and_keeps_the_best(tmp_path):
     assert "The fire's out" in app.snapshot() and scene.best == scene.game.score
     assert HearthScene(folder=tmp_path, music=False).best == scene.game.score
     assert HearthScene.animated
+
+
+def test_kinds_of_your_own_and_the_scene_named_for_them(tmp_path):
+    import pytest
+    from hearthglyph.errors import HearthValueError
+    mine = [("sun", "●", "#ffd27a"), ("leaf", "♣", "#7ee08a"), ("drop", "◆", "#6ad0ff"), ("heart", "♥", "#ff6a7a")]
+    g = HearthGame(1, kinds=mine)
+    assert g.kinds == 4 and g.pieces[1][0] == "leaf" and not g.runs() and g.hint()
+    assert HearthGame(1, kinds=3).kinds == 3
+    for bad in (2, 9, mine[:2], mine * 3, [("x", "ab", "#fff")] * 3):
+        with pytest.raises(HearthValueError):
+            HearthGame(kinds=bad)
+    scene = HearthScene(folder=tmp_path, music=False, make=lambda: HearthGame(2, kinds=mine), title="Garden",
+                        name="garden")
+    app = App(scene, headless=(80, 24))
+    app.step(dt=0)
+    assert "Garden" in app.snapshot() and "♣" in app.snapshot()
+    scene.game.score = 50
+    scene.game.state, scene.game.events = "over", [("over",)]
+    app.step(dt=0)
+    assert HearthScene(folder=tmp_path, music=False, name="garden").best == 50
+    assert HearthScene(folder=tmp_path, music=False).best == 0          # Ember Hearth's own best is apart

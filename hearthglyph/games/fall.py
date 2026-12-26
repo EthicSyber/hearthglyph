@@ -24,7 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..errors import HearthglyphException
+from ..errors import HearthglyphException, HearthValueError
 from ..term import Key, Rect, Scene, Surface, key_hints, panel
 from ..term import current_theme as theme
 from ..term.motion import Shake, reduce_motion
@@ -94,17 +94,23 @@ class Piece:
     x: int = 3
     y: int = 0
     cinder: int | None = None
+    shape: tuple | None = field(default=None, repr=False, compare=False)   # (cells, n, colour); a built-in by kind
+
+    @property
+    def form(self) -> tuple:
+        """``(cells, n, colour)``: its own shape, or the built-in one of its kind."""
+        return self.shape if self.shape is not None else ALL[self.kind]
 
     def cells(self, turn: int | None = None, x: int | None = None, y: int | None = None) -> list[tuple[int, int, bool]]:
         """Its cells on the board, ``(x, y, cinder)``."""
-        base, n, _ = ALL[self.kind]
+        base, n, _ = self.form
         turned = _turn(list(base), n, self.turn if turn is None else turn)
         ox, oy = (self.x if x is None else x), (self.y if y is None else y)
         return [(ox + cx, oy + cy, i == self.cinder) for i, (cx, cy) in enumerate(turned)]
 
     @property
     def colour(self) -> str:
-        return ALL[self.kind][2]
+        return self.form[2]
 
 
 @dataclass
@@ -117,7 +123,14 @@ class Cell:
 class FallGame:
     """The rules, without the screen: a board, the piece falling, the ones to come, the score.
     :meth:`tick` moves time on; what happens (a row burning, a cinder going off) is added to
-    :attr:`events` for the screen to show and sound."""
+    :attr:`events` for the screen to show and sound.
+
+    Pieces of your own: ``shapes`` and ``brands`` as :data:`SHAPES` (a name for each, its cells
+    on an n×n grid, n, its colour); brands come one in every other bag of shapes, and none if
+    ``brands`` is empty. ``cinders`` is the chance a piece carries a cinder.
+
+    :raises HearthValueError: for no shapes, or a piece whose cells don't fit its grid
+    """
 
     seed: int | None = None
     level: int = 1
@@ -125,8 +138,26 @@ class FallGame:
     score: int = 0
     rows: int = 0
     over: bool = False
+    shapes: dict | None = None
+    brands: dict | None = None
+    cinders: float = CINDER_CHANCE
 
     def __post_init__(self) -> None:
+        self.shapes = dict(SHAPES if self.shapes is None else self.shapes)
+        self.brands = dict(BRANDS if self.brands is None else self.brands)
+        if not self.shapes:
+            raise HearthValueError("a falling-block game needs at least one shape")
+        for name, form in {**self.shapes, **self.brands}.items():
+            try:
+                cells, n, colour = form
+                ok = bool(cells) and 1 <= int(n) <= 5 and all(0 <= x < n and 0 <= y < n for x, y in cells)
+            except (TypeError, ValueError):
+                ok = False
+            if not ok:
+                raise HearthValueError(f"the piece {name!r} doesn't fit its grid",
+                                       hint="cells are (x, y) pairs from 0 to n-1, with n from 1 to 5")
+        if not 0 <= self.cinders <= 1:
+            raise HearthValueError(f"cinders is a chance from 0 to 1, got {self.cinders!r}")
         self.rng = random.Random(self.seed)
         self.bag: list[str] = []
         self.bags = 0
@@ -150,18 +181,18 @@ class FallGame:
     # ------------------------------------------------------------------ pieces
     def _draw(self) -> Piece:
         if not self.bag:
-            self.bag = list(SHAPES)
+            self.bag = list(self.shapes)
             self.rng.shuffle(self.bag)
             self.bags += 1
-            if self.bags % 2 == 0:                       # a brand in every other bag
-                self.bag.insert(self.rng.randrange(len(self.bag) + 1), self.rng.choice(list(BRANDS)))
+            if self.bags % 2 == 0 and self.brands:       # a brand in every other bag
+                self.bag.insert(self.rng.randrange(len(self.bag) + 1), self.rng.choice(list(self.brands)))
         kind = self.bag.pop()
-        size = len(ALL[kind][0])
-        cinder = self.rng.randrange(size) if self.rng.random() < CINDER_CHANCE else None
-        return Piece(kind, cinder=cinder)
+        form = self.shapes.get(kind) or self.brands[kind]
+        cinder = self.rng.randrange(len(form[0])) if self.rng.random() < self.cinders else None
+        return Piece(kind, cinder=cinder, shape=tuple(form))
 
     def _start(self, piece: Piece) -> None:
-        n = ALL[piece.kind][1]
+        n = piece.form[1]
         piece.turn, piece.x, piece.y = 0, (WIDTH - n) // 2, 0
         self.piece = piece
         self.fall_clock = self.lock_clock = 0.0
@@ -375,8 +406,11 @@ class FallScene(Scene):
     animated = True
 
     def __init__(self, seed: int | None = None, folder: Any = None, back: Callable[[], Any] | None = None,
-                 music: bool = True):
-        self.game = FallGame(seed)
+                 music: bool = True, make: Callable[[], FallGame] | None = None, title: str = "Ember Fall",
+                 name: str = "fall"):
+        # ``make`` makes the game (pieces of your own); ``title`` heads the pit; ``name`` keeps its best
+        self.make, self.title, self.name = make, title, name
+        self.game = make() if make is not None else FallGame(seed)
         self.folder = folder
         self.back = back
         self.music = music
@@ -396,7 +430,7 @@ class FallScene(Scene):
 
     def _best(self) -> int:
         try:
-            return int(self._store().load("fall", default={}).get("best", 0))
+            return int(self._store().load(self.name, default={}).get("best", 0))
         except HearthglyphException:
             return 0
 
@@ -420,7 +454,8 @@ class FallScene(Scene):
             return True
         if g.over:
             if k in ("enter", "space", " "):
-                self.app.replace(FallScene(folder=self.folder, back=self.back, music=False))
+                self.app.replace(FallScene(folder=self.folder, back=self.back, music=False, make=self.make,
+                                           title=self.title, name=self.name))
             elif k == "q":
                 self.leave()
             return True
@@ -517,7 +552,7 @@ class FallScene(Scene):
             self.best = self.game.score
             try:
                 store = self._store()
-                store.save("fall", {**store.load("fall", default={}), "best": self.best})
+                store.save(self.name, {**store.load(self.name, default={}), "best": self.best})
             except HearthglyphException:
                 pass
 
@@ -541,7 +576,7 @@ class FallScene(Scene):
         bw, bh = WIDTH * 2 + 2, HEIGHT + 2
         ox = max(0, (W - bw - 26) // 2) + dx
         oy = max(0, (H - 1 - bh) // 2) + dy
-        panel(s, Rect(ox, oy, bw, bh), "Ember Fall", focus=True)
+        panel(s, Rect(ox, oy, bw, bh), self.title, focus=True)
         glow = 0.5 + 0.5 * math.sin(self.t * 8)
         cinder_style = "bold " + ("#fff2b0" if glow > 0.5 else "#ff7a2a")
         p = min(1.0, g.anim / BURN_TIME) if g.burning else 0.0
@@ -625,7 +660,7 @@ class FallScene(Scene):
 
     def _mini(self, s: Any, y: int, piece: Piece) -> int:
         """Draw a small piece from row ``y``; returns the row after it."""
-        base, n, colour = ALL[piece.kind]
+        base, n, colour = piece.form
         rows = max(cy for _, cy in base) + 1
         for i, (cx, cy) in enumerate(base):
             style = "bold #fff2b0" if i == piece.cinder else colour
