@@ -70,6 +70,7 @@ TARGETS = {
     "vania": "play a metroidvania whose world is a JSON file: rooms, powers, foes and bosses: vania WORLD.json",
     "deep": "Lady Talos: The Northern Deep, a metroidvania: down through the void's halls, eight powers, the Hollow Crown at the bottom: hearthglyph deep",
     "translate": "start or bring up to date a translation: translate FILE.story LANG (a story), talos LANG, or words LANG (the games' menus and messages); read it with --lang",
+    "pack": "pack a program into one file that runs anywhere Python 3.10+ does, nothing to install: pack FOLDER (or FILE.py) [--out NAME.pyz] [--main FILE]",
     "storyedit": "the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos]",
     "replay": "watch a saved fight again: replay FILE.json (fights save them with s when they're over)",
     "arcade": "arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending",
@@ -149,6 +150,10 @@ def build_parser() -> argparse.ArgumentParser:
     from .scaffold import TEMPLATES
     tools.add_argument("--template", choices=list(TEMPLATES), default="app",
                        help="new: " + "; ".join(f"{k} = {v}" for k, v in TEMPLATES.items()))
+    pk = ap.add_argument_group("pack")
+    pk.add_argument("--out", metavar="FILE", default=None, help="pack: where to write the packed file (NAME.pyz)")
+    pk.add_argument("--main", metavar="FILE", default=None,
+                    help="pack: the file the program starts from (game.py, app.py, tool.py or main.py if left out)")
     dec = ap.add_argument_group("decode", "With --recipe, --magic or --describe the result is printed instead "
                                 "of opening the screen. Input: FILE, --text, or what's piped in.")
     dec.add_argument("--recipe", metavar="STEPS", default=None,
@@ -765,6 +770,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return 0
     if w == "translate":
         return _translate(args)
+    if w == "pack":
+        return _pack(args)
     if w == "decode":
         return _decode(args, ap)
     if w == "url":
@@ -845,6 +852,23 @@ def _language(args: argparse.Namespace) -> None:
     from .games.options import _load, apply_language
     opts = _load()
     apply_language(args.lang or (opts.get("language", "en") if opts is not None else "en"))
+
+
+def _pack(args: argparse.Namespace) -> int:
+    """``hearthglyph pack FOLDER``: the program, its files and hearthglyph in one runnable file."""
+    from .errors import HearthValueError
+    from .pack import pack
+    if len(args.args) != 1:
+        raise HearthValueError("pack needs a program's folder (or a .py file)", hint="hearthglyph pack .")
+    done = pack(args.args[0], out=args.out, main=args.main)
+    try:
+        shown = done.path.relative_to(Path.cwd())
+    except ValueError:
+        shown = done.path
+    print(f"packed {shown}: {len(done.files)} of the program's files and hearthglyph, "
+          f"{done.size / 2**20:.1f} MB, starting from {done.main}")
+    print(f"\nrun it anywhere with Python 3.10 or newer (nothing to install):\n  python {shown}")
+    return 0
 
 
 def _translate(args: argparse.Namespace) -> int:

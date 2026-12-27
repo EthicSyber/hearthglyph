@@ -531,6 +531,8 @@ hearthglyph new my-wing --template shmup       # a shoot-'em-up whose waves are 
 hearthglyph new my-tale --template novel       # a visual novel whose story is a plain text file
 hearthglyph new my-deck --template deck        # a deckbuilder whose cards, arms and foes are a file
 hearthglyph new my-mine --template vania       # a metroidvania whose world is a file
+hearthglyph pack my-mine                       # the game, its files and hearthglyph as my-mine.pyz:
+                                               #   python my-mine.pyz runs it anywhere, nothing to install
 ```
 
 | | |

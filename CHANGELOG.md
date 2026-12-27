@@ -122,6 +122,12 @@ All notable changes are recorded here. The format follows
   Climbing Picks (which break rubble too), every picture a sprite in `pictures/`, the mine drawn
   in `backdrop.py`, `python game.py --check` for mistakes, rooms that can't be reached and missing
   pictures, and tests that each power opens something and that the game can be finished.
+- `hearthglyph pack FOLDER` (and `hearthglyph.pack.pack`): a program, the files beside it and
+  hearthglyph itself in one `.pyz` file that runs with `python NAME.pyz` wherever Python 3.10 or
+  newer does, with nothing to install. Tests, caches, virtual environments and version control are
+  left out; packing is repeatable byte for byte; the first run unpacks once into the cache folder
+  (`HEARTHGLYPH_CACHE_DIR` to choose another) and later runs start from there; `--main` names the
+  file to start from, `--out` where to write it.
 
 ## [0.19.0] - 2026-12-25
 

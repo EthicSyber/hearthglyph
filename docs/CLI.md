@@ -11,8 +11,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--log FILE] [--host] [--players PLAYERS] [--port PORT]
                    [--name NAME] [--as VIEW] [--follow]
                    [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania}]
-                   [--recipe STEPS] [--magic] [--describe] [--text TEXT]
-                   [--list] [--own DOMAINS]
+                   [--out FILE] [--main FILE] [--recipe STEPS] [--magic]
+                   [--describe] [--text TEXT] [--list] [--own DOMAINS]
                    [--format {text,json,csv,markdown}] [--defang] [--refang]
                    [--indicators] [--network] [--allow-private] [--ramp N]
                    [--harmony KIND] [--contrast COLOUR] [--simulate VISION]
@@ -43,13 +43,13 @@ positional arguments:
                         beat, banners, front, hold, crypt, dungeon,
                         dungeonedit, stageedit, fighteredit, moveedit, duel,
                         trials, talos, moor, novel, vania, deep, translate,
-                        storyedit, replay, arcade, fight, training, versus,
-                        frames, paths, tactics, jobedit, tracker, tacticsmap,
-                        rts, atlas, loot, minds, genlab, sectors, 3d, world,
-                        shoot, worldedit, armouryedit, modeledit, models,
-                        distort, sprites, iso, steampunk, weather, sounds,
-                        sequencer, voices, fxedit, a card game key, or a
-                        Python file
+                        pack, storyedit, replay, arcade, fight, training,
+                        versus, frames, paths, tactics, jobedit, tracker,
+                        tacticsmap, rts, atlas, loot, minds, genlab, sectors,
+                        3d, world, shoot, worldedit, armouryedit, modeledit,
+                        models, distort, sprites, iso, steampunk, weather,
+                        sounds, sequencer, voices, fxedit, a card game key, or
+                        a Python file
   ARG                   a file for play, climb, crypt, models, world, shoot,
                         worldedit, armouryedit, modeledit, frames, moveedit,
                         fighteredit, stageedit, mapedit, leveledit, storyedit,
@@ -133,6 +133,11 @@ view and new:
                         is a file: rooms drawn as rows of tiles, two powers
                         that open the way, rubble to break, foes, a boss, a
                         check that it can be finished, and pictures to draw
+
+pack:
+  --out FILE            pack: where to write the packed file (NAME.pyz)
+  --main FILE           pack: the file the program starts from (game.py,
+                        app.py, tool.py or main.py if left out)
 
 decode:
   With --recipe, --magic or --describe the result is printed instead of opening the screen. Input: FILE, --text, or what's piped in.
@@ -347,6 +352,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `vania` | play a metroidvania whose world is a JSON file: rooms, powers, foes and bosses: vania WORLD.json |
 | `deep` | Lady Talos: The Northern Deep, a metroidvania: down through the void's halls, eight powers, the Hollow Crown at the bottom: hearthglyph deep |
 | `translate` | start or bring up to date a translation: translate FILE.story LANG (a story), talos LANG, or words LANG (the games' menus and messages); read it with --lang |
+| `pack` | pack a program into one file that runs anywhere Python 3.10+ does, nothing to install: pack FOLDER (or FILE.py) [--out NAME.pyz] [--main FILE] |
 | `storyedit` | the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos] |
 | `replay` | watch a saved fight again: replay FILE.json (fights save them with s when they're over) |
 | `arcade` | arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending |

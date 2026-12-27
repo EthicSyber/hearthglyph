@@ -207,6 +207,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "What ``hearthglyph view`` uses: the right viewer for any file, and others a key away."),
     ("Starter projects", "hearthglyph.scaffold", ["new_project", "TEMPLATES"],
      "What ``hearthglyph new`` uses."),
+    ("A program in one file", "hearthglyph.pack", ["pack", "Packed", "find_main", "program_files"],
+     "What ``hearthglyph pack`` uses."),
     ("Workbench: decode", "hearthglyph.bench.decode",
      ["Recipe", "Step", "RecipeResult", "StepResult", "Op", "OPS", "op", "magic", "Magic", "DecodeError",
       "describe", "entropy", "printable_ratio", "readability", "strings", "file_type", "xor_candidates",

@@ -67,6 +67,8 @@ release actually holds.
   hidden hearts, three great foes and the Hollow Crown at the bottom
 - a metroidvania template (`hearthglyph new NAME --template vania`): the world in a file, rooms
   drawn as rows of tiles, two powers, a boss, pictures to draw, and a check that it can be finished
+- a game in one file (`hearthglyph pack FOLDER`): the game, its files and hearthglyph packed into a
+  `.pyz` that runs anywhere Python 3.10 or newer does, with nothing to install
 
 ## After 0.19
 
@@ -84,8 +86,6 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - the toolkit on phone terminals (Termux on Android, Blink and a-Shell on iOS): bigger targets
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
-
-**0.20, story and cards:** packing a game into a single file.
 
 ## The security track
 

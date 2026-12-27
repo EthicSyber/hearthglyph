@@ -200,6 +200,23 @@ what's said when each is found, the tiles' colours and each area's song are near
 any missing picture, and says the order the powers are found in; its tests check that each power
 opens something and that the game can be finished.
 
+### Sharing it as one file
+
+When it's ready to give to someone, pack it:
+
+```sh
+hearthglyph pack .        # writes my-game.pyz: the game, its files and hearthglyph, in one file
+python my-game.pyz        # runs anywhere with Python 3.10 or newer: nothing to install
+```
+
+The `.pyz` holds everything in the project's folder but its tests, caches and virtual
+environments, and the hearthglyph it was made with, so whoever runs it plays what you played. On
+its first run it unpacks itself once into a folder of its own in the cache folder (the game reads
+its worlds and pictures from there, as it did from yours) and starts straight from there after
+that. Anything after the file's name goes to the game (`python my-game.pyz --check`), and on macOS
+and Linux it can be started as `./my-game.pyz`. A folder without a `game.py` names the file it
+starts from with `--main`; a single `.py` file packs on its own; `--out` says where to write it.
+
 ## The game loop
 
 A terminal app redraws when it can: 30 times a second on one computer, 12 on a slow link,

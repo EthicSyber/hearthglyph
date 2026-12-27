@@ -99,7 +99,8 @@ captions, and editors for maps, sprites, levels, dungeons, 3D levels and models,
 fighters, moves, stages, monsters, loot, strategy maps and units, tactics battles and jobs, songs (a tracker and a
 step sequencer), sounds, voices, and whole adventures,
 each with a key to play what you've made. `hearthglyph new` starts a project, among them arcade
-games made of one file: falling blocks, match-three, a road racer and a shoot-'em-up. [More](docs/ENGINE.md)
+games made of one file: falling blocks, match-three, a road racer and a shoot-'em-up, and `hearthglyph pack`
+puts a finished game in one file that runs anywhere Python does. [More](docs/ENGINE.md)
 
 ![The map, sprite, level, dungeon, FX, move, monster, 3D level, armoury, strategy map, unit, battle-map and job editors, the tracker, the step sequencer, the sound maker, the voice lab, and the adventure editor](docs/images/tour-workshops.gif)
 

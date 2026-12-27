@@ -64,6 +64,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Forms from argparse](#forms-from-argparse)
 - [Viewing files](#viewing-files)
 - [Starter projects](#starter-projects)
+- [A program in one file](#a-program-in-one-file)
 - [Workbench: decode](#workbench-decode)
 - [Workbench: the decode screen](#workbench-the-decode-screen)
 - [Workbench: URLs](#workbench-urls)
@@ -5390,6 +5391,38 @@ Write a starter project into the folder `where` (made if needed). Returns the fi
 
 :raises HearthValueError: for an unknown template
 :raises StorageError: if the folder already has files in it, or can't be written
+
+## A program in one file
+
+`hearthglyph.pack` — What ``hearthglyph pack`` uses.
+
+### `pack(source: 'str | os.PathLike[str]', out: 'str | os.PathLike[str] | None' = None, main: str | None = None) -> Packed`
+
+*function*
+
+Pack the program in `source` (a folder, or one `.py` file) into `out` (by default
+`NAME.pyz` in its folder, named after the folder or file; packed files are never packed
+again).
+
+### `Packed(path: Path, main: str, files: list[str], size: int, key: str)`
+
+*class*
+
+What `pack` made: the file, what it starts from, and what went in.
+
+### `find_main(source: Path, main: str | None = None) -> str`
+
+*function*
+
+The file a program starts from: `main` if given, the file itself, or the first of
+:data:`MAINS` in its folder.
+
+### `program_files(source: Path) -> list[Path]`
+
+*function*
+
+The files of a program to pack: everything in its folder but tests, caches and the like
+(or just the file, for a single `.py` file), relative to the folder.
 
 ## Workbench: decode
 
