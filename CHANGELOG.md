@@ -36,6 +36,12 @@ All notable changes are recorded here. The format follows
   quietly so the flags and the stage are set), follows the jump on your line (`ctrl+o`) and keeps
   it (`ctrl+s`). `story_map`, `endings_from`, `path_to`, `read_to`, `scene_lines` and `scene_at`
   give its pieces to tools of your own.
+- A deckbuilder template (`hearthglyph new NAME --template deck`): a warden's climb through the
+  Thorn Wood to the Briar King, with the cards, arms, foes, fights and difficulty in `deck.json`,
+  every picture a sprite in `pictures/` (to draw in `hearthglyph spriteedit`), the wood drawn in
+  `backdrop.py`, `python game.py --check` for mistakes and missing pictures, and tests that play
+  a whole climb. `MoorScene` takes the words around the climb (`words=`), and pictures may bring
+  their own colours, as sprite files do.
 - A visual novel template (`hearthglyph new NAME --template novel`): a short story in
   `story.story` with two people, a choice that matters and two endings; their portraits as sprites
   in `portraits/` (one file for each mood, to draw in `hearthglyph spriteedit`); backgrounds that

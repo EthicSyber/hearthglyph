@@ -434,6 +434,15 @@ def test_a_new_visual_novel_reads_and_its_tests_pass(tmp_path, capsys):
     assert "title: Gull point\n= Gull point\n" in spanish and "__TITLE__" not in spanish
 
 
+def test_a_new_deckbuilder_plays_and_its_tests_pass(tmp_path, capsys):
+    pictures = {f"pictures/{n}.json" for n in ("arrow", "bark", "flare", "guard", "king", "knight", "oak", "step",
+                                                 "strike", "warden", "wisp", "wolf")}
+    _new_project_passes(tmp_path, capsys, "deck", "thorn wood", {"deck.json", "backdrop.py", *pictures},
+                        ["python game.py --check", "hearthglyph spriteedit pictures/wolf.json"], passed=4)
+    folder = tmp_path / "thorn wood"
+    assert '"title": "Thorn wood"' in (folder / "deck.json").read_text("utf-8")
+
+
 def test_a_new_road_racer_plays_and_its_tests_pass(tmp_path, capsys):
     _new_project_passes(tmp_path, capsys, "racer", "dusk run", {"course.json"}, ["python game.py"])
 

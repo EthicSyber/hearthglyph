@@ -47,6 +47,8 @@ release actually holds.
   stolen light, four endings
 - the story editor: a visual novel's text beside a map of its scenes and branches, its mistakes
   as you type, and playing it from any scene
+- a deckbuilder template (`hearthglyph new NAME --template deck`): the cards, arms and foes in a
+  file, pictures to draw in the sprite editor, and tests that play a whole climb
 - a visual novel template (`hearthglyph new NAME --template novel`): a short story, portraits
   drawn in the sprite editor, moving backgrounds, and tests that read every path
 - stories in other languages: a translation file beside the story, written and kept up to date
@@ -78,7 +80,7 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.20, story and cards:** a
-deckbuilder template, a metroidvania, and packing a game into a single file.
+metroidvania, and packing a game into a single file.
 
 ## The security track
 

@@ -1,0 +1,66 @@
+{
+  "title": "__TITLE__",
+  "hp": 60,
+  "gold": 80,
+  "energy": 3,
+  "hand": 5,
+  "floors": 10,
+  "deeper": 0.05,
+  "starter": ["strike", "strike", "strike", "strike", "guard", "guard", "guard", "guard", "arrow"],
+  "starter_arms": ["acorn"],
+  "cards": [
+    {"key": "strike", "name": "Strike", "cost": 1, "kind": "attack", "rarity": "starter", "art": "strike",
+     "effects": [{"do": "damage", "n": 6}], "upgrade": {"effects": [{"do": "damage", "n": 9}]}},
+    {"key": "guard", "name": "Guard", "cost": 1, "kind": "skill", "rarity": "starter", "art": "guard",
+     "effects": [{"do": "block", "n": 5}], "upgrade": {"effects": [{"do": "block", "n": 8}]}},
+    {"key": "arrow", "name": "Ember Arrow", "cost": 1, "kind": "attack", "rarity": "starter", "art": "arrow",
+     "effects": [{"do": "damage", "n": 4}, {"do": "status", "status": "burn", "n": 3}],
+     "upgrade": {"effects": [{"do": "damage", "n": 5}, {"do": "status", "status": "burn", "n": 5}]}},
+    {"key": "flare", "name": "Lantern Flare", "cost": 1, "kind": "attack", "art": "flare",
+     "effects": [{"do": "damage", "n": 5, "to": "all"}], "upgrade": {"effects": [{"do": "damage", "n": 8, "to": "all"}]}},
+    {"key": "bark", "name": "Bark Skin", "cost": 2, "kind": "skill", "art": "bark",
+     "effects": [{"do": "block", "n": 13}], "upgrade": {"effects": [{"do": "block", "n": 18}]}},
+    {"key": "twin", "name": "Second Arrow", "cost": 1, "kind": "attack", "art": "arrow",
+     "effects": [{"do": "damage", "n": 4, "times": 2}], "upgrade": {"effects": [{"do": "damage", "n": 6, "times": 2}]}},
+    {"key": "step", "name": "Willow Step", "cost": 0, "kind": "skill", "art": "step", "exhaust": true,
+     "effects": [{"do": "energy", "n": 1}, {"do": "draw", "n": 2}], "upgrade": {"effects": [{"do": "energy", "n": 2}, {"do": "draw", "n": 2}]}},
+    {"key": "oak", "name": "Oak Heart", "cost": 1, "kind": "power", "rarity": "uncommon", "art": "oak",
+     "effects": [{"do": "status", "status": "charge", "n": 2, "to": "self"}],
+     "upgrade": {"effects": [{"do": "status", "status": "charge", "n": 3, "to": "self"}]}},
+    {"key": "volley", "name": "Volley", "cost": 2, "kind": "attack", "rarity": "rare", "art": "arrow",
+     "effects": [{"do": "damage", "n": 4, "times": 4, "to": "random"}],
+     "upgrade": {"effects": [{"do": "damage", "n": 4, "times": 6, "to": "random"}]}}
+  ],
+  "arms": [
+    {"key": "acorn", "name": "Acorn Charm", "rarity": "starter", "when": "win", "art": "oak",
+     "tiers": [[{"do": "heal", "n": 4}], [{"do": "heal", "n": 6}], [{"do": "heal", "n": 9}]]},
+    {"key": "lantern", "name": "Warden's Lantern", "when": "fight", "art": "flare",
+     "tiers": [[{"do": "block", "n": 6}], [{"do": "block", "n": 10}], [{"do": "block", "n": 14}]]},
+    {"key": "flint", "name": "Flint Arrowheads", "rarity": "uncommon", "when": "fight", "art": "arrow",
+     "tiers": [[{"do": "status", "status": "charge", "n": 1, "to": "self"}], [{"do": "status", "status": "charge", "n": 2, "to": "self"}],
+               [{"do": "status", "status": "charge", "n": 3, "to": "self"}]]}
+  ],
+  "foes": [
+    {"key": "wolf", "name": "Bramble wolf", "hp": [16, 20], "art": "wolf", "moves": [
+      {"name": "Bite", "effects": [{"do": "damage", "n": 6}]},
+      {"name": "Howl", "effects": [{"do": "status", "status": "charge", "n": 2, "to": "self"}]},
+      {"name": "Maul", "effects": [{"do": "damage", "n": 3, "times": 3}]}]},
+    {"key": "wisp", "name": "Wisp", "hp": [10, 13], "art": "wisp", "pattern": "random", "moves": [
+      {"name": "Chill", "effects": [{"do": "damage", "n": 4}, {"do": "status", "status": "drained", "n": 1}]},
+      {"name": "Fade", "effects": [{"do": "block", "n": 8}]},
+      {"name": "Glimmer", "effects": [{"do": "damage", "n": 6}]}]},
+    {"key": "knight", "name": "Thorn knight", "hp": [38, 44], "art": "knight", "moves": [
+      {"name": "Thorned blade", "effects": [{"do": "damage", "n": 11}]},
+      {"name": "Brace", "effects": [{"do": "block", "n": 12}, {"do": "status", "status": "spikes", "n": 2, "to": "self"}]},
+      {"name": "Cleave", "effects": [{"do": "damage", "n": 6}, {"do": "status", "status": "exposed", "n": 2}]}]},
+    {"key": "king", "name": "The Briar King", "hp": [110, 110], "art": "king", "moves": [
+      {"name": "Crown of thorns", "effects": [{"do": "status", "status": "charge", "n": 2, "to": "self"}, {"do": "block", "n": 10}]},
+      {"name": "Lash", "effects": [{"do": "damage", "n": 6, "times": 2}]},
+      {"name": "Choking briars", "effects": [{"do": "damage", "n": 8}, {"do": "status", "status": "burn", "n": 3}]}]}
+  ],
+  "encounters": {
+    "battle": [["wolf"], ["wisp", "wisp"], ["wolf", "wisp"]],
+    "elite": [["knight"]],
+    "boss": [["king"]]
+  }
+}

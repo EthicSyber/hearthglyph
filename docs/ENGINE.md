@@ -155,6 +155,7 @@ pytest                                  # its tests
 hearthglyph new my-race --template racer      # the course in course.json
 hearthglyph new my-wing --template shmup      # the waves in waves.json
 hearthglyph new my-tale --template novel      # a visual novel: the story in story.story
+hearthglyph new my-deck --template deck       # a deckbuilder: the cards, arms and foes in deck.json
 ```
 
 Those two are puzzles whose pieces are a file, `pieces.json`. In the falling-block one each piece
@@ -174,6 +175,16 @@ Each person's look is a sprite in `portraits/`, one file for each mood (`wren.js
 read every path to check each ending can be reached and everything the story names is drawn.
 `story.es.story` is the story in Spanish, to show how a translation is made
 (`python game.py --lang es`).
+
+The deckbuilder's `deck.json` is a whole [deck game](#deckbuilders): a warden with nine cards and
+a lantern, a climb of ten floors through the Thorn Wood to the Briar King, the cards, the arms,
+the foes and their moves, the fights, and how much tougher the foes get the deeper she goes.
+Every card, arm and foe names its picture, a sprite in `pictures/` to draw in
+`hearthglyph spriteedit`; the wood behind the fights is drawn in `backdrop.py`; and the words
+around the climb (the start, the map, the places, the endings) are `WORDS` in `game.py`, which
+plays it on the same screen as `hearthglyph moor` (`MoorScene` with the game's own cards,
+pictures and words). `python game.py --check` names any mistake in the deck and any picture it
+names that isn't there, and its tests play a whole climb through.
 
 ## The game loop
 

@@ -718,6 +718,32 @@ uncommon
 = poco común
 rare
 = rara
+The dawn came and Helms Gate held. Now the heir of Hearth leads the Azure Guard into Envordius Moor, fight by fight, to the heart of it, where Vlad Wilhelmson waits.
+= Llegó el alba y Helms Gate resistió. Ahora la heredera de Hearth guía a la Guardia Azur al páramo de Envordius, combate a combate, hasta su corazón, donde espera Vlad Wilhelmson.
+Envordius Moor
+= El páramo de Envordius
+Vlad Wilhelmson waits
+= Vlad Wilhelmson espera
+A fire in the lee of a stone. The guard sees to their kit.
+= Un fuego al abrigo de una piedra. La guardia revisa su equipo.
+A sutler
+= Un vivandero
+A sutler: cards for gold
+= Un vivandero: cartas por oro
+A sutler of the guard, with a cart of cards and arms.
+= Un vivandero de la guardia, con un carro de cartas y armas.
+A shrine of Hearth, its light still burning in the dark.
+= Un santuario de Hearth, su luz aún ardiendo en la oscuridad.
+The guard's armourers have set up a forge in the lee of a cairn. For gold they will make your cards and arms stronger, as often as you can pay.
+= Los armeros de la guardia han montado una forja al abrigo de un mojón. Por oro harán más fuertes tus cartas y armas, tantas veces como puedas pagar.
+The moor is cleansed
+= El páramo queda limpio
+Vlad Wilhelmson is beaten, and the stolen light goes out of the moor.
+= Vlad Wilhelmson cae, y la luz robada abandona el páramo.
+Fallen in the moor
+= Caída en el páramo
+The heir of Hearth falls, and the guard carry her home.
+= La heredera de Hearth cae, y la guardia la lleva a casa.
 Carry on the march
 = Seguir la marcha
 Begin the march
@@ -744,30 +770,22 @@ The void falls back
 = El vacío retrocede
 {gold} gold
 = {gold} de oro
-The dawn came and Helms Gate held. Now the heir of Hearth leads the Azure Guard into Envordius Moor, fight by fight, to the heart of it, where Vlad Wilhelmson waits.
-= Llegó el alba y Helms Gate resistió. Ahora la heredera de Hearth guía a la Guardia Azur al páramo de Envordius, combate a combate, hasta su corazón, donde espera Vlad Wilhelmson.
 Climbs {climbs} · won {wins} · highest floor {best}
 = Marchas {climbs} · ganadas {wins} · piso más alto {best}
 {n} cards
 = {n} cartas
 floor {n} of {total}
 = piso {n} de {total}
-Envordius Moor
-= El páramo de Envordius
 A fight
 = Un combate
 An elite: harder, better cards
 = Una élite: más dura, mejores cartas
 A rest: heal, or sharpen a card
 = Un descanso: curarse, o afilar una carta
-A sutler: cards for gold
-= Un vivandero: cartas por oro
 A shrine: better a card, or let one go
 = Un santuario: mejorar una carta, o dejar una
 A forge: stronger cards and arms, for gold
 = Una forja: cartas y armas más fuertes, por oro
-Vlad Wilhelmson waits
-= Vlad Wilhelmson espera
 choose a way
 = elegir camino
 deck
@@ -804,22 +822,14 @@ take none
 = ninguna
 A rest
 = Un descanso
-A fire in the lee of a stone. The guard sees to their kit.
-= Un fuego al abrigo de una piedra. La guardia revisa su equipo.
 Rest: heal {n}
 = Descansar: curar {n}
 Sharpen: upgrade a card
 = Afilar: mejorar una carta
 Take a card out: {gold} gold
 = Quitar una carta: {gold} de oro
-A sutler
-= Un vivandero
-A sutler of the guard, with a cart of cards and arms.
-= Un vivandero de la guardia, con un carro de cartas y armas.
 A shrine
 = Un santuario
-A shrine of Hearth, its light still burning in the dark.
-= Un santuario de Hearth, su luz aún ardiendo en la oscuridad.
 Upgrade a card
 = Mejorar una carta
 Let a card go
@@ -830,8 +840,6 @@ walk on
 = seguir
 A forge
 = Una forja
-The guard's armourers have set up a forge in the lee of a cairn. For gold they will make your cards and arms stronger, as often as you can pay.
-= Los armeros de la guardia han montado una forja al abrigo de un mojón. Por oro harán más fuertes tus cartas y armas, tantas veces como puedas pagar.
 Temper an arm
 = Templar un arma
 An arm from the elite
@@ -854,14 +862,6 @@ upgrade
 = mejorar
 this one
 = esta
-The moor is cleansed
-= El páramo queda limpio
-Fallen in the moor
-= Caída en el páramo
-Vlad Wilhelmson is beaten, and the stolen light goes out of the moor.
-= Vlad Wilhelmson cae, y la luz robada abandona el páramo.
-The heir of Hearth falls, and the guard carry her home.
-= La heredera de Hearth cae, y la guardia la lleva a casa.
 Reached floor {n} of {total} with {cards} cards
 = Llegó al piso {n} de {total} con {cards} cartas
 

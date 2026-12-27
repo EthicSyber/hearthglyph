@@ -39,7 +39,7 @@ from ..term.words import known, tr
 from . import options
 from . import moor_art
 
-__all__ = ["CATALOG", "DeckArt", "MoorScene", "catalog", "moor", "ICONS", "KIND_COLOURS"]
+__all__ = ["CATALOG", "DeckArt", "MoorScene", "WORDS", "catalog", "moor", "ICONS", "KIND_COLOURS"]
 
 CATALOG = Path(__file__).resolve().parent / "decks" / "moor.json"
 
@@ -59,6 +59,23 @@ known("battle", "elite", "rest", "shop", "shrine", "forge", "boss", "arm")
 known("attack", "skill", "power", "starter", "common", "uncommon", "rare")
 
 
+#: The words that tell the story around the climb, which a game of your own can change
+#: (``MoorScene(words={...})``): the start screen's ``intro``, the ``map``'s name, what the ``boss``
+#: place says, the ``rest``, ``shop`` (``shop_name``, ``shop_place`` on the map), ``shrine`` and
+#: ``forge`` screens, and the ends (``won_title``, ``won``, ``lost_title``, ``lost``).
+WORDS = dict(zip(("intro", "map", "boss", "rest", "shop_name", "shop_place", "shop"), known(
+    "The dawn came and Helms Gate held. Now the heir of Hearth leads the Azure Guard into Envordius Moor, "
+    "fight by fight, to the heart of it, where Vlad Wilhelmson waits.",
+    "Envordius Moor", "Vlad Wilhelmson waits", "A fire in the lee of a stone. The guard sees to their kit.",
+    "A sutler", "A sutler: cards for gold", "A sutler of the guard, with a cart of cards and arms.")))
+WORDS.update(zip(("shrine", "forge", "won_title", "won", "lost_title", "lost"), known(
+    "A shrine of Hearth, its light still burning in the dark.",
+    "The guard's armourers have set up a forge in the lee of a cairn. For gold they will make your cards and "
+    "arms stronger, as often as you can pay.",
+    "The moor is cleansed", "Vlad Wilhelmson is beaten, and the stolen light goes out of the moor.",
+    "Fallen in the moor", "The heir of Hearth falls, and the guard carry her home.")))
+
+
 def catalog(path: "str | Path | None" = None) -> Catalog:
     """The game's cards and foes, read from ``moor.json`` (or ``path``)."""
     return load_catalog(json.loads(Path(path or CATALOG).read_text("utf-8")))
@@ -68,13 +85,22 @@ def catalog(path: "str | Path | None" = None) -> Catalog:
 class DeckArt:
     """The pictures a deck game draws: ``card(art, frame)`` and ``foe(art, frame)`` give pixel
     rows, ``hero(frame)`` the player's figure (or None), ``backdrop(canvas, t)`` paints behind a
-    fight, and ``palette`` colours the rows; ``frames`` of each picture are played in turn."""
+    fight, and ``palette`` colours the rows; ``frames`` of each picture are played in turn. Any of
+    them may give ``(rows, palette)`` instead, a picture with colours of its own (a sprite file's)."""
     card: Callable[[str, int], Sequence[str]] = moor_art.card_picture
     foe: Callable[[str, int], Sequence[str]] = moor_art.foe_picture
     hero: Callable[[int], Sequence[str]] | None = moor_art.hero_picture
     backdrop: Callable[[PixelCanvas, float], None] = moor_art.moor
     palette: dict[str, str] = field(default_factory=moor_art.palette)
     frames: int = moor_art.FRAMES
+    flip_foes: bool = True            # foes drawn facing right are turned to face the hero (not the boss)
+
+
+def _pic(value: Any, palette: dict[str, str]) -> tuple[Sequence[str], dict[str, str]]:
+    """Rows and their colours, from a picture given as rows or as (rows, palette)."""
+    if isinstance(value, tuple) and len(value) == 2 and isinstance(value[1], dict):
+        return value[0], value[1]
+    return value, palette
 
 
 def _blit_fit(c: PixelCanvas, rows: Sequence[str], palette: dict[str, str], x: float, y: float, w: float, h: float,
@@ -133,11 +159,12 @@ class MoorScene(Scene):
     def __init__(self, seed: Any = None, folder: Any = None, back: Callable[[], Any] | None = None,
                  music: bool = True, cards: Catalog | None = None, art: DeckArt | None = None,
                  title: str | None = None, name: str = "moor", floors: int = 16, mode: str | None = None,
-                 hero: str = "Lady Talos"):
+                 hero: str = "Lady Talos", words: dict[str, str] | None = None):
         self.cards = cards or catalog()
         self.art = art or DeckArt()
         self.title = title or self.cards.title or "Into the Moor"
         self.name, self.floors, self.hero = name, floors, hero
+        self.words = {**WORDS, **(words or {})}
         self.seed, self.folder, self.back, self.music = seed, folder, back, music
         self.mode = mode or pixel_mode()
         self.t = 0.0
@@ -712,8 +739,10 @@ class MoorScene(Scene):
         if rect.w <= 0 or rect.h <= 0:
             return
         c = PixelCanvas.for_cells(rect.w, rect.h, self.mode, fill="#0a0810")
-        pal = self.art.palette if not dim else {k: _dim(v) for k, v in self.art.palette.items()}
-        _blit_fit(c, self.art.card(art, self._frame()), pal, 0, 0, c.width, c.height)
+        rows, pal = _pic(self.art.card(art, self._frame()), self.art.palette)
+        if dim:
+            pal = {k: _dim(v) for k, v in pal.items()}
+        _blit_fit(c, rows, pal, 0, 0, c.width, c.height)
         c.draw(s, rect.x, rect.y)
 
     def big_card(self, s: Surface, rect: Rect, card: Card, lit: bool = True, playable: bool = True,
@@ -776,7 +805,7 @@ class MoorScene(Scene):
         c = PixelCanvas.for_cells(W, max(1, H - 1), self.mode)
         self.art.backdrop(c, self.t)
         if self.art.hero is not None:
-            _blit_fit(c, self.art.hero(self._frame()), self.art.palette, c.width * 0.05, c.height * 0.05,
+            _blit_fit(c, *_pic(self.art.hero(self._frame()), self.art.palette), c.width * 0.05, c.height * 0.05,
                       c.width * 0.4, c.height * 0.95, anchor="bottom")
         c.draw(s, 0, 0)
         bw = min(46, W - 2)
@@ -784,8 +813,7 @@ class MoorScene(Scene):
         bh = min(H - 1, 12 + len(items))
         box = Rect(max(0, W - bw - 2), max(0, (H - 1 - bh) // 2), bw, bh)
         inner = panel(s, box, self.title, focus=True, glass=0.82)
-        intro = tr("The dawn came and Helms Gate held. Now the heir of Hearth leads the Azure Guard into "
-                   "Envordius Moor, fight by fight, to the heart of it, where Vlad Wilhelmson waits.")
+        intro = tr(self.words["intro"])
         lines = wrap(intro, max(1, inner.width))
         for i, line in enumerate(lines[:inner.height - len(items) - 3]):
             inner.text(0, i, line, th.text)
@@ -827,7 +855,7 @@ class MoorScene(Scene):
         c.draw(s, 0, 0)
         mw = min(W - 2, 56)
         box = Rect(max(0, (W - mw) // 2), 0, mw, H - 1)
-        inner = panel(s, box, tr("Envordius Moor"), focus=True, glass=0.78)
+        inner = panel(s, box, tr(self.words["map"]), focus=True, glass=0.78)
         self._status_line(inner, 0, 0, inner.width)
         self._arms_line(inner, 0, 1, inner.width)
         rows = inner.height - 4
@@ -863,10 +891,10 @@ class MoorScene(Scene):
                 inner.text(x, y, icon, style)
         if pick is not None:
             what = {"battle": tr("A fight"), "elite": tr("An elite: harder, better cards"),
-                    "rest": tr("A rest: heal, or sharpen a card"), "shop": tr("A sutler: cards for gold"),
+                    "rest": tr("A rest: heal, or sharpen a card"), "shop": tr(self.words["shop_place"]),
                     "shrine": tr("A shrine: better a card, or let one go"),
                     "forge": tr("A forge: stronger cards and arms, for gold"),
-                    "boss": tr("Vlad Wilhelmson waits")}.get(pick.kind, "")
+                    "boss": tr(self.words["boss"])}.get(pick.kind, "")
             inner.text(0, inner.height - 1, ("▶ " + what)[:inner.width], th.accent)
         if self.flash:
             inner.text(0, inner.height - 1, self.flash[:inner.width], th.warn)
@@ -891,7 +919,7 @@ class MoorScene(Scene):
         ch = c.height / max(1, field_h)
         spots: dict[object, tuple[int, int]] = {}
         if self.art.hero is not None:
-            hx, hy, hw, hh = _blit_fit(c, self.art.hero(self._frame()), self.art.palette, 0, c.height * 0.02,
+            hx, hy, hw, hh = _blit_fit(c, *_pic(self.art.hero(self._frame()), self.art.palette), 0, c.height * 0.02,
                                        c.width * 0.3, c.height * 1.0, anchor="bottom")
             spots["player"] = (int((hx + hw / 2) / cw), max(0, int(hy / ch) + 2))
         if b is not None:
@@ -902,9 +930,9 @@ class MoorScene(Scene):
                 if gone and not (self.queue and f.name in self.shown and self.shown[f.name][0] > 0):
                     continue
                 kind = f.kind.art if f.kind else ""
-                rows = self.art.foe(kind, self._frame())
-                tall = 0.98 if kind == "vlad" or len(rows) > moor_art.FH else 0.74
-                pal = self.art.palette
+                rows, pal = _pic(self.art.foe(kind, self._frame()), self.art.palette)
+                boss = self.run.at is not None and self.run.at.kind == "boss"
+                tall = 0.98 if boss else 0.74
                 if self.t - self.hit_at.get(f.name, -9) < 0.12:
                     pal = {k: _lit(v, 0.7) for k, v in pal.items()}
                 elif not f.alive:
@@ -912,7 +940,7 @@ class MoorScene(Scene):
                 box_x = left + span * i / n
                 bob = 0 if reduce_motion() else math.sin(self.t * 2 + i) * 0.8
                 fx, fy, fw, fh = _blit_fit(c, rows, pal, box_x, c.height * (1 - tall) + bob, span / n,
-                                           c.height * tall, anchor="bottom", flip=kind != "vlad")
+                                           c.height * tall, anchor="bottom", flip=self.art.flip_foes and not boss)
                 spots[i] = (int((fx + fw / 2) / cw), max(0, int(fy / ch)))
         c.draw(s, dx, dy)
         self._arms_line(s, 1, 0, max(0, int(aw * 0.3)))
@@ -1073,7 +1101,7 @@ class MoorScene(Scene):
     def _draw_rest(self, s: Surface) -> None:
         r = self.run
         heal = max(1, r.max_hp * 3 // 10)
-        self._menu_screen(s, tr("A rest"), tr("A fire in the lee of a stone. The guard sees to their kit."),
+        self._menu_screen(s, tr("A rest"), tr(self.words["rest"]),
                           [tr("Rest: heal {n}", n=min(heal, r.max_hp - r.hp)), tr("Sharpen: upgrade a card")])
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("⏎", "go"), ("d", "deck")], 1)
 
@@ -1085,18 +1113,17 @@ class MoorScene(Scene):
         cards = len(r.stock)
         card = r.stock[self.sel] if self.sel < cards else None
         arm = r.arm_stock[self.sel - cards] if cards <= self.sel < cards + len(r.arm_stock) else None
-        self._menu_screen(s, tr("A sutler"), tr("A sutler of the guard, with a cart of cards and arms."), items,
+        self._menu_screen(s, tr(self.words["shop_name"]), tr(self.words["shop"]), items,
                           card[0] if card else None, card[1] if card else None, arm=arm)
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("⏎", "buy"), ("d", "deck"), ("esc", "leave")], 1)
 
     def _draw_shrine(self, s: Surface) -> None:
-        self._menu_screen(s, tr("A shrine"), tr("A shrine of Hearth, its light still burning in the dark."),
+        self._menu_screen(s, tr("A shrine"), tr(self.words["shrine"]),
                           [tr("Upgrade a card"), tr("Let a card go"), tr("Walk on")])
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("⏎", "go"), ("d", "deck"), ("esc", "walk on")], 1)
 
     def _draw_forge(self, s: Surface) -> None:
-        self._menu_screen(s, tr("A forge"), tr("The guard's armourers have set up a forge in the lee of a cairn. "
-                                               "For gold they will make your cards and arms stronger, as often as you can pay."),
+        self._menu_screen(s, tr("A forge"), tr(self.words["forge"]),
                           [tr("Upgrade a card"), tr("Temper an arm"), tr("Leave")])
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("⏎", "go"), ("d", "deck"), ("esc", "leave")], 1)
 
@@ -1230,16 +1257,15 @@ class MoorScene(Scene):
             for y in range(c.height):
                 c.fill(moor_art._mix("#ffb27a", "#2a1430", y / max(1, c.height)), 0, y, c.width, 1)
         if self.art.hero is not None:
-            rows = moor_art.hero_picture(self._frame(), "triumph" if won else "hurt") \
-                if self.art.hero is moor_art.hero_picture else self.art.hero(self._frame())
-            _blit_fit(c, rows, self.art.palette, c.width * 0.05, 0, c.width * 0.4, c.height, anchor="bottom")
+            rows, pal = _pic(moor_art.hero_picture(self._frame(), "triumph" if won else "hurt")
+                             if self.art.hero is moor_art.hero_picture else self.art.hero(self._frame()), self.art.palette)
+            _blit_fit(c, rows, pal, c.width * 0.05, 0, c.width * 0.4, c.height, anchor="bottom")
         c.draw(s, 0, 0)
         r = self.run
         bw = min(44, W - 2)
         box = Rect(max(0, W - bw - 2), max(0, (H - 1 - 10) // 2), bw, min(10, H - 1))
-        inner = panel(s, box, tr("The moor is cleansed") if won else tr("Fallen in the moor"), focus=True, glass=0.82)
-        words = tr("Vlad Wilhelmson is beaten, and the stolen light goes out of the moor.") if won else \
-            tr("The heir of Hearth falls, and the guard carry her home.")
+        inner = panel(s, box, tr(self.words["won_title"] if won else self.words["lost_title"]), focus=True, glass=0.82)
+        words = tr(self.words["won"] if won else self.words["lost"])
         for i, line in enumerate(wrap(words, max(1, inner.width))[:4]):
             inner.text(0, i, line, th.text)
         floor = (r.at.floor + 1) if r and r.at else 0

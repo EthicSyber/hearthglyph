@@ -527,6 +527,7 @@ hearthglyph new my-gems --template match       # a match-three puzzle whose piec
 hearthglyph new my-race --template racer       # a road racer whose course is a file
 hearthglyph new my-wing --template shmup       # a shoot-'em-up whose waves are a file
 hearthglyph new my-tale --template novel       # a visual novel whose story is a plain text file
+hearthglyph new my-deck --template deck        # a deckbuilder whose cards, arms and foes are a file
 ```
 
 | | |
@@ -1136,6 +1137,10 @@ It speaks Spanish too (Options → Language, or `--lang es`).
 ```sh
 hearthglyph moor
 ```
+
+`hearthglyph new my-deck --template deck` starts a deck game of your own on the same screen: a
+warden in the Thorn Wood, her cards, arms and foes in `deck.json`, their pictures as sprites to
+draw in the sprite editor, and tests that play a whole climb through.
 
 ![Lady Talos: Into the Moor: the march begun, the first fight against a void soldier and archer, the cards looked through and drawn large, Tourmaline Strike aimed at the archer, the shield raised, and the void's turn](images/moor.gif)
 
