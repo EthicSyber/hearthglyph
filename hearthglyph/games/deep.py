@@ -61,8 +61,9 @@ class DeepScene(VaniaScene):
         self._music_on = music
         super().__init__(world(), art(), sound=self._sound if music else None, music=self._song_for, store=store,
                          name="deep", back=back, mode=mode, titles=TITLES, seed=seed)
-        if not self.game.seen - {self.game.room.key}:          # a new game: say what's happening
-            self._say(INTRO, 7.0)
+
+    def on_new_game(self) -> None:
+        self._say(INTRO, 7.0)                                # a new game: say what's happening
 
     def _sound(self, event: str) -> None:
         if event in SOUNDS:

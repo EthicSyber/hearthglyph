@@ -4014,7 +4014,9 @@ power, so a gap that can't be crossed yet doesn't look like the controls failing
 
 `VaniaScene` plays it on screen: the room in pixels following the hero, hearts and powers along
 the top, the map on `tab`, dark rooms dark until the light is found, and the game kept at every
-shrine. Give it a `VaniaArt` to draw the hero, the foes, the tiles and what's behind each area,
+shrine; opening a kept game asks whether to carry on or start over, and asks again before
+anything is lost (`start_over()` does it from code, and `on_new_game()` is called whenever a game
+starts from the beginning, for its opening words). Give it a `VaniaArt` to draw the hero, the foes, the tiles and what's behind each area,
 `sound` and `music` callbacks, and a `Store`; its `hero_tiles` says how tall the hero is drawn
 and `zoom` how close the camera starts (`+` and `-` change it while playing). In a terminal that
 can't say when a key is let go, a jump carries on the way it was jumped until the hero lands or

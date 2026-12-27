@@ -111,7 +111,8 @@ All notable changes are recorded here. The format follows
   that can't say when a key is let go (where pressing space stops the arrow's repeat); a room's
   `hint` (a power and words) is said on coming in without that power (the Northern Deep's chasm
   says it needs the dash, the Cold Chapel's high heart a second jump); spikes are drawn as
-  red-tipped teeth that still show at any size; `+` and `-` bring the camera
+  red-tipped teeth that still show at any size; a kept game asks first whether to carry on or
+  start over (asking again before anything is lost), with `on_new_game` for a game's opening words; `+` and `-` bring the camera
   closer or further (`VaniaArt.zoom`, `hero_tiles`); a power pressed before it's found says so,
   and the key hints show only the powers found.
 

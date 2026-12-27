@@ -325,3 +325,49 @@ def test_spikes_read_as_teeth_even_when_small():
         _spikes(c, "#c8c0d8", 0, 0, w, h)
         tops = [c.top[x] for x in range(w)]
         assert len(set(tops)) > 1 and max(tops) < h       # points and gaps, every column drawn
+
+
+def test_a_kept_game_asks_to_carry_on_or_start_over(tmp_path):
+    from hearthglyph.term.store import Store
+    store = Store("test", folder=tmp_path)
+    w = world()
+
+    class Scene(VaniaScene):
+        started = 0
+
+        def on_new_game(self):
+            self.started += 1
+
+    fresh = Scene(w, store=store, name="game")
+    assert not fresh.asking and fresh.started == 1            # nothing kept: straight in
+    fresh.game.powers.add("double") if isinstance(fresh.game.powers, set) else fresh.game.powers.append("double")
+    fresh._keep()
+    scene = Scene(w, store=store, name="game")
+    app = App(scene, headless=(100, 30))
+    app.step(dt=0.05)
+    assert scene.asking == "start" and scene.started == 0 and "Carry on" in app.snapshot()
+    x = scene.game.hero.x
+    app.feed(Key("right"))
+    app.step(dt=0.3)
+    assert scene.game.hero.x == x                             # nothing moves while it asks
+    app.feed(Key("enter"))
+    app.step(dt=0.01)                                    # carry on
+    assert not scene.asking and scene.game.has("double")
+
+    scene = Scene(w, store=store, name="game")
+    app = App(scene, headless=(100, 30))
+    app.step(dt=0.05)
+    app.feed(Key("down"))
+    app.step(dt=0.01)
+    app.feed(Key("enter"))
+    app.step(dt=0.01)                                    # start over ... asks again, "no" first
+    assert scene.asking == "sure" and scene.choice == 0 and "will be lost" in app.snapshot()
+    app.feed(Key("enter"))
+    app.step(dt=0.01)                                    # no: back to the question
+    assert scene.asking == "start" and scene.game.has("double")
+    app.feed(Key("enter"))
+    app.step(dt=0.01)
+    app.feed(Key("2"))
+    app.step(dt=0.01)                                        # yes
+    assert not scene.asking and not scene.game.powers and scene.started == 1
+    assert not store.exists("game")

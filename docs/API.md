@@ -14031,6 +14031,11 @@ Keys: ←→ run, ↓ with jump drops through a ledge, space (or z) jumps, x str
 raises the shield, tab shows the map, + and - bring the camera closer or further, m changes
 the picture's pixels, esc leaves (the game is kept at the last shrine).
 
+With a kept game it first asks whether to carry on or start over (asking again before
+anything is lost); `on_new_game` is called whenever a game starts from the beginning.
+
+- `.on_new_game() -> None` — Called when a game starts from the beginning (a game of your own can say what's going on).
+- `.start_over() -> None` — Forget the kept game and start again from the beginning.
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.leave() -> None`
 - `.held(name: str) -> bool`

@@ -916,7 +916,10 @@ class VaniaScene(Scene):
 
     Keys: ←→ run, ↓ with jump drops through a ledge, space (or z) jumps, x strikes, c dashes, s
     raises the shield, tab shows the map, + and - bring the camera closer or further, m changes
-    the picture's pixels, esc leaves (the game is kept at the last shrine)."""
+    the picture's pixels, esc leaves (the game is kept at the last shrine).
+
+    With a kept game it first asks whether to carry on or start over (asking again before
+    anything is lost); :meth:`on_new_game` is called whenever a game starts from the beginning."""
 
     animated = True
     key_releases = True
@@ -929,7 +932,12 @@ class VaniaScene(Scene):
         self.sound, self.music, self.store, self.name, self.back = sound, music, store, name, back
         self.titles = dict(titles or {})                  # a power's name → what's shown when it's found
         self.mode = mode or pixel_mode()
-        self.game = self._load() or Vania(world, seed)
+        self.seed = seed
+        kept = self._load()
+        self.game = kept or Vania(world, seed)
+        # a kept game that's got anywhere asks first: carry on, or start over
+        self.asking = "start" if kept is not None and (kept.seen - {kept.room.key} or kept.powers) else ""
+        self.choice = 0
         self.t = 0.0
         self.jumped = self.struck = self.dashed = False
         self.going, self.going_at, self.carry = 0, -9.0, 0   # the last arrow pressed, and which way a jump carries
@@ -940,6 +948,24 @@ class VaniaScene(Scene):
         self.shake = 0.0
         self.end_left = 0.0
         self.area = ""
+        if not self.asking:
+            self.on_new_game() if kept is None or not kept.seen - {kept.room.key} else None
+
+    def on_new_game(self) -> None:
+        """Called when a game starts from the beginning (a game of your own can say what's going on)."""
+
+    def start_over(self) -> None:
+        """Forget the kept game and start again from the beginning."""
+        if self.store is not None:
+            try:
+                self.store.delete(self.name)
+            except HearthglyphException:
+                pass
+        self.game = Vania(self.world, self.seed)
+        self.asking, self.choice, self.showing_map, self.end_left = "", 0, False, 0.0
+        self.flash, self.flash_left = "", 0.0
+        self._song()
+        self.on_new_game()
 
     # ------------------------------------------------------------------ keeping it
     def _load(self) -> Vania | None:
@@ -983,6 +1009,8 @@ class VaniaScene(Scene):
         if not isinstance(ev, Key):
             return False
         k = str(ev)
+        if self.asking:
+            return self._answer(k)
         if k in ("left", "right"):
             held = getattr(self.app, "held", None)
             other = "right" if k == "left" else "left"
@@ -1028,6 +1056,29 @@ class VaniaScene(Scene):
             return k in ("down", "s")
         return True
 
+    def _answer(self, k: str) -> bool:
+        if k in ("up", "down", "tab"):                     # not ←→: a run key held as it opens mustn't choose
+            self.choice = 1 - self.choice
+        elif k in ("1", "2"):
+            self.choice = int(k) - 1
+            k = "enter"
+        if k in ("enter", " ", "space"):
+            if self.asking == "start":
+                if self.choice == 0:
+                    self.asking = ""                       # carry on from the last shrine
+                else:
+                    self.asking, self.choice = "sure", 0   # ask again, "no" first
+            elif self.choice == 1:
+                self.start_over()
+            else:
+                self.asking, self.choice = "start", 1
+        elif k == "escape":
+            if self.asking == "sure":
+                self.asking, self.choice = "start", 1
+            else:
+                self.leave()
+        return True
+
     def _say(self, text: str, seconds: float = 2.5) -> None:
         self.flash, self.flash_left = text, seconds
 
@@ -1039,6 +1090,9 @@ class VaniaScene(Scene):
         self.t += dt
         self.flash_left = max(0.0, self.flash_left - dt)
         self.shake = max(0.0, self.shake - dt * 3)
+        if self.asking:                                    # nothing moves while it asks
+            self.jumped = self.struck = self.dashed = False
+            return
         if self.game.won:
             self.end_left = max(0.0, self.end_left - dt)
             return
@@ -1210,10 +1264,33 @@ class VaniaScene(Scene):
             inner.text(0, 1, tr("Powers {n} of {total} · deaths {d}", n=len(g.powers), total=len(self.world.powers()),
                                 d=g.deaths)[:inner.width], th.text)
             inner.text(0, inner.height - 1, tr("enter: leave"), th.muted)
+        if self.asking:
+            self._ask(s, th)
+            return
         hints = [("←→", "run"), ("space", "jump"), ("x", "strike")]
         hints += [("c", "dash")] if g.has("dash") else []
         hints += [("s", "shield")] if g.has("shield") else []
         key_hints(s, H - 1, hints + [("tab", "map"), ("esc", "leave")], 1)
+
+    def _ask(self, s: Surface, th) -> None:
+        g, W, H = self.game, s.width, s.height
+        box = Rect(0, 0, W, H).centered(min(52, W), min(9, H - 1))
+        inner = panel(s, box, self.world.title, focus=True)
+        if self.asking == "start":
+            room = self.world.rooms[g.room.key]
+            lines = [tr("Kept at {place}", place=tr(room.name or room.key)),
+                     tr("Powers {n} of {total} · hearts {h}", n=len(g.powers), total=len(self.world.powers()),
+                        h=g.hero.max_hp)]
+            options_ = [tr("Carry on"), tr("Start over")]
+        else:
+            lines = [tr("Start over from the beginning?"), tr("Everything found so far will be lost.")]
+            options_ = [tr("No, keep it"), tr("Yes, start over")]
+        for i, line in enumerate(lines):
+            inner.text(0, i, line[:inner.width], th.text if i else th.accent)
+        for i, label in enumerate(options_):
+            here = i == self.choice
+            inner.text(1, len(lines) + 1 + i, ("▶ " if here else "  ") + label, th.accent if here else th.muted)
+        key_hints(s, H - 1, [("↑↓", "choose"), ("enter", "pick"), ("esc", "back" if self.asking == "sure" else "leave")], 1)
 
     def _blit(self, c: PixelCanvas, rows, pal, x: float, y: float, w: float, h: float, flip: bool = False) -> None:
         if not rows:

@@ -500,6 +500,22 @@ dash
 = impulso
 shield
 = escudo
+Kept at {place}
+= Guardado en {place}
+Powers {n} of {total} · hearts {h}
+= Poderes {n} de {total} · corazones {h}
+Carry on
+= Continuar
+Start over
+= Empezar de nuevo
+Start over from the beginning?
+= ¿Empezar de nuevo desde el principio?
+Everything found so far will be lost.
+= Se perderá todo lo encontrado hasta ahora.
+No, keep it
+= No, conservarlo
+Yes, start over
+= Sí, empezar de nuevo
 Map
 = Mapa
 
@@ -594,8 +610,6 @@ No flame climbs my peak.
 = Ninguna llama sube a mi cumbre.
 No... the flame... climbs...
 = No... la llama... sube...
-Carry on
-= Continuar
 Settings
 = Ajustes
 Back to the editor
