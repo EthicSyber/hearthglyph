@@ -17,6 +17,8 @@ It grows a piece at a time; each part has its section here and its entry in the 
 - [The level editor](#the-level-editor): paint a text level and play it where you are
 - [Visual novels](#visual-novels): stories as plain text, read with portraits, backgrounds and choices,
   an editor that maps their branches, and translations into other languages
+- [Deckbuilders](#deckbuilders): cards, battles with enemies who show their intent, and a run up a
+  branching map
 
 To see it all in one game, play Ember Climb (`hearthglyph climb`): three levels and a boss, made
 only with what this guide describes. Its code is in `hearthglyph/games/climb`, its levels are the
@@ -3874,3 +3876,53 @@ print(translate(story, fr).title)              # Une nouvelle histoire
 `check_translation` also finds a `{flag}` that a translation dropped or added, and lines the
 story no longer has; `translations_for(path)` lists the translations beside a story and
 `load_translated(path, "fr")` reads a story in a language.
+
+## Deckbuilders
+
+`hearthglyph.engine.deck` plays deckbuilding battles and the run they're part of, with no
+screen: a deck, a hand of cards each turn, energy to play them, enemies who show what they'll do
+next, and a climb up a branching map, adding cards as you go.
+
+A deck game is data: its cards, its foes, the starting deck and the fights, read by
+`load_catalog` from a dict (a JSON file's contents). A card's effects and a foe's moves are
+lists of small steps: `damage` (`n`, `times`, `to` an enemy, `all` or `random`), `block`,
+`draw`, `energy`, `heal`, `lose` and `status`. The statuses are `charge` (+1 damage a hit),
+`exposed` (takes half as much again), `drained` (deals a quarter less), `burn` (loses health at
+the end of its turn) and `spikes` (hurts whoever hits it). A card can be an attack, a skill or a
+power (played once a battle, it stays), can exhaust (gone for the rest of the battle), and says
+what changes when it's upgraded.
+
+```python
+from hearthglyph.engine.deck import Battle, CardInst, Run, load_catalog
+
+catalog = load_catalog({
+    "cards": [
+        {"key": "slash", "name": "Slash", "cost": 1, "rarity": "starter",
+         "effects": [{"do": "damage", "n": 6}], "upgrade": {"effects": [{"do": "damage", "n": 9}]}},
+        {"key": "guard", "name": "Guard", "cost": 1, "kind": "skill", "rarity": "starter",
+         "effects": [{"do": "block", "n": 5}]},
+        {"key": "sweep", "name": "Sweep", "cost": 1, "effects": [{"do": "damage", "n": 4, "to": "all"}]},
+    ],
+    "foes": [{"key": "shade", "name": "Shade", "hp": [18, 22], "moves": [
+        {"name": "Claw", "effects": [{"do": "damage", "n": 6}]},
+        {"name": "Fade", "effects": [{"do": "block", "n": 5}, {"do": "status", "status": "charge", "n": 1}]}]}],
+    "starter": ["slash"] * 5 + ["guard"] * 4,
+    "encounters": {"battle": [["shade"]], "elite": [["shade", "shade"]], "boss": [["shade", "shade", "shade"]]},
+})
+
+deck = [CardInst(catalog.cards[k]) for k in catalog.starter]
+battle = Battle(deck, [catalog.foes["shade"]], hp=70, max_hp=70, seed=1)
+print(battle.intent(battle.foes[0]))       # ('attack', '6'): what the shade will do next
+battle.play(0, target=0)                   # play the first card in the hand at the first foe
+battle.end_turn()                          # the shade moves, and a new hand is drawn
+
+run = Run(catalog, seed=7, floors=10)      # a climb: battles, elites, rests, shops, shrines, a boss
+print([n.kind for n in run.choices()])     # ['battle', 'battle', 'battle']
+```
+
+A `Battle` keeps the draw pile, hand, discards and exhausted cards; `play` and `end_turn` move it
+on, `intent(foe)` says what a foe means to do (with its damage worked out), and `events` lists what
+happened for the screen to show. A `Run` makes the map, starts each fight with `go`, collects it
+with `finish` (a `Reward` of gold and three cards to choose one of, taken with `take`), and has
+`rest` (heal or upgrade a card), `buy` and `remove` at shops and `shrine` (a free upgrade or
+removal). `Run.save()` and `Run.load()` keep it between places.

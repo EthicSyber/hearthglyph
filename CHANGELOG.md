@@ -66,6 +66,12 @@ All notable changes are recorded here. The format follows
   draft for a Spanish speaker to read), and Lady Talos follows the games' language when her story
   has a translation.
 - A menu item's hint gives way to its label when they don't both fit.
+- A deckbuilding engine (`hearthglyph.engine.deck`), with no screen: cards and foes read from
+  plain data (`load_catalog`), each card's effects and each foe's moves made of small steps
+  (damage, block, draw, energy, heal, lose, status); battles with a draw pile, a hand, energy,
+  exhausted cards and powers, and foes who show their intent; five statuses (charge, exposed,
+  drained, burn, spikes); and a run up a branching map of battles, elites, rests, shops, shrines and
+  a boss, with card rewards, upgrades and removals, saved and loaded as plain data.
 
 ## [0.19.0] - 2026-12-25
 

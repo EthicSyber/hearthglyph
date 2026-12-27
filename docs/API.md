@@ -168,6 +168,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: town life](#engine-town-life)
 - [Engine: quests](#engine-quests)
 - [Engine: visual novels](#engine-visual-novels)
+- [Engine: deckbuilders](#engine-deckbuilders)
 - [Engine: the story editor](#engine-the-story-editor)
 - [Engine: translating a story](#engine-translating-a-story)
 - [Engine: the roguelike](#engine-the-roguelike)
@@ -13695,6 +13696,155 @@ pixel mode; `s` saves and `l` loads (when `store` is given); esc leaves.
 *exception* · extends `HearthValueError`
 
 A mistake in a story, with the line it's on.
+
+## Engine: deckbuilders
+
+`hearthglyph.engine.deck` — Deckbuilding battles and the run they're part of: cards and foes as data, intents, statuses, a branching map.
+
+### `load_catalog(data: Mapping[str, Any]) -> Catalog`
+
+*function*
+
+Read a deck game's catalog from plain data (a JSON file's contents).
+
+:raises HearthValueError: for a mistake, naming where it is
+
+### `Catalog(cards: dict[str, Card], foes: dict[str, FoeKind], starter: list[str], encounters: dict[str, list[list[str]]], hp: int = 70, gold: int = 99, energy: int = 3, hand: int = 5, title: str = '')`
+
+*class*
+
+Everything a deck game is made of: `cards` and `foes` by key, the `starter` deck (card
+keys), the fights (`encounters`: lists of foe keys under `battle`, `elite` and `boss`),
+the player's starting `hp` and `gold`, `energy` a turn and `hand` size.
+
+### `Card(key: str, name: str, cost: int, kind: str = 'attack', rarity: str = 'common', text: str = '', effects: tuple[Effect, ...] = (), exhaust: bool = False, upgrade: Mapping[str, Any] = <factory>, art: str = '')`
+
+*class*
+
+A card as the catalog has it: `key`, `name`, energy `cost`, `kind` (attack, skill or
+power: a power stays in play, so it's played once a battle), `rarity`, `text` (written for
+the player; made from the effects if empty), `effects`, whether it's `exhausted` once
+played (gone for the rest of the battle), and `upgrade`, what changes when it's upgraded.
+
+- `.targets` — Does playing it need an enemy chosen?
+- `.upgraded() -> 'Card'` — The card upgraded (its name gains a +).
+- `.describe() -> str` — The card's text: its own, or made from its effects.
+
+### `CardInst(card: Card, upgraded: bool = False, uid: int = 0)`
+
+*class*
+
+A card in a deck: which card, whether it's upgraded, and an id of its own.
+
+- `.play` — The card as it plays (upgraded if it is).
+
+### `Effect(do: str, n: int = 0, times: int = 1, to: str = '', status: str = '')`
+
+*class*
+
+One step of a card or a move: what it does (`do`), how much (`n`), how many times, to
+whom, and the status it gives (for `do="status"`).
+
+- `.read(data: Mapping[str, Any], where: str) -> 'Effect'`
+- `.data() -> dict[str, Any]`
+
+### `FoeKind(key: str, name: str, hp: tuple[int, int], moves: tuple[Move, ...], pattern: str = 'cycle', art: str = '')`
+
+*class*
+
+A kind of foe: `key`, `name`, health from `hp[0]` to `hp[1]`, its `moves`, taken in
+turn (`pattern="cycle"`) or at random without the same twice running (`"random"`), and its
+`art` name for the screen.
+
+### `Move(name: str, effects: tuple[Effect, ...], intent: str = '')`
+
+*class*
+
+A foe's move: its `name`, its `effects`, and the `intent` it shows (attack, defend,
+buff, debuff; made from the effects if empty).
+
+- `.kind() -> str`
+
+### `Battle(deck: Iterable[CardInst], foes: Iterable[FoeKind], hp: int, max_hp: int, seed: Any = None, energy: int = 3, hand: int = 5, name: str = 'You')`
+
+*class*
+
+One fight. `deck` is the cards (`CardInst`), `foes` the kinds to fight, `hp` and
+`max_hp` the player's health. Play cards with `play`, end the turn with
+`end_turn`; `events` lists what happened, for the screen to show.
+
+- `.won`
+- `.lost`
+- `.over`
+- `.living() -> list[Foe]`
+- `.intent(foe: Foe) -> tuple[str, str]` — What `foe` will do next, as (kind, numbers): `("attack", "7×2")`.
+- `.draw(n: int) -> int` — Draw `n` cards (shuffling the discards back when the pile runs out); how many came.
+- `.can_play(index: int) -> bool`
+- `.play(index: int, target: int | None = None) -> bool` — Play the card at `index` in the hand, at foe `target` if it needs one (the first living foe if not given). False if it can't be played.
+- `.end_turn() -> None` — End the player's turn: the hand is discarded, each foe makes its move, and the next turn starts (unless the battle is over).
+
+### `Fighter(name: str, hp: int, max_hp: int, block: int = 0, statuses: dict[str, int] = <factory>)`
+
+*class*
+
+Someone in a battle: health, block and statuses (`{name: amount}`).
+
+- `.alive`
+- `.give(status: str, n: int) -> None`
+- `.has(status: str) -> int`
+
+### `Foe(name: str, hp: int, max_hp: int, block: int = 0, statuses: dict[str, int] = <factory>, kind: FoeKind | None = None, next: int = 0, turns: int = 0)`
+
+*class* · extends `Fighter`
+
+A foe in a battle: a `Fighter` with its kind and the move it will make next.
+
+- `.move`
+
+### `attack_damage(n: int, attacker: Fighter, target: Fighter | None) -> int`
+
+*function*
+
+How much a hit of `n` does once the attacker's charge and drain and the target's
+exposure are counted (before block).
+
+### `Run(catalog: Catalog, seed: Any = None, floors: int = 12)`
+
+*class*
+
+A climb up a map of `floors` floors with a deck built along the way, from the `catalog`.
+
+`choices` are the places you can go next; `go` goes, which starts a battle
+(`battle`), a rest (`rest`), a shop (`stock`, `buy`, `remove`)
+or a shrine (`shrine`). After a battle, `finish` collects it and `take` the
+card you choose from the `reward`. The run is won when the boss at the top falls.
+
+- `.choices() -> list[Node]` — Where you can go next (nowhere while a battle, a reward or this place isn't done).
+- `.lost`
+- `.over`
+- `.go(node: Node) -> str` — Go to `node` (one of `choices`); its kind. A fight starts `battle`, a shop fills `stock`.
+- `.finish() -> Reward | None` — Collect a finished battle: the health it left you with, and (if you won) the `reward`. None if the battle isn't over.
+- `.take(key: str | None) -> None` — Take one of the reward's cards into the deck (None takes none) and move on.
+- `.rest(upgrade: int | None = None) -> None` — At a rest: heal three tenths of your health, or upgrade the deck's card at index `upgrade`.
+- `.buy(index: int) -> bool` — Buy the card at `index` in the shop's `stock`; False if you can't afford it.
+- `.remove(index: int) -> bool` — At a shop, pay to take the deck's card at `index` out (the price goes up each time); False if you can't afford it.
+- `.leave() -> None` — Leave a shop (or a shrine, without taking its gift).
+- `.shrine(upgrade: int | None = None, remove: int | None = None) -> None` — At a shrine, for free: upgrade the deck's card at `upgrade` or take out the one at `remove`.
+- `.save() -> dict[str, Any]` — The run as plain data (between places: a battle in progress isn't kept).
+- `.load(catalog: Catalog, data: Mapping[str, Any]) -> 'Run'` — A run from `save`'s data.
+
+### `Node(floor: int, index: int, kind: str, links: list[int] = <factory>)`
+
+*class*
+
+A place on the map: its `floor`, `index` along the floor, `kind` (one of
+:data:`NODE_KINDS`) and `links`, the indexes on the next floor it leads to.
+
+### `Reward(gold: int, cards: list[Card])`
+
+*class*
+
+What winning a fight gives: `gold` and `cards` to choose one of (or none).
 
 ## Engine: the story editor
 

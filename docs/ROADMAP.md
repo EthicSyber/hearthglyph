@@ -54,6 +54,8 @@ release actually holds.
   the visual novel template in Spanish
 - the games' menus and messages in other languages: words files, Options → Language, `--lang`,
   and Spanish for every game; the toolkit translates where it draws words, for any program
+- a deckbuilding engine: cards and foes as data, battles with enemies who show their intent,
+  statuses, and a run up a branching map with rewards, rests, shops, shrines and a boss
 
 ## After 0.19
 

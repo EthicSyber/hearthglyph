@@ -12,6 +12,7 @@
 * :mod:`.settings` - shared game settings, controls players can rebind, achievements and stats
 * :mod:`.leveledit` - text level files and the level editor, with playtesting in place
 * :mod:`.novel` - visual novels: stories as plain text, read with portraits, backgrounds and choices
+* :mod:`.deck` - deckbuilders: cards, battles with enemies who show their intent, a run up a branching map
 
 The platformer, fighter, RTS and other genres build on these. See docs/ENGINE.md.
 """
