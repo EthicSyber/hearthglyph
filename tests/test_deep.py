@@ -36,7 +36,7 @@ def test_every_picture_is_drawn_in_its_colours():
     for state in ("stand", "run", "jump", "fall", "cling", "dash", "strike", "shield", "hurt"):
         for frame in (0, 1):
             rows, colours = deep_art.hero(state, frame)
-            assert len(rows) == 24 and all(k == "." or k in colours for row in rows for k in row)
+            assert len(rows) == 30 and all(k == "." or k in colours for row in rows for k in row)
     assert deep_art.hero("run", 0) != deep_art.hero("run", 1)                 # her legs move
     for f in world().foes.values():
         rows, _ = deep_art.foe(f.art)

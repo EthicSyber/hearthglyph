@@ -263,3 +263,22 @@ def test_the_scene_plays_draws_and_keeps_the_game(tmp_path):
     app.step(dt=0.05)
     again = VaniaScene(world(), store=store, name="test")
     assert again.game.shrine[0] == "hall"
+
+
+def test_a_running_jump_carries_on_without_key_releases(tmp_path):
+    scene = VaniaScene(world())
+    app = App(scene, headless=(100, 30))
+    app.step(dt=0.05)
+    assert not app.held.releases                      # like Apple Terminal: no word of keys let go
+    for _ in range(5):
+        app.step(dt=0.05)
+    app.feed(Key("right"))
+    app.step(dt=0.05)
+    x0 = scene.game.hero.x
+    app.feed(Key("space"))                            # the arrow stops repeating: it looks let go
+    for _ in range(14):
+        app.step(dt=0.05)
+    assert scene.game.hero.x - x0 > 3                 # but the jump carries her on
+    app.feed(Key("c"))
+    app.step(dt=0.05)
+    assert "Not yet" in scene.flash                   # a power not found yet says so

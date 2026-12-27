@@ -14005,7 +14005,7 @@ It's a planner's check, not the game itself: jumps are taken as reaching five ti
 six across (eight up with `double`, ten across with `dash`), `climb` goes up any wall,
 gates open once their power is held and bosses' walls once the boss is reached.
 
-### `VaniaArt(hero: Any = None, foe: Any = None, tiles: dict[str, Any] = <factory>, backdrop: Any = None, thing: Any = None, palette: dict[str, str] = <factory>, fps: float = 8.0, gate_colours: dict[str, str] = <factory>, area_tiles: dict[str, dict[str, Any]] = <factory>, hero_tiles: float = 2.0)`
+### `VaniaArt(hero: Any = None, foe: Any = None, tiles: dict[str, Any] = <factory>, backdrop: Any = None, thing: Any = None, palette: dict[str, str] = <factory>, fps: float = 8.0, gate_colours: dict[str, str] = <factory>, area_tiles: dict[str, dict[str, Any]] = <factory>, hero_tiles: float = 2.0, zoom: float = 1.0)`
 
 *class*
 
@@ -14027,8 +14027,8 @@ area's song, `store` keeps the game at every shrine under `name`, and `keys` nam
 the keys (jump, strike, dash, shield, map).
 
 Keys: ←→ run, ↓ with jump drops through a ledge, space (or z) jumps, x strikes, c dashes, s
-raises the shield, tab shows the map, m changes the picture's pixels, esc leaves (the game
-is kept at the last shrine).
+raises the shield, tab shows the map, + and - bring the camera closer or further, m changes
+the picture's pixels, esc leaves (the game is kept at the last shrine).
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.leave() -> None`

@@ -468,6 +468,10 @@ CLEAR
 = ¡SUPERADO!
 
 == hearthglyph/engine/vania.py
+zoom {n}×
+= zoom {n}×
+Not yet: {power} is still to be found
+= Aún no: {power} está por encontrar
 Found: {power}
 = Encontrado: {power}
 One more heart

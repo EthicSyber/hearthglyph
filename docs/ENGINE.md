@@ -4013,8 +4013,11 @@ name its `final` foe, whose fall ends it (otherwise every boss must fall).
 `VaniaScene` plays it on screen: the room in pixels following the hero, hearts and powers along
 the top, the map on `tab`, dark rooms dark until the light is found, and the game kept at every
 shrine. Give it a `VaniaArt` to draw the hero, the foes, the tiles and what's behind each area,
-`sound` and `music` callbacks, and a `Store`. `hearthglyph vania WORLD.json` plays a world file
-as it is.
+`sound` and `music` callbacks, and a `Store`; its `hero_tiles` says how tall the hero is drawn
+and `zoom` how close the camera starts (`+` and `-` change it while playing). In a terminal that
+can't say when a key is let go, a jump carries on the way it was jumped until the hero lands or
+the other arrow is pressed, so a running jump goes forward. `hearthglyph vania WORLD.json` plays
+a world file as it is.
 
 `route(world)` works out, roughly, the way through: from the start, which rooms and things can be
 reached with the powers held, then again with the powers found there, until nothing more opens.

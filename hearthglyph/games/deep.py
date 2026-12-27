@@ -11,8 +11,8 @@ breaks crystal, a double leap, the holo-shield and the plasma core); hearts hidd
 come back with the power to reach them; three great foes guarding the way and the Crown at the end.
 
 Keys: ←→ run, space jumps (hold it to go higher), x strikes, c dashes, s raises the shield, ↓
-with space drops through a ledge, tab shows the map, m changes the picture's pixels, esc leaves
-(the game is kept at the last shrine). The world is ``hearthglyph/games/deep/world.json``
+with space drops through a ledge, tab shows the map, + and - bring the camera closer or further,
+m changes the picture's pixels, esc leaves (the game is kept at the last shrine). The world is ``hearthglyph/games/deep/world.json``
 (:mod:`hearthglyph.engine.vania` plays it); its pictures are drawn in
 :mod:`hearthglyph.games.deep_art`.
 """

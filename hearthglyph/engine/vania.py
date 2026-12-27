@@ -862,6 +862,7 @@ class VaniaArt:
     gate_colours: dict[str, str] = field(default_factory=dict)
     area_tiles: dict[str, dict[str, Any]] = field(default_factory=dict)   # an area's own tiles, over ``tiles``
     hero_tiles: float = 2.0           # how tall the hero is drawn, in tiles
+    zoom: float = 1.0                 # how close the camera starts (1: a whole screen fills the view)
 
 
 def _pic(value: Any, palette: dict[str, str]) -> tuple[Sequence[str], dict[str, str]]:
@@ -888,8 +889,8 @@ class VaniaScene(Scene):
     the keys (jump, strike, dash, shield, map).
 
     Keys: ←→ run, ↓ with jump drops through a ledge, space (or z) jumps, x strikes, c dashes, s
-    raises the shield, tab shows the map, m changes the picture's pixels, esc leaves (the game
-    is kept at the last shrine)."""
+    raises the shield, tab shows the map, + and - bring the camera closer or further, m changes
+    the picture's pixels, esc leaves (the game is kept at the last shrine)."""
 
     animated = True
     key_releases = True
@@ -905,6 +906,8 @@ class VaniaScene(Scene):
         self.game = self._load() or Vania(world, seed)
         self.t = 0.0
         self.jumped = self.struck = self.dashed = False
+        self.going, self.going_at, self.carry = 0, -9.0, 0   # the last arrow pressed, and which way a jump carries
+        self.zoom = self.art.zoom
         self.showing_map = False
         self.flash, self.flash_left = "", 0.0
         self.shake = 0.0
@@ -958,6 +961,8 @@ class VaniaScene(Scene):
             other = "right" if k == "left" else "left"
             if held is not None and not held.releases:
                 held.release(other)                        # turn round at once without key releases
+            self.going = -1 if k == "left" else 1
+            self.going_at = self.t
             return True
         if self.game.won and self.end_left <= 0:
             if k in ("enter", "escape", " ", "space"):
@@ -965,12 +970,23 @@ class VaniaScene(Scene):
             return True
         if k in ("space", " ", "z", "up"):
             self.jumped = True
+            h = self.game.hero
+            if self.held("left") or self.held("right") or self.t - self.going_at < 0.6 or abs(h.vx) > 1:
+                self.carry = self.going if self.t - self.going_at < 0.6 or not h.vx else (1 if h.vx > 0 else -1)
         elif k == "x":
             self.struck = True
         elif k == "c":
-            self.dashed = True
+            if self.game.has("dash"):
+                self.dashed = True
+            else:
+                self._not_yet("dash")
+        elif k == "s" and not self.game.has("shield"):
+            self._not_yet("shield")
         elif k == "tab":
             self.showing_map = not self.showing_map
+        elif k in ("+", "=", "-"):
+            self.zoom = min(2.5, self.zoom + 0.25) if k != "-" else max(1.0, self.zoom - 0.25)
+            self._say(tr("zoom {n}×", n=f"{self.zoom:g}"), 1.2)
         elif k == "m":
             modes = list(pixel_modes())
             self.mode = modes[(modes.index(self.mode) + 1) % len(modes)] if self.mode in modes else modes[0]
@@ -987,6 +1003,9 @@ class VaniaScene(Scene):
     def _say(self, text: str, seconds: float = 2.5) -> None:
         self.flash, self.flash_left = text, seconds
 
+    def _not_yet(self, power: str) -> None:
+        self._say(tr("Not yet: {power} is still to be found", power=tr(self.titles.get(power, power))), 2.0)
+
     # ------------------------------------------------------------------ time passing
     def update(self, dt: float) -> None:
         self.t += dt
@@ -998,7 +1017,19 @@ class VaniaScene(Scene):
         if self.showing_map:
             self.jumped = self.struck = self.dashed = False
             return
-        c = Controls(left=self.held("left"), right=self.held("right"), up=self.held("up"), down=self.held("down"),
+        left, right = self.held("left"), self.held("right")
+        held = getattr(self.app, "held", None) if hasattr(self, "app") else None
+        h = self.game.hero
+        if h.ground and h.vy >= 0:
+            self.carry = 0
+        elif self.carry and not (held is not None and held.releases):
+            # Where the terminal can't say a key's been let go, pressing space stops the arrow's repeat
+            # and it looks let go: in the air she keeps going the way she jumped, until the other arrow.
+            if self.carry < 0 and not right:
+                left = True
+            elif self.carry > 0 and not left:
+                right = True
+        c = Controls(left=left, right=right, up=self.held("up"), down=self.held("down"),
                      jump=self.held("space") or self.held(" ") or self.held("z") or self.held("up"),
                      jumped=self.jumped, strike=self.struck, dash=self.dashed, shield=self.held("s"))
         self.jumped = self.struck = self.dashed = False
@@ -1049,7 +1080,7 @@ class VaniaScene(Scene):
         view_h = max(1, H - 2)
         c = PixelCanvas.for_cells(W, view_h, self.mode, fill="#06050a")
         sw, sh = self.world.screen
-        th_px = max(1.0, c.height / sh)                        # a tile's height, in pixels (the screen fills the view)
+        th_px = max(1.0, c.height / sh) * self.zoom            # a tile's height, in pixels (zoom 1: a screen fills the view)
         tw_px = th_px * c.aspect                               # and its width, so tiles are square on screen
         vw, vh = c.width / tw_px, c.height / th_px             # the view, in tiles
         h = g.hero
@@ -1151,8 +1182,10 @@ class VaniaScene(Scene):
             inner.text(0, 1, tr("Powers {n} of {total} · deaths {d}", n=len(g.powers), total=len(self.world.powers()),
                                 d=g.deaths)[:inner.width], th.text)
             inner.text(0, inner.height - 1, tr("enter: leave"), th.muted)
-        key_hints(s, H - 1, [("←→", "run"), ("space", "jump"), ("x", "strike"), ("c", "dash"), ("s", "shield"),
-                             ("tab", "map"), ("esc", "leave")], 1)
+        hints = [("←→", "run"), ("space", "jump"), ("x", "strike")]
+        hints += [("c", "dash")] if g.has("dash") else []
+        hints += [("s", "shield")] if g.has("shield") else []
+        key_hints(s, H - 1, hints + [("tab", "map"), ("esc", "leave")], 1)
 
     def _blit(self, c: PixelCanvas, rows, pal, x: float, y: float, w: float, h: float, flip: bool = False) -> None:
         if not rows:

@@ -29,66 +29,103 @@ def palette() -> dict[str, str]:
 
 
 # ------------------------------------------------------------------ Talos, small
+HW, HH = 20, 30                   # her sprite's size
+
+
 def _talos(pose: str, frame: int) -> Pix:
-    """Lady Talos, 16 × 24, facing right: silver hair, the violet suit, grey cape, her blade."""
-    p = Pix(16, 24)
+    """Lady Talos, 20 × 30, facing right: long silver hair, blue eyes, the violet suit under grey
+    plate, the silver winged crest, a grey cape, the gauntlet's blue glow and her ring-guarded
+    magenta blade."""
+    p = Pix(HW, HH)
     lean = {"run": 1, "dash": 2, "strike": 1}.get(pose, 0)
     step = frame % 2
-    # the cape behind her, streaming more the faster she goes
-    flow = {"run": 3, "dash": 5, "jump": 2, "fall": 1}.get(pose, 1)
-    p.poly([(6 - lean, 8), (9 - lean, 8), (8 - lean - flow * 0.6, 19), (3 - lean - flow, 18)], "J")
-    p.poly([(6 - lean, 9), (7 - lean, 9), (5 - lean - flow * 0.6, 18), (4 - lean - flow, 18)], "j")
-    # hair, long, behind her shoulders
-    p.poly([(5 + lean, 2), (10 + lean, 2), (10 + lean, 11), (4 + lean - flow * 0.3, 12)], "h")
-    # legs
+    cx = 10 + lean                                            # the middle of her body
+    flow = {"run": 3, "dash": 6, "jump": 2, "fall": 1, "hurt": 2}.get(pose, 1)
+    lift = {"jump": -1, "fall": 1}.get(pose, 0)               # the cape lifts as she falls
+    # the cape, behind, in two folds
+    p.poly([(cx - 3, 9), (cx + 1, 9), (cx - 1 - flow * 0.5, 25 + lift), (cx - 5 - flow, 24 + lift)], "J")
+    p.line(cx - 2, 10, cx - 4 - flow * 0.7, 23 + lift, "j")
+    p.line(cx, 10, cx - 2 - flow * 0.4, 24 + lift, "j")
+    # her hair, long, down her back
+    p.poly([(cx - 3, 2), (cx + 3, 2), (cx + 2, 14), (cx - 4 - flow * 0.3, 15)], "h")
+    p.line(cx - 2, 4, cx - 3 - flow * 0.3, 14, "d")
+    # the legs: the suit's trousers, knee plates, dark boots
+    def leg(x0: float, x1: float, top: int = 19, foot: int = 28, kx: float | None = None) -> None:
+        p.line(x0, top, x1, foot - 1, "V")
+        p.line(x0 + 1, top, x1 + 1, foot - 1, "V")
+        k = kx if kx is not None else (x0 + x1) / 2
+        p.set(k, (top + foot) // 2, "T")
+        p.set(k + 1, (top + foot) // 2, "l")
+        p.rect(int(x1), foot - 1, int(x1) + 2, foot, "K")
     if pose in ("jump", "cling"):
-        p.rect(6, 15, 7, 19, "V")
-        p.rect(9, 15, 10, 18, "V")
-        p.rect(9, 18, 11, 19, "V")
+        leg(cx - 2, cx - 2, foot=25)
+        leg(cx + 1, cx + 3, foot=23)
     elif pose == "fall":
-        p.rect(6, 15, 7, 21, "V")
-        p.rect(9, 15, 10, 21, "V")
+        leg(cx - 2, cx - 3, foot=28)
+        leg(cx + 1, cx + 2, foot=28)
     elif pose in ("run", "dash"):
-        a, b = (2, -1) if step else (-1, 2)
-        p.line(7, 15, 7 + a, 21, "V")
-        p.line(8, 15, 8 + a, 21, "V")
-        p.line(9, 15, 9 + b, 21, "V")
-        p.line(10, 15, 10 + b, 21, "V")
+        a, b = (3, -2) if step else (-2, 3)
+        leg(cx - 2, cx - 2 + a)
+        leg(cx + 1, cx + 1 + b)
     else:
-        p.rect(6, 15, 7, 21, "V")
-        p.rect(9, 15, 10, 21, "V")
-    for x, y in ((6, 22), (7, 22), (9, 22), (10, 22)) if pose not in ("jump", "cling", "fall") else ():
-        p.set(x + (lean if pose == "dash" else 0), y, "K")
-    # the body: violet suit, grey armour at the shoulders, the crest
-    p.rect(6 + lean, 8, 10 + lean, 15, "V")
-    p.rect(5 + lean, 8, 11 + lean, 9, "T")
-    p.set(8 + lean, 11, "C")
-    p.rect(6 + lean, 14, 10 + lean, 14, "v")
-    p.set(8 + lean, 14, "P")
-    # head: face, eyes, hair in front
-    p.ell(8.5 + lean, 5, 2.6, 3, "S")
-    p.set(9 + lean, 5, "e")
-    p.set(10 + lean, 5, "e")
-    p.rect(6 + lean, 2, 11 + lean, 3, "H")
-    p.rect(6 + lean, 3, 6 + lean, 8, "H")
-    # her arms, and the blade
+        leg(cx - 2, cx - 2)
+        leg(cx + 1, cx + 1)
+    # the body: fitted suit, grey plate at the shoulders and waist, the crest, a belt and its pink buckle
+    p.poly([(cx - 3, 9), (cx + 3, 9), (cx + 2, 15), (cx + 3, 19), (cx - 3, 19), (cx - 2, 15)], "V")
+    p.line(cx - 2, 10, cx - 2, 18, "u")                       # light down her side
+    p.ell(cx - 3, 9.5, 1.8, 1.4, "T")                         # pauldrons
+    p.ell(cx + 3, 9.5, 1.8, 1.4, "T")
+    p.set(cx - 3, 9, "l")
+    p.set(cx + 3, 9, "l")
+    p.line(cx - 1, 12, cx + 1, 12, "C")                       # the winged crest
+    p.set(cx - 2, 11, "C")
+    p.set(cx + 2, 11, "C")
+    p.set(cx, 13, "c")
+    p.rect(int(cx - 3), 16, int(cx + 3), 16, "k")             # the belt
+    p.set(cx, 16, "P")
+    p.set(cx + 2, 17, "Q")                                    # a pouch
+    # the head: face, a blue eye, silver hair framing it
+    p.ell(cx + 0.5, 5.5, 2.8, 3.3, "S")
+    p.set(cx + 2, 5, "e")
+    p.set(cx + 2, 4, "E")
+    p.set(cx + 3, 7, "s")
+    p.set(cx + 1, 8, "m")
+    p.rect(int(cx - 2), 1, int(cx + 3), 2, "H")
+    p.rect(int(cx - 2), 2, int(cx - 2), 9, "H")
+    p.rect(int(cx - 1), 3, int(cx - 1), 6, "H")
+    p.set(cx + 3, 3, "H")
+    p.set(cx, 1, "w")                                         # a shine on her hair
+    # her arms, the blue-glowing gauntlet, and the blade in its ring guard
     if pose == "strike":
-        p.line(10 + lean, 9, 13 + lean, 8, "T")
-        p.line(13 + lean, 8, 15, 2 + step, "P")
-        p.line(14, 8, 15, 4, "p")
+        p.line(cx + 2, 10, cx + 6, 9, "T")
+        p.set(cx + 6, 9, "~")
+        p.ell(cx + 7, 8, 1.2, 1.2, "G")
+        p.line(cx + 7, 7, 19, 1 + step, "P")
+        p.line(cx + 8, 7, 19, 3 + step, "p")
+        p.set(19, 5 + step, "q")
     elif pose == "shield":
-        p.rect(11 + lean, 9, 12 + lean, 11, "T")
-        p.poly([(13, 5), (15, 7), (15, 14), (13, 16), (12, 10)], "Q")
-        p.line(13, 6, 13, 15, "q")
+        p.rect(int(cx + 3), 11, int(cx + 4), 13, "T")
+        p.set(cx + 4, 13, "~")
+        p.poly([(cx + 5, 6), (cx + 8, 8), (cx + 8, 18), (cx + 5, 20), (cx + 4, 13)], "Q")
+        p.line(cx + 6, 7, cx + 6, 19, "q")
+        for y in (9, 12, 15, 18):
+            p.set(cx + 7, y, "q")
     elif pose == "cling":
-        p.line(10, 8, 12, 5, "T")
-        p.line(6, 9, 4, 13, "T")
+        p.line(cx + 2, 10, cx + 5, 6, "T")
+        p.set(cx + 5, 6, "~")
+        p.line(cx - 2, 11, cx - 5, 15, "T")
     else:
-        p.line(10 + lean, 9, 11 + lean, 13, "T")
-        p.line(11 + lean, 13, 11 + lean + (1 if pose != "hurt" else 3), 6, "P")
-    if pose == "dash":                                         # a trail of pink behind her
-        for i in range(4):
-            p.set(1 + i, 10 + (i % 2) * 3, "q" if i % 2 else "P")
+        p.line(cx + 2, 10, cx + 3, 15, "T")
+        p.set(cx + 3, 15, "~")                                # the gauntlet's blue glow
+        p.ell(cx + 3.5, 14, 1.2, 1.2, "G")
+        tip = cx + 3 + (4 if pose == "hurt" else 1)
+        p.line(cx + 4, 13, tip, 5 if pose != "hurt" else 9, "P")
+        p.set(tip, 5 if pose != "hurt" else 9, "p")
+    if pose == "dash":                                        # a trail of pink behind her
+        for i in range(6):
+            p.set(i, 11 + (i % 3) * 3, "q" if i % 2 else "P")
+    if pose == "hurt":
+        p.set(cx + 2, 5, "w")
     p.outline()
     return p
 
@@ -380,4 +417,4 @@ def art() -> VaniaArt:
     """The whole look of the Northern Deep."""
     tiles = {area: {"#": _stone(area), "=": _ledge(area)} for area in AREA_COLOURS}
     return VaniaArt(hero=hero, foe=foe, thing=thing, backdrop=backdrop, palette=palette(), fps=8.0,
-                    tiles={"C": _crystal, "S": _seal, "B": _bosswall}, area_tiles=tiles, hero_tiles=2.4)
+                    tiles={"C": _crystal, "S": _seal, "B": _bosswall}, area_tiles=tiles, hero_tiles=2.9, zoom=1.5)
