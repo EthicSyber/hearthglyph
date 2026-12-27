@@ -98,7 +98,15 @@ All notable changes are recorded here. The format follows
   and kick off walls), shield, light and map, and gates any power can open; spikes, traps, foes
   that walk, fly, shoot or hop, and bosses whose walls stand until they fall; hearts, shrines that
   keep the game, and a map of the rooms found. `VaniaScene` plays it in pixels with art of a
-  game's own (`VaniaArt`).
+  game's own (`VaniaArt`). `route` works out, roughly, the way through a world (which rooms and
+  things can be reached, and in what order the powers are found), to check a world can be
+  finished.
+- Lady Talos: The Northern Deep (`hearthglyph deep`, and on the title menu), a metroidvania:
+  twenty-six rooms in the Black Glass Halls, the Drowned Vaults and the Throne of Stolen Light;
+  eight powers (the map, the void-dash, wall climb, the tourmaline lantern, the tempered edge,
+  the double leap, the holo-shield and the plasma core), hidden hearts, three great foes and the
+  Hollow Crown; Talos in pixels in every move, each place with its own stone, backdrop and song.
+  `collect_words` finds the names in metroidvania worlds too.
 
 ## [0.19.0] - 2026-12-25
 

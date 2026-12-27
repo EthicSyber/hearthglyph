@@ -68,6 +68,7 @@ TARGETS = {
     "moor": "Lady Talos: Into the Moor, a deckbuilder: march into Envordius Moor, a card after every win, Vlad Wilhelmson at the top: hearthglyph moor",
     "novel": "read a visual novel written as a plain-text story: novel FILE.story",
     "vania": "play a metroidvania whose world is a JSON file: rooms, powers, foes and bosses: vania WORLD.json",
+    "deep": "Lady Talos: The Northern Deep, a metroidvania: down through the void's halls, eight powers, the Hollow Crown at the bottom: hearthglyph deep",
     "translate": "start or bring up to date a translation: translate FILE.story LANG (a story), talos LANG, or words LANG (the games' menus and messages); read it with --lang",
     "storyedit": "the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos]",
     "replay": "watch a saved fight again: replay FILE.json (fights save them with s when they're over)",
@@ -107,7 +108,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "wing", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "novel", "talos", "moor", "vania", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "wing", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "novel", "talos", "moor", "vania", "deep", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -430,6 +431,9 @@ def _scene(w: str, args: argparse.Namespace):
         store = Store("hearthglyph", kind="progress", folder=data_dir("hearthglyph"))
         return NovelScene(story, sounds=options.sounds(), store=store,
                           name="novel-" + Path(args.args[0]).stem), story.title
+    if w == "deep":
+        from .games.deep import DeepScene
+        return DeepScene(seed=args.seed), "Lady Talos: The Northern Deep"
     if w == "vania":
         import json
         from .engine.vania import SOUNDS, VaniaScene, load_world

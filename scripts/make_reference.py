@@ -531,7 +531,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "Deckbuilding battles and the run they're part of: cards and foes as data, intents, statuses, a branching map."),
     ("Engine: metroidvanias", "hearthglyph.engine.vania",
      ["load_world", "check_world", "World", "Room", "Thing", "FoeKind", "Vania", "Controls", "Hero", "Foe", "Bolt",
-      "VaniaArt", "VaniaScene", "POWERS", "MOVES", "SOUNDS"],
+      "route", "VaniaArt", "VaniaScene", "POWERS", "MOVES", "SOUNDS"],
      "Rooms joined at their edges, a hero with powers that open the way, foes, bosses, shrines and a map."),
     ("Engine: the story editor", "hearthglyph.engine.storyedit",
      ["StoryEditor", "storyedit", "story_map", "Exit", "endings_from", "path_to", "read_to", "scene_lines",

@@ -212,7 +212,8 @@ def collect_words(paths: Iterable["str | Path"], root: "str | Path | None" = Non
     files), as ``(file, words)`` in the order they're written, each once. Found where they're
     written whole: menu items and hints, key hints, dialogs, toasts, box and panel titles, text
     drawn on a surface, and :func:`tr`; and in the JSON catalogs of deck games (see
-    :mod:`hearthglyph.engine.deck`), the names of cards, arms, foes and moves. ``root`` makes the file
+    :mod:`hearthglyph.engine.deck`), the names of cards, arms, foes and moves, and in metroidvania
+    worlds (:mod:`hearthglyph.engine.vania`) the names of areas, rooms and foes. ``root`` makes the file
     names relative."""
     paths = list(paths)
     files: list[Path] = []
@@ -269,12 +270,18 @@ def collect_words(paths: Iterable["str | Path"], root: "str | Path | None" = Non
 
 def _deck_words(path: Path) -> list[str]:
     """The names a deck game's catalog shows (its title, cards, their text, arms, foes and
-    their moves), or nothing for a JSON file that isn't one."""
+    their moves), or a metroidvania's world (its title, areas, rooms and foes), or nothing for a
+    JSON file that's neither."""
     import json
     try:
         data = json.loads(path.read_text("utf-8"))
     except (OSError, ValueError):
         return []
+    if isinstance(data, dict) and isinstance(data.get("rooms"), dict) and "screen" in data:   # a metroidvania's world
+        found = [data.get("title"), *(data.get("areas") or {}).values()]
+        found += [r.get("name") for r in data["rooms"].values() if isinstance(r, dict)]
+        found += [f.get("name") for f in (data.get("foes") or {}).values() if isinstance(f, dict)]
+        return [s.strip() for s in found if isinstance(s, str) and s.strip()]
     if not isinstance(data, dict) or not isinstance(data.get("cards"), list) or not isinstance(data.get("foes"), list):
         return []
     found = [data.get("title")]

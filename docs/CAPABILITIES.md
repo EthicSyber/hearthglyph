@@ -500,6 +500,7 @@ hearthglyph translate words fr       # start the games' words in French
 hearthglyph talos                    # Hearth Kingdom: Lady Talos, a visual novel with four endings
 hearthglyph moor                     # Lady Talos: Into the Moor, a deckbuilder: a climb through Envordius Moor
 hearthglyph vania WORLD.json         # play a metroidvania whose world is a JSON file
+hearthglyph deep                     # Lady Talos: The Northern Deep, a metroidvania down into the void
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
@@ -1145,6 +1146,27 @@ draw in the sprite editor, and tests that play a whole climb through.
 
 ![Lady Talos: Into the Moor: the march begun, the first fight against a void soldier and archer, the cards looked through and drawn large, Tourmaline Strike aimed at the archer, the shield raised, and the void's turn](images/moor.gif)
 
+## Lady Talos: The Northern Deep
+
+A metroidvania. Under the moor the void goes down and down, and somewhere at the bottom is what
+Vlad Wilhelmson's power came from. Talos goes down to end it: through the Black Glass Halls, the
+Drowned Vaults and the Throne of Stolen Light, twenty-six rooms in three places. Eight powers wait
+along the way, each opening somewhere she couldn't go before: the map of the deep, the void-dash
+across the Chasm's spikes, wall climbing up the Sluice, the tourmaline lantern for the dark rooms,
+the tempered edge that breaks the pink crystal, the double leap, the holo-shield against the
+Gauntlet of Bolts, and the plasma core that breaks the void's seals. Hearts hide where only a
+later power reaches; shrines keep the game; the Void Warden, the Glass Sentinel and the Lancer
+Captain guard the way, and the Hollow Crown waits at the end. Talos runs and leaps as pixel art
+in every move she makes, with her blade, her cape and her silver hair, and each place has its
+own stone, what's behind it, and its own song. The world is a JSON file,
+`hearthglyph/games/deep/world.json`, played by the [metroidvania engine](ENGINE.md#metroidvanias).
+
+```sh
+hearthglyph deep
+```
+
+![Lady Talos: The Northern Deep: Talos at the shrine in the Descent, running into the Glass Gallery, her blade sweeping, then the Void Warden at his gate](images/northdeep.gif)
+
 ## Project layout
 
 ```
@@ -1173,7 +1195,7 @@ hearthglyph/
               Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat,
               Ember Fall, Ember Hearth, Ember Drive, Ember Wing, Hearth Kingdom: Lady Talos
               (talos, talos_art and stories/), Lady Talos: Into the Moor (moor, moor_art
-              and decks/)
+              and decks/), Lady Talos: The Northern Deep (deep, deep_art and deep/)
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t27)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py

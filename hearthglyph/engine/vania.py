@@ -39,10 +39,11 @@ from ..term import Key, Rect, Scene, Surface, key_hints, panel
 from ..term import current_theme as theme
 from ..term.motion import reduce_motion
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
+from ..term.width import wrap
 from ..term.words import tr
 
 __all__ = ["Room", "Thing", "FoeKind", "World", "load_world", "Controls", "Hero", "Foe", "Bolt", "Vania",
-           "POWERS", "MOVES", "SOLID", "SOUNDS", "check_world", "VaniaArt", "VaniaScene"]
+           "POWERS", "MOVES", "SOLID", "SOUNDS", "check_world", "route", "VaniaArt", "VaniaScene"]
 
 #: The powers this engine gives a meaning to (a gate may ask for any other name too).
 POWERS = ("double", "dash", "climb", "shield", "light", "map")
@@ -54,7 +55,7 @@ _TILES = set("#.=^<> B")
 _THINGS = ("power", "heart", "shrine", "foe", "boss")
 
 # The hero's moves, in tiles and seconds.
-RUN, JUMP, GRAVITY, FALL = 8.0, 17.0, 42.0, 22.0
+RUN, JUMP, GRAVITY, FALL = 8.0, 21.5, 42.0, 22.0
 DASH_SPEED, DASH_TIME = 22.0, 0.17
 CLING_FALL, WALL_KICK = 2.5, 9.0
 STRIKE_TIME, STRIKE_REST = 0.16, 0.34
@@ -242,8 +243,8 @@ def load_world(data: Mapping[str, Any]) -> World:
 
 
 def check_world(world: World) -> list[str]:
-    """What looks wrong with a world, if anything: rooms nothing joins, edges that open onto nothing,
-    gates whose power is nowhere to be found."""
+    """What looks wrong with a world, if anything: edges that open onto nothing or onto another
+    room's wall, and gates whose power is nowhere to be found."""
     out = []
     found = set(world.powers())
     for ch, power in world.gates.items():
@@ -256,11 +257,20 @@ def check_world(world: World) -> list[str]:
             open_ = [c for c in cells if r.tiles[c[1]][c[0]] != SOLID]
             if not open_:
                 continue
-            x, y = open_[0]
-            gx = r.at[0] + x // sw + {"left": -1, "right": 1}.get(side, 0)
-            gy = r.at[1] + y // sh + {"top": -1, "bottom": 1}.get(side, 0)
-            if world.room_at(gx, gy) is None:
-                out.append(f"room {r.key}: its {side} edge is open but no room lies beyond it")
+            step = {"left": (-1, 0), "right": (1, 0), "top": (0, -1), "bottom": (0, 1)}[side]
+            walled = []
+            for x, y in open_:
+                wx, wy = r.at[0] * sw + x + step[0], r.at[1] * sh + y + step[1]
+                beyond = world.room_at(math.floor(wx / sw), math.floor(wy / sh))
+                if beyond is None:
+                    out.append(f"room {r.key}: its {side} edge is open but no room lies beyond it")
+                    break
+                if beyond.tiles[wy - beyond.at[1] * sh][wx - beyond.at[0] * sw] == SOLID:
+                    walled.append((x, y, beyond.key))
+            if walled:
+                x, y, key = walled[0]
+                out.append(f"room {r.key}: its {side} edge opens onto a wall of room {key} "
+                           f"(at column {x + 1}, row {y + 1})")
     return out
 
 
@@ -476,6 +486,23 @@ class Vania:
                 return True
         return False
 
+    def _mantle(self, h: Hero, side: int) -> bool:
+        """With the climb power, pull up onto the top of a wall just above her feet."""
+        x = h.x + side * (HERO_W / 2 + 0.08)
+        if not self.solid(x, h.y - 0.3):
+            return False
+        top = math.floor(h.y - 0.3)
+        while top > 0 and self.solid(x, top - 0.5):
+            top -= 1
+        if h.y - top > 1.9:
+            return False
+        nx = math.floor(x) + 0.5 + side * 0.1
+        if any(self.solid(nx + dx, top - 0.5 - dy) for dx in (-0.3, 0.3) for dy in (0, 1)):
+            return False
+        h.x, h.y, h.vx, h.vy = nx, float(top), 0.0, 0.0
+        h.ground, h.cling, h.jumps, h.dash_ready = True, 0, 0, True
+        return True
+
     def _wall(self, h: Hero, side: int) -> bool:
         x = h.x + side * (HERO_W / 2 + 0.08)
         return self.solid(x, h.y - HERO_H * 0.3) and self.solid(x, h.y - HERO_H * 0.8)
@@ -560,6 +587,8 @@ class Vania:
         if self.has("climb") and not h.ground and h.dash_left <= 0:
             side = want or h.cling
             h.cling = side if side and self._wall(h, side) and h.vy > -JUMP * 0.5 else 0
+            if side and not h.cling and self._mantle(h, side):      # over the top of the wall
+                self.events.append(("land",))
         else:
             h.cling = 0
         if h.ground and not self._spiked(h, margin=0.6):
@@ -821,7 +850,8 @@ class VaniaArt:
     ``(rows, palette)``), facing right; ``tiles`` colours each kind of tile (a colour, or a function
     ``(canvas, x, y, w, h, tile, t)`` that paints it); ``backdrop(canvas, t, area)`` paints behind a
     room; ``thing(kind, power, frame)`` gives a power's, heart's or shrine's picture (or None for a
-    plain one); ``palette`` colours rows given without one; ``fps`` plays the frames."""
+    plain one); ``palette`` colours rows given without one; ``fps`` plays the frames; and
+    ``area_tiles`` gives an area its own tiles (``{"vaults": {"#": "#2a3442"}}``)."""
     hero: Any = None
     foe: Any = None
     tiles: dict[str, Any] = field(default_factory=dict)
@@ -830,6 +860,8 @@ class VaniaArt:
     palette: dict[str, str] = field(default_factory=dict)
     fps: float = 8.0
     gate_colours: dict[str, str] = field(default_factory=dict)
+    area_tiles: dict[str, dict[str, Any]] = field(default_factory=dict)   # an area's own tiles, over ``tiles``
+    hero_tiles: float = 2.0           # how tall the hero is drawn, in tiles
 
 
 def _pic(value: Any, palette: dict[str, str]) -> tuple[Sequence[str], dict[str, str]]:
@@ -1017,7 +1049,7 @@ class VaniaScene(Scene):
         view_h = max(1, H - 2)
         c = PixelCanvas.for_cells(W, view_h, self.mode, fill="#06050a")
         sw, sh = self.world.screen
-        th_px = max(1, c.height // sh)                         # a tile's height, in pixels
+        th_px = max(1.0, c.height / sh)                        # a tile's height, in pixels (the screen fills the view)
         tw_px = th_px * c.aspect                               # and its width, so tiles are square on screen
         vw, vh = c.width / tw_px, c.height / th_px             # the view, in tiles
         h = g.hero
@@ -1038,7 +1070,8 @@ class VaniaScene(Scene):
                 ch = g.tile(tx, ty)
                 if ch in (".", " "):
                     continue
-                paint = self.art.tiles.get(ch) or self.art.gate_colours.get(ch) or TILE_COLOURS.get(ch) or "#8a6aa8"
+                paint = (self.art.area_tiles.get(r.area, {}).get(ch) or self.art.tiles.get(ch)
+                         or self.art.gate_colours.get(ch) or TILE_COLOURS.get(ch) or "#8a6aa8")
                 x0, y0 = round(px(tx)), round(py(ty))
                 w_, h_ = round(px(tx + 1)) - x0, round(py(ty + 1)) - y0
                 if callable(paint):
@@ -1085,7 +1118,7 @@ class VaniaScene(Scene):
         if h.hurt_left > 0 and int(self.t * 16) % 2:
             pal = {k: _mix(v, "#ffffff", 0.6) for k, v in pal.items()}
         wide = max((len(r_) for r_ in rows), default=1)
-        hh = 2.0
+        hh = self.art.hero_tiles
         hw = hh * wide / max(1, len(rows))
         self._blit(c, rows, pal, px(h.x - hw / 2), py(h.y - hh), tw_px * hw, th_px * hh, flip=h.face < 0)
         if h.strike_left > 0:                                  # the blade's sweep
@@ -1140,7 +1173,8 @@ class VaniaScene(Scene):
         if place:
             s.text(max(x + 1, s.width - len(place) - 1), 0, place, th.muted)
         if self.flash_left > 0 and self.flash:
-            s.text(max(0, (s.width - len(self.flash)) // 2), 2, self.flash, "bold #ffe2f4")
+            for i, line in enumerate(wrap(self.flash, max(10, s.width - 6))[:3]):
+                s.text(max(0, (s.width - len(line)) // 2), 2 + i, line, "bold #ffe2f4")
 
     def _map(self, s: Surface, th) -> None:
         g = self.game
@@ -1171,3 +1205,164 @@ class VaniaScene(Scene):
                 hx = x0 + min(w_ - 1, int(g.hero.x / (sw * room.size[0]) * w_))
                 hy = y0 + min(h_ - 1, int(g.hero.y / (sh * room.size[1]) * h_))
                 inner.text(hx, hy, "●", f"#ffffff on {colour}")
+
+
+# --------------------------------------------------------------------------------------------- the way through
+JUMP_TILES, DOUBLE_TILES = 5, 8           # how high a jump (and a double jump) climbs, in whole tiles
+RUN_REACH, DASH_REACH = 6, 10             # how far across a jump carries her (and with a dash)
+
+
+def _stand_cells(world: World, room: Room, passable) -> set[tuple[int, int]]:
+    """Where she can stand in a room: two cells of air with something to stand on beneath."""
+    out = set()
+    for y in range(1, room.height):
+        for x in range(room.width):
+            below = room.tiles[y + 1][x] if y + 1 < room.height else "."
+            if passable(room, x, y) and passable(room, x, y - 1) and (not passable(room, x, y + 1) or below == "="
+                                                                      or below == "^" and False):
+                if room.tiles[y][x] != "^":
+                    out.add((x, y))
+    return out
+
+
+def route(world: World, start_powers: Sequence[str] = ()) -> dict[str, Any]:
+    """Work out, roughly, the way through: from the start, which rooms and things she can reach
+    with the powers she has; pick up the powers found there and look again, until nothing more
+    opens. Returns ``{"order": [powers in the order they're found], "rooms": set of rooms reached,
+    "things": set of thing ids reached, "missing": things never reached}``.
+
+    It's a planner's check, not the game itself: jumps are taken as reaching five tiles up and
+    six across (eight up with ``double``, ten across with ``dash``), ``climb`` goes up any wall,
+    gates open once their power is held and bosses' walls once the boss is reached."""
+    powers: list[str] = list(start_powers)
+    beaten: set[str] = set()
+    sw, sh = world.screen
+    while True:
+        have = set(powers)
+
+        def passable(room: Room, x: int, y: int) -> bool:
+            if not (0 <= x < room.width and 0 <= y < room.height):
+                return world.room_at(room.at[0] + math.floor(x / sw), room.at[1] + math.floor(y / sh)) is not None
+            ch = room.tiles[y][x]
+            if ch == SOLID:
+                return False
+            if ch == "B":
+                return any(t.id in beaten for t in room.things if t.kind == "boss")
+            if ch in world.gates:
+                return world.gates[ch] in have
+            return True
+        cells = {k: _stand_cells(world, r, passable) for k, r in world.rooms.items()}
+        up = DOUBLE_TILES if "double" in have else JUMP_TILES
+        across = DASH_REACH if "dash" in have else RUN_REACH
+        climb = "climb" in have
+        r0, x0, y0 = world.start
+        start_room = world.rooms[r0]
+        sx, sy = math.floor(x0), math.floor(y0) - 1
+        while 0 <= sy < start_room.height - 1 and (sx, sy) not in cells[r0]:
+            sy += 1
+        todo = [(r0, sx, sy)]
+        seen = {(r0, sx, sy)}
+        while todo:
+            rk, x, y = todo.pop()
+            room = world.rooms[rk]
+            for nx, ny in _moves(room, cells[rk], x, y, up, across, climb, passable):
+                if 0 <= nx < room.width and 0 <= ny < room.height:
+                    key = (rk, nx, ny)
+                else:
+                    key = _across(world, room, nx, ny, cells)
+                    if key is None:
+                        continue
+                if key not in seen:
+                    seen.add(key)
+                    todo.append(key)
+        reached_rooms = {k for k, _, _ in seen}
+        reached: set[str] = set()
+        for rk, x, y in seen:
+            for t in world.rooms[rk].things:
+                if abs(t.x - x) <= 1.5 and -2.5 <= t.y - y <= 1.5 or t.kind in ("foe", "boss", "shrine") and rk in reached_rooms:
+                    reached.add(t.id)
+        new = [t for r in world.rooms.values() for t in r.things if t.id in reached and t.kind == "power"
+               and t.power not in powers]
+        fresh_bosses = {t.id for r in world.rooms.values() for t in r.things if t.id in reached and t.kind == "boss"} - beaten
+        if not new and not fresh_bosses:
+            break
+        powers += [t.power for t in new if t.power not in powers]
+        beaten |= fresh_bosses
+    every = {t.id: t for r in world.rooms.values() for t in r.things}
+    return {"order": [p for p in powers if p not in start_powers], "rooms": reached_rooms, "things": reached,
+            "missing": sorted(i for i in every if i not in reached)}
+
+
+def _moves(room: Room, cells: set, x: int, y: int, up: int, across: int, climb: bool, passable):
+    """Where she can get to from standing at (x, y): walking, falling, jumping and climbing."""
+    def clear(cx: int, top: int, bottom: int) -> bool:
+        return all(passable(room, cx, yy) for yy in range(top, bottom + 1))
+
+    def spikes(cx: int, cy: int) -> bool:
+        return 0 <= cy < room.height and 0 <= cx < room.width and room.tiles[cy][cx] == "^"
+    if (x, y) not in cells and 0 <= y < room.height:   # in the air (come up into the room): she falls
+        fy = y
+        while fy + 1 < room.height and passable(room, x, fy + 1) and (x, fy) not in cells:
+            fy += 1
+        if (x, fy) in cells:
+            yield (x, fy)
+    for d in (-1, 1) if (x, y) in cells else ():      # walking along, or off the edge (into the next room too)
+        nx = x + d
+        if clear(nx, y - 1, y) and not spikes(nx, y):
+            yield (nx, y)
+            if (nx, y) not in cells:                    # off a ledge: fall to wherever she lands
+                fy = y
+                while 0 <= fy + 1 < room.height + 1 and passable(room, nx, fy + 1) and fy - y < 40:
+                    fy += 1
+                    if (nx, fy) in cells or not (0 <= fy < room.height):
+                        break
+                if not spikes(nx, fy):                  # spikes put her back: no way on from there
+                    yield (nx, fy)
+    for top in range(1, up + 1):                        # straight up through air
+        if not clear(x, y - 1 - top, y - 1):
+            break
+        if y - top < 0:
+            yield (x, y - top)
+    for (tx, ty) in cells:                              # jumps to other footholds
+        dx, dy = tx - x, ty - y
+        if (tx, ty) == (x, y) or abs(dx) > across + max(0, dy) // 2 or dy < -up:
+            continue
+        peak = min(y, ty) - 1                            # room for her head along the way
+        lo = x if dx >= 0 else tx
+        hi = tx if dx >= 0 else x
+        if all(clear(cx, peak, min(y, ty) - 1) for cx in range(lo, hi + 1)) and clear(x, y - 1 - min(up, y - ty if dy < 0 else 1), y):
+            yield (tx, ty)
+    if climb:                                           # up a wall beside her, then off its top
+        for d in (-1, 1):
+            if not passable(room, x + d, y - 1):
+                cy = y
+                while cy - 2 >= -1 and clear(x, cy - 2, cy - 1) and not passable(room, x + d, cy - 1):
+                    cy -= 1
+                for ty in range(cy - 1, cy + 2):
+                    if (x + d, ty) in cells or (x, ty) in cells:
+                        yield ((x + d, ty) if (x + d, ty) in cells else (x, ty))
+                if cy - 2 < 0:
+                    yield (x, cy - 2)
+
+
+def _across(world: World, room: Room, nx: int, ny: int, cells: dict):
+    """The foothold in the next room for a step past this one's edge."""
+    sw, sh = world.screen
+    wx, wy = room.at[0] * sw + nx, room.at[1] * sh + ny
+    nxt = world.room_at(math.floor(wx / sw), math.floor(wy / sh))
+    if nxt is None or nxt is room:
+        return None
+    lx, ly = wx - nxt.at[0] * sw, wy - nxt.at[1] * sh
+    if ny < 0 and 0 <= lx < nxt.width and _free(nxt, lx, ly, world):
+        return (nxt.key, lx, ly)                       # up into the room above: on from where she comes in
+    best = None
+    for (cx, cy) in cells[nxt.key]:
+        if abs(cx - lx) <= 1 and cy >= ly - 1 and (best is None or cy < best[1]):
+            if all(_free(nxt, cx, yy, world) for yy in range(max(0, min(ly, cy)), cy + 1)):
+                best = (cx, cy)
+    return (nxt.key, *best) if best else None
+
+
+def _free(room: Room, x: int, y: int, world: World) -> bool:
+    ch = room.tiles[y][x] if 0 <= y < room.height and 0 <= x < room.width else "."
+    return ch not in (SOLID, "B") and ch not in world.gates

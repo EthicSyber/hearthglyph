@@ -84,7 +84,8 @@ first-person crawl through dungeons you can draw yourself, Ember Duel, a fightin
 roguelike under a town, Ember Beat, a rhythm game to the games' own songs, Ember Fall, falling blocks
 whose full rows catch fire, Ember Hearth, a match-three that feeds a fire, Ember Drive, a road
 racer at night, Ember Wing, a shoot-'em-up with red lasers, Hearth Kingdom: Lady Talos, a visual
-novel of a last stand at Helms Gate, and Lady Talos: Into the Moor, a deckbuilder that follows it.
+novel of a last stand at Helms Gate, Lady Talos: Into the Moor, a deckbuilder that follows it, and
+Lady Talos: The Northern Deep, a metroidvania down into the void.
 [More](docs/CAPABILITIES.md#card-games)
 
 ![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, Ember Beat's notes falling in time, and Ember Fall's rows burning, Ember Hearth's lines catching fire, Ember Drive's black car at night and Ember Wing's red lasers against a warden](docs/images/tour-games.gif)

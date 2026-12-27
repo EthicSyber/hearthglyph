@@ -4015,3 +4015,11 @@ the top, the map on `tab`, dark rooms dark until the light is found, and the gam
 shrine. Give it a `VaniaArt` to draw the hero, the foes, the tiles and what's behind each area,
 `sound` and `music` callbacks, and a `Store`. `hearthglyph vania WORLD.json` plays a world file
 as it is.
+
+`route(world)` works out, roughly, the way through: from the start, which rooms and things can be
+reached with the powers held, then again with the powers found there, until nothing more opens.
+It gives the order the powers are found in and anything that can't be reached, so a world can be
+checked as it's built (take a power out and see which rooms close). It's a planner's check, not
+the game: it takes a jump as five tiles up and six across, a double jump as eight up, a dash as
+ten across, and climbing as going up any wall. `hearthglyph deep` is a whole game made this way:
+its world is `hearthglyph/games/deep/world.json`.

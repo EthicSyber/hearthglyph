@@ -115,7 +115,7 @@ def test_running_jumping_and_walking_into_the_next_room():
     for _ in range(60):
         g.step(0.02, Controls(jump=True))
         low = min(low, g.hero.y)
-    assert 3.0 < 9.0 - low < 3.6                              # about three and a third tiles
+    assert 5.2 < 9.0 - low < 5.9                              # about five and a half tiles
     g = Vania(world())
     run(g, 0.3)
     g.step(0.02, Controls(jumped=True))                      # let go at once: a short hop
@@ -134,11 +134,16 @@ def test_powers_double_jump_dash_and_climb():
     run(g, 0.1, dash=True)
     assert g.hero.state != "dash"                             # no dash without the power
     g.powers += ["double", "dash", "climb"]
-    low = 9.0
+    tall = load_world({"screen": [16, 20], "start": {"room": "a", "x": 4, "y": 18},
+                       "rooms": {"a": {"at": [0, 0], "tiles": ["#" * 16] + ["#" + "." * 14 + "#"] * 18 + ["#" * 16]}}})
+    t = Vania(tall)
+    t.powers.append("double")
+    run(t, 0.3)
+    low = 18.0
     for i in range(80):
-        g.step(0.02, Controls(jump=True, jumped=i in (0, 18)))
-        low = min(low, g.hero.y)
-    assert 9.0 - low > 5                                      # the second jump goes higher
+        t.step(0.02, Controls(jump=True, jumped=i in (0, 18)))
+        low = min(low, t.hero.y)
+    assert 18.0 - low > 8                                     # the second jump goes higher
     run(g, 1.0)
     x = g.hero.x
     events = run(g, 0.3, right=True, dash=lambda i: i == 0)

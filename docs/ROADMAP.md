@@ -63,6 +63,8 @@ release actually holds.
   arms stronger, Vlad Wilhelmson at the top
 - a metroidvania engine: rooms joined at their edges, the powers that open the way (double jump,
   dash, climb, shield, light, map, and gates of your own), foes, bosses, shrines and a map
+- Lady Talos: The Northern Deep, a metroidvania: twenty-six rooms in three places, eight powers,
+  hidden hearts, three great foes and the Hollow Crown at the bottom
 
 ## After 0.19
 

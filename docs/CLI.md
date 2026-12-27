@@ -42,7 +42,7 @@ positional arguments:
                         unitedit, lootedit, delve, wing, drive, hearth, fall,
                         beat, banners, front, hold, crypt, dungeon,
                         dungeonedit, stageedit, fighteredit, moveedit, duel,
-                        trials, talos, moor, novel, vania, translate,
+                        trials, talos, moor, novel, vania, deep, translate,
                         storyedit, replay, arcade, fight, training, versus,
                         frames, paths, tactics, jobedit, tracker, tacticsmap,
                         rts, atlas, loot, minds, genlab, sectors, 3d, world,
@@ -342,6 +342,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `moor` | Lady Talos: Into the Moor, a deckbuilder: march into Envordius Moor, a card after every win, Vlad Wilhelmson at the top: hearthglyph moor |
 | `novel` | read a visual novel written as a plain-text story: novel FILE.story |
 | `vania` | play a metroidvania whose world is a JSON file: rooms, powers, foes and bosses: vania WORLD.json |
+| `deep` | Lady Talos: The Northern Deep, a metroidvania: down through the void's halls, eight powers, the Hollow Crown at the bottom: hearthglyph deep |
 | `translate` | start or bring up to date a translation: translate FILE.story LANG (a story), talos LANG, or words LANG (the games' menus and messages); read it with --lang |
 | `storyedit` | the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos] |
 | `replay` | watch a saved fight again: replay FILE.json (fights save them with s when they're over) |

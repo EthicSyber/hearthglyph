@@ -1948,6 +1948,33 @@ def clip_moor() -> None:
     record("moor", scene, (92, 28), script, "hearthglyph moor", fps=8)
 
 
+def clip_northdeep() -> None:
+    """Lady Talos: The Northern Deep: down the Descent and into the Glass Gallery, a soldier struck
+    down, a leap to the ledges, then the Void Warden at his gate."""
+    import tempfile
+    from hearthglyph.games.deep import DeepScene
+    scene = DeepScene(folder=tempfile.mkdtemp(), music=False, mode="quadrant")
+    held: set[str] = set()
+    scene.held = lambda name: name in held
+
+    def hold(*names: str):
+        def go(app: App) -> None:
+            held.clear()
+            held.update(names)
+        return go
+
+    def warden(app: App) -> None:
+        g = scene.game
+        g._enter(g.world.rooms["warden"], 5.0, 16.0)
+        held.clear()
+    script: list = [("wait", 1.2), ("call", hold("right")), ("wait", 2.2), ("call", hold()), "x", ("wait", 0.4), "x",
+                    ("wait", 0.4), ("call", hold("right")), ("wait", 0.6), "space", ("call", hold("right", "space")),
+                    ("wait", 0.8), ("call", hold("right")), ("wait", 1.2), ("call", warden), ("wait", 0.8),
+                    ("call", hold("right")), ("wait", 0.7), ("call", hold()), "x", ("wait", 0.3), "x", ("wait", 0.3),
+                    "space", ("wait", 0.5), "x", ("wait", 1.4)]
+    record("northdeep", scene, (96, 28), script, "hearthglyph deep", fps=8)
+
+
 def clip_storyedit() -> None:
     """The story editor on Lady Talos's script: the map following the cursor, a jump followed to
     its scene, a mistake typed and marked, then the story played from the scene you're in."""
@@ -1988,7 +2015,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "sounds": clip_sounds, "fall": clip_fall,
          "hearth": clip_hearth, "drive": clip_drive,
          "wing": clip_wing, "talos": clip_talos, "storyedit": clip_storyedit,
-         "moor": clip_moor}
+         "moor": clip_moor, "northdeep": clip_northdeep}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

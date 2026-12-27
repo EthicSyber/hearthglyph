@@ -4192,7 +4192,8 @@ The words a program shows, read from its source files (folders are searched for 
 files), as `(file, words)` in the order they're written, each once. Found where they're
 written whole: menu items and hints, key hints, dialogs, toasts, box and panel titles, text
 drawn on a surface, and `tr`; and in the JSON catalogs of deck games (see
-:mod:`hearthglyph.engine.deck`), the names of cards, arms, foes and moves. `root` makes the file
+:mod:`hearthglyph.engine.deck`), the names of cards, arms, foes and moves, and in metroidvania
+worlds (:mod:`hearthglyph.engine.vania`) the names of areas, rooms and foes. `root` makes the file
 names relative.
 
 ### `words_text(found: Iterable[tuple[str, str]], lang: str, old: Mapping[str, str] | None = None, title: str = '') -> str`
@@ -13899,8 +13900,8 @@ Read a metroidvania's world from plain data (a JSON file's contents).
 
 *function*
 
-What looks wrong with a world, if anything: rooms nothing joins, edges that open onto nothing,
-gates whose power is nowhere to be found.
+What looks wrong with a world, if anything: edges that open onto nothing or onto another
+room's wall, and gates whose power is nowhere to be found.
 
 ### `World(title: str, screen: tuple[int, int], rooms: dict[str, Room], foes: dict[str, FoeKind], start: tuple[str, float, float], hearts: int = 5, gates: dict[str, str] = <factory>, areas: dict[str, str] = <factory>, final: str = '')`
 
@@ -13991,7 +13992,20 @@ which way it faces, and the `thing` it came from.
 
 A bolt flying through the room.
 
-### `VaniaArt(hero: Any = None, foe: Any = None, tiles: dict[str, Any] = <factory>, backdrop: Any = None, thing: Any = None, palette: dict[str, str] = <factory>, fps: float = 8.0, gate_colours: dict[str, str] = <factory>)`
+### `route(world: World, start_powers: Sequence[str] = ()) -> dict[str, Any]`
+
+*function*
+
+Work out, roughly, the way through: from the start, which rooms and things she can reach
+with the powers she has; pick up the powers found there and look again, until nothing more
+opens. Returns `{"order": [powers in the order they're found], "rooms": set of rooms reached,
+"things": set of thing ids reached, "missing": things never reached}`.
+
+It's a planner's check, not the game itself: jumps are taken as reaching five tiles up and
+six across (eight up with `double`, ten across with `dash`), `climb` goes up any wall,
+gates open once their power is held and bosses' walls once the boss is reached.
+
+### `VaniaArt(hero: Any = None, foe: Any = None, tiles: dict[str, Any] = <factory>, backdrop: Any = None, thing: Any = None, palette: dict[str, str] = <factory>, fps: float = 8.0, gate_colours: dict[str, str] = <factory>, area_tiles: dict[str, dict[str, Any]] = <factory>, hero_tiles: float = 2.0)`
 
 *class*
 
@@ -13999,7 +14013,8 @@ How a metroidvania looks: `hero(state, frame)` and `foe(art, frame)` give pixel 
 `(rows, palette)`), facing right; `tiles` colours each kind of tile (a colour, or a function
 `(canvas, x, y, w, h, tile, t)` that paints it); `backdrop(canvas, t, area)` paints behind a
 room; `thing(kind, power, frame)` gives a power's, heart's or shrine's picture (or None for a
-plain one); `palette` colours rows given without one; `fps` plays the frames.
+plain one); `palette` colours rows given without one; `fps` plays the frames; and
+`area_tiles` gives an area its own tiles (`{"vaults": {"#": "#2a3442"}}`).
 
 ### `VaniaScene(world: World, art: VaniaArt | None = None, sound: Any = None, music: Any = None, store: Any = None, name: str = 'vania', back: Any = None, mode: str | None = None, titles: Mapping[str, str] | None = None, seed: Any = None)`
 

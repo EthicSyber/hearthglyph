@@ -41,6 +41,7 @@ class TitleScene(Scene):
             MenuItem("Ember Wing", "wing", hint="shoot-'em-up · red lasers · wardens"),
             MenuItem("Lady Talos", "talos", hint="a visual novel · Hearth Kingdom"),
             MenuItem("Into the Moor", "moor", hint="a deckbuilder · Lady Talos marches on"),
+            MenuItem("The Northern Deep", "deep", hint="a metroidvania · down into the void"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
             MenuItem("Options", "options", hint="theme · speed · sound · captions · language"),
             MenuItem("Quit", "quit"),
@@ -122,6 +123,9 @@ class TitleScene(Scene):
         elif v == "moor":
             from .moor import MoorScene
             self.app.push(MoorScene())
+        elif v == "deep":
+            from .deep import DeepScene
+            self.app.push(DeepScene())
         elif v == "arena":
             from .arena import ArenaScene
             self.app.push(ArenaScene())

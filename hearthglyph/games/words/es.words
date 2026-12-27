@@ -613,6 +613,42 @@ The beacon on Ash Peak has gone out.
 Climb up and light it.
 = Sube y enciéndela.
 
+== hearthglyph/games/deep.py
+the map of the deep
+= el mapa de las profundidades
+the void-dash
+= el impulso del vacío
+wall climb
+= escalar muros
+the tourmaline lantern
+= la linterna de turmalina
+the tempered edge
+= el filo templado
+the double leap
+= el doble salto
+the holo-shield
+= el holoescudo
+the plasma core
+= el núcleo de plasma
+tab shows the rooms of every place you've been
+= tab muestra las salas de cada lugar en el que has estado
+c dashes, in the air too
+= c impulsa, también en el aire
+hold towards a wall to cling; jump off it and steer back to climb, then up over the top
+= mantén hacia un muro para aferrarte; salta y vuelve hacia él para subir, y luego por encima
+dark rooms can be seen
+= las salas oscuras se ven
+x breaks the pink crystal
+= x rompe el cristal rosa
+space again in the air leaps once more
+= espacio otra vez en el aire salta de nuevo
+hold s to stop bolts and blows in front
+= mantén s para parar rayos y golpes de frente
+x breaks the void's seals
+= x rompe los sellos del vacío
+Under the moor the void goes down and down. Somewhere at the bottom is what Vlad's power came from. Talos goes down to end it.
+= Bajo el páramo, el vacío desciende sin fin. En algún lugar del fondo está aquello de lo que nació el poder de Vlad. Talos baja para acabar con ello.
+
 == hearthglyph/games/delve/__init__.py
 You can rest at the inn.
 = Puedes descansar en la posada.
@@ -1082,6 +1118,10 @@ Into the Moor
 = Hacia el páramo
 a deckbuilder · Lady Talos marches on
 = de mazos · Lady Talos sigue la marcha
+The Northern Deep
+=
+a metroidvania · down into the void
+=
 Terminal Showcase
 = Escaparate del terminal
 engine test bench
@@ -1582,3 +1622,75 @@ Void lash
 = Latigazo del vacío
 Black tide
 = Marea negra
+
+== hearthglyph/games/deep/world.json
+Lady Talos: The Northern Deep
+= Lady Talos: las profundidades del norte
+The Black Glass Halls
+= Las salas de cristal negro
+The Drowned Vaults
+= Las criptas anegadas
+The Throne of Stolen Light
+= El trono de la luz robada
+The Descent
+= El descenso
+The Glass Gallery
+= La galería de cristal
+The Hall of Lanterns
+= La sala de las linternas
+The Long Shaft
+= El pozo largo
+The Overlook
+= El mirador
+The Warden's Gate
+= La puerta del guardián
+The Chasm
+= El abismo
+The Glass Hollow
+= La hondonada de cristal
+The Cold Chapel
+= La capilla fría
+The Cistern
+= La cisterna
+The Dry Well
+= El pozo seco
+The Aqueduct
+= El acueducto
+The Sluice
+= La esclusa
+The Sentinel's Basin
+= La cuenca del centinela
+The Reliquary
+= El relicario
+The Catacomb
+= La catacumba
+The Ossuary
+= El osario
+The Dark Approach
+= El acceso oscuro
+The Broken Stair
+= La escalera rota
+The Niche
+= El nicho
+The Void Armoury
+= La armería del vacío
+The Lower Crypt
+= La cripta inferior
+The Gauntlet of Bolts
+= El pasillo de los rayos
+The Captain's Hall
+= La sala del capitán
+The Last Vigil
+= La última vigilia
+Void wisp
+= Fuego fatuo del vacío
+Void hound
+= Sabueso del vacío
+The Void Warden
+= El guardián del vacío
+The Glass Sentinel
+= El centinela de cristal
+The Lancer Captain
+= El capitán lancero
+The Hollow Crown
+= La corona hueca
