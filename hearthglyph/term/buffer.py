@@ -19,6 +19,7 @@ from .color import Style, style as to_style
 from .layout import Rect
 from .markup import parse as parse_markup
 from .width import cluster_width, graphemes, display_width, truncate
+from .words import _words
 
 if TYPE_CHECKING:
     from .terminal import Terminal
@@ -234,7 +235,10 @@ class Surface:
 
     # drawing -----------------------------------------------------------------
     def text(self, x: int, y: int, text: str, style: "Style | str | None" = None) -> int:
-        """Draw plain text; returns the local x after it. Newlines start new rows."""
+        """Draw plain text; returns the local x after it. Newlines start new rows. Words with a
+        translation in the language in use (:mod:`hearthglyph.term.words`) are drawn translated."""
+        if _words:
+            text = _words.get(text, text)
         st = to_style(style)
         if "\n" in text:
             for n, line in enumerate(text.split("\n")):
@@ -302,6 +306,8 @@ class Surface:
             self.text(r.x, yy, vt, st)
             self.text(r.right - 1, yy, vt, st)
         for label, yy in ((title, r.y), (footer, r.bottom - 1)):
+            if label and _words:
+                label = _words.get(label, label)
             if label:
                 from .markup import length
                 lw = min(length(label) + 2, r.w - 4)

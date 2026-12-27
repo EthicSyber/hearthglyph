@@ -61,6 +61,7 @@ from ..term import Key, Rect, Scene, Surface, key_hints, panel
 from ..term import current_theme as theme
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
 from ..term.width import wrap
+from ..term.words import tr
 
 __all__ = ["Story", "Step", "Character", "Option", "Line", "Choice", "Ending", "Reading", "NovelArt", "NovelScene",
            "StoryError", "parse_story", "load_story", "check_story", "condition_holds", "PLACES", "COMMANDS"]
@@ -721,7 +722,7 @@ class NovelScene(Scene):
         return self.reading.current
 
     def _say(self, text: str, seconds: float = 1.5) -> None:
-        self.toast, self.toast_time = text, seconds
+        self.toast, self.toast_time = tr(text), seconds
 
     def _typing(self) -> bool:
         now = self.now
@@ -847,7 +848,7 @@ class NovelScene(Scene):
         if self.mode not in modes:
             modes.append(self.mode)
         self.mode = modes[(modes.index(self.mode) + 1) % len(modes)]
-        self._say(f"pixels: {self.mode}")
+        self._say(tr("pixels: {mode}", mode=self.mode))
         return self.mode
 
     def _common(self, k: str) -> bool:
@@ -984,11 +985,12 @@ class NovelScene(Scene):
             inner.text(0, 0, f"— {now.title} —"[:inner.width], th.accent)
             reached = self.endings_reached
             total = len(self.story.endings) or 1
-            inner.text(0, 1, f"Endings found: {len(reached)} of {total}"[:inner.width], th.text)
-            inner.text(0, inner.height - 1, "enter: leave · l: load the save"[:inner.width], th.muted)
+            inner.text(0, 1, tr("Endings found: {found} of {total}", found=len(reached), total=total)[:inner.width],
+                       th.text)
+            inner.text(0, inner.height - 1, tr("enter: leave · l: load the save")[:inner.width], th.muted)
         if self.toast_time > 0:
             s.text(max(0, W - len(self.toast) - 2), 0, f" {self.toast} ", th.accent)
-        hints = [("enter", "on"), ("b", "read back"), ("a", "auto" if not self.auto else "stop auto"),
+        hints = [("enter", "go on"), ("b", "read back"), ("a", "auto" if not self.auto else "stop auto"),
                  ("tab", "skip"), ("h", "hide"), ("esc", "leave")]
         if self.store is not None:
             hints[4:4] = [("s", "save"), ("l", "load")]

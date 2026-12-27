@@ -12,6 +12,7 @@ from .card import Card
 from .game import REGISTRY, Action, CardGame, GameState, Player, TableView, Zone
 from .saved import CardStats, GameRecord, SavedGames, index_of
 from .render import CASCADE_DOWN, CASCADE_UP, SIZES, SMALL, CardSize, badge, draw_card, draw_slot, mini
+from ..term.words import translated
 
 AREAS = ("top", "middle", "bottom")
 MIN_FAN_STEP = 3
@@ -182,7 +183,7 @@ class TableScene(Scene):
 
     def table_message(self) -> str:
         """The headline (the latest thing that happened)."""
-        return self.state.message
+        return translated(self.state.message)
 
     @property
     def is_over(self) -> bool:
@@ -192,7 +193,7 @@ class TableScene(Scene):
     def _refresh(self) -> None:
         st = self.state
         for line in st.log[self._log_i:]:
-            self.log.add(line)
+            self.log.add(translated(line))
         self._log_i = len(st.log)
         for who, line in st.private[self._private_i:]:
             if who == self.viewer:

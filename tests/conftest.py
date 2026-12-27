@@ -24,3 +24,12 @@ def _no_adventure_content():
     yield
     from hearthglyph.realm.content import unregister_content
     unregister_content()
+
+
+@pytest.fixture(autouse=True)
+def _words_as_written():
+    """The language on screen is process-wide: every test starts and ends in the words as written."""
+    from hearthglyph.term.words import use_words
+    use_words("", {})
+    yield
+    use_words("", {})

@@ -53,6 +53,19 @@ All notable changes are recorded here. The format follows
   Lady Talos comes in Spanish (`hearthglyph talos --lang es`), and so does the visual novel
   template's story (`python game.py --lang es`, and `--edit es` to translate it), as worked
   examples; both are drafts for a Spanish speaker to read.
+- The words on screen in other languages (`hearthglyph.term.words`): a words file lists a
+  program's words, each followed by `= ` and its translation, and while its language is in use the
+  toolkit shows the translation wherever words are drawn whole (text on a surface, menu items and
+  hints, key hints, box and panel titles, dialogs, toasts). `tr("Level {n}", n=3)` for words
+  built from values, `known(...)` for words put together elsewhere, `set_language`,
+  `collect_words` (a program's words, read from its source) and `words_text` (a words file to
+  fill in, keeping what's done). With no language set nothing is looked up.
+- The games in other languages: Options → Language (every language with a words file), `--lang`
+  for any game, and `hearthglyph translate words LANG` to start or update the games' words file.
+  The games' menus, key hints and messages come in Spanish (`hearthglyph/games/words/es.words`, a
+  draft for a Spanish speaker to read), and Lady Talos follows the games' language when her story
+  has a translation.
+- A menu item's hint gives way to its label when they don't both fit.
 
 ## [0.19.0] - 2026-12-25
 

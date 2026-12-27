@@ -23,6 +23,7 @@ from .generate import Map, caves, rooms
 from .loot import Base, Forge, Loot, LootTable, sample_forge, sample_tables, tables_from_data, tables_to_data
 from .minds import FAILURE, RUNNING, SUCCESS, Blackboard, Tree, build
 from .paths import DijkstraMap, Grid
+from ..term.words import translated
 
 FLOOR_CHARS = ".,+<>"
 SIGHT = 8
@@ -314,7 +315,7 @@ class Run:
             f.vision.look(*self.hero.at, self.hero.sight, f.opaque)
 
     def say(self, text: str) -> None:
-        self.log.append(text)
+        self.log.append(translated(text))
         del self.log[:-50]
 
     # --------------------------------------------------------------- the hero

@@ -31,6 +31,7 @@ from .tiles import TILES
 from .save import AUTOSAVE, save_game
 from .world import SH, SW, Area, Entity, World, ashen_deep
 from ..errors import HearthglyphException, HearthValueError
+from ..term.words import translated
 
 PLAYER_STYLE = Style.parse("bold #ffffff")
 MEMORY_STYLE = Style.parse("#3d3631 on #0c0a09")
@@ -238,7 +239,7 @@ class ExploreScene(RealmScene):
 
     # ------------------------------------------------------------ helpers
     def say(self, text: str) -> None:
-        self.log.add(text)
+        self.log.add(translated(text))
 
     def light_for(self, area=None) -> AreaLight:
         """The light in an area (the one the party is in by default), kept between frames."""
@@ -962,7 +963,7 @@ class BattleScene(RealmScene):
         self.say(f"[bold #ff8c42]{opening}[/]")
 
     def say(self, text: str) -> None:
-        self.log.add(text)
+        self.log.add(translated(text))
 
     # ----------------------------------------------------------- commands
     def _open_command(self, hero: Combatant) -> None:

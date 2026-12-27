@@ -30,6 +30,7 @@ from dataclasses import dataclass, field as _field
 
 from ..errors import HearthValueError
 from .rts import Field, Unit
+from ..term.words import translated
 
 BUILD_ORDER = ("plant", "barracks", "refinery", "plant", "factory", "turret", "barracks", "plant",
                "turret", "refinery", "plant", "armory", "turret")
@@ -151,7 +152,7 @@ class Commander:
         return spots[0] if spots else home
 
     def _say(self, text: str) -> None:
-        self.log.append(f"{int(self.field.time) // 60}:{int(self.field.time) % 60:02d} {text}")
+        self.log.append(f"{int(self.field.time) // 60}:{int(self.field.time) % 60:02d} {translated(text)}")
         del self.log[:-40]
 
     # ------------------------------------------------------------------ think

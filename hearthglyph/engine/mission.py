@@ -45,6 +45,7 @@ from ..errors import CorruptSaveError, HearthValueError, StorageError
 from .commander import Commander
 from .rts import (ABOUT, KINDS, MONEY, SKIRMISH_MAP, VERSUS, BattleMap, Field, Placed, UnitKind, about_from_data,
                   resources_from_data, rules_from_data, rules_to_data, terrain_from_data)
+from ..term.words import translated
 
 OBJECTIVES = ("destroy", "protect", "survive", "reach", "gather", "build", "hold")
 CONDITIONS = ("time", "every", "enters", "destroyed", "done", "failed", "fewer")
@@ -307,6 +308,7 @@ class MissionRun:
             self.check()
 
     def say(self, text: str) -> None:
+        text = translated(text)
         self.said.append((self.field.time, text))
         if self.on_say is not None:
             self.on_say(text)

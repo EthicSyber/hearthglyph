@@ -66,7 +66,7 @@ TARGETS = {
     "trials": "combo trials: choose a fighter and land each combo on the dummy",
     "talos": "Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos",
     "novel": "read a visual novel written as a plain-text story: novel FILE.story",
-    "translate": "start or bring up to date a story's translation into a language: translate FILE.story LANG (or talos LANG); read it with --lang",
+    "translate": "start or bring up to date a translation: translate FILE.story LANG (a story), talos LANG, or words LANG (the games' menus and messages); read it with --lang",
     "storyedit": "the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos]",
     "replay": "watch a saved fight again: replay FILE.json (fights save them with s when they're over)",
     "arcade": "arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending",
@@ -127,7 +127,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
                     help="colour theme for every screen (default: ember)")
     ap.add_argument("--lang", metavar="CODE", default=None,
-                    help="the language to read a story in (novel, talos), from its translation: es, fr, de...")
+                    help="the language to show the games and stories in, where there's a translation: es, fr, de...")
     ap.add_argument("--seed", type=int, default=None,
                     help="random seed, for repeatable card deals and worlds")
     ap.add_argument("--no-mouse", action="store_true", help="don't turn on mouse reporting")
@@ -776,6 +776,7 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _run_file(Path(w), args, ap)
     if found is None:
         from .errors import HearthglyphException
+        _language(args)                           # before the scene is made, so it starts in it
         try:
             found = _scene(w, args)
         except HearthglyphException as e:
@@ -793,6 +794,7 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .games.options import apply
     from .cards.game import REGISTRY
     apply(app, sound=w in GAMES or w in REGISTRY)    # the saved theme and speed; menus' sounds in games
+    _language(args)
     from .games.options import SONG_FOR, play_music, stop_music
     if w in SONG_FOR and w != "title":                # the title plays its own when it starts
         play_music(app, SONG_FOR[w])
@@ -806,6 +808,13 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     return 0
 
 
+def _language(args: argparse.Namespace) -> None:
+    """The games' words in the saved language, or in ``--lang`` (where there's a words file)."""
+    from .games.options import _load, apply_language
+    opts = _load()
+    apply_language(args.lang or (opts.get("language", "en") if opts is not None else "en"))
+
+
 def _translate(args: argparse.Namespace) -> int:
     """``hearthglyph translate STORY LANG``: write the translation file, or bring it up to date."""
     from .engine.novel import load_story
@@ -816,6 +825,8 @@ def _translate(args: argparse.Namespace) -> int:
     if len(args.args) != 2:
         raise HearthValueError("translate needs a story and a language", hint="hearthglyph translate my.story es")
     source, lang = args.args
+    if source == "words":
+        return _translate_words(lang)
     if source == "talos":                         # a copy of Lady Talos's script, beside its translation
         from .games.talos import STORY
         here = Path("talos.story")
@@ -834,6 +845,27 @@ def _translate(args: argparse.Namespace) -> int:
           + (f"; {stale} the story no longer has, kept at the end as comments" if stale else ""))
     print(f"\nnext:\n  hearthglyph storyedit {path}      # translate it, with what's left on the side\n"
           f"  hearthglyph novel {source} --lang {lang}  # read it")
+    return 0
+
+
+def _translate_words(lang: str) -> int:
+    """``hearthglyph translate words LANG``: the games' words file, started or brought up to date."""
+    from .games.options import words_files
+    from .term.store import atomic_write
+    from .term.words import collect_words, load_words, words_text
+    package = Path(__file__).resolve().parent
+    found = collect_words([p for p in sorted(package.iterdir()) if p.is_dir() and p.name not in
+                           ("bench", "templates", "__pycache__")], root=package.parent)
+    _found_lang, old = load_words(*words_files(lang))
+    source = Path.cwd() / "hearthglyph" / "games" / "words"
+    path = source / f"{lang}.words" if source.is_dir() else Path.cwd() / f"hearthglyph.{lang}.words"
+    known = {text for _f, text in found}
+    atomic_write(path, words_text(found, lang, old, title="hearthglyph's games"))
+    done = sum(1 for _f, text in found if old.get(text))
+    gone = sum(1 for k in old if k not in known)
+    print(f"{'brought up to date' if old else 'wrote'} {path}: {done} of {len(found)} translated"
+          + (f"; {gone} no longer shown, kept at the end as comments" if gone else ""))
+    print(f"\nnext: fill in the = lines, then choose it in Options → Language, or: hearthglyph --lang {lang}")
     return 0
 
 

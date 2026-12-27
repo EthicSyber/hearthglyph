@@ -13,13 +13,15 @@ from ..term import Key, Menu, MenuItem, Rect, Scene, Surface, key_hints, panel, 
 from ..term.store import Settings, Store, data_dir
 from ..term.motion import set_reduce_motion
 from ..term.theme import THEMES, set_theme
+from ..term.words import LANGUAGE, known, set_language, tr
 
 #: Speed names and how fast scene time runs for each.
 SPEEDS = {"slow": 0.6, "normal": 1.0, "fast": 1.5, "fastest": 2.5}
 DEFAULTS = {"theme": "ember", "speed": "normal", "reduce_motion": "off", "volume": 80, "music_volume": 70,
-            "captions": "off", "mono": "off"}
+            "captions": "off", "mono": "off", "language": "en"}
 VOLUMES = list(range(0, 101, 10))
 ON_OFF = ["off", "on"]
+known("slow", "normal", "fast", "fastest", "off", "on")      # the settings' values, in the words file
 
 
 def settings(folder=None) -> Settings:
@@ -114,6 +116,43 @@ def stop_music() -> None:
         m.stop()
 
 
+WORDS = Path(__file__).resolve().parent / "words"
+#: Each language's name, as it calls itself (a language without one here shows its code).
+LANGUAGE_NAMES = {"en": "English", "es": "Español", "fr": "Français", "de": "Deutsch", "it": "Italiano",
+                  "pt": "Português", "pt-BR": "Português (Brasil)", "nl": "Nederlands", "pl": "Polski",
+                  "sv": "Svenska", "tr": "Türkçe", "ru": "Русский", "uk": "Українська", "ja": "日本語",
+                  "ko": "한국어", "zh": "中文"}
+
+
+def words_files(lang: str) -> list[Path]:
+    """Where the games' words in ``lang`` are found: hearthglyph's own (``games/words/es.words``),
+    then one in this folder (``hearthglyph.es.words``, as ``hearthglyph translate words es``
+    makes outside the source), which wins where both translate the same words."""
+    return [WORDS / f"{lang}.words", Path.cwd() / f"hearthglyph.{lang}.words"]
+
+
+def languages() -> list[str]:
+    """The languages the games can be shown in: English (as written) and every words file."""
+    found = {p.stem for p in WORDS.glob("*.words")}
+    found |= {p.name[len("hearthglyph."):-len(".words")] for p in Path.cwd().glob("hearthglyph.*.words")}
+    return ["en"] + sorted(code for code in found if LANGUAGE.match(code) and code != "en")
+
+
+def apply_language(lang: str | None) -> bool:
+    """Show the games' words in ``lang`` ("en" or empty for English); False (and English) if
+    there's no words file for it. A damaged words file falls back to English too."""
+    if not lang or lang == "en":
+        set_language("")
+        return True
+    try:
+        if set_language(lang, *words_files(lang)):
+            return True
+    except HearthglyphException:
+        pass
+    set_language("")
+    return False
+
+
 def apply(app=None, opts: Settings | None = None, sound: bool = False) -> None:
     """Make the saved theme and reduced motion current, and set ``app``'s speed from the saved
     options; with ``sound``, menus make their little sounds (games, not tools). Unknown or
@@ -125,6 +164,7 @@ def apply(app=None, opts: Settings | None = None, sound: bool = False) -> None:
     set_theme(name if name in THEMES else "ember")
     if opts is not None and opts.get("reduce_motion", "off") == "on":
         set_reduce_motion(True)
+    apply_language(opts.get("language", "en") if opts is not None else "en")
     if app is not None:
         sp = opts.get("speed", "normal") if opts is not None else "normal"
         app.speed = SPEEDS.get(sp, 1.0)
@@ -158,16 +198,16 @@ class OptionsScene(Scene):
         return self.opts.get(key, DEFAULTS[key]) if self.opts is not None else DEFAULTS[key]
 
     def _load(self) -> None:
-        self.menu.set_items([
-            MenuItem(f"Theme   ‹ {self._get('theme')} ›", "theme", hint="←→ change"),
-            MenuItem(f"Speed   ‹ {self._get('speed')} ›", "speed", hint="←→ change"),
-            MenuItem(f"Reduce motion ‹ {self._get('reduce_motion')} ›", "reduce_motion", hint="←→ change"),
-            MenuItem(f"Volume  ‹ {self._get('volume')} ›", "volume", hint="←→ change"),
-            MenuItem(f"Music   ‹ {self._get('music_volume')} ›", "music_volume", hint="←→ change"),
-            MenuItem(f"Captions ‹ {self._get('captions')} ›", "captions", hint="←→ change"),
-            MenuItem(f"Mono sound ‹ {self._get('mono')} ›", "mono", hint="←→ change"),
-            MenuItem("Back", "back"),
-        ], keep=True)
+        lang = self._get("language")
+        rows = [("theme", tr("Theme"), self._get("theme")), ("speed", tr("Speed"), tr(str(self._get("speed")))),
+                ("reduce_motion", tr("Reduce motion"), tr(str(self._get("reduce_motion")))),
+                ("volume", tr("Volume"), self._get("volume")), ("music_volume", tr("Music"), self._get("music_volume")),
+                ("captions", tr("Captions"), tr(str(self._get("captions")))),
+                ("mono", tr("Mono sound"), tr(str(self._get("mono")))),
+                ("language", tr("Language"), LANGUAGE_NAMES.get(lang, lang))]
+        wide = max(len(label) for _key, label, _value in rows) + 1
+        self.menu.set_items([MenuItem(f"{label:<{wide}}‹ {value} ›", key, hint="←→ change")
+                             for key, label, value in rows] + [MenuItem("Back", "back")], keep=True)
 
     def _change(self, key: str, step: int) -> None:
         if key in ("volume", "music_volume"):
@@ -176,7 +216,7 @@ class OptionsScene(Scene):
             value = max(0, min(100, cur + 10 * step))
         else:
             values = list(THEMES) if key == "theme" else ON_OFF if key in ("reduce_motion", "captions", "mono") \
-                else list(SPEEDS)
+                else languages() if key == "language" else list(SPEEDS)
             value = _cycle(values, self._get(key), step)
         if self.opts is not None:
             try:
@@ -185,6 +225,9 @@ class OptionsScene(Scene):
                 self.app.toast("The options couldn't be saved.", "warn", 2)
         if key == "theme":
             set_theme(value)
+        elif key == "language":
+            if not apply_language(value):
+                self.app.toast(tr("There's no words file for {lang}", lang=value), "warn", 2)
         elif key == "reduce_motion":
             set_reduce_motion(value == "on")
         elif key == "volume":
@@ -216,37 +259,42 @@ class OptionsScene(Scene):
                 return True
             cur = self.menu.current
             if ev in ("left", "right", "h", "l", "a", "d") and cur and cur.value in (
-                    "theme", "speed", "reduce_motion", "volume", "music_volume", "captions", "mono"):
+                    "theme", "speed", "reduce_motion", "volume", "music_volume", "captions", "mono", "language"):
                 self._change(cur.value, -1 if ev in ("left", "h", "a") else 1)
                 return True
         return self.menu.handle(ev)
 
     def draw(self, s: Surface) -> None:
         th = theme()
-        r = Rect(0, 0, s.width, s.height).centered(min(60, s.width), min(20, s.height))
+        r = Rect(0, 0, s.width, s.height).centered(min(64, s.width), min(22, s.height))
         inner = panel(s, r, "Options", focus=True)
-        inner.text(0, 0, "For every game. Changes apply at once and are saved.", th.muted)
-        self.menu.draw(inner.sub(0, 2, inner.width, 8))
-        y = 11
+        intro = _wrap(tr("For every game. Changes apply at once and are saved."), inner.width)[:2]
+        for i, line in enumerate(intro):
+            inner.text(0, i, line, th.muted)
+        top = len(intro) + 1
+        self.menu.draw(inner.sub(0, top, inner.width, 9))
+        y = top + 10
         if y + 4 <= inner.height:
             inner.text(0, y, "Theme preview", th.title)
             inner.text(0, y + 1, "Text", th.text)
             x = inner.text(6, y + 1, "Muted", th.muted) + 2
             x = inner.text(x, y + 1, "Accent", th.accent) + 2
-            x = inner.text(x, y + 1, " Selected ", th.highlight) + 2
-            for style, word in ((th.good, "good"), (th.warn, "warn"), (th.bad, "bad")):
+            x = inner.text(x, y + 1, f" {tr('Selected')} ", th.highlight) + 2
+            for style, word in ((th.good, tr("good")), (th.warn, tr("warn")), (th.bad, tr("bad"))):
                 if x + len(word) < inner.width:
                     x = inner.text(x, y + 1, word, style) + 1
             speed = self._get("speed")
-            text = f"Speed ×{SPEEDS[speed]:g}: intros, slides, battles and the computer's moves."
+            text = tr("Speed ×{n}: intros, slides, battles and the computer's moves.", n=f"{SPEEDS.get(speed, 1.0):g}")
             cur = self.menu.current
             if cur is not None and cur.value == "reduce_motion":
-                text = ("Reduce motion: no screen shake or freezes, no flickering flashes, numbers that "
-                        "don't fly, and fades instead of slides.")
+                text = tr("Reduce motion: no screen shake or freezes, no flickering flashes, numbers that "
+                          "don't fly, and fades instead of slides.")
             elif cur is not None and cur.value == "captions":
-                text = "Captions: each sound written on screen as it plays, with an arrow for its side."
+                text = tr("Captions: each sound written on screen as it plays, with an arrow for its side.")
             elif cur is not None and cur.value == "mono":
-                text = "Mono sound: every sound in the middle, for one ear or one speaker."
+                text = tr("Mono sound: every sound in the middle, for one ear or one speaker.")
+            elif cur is not None and cur.value == "language":
+                text = tr("Language: the words in menus and games, and stories that have a translation.")
             for i, line in enumerate(_wrap(text, inner.width)[: max(0, inner.height - y - 3)]):
                 inner.text(0, y + 3 + i, line, th.muted)
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("←→", "change"), ("esc", "back")], 1)

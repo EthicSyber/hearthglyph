@@ -35,6 +35,7 @@ from ..term import Key, Scene, Surface, key_hints
 from ..term.pixels import PixelCanvas, pixel_mode, pixel_modes
 from .leveledit import EMPTY, Brush, LevelFile, check_level
 from .sector import Level, Machines, Mover, SectorView, Thing, bricks, flagstones, grass, planks
+from ..term.words import translated
 
 CELL = 2.0                                   # world units across one character
 HEADROOM = 2.2                               # room above a floor that you can step off onto
@@ -555,7 +556,7 @@ class DungeonWalk(Scene):
 
     def say(self, text: str) -> None:
         """A line for the player."""
-        self.message = text
+        self.message = text = translated(text)
         if getattr(self, "app", None) is not None:
             self.app.toast(text, "info", 2.5)
 

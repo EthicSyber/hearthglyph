@@ -29,6 +29,7 @@ from ..errors import HearthglyphException, HearthTypeError, HearthValueError, Re
 
 from .theme import current as _current_theme, set_theme as _set_theme
 from .buffer import Screen, Surface
+from .words import translated
 from .held import HeldKeys
 from .keys import Event, Key, KeyboardMode, KeyRelease, Mouse, Resize
 from .layout import Rect
@@ -241,7 +242,7 @@ class App:
 
     def toast(self, text: str, style: str = "info", ttl: float = 2.5) -> None:
         """Show a short notification in the top-right corner. ``style`` is a theme slot name."""
-        self.toasts.append(Toast(str(text), max(0.1, float(ttl)), style))
+        self.toasts.append(Toast(translated(str(text)), max(0.1, float(ttl)), style))
         self.dirty = True
 
     def copy(self, text: str) -> bool:
@@ -721,7 +722,9 @@ class Dialog(Scene):
         th = _current_theme()
         w = min(self.width, s.width - 4)
         lines = []
-        for para in self.body.split("\n"):
+        body = translated(self.body)
+        for para in body.split("\n"):
+            para = translated(para)
             lines.extend(wrap_plain(para, w - 4) if mlen(para) > w - 4 else [para])
         h = len(lines) + len(self.menu.items) + 4
         r = Rect(0, 0, s.width, s.height).centered(w, h)

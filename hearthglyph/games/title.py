@@ -5,7 +5,7 @@ import math
 import random
 
 from .kindle import HEIGHT as KINDLE_H, WIDTH as KINDLE_W, draw_kindle
-from ..term import Key, Menu, MenuItem, Rect, Scene, Style, Surface, key_hints, current_theme as theme
+from ..term import Key, Menu, MenuItem, Rect, Scene, Style, Surface, key_hints, tr, current_theme as theme
 
 LOGO = [
     "█ █ █▀▀ ▄▀█ █▀█ ▀█▀ █ █   █▀▀ █   █▄█ █▀█ █ █",
@@ -41,7 +41,7 @@ class TitleScene(Scene):
             MenuItem("Ember Wing", "wing", hint="shoot-'em-up · red lasers · wardens"),
             MenuItem("Lady Talos", "talos", hint="a visual novel · Hearth Kingdom"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
-            MenuItem("Options", "options", hint="theme · speed · volume · music · captions"),
+            MenuItem("Options", "options", hint="theme · speed · sound · captions · language"),
             MenuItem("Quit", "quit"),
         ], on_select=self._go, numbered=True)
 
@@ -171,8 +171,8 @@ class TitleScene(Scene):
                 k = (i / lw + self.t * 0.15 + row * 0.1) % 1
                 col = GRADIENT[int(abs(math.sin(k * math.pi)) * (len(GRADIENT) - 1))]
                 s.text(x0 + i, top + row, ch, Style.parse(f"bold {col} on #0f0b09"))
-        tagline = "terminal toolkit · card table · realm"
-        s.text(x0 + (lw - len(tagline)) // 2, top + 3, tagline, Style.parse("#8a8178 on #0f0b09"))
+        tagline = tr("terminal toolkit · card table · realm")
+        s.text(max(0, x0 + (lw - len(tagline)) // 2), top + 3, tagline, Style.parse("#8a8178 on #0f0b09"))
         r = Rect(0, 0, W, H).centered(62, len(self.menu.items))
         r = Rect(r.x, top + 6, r.w, max(3, min(r.h, H - 2 - (top + 6))))   # scrolls on a short screen
         s.fill(" ", th.panel, r.inset(-2, -1))

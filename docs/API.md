@@ -46,6 +46,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Light](#light)
 - [Colour library](#colour-library)
 - [Saving data](#saving-data)
+- [Other languages](#other-languages)
 - [Undo and redo](#undo-and-redo)
 - [Apps and scenes](#apps-and-scenes)
 - [Widgets: basics](#widgets-basics)
@@ -734,7 +735,7 @@ to drawing methods are relative to the surface.
 - `.to_abs(x: int, y: int) -> tuple[int, int]` — Local coordinates to absolute screen coordinates.
 - `.to_local(x: int, y: int) -> tuple[int, int]` — Absolute screen coordinates to local ones.
 - `.hit(x: int, y: int) -> bool` — Is an absolute screen coordinate (e.g. a mouse event) inside this surface?
-- `.text(x: int, y: int, text: str, style: 'Style | str | None' = None) -> int` — Draw plain text; returns the local x after it. Newlines start new rows.
+- `.text(x: int, y: int, text: str, style: 'Style | str | None' = None) -> int` — Draw plain text; returns the local x after it. Newlines start new rows. Words with a translation in the language in use (:mod:`hearthglyph.term.words`) are drawn translated.
 - `.markup(x: int, y: int, text: str, base: 'Style | str | None' = None) -> int` — Draw `[style]markup[/]` text on one row; returns the local x after it.
 - `.aligned(y: int, text: str, style: 'Style | str | None' = None, align: str = 'center', markup: bool = False, x: int = 0, width: int | None = None) -> None` — Draw text on row `y` aligned left / center / right within `width`.
 - `.fill(ch: str = ' ', style: 'Style | str | None' = None, rect: Rect | None = None) -> None` — Fill the surface (or `rect`) with a character and style.
@@ -4113,6 +4114,90 @@ Compress bytes into a short JSON-safe string (for maps, explored masks and the l
 The inverse of `pack_bytes`.
 
 :raises CorruptSaveError: if the text isn't something `pack_bytes` made
+
+## Other languages
+
+`hearthglyph.term.words` — The words on screen in another language: words files, translating where words are drawn, and finding a program's words in its source.
+
+### `tr(text: str, **values: object) -> str`
+
+*function*
+
+`text` in the language in use (as it is when there's no translation), with any
+`{name}` in it filled from `values`: `tr("Level {n}", n=3)`.
+
+### `known(*texts: str) -> tuple[str, ...]`
+
+*function*
+
+Name words a program shows that are put together somewhere `collect_words` can't
+see (a setting's values, say), so they go in the words file; returns them as they are.
+
+### `language() -> str`
+
+*function*
+
+The language in use (`""` for the words as written).
+
+### `set_language(lang: str, *paths: 'str | Path') -> bool`
+
+*function*
+
+Use language `lang` from the words files at `paths` (those that are there); `""`
+goes back to the words as written. False (and nothing changes) if none of them is there.
+
+### `use_words(lang: str, table: Mapping[str, str]) -> None`
+
+*function*
+
+Use `table` (`{words: translation}`) for language `lang`; `use_words("", {})` goes
+back to the words as written.
+
+### `add_words(table: Mapping[str, str]) -> None`
+
+*function*
+
+Add translations to the ones in use (a program's own, on top of the toolkit's).
+
+### `words() -> dict[str, str]`
+
+*function*
+
+The translations in use, as `{words: translation}` (a copy).
+
+### `parse_words(text: str) -> tuple[str, dict[str, str]]`
+
+*function*
+
+Read a words file: its language and `{words: translation}` (bare `=` lines left out).
+
+:raises HearthValueError: for a mistake, naming its line
+
+### `load_words(*paths: 'str | Path') -> tuple[str, dict[str, str]]`
+
+*function*
+
+Read words files (later ones win where they translate the same words), skipping any that
+aren't there; their language and the translations together.
+
+:raises HearthValueError: for a mistake in one, or files in different languages
+
+### `collect_words(paths: Iterable['str | Path'], root: 'str | Path | None' = None) -> list[tuple[str, str]]`
+
+*function*
+
+The words a program shows, read from its source files (folders are searched for `.py`
+files), as `(file, words)` in the order they're written, each once. Found where they're
+written whole: menu items and hints, key hints, dialogs, toasts, box and panel titles, text
+drawn on a surface, and `tr`. `root` makes the file names relative.
+
+### `words_text(found: Iterable[tuple[str, str]], lang: str, old: Mapping[str, str] | None = None, title: str = '') -> str`
+
+*function*
+
+A words file for `lang`: each of `found` (`(file, words)`, as `collect_words`
+gives) under its file, with its translation from `old` where there is one. Translations in
+`old` of words no longer found are kept at the end as comments.
 
 ## Undo and redo
 

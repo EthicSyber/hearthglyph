@@ -161,6 +161,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Saving data", "hearthglyph.term.store",
      ["data_dir", "config_dir", "atomic_write", "Store", "SaveInfo", "Settings", "pack_bytes", "unpack_bytes"],
      "Per-user folders, atomic writes, versioned saves with migrations and backups, and settings."),
+    ("Other languages", "hearthglyph.term.words",
+     ["tr", "known", "language", "set_language", "use_words", "add_words", "words", "parse_words", "load_words",
+      "collect_words", "words_text", "LANGUAGE"],
+     "The words on screen in another language: words files, translating where words are drawn, and "
+     "finding a program's words in its source."),
     ("Undo and redo", "hearthglyph.term.history", ["History"],
      "A stack of reversible changes, with groups, a size limit and unsaved-changes tracking."),
     ("Apps and scenes", "hearthglyph.term",

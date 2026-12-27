@@ -10,6 +10,7 @@ from typing import Any, Callable, Iterable
 
 from ..theme import current as _current_theme
 from ..buffer import Surface
+from ..words import translated
 from ..color import Style, style as to_style
 from ..keys import SHIFT, Key, Mouse, Paste
 from ..layout import Rect
@@ -284,12 +285,17 @@ class Menu(Widget):
             st = T().highlight if sel else (T().text if it.enabled else T().muted)
             if sel:
                 s.fill(" ", st, Rect(0, row, width, 1))
-            label = it.label
+            label = translated(it.label)
+            hint = translated(it.hint) if it.hint else it.hint
             prefix = (self.marker if sel else " " * mw)
             if self.numbered:  # 1-9 are also quick-select keys
                 prefix += f"{n + 1:>{len(str(len(self.items)))}}. "
             x = s.text(0, row, prefix, st)
-            hint_w = display_width(it.hint) + 1 if (self.show_hints and it.hint) else 0
+            if self.show_hints and hint:              # a long hint gives way to the label
+                room = width - x - min(mlen(label), max(8, (width - x) // 2)) - 2
+                if display_width(hint) > room:
+                    hint = truncate(hint, max(0, room)) if room > 3 else ""
+            hint_w = display_width(hint) + 1 if (self.show_hints and hint) else 0
             avail = width - x - hint_w
             if mlen(label) > avail:
                 label = truncate(mstrip(label), max(0, avail))
@@ -297,7 +303,7 @@ class Menu(Widget):
             else:
                 s.markup(x, row, label, st)
             if hint_w:
-                s.text(width - hint_w + 1, row, it.hint, st if sel else T().muted)
+                s.text(width - hint_w + 1, row, hint, st if sel else T().muted)
         if sb:
             scrollbar(s, s.width - 1, 0, h, self.offset, h, len(self.items))
 
@@ -822,7 +828,7 @@ def key_hints(s: Surface, y: int, hints: Iterable[tuple[str, str]], x: int = 0) 
     """Draw ``[key] action`` hint chips on one row."""
     for key, action in hints:
         x = s.text(x, y, f" {key} ", T().highlight_dim)
-        x = s.text(x, y, f" {action}  ", T().muted)
+        x = s.text(x, y, f" {translated(action)}  ", T().muted)
     return x
 
 

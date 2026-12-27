@@ -28,6 +28,7 @@ from ..term.road import Road, RoadCar, RoadView, Sprite
 from ..term.store import Store, data_dir
 from . import options
 from .fall import FLAME
+from ..term.words import translated
 
 MAX_SPEED = 12000.0                 # road units a second
 BOOST_SPEED = 1.35                  # how much faster a boost goes
@@ -354,7 +355,7 @@ class DriveScene(Scene):
         return True
 
     def _say(self, text: str, seconds: float = 1.6) -> None:
-        self.flash, self.flash_time = text, seconds
+        self.flash, self.flash_time = translated(text), seconds
 
     # ------------------------------------------------------------------ time
     def update(self, dt: float) -> None:

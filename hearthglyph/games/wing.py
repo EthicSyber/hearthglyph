@@ -27,6 +27,7 @@ from ..term.pixels import PixelCanvas, pixel_mode
 from ..term.store import Store, data_dir
 from . import options
 from .fall import FLAME, tint
+from ..term.words import translated
 
 WIDTH, HEIGHT = 64.0, 96.0          # the playfield, in units (a unit is about a pixel at 32 cells wide)
 SHIP_SPEED = 48.0                   # units a second
@@ -457,7 +458,7 @@ class WingScene(Scene):
         return True
 
     def _say(self, text: str, seconds: float = 1.6) -> None:
-        self.flash, self.flash_time = text, seconds
+        self.flash, self.flash_time = translated(text), seconds
 
     # ------------------------------------------------------------------ time
     def update(self, dt: float) -> None:

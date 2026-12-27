@@ -1,0 +1,1200 @@
+# hearthglyph's games: es
+# Under each line is its translation, after "= ". A bare = shows the words as they are.
+# Keep anything in {braces}, and keys' names (enter, esc, ←→) as they are.
+language: es
+
+== hearthglyph/cards/builder.py
+Reshuffled the discards into the stock.
+= Se han barajado los descartes en el mazo.
+You pass.
+= Pasas.
+
+== hearthglyph/cards/games/blackjack.py
+Place your bet.
+= Haz tu apuesta.
+The shoe is shuffled.
+= Se baraja el sabot.
+Dealer shows an Ace — insurance?
+= La banca muestra un as: ¿seguro?
+Dealer checks the hole card… Blackjack!
+= La banca mira la carta oculta… ¡Blackjack!
+Dealer does not have blackjack — insurance lost.
+= La banca no tiene blackjack: pierdes el seguro.
+Blackjack!
+= ¡Blackjack!
+Split Aces get one card each.
+= Los ases separados reciben una carta cada uno.
+You surrender half your bet.
+= Te rindes y pierdes la mitad de la apuesta.
+
+== hearthglyph/cards/games/cribbage.py
+The count starts again.
+= La cuenta vuelve a empezar.
+
+== hearthglyph/cards/games/freecell.py
+All cards face up. Plan ahead!
+= Todas las cartas boca arriba. ¡Planea con tiempo!
+
+== hearthglyph/cards/games/gin_rummy.py
+Only two cards left in the stock: this hand is a draw.
+= Solo quedan dos cartas en el mazo: esta mano es un empate.
+
+== hearthglyph/cards/games/klondike.py
+Waste turned over.
+= Se da la vuelta al descarte.
+
+== hearthglyph/cards/games/video_poker.py
+Bet 1–5 credits to deal.
+= Apuesta de 1 a 5 créditos para repartir.
+
+== hearthglyph/cards/games/war.py
+WAR!
+= ¡GUERRA!
+
+== hearthglyph/cards/online.py
+Rematch
+= Revancha
+Deal now
+= Repartir ya
+whoever is still here plays
+= juega quien siga aquí
+Leave the table
+= Dejar la mesa
+Not yet
+= Todavía no
+Game over
+= Fin de la partida
+OK
+= Vale
+Disconnected: esc to leave
+= Desconectado: esc para salir
+Connection lost
+= Se ha perdido la conexión
+Sent…
+= Enviado…
+Leave table
+= Dejar la mesa
+Leave the game? The computer will play your seat.
+= ¿Dejar la partida? El ordenador jugará en tu lugar.
+Start the game
+= Empezar la partida
+Cancel
+= Cancelar
+Others join with:
+= Los demás se unen con:
+There's no seat for you, but you can watch: press w.
+= No hay sitio para ti, pero puedes mirar: pulsa w.
+Join a game…
+= Unirse a una partida…
+Watch a game…
+= Ver una partida…
+see the table, without a seat
+= ver la mesa, sin sitio
+Play online
+= Jugar en línea
+choose
+= elegir
+back
+= atrás
+
+== hearthglyph/cards/ui.py
+Play again
+= Jugar otra vez
+Back to games
+= Volver a los juegos
+Abandon this game and return to the game list?
+= ¿Abandonar esta partida y volver a la lista de juegos?
+Save and leave
+= Guardar y salir
+Abandon
+= Abandonar
+Keep playing
+= Seguir jugando
+play
+= jugar
+rules
+= reglas
+leave
+= salir
+Table
+= Mesa
+Log
+= Registro
+New game (abandon the saved one)
+= Partida nueva (abandona la guardada)
+The saved game couldn't be restored, so here's a new one.
+= No se pudo recuperar la partida guardada, así que aquí tienes una nueva.
+Games
+= Juegos
+About
+= Acerca de
+online
+= en línea
+statistics
+= estadísticas
+Reset statistics
+= Borrar las estadísticas
+Clear
+= Borrar
+Keep
+= Conservar
+Your record
+= Tu historial
+reset a game
+= borrar un juego
+
+== hearthglyph/engine/arcade.py
+ENDING
+= FINAL
+go on
+= seguir
+the boss
+= el jefe
+
+== hearthglyph/engine/commander.py
+making a harvester
+= fabricando un recolector
+
+== hearthglyph/engine/crawl.py
+Not enough embers.
+= No hay suficientes ascuas.
+All quiet now.
+= Ahora todo está en calma.
+try again
+= reintentar
+from the start
+= desde el principio
+walk
+= andar
+turn
+= girar
+aside
+= de lado
+swing
+= golpear
+bolt
+= rayo
+open
+= abrir
+look
+= mirar
+map
+= mapa
+
+== hearthglyph/engine/dungeon.py
+again
+= otra vez
+pixels
+= píxeles
+
+== hearthglyph/engine/dungeonedit.py
+brush
+= pincel
+paint
+= pintar
+erase
+= borrar
+rect
+= rectángulo
+fill
+= rellenar
+turn view
+= girar la vista
+details
+= detalles
+from here
+= desde aquí
+save
+= guardar
+menus
+= menús
+Inside
+= Dentro
+
+== hearthglyph/engine/fightgame.py
+Arcade
+= Arcade
+Versus the computer
+= Contra el ordenador
+Two players
+= Dos jugadores
+one keyboard
+= un teclado
+Training
+= Entrenamiento
+a dummy, frame data, recordings
+= un muñeco, datos de fotogramas, grabaciones
+Combo trials
+= Pruebas de combos
+combos to land on a dummy
+= combos para conectar a un muñeco
+Watch a replay
+= Ver una repetición
+fights saved with s
+= combates guardados con s
+3D-style lanes (↑, ↓↓)
+= carriles al estilo 3D (↑, ↓↓)
+Back
+= Atrás
+Quit
+= Salir
+No replays yet
+= Todavía no hay repeticiones
+When a fight is over, press s to save it; it shows up here.
+= Cuando acabe un combate, pulsa s para guardarlo; aparecerá aquí.
+Can't play that
+= Eso no se puede jugar
+level
+= nivel
+
+== hearthglyph/engine/level3d.py
+It won't open from here.
+= No se abre desde aquí.
+
+== hearthglyph/engine/leveledit.py
+Not saved
+= Sin guardar
+Couldn't open
+= No se pudo abrir
+Unsaved changes
+= Cambios sin guardar
+Discard the changes to this level?
+= ¿Descartar los cambios de este nivel?
+Discard
+= Descartar
+Keep editing
+= Seguir editando
+Can't play
+= No se puede jugar
+This editor has no game to play the level in.
+= Este editor no tiene un juego en el que probar el nivel.
+Can't play yet
+= Todavía no se puede jugar
+Check
+= Revisar
+all
+= todo
+✓ ready to play
+= ✓ listo para jugar
+
+== hearthglyph/engine/novel.py
+Saved
+= Guardado
+Couldn't save
+= No se pudo guardar
+Nothing saved yet
+= Todavía no hay nada guardado
+The save doesn't fit this story
+= La partida guardada no corresponde a esta historia
+Loaded
+= Cargado
+Reading on by itself
+= Avanza solo
+Reading on when you say
+= Avanza cuando tú digas
+Skipping to the next choice
+= Saltando a la siguiente decisión
+pixels: {mode}
+= píxeles: {mode}
+Endings found: {found} of {total}
+= Finales encontrados: {found} de {total}
+enter: leave · l: load the save
+= enter: salir · l: cargar la partida
+read back
+= releer
+auto
+= automático
+stop auto
+= parar automático
+skip
+= saltar
+hide
+= ocultar
+load
+= cargar
+pick
+= elegir
+Read back
+= Releer
+scroll
+= desplazar
+back to the story
+= volver a la historia
+
+== hearthglyph/engine/rogue.py
+You climb back up to the town.
+= Vuelves a subir al pueblo.
+There's nothing here to pick up.
+= Aquí no hay nada que recoger.
+Your pack is full.
+= Tu mochila está llena.
+There are no stairs down here.
+= Aquí no hay escaleras de bajada.
+There are no stairs up here.
+= Aquí no hay escaleras de subida.
+move
+= moverse
+wait
+= esperar
+get
+= coger
+stairs
+= escaleras
+pack
+= mochila
+quit
+= salir
+play again
+= jugar otra vez
+Your pack · enter use or wear · d drop · i close
+= Tu mochila · enter usar o equipar · d soltar · i cerrar
+empty
+= vacía
+
+== hearthglyph/engine/select.py
+READY
+= ¿LISTO?
+costume
+= traje
+random
+= al azar
+
+== hearthglyph/engine/settings.py
+←→ change
+= ←→ cambiar
+enter: new key
+= enter: tecla nueva
+Reset to defaults
+= Volver a los valores de fábrica
+The settings couldn't be saved.
+= No se pudieron guardar los ajustes.
+The controls couldn't be saved.
+= No se pudieron guardar los controles.
+Changes apply at once and are saved.
+= Los cambios se aplican al momento y se guardan.
+change
+= cambiar
+select
+= seleccionar
+
+== hearthglyph/engine/shoot3d.py
+You fall. Enter tries again.
+= Caes. Enter para reintentar.
+All quiet.
+= Todo en calma.
+the next level
+= el siguiente nivel
+
+== hearthglyph/engine/storyedit.py
+Leave the story?
+= ¿Salir de la historia?
+Your changes to it won't be kept.
+= No se guardarán tus cambios.
+Leave it
+= Salir
+Keep writing
+= Seguir escribiendo
+Problems
+= Problemas
+keep
+= guardar
+next to translate
+= siguiente por traducir
+mistake
+= error
+follow
+= seguir
+
+== hearthglyph/engine/training.py
+training
+= entrenamiento
+● recording
+= ● grabando
+
+== hearthglyph/engine/trials.py
+CLEAR
+= ¡SUPERADO!
+
+== hearthglyph/engine/versus.py
+FINAL ROUND
+= ASALTO FINAL
+FIGHT!
+= ¡LUCHAD!
+K.O.
+=
+TIME
+= TIEMPO
+PERFECT
+= PERFECTO
+watch again
+= ver otra vez
+fast
+= rápido
+normal
+= normal
+pause
+= pausa
+rematch
+= revancha
+
+== hearthglyph/games/arena.py
+EMBER ARENA
+=
+PAUSED
+= EN PAUSA
+lane
+= carril
+cast
+= lanzar
+
+== hearthglyph/games/banners/__init__.py
+Practice
+= Práctica
+any battle, with nothing kept
+= cualquier batalla, sin guardar nada
+Achievements
+= Logros
+Mordane's black knights hold the river country.
+= Los caballeros negros de Mordane dominan la tierra del río.
+Raise the white banners and take it back.
+= Alza los estandartes blancos y recupérala.
+go
+= ir
+fight
+= luchar
+start over
+= empezar de nuevo
+
+== hearthglyph/games/beat.py
+Score
+= Puntuación
+Done
+= Terminado
+enter: back · r: again
+= enter: atrás · r: otra vez
+hit
+= golpear
+Ember Beat
+=
+Song                       best
+= Canción                    récord
+song
+= canción
+how hard
+= dificultad
+timing
+= ritmo
+
+== hearthglyph/games/chase.py
+Clear scores
+= Borrar puntuaciones
+Alien Chase
+=
+vs
+= contra
+difficulty
+= dificultad
+clear scores
+= borrar puntuaciones
+
+== hearthglyph/games/climb/__init__.py
+run
+= correr
+jump
+= saltar
+sword
+= espada
+menu
+= menú
+No flame climbs my peak.
+= Ninguna llama sube a mi cumbre.
+No... the flame... climbs...
+= No... la llama... sube...
+Carry on
+= Continuar
+Settings
+= Ajustes
+Back to the editor
+= Volver al editor
+Levels
+= Niveles
+Well climbed!
+= ¡Bien escalado!
+Paused
+= En pausa
+Make a level
+= Crear un nivel
+the level editor
+= el editor de niveles
+Ember Climb
+=
+The beacon on Ash Peak has gone out.
+= La almenara del Pico de Ceniza se ha apagado.
+Climb up and light it.
+= Sube y enciéndela.
+
+== hearthglyph/games/delve/__init__.py
+You can rest at the inn.
+= Puedes descansar en la posada.
+Potions are sold at the shop.
+= En la tienda venden pociones.
+rest
+= descansar
+buy
+= comprar
+trophies
+= trofeos
+
+== hearthglyph/games/drive.py
+throttle on by itself
+= acelerador automático
+throttle on ↑
+= acelerador con ↑
+Go!
+= ¡Ya!
+Kindled: space to burn it
+= Prendido: espacio para quemarlo
+Burning!
+= ¡Ardiendo!
+Ten seconds!
+= ¡Diez segundos!
+kindle
+= yesca
+Out of time
+= Se acabó el tiempo
+enter again · esc leave
+= enter otra vez · esc salir
+steer
+= girar
+gas · brake
+= acelerar · frenar
+burn the kindle
+= quemar la yesca
+throttle off
+= acelerador manual
+throttle on
+= acelerador automático
+
+== hearthglyph/games/fall.py
+Kindling
+= Yesca
+held
+= guardada
+paused
+= en pausa
+The fire's out
+= El fuego se ha apagado
+enter: again · esc: leave
+= enter: otra vez · esc: salir
+faster
+= más rápido
+drop
+= soltar
+hold
+= guardar
+
+== hearthglyph/games/front/__init__.py
+Campaign
+= Campaña
+four missions
+= cuatro misiones
+Skirmish
+= Escaramuza
+any map, against the computer
+= cualquier mapa, contra el ordenador
+Ember Front
+=
+The raiders hold the east, behind the ford,
+= Los saqueadores dominan el este, tras el vado,
+the frozen lake and the storm spire at Ashfall.
+= el lago helado y la aguja de la tormenta en Ashfall.
+Ember Front · Campaign
+= Ember Front · Campaña
+Map
+= Mapa
+Your side
+= Tu bando
+Computer
+= Ordenador
+Start
+= Empezar
+Ember Front · Skirmish
+= Ember Front · Escaramuza
+
+== hearthglyph/games/hearth.py
+The hearth
+= El hogar
+it flares!
+= ¡se aviva!
+pick up
+= coger
+swap
+= cambiar
+a move
+= un movimiento
+
+== hearthglyph/games/hold/__init__.py
+The door grinds shut behind you.
+= La puerta se cierra chirriando a tu espalda.
+
+== hearthglyph/games/options.py
+slow
+= lento
+fastest
+= rapidísimo
+off
+= no
+on
+= sí
+Theme
+= Tema
+Speed
+= Velocidad
+Reduce motion
+= Menos movimiento
+Volume
+= Volumen
+Music
+= Música
+Captions
+= Subtítulos
+Mono sound
+= Sonido mono
+Language
+= Idioma
+The options couldn't be saved.
+= No se pudieron guardar las opciones.
+There's no words file for {lang}
+= No hay archivo de palabras para {lang}
+Options
+= Opciones
+For every game. Changes apply at once and are saved.
+= Para todos los juegos. Los cambios se aplican al momento y se guardan.
+Theme preview
+= Vista previa del tema
+Text
+= Texto
+Muted
+= Apagado
+Accent
+= Acento
+Selected
+= Seleccionado
+good
+= bien
+warn
+= aviso
+bad
+= mal
+Speed ×{n}: intros, slides, battles and the computer's moves.
+= Velocidad ×{n}: presentaciones, transiciones, batallas y los movimientos del ordenador.
+Reduce motion: no screen shake or freezes, no flickering flashes, numbers that don't fly, and fades instead of slides.
+= Menos movimiento: sin temblores ni pausas de pantalla, sin destellos parpadeantes, números que no vuelan y fundidos en lugar de transiciones.
+Captions: each sound written on screen as it plays, with an arrow for its side.
+= Subtítulos: cada sonido escrito en pantalla al sonar, con una flecha que indica su lado.
+Mono sound: every sound in the middle, for one ear or one speaker.
+= Sonido mono: todos los sonidos en el centro, para un solo oído o un solo altavoz.
+Language: the words in menus and games, and stories that have a translation.
+= Idioma: las palabras de los menús y los juegos, y las historias que tienen traducción.
+
+== hearthglyph/games/showcase.py
+Hello from the palette ✦
+= Hola desde la paleta ✦
+next window
+= siguiente ventana
+copy
+= copiar
+paste
+= pegar
+commands
+= órdenes
+next field
+= siguiente campo
+submit
+= enviar
+Sign up — every field is validated
+= Registro: se comprueba cada campo
+Result
+= Resultado
+Filter
+= Filtro
+Tree · → expands
+= Árbol · → despliega
+Charts
+= Gráficos
+cpu
+=
+Left pane
+= Panel izquierdo
+Drag the dividers
+= Arrastra los separadores
+with the mouse, or
+= con el ratón, o
+focus one (tab) and
+= selecciona uno (tab) y
+use alt+arrows.
+= usa alt+flechas.
+Calendar · arrows, pgup/pgdn, enter
+= Calendario · flechas, pgup/pgdn, enter
+Scroll view · wheel or ↑↓ when focused
+= Vista con desplazamiento · rueda o ↑↓ cuando tiene el foco
+Event inspector — press keys, click, scroll, paste, resize
+= Inspector de eventos: pulsa teclas, haz clic, desplaza, pega, cambia el tamaño
+Colour
+= Color
+Unicode widths
+= Anchos de Unicode
+wide:  漢字 カタカナ 한글
+=
+emoji: 😁 👽 🧱 🔥 👨‍👩‍👧 🇯🇵
+=
+vs16:  ♥️ ♠️  vs text: ♥ ♠
+=
+marks: é ñ ä (combining)
+=
+│edge│ ← should be straight:│
+=
+Markdown · ] next heading
+= Markdown · ] siguiente título
+Easing · hearthglyph.term.anim
+=
+Text and particles
+= Texto y partículas
+
+== hearthglyph/games/title.py
+Ashen Deep
+=
+dungeon · overworld · ATB battles
+= mazmorras · mundo abierto · batallas ATB
+Adventures
+= Aventuras
+play and make your own
+= juega y crea las tuyas
+Card Table
+= Mesa de cartas
+blackjack · poker · solitaire · more
+= blackjack · póquer · solitario · más
+UFO invasion · turn-based chase
+= invasión ovni · persecución por turnos
+platformer · three levels · a boss
+= plataformas · tres niveles · un jefe
+Ember Arena
+=
+spells · waves from the deep
+= hechizos · oleadas del abismo
+Ember Crypt
+=
+first person · three dungeons · the Warden
+= primera persona · tres mazmorras · el Guardián
+Ember Hold
+=
+true 3D · the Ash Road · the Cinder Warden
+= 3D de verdad · el Camino de Ceniza · el Guardián de las Cenizas
+real-time strategy · a campaign · skirmishes
+= estrategia en tiempo real · una campaña · escaramuzas
+Ember Banners
+=
+grid tactics · four battles · the black knights
+= táctica por casillas · cuatro batallas · los caballeros negros
+Ember Duel
+=
+fighting · arcade · versus · training
+= lucha · arcade · contra · entrenamiento
+Ember Delve
+=
+roguelike · a town above · six floors down
+= roguelike · un pueblo arriba · seis pisos abajo
+rhythm · six songs · three ways hard
+= ritmo · seis canciones · tres dificultades
+Ember Fall
+=
+falling blocks · rows burn · cinders blast
+= bloques que caen · las filas arden · las brasas estallan
+Ember Hearth
+=
+match three · feed the hearth
+= tres en línea · aviva el hogar
+Ember Drive
+=
+a road racer at night · boost
+= carreras de noche · turbo
+Ember Wing
+=
+shoot-'em-up · red lasers · wardens
+= matamarcianos · láseres rojos · guardianes
+Lady Talos
+=
+a visual novel · Hearth Kingdom
+= una novela visual · el Reino de Hearth
+Terminal Showcase
+= Escaparate del terminal
+engine test bench
+= banco de pruebas del motor
+theme · speed · sound · captions · language
+= tema · velocidad · sonido · subtítulos · idioma
+terminal toolkit · card table · realm
+= herramientas de terminal · mesa de cartas · reino
+
+== hearthglyph/games/wing.py
+firing by itself
+= disparo automático
+space fires
+= espacio dispara
+The warden falls!
+= ¡Cae el guardián!
+More lasers!
+= ¡Más láseres!
+Shield up!
+= ¡Escudo activado!
+A warden comes!
+= ¡Llega un guardián!
+The last ship is down
+= Ha caído la última nave
+fly
+= volar
+fire
+= disparar
+stop firing by itself
+= parar el disparo automático
+
+== hearthglyph/realm/adveditor.py
+Save and go
+= Guardar y salir
+Stay here
+= Quedarse
+Couldn't make it
+= No se pudo crear
+There's an exit here already (x removes it)
+= Aquí ya hay una salida (x la quita)
+Exits go on stairs or a cave
+= Las salidas van en escaleras o en una cueva
+Put stairs down here, and make it an exit?
+= ¿Poner escaleras aquí y hacerlas una salida?
+Stairs it is
+= Escaleras, pues
+Not here
+= Aquí no
+No exit starts here
+= Aquí no empieza ninguna salida
+Place a named foe (e, among things) to make a goal
+= Coloca un enemigo con nombre (e, entre los objetos) para crear un objetivo
+No problems: it's ready to play.
+= Sin problemas: está listo para jugar.
+adventure.json not saved
+= adventure.json sin guardar
+Playtest: esc → Quit to title comes back here
+= Prueba: esc → Volver al título regresa aquí
+Discard the changes to this adventure?
+= ¿Descartar los cambios de esta aventura?
+
+== hearthglyph/realm/editor.py
+Added
+= Añadido
+Not a sprite
+= No es un sprite
+Choose one of the map's own tiles first (b)
+= Primero elige una de las casillas propias del mapa (b)
+The map has no sprites yet: Add a sprite file… (ctrl+p)
+= El mapa aún no tiene sprites: Añadir un archivo de sprite… (ctrl+p)
+Put the cursor on a monster, foe, person or prop
+= Pon el cursor sobre un monstruo, enemigo, persona u objeto
+Put the cursor on a person (n places one)
+= Pon el cursor sobre una persona (n coloca una)
+Put the cursor on a thing (a prop, a person, a chest…)
+= Pon el cursor sobre un objeto (un accesorio, una persona, un cofre…)
+Discard the changes to this map?
+= ¿Descartar los cambios de este mapa?
+No problems found.
+= No se encontraron problemas.
+Tiles
+= Casillas
+Things
+= Objetos
+things
+= objetos
+tile
+= casilla
+line
+= línea
+mirror
+= espejo
+tiles
+= casillas
+chest
+= cofre
+monster
+= monstruo
+foe
+= enemigo
+person
+= persona
+sign
+= letrero
+prop
+= accesorio
+sprite
+= sprite
+start
+= inicio
+remove
+= quitar
+the start
+= el inicio
+✓ no problems
+= ✓ sin problemas
+
+== hearthglyph/realm/library.py
+New adventure…
+= Aventura nueva…
+Add a folder…
+= Añadir una carpeta…
+Can't play it yet
+= Todavía no se puede jugar
+Couldn't copy it
+= No se pudo copiar
+Not an adventure
+= No es una aventura
+Take it off the list
+= Quitarla de la lista
+Take it off
+= Quitarla
+Keep it
+= Conservarla
+edit
+= editar
+new
+= nueva
+add a folder
+= añadir una carpeta
+off the list
+= quitar de la lista
+
+== hearthglyph/realm/spriteedit.py
+Choose a colour to shade first
+= Primero elige un color para sombrear
+The palette is full
+= La paleta está llena
+See-through has no colour to change
+= Lo transparente no tiene color que cambiar
+A sprite needs one frame
+= Un sprite necesita un fotograma
+Remove
+= Quitar
+Copied the sprite(...) code
+= Copiado el código sprite(...)
+Not exported
+= Sin exportar
+Couldn't import
+= No se pudo importar
+Discard the changes to this sprite?
+= ¿Descartar los cambios de este sprite?
+Sprite
+= Sprite
+colour
+= color
+shapes
+= formas
+frame
+= fotograma
+see-through
+= transparente
+
+== hearthglyph/realm/talkedit.py
+Fix the problems first
+= Primero arregla los problemas
+Leave the conversation?
+= ¿Salir de la conversación?
+Ready
+= Listo
+(the end)
+= (fin)
+Back to writing
+= Volver a escribir
+
+== hearthglyph/realm/ui.py
+Pixel map
+= Mapa de píxeles
+Classic map
+= Mapa clásico
+Used a Small Key
+= Usaste una llave pequeña
+Sign
+= Letrero
+Party restored ♥
+= Grupo recuperado ♥
+Lantern
+= Farol
+Saved ✓
+= Guardado ✓
+arrows
+= flechas
+items
+= objetos
+quests
+= misiones
+party
+= grupo
+view
+= vista
+help
+= ayuda
+Zoom works on the pixel map (v switches to it)
+= El zoom funciona en el mapa de píxeles (v cambia a él)
+Closest zoom
+= Zoom máximo
+Farthest zoom
+= Zoom mínimo
+Attack
+= Atacar
+Skills
+= Habilidades
+Items
+= Objetos
+Defend
+= Defender
+Row
+= Fila
+Flee
+= Huir
+target
+= objetivo
+confirm
+= confirmar
+next hero
+= siguiente héroe
+←→ choose
+= ←→ elegir
+enter confirm
+= enter confirmar
+Active Time
+= Tiempo activo
+Party
+= Grupo
+Battle over
+= Fin de la batalla
+(nothing usable)
+= (nada que usar)
+atk
+= atq
+defense
+= defensa
+mag
+= mag
+res
+= res
+spd
+= vel
+luck
+= suerte
+Abilities
+= Capacidades
+Goodbye
+= Adiós
+Accept
+= Aceptar
+Not now
+= Ahora no
+I'm on it
+= Me pongo con ello
+Thank you
+= Gracias
+Keep it in the pack
+= Guardarlo en la mochila
+If worn:
+= Si lo llevas puesto:
+No quests yet. People in the villages and camps need help: talk to them.
+= Todavía no hay misiones. La gente de los pueblos y campamentos necesita ayuda: habla con ellos.
+World map
+= Mapa del mundo
+Help
+= Ayuda
+Rise again where you last rested
+= Levantarse donde descansaste por última vez
+Return to title
+= Volver al título
+Overwrite
+= Sobrescribir
+Couldn't load
+= No se pudo cargar
+Couldn't delete
+= No se pudo borrar
+Delete
+= Borrar
+Resume
+= Reanudar
+Save game
+= Guardar partida
+ctrl+s
+=
+Load game
+= Cargar partida
+Map zoom
+= Zoom del mapa
+Autosave
+= Guardado automático
+Battles
+= Batallas
+Battle speed
+= Velocidad de batalla
+Quit to title
+= Volver al título
+Continue
+= Continuar
+New game
+= Partida nueva
+a new world
+= un mundo nuevo
+Couldn't continue
+= No se pudo continuar
+Couldn't start
+= No se pudo empezar
+
+== hearthglyph/term/argform.py
+next
+= siguiente
+cancel
+= cancelar
+
+== hearthglyph/term/dialogs.py
+No matching commands
+= Ninguna orden coincide
+Replace
+= Sustituir
+Name
+= Nombre
+
+== hearthglyph/term/keymap.py
+Keys
+= Teclas
+nothing matches
+= nada coincide
+
+== hearthglyph/term/view.py
+stopped following
+= seguimiento detenido
+following
+= siguiendo
+● following
+= ● siguiendo
+hearthglyph view
+=
+
+== hearthglyph/term/widgets/explore.py
+row copied
+= fila copiada
+row kept (this terminal may not take the clipboard)
+= fila guardada (puede que este terminal no admita el portapapeles)
+filter
+= filtrar
+only this
+= solo esto
+not this
+= esto no
+summary
+= resumen
+hide col
+= ocultar columna
+copy row
+= copiar fila
+export
+= exportar

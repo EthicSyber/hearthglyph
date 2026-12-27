@@ -1009,6 +1009,39 @@ run_action(self.app, "view.zoom-1")                            # what a menu ite
 The palette and the key help show the icon and the tick, and the menu bar, right-click
 menus and toolbars do the same.
 
+### Your program in other languages
+
+Write the words in your own language, straight in the code. A *words file* for another language
+lists them, each followed by `= ` and its translation, and while that language is in use the
+toolkit shows the translation wherever the words are drawn whole: text on a surface, menu items
+and hints, key hints, box and panel titles, dialogs and toasts.
+
+```
+language: es
+Save
+= Guardar
+Level {n}
+= Nivel {n}
+```
+
+```python
+from hearthglyph.term import set_language, tr
+from hearthglyph.term.words import collect_words, words_text
+
+set_language("es", "words/es.words")          # "" goes back to the words as written
+title = tr("Level {n}", n=3)                    # words put together from values: tr() and {}
+
+found = collect_words(["mygame"])               # every word the program shows, by file
+text = words_text(found, "fr")                  # a French words file to fill in
+```
+
+Words built with an f-string can't be found where they're drawn: write them with `tr()` and a
+`{name}` to fill in. A setting's values or other words put together elsewhere can be listed
+with `known("slow", "fast")`, so `collect_words` finds them. A word with no translation (or a
+bare `=`) shows as written, and with no language set nothing is looked up at all.
+`hearthglyph translate words es` does the same for hearthglyph's own games: Options → Language
+switches them.
+
 ### A menu bar and right-click menus
 
 ```python

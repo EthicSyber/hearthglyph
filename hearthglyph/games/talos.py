@@ -29,11 +29,17 @@ STORY = Path(__file__).resolve().parent / "stories" / "talos.story"
 def story(lang: str | None = None) -> Story:
     """The chapter, read from its file, in ``lang`` if given: from a translation beside the
     story, or in this folder (``talos.es.story``, as ``hearthglyph translate talos es`` makes).
+    Without ``lang`` it's in the games' language (Options → Language) if it has a translation
+    into it, else as written.
 
-    :raises StoryError: if there's no translation into that language
+    :raises StoryError: if there's no translation into ``lang``
     """
     base = load_story(STORY)
     if not lang:
+        from ..term.words import language
+        here = language()
+        if here and any(p.exists() for p in (translation_path(STORY, here), Path.cwd() / f"talos.{here}.story")):
+            return story(here)
         return base
     for path in (translation_path(STORY, lang), Path.cwd() / f"talos.{lang}.story"):
         if path.exists():

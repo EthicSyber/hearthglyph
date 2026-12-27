@@ -495,6 +495,8 @@ hearthglyph novel my.story           # read a visual novel written as a plain-te
 hearthglyph storyedit my.story       # write one, with a map of its scenes and branches, and play it
 hearthglyph translate my.story es    # start (or bring up to date) its Spanish translation
 hearthglyph novel my.story --lang es # read it in Spanish
+hearthglyph --lang es                # every game's menus and messages in Spanish
+hearthglyph translate words fr       # start the games' words in French
 hearthglyph talos                    # Hearth Kingdom: Lady Talos, a visual novel with four endings
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
@@ -1077,6 +1079,14 @@ brings it up to date when the story changes, keeping what's done; the story edit
 lines each scene still has to translate and plays it in that language; and
 `hearthglyph novel my.story --lang es` reads it. Lady Talos comes in Spanish
 (`hearthglyph talos --lang es`), as does the template's story, to show how it's done.
+
+The games' own words (menus, key hints, titles, messages) come in Spanish too: choose it in
+Options → Language, or run any game with `--lang es`, and Lady Talos follows when the language
+has a translation of her story. The words are kept in `hearthglyph/games/words/es.words`, each
+English line followed by its Spanish; `hearthglyph translate words fr` starts another language
+(or brings one up to date), and any language with a words file shows in the Options list.
+The toolkit does the same for programs made with it: see
+[Your program in other languages](COOKBOOK.md#your-program-in-other-languages).
 
 ![The story editor on Lady Talos's script: the map lighting the scene the cursor is in, a jump to a scene not yet written marked in red, then the story played from that scene](images/storyedit.gif)
 

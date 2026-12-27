@@ -52,6 +52,8 @@ release actually holds.
 - stories in other languages: a translation file beside the story, written and kept up to date
   by `hearthglyph translate`, translated in the story editor, read with `--lang`; Lady Talos and
   the visual novel template in Spanish
+- the games' menus and messages in other languages: words files, Options → Language, `--lang`,
+  and Spanish for every game; the toolkit translates where it draws words, for any program
 
 ## After 0.19
 
@@ -70,7 +72,7 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
-**0.20, story and cards:** the games' own words in other languages, then a
+**0.20, story and cards:** a
 deckbuilder, a metroidvania, and packing a game into a single file.
 
 ## The security track

@@ -38,6 +38,7 @@ from .render3d import PointLight, Renderer3D
 from .settings import Controls, GameOptions, SettingsScene
 from .sky3d import SKIES
 from .world3d import WAYS, Block, Mark3D, Mover3D, World3D, Zone3D, block, door3d, lift3d, ramp, stairs
+from ..term.words import translated
 
 HERE = Path(__file__).parent / "levels3d"
 LEVELS = ("lantern-keep", "bone-cellar")
@@ -519,7 +520,7 @@ class LevelWalk3D(Scene):
 
     def say(self, text: str) -> None:
         """A line for the player."""
-        self.message = text
+        self.message = text = translated(text)
         if getattr(self, "app", None) is not None:
             self.app.toast(text, "info", 3.0)
 

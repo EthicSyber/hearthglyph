@@ -61,8 +61,8 @@ options:
   -h, --help            show this help message and exit
   --theme {ember,frost,mono,cyber,brass}
                         colour theme for every screen (default: ember)
-  --lang CODE           the language to read a story in (novel, talos), from
-                        its translation: es, fr, de...
+  --lang CODE           the language to show the games and stories in, where
+                        there's a translation: es, fr, de...
   --seed SEED           random seed, for repeatable card deals and worlds
   --no-mouse            don't turn on mouse reporting
   --fps FPS             redraw rate for animated screens (1-240, default 30)
@@ -336,7 +336,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `trials` | combo trials: choose a fighter and land each combo on the dummy |
 | `talos` | Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos |
 | `novel` | read a visual novel written as a plain-text story: novel FILE.story |
-| `translate` | start or bring up to date a story's translation into a language: translate FILE.story LANG (or talos LANG); read it with --lang |
+| `translate` | start or bring up to date a translation: translate FILE.story LANG (a story), talos LANG, or words LANG (the games' menus and messages); read it with --lang |
 | `storyedit` | the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos] |
 | `replay` | watch a saved fight again: replay FILE.json (fights save them with s when they're over) |
 | `arcade` | arcade mode: choose a fighter and climb a ladder of opponents to the boss and an ending |

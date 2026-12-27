@@ -29,6 +29,7 @@ from .anim import Animator, Frames, Gradient, Particles, Timeline, Tween, transi
 from . import motion             # also registers the bezier easings ("ease", "overshoot"…)
 from .history import History
 from .store import Settings, Store, atomic_write, config_dir, data_dir
+from .words import language, set_language, tr
 from .fuzzy import fuzzy_filter, fuzzy_match
 from .markup import escape as escape_markup, length as markup_length, parse as parse_markup
 from .terminal import Terminal
@@ -63,7 +64,7 @@ __all__ = [
     "SortableList", "ToggleGroup", "DragData", "DragDrop", "dropped_paths",
     "display_width", "graphemes", "truncate", "wrap", "draw_pixels", "pixel_size", "PixelCanvas", "pixel_mode", "pixel_modes",
     "Animator", "Frames", "Gradient", "Particles", "Timeline", "Tween", "transition",
-    "History", "Settings", "Store", "atomic_write", "config_dir", "data_dir",
+    "History", "Settings", "Store", "atomic_write", "config_dir", "data_dir", "tr", "language", "set_language",
     "Command", "CommandPalette", "FilePicker", "open_palette", "pick_file", "TextPrompt", "ask_text", "GridEditor", "fuzzy_filter", "fuzzy_match",
     "CodeView", "Markdown", "DatePicker", "highlight",
     "HexView", "JsonView", "LogViewer", "follow_file", "read_csv", "read_records", "table_for",
