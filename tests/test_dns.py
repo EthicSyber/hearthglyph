@@ -86,20 +86,23 @@ class FakeDns:
     def __init__(self, zone: dict):
         self.zone = dict(zone)
         self.asked: list[tuple[str, str, str]] = []
-        for tries in range(50):                    # one free port for both UDP and TCP
-            self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            self.udp.bind(("127.0.0.1", 0))
-            self.port = self.udp.getsockname()[1]
+        # One free port for both UDP and TCP. TCP picks first: Windows keeps blocks of TCP ports
+        # back (often a hundred in a row) and hands out UDP ports one after another, so a UDP
+        # port's number could fall in a held-back TCP block try after try. A port TCP was given is
+        # one it may use, and UDP is then asked for the same number.
+        for tries in range(100):
             self.tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            self.tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self.tcp.bind(("127.0.0.1", 0))
+            self.port = self.tcp.getsockname()[1]
+            self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             try:
-                self.tcp.bind(("127.0.0.1", self.port))
+                self.udp.bind(("127.0.0.1", self.port))
                 break
-            except OSError:                        # something else has that port on TCP: try another
+            except OSError:                        # something else has that port on UDP: try another
                 self.udp.close()
                 self.tcp.close()
-                if tries == 49:
-                    raise
+        else:
+            pytest.skip("couldn't get one port number for both UDP and TCP on this computer")
         self.tcp.listen()
         self.running = True
         for target in (self._serve_udp, self._serve_tcp):
