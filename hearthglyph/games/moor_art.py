@@ -372,12 +372,26 @@ def art_storm(frame: int) -> Pix:
     return p
 
 
+def art_ring(frame: int) -> Pix:
+    """Her ring guard close up, tempered: the steel ring, its prongs, the grip through it."""
+    p = Pix(CW, CH)
+    _dark_back(p)
+    _ring_hilt(p, 16, 11, 6.5)
+    p.rect(14, 18, 18, 23, "g")                              # the grip
+    p.rect(15, 18, 17, 23, "G")
+    _blade(p, 16, 4, 16, 0)
+    for i in range(6):                                       # sparks off the anvil
+        a = math.radians(i * 60 + frame * 20)
+        p.set(16 + math.cos(a) * 10, 11 + math.sin(a) * 7, "*" if i % 2 else "+")
+    return p
+
+
 CARD_ART: dict[str, Callable[[int], Pix]] = {
     "slash": art_slash, "twin": art_twin, "sweep": art_sweep, "tourmaline": art_tourmaline, "heir": art_heir,
     "shield": art_shield, "honeycomb": art_honeycomb, "rally": art_rally, "volley": art_volley,
     "spark": art_spark, "brand": art_brand, "breath": art_breath, "core": art_core, "aegis": art_aegis,
     "cannon": art_cannon, "sera": art_sera, "order": art_order, "crest": art_crest,
-    "lastlight": art_lastlight, "storm": art_storm,
+    "lastlight": art_lastlight, "storm": art_storm, "ring": art_ring,
 }
 
 

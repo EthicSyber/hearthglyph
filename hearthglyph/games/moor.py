@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..engine.deck import Battle, Card, Catalog, Run, load_catalog
+from ..engine.deck import MAX_LEVEL, Arm, ArmInst, Battle, Card, Catalog, Run, load_catalog
 from ..errors import HearthglyphException
 from ..term import Key, Rect, Scene, Surface, key_hints, panel
 from ..term import current_theme as theme
@@ -44,9 +44,10 @@ __all__ = ["CATALOG", "DeckArt", "MoorScene", "catalog", "moor", "ICONS", "KIND_
 CATALOG = Path(__file__).resolve().parent / "decks" / "moor.json"
 
 #: A mark for each kind of place on the map.
-ICONS = {"battle": "✕", "elite": "✸", "rest": "▲", "shop": "¤", "shrine": "✚", "boss": "♛"}
+ICONS = {"battle": "✕", "elite": "✸", "rest": "▲", "shop": "¤", "shrine": "✚", "forge": "⚒", "boss": "♛"}
 PLACE_COLOURS = {"battle": "#c8b8d8", "elite": "#ff6a8a", "rest": "#ffb27a", "shop": "#ffd27a",
-                 "shrine": "#7fd3ff", "boss": "#c15cff"}
+                 "shrine": "#7fd3ff", "forge": "#ff9a4a", "boss": "#c15cff"}
+ARM_COLOUR = "#ffd27a"
 #: The colour of each kind of card, and of each rarity's name.
 KIND_COLOURS = {"attack": "#ff5a9a", "skill": "#5ab8ff", "power": "#c08aff"}
 RARITY_COLOURS = {"starter": "#b8b0c8", "common": "#e8e0f0", "uncommon": "#7fd3ff", "rare": "#ffd27a"}
@@ -54,7 +55,7 @@ INTENTS = {"attack": ("✕", "#ff5a6a"), "defend": ("▣", "#5ab8ff"), "buff": (
            "debuff": ("▼", "#c15cff")}
 STATUS_MARKS = {"charge": ("+", "#ffd27a"), "exposed": ("◎", "#ff8a5a"), "drained": ("↓", "#8aa0ff"),
                 "burn": ("≈", "#ff6a3a"), "spikes": ("✶", "#ff8ad0")}
-known("battle", "elite", "rest", "shop", "shrine", "boss")
+known("battle", "elite", "rest", "shop", "shrine", "forge", "boss", "arm")
 known("attack", "skill", "power", "starter", "common", "uncommon", "rare")
 
 
@@ -102,6 +103,17 @@ def _dim(colour: str, k: float = 0.45) -> str:
     return "#%02x%02x%02x" % (int(r * k), int(g * k), int(b * k))
 
 
+def _card_name(card: Card) -> str:
+    """A card's name in the games' language, with a + for each upgrade."""
+    base = card.name.rstrip("+")
+    return tr(base) + "+" * (len(card.name) - len(base))
+
+
+def _arm_name(inst: ArmInst) -> str:
+    """An arm's name in the games' language, with its tier (II, III) once tempered."""
+    return tr(inst.arm.name) + (" " + "I" * inst.tier if inst.tier > 1 else "")
+
+
 def _lit(colour: str, k: float = 0.6) -> str:
     try:
         r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
@@ -120,7 +132,7 @@ class MoorScene(Scene):
 
     def __init__(self, seed: Any = None, folder: Any = None, back: Callable[[], Any] | None = None,
                  music: bool = True, cards: Catalog | None = None, art: DeckArt | None = None,
-                 title: str | None = None, name: str = "moor", floors: int = 12, mode: str | None = None,
+                 title: str | None = None, name: str = "moor", floors: int = 16, mode: str | None = None,
                  hero: str = "Lady Talos"):
         self.cards = cards or catalog()
         self.art = art or DeckArt()
@@ -142,7 +154,8 @@ class MoorScene(Scene):
         self.hit_at: dict[str, float] = {}
         self.acting = ""
         self.flash = ""
-        self.picking = ""               # upgrade-rest, upgrade-shrine, remove-shrine, remove-shop, look
+        self.picking = ""               # upgrade-rest, upgrade-shrine, remove-shrine, remove-shop, forge-card, forge-arm, look
+        self.chosen_arm: str | None = None   # the arm picked from an elite's reward, before its card
         self.back_state = "map"
         self.result = ""
         self.saved = self._load()
@@ -367,16 +380,33 @@ class MoorScene(Scene):
         self.queue += b.events
         b.events.clear()
 
+    def _key_reward_arm(self, k: str) -> bool:
+        arms = self.run.reward.arms if self.run.reward else []
+        if k in ("enter", "space", " "):
+            self.chosen_arm = arms[self.sel].key if self.sel < len(arms) else None
+            options.play("powerup" if self.chosen_arm else "select")
+            self.state, self.sel = "reward", 0
+        elif k in ("s", "escape"):
+            self.chosen_arm = None
+            self.state, self.sel = "reward", 0
+        elif k == "d":
+            self._look("reward-arm")
+        else:
+            return self._move(k, len(arms) + 1)
+        return True
+
     def _key_reward(self, k: str) -> bool:
         r = self.run
         cards = r.reward.cards if r.reward else []
         if k in ("enter", "space", " "):
             choice = cards[self.sel].key if self.sel < len(cards) else None
-            r.take(choice)
+            r.take(choice, arm=self.chosen_arm)
+            self.chosen_arm = None
             options.play("chime" if choice else "select")
             self.to_map()
         elif k in ("s", "escape"):
-            r.take(None)
+            r.take(None, arm=self.chosen_arm)
+            self.chosen_arm = None
             self.to_map()
         elif k == "d":
             self._look("reward")
@@ -400,19 +430,22 @@ class MoorScene(Scene):
 
     def _key_shop(self, k: str) -> bool:
         r = self.run
-        n = len(r.stock) + 2
+        cards, arms = len(r.stock), len(r.arm_stock)
+        n = cards + arms + 2
         if k == "escape":
             r.leave()
             self.to_map()
         elif k in ("enter", "space", " "):
-            if self.sel < len(r.stock):
-                if r.buy(self.sel):
+            if self.sel < cards + arms:
+                bought = r.buy(self.sel) if self.sel < cards else r.buy_arm(self.sel - cards)
+                if bought:
                     options.play("chime")
-                    self.sel = min(self.sel, len(r.stock) + 1)
+                    self.flash = ""
+                    self.sel = min(self.sel, len(r.stock) + len(r.arm_stock) + 1)
                 else:
                     self.flash = tr("Not enough gold")
                     options.play("bump", volume=0.4)
-            elif self.sel == len(r.stock):
+            elif self.sel == cards + arms:
                 if len(r.deck) <= 5:
                     self.flash = tr("Your deck can't be smaller than five cards")
                 elif r.gold < r.remove_price:
@@ -449,10 +482,34 @@ class MoorScene(Scene):
             return self._move(k, 3)
         return True
 
+    def _key_forge(self, k: str) -> bool:
+        r = self.run
+        if k == "escape":
+            r.leave()
+            self.to_map()
+        elif k in ("enter", "space", " "):
+            if self.sel == 0:
+                self.back_state, self.picking, self.state, self.sel = "forge", "forge-card", "pick", 0
+            elif self.sel == 1:
+                if not r.arms:
+                    self.flash = tr("You carry no arms yet")
+                else:
+                    self.back_state, self.picking, self.state, self.sel = "forge", "forge-arm", "pick", 0
+            else:
+                r.leave()
+                self.to_map()
+        elif k == "d":
+            self._look("forge")
+        else:
+            return self._move(k, 3)
+        return True
+
     def _pickable(self) -> list[int]:
         deck = self.run.deck
-        if self.picking.startswith("upgrade"):
-            return [i for i, c in enumerate(deck) if not c.upgraded]
+        if self.picking.startswith("upgrade") or self.picking == "forge-card":
+            return [i for i, c in enumerate(deck) if c.level < MAX_LEVEL]
+        if self.picking == "forge-arm":
+            return [i for i, a in enumerate(self.run.arms) if not a.top]
         return list(range(len(deck)))
 
     def _key_pick(self, k: str) -> bool:
@@ -461,6 +518,18 @@ class MoorScene(Scene):
         if k == "escape" or (self.picking == "look" and k == "d"):
             self.state, self.sel = self.back_state, 0
             self.flash = ""
+            return True
+        if k in ("enter", "space", " ") and idx and self.picking.startswith("forge"):
+            i = idx[min(self.sel, len(idx) - 1)]
+            done = r.forge(card=i) if self.picking == "forge-card" else r.forge(arm=i)
+            if done:
+                options.play("powerup")
+                self.flash = ""
+                if not self._pickable():
+                    self.state, self.sel = "forge", 0
+            else:
+                self.flash = tr("Not enough gold")
+                options.play("bump", volume=0.4)
             return True
         if k in ("enter", "space", " ") and idx and self.picking != "look":
             i = idx[min(self.sel, len(idx) - 1)]
@@ -584,6 +653,9 @@ class MoorScene(Scene):
             if not quiet:
                 options.play("powerup", volume=0.4)
             return 0.1
+        if kind == "arm":
+            self.floats.append(["player", f"◈ {self._arm_name(ev[1])}", ARM_COLOUR, 1.0])
+            return 0.25
         if kind == "turn":
             if self.run.battle is not None:
                 sh.setdefault(self.run.battle.player.name, [0, 0])[1] = 0
@@ -627,7 +699,8 @@ class MoorScene(Scene):
             if self.music and getattr(self, "app", None) is not None:
                 options.play_music(self.app, "title" if r.won else "crypt")
             return
-        self.state, self.sel = "reward", 0
+        self.chosen_arm = None
+        self.state, self.sel = ("reward-arm" if r.reward and r.reward.arms else "reward"), 0
         if self.music and getattr(self, "app", None) is not None and boss:
             options.play_music(self.app, "march")
 
@@ -656,7 +729,7 @@ class MoorScene(Scene):
             return
         cost = f"◆{card.cost}"
         s.text(inner.x, inner.y, cost, f"bold {'#ffd27a' if playable else '#ff5a4a'}")
-        name = tr(card.name.rstrip("+")) + ("+" if card.name.endswith("+") else "")
+        name = _card_name(card)
         s.text(inner.x + len(cost) + 1, inner.y, name[:max(0, inner.w - len(cost) - 1)],
                f"bold {RARITY_COLOURS.get(card.rarity, '#ffffff')}")
         text = card.describe()
@@ -683,7 +756,7 @@ class MoorScene(Scene):
         if w < 5:
             return
         s.text(x + 1, y + 1, f"{card.cost}", f"bold {'#ffd27a' if playable else '#ff5a4a'}")
-        name = tr(card.name.rstrip("+")) + ("+" if card.name.endswith("+") else "")
+        name = _card_name(card)
         s.text(x + 2, y + 1, name[:w - 3], f"{'bold ' if lit else ''}{RARITY_COLOURS.get(card.rarity, '#ffffff')}"
                if playable else th.muted)
         if h > 4:
@@ -734,6 +807,17 @@ class MoorScene(Scene):
         floor = (r.at.floor + 1) if r.at else 0
         s.text(x, y, tr("floor {n} of {total}", n=floor, total=r.floors), th.muted)
 
+    def _arms_line(self, s: Surface, x: int, y: int, w: int) -> None:
+        if self.run is not None and self.run.arms and w > 4:
+            line = "◈ " + " · ".join(_arm_name(a) for a in self.run.arms)
+            s.text(x, y, line[:w], ARM_COLOUR)
+
+    def _arm_name(self, name: str) -> str:
+        for a in self.run.arms if self.run else []:
+            if a.name == name:
+                return _arm_name(a)
+        return tr(name)
+
     def _draw_map(self, s: Surface) -> None:
         th = theme()
         r = self.run
@@ -745,7 +829,8 @@ class MoorScene(Scene):
         box = Rect(max(0, (W - mw) // 2), 0, mw, H - 1)
         inner = panel(s, box, tr("Envordius Moor"), focus=True, glass=0.78)
         self._status_line(inner, 0, 0, inner.width)
-        rows = inner.height - 3
+        self._arms_line(inner, 0, 1, inner.width)
+        rows = inner.height - 4
         choices = r.choices()
         pick = choices[min(self.sel, len(choices) - 1)] if choices else None
         here = r.at.floor if r.at else -1
@@ -755,7 +840,7 @@ class MoorScene(Scene):
         for f in range(r.floors):
             if not top_floor - show < f <= top_floor:
                 continue
-            y = 2 + (top_floor - f) * per
+            y = 3 + (top_floor - f) * per
             nodes = r.map[f]
             for node in nodes:
                 x = self._node_x(node, inner.width)
@@ -780,6 +865,7 @@ class MoorScene(Scene):
             what = {"battle": tr("A fight"), "elite": tr("An elite: harder, better cards"),
                     "rest": tr("A rest: heal, or sharpen a card"), "shop": tr("A sutler: cards for gold"),
                     "shrine": tr("A shrine: better a card, or let one go"),
+                    "forge": tr("A forge: stronger cards and arms, for gold"),
                     "boss": tr("Vlad Wilhelmson waits")}.get(pick.kind, "")
             inner.text(0, inner.height - 1, ("▶ " + what)[:inner.width], th.accent)
         if self.flash:
@@ -829,6 +915,7 @@ class MoorScene(Scene):
                                            c.height * tall, anchor="bottom", flip=kind != "vlad")
                 spots[i] = (int((fx + fw / 2) / cw), max(0, int(fy / ch)))
         c.draw(s, dx, dy)
+        self._arms_line(s, 1, 0, max(0, int(aw * 0.3)))
         if b is not None:
             for i, f in enumerate(b.foes):
                 if i in spots:
@@ -952,30 +1039,36 @@ class MoorScene(Scene):
         key_hints(s, H - 1, [("←→", "choose"), ("⏎", "take"), ("s", "take none"), ("d", "deck")], 1)
 
     def _menu_screen(self, s: Surface, title: str, intro: str, items: list[str], preview: Card | None = None,
-                     price: int | None = None) -> None:
+                     price: int | None = None, arm: tuple[Arm, int] | None = None) -> None:
         th = theme()
         W, H = s.width, s.height
-        side = self._side(W) if preview is not None else 0
+        side = self._side(W) if preview is not None or arm is not None else 0
         c = PixelCanvas.for_cells(W - side, max(1, H - 1), self.mode)
         self.art.backdrop(c, self.t * 0.5)
         c.draw(s, 0, 0)
-        bw = min(W - side - 2, 50)
-        bh = min(H - 1, 6 + len(items) + len(wrap(intro, max(1, bw - 4))))
+        bw = min(W - side - 2, 54)
+        bh = min(H - 1, 7 + len(items) + len(wrap(intro, max(1, bw - 4))))
         box = Rect(max(0, (W - side - bw) // 2), max(0, (H - 1 - bh) // 2), bw, bh)
         inner = panel(s, box, title, focus=True, glass=0.8)
         self._status_line(inner, 0, 0, inner.width)
-        y = 2
+        self._arms_line(inner, 0, 1, inner.width)
+        y = 3
         for line in wrap(intro, max(1, inner.width)):
             inner.text(0, y, line, th.text)
             y += 1
         y += 1
-        for i, label in enumerate(items):
-            inner.text(0, y + i, (("▶ " if i == self.sel else "  ") + label)[:inner.width],
+        top = max(0, min(self.sel - (inner.height - y - 2), len(items) - (inner.height - y - 1)))
+        for i, label in enumerate(items[top:], top):
+            if y + i - top >= inner.height - 1:
+                break
+            inner.text(0, y + i - top, (("▶ " if i == self.sel else "  ") + label)[:inner.width],
                        th.accent if i == self.sel else th.text)
         if self.flash:
             inner.text(0, inner.height - 1, self.flash[:inner.width], th.warn)
         if side and preview is not None:
             self.big_card(s, Rect(W - side, 0, side, H - 1), preview, price=price)
+        elif side and arm is not None:
+            self.big_arm(s, Rect(W - side, 0, side, H - 1), arm[0], 1, price=arm[1])
 
     def _draw_rest(self, s: Surface) -> None:
         r = self.run
@@ -986,17 +1079,70 @@ class MoorScene(Scene):
 
     def _draw_shop(self, s: Surface) -> None:
         r = self.run
-        items = [f"{tr(c.name)}  {tr('{gold} gold', gold=p)}" for c, p in r.stock]
+        items = [f"{_card_name(c)}  {tr('{gold} gold', gold=p)}" for c, p in r.stock]
+        items += [f"◈ {tr(a.name)}  {tr('{gold} gold', gold=p)}" for a, p in r.arm_stock]
         items += [tr("Take a card out: {gold} gold", gold=r.remove_price), tr("Leave")]
-        preview = r.stock[self.sel] if self.sel < len(r.stock) else None
-        self._menu_screen(s, tr("A sutler"), tr("A sutler of the guard, with a cart of cards."), items,
-                          preview[0] if preview else None, preview[1] if preview else None)
+        cards = len(r.stock)
+        card = r.stock[self.sel] if self.sel < cards else None
+        arm = r.arm_stock[self.sel - cards] if cards <= self.sel < cards + len(r.arm_stock) else None
+        self._menu_screen(s, tr("A sutler"), tr("A sutler of the guard, with a cart of cards and arms."), items,
+                          card[0] if card else None, card[1] if card else None, arm=arm)
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("⏎", "buy"), ("d", "deck"), ("esc", "leave")], 1)
 
     def _draw_shrine(self, s: Surface) -> None:
         self._menu_screen(s, tr("A shrine"), tr("A shrine of Hearth, its light still burning in the dark."),
                           [tr("Upgrade a card"), tr("Let a card go"), tr("Walk on")])
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("⏎", "go"), ("d", "deck"), ("esc", "walk on")], 1)
+
+    def _draw_forge(self, s: Surface) -> None:
+        self._menu_screen(s, tr("A forge"), tr("The guard's armourers have set up a forge in the lee of a cairn. "
+                                               "For gold they will make your cards and arms stronger, as often as you can pay."),
+                          [tr("Upgrade a card"), tr("Temper an arm"), tr("Leave")])
+        key_hints(s, s.height - 1, [("↑↓", "choose"), ("⏎", "go"), ("d", "deck"), ("esc", "leave")], 1)
+
+    def _draw_reward_arm(self, s: Surface) -> None:
+        th = theme()
+        r = self.run
+        W, H = s.width, s.height
+        arms = r.reward.arms if r.reward else []
+        top = panel(s, Rect(0, 0, W, 3), tr("An arm from the elite"), focus=True)
+        top.text(0, 0, tr("Take one of these into every fight, or none. The card comes next.")[:top.width], ARM_COLOUR)
+        n = max(1, len(arms))
+        cw = min(32, (W - 2) // n - 1)
+        x0 = (W - (cw + 1) * n) // 2
+        for i, arm in enumerate(arms):
+            self.big_arm(s, Rect(x0 + i * (cw + 1), 3, cw, H - 6), arm, 1, lit=i == self.sel)
+        skip = tr("Take none")
+        s.text(max(0, (W - len(skip) - 4) // 2), H - 2, ("▶ " if self.sel >= len(arms) else "  ") + skip,
+               th.accent if self.sel >= len(arms) else th.muted)
+        key_hints(s, H - 1, [("←→", "choose"), ("⏎", "take"), ("s", "take none"), ("d", "deck")], 1)
+
+    def big_arm(self, s: Surface, rect: Rect, arm: Arm, tier: int = 1, lit: bool = True, price: int | None = None,
+                note: str = "") -> None:
+        """An arm drawn large: its name and tier, its picture, when it acts and what it does."""
+        th = theme()
+        edge = ARM_COLOUR if lit else _dim(ARM_COLOUR, 0.6)
+        s.fill(" ", f"on {_dim(ARM_COLOUR, 0.1)}", rect)
+        s.box(rect, "double" if lit else "rounded", edge)
+        inner = Rect(rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2)
+        if inner.w < 4 or inner.h < 3:
+            return
+        name = "◈ " + _arm_name(ArmInst(arm, tier))
+        s.text(inner.x, inner.y, name[:inner.w], f"bold {ARM_COLOUR}")
+        lines = wrap(arm.describe(tier), inner.w)
+        text_h = min(len(lines), max(1, inner.h // 3))
+        pic_h = max(0, inner.h - 2 - text_h - (1 if note or price is not None else 0))
+        self._picture(s, Rect(inner.x, inner.y + 1, inner.w, pic_h), arm.art)
+        y = inner.y + 1 + pic_h
+        tiers = "◆" * tier + "◇" * (len(arm.tiers) - tier)
+        kind = tr("arm") + (" · " + tr(arm.rarity) if arm.rarity != "starter" else "")
+        s.text(inner.x, y, f"{kind}  {tiers}"[:inner.w], ARM_COLOUR)
+        for i, line in enumerate(lines[:text_h]):
+            s.text(inner.x, y + 1 + i, line, th.text)
+        if price is not None:
+            s.text(inner.x, rect.y + rect.h - 2, tr("{gold} gold", gold=price)[:inner.w], "bold #ffd27a")
+        elif note:
+            s.text(inner.x, rect.y + rect.h - 2, note[:inner.w], th.muted)
 
     def _draw_pick(self, s: Surface) -> None:
         th = theme()
@@ -1005,38 +1151,71 @@ class MoorScene(Scene):
         side = self._side(W)
         idx = self._pickable()
         title = {"look": tr("Your deck"), "upgrade-rest": tr("Upgrade a card"), "upgrade-shrine": tr("Upgrade a card"),
-                 "remove-shrine": tr("Let a card go"), "remove-shop": tr("Take a card out")}.get(self.picking, "")
+                 "remove-shrine": tr("Let a card go"), "remove-shop": tr("Take a card out"),
+                 "forge-card": tr("Upgrade a card"), "forge-arm": tr("Temper an arm")}.get(self.picking, "")
         lw = W - side
         inner = panel(s, Rect(0, 0, lw, H - 1), title, focus=True)
+        if self.picking.startswith("forge"):
+            self._status_line(inner, 0, 0, inner.width)
+        top_row = 2 if self.picking.startswith("forge") else 0
+        if self.picking == "forge-arm":
+            arms = r.arms
+            if not idx:
+                inner.text(0, top_row, tr("Every arm is as strong as it gets"), th.muted)
+                key_hints(s, H - 1, [("esc", "back")], 1)
+                return
+            sel = min(self.sel, len(idx) - 1)
+            for n, i in enumerate(idx):
+                mark = "▶ " if n == sel else "  "
+                price = r.forge_price(arm=i)
+                inner.text(0, top_row + n, f"{mark}{_arm_name(arms[i])}  {tr('{gold} gold', gold=price)}"[:inner.width],
+                           th.accent if n == sel else ARM_COLOUR)
+            if side:
+                a = arms[idx[sel]]
+                self.big_arm(s, Rect(lw, 0, side, H - 1), a.arm, a.tier + 1, price=r.forge_price(arm=idx[sel]))
+            if self.flash:
+                inner.text(0, inner.height - 1, self.flash[:inner.width], th.warn)
+            key_hints(s, H - 1, [("↑↓", "choose"), ("⏎", "temper"), ("esc", "back")], 1)
+            return
         if self.picking == "look" and r.battle is not None and self.back_state == "battle":
             b = r.battle
-            groups = [(tr("In hand"), b.hand), (tr("To draw"), sorted(b.draw_pile, key=lambda c: c.card.name)),
-                      (tr("Discarded"), b.discard), (tr("Gone"), b.exhausted), (tr("In play"), b.in_play)]
-            cards = [inst for _, g in groups for inst in g]
+            groups = [b.hand, sorted(b.draw_pile, key=lambda c: c.card.name), b.discard, b.exhausted, b.in_play]
+            cards = [inst for g in groups for inst in g]
             idx = list(range(len(cards)))
         else:
             cards = r.deck
+        if self.picking == "look" and r.arms:                        # the arms carried, along the bottom
+            line = "◈ " + " · ".join(_arm_name(a) for a in r.arms)
+            inner.text(0, inner.height - 1, line[:inner.width], ARM_COLOUR)
         if not idx:
-            inner.text(0, 0, tr("No card can be chosen"), th.muted)
+            inner.text(0, top_row, tr("No card can be chosen"), th.muted)
             key_hints(s, H - 1, [("esc", "back")], 1)
             return
         sel = min(self.sel, len(idx) - 1)
         cols = max(1, inner.width // 24)
-        rows = max(1, inner.height)
+        rows = max(1, inner.height - top_row - (1 if self.picking == "look" and r.arms else 0))
         first = max(0, (sel // cols - rows + 1) * cols)
         for n, i in enumerate(idx[first:first + cols * rows]):
             inst = cards[i]
             card = inst.play
             col, row = n % cols, n // cols
             mark = "▶ " if first + n == sel else "  "
-            label = f"{mark}{card.cost} {tr(card.name.rstrip('+'))}{'+' if inst.upgraded else ''}"
-            inner.text(col * 24, row, label[:23], th.accent if first + n == sel else KIND_COLOURS.get(card.kind, th.text))
+            label = f"{mark}{card.cost} {_card_name(card)}"
+            inner.text(col * 24, top_row + row, label[:23],
+                       th.accent if first + n == sel else KIND_COLOURS.get(card.kind, th.text))
         if side:
             inst = cards[idx[sel]]
-            show = inst.card.upgraded() if self.picking.startswith("upgrade") else inst.play
-            self.big_card(s, Rect(lw, 0, side, H - 1), show, note=tr("upgraded") if self.picking.startswith("upgrade") else "")
+            ups = self.picking.startswith("upgrade") or self.picking == "forge-card"
+            show = inst.card.at_level(inst.level + 1) if ups else inst.play
+            price = r.forge_price(card=idx[sel]) if self.picking == "forge-card" else None
+            self.big_card(s, Rect(lw, 0, side, H - 1), show, price=price,
+                          note=tr("upgraded") if ups and price is None else "")
+        if self.flash and self.picking.startswith("forge"):
+            inner.text(0, inner.height - 1, self.flash[:inner.width], th.warn)
         if self.picking == "look":
             key_hints(s, H - 1, [("←→", "look"), ("esc", "back")], 1)
+        elif self.picking == "forge-card":
+            key_hints(s, H - 1, [("←→", "choose"), ("⏎", "upgrade"), ("esc", "back")], 1)
         else:
             key_hints(s, H - 1, [("←→", "choose"), ("⏎", "this one"), ("esc", "back")], 1)
 

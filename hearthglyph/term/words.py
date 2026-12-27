@@ -212,7 +212,7 @@ def collect_words(paths: Iterable["str | Path"], root: "str | Path | None" = Non
     files), as ``(file, words)`` in the order they're written, each once. Found where they're
     written whole: menu items and hints, key hints, dialogs, toasts, box and panel titles, text
     drawn on a surface, and :func:`tr`; and in the JSON catalogs of deck games (see
-    :mod:`hearthglyph.engine.deck`), the names of cards, foes and moves. ``root`` makes the file
+    :mod:`hearthglyph.engine.deck`), the names of cards, arms, foes and moves. ``root`` makes the file
     names relative."""
     paths = list(paths)
     files: list[Path] = []
@@ -268,8 +268,8 @@ def collect_words(paths: Iterable["str | Path"], root: "str | Path | None" = Non
 
 
 def _deck_words(path: Path) -> list[str]:
-    """The names a deck game's catalog shows (its title, cards, their text, foes and their
-    moves), or nothing for a JSON file that isn't one."""
+    """The names a deck game's catalog shows (its title, cards, their text, arms, foes and
+    their moves), or nothing for a JSON file that isn't one."""
     import json
     try:
         data = json.loads(path.read_text("utf-8"))
@@ -281,6 +281,7 @@ def _deck_words(path: Path) -> list[str]:
     for c in data["cards"]:
         if isinstance(c, dict):
             found += [c.get("name"), c.get("text")]
+    found += [a.get("name") for a in data.get("arms") or [] if isinstance(a, dict)]
     for foe in data["foes"]:
         if isinstance(foe, dict):
             found.append(foe.get("name"))

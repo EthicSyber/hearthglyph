@@ -273,3 +273,113 @@ def test_a_damaged_save_is_refused():
     with pytest.raises(HearthValueError, match="doesn't fit"):
         Run.load(cat, data)
     assert Card("x", "X", 1).upgraded().name == "X+"
+
+
+ARMS = {
+    "arms": [
+        {"key": "heart", "name": "Heart", "rarity": "starter", "when": "win",
+         "tiers": [[{"do": "heal", "n": 4}], [{"do": "heal", "n": 8}]]},
+        {"key": "wall", "name": "Wall", "when": "fight", "tiers": [[{"do": "block", "n": 7}], [{"do": "block", "n": 11}],
+                                                                   [{"do": "block", "n": 15}]]},
+        {"key": "flag", "name": "Flag", "rarity": "uncommon", "when": "turn", "effects": [{"do": "block", "n": 2}]},
+        {"key": "cell", "name": "Cell", "rarity": "rare", "when": "fight", "tiers": [[{"do": "energy", "n": 1}]]},
+        {"key": "purse", "name": "Purse", "when": "win", "tiers": [[{"do": "gold", "n": 10}]]},
+    ],
+    "starter_arms": ["heart"],
+}
+
+
+def armed(**more):
+    return load_catalog({**DATA, **ARMS, **more})
+
+
+def test_cards_upgrade_twice():
+    cat = load_catalog(DATA)
+    strike = cat.cards["strike"]
+    assert strike.at_level(0) is strike
+    assert strike.at_level(1).name == "Strike+" and strike.at_level(1).effects[0].n == 9
+    two = strike.at_level(2)
+    assert two.name == "Strike++" and two.effects[0].n == 12              # grows again by as much
+    guard = cat.cards["guard"].at_level(2)                                 # no upgrade written: a quarter more
+    assert guard.name == "Guard++" and guard.effects[0].n > 5
+    own = load_catalog({**DATA, "cards": DATA["cards"] + [
+        {"key": "x", "name": "X", "cost": 2, "effects": [{"do": "damage", "n": 5}], "upgrade": {"cost": 1},
+         "upgrade2": {"name": "Big X", "effects": [{"do": "damage", "n": 20}]}}]}).cards["x"]
+    assert own.at_level(1).cost == 1 and own.at_level(2).name == "Big X" and own.at_level(2).effects[0].n == 20
+    inst = CardInst(strike, 2)
+    assert inst.upgraded and inst.play.name == "Strike++"
+
+
+def test_arms_are_read_and_name_their_mistakes():
+    cat = armed()
+    assert set(cat.arms) == {"heart", "wall", "flag", "cell", "purse"} and cat.starter_arms == ["heart"]
+    assert cat.arms["wall"].describe(2) == "At the start of each fight: Gain 11 block."
+    assert cat.arms["flag"].describe() == "At the start of each turn: Gain 2 block."
+    assert cat.arms["purse"].describe() == "After each win: Gain 10 gold."
+    for bad, words in (({"arms": [{"key": "a", "when": "never", "tiers": [[{"do": "block", "n": 1}]]}]}, "when"),
+                       ({"arms": [{"key": "a", "tiers": []}]}, "tiers"),
+                       ({"arms": [{"key": "a", "tiers": [[{"do": "block", "n": 1}]] * 4}]}, "tiers"),
+                       ({"starter_arms": ["nope"]}, "nope"), ({"deeper": 3}, "share")):
+        with pytest.raises(HearthValueError, match=words):
+            load_catalog({**DATA, **bad})
+
+
+def test_arms_act_in_battle():
+    cat = armed()
+    from hearthglyph.engine.deck import ArmInst
+    arms = [ArmInst(cat.arms["wall"], 2), ArmInst(cat.arms["flag"]), ArmInst(cat.arms["cell"]), ArmInst(cat.arms["heart"])]
+    deck = [CardInst(cat.cards["strike"]) for _ in range(8)]
+    b = Battle(deck, [cat.foes["grunt"]], 50, 50, seed=1, arms=arms)
+    assert b.player.block == 11 + 2 and b.energy == 4                    # the fight's arms and the turn's
+    assert ("arm", "Wall II") in b.events and ("arm", "Heart") not in b.events
+    b.end_turn()
+    assert b.player.block == 2 and b.energy == 3                           # the next turn: only the flag
+
+
+def test_a_run_with_arms_rewards_and_the_forge():
+    cat = armed()
+    run = Run(cat, seed=5, floors=8)
+    assert [a.arm.key for a in run.arms] == ["heart"]
+    run.go(run.choices()[0])
+    b = run.battle
+    for f in b.foes:
+        f.hp = 0
+    b.end_turn()
+    run.battle.player.hp = 30
+    run.at.kind = "elite"
+    reward = run.finish()
+    assert run.hp == 34                                                    # the heart healed after the win
+    assert 35 <= reward.gold <= 50 and len(reward.arms) == 2 and len(reward.cards) == 3
+    run.take(reward.cards[0].key, arm=reward.arms[0].key)
+    assert len(run.arms) == 2 and len(run.deck) == len(cat.starter) + 1
+    node = type(run.at)
+    run.at, run.done_here, run.gold = node(3, 0, "forge"), False, 300
+    assert run.forge_price(card=0) == 40
+    assert run.forge(card=0) and run.forge(card=0) and run.deck[0].level == 2
+    assert run.forge_price(card=0) is None
+    with pytest.raises(HearthValueError, match="stronger"):
+        run.forge(card=0)
+    assert run.forge(arm=0) and run.arms[0].tier == 2 and run.arms[0].top
+    assert run.gold == 300 - 40 - 70 - 90
+    run.gold = 10
+    assert not run.forge(card=1)
+    run.leave()
+    run.at, run.done_here, run.gold = node(4, 0, "shop"), False, 999
+    run.arm_stock = [(cat.arms["purse"], 110)]
+    assert run.buy_arm(0) and run.arms[-1].arm.key == "purse" and run.gold == 889
+    again = Run.load(cat, run.save())
+    assert [(a.arm.key, a.tier) for a in again.arms] == [(a.arm.key, a.tier) for a in run.arms]
+    assert again.deck[0].level == 2
+
+
+def test_foes_grow_tougher_deeper_in():
+    cat = armed(deeper=0.5)
+    run = Run(cat, seed=2, floors=8)
+    run.go(run.choices()[0])
+    low = run.battle.foes[0].max_hp
+    node = type(run.at)
+    run.battle, run.done_here = None, True
+    run.at = node(4, 0, "battle", [0])
+    run.map[5] = [node(5, 0, "battle")]
+    run.go(run.map[5][0])
+    assert run.battle.foes[0].max_hp > low * 2                             # floor 5: three and a half times

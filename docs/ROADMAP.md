@@ -57,7 +57,8 @@ release actually holds.
 - a deckbuilding engine: cards and foes as data, battles with enemies who show their intent,
   statuses, and a run up a branching map with rewards, rests, shops, shrines and a boss
 - Lady Talos: Into the Moor, a deckbuilder: the march into Envordius Moor, every card's picture
-  drawn large, the void close up across the field, Vlad Wilhelmson at the top
+  drawn large, the void close up across the field, arms to carry and a forge to make cards and
+  arms stronger, Vlad Wilhelmson at the top
 
 ## After 0.19
 

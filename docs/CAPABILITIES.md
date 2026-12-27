@@ -1116,8 +1116,11 @@ hearthglyph talos --lang es          # in Spanish
 
 A deckbuilder that follows on from the gate that held. Lady Talos leads the Azure Guard into
 Envordius Moor, fight by fight, to the heart of it, where Vlad Wilhelmson waits. Start with ten
-cards and climb a branching map of battles, elites, rests, shops and shrines, taking a new card
-after every win, to face him at the top. Each turn brings three energy and five cards: attacks,
+cards and climb sixteen floors of battles, elites, rests, shops, shrines and forges, taking a new
+card after every win, to face him at the top. Every elite also gives up an arm to carry into
+every fight (a tempered ring guard, a honeycomb emitter, a charged plasma cell, a storm
+gauntlet and more), and the forge upgrades cards twice and tempers arms twice, for gold; the
+void grow tougher the deeper she goes. Each turn brings three energy and five cards: attacks,
 skills that guard and help, and powers that stay for the rest of the fight. The void show what
 they'll do next, so you choose whether to strike first or raise the shield.
 

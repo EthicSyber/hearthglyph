@@ -40,7 +40,14 @@ def play_on(app, scene, limit=4000):
                 else:
                     press(app, "e")
         elif st == "shop":
-            scene.sel = len(scene.run.stock) + 1                 # leave
+            scene.sel = len(scene.run.stock) + len(scene.run.arm_stock) + 1     # leave
+            press(app, "enter")
+        elif st == "forge":
+            if scene.run.gold >= 40 and scene.picking != "forge-card":
+                press(app, "enter")                              # upgrade a card once
+                press(app, "enter")
+                press(app, "escape")
+            scene.sel = 2                                        # and leave
             press(app, "enter")
         elif st == "shrine":
             press(app, "enter")                                  # upgrade a card
@@ -207,3 +214,49 @@ def test_its_words_are_found_and_translated(tmp_path):
     assert cat.cards["slash"].describe() == "Deal 6 damage."
     r = Run(cat, seed=1)
     assert r.choices()
+
+
+def test_an_elites_arm_the_forge_and_the_shops_arms(tmp_path):
+    from hearthglyph.engine.deck import Reward
+    scene = MoorScene(seed=6, folder=tmp_path, music=False)
+    app = app_for(scene)
+    press(app, "enter")
+    r = scene.run
+    assert r.floors == 16 and [a.arm.key for a in r.arms] == ["heart"]
+    node = type(r.map[0][0])
+    r.at, r.done_here = node(4, 0, "elite"), False
+    r.reward = Reward(40, [r.catalog.cards["twin"]], [r.catalog.arms["ring"], r.catalog.arms["cell"]])
+    scene.state, scene.sel = "reward-arm", 0
+    press(app, "right")
+    press(app, "enter")                                          # the cell
+    assert scene.state == "reward" and scene.chosen_arm == "cell"
+    press(app, "enter")                                          # and the card
+    assert [a.arm.key for a in r.arms] == ["heart", "cell"] and r.deck[-1].card.key == "twin"
+    r.at, r.done_here, r.gold = node(6, 0, "forge"), False, 200
+    scene.state, scene.sel = "forge", 0
+    press(app, "enter")
+    assert scene.picking == "forge-card"
+    press(app, "enter")
+    press(app, "enter")                                          # the first card, twice: Plasma Slash++
+    assert r.deck[0].level == 2 and r.gold == 200 - 40 - 70
+    press(app, "escape")
+    r.gold = 50
+    press(app, "down")
+    press(app, "enter")                                          # temper an arm: not enough gold
+    assert scene.picking == "forge-arm"
+    press(app, "enter")
+    assert scene.flash and r.arms[0].tier == 1
+    press(app, "escape")
+    scene.sel = 2
+    press(app, "enter")
+    assert scene.state == "map"
+    r.at, r.done_here, r.gold = node(8, 0, "shop"), False, 500
+    r.stock, r.arm_stock = [], [(r.catalog.arms["cape"], 150)]
+    scene.state, scene.sel = "shop", 0
+    press(app, "enter")
+    assert r.arms[-1].arm.key == "cape" and r.gold == 350
+    for size in ((50, 16), (110, 32)):                           # every new screen draws small and large
+        for state in ("forge", "reward-arm", "pick"):
+            scene.state, scene.picking = state, "forge-arm"
+            r.reward = Reward(10, [], [r.catalog.arms["ring"]])
+            App(scene, headless=size).step(dt=0.05)

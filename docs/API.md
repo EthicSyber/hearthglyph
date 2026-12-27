@@ -4191,7 +4191,7 @@ The words a program shows, read from its source files (folders are searched for 
 files), as `(file, words)` in the order they're written, each once. Found where they're
 written whole: menu items and hints, key hints, dialogs, toasts, box and panel titles, text
 drawn on a surface, and `tr`; and in the JSON catalogs of deck games (see
-:mod:`hearthglyph.engine.deck`), the names of cards, foes and moves. `root` makes the file
+:mod:`hearthglyph.engine.deck`), the names of cards, arms, foes and moves. `root` makes the file
 names relative.
 
 ### `words_text(found: Iterable[tuple[str, str]], lang: str, old: Mapping[str, str] | None = None, title: str = '') -> str`
@@ -13711,15 +13711,18 @@ Read a deck game's catalog from plain data (a JSON file's contents).
 
 :raises HearthValueError: for a mistake, naming where it is
 
-### `Catalog(cards: dict[str, Card], foes: dict[str, FoeKind], starter: list[str], encounters: dict[str, list[list[str]]], hp: int = 70, gold: int = 99, energy: int = 3, hand: int = 5, title: str = '')`
+### `Catalog(cards: dict[str, Card], foes: dict[str, FoeKind], starter: list[str], encounters: dict[str, list[list[str]]], hp: int = 70, gold: int = 99, energy: int = 3, hand: int = 5, title: str = '', arms: dict[str, Arm] = <factory>, starter_arms: list[str] = <factory>, deeper: float = 0.0)`
 
 *class*
 
 Everything a deck game is made of: `cards` and `foes` by key, the `starter` deck (card
 keys), the fights (`encounters`: lists of foe keys under `battle`, `elite` and `boss`),
-the player's starting `hp` and `gold`, `energy` a turn and `hand` size.
+the player's starting `hp` and `gold`, `energy` a turn and `hand` size, the
+`arms` there are to find (by key), with those carried from the start (`starter_arms`),
+and how much tougher foes get with each floor climbed (`deeper`: 0.05 adds a twentieth of
+their health a floor; the boss is as written).
 
-### `Card(key: str, name: str, cost: int, kind: str = 'attack', rarity: str = 'common', text: str = '', effects: tuple[Effect, ...] = (), exhaust: bool = False, upgrade: Mapping[str, Any] = <factory>, art: str = '')`
+### `Card(key: str, name: str, cost: int, kind: str = 'attack', rarity: str = 'common', text: str = '', effects: tuple[Effect, ...] = (), exhaust: bool = False, upgrade: Mapping[str, Any] = <factory>, art: str = '', upgrade2: Mapping[str, Any] = <factory>)`
 
 *class*
 
@@ -13729,16 +13732,19 @@ the player; made from the effects if empty), `effects`, whether it's `exhausted`
 played (gone for the rest of the battle), and `upgrade`, what changes when it's upgraded.
 
 - `.targets` — Does playing it need an enemy chosen?
-- `.upgraded() -> 'Card'` — The card upgraded (its name gains a +).
+- `.upgraded() -> 'Card'` — The card upgraded once (its name gains a +).
+- `.at_level(level: int) -> 'Card'` — The card upgraded `level` times (0 to :data:`MAX_LEVEL`). The second upgrade is `upgrade2` if the card has one; otherwise each number grows again by as much as the first upgrade added (or by a quarter, when the first upgrade only made it cheaper), and the name gains another +.
 - `.describe() -> str` — The card's text: its own, or made from its effects.
 
-### `CardInst(card: Card, upgraded: bool = False, uid: int = 0)`
+### `CardInst(card: Card, level: int = 0, uid: int = 0)`
 
 *class*
 
-A card in a deck: which card, whether it's upgraded, and an id of its own.
+A card in a deck: which card, how many times it's been upgraded (`level`, 0 to
+:data:`MAX_LEVEL`), and an id of its own.
 
-- `.play` — The card as it plays (upgraded if it is).
+- `.upgraded`
+- `.play` — The card as it plays, upgraded as far as it is.
 
 ### `Effect(do: str, n: int = 0, times: int = 1, to: str = '', status: str = '')`
 
@@ -13767,7 +13773,7 @@ buff, debuff; made from the effects if empty).
 
 - `.kind() -> str`
 
-### `Battle(deck: Iterable[CardInst], foes: Iterable[FoeKind], hp: int, max_hp: int, seed: Any = None, energy: int = 3, hand: int = 5, name: str = 'You')`
+### `Battle(deck: Iterable[CardInst], foes: Iterable[FoeKind], hp: int, max_hp: int, seed: Any = None, energy: int = 3, hand: int = 5, name: str = 'You', arms: Iterable[ArmInst] = ())`
 
 *class*
 
@@ -13818,20 +13824,25 @@ exposure are counted (before block).
 A climb up a map of `floors` floors with a deck built along the way, from the `catalog`.
 
 `choices` are the places you can go next; `go` goes, which starts a battle
-(`battle`), a rest (`rest`), a shop (`stock`, `buy`, `remove`)
-or a shrine (`shrine`). After a battle, `finish` collects it and `take` the
-card you choose from the `reward`. The run is won when the boss at the top falls.
+(`battle`), a rest (`rest`), a shop (`stock` and `arm_stock`,
+`buy`, `buy_arm`, `remove`), a shrine (`shrine`) or a forge
+(`forge`). After a battle, `finish` collects it and `take` the card (and,
+after an elite, the arm) you choose from the `reward`. The `arms` carried act in
+every fight. The run is won when the boss at the top falls.
 
 - `.choices() -> list[Node]` — Where you can go next (nowhere while a battle, a reward or this place isn't done).
 - `.lost`
 - `.over`
 - `.go(node: Node) -> str` — Go to `node` (one of `choices`); its kind. A fight starts `battle`, a shop fills `stock`.
 - `.finish() -> Reward | None` — Collect a finished battle: the health it left you with, and (if you won) the `reward`. None if the battle isn't over.
-- `.take(key: str | None) -> None` — Take one of the reward's cards into the deck (None takes none) and move on.
+- `.take(key: str | None, arm: str | None = None) -> None` — Take one of the reward's cards into the deck (None takes none), and `arm`, one of its arms (or none), and move on.
 - `.rest(upgrade: int | None = None) -> None` — At a rest: heal three tenths of your health, or upgrade the deck's card at index `upgrade`.
+- `.buy_arm(index: int) -> bool` — Buy the arm at `index` in the shop's `arm_stock`; False if you can't afford it.
+- `.forge_price(card: int | None = None, arm: int | None = None) -> int | None` — What the forge asks to upgrade the deck's card at `card` or temper the arm at `arm` (None when it can't go further).
+- `.forge(card: int | None = None, arm: int | None = None) -> bool` — At a forge, pay to upgrade the deck's card at `card` or temper the arm at `arm` once; as often as you can pay, until you `leave`. False if you can't afford it.
 - `.buy(index: int) -> bool` — Buy the card at `index` in the shop's `stock`; False if you can't afford it.
 - `.remove(index: int) -> bool` — At a shop, pay to take the deck's card at `index` out (the price goes up each time); False if you can't afford it.
-- `.leave() -> None` — Leave a shop (or a shrine, without taking its gift).
+- `.leave() -> None` — Leave a shop, a forge, or a shrine (without taking its gift).
 - `.shrine(upgrade: int | None = None, remove: int | None = None) -> None` — At a shrine, for free: upgrade the deck's card at `upgrade` or take out the one at `remove`.
 - `.save() -> dict[str, Any]` — The run as plain data (between places: a battle in progress isn't kept).
 - `.load(catalog: Catalog, data: Mapping[str, Any]) -> 'Run'` — A run from `save`'s data.
@@ -13843,11 +13854,12 @@ card you choose from the `reward`. The run is won when the boss at the top falls
 A place on the map: its `floor`, `index` along the floor, `kind` (one of
 :data:`NODE_KINDS`) and `links`, the indexes on the next floor it leads to.
 
-### `Reward(gold: int, cards: list[Card])`
+### `Reward(gold: int, cards: list[Card], arms: list[Arm] = <factory>)`
 
 *class*
 
-What winning a fight gives: `gold` and `cards` to choose one of (or none).
+What winning a fight gives: `gold`, `cards` to choose one of (or none), and after an
+elite, `arms` to choose one of too.
 
 ## Engine: the story editor
 

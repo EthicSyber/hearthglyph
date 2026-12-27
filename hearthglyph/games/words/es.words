@@ -218,12 +218,20 @@ Heal {n}.
 = Cura {n}.
 Lose {n} health.
 = Pierde {n} de vida.
+Gain {n} gold.
+= Gana {n} de oro.
 Gain {n} {status}.
 = Gana {n} de {status}.
 Give every enemy {n} {status}.
 = Aplica {n} de {status} a cada enemigo.
 Give {n} {status}.
 = Aplica {n} de {status}.
+At the start of each fight: {what}
+= Al empezar cada combate: {what}
+At the start of each turn: {what}
+= Al empezar cada turno: {what}
+After each win: {what}
+= Tras cada victoria: {what}
 
 == hearthglyph/engine/dungeon.py
 again
@@ -690,8 +698,12 @@ shop
 = tienda
 shrine
 = santuario
+forge
+= forja
 boss
 = jefe
+arm
+= arma
 attack
 = ataque
 skill
@@ -720,6 +732,8 @@ Not enough gold
 = No hay oro suficiente
 Your deck can't be smaller than five cards
 = Tu mazo no puede tener menos de cinco cartas
+You carry no arms yet
+= Aún no llevas armas
 blocked
 = bloqueado
 {who}: {move}
@@ -750,6 +764,8 @@ A sutler: cards for gold
 = Un vivandero: cartas por oro
 A shrine: better a card, or let one go
 = Un santuario: mejorar una carta, o dejar una
+A forge: stronger cards and arms, for gold
+= Una forja: cartas y armas más fuertes, por oro
 Vlad Wilhelmson waits
 = Vlad Wilhelmson espera
 choose a way
@@ -798,8 +814,8 @@ Take a card out: {gold} gold
 = Quitar una carta: {gold} de oro
 A sutler
 = Un vivandero
-A sutler of the guard, with a cart of cards.
-= Un vivandero de la guardia, con un carro de cartas.
+A sutler of the guard, with a cart of cards and arms.
+= Un vivandero de la guardia, con un carro de cartas y armas.
 A shrine
 = Un santuario
 A shrine of Hearth, its light still burning in the dark.
@@ -812,24 +828,30 @@ Walk on
 = Seguir adelante
 walk on
 = seguir
+A forge
+= Una forja
+The guard's armourers have set up a forge in the lee of a cairn. For gold they will make your cards and arms stronger, as often as you can pay.
+= Los armeros de la guardia han montado una forja al abrigo de un mojón. Por oro harán más fuertes tus cartas y armas, tantas veces como puedas pagar.
+Temper an arm
+= Templar un arma
+An arm from the elite
+= Un arma de la élite
+Take one of these into every fight, or none. The card comes next.
+= Llévate una de estas a cada combate, o ninguna. Luego viene la carta.
 Your deck
 = Tu mazo
 Take a card out
 = Quitar una carta
-In hand
-= En la mano
-To draw
-= Por robar
-Discarded
-= Descartadas
-Gone
-= Agotadas
-In play
-= En juego
+Every arm is as strong as it gets
+= Todas las armas están al máximo
+temper
+= templar
 No card can be chosen
 = No se puede elegir ninguna carta
 upgraded
 = mejorada
+upgrade
+= mejorar
 this one
 = esta
 The moor is cleansed
@@ -1450,6 +1472,26 @@ Heir of Hearth
 = Heredera de Hearth
 Plasma Storm
 = Tormenta de plasma
+Tourmaline Heart
+= Corazón de turmalina
+Tempered Ring Guard
+= Guarda de anillo templada
+Honeycomb Emitter
+= Emisor de panal
+Azure Banner
+= Estandarte azur
+Sutler's Purse
+= Bolsa del vivandero
+Charged Plasma Cell
+= Célula de plasma cargada
+Thorned Cape
+= Capa de espinas
+Ember Censer
+= Incensario de ascuas
+Storm Gauntlet
+= Guantelete de tormenta
+Circlet of the Heir
+= Diadema de la heredera
 Void soldier
 = Soldado del vacío
 Rifle burst

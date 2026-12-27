@@ -3890,7 +3890,21 @@ lists of small steps: `damage` (`n`, `times`, `to` an enemy, `all` or `random`),
 `exposed` (takes half as much again), `drained` (deals a quarter less), `burn` (loses health at
 the end of its turn) and `spikes` (hurts whoever hits it). A card can be an attack, a skill or a
 power (played once a battle, it stays), can exhaust (gone for the rest of the battle), and says
-what changes when it's upgraded.
+what changes when it's upgraded. A card can be upgraded twice (`Slash`, `Slash+`, `Slash++`):
+the second upgrade is `upgrade2` if it has one, or else its numbers grow again by as much as the
+first upgrade added.
+
+Arms are carried into every fight: each acts at the start of each `fight`, of each `turn`, or
+after each `win` (healing, or gold), and has up to three `tiers`, each stronger than the last.
+
+```json
+{"key": "wall", "name": "Honeycomb Emitter", "when": "fight",
+ "tiers": [[{"do": "block", "n": 7}], [{"do": "block", "n": 11}], [{"do": "block", "n": 15}]]}
+```
+
+A catalog lists them under `arms`, with those carried from the start under `starter_arms`, and
+`deeper` makes the foes tougher with every floor climbed (0.06 adds six hundredths of their
+health a floor; the boss is as written).
 
 ```python
 from hearthglyph.engine.deck import Battle, CardInst, Run, load_catalog
@@ -3925,8 +3939,10 @@ on, `intent(foe)` says what a foe means to do (with its damage worked out), and 
 happened for the screen to show (two foes of a kind are told apart by a letter: "Shade A",
 "Shade B"). A `Run` makes the map, starts each fight with `go`, collects it
 with `finish` (a `Reward` of gold and three cards to choose one of, taken with `take`), and has
-`rest` (heal or upgrade a card), `buy` and `remove` at shops and `shrine` (a free upgrade or
-removal). `Run.save()` and `Run.load()` keep it between places.
+`rest` (heal or upgrade a card), `buy`, `buy_arm` and `remove` at shops, `shrine` (a free
+upgrade or removal) and `forge` (upgrade a card or temper an arm for gold, as often as you can
+pay). An elite's reward has two arms to choose from as well as the cards (`take(card, arm=...)`).
+`Run.save()` and `Run.load()` keep it between places.
 
 A card's text is made from its effects ("Deal 6 damage. Gain 5 block.") out of whole phrases that
 a [words file](COOKBOOK.md#your-program-in-other-languages) can translate, and

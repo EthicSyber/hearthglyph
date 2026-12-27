@@ -30,7 +30,8 @@ from ..errors import HearthValueError
 from ..term.words import known, tr
 
 __all__ = ["Card", "CardInst", "Effect", "FoeKind", "Move", "Catalog", "load_catalog", "Fighter", "Foe", "Battle",
-           "Node", "Reward", "Run", "STATUSES", "HARMFUL", "KINDS", "RARITIES", "NODE_KINDS", "attack_damage"]
+           "Node", "Reward", "Run", "Arm", "ArmInst", "STATUSES", "HARMFUL", "KINDS", "RARITIES", "NODE_KINDS",
+           "WHENS", "MAX_LEVEL", "PRICES", "ARM_PRICES", "FORGE_PRICES", "attack_damage", "describe"]
 
 #: The statuses, and what each does.
 STATUSES = {
@@ -45,8 +46,12 @@ HARMFUL = {"exposed", "drained", "burn"}
 known("charge", "exposed", "drained", "burn", "spikes")
 KINDS = ("attack", "skill", "power")
 RARITIES = ("starter", "common", "uncommon", "rare")
-NODE_KINDS = ("battle", "elite", "rest", "shop", "shrine", "boss")
-_DOS = {"damage", "block", "draw", "energy", "heal", "lose", "status"}
+NODE_KINDS = ("battle", "elite", "rest", "shop", "shrine", "forge", "boss")
+#: When an arm does what it does: at the start of each fight, of each turn, or after each win.
+WHENS = ("fight", "turn", "win")
+#: How many times a card can be upgraded (Slash, Slash+, Slash++).
+MAX_LEVEL = 2
+_DOS = {"damage", "block", "draw", "energy", "heal", "lose", "status", "gold"}
 
 
 def _fail(where: str, message: str) -> HearthValueError:
@@ -104,6 +109,7 @@ class Card:
     exhaust: bool = False
     upgrade: Mapping[str, Any] = field(default_factory=dict)
     art: str = ""
+    upgrade2: Mapping[str, Any] = field(default_factory=dict)
 
     @property
     def targets(self) -> bool:
@@ -112,7 +118,7 @@ class Card:
                    for e in self.effects)
 
     def upgraded(self) -> "Card":
-        """The card upgraded (its name gains a +)."""
+        """The card upgraded once (its name gains a +)."""
         if not self.upgrade:
             return replace(self, name=self.name + "+")
         changes: dict[str, Any] = {"name": self.upgrade.get("name", self.name + "+")}
@@ -122,6 +128,34 @@ class Card:
         if "effects" in self.upgrade:
             changes["effects"] = tuple(self.upgrade["effects"])
         return replace(self, **changes)
+
+    def at_level(self, level: int) -> "Card":
+        """The card upgraded ``level`` times (0 to :data:`MAX_LEVEL`). The second upgrade is
+        ``upgrade2`` if the card has one; otherwise each number grows again by as much as the
+        first upgrade added (or by a quarter, when the first upgrade only made it cheaper), and the
+        name gains another +."""
+        if level <= 0:
+            return self
+        once = self.upgraded()
+        if level == 1:
+            return once
+        if self.upgrade2:
+            changes: dict[str, Any] = {"name": self.upgrade2.get("name", once.name + "+")}
+            for k in ("cost", "text", "exhaust"):
+                if k in self.upgrade2:
+                    changes[k] = self.upgrade2[k]
+            if "effects" in self.upgrade2:
+                changes["effects"] = tuple(self.upgrade2["effects"])
+            return replace(once, **changes)
+        grown = []
+        same = len(once.effects) == len(self.effects) and all(a.do == b.do for a, b in zip(once.effects, self.effects))
+        for i, e in enumerate(once.effects):
+            before = self.effects[i] if same else e
+            step_n, step_t = e.n - before.n, e.times - before.times
+            if step_n <= 0 and step_t <= 0:                   # the first upgrade didn't grow it
+                step_n = (e.n + 3) // 4 if e.n else 0
+            grown.append(replace(e, n=e.n + max(0, step_n), times=min(20, e.times + max(0, step_t))))
+        return replace(once, name=once.name + "+", effects=tuple(grown))
 
     def describe(self) -> str:
         """The card's text: its own, or made from its effects."""
@@ -155,6 +189,8 @@ def describe(effects: Iterable[Effect]) -> str:
             out.append(tr("Heal {n}.", n=n))
         elif e.do == "lose":
             out.append(tr("Lose {n} health.", n=n))
+        elif e.do == "gold":
+            out.append(tr("Gain {n} gold.", n=n))
         elif e.do == "status":
             status = tr(e.status)
             out.append(tr("Gain {n} {status}.", n=n, status=status) if e.to == "self" else
@@ -165,15 +201,60 @@ def describe(effects: Iterable[Effect]) -> str:
 
 @dataclass
 class CardInst:
-    """A card in a deck: which card, whether it's upgraded, and an id of its own."""
+    """A card in a deck: which card, how many times it's been upgraded (``level``, 0 to
+    :data:`MAX_LEVEL`), and an id of its own."""
     card: Card
-    upgraded: bool = False
+    level: int = 0
     uid: int = 0
 
     @property
+    def upgraded(self) -> bool:
+        return self.level > 0
+
+    @property
     def play(self) -> Card:
-        """The card as it plays (upgraded if it is)."""
-        return self.card.upgraded() if self.upgraded else self.card
+        """The card as it plays, upgraded as far as it is."""
+        return self.card.at_level(self.level)
+
+
+@dataclass(frozen=True)
+class Arm:
+    """Something carried into every fight: ``key``, ``name``, ``rarity``, ``when`` it acts (one
+    of :data:`WHENS`: at the start of each ``fight``, of each ``turn``, or after each ``win``),
+    and ``tiers``, its effects at each tier (tempering moves it up one), with ``art`` for the
+    screen."""
+    key: str
+    name: str
+    when: str
+    tiers: tuple[tuple[Effect, ...], ...]
+    rarity: str = "common"
+    art: str = ""
+
+    def effects(self, tier: int = 1) -> tuple[Effect, ...]:
+        return self.tiers[max(0, min(len(self.tiers), tier) - 1)]
+
+    def describe(self, tier: int = 1) -> str:
+        """What it does at ``tier``: ``At the start of each fight: Gain 6 block.``"""
+        what = describe(self.effects(tier))
+        return {"fight": tr("At the start of each fight: {what}", what=what),
+                "turn": tr("At the start of each turn: {what}", what=what),
+                "win": tr("After each win: {what}", what=what)}.get(self.when, what)
+
+
+@dataclass
+class ArmInst:
+    """An arm carried, at its ``tier`` (1 to as many tiers as it has)."""
+    arm: Arm
+    tier: int = 1
+
+    @property
+    def top(self) -> bool:
+        """Is it as strong as it gets?"""
+        return self.tier >= len(self.arm.tiers)
+
+    @property
+    def name(self) -> str:
+        return self.arm.name + (" " + "I" * self.tier if len(self.arm.tiers) > 1 and self.tier > 1 else "")
 
 
 @dataclass(frozen=True)
@@ -214,7 +295,10 @@ class FoeKind:
 class Catalog:
     """Everything a deck game is made of: ``cards`` and ``foes`` by key, the ``starter`` deck (card
     keys), the fights (``encounters``: lists of foe keys under ``battle``, ``elite`` and ``boss``),
-    the player's starting ``hp`` and ``gold``, ``energy`` a turn and ``hand`` size."""
+    the player's starting ``hp`` and ``gold``, ``energy`` a turn and ``hand`` size, the
+    ``arms`` there are to find (by key), with those carried from the start (``starter_arms``),
+    and how much tougher foes get with each floor climbed (``deeper``: 0.05 adds a twentieth of
+    their health a floor; the boss is as written)."""
     cards: dict[str, Card]
     foes: dict[str, FoeKind]
     starter: list[str]
@@ -224,6 +308,9 @@ class Catalog:
     energy: int = 3
     hand: int = 5
     title: str = ""
+    arms: dict[str, Arm] = field(default_factory=dict)
+    starter_arms: list[str] = field(default_factory=list)
+    deeper: float = 0.0               # each floor up adds this share to the health of the foes (not the boss)
 
 
 def load_catalog(data: Mapping[str, Any]) -> Catalog:
@@ -251,13 +338,16 @@ def load_catalog(data: Mapping[str, Any]) -> Catalog:
         effects = tuple(Effect.read(e, where) for e in c.get("effects") or [])
         if not effects:
             raise _fail(where, "a card needs at least one effect")
-        up = dict(c.get("upgrade") or {})
-        if "effects" in up:
-            up["effects"] = tuple(Effect.read(e, where + " (upgraded)") for e in up["effects"])
-        if "cost" in up and (not isinstance(up["cost"], int) or not 0 <= up["cost"] <= 9):
-            raise _fail(where, "the upgrade's cost is a whole number from 0 to 9")
+        ups = []
+        for name in ("upgrade", "upgrade2"):
+            up = dict(c.get(name) or {})
+            if "effects" in up:
+                up["effects"] = tuple(Effect.read(e, f"{where} ({name})") for e in up["effects"])
+            if "cost" in up and (not isinstance(up["cost"], int) or not 0 <= up["cost"] <= 9):
+                raise _fail(where, f"the {name}'s cost is a whole number from 0 to 9")
+            ups.append(up)
         cards[c["key"]] = Card(c["key"], str(c.get("name", c["key"])), cost, kind, rarity, str(c.get("text", "")),
-                               effects, bool(c.get("exhaust", False)), up, str(c.get("art", c["key"])))
+                               effects, bool(c.get("exhaust", False)), ups[0], str(c.get("art", c["key"])), ups[1])
     if not cards:
         raise HearthValueError("a deck game needs cards")
     foes: dict[str, FoeKind] = {}
@@ -301,12 +391,38 @@ def load_catalog(data: Mapping[str, Any]) -> Catalog:
             if not isinstance(g, list) or not 1 <= len(g) <= 4 or any(k not in foes for k in g):
                 raise _fail("encounters", f"a {kind} fight is a list of 1 to 4 foe keys: {g!r}")
         encounters[kind] = [list(g) for g in groups]
+    arms: dict[str, Arm] = {}
+    for i, a in enumerate(data.get("arms") or []):
+        where = f"arm {a.get('key', i) if isinstance(a, Mapping) else i}"
+        if not isinstance(a, Mapping) or not isinstance(a.get("key"), str) or not a["key"]:
+            raise _fail(where, "an arm needs a key")
+        if a["key"] in arms:
+            raise _fail(where, "two arms have this key")
+        when, rarity = a.get("when", "fight"), a.get("rarity", "common")
+        if when not in WHENS:
+            raise _fail(where, f"when is one of {', '.join(WHENS)}")
+        if rarity not in RARITIES:
+            raise _fail(where, f"rarity is one of {', '.join(RARITIES)}")
+        tiers = a.get("tiers") or ([a["effects"]] if a.get("effects") else [])
+        if not isinstance(tiers, list) or not 1 <= len(tiers) <= 3:
+            raise _fail(where, "an arm has 1 to 3 tiers, each a list of effects")
+        read = tuple(tuple(Effect.read(e, f"{where}, tier {t + 1}") for e in tier or []) for t, tier in enumerate(tiers))
+        if any(not t for t in read):
+            raise _fail(where, "every tier needs at least one effect")
+        arms[a["key"]] = Arm(a["key"], str(a.get("name", a["key"])), when, read, rarity, str(a.get("art", a["key"])))
+    starter_arms = list(data.get("starter_arms") or [])
+    for k in starter_arms:
+        if k not in arms:
+            raise _fail("starter_arms", f"there's no arm called {k!r}")
     nums = {k: data.get(k, d) for k, d in (("hp", 70), ("gold", 99), ("energy", 3), ("hand", 5))}
     for k, v in nums.items():
         if not isinstance(v, int) or v < (0 if k == "gold" else 1):
             raise _fail(k, "a whole number above 0")
+    deeper = data.get("deeper", 0)
+    if not isinstance(deeper, (int, float)) or not 0 <= deeper <= 1:
+        raise _fail("deeper", "a share from 0 to 1 (0.05 makes foes a twentieth tougher each floor)")
     return Catalog(cards, foes, starter, encounters, nums["hp"], nums["gold"], nums["energy"], nums["hand"],
-                   str(data.get("title", "")))
+                   str(data.get("title", "")), arms, starter_arms, float(deeper))
 
 
 # ------------------------------------------------------------------------------------------ battles
@@ -362,8 +478,10 @@ class Battle:
     happened to (two foes of a kind are told apart by a letter: "Void archer A", "Void archer B")."""
 
     def __init__(self, deck: Iterable[CardInst], foes: Iterable[FoeKind], hp: int, max_hp: int,
-                 seed: Any = None, energy: int = 3, hand: int = 5, name: str = "You"):
+                 seed: Any = None, energy: int = 3, hand: int = 5, name: str = "You",
+                 arms: Iterable[ArmInst] = ()):
         self.rng = random.Random(seed)
+        self.arms = [a for a in arms if a.arm.when in ("fight", "turn")]
         self.player = Fighter(name, hp, max_hp)
         self.foes: list[Foe] = []
         for kind in foes:
@@ -554,6 +672,14 @@ class Battle:
         self.energy = self.max_energy
         self.events.append(("turn", self.turn))
         self.draw(self.hand_size)
+        for a in self.arms:                              # the arms carried: some each fight, some each turn
+            if a.arm.when == "turn" or self.turn == 1:
+                self.events.append(("arm", a.name))
+                target = self.living()[0] if self.living() else None
+                for e in a.arm.effects(a.tier):
+                    self._apply(e, self.player, target, from_player=True)
+                    if self.over:
+                        return
 
     def end_turn(self) -> None:
         """End the player's turn: the hand is discarded, each foe makes its move, and the next turn
@@ -610,12 +736,17 @@ class Node:
 
 @dataclass
 class Reward:
-    """What winning a fight gives: ``gold`` and ``cards`` to choose one of (or none)."""
+    """What winning a fight gives: ``gold``, ``cards`` to choose one of (or none), and after an
+    elite, ``arms`` to choose one of too."""
     gold: int
     cards: list[Card]
+    arms: list[Arm] = field(default_factory=list)
 
 
 PRICES = {"common": 50, "uncommon": 75, "rare": 150}
+ARM_PRICES = {"starter": 100, "common": 110, "uncommon": 150, "rare": 210}
+#: What the forge charges: to upgrade a card to level 1 or 2, to temper an arm to tier 2 or 3.
+FORGE_PRICES = {"card": (40, 70), "arm": (90, 140)}
 REMOVE_PRICE = 75
 
 
@@ -623,9 +754,11 @@ class Run:
     """A climb up a map of ``floors`` floors with a deck built along the way, from the ``catalog``.
 
     :meth:`choices` are the places you can go next; :meth:`go` goes, which starts a battle
-    (:attr:`battle`), a rest (:meth:`rest`), a shop (:attr:`stock`, :meth:`buy`, :meth:`remove`)
-    or a shrine (:meth:`shrine`). After a battle, :meth:`finish` collects it and :meth:`take` the
-    card you choose from the :attr:`reward`. The run is won when the boss at the top falls."""
+    (:attr:`battle`), a rest (:meth:`rest`), a shop (:attr:`stock` and :attr:`arm_stock`,
+    :meth:`buy`, :meth:`buy_arm`, :meth:`remove`), a shrine (:meth:`shrine`) or a forge
+    (:meth:`forge`). After a battle, :meth:`finish` collects it and :meth:`take` the card (and,
+    after an elite, the arm) you choose from the :attr:`reward`. The :attr:`arms` carried act in
+    every fight. The run is won when the boss at the top falls."""
 
     def __init__(self, catalog: Catalog, seed: Any = None, floors: int = 12):
         if not 4 <= floors <= 30:
@@ -636,6 +769,8 @@ class Run:
         self.gold = catalog.gold
         self._uid = 0
         self.deck: list[CardInst] = [self._inst(catalog.cards[k]) for k in catalog.starter]
+        self.arms: list[ArmInst] = [ArmInst(catalog.arms[k]) for k in catalog.starter_arms]
+        self.arm_stock: list[tuple[Arm, int]] = []
         self.map: list[list[Node]] = self._make_map()
         self.at: Node | None = None
         self.battle: Battle | None = None
@@ -646,9 +781,9 @@ class Run:
         self.won = False
         self.fights = 0
 
-    def _inst(self, card: Card, upgraded: bool = False) -> CardInst:
+    def _inst(self, card: Card, level: int = 0) -> CardInst:
         self._uid += 1
-        return CardInst(card, upgraded, self._uid)
+        return CardInst(card, int(level), self._uid)
 
     # ------------------------------------------------------------------ the map
     def _make_map(self) -> list[list[Node]]:
@@ -665,6 +800,8 @@ class Run:
                 kinds = [self._kind_for(f) for _ in range(width)]
                 if f == self.floors // 2:              # a shop or a shrine somewhere halfway
                     kinds[self.rng.randrange(width)] = self.rng.choice(["shop", "shrine"])
+                if f == self.floors * 2 // 3 and "forge" not in kinds:   # and a forge two thirds up
+                    kinds[self.rng.randrange(width)] = "forge"
             floors.append([Node(f, i, k) for i, k in enumerate(kinds)])
         for f in range(self.floors - 1):
             here, there = floors[f], floors[f + 1]
@@ -680,14 +817,16 @@ class Run:
 
     def _kind_for(self, floor: int) -> str:
         roll = self.rng.random()
-        if floor >= 3 and roll < 0.16:
+        if floor >= 3 and roll < 0.15:
             return "elite"
-        if floor >= 2 and roll < 0.30:
+        if floor >= 2 and roll < 0.26:
             return "rest"
-        if roll < 0.40:
+        if roll < 0.33:
             return "shop"
-        if roll < 0.48:
+        if roll < 0.38:
             return "shrine"
+        if floor >= 3 and roll < 0.44:
+            return "forge"
         return "battle"
 
     def choices(self) -> list[Node]:
@@ -717,16 +856,31 @@ class Run:
         if node.kind in ("battle", "elite", "boss"):
             groups = self.catalog.encounters[node.kind]
             foes = [self.catalog.foes[k] for k in self.rng.choice(groups)]
+            grow = 1 + self.catalog.deeper * node.floor if node.kind != "boss" else 1
+            if grow != 1:                                  # deeper in, tougher foes
+                foes = [replace(k, hp=(round(k.hp[0] * grow), round(k.hp[1] * grow))) for k in foes]
             self.fights += 1
             self.battle = Battle(self.deck, foes, self.hp, self.max_hp, seed=f"{self.seed}:{self.fights}",
-                                 energy=self.catalog.energy, hand=self.catalog.hand)
+                                 energy=self.catalog.energy, hand=self.catalog.hand, arms=self.arms)
         elif node.kind == "shop":
             self.stock = [(c, PRICES[c.rarity] + self.rng.randint(-8, 8)) for c in self._offer(5, shop=True)]
+            self.arm_stock = [(a, ARM_PRICES[a.rarity] + self.rng.randint(-10, 10)) for a in self._offer_arms(2)]
         return node.kind
+
+    def _offer_arms(self, n: int) -> list[Arm]:
+        have = {a.arm.key for a in self.arms}
+        pool = [a for a in self.catalog.arms.values() if a.key not in have and a.rarity != "starter"]
+        weights = {"common": 50, "uncommon": 35, "rare": 15}
+        out: list[Arm] = []
+        while pool and len(out) < n:
+            arm = self.rng.choices(pool, [weights[a.rarity] for a in pool])[0]
+            out.append(arm)
+            pool.remove(arm)
+        return out
 
     def _offer(self, n: int, elite: bool = False, shop: bool = False) -> list[Card]:
         pool = [c for c in self.catalog.cards.values() if c.rarity != "starter"]
-        weights = {"common": 60, "uncommon": 35 if elite or shop else 30, "rare": 12 if elite else 6}
+        weights = {"common": 55, "uncommon": 40 if elite or shop else 34, "rare": 20 if elite else 10}
         out: list[Card] = []
         while pool and len(out) < n:
             card = self.rng.choices(pool, [weights[c.rarity] for c in pool])[0]
@@ -750,13 +904,22 @@ class Run:
             self.won = True
             self.done_here = True
             return Reward(0, [])
-        gold = self.rng.randint(25, 35) if kind == "elite" else self.rng.randint(10, 20)
+        for a in self.arms:                            # arms that act after a win
+            if a.arm.when == "win":
+                for e in a.arm.effects(a.tier):
+                    if e.do == "heal":
+                        self.hp = min(self.max_hp, self.hp + e.n)
+                    elif e.do == "gold":
+                        self.gold += e.n
+        gold = self.rng.randint(35, 50) if kind == "elite" else self.rng.randint(15, 25)
         self.gold += gold
-        self.reward = Reward(gold, self._offer(3, elite=kind == "elite"))
+        self.reward = Reward(gold, self._offer(3, elite=kind == "elite"),
+                             self._offer_arms(2) if kind == "elite" else [])
         return self.reward
 
-    def take(self, key: str | None) -> None:
-        """Take one of the reward's cards into the deck (None takes none) and move on."""
+    def take(self, key: str | None, arm: str | None = None) -> None:
+        """Take one of the reward's cards into the deck (None takes none), and ``arm``, one of its
+        arms (or none), and move on."""
         if self.reward is None:
             raise HearthValueError("there's no reward to take")
         if key is not None:
@@ -764,6 +927,11 @@ class Run:
             if card is None:
                 raise HearthValueError(f"{key!r} isn't one of the cards on offer")
             self.deck.append(self._inst(card))
+        if arm is not None:
+            found = next((a for a in self.reward.arms if a.key == arm), None)
+            if found is None:
+                raise HearthValueError(f"{arm!r} isn't one of the arms on offer")
+            self.arms.append(ArmInst(found))
         self.reward = None
         self.done_here = True
 
@@ -780,9 +948,53 @@ class Run:
         self.done_here = True
 
     def _upgrade(self, index: int) -> None:
-        if not 0 <= index < len(self.deck) or self.deck[index].upgraded:
+        if not 0 <= index < len(self.deck) or self.deck[index].level >= MAX_LEVEL:
             raise HearthValueError("that card can't be upgraded")
-        self.deck[index].upgraded = True
+        self.deck[index].level += 1
+
+    def buy_arm(self, index: int) -> bool:
+        """Buy the arm at ``index`` in the shop's :attr:`arm_stock`; False if you can't afford it."""
+        if self.at is None or self.at.kind != "shop" or not 0 <= index < len(self.arm_stock):
+            raise HearthValueError("there's nothing there to buy")
+        arm, price = self.arm_stock[index]
+        if self.gold < price:
+            return False
+        self.gold -= price
+        self.arms.append(ArmInst(arm))
+        self.arm_stock.pop(index)
+        return True
+
+    def forge_price(self, card: int | None = None, arm: int | None = None) -> int | None:
+        """What the forge asks to upgrade the deck's card at ``card`` or temper the arm at ``arm``
+        (None when it can't go further)."""
+        if card is not None:
+            level = self.deck[card].level
+            return FORGE_PRICES["card"][level] if level < MAX_LEVEL else None
+        if arm is not None:
+            a = self.arms[arm]
+            return FORGE_PRICES["arm"][min(a.tier, 2) - 1] if not a.top else None
+        return None
+
+    def forge(self, card: int | None = None, arm: int | None = None) -> bool:
+        """At a forge, pay to upgrade the deck's card at ``card`` or temper the arm at ``arm``
+        once; as often as you can pay, until you :meth:`leave`. False if you can't afford it."""
+        if self.at is None or self.at.kind != "forge" or self.done_here:
+            raise HearthValueError("you're not at a forge")
+        if (card is None) == (arm is None):
+            raise HearthValueError("the forge works on one card or one arm")
+        if card is not None and not 0 <= card < len(self.deck) or arm is not None and not 0 <= arm < len(self.arms):
+            raise HearthValueError("there's no such card or arm")
+        price = self.forge_price(card, arm)
+        if price is None:
+            raise HearthValueError("it can't be made any stronger")
+        if self.gold < price:
+            return False
+        self.gold -= price
+        if card is not None:
+            self.deck[card].level += 1
+        else:
+            self.arms[arm].tier += 1
+        return True
 
     def buy(self, index: int) -> bool:
         """Buy the card at ``index`` in the shop's :attr:`stock`; False if you can't afford it."""
@@ -809,10 +1021,10 @@ class Run:
         return True
 
     def leave(self) -> None:
-        """Leave a shop (or a shrine, without taking its gift)."""
-        if self.at is None or self.at.kind not in ("shop", "shrine"):
+        """Leave a shop, a forge, or a shrine (without taking its gift)."""
+        if self.at is None or self.at.kind not in ("shop", "shrine", "forge"):
             raise HearthValueError("there's nothing to leave")
-        self.stock = []
+        self.stock, self.arm_stock = [], []
         self.done_here = True
 
     def shrine(self, upgrade: int | None = None, remove: int | None = None) -> None:
@@ -834,7 +1046,7 @@ class Run:
     def save(self) -> dict[str, Any]:
         """The run as plain data (between places: a battle in progress isn't kept)."""
         return {"seed": self.seed, "floors": self.floors, "hp": self.hp, "max_hp": self.max_hp, "gold": self.gold,
-                "deck": [[c.card.key, c.upgraded] for c in self.deck],
+                "deck": [[c.card.key, c.level] for c in self.deck], "arms": [[a.arm.key, a.tier] for a in self.arms],
                 "map": [[[n.kind, n.links] for n in floor] for floor in self.map],
                 "at": [self.at.floor, self.at.index] if self.at else None, "done": self.done_here or
                 self.battle is not None or self.reward is not None, "won": self.won, "fights": self.fights,
@@ -850,8 +1062,11 @@ class Run:
             run = cls(catalog, data["seed"], data["floors"])
             run.hp, run.max_hp, run.gold = int(data["hp"]), int(data["max_hp"]), int(data["gold"])
             run.deck = []
-            for key, up in data["deck"]:
-                run.deck.append(run._inst(catalog.cards[key], bool(up)))
+            for key, level in data["deck"]:
+                run.deck.append(run._inst(catalog.cards[key], max(0, min(MAX_LEVEL, int(level)))))
+            if "arms" in data:
+                run.arms = [ArmInst(catalog.arms[key], max(1, min(len(catalog.arms[key].tiers), int(tier))))
+                            for key, tier in data["arms"]]
             run.map = [[Node(f, i, k, list(links)) for i, (k, links) in enumerate(floor)]
                        for f, floor in enumerate(data["map"])]
             if data.get("at"):
