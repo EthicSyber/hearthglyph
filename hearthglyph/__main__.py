@@ -65,6 +65,7 @@ TARGETS = {
     "duel": "Ember Duel: a fighting game in the Kindle world: arcade, versus, training, trials and replays",
     "trials": "combo trials: choose a fighter and land each combo on the dummy",
     "talos": "Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos",
+    "moor": "Lady Talos: Into the Moor, a deckbuilder: march into Envordius Moor, a card after every win, Vlad Wilhelmson at the top: hearthglyph moor",
     "novel": "read a visual novel written as a plain-text story: novel FILE.story",
     "translate": "start or bring up to date a translation: translate FILE.story LANG (a story), talos LANG, or words LANG (the games' menus and messages); read it with --lang",
     "storyedit": "the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos]",
@@ -105,7 +106,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "wing", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "novel", "talos", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "wing", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "novel", "talos", "moor", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -412,6 +413,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "talos":
         from .games.talos import talos
         return talos(lang=args.lang), "Hearth Kingdom: Lady Talos"
+    if w == "moor":
+        from .games.moor import MoorScene
+        return MoorScene(seed=args.seed), "Lady Talos: Into the Moor"
     if w == "novel":
         from .engine.novel import NovelScene, load_story
         from .errors import HearthValueError

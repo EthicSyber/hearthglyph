@@ -4190,7 +4190,9 @@ aren't there; their language and the translations together.
 The words a program shows, read from its source files (folders are searched for `.py`
 files), as `(file, words)` in the order they're written, each once. Found where they're
 written whole: menu items and hints, key hints, dialogs, toasts, box and panel titles, text
-drawn on a surface, and `tr`. `root` makes the file names relative.
+drawn on a surface, and `tr`; and in the JSON catalogs of deck games (see
+:mod:`hearthglyph.engine.deck`), the names of cards, foes and moves. `root` makes the file
+names relative.
 
 ### `words_text(found: Iterable[tuple[str, str]], lang: str, old: Mapping[str, str] | None = None, title: str = '') -> str`
 
@@ -13771,7 +13773,8 @@ buff, debuff; made from the effects if empty).
 
 One fight. `deck` is the cards (`CardInst`), `foes` the kinds to fight, `hp` and
 `max_hp` the player's health. Play cards with `play`, end the turn with
-`end_turn`; `events` lists what happened, for the screen to show.
+`end_turn`; `events` lists what happened, for the screen to show, naming who it
+happened to (two foes of a kind are told apart by a letter: "Void archer A", "Void archer B").
 
 - `.won`
 - `.lost`

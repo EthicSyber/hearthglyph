@@ -40,6 +40,7 @@ class TitleScene(Scene):
             MenuItem("Ember Drive", "drive", hint="a road racer at night · boost"),
             MenuItem("Ember Wing", "wing", hint="shoot-'em-up · red lasers · wardens"),
             MenuItem("Lady Talos", "talos", hint="a visual novel · Hearth Kingdom"),
+            MenuItem("Into the Moor", "moor", hint="a deckbuilder · Lady Talos marches on"),
             MenuItem("Terminal Showcase", "showcase", hint="engine test bench"),
             MenuItem("Options", "options", hint="theme · speed · sound · captions · language"),
             MenuItem("Quit", "quit"),
@@ -118,6 +119,9 @@ class TitleScene(Scene):
         elif v == "talos":
             from .talos import TalosScene
             self.app.push(TalosScene())
+        elif v == "moor":
+            from .moor import MoorScene
+            self.app.push(MoorScene())
         elif v == "arena":
             from .arena import ArenaScene
             self.app.push(ArenaScene())

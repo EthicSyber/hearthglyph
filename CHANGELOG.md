@@ -71,7 +71,17 @@ All notable changes are recorded here. The format follows
   (damage, block, draw, energy, heal, lose, status); battles with a draw pile, a hand, energy,
   exhausted cards and powers, and foes who show their intent; five statuses (charge, exposed,
   drained, burn, spikes); and a run up a branching map of battles, elites, rests, shops, shrines and
-  a boss, with card rewards, upgrades and removals, saved and loaded as plain data.
+  a boss, with card rewards, upgrades and removals, saved and loaded as plain data. Two foes of
+  a kind are told apart by a letter, and a card's text is made of whole phrases that can be
+  translated.
+- Lady Talos: Into the Moor (`hearthglyph moor`, and on the title menu), a deckbuilder: the
+  march into Envordius Moor after the gate held, a climb of fights, elites, rests, shops and
+  shrines to Vlad Wilhelmson, a card after every win. Every card has a picture drawn in code,
+  shown large beside the hand (faces with their weapons, weapons alone, the moor), and the void
+  stand close up with their weapons across the field. The climb is kept between places; in
+  Spanish too.
+- `collect_words` (and so `hearthglyph translate words`) finds the names in deck games' JSON
+  catalogs too.
 
 ## [0.19.0] - 2026-12-25
 

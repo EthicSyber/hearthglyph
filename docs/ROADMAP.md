@@ -56,6 +56,8 @@ release actually holds.
   and Spanish for every game; the toolkit translates where it draws words, for any program
 - a deckbuilding engine: cards and foes as data, battles with enemies who show their intent,
   statuses, and a run up a branching map with rewards, rests, shops, shrines and a boss
+- Lady Talos: Into the Moor, a deckbuilder: the march into Envordius Moor, every card's picture
+  drawn large, the void close up across the field, Vlad Wilhelmson at the top
 
 ## After 0.19
 
@@ -75,7 +77,7 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 **0.20, story and cards:** a
-deckbuilder, a metroidvania, and packing a game into a single file.
+deckbuilder template, a metroidvania, and packing a game into a single file.
 
 ## The security track
 

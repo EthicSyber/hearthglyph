@@ -1935,6 +1935,19 @@ def clip_talos() -> None:
     record("talos", scene, (84, 26), script, "hearthglyph talos", fps=12)
 
 
+def clip_moor() -> None:
+    """Lady Talos: Into the Moor: the march begun, the first fight, a look along the hand at the
+    cards drawn large, Tourmaline Strike aimed at the archer, the shield raised, and the void's
+    turn."""
+    import tempfile
+    from hearthglyph.games.moor import MoorScene
+    scene = MoorScene(seed=0, folder=tempfile.mkdtemp(), music=False, mode="quadrant")   # it keeps the climb
+    script: list = [("wait", 2.0), "enter", ("wait", 1.6), "enter", ("wait", 1.4), "right", ("wait", 0.9),
+                    "right", ("wait", 0.9), "left", "left", ("wait", 1.0), "enter", ("wait", 0.6), "right",
+                    ("wait", 0.6), "enter", ("wait", 1.6), "enter", ("wait", 1.2), "e", ("wait", 3.2)]
+    record("moor", scene, (92, 28), script, "hearthglyph moor", fps=8)
+
+
 def clip_storyedit() -> None:
     """The story editor on Lady Talos's script: the map following the cursor, a jump followed to
     its scene, a mistake typed and marked, then the story played from the scene you're in."""
@@ -1974,7 +1987,8 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "tracker": clip_tracker, "beat": clip_beat, "sequencer": clip_sequencer, "voices": clip_voices,
          "sounds": clip_sounds, "fall": clip_fall,
          "hearth": clip_hearth, "drive": clip_drive,
-         "wing": clip_wing, "talos": clip_talos, "storyedit": clip_storyedit}
+         "wing": clip_wing, "talos": clip_talos, "storyedit": clip_storyedit,
+         "moor": clip_moor}
 CLIPS.update({name: (lambda n=name: tour(n)) for name in TOURS})
 
 

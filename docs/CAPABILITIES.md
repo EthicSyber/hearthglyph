@@ -498,6 +498,7 @@ hearthglyph novel my.story --lang es # read it in Spanish
 hearthglyph --lang es                # every game's menus and messages in Spanish
 hearthglyph translate words fr       # start the games' words in French
 hearthglyph talos                    # Hearth Kingdom: Lady Talos, a visual novel with four endings
+hearthglyph moor                     # Lady Talos: Into the Moor, a deckbuilder: a climb through Envordius Moor
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit
@@ -1111,6 +1112,30 @@ hearthglyph talos --lang es          # in Spanish
 
 ![Hearth Kingdom: Lady Talos: the alarms at Helms Gate, Talos taking the report, then Vlad Wilhelmson at the breach, his knights' eyes burning her stolen pink](images/talos.gif)
 
+## Lady Talos: Into the Moor
+
+A deckbuilder that follows on from the gate that held. Lady Talos leads the Azure Guard into
+Envordius Moor, fight by fight, to the heart of it, where Vlad Wilhelmson waits. Start with ten
+cards and climb a branching map of battles, elites, rests, shops and shrines, taking a new card
+after every win, to face him at the top. Each turn brings three energy and five cards: attacks,
+skills that guard and help, and powers that stay for the rest of the fight. The void show what
+they'll do next, so you choose whether to strike first or raise the shield.
+
+Every card has a picture drawn in code, large beside the hand: faces with their weapons (Talos
+and her ring-guarded blade, flames running along it; Captain Halloran in the great helm; Sera,
+Kestrel and Brannoc), weapons alone (the honeycomb holo-shield, the plasma core, the winged
+crest) and the moor itself. Talos faces the void across the field, the void close up with their
+weapons (soldiers, archers, assassins, guards, lancers, rocketeers, battalion heavies) and Vlad
+at the top. The climb is kept between places, and the cards and foes are data,
+`hearthglyph/games/decks/moor.json`, played by the [deckbuilding engine](ENGINE.md#deckbuilders).
+It speaks Spanish too (Options → Language, or `--lang es`).
+
+```sh
+hearthglyph moor
+```
+
+![Lady Talos: Into the Moor: the march begun, the first fight against a void soldier and archer, the cards looked through and drawn large, Tourmaline Strike aimed at the archer, the shield raised, and the void's turn](images/moor.gif)
+
 ## Project layout
 
 ```
@@ -1138,7 +1163,8 @@ hearthglyph/
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,
               Ember Arena, Ember Crypt, Ember Hold, Ember Front, Ember Duel, Ember Delve, Ember Beat,
               Ember Fall, Ember Hearth, Ember Drive, Ember Wing, Hearth Kingdom: Lady Talos
-              (talos, talos_art and stories/)
+              (talos, talos_art and stories/), Lady Talos: Into the Moor (moor, moor_art
+              and decks/)
 docs/         guides, tutorials, reference and generated pages
 examples/     the finished tutorial programs (t01–t27)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py

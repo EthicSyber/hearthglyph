@@ -1,0 +1,106 @@
+{
+  "title": "Lady Talos: Into the Moor",
+  "hp": 72,
+  "gold": 99,
+  "energy": 3,
+  "hand": 5,
+  "starter": ["slash", "slash", "slash", "slash", "slash", "shield", "shield", "shield", "shield", "tourmaline"],
+  "cards": [
+    {"key": "slash", "name": "Plasma Slash", "cost": 1, "kind": "attack", "rarity": "starter", "art": "slash",
+     "effects": [{"do": "damage", "n": 6}], "upgrade": {"effects": [{"do": "damage", "n": 9}]}},
+    {"key": "shield", "name": "Holo-shield", "cost": 1, "kind": "skill", "rarity": "starter", "art": "shield",
+     "effects": [{"do": "block", "n": 5}], "upgrade": {"effects": [{"do": "block", "n": 8}]}},
+    {"key": "tourmaline", "name": "Tourmaline Strike", "cost": 2, "kind": "attack", "rarity": "starter", "art": "tourmaline",
+     "effects": [{"do": "damage", "n": 8}, {"do": "status", "status": "exposed", "n": 2}],
+     "upgrade": {"effects": [{"do": "damage", "n": 10}, {"do": "status", "status": "exposed", "n": 3}]}},
+
+    {"key": "twin", "name": "Twin Arc", "cost": 1, "kind": "attack", "art": "twin",
+     "effects": [{"do": "damage", "n": 4, "times": 2}], "upgrade": {"effects": [{"do": "damage", "n": 6, "times": 2}]}},
+    {"key": "sweep", "name": "Sweeping Blade", "cost": 1, "kind": "attack", "art": "sweep",
+     "effects": [{"do": "damage", "n": 5, "to": "all"}], "upgrade": {"effects": [{"do": "damage", "n": 8, "to": "all"}]}},
+    {"key": "rally", "name": "Rally the Guard", "cost": 1, "kind": "skill", "art": "rally",
+     "effects": [{"do": "block", "n": 6}, {"do": "draw", "n": 1}],
+     "upgrade": {"effects": [{"do": "block", "n": 8}, {"do": "draw", "n": 2}]}},
+    {"key": "volley", "name": "Kestrel's Volley", "cost": 1, "kind": "attack", "art": "volley",
+     "effects": [{"do": "damage", "n": 3, "times": 3, "to": "random"}],
+     "upgrade": {"effects": [{"do": "damage", "n": 3, "times": 5, "to": "random"}]}},
+    {"key": "spark", "name": "Gauntlet Spark", "cost": 0, "kind": "attack", "art": "spark",
+     "effects": [{"do": "damage", "n": 3}, {"do": "status", "status": "drained", "n": 1}],
+     "upgrade": {"effects": [{"do": "damage", "n": 4}, {"do": "status", "status": "drained", "n": 2}]}},
+    {"key": "honeycomb", "name": "Honeycomb Wall", "cost": 2, "kind": "skill", "art": "honeycomb",
+     "effects": [{"do": "block", "n": 13}], "upgrade": {"effects": [{"do": "block", "n": 18}]}},
+    {"key": "brand", "name": "Ember Brand", "cost": 1, "kind": "attack", "art": "brand",
+     "effects": [{"do": "damage", "n": 4}, {"do": "status", "status": "burn", "n": 3}],
+     "upgrade": {"effects": [{"do": "damage", "n": 5}, {"do": "status", "status": "burn", "n": 5}]}},
+    {"key": "breath", "name": "Second Wind", "cost": 0, "kind": "skill", "art": "breath", "exhaust": true,
+     "effects": [{"do": "energy", "n": 1}, {"do": "draw", "n": 2}],
+     "upgrade": {"effects": [{"do": "energy", "n": 2}, {"do": "draw", "n": 2}]}},
+
+    {"key": "core", "name": "Charge the Core", "cost": 1, "kind": "power", "rarity": "uncommon", "art": "core",
+     "effects": [{"do": "status", "status": "charge", "n": 2, "to": "self"}],
+     "upgrade": {"effects": [{"do": "status", "status": "charge", "n": 3, "to": "self"}]}},
+    {"key": "aegis", "name": "Spiked Aegis", "cost": 1, "kind": "power", "rarity": "uncommon", "art": "aegis",
+     "effects": [{"do": "status", "status": "spikes", "n": 3, "to": "self"}],
+     "upgrade": {"effects": [{"do": "status", "status": "spikes", "n": 5, "to": "self"}]}},
+    {"key": "cannon", "name": "Brannoc's Cannon", "cost": 2, "kind": "attack", "rarity": "uncommon", "art": "cannon",
+     "effects": [{"do": "damage", "n": 15}], "upgrade": {"effects": [{"do": "damage", "n": 20}]}},
+    {"key": "sera", "name": "Sera's Blade", "cost": 2, "kind": "attack", "rarity": "uncommon", "art": "sera",
+     "effects": [{"do": "damage", "n": 11}, {"do": "draw", "n": 1}],
+     "upgrade": {"effects": [{"do": "damage", "n": 14}, {"do": "draw", "n": 2}]}},
+    {"key": "order", "name": "Halloran's Order", "cost": 1, "kind": "skill", "rarity": "uncommon", "art": "order", "exhaust": true,
+     "effects": [{"do": "energy", "n": 2}, {"do": "block", "n": 4}], "upgrade": {"cost": 0}},
+    {"key": "crest", "name": "Crest of Hearth", "cost": 1, "kind": "skill", "rarity": "uncommon", "art": "crest", "exhaust": true,
+     "effects": [{"do": "heal", "n": 7}, {"do": "block", "n": 4}],
+     "upgrade": {"effects": [{"do": "heal", "n": 10}, {"do": "block", "n": 6}]}},
+
+    {"key": "lastlight", "name": "Last Light", "cost": 3, "kind": "attack", "rarity": "rare", "art": "lastlight", "exhaust": true,
+     "effects": [{"do": "damage", "n": 12, "to": "all"}, {"do": "status", "status": "burn", "n": 4, "to": "all"}],
+     "upgrade": {"effects": [{"do": "damage", "n": 16, "to": "all"}, {"do": "status", "status": "burn", "n": 5, "to": "all"}]}},
+    {"key": "heir", "name": "Heir of Hearth", "cost": 2, "kind": "power", "rarity": "rare", "art": "heir",
+     "effects": [{"do": "status", "status": "charge", "n": 2, "to": "self"}, {"do": "status", "status": "spikes", "n": 2, "to": "self"}],
+     "upgrade": {"cost": 1}},
+    {"key": "storm", "name": "Plasma Storm", "cost": 2, "kind": "attack", "rarity": "rare", "art": "storm",
+     "effects": [{"do": "damage", "n": 4, "times": 4, "to": "random"}],
+     "upgrade": {"effects": [{"do": "damage", "n": 4, "times": 6, "to": "random"}]}}
+  ],
+  "foes": [
+    {"key": "soldier", "name": "Void soldier", "hp": [18, 22], "art": "soldier", "moves": [
+      {"name": "Rifle burst", "effects": [{"do": "damage", "n": 3, "times": 2}]},
+      {"name": "Aimed shot", "effects": [{"do": "damage", "n": 8}]},
+      {"name": "Take cover", "effects": [{"do": "block", "n": 6}, {"do": "damage", "n": 3}]}]},
+    {"key": "archer", "name": "Void archer", "hp": [13, 16], "art": "archer", "moves": [
+      {"name": "Violet arrow", "effects": [{"do": "damage", "n": 5}]},
+      {"name": "Hex arrow", "effects": [{"do": "damage", "n": 3}, {"do": "status", "status": "drained", "n": 2}]},
+      {"name": "Arrow rain", "effects": [{"do": "damage", "n": 2, "times": 3}]}]},
+    {"key": "assassin", "name": "Void assassin", "hp": [17, 21], "art": "assassin", "pattern": "random", "moves": [
+      {"name": "Twin daggers", "effects": [{"do": "damage", "n": 4, "times": 2}]},
+      {"name": "Smoke", "effects": [{"do": "block", "n": 9}]},
+      {"name": "Poisoned edge", "effects": [{"do": "damage", "n": 3}, {"do": "status", "status": "burn", "n": 3}]}]},
+    {"key": "guard", "name": "Void guard", "hp": [27, 31], "art": "guard", "moves": [
+      {"name": "Violet sword", "effects": [{"do": "damage", "n": 7}]},
+      {"name": "Crystal shield", "effects": [{"do": "block", "n": 10}]},
+      {"name": "Shield bash", "effects": [{"do": "damage", "n": 5}, {"do": "status", "status": "exposed", "n": 1}]}]},
+    {"key": "lancer", "name": "Void lancer", "hp": [24, 28], "art": "lancer", "moves": [
+      {"name": "Glaive sweep", "effects": [{"do": "damage", "n": 9}]},
+      {"name": "Brace", "effects": [{"do": "status", "status": "charge", "n": 2, "to": "self"}, {"do": "block", "n": 4}]},
+      {"name": "Thrust", "effects": [{"do": "damage", "n": 11}]}]},
+    {"key": "rocketeer", "name": "Void rocketeer", "hp": [40, 46], "art": "rocketeer", "moves": [
+      {"name": "Load", "effects": [{"do": "block", "n": 8}, {"do": "status", "status": "charge", "n": 2, "to": "self"}]},
+      {"name": "Rocket", "effects": [{"do": "damage", "n": 15}]},
+      {"name": "Burning salvo", "effects": [{"do": "damage", "n": 4}, {"do": "status", "status": "burn", "n": 4}]}]},
+    {"key": "heavy", "name": "Void battalion heavy", "hp": [52, 58], "art": "heavy", "moves": [
+      {"name": "Tower shield", "effects": [{"do": "block", "n": 14}, {"do": "damage", "n": 4}]},
+      {"name": "Arm cannon", "effects": [{"do": "damage", "n": 12}]},
+      {"name": "Crush", "effects": [{"do": "damage", "n": 7}, {"do": "status", "status": "exposed", "n": 2}]}]},
+    {"key": "vlad", "name": "Vlad Wilhelmson", "hp": [120, 120], "art": "vlad", "moves": [
+      {"name": "Crown of the void", "effects": [{"do": "status", "status": "charge", "n": 2, "to": "self"}, {"do": "block", "n": 12}]},
+      {"name": "Stolen light", "effects": [{"do": "damage", "n": 6, "times": 2}]},
+      {"name": "Void lash", "effects": [{"do": "damage", "n": 10}, {"do": "status", "status": "drained", "n": 2}]},
+      {"name": "Black tide", "effects": [{"do": "damage", "n": 5}, {"do": "status", "status": "burn", "n": 4}, {"do": "status", "status": "exposed", "n": 1}]}]}
+  ],
+  "encounters": {
+    "battle": [["soldier"], ["archer", "archer"], ["assassin"], ["guard"], ["soldier", "archer"], ["lancer"]],
+    "elite": [["rocketeer"], ["heavy"], ["assassin", "lancer"]],
+    "boss": [["vlad"]]
+  }
+}

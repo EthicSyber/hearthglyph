@@ -181,6 +181,50 @@ look
 map
 = mapa
 
+== hearthglyph/engine/deck.py
+charge
+= carga
+exposed
+= expuesto
+drained
+= agotado
+burn
+= quemadura
+spikes
+= púas
+Exhaust.
+= Se agota.
+Deal {n} damage to every enemy {times} times.
+= Inflige {n} de daño a cada enemigo {times} veces.
+Deal {n} damage to every enemy.
+= Inflige {n} de daño a cada enemigo.
+Deal {n} damage to a random enemy {times} times.
+= Inflige {n} de daño a un enemigo al azar {times} veces.
+Deal {n} damage to a random enemy.
+= Inflige {n} de daño a un enemigo al azar.
+Deal {n} damage {times} times.
+= Inflige {n} de daño {times} veces.
+Deal {n} damage.
+= Inflige {n} de daño.
+Gain {n} block.
+= Gana {n} de defensa.
+Draw {n} cards.
+= Roba {n} cartas.
+Draw a card.
+= Roba una carta.
+Gain {n} energy.
+= Gana {n} de energía.
+Heal {n}.
+= Cura {n}.
+Lose {n} health.
+= Pierde {n} de vida.
+Gain {n} {status}.
+= Gana {n} de {status}.
+Give every enemy {n} {status}.
+= Aplica {n} de {status} a cada enemigo.
+Give {n} {status}.
+= Aplica {n} de {status}.
+
 == hearthglyph/engine/dungeon.py
 again
 = otra vez
@@ -637,6 +681,168 @@ a move
 The door grinds shut behind you.
 = La puerta se cierra chirriando a tu espalda.
 
+== hearthglyph/games/moor.py
+battle
+= combate
+elite
+= élite
+shop
+= tienda
+shrine
+= santuario
+boss
+= jefe
+attack
+= ataque
+skill
+= habilidad
+power
+= poder
+starter
+= inicial
+common
+= común
+uncommon
+= poco común
+rare
+= rara
+Carry on the march
+= Seguir la marcha
+Begin the march
+= Empezar la marcha
+Leave
+= Salir
+Esc again leaves; the climb is kept from the last place
+= Esc otra vez sale; la marcha se guarda desde el último lugar
+Not enough energy
+= No hay energía suficiente
+Not enough gold
+= No hay oro suficiente
+Your deck can't be smaller than five cards
+= Tu mazo no puede tener menos de cinco cartas
+blocked
+= bloqueado
+{who}: {move}
+= {who}: {move}
+Turn {n}
+= Turno {n}
+The void falls back
+= El vacío retrocede
+{gold} gold
+= {gold} de oro
+The dawn came and Helms Gate held. Now the heir of Hearth leads the Azure Guard into Envordius Moor, fight by fight, to the heart of it, where Vlad Wilhelmson waits.
+= Llegó el alba y Helms Gate resistió. Ahora la heredera de Hearth guía a la Guardia Azur al páramo de Envordius, combate a combate, hasta su corazón, donde espera Vlad Wilhelmson.
+Climbs {climbs} · won {wins} · highest floor {best}
+= Marchas {climbs} · ganadas {wins} · piso más alto {best}
+{n} cards
+= {n} cartas
+floor {n} of {total}
+= piso {n} de {total}
+Envordius Moor
+= El páramo de Envordius
+A fight
+= Un combate
+An elite: harder, better cards
+= Una élite: más dura, mejores cartas
+A rest: heal, or sharpen a card
+= Un descanso: curarse, o afilar una carta
+A sutler: cards for gold
+= Un vivandero: cartas por oro
+A shrine: better a card, or let one go
+= Un santuario: mejorar una carta, o dejar una
+Vlad Wilhelmson waits
+= Vlad Wilhelmson espera
+choose a way
+= elegir camino
+deck
+= mazo
+enter: choose a foe
+= enter: elegir enemigo
+The void
+= El vacío
+card
+= carta
+end turn
+= fin del turno
+foe
+= enemigo
+strike
+= golpear
+hurry
+= deprisa
+{n} energy
+= {n} de energía
+draw {d} · discard {x} · gone {g}
+= mazo {d} · descarte {x} · agotadas {g}
+No cards left: e ends the turn
+= No quedan cartas: e termina el turno
+Victory
+= Victoria
++{gold} gold. Take a card into your deck, or none.
+= +{gold} de oro. Toma una carta para tu mazo, o ninguna.
+Take none
+= No tomar ninguna
+take
+= tomar
+take none
+= ninguna
+A rest
+= Un descanso
+A fire in the lee of a stone. The guard sees to their kit.
+= Un fuego al abrigo de una piedra. La guardia revisa su equipo.
+Rest: heal {n}
+= Descansar: curar {n}
+Sharpen: upgrade a card
+= Afilar: mejorar una carta
+Take a card out: {gold} gold
+= Quitar una carta: {gold} de oro
+A sutler
+= Un vivandero
+A sutler of the guard, with a cart of cards.
+= Un vivandero de la guardia, con un carro de cartas.
+A shrine
+= Un santuario
+A shrine of Hearth, its light still burning in the dark.
+= Un santuario de Hearth, su luz aún ardiendo en la oscuridad.
+Upgrade a card
+= Mejorar una carta
+Let a card go
+= Dejar una carta
+Walk on
+= Seguir adelante
+walk on
+= seguir
+Your deck
+= Tu mazo
+Take a card out
+= Quitar una carta
+In hand
+= En la mano
+To draw
+= Por robar
+Discarded
+= Descartadas
+Gone
+= Agotadas
+In play
+= En juego
+No card can be chosen
+= No se puede elegir ninguna carta
+upgraded
+= mejorada
+this one
+= esta
+The moor is cleansed
+= El páramo queda limpio
+Fallen in the moor
+= Caída en el páramo
+Vlad Wilhelmson is beaten, and the stolen light goes out of the moor.
+= Vlad Wilhelmson cae, y la luz robada abandona el páramo.
+The heir of Hearth falls, and the guard carry her home.
+= La heredera de Hearth cae, y la guardia la lleva a casa.
+Reached floor {n} of {total} with {cards} cards
+= Llegó al piso {n} de {total} con {cards} cartas
+
 == hearthglyph/games/options.py
 slow
 = lento
@@ -826,6 +1032,10 @@ Lady Talos
 =
 a visual novel · Hearth Kingdom
 = una novela visual · el Reino de Hearth
+Into the Moor
+= Hacia el páramo
+a deckbuilder · Lady Talos marches on
+= de mazos · Lady Talos sigue la marcha
 Terminal Showcase
 = Escaparate del terminal
 engine test bench
@@ -924,8 +1134,6 @@ chest
 = cofre
 monster
 = monstruo
-foe
-= enemigo
 person
 = persona
 sign
@@ -1198,3 +1406,113 @@ copy row
 = copiar fila
 export
 = exportar
+
+== hearthglyph/games/decks/moor.json
+Lady Talos: Into the Moor
+= Lady Talos: hacia el páramo
+Plasma Slash
+= Tajo de plasma
+Holo-shield
+= Holoescudo
+Tourmaline Strike
+= Golpe de turmalina
+Twin Arc
+= Arco doble
+Sweeping Blade
+= Hoja barredora
+Rally the Guard
+= Reunir a la guardia
+Kestrel's Volley
+= Andanada de Kestrel
+Gauntlet Spark
+= Chispa del guantelete
+Honeycomb Wall
+= Muro de panal
+Ember Brand
+= Marca de ascuas
+Second Wind
+= Segundo aliento
+Charge the Core
+= Cargar el núcleo
+Spiked Aegis
+= Égida con púas
+Brannoc's Cannon
+= Cañón de Brannoc
+Sera's Blade
+= Hoja de Sera
+Halloran's Order
+= Orden de Halloran
+Crest of Hearth
+= Emblema de Hearth
+Last Light
+= Última luz
+Heir of Hearth
+= Heredera de Hearth
+Plasma Storm
+= Tormenta de plasma
+Void soldier
+= Soldado del vacío
+Rifle burst
+= Ráfaga de fusil
+Aimed shot
+= Disparo apuntado
+Take cover
+= A cubierto
+Void archer
+= Arquero del vacío
+Violet arrow
+= Flecha violeta
+Hex arrow
+= Flecha maldita
+Arrow rain
+= Lluvia de flechas
+Void assassin
+= Asesino del vacío
+Twin daggers
+= Dagas gemelas
+Smoke
+= Humo
+Poisoned edge
+= Filo envenenado
+Void guard
+= Guardia del vacío
+Violet sword
+= Espada violeta
+Crystal shield
+= Escudo de cristal
+Shield bash
+= Golpe de escudo
+Void lancer
+= Lancero del vacío
+Glaive sweep
+= Barrido de guja
+Brace
+= Afianzarse
+Thrust
+= Estocada
+Void rocketeer
+= Cohetero del vacío
+Load
+= Cargar
+Rocket
+= Cohete
+Burning salvo
+= Salva ardiente
+Void battalion heavy
+= Pesado del batallón del vacío
+Tower shield
+= Escudo torre
+Arm cannon
+= Cañón de brazo
+Crush
+= Aplastar
+Vlad Wilhelmson
+=
+Crown of the void
+= Corona del vacío
+Stolen light
+= Luz robada
+Void lash
+= Latigazo del vacío
+Black tide
+= Marea negra

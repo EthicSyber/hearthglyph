@@ -211,7 +211,10 @@ def collect_words(paths: Iterable["str | Path"], root: "str | Path | None" = Non
     """The words a program shows, read from its source files (folders are searched for ``.py``
     files), as ``(file, words)`` in the order they're written, each once. Found where they're
     written whole: menu items and hints, key hints, dialogs, toasts, box and panel titles, text
-    drawn on a surface, and :func:`tr`. ``root`` makes the file names relative."""
+    drawn on a surface, and :func:`tr`; and in the JSON catalogs of deck games (see
+    :mod:`hearthglyph.engine.deck`), the names of cards, foes and moves. ``root`` makes the file
+    names relative."""
+    paths = list(paths)
     files: list[Path] = []
     for p in paths:
         p = Path(p)
@@ -253,7 +256,36 @@ def collect_words(paths: Iterable["str | Path"], root: "str | Path | None" = Non
                         and not s.startswith(("#", "=", "[")) and not _NOT_WORDS.match(s)):
                     seen.add(s)
                     out.append((name, s))
+    for p in paths:                                     # and the words of deck games kept as data
+        p = Path(p)
+        for f in sorted(p.rglob("*.json")) if p.is_dir() else [p] if p.suffix == ".json" else []:
+            name = str(f.relative_to(root)) if root is not None else str(f)
+            for s in _deck_words(f):
+                if s not in seen:
+                    seen.add(s)
+                    out.append((name, s))
     return out
+
+
+def _deck_words(path: Path) -> list[str]:
+    """The names a deck game's catalog shows (its title, cards, their text, foes and their
+    moves), or nothing for a JSON file that isn't one."""
+    import json
+    try:
+        data = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, dict) or not isinstance(data.get("cards"), list) or not isinstance(data.get("foes"), list):
+        return []
+    found = [data.get("title")]
+    for c in data["cards"]:
+        if isinstance(c, dict):
+            found += [c.get("name"), c.get("text")]
+    for foe in data["foes"]:
+        if isinstance(foe, dict):
+            found.append(foe.get("name"))
+            found += [m.get("name") for m in foe.get("moves") or [] if isinstance(m, dict)]
+    return [s.strip() for s in found if isinstance(s, str) and s.strip()]
 
 
 def words_text(found: Iterable[tuple[str, str]], lang: str, old: Mapping[str, str] | None = None,

@@ -3922,7 +3922,15 @@ print([n.kind for n in run.choices()])     # ['battle', 'battle', 'battle']
 
 A `Battle` keeps the draw pile, hand, discards and exhausted cards; `play` and `end_turn` move it
 on, `intent(foe)` says what a foe means to do (with its damage worked out), and `events` lists what
-happened for the screen to show. A `Run` makes the map, starts each fight with `go`, collects it
+happened for the screen to show (two foes of a kind are told apart by a letter: "Shade A",
+"Shade B"). A `Run` makes the map, starts each fight with `go`, collects it
 with `finish` (a `Reward` of gold and three cards to choose one of, taken with `take`), and has
 `rest` (heal or upgrade a card), `buy` and `remove` at shops and `shrine` (a free upgrade or
 removal). `Run.save()` and `Run.load()` keep it between places.
+
+A card's text is made from its effects ("Deal 6 damage. Gain 5 block.") out of whole phrases that
+a [words file](COOKBOOK.md#your-program-in-other-languages) can translate, and
+`hearthglyph translate words` finds the names in a deck game's JSON catalog (cards, foes and
+their moves) along with the rest of a program's words. `hearthglyph moor` is a whole game made
+this way: its cards and foes are `hearthglyph/games/decks/moor.json`, and
+`hearthglyph.games.moor.MoorScene` takes another catalog and other pictures (a `DeckArt`).

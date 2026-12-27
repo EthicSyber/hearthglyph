@@ -27,6 +27,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..errors import HearthValueError
+from ..term.words import known, tr
 
 __all__ = ["Card", "CardInst", "Effect", "FoeKind", "Move", "Catalog", "load_catalog", "Fighter", "Foe", "Battle",
            "Node", "Reward", "Run", "STATUSES", "HARMFUL", "KINDS", "RARITIES", "NODE_KINDS", "attack_damage"]
@@ -41,6 +42,7 @@ STATUSES = {
 }
 #: Statuses that hurt whoever has them (a foe's move puts these on the player unless it says).
 HARMFUL = {"exposed", "drained", "burn"}
+known("charge", "exposed", "drained", "burn", "spikes")
 KINDS = ("attack", "skill", "power")
 RARITIES = ("starter", "common", "uncommon", "rare")
 NODE_KINDS = ("battle", "elite", "rest", "shop", "shrine", "boss")
@@ -125,30 +127,39 @@ class Card:
         """The card's text: its own, or made from its effects."""
         if self.text:
             return self.text
-        return describe(self.effects) + (" Exhaust." if self.exhaust else "")
+        return describe(self.effects) + (" " + tr("Exhaust.") if self.exhaust else "")
 
 
 def describe(effects: Iterable[Effect]) -> str:
     """Plain words for a list of effects: ``Deal 6 damage. Gain 5 block.``"""
     out = []
-    for e in effects:
-        times = f" {e.times} times" if e.times > 1 else ""
+    for e in effects:                                   # each phrase whole, so it can be translated
+        n, times = e.n, e.times
         if e.do == "damage":
-            whom = {"all": " to every enemy", "random": " to a random enemy"}.get(e.to, "")
-            out.append(f"Deal {e.n} damage{whom}{times}.")
+            if e.to == "all":
+                out.append(tr("Deal {n} damage to every enemy {times} times.", n=n, times=times) if times > 1
+                           else tr("Deal {n} damage to every enemy.", n=n))
+            elif e.to == "random":
+                out.append(tr("Deal {n} damage to a random enemy {times} times.", n=n, times=times) if times > 1
+                           else tr("Deal {n} damage to a random enemy.", n=n))
+            else:
+                out.append(tr("Deal {n} damage {times} times.", n=n, times=times) if times > 1
+                           else tr("Deal {n} damage.", n=n))
         elif e.do == "block":
-            out.append(f"Gain {e.n} block.")
+            out.append(tr("Gain {n} block.", n=n))
         elif e.do == "draw":
-            out.append(f"Draw {e.n} card{'s' if e.n != 1 else ''}.")
+            out.append(tr("Draw {n} cards.", n=n) if n != 1 else tr("Draw a card."))
         elif e.do == "energy":
-            out.append(f"Gain {e.n} energy.")
+            out.append(tr("Gain {n} energy.", n=n))
         elif e.do == "heal":
-            out.append(f"Heal {e.n}.")
+            out.append(tr("Heal {n}.", n=n))
         elif e.do == "lose":
-            out.append(f"Lose {e.n} health.")
+            out.append(tr("Lose {n} health.", n=n))
         elif e.do == "status":
-            whom = {"self": "Gain", "all": "Give every enemy"}.get(e.to, "Give")
-            out.append(f"{whom} {e.n} {e.status}.")
+            status = tr(e.status)
+            out.append(tr("Gain {n} {status}.", n=n, status=status) if e.to == "self" else
+                       tr("Give every enemy {n} {status}.", n=n, status=status) if e.to == "all" else
+                       tr("Give {n} {status}.", n=n, status=status))
     return " ".join(out)
 
 
@@ -347,7 +358,8 @@ def attack_damage(n: int, attacker: Fighter, target: Fighter | None) -> int:
 class Battle:
     """One fight. ``deck`` is the cards (:class:`CardInst`), ``foes`` the kinds to fight, ``hp`` and
     ``max_hp`` the player's health. Play cards with :meth:`play`, end the turn with
-    :meth:`end_turn`; :attr:`events` lists what happened, for the screen to show."""
+    :meth:`end_turn`; :attr:`events` lists what happened, for the screen to show, naming who it
+    happened to (two foes of a kind are told apart by a letter: "Void archer A", "Void archer B")."""
 
     def __init__(self, deck: Iterable[CardInst], foes: Iterable[FoeKind], hp: int, max_hp: int,
                  seed: Any = None, energy: int = 3, hand: int = 5, name: str = "You"):
@@ -358,6 +370,12 @@ class Battle:
             hp_ = self.rng.randint(*kind.hp)
             self.foes.append(Foe(kind.name, hp_, hp_, kind=kind, next=0 if kind.pattern == "cycle"
                                  else self.rng.randrange(len(kind.moves))))
+        names = [f.name for f in self.foes]
+        seen: dict[str, int] = {}
+        for f in self.foes:                              # two of a kind are told apart: "Archer A", "Archer B"
+            if names.count(f.name) > 1:
+                seen[f.name] = seen.get(f.name, 0) + 1
+                f.name = f"{f.name} {chr(64 + seen[f.name])}"
         self.draw_pile: list[CardInst] = list(deck)
         self.rng.shuffle(self.draw_pile)
         self.hand: list[CardInst] = []
