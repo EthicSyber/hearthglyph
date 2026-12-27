@@ -94,3 +94,10 @@ def test_a_power_says_how_to_use_it(tmp_path):
     App(scene, headless=(100, 30)).step(dt=0)
     scene._react(("power", "dash"))
     assert "void-dash" in scene.flash and "c dashes" in scene.flash
+
+
+def test_the_chasm_says_it_needs_the_dash():
+    w = world()
+    power, words = w.rooms["chasm"].hint
+    assert power == "dash" and "Warden" in words
+    assert route(w)["order"][:2] == ["map", "dash"]   # the Warden, and the dash, come before the chasm's far side

@@ -83,7 +83,8 @@ class Thing:
 @dataclass
 class Room:
     """A room: its ``key``, ``area``, place on the grid of screens (``at``) and ``size`` in screens,
-    its ``tiles`` (rows), whether it's ``dark``, and its ``things``."""
+    its ``tiles`` (rows), whether it's ``dark``, and its ``things``. A ``hint`` (power, words) is said
+    on coming in without that power, so a player knows a way across needs something not found yet."""
     key: str
     area: str
     at: tuple[int, int]
@@ -92,6 +93,7 @@ class Room:
     things: list[Thing] = field(default_factory=list)
     dark: bool = False
     name: str = ""
+    hint: tuple[str, str] | None = None
 
     @property
     def width(self) -> int:
@@ -200,8 +202,14 @@ def load_world(data: Mapping[str, Any]) -> World:
             for x, ch in enumerate(row):
                 if ch not in _TILES and ch not in gates:
                     raise _fail(where, f"row {y + 1}, column {x + 1}: {ch!r} isn't a tile (# . = ^ < > B, or a gate)")
+        hint = r.get("hint")
+        if hint is not None:
+            if not (isinstance(hint, dict) and hint.get("power") in POWERS and isinstance(hint.get("text"), str)
+                    and hint["text"].strip()):
+                raise _fail(where, "hint is {\"power\": one of " + ", ".join(POWERS) + ", \"text\": words to say}")
+            hint = (hint["power"], hint["text"])
         room = Room(key, str(r.get("area", "")), (at[0], at[1]), (size[0], size[1]), tiles, [], bool(r.get("dark")),
-                    str(r.get("name", "")))
+                    str(r.get("name", "")), hint)
         for cell in room.cells():
             if cell in taken:
                 raise _fail(where, f"it overlaps room {taken[cell]} at screen {list(cell)}")
@@ -907,6 +915,7 @@ class VaniaScene(Scene):
         self.t = 0.0
         self.jumped = self.struck = self.dashed = False
         self.going, self.going_at, self.carry = 0, -9.0, 0   # the last arrow pressed, and which way a jump carries
+        self.carry_at = -9.0                                 # when that jump was pressed
         self.zoom = self.art.zoom
         self.showing_map = False
         self.flash, self.flash_left = "", 0.0
@@ -973,6 +982,7 @@ class VaniaScene(Scene):
             h = self.game.hero
             if self.held("left") or self.held("right") or self.t - self.going_at < 0.6 or abs(h.vx) > 1:
                 self.carry = self.going if self.t - self.going_at < 0.6 or not h.vx else (1 if h.vx > 0 else -1)
+                self.carry_at = self.t
         elif k == "x":
             self.struck = True
         elif k == "c":
@@ -1020,8 +1030,8 @@ class VaniaScene(Scene):
         left, right = self.held("left"), self.held("right")
         held = getattr(self.app, "held", None) if hasattr(self, "app") else None
         h = self.game.hero
-        if h.ground and h.vy >= 0:
-            self.carry = 0
+        if h.ground and h.vy >= 0 and self.t - self.carry_at > 0.15:
+            self.carry = 0                                     # landed (not the jump just pressed)
         elif self.carry and not (held is not None and held.releases):
             # Where the terminal can't say a key's been let go, pressing space stops the arrow's repeat
             # and it looks let go: in the air she keeps going the way she jumped, until the other arrow.
@@ -1062,7 +1072,9 @@ class VaniaScene(Scene):
         elif kind == "room":
             self._song()
             room = self.world.rooms[ev[1]]
-            if room.name:
+            if room.hint and not self.game.has(room.hint[0]):
+                self._say(tr(room.hint[1]), 5.0)
+            elif room.name:
                 self._say(tr(room.name), 2.0)
         elif kind == "won":
             self.end_left = 1.5

@@ -280,6 +280,8 @@ def _deck_words(path: Path) -> list[str]:
     if isinstance(data, dict) and isinstance(data.get("rooms"), dict) and "screen" in data:   # a metroidvania's world
         found = [data.get("title"), *(data.get("areas") or {}).values()]
         found += [r.get("name") for r in data["rooms"].values() if isinstance(r, dict)]
+        found += [r["hint"].get("text") for r in data["rooms"].values()
+                  if isinstance(r, dict) and isinstance(r.get("hint"), dict)]
         found += [f.get("name") for f in (data.get("foes") or {}).values() if isinstance(f, dict)]
         return [s.strip() for s in found if isinstance(s, str) and s.strip()]
     if not isinstance(data, dict) or not isinstance(data.get("cards"), list) or not isinstance(data.get("foes"), list):

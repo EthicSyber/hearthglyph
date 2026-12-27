@@ -13914,12 +13914,13 @@ tile's letter → the power that breaks it), the `areas`' names, and the `final`
 - `.room_at(gx: int, gy: int) -> Room | None` — The room covering screen (gx, gy) of the grid, if any.
 - `.powers() -> list[str]` — Every power to be found, in the order the rooms list them.
 
-### `Room(key: str, area: str, at: tuple[int, int], size: tuple[int, int], tiles: list[str], things: list[Thing] = <factory>, dark: bool = False, name: str = '')`
+### `Room(key: str, area: str, at: tuple[int, int], size: tuple[int, int], tiles: list[str], things: list[Thing] = <factory>, dark: bool = False, name: str = '', hint: tuple[str, str] | None = None)`
 
 *class*
 
 A room: its `key`, `area`, place on the grid of screens (`at`) and `size` in screens,
-its `tiles` (rows), whether it's `dark`, and its `things`.
+its `tiles` (rows), whether it's `dark`, and its `things`. A `hint` (power, words) is said
+on coming in without that power, so a player knows a way across needs something not found yet.
 
 - `.width`
 - `.height`

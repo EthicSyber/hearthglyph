@@ -4008,7 +4008,9 @@ held and `jumped` this frame, `strike`, `dash`, `shield`), and `events` says wha
 the screen and its sounds: `("power", "dash")`, `("hurt", 1)`, `("room", key)`, `("break", x, y)`,
 `("boss", id)`, `("won",)` and so on. Fall and you're back at the last shrine. `save()` and
 `Vania.load()` keep the game, and `map_rooms()` gives the rooms to show on the map. A world can
-name its `final` foe, whose fall ends it (otherwise every boss must fall).
+name its `final` foe, whose fall ends it (otherwise every boss must fall). A room can carry a
+`hint`, `{"power": "dash", "text": "Too wide to jump"}`, said when the hero comes in without that
+power, so a gap that can't be crossed yet doesn't look like the controls failing.
 
 `VaniaScene` plays it on screen: the room in pixels following the hero, hearts and powers along
 the top, the map on `tab`, dark rooms dark until the light is found, and the game kept at every

@@ -332,7 +332,11 @@
      "foe": "wisp"
     }
    ],
-   "name": "The Chasm"
+   "name": "The Chasm",
+   "hint": {
+    "power": "dash",
+    "text": "The Chasm: too wide for a jump alone. The Void Warden guards what carries further."
+   }
   },
   "hollow": {
    "area": "halls",

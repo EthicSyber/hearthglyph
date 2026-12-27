@@ -107,8 +107,10 @@ All notable changes are recorded here. The format follows
   the double leap, the holo-shield and the plasma core), hidden hearts, three great foes and the
   Hollow Crown; Talos in pixels in every move, each place with its own stone, backdrop and song.
   `collect_words` finds the names in metroidvania worlds too.
-- `VaniaScene`: a running jump carries on the way she jumped in terminals that can't say when a
-  key is let go (where pressing space stops the arrow's repeat); `+` and `-` bring the camera
+- `VaniaScene`: a running jump carries on the way she jumped, all the way to landing, in terminals
+  that can't say when a key is let go (where pressing space stops the arrow's repeat); a room's
+  `hint` (a power and words) is said on coming in without that power, and the Northern Deep's
+  chasm says it needs the dash; `+` and `-` bring the camera
   closer or further (`VaniaArt.zoom`, `hero_tiles`); a power pressed before it's found says so,
   and the key hints show only the powers found.
 

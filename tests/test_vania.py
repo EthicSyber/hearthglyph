@@ -272,13 +272,39 @@ def test_a_running_jump_carries_on_without_key_releases(tmp_path):
     assert not app.held.releases                      # like Apple Terminal: no word of keys let go
     for _ in range(5):
         app.step(dt=0.05)
-    app.feed(Key("right"))
-    app.step(dt=0.05)
+    dt = 1 / 30
+    app.feed(Key("right"))                            # held: after half a second it repeats
+    for i in range(18):
+        if i >= 15:
+            app.feed(Key("right"))
+        app.step(dt=dt)
     x0 = scene.game.hero.x
     app.feed(Key("space"))                            # the arrow stops repeating: it looks let go
-    for _ in range(14):
-        app.step(dt=0.05)
-    assert scene.game.hero.x - x0 > 3                 # but the jump carries her on
+    for _ in range(15):                               # half a second, well past the arrow's latch
+        app.step(dt=dt)
+    assert not scene.game.hero.ground
+    assert scene.game.hero.x - x0 > 3.2               # but the jump carries her on, all the way up
     app.feed(Key("c"))
     app.step(dt=0.05)
     assert "Not yet" in scene.flash                   # a power not found yet says so
+
+
+def test_a_room_can_say_what_it_needs():
+    data = copy.deepcopy(WORLD)
+    data["rooms"]["east"]["hint"] = {"power": "double", "text": "Too high to reach yet"}
+    assert load_world(data).rooms["east"].hint == ("double", "Too high to reach yet")
+    for bad in ({"power": "fly", "text": "x"}, {"power": "double"}, "double", {"power": "double", "text": " "}):
+        data["rooms"]["east"]["hint"] = bad
+        with pytest.raises(HearthValueError, match="hint"):
+            load_world(data)
+    data["rooms"]["east"]["hint"] = {"power": "double", "text": "Too high to reach yet"}
+    for has, said in ((False, "Too high to reach yet"), (True, "")):
+        scene = VaniaScene(load_world(data))
+        app = App(scene, headless=(100, 30))
+        app.step(dt=0.05)
+        if has:
+            scene.game.powers.add("double") if isinstance(scene.game.powers, set) else scene.game.powers.append("double")
+        scene.game._enter(scene.game.world.rooms["east"], 3.0, 8.0)
+        for ev in scene.game.events:
+            scene._react(ev)
+        assert (scene.flash == said) if said else ("Too high" not in scene.flash)
