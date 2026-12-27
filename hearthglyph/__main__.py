@@ -67,6 +67,7 @@ TARGETS = {
     "talos": "Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos",
     "moor": "Lady Talos: Into the Moor, a deckbuilder: march into Envordius Moor, a card after every win, Vlad Wilhelmson at the top: hearthglyph moor",
     "novel": "read a visual novel written as a plain-text story: novel FILE.story",
+    "vania": "play a metroidvania whose world is a JSON file: rooms, powers, foes and bosses: vania WORLD.json",
     "translate": "start or bring up to date a translation: translate FILE.story LANG (a story), talos LANG, or words LANG (the games' menus and messages); read it with --lang",
     "storyedit": "the story editor: write a visual novel with a map of its scenes and branches, and play it from any scene: storyedit [FILE.story | talos]",
     "replay": "watch a saved fight again: replay FILE.json (fights save them with s when they're over)",
@@ -106,7 +107,7 @@ TARGETS = {
 
 
 #: The targets that are games: their menus make small sounds.
-GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "wing", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "novel", "talos", "moor", "duel", "dungeon", "adventures", "join", "watch", "play"}
+GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "wing", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "novel", "talos", "moor", "vania", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -122,7 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, crypt, models, world, shoot, worldedit, armouryedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, storyedit, novel, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena or front (or front's mission number), "
+                    help="a file for play, climb, crypt, models, world, shoot, worldedit, armouryedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, storyedit, novel, vania, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena or front (or front's mission number), "
                          "a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
@@ -429,6 +430,21 @@ def _scene(w: str, args: argparse.Namespace):
         store = Store("hearthglyph", kind="progress", folder=data_dir("hearthglyph"))
         return NovelScene(story, sounds=options.sounds(), store=store,
                           name="novel-" + Path(args.args[0]).stem), story.title
+    if w == "vania":
+        import json
+        from .engine.vania import SOUNDS, VaniaScene, load_world
+        from .errors import HearthValueError
+        from .games import options
+        from .term.store import Store, data_dir
+        if not args.args:
+            raise HearthValueError("vania needs a world file", hint="hearthglyph vania WORLD.json")
+        try:
+            world = load_world(json.loads(Path(args.args[0]).read_text("utf-8")))
+        except (OSError, ValueError) as e:
+            raise HearthValueError(f"can't read {args.args[0]}: {e}") from e
+        store = Store("hearthglyph", kind="progress", folder=data_dir("hearthglyph"))
+        return VaniaScene(world, sound=lambda e: options.play(SOUNDS[e], volume=0.5) if e in SOUNDS else None,
+                          store=store, name="vania-" + Path(args.args[0]).stem), world.title or "metroidvania"
     if w == "storyedit":
         from .engine.storyedit import storyedit
         target = args.args[0] if args.args else None

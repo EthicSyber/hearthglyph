@@ -61,6 +61,8 @@ release actually holds.
 - Lady Talos: Into the Moor, a deckbuilder: the march into Envordius Moor, every card's picture
   drawn large, the void close up across the field, arms to carry and a forge to make cards and
   arms stronger, Vlad Wilhelmson at the top
+- a metroidvania engine: rooms joined at their edges, the powers that open the way (double jump,
+  dash, climb, shield, light, map, and gates of your own), foes, bosses, shrines and a map
 
 ## After 0.19
 

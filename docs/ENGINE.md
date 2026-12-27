@@ -19,6 +19,8 @@ It grows a piece at a time; each part has its section here and its entry in the 
   an editor that maps their branches, and translations into other languages
 - [Deckbuilders](#deckbuilders): cards, battles with enemies who show their intent, and a run up a
   branching map
+- [Metroidvanias](#metroidvanias): rooms joined at their edges, powers that open the way, foes,
+  bosses, shrines and a map
 
 To see it all in one game, play Ember Climb (`hearthglyph climb`): three levels and a boss, made
 only with what this guide describes. Its code is in `hearthglyph/games/climb`, its levels are the
@@ -3961,3 +3963,55 @@ a [words file](COOKBOOK.md#your-program-in-other-languages) can translate, and
 their moves) along with the rest of a program's words. `hearthglyph moor` is a whole game made
 this way: its cards and foes are `hearthglyph/games/decks/moor.json`, and
 `hearthglyph.games.moor.MoorScene` takes another catalog and other pictures (a `DeckArt`).
+
+## Metroidvanias
+
+`hearthglyph.engine.vania` plays metroidvanias, with no screen: a world of rooms joined at their
+edges, a hero who runs, jumps and strikes, powers found along the way that open the places she
+couldn't reach before, foes, bosses, save shrines and a map of the rooms found.
+
+A world is data, read by `load_world` from a dict (a JSON file's contents). Its rooms sit on a
+grid of screens (`"screen": [32, 18]` tiles each): a room `"at": [2, 1]` with `"size": [2, 1]`
+takes two screens side by side, and walking off its edge takes you into whichever room lies there.
+The tiles are `#` wall, `.` air, `=` a ledge to jump up through and stand on, `^` spikes, `>` and
+`<` traps that shoot, `B` walls that stand while the room's boss lives, and gates, letters named
+in `"gates"` that only someone with a power can strike down (`{"C": "edge"}`). The powers the
+engine knows are `double` (a second jump), `dash`, `climb` (cling to walls and kick off them),
+`shield` (held up, it stops bolts and blows from in front), `light` (dark rooms can be seen) and
+`map` (the whole of an area shows once you've been in it); a gate can ask for any other name.
+A room's `things` are powers, hearts, shrines (rest, and the game is kept), foes and bosses.
+
+```python
+from hearthglyph.engine.vania import Controls, Vania, check_world, load_world
+
+wall, air = "#" * 16, "#" + "." * 14 + "#"
+world = load_world({
+    "title": "A small deep", "screen": [16, 10], "start": {"room": "cave", "x": 3, "y": 8},
+    "gates": {"C": "edge"},
+    "rooms": {"cave": {"area": "caves", "at": [0, 0],
+                       "tiles": [wall] + [air] * 7 + ["#" + "." * 10 + "C...#", wall],
+                       "things": [{"kind": "power", "power": "edge", "x": 6, "y": 8},
+                                  {"kind": "foe", "foe": "slime", "x": 9, "y": 8}]}},
+    "foes": {"slime": {"hp": 2, "move": "walk", "speed": 2}},
+})
+print(check_world(world))                  # [] - nothing looks wrong
+
+game = Vania(world)
+for _ in range(30):                        # run right for a moment (and find the power)
+    game.step(0.02, Controls(right=True))
+print(game.powers)                         # ['edge']
+game.step(0.02, Controls(strike=True))     # strike: foes take a blow, gates the power opens break
+```
+
+`Vania.step(dt, controls)` moves the game on with what's held (`Controls`: the arrows, `jump`
+held and `jumped` this frame, `strike`, `dash`, `shield`), and `events` says what happened for
+the screen and its sounds: `("power", "dash")`, `("hurt", 1)`, `("room", key)`, `("break", x, y)`,
+`("boss", id)`, `("won",)` and so on. Fall and you're back at the last shrine. `save()` and
+`Vania.load()` keep the game, and `map_rooms()` gives the rooms to show on the map. A world can
+name its `final` foe, whose fall ends it (otherwise every boss must fall).
+
+`VaniaScene` plays it on screen: the room in pixels following the hero, hearts and powers along
+the top, the map on `tab`, dark rooms dark until the light is found, and the game kept at every
+shrine. Give it a `VaniaArt` to draw the hero, the foes, the tiles and what's behind each area,
+`sound` and `music` callbacks, and a `Store`. `hearthglyph vania WORLD.json` plays a world file
+as it is.

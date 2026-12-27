@@ -467,6 +467,38 @@ training
 CLEAR
 = ¡SUPERADO!
 
+== hearthglyph/engine/vania.py
+Found: {power}
+= Encontrado: {power}
+One more heart
+= Un corazón más
+Rested at the shrine: kept
+= Descanso en el santuario: guardado
+The way opens
+= El camino se abre
+Back at the last shrine
+= De vuelta al último santuario
+It needs a stronger strike
+= Hace falta un golpe más fuerte
+The last of them falls.
+= Cae el último de ellos.
+Powers {n} of {total} · deaths {d}
+= Poderes {n} de {total} · muertes {d}
+enter: leave
+= enter: salir
+run
+= correr
+jump
+= saltar
+strike
+= golpear
+dash
+= impulso
+shield
+= escudo
+Map
+= Mapa
+
 == hearthglyph/engine/versus.py
 FINAL ROUND
 = ASALTO FINAL
@@ -550,10 +582,6 @@ clear scores
 = borrar puntuaciones
 
 == hearthglyph/games/climb/__init__.py
-run
-= correr
-jump
-= saltar
 sword
 = espada
 menu
@@ -662,8 +690,6 @@ the frozen lake and the storm spire at Ashfall.
 = el lago helado y la aguja de la tormenta en Ashfall.
 Ember Front · Campaign
 = Ember Front · Campaña
-Map
-= Mapa
 Your side
 = Tu bando
 Computer
@@ -800,8 +826,6 @@ end turn
 = fin del turno
 foe
 = enemigo
-strike
-= golpear
 hurry
 = deprisa
 {n} energy

@@ -169,6 +169,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: quests](#engine-quests)
 - [Engine: visual novels](#engine-visual-novels)
 - [Engine: deckbuilders](#engine-deckbuilders)
+- [Engine: metroidvanias](#engine-metroidvanias)
 - [Engine: the story editor](#engine-the-story-editor)
 - [Engine: translating a story](#engine-translating-a-story)
 - [Engine: the roguelike](#engine-the-roguelike)
@@ -13860,6 +13861,166 @@ A place on the map: its `floor`, `index` along the floor, `kind` (one of
 
 What winning a fight gives: `gold`, `cards` to choose one of (or none), and after an
 elite, `arms` to choose one of too.
+
+### `Arm(key: str, name: str, when: str, tiers: tuple[tuple[Effect, ...], ...], rarity: str = 'common', art: str = '')`
+
+*class*
+
+Something carried into every fight: `key`, `name`, `rarity`, `when` it acts (one
+of :data:`WHENS`: at the start of each `fight`, of each `turn`, or after each `win`),
+and `tiers`, its effects at each tier (tempering moves it up one), with `art` for the
+screen.
+
+- `.effects(tier: int = 1) -> tuple[Effect, ...]`
+- `.describe(tier: int = 1) -> str` — What it does at `tier`: `At the start of each fight: Gain 6 block.`
+
+### `ArmInst(arm: Arm, tier: int = 1)`
+
+*class*
+
+An arm carried, at its `tier` (1 to as many tiers as it has).
+
+- `.top` — Is it as strong as it gets?
+- `.name`
+
+## Engine: metroidvanias
+
+`hearthglyph.engine.vania` — Rooms joined at their edges, a hero with powers that open the way, foes, bosses, shrines and a map.
+
+### `load_world(data: Mapping[str, Any]) -> World`
+
+*function*
+
+Read a metroidvania's world from plain data (a JSON file's contents).
+
+:raises HearthValueError: for a mistake, naming where it is
+
+### `check_world(world: World) -> list[str]`
+
+*function*
+
+What looks wrong with a world, if anything: rooms nothing joins, edges that open onto nothing,
+gates whose power is nowhere to be found.
+
+### `World(title: str, screen: tuple[int, int], rooms: dict[str, Room], foes: dict[str, FoeKind], start: tuple[str, float, float], hearts: int = 5, gates: dict[str, str] = <factory>, areas: dict[str, str] = <factory>, final: str = '')`
+
+*class*
+
+Everything a metroidvania is made of: the `rooms` (by key), the `foes`, the `screen`
+size in tiles, where you `start` (room, x, y), your starting `hearts`, the `gates` (a
+tile's letter → the power that breaks it), the `areas`' names, and the `final` foe.
+
+- `.room_at(gx: int, gy: int) -> Room | None` — The room covering screen (gx, gy) of the grid, if any.
+- `.powers() -> list[str]` — Every power to be found, in the order the rooms list them.
+
+### `Room(key: str, area: str, at: tuple[int, int], size: tuple[int, int], tiles: list[str], things: list[Thing] = <factory>, dark: bool = False, name: str = '')`
+
+*class*
+
+A room: its `key`, `area`, place on the grid of screens (`at`) and `size` in screens,
+its `tiles` (rows), whether it's `dark`, and its `things`.
+
+- `.width`
+- `.height`
+- `.cells() -> list[tuple[int, int]]` — The screens of the grid it covers.
+
+### `Thing(kind: str, x: float, y: float, power: str = '', foe: str = '', id: str = '')`
+
+*class*
+
+Something in a room: its `kind` (power, heart, shrine, foe or boss), where it is (tiles),
+and its `power` or `foe`; `id` names it across the world (`"gate:2"`).
+
+### `FoeKind(key: str, name: str, hp: int = 2, move: str = 'walk', speed: float = 3.0, damage: int = 1, size: tuple[float, float] = (1.0, 1.0), art: str = '')`
+
+*class*
+
+A kind of foe: its `hp`, how it `move`\ s (one of :data:`MOVES`), `speed`,
+`damage` (hearts a touch costs), `size` in tiles, and `art`.
+
+### `Vania(world: World, seed: Any = None)`
+
+*class*
+
+A metroidvania being played: the `world`, the `room` she's in, the `hero`, the
+`powers` found, the `foes` and `bolts` in the room, the rooms `seen`, and the
+`events` of the last step (`("power", "dash")`, `("hurt", 1)`, `("room", key)`,
+`("strike",)`, `("hit", foe)`, `("kill", foe)`, `("break", x, y)`, `("boss", key)`,
+`("heart",)`, `("shrine",)`, `("jump",)`, `("land",)`, `("dash",)`, `("block",)`,
+`("dead",)`, `("won",)`). Keep it with `save` (done at shrines) and `load`.
+
+- `.has(power: str) -> bool`
+- `.tile(x: float, y: float) -> str` — The tile at (x, y) of the room ('#' outside it, except where another room lies beyond).
+- `.solid(x: float, y: float) -> bool`
+- `.boss_beaten(room: Room) -> bool`
+- `.dark() -> bool` — Is the room too dark to see (a dark room, without the light)?
+- `.step(dt: float, c: Controls | None = None) -> None` — One step of `dt` seconds with `c` held.
+- `.strike_box() -> tuple[float, float, float, float]`
+- `.save() -> dict[str, Any]` — The game as plain data: what's been found, beaten, broken and seen, and the last shrine.
+- `.load(world: World, data: Mapping[str, Any]) -> 'Vania'` — A game from `save`'s data, at its last shrine.
+- `.map_rooms() -> list[tuple[Room, bool]]` — The rooms to show on the map, each with whether it's been seen: those seen, and with the power `map`, every room of an area she's been in.
+
+### `Controls(left: bool = False, right: bool = False, up: bool = False, down: bool = False, jump: bool = False, jumped: bool = False, strike: bool = False, dash: bool = False, shield: bool = False)`
+
+*class*
+
+What's held this frame: the arrows, `jump` (held), and the presses this frame
+(`jumped`, `strike`, `dash`); `shield` while held.
+
+### `Hero(x: float, y: float, vx: float = 0.0, vy: float = 0.0, face: int = 1, hp: int = 5, max_hp: int = 5, ground: bool = False, jumps: int = 0, cling: int = 0, dash_left: float = 0.0, dash_ready: bool = True, strike_left: float = 0.0, strike_rest: float = 0.0, hurt_left: float = 0.0, shielding: bool = False, kick_left: float = 0.0, drop_left: float = 0.0, safe: tuple[float, float] = (0.0, 0.0), state: str = 'stand')`
+
+*class*
+
+Where the hero is (`x`, `y`: the middle of her feet, in tiles), how she's moving, her
+hearts, and what she's doing (`state`: stand, run, jump, fall, cling, dash, strike, hurt).
+
+- `.box() -> tuple[float, float, float, float]`
+
+### `Foe(kind: FoeKind, x: float, y: float, hp: int, thing: str = '', boss: bool = False, face: int = -1, vx: float = 0.0, vy: float = 0.0, clock: float = 0.0, phase: int = 0, hurt_left: float = 0.0, home: tuple[float, float] = (0.0, 0.0))`
+
+*class*
+
+A foe in the room: its `kind`, where it is (`x`, `y`: the middle of its feet), `hp`,
+which way it faces, and the `thing` it came from.
+
+- `.box() -> tuple[float, float, float, float]`
+
+### `Bolt(x: float, y: float, vx: float, vy: float, life: float = 3.0, damage: int = 1)`
+
+*class*
+
+A bolt flying through the room.
+
+### `VaniaArt(hero: Any = None, foe: Any = None, tiles: dict[str, Any] = <factory>, backdrop: Any = None, thing: Any = None, palette: dict[str, str] = <factory>, fps: float = 8.0, gate_colours: dict[str, str] = <factory>)`
+
+*class*
+
+How a metroidvania looks: `hero(state, frame)` and `foe(art, frame)` give pixel rows (or
+`(rows, palette)`), facing right; `tiles` colours each kind of tile (a colour, or a function
+`(canvas, x, y, w, h, tile, t)` that paints it); `backdrop(canvas, t, area)` paints behind a
+room; `thing(kind, power, frame)` gives a power's, heart's or shrine's picture (or None for a
+plain one); `palette` colours rows given without one; `fps` plays the frames.
+
+### `VaniaScene(world: World, art: VaniaArt | None = None, sound: Any = None, music: Any = None, store: Any = None, name: str = 'vania', back: Any = None, mode: str | None = None, titles: Mapping[str, str] | None = None, seed: Any = None)`
+
+*class* · extends `Scene`
+
+A metroidvania played on screen: the room in pixels following the hero, hearts and powers
+along the top, a map on `tab`. `art` draws it (`VaniaArt`), `sound(name)` is
+called for what happens (jump, strike, hit, hurt, power, ...), `music(name)` for each
+area's song, `store` keeps the game at every shrine under `name`, and `keys` names
+the keys (jump, strike, dash, shield, map).
+
+Keys: ←→ run, ↓ with jump drops through a ledge, space (or z) jumps, x strikes, c dashes, s
+raises the shield, tab shows the map, m changes the picture's pixels, esc leaves (the game
+is kept at the last shrine).
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.leave() -> None`
+- `.held(name: str) -> bool`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Engine: the story editor
 

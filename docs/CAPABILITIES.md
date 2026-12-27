@@ -499,6 +499,7 @@ hearthglyph --lang es                # every game's menus and messages in Spanis
 hearthglyph translate words fr       # start the games' words in French
 hearthglyph talos                    # Hearth Kingdom: Lady Talos, a visual novel with four endings
 hearthglyph moor                     # Lady Talos: Into the Moor, a deckbuilder: a climb through Envordius Moor
+hearthglyph vania WORLD.json         # play a metroidvania whose world is a JSON file
 hearthglyph sequencer                # a step sequencer: a beat on a grid, saved as a song
 hearthglyph monsteredit              # a roguelike's monsters, with the odds of each fight
 hearthglyph lootedit                 # things, affixes and rarities, with drops rolled as you edit

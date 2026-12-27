@@ -91,6 +91,14 @@ All notable changes are recorded here. The format follows
   Spanish too.
 - `collect_words` (and so `hearthglyph translate words`) finds the names in deck games' JSON
   catalogs too (cards, arms, foes and moves).
+- A metroidvania engine (`hearthglyph.engine.vania`, and `hearthglyph vania WORLD.json`): a world
+  of rooms on a grid of screens, joined at their edges, read from plain data (`load_world`, with
+  `check_world` for open edges and powers nowhere to be found); a hero who runs, jumps (higher the
+  longer it's held), strikes and drops through ledges; the powers double jump, dash, climb (cling
+  and kick off walls), shield, light and map, and gates any power can open; spikes, traps, foes
+  that walk, fly, shoot or hop, and bosses whose walls stand until they fall; hearts, shrines that
+  keep the game, and a map of the rooms found. `VaniaScene` plays it in pixels with art of a
+  game's own (`VaniaArt`).
 
 ## [0.19.0] - 2026-12-25
 
