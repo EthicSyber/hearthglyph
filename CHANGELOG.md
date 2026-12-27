@@ -6,6 +6,16 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-27
+
+Story and cards. Visual novels written as plain text, with a story editor that maps the scenes
+and plays from any of them, and Hearth Kingdom: Lady Talos, a last stand at Helms Gate with four
+endings. Stories, and the games' own menus and messages, in other languages, with Spanish for
+everything. A deckbuilding engine and Lady Talos: Into the Moor, its cards drawn large, arms to
+carry and a forge; a metroidvania engine and Lady Talos: The Northern Deep, twenty-six rooms and
+eight powers down into the void. Templates for a visual novel, a deckbuilder and a metroidvania,
+and `hearthglyph pack`, which puts a finished game in one file that runs anywhere Python does.
+
 ### Added
 - Visual novels (`hearthglyph.engine.novel`, and `hearthglyph novel STORY.story`): stories
   written as plain text, with scenes, people speaking (`name: words`, and `name (mood): words`),
@@ -2664,7 +2674,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.17.0...v0.18.0

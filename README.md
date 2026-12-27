@@ -88,7 +88,7 @@ novel of a last stand at Helms Gate, Lady Talos: Into the Moor, a deckbuilder th
 Lady Talos: The Northern Deep, a metroidvania down into the void.
 [More](docs/CAPABILITIES.md#card-games)
 
-![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, Ember Beat's notes falling in time, and Ember Fall's rows burning, Ember Hearth's lines catching fire, Ember Drive's black car at night and Ember Wing's red lasers against a warden](docs/images/tour-games.gif)
+![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, Ember Beat's notes falling in time, and Ember Fall's rows burning, Ember Hearth's lines catching fire, Ember Drive's black car at night, Ember Wing's red lasers against a warden, Lady Talos at Helms Gate, a fight in Into the Moor with its cards drawn large, and Talos running down into the Northern Deep](docs/images/tour-games.gif)
 
 ## Make your own
 
@@ -102,7 +102,7 @@ each with a key to play what you've made. `hearthglyph new` starts a project, am
 games made of one file: falling blocks, match-three, a road racer and a shoot-'em-up, and `hearthglyph pack`
 puts a finished game in one file that runs anywhere Python does. [More](docs/ENGINE.md)
 
-![The map, sprite, level, dungeon, FX, move, monster, 3D level, armoury, strategy map, unit, battle-map and job editors, the tracker, the step sequencer, the sound maker, the voice lab, and the adventure editor](docs/images/tour-workshops.gif)
+![The map, sprite, level, dungeon, FX, move, monster, 3D level, armoury, strategy map, unit, battle-map and job editors, the tracker, the step sequencer, the sound maker, the voice lab, the adventure editor, and the story editor](docs/images/tour-workshops.gif)
 
 ## Workbenches
 

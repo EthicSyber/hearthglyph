@@ -38,39 +38,9 @@ release actually holds.
 | 0.17 | tactics and music: grid tactics with ten jobs, height, facing, ground and the weapon triangle in every strike, a forecast and a computer opponent; an isometric board up close with a pixel sprite for every unit, the white and black knights with their heroes and winged riders; the battle-map and job editors; Ember Banners, a tactics template and tutorial 26; songs for the synth, the tracker, and music under the games |
 | 0.18 | sound: a fuller synth (FM, pitch drops, decay, tremolo, resonant filters that sweep) that stacks (a second oscillator, unison, power chords, drive, ring modulation, echo) and new sounds made with it; buses, ducking, limits and variation; sound from a place in the world, muffled through walls and ringing in rooms; ambience beds; music with intros, layers, changes on the bar and stingers; the tracker with effects, blocks, transposing, an instrument editor and MIDI; voices (blips, a made voice, the voice lab); waveforms, spectra, captions and mono; Ember Beat, the step sequencer, a rhythm template and tutorial 27 |
 | 0.19 | arcade: Ember Fall, falling blocks whose full rows burn and whose cinders blast; Ember Hearth, a match-three that feeds a fire, with brands, firepots and blazes; Ember Drive, a road racer at night in a black car with ember lights; Ember Wing, a shoot-'em-up in a sci-fi ember ship with red lasers and wardens; templates for each (blocks, match, racer and shmup), a game made of one file |
+| 0.20 | story and cards: visual novels written as plain text, the story editor and Hearth Kingdom: Lady Talos; stories and the games' menus in other languages, Spanish for everything; a deckbuilding engine and Lady Talos: Into the Moor, with arms and a forge; a metroidvania engine and Lady Talos: The Northern Deep; templates for a visual novel, a deckbuilder and a metroidvania; `hearthglyph pack`, a game in one file |
 
-## Being built: 0.20, story and cards
-
-- visual novels: stories written as plain text, with portraits, backgrounds, choices, flags and
-  endings, and a reader with read-back, saves and the endings found
-- Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void knights and their
-  stolen light, four endings
-- the story editor: a visual novel's text beside a map of its scenes and branches, its mistakes
-  as you type, and playing it from any scene
-- a deckbuilder template (`hearthglyph new NAME --template deck`): the cards, arms and foes in a
-  file, pictures to draw in the sprite editor, and tests that play a whole climb
-- a visual novel template (`hearthglyph new NAME --template novel`): a short story, portraits
-  drawn in the sprite editor, moving backgrounds, and tests that read every path
-- stories in other languages: a translation file beside the story, written and kept up to date
-  by `hearthglyph translate`, translated in the story editor, read with `--lang`; Lady Talos and
-  the visual novel template in Spanish
-- the games' menus and messages in other languages: words files, Options → Language, `--lang`,
-  and Spanish for every game; the toolkit translates where it draws words, for any program
-- a deckbuilding engine: cards and foes as data, battles with enemies who show their intent,
-  statuses, and a run up a branching map with rewards, rests, shops, shrines and a boss
-- Lady Talos: Into the Moor, a deckbuilder: the march into Envordius Moor, every card's picture
-  drawn large, the void close up across the field, arms to carry and a forge to make cards and
-  arms stronger, Vlad Wilhelmson at the top
-- a metroidvania engine: rooms joined at their edges, the powers that open the way (double jump,
-  dash, climb, shield, light, map, and gates of your own), foes, bosses, shrines and a map
-- Lady Talos: The Northern Deep, a metroidvania: twenty-six rooms in three places, eight powers,
-  hidden hearts, three great foes and the Hollow Crown at the bottom
-- a metroidvania template (`hearthglyph new NAME --template vania`): the world in a file, rooms
-  drawn as rows of tiles, two powers, a boss, pictures to draw, and a check that it can be finished
-- a game in one file (`hearthglyph pack FOLDER`): the game, its files and hearthglyph packed into a
-  `.pyz` that runs anywhere Python 3.10 or newer does, with nothing to install
-
-## After 0.19
+## After 0.20
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
