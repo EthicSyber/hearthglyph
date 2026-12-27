@@ -308,3 +308,20 @@ def test_a_room_can_say_what_it_needs():
         for ev in scene.game.events:
             scene._react(ev)
         assert (scene.flash == said) if said else ("Too high" not in scene.flash)
+
+
+def test_spikes_read_as_teeth_even_when_small():
+    from hearthglyph.engine.vania import _spikes
+
+    class Canvas:
+        def __init__(self):
+            self.top = {}
+
+        def fill(self, colour, x, y, w, h):
+            for i in range(w):
+                self.top[x + i] = min(self.top.get(x + i, 99), y)
+    for w, h in ((3, 2), (4, 3), (8, 6), (14, 10)):
+        c = Canvas()
+        _spikes(c, "#c8c0d8", 0, 0, w, h)
+        tops = [c.top[x] for x in range(w)]
+        assert len(set(tops)) > 1 and max(tops) < h       # points and gaps, every column drawn

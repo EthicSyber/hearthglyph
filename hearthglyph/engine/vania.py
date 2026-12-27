@@ -849,6 +849,24 @@ _FOE_PAL = {"o": "#0a0810", "X": "#2c2638", "I": "#ff5ac8"}
 SOUNDS = {"jump": "whoosh", "strike": "whoosh", "hit": "clash", "hurt": "hurt", "power": "powerup", "heart": "chime",
           "shrine": "chime", "kill": "explosion", "boss": "win", "break": "explosion", "clang": "thud", "dash": "whoosh",
           "block": "bump", "shoot": "laser", "dead": "defeat", "won": "win"}
+def _spikes(c, colour: str, x0: int, y0: int, w: int, h: int) -> None:
+    """A tile of spikes: pointed teeth with red tips, two to a tile, that still read as teeth when
+    the tile is only a few pixels across."""
+    if w <= 0 or h <= 0:
+        return
+    tall = max(2, round(h * 0.75))                             # at least two pixels, so a point shows
+    teeth = 2 if w >= 6 else 1                               # a tooth needs three columns to have a point
+    span = w / teeth
+    tip = "#ff4a6a"
+    for i in range(w):
+        p = ((i + 0.5) % span) / span                          # where in its tooth this column is, 0..1
+        up = max(1, round(tall * (1 - abs(p - 0.5) * 2)))      # a triangle, never less than a pixel
+        c.fill(_mix(colour, "#000000", 0.35), x0 + i, y0 + h - 1, 1, 1)
+        c.fill(colour, x0 + i, y0 + h - up, 1, up)
+        if up >= tall - 1 and up >= 2:
+            c.fill(tip, x0 + i, y0 + h - up, 1, 1)               # the points glint red
+
+
 TILE_COLOURS = {"#": "#2a2436", "=": "#6a5a7a", "^": "#c8c0d8", "B": "#5a1a3a", "<": "#7a3aa8", ">": "#7a3aa8"}
 
 
@@ -1120,9 +1138,7 @@ class VaniaScene(Scene):
                 if callable(paint):
                     paint(c, x0, y0, w_, h_, ch, self.t)
                 elif ch == "^":
-                    for i in range(max(1, w_)):
-                        tall = h_ // 2 if i % max(1, w_ // 2) < max(1, w_ // 4) else h_ // 3
-                        c.fill(paint, x0 + i, y0 + h_ - tall, 1, tall)
+                    _spikes(c, paint, x0, y0, w_, h_)
                 elif ch == "=":
                     c.fill(paint, x0, y0, w_, max(1, h_ // 3))
                 else:

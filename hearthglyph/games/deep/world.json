@@ -418,7 +418,11 @@
      "y": 6
     }
    ],
-   "name": "The Cold Chapel"
+   "name": "The Cold Chapel",
+   "hint": {
+    "power": "double",
+    "text": "The Cold Chapel. A heart rests on the high ledge, out of reach of one jump. A second jump, found deeper down, would reach it."
+   }
   },
   "cistern": {
    "area": "vaults",

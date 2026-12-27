@@ -109,8 +109,9 @@ All notable changes are recorded here. The format follows
   `collect_words` finds the names in metroidvania worlds too.
 - `VaniaScene`: a running jump carries on the way she jumped, all the way to landing, in terminals
   that can't say when a key is let go (where pressing space stops the arrow's repeat); a room's
-  `hint` (a power and words) is said on coming in without that power, and the Northern Deep's
-  chasm says it needs the dash; `+` and `-` bring the camera
+  `hint` (a power and words) is said on coming in without that power (the Northern Deep's chasm
+  says it needs the dash, the Cold Chapel's high heart a second jump); spikes are drawn as
+  red-tipped teeth that still show at any size; `+` and `-` bring the camera
   closer or further (`VaniaArt.zoom`, `hero_tiles`); a power pressed before it's found says so,
   and the key hints show only the powers found.
 

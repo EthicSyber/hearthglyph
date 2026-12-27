@@ -101,3 +101,8 @@ def test_the_chasm_says_it_needs_the_dash():
     power, words = w.rooms["chasm"].hint
     assert power == "dash" and "Warden" in words
     assert route(w)["order"][:2] == ["map", "dash"]   # the Warden, and the dash, come before the chasm's far side
+
+
+def test_the_chapel_heart_says_it_needs_a_second_jump():
+    w = world()
+    assert w.rooms["chapel"].hint[0] == "double"
