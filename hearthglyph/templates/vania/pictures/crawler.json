@@ -1,0 +1,23 @@
+{"format": "hearthglyph-sprite", "version": 1, "key": "crawler", "name": "Rock crawler", "fps": 6.0, "glow": "",
+ "palette": {"o": "#140e0c", "F": "#ff9a2a", "f": "#c84a10", "A": "#8a8278", "a": "#4a443e"},
+ "frames": [
+  ["...oooooooo.....",
+   "..oAaaaaAAAo....",
+   ".oaaaaaaaaAAoo..",
+   "oaaaaaaaaaaAAAo.",
+   "AAaaaaaaaaAAAAFo",
+   "oAAAaaaaAAAAAAfo",
+   ".oAAAAAAAAAAAAo.",
+   "..oaAAaAAaAoao..",
+   ".oaoooaaaoooaao."],
+  ["...oooooooo.....",
+   "..oAaaaaAAAo....",
+   ".oaaaaaaaaAAoo..",
+   "oaaaaaaaaaaAAAo.",
+   "AAaaaaaaaaAAAAFo",
+   "oAAAaaaaAAAAAAfo",
+   ".oAAAAAAAAAAAAo.",
+   "..oaAAaAAaAoao..",
+   "...oaaaoooaaao.."]
+ ]
+}

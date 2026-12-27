@@ -48,11 +48,13 @@ TEMPLATES = {
              "portraits to draw in the sprite editor, moving backgrounds, and the story editor",
     "deck": "a deckbuilder whose cards, arms and foes are a file: a climb of fights, rests, shops, shrines "
             "and forges to a boss, and pictures to draw in the sprite editor",
+    "vania": "a metroidvania whose world is a file: rooms drawn as rows of tiles, two powers that open the way, "
+             "rubble to break, foes, a boss, a check that it can be finished, and pictures to draw",
 }
 
 #: Templates kept as real folders in hearthglyph/templates (copied, with placeholders filled in).
 FOLDER_TEMPLATES = ("platformer", "dungeon", "fighter", "roguelike", "shooter", "strategy", "tactics", "rhythm",
-                    "blocks", "match", "racer", "shmup", "novel", "deck")
+                    "blocks", "match", "racer", "shmup", "novel", "deck", "vania")
 _FILLED = (".py", ".md", ".txt", ".toml", ".json", ".story")
 
 _ADVENTURE_README = """# {title}

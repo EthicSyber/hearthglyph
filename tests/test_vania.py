@@ -371,3 +371,10 @@ def test_a_kept_game_asks_to_carry_on_or_start_over(tmp_path):
     app.step(dt=0.01)                                        # yes
     assert not scene.asking and not scene.game.powers and scene.started == 1
     assert not store.exists("game")
+
+
+def test_past_a_room_edge_the_next_room_tiles_count():
+    g = Vania(world())
+    g._enter(g.world.rooms["east"], 5.0, 8.0)
+    assert g.tile(3, 10) == "#" and g.tile(7, 10) == "."     # the pit's own top row, below the east room
+    assert g.tile(5, -1) == "#"                              # nothing above: rock

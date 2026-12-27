@@ -158,6 +158,7 @@ hearthglyph new my-race --template racer      # the course in course.json
 hearthglyph new my-wing --template shmup      # the waves in waves.json
 hearthglyph new my-tale --template novel      # a visual novel: the story in story.story
 hearthglyph new my-deck --template deck       # a deckbuilder: the cards, arms and foes in deck.json
+hearthglyph new my-mine --template vania      # a metroidvania: the rooms, powers and foes in world.json
 ```
 
 Those two are puzzles whose pieces are a file, `pieces.json`. In the falling-block one each piece
@@ -187,6 +188,17 @@ around the climb (the start, the map, the places, the endings) are `WORDS` in `g
 plays it on the same screen as `hearthglyph moor` (`MoorScene` with the game's own cards,
 pictures and words). `python game.py --check` names any mistake in the deck and any picture it
 names that isn't there, and its tests play a whole climb through.
+
+The metroidvania's `world.json` is a whole [metroidvania world](#metroidvanias): a miner's way
+down an old mine in six rooms, each drawn as rows of tiles, the Spring Boots (a second jump) high
+on a ledge, the Climbing Picks (wall climbing, and rubble that breaks when struck) where only the
+boots reach, and the Coal Wyrm at the top of a chimney only the picks can climb. The hero, the
+foes and the things are sprites in `pictures/` (`hero-run.json` for running, `power-climb.json`
+for the picks' orb), the mine behind the rooms is drawn in `backdrop.py`, and the powers' names,
+what's said when each is found, the tiles' colours and each area's song are near the top of
+`game.py`. `python game.py --check` names any mistake, any room or thing that can't be reached and
+any missing picture, and says the order the powers are found in; its tests check that each power
+opens something and that the game can be finished.
 
 ## The game loop
 

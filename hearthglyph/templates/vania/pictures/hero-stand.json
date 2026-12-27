@@ -1,0 +1,25 @@
+{"format": "hearthglyph-sprite", "version": 1, "key": "hero_stand", "name": "The miner: stand", "fps": 8.0, "glow": "",
+ "palette": {"o": "#140e0c", "Y": "#f0b830", "y": "#a8741a", "L": "#fff4b8", "l": "#ffd860", "S": "#e8b890", "E": "#1a1a22", "N": "#3a5a8a", "n": "#24395e", "B": "#6a4a30", "b": "#42301e", "K": "#241a14", "W": "#9a6a38", "M": "#c8d0d8", "m": "#6a7280", "C": "#2a2a30", "c": "#141418"},
+ "frames": [
+  ["....oooooo....",
+   "...oyYYYLLo...",
+   "...oyYYYLLlo..",
+   "..oyyyyyyyyo..",
+   "...oSSSSSoo...",
+   "...oSSSSEoo...",
+   "...oSSSSMMMoo.",
+   ".oonNNNNNoMMmo",
+   "oCcnNNNNNoWoo.",
+   "oCCnNNNNNoWo..",
+   "oCCnNNNNNNWo..",
+   "oCCnNNNNNNWo..",
+   ".oobbbYbbSWo..",
+   "..onNNNNNoWo..",
+   "...oBboBboo...",
+   "...oBboBbo....",
+   "...oBboBbo....",
+   "...oBboBbo....",
+   "...oKKKKKKo...",
+   "....oooooo...."]
+ ]
+}

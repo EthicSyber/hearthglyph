@@ -530,6 +530,7 @@ hearthglyph new my-race --template racer       # a road racer whose course is a 
 hearthglyph new my-wing --template shmup       # a shoot-'em-up whose waves are a file
 hearthglyph new my-tale --template novel       # a visual novel whose story is a plain text file
 hearthglyph new my-deck --template deck        # a deckbuilder whose cards, arms and foes are a file
+hearthglyph new my-mine --template vania       # a metroidvania whose world is a file
 ```
 
 | | |
@@ -1164,6 +1165,11 @@ own stone, what's behind it, and its own song. The world is a JSON file,
 ```sh
 hearthglyph deep
 ```
+
+`hearthglyph new my-mine --template vania` starts a metroidvania of your own: a miner going down
+an old mine to the Coal Wyrm, six rooms drawn as rows of tiles in `world.json`, two powers, their
+pictures as sprites to draw in the sprite editor, and `python game.py --check` to say whether it
+can still be finished as you change it.
 
 ![Lady Talos: The Northern Deep: Talos at the shrine in the Descent, running into the Glass Gallery, her blade sweeping, then the Void Warden at his gate](images/northdeep.gif)
 

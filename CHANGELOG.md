@@ -112,9 +112,16 @@ All notable changes are recorded here. The format follows
   `hint` (a power and words) is said on coming in without that power (the Northern Deep's chasm
   says it needs the dash, the Cold Chapel's high heart a second jump); spikes are drawn as
   red-tipped teeth that still show at any size; a kept game asks first whether to carry on or
-  start over (asking again before anything is lost), with `on_new_game` for a game's opening words; `+` and `-` bring the camera
-  closer or further (`VaniaArt.zoom`, `hero_tiles`); a power pressed before it's found says so,
-  and the key hints show only the powers found.
+  start over (asking again before anything is lost), with `on_new_game` for a game's opening
+  words; `+` and `-` bring the camera closer or further (`VaniaArt.zoom`, `hero_tiles`); a power
+  pressed before it's found says so, and the key hints show only the powers found. Past a room's
+  edge the next room's own tiles count, so climbing can't pull up onto a wall that carries on in
+  the room above.
+- A metroidvania template (`hearthglyph new NAME --template vania`): a miner's way down an old
+  mine to the Coal Wyrm, six rooms in `world.json` drawn as rows of tiles, the Spring Boots and the
+  Climbing Picks (which break rubble too), every picture a sprite in `pictures/`, the mine drawn
+  in `backdrop.py`, `python game.py --check` for mistakes, rooms that can't be reached and missing
+  pictures, and tests that each power opens something and that the game can be finished.
 
 ## [0.19.0] - 2026-12-25
 

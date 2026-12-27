@@ -1,0 +1,17 @@
+{"format": "hearthglyph-sprite", "version": 1, "key": "spitter", "name": "Spitter", "fps": 6.0, "glow": "",
+ "palette": {"o": "#140e0c", "R": "#ff5a3a", "G": "#7ac04a", "g": "#3e7a2a", "c": "#141418", "a": "#4a443e"},
+ "frames": [
+  ["............",
+   "....oooo....",
+   "...oGGGGo...",
+   "..ogRggRGo..",
+   ".oGggggGGGo.",
+   ".oGggggGcco.",
+   ".oGggggGcco.",
+   "oaGGGGGGGGao",
+   "oaaGGGGGGaao",
+   "oaaaGGGGaaao",
+   "aaaaaaaaaaaa",
+   "oooooooooooo"]
+ ]
+}

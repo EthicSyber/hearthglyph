@@ -1,0 +1,14 @@
+{"format": "hearthglyph-sprite", "version": 1, "key": "heart", "name": "One more heart", "fps": 6.0, "glow": "",
+ "palette": {"o": "#140e0c", "p": "#e0faff", "H": "#ff4a6a", "h": "#a81a3a"},
+ "frames": [
+  [".oHHooHHo.",
+   "oHHHHHHHHo",
+   "HHpHHHhhHH",
+   "HHHHHhhhhH",
+   "oHHHHhhhho",
+   ".oHHHHhho.",
+   "..oHHHHo..",
+   "...oHHo...",
+   "....oo...."]
+ ]
+}

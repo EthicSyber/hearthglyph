@@ -1,0 +1,23 @@
+{"format": "hearthglyph-sprite", "version": 1, "key": "bat", "name": "Pit bat", "fps": 8.0, "glow": "",
+ "palette": {"o": "#140e0c", "B": "#6a4a30", "b": "#42301e", "R": "#ff5a3a"},
+ "frames": [
+  ["..............",
+   "......o.o.....",
+   ".....obobo....",
+   "...ooBBbBoo...",
+   "..obbBRBRbbo..",
+   ".obbbBBBBbbbo.",
+   "obbooBBBBoobbo",
+   "boo..oooo..oob",
+   "o............o"],
+  ["o............o",
+   "boo...o.o..oob",
+   "obboooboboobbo",
+   "obbbbBBbBbbbbo",
+   "obbbbBRBRbbbbo",
+   ".obooBBBBoobo.",
+   "..o.oBBBBo.o..",
+   ".....oooo.....",
+   ".............."]
+ ]
+}

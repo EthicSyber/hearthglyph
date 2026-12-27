@@ -1,0 +1,25 @@
+{"format": "hearthglyph-sprite", "version": 1, "key": "hero_hurt", "name": "The miner: hurt", "fps": 8.0, "glow": "",
+ "palette": {"o": "#140e0c", "Y": "#f0b830", "y": "#a8741a", "L": "#fff4b8", "l": "#ffd860", "S": "#e8b890", "s": "#b8805e", "N": "#3a5a8a", "n": "#24395e", "B": "#6a4a30", "b": "#42301e", "K": "#241a14", "R": "#ff5a3a", "C": "#2a2a30", "c": "#141418"},
+ "frames": [
+  ["....oooooo....",
+   "...oyYYYLLo...",
+   "...oyYYYLLlo..",
+   "..oyyyyyyyyo..",
+   "...oSSSSSoo...",
+   ".oooSSSSRoNo..",
+   "oNNoSSSSsNNo..",
+   ".oNnNNNNNoo...",
+   "oCcNNNNNNo....",
+   "oCCnNNNNNo....",
+   "oCCnNNNNNo....",
+   "oCCnNNNNNo....",
+   ".oobbbYbbo....",
+   "..onNNNNNo....",
+   "...oBboBbo....",
+   "...oBboBbo....",
+   "...oBboBbo....",
+   "...oBboBbo....",
+   "...oKKKKKKo...",
+   "....oooooo...."]
+ ]
+}

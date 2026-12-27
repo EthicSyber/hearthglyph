@@ -13952,7 +13952,7 @@ A metroidvania being played: the `world`, the `room` she's in, the `hero`, the
 `("dead",)`, `("won",)`). Keep it with `save` (done at shrines) and `load`.
 
 - `.has(power: str) -> bool`
-- `.tile(x: float, y: float) -> str` — The tile at (x, y) of the room ('#' outside it, except where another room lies beyond).
+- `.tile(x: float, y: float) -> str` — The tile at (x, y) of the room (past its edge, the tile of the room that lies beyond, or '#' where there's none).
 - `.solid(x: float, y: float) -> bool`
 - `.boss_beaten(room: Room) -> bool`
 - `.dark() -> bool` — Is the room too dark to see (a dark room, without the light)?

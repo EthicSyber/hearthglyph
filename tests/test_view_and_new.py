@@ -443,6 +443,16 @@ def test_a_new_deckbuilder_plays_and_its_tests_pass(tmp_path, capsys):
     assert '"title": "Thorn wood"' in (folder / "deck.json").read_text("utf-8")
 
 
+def test_a_new_metroidvania_can_be_finished_and_its_tests_pass(tmp_path, capsys):
+    pictures = {f"pictures/{n}.json" for n in (
+        "bat", "crawler", "heart", "shrine", "spitter", "wyrm", "power-climb", "power-double",
+        *(f"hero-{p}" for p in ("stand", "run", "jump", "fall", "cling", "strike", "hurt")))}
+    _new_project_passes(tmp_path, capsys, "vania", "lantern mine", {"world.json", "backdrop.py", *pictures},
+                        ["python game.py --check", "hearthglyph spriteedit pictures/hero-stand.json"], passed=6)
+    folder = tmp_path / "lantern mine"
+    assert '"title": "Lantern mine"' in (folder / "world.json").read_text("utf-8")
+
+
 def test_a_new_road_racer_plays_and_its_tests_pass(tmp_path, capsys):
     _new_project_passes(tmp_path, capsys, "racer", "dusk run", {"course.json"}, ["python game.py"])
 

@@ -400,22 +400,26 @@ class Vania:
         return power in self.powers
 
     def tile(self, x: float, y: float) -> str:
-        """The tile at (x, y) of the room ('#' outside it, except where another room lies beyond)."""
+        """The tile at (x, y) of the room (past its edge, the tile of the room that lies beyond,
+        or '#' where there's none)."""
         tx, ty = math.floor(x), math.floor(y)
         r = self.room
         if 0 <= ty < r.height and 0 <= tx < r.width:
-            ch = r.tiles[ty][tx]
-            if (r.key, tx, ty) in self.broken:
-                return "."
-            if ch == "B" and self.boss_beaten(r):
-                return "."
-            return ch
-        return "." if self._beyond(tx, ty) else SOLID
-
-    def _beyond(self, tx: int, ty: int) -> bool:
+            return self._tile_in(r, tx, ty)
         sw, sh = self.world.screen
-        r = self.room
-        return self.world.room_at(r.at[0] + math.floor(tx / sw), r.at[1] + math.floor(ty / sh)) is not None
+        wx, wy = r.at[0] * sw + tx, r.at[1] * sh + ty           # where that is in the whole world
+        other = self.world.room_at(math.floor(wx / sw), math.floor(wy / sh))
+        if other is None:
+            return SOLID
+        return self._tile_in(other, wx - other.at[0] * sw, wy - other.at[1] * sh)
+
+    def _tile_in(self, r: Room, tx: int, ty: int) -> str:
+        ch = r.tiles[ty][tx]
+        if (r.key, tx, ty) in self.broken:
+            return "."
+        if ch == "B" and self.boss_beaten(r):
+            return "."
+        return ch
 
     def solid(self, x: float, y: float) -> bool:
         ch = self.tile(x, y)
@@ -500,8 +504,10 @@ class Vania:
         if not self.solid(x, h.y - 0.3):
             return False
         top = math.floor(h.y - 0.3)
-        while top > 0 and self.solid(x, top - 0.5):
+        while self.solid(x, top - 0.5):                    # up the wall to its top (in the room above too)
             top -= 1
+            if h.y - top > 1.9:
+                return False
         if h.y - top > 1.9:
             return False
         nx = math.floor(x) + 0.5 + side * 0.1
@@ -849,6 +855,8 @@ _FOE_PAL = {"o": "#0a0810", "X": "#2c2638", "I": "#ff5ac8"}
 SOUNDS = {"jump": "whoosh", "strike": "whoosh", "hit": "clash", "hurt": "hurt", "power": "powerup", "heart": "chime",
           "shrine": "chime", "kill": "explosion", "boss": "win", "break": "explosion", "clang": "thud", "dash": "whoosh",
           "block": "bump", "shoot": "laser", "dead": "defeat", "won": "win"}
+
+
 def _spikes(c, colour: str, x0: int, y0: int, w: int, h: int) -> None:
     """A tile of spikes: pointed teeth with red tips, two to a tile, that still read as teeth when
     the tile is only a few pixels across."""

@@ -65,6 +65,8 @@ release actually holds.
   dash, climb, shield, light, map, and gates of your own), foes, bosses, shrines and a map
 - Lady Talos: The Northern Deep, a metroidvania: twenty-six rooms in three places, eight powers,
   hidden hearts, three great foes and the Hollow Crown at the bottom
+- a metroidvania template (`hearthglyph new NAME --template vania`): the world in a file, rooms
+  drawn as rows of tiles, two powers, a boss, pictures to draw, and a check that it can be finished
 
 ## After 0.19
 
@@ -83,8 +85,7 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
   to tap, layouts that fit a narrow screen, and the same touch gestures
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
-**0.20, story and cards:** a
-metroidvania, and packing a game into a single file.
+**0.20, story and cards:** packing a game into a single file.
 
 ## The security track
 
