@@ -2104,6 +2104,7 @@ started after it (and by `hearthglyph.term.music.Music` that follows this player
 - `.duck_under(bus: str, under: 'str | Sequence[str]' = 'music', by: float = 0.5) -> None` — Whenever something plays on `bus`, duck `under` (a bus or several) to `by` for as long as it lasts: `player.duck_under("voice", ("music", "effects"))` so speech is heard. `by=1` stops it.
 - `.level(bus: str = 'effects') -> float` — A bus's share now: its volume, ducked if a duck is on.
 - `.limit(name: str, voices: int = 1, gap: float = 0.0) -> None` — At most `voices` of the sound called `name` at once, and at least `gap` seconds between starts; more are skipped. `voices=0` takes the limit off.
+- `.prepare(*sounds: 'Sound | Tune | str', volume: float = 1.0, bus: str = 'effects') -> int` — Make these sounds' files now, so that playing one for the first time doesn't hold anything up (a long tune takes a tenth of a second to make). Returns how many are ready. It can run on another thread: `app.run_in_thread(player.prepare, "explosion", "victory")`.
 - `.play(sound: 'Sound | Tune | str', volume: float = 1.0, pan: float | None = None, *, bus: str = 'effects', priority: int = 0, pitch: float = 0.0, vary: float = 0.0, fade_in: float = 0.0, fade_out: float = 0.0, muffle: float = 0.0, room: 'str | tuple[float, float] | None | bool' = True) -> bool` — Start a sound or a `Tune` (or one from the library by name) and return at once, `pan` -1 (left) to 1 (right) if given (`pan_for` works it out from a position). False if nothing played: sound off, no player here, a name it doesn't know, the volume at 0, or a `limit` reached.
 - `.play_at(sound: 'Sound | Tune | str', at: 'tuple[float, float]', listener: 'tuple[float, float]' = (0.0, 0.0), reach: float = 30.0, walls: int = 0, solid: 'Callable[[int, int], bool] | None' = None, volume: float = 1.0, **kw: Any) -> bool` — Play a sound from a place in the world, heard from `listener`: quieter with distance (silent past `reach`), panned to its side, and through each wall between them half as loud and more muffled. `solid(x, y)` (True for a wall) counts the walls on the line between them for you; else give `walls`. The rest is as `play`. False if it's too far to hear.
 - `.play_file(path: 'str | Path', volume: float = 1.0, pan: float | None = None, *, bus: str = 'effects', priority: int = 0) -> bool` — Play an audio file of your own (anything the system's player can: WAV, and on macOS also AIFF, MP3, M4A...). The volume and pan are applied to 8- and 16-bit WAV files; other files play as they are.
@@ -14605,6 +14606,7 @@ A match on screen.
 - `.fade() -> None` — A frame's worth less of the shake, the flash and the combo counts.
 - `.yours() -> list[int]` — The sides played by people here.
 - `.show(events: list[tuple]) -> None` — The calls, sparks and sounds for what happened.
+- `.on_enter() -> None` — Have the sounds made before they're needed: the ones that end a round are long.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 - `.label(i: int) -> str` — The name over a side's health.
 - `.draw_marks(s: Surface, at: Callable[[float, float], tuple[float, float]]) -> None` — Anything to draw over the fight (nothing, here): `at(x, y)` is where a point of the stage is on screen, in cells.
@@ -14724,7 +14726,7 @@ The other options are `hearthglyph.engine.versus.VersusScene`'s.
 - `.yours() -> list[int]` — The sides played by people here.
 - `.rematch() -> None` — Say you'd like another: it begins when both players have.
 - `.leave() -> None`
-- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.on_enter() -> None` — Have the sounds made before they're needed: the ones that end a round are long.
 - `.on_exit() -> None` — Called when the scene is popped or replaced.
 - `.animated` — Drawn as often as the app was drawing before.
 - `.to_replay() -> FightReplay` — The match so far (what's certain of it), to watch again.

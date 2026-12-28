@@ -33,6 +33,8 @@ STAGE, VIEW = 320.0, 200.0
 FLASH = ("#200818", "#601018", "#a02818")
 #: Frames for the calls before a round, and after a knockout or time up.
 INTRO, OUTRO = 120, 150
+#: Every sound a fight makes, by its name in the sound player's library.
+SOUNDS = ("hit", "bump", "thud", "whoosh", "powerup", "explosion", "victory", "defeat")
 
 
 class Match:
@@ -626,6 +628,12 @@ class VersusScene(Scene):
             return "YOU"
         return f"P{i + 1}"
 
+    def on_enter(self) -> None:
+        """Have the sounds made before they're needed: the ones that end a round are long."""
+        prepare = getattr(self.sounds, "prepare", None)
+        if prepare is not None:
+            self.app.run_in_thread(prepare, *SOUNDS, on_error=lambda _e: None)
+
     def _play(self, name: str) -> None:
         if self.sounds is not None:
             try:
@@ -809,5 +817,5 @@ def _second_look(ch: Character) -> Character:
     return replace(ch, art=art)
 
 
-__all__ = ["Cpu", "FLASH", "FightReplay", "INTRO", "LEVELS", "Level", "Match", "ONE", "OUTRO", "STAGE", "TWO", "VIEW", "VersusScene",
+__all__ = ["Cpu", "FLASH", "FightReplay", "INTRO", "LEVELS", "Level", "Match", "ONE", "OUTRO", "SOUNDS", "STAGE", "TWO", "VIEW", "VersusScene",
            "reach"]

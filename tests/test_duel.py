@@ -12,9 +12,10 @@ from hearthglyph.engine.select import SelectScene
 from hearthglyph.engine.settings import Stats
 from hearthglyph.engine.training import TrainingScene
 from hearthglyph.engine.trials import TrialsScene
-from hearthglyph.engine.versus import Cpu, Match, VersusScene
+from hearthglyph.engine.versus import SOUNDS, Cpu, Match, VersusScene
 from hearthglyph.games.duel import DuelMenu, boss, endings, fighters, stages
 from hearthglyph.term import App, Key
+from hearthglyph.term.sound import Player, read_wav
 
 from test_trials_replays import land
 
@@ -31,6 +32,28 @@ def test_the_files():
     pip, hollis = roster[2], roster[1]
     assert pip.hp < roster[0].hp < hollis.hp and pip.walk > hollis.walk
     assert pip.stand_hurt[0].h < roster[3].stand_hurt[0].h       # small and tall
+
+
+def test_softer_sounds_in_the_duel_alone(tmp_path):
+    heard = []
+    player = Player(command=heard.append, enabled=True, folder=tmp_path)
+    menu = DuelMenu(sounds=player, stats=Stats("duel", folder=tmp_path))
+    assert menu.sounds.prepare(*SOUNDS) == len(SOUNDS)
+    ready = set(tmp_path.glob("*.wav"))
+    for name in SOUNDS:
+        assert menu.sounds.play(name)
+    assert player.played == list(SOUNDS)                          # by the names captions know them by
+    assert {*heard} == ready == set(tmp_path.glob("*.wav"))       # none made while playing
+
+    def loudness(path):
+        samples = read_wav(path)[0]
+        return sum(s * s for s in samples)
+    soft, heard[:] = list(heard), []
+    for name in SOUNDS:
+        player.play(name)                                         # as any other game would
+    assert len({*soft, *heard}) == 2 * len(SOUNDS)
+    for quiet, usual in zip(soft, heard):
+        assert 0.3 < loudness(quiet) / loudness(usual) < 0.75
 
 
 def test_compact_fighter_files(tmp_path):

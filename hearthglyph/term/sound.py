@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import wave as wavemod
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
@@ -1005,9 +1006,14 @@ class Player:
             self.folder.mkdir(parents=True, exist_ok=True)
             path = self.folder / f"{key}.wav"
             if not path.exists():
-                tmp = path.with_suffix(".tmp")
+                tmp = self.folder / f"{key}.{os.getpid()}-{threading.get_ident()}.tmp"    # (two may make it at once)
                 tmp.write_bytes(make())
-                os.replace(tmp, path)
+                try:
+                    os.replace(tmp, path)
+                except OSError:                       # Windows, when the other's is already playing: as good
+                    tmp.unlink(missing_ok=True)
+                    if not path.exists():
+                        raise
             self._files[key] = path
         return path
 
@@ -1100,6 +1106,23 @@ class Player:
         live.append((now, now + length))
         self._live[name] = live
         return True
+
+    def prepare(self, *sounds: "Sound | Tune | str", volume: float = 1.0, bus: str = "effects") -> int:
+        """Make these sounds' files now, so that playing one for the first time doesn't hold anything
+        up (a long tune takes a tenth of a second to make). Returns how many are ready. It can run on
+        another thread: ``app.run_in_thread(player.prepare, "explosion", "victory")``."""
+        vol = self.volume * volume * self.level(bus)
+        ready = 0
+        if self.available and vol > 0:
+            for sound in sounds:
+                found = self.library.get(sound) if isinstance(sound, str) else sound
+                if found is not None:
+                    try:
+                        self.file(found, vol, room=self.place)
+                        ready += 1
+                    except OSError:
+                        self.errors += 1
+        return ready
 
     def play(self, sound: "Sound | Tune | str", volume: float = 1.0, pan: float | None = None, *,
              bus: str = "effects", priority: int = 0, pitch: float = 0.0, vary: float = 0.0,

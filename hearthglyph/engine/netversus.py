@@ -203,6 +203,7 @@ class OnlineVersus(VersusScene):
             self.app.quit()
 
     def on_enter(self) -> None:
+        super().on_enter()
         self.app.on_close(lambda: self._gone or self.link.close())      # quitting tells them too
         if self.app.fps < FPS:                            # news every frame, however often it's drawn
             self._fps, self.app.fps = self.app.fps, FPS

@@ -223,3 +223,30 @@ def test_the_new_sound_pack_and_the_power_instrument():
         for seed in range(5):
             s = random_sound(kind, seed)
             assert max(abs(v) for v in render(s)) > 0.05 and random_sound(kind, seed) == s
+
+
+def test_sounds_made_ready_beforehand(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from hearthglyph.engine.versus import SOUNDS as FIGHT
+    from hearthglyph.engine.versus import VersusScene
+    from hearthglyph.term import App
+    heard = []
+    player = Player(volume=0.5, command=heard.append, enabled=True, folder=tmp_path)
+    assert player.prepare("coin", "no such sound") == 1 and heard == [] and player.played == []
+    made = set(tmp_path.iterdir())
+    assert player.play("coin") and set(tmp_path.iterdir()) == made == set(heard)      # the very same file
+    assert Player(command=heard.append, enabled=False).prepare("coin") == 0
+    with ThreadPoolExecutor(4) as pool:                                 # several at once don't trip over
+        assert list(pool.map(lambda _: Player(command=heard.append, enabled=True, folder=tmp_path)
+                             .prepare("jump", "victory"), range(4))) == [2] * 4
+    assert not list(tmp_path.glob("*.tmp"))
+
+    player = Player(command=heard.append, enabled=True, folder=tmp_path / "fight")
+    scene = VersusScene(sounds=player, mode="quadrant", seed=1)
+    app = App(scene, headless=(80, 24))
+    assert app.wait_until(lambda: len(player._files) == len(FIGHT))
+    before = set(player._files)
+    for name in FIGHT:
+        scene._play(name)
+    assert set(player._files) == before and player.played == list(FIGHT)
+    app.close()

@@ -6,10 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-28
+
+Online fighting. Ember Duel between two computers: one player hosts, the other joins with an address
+and a key, both choose their fighters, and the fight runs on both screens at once, with rematches and
+replays. The parts underneath are there for any game of two players: rollback, a quick signed link,
+and a pretend bad line to try it all on. The fighter template plays online too, with your own fighters
+sent across and checked, and there's a tutorial and a guide to playing across the internet.
+
 ### Added
 - Going back in a fight: `snapshot()` and `restore()` on `Match`, `Fight` and `Fighter` keep a
   fight as it stands and return to it at any frame, rounds and all, and `checksum()` is a number
-  two computers can compare to see they have the same one. The first step towards online fighting.
+  two computers can compare to see they have the same one.
 - Rollback (`hearthglyph.engine.rollback`), for a game of two players on two computers: `Rollback`
   plays on by guessing what the other side is pressing, and goes back and plays the frames again
   when the guess was wrong. It gives each event once, waits when it's too far ahead, lets a slower
@@ -42,7 +50,12 @@ All notable changes are recorded here. The format follows
   headings are in Spanish too. `App.fps` can be changed while it runs.
 - `clean_name` in `hearthglyph.term.net` (it was in the card games).
 - A `Match` gives `("perfect", who)` for a round won unhurt.
+- `Player.prepare` in `hearthglyph.term.sound` makes sounds ready before they're needed. Fights do it as
+  they begin, so the first K.O. and the first win aren't held up while their sounds are made.
 - `Intent.to_data`, `Intent.from_data` and `Intent.held` in `hearthglyph.engine.fight`.
+
+### Changed
+- Ember Duel's sounds are a little quieter and softer. Other games' are as they were.
 
 ### Fixed
 - Versus called "PERFECT" after every round but the last, hurt or not.
@@ -2717,7 +2730,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.0...v0.18.1

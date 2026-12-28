@@ -80,7 +80,8 @@ looks, true 3D with textures, lamps and fog, and a synth with no dependencies. [
 
 Fourteen card games with online play, an RPG with active-time battles, Alien Chase, the
 platformer Ember Climb, Ember Arena, Ember Hold in true 3D, Ember Front, real-time strategy, Ember Banners, grid tactics with the white and black knights, Ember Crypt, a
-first-person crawl through dungeons you can draw yourself, Ember Duel, a fighting game, Ember Delve, a
+first-person crawl through dungeons you can draw yourself, Ember Duel, a fighting game,
+online too, between two computers, Ember Delve, a
 roguelike under a town, Ember Beat, a rhythm game to the games' own songs, Ember Fall, falling blocks
 whose full rows catch fire, Ember Hearth, a match-three that feeds a fire, Ember Drive, a road
 racer at night, Ember Wing, a shoot-'em-up with red lasers, Hearth Kingdom: Lady Talos, a visual
@@ -88,7 +89,7 @@ novel of a last stand at Helms Gate, Lady Talos: Into the Moor, a deckbuilder th
 Lady Talos: The Northern Deep, a metroidvania down into the void.
 [More](docs/CAPABILITIES.md#card-games)
 
-![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, Ember Beat's notes falling in time, and Ember Fall's rows burning, Ember Hearth's lines catching fire, Ember Drive's black car at night, Ember Wing's red lasers against a warden, Lady Talos at Helms Gate, a fight in Into the Moor with its cards drawn large, and Talos running down into the Northern Deep](docs/images/tour-games.gif)
+![Cards, a realm battle, Ember Climb, Ember Arena, Ember Crypt in first person, Ember Duel, the same fight on two computers' screens, Ember Delve, Ember Hold in true 3D, an Ember Front battle up close, Ember Banners' white knights at the ford, Ember Beat's notes falling in time, and Ember Fall's rows burning, Ember Hearth's lines catching fire, Ember Drive's black car at night, Ember Wing's red lasers against a warden, Lady Talos at Helms Gate, a fight in Into the Moor with its cards drawn large, and Talos running down into the Northern Deep](docs/images/tour-games.gif)
 
 ## Make your own
 

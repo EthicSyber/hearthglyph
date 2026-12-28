@@ -39,25 +39,7 @@ release actually holds.
 | 0.18 | sound: a fuller synth (FM, pitch drops, decay, tremolo, resonant filters that sweep) that stacks (a second oscillator, unison, power chords, drive, ring modulation, echo) and new sounds made with it; buses, ducking, limits and variation; sound from a place in the world, muffled through walls and ringing in rooms; ambience beds; music with intros, layers, changes on the bar and stingers; the tracker with effects, blocks, transposing, an instrument editor and MIDI; voices (blips, a made voice, the voice lab); waveforms, spectra, captions and mono; Ember Beat, the step sequencer, a rhythm template and tutorial 27 |
 | 0.19 | arcade: Ember Fall, falling blocks whose full rows burn and whose cinders blast; Ember Hearth, a match-three that feeds a fire, with brands, firepots and blazes; Ember Drive, a road racer at night in a black car with ember lights; Ember Wing, a shoot-'em-up in a sci-fi ember ship with red lasers and wardens; templates for each (blocks, match, racer and shmup), a game made of one file |
 | 0.20 | story and cards: visual novels written as plain text, the story editor and Hearth Kingdom: Lady Talos; stories and the games' menus in other languages, Spanish for everything; a deckbuilding engine and Lady Talos: Into the Moor, with arms and a forge; a metroidvania engine and Lady Talos: The Northern Deep; templates for a visual novel, a deckbuilder and a metroidvania; `hearthglyph pack`, a game in one file |
-
-## Being built: 0.21, online fighting
-
-Ember Duel between two computers, and the parts for any game of two players to do the same.
-
-Done:
-- going back in a fight: keep a match as it stands, return to it at any frame, and a checksum to
-  compare two
-- rollback: guess what the other side will press, and go back when the guess was wrong, for any
-  game of two players, with a pretend bad line to try it on
-- a quick link between two computers, over UDP, that copes with lost messages, every one signed
-- the match on screen, with rematches and replays
-- hosting and joining from Ember Duel, choosing fighters and a stage together, with your own fighters
-  sent across and checked
-- online play in the fighter template, a tutorial that makes a game for two computers, and a guide to
-  playing across the internet
-
-To do:
-- the release
+| 0.21 | online fighting: Ember Duel between two computers, hosting and joining from the menu or the command line, choosing together, rematches and replays; rollback for any game of two players, a quick signed link over UDP and a pretend bad line to try it on; your own fighters and stages sent across and checked; the fighter template online, tutorial 28 and a guide to playing across the internet |
 
 ## After 0.21
 
@@ -65,6 +47,9 @@ To do:
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
 
 **Fighting, later:** tag-team and finishing moves.
+
+**Sound on Windows, next:** several sounds at once, as on macOS and Linux. Today each new one cuts off
+the last.
 
 **Phones and tablets, alongside the releases:**
 - on-screen keys for the play page: tap buttons for the keys a program asks for (enter, esc,

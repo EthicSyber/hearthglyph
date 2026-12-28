@@ -397,7 +397,7 @@ TOPICS = [
           [("docs/cookbook.html", "Cookbook"), ("api.html#motion", "Motion in the API")]),
     Topic("games", "Games", "♠",
           "Fourteen card games with online play, an RPG with active-time battles, a platformer, an arena, a "
-          "first-person crawl, a fighting game and a roguelike under a town, all made with the toolkit.",
+          "first-person crawl, a fighting game to play online and a roguelike under a town, all made with the toolkit.",
           "tour-games.gif", ["Card games", "Realm: dungeons, quests and battles", "Alien Chase",
                              "Ember Climb", "Ember Arena", "Ember Crypt", "Ember Hold", "Ember Duel", "Ember Delve"],
           ["chase", "delve", "climb", "arena", "realm"], [("docs/games.html", "Every game's rules")]),

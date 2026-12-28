@@ -554,7 +554,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["Stage", "Layer", "stage", "STAGES", "PROPS", "KINDS", "USES", "BAND_STYLES", "FLOORS"],
      "A sky, a floor and layers that scroll at their own depth, as data."),
     ("Engine: versus", "hearthglyph.engine.versus",
-     ["Match", "Cpu", "Level", "LEVELS", "VersusScene", "FightReplay", "reach", "STAGE", "VIEW", "INTRO", "OUTRO", "FLASH", "ONE", "TWO"],
+     ["Match", "Cpu", "Level", "LEVELS", "VersusScene", "FightReplay", "reach", "STAGE", "VIEW", "INTRO", "OUTRO", "SOUNDS", "FLASH", "ONE", "TWO"],
      "Rounds of a fight with a timer, a computer opponent at eight levels, and the match on screen."),
     ("Engine: rollback (two computers)", "hearthglyph.engine.rollback",
      ["Rollback", "Turn", "BadLine", "DELAY", "AHEAD", "CHECK", "EASE"],

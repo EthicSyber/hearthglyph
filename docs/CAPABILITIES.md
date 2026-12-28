@@ -899,6 +899,8 @@ hearthglyph duel --join 192.168.1.20 --key k7mq-2xwd-p4tn-9hvc
 |---|---|
 | ![Kindle and Pip in the Ember Mine, the computer playing both](images/duel.gif) | ![Training: boxes on, the dummy blocking, then a sweep](images/training.gif) |
 
+![Online: both players' screens side by side, choosing their fighters, then the fight](images/online.gif)
+
 ![The move editor: the kick frame by frame, its startup changed, its hit box moved and widened](images/moveedit.gif)
 
 The fighters are files in `hearthglyph/games/duel/fighters/`, the stages in `stages/` and the

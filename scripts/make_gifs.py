@@ -1244,6 +1244,57 @@ def clip_duel() -> None:
     record("duel", sc, (96, 28), [("wait", 12.0)], "hearthglyph duel", fps=12)
 
 
+def clip_online() -> None:
+    """Ember Duel online: both players' screens side by side, choosing together, then the fight."""
+    from PIL import Image
+
+    from hearthglyph.engine.online import OnlineSelect
+    from hearthglyph.engine.versus import Cpu
+    from hearthglyph.games.duel import fighters, stages
+    from hearthglyph.term.link import Link
+    now, fps, size = [0.0], 12, (68, 24)
+    host = Link.host(0, "k", "127.0.0.1", clock=lambda: now[0])
+    links = [host, Link.join("127.0.0.1", "k", host.port, clock=lambda: now[0])]
+    while not links[0].state == links[1].state == "open":
+        for link in links:
+            link.poll()
+        now[0] += 0.01
+    for i, link in enumerate(links):
+        link.spoil(delay=20, seed=i)
+    apps = [App(OnlineSelect(link, me, name, fighters(), stages(), mode="quadrant", seed=5), headless=size)
+            for me, (link, name) in enumerate(zip(links, ("Ada", "Sam")))]
+    painters = [Painter(*size, "hearthglyph duel --host"), Painter(*size, "hearthglyph duel --join 192.168.1.20 --key …")]
+    frames = []
+
+    def shoot(seconds: float) -> None:
+        for _ in range(round(seconds * fps)):
+            for _ in range(60 // fps):
+                for app in apps:
+                    app.step(dt=1 / 60)
+                now[0] += 1 / 60
+            shots = [p.paint(app.screen.front) for p, app in zip(painters, apps)]
+            both = Image.new("RGB", (shots[0].width * 2 + 8, shots[0].height), (0, 0, 0))
+            both.paste(shots[0], (0, 0))
+            both.paste(shots[1], (shots[0].width + 8, 0))
+            frames.append(both)
+
+    shoot(0.5)
+    for who, key, seconds in ((1, "right", 0.4), (0, "right", 0.4), (1, "right", 0.4), (1, "z", 0.4), (0, "z", 0.6),
+                              (0, "right", 0.6), (0, "z", 0.4)):
+        apps[who].feed(key)
+        shoot(seconds)
+    for me, app in enumerate(apps):                       # each computer plays its own side
+        app.scene.cpus[me] = Cpu(me, 6, seed=me + 4)
+    shoot(11.0)
+    for link in links:
+        link.close()
+    if _COLLECT is not None:
+        _COLLECT.append((frames, fps))
+        return
+    save(frames, OUT / "online.gif", fps)
+    print(f"docs/images/online.gif  {len(frames)} frames, {(OUT / 'online.gif').stat().st_size // 1024} KiB")
+
+
 def clip_moveedit() -> None:
     """The move editor: the kick stepped through frame by frame, its hit box moved and widened, played."""
     from hearthglyph.bench.moveedit import MoveEditor
@@ -1408,7 +1459,7 @@ TOURS = {
     "tour-pictures": [("particles", 2.6, 4.0), ("retro", 0.2, 3.6), ("cyber", 0.2, 3.4), ("steampunk", 0.2, 3.4),
                       ("weather", 1.4, 3.4), ("bigtext", 2.2, 3.2), ("space3d", 4.0, 4.5)],
     "tour-games": [("cards", 0, 4.0), ("battle", 2.0, 5.0), ("climb", 2.0, 4.5), ("arena", 2.0, 4.0),
-                   ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("delve", 2.0, 6.0), ("hold", 3.0, 7.0),
+                   ("crypt", 1.0, 6.0), ("duel", 2.5, 6.0), ("online", 3.6, 7.0), ("delve", 2.0, 6.0), ("hold", 3.0, 7.0),
                    ("front", 2.0, 7.0), ("banners", 4.5, 7.0), ("beat", 3.0, 6.0),
                    ("fall", 1.6, 4.5), ("hearth", 0.8, 5.0), ("drive", 2.5, 4.5), ("wing", 4.0, 4.5),
                    ("talos", 4.0, 6.0), ("moor", 3.0, 7.0), ("northdeep", 1.0, 6.0)],
@@ -1425,6 +1476,7 @@ TOURS = {
 """Each README section's GIF: a few seconds of several clips, one after another, as (clip, start,
 seconds); a start below 0 counts back from the clip's end."""
 TOUR_FPS = 10
+TOUR_WIDTH = 1014                                          # wider clips are made to fit
 
 
 def tour(name: str) -> None:
@@ -1446,7 +1498,10 @@ def tour(name: str) -> None:
             i = round((start + k / TOUR_FPS) * fps)
             if i >= len(frames):
                 break
-            picked.append(frames[i])
+            f = frames[i]
+            if f.width > TOUR_WIDTH:
+                f = f.resize((TOUR_WIDTH, round(f.height * TOUR_WIDTH / f.width)), Image.Resampling.LANCZOS)
+            picked.append(f)
         parts.append(picked)
     w = max(f.width for part in parts for f in part)
     h = max(f.height for part in parts for f in part)
@@ -2008,7 +2063,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,
          "weather": clip_weather, "bigtext": clip_bigtext, "crypt": clip_crypt, "dungeonedit": clip_dungeonedit,
-         "duel": clip_duel, "moveedit": clip_moveedit, "training": clip_training, "delve": clip_delve,
+         "duel": clip_duel, "online": clip_online, "moveedit": clip_moveedit, "training": clip_training, "delve": clip_delve,
          "monsteredit": clip_monsteredit, "genlab": clip_genlab, "minds": clip_minds, "deep": clip_deep,
          "hold": clip_hold, "space3d": clip_space3d, "worldedit": clip_worldedit, "armouryedit": clip_armouryedit,
          "front": clip_front, "rts": clip_rts, "rtsmap": clip_rtsmap, "unitedit": clip_unitedit,
