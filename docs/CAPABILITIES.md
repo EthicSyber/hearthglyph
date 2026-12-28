@@ -580,9 +580,20 @@ computer is on and waits for enter; `hearthglyph scan 192.168.1.0/24 --format cs
 ignore some: a ping, the system's neighbour table (nothing on your network can be reached without giving its
 hardware address, so even a silent computer shows up), mDNS and UPnP for names and what things are, and Windows'
 names. A device that's only remembered from before is marked as silent now. It asks at most `--pace` questions a
-second (100 unless you say, 1000 at most), so 254 addresses take about 15 seconds. Enter on a device checks its
-ports. Scan only networks that are yours: addresses that aren't private need `--mine`. On macOS, a terminal that
-finds nothing but this computer may need turning on under System Settings, Privacy & Security, Local Network.
+second (100 unless you say, 1000 at most), so 254 addresses take about 15 seconds. Scan only networks
+that are yours: addresses that aren't private need `--mine`. On macOS, a terminal that finds nothing but this
+computer may need turning on under System Settings, Privacy & Security, Local Network.
+
+**Open ports:** enter on a device shows its open ports, and `p` tries ports on every device found; from the
+command line it's `hearthglyph scan --ports common,udp`. Ports are `common`, `all` (every TCP port), numbers
+like `22,80,8000-8100`, or `udp` for the few UDP services with a harmless question to ask, such as the time or a
+version (`udp:53,123` picks some). Each TCP port gets a connection, closed again at once. They're told apart as
+open, closed (refused) and no answer, and a silent UDP port could be either. Questions go out at the same `--pace`,
+spread over the devices, so the common ports of ten devices take about 5 seconds and every port of one about 11
+minutes (`--pace 1000` makes that about a minute). A device whose firewall ignores them takes several times
+longer, since each one has to be waited for. What's named beside a port is what usually listens there, not
+what was found to; enter on an open one talks to it by hand.
+
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and

@@ -85,7 +85,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: ports](#workbench-ports)
 - [Workbench: the ports screens](#workbench-the-ports-screens)
 - [Workbench: finding devices](#workbench-finding-devices)
-- [Workbench: the scan screen](#workbench-the-scan-screen)
+- [Workbench: port scans](#workbench-port-scans)
+- [Workbench: the scan screens](#workbench-the-scan-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -6772,7 +6773,7 @@ anything it says first). In port order. Only check hosts you own or may test.
 
 :raises HearthValueError: the host doesn't resolve, or there are too many ports
 
-### `PortResult(port: int, state: str, ms: float | None = None, banner: str = '', error: str = '')`
+### `PortResult(port: int, state: str, ms: float | None = None, banner: str = '', error: str = '', proto: str = 'tcp')`
 
 *class*
 
@@ -6782,13 +6783,13 @@ What a port did when connected to: `open` (something answered), `closed` (refuse
 - `.service`
 - `.to_dict() -> dict`
 
-### `parse_ports(text: str) -> list[int]`
+### `parse_ports(text: str, most: int = 1024) -> list[int]`
 
 *function*
 
 Ports from `22,80,443`, `8000-8010` and `common`, mixed as you like, in order.
 
-:raises HearthValueError: something isn't a port, or there are more than :data:`MAX_PORTS`
+:raises HearthValueError: something isn't a port, or there are more than `most`
 
 ### `is_own_network(host: str) -> bool`
 
@@ -6883,40 +6884,40 @@ what `target` can be. Only scan what's yours, or that you have permission to.
 
 ### `Scanner(addresses: Sequence[str], pace: float = 100, timeout: float = 1.5, wire: Asker | None = None, on_change: Callable[[], None] | None = None)`
 
-*class*
+*class* · extends `Paced`
 
-Finds devices. `run` does it and gives the `Scan`; `start` does it in the background,
-where `so_far` is what's found, `doing` says what it's at, and `progress` is 0 to 1.
+Finds devices. `run` does it and gives the `Scan`; `start` does it in the background, where
+`so_far` is what's found, `doing` says what it's at, and `progress` is 0 to 1.
 
 - `addresses` — what to scan (from `parse_targets`)
-- `pace` — how many questions a second, up to :data:`MAX_PACE`
+- `pace` — how many questions a second, up to :data:`~hearthglyph.bench.portscan.MAX_PACE`
 - `timeout` — how long to wait for the last answers of each round, in seconds
 - `wire` — what to ask through (tests pass a pretend one)
 - `on_change` — called from the scanner's thread when something is found or it moves on
 
-- `.start() -> 'Scanner'` — Scan in the background.
-- `.stop() -> None` — Stop soon, keeping what's been found.
-- `.running` — Whether it's scanning in the background now.
 - `.so_far() -> Scan` — A copy of what's been found, safe to read while it runs.
 - `.run() -> Scan` — Scan, and give what was found.
 
-### `Scan(asked: int = 0, started: float = 0.0, seconds: float = 0.0, hosts: dict[str, Host] = <factory>, notes: list[str] = <factory>, finished: bool = False)`
+### `Scan(asked: int = 0, started: float = 0.0, seconds: float = 0.0, hosts: dict[str, Host] = <factory>, notes: list[str] = <factory>, finished: bool = False, ports: str = '')`
 
 *class*
 
 What a scan found: the `hosts` by address, how many addresses were `asked`, when it `started`
-(seconds since 1970), how long it took, and any `notes`. `finished` is False for one stopped early.
+(seconds since 1970), how long it took, any `notes`, and which `ports` were tried on them, if any (as
+`hearthglyph.bench.portscan.parse_spec` reads them). `finished` is False for one stopped early.
 
+- `.add_ports(checked: dict[str, DevicePorts], ports: str) -> None` — Take in a port scan of these devices. An address that only answered there is a device too.
 - `.found` — The devices, in address order.
 - `.to_dict() -> dict[str, Any]`
 
-### `Host(address: str, mac: str = '', how: set[str] = <factory>, named: dict[str, str] = <factory>, kinds: set[str] = <factory>, model: str = '', software: str = '', ms: float | None = None, ports: set[int] = <factory>, here: bool = False, router: bool = False, quiet: bool = False)`
+### `Host(address: str, mac: str = '', how: set[str] = <factory>, named: dict[str, str] = <factory>, kinds: set[str] = <factory>, model: str = '', software: str = '', ms: float | None = None, ports: set[int] = <factory>, here: bool = False, router: bool = False, quiet: bool = False, checked: DevicePorts | None = None)`
 
 *class*
 
 A device that was found. `how` holds the ways it answered: `ping`, `port` (a TCP connection,
 accepted or refused), `neighbour` (it gave its hardware address), `mdns`, `upnp`, `windows`.
-`named` holds its names by who gave them, `ports` those that accepted a connection, and `quiet`
+`named` holds its names by who gave them, `ports` the TCP ports that accepted a connection, `checked`
+what came of a port scan (None before one), and `quiet`
 means that it's only remembered: it was in the neighbour table before the scan and hasn't answered
 since, so it may be asleep or gone.
 
@@ -7054,35 +7055,175 @@ Read `arp -an` output (macOS and the BSDs): address to hardware address.
 
 Read Linux's `/proc/net/arp`: address to hardware address, for those that answered.
 
-## Workbench: the scan screen
+## Workbench: port scans
+
+`hearthglyph.bench.portscan` — What ``hearthglyph scan --ports`` uses: the open ports of one device or a whole network, at a set pace.
+
+### `scan_ports(addresses: Sequence[str], ports: 'Ports | str' = …, pace: float = 100, timeout: float = 1.5, dialler: Asker | None = None) -> dict[str, DevicePorts]`
+
+*function*
+
+Try ports on each address (`parse_spec` says how to write them), and give what came of it. Only scan
+what's yours, or that you have permission to.
+
+:raises HearthValueError: a port can't be read, or it's too many at once
+
+### `PortScanner(addresses: Sequence[str], ports: Ports, pace: float = 100, timeout: float = 1.5, dialler: Asker | None = None, on_change: Callable[[], None] | None = None)`
+
+*class* · extends `Paced`
+
+Tries `ports` on every one of `addresses`. `run` does it and gives a `DevicePorts` for each
+address; `start` does it in the background, where `so_far` is what's found.
+
+- `addresses` — IPv4 addresses
+- `ports` — from `parse_spec`
+- `dialler` — what to ask through (tests pass a pretend one)
+
+- `.seconds` — About how long it takes at this pace, if most ports answer or refuse. A device that ignores them takes longer.
+- `.so_far() -> dict[str, DevicePorts]` — A copy of what's been found, safe to read while it runs.
+- `.run() -> dict[str, DevicePorts]` — Try them all, and give what was found.
+
+### `DevicePorts(address: str, open: list[PortResult] = <factory>, closed: set[tuple[str, int]] = <factory>, silent: set[tuple[str, int]] = <factory>)`
+
+*class*
+
+What came of trying a device's ports: those that are `open`, and the (protocol, port) pairs that were
+`closed` (refused) or `silent` (no answer).
+
+- `.refused` — How many were closed.
+- `.unanswered` — How many didn't answer.
+- `.tried` — How many are settled.
+- `.there` — Whether anything at all came back.
+- `.add(r: PortResult) -> None` — Take in one result.
+- `.remarks` — What's worth knowing about the open ports, going by what usually listens there. That's a guess, not a fault found.
+- `.to_dict() -> dict[str, Any]`
+
+### `Ports(tcp: ForwardRef('tuple[int, ...]') = (), udp: ForwardRef('tuple[int, ...]') = ())`
+
+*class* · extends `tuple`
+
+Ports to try, over TCP and over UDP.
+
+- `.text` — Written the way `parse_spec` reads them.
+
+### `parse_spec(text: str) -> Ports`
+
+*function*
+
+Ports from text: `22,80,8000-8100`, `common` (:data:`~hearthglyph.bench.ports.COMMON`), `all` (every
+TCP port), `udp` (each of :data:`UDP_ASKS`) and `udp:53,123`. After `udp:`, ports are UDP ones until `tcp:`.
+
+:raises HearthValueError: something isn't a port, or is a UDP port there's no harmless question for
+
+### `ranges(ports: Iterable[int]) -> str`
+
+*function*
+
+Ports written shortly: `22,80,8000-8010`.
+
+### `Dialler(timeout: float = 1.5)`
+
+*class*
+
+Tries many ports together without a thread for each: `dial` starts one, and `listen` gives what
+came of those that are done. Not for sharing between threads.
+
+- `.waiting` — How many haven't been heard from.
+- `.dial(address: str, port: int, proto: str = 'tcp') -> bool` — Start on one port. False if too many are waiting already: listen, then try again.
+- `.listen(wait: float) -> list[Reply]` — What came of those that are done, waiting up to `wait` seconds for something.
+- `.close() -> None` — Let go of everything still waiting.
+
+### `Reply(address: ForwardRef('str'), result: ForwardRef('PortResult'))`
+
+*class* · extends `tuple`
+
+What came of trying one port of `address`.
+
+### `Asker(*args, **kwargs)`
+
+*class* · extends `Protocol`
+
+What a `PortScanner` asks through: a `Dialler`, or a pretend one with the same methods.
+
+- `.waiting`
+- `.dial(address: str, port: int, proto: str = 'tcp') -> bool`
+- `.listen(wait: float) -> list[Reply]`
+- `.close() -> None`
+
+### `Paced(pace: float, timeout: float, on_change: Callable[[], None] | None = None)`
+
+*class*
+
+Work that asks a network questions at a set pace, in the background if you like. `PortScanner` and
+`hearthglyph.bench.scan.Scanner` are built on it. `doing` says what it's at, `progress` is 0 to 1,
+and `error` is what stopped it, if something did.
+
+- `pace` — questions a second, up to :data:`MAX_PACE`
+- `timeout` — how long to wait for an answer, in seconds
+- `on_change` — called from the working thread when something is found or it moves on
+
+- `.run() -> Any` — Do the work, and give what was found.
+- `.start() -> 'Any'` — Do the work in the background.
+- `.stop() -> None` — Stop soon, keeping what's been found.
+- `.running` — Whether it's working in the background now.
+
+## Workbench: the scan screens
 
 `hearthglyph.bench.scan_ui`
 
-### `ScanScene(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None, checker: Callable[..., Any] | None = None)`
+### `ScanScene(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None, prober: Callable[..., PortScanner] | None = None, ports: str = '')`
 
 *class* · extends `Scene`
 
 Find the devices on a network. Type what to scan (this computer's network is filled in for you) and
-press enter; devices appear as they answer. Then enter checks the chosen device's ports, `r` scans
-again, `t` changes what to scan, `x` stops, `s` sorts and `ctrl+y` copies the list. An address
-that isn't on a private network is scanned only after you confirm that it's yours to test.
+press enter; devices appear as they answer. Then enter shows the chosen device's open ports, `p` tries
+ports on every device found, `r` scans again, `t` changes what to scan, `x` stops, `s` sorts and
+`ctrl+y` copies the list. An address that isn't on a private network is scanned only after you confirm
+that it's yours to test.
 
 - `targets` — what to scan; with some given, it starts at once
 - `pace` — questions a second
-- `networks` — what lists this computer's networks, and `scanner` what scans (tests pass their own)
+- `networks` — what lists this computer's networks, `scanner` what finds devices and `prober` what tries
+    their ports (tests pass their own)
+- `ports` — ports to try on every device, as soon as they're found (see
+    `hearthglyph.bench.portscan.parse_spec`)
 - `mine` — whether you've already said that addresses outside your network are yours to test
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
-- `.busy` — Whether it's scanning.
+- `.busy` — Whether it's scanning, for devices or for ports.
 - `.run() -> None` — Scan what's typed.
 - `.stop() -> None` — Stop the scan, keeping what it found.
-- `.check(row: dict[str, Any]) -> None` — Check the chosen device's ports.
+- `.ask_ports() -> None` — Ask which ports to try on every device found, then try them.
+- `.try_ports(spec: str) -> None` — Try these ports on every device found (apart from those that are silent now).
+- `.look(row: dict[str, Any]) -> None` — Show the chosen device's open ports, trying them first if that hasn't been done.
 - `.copy() -> None` — Copy the list, tab-separated.
 - `.on_exit() -> None` — Called when the scene is popped or replaced.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, **app_options: Any) -> None`
+### `DeviceScene(host: Host, spec: str = 'common', known: Callable[[], DevicePorts | None] | None = None, pace: float = 100, timeout: float = 1.5, prober: Callable[..., PortScanner] | None = None, on_found: Callable[[DevicePorts], None] | None = None)`
+
+*class* · extends `Scene`
+
+One device's ports. Enter talks to the chosen one by hand (TCP), `p` tries other ports, `r` tries them
+again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies the list.
+
+- `spec` — the ports to try, unless `known` already has an answer
+- `known` — gives what's known of its ports, or None
+- `on_found` — called with what's found
+
+- `.device` — What's known so far.
+- `.busy` — Whether it's trying ports.
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.run(spec: str) -> None` — Try these ports.
+- `.stop() -> None` — Stop, keeping what's been found.
+- `.copy() -> None` — Copy the list, tab-separated.
+- `.talk(row: dict[str, Any]) -> None` — Talk to a port by hand.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = '', **app_options: Any) -> None`
 
 *function*
 

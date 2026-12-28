@@ -24,7 +24,6 @@ test: :func:`outside` says which addresses aren't private, and the command line 
 """
 from __future__ import annotations
 
-import errno
 import html
 import http.client
 import ipaddress
@@ -34,7 +33,6 @@ import selectors
 import socket
 import struct
 import sys
-import threading
 import time
 from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -47,20 +45,18 @@ from ..errors import HearthglyphException, HearthOSError, HearthValueError
 from .decoders import _clean, mdns_names
 from .dns import _encode_name, parse_message, query, reverse_name, system_resolvers
 from .ip import IpError, parse
+from .portscan import NETBIOS_ASK, DevicePorts, Dialler, Paced
 from .ports import _run
 
 __all__ = ["ScanError", "LocalNetwork", "Host", "Scan", "Scanner", "Heard", "Asker", "Wire", "discover", "local_networks",
            "neighbours", "gateway", "parse_targets", "outside", "parse_ifconfig", "parse_arp", "parse_proc_arp",
-           "netbios_names", "upnp_answer", "KNOCKS", "MAX_ADDRESSES", "MAX_PACE"]
+           "netbios_names", "upnp_answer", "KNOCKS", "MAX_ADDRESSES"]
 
 #: The most addresses in one scan.
 MAX_ADDRESSES = 4096
-#: The most questions a second.
-MAX_PACE = 1000
 #: The TCP ports tried on an address that isn't on this network segment and doesn't answer a ping.
 KNOCKS = (443, 80, 22, 445)
 
-_AT_ONCE = 128                                        # connections waited on together
 _SHARED = 8                                           # a hardware address answering for more than this is a stand-in
 _LONGEST = 80                                         # characters kept of anything a device says of itself
 
@@ -372,7 +368,8 @@ _NAMERS = ("mdns", "upnp", "windows", "dns")
 class Host:
     """A device that was found. ``how`` holds the ways it answered: ``ping``, ``port`` (a TCP connection,
     accepted or refused), ``neighbour`` (it gave its hardware address), ``mdns``, ``upnp``, ``windows``.
-    ``named`` holds its names by who gave them, ``ports`` those that accepted a connection, and ``quiet``
+    ``named`` holds its names by who gave them, ``ports`` the TCP ports that accepted a connection, ``checked``
+    what came of a port scan (None before one), and ``quiet``
     means that it's only remembered: it was in the neighbour table before the scan and hasn't answered
     since, so it may be asleep or gone."""
     address: str
@@ -387,6 +384,7 @@ class Host:
     here: bool = False
     router: bool = False
     quiet: bool = False
+    checked: DevicePorts | None = None
 
     @property
     def name(self) -> str:
@@ -410,7 +408,8 @@ class Host:
                 "private_mac": self.made_up, "what": self.what, "kinds": sorted(self.kinds), "model": self.model,
                 "software": self.software, "ms": None if self.ms is None else round(self.ms, 1),
                 "how": sorted(self.how), "ports": sorted(self.ports), "this_computer": self.here,
-                "router": self.router, "quiet": self.quiet}
+                "router": self.router, "quiet": self.quiet,
+                "port_scan": None if self.checked is None else self.checked.to_dict()}
 
     def _copy(self) -> "Host":
         return replace(self, how=set(self.how), named=dict(self.named), kinds=set(self.kinds), ports=set(self.ports))
@@ -419,13 +418,29 @@ class Host:
 @dataclass
 class Scan:
     """What a scan found: the ``hosts`` by address, how many addresses were ``asked``, when it ``started``
-    (seconds since 1970), how long it took, and any ``notes``. ``finished`` is False for one stopped early."""
+    (seconds since 1970), how long it took, any ``notes``, and which ``ports`` were tried on them, if any (as
+    :func:`~hearthglyph.bench.portscan.parse_spec` reads them). ``finished`` is False for one stopped early."""
     asked: int = 0
     started: float = 0.0
     seconds: float = 0.0
     hosts: dict[str, Host] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     finished: bool = False
+    ports: str = ""
+
+    def add_ports(self, checked: dict[str, DevicePorts], ports: str) -> None:
+        """Take in a port scan of these devices. An address that only answered there is a device too."""
+        self.ports = ports
+        for address, device in checked.items():
+            if address not in self.hosts and not device.there:
+                self.notes.append(f"{address} didn't answer on any of the ports: a firewall drops it, or nobody's there")
+                continue
+            h = self.hosts.setdefault(address, Host(address))
+            h.checked = device
+            h.ports |= {r.port for r in device.open if r.proto == "tcp"}
+            if device.there and not h.here:
+                h.how.add("port")
+                h.quiet = False
 
     @property
     def found(self) -> list[Host]:
@@ -434,7 +449,7 @@ class Scan:
 
     def to_dict(self) -> dict[str, Any]:
         return {"started": round(self.started, 3), "seconds": round(self.seconds, 2), "asked": self.asked,
-                "finished": self.finished, "notes": list(self.notes), "hosts": [h.to_dict() for h in self.found]}
+                "finished": self.finished, "ports": self.ports, "notes": list(self.notes), "hosts": [h.to_dict() for h in self.found]}
 
 
 # ------------------------------------------------------------ reading answers
@@ -461,13 +476,10 @@ def _is_pong(data: bytes, token: bytes) -> bool:
     return data[:2] == b"\0\0" and data[8:] == token
 
 
-_NETBIOS_ASK = struct.pack("!HHHHHH", 0x4847, 0, 1, 0, 0, 0) + b"\x20CK" + b"A" * 30 + b"\0" + struct.pack("!HH", 0x21, 1)
-
-
 def netbios_names(data: bytes) -> tuple[str, str, bool] | None:
     """Read a Windows (NetBIOS) name answer: the computer's name, its hardware address, and whether it shares
     files. None if it isn't one."""
-    if len(data) < 57 or data[:2] != _NETBIOS_ASK[:2] or not data[2] & 0x80 or data[46:48] != b"\0\x21":
+    if len(data) < 57 or data[:2] != NETBIOS_ASK[:2] or not data[2] & 0x80 or data[46:48] != b"\0\x21":
         return None
     count, at = data[56], 57
     name, files = "", False
@@ -582,7 +594,7 @@ class Wire:
         self._sel = selectors.DefaultSelector()
         self._token = os.urandom(16)
         self._pinged: dict[str, float] = {}
-        self._knocks: dict[socket.socket, tuple[str, int, float]] = {}
+        self._dialler = Dialler(self.timeout)
         self._mdns: list[socket.socket] = []
         self._upnp: list[socket.socket] = []
         self._ping = self._ping_socket()
@@ -638,25 +650,11 @@ class Wire:
 
     def nudge(self, address: str) -> None:
         """Ask for Windows' names. Whatever is there has to give its hardware address first, even if it ignores this."""
-        self._send(self._udp, _NETBIOS_ASK, (address, 137))
+        self._send(self._udp, NETBIOS_ASK, (address, 137))
 
     def knock(self, address: str, port: int) -> bool:
         """Start a TCP connection; False if too many are waiting already."""
-        if len(self._knocks) >= _AT_ONCE:
-            return False
-        try:
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        except OSError:
-            return False
-        s.setblocking(False)
-        started = time.perf_counter()
-        got = s.connect_ex((address, port))
-        if got not in (0, errno.EINPROGRESS, errno.EWOULDBLOCK, errno.ECONNREFUSED, getattr(errno, "WSAEWOULDBLOCK", 0)):
-            s.close()                                                # no way there
-            return True
-        self._knocks[s] = (address, port, started)
-        self._sel.register(s, selectors.EVENT_WRITE, "knock")
-        return True
+        return self._dialler.dial(address, port)
 
     def call_out(self) -> None:
         """Ask every device on this computer's networks to say what it is, over mDNS and UPnP."""
@@ -679,11 +677,13 @@ class Wire:
     def listen(self, wait: float) -> list[Heard]:
         """What's been answered, waiting up to ``wait`` seconds for something."""
         out: list[Heard] = []
-        for key, _events in self._sel.select(max(0.0, wait)):
+        if self._dialler.waiting:
+            wait = min(wait, 0.02)                                   # two things to listen to: a little at a time
+        for address, r in self._dialler.listen(0):
+            if r.state != "filtered":
+                out.append(Heard(address, "port", r.ms, port=r.port if r.state == "open" else 0))
+        for key, _events in self._sel.select(0 if out else max(0.0, wait)):
             s: Any = key.fileobj
-            if key.data == "knock":
-                out += self._knocked(s)
-                continue
             for _ in range(64):
                 try:
                     data, addr = s.recvfrom(65536)
@@ -695,22 +695,7 @@ class Wire:
                     out += self._read(key.data, data, addr[0])
                 except (HearthglyphException, struct.error, ValueError, IndexError):     # not what it should be
                     pass
-        late = time.perf_counter() - self.timeout
-        for s in [s for s, (_a, _p, started) in self._knocks.items() if started < late]:
-            self._forget(s)
         return out
-
-    def _forget(self, s: socket.socket) -> tuple[str, int, float]:
-        self._sel.unregister(s)
-        s.close()
-        return self._knocks.pop(s)
-
-    def _knocked(self, s: socket.socket) -> list[Heard]:
-        got = s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
-        address, port, started = self._forget(s)
-        if got not in (0, errno.ECONNREFUSED, getattr(errno, "WSAECONNREFUSED", 0)):
-            return []
-        return [Heard(address, "port", (time.perf_counter() - started) * 1000, port=port if got == 0 else 0)]
 
     def _read(self, what: str, data: bytes, sender: str) -> list[Heard]:
         if what == "ping":
@@ -746,8 +731,7 @@ class Wire:
 
     def close(self) -> None:
         """Let go of every socket."""
-        for s in list(self._knocks):
-            self._forget(s)
+        self._dialler.close()
         for s in (self._ping, self._udp, *self._mdns, *self._upnp):
             if s is not None:
                 s.close()
@@ -758,12 +742,12 @@ class Wire:
 _Asks = Iterable[Callable[[], Any]]
 
 
-class Scanner:
-    """Finds devices. :meth:`run` does it and gives the :class:`Scan`; :meth:`start` does it in the background,
-    where :meth:`so_far` is what's found, ``doing`` says what it's at, and ``progress`` is 0 to 1.
+class Scanner(Paced):
+    """Finds devices. :meth:`run` does it and gives the :class:`Scan`; ``start`` does it in the background, where
+    :meth:`so_far` is what's found, ``doing`` says what it's at, and ``progress`` is 0 to 1.
 
     :param addresses: what to scan (from :func:`parse_targets`)
-    :param pace: how many questions a second, up to :data:`MAX_PACE`
+    :param pace: how many questions a second, up to :data:`~hearthglyph.bench.portscan.MAX_PACE`
     :param timeout: how long to wait for the last answers of each round, in seconds
     :param wire: what to ask through (tests pass a pretend one)
     :param on_change: called from the scanner's thread when something is found or it moves on
@@ -775,23 +759,11 @@ class Scanner:
             raise HearthValueError("nothing to scan")
         if len(addresses) > MAX_ADDRESSES:
             raise HearthValueError(f"at most {MAX_ADDRESSES:,} addresses at once")
-        if not 0 < pace <= MAX_PACE:
-            raise HearthValueError(f"the pace is up to {MAX_PACE:,} questions a second, and more than 0")
-        if timeout <= 0:
-            raise HearthValueError("the timeout must be more than 0")
+        super().__init__(pace, timeout, on_change)
         self.addresses = list(addresses)
-        self.pace, self.timeout = pace, timeout
-        self.on_change = on_change
         self.scan = Scan(asked=len(self.addresses))
-        self.doing = "getting ready"
-        self.progress = 0.0
-        self.error: BaseException | None = None
         self._wire = wire
         self._wanted = set(self.addresses)
-        self._stop = threading.Event()
-        self._lock = threading.Lock()
-        self._thread: threading.Thread | None = None
-        self._next = 0.0
         self._asked_mdns = {f"{name}.local" for name in _ASKED}
         self._to_ask: deque[str] = deque()                           # mDNS services someone mentioned
         self._locations: dict[str, str] = {}
@@ -799,40 +771,11 @@ class Scanner:
         self._table: dict[str, str] | None = None
         self._settled = False                                        # who's there is decided: only names are wanted
 
-    # --------------------------------------------------------------- outside
-    def start(self) -> "Scanner":
-        """Scan in the background."""
-        def work() -> None:
-            try:
-                self.run()
-            except Exception as e:                                   # noqa: BLE001 - for whoever's watching
-                self.error = e
-                self._changed()
-        self._thread = threading.Thread(target=work, daemon=True, name="scan")
-        self._thread.start()
-        return self
-
-    def stop(self) -> None:
-        """Stop soon, keeping what's been found."""
-        self._stop.set()
-
-    @property
-    def running(self) -> bool:
-        """Whether it's scanning in the background now."""
-        return self._thread is not None and self._thread.is_alive()
-
     def so_far(self) -> Scan:
         """A copy of what's been found, safe to read while it runs."""
         with self._lock:
             s = self.scan
             return replace(s, hosts={a: h._copy() for a, h in s.hosts.items()}, notes=list(s.notes))
-
-    def _changed(self) -> None:
-        if self.on_change is not None:
-            try:
-                self.on_change()
-            except Exception:                                        # noqa: BLE001 - a screen gone away
-                pass
 
     # ----------------------------------------------------------------- the run
     def run(self) -> Scan:
@@ -905,23 +848,19 @@ class Scanner:
         self.doing, self.progress = doing, lo
         self._changed()
         looked = time.monotonic()
-        for n, ask in enumerate(asks, 1):
-            while True:
-                if self._stop.is_set():
-                    return
-                now = time.monotonic()
-                if now - looked > 1.0:
-                    looked = now
-                    self._look(wire)
-                if now < self._next:
-                    self._hear(wire, self._next - now)
-                elif ask() is False:                                 # too many connections waiting
-                    self._hear(wire, 0.02)
-                else:
-                    break
-            self._next = max(self._next + 1 / self.pace, time.monotonic() - 0.05)       # no big burst after a pause
+
+        def hear(wait: float) -> None:
+            nonlocal looked
+            if time.monotonic() - looked > 1.0:
+                looked = time.monotonic()
+                self._look(wire)
+            self._hear(wire, wait)
+
+        def each(n: int) -> None:
             self.progress = lo + (hi - lo) * min(1.0, n / max(1, total)) * 0.9
-            self._hear(wire, 0)
+        self._ask_all(asks, hear, each)
+        if self._stop.is_set():
+            return
         self._wait(wire, self.timeout)
         self._look(wire)
 

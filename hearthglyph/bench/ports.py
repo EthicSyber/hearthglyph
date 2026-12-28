@@ -39,20 +39,20 @@ __all__ = ["Listening", "PortResult", "listening", "parse_proc", "parse_lsof", "
 SERVICES = {20: "ftp-data", 21: "ftp", 22: "ssh", 23: "telnet", 25: "smtp", 53: "dns", 67: "dhcp", 68: "dhcp",
             69: "tftp", 80: "http", 88: "kerberos", 110: "pop3", 111: "rpcbind", 123: "ntp", 135: "msrpc",
             137: "netbios", 138: "netbios", 139: "netbios", 143: "imap", 161: "snmp", 389: "ldap", 443: "https",
-            445: "smb", 465: "smtps", 514: "syslog", 515: "printer", 548: "afp", 587: "submission", 631: "ipp",
+            445: "smb", 465: "smtps", 514: "syslog", 515: "printer", 548: "afp", 554: "rtsp (cameras)", 587: "submission", 631: "ipp",
             636: "ldaps", 853: "dns-over-tls", 873: "rsync", 993: "imaps", 995: "pop3s", 1080: "socks",
-            1194: "openvpn", 1433: "mssql", 1521: "oracle", 1883: "mqtt", 2049: "nfs", 2375: "docker",
+            1194: "openvpn", 1433: "mssql", 1434: "mssql browser", 1521: "oracle", 1883: "mqtt", 2049: "nfs", 2375: "docker",
             2376: "docker-tls", 3000: "dev server", 3128: "proxy", 3306: "mysql", 3389: "rdp", 3478: "stun",
             4369: "erlang epmd", 5000: "dev server", 5060: "sip", 5173: "vite", 5353: "mdns", 5432: "postgres",
-            5672: "amqp", 5900: "vnc", 5985: "winrm", 5986: "winrm-tls", 6379: "redis", 6443: "kubernetes",
-            7000: "airplay", 7001: "afs", 8000: "dev server", 8008: "http-alt", 8080: "http-alt",
-            8081: "http-alt", 8443: "https-alt", 8888: "jupyter", 9000: "dev server", 9090: "prometheus",
+            5672: "amqp", 5683: "coap", 5900: "vnc", 5985: "winrm", 5986: "winrm-tls", 6379: "redis", 6443: "kubernetes",
+            7000: "airplay", 7001: "afs", 8000: "dev server", 8008: "http-alt", 8009: "chromecast", 8080: "http-alt",
+            8081: "http-alt", 8123: "home assistant", 8443: "https-alt", 8888: "jupyter", 9000: "dev server", 9090: "prometheus",
             9092: "kafka", 9100: "printer", 9200: "elasticsearch", 9300: "elasticsearch", 11211: "memcached",
-            27017: "mongodb", 41641: "tailscale", 51820: "wireguard"}
+            27017: "mongodb", 32400: "plex", 41641: "tailscale", 51820: "wireguard"}
 #: The ports :func:`parse_ports` means by ``common``.
-COMMON = (21, 22, 23, 25, 53, 80, 110, 111, 135, 139, 143, 389, 443, 445, 465, 587, 631, 993, 995, 1433, 1521, 1883,
-          2049, 2375, 3000, 3306, 3389, 5000, 5432, 5900, 5985, 6379, 6443, 8000, 8080, 8443, 8888, 9000, 9090, 9200,
-          11211, 27017)
+COMMON = (21, 22, 23, 25, 53, 80, 110, 111, 135, 139, 143, 389, 443, 445, 465, 548, 554, 587, 631, 993, 995, 1433, 1521,
+          1883, 2049, 2375, 3000, 3306, 3389, 5000, 5432, 5900, 5985, 6379, 6443, 8000, 8009, 8080, 8123, 8443, 8888, 9000,
+          9090, 9100, 9200, 11211, 27017, 32400)
 #: Services that shouldn't be reachable from every network: they usually trust whoever connects.
 RISKY = {23: "telnet sends everything, passwords too, unencrypted", 2375: "an unprotected Docker API gives "
          "control of this computer", 3306: "a database", 5432: "a database", 6379: "Redis trusts whoever "
@@ -65,6 +65,8 @@ MAX_PORTS = 1024
 
 def service_name(port: int, proto: str = "tcp") -> str:
     """What usually listens on a port (empty if nothing well known)."""
+    if port == 443 and proto.startswith("udp"):
+        return "http/3"
     if port in SERVICES:
         return SERVICES[port]
     try:
@@ -267,10 +269,10 @@ def findings(ports: Sequence[Listening]) -> list[tuple[str, str]]:
 
 
 # ---------------------------------------------------------------- checking
-def parse_ports(text: str) -> list[int]:
+def parse_ports(text: str, most: int = MAX_PORTS) -> list[int]:
     """Ports from ``22,80,443``, ``8000-8010`` and ``common``, mixed as you like, in order.
 
-    :raises HearthValueError: something isn't a port, or there are more than :data:`MAX_PORTS`
+    :raises HearthValueError: something isn't a port, or there are more than ``most``
     """
     out: list[int] = []
     for part in re.split(r"[,\s]+", text.strip()):
@@ -285,12 +287,12 @@ def parse_ports(text: str) -> list[int]:
         a, b = int(m.group(1)), int(m.group(2) or m.group(1))
         if not (1 <= a <= 65535 and 1 <= b <= 65535) or b < a:
             raise HearthValueError(f"{part}: ports go from 1 to 65535")
-        if b - a + 1 > MAX_PORTS:
-            raise HearthValueError(f"{part} is {b - a + 1} ports: at most {MAX_PORTS} at a time")
+        if b - a + 1 > most:
+            raise HearthValueError(f"{part} is {b - a + 1} ports: at most {most} at a time")
         out += range(a, b + 1)
     unique = list(dict.fromkeys(out))
-    if len(unique) > MAX_PORTS:
-        raise HearthValueError(f"that's {len(unique)} ports: at most {MAX_PORTS} at a time")
+    if len(unique) > most:
+        raise HearthValueError(f"that's {len(unique)} ports: at most {most} at a time")
     if not unique:
         raise HearthValueError("no ports given", hint="like 22,80,443 or common")
     return unique
@@ -305,13 +307,14 @@ class PortResult:
     ms: float | None = None
     banner: str = ""
     error: str = ""
+    proto: str = "tcp"
 
     @property
     def service(self) -> str:
-        return service_name(self.port)
+        return service_name(self.port, self.proto)
 
     def to_dict(self) -> dict:
-        return {"port": self.port, "state": self.state, "service": self.service, "ms": self.ms, "banner": self.banner}
+        return {"port": self.port, "proto": self.proto, "state": self.state, "service": self.service, "ms": self.ms, "banner": self.banner}
 
 
 def is_own_network(host: str) -> bool:

@@ -8,11 +8,15 @@ import threading
 import time
 
 import pytest
+from test_portscan import PretendDialler
 
 from hearthglyph.bench import scan as scanning
 from hearthglyph.bench.dns import Message, Record, encode_message
+from hearthglyph.bench.portscan import PortScanner
 from hearthglyph.bench.scan import (Heard, Host, LocalNetwork, Scanner, ScanError, Wire, discover, netbios_names, outside,
                                     parse_arp, parse_ifconfig, parse_proc_arp, parse_targets, upnp_answer)
+from hearthglyph.bench.scan_ui import DeviceScene
+from hearthglyph.bench.sockets_ui import SocketScene
 from hearthglyph.errors import HearthValueError
 from hearthglyph.term import App
 
@@ -179,7 +183,7 @@ def test_this_computer_really():
 # --------------------------------------------------------------- what devices say
 def netbios(names, mac=bytes([0, 1, 2, 3, 4, 5])):
     body = bytes([len(names)]) + b"".join(n.ljust(15) + bytes([kind, flags, 0]) for n, kind, flags in names) + mac + bytes(40)
-    return (b"HG\x84\0\0\0\0\1\0\0\0\0" + scanning._NETBIOS_ASK[12:46] + b"\0\x21\0\1\0\0\0\0" + struct.pack("!H", len(body)) + body)
+    return (b"HG\x84\0\0\0\0\1\0\0\0\0" + scanning.NETBIOS_ASK[12:46] + b"\0\x21\0\1\0\0\0\0" + struct.pack("!H", len(body)) + body)
 
 
 def test_windows_names():
@@ -384,7 +388,10 @@ def screen(targets=(), wire=None, size=(120, 24), **kw):
     def scanner(addresses, pace, timeout, on_change):
         made.append(addresses)
         return Scanner(addresses, 1000, 0.02, wire or PretendWire(), on_change)
-    sc = ScanScene(targets, networks=lambda: [HOME], scanner=scanner, checker=lambda *a, **k: [], **kw)
+
+    def prober(addresses, ports, pace, timeout, on_change):
+        return PortScanner(addresses, ports, 1000, 0.02, PretendDialler(), on_change)
+    sc = ScanScene(targets, networks=lambda: [HOME], scanner=scanner, prober=prober, **kw)
     app = App(sc, headless=size)
     app.step()
     return sc, app, made
@@ -404,11 +411,45 @@ def test_the_screen_waits_for_you_then_finds_them():
     app.feed("home", "ctrl+y")
     app.feed("enter")
     app.step()
-    from hearthglyph.bench.ports_ui import CheckScene
-    assert isinstance(app.scene, CheckScene) and app.scene.input.value == "192.168.1.1 common"
+    device = app.scene
+    assert isinstance(device, DeviceScene)
+    assert app.wait_until(lambda: not device.busy and device.device is not None, 10)
+    shot = app.step()
+    assert "gateway.lan" in shot and "2 open" in shot and "telnet" in shot and "unencrypted" in shot
+    assert "closed too" in shot
+    app.feed("a")
+    assert "ftp" in app.step()
+    app.feed("a")
+    app.step()
+    app.feed("end", "enter")                                              # port 80: talk to it
+    app.step()
+    assert isinstance(app.scene, SocketScene) and app.scene.port == 80
+    app.scene.close()
+    app.pop(app.scene)
     app.feed("escape")
     app.step()
     assert app.scene is sc and sc.table.current["address"] == "192.168.1.1"
+    assert "23,80" in app.step()                                               # and the list knows now
+    app.feed("enter")
+    app.step()
+    assert app.scene is not sc and not app.scene.busy                          # known already: not tried again
+
+
+def test_the_screen_tries_ports_on_everything():
+    sc, app, _ = screen(["192.168.1.0/24"], ports="23,80,445,udp:53")
+    assert app.wait_until(lambda: sc.probe is not None and sc.probe.finished and not sc.busy and "ports tried" in app.step(), 10)
+    shot = app.step()
+    assert "23,80,udp:53" in shot and "445" in shot
+    assert "192.168.1.60" not in sc.probe.addresses                            # it's silent now
+    app.feed("p")
+    app.step()
+    app.feed("ctrl+u", *"nonsense", "enter")
+    assert "isn't a port" in app.step() and app.scene is sc
+    app.feed("p", "ctrl+u", *"80", "enter")
+    assert app.wait_until(lambda: sc.tried == "80" and not sc.busy, 10)
+    app.step()
+    app.feed("ctrl+y")
+    app.step()
 
 
 def test_the_screen_asks_about_other_peoples_addresses():
@@ -472,3 +513,25 @@ def test_the_command_line_says_whats_wrong(capsys, args, problem):
 def test_a_hosts_name_goes_by_what_it_says_first():
     h = Host("10.0.0.1", named={"dns": "a.lan", "windows": "PC", "upnp": "TV"})
     assert h.name == "TV" and Host("10.0.0.2").name == ""
+
+
+def test_the_command_line_tries_ports(capsys, monkeypatch):
+    from hearthglyph.__main__ import main
+    from hearthglyph.bench import portscan
+    monkeypatch.setattr(scanning, "Wire", lambda timeout: PretendWire())
+    monkeypatch.setattr(portscan, "Dialler", lambda timeout: PretendDialler())
+    fast = ["--pace", "1000", "--timeout", "0.02", "--ports", "23,80,81,udp:53"]
+    assert main(["scan", "192.168.1.0/24", "--format", "text", *fast]) == 0
+    out = capsys.readouterr().out
+    assert "   23/tcp  telnet" in out and "   53/udp  dns" in out and "3 open, 1 closed, 0 no answer" in out and "⚠ port 23" in out
+    assert main(["scan", "192.168.1.1-9", "--format", "json", *fast]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["ports"] == "23,80-81,udp:53" and [p["port"] for p in got["hosts"][0]["port_scan"]["open"]] == [23, 80, 53]
+    assert main(["scan", "192.168.1.1", "--format", "csv", *fast]) == 0
+    rows = capsys.readouterr().out.splitlines()
+    assert rows[0] == "address,name,proto,port,service,ms" and rows[1].startswith("192.168.1.1,gateway.lan,tcp,23,telnet,")
+    assert main(["scan", "10.2.0.77", "--format", "json", *fast]) == 0             # asked for by itself: tried anyway
+    assert [h["address"] for h in json.loads(capsys.readouterr().out)["hosts"]] == ["10.2.0.77"]
+    with pytest.raises(SystemExit):
+        main(["scan", "10.0.0.1", "--ports", "udp:9999"])
+    assert "no harmless question" in capsys.readouterr().err

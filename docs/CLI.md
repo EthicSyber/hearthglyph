@@ -22,7 +22,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--mail] [--selector NAME] [--compare] [--udp] [--tls]
                    [--listen PORT] [--everywhere] [--echo] [--say TEXT]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
-                   [--timeout SECONDS] [--pace N] [--networks]
+                   [--timeout SECONDS] [--pace N] [--ports PORTS] [--networks]
                    [--every SECONDS] [--slow MS] [--rounds N]
                    [--capture IFACE] [--interfaces] [--filter EXPR]
                    [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
@@ -246,6 +246,9 @@ ports and scan:
   --timeout SECONDS     how long to wait for an answer (default 1 for each
                         port, 1.5 for a scan)
   --pace N              scan: questions a second, up to 1000 (default 100)
+  --ports PORTS         scan: try these ports on every device found: common,
+                        all, udp, or numbers like 22,80,8000-8100 and
+                        udp:53,123
   --networks            scan: list the networks this computer is on, and stop
 
 netwatch:

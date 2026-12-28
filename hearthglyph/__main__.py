@@ -246,6 +246,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="how long to wait for an answer (default 1 for each port, 1.5 for a scan)")
     pg.add_argument("--pace", type=float, metavar="N", default=100.0,
                     help="scan: questions a second, up to 1000 (default 100)")
+    pg.add_argument("--ports", metavar="PORTS", default="",
+                    help="scan: try these ports on every device found: common, all, udp, or numbers "
+                         "like 22,80,8000-8100 and udp:53,123")
     pg.add_argument("--networks", action="store_true", help="scan: list the networks this computer is on, and stop")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -1408,6 +1411,8 @@ def _ports(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
 def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import csv
     import json
+    import time
+    from .bench.portscan import PortScanner, parse_spec
     from .bench.scan import Scanner, local_networks, outside, parse_targets
     from .errors import HearthglyphException
     if args.format not in (None, "text", "json", "csv"):
@@ -1426,6 +1431,7 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     try:
         printing = args.format or not sys.stdout.isatty()
         texts = list(args.args)
+        ports = parse_spec(args.ports) if args.ports else None
         if printing and not texts:
             nets = local_networks()
             if not nets:
@@ -1444,18 +1450,37 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     if not printing:
         from .bench.scan_ui import run_scan
-        run_scan(texts, args.pace, timeout, args.mine, mouse=not args.no_mouse, fps=args.fps, debug=args.debug,
+        run_scan(texts, args.pace, timeout, args.mine, args.ports, mouse=not args.no_mouse, fps=args.fps, debug=args.debug,
                  log_file=args.log)
         return 0
     found = scanner.run()
+    if ports is not None:
+        # one address asked for by itself is tried even if it seems not to be there: a firewall can hide it
+        there = addresses if len(addresses) == 1 else [h.address for h in found.found if not h.quiet]
+        if there:
+            try:
+                prober = PortScanner(there, ports, args.pace, timeout)
+            except HearthglyphException as e:
+                ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+            if prober.seconds > 10:
+                print(f"{prober.total:,} ports to try: {prober.seconds:.0f} s or more at this --pace", file=sys.stderr)
+            start = time.monotonic()
+            found.add_ports(prober.run(), ports.text)
+            found.seconds += time.monotonic() - start
     if args.format == "json":
         print(json.dumps(found.to_dict(), indent=2))
     elif args.format == "csv":
         out = csv.writer(sys.stdout, lineterminator="\n")
-        out.writerow(["address", "name", "what", "mac", "ms", "how", "quiet"])
 
         def plain(text: str) -> str:                     # a device picks its own name: don't let a spreadsheet run it
             return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+        if ports is not None:                            # a row for each open port
+            out.writerow(["address", "name", "proto", "port", "service", "ms"])
+            for h in found.found:
+                for r in h.checked.open if h.checked is not None else ():
+                    out.writerow([h.address, plain(h.name), r.proto, r.port, r.service, "" if r.ms is None else round(r.ms, 1)])
+            return 0
+        out.writerow(["address", "name", "what", "mac", "ms", "how", "quiet"])
         for h in found.found:
             out.writerow([h.address, plain(h.name), plain(h.what), h.mac, "" if h.ms is None else round(h.ms, 1), " ".join(sorted(h.how)),
                           "yes" if h.quiet else ""])
@@ -1466,6 +1491,12 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         for h in found.found:
             what = h.what + ("" if not h.quiet else " (silent now)" if h.what else "silent now")
             print(f"{h.address:<15}  {h.mac or '-':<17}  {h.name or '-':<28} {what}".rstrip())
+            if h.checked is not None:
+                for r in h.checked.open:
+                    print(f"    {r.port:>5}/{r.proto}  {r.service}".rstrip())
+                print(f"    {len(h.checked.open)} open, {h.checked.refused} closed, {h.checked.unanswered} no answer")
+                for text in h.checked.remarks:
+                    print("    ⚠ " + text)
         for note in found.notes:
             print("· " + note)
     return 0

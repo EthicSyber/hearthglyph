@@ -13,8 +13,14 @@ All notable changes are recorded here. The format follows
   beyond your own segment. The screen lists devices as they're found, and enter checks one's ports; it prints
   text, JSON or CSV too. Addresses that aren't private need `--mine`. In Python it's `hearthglyph.bench.scan`:
   `discover`, `Scanner`, `local_networks`, `neighbours`.
+- Port scans over one device or the whole network: `hearthglyph scan --ports common,udp`, or `p` on the scan
+  screen, and enter for one device's ports. TCP ports by connecting, and nine UDP services that have a harmless
+  question to ask. Open, closed and no answer are told apart. `hearthglyph.bench.portscan` has `scan_ports`,
+  `PortScanner`, `parse_spec` and `Dialler`, which tries many ports together without a thread for each.
 
 ### Changed
+- The `common` ports take in what homes have: cameras, printers, Chromecast, Plex, Home Assistant and Apple file
+  sharing. `PortResult` has `proto`, and it's in the JSON that `hearthglyph ports` prints. `parse_ports` takes `most`.
 - `--timeout` is for `hearthglyph scan` too (1.5 seconds there; still 1 second a port for `hearthglyph ports`).
 
 ## [0.22.0] - 2026-12-28
