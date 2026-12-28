@@ -20,9 +20,14 @@ All notable changes are recorded here. The format follows
   a random key the players share, so made-up, changed and replayed ones are ignored (it isn't
   encrypted). It measures the ping and the loss, notices when the other side goes, and can be
   spoilt on purpose to try a game on a bad line. No threads: `poll()` it every frame.
+- `OnlineVersus` (`hearthglyph.engine.netversus`): the versus screen with the other player on another
+  computer, with the ping, signs for waiting and leaving, rematches when both say yes, and replays.
+  Hosting and joining from Ember Duel come next.
+- A `Match` gives `("perfect", who)` for a round won unhurt.
 - `Intent.to_data`, `Intent.from_data` and `Intent.held` in `hearthglyph.engine.fight`.
 
 ### Fixed
+- Versus called "PERFECT" after every round but the last, hurt or not.
 - The website's security pages say the release each part is planned for, as the roadmap does
   (they were behind it).
 

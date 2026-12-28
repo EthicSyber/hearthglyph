@@ -271,7 +271,8 @@ pushback and hit-stop, played a frame at a time. `hearthglyph frames` is a lab t
 dummy to hit, each fighter's frames in a strip, and the advantage after every exchange. A fight
 can be kept at any frame and gone back to, and plays out the same again from there, which is what
 `hearthglyph.engine.rollback` uses for games of two players on two computers: it guesses what the
-other side is pressing, and puts it right when it hears.
+other side is pressing, and puts it right when it hears. `hearthglyph.engine.netversus` is the versus
+screen played that way.
 
 `hearthglyph.term.distort` has passes that move things rather than recolour them: shockwave
 rings that push outward and fade, ripples from a drop in a pond, heat haze over a fire, an

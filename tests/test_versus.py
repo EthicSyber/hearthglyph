@@ -197,3 +197,14 @@ def test_the_computer_rests_after_its_own_attacks():
     gaps = [y - x for x, y in zip(starts, starts[1:])]
     assert len(starts) >= 4 and sum(g >= LEVELS[3].rest for g in gaps) * 2 >= len(gaps)
     assert len(starts) <= 600 // LEVELS[3].rest * 2
+
+
+def test_perfect_only_for_a_round_won_unhurt():
+    for hurt in (False, True):
+        m = Match(rounds=2, seconds=1)
+        m.fighters[1].hp -= 100
+        m.fighters[0].hp -= 50 * hurt
+        seen = []
+        while m.round == 1:
+            seen += m.step()
+        assert (("perfect", 0) in seen) != hurt and ("round_won", 0) in seen

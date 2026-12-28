@@ -560,6 +560,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["Rollback", "Turn", "BadLine", "DELAY", "AHEAD", "CHECK", "EASE"],
      "A game of two players on two computers: guess what the other side is pressing, and go back when "
      "the guess was wrong. A pretend bad line to try it on."),
+    ("Engine: versus between two computers", "hearthglyph.engine.netversus", ["OnlineVersus", "CALLS", "PATIENCE"],
+     "The versus screen with the other player at the end of a quick link."),
     ("Engine: fighters' pictures", "hearthglyph.engine.fightart",
      ["Pose", "Look", "draw_pose", "Art", "sample_art", "POSES", "LETTERS", "BUILD", "WIDTH", "HEIGHT"],
      "A jointed figure posed by angles and drawn as pixel art, and a fighter's pictures by state and move."),

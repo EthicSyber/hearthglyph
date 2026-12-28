@@ -178,6 +178,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
 - [Engine: rollback (two computers)](#engine-rollback-two-computers)
+- [Engine: versus between two computers](#engine-versus-between-two-computers)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
 - [Engine: first-person games](#engine-first-person-games)
 - [Engine: the dungeon editor](#engine-the-dungeon-editor)
@@ -14521,7 +14522,8 @@ A match: rounds of a fight until one side has won `rounds` of them.
 `phase` is `"intro"` (the calls; nobody moves), `"fight"`, `"ko"` or `"time"`
 (the round's over; the fight plays out with nobody pressing anything), then `"over"`.
 Each `step` returns the fight's events plus the match's own: `("round", n)`,
-`("fight",)`, `("time",)`, `("round_won", winner or None)` and
+`("fight",)`, `("time",)`, `("perfect", winner)` (a round won unhurt, just before)
+`("round_won", winner or None)` and
 `("match", winner or None)` (None: a draw).
 
 `snapshot` keeps the match as it stands and `restore` goes back to it, from any
@@ -14574,6 +14576,7 @@ A match on screen.
 - `replays` — a folder to save replays in (`s` once a match is over), or None
 - `sounds` — a sound player (`play(name)`), or None
 
+- `.finished` — Is the match over, for a rematch or to leave?
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.leave() -> None`
 - `.rematch() -> None` — Again (a replay: from the start).
@@ -14582,7 +14585,12 @@ A match on screen.
 - `.to_replay() -> FightReplay` — The match so far, to watch again.
 - `.save_replay(path: 'str | Path | None' = None) -> Path | None` — Save the match as a replay: to `path`, or a new file in the `replays` folder. Returns where (None with nowhere to save).
 - `.step() -> list[tuple]` — One frame of the match.
+- `.fade() -> None` — A frame's worth less of the shake, the flash and the combo counts.
+- `.yours() -> list[int]` — The sides played by people here.
+- `.show(events: list[tuple]) -> None` — The calls, sparks and sounds for what happened.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+- `.label(i: int) -> str` — The name over a side's health.
+- `.draw_marks(s: Surface, at: Callable[[float, float], tuple[float, float]]) -> None` — Anything to draw over the fight (nothing, here): `at(x, y)` is where a point of the stage is on screen, in cells.
 - `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
 - `.draw_stage(c: PixelCanvas)`
 - `.draw_fighter(c: PixelCanvas, f: Fighter, px) -> None`
@@ -14668,6 +14676,42 @@ in frames: `arrived` moves it on by one.
 
 - `.send(msg: Any) -> None` — Send a message (as JSON, so what arrives is a copy, as from another computer).
 - `.arrived() -> list` — One frame on: the messages that arrive in it.
+
+## Engine: versus between two computers
+
+`hearthglyph.engine.netversus` — The versus screen with the other player at the end of a quick link.
+
+### `OnlineVersus(link: Link, me: int, p1: Character = TRAINEE, p2: Character | None = None, names: tuple[str, str] = ('P1', 'P2'), rounds: int = 2, seconds: int | None = 99, stage: 'Stage | str | None' = None, lanes: bool = False, mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None, delay: int = 2, replays: 'str | Path | None' = None, seed: int | None = None)`
+
+*class* · extends `VersusScene`
+
+A match on screen against someone on another computer.
+
+- `link` — an open `hearthglyph.term.link.Link` to them. The scene closes it on leaving
+- `me` — which fighter this player is: 0 the left one (`p1`), 1 the right one
+- `p1` — the left fighter; `p2` the right. The same on both sides, as are `rounds`,
+    `seconds`, `stage` and `lanes` (it stops with a message if they aren't)
+- `names` — the players' names, the left one first
+- `delay` — frames between a key and its effect (see `hearthglyph.engine.rollback.Rollback`)
+- `back` — called with the winner (0, 1 or None) when leaving, instead of quitting
+
+`trouble` says in words why the match can't go on (the other player left, say), or is empty.
+The other options are `hearthglyph.engine.versus.VersusScene`'s.
+
+- `.finished` — Is the match over, for a rematch or to leave?
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.step() -> list[tuple]` — One frame of the match (or of waiting for the other side).
+- `.yours() -> list[int]` — The sides played by people here.
+- `.rematch() -> None` — Say you'd like another: it begins when both players have.
+- `.leave() -> None`
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.to_replay() -> FightReplay` — The match so far (what's certain of it), to watch again.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.label(i: int) -> str` — The name over a side's health.
+- `.notice() -> str` — The sign over the fight, if there's something to say.
+- `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
+- `.draw_marks(s: Surface, at: Callable[[float, float], tuple[float, float]]) -> None` — Anything to draw over the fight (nothing, here): `at(x, y)` is where a point of the stage is on screen, in cells.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Engine: fighters' pictures
 

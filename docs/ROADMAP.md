@@ -49,10 +49,10 @@ Done:
   compare two
 - rollback: guess what the other side will press, and go back when the guess was wrong, for any
   game of two players, with a pretend bad line to try it on
-- a quick link between two computers, over UDP, that copes with lost messages
+- a quick link between two computers, over UDP, that copes with lost messages, every one signed
+- the match on screen, with rematches and replays
 
 To do:
-- the match on screen, with rematches and replays
 - hosting and joining from Ember Duel, choosing fighters and a stage together
 - online play in the fighter template, and a tutorial
 

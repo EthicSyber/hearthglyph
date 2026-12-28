@@ -47,7 +47,8 @@ class Match:
     ``phase`` is ``"intro"`` (the calls; nobody moves), ``"fight"``, ``"ko"`` or ``"time"``
     (the round's over; the fight plays out with nobody pressing anything), then ``"over"``.
     Each :meth:`step` returns the fight's events plus the match's own: ``("round", n)``,
-    ``("fight",)``, ``("time",)``, ``("round_won", winner or None)`` and
+    ``("fight",)``, ``("time",)``, ``("perfect", winner)`` (a round won unhurt, just before)
+    ``("round_won", winner or None)`` and
     ``("match", winner or None)`` (None: a draw).
 
     :meth:`snapshot` keeps the match as it stands and :meth:`restore` goes back to it, from any
@@ -159,7 +160,8 @@ class Match:
             self.wins[1] += 1
         else:
             self.wins[who] += 1
-        out: list[tuple] = [("round_won", who)]
+        unhurt = who is not None and self.fighters[who].hp == self.fighters[who].character.hp
+        out: list[tuple] = ([("perfect", who)] if unhurt else []) + [("round_won", who)]
         self.meters = [f.meter for f in self.fighters]
         if max(self.wins) >= self.rounds:
             self.phase = "over"
@@ -451,6 +453,11 @@ class VersusScene(Scene):
         self.announcer = Announcer(on_slam=self._slam)
         self.rng = random.Random(seed)
 
+    @property
+    def finished(self) -> bool:
+        """Is the match over, for a rematch or to leave?"""
+        return self.match.over
+
     # -------------------------------------------------------------- input
     def handle(self, ev) -> bool:
         if not isinstance(ev, Key):
@@ -459,13 +466,13 @@ class VersusScene(Scene):
         if k in ("escape", "p"):
             self.paused = not self.paused
             return True
-        if self.paused and k == "q" or self.match.over and k in ("q", "escape"):
+        if self.paused and k == "q" or self.finished and k in ("q", "escape"):
             self.leave()
             return True
-        if self.match.over and k == "enter":
+        if self.finished and k == "enter":
             self.rematch()
             return True
-        if self.match.over and k == "s" and self.replay is None:
+        if self.finished and k == "s" and self.replay is None:
             self.save_replay()
             return True
         if self.replay is not None and k == "f":
@@ -559,10 +566,24 @@ class VersusScene(Scene):
         if m.phase != "fight":
             self.pressed = [[], []]
         events = m.step(*intents)
+        self.fade()
+        self.show(events)
+        return events
+
+    def fade(self) -> None:
+        """A frame's worth less of the shake, the flash and the combo counts."""
         self.shake = max(0, self.shake - 1)
         self.flash = max(0, self.flash - 1)
         for i in (0, 1):
             self.combo_t[i] = max(0, self.combo_t[i] - 1)
+
+    def yours(self) -> list[int]:
+        """The sides played by people here."""
+        return [i for i, c in enumerate(self.cpus) if c is None]
+
+    def show(self, events: list[tuple]) -> None:
+        """The calls, sparks and sounds for what happened."""
+        m = self.match
         for kind, *rest in events:
             if kind == "round":
                 last = max(m.wins) == m.rounds - 1 and min(m.wins) == m.rounds - 1
@@ -589,18 +610,14 @@ class VersusScene(Scene):
                 self._play("explosion")
             elif kind == "time":
                 self.announcer.say("TIME", hold=1.2)
-            elif kind == "round_won":
-                who = rest[0]
-                perfect = who is not None and m.fighters[who].hp == m.fighters[who].character.hp
-                if perfect:
-                    self.announcer.say("PERFECT", style="drop", hold=1.0)
+            elif kind == "perfect":
+                self.announcer.say("PERFECT", style="drop", hold=1.0)
             elif kind == "match":
                 who = rest[0]
                 text = "DRAW" if who is None else (self._name(who) + " WINS")
                 self.announcer.say(text, style="slide", hold=99)
-                you = [i for i, c in enumerate(self.cpus) if c is None]
+                you = self.yours()
                 self._play("victory" if who in you or (not you and who is not None) else "defeat")
-        return events
 
     def _name(self, i: int) -> str:
         if self.replay is not None:
@@ -649,6 +666,7 @@ class VersusScene(Scene):
             self.particles.add(hit_spark(at) if blocked or damage < 90 else spark(at, floor=3 + rows - 1))
         self.spark_at.clear()
         self.particles.draw(s)
+        self.draw_marks(s, lambda x, y: (px(x, y)[0] * cols, 3 + px(x, y)[1] * crow))
         self.draw_hud(s, W)
         if self.paused:
             msg = " paused · esc carries on · q leaves "
@@ -658,12 +676,20 @@ class VersusScene(Scene):
             s.text(W - len(badge) - 1, 3, badge, "bold #10141c on #ffd27a")
         key_hints(s, H - 1, self.hints(), 1)
 
+    def label(self, i: int) -> str:
+        """The name over a side's health."""
+        return self.match.fighters[i].character.name.upper()
+
+    def draw_marks(self, s: Surface, at: Callable[[float, float], tuple[float, float]]) -> None:
+        """Anything to draw over the fight (nothing, here): ``at(x, y)`` is where a point of the
+        stage is on screen, in cells."""
+
     def hints(self) -> list[tuple[str, str]]:
         """The keys shown along the bottom."""
         if self.replay is not None:
-            return [("enter", "watch again"), ("q", "leave")] if self.match.over else \
+            return [("enter", "watch again"), ("q", "leave")] if self.finished else \
                 [("f", "fast" if not self.fast else "normal"), ("esc", "pause")]
-        if self.match.over:
+        if self.finished:
             hints = [("enter", "rematch"), ("q", "leave")]
             if self.replays is not None:
                 hints.insert(1, ("s", "saved" if self.saved else "save the replay"))
@@ -745,7 +771,7 @@ class VersusScene(Scene):
                 x = 1
                 s.text(x, 0, "▁" * (half - 2), "#5a2a2a")
                 s.text(x, 0, bar, colour)
-                name = f.character.name.upper()
+                name = self.label(i)
                 s.text(1, 1, name[: half - 8], "bold #f0e0c0")
                 if self.rounds_shown:
                     s.text(half - 6, 1, " ".join("●" if j < m.wins[0] else "○" for j in range(m.rounds)), "#ffd27a")
@@ -753,7 +779,7 @@ class VersusScene(Scene):
                 x = W - half + 1
                 s.text(x, 0, "▁" * (half - 2), "#5a2a2a")
                 s.text(x + (half - 2 - n), 0, bar, colour)
-                name = f.character.name.upper()
+                name = self.label(i)
                 s.text(W - 1 - len(name[: half - 8]), 1, name[: half - 8], "bold #f0e0c0")
                 if self.rounds_shown:
                     s.text(x, 1, " ".join("●" if j < m.wins[1] else "○" for j in range(m.rounds)), "#ffd27a")

@@ -2701,7 +2701,8 @@ A `Match` plays rounds until one side has won `rounds` of them: the calls first 
 nobody moves), then `"fight"`, then `"ko"` or `"time"` while the round plays out; the round goes
 to whoever has more health, and a draw gives both a round. Meter carries over between rounds.
 Each step returns the fight's events and the match's own: `("round", n)`, `("fight",)`,
-`("time",)`, `("round_won", who)` and `("match", who)` (`None` for a draw).
+`("time",)`, `("perfect", who)` for a round won unhurt, `("round_won", who)` and
+`("match", who)` (`None` for a draw).
 
 Moves can cost **meter** (`Move(..., meter=100)`): a fighter builds it by landing hits (its
 damage ÷ `METER_GAIN`, half that when blocked) and by being hit, up to `METER`, and can't start
@@ -2932,6 +2933,28 @@ recorded a game could guess it, which the made-up ones are too long for.
 
 Across the internet, the host's router must
 pass the port (UDP) on to the host's computer; the one joining needs nothing.
+
+`OnlineVersus` puts all of it on screen: a `VersusScene` whose other side is at the end of an open link.
+Both computers make it with the same fighters, stage and rules, and their own `me` (0 is the
+left fighter):
+
+```python
+from hearthglyph.engine.netversus import OnlineVersus
+from hearthglyph.term.link import Link
+
+link = Link.host(port=0)                              # wait until link.state is "open", as above, then:
+scene = OnlineVersus(link, me=0, names=("Ada", "Sam"), rounds=2, replays="replays",
+                     back=lambda winner: print("won by", winner))
+link.close()
+```
+
+Each player has their own keyboard, so both use the arrows and z x c v. The ping is at the top. Blows
+spark and sound as soon as they seem to land; the calls (the round, K.O., who won) wait until they're
+certain. Nobody can pause: `esc` asks whether to leave, and the fight goes on behind it. A sign
+says when it's waiting for the other player, and `scene.trouble` says why a match had to stop: they left,
+nothing came for ten seconds, or the two sides had different fighters or rules. After a match `enter`
+asks for a rematch, which begins when both players have, and `s` saves the replay, an
+ordinary one.
 
 ### A whole game from files
 
