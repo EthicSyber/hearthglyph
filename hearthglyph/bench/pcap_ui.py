@@ -13,14 +13,15 @@ from ..term.keys import Key
 from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate
+from .decoders import Handshake, describe, one_line
 from .filters import Filter
 from .pcap import LINKTYPES, Capture, Decoded, Packet, Reassembler, read
 from .sockets import hexdump, printable
 from .streams import Exchange, HttpMessage, Stream, exchanges, in_flow, show, streams
 
-__all__ = ["PcapScene", "PacketScene", "FollowScene", "ExchangeScene", "LiveScene", "run_pcap", "run_live", "TABS"]
+__all__ = ["PcapScene", "PacketScene", "FollowScene", "ExchangeScene", "HandshakeScene", "LiveScene", "run_pcap", "run_live", "TABS"]
 
-TABS = ("Summary", "Flows", "Sites", "DNS", "Packets", "HTTP")
+TABS = ("Summary", "Flows", "Sites", "DNS", "Packets", "HTTP", "Handshakes", "Devices")
 
 
 def _human(n: float) -> str:
@@ -42,6 +43,9 @@ def _decimals(view: RecordView, places: int, column: str = "t") -> None:
 
 
 def _info(d: Decoded) -> str:
+    what = one_line(d)
+    if what:
+        return f"{d.sport} → {d.dport} {what}"
     if d.proto == "tcp":
         return f"{d.sport} → {d.dport} [{d.flags}]" + (f" {len(d.payload)} B" if d.payload else "")
     if d.proto == "udp":
@@ -50,9 +54,10 @@ def _info(d: Decoded) -> str:
 
 
 class PcapScene(Scene):
-    """A capture, summed up. ``tab`` goes through Summary, Flows, Sites, DNS, Packets and HTTP; enter on a
-    flow shows its packets, enter on a packet shows it decoded and as bytes, enter on an HTTP request
-    shows it with its answer; ``f`` follows a flow's conversation; ``/`` filters any
+    """A capture, summed up. ``tab`` goes through Summary, Flows, Sites, DNS, Packets, HTTP,
+    Handshakes (how encrypted conversations started, with fingerprints) and Devices (what's on the network, by
+    its own account); enter on a flow shows its packets, enter on a packet shows it decoded and as bytes, enter
+    on an HTTP request shows it with its answer; ``f`` follows a flow's conversation; ``/`` filters any
     table (``app ~ dns``, ``bytes > 10000``); ``ctrl+e`` exports (flows as ``.csv``, or everything
     as ``.json``).
 
@@ -111,6 +116,16 @@ class PcapScene(Scene):
         self.views["DNS"] = RecordView(["t", "client", "name", "type", "answer"], dns, app=self.app,
                                        title=f"DNS · {len(dns):,}")
         _decimals(self.views["DNS"], 3)
+        starts = [{**h.to_dict(), "t": round(self._rel(h.t), 3), "_h": h} for h in cap.handshakes]
+        self.views["Handshakes"] = RecordView(["t", "client", "server", "via", "name", "version", "fingerprint", "alpn"],
+                                              starts, app=self.app, title=f"Handshakes · {len(starts):,}")
+        self.views["Handshakes"].table.on_select = lambda row: self.app.push(HandshakeScene(row["_h"]))
+        _decimals(self.views["Handshakes"], 3)
+        devices = [{**x, "addresses": ", ".join(x["addresses"]), "names": ", ".join(x["names"]), "kinds": ", ".join(x["kinds"]),
+                    "mac": x["mac"] + (" (private)" if x["private_mac"] else ""), "seen": ", ".join(x["seen"])}
+                   for x in (d.to_dict() for d in cap.devices)]
+        self.views["Devices"] = RecordView(["addresses", "names", "kinds", "vendor", "mac", "seen"], devices, app=self.app,
+                                           title=f"Devices · {len(devices):,}")
         self._packets()
         for v in self.views.values():
             v.focused = True
@@ -329,13 +344,12 @@ class PacketScene(Scene):
             out.append(f"ports {d.sport} → {d.dport}" + (f"  flags {d.flags}" if d.flags else ""))
         if d.info:
             out.append(d.info)
-        from .pcap import http_request, tls_server_name
+        from .pcap import http_request
         if d.payload:
-            sni = tls_server_name(d.payload)
             req = http_request(d.payload)
-            if sni:
-                out.append(f"TLS hello for {sni}")
+            out += describe(d)
             if req:
+                req = tuple(printable(x.encode()) for x in req)
                 out.append(f"HTTP {req[0]} {req[1]}" + (f" (host {req[2]})" if req[2] else ""))
             out += ["", f"Payload ({len(d.payload):,} bytes)"]
             out += printable(d.payload[:4096]).split("\n") if self.as_text else hexdump(d.payload[:4096])
@@ -386,6 +400,9 @@ class _Reading(Scene):
     def hints(self) -> list[tuple[str, str]]:
         return []
 
+    def _hex(self) -> tuple[str, str]:
+        return "h", "as text" if self.as_hex else "as hex"
+
     def _shown(self) -> list[tuple[str, str]]:
         key = (self.as_hex, self.key())
         if self._lines is None or self._lines[0] != key:
@@ -428,8 +445,7 @@ class _Reading(Scene):
         styles = {"a": th.accent, "b": th.text, "note": th.warn, "title": th.title}
         for i, (who, line) in enumerate(lines[self.top:self.top + b.height]):
             b.text(0, i, truncate(line, b.width), styles[who])
-        key_hints(s, s.height - 1, [("↑↓", "scroll"), ("h", "as text" if self.as_hex else "as hex")] + self.hints()
-                  + [("esc", "back")])
+        key_hints(s, s.height - 1, [("↑↓", "scroll")] + self.hints() + [("esc", "back")])
 
 
 #: The most of one side's turn, and of a body, put on the screen (saving gives all of it)
@@ -474,7 +490,7 @@ class FollowScene(_Reading):
 
     def hints(self) -> list[tuple[str, str]]:
         more = [("←→", "next conversation")] if len(self.found) > 1 else []
-        return [("w", self.WAYS[(self.way + 1) % 3][0]), ("s", "save a side")] + more
+        return [self._hex(), ("w", self.WAYS[(self.way + 1) % 3][0]), ("s", "save a side")] + more
 
     def handle(self, ev) -> bool:
         if isinstance(ev, Key) and ev == "w":
@@ -523,13 +539,37 @@ class ExchangeScene(_Reading):
         return out
 
     def hints(self) -> list[tuple[str, str]]:
-        return [("s", "save the body")]
+        return [self._hex(), ("s", "save the body")]
 
     def handle(self, ev) -> bool:
         if isinstance(ev, Key) and ev == "s":
             self.save(self.x.filename, self.x.response.body if self.x.response else b"")
             return True
         return super().handle(ev)
+
+
+class HandshakeScene(_Reading):
+    """How an encrypted conversation started: who, the versions, and both sides' fingerprints."""
+    name = "Handshake"
+
+    def __init__(self, handshake: Handshake):
+        super().__init__()
+        self.h = handshake
+
+    def lines(self) -> list[tuple[str, str]]:
+        h = self.h
+        ssh = h.via == "ssh"
+        out = [("title", f"{h.via.upper()} {h.client} → {h.server}"), ("note", "")]
+        if not ssh:
+            out.append(("b", f"site asked for      {h.name or '(none given)'}"))
+        out.append(("b", f"version             {h.version or '?'}" + ("" if h.answer else " (the newest offered)")))
+        for label, value in (("offered inside", h.alpn), ("cipher chosen", h.cipher), ("client", h.client_software),
+                             ("server", h.server_software), ("client, HASSH" if ssh else "client, JA4", h.fingerprint),
+                             ("client, JA3", h.ja3), ("server, HASSH" if ssh else "server, JA3S", h.answer)):
+            if value:
+                out.append(("b", f"{label:<20}{value}"))
+        return out + [("note", ""), ("note", "The same program makes the same fingerprint wherever it connects. It's a hint, not proof:"),
+                      ("note", "programs can share one, or copy another's.")]
 
 
 def run_pcap(path: str, filter: str | Filter = "", **app_options: Any) -> None:

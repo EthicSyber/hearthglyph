@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, BinaryIO, Iterable, Iterator
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 
 if TYPE_CHECKING:
+    from .decoders import Device, Handshake
     from .filters import Filter
 
 __all__ = ["PcapError", "Packet", "Decoded", "Flow", "Capture", "read", "read_bytes", "packets", "decode",
@@ -359,15 +360,18 @@ class Flow:
     b_bytes: int = 0
     flags: set = field(default_factory=set)
     names: set = field(default_factory=set)
+    seen: str = ""                   # what it turned out to be: tls, quic, ssh, http or http2
 
     @property
     def app(self) -> str:
         """What it probably was, from its ports (and what was seen in it)."""
+        if self.seen in ("quic", "ssh", "http2"):
+            return self.seen
         for end in (self.b, self.a):
             port = end.rsplit(":", 1)[-1]
             if port.isdigit() and int(port) in APPS:
                 return APPS[int(port)]
-        return ""
+        return self.seen
 
     @property
     def duration(self) -> float:
@@ -401,6 +405,8 @@ class Capture:
     flows: list[Flow] = field(default_factory=list)
     dns: list[tuple[float, str, str, str, list[str]]] = field(default_factory=list)
     names: list[tuple[float, str, str, str, str]] = field(default_factory=list)
+    handshakes: list[Handshake] = field(default_factory=list)      # how encrypted conversations started
+    devices: list[Device] = field(default_factory=list)            # what's on the network, by its own account
     packets: list[tuple[Packet, Decoded]] = field(default_factory=list)
     truncated: int = 0
     undecoded: int = 0
@@ -421,6 +427,7 @@ class Capture:
                 "protocols": dict(self.protocols.most_common()), "talkers": dict(self.talkers.most_common(10)),
                 "dns_questions": sum(1 for q in self.dns if q[4] is None),
                 "dns_answers": sum(1 for q in self.dns if q[4] is not None), "names": len(self.names),
+                "handshakes": len(self.handshakes), "devices": len(self.devices),
                 "cut_short": self.truncated, "undecoded": self.undecoded}
 
     def to_dict(self) -> dict[str, Any]:
@@ -428,7 +435,8 @@ class Capture:
                 "dns": [{"t": round(t, 6), "client": c, "name": n, "type": ty, "answers": a}
                         for t, c, n, ty, a in self.dns],
                 "names": [{"t": round(t, 6), "client": c, "server": s, "how": h, "name": n}
-                          for t, c, s, h, n in self.names]}
+                          for t, c, s, h, n in self.names],
+                "handshakes": [h.to_dict() for h in self.handshakes], "devices": [d.to_dict() for d in self.devices]}
 
     def text(self, top: int = 15) -> str:
         s = self.summary()
@@ -447,6 +455,22 @@ class Capture:
             lines += ["", "Sites (TLS names and HTTP hosts)"]
             seen = Counter(n for _t, _c, _s, _h, n in self.names)
             lines += [f"  {n}  ×{k}" for n, k in seen.most_common(top)]
+        if self.handshakes:
+            lines += ["", "Programs, by how they start (JA4, or HASSH for SSH)"]
+            kinds: dict[tuple[str, str, str], Counter] = {}
+            for h in self.handshakes:
+                if h.fingerprint:
+                    kinds.setdefault((h.via, h.fingerprint, h.client_software), Counter())[h.name] += 1
+            for (via, print_, software), where in sorted(kinds.items(), key=lambda x: -sum(x[1].values()))[:top]:
+                lines.append(f"  {via:<4} {print_}  ×{sum(where.values())}  {software}{', ' if software else ''}"
+                             "to " + ", ".join(n or "(no name)" for n, _k in where.most_common(3))
+                             + (f" and {len(where) - 3} more" if len(where) > 3 else ""))
+        if self.devices:
+            lines += ["", "Devices, by their own account"]
+            for d in self.devices[:max(top, 40)]:
+                x = d.to_dict()
+                lines.append(f"  {x['mac'] or '?':<17}  {', '.join(x['addresses'][:3]) or '?':<16}  "
+                             + "; ".join(t for t in (", ".join(x["names"][:3]), ", ".join(x["kinds"]), d.vendor) if t))
         if self.dns:
             lines += ["", "Looked up (DNS)"]
             asked = [q for q in self.dns if q[4] is None] or self.dns       # questions (answers if only those)
@@ -532,6 +556,9 @@ class Summarizer:
         self.cap = Capture(path, filter=str(filter))
         self.keep = keep
         self._pieces = Reassembler()
+        from .decoders import Watcher
+        self._watcher = Watcher()
+        self.cap.handshakes = self._watcher.handshakes
         self._flows: dict[tuple, Flow] = {}
         self.lock = threading.Lock()
 
@@ -543,6 +570,7 @@ class Summarizer:
         """The capture so far (flows biggest first)."""
         with self.lock:
             self.cap.flows = sorted(self._flows.values(), key=lambda f: -f.bytes)
+            self.cap.devices = self._watcher.devices
             return self.cap
 
     def _add(self, p: Packet) -> Decoded:
@@ -592,21 +620,33 @@ class Summarizer:
             f.flags.update(c for c in d.flags if c in "SFR")
         if whole is None:                            # the rest of it is still to come
             return d
-        self._carried(p.t, d if whole is p else decode(whole), f)
+        self._carried(p, d if whole is p else decode(whole), f, src, dst)
         return d
 
-    def _carried(self, t: float, d: Decoded, f: Flow) -> None:
+    def _carried(self, p: Packet, d: Decoded, f: Flow, src: str, dst: str) -> None:
         """Note the names in what a whole packet carries."""
         from .dns import DnsError, parse_message
         from .sockets import printable
-        cap, pl = self.cap, d.payload
+        cap, pl, t = self.cap, d.payload, p.t
+        before = len(cap.handshakes)
+        f.seen = self._watcher.add(p, d, src, dst) or f.seen
+        if len(cap.handshakes) > before and f.seen in ("quic", "tls"):
+            h = cap.handshakes[-1]
+            here = h.via == "tls" and tls_server_name(pl)          # noted below, as before
+            if h.name and not here and h.name not in f.names:
+                cap.names.append((t, d.src, d.dst, h.via, h.name))
+                f.names.add(h.name)
+            if h.via == "quic" or h.name and not here:
+                cap.protocols[h.via] += 1
         if not pl:
             return
         if d.proto == "udp" and (53 in (d.sport, d.dport) or 5353 in (d.sport, d.dport)):
             try:
                 m = parse_message(pl)
-            except DnsError:
+            except (DnsError, struct.error, IndexError):
                 return
+            if 5353 in (d.sport, d.dport):
+                self._watcher.mdns(p, d, m)
             if m.questions:
                 name, qtype = m.questions[0]
                 if not m.qr:
@@ -621,8 +661,12 @@ class Summarizer:
                 f.names.add(sni)
                 cap.protocols["tls"] += 1
                 return
+            if pl[:14] == b"PRI * HTTP/2.0":
+                f.seen = "http2"
+                cap.protocols["http2"] += 1
             req = http_request(pl)
             if req:
+                f.seen = "http"
                 req = tuple(printable(x.encode()) for x in req)
                 cap.names.append((t, d.src, d.dst, "http", req[2] + req[1] if req[2] else req[1]))
                 if req[2]:

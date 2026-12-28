@@ -583,6 +583,11 @@ the HTTP tab lists every request with its answer. `hearthglyph pcap capture.pcap
 prints the conversations, and `--extract found/` saves the files HTTP carried. What's inside TLS and QUIC
 stays private. Saved files aren't checked, so treat them as you would a stranger's.
 
+**Who's talking:** sites are named for QUIC as well as TLS. The Handshakes tab shows how each encrypted
+conversation started, with a fingerprint of the program that started it (JA4 and JA3, or HASSH for SSH): the
+same program gives the same one, which helps to spot one that doesn't belong. The Devices tab lists what's on
+the network by the names devices give themselves in DHCP and mDNS. HTTP/2 is read where it isn't encrypted.
+
 A live capture's filter runs in the kernel, so the packets it drops cost next to nothing.
 
 | In a filter | Keeps |

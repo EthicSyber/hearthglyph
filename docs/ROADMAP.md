@@ -68,7 +68,7 @@ the last.
 - done: filters compiled for the kernel, on Linux and macOS
 - Windows capture
 - done: conversations put back together, with HTTP requests, answers and files read out of them
-- more decoders (TLS, QUIC, HTTP/2 and more)
+- done: more decoders: TLS, QUIC and SSH handshakes with their fingerprints, DHCP and mDNS, and HTTP/2 that isn't encrypted
 - expert analysis and anomaly checks
 - a dissector kit
 

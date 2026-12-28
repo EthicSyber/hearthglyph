@@ -25,6 +25,14 @@ All notable changes are recorded here. The format follows
 - In the pcap screens, `f` follows a flow's conversation, as text or hex, and a new HTTP tab lists
   every request with its answer; both can be saved. From the command line, `hearthglyph pcap FILE --follow`
   prints the conversations and `--extract DIR` saves the files, with `--filter` to narrow it down.
+- More decoders for captures. QUIC's opening packets are read, so sites reached over HTTP/3 have names
+  (`hearthglyph.bench.quic`). A TLS hello spread over several packets is put together, as most browsers' now are.
+- Fingerprints of the programs that start encrypted conversations (`hearthglyph.bench.tls`,
+  `hearthglyph.bench.decoders`): JA4 and JA3 for TLS and QUIC, JA3S for servers, HASSH for SSH. They're in
+  `Capture.handshakes`, in print, and in the pcap screens' Handshakes tab.
+- `Capture.devices` and a Devices tab: what's on the network by its own account, from DHCP, mDNS and ARP.
+- HTTP/2 that isn't encrypted is read like HTTP/1, with its files (`hearthglyph.bench.h2`).
+- The list of packets says what each one carries, and a packet shows a lookup's answers and DHCP's details.
 
 ### Changed
 - `not udp port 53` now drops DNS and keeps everything else: a protocol straight before an address

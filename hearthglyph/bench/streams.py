@@ -22,10 +22,11 @@ from bisect import bisect_right
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 from urllib.parse import unquote
 
 from ..errors import StorageError
+from .h2 import PREFACE, Http2Side, Http2Stream
 from .pcap import Capture, Decoded, Flow, Packet, Reassembler, _end, decode
 from .sockets import hexdump, printable
 
@@ -379,6 +380,10 @@ class _Reader:
     def whole(self, start: int, end: int) -> bool:
         return not any(a < end and b > start for a, b in self.holes)
 
+    def time(self, at: int) -> float:
+        """When the byte at a place came."""
+        return self.times[bisect_right(self.starts, at) - 1]
+
     def begin(self, pattern: re.Pattern[bytes]) -> bool:
         """Go to the first packet that starts like this."""
         for n in self.starts:
@@ -398,7 +403,7 @@ class _Reader:
         lines = self.data[self.at:end.start()].decode("latin-1").replace("\r\n", "\n").split("\n")
         lines = [printable(ln.encode("utf-8")) for ln in lines]        # safe to print from here on
         headers = [(k.strip(), v.strip()) for k, colon, v in (ln.partition(":") for ln in lines[1:]) if colon]
-        t = self.times[bisect_right(self.starts, self.at) - 1]
+        t = self.time(self.at)
         self.at = end.end()
         return HttpMessage(lines[0].strip(), headers, t=t)
 
@@ -493,6 +498,8 @@ def _http(s: Stream) -> list[Exchange]:
         return []
     for client, server in (("a", "b"), ("b", "a")):
         asks, answers = _Reader(s, client), _Reader(s, server)
+        if asks.data.startswith(PREFACE) and asks.whole(0, len(PREFACE)):
+            return _http2(asks, answers, getattr(s, client), getattr(s, server))
         asked, answered = asks.begin(_REQUEST), answers.begin(_ANSWER)
         if asked or answered:
             break
@@ -526,6 +533,35 @@ def _http(s: Stream) -> list[Exchange]:
             break                                                  # no longer HTTP
         if x.method != "HEAD" and status not in (204, 304) and not answers.body(m, True):
             break
+    return out
+
+
+def _http2(asks: _Reader, answers: _Reader, client: str, server: str) -> list[Exchange]:
+    asked = Http2Side(asks.data, len(PREFACE), asks.whole).streams
+    answered = Http2Side(answers.data, 0, answers.whole).streams
+
+    def message(side: _Reader, x: Http2Stream, line: Callable[[dict[str, str]], str]) -> HttpMessage:
+        first = {k: printable(v.encode("utf-8")) for k, v in x.headers if k.startswith(":")}
+        headers = [tuple(printable(t.encode("utf-8")) for t in h) for h in x.headers if not h[0].startswith(":")]
+        if ":authority" in first:
+            headers.insert(0, ("host", first[":authority"]))
+        m = HttpMessage(line(first), headers, b"".join(data for _at, data in x.parts), side.time(x.at),
+                        x.ended and all(side.whole(at, at + len(data)) for at, data in x.parts))
+        _unpack(m)
+        if not m.complete:
+            m.note = "; ".join(t for t in ("some of it wasn't captured", m.note) if t)
+        return m
+
+    def request(f: dict[str, str]) -> str:
+        return f"{f.get(':method') or '?'} {f.get(':path') or '/'} HTTP/2".replace("\n", " ")
+
+    def answer(f: dict[str, str]) -> str:
+        status = f.get(":status", "")
+        return f"HTTP/2 {status if re.fullmatch('[1-5][0-9][0-9]', status) else '0'}"
+    out = []
+    for n in sorted(asked.keys() | answered.keys()):
+        out.append(Exchange(client, server, message(asks, asked[n], request) if n in asked else None,
+                            message(answers, answered[n], answer) if n in answered else None))
     return out
 
 

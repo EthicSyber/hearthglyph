@@ -90,6 +90,10 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: packet filters](#workbench-packet-filters)
 - [Workbench: filters for the kernel](#workbench-filters-for-the-kernel)
 - [Workbench: conversations in a capture](#workbench-conversations-in-a-capture)
+- [Workbench: handshakes and devices](#workbench-handshakes-and-devices)
+- [Workbench: TLS hellos](#workbench-tls-hellos)
+- [Workbench: QUIC's opening](#workbench-quics-opening)
+- [Workbench: HTTP/2](#workbench-http2)
 - [Workbench: live capture](#workbench-live-capture)
 - [Workbench: the pcap screens](#workbench-the-pcap-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
@@ -7011,7 +7015,7 @@ Read and sum up a capture file: all of it, or only the packets a `filter` keeps
 
 Sum up a capture held in memory.
 
-### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0, filter: str = '', left_out: int = 0)`
+### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, handshakes: list[Handshake] = <factory>, devices: list[Device] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0, filter: str = '', left_out: int = 0)`
 
 *class*
 
@@ -7023,7 +7027,7 @@ A whole capture, summed up: `flows` (biggest first), `protocols`,
 - `.to_dict() -> dict[str, Any]`
 - `.text(top: int = 15) -> str`
 
-### `Flow(proto: str, a: str, b: str, packets: int = 0, bytes: int = 0, first: float = 0.0, last: float = 0.0, a_bytes: int = 0, b_bytes: int = 0, flags: set = <factory>, names: set = <factory>)`
+### `Flow(proto: str, a: str, b: str, packets: int = 0, bytes: int = 0, first: float = 0.0, last: float = 0.0, a_bytes: int = 0, b_bytes: int = 0, flags: set = <factory>, names: set = <factory>, seen: str = '')`
 
 *class*
 
@@ -7268,6 +7272,192 @@ already there are never replaced: a taken name gets a number.
 A name from the network made safe to save: no folders, no hidden files, no odd characters, not
 too long, and nothing Windows keeps for itself.
 
+## Workbench: handshakes and devices
+
+`hearthglyph.bench.decoders` — Which programs start encrypted conversations, and which devices are on the network, from what they say in the open.
+
+### `Watcher()`
+
+*class*
+
+Gathers `Handshake` and `Device` records from packets, one at a time.
+
+- `.devices` — The devices, by address.
+- `.add(p: 'Packet', d: 'Decoded', src: str, dst: str) -> str` — Look at a packet, already decoded (whole, if it was split), between two ends written `address:port`. Gives back what the conversation is, when this packet shows it: `tls`, `quic`...
+- `.mdns(p: 'Packet', d: 'Decoded', message: Any) -> None` — Look at an mDNS message that's been read.
+
+### `Handshake(t: float, client: str, server: str, via: str, name: str = '', version: str = '', alpn: str = '', fingerprint: str = '', ja3: str = '', cipher: str = '', answer: str = '', client_software: str = '', server_software: str = '')`
+
+*class*
+
+How an encrypted conversation started, from what's said in the open. `via` is `tls`, `quic` or
+`ssh`; `fingerprint` is the client's (JA4, or HASSH for SSH) and `answer` the server's (JA3S, or
+HASSH). `version` and `cipher` are what the server chose, once its answer is seen; until then
+`version` is the newest offered.
+
+- `.to_dict() -> dict[str, Any]`
+
+### `Device(mac: str = '', addresses: set[str] = <factory>, names: set[str] = <factory>, kinds: set[str] = <factory>, vendor: str = '', seen: set[str] = <factory>)`
+
+*class*
+
+Something on the network, by what it says of itself.
+
+- `.made_up` — Whether the hardware address was made up by the device, as phones do to stay private.
+- `.to_dict() -> dict[str, Any]`
+
+### `describe(d: 'Decoded') -> list[str]`
+
+*function*
+
+What a packet carries, in as many lines as it takes: a handshake's versions and fingerprints, DHCP's
+details, the answers to a lookup. Empty if there's nothing it knows.
+
+### `one_line(d: 'Decoded') -> str`
+
+*function*
+
+What a packet carries, in a few words, or `""`; quick enough for every packet in a list.
+
+### `ssh_hello(data: bytes) -> SshHello | bool`
+
+*function*
+
+The start of one side of an SSH conversation: False if it isn't one, True if there's more to come.
+
+### `SshHello(software: str, exchange: list[str] = <factory>, keys: list[str] = <factory>, ciphers: tuple[list[str], list[str]] = ((), ()), macs: tuple[list[str], list[str]] = ((), ()), compression: tuple[list[str], list[str]] = ((), ()))`
+
+*class*
+
+How one side of an SSH conversation starts: its `software`, and the ways it offers to talk.
+
+- `.hassh(server: bool = False) -> str` — The HASSH fingerprint (by Ben Reardon at Salesforce): of the client, or of the `server`.
+
+### `dhcp(data: bytes) -> Dhcp | None`
+
+*function*
+
+Read a DHCP (IPv4) message, or None if it isn't one.
+
+### `Dhcp(kind: str, mac: str, address: str = '', name: str = '', vendor: str = '', server: str = '', router: str = '', dns: list[str] = <factory>, lease: int = 0, asks: list[int] = <factory>)`
+
+*class*
+
+A DHCP message: a device asking for an address, or a router giving one.
+
+### `mdns_names(message: Any) -> tuple[set[str], set[str], set[str]]`
+
+*function*
+
+What a device says about itself in an mDNS answer (a `hearthglyph.bench.dns.Message`): its
+names, its services in plain words, and its addresses.
+
+## Workbench: TLS hellos
+
+`hearthglyph.bench.tls` — The start of a TLS conversation read, and its JA3, JA3S and JA4 fingerprints.
+
+### `records(data: bytes) -> bytes | None`
+
+*function*
+
+The first handshake message in some TLS records, whole; None if there isn't all of one yet, and
+`b""` if it isn't TLS (or is too long to be a hello).
+
+### `client_hello(message: bytes) -> ClientHello | None`
+
+*function*
+
+Read a whole ClientHello handshake message; None if it isn't one.
+
+### `ClientHello(legacy: int = 0, server_name: str = '', ciphers: list[int] = <factory>, extensions: list[int] = <factory>, groups: list[int] = <factory>, points: list[int] = <factory>, signatures: list[int] = <factory>, versions: list[int] = <factory>, alpn: list[str] = <factory>)`
+
+*class*
+
+What a client offers: numbers as they were sent, in their order.
+
+- `.newest`
+- `.version` — The newest version it offers, like `1.3`.
+- `.ja3() -> str` — The JA3 fingerprint.
+- `.ja4(quic: bool = False) -> str` — The JA4 fingerprint (`quic` if it came in QUIC). The order of the extensions doesn't change it, so browsers that shuffle them keep the same one.
+
+### `server_hello(message: bytes) -> ServerHello | None`
+
+*function*
+
+Read a whole ServerHello handshake message; None if it isn't one.
+
+### `ServerHello(legacy: int = 0, chosen: int = 0, cipher: int = 0, extensions: list[int] = <factory>, retry: bool = False)`
+
+*class*
+
+What the server chose. `retry` if it was asking for another hello instead.
+
+- `.version`
+- `.ja3s() -> str` — The JA3S fingerprint: how this server answers that client.
+
+### `cipher_name(number: int) -> str`
+
+*function*
+
+A cipher's name, or its number in hex.
+
+## Workbench: QUIC's opening
+
+`hearthglyph.bench.quic` — The first packets of a QUIC conversation, whose key anyone can work out, and the TLS hello inside them.
+
+### `Opening()`
+
+*class*
+
+The client's first packets, read until its TLS hello is whole. `add` each datagram it sends.
+
+- `.add(datagram: bytes) -> bool` — Read a datagram; True once `message` is there.
+
+### `long_headers(datagram: bytes) -> list[LongHeader]`
+
+*function*
+
+The packets with long headers in a datagram; none if it isn't QUIC, or is past the start.
+
+### `LongHeader(kind: str, version: int, dcid: bytes, scid: bytes, start: int = 0, number_at: int = 0, end: int = 0)`
+
+*class*
+
+One of the packets in a datagram at the start of a conversation. `number_at` is where its
+packet number starts and `end` where it ends.
+
+### `open_initial(datagram: bytes, h: LongHeader, dcid: bytes, side: str = 'client') -> bytes | None`
+
+*function*
+
+The frames in a first packet, or None if `dcid` isn't the connection id its key came from.
+
+## Workbench: HTTP/2
+
+`hearthglyph.bench.h2` — HTTP/2 where it isn't encrypted: its frames, and its packed headers (HPACK).
+
+### `HeaderReader()`
+
+*class*
+
+Reads one side's header blocks, in order: each can refer to headers sent before.
+
+- `.read(block: bytes) -> list[tuple[str, str]]` — The headers in a whole block.
+
+### `Http2Side(data: bytes, at: int, whole=<lambda>)`
+
+*class*
+
+Everything one side of an HTTP/2 connection sent: `streams`, by number. It reads as far as it
+can: `whole(start, end)` says whether those bytes were captured, and headers can't be read past a hole.
+
+### `Http2Stream(at: int, headers: list[tuple[str, str]], parts: list[tuple[int, bytes]] = <factory>, ended: bool = False)`
+
+*class*
+
+One side of one exchange: its headers (`:method` and the like first), and its body in parts, each
+with where it was in the conversation.
+
 ## Workbench: live capture
 
 `hearthglyph.bench.capture` — Packets read live off a network interface (Linux and macOS, as root), in pure Python.
@@ -7330,9 +7520,10 @@ Capture couldn't start: no permission, no such interface, or a system that can't
 
 *class* · extends `Scene`
 
-A capture, summed up. `tab` goes through Summary, Flows, Sites, DNS, Packets and HTTP; enter on a
-flow shows its packets, enter on a packet shows it decoded and as bytes, enter on an HTTP request
-shows it with its answer; `f` follows a flow's conversation; `/` filters any
+A capture, summed up. `tab` goes through Summary, Flows, Sites, DNS, Packets, HTTP,
+Handshakes (how encrypted conversations started, with fingerprints) and Devices (what's on the network, by
+its own account); enter on a flow shows its packets, enter on a packet shows it decoded and as bytes, enter
+on an HTTP request shows it with its answer; `f` follows a flow's conversation; `/` filters any
 table (`app ~ dns`, `bytes > 10000`); `ctrl+e` exports (flows as `.csv`, or everything
 as `.json`).
 
@@ -7381,6 +7572,14 @@ An HTTP request and its answer, with their headers and bodies (unpacked); `s` sa
 - `.lines() -> list[tuple[str, str]]` — `(who, text)`: a (the client), b, note or title.
 - `.hints() -> list[tuple[str, str]]`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+
+### `HandshakeScene(handshake: Handshake)`
+
+*class* · extends `_Reading`
+
+How an encrypted conversation started: who, the versions, and both sides' fingerprints.
+
+- `.lines() -> list[tuple[str, str]]` — `(who, text)`: a (the client), b, note or title.
 
 ### `LiveScene(capturer: Any)`
 
