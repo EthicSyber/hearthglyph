@@ -33,6 +33,12 @@ All notable changes are recorded here. The format follows
 - `Capture.devices` and a Devices tab: what's on the network by its own account, from DHCP, mDNS and ARP.
 - HTTP/2 that isn't encrypted is read like HTTP/1, with its files (`hearthglyph.bench.h2`).
 - The list of packets says what each one carries, and a packet shows a lookup's answers and DHCP's details.
+- What's worth a look in a capture (`hearthglyph.bench.expert`, `Capture.findings`): packets sent again,
+  connections that are slow, refused or never answered, lookups that fail, port scans and sweeps, contacts
+  that keep to a beat, passwords sent in the open, old encryption, and two devices claiming one address.
+  Each says what it could mean, innocent reasons included. They're in print, in JSON, in a new Findings tab
+  and on the live screen. `Limits` holds the thresholds.
+- A live capture says how many packets it missed (`Capture.dropped`), and `Decoded` has TCP's `window`.
 
 ### Changed
 - `not udp port 53` now drops DNS and keeps everything else: a protocol straight before an address
@@ -41,7 +47,8 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 - Live captures have far more room for packets that come in bursts, so big downloads lose fewer.
-- Control characters in a site's name, and in what a packet carries, could reach the terminal from a capture.
+- Control characters in a site's name, in names looked up, and in what a packet carries, could reach the
+  terminal from a capture.
 - The pieces of a split packet count towards the flow they belong to.
 - A live capture printed with `--format csv` came out as text.
 - A live capture on Linux could begin with a few packets from other interfaces.

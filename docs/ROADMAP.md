@@ -69,7 +69,7 @@ the last.
 - Windows capture
 - done: conversations put back together, with HTTP requests, answers and files read out of them
 - done: more decoders: TLS, QUIC and SSH handshakes with their fingerprints, DHCP and mDNS, and HTTP/2 that isn't encrypted
-- expert analysis and anomaly checks
+- done: what's worth a look in a capture: resends, slow connections, scans, call-home traffic, open passwords
 - a dissector kit
 
 **0.23, scanning and scripts:**

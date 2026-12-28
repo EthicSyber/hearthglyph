@@ -588,6 +588,13 @@ conversation started, with a fingerprint of the program that started it (JA4 and
 same program gives the same one, which helps to spot one that doesn't belong. The Devices tab lists what's on
 the network by the names devices give themselves in DHCP and mDNS. HTTP/2 is read where it isn't encrypted.
 
+**What's worth a look:** the Findings tab, the printed summary and the live screen point out trouble (packets
+sent again, connections that are slow, refused or never answered, lookups that fail) and what could be
+someone up to no good (TCP port scans and sweeps, traffic that calls home on the clock, passwords sent in
+the open, old encryption, two devices claiming one address, a second DHCP server). Enter on one says what it
+could mean, and the innocent reasons too. They're hints, not proof: a quiet list doesn't mean all is well. In
+Python they're `read("capture.pcapng").findings`.
+
 A live capture's filter runs in the kernel, so the packets it drops cost next to nothing.
 
 | In a filter | Keeps |

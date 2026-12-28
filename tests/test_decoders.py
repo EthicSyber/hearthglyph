@@ -393,7 +393,7 @@ def test_on_the_screen(tmp_path):
     app = App(sc, headless=(130, 30))
     app.step()
     assert app.wait_until(lambda: sc.cap is not None, 5)
-    app.feed("shift+tab")
+    app.feed("shift+tab", "shift+tab")
     shot = app.step()
     assert TABS[sc.tab] == "Devices" and "Devices · 1" in shot and "3c:22:fb:01:02:03" in shot and "kitchen" in shot
     app.feed("shift+tab")

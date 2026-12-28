@@ -14,14 +14,15 @@ from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate
 from .decoders import Handshake, describe, one_line
+from .expert import Finding
 from .filters import Filter
 from .pcap import LINKTYPES, Capture, Decoded, Packet, Reassembler, read
 from .sockets import hexdump, printable
 from .streams import Exchange, HttpMessage, Stream, exchanges, in_flow, show, streams
 
-__all__ = ["PcapScene", "PacketScene", "FollowScene", "ExchangeScene", "HandshakeScene", "LiveScene", "run_pcap", "run_live", "TABS"]
+__all__ = ["PcapScene", "PacketScene", "FollowScene", "ExchangeScene", "HandshakeScene", "FindingScene", "LiveScene", "run_pcap", "run_live", "TABS"]
 
-TABS = ("Summary", "Flows", "Sites", "DNS", "Packets", "HTTP", "Handshakes", "Devices")
+TABS = ("Summary", "Flows", "Sites", "DNS", "Packets", "HTTP", "Handshakes", "Devices", "Findings")
 
 
 def _human(n: float) -> str:
@@ -56,7 +57,7 @@ def _info(d: Decoded) -> str:
 class PcapScene(Scene):
     """A capture, summed up. ``tab`` goes through Summary, Flows, Sites, DNS, Packets, HTTP,
     Handshakes (how encrypted conversations started, with fingerprints) and Devices (what's on the network, by
-    its own account); enter on a flow shows its packets, enter on a packet shows it decoded and as bytes, enter
+    its own account) and Findings (what's worth a look, and why); enter on a flow shows its packets, enter on a packet shows it decoded and as bytes, enter
     on an HTTP request shows it with its answer; ``f`` follows a flow's conversation; ``/`` filters any
     table (``app ~ dns``, ``bytes > 10000``); ``ctrl+e`` exports (flows as ``.csv``, or everything
     as ``.json``).
@@ -126,6 +127,11 @@ class PcapScene(Scene):
                    for x in (d.to_dict() for d in cap.devices)]
         self.views["Devices"] = RecordView(["addresses", "names", "kinds", "vendor", "mac", "seen"], devices, app=self.app,
                                            title=f"Devices · {len(devices):,}")
+        found = [{**x.to_dict(), "t": round(self._rel(x.t), 3) if x.t else None, "_x": x} for x in cap.findings]
+        self.views["Findings"] = RecordView(["level", "title", "t", "count", "kind"], found, app=self.app,
+                                            title=f"Findings · {len(found):,}" if found else "Findings · nothing stands out")
+        self.views["Findings"].table.on_select = lambda row: self.app.push(FindingScene(row["_x"]))
+        _decimals(self.views["Findings"], 3)
         self._packets()
         for v in self.views.values():
             v.focused = True
@@ -293,6 +299,10 @@ class PcapScene(Scene):
             lines.append((f"{cap.truncated:,} packets were captured cut short (a snap length)", th.warn))
         if cap.undecoded:
             lines.append((f"{cap.undecoded:,} packets couldn't be decoded", th.muted))
+        if cap.findings:
+            serious = sum(1 for x in cap.findings if x.level == "problem")
+            lines.append((f"{len(cap.findings):,} worth a look" + (f", {serious:,} serious" if serious else "")
+                          + ": see Findings (shift+tab)", th.bad if serious else th.warn))
         lines.append(("", th.text))
         lines.append(("Protocols", th.title))
         top = cap.protocols.most_common(14)
@@ -572,6 +582,35 @@ class HandshakeScene(_Reading):
                       ("note", "programs can share one, or copy another's.")]
 
 
+class FindingScene(_Reading):
+    """Something worth a look: what was seen, and what it could mean."""
+    name = "Finding"
+
+    def __init__(self, finding: Finding):
+        super().__init__()
+        self.x = finding
+        self.width = 80
+
+    def key(self) -> Any:
+        return self.width
+
+    def draw(self, s: Surface) -> None:
+        self.width = s.width
+        super().draw(s)
+
+    def lines(self) -> list[tuple[str, str]]:
+        import textwrap
+        x = self.x
+        width = max(20, min(100, self.width - 4))
+        out = [("title", ln) for ln in textwrap.wrap(x.title, width)] + [("note", "")]
+        out += [("b", ln) for ln in textwrap.wrap(x.why, width)] + [("note", "")]
+        for label, value in (("how serious", x.level), ("from", x.who), ("to", x.where), ("seen", f"{x.count:,} time{'' if x.count == 1 else 's'}"),
+                             ("first", time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(x.t)) + "Z" if x.t else "")):
+            if value:
+                out.append(("b", f"{label:<13}{value}"))
+        return out
+
+
 def run_pcap(path: str, filter: str | Filter = "", **app_options: Any) -> None:
     """Open a capture file, whole or only the packets a ``filter`` keeps."""
     app = App(PcapScene(path, filter), title="pcap", **app_options)
@@ -590,6 +629,8 @@ class LiveScene(Scene):
     def __init__(self, capturer: Any):
         self.capturer = capturer
         self.error: str | None = None
+        self._worth: list[Finding] = []
+        self._looked = 0.0
         self.keymap = Keymap(name="Live capture")
         self.keymap.add("Stop and look at it all", self.finish, "s", group="Live capture")
 
@@ -635,7 +676,16 @@ class LiveScene(Scene):
         head = (f"{state} on {c.iface} · {cap.count:,} packets · {_human(cap.bytes)} · {secs:.0f}s"
                 + (f" · filter: {c.filter}" + (" (in the kernel)" if c.in_kernel else "") if str(c.filter) else "")
                 + (f" · saving to {Path(c.write_path).name}" if c.write_path else ""))
+        if cap.dropped:
+            head += f" · missed {cap.dropped:,}"
+        if time.monotonic() - self._looked > 2:
+            self._looked, self._worth = time.monotonic(), c.summary.findings()
+        serious = [x for x in self._worth if x.level == "problem"]
         s.text(1, 0, truncate(head, W - 2), th.title if c.running else th.muted)
+        if self._worth and not c.error:
+            text = f"! {serious[0].title}" if serious else f"{len(self._worth):,} worth a look"
+            more = f" (and {len(self._worth) - 1:,} more worth a look)" if serious and len(self._worth) > 1 else ""
+            s.text(1, 1, truncate(text + more, W - 2), th.bad if serious else th.muted)
         if c.error:
             s.text(1, 1, truncate("✖ " + c.error, W - 2), th.bad)
         half = W // 2

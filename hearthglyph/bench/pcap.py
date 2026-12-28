@@ -29,6 +29,7 @@ from ..errors import CorruptSaveError, HearthValueError, StorageError
 
 if TYPE_CHECKING:
     from .decoders import Device, Handshake
+    from .expert import Expert, Finding
     from .filters import Filter
 
 __all__ = ["PcapError", "Packet", "Decoded", "Flow", "Capture", "read", "read_bytes", "packets", "decode",
@@ -188,6 +189,7 @@ class Decoded:
     size: int = 0                    # the payload's bytes on the wire (more than ``payload`` if it was cut short)
     seq: int = 0                     # TCP: where its payload goes in the conversation
     ack: int = 0                     # TCP: how far the other side's was received
+    window: int = 0                  # TCP: how much more it has room for, before any scaling
     piece: Piece | None = None       # set if it's one piece of a packet split on the way
 
 
@@ -249,6 +251,7 @@ def _ip(data: bytes, d: Decoded) -> None:
         d.proto = "tcp"
         d.sport, d.dport = struct.unpack("!HH", body[:4])
         d.seq, d.ack = struct.unpack("!II", body[4:12])
+        d.window = struct.unpack("!H", body[14:16])[0]
         off = (body[12] >> 4) * 4
         fl = body[13]
         d.flags = "".join(c for bit, c in _TCP_FLAGS if fl & bit)
@@ -412,6 +415,19 @@ class Capture:
     undecoded: int = 0
     filter: str = ""                 # the filter it was read with, and how many packets that left out
     left_out: int = 0
+    dropped: int = 0                 # packets a live capture missed, when they came too fast
+    _expert: Expert | None = field(default=None, repr=False)
+    _found: tuple[Any, list[Finding]] = field(default=(None, []), repr=False)
+
+    @property
+    def findings(self) -> list[Finding]:
+        """What's worth a look, the most serious first (see :mod:`hearthglyph.bench.expert`)."""
+        if self._expert is None:
+            return []
+        if self._found[0] != (self.count, self.dropped):
+            self._found = ((self.count, self.dropped),
+                           self._expert.findings(self.last or 0.0, self.handshakes, self.devices, self.dropped))
+        return self._found[1]
 
     @property
     def duration(self) -> float:
@@ -431,7 +447,7 @@ class Capture:
                 "cut_short": self.truncated, "undecoded": self.undecoded}
 
     def to_dict(self) -> dict[str, Any]:
-        return {"summary": self.summary(), "flows": [f.to_dict() for f in self.flows],
+        return {"summary": self.summary(), "findings": [f.to_dict() for f in self.findings], "flows": [f.to_dict() for f in self.flows],
                 "dns": [{"t": round(t, 6), "client": c, "name": n, "type": ty, "answers": a}
                         for t, c, n, ty, a in self.dns],
                 "names": [{"t": round(t, 6), "client": c, "server": s, "how": h, "name": n}
@@ -447,6 +463,11 @@ class Capture:
             lines.insert(1, f"Filter: {self.filter} (left out {self.left_out:,} other packets)")
         if self.truncated:
             lines.append(f"{self.truncated:,} packets were captured cut short (a snap length)")
+        if self.findings:
+            lines += ["", f"Worth a look ({len(self.findings):,})"]
+            lines += [f"  {f.level:<8} {f.title}" for f in self.findings[:top]]
+            if len(self.findings) > top:
+                lines.append(f"  ... and {len(self.findings) - top:,} more")
         lines += ["", f"Biggest flows (of {len(self.flows):,})"]
         for f in self.flows[:top]:
             lines.append(f"  {f.proto:<5} {f.a:<24} ↔ {f.b:<24} {f.app:<8} {f.packets:>7,} pk {f.bytes:>12,} B"
@@ -542,6 +563,12 @@ class Reassembler:
         return None
 
 
+def _line(text: str) -> str:
+    """Text from the network, on one line and with nothing in it to steer the terminal."""
+    from .sockets import printable
+    return printable(text.encode("utf-8", "replace")).replace("\n", " ")
+
+
 class Summarizer:
     """Sums packets up one at a time (for a capture still being made): :meth:`add` each packet,
     :meth:`result` for the :class:`Capture` so far. Safe to read from another thread. With a
@@ -559,6 +586,8 @@ class Summarizer:
         from .decoders import Watcher
         self._watcher = Watcher()
         self.cap.handshakes = self._watcher.handshakes
+        from .expert import Expert
+        self._expert = self.cap._expert = Expert()
         self._flows: dict[tuple, Flow] = {}
         self.lock = threading.Lock()
 
@@ -572,6 +601,12 @@ class Summarizer:
             self.cap.flows = sorted(self._flows.values(), key=lambda f: -f.bytes)
             self.cap.devices = self._watcher.devices
             return self.cap
+
+    def findings(self) -> list[Finding]:
+        """What's worth a look so far."""
+        with self.lock:
+            self.cap.devices = self._watcher.devices
+            return self.cap.findings
 
     def _add(self, p: Packet) -> Decoded:
         cap, flows = self.cap, self._flows
@@ -628,6 +663,7 @@ class Summarizer:
         from .dns import DnsError, parse_message
         from .sockets import printable
         cap, pl, t = self.cap, d.payload, p.t
+        self._expert.add(p, d, src, dst, f.a)
         before = len(cap.handshakes)
         f.seen = self._watcher.add(p, d, src, dst) or f.seen
         if len(cap.handshakes) > before and f.seen in ("quic", "tls"):
@@ -647,12 +683,15 @@ class Summarizer:
                 return
             if 5353 in (d.sport, d.dport):
                 self._watcher.mdns(p, d, m)
+            else:
+                self._expert.dns(p, d, m)
             if m.questions:
                 name, qtype = m.questions[0]
+                name = _line(name)
                 if not m.qr:
                     cap.dns.append((t, d.src, name.rstrip("."), qtype, None))
                 else:
-                    cap.dns.append((t, d.dst, name.rstrip("."), qtype, [r.text for r in m.answers]))
+                    cap.dns.append((t, d.dst, name.rstrip("."), qtype, [_line(r.text) for r in m.answers]))
             cap.protocols["dns"] += 1
         elif d.proto == "tcp":
             sni = printable(tls_server_name(pl).encode())

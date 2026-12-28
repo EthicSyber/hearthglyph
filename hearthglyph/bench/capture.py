@@ -63,6 +63,7 @@ def can_capture() -> tuple[bool, str]:
 
 # ------------------------------------------------------------------- Linux
 _SO_ATTACH_FILTER, _SO_RCVBUFFORCE = 26, 33
+_SOL_PACKET, _PACKET_STATISTICS = 263, 6
 _WAITING_ROOM = 16 * 1024 * 1024         # for packets that come faster than they can be read
 
 
@@ -88,6 +89,7 @@ class _LinuxSource:
         except OSError as e:
             raise CaptureError(f"couldn't open a capture socket: {e.strerror or e}") from None
         self.linktype = 1
+        self._missed = 0
         self.in_kernel = _attach(self.s, flt, self.linktype)
         for option in (_SO_RCVBUFFORCE, socket.SO_RCVBUF):           # past the system's limit, if it's allowed
             try:
@@ -111,6 +113,14 @@ class _LinuxSource:
             return []                                # loopback shows each packet twice: keep the incoming one
         return [Packet(time.time(), data, self.linktype, len(data))]
 
+    def dropped(self) -> int:
+        """How many packets have been missed so far."""
+        try:                                         # the kernel starts again from nothing each time it's asked
+            self._missed += struct.unpack("II", self.s.getsockopt(_SOL_PACKET, _PACKET_STATISTICS, 8))[1]
+        except OSError:
+            pass
+        return self._missed
+
     def close(self) -> None:
         self.s.close()
 
@@ -122,6 +132,7 @@ _BIOCSETIF = 0x8020426C
 _BIOCIMMEDIATE = 0x80044270
 _BIOCGDLT = 0x4004426A
 _BIOCSETF = 0x80104267
+_BIOCGSTATS = 0x4008426F
 _DLT_TO_LINKTYPE = {0: 0, 1: 1, 12: 101, 108: 108}
 
 
@@ -196,6 +207,14 @@ class _BpfSource:
             return []
         return parse_bpf_buffer(os.read(self.fd, self.blen), self.linktype)
 
+    def dropped(self) -> int:
+        """How many packets have been missed so far."""
+        import fcntl
+        try:
+            return struct.unpack("II", fcntl.ioctl(self.fd, _BIOCGSTATS, bytes(8)))[1]
+        except OSError:
+            return 0
+
     def close(self) -> None:
         os.close(self.fd)
 
@@ -225,11 +244,15 @@ def capture(iface: str, filter: str | Filter = "", count: int | None = None, sec
 
 
 def _packets(src: _LinuxSource | _BpfSource, flt: Filter, count: int | None, seconds: float | None,
-             stop: Callable[[], bool] | None) -> Iterator[Packet]:
+             stop: Callable[[], bool] | None, missed: Callable[[int], None] | None = None) -> Iterator[Packet]:
     end = time.monotonic() + seconds if seconds else None
     n = 0
+    asked = time.monotonic()
     try:
         while True:
+            if missed is not None and time.monotonic() - asked > 1:
+                missed(src.dropped())
+                asked = time.monotonic()
             if stop is not None and stop():
                 return
             left = 0.2 if end is None else max(0.0, min(0.2, end - time.monotonic()))
@@ -243,6 +266,8 @@ def _packets(src: _LinuxSource | _BpfSource, flt: Filter, count: int | None, sec
                 if count is not None and n >= count:
                     return
     finally:
+        if missed is not None:
+            missed(src.dropped())
         src.close()
 
 
@@ -281,7 +306,7 @@ class Capturer:
 
     def _run(self, src: _LinuxSource | _BpfSource) -> None:
         try:
-            for p in _packets(src, self.filter, self.count, self.seconds, stop=lambda: self._stop):
+            for p in _packets(src, self.filter, self.count, self.seconds, lambda: self._stop, self._missed):
                 self.summary.add(p)
                 if self.write_path:
                     if self._writer is None:
@@ -303,6 +328,9 @@ class Capturer:
                     self.on_packet()
                 except Exception:                           # noqa: BLE001
                     pass
+
+    def _missed(self, n: int) -> None:
+        self.summary.cap.dropped = n
 
     def stop(self, wait: float = 2.0) -> None:
         """Stop capturing (and finish the file)."""

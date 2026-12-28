@@ -91,6 +91,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: filters for the kernel](#workbench-filters-for-the-kernel)
 - [Workbench: conversations in a capture](#workbench-conversations-in-a-capture)
 - [Workbench: handshakes and devices](#workbench-handshakes-and-devices)
+- [Workbench: what's worth a look](#workbench-whats-worth-a-look)
 - [Workbench: TLS hellos](#workbench-tls-hellos)
 - [Workbench: QUIC's opening](#workbench-quics-opening)
 - [Workbench: HTTP/2](#workbench-http2)
@@ -7015,13 +7016,14 @@ Read and sum up a capture file: all of it, or only the packets a `filter` keeps
 
 Sum up a capture held in memory.
 
-### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, handshakes: list[Handshake] = <factory>, devices: list[Device] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0, filter: str = '', left_out: int = 0)`
+### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, handshakes: list[Handshake] = <factory>, devices: list[Device] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0, filter: str = '', left_out: int = 0, dropped: int = 0)`
 
 *class*
 
 A whole capture, summed up: `flows` (biggest first), `protocols`,
 `talkers`, `dns`, `names` and the first :data:`MAX_PACKETS` `packets`.
 
+- `.findings` — What's worth a look, the most serious first (see :mod:`hearthglyph.bench.expert`).
 - `.duration`
 - `.summary() -> dict[str, Any]`
 - `.to_dict() -> dict[str, Any]`
@@ -7045,7 +7047,7 @@ that's known (it sent the first packet).
 One captured packet: when (seconds since 1970), its bytes as captured, and how long it
 really was (`length`; longer than `data` when the capture cut it short).
 
-### `Decoded(proto: str = '', src: str = '', dst: str = '', sport: int = 0, dport: int = 0, flags: str = '', payload: bytes = b'', ip: int = 0, info: str = '', length: int = 0, size: int = 0, seq: int = 0, ack: int = 0, piece: Piece | None = None)`
+### `Decoded(proto: str = '', src: str = '', dst: str = '', sport: int = 0, dport: int = 0, flags: str = '', payload: bytes = b'', ip: int = 0, info: str = '', length: int = 0, size: int = 0, seq: int = 0, ack: int = 0, window: int = 0, piece: Piece | None = None)`
 
 *class*
 
@@ -7087,6 +7089,7 @@ Sums packets up one at a time (for a capture still being made): `add` each packe
 
 - `.add(p: Packet) -> Decoded`
 - `.result() -> Capture` — The capture so far (flows biggest first).
+- `.findings() -> list[Finding]` — What's worth a look so far.
 
 ### `Reassembler(limit: int = 1024, seconds: float = 30.0)`
 
@@ -7352,6 +7355,43 @@ A DHCP message: a device asking for an address, or a router giving one.
 What a device says about itself in an mDNS answer (a `hearthglyph.bench.dns.Message`): its
 names, its services in plain words, and its addresses.
 
+## Workbench: what's worth a look
+
+`hearthglyph.bench.expert` — Trouble on the network, and signs of someone up to no good, pointed out in a capture.
+
+### `Finding(level: str, kind: str, title: str, why: str, who: str = '', where: str = '', t: float = 0.0, count: int = 1)`
+
+*class*
+
+Something worth a look. `kind` is a short name for the check; `who` and `where` are the addresses
+it's about; `t` is when it was first seen and `count` how many times.
+
+- `.to_dict() -> dict[str, Any]`
+
+### `Limits(resent: int = 5, resent_share: float = 0.02, full: int = 3, slow_connect: float = 0.5, slow_lookup: float = 0.5, patience: float = 3.0, scan: int = 15, scan_seconds: float = 300.0, scan_failed: float = 0.5, arp_sweep: int = 40, beats: int = 8, beat_least: float = 5.0, beat_spread: float = 0.15, missing_names: int = 20, long_names: int = 50, long_name: int = 30)`
+
+*class*
+
+How much is too much. Times are in seconds.
+
+### `Expert(limits: Limits = …)`
+
+*class*
+
+Watches packets go by, one at a time, and says what's worth a look (`findings`). It keeps to a
+fixed amount of memory however long the capture is.
+
+- `.add(p: 'Packet', d: 'Decoded', src: str, dst: str, started: str) -> None` — Look at a whole packet between two ends (`address:port`), in a flow that `started` began.
+- `.dns(p: 'Packet', d: 'Decoded', message: Any) -> None` — Look at a DNS message that's been read.
+- `.findings(end: float, handshakes: Iterable['Handshake'] = (), devices: Iterable['Device'] = (), dropped: int = 0) -> list[Finding]` — What's worth a look so far, the most serious first. `end` is the time of the last packet; the handshakes and devices (from a `hearthglyph.bench.decoders.Watcher`) give names and ciphers.
+
+### `regular(times: list[float], limits: Limits = …) -> tuple[float, float] | None`
+
+*function*
+
+Whether some times keep to a beat: `(seconds between them, how far they stray)`, or None. A few missed
+or extra ones don't matter.
+
 ## Workbench: TLS hellos
 
 `hearthglyph.bench.tls` — The start of a TLS conversation read, and its JA3, JA3S and JA4 fingerprints.
@@ -7522,7 +7562,7 @@ Capture couldn't start: no permission, no such interface, or a system that can't
 
 A capture, summed up. `tab` goes through Summary, Flows, Sites, DNS, Packets, HTTP,
 Handshakes (how encrypted conversations started, with fingerprints) and Devices (what's on the network, by
-its own account); enter on a flow shows its packets, enter on a packet shows it decoded and as bytes, enter
+its own account) and Findings (what's worth a look, and why); enter on a flow shows its packets, enter on a packet shows it decoded and as bytes, enter
 on an HTTP request shows it with its answer; `f` follows a flow's conversation; `/` filters any
 table (`app ~ dns`, `bytes > 10000`); `ctrl+e` exports (flows as `.csv`, or everything
 as `.json`).
@@ -7579,6 +7619,16 @@ An HTTP request and its answer, with their headers and bodies (unpacked); `s` sa
 
 How an encrypted conversation started: who, the versions, and both sides' fingerprints.
 
+- `.lines() -> list[tuple[str, str]]` — `(who, text)`: a (the client), b, note or title.
+
+### `FindingScene(finding: Finding)`
+
+*class* · extends `_Reading`
+
+Something worth a look: what was seen, and what it could mean.
+
+- `.key() -> Any` — What the lines depend on, besides `h`: they're made again when it changes.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 - `.lines() -> list[tuple[str, str]]` — `(who, text)`: a (the client), b, note or title.
 
 ### `LiveScene(capturer: Any)`
