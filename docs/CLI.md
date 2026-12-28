@@ -24,11 +24,12 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
                    [--timeout SECONDS] [--every SECONDS] [--slow MS]
                    [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--packets N] [--seconds S]
-                   [--level N] [--two] [--stage STAGE] [--lanes] [--watch-cpu]
-                   [--send] [--pick NAME] [--include] [--insecure]
-                   [--record FILE] [--record-fps N] [--headless WxH]
-                   [--keys SCRIPT] [--speed SPEED] [--version]
+                   [--filter EXPR] [--write FILE] [--extract DIR]
+                   [--packets N] [--seconds S] [--level N] [--two]
+                   [--stage STAGE] [--lanes] [--watch-cpu] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -87,7 +88,8 @@ online games:
 view and new:
   --as VIEW             view: start with this viewer (table, tree, records,
                         lines, text, code, markdown, hex)
-  --follow              view: follow a log file as it grows
+  --follow              view: follow a log file as it grows; pcap: print each
+                        conversation, put back together
   --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
@@ -256,6 +258,8 @@ pcap:
                         80,443 and net 10.0.0.0/8", "not (arp or port dns)",
                         "syn and not ack", "len > 1000"
   --write FILE          save the live capture to a .pcap file too
+  --extract DIR         save the files HTTP carried in a folder, unchecked
+                        (nothing there is replaced)
   --packets N           stop after N packets
   --seconds S           stop after S seconds
 

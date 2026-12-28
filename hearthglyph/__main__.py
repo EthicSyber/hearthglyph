@@ -5,6 +5,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 TARGETS = {
     "title": "launcher with everything below (default)",
@@ -151,7 +152,9 @@ def build_parser() -> argparse.ArgumentParser:
     tools = ap.add_argument_group("view and new")
     tools.add_argument("--as", dest="view_as", metavar="VIEW", default=None,
                        help="view: start with this viewer (table, tree, records, lines, text, code, markdown, hex)")
-    tools.add_argument("--follow", action="store_true", help="view: follow a log file as it grows")
+    tools.add_argument("--follow", action="store_true",
+                       help="view: follow a log file as it grows; "
+                            "pcap: print each conversation, put back together")
     from .scaffold import TEMPLATES
     tools.add_argument("--template", choices=list(TEMPLATES), default="app",
                        help="new: " + "; ".join(f"{k} = {v}" for k, v in TEMPLATES.items()))
@@ -254,6 +257,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help='keep only some packets, live or from a file: "tcp port 80,443 and net 10.0.0.0/8", '
                          '"not (arp or port dns)", "syn and not ack", "len > 1000"')
     pc.add_argument("--write", metavar="FILE", default=None, help="save the live capture to a .pcap file too")
+    pc.add_argument("--extract", metavar="DIR", default=None,
+                    help="save the files HTTP carried in a folder, unchecked (nothing there is replaced)")
     pc.add_argument("--packets", type=int, metavar="N", default=None, help="stop after N packets")
     pc.add_argument("--seconds", type=float, metavar="S", default=None, help="stop after S seconds")
     vs = ap.add_argument_group("versus")
@@ -1432,7 +1437,6 @@ def _netwatch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
 
 
 def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
-    import json
     from .bench.pcap import read
     if args.format not in (None, "text", "json", "csv"):
         ap.error("pcap prints --format text, json or csv (the flows)")
@@ -1450,12 +1454,36 @@ def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _capture(args, flt)
     if len(args.args) != 1:
         ap.error("give one capture file: hearthglyph pcap capture.pcapng (or --capture IFACE to capture live)")
-    if not args.format and sys.stdout.isatty():
+    if not args.format and sys.stdout.isatty() and not args.follow and not args.extract:
         from .bench.pcap_ui import run_pcap
         run_pcap(args.args[0], flt, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
         return 0
-    cap = read(args.args[0], filter=flt)
-    if args.format == "json":
+    return _print_capture(args, read(args.args[0], filter=flt))
+
+
+def _print_capture(args: argparse.Namespace, cap: Any) -> int:
+    """Print a capture: its summary, its conversations (--follow), or the files it carried (--extract)."""
+    import json
+    from .bench.streams import exchanges, save_files, streams
+    if (args.follow or args.extract) and cap.count > len(cap.packets):
+        print(f"hearthglyph: only the first {len(cap.packets):,} of {cap.count:,} packets were kept to follow "
+              "(--filter can narrow it down)", file=sys.stderr)
+    if args.extract:
+        saved = save_files(exchanges(cap), args.extract)
+        if args.format == "json":
+            print(json.dumps([{"file": str(path), **x.to_dict()} for path, x in saved], indent=1))
+            return 0
+        for path, x in saved:
+            print(f"{path}  {len(x.response.body):,} B  {x.type or '?'}  {x.url or x.server}"
+                  + (f"  ({x.response.note})" if x.response.note else ""))
+        print(f"{len(saved)} file{'' if len(saved) == 1 else 's'} saved. They haven't been checked: treat them as you would a stranger's")
+    elif args.follow:
+        found = streams(cap)
+        if args.format == "json":
+            print(json.dumps([s.to_dict() for s in found], indent=1))
+        else:
+            print("\n".join(s.text() for s in found) if found else "no TCP or UDP conversations")
+    elif args.format == "json":
         print(json.dumps(cap.to_dict(), indent=1))
     elif args.format == "csv":
         print("proto,a,b,app,packets,bytes,a_bytes,b_bytes,first,duration,flags,names")
@@ -1469,9 +1497,8 @@ def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
 
 
 def _capture(args: argparse.Namespace, flt: object) -> int:
-    import json
     from .bench.capture import Capturer
-    if not args.format and sys.stdout.isatty():
+    if not args.format and sys.stdout.isatty() and not args.follow and not args.extract:
         from .bench.pcap_ui import run_live
         run_live(args.capture, flt, args.write, args.packets, args.seconds, mouse=not args.no_mouse,
                  fps=args.fps, debug=args.debug, log_file=args.log)
@@ -1488,11 +1515,7 @@ def _capture(args: argparse.Namespace, flt: object) -> int:
     cap = c.summary.result()
     if c.error:
         print(f"hearthglyph: {c.error}", file=sys.stderr)
-    if args.format == "json":
-        print(json.dumps(cap.to_dict(), indent=1))
-    else:
-        sys.stdout.write(cap.text())
-    return 0
+    return _print_capture(args, cap)
 
 
 def _http(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

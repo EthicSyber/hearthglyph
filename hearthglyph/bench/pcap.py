@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from .filters import Filter
 
 __all__ = ["PcapError", "Packet", "Decoded", "Flow", "Capture", "read", "read_bytes", "packets", "decode",
-           "tls_server_name", "http_request", "write_pcap", "build", "MAX_PACKETS", "LINKTYPES", "Summarizer",
+           "tls_server_name", "http_request", "Piece", "Reassembler", "write_pcap", "build", "MAX_PACKETS", "LINKTYPES", "Summarizer",
            "summarize", "PcapWriter", "ICMP_TYPES", "ICMP6_TYPES"]
 
 #: Packets kept for the packet list (flows and counts cover every packet however many there are).
@@ -160,6 +160,18 @@ def packets(f: BinaryIO) -> Iterator[Packet]:
 
 # --------------------------------------------------------------- decoding
 @dataclass
+class Piece:
+    """One piece of an IP packet that was split on the way: which packet (``id``), where it goes
+    (``offset``), whether ``more`` come after it, and its bytes (``size`` of them on the wire)."""
+    id: int
+    offset: int
+    more: bool
+    number: int                      # the IP protocol
+    data: bytes
+    size: int
+
+
+@dataclass
 class Decoded:
     """What a packet is: addresses, ports, protocol, and what it carries."""
     proto: str = ""                  # tcp, udp, icmp, icmpv6, arp, or the IP protocol number
@@ -173,6 +185,9 @@ class Decoded:
     info: str = ""
     length: int = 0                  # the whole packet's bytes on the wire
     size: int = 0                    # the payload's bytes on the wire (more than ``payload`` if it was cut short)
+    seq: int = 0                     # TCP: where its payload goes in the conversation
+    ack: int = 0                     # TCP: how far the other side's was received
+    piece: Piece | None = None       # set if it's one piece of a packet split on the way
 
 
 _IP_PROTOS = {1: "icmp", 2: "igmp", 6: "tcp", 17: "udp", 47: "gre", 50: "esp", 58: "icmpv6", 89: "ospf", 132: "sctp"}
@@ -200,10 +215,13 @@ def _ip(data: bytes, d: Decoded) -> None:
         ihl = (data[0] & 0x0F) * 4
         total = struct.unpack("!H", data[2:4])[0] or len(data)
         proto = data[9]
-        frag = struct.unpack("!H", data[6:8])[0] & 0x1FFF
+        split = struct.unpack("!H", data[6:8])[0]
         d.ip, d.src, d.dst = 4, str(ipaddress.IPv4Address(data[12:16])), str(ipaddress.IPv4Address(data[16:20]))
         body, room = data[ihl:total], total - ihl
-        if frag:                                     # a later fragment: no ports in it
+        if split & 0x3FFF:                           # more to come, or not the first
+            d.piece = Piece(struct.unpack("!H", data[4:6])[0], (split & 0x1FFF) * 8, bool(split & 0x2000), proto,
+                            body, room)
+        if split & 0x1FFF:                                    # a later fragment: no ports in it
             d.proto, d.info = _IP_PROTOS.get(proto, str(proto)), "fragment"
             return
     elif v == 6 and len(data) >= 40:
@@ -217,9 +235,11 @@ def _ip(data: bytes, d: Decoded) -> None:
             body, room = body[ext:], room - ext
             hops += 1
         if proto == 44 and len(body) >= 8:            # fragment header
-            later = struct.unpack("!H", body[2:4])[0] >> 3
+            split, ident = struct.unpack("!HI", body[2:8])
             proto, body, room = body[0], body[8:], room - 8
-            if later:                                # no ports in it
+            if split & 0xFFF9:
+                d.piece = Piece(ident, split & 0xFFF8, bool(split & 1), proto, body, room)
+            if split >> 3:                           # a later fragment: no ports in it
                 d.proto, d.info = _IP_PROTOS.get(proto, str(proto)), "fragment"
                 return
     else:
@@ -227,6 +247,7 @@ def _ip(data: bytes, d: Decoded) -> None:
     if proto == 6 and len(body) >= 20:
         d.proto = "tcp"
         d.sport, d.dport = struct.unpack("!HH", body[:4])
+        d.seq, d.ack = struct.unpack("!II", body[4:12])
         off = (body[12] >> 4) * 4
         fl = body[13]
         d.flags = "".join(c for bit, c in _TCP_FLAGS if fl & bit)
@@ -434,6 +455,69 @@ class Capture:
         return "\n".join(lines) + "\n"
 
 
+class Reassembler:
+    """Puts packets back together that were split on the way (IP fragments). :meth:`add` each packet;
+    it gives back the whole one when its last piece comes. It holds at most ``limit`` unfinished
+    packets, each for ``seconds`` of the capture's time."""
+
+    def __init__(self, limit: int = 1024, seconds: float = 30.0):
+        self.limit, self.seconds = limit, seconds
+        self._waiting: dict[tuple, tuple[float, dict[int, Piece]]] = {}
+        self._ports: dict[tuple, tuple[int, int]] = {}
+
+    def add(self, p: Packet, d: Decoded | None = None) -> Packet | None:
+        """The packet itself if it wasn't split, the whole packet (as raw IP) if this was the last
+        piece missing, or None if there's more to come."""
+        d = decode(p) if d is None else d
+        if d.piece is None:
+            return p
+        key = (d.src, d.dst, d.piece.number, d.piece.id)
+        first, pieces = self._waiting.get(key, (p.t, {}))
+        if abs(p.t - first) > self.seconds:                        # an old one that used the same number
+            first, pieces = p.t, {}
+            self._ports.pop(key, None)
+            self._waiting.pop(key, None)
+        if key not in self._waiting:
+            while len(self._waiting) >= self.limit:
+                self._waiting.pop(next(iter(self._waiting)))
+            self._waiting[key] = (first, pieces)
+        if d.piece.offset not in pieces or len(pieces[d.piece.offset].data) < len(d.piece.data):
+            pieces[d.piece.offset] = d.piece
+        if not d.piece.offset:
+            while len(self._ports) >= self.limit:
+                self._ports.pop(next(iter(self._ports)))
+            self._ports[key] = (d.sport, d.dport)
+        body = self._join(pieces)
+        if body is None:
+            return None
+        del self._waiting[key]
+        a, b = ipaddress.ip_address(d.src).packed, ipaddress.ip_address(d.dst).packed
+        if d.ip == 4:
+            head = struct.pack("!BBHHHBBH", 0x45, 0, 20 + len(body), d.piece.id, 0, 64, d.piece.number, 0)
+        else:
+            head = struct.pack("!IHBB", 6 << 28, len(body), d.piece.number, 64)
+        data = head + a + b + body
+        return Packet(p.t, data, 101, len(data), p.interface)
+
+    def ports(self, d: Decoded) -> tuple[int, int]:
+        """The ports a piece belongs to: only the first one carries them, so ``(0, 0)`` until it's been seen."""
+        if d.piece is None:
+            return d.sport, d.dport
+        return self._ports.get((d.src, d.dst, d.piece.number, d.piece.id), (d.sport, d.dport))
+
+    @staticmethod
+    def _join(pieces: dict[int, Piece]) -> bytes | None:
+        out = bytearray()
+        for offset in sorted(pieces):
+            q = pieces[offset]
+            if offset > len(out) or len(q.data) < q.size:          # a hole, or a piece captured cut short
+                return None
+            out += q.data[len(out) - offset:]                      # what an earlier piece gave stands
+            if not q.more:
+                return bytes(out) if len(out) <= 65515 else None
+        return None
+
+
 class Summarizer:
     """Sums packets up one at a time (for a capture still being made): :meth:`add` each packet,
     :meth:`result` for the :class:`Capture` so far. Safe to read from another thread. With a
@@ -447,6 +531,7 @@ class Summarizer:
         self.filter = filter
         self.cap = Capture(path, filter=str(filter))
         self.keep = keep
+        self._pieces = Reassembler()
         self._flows: dict[tuple, Flow] = {}
         self.lock = threading.Lock()
 
@@ -461,9 +546,9 @@ class Summarizer:
             return self.cap
 
     def _add(self, p: Packet) -> Decoded:
-        from .dns import DnsError, parse_message
         cap, flows = self.cap, self._flows
         d = decode(p)
+        whole = self._pieces.add(p, d) if d.piece is not None else p
         if self.filter and not self.filter(d):
             cap.left_out += 1
             return d
@@ -487,7 +572,8 @@ class Summarizer:
         if not d.src:
             return d
         cap.talkers[d.src] += p.length
-        src, dst = _end(d.src, d.sport, d.proto), _end(d.dst, d.dport, d.proto)
+        sport, dport = (d.sport, d.dport) if d.piece is None else self._pieces.ports(d)
+        src, dst = _end(d.src, sport, d.proto), _end(d.dst, dport, d.proto)
         key = (d.proto,) + tuple(sorted((src, dst)))
         f = flows.get(key)
         if f is None:
@@ -504,35 +590,44 @@ class Summarizer:
             f.b_bytes += p.length
         if d.flags:
             f.flags.update(c for c in d.flags if c in "SFR")
-        pl = d.payload
-        if not pl:
+        if whole is None:                            # the rest of it is still to come
             return d
+        self._carried(p.t, d if whole is p else decode(whole), f)
+        return d
+
+    def _carried(self, t: float, d: Decoded, f: Flow) -> None:
+        """Note the names in what a whole packet carries."""
+        from .dns import DnsError, parse_message
+        from .sockets import printable
+        cap, pl = self.cap, d.payload
+        if not pl:
+            return
         if d.proto == "udp" and (53 in (d.sport, d.dport) or 5353 in (d.sport, d.dport)):
             try:
                 m = parse_message(pl)
             except DnsError:
-                return d
+                return
             if m.questions:
                 name, qtype = m.questions[0]
                 if not m.qr:
-                    cap.dns.append((p.t, d.src, name.rstrip("."), qtype, None))
+                    cap.dns.append((t, d.src, name.rstrip("."), qtype, None))
                 else:
-                    cap.dns.append((p.t, d.dst, name.rstrip("."), qtype, [r.text for r in m.answers]))
+                    cap.dns.append((t, d.dst, name.rstrip("."), qtype, [r.text for r in m.answers]))
             cap.protocols["dns"] += 1
         elif d.proto == "tcp":
-            sni = tls_server_name(pl)
+            sni = printable(tls_server_name(pl).encode())
             if sni:
-                cap.names.append((p.t, d.src, d.dst, "tls", sni))
+                cap.names.append((t, d.src, d.dst, "tls", sni))
                 f.names.add(sni)
                 cap.protocols["tls"] += 1
-                return d
+                return
             req = http_request(pl)
             if req:
-                cap.names.append((p.t, d.src, d.dst, "http", req[2] + req[1] if req[2] else req[1]))
+                req = tuple(printable(x.encode()) for x in req)
+                cap.names.append((t, d.src, d.dst, "http", req[2] + req[1] if req[2] else req[1]))
                 if req[2]:
                     f.names.add(req[2])
                 cap.protocols["http"] += 1
-        return d
 
 
 def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS,
@@ -613,7 +708,7 @@ def _sum16(data: bytes) -> int:
 
 
 def build(src: str, dst: str, proto: str = "tcp", sport: int = 0, dport: int = 0, payload: bytes = b"",
-          flags: str = "PA", ethernet: bool = True) -> bytes:
+          flags: str = "PA", ethernet: bool = True, seq: int = 1, ack: int = 1) -> bytes:
     """A packet made by hand (IPv4 or IPv6, TCP, UDP or ICMP echo), in an Ethernet frame unless
     ``ethernet=False``: for tests, and for making a capture to try things on."""
     a, b = ipaddress.ip_address(src), ipaddress.ip_address(dst)
@@ -621,7 +716,8 @@ def build(src: str, dst: str, proto: str = "tcp", sport: int = 0, dport: int = 0
         raise HearthValueError("both addresses must be IPv4, or both IPv6")
     if proto == "tcp":
         bits = sum(bit for bit, c in _TCP_FLAGS if c in flags)
-        l4 = struct.pack("!HHIIBBHHH", sport, dport, 1, 1 if "A" in flags else 0, 5 << 4, bits, 65535, 0, 0) + payload
+        l4 = struct.pack("!HHIIBBHHH", sport, dport, seq & 0xFFFFFFFF, ack & 0xFFFFFFFF if "A" in flags else 0,
+                         5 << 4, bits, 65535, 0, 0) + payload
         num = 6
     elif proto == "udp":
         l4 = struct.pack("!HHHH", sport, dport, 8 + len(payload), 0) + payload

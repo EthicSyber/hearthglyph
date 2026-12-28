@@ -67,7 +67,7 @@ the last.
 - done: a fuller filter language, with brackets, networks, port ranges, sizes and TCP flags
 - done: filters compiled for the kernel, on Linux and macOS
 - Windows capture
-- stream reassembly
+- done: conversations put back together, with HTTP requests, answers and files read out of them
 - more decoders (TLS, QUIC, HTTP/2 and more)
 - expert analysis and anomaly checks
 - a dissector kit

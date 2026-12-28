@@ -89,6 +89,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: packet captures](#workbench-packet-captures)
 - [Workbench: packet filters](#workbench-packet-filters)
 - [Workbench: filters for the kernel](#workbench-filters-for-the-kernel)
+- [Workbench: conversations in a capture](#workbench-conversations-in-a-capture)
 - [Workbench: live capture](#workbench-live-capture)
 - [Workbench: the pcap screens](#workbench-the-pcap-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
@@ -6680,7 +6681,7 @@ then the `ending` (`none`, `LF` or `CRLF`).
 *function*
 
 Bytes as text you can read: UTF-8 where it decodes, line breaks kept, other control bytes
-written as escapes (`\r`, `\x1b`).
+written as escapes (`\r`, `\x1b`), so nothing in them can steer the terminal.
 
 ### `hexdump(data: bytes, width: int = 16, start: int = 0) -> list[str]`
 
@@ -7040,7 +7041,7 @@ that's known (it sent the first packet).
 One captured packet: when (seconds since 1970), its bytes as captured, and how long it
 really was (`length`; longer than `data` when the capture cut it short).
 
-### `Decoded(proto: str = '', src: str = '', dst: str = '', sport: int = 0, dport: int = 0, flags: str = '', payload: bytes = b'', ip: int = 0, info: str = '', length: int = 0, size: int = 0)`
+### `Decoded(proto: str = '', src: str = '', dst: str = '', sport: int = 0, dport: int = 0, flags: str = '', payload: bytes = b'', ip: int = 0, info: str = '', length: int = 0, size: int = 0, seq: int = 0, ack: int = 0, piece: Piece | None = None)`
 
 *class*
 
@@ -7083,6 +7084,24 @@ Sums packets up one at a time (for a capture still being made): `add` each packe
 - `.add(p: Packet) -> Decoded`
 - `.result() -> Capture` — The capture so far (flows biggest first).
 
+### `Reassembler(limit: int = 1024, seconds: float = 30.0)`
+
+*class*
+
+Puts packets back together that were split on the way (IP fragments). `add` each packet;
+it gives back the whole one when its last piece comes. It holds at most `limit` unfinished
+packets, each for `seconds` of the capture's time.
+
+- `.add(p: Packet, d: Decoded | None = None) -> Packet | None` — The packet itself if it wasn't split, the whole packet (as raw IP) if this was the last piece missing, or None if there's more to come.
+- `.ports(d: Decoded) -> tuple[int, int]` — The ports a piece belongs to: only the first one carries them, so `(0, 0)` until it's been seen.
+
+### `Piece(id: int, offset: int, more: bool, number: int, data: bytes, size: int)`
+
+*class*
+
+One piece of an IP packet that was split on the way: which packet (`id`), where it goes
+(`offset`), whether `more` come after it, and its bytes (`size` of them on the wire).
+
 ### `tls_server_name(payload: bytes) -> str`
 
 *function*
@@ -7110,7 +7129,7 @@ Writes packets to a classic pcap file as they come (for a live capture).
 - `.write(p: Packet) -> None`
 - `.close() -> None`
 
-### `build(src: str, dst: str, proto: str = 'tcp', sport: int = 0, dport: int = 0, payload: bytes = b'', flags: str = 'PA', ethernet: bool = True) -> bytes`
+### `build(src: str, dst: str, proto: str = 'tcp', sport: int = 0, dport: int = 0, payload: bytes = b'', flags: str = 'PA', ethernet: bool = True, seq: int = 1, ack: int = 1) -> bytes`
 
 *function*
 
@@ -7161,6 +7180,93 @@ A filter as a classic BPF program: `steps` are `(code, jump if true, jump if fal
 - `.listing() -> str` — One instruction a line, with where each jump goes.
 - `.keeps(data: bytes, length: int | None = None) -> bool` — Whether the kernel would hand this packet over (`length` is its size on the wire, when `data` was cut short).
 - `.run(data: bytes, length: int | None = None) -> int` — Run it on a packet, as the kernel does: how many bytes to hand over, 0 for none.
+
+## Workbench: conversations in a capture
+
+`hearthglyph.bench.streams` — TCP and UDP conversations put back together from their packets, and the HTTP requests, answers and files in them.
+
+### `streams(source: Capture | Iterable[tuple[Packet, Decoded]] | Iterable[Packet], flow: Flow | None = None) -> list[Stream]`
+
+*function*
+
+The TCP and UDP conversations in a capture (those among its kept packets) or in some packets,
+oldest first. With a `flow`, only that one's: more than one if its ports were used again.
+
+### `Stream(proto: str, a: str, b: str, first: float = 0.0, last: float = 0.0, packets: int = 0, opened: bool = False, ended: str = '')`
+
+*class*
+
+One conversation: `a` opened it (or spoke first, if its start wasn't captured) with `b`.
+`ended` is `closed`, `reset`, or empty if the capture stopped first.
+
+- `.chunks` — What both sides said, in the order it could be read.
+- `.data(side: str) -> bytes` — Everything one side sent (`a` or `b`); bytes that weren't captured are zeros.
+- `.missing(side: str) -> int` — How many bytes one side sent that weren't captured.
+- `.turns() -> list[tuple[str, float, bytes, int]]` — Who spoke in turn: `(side, time, data, missing)`, with neighbouring chunks joined.
+- `.title() -> str` — One line on who and how much.
+- `.text(limit: int = 4096, as_hex: bool = False) -> str` — The conversation to read: `→` from `a`, `←` from `b`, as text where it is text and as hex where it isn't, `limit` bytes of each turn.
+- `.to_dict() -> dict[str, Any]`
+
+### `Chunk(side: str, t: float, data: bytes = b'', missing: int = 0)`
+
+*class*
+
+Some of what one side sent: `side` is `a` or `b`, `t` when it came. If `missing`
+is set, that many bytes weren't captured here, and `data` is empty.
+
+### `in_flow(d: Decoded, flow: Flow, ports: tuple[int, int] | None = None) -> bool`
+
+*function*
+
+Whether a packet belongs to a flow (either way round). `ports` stand in for its own, for a
+piece of a split packet (see `hearthglyph.bench.pcap.Reassembler.ports`).
+
+### `exchanges(source: Capture | Iterable[Stream]) -> list[Exchange]`
+
+*function*
+
+The HTTP requests and answers in a capture's conversations, in the order they were asked.
+
+### `Exchange(client: str, server: str, request: HttpMessage | None = None, response: HttpMessage | None = None)`
+
+*class*
+
+An HTTP request and its answer; either can be None if it wasn't captured.
+
+- `.t`
+- `.method`
+- `.path`
+- `.host`
+- `.url` — The address asked for (the server's, if the request has no host in it).
+- `.status`
+- `.type` — The answer's content type, without its parameters.
+- `.filename` — A safe name for the answer's body, from what the server called it or the address.
+- `.to_dict() -> dict[str, Any]`
+
+### `HttpMessage(line: str, headers: list[tuple[str, str]], body: bytes = b'', t: float = 0.0, complete: bool = True, note: str = '')`
+
+*class*
+
+A request or an answer: its first line, its headers, and its `body` with any chunking and
+compression undone. `complete` is False if some wasn't captured, and `note` says what's odd.
+
+- `.header(name: str) -> str` — A header's value (the first, if it's there twice), or `""`.
+
+### `save_files(found: Iterable[Exchange], folder: str | Path) -> list[tuple[Path, Exchange]]`
+
+*function*
+
+Save each answer's body in a folder (made if it isn't there), under `Exchange.filename`. Files
+already there are never replaced: a taken name gets a number.
+
+:raises StorageError: the folder or a file can't be written
+
+### `safe_name(name: str) -> str`
+
+*function*
+
+A name from the network made safe to save: no folders, no hidden files, no odd characters, not
+too long, and nothing Windows keeps for itself.
 
 ## Workbench: live capture
 
@@ -7224,8 +7330,9 @@ Capture couldn't start: no permission, no such interface, or a system that can't
 
 *class* · extends `Scene`
 
-A capture, summed up. `tab` goes through Summary, Flows, Sites, DNS and Packets; enter on a
-flow shows its packets, enter on a packet shows it decoded and as bytes; `/` filters any
+A capture, summed up. `tab` goes through Summary, Flows, Sites, DNS, Packets and HTTP; enter on a
+flow shows its packets, enter on a packet shows it decoded and as bytes, enter on an HTTP request
+shows it with its answer; `f` follows a flow's conversation; `/` filters any
 table (`app ~ dns`, `bytes > 10000`); `ctrl+e` exports (flows as `.csv`, or everything
 as `.json`).
 
@@ -7235,6 +7342,7 @@ as `.json`).
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.show_flow(row: dict) -> None`
+- `.follow() -> None` — Follow the conversation of the chosen flow, or the one whose packets are showing.
 - `.export() -> None`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
@@ -7248,6 +7356,31 @@ One packet: what it is, and its bytes (`h` switches the payload between hex and 
 - `.lines() -> list[str]`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `FollowScene(found: list[Stream])`
+
+*class* · extends `_Reading`
+
+A conversation, put back together: `→` from the side that opened it, `←` from the other. `w` shows
+both sides or one, `h` everything as hex, `s` saves what one side sent, exactly; left and right go
+between conversations when the same ports were used more than once.
+
+- `found` — from `hearthglyph.bench.streams.streams`
+
+- `.key() -> Any` — What the lines depend on, besides `h`: they're made again when it changes.
+- `.lines() -> list[tuple[str, str]]` — `(who, text)`: a (the client), b, note or title.
+- `.hints() -> list[tuple[str, str]]`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+
+### `ExchangeScene(exchange: Exchange)`
+
+*class* · extends `_Reading`
+
+An HTTP request and its answer, with their headers and bodies (unpacked); `s` saves the answer's body.
+
+- `.lines() -> list[tuple[str, str]]` — `(who, text)`: a (the client), b, note or title.
+- `.hints() -> list[tuple[str, str]]`
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 
 ### `LiveScene(capturer: Any)`
 

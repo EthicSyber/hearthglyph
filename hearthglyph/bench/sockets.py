@@ -88,7 +88,7 @@ def _unescape(text: str) -> bytes:
 # ----------------------------------------------------------------- output
 def printable(data: bytes) -> str:
     """Bytes as text you can read: UTF-8 where it decodes, line breaks kept, other control bytes
-    written as escapes (``\\r``, ``\\x1b``)."""
+    written as escapes (``\\r``, ``\\x1b``), so nothing in them can steer the terminal."""
     text = codecs.decode(data, "utf-8", "backslashreplace")
     out = []
     for ch in text:
@@ -97,7 +97,7 @@ def printable(data: bytes) -> str:
             out.append(ch)
         elif ch == "\r":
             out.append("\\r")
-        elif o < 32 or o == 127:
+        elif o < 32 or 127 <= o < 160:
             out.append(f"\\x{o:02x}")
         else:
             out.append(ch)

@@ -14,12 +14,13 @@ from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate
 from .filters import Filter
-from .pcap import LINKTYPES, Capture, Decoded, Packet, read
+from .pcap import LINKTYPES, Capture, Decoded, Packet, Reassembler, read
 from .sockets import hexdump, printable
+from .streams import Exchange, HttpMessage, Stream, exchanges, in_flow, show, streams
 
-__all__ = ["PcapScene", "PacketScene", "LiveScene", "run_pcap", "run_live", "TABS"]
+__all__ = ["PcapScene", "PacketScene", "FollowScene", "ExchangeScene", "LiveScene", "run_pcap", "run_live", "TABS"]
 
-TABS = ("Summary", "Flows", "Sites", "DNS", "Packets")
+TABS = ("Summary", "Flows", "Sites", "DNS", "Packets", "HTTP")
 
 
 def _human(n: float) -> str:
@@ -49,8 +50,9 @@ def _info(d: Decoded) -> str:
 
 
 class PcapScene(Scene):
-    """A capture, summed up. ``tab`` goes through Summary, Flows, Sites, DNS and Packets; enter on a
-    flow shows its packets, enter on a packet shows it decoded and as bytes; ``/`` filters any
+    """A capture, summed up. ``tab`` goes through Summary, Flows, Sites, DNS, Packets and HTTP; enter on a
+    flow shows its packets, enter on a packet shows it decoded and as bytes, enter on an HTTP request
+    shows it with its answer; ``f`` follows a flow's conversation; ``/`` filters any
     table (``app ~ dns``, ``bytes > 10000``); ``ctrl+e`` exports (flows as ``.csv``, or everything
     as ``.json``).
 
@@ -66,7 +68,8 @@ class PcapScene(Scene):
         self.error: str | None = None
         self.tab = 0
         self.views: dict[str, RecordView] = {}
-        self.flow_filter: tuple | None = None
+        self.flow_filter: Any = None
+        self._reading = False
         self.keymap = Keymap(name="Capture")
         self.keymap.add("Export", self.export, "ctrl+e", group="Capture", hint="flows .csv, or all as .json")
 
@@ -116,11 +119,12 @@ class PcapScene(Scene):
         cap = self.cap
         assert cap is not None
         rows = []
+        pieces = Reassembler()
         for i, (p, d) in enumerate(cap.packets, 1):
             if flow is not None:
-                ends = {f"{d.src}:{d.sport}", f"[{d.src}]:{d.sport}", d.src, f"{d.dst}:{d.dport}",
-                        f"[{d.dst}]:{d.dport}", d.dst}
-                if d.proto != flow.proto or flow.a not in ends or flow.b not in ends:
+                if d.piece is not None:
+                    pieces.add(p, d)
+                if not in_flow(d, flow, pieces.ports(d)):
                     continue
             rows.append({"no": i, "t": round(self._rel(p.t), 6), "src": d.src or "?", "dst": d.dst or "?",
                          "proto": d.proto or LINKTYPES.get(p.linktype, "?"), "len": p.length, "info": _info(d),
@@ -139,6 +143,41 @@ class PcapScene(Scene):
         self.flow_filter = row["_f"]
         self._packets(row["_f"])
         self.tab = TABS.index("Packets")
+
+    def follow(self) -> None:
+        """Follow the conversation of the chosen flow, or the one whose packets are showing."""
+        row = self.views["Flows"].table.current
+        flow = self.flow_filter if TABS[self.tab] == "Packets" else row["_f"] if row else None
+        if flow is None:
+            return
+        cap = self.cap
+
+        def done(found: list[Stream]) -> None:
+            if found:
+                self.app.push(FollowScene(found))
+            else:
+                self.app.toast("nothing to follow: only TCP and UDP carry conversations"
+                               if flow.proto not in ("tcp", "udp") else "its packets weren't kept", "bad")
+        self.app.run_in_thread(lambda: streams(cap, flow), on_done=done, name="follow")
+
+    def _load_http(self) -> None:
+        """Read the HTTP out of the capture, the first time it's looked at."""
+        if "HTTP" in self.views or self._reading or self.cap is None:
+            return
+        self._reading = True
+        cap = self.cap
+
+        def done(found: list[Exchange]) -> None:
+            rows = [{"t": round(self._rel(x.t), 3), "client": x.client, "method": x.method, "url": x.url or x.server,
+                     "status": x.status or None, "type": x.type, "bytes": len(x.response.body) if x.response else 0,
+                     "note": x.response.note if x.response else "no answer", "_x": x} for x in found]
+            view = RecordView(["t", "client", "method", "url", "status", "type", "bytes", "note"], rows, app=self.app,
+                              title=f"HTTP · {len(rows):,}")
+            view.table.on_select = lambda row: self.app.push(ExchangeScene(row["_x"]))
+            view.focused = True
+            self.views["HTTP"] = view
+            _decimals(view, 3)
+        self.app.run_in_thread(lambda: exchanges(cap), on_done=done, name="read http")
 
     def export(self) -> None:
         if self.cap is None:
@@ -179,6 +218,10 @@ class PcapScene(Scene):
             self._packets()
             self.tab = TABS.index("Flows")
             return True
+        if isinstance(ev, Key) and ev == "f" and self.cap is not None and view is not None and not view.editing \
+                and (tab == "Flows" or tab == "Packets" and self.flow_filter is not None):
+            self.follow()
+            return True
         if view is not None and view.handle(ev):
             return True
         if isinstance(ev, Key) and ev in ("escape", "q"):
@@ -207,11 +250,16 @@ class PcapScene(Scene):
         area = s.sub(0, 1, W, H - 2)
         if tab == "Summary":
             self._draw_summary(panel(area, Rect(0, 0, W, area.height), None))
-        else:
+        elif tab in self.views:
             self.views[tab].draw(area)
+        else:
+            self._load_http()
+            area.text(1, 1, "reading the conversations…", th.muted)
         hints = [("tab", TABS[(self.tab + 1) % len(TABS)]), ("/", "filter"), ("enter", "open"), ("ctrl+e", "export")]
         if tab == "Packets" and self.flow_filter is not None:
             hints.append(("esc", "all packets"))
+        if tab == "Flows" or tab == "Packets" and self.flow_filter is not None:
+            hints.insert(3, ("f", "follow"))
         key_hints(s, H - 1, hints + [("?", "keys"), ("q", "quit")])
 
     def _draw_summary(self, b: Surface) -> None:
@@ -316,6 +364,172 @@ class PacketScene(Scene):
             b.text(0, i, truncate(line, b.width), th.title if i + self.top == 0 else th.text)
         key_hints(s, s.height - 1, [("↑↓", "scroll"), ("h", "payload as " + ("hex" if self.as_text else "text")),
                                     ("esc", "back")])
+
+
+class _Reading(Scene):
+    """Lines to scroll through, some of them coloured by who sent them, with ``h`` for hex."""
+    name = ""
+
+    def __init__(self) -> None:
+        self.top = 0
+        self.as_hex = False
+        self._lines: tuple[Any, list[tuple[str, str]]] | None = None
+
+    def key(self) -> Any:
+        """What the lines depend on, besides ``h``: they're made again when it changes."""
+        return None
+
+    def lines(self) -> list[tuple[str, str]]:
+        """``(who, text)``: a (the client), b, note or title."""
+        raise NotImplementedError
+
+    def hints(self) -> list[tuple[str, str]]:
+        return []
+
+    def _shown(self) -> list[tuple[str, str]]:
+        key = (self.as_hex, self.key())
+        if self._lines is None or self._lines[0] != key:
+            self._lines = (key, self.lines())
+        return self._lines[1]
+
+    def save(self, name: str, data: bytes) -> None:
+        """Save some bytes exactly as they were sent (asks where)."""
+        def done(path: Any) -> None:
+            try:
+                Path(path).write_bytes(data)
+            except OSError as e:
+                self.app.toast(f"couldn't save it: {e.strerror or e}", "bad")
+                return
+            self.app.toast(f"saved {Path(path).name}")
+        if data:
+            pick_file(self.app, mode="save", name=name, on_pick=done)
+        else:
+            self.app.toast("there's nothing to save", "bad")
+
+    def handle(self, ev) -> bool:
+        if not isinstance(ev, Key):
+            return False
+        moves = {"up": -1, "down": 1, "pageup": -15, "pagedown": 15, "home": -10 ** 9, "end": 10 ** 9}
+        if ev in ("escape", "q", "backspace"):
+            self.app.pop(self)
+        elif ev == "h":
+            self.as_hex, self.top = not self.as_hex, 0
+        elif ev in tuple(moves):
+            self.top = max(0, self.top + next(v for k, v in moves.items() if ev == k))
+        else:
+            return False
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        b = panel(s, Rect(0, 0, s.width, s.height - 1), self.name, focus=True)
+        lines = self._shown()
+        self.top = min(self.top, max(0, len(lines) - b.height))
+        styles = {"a": th.accent, "b": th.text, "note": th.warn, "title": th.title}
+        for i, (who, line) in enumerate(lines[self.top:self.top + b.height]):
+            b.text(0, i, truncate(line, b.width), styles[who])
+        key_hints(s, s.height - 1, [("↑↓", "scroll"), ("h", "as text" if self.as_hex else "as hex")] + self.hints()
+                  + [("esc", "back")])
+
+
+#: The most of one side's turn, and of a body, put on the screen (saving gives all of it)
+_SHOW = 256 * 1024
+
+
+class FollowScene(_Reading):
+    """A conversation, put back together: ``→`` from the side that opened it, ``←`` from the other. ``w`` shows
+    both sides or one, ``h`` everything as hex, ``s`` saves what one side sent, exactly; left and right go
+    between conversations when the same ports were used more than once.
+
+    :param found: from :func:`~hearthglyph.bench.streams.streams`
+    """
+    name = "Conversation"
+    WAYS = (("both sides", "ab"), ("→ only", "a"), ("← only", "b"))
+
+    def __init__(self, found: list[Stream]):
+        super().__init__()
+        self.found = found
+        self.index = self.way = 0
+
+    def key(self) -> Any:
+        return self.index, self.way
+
+    def lines(self) -> list[tuple[str, str]]:
+        s = self.found[self.index]
+        out = [("title", s.title())]
+        if len(self.found) > 1:
+            out.append(("note", f"conversation {self.index + 1} of {len(self.found)} on these ports"))
+        for side, t, data, missing in s.turns():
+            if side not in self.WAYS[self.way][1]:
+                continue
+            arrow = "→" if side == "a" else "←"
+            if missing:
+                out.append(("note", f"{arrow} {missing:,} bytes weren't captured"))
+                continue
+            out.append(("title", f"{arrow} {t - s.first:.3f}s  {len(data):,} B"))
+            out += [(side, "  " + ln) for ln in show(data[:_SHOW], self.as_hex)]
+            if len(data) > _SHOW:
+                out.append(("note", f"  ... and {len(data) - _SHOW:,} more bytes"))
+        return out
+
+    def hints(self) -> list[tuple[str, str]]:
+        more = [("←→", "next conversation")] if len(self.found) > 1 else []
+        return [("w", self.WAYS[(self.way + 1) % 3][0]), ("s", "save a side")] + more
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev == "w":
+            self.way, self.top = (self.way + 1) % 3, 0
+        elif isinstance(ev, Key) and ev == "s":
+            side = self.WAYS[self.way][1]
+            if len(side) > 1:
+                self.app.toast("choose a side to save first, with w")
+            else:
+                self.save("sent.bin" if side == "a" else "answered.bin", self.found[self.index].data(side))
+        elif isinstance(ev, Key) and ev in ("left", "right"):
+            self.index, self.top = (self.index + (1 if ev == "right" else -1)) % len(self.found), 0
+        else:
+            return super().handle(ev)
+        return True
+
+
+class ExchangeScene(_Reading):
+    """An HTTP request and its answer, with their headers and bodies (unpacked); ``s`` saves the answer's body."""
+    name = "HTTP"
+
+    def __init__(self, exchange: Exchange):
+        super().__init__()
+        self.x = exchange
+
+    def lines(self) -> list[tuple[str, str]]:
+        x = self.x
+        out = [("title", f"{x.client} → {x.server}")]
+
+        def message(side: str, m: HttpMessage | None, none: str) -> None:
+            out.append(("note", ""))
+            if m is None:
+                out.append(("note", none))
+                return
+            out.append(("title", m.line))
+            out.extend((side, f"{k}: {v}") for k, v in m.headers)
+            if m.note:
+                out.append(("note", m.note))
+            if m.body:
+                out.append(("note", ""))
+                out.extend((side, ln) for ln in show(m.body[:_SHOW], self.as_hex))
+                if len(m.body) > _SHOW:
+                    out.append(("note", f"... and {len(m.body) - _SHOW:,} more bytes"))
+        message("a", x.request, "the request wasn't captured")
+        message("b", x.response, "no answer was captured")
+        return out
+
+    def hints(self) -> list[tuple[str, str]]:
+        return [("s", "save the body")]
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key) and ev == "s":
+            self.save(self.x.filename, self.x.response.body if self.x.response else b"")
+            return True
+        return super().handle(ev)
 
 
 def run_pcap(path: str, filter: str | Filter = "", **app_options: Any) -> None:

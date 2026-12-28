@@ -18,6 +18,13 @@ All notable changes are recorded here. The format follows
 - Live captures run their filter in the kernel, on Linux and macOS, so a busy network costs little when
   only a few packets are wanted. The live screen says so. `hearthglyph.bench.bpf` is the compiler:
   `compile_filter` makes a `Program`, which can be listed and run on a packet too.
+- Conversations put back together from a capture (`hearthglyph.bench.streams`): `streams` sorts out
+  packets that came twice, late or not at all, and says what's missing; `exchanges` reads the HTTP
+  requests and answers out of them, unpacked; `save_files` saves the files they carried under safe
+  names. `Reassembler` rebuilds IP packets split on the way, for the names and lookups in them too.
+- In the pcap screens, `f` follows a flow's conversation, as text or hex, and a new HTTP tab lists
+  every request with its answer; both can be saved. From the command line, `hearthglyph pcap FILE --follow`
+  prints the conversations and `--extract DIR` saves the files, with `--filter` to narrow it down.
 
 ### Changed
 - `not udp port 53` now drops DNS and keeps everything else: a protocol straight before an address
@@ -25,6 +32,10 @@ All notable changes are recorded here. The format follows
 - `Filter` holds a tree of tests (`tree`) instead of a list of groups.
 
 ### Fixed
+- Live captures have far more room for packets that come in bursts, so big downloads lose fewer.
+- Control characters in a site's name, and in what a packet carries, could reach the terminal from a capture.
+- The pieces of a split packet count towards the flow they belong to.
+- A live capture printed with `--format csv` came out as text.
 - A live capture on Linux could begin with a few packets from other interfaces.
 - Later pieces of a split packet are named by their protocol whatever it is, not only TCP, UDP and ICMP.
 - Later pieces of a split IPv6 packet no longer have ports made up from their contents.

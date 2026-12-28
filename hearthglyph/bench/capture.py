@@ -62,7 +62,8 @@ def can_capture() -> tuple[bool, str]:
 
 
 # ------------------------------------------------------------------- Linux
-_SO_ATTACH_FILTER = 26
+_SO_ATTACH_FILTER, _SO_RCVBUFFORCE = 26, 33
+_WAITING_ROOM = 16 * 1024 * 1024         # for packets that come faster than they can be read
 
 
 def _attach(s: socket.socket, flt: Filter, linktype: int) -> bool:
@@ -88,6 +89,12 @@ class _LinuxSource:
             raise CaptureError(f"couldn't open a capture socket: {e.strerror or e}") from None
         self.linktype = 1
         self.in_kernel = _attach(self.s, flt, self.linktype)
+        for option in (_SO_RCVBUFFORCE, socket.SO_RCVBUF):           # past the system's limit, if it's allowed
+            try:
+                self.s.setsockopt(socket.SOL_SOCKET, option, _WAITING_ROOM)
+                break
+            except OSError:
+                continue
         try:
             self.s.bind(("" if iface == "any" else iface, 0x0003))               # every protocol
         except OSError:
@@ -110,6 +117,7 @@ class _LinuxSource:
 
 # ------------------------------------------------------------------- macOS
 _BIOCGBLEN = 0x40044266
+_BIOCSBLEN = 0xC0044266
 _BIOCSETIF = 0x8020426C
 _BIOCIMMEDIATE = 0x80044270
 _BIOCGDLT = 0x4004426A
@@ -149,6 +157,12 @@ class _BpfSource:
             raise CaptureError("couldn't open a /dev/bpf device (all busy?)")
         self.fd = fd
         try:
+            for size in (1 << 19, 1 << 18, 1 << 17, 1 << 16):        # a few kB to start with: a burst fills it
+                try:
+                    fcntl.ioctl(fd, _BIOCSBLEN, struct.pack("I", size))
+                    break
+                except OSError:
+                    continue
             blen = struct.unpack("I", fcntl.ioctl(fd, _BIOCGBLEN, struct.pack("I", 0)))[0]
             ifreq = struct.pack("16s16x", iface.encode())
             try:
