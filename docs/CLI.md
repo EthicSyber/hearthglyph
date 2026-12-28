@@ -24,9 +24,9 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
                    [--timeout SECONDS] [--every SECONDS] [--slow MS]
                    [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--extract DIR]
-                   [--packets N] [--seconds S] [--level N] [--two]
-                   [--stage STAGE] [--lanes] [--watch-cpu] [--send]
+                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
+                   [--extract DIR] [--packets N] [--seconds S] [--level N]
+                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
                    [--pick NAME] [--include] [--insecure] [--record FILE]
                    [--record-fps N] [--headless WxH] [--keys SCRIPT]
                    [--speed SPEED] [--version]
@@ -249,15 +249,19 @@ netwatch:
   --rounds N            probe N rounds, print them, and stop
 
 pcap:
-  Live capture needs administrator rights (sudo), on Linux or macOS.
+  Live capture needs administrator rights (sudo) on Linux and macOS, and the Npcap driver on Windows.
 
-  --capture IFACE       capture live on an interface (en0, eth0; any for all
-                        of them on Linux)
+  --capture IFACE       capture live on an interface (en0, eth0, Wi-Fi),
+                        several (en0,lo0), or any for all of them
   --interfaces          list the network interfaces to capture on
   --filter EXPR         keep only some packets, live or from a file: "tcp port
                         80,443 and net 10.0.0.0/8", "not (arp or port dns)",
                         "syn and not ack", "len > 1000"
-  --write FILE          save the live capture to a .pcap file too
+  --write FILE          save the live capture to a file too (.pcap, or
+                        .pcapng)
+  --rotate WHEN         with --write, start a new file every so often: 100MB,
+                        1h, or 100MB,1h
+  --keep N              with --rotate, keep only the newest N files
   --extract DIR         save the files HTTP carried in a folder, unchecked
                         (nothing there is replaced)
   --packets N           stop after N packets

@@ -140,6 +140,7 @@ class PcapScene(Scene):
         cap = self.cap
         assert cap is not None
         rows = []
+        several = len(cap.per_interface) > 1
         pieces = Reassembler()
         for i, (p, d) in enumerate(cap.packets, 1):
             if flow is not None:
@@ -148,12 +149,12 @@ class PcapScene(Scene):
                 if not in_flow(d, flow, pieces.ports(d)):
                     continue
             rows.append({"no": i, "t": round(self._rel(p.t), 6), "src": d.src or "?", "dst": d.dst or "?",
-                         "proto": d.proto or LINKTYPES.get(p.linktype, "?"), "len": p.length, "info": _info(d),
-                         "_p": (i, p, d)})
+                         "proto": d.proto or LINKTYPES.get(p.linktype, "?"), "len": p.length, **({"on": cap.interface(p.interface)} if several else {}),
+                         "info": _info(d), "_p": (i, p, d)})
         title = f"Packets · {len(rows):,}" + (f" in {flow.a} ↔ {flow.b}" if flow is not None else "")
         if flow is None and cap.count > len(cap.packets):
             title += f" (the first {len(cap.packets):,} of {cap.count:,})"
-        self.views["Packets"] = RecordView(["no", "t", "src", "dst", "proto", "len", "info"], rows, app=self.app,
+        self.views["Packets"] = RecordView(["no", "t", "src", "dst", "proto", "len", *(["on"] if several else []), "info"], rows, app=self.app,
                                            title=title)
         _decimals(self.views["Packets"], 6)
         self.views["Packets"].table.on_select = lambda row: self.app.push(PacketScene(*row["_p"]))
@@ -652,7 +653,7 @@ class LiveScene(Scene):
     def finish(self) -> None:
         self.capturer.stop()
         cap = self.capturer.summary.result()
-        cap.path = self.capturer.write_path or f"live on {self.capturer.iface}"
+        cap.path = (self.capturer.files or [self.capturer.write_path])[-1] or f"live on {self.capturer.iface}"
         self.app.replace(PcapScene(cap))
 
     def handle(self, ev) -> bool:
@@ -675,7 +676,7 @@ class LiveScene(Scene):
         state = "capturing" if c.running else "stopped"
         head = (f"{state} on {c.iface} · {cap.count:,} packets · {_human(cap.bytes)} · {secs:.0f}s"
                 + (f" · filter: {c.filter}" + (" (in the kernel)" if c.in_kernel else "") if str(c.filter) else "")
-                + (f" · saving to {Path(c.write_path).name}" if c.write_path else ""))
+                + (f" · saving to {Path((c.files or [c.write_path])[-1]).name}" if c.write_path else ""))
         if cap.dropped:
             head += f" · missed {cap.dropped:,}"
         if time.monotonic() - self._looked > 2:
@@ -712,9 +713,9 @@ class LiveScene(Scene):
 
 
 def run_live(iface: str, filter: str | Filter = "", write: str | None = None, count: int | None = None,
-             seconds: float | None = None, **app_options: Any) -> None:
-    """Capture live on ``iface``, showing it as it happens."""
+             seconds: float | None = None, rotate: str = "", keep: int | None = None, **app_options: Any) -> None:
+    """Capture live on ``iface`` (or several, with commas between), showing it as it happens."""
     from .capture import Capturer
-    app = App(LiveScene(Capturer(iface, filter, write, count, seconds)), title="pcap", **app_options)
+    app = App(LiveScene(Capturer(iface, filter, write, count, seconds, rotate=rotate, keep=keep)), title="pcap", **app_options)
     app.keymap.standard()
     app.run()

@@ -38,6 +38,12 @@ All notable changes are recorded here. The format follows
   that keep to a beat, passwords sent in the open, old encryption, and two devices claiming one address.
   Each says what it could mean, innocent reasons included. They're in print, in JSON, in a new Findings tab
   and on the live screen. `Limits` holds the thresholds.
+- Live capture on Windows, through the Npcap driver (`hearthglyph.bench.npcap`), which has to be installed first.
+  Interfaces go by the names Windows gives them: `--capture Wi-Fi`, or `--capture loopback`.
+- Several interfaces at once, `--capture en0,lo0`, and `any` for all of them on every system. Each packet
+  remembers where it came from, in the list of packets and in the file (`PcapngWriter` writes pcapng).
+- `--rotate 100MB` or `--rotate 1h` starts a new capture file every so often, and `--keep 10` keeps only the
+  newest (`RotatingWriter`).
 - A live capture says how many packets it missed (`Capture.dropped`), and `Decoded` has TCP's `window`.
 
 ### Changed

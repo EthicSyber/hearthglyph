@@ -557,7 +557,7 @@ hearthglyph pack my-mine                       # the game, its files and hearthg
 
 ![A capture read: flows, one flow's packets, a TLS hello decoded, then the sites and DNS lookups](images/pcap.gif)
 
-`pcap`: tcpdump and Wireshark captures read in pure Python, or captured live on Linux and macOS.
+`pcap`: tcpdump and Wireshark captures read in pure Python, or captured live on Linux, macOS and Windows (with Npcap).
 Enter on a flow shows its packets; enter on a packet shows it decoded and as bytes.
 
 `url` works offline unless you ask for `--network` (DNS, certificate, redirects without cookies
@@ -575,7 +575,7 @@ prints a service's banner, and `hearthglyph sockets --listen 9000` shows what a 
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and
-captures live on Linux and macOS: `sudo hearthglyph pcap --capture en0 --filter "port 53" --write dns.pcap`.
+captures live on Linux, macOS and Windows: `sudo hearthglyph pcap --capture en0 --filter "port 53" --write dns.pcap`.
 `--filter` works on files as well: `hearthglyph pcap capture.pcapng --filter "tcp port 443 and not net 10.0.0.0/8"`.
 
 **Following a conversation:** `f` on a flow puts it back together, whatever order its packets came in, and
@@ -595,7 +595,15 @@ the open, old encryption, two devices claiming one address, a second DHCP server
 could mean, and the innocent reasons too. They're hints, not proof: a quiet list doesn't mean all is well. In
 Python they're `read("capture.pcapng").findings`.
 
-A live capture's filter runs in the kernel, so the packets it drops cost next to nothing.
+A live capture's filter runs in the kernel, so the packets it drops cost next to nothing. `--capture en0,lo0`
+captures on several interfaces at once, and `any` on all of them; the list of packets then says where each came
+from. For a capture that runs for days, `--write day.pcap --rotate 100MB --keep 10` starts a new file at every
+100 MB (or `--rotate 1h`, every hour) and deletes the oldest of its own, so it never fills the disk.
+
+**On Windows**, install [Npcap](https://npcap.com) first (Wireshark's installer offers it too).
+`hearthglyph pcap --interfaces` lists what it can capture on, by the names in Windows' settings:
+`hearthglyph pcap --capture Wi-Fi`, or `--capture loopback` for traffic within the computer. If Npcap was
+installed for administrators only, open the terminal as administrator.
 
 | In a filter | Keeps |
 |---|---|

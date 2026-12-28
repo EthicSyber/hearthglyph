@@ -65,7 +65,7 @@ def test_reading_a_bpf_buffer():
 def test_whether_it_can_capture():
     ok, why = can_capture()
     if sys.platform == "win32":
-        assert not ok and "Npcap" in why
+        assert ok or "npcap.com" in why
     elif hasattr(os, "geteuid") and os.geteuid() != 0:
         assert not ok and "sudo" in why
     assert isinstance(interfaces(), list)
@@ -148,8 +148,11 @@ def test_the_live_screen():
 # ------------------------------------------------------------ command line
 def test_the_command_line(capsys):
     from hearthglyph.__main__ import main
-    assert main(["pcap", "--interfaces"]) == 0
-    assert capsys.readouterr().out.strip() or not interfaces()
+    if sys.platform == "win32" and not can_capture()[0]:
+        assert main(["pcap", "--interfaces"]) == 1 and "npcap.com" in capsys.readouterr().err
+    else:
+        assert main(["pcap", "--interfaces"]) == 0
+        assert capsys.readouterr().out.strip() or not interfaces()
     with pytest.raises(SystemExit):
         main(["pcap", "--capture", "lo", "--filter", "nonsense here", "--format", "text"])
 

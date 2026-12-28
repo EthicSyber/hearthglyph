@@ -18,12 +18,13 @@ BSD loopback. :func:`write_pcap` and :func:`build` make captures (the tests use 
 from __future__ import annotations
 
 import ipaddress
+import re
 import struct
 import time
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, BinaryIO, Iterable, Iterator
+from typing import TYPE_CHECKING, Any, BinaryIO, Callable, Iterable, Iterator
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
 
@@ -34,7 +35,7 @@ if TYPE_CHECKING:
 
 __all__ = ["PcapError", "Packet", "Decoded", "Flow", "Capture", "read", "read_bytes", "packets", "decode",
            "tls_server_name", "http_request", "Piece", "Reassembler", "write_pcap", "build", "MAX_PACKETS", "LINKTYPES", "Summarizer",
-           "summarize", "PcapWriter", "ICMP_TYPES", "ICMP6_TYPES"]
+           "summarize", "PcapWriter", "PcapngWriter", "RotatingWriter", "parse_rotate", "ICMP_TYPES", "ICMP6_TYPES"]
 
 #: Packets kept for the packet list (flows and counts cover every packet however many there are).
 MAX_PACKETS = 200_000
@@ -88,9 +89,10 @@ def _classic(f: BinaryIO, head: bytes) -> Iterator[Packet]:
         yield Packet(sec + frac / div, data, linktype, orig)
 
 
-def _ng(f: BinaryIO, head: bytes) -> Iterator[Packet]:
+def _ng(f: BinaryIO, head: bytes, names: list[str]) -> Iterator[Packet]:
     order = "<"
     ifaces: list[tuple[int, float]] = []            # (linktype, seconds per tick)
+    before = 0
     first = True
     buf = head
     while True:
@@ -108,7 +110,7 @@ def _ng(f: BinaryIO, head: bytes) -> Iterator[Packet]:
                 raise PcapError("the pcapng section header is damaged")
             blen = struct.unpack(order + "I", h[4:8])[0]
             body = bom + f.read(blen - 12)
-            ifaces = []
+            ifaces, before = [], len(names)          # each section numbers its own from 0
             first = False
             continue
         blen = struct.unpack(order + "I", h[4:8])[0]
@@ -120,7 +122,7 @@ def _ng(f: BinaryIO, head: bytes) -> Iterator[Packet]:
         body = body[:-4]                             # the length again, at the end
         if btype == 1:                               # interface description
             linktype = struct.unpack(order + "H", body[:2])[0]
-            tick = 1e-6
+            tick, name = 1e-6, ""
             opts = body[8:]
             i = 0
             while i + 4 <= len(opts):
@@ -130,24 +132,28 @@ def _ng(f: BinaryIO, head: bytes) -> Iterator[Packet]:
                 if code == 9 and olen >= 1:          # if_tsresol
                     v = opts[i + 4]
                     tick = 2.0 ** -(v & 0x7F) if v & 0x80 else 10.0 ** -v
+                elif code == 2:                      # if_name
+                    name = _line(opts[i + 4:i + 4 + olen].decode("utf-8", "replace"))
                 i += 4 + olen + (-olen % 4)
             ifaces.append((linktype, tick))
+            names.append(name or f"interface {len(names)}")
         elif btype == 6:                             # enhanced packet
             iface, hi, lo, incl, orig = struct.unpack(order + "IIIII", body[:20])
             lt, tick = ifaces[iface] if iface < len(ifaces) else (1, 1e-6)
-            yield Packet(((hi << 32) | lo) * tick, body[20:20 + incl], lt, orig, iface)
+            yield Packet(((hi << 32) | lo) * tick, body[20:20 + incl], lt, orig, before + iface)
         elif btype == 3:                             # simple packet
             orig = struct.unpack(order + "I", body[:4])[0]
             lt = ifaces[0][0] if ifaces else 1
-            yield Packet(0.0, body[4:4 + orig], lt, orig)
+            yield Packet(0.0, body[4:4 + orig], lt, orig, before)
         elif btype == 2:                             # the old packet block
             iface, _drops, hi, lo, incl, orig = struct.unpack(order + "HHIIII", body[:20])
             lt, tick = ifaces[iface] if iface < len(ifaces) else (1, 1e-6)
-            yield Packet(((hi << 32) | lo) * tick, body[20:20 + incl], lt, orig, iface)
+            yield Packet(((hi << 32) | lo) * tick, body[20:20 + incl], lt, orig, before + iface)
 
 
-def packets(f: BinaryIO) -> Iterator[Packet]:
-    """The packets in an open capture file (pcap or pcapng), one at a time.
+def packets(f: BinaryIO, interfaces: list[str] | None = None) -> Iterator[Packet]:
+    """The packets in an open capture file (pcap or pcapng), one at a time. The names of the interfaces they
+    came from are added to ``interfaces`` as they're met, in the order ``Packet.interface`` numbers them.
 
     :raises PcapError: it isn't a capture
     """
@@ -155,7 +161,7 @@ def packets(f: BinaryIO) -> Iterator[Packet]:
     if head in (b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4", b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d"):
         return _classic(f, head)
     if head == b"\x0a\x0d\x0d\x0a":
-        return _ng(f, head + f.read(4))
+        return _ng(f, head + f.read(4), [] if interfaces is None else interfaces)
     raise PcapError("that isn't a packet capture (.pcap or .pcapng)",
                     hint="save captures from Wireshark or tcpdump -w, as pcap or pcapng")
 
@@ -416,6 +422,8 @@ class Capture:
     filter: str = ""                 # the filter it was read with, and how many packets that left out
     left_out: int = 0
     dropped: int = 0                 # packets a live capture missed, when they came too fast
+    interfaces: list[str] = field(default_factory=list)            # by name, as Packet.interface numbers them
+    per_interface: Counter = field(default_factory=Counter)        # packets from each, by that number
     _expert: Expert | None = field(default=None, repr=False)
     _found: tuple[Any, list[Finding]] = field(default=(None, []), repr=False)
 
@@ -433,10 +441,16 @@ class Capture:
     def duration(self) -> float:
         return (self.last - self.first) if self.first is not None and self.last is not None else 0.0
 
+    def interface(self, number: int) -> str:
+        """An interface's name, from a packet's number for it."""
+        return self.interfaces[number] if number < len(self.interfaces) else f"interface {number}"
+
     def summary(self) -> dict[str, Any]:
         def when(t: float | None) -> str | None:
             return None if t is None else time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(t)) + "Z"
-        kept = {"filter": self.filter, "left_out": self.left_out} if self.filter else {}
+        kept: dict[str, Any] = {"filter": self.filter, "left_out": self.left_out} if self.filter else {}
+        if len(self.per_interface) > 1:
+            kept["interfaces"] = {self.interface(k): v for k, v in sorted(self.per_interface.items())}
         return {"file": self.path, **kept, "packets": self.count, "bytes": self.bytes, "start": when(self.first),
                 "end": when(self.last), "seconds": round(self.duration, 3), "flows": len(self.flows),
                 "link": {LINKTYPES.get(k, str(k)): v for k, v in self.linktypes.items()},
@@ -461,6 +475,8 @@ class Capture:
                  "Protocols: " + ", ".join(f"{k} {v:,}" for k, v in self.protocols.most_common(12))]
         if self.filter:
             lines.insert(1, f"Filter: {self.filter} (left out {self.left_out:,} other packets)")
+        if len(self.per_interface) > 1:
+            lines.append("Interfaces: " + ", ".join(f"{self.interface(k)} {v:,}" for k, v in self.per_interface.most_common()))
         if self.truncated:
             lines.append(f"{self.truncated:,} packets were captured cut short (a snap length)")
         if self.findings:
@@ -618,6 +634,7 @@ class Summarizer:
         cap.count += 1
         cap.bytes += p.length
         cap.linktypes[p.linktype] += 1
+        cap.per_interface[p.interface] += 1
         if p.length > len(p.data):
             cap.truncated += 1
         if p.t:
@@ -733,7 +750,7 @@ def read(path: str | Path, keep: int = MAX_PACKETS, filter: "str | Filter" = "")
     p = Path(path)
     try:
         with p.open("rb") as f:
-            return summarize(packets(f), str(p), keep, filter)
+            return _read(f, str(p), keep, filter)
     except PcapError:
         raise
     except OSError as e:
@@ -743,7 +760,14 @@ def read(path: str | Path, keep: int = MAX_PACKETS, filter: "str | Filter" = "")
 def read_bytes(data: bytes, keep: int = MAX_PACKETS, filter: "str | Filter" = "") -> Capture:
     """Sum up a capture held in memory."""
     import io
-    return summarize(packets(io.BytesIO(data)), "", keep, filter)
+    return _read(io.BytesIO(data), "", keep, filter)
+
+
+def _read(f: BinaryIO, path: str, keep: int, filter: "str | Filter") -> Capture:
+    names: list[str] = []
+    cap = summarize(packets(f, names), path, keep, filter)
+    cap.interfaces = names
+    return cap
 
 
 # --------------------------------------------------------------- writing
@@ -767,6 +791,112 @@ class PcapWriter:
 
     def close(self) -> None:
         self.f.close()
+
+
+class PcapngWriter:
+    """Writes packets to a pcapng file as they come, saying which interface each came from.
+
+    :param interfaces: their names, as ``Packet.interface`` numbers them (more can be added while it's written)
+    """
+
+    def __init__(self, path: str | Path, interfaces: list[str] | None = None, snaplen: int = 262144):
+        self.path = Path(path)
+        self.names = [] if interfaces is None else interfaces
+        self.snaplen = snaplen
+        self._known: dict[tuple[int, int], int] = {}                 # (interface, link type) to its number in the file
+        try:
+            self.f = self.path.open("wb")
+        except OSError as e:
+            raise StorageError(f"couldn't write {self.path.name}: {e.strerror or e}", cause=e, path=str(path)) from e
+        self._block(0x0A0D0D0A, struct.pack("<IHHq", 0x1A2B3C4D, 1, 0, -1))
+        self.count = 0
+
+    def _block(self, kind: int, body: bytes) -> None:
+        size = 12 + len(body)
+        self.f.write(struct.pack("<II", kind, size) + body + struct.pack("<I", size))
+
+    def write(self, p: Packet) -> None:
+        key = (p.interface, p.linktype)
+        number = self._known.get(key)
+        if number is None:
+            number = self._known[key] = len(self._known)
+            name = (self.names[p.interface] if p.interface < len(self.names) else f"interface {p.interface}").encode("utf-8")[:255]
+            self._block(1, struct.pack("<HHI", p.linktype, 0, self.snaplen) + struct.pack("<HH", 2, len(name)) + name
+                        + bytes(-len(name) % 4) + bytes(4))
+        us = max(0, int(round(p.t * 1e6)))
+        self._block(6, struct.pack("<IIIII", number, us >> 32, us & 0xFFFFFFFF, len(p.data), p.length) + p.data + bytes(-len(p.data) % 4))
+        self.count += 1
+
+    def close(self) -> None:
+        self.f.close()
+
+
+_SIZES = {"kb": 1000, "mb": 1000 ** 2, "gb": 1000 ** 3}
+_TIMES = {"s": 1, "min": 60, "h": 3600, "d": 86400}
+
+
+def parse_rotate(text: str) -> tuple[int | None, float | None]:
+    """How often to start a new file, as ``(bytes, seconds)``: ``100MB``, ``1h``, or both with a comma between."""
+    size: int | None = None
+    seconds: float | None = None
+    for part in text.split(","):
+        m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([a-z]+)\s*", part.lower())
+        n = float(m[1]) if m else 0
+        if m and m[2] in _SIZES and n and size is None:
+            size = max(1, int(n * _SIZES[m[2]]))
+        elif m and m[2] in _TIMES and n and seconds is None:
+            seconds = n * _TIMES[m[2]]
+        else:
+            raise HearthValueError(f"{part.strip() or 'nothing'} isn't a size or a time", hint="like 100MB, 1GB, 30min, 1h or 1d, or both: 100MB,1h")
+    return size, seconds
+
+
+class RotatingWriter:
+    """Writes packets to one file after another: ``day.pcap`` becomes ``day-00001-20261228T093000Z.pcap`` and so on,
+    named by when each begins.
+
+    :param make: opens a file to write to, from its path: :class:`PcapWriter` or :class:`PcapngWriter`
+    :param size: start a new one before this many bytes would be passed
+    :param seconds: start a new one when this much time has gone by in it
+    :param keep: how many to keep; the oldest that this writer made are deleted, and nothing else is
+    """
+
+    def __init__(self, path: str | Path, make: Callable[[str], PcapWriter | PcapngWriter] = PcapWriter,
+                 size: int | None = None, seconds: float | None = None, keep: int | None = None):
+        self.path, self.make, self.size, self.seconds, self.keep = Path(path), make, size, seconds, keep
+        self.files: list[Path] = []
+        self.count = self._made = 0
+        self._began = 0.0
+        self._f: PcapWriter | PcapngWriter | None = None
+
+    def write(self, p: Packet) -> None:
+        f = self._f
+        if f is None or f.count and (self.size is not None and f.f.tell() + len(p.data) + 36 > self.size
+                                     or self.seconds is not None and p.t - self._began >= self.seconds):
+            f = self._next(p.t)
+        f.write(p)
+        self.count += 1
+
+    def _next(self, t: float) -> PcapWriter | PcapngWriter:
+        if self._f is not None:
+            self._f.close()
+        self._made += 1
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(t))
+        path = self.path.with_name(f"{self.path.stem}-{self._made:05}-{stamp}{self.path.suffix or '.pcap'}")
+        self._f = self.make(str(path))
+        self._began = t
+        self.files.append(path)
+        while self.keep is not None and len(self.files) > self.keep:
+            try:
+                self.files[0].unlink(missing_ok=True)
+            except OSError:                          # open in another program, on Windows: it's left behind
+                pass
+            del self.files[0]
+        return self._f
+
+    def close(self) -> None:
+        if self._f is not None:
+            self._f.close()
 
 
 def write_pcap(path: str | Path, items: Iterable[tuple[float, bytes]], linktype: int = 1) -> None:

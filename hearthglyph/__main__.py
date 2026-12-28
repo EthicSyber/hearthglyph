@@ -249,14 +249,16 @@ def build_parser() -> argparse.ArgumentParser:
     nw.add_argument("--slow", type=float, metavar="MS", default=200.0,
                     help="answers slower than this count as slow (default 200)")
     nw.add_argument("--rounds", type=int, metavar="N", default=None, help="probe N rounds, print them, and stop")
-    pc = ap.add_argument_group("pcap", "Live capture needs administrator rights (sudo), on Linux or macOS.")
+    pc = ap.add_argument_group("pcap", "Live capture needs administrator rights (sudo) on Linux and macOS, and the Npcap driver on Windows.")
     pc.add_argument("--capture", metavar="IFACE", default=None,
-                    help="capture live on an interface (en0, eth0; any for all of them on Linux)")
+                    help="capture live on an interface (en0, eth0, Wi-Fi), several (en0,lo0), or any for all of them")
     pc.add_argument("--interfaces", action="store_true", help="list the network interfaces to capture on")
     pc.add_argument("--filter", metavar="EXPR", default="",
                     help='keep only some packets, live or from a file: "tcp port 80,443 and net 10.0.0.0/8", '
                          '"not (arp or port dns)", "syn and not ack", "len > 1000"')
-    pc.add_argument("--write", metavar="FILE", default=None, help="save the live capture to a .pcap file too")
+    pc.add_argument("--write", metavar="FILE", default=None, help="save the live capture to a file too (.pcap, or .pcapng)")
+    pc.add_argument("--rotate", metavar="WHEN", default="", help="with --write, start a new file every so often: 100MB, 1h, or 100MB,1h")
+    pc.add_argument("--keep", type=int, metavar="N", default=None, help="with --rotate, keep only the newest N files")
     pc.add_argument("--extract", metavar="DIR", default=None,
                     help="save the files HTTP carried in a folder, unchecked (nothing there is replaced)")
     pc.add_argument("--packets", type=int, metavar="N", default=None, help="stop after N packets")
@@ -1436,20 +1438,37 @@ def _netwatch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     return 1 if any(t.state == "down" for t in w.targets) else 0
 
 
+def _interfaces() -> int:
+    from .bench.capture import can_capture, interfaces
+    if sys.platform != "win32":
+        print("\n".join(interfaces()))
+        return 0
+    ok, why = can_capture()
+    if not ok:
+        print(f"hearthglyph: {why}", file=sys.stderr)
+        return 1
+    from .bench.npcap import Npcap
+    for d in Npcap.load().devices():
+        print(f"{d.label:<28} {'' if d.up else '(off) '}{', '.join(d.addresses[:2])}{'  ' if d.addresses else ''}{d.description}")
+    return 0
+
+
 def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .bench.pcap import read
     if args.format not in (None, "text", "json", "csv"):
         ap.error("pcap prints --format text, json or csv (the flows)")
     if args.interfaces:
-        from .bench.capture import interfaces
-        print("\n".join(interfaces()))
-        return 0
+        return _interfaces()
     from .bench.filters import parse_filter
     from .errors import HearthglyphException
     try:
         flt = parse_filter(args.filter)
     except HearthglyphException as e:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.keep is not None and not args.rotate or args.rotate and not (args.write and args.capture):
+        ap.error("--keep goes with --rotate, and --rotate with --capture and --write FILE")
+    if args.keep is not None and args.keep < 1:
+        ap.error("--keep needs a number of files, 1 or more")
     if args.capture:
         return _capture(args, flt)
     if len(args.args) != 1:
@@ -1500,10 +1519,10 @@ def _capture(args: argparse.Namespace, flt: object) -> int:
     from .bench.capture import Capturer
     if not args.format and sys.stdout.isatty() and not args.follow and not args.extract:
         from .bench.pcap_ui import run_live
-        run_live(args.capture, flt, args.write, args.packets, args.seconds, mouse=not args.no_mouse,
+        run_live(args.capture, flt, args.write, args.packets, args.seconds, args.rotate, args.keep, mouse=not args.no_mouse,
                  fps=args.fps, debug=args.debug, log_file=args.log)
         return 0
-    c = Capturer(args.capture, flt, args.write, args.packets, args.seconds)
+    c = Capturer(args.capture, flt, args.write, args.packets, args.seconds, rotate=args.rotate, keep=args.keep)
     c.start()
     try:
         while c.running:
@@ -1515,6 +1534,8 @@ def _capture(args: argparse.Namespace, flt: object) -> int:
     cap = c.summary.result()
     if c.error:
         print(f"hearthglyph: {c.error}", file=sys.stderr)
+    if args.rotate and c.files:
+        print(f"hearthglyph: saved {len(c.files):,} file{'' if len(c.files) == 1 else 's'}, the newest {c.files[-1]}", file=sys.stderr)
     return _print_capture(args, cap)
 
 

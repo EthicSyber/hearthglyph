@@ -66,7 +66,7 @@ the last.
 **0.22, capture 2.0:**
 - done: a fuller filter language, with brackets, networks, port ranges, sizes and TCP flags
 - done: filters compiled for the kernel, on Linux and macOS
-- Windows capture
+- done: Windows capture through Npcap, several interfaces at once, and files that rotate
 - done: conversations put back together, with HTTP requests, answers and files read out of them
 - done: more decoders: TLS, QUIC and SSH handshakes with their fingerprints, DHCP and mDNS, and HTTP/2 that isn't encrypted
 - done: what's worth a look in a capture: resends, slow connections, scans, call-home traffic, open passwords

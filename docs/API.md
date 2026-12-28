@@ -96,6 +96,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: QUIC's opening](#workbench-quics-opening)
 - [Workbench: HTTP/2](#workbench-http2)
 - [Workbench: live capture](#workbench-live-capture)
+- [Workbench: capture on Windows](#workbench-capture-on-windows)
 - [Workbench: the pcap screens](#workbench-the-pcap-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
 - [Keys and commands](#keys-and-commands)
@@ -7016,7 +7017,7 @@ Read and sum up a capture file: all of it, or only the packets a `filter` keeps
 
 Sum up a capture held in memory.
 
-### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, handshakes: list[Handshake] = <factory>, devices: list[Device] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0, filter: str = '', left_out: int = 0, dropped: int = 0)`
+### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, handshakes: list[Handshake] = <factory>, devices: list[Device] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0, filter: str = '', left_out: int = 0, dropped: int = 0, interfaces: list[str] = <factory>, per_interface: Counter = <factory>)`
 
 *class*
 
@@ -7025,6 +7026,7 @@ A whole capture, summed up: `flows` (biggest first), `protocols`,
 
 - `.findings` — What's worth a look, the most serious first (see :mod:`hearthglyph.bench.expert`).
 - `.duration`
+- `.interface(number: int) -> str` — An interface's name, from a packet's number for it.
 - `.summary() -> dict[str, Any]`
 - `.to_dict() -> dict[str, Any]`
 - `.text(top: int = 15) -> str`
@@ -7059,11 +7061,12 @@ What a packet is: addresses, ports, protocol, and what it carries.
 
 A file that isn't a packet capture, or is damaged.
 
-### `packets(f: BinaryIO) -> Iterator[Packet]`
+### `packets(f: BinaryIO, interfaces: list[str] | None = None) -> Iterator[Packet]`
 
 *function*
 
-The packets in an open capture file (pcap or pcapng), one at a time.
+The packets in an open capture file (pcap or pcapng), one at a time. The names of the interfaces they
+came from are added to `interfaces` as they're met, in the order `Packet.interface` numbers them.
 
 :raises PcapError: it isn't a capture
 
@@ -7135,6 +7138,38 @@ Writes packets to a classic pcap file as they come (for a live capture).
 
 - `.write(p: Packet) -> None`
 - `.close() -> None`
+
+### `PcapngWriter(path: str | Path, interfaces: list[str] | None = None, snaplen: int = 262144)`
+
+*class*
+
+Writes packets to a pcapng file as they come, saying which interface each came from.
+
+- `interfaces` — their names, as `Packet.interface` numbers them (more can be added while it's written)
+
+- `.write(p: Packet) -> None`
+- `.close() -> None`
+
+### `RotatingWriter(path: str | Path, make: Callable[[str], PcapWriter | PcapngWriter] = PcapWriter, size: int | None = None, seconds: float | None = None, keep: int | None = None)`
+
+*class*
+
+Writes packets to one file after another: `day.pcap` becomes `day-00001-20261228T093000Z.pcap` and so on,
+named by when each begins.
+
+- `make` — opens a file to write to, from its path: `PcapWriter` or `PcapngWriter`
+- `size` — start a new one before this many bytes would be passed
+- `seconds` — start a new one when this much time has gone by in it
+- `keep` — how many to keep; the oldest that this writer made are deleted, and nothing else is
+
+- `.write(p: Packet) -> None`
+- `.close() -> None`
+
+### `parse_rotate(text: str) -> tuple[int | None, float | None]`
+
+*function*
+
+How often to start a new file, as `(bytes, seconds)`: `100MB`, `1h`, or both with a comma between.
 
 ### `build(src: str, dst: str, proto: str = 'tcp', sport: int = 0, dport: int = 0, payload: bytes = b'', flags: str = 'PA', ethernet: bool = True, seq: int = 1, ack: int = 1) -> bytes`
 
@@ -7500,37 +7535,43 @@ with where it was in the conversation.
 
 ## Workbench: live capture
 
-`hearthglyph.bench.capture` — Packets read live off a network interface (Linux and macOS, as root), in pure Python.
+`hearthglyph.bench.capture` — Packets read live off network interfaces, in pure Python (as root on Linux and macOS, through Npcap on Windows).
 
-### `capture(iface: str, filter: str | Filter = '', count: int | None = None, seconds: float | None = None, stop: Callable[[], bool] | None = None) -> Iterator[Packet]`
+### `capture(iface: str | Sequence[str], filter: str | Filter = '', count: int | None = None, seconds: float | None = None, stop: Callable[[], bool] | None = None) -> Iterator[Packet]`
 
 *function*
 
-Packets from `iface` (`any` for every interface, on Linux) as they arrive, those the
-`filter` keeps, until `count` packets or `seconds` have gone by, or `stop()` says so.
+Packets from `iface` as they arrive (several: a list, or names with commas between; `any`: every
+interface), those the `filter` keeps, until `count` packets or `seconds` have gone by, or `stop()` says so.
 
 :raises CaptureError: it can't capture there (rights, interface, system)
 :raises HearthValueError: the filter can't be read
 
-### `Capturer(iface: str, filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, on_packet: Callable[[], None] | None = None)`
+### `Capturer(iface: str | Sequence[str], filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, on_packet: Callable[[], None] | None = None, rotate: str = '', keep: int | None = None)`
 
 *class*
 
 A capture running in the background, summed up as it goes (`summary`, a
-`hearthglyph.bench.pcap.Summarizer`) and written to `write` (a `.pcap` file) if given.
+`hearthglyph.bench.pcap.Summarizer`) and written to `write` if given: a `.pcap` file, or pcapng when its name ends in
+`.pcapng` or there are several interfaces.
 
+- `iface` — an interface, several (a list, or names with commas between), or `any`
+- `rotate` — start a new file every so often: `"100MB"`, `"1h"`, or `"100MB,1h"` for whichever is first
+- `keep` — with `rotate`, how many files to keep: the oldest of this capture's are deleted
 - `on_packet` — called (from the capturing thread) after each packet
 
 Once started, `in_kernel` says whether the kernel is running the filter.
+`files` lists what's been written, the newest last.
 
 - `.start() -> 'Capturer'` — Start capturing. Errors that stop it at once (rights, interface) are raised here.
+- `.files` — The files written so far.
 - `.stop(wait: float = 2.0) -> None` — Stop capturing (and finish the file).
 
 ### `interfaces() -> list[str]`
 
 *function*
 
-This computer's network interfaces, by name.
+This computer's network interfaces, by name. On Windows they're the ones Npcap can capture on, if it's there.
 
 ### `can_capture() -> tuple[bool, str]`
 
@@ -7551,6 +7592,36 @@ length), and the next one starts at a 4-byte boundary.
 *exception* · extends `HearthOSError`
 
 Capture couldn't start: no permission, no such interface, or a system that can't.
+
+## Workbench: capture on Windows
+
+`hearthglyph.bench.npcap` — The Npcap driver, which Windows needs to capture packets.
+
+### `Npcap(dll: Any)`
+
+*class*
+
+Npcap's library, loaded (`load`), and what can be asked of it.
+
+- `.load() -> 'Npcap'` — Npcap, or a `hearthglyph.bench.capture.CaptureError` saying how to get it.
+- `.devices() -> list[NpcapDevice]` — What it can capture on.
+- `.find(name: str) -> NpcapDevice` — The device with a name: Windows' own, Npcap's, one of its addresses, or part of its description.
+
+### `NpcapDevice(name: str, label: str, description: str = '', addresses: list[str] = <factory>, up: bool = True, loopback: bool = False)`
+
+*class*
+
+An interface Npcap can capture on: `name` is what Npcap calls it, `label` what Windows does.
+
+### `NpcapSource(npcap: Npcap, device: NpcapDevice, flt: Filter)`
+
+*class*
+
+Packets from one device, as :mod:`hearthglyph.bench.capture` reads them.
+
+- `.read(timeout: float) -> list[Packet]` — What has come in; waits about a tenth of a second for something to.
+- `.dropped() -> int` — How many packets have been missed so far.
+- `.close() -> None`
 
 ## Workbench: the pcap screens
 
@@ -7653,11 +7724,11 @@ twice a second. `s` stops and opens the whole capture (flows, packets and the re
 
 Open a capture file, whole or only the packets a `filter` keeps.
 
-### `run_live(iface: str, filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, **app_options: Any) -> None`
+### `run_live(iface: str, filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, rotate: str = '', keep: int | None = None, **app_options: Any) -> None`
 
 *function*
 
-Capture live on `iface`, showing it as it happens.
+Capture live on `iface` (or several, with commas between), showing it as it happens.
 
 ## Workbench: the effects playground
 
