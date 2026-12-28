@@ -11512,6 +11512,8 @@ counts frames in it from 1.
 - `.pushbox() -> tuple[float, float, float, float]` — Where their push box is now.
 - `.start(name: str) -> bool` — Start a move, if they can (or cancel into it: `can_cancel`).
 - `.sprite() -> list[str] | None` — The picture to draw now (rows of palette letters, facing right), if they have art.
+- `.snapshot() -> tuple` — Everything about them that changes in a fight, as plain values, for `restore`.
+- `.restore(saved: tuple) -> None` — Go back to a `snapshot` of this fighter (or of one with the same character).
 - `.can_cancel(name: str) -> bool` — Could the move they're doing be cancelled into `name` now? (Only once it has connected, and only into what it lists.)
 - `.choose(now: int) -> tuple[str, int] | None` — The move their recent inputs ask for, and the input to use up: a command whose motion was made (longest first), else the button's normal (crouching or standing) or the throw.
 
@@ -11531,6 +11533,8 @@ start by name, or (in a fight with lanes) a `side` step: 1 into the screen, -1 o
 The last couple of seconds of a fighter's inputs, frame by frame, for reading motions.
 
 - `.add(frame: int, direction: int, button: str | None) -> None` — One frame's direction (numpad) and the button pressed in it, if any.
+- `.snapshot() -> tuple` — The inputs as they stand, for `restore`.
+- `.restore(saved: tuple) -> None` — Go back to a `snapshot`.
 - `.press(now: int, buffer: int = 4) -> tuple[int, str] | None` — The newest unused button press within `buffer` frames: `(index, button)`.
 - `.use(index: int) -> None` — That press made a move: it won't make another.
 - `.direction(back: int = 0) -> int` — The direction `back` frames ago (5 when there's none).
@@ -11554,6 +11558,9 @@ track misses if they're more than :data:`LANE` out of line by then. Fighters not
 square up again a little each frame.
 
 - `.step(*intents: Intent) -> list[tuple]` — One frame, with each fighter's `Intent` (nothing for those not given).
+- `.snapshot() -> tuple` — The fight as it stands, as plain values nothing changes later, for `restore`. (Not its `events`: those belong to the step that made them.)
+- `.restore(saved: tuple) -> None` — Go back (or forward) to a `snapshot`: the same intents from there play out exactly the same. `events` is empty until the next step.
+- `.checksum() -> int` — A number for the fight as it stands: two that differ have different ones (all but certainly), the same on every computer.
 - `.can_block(f: Fighter, move: Move) -> bool` — Would `f`'s guard (standing or crouching) stop `move`?
 - `.over` — Has someone been knocked out?
 
@@ -14473,11 +14480,17 @@ Each `step` returns the fight's events plus the match's own: `("round", n)`,
 `("fight",)`, `("time",)`, `("round_won", winner or None)` and
 `("match", winner or None)` (None: a draw).
 
+`snapshot` keeps the match as it stands and `restore` goes back to it, from any
+frame to any other, rounds and all.
+
 - `.next_round() -> None` — Set up the next round: both back at the start, full health, the meters kept.
 - `.fighters`
 - `.time_left` — Whole seconds left on the timer (None with no timer).
 - `.over`
 - `.step(a: Intent = Intent(dx=0, crouch=False, attack=None, button=None, side=0), b: Intent = Intent(dx=0, crouch=False, attack=None, button=None, side=0)) -> list[tuple]` — One frame. Intents count only while the round is on.
+- `.snapshot() -> tuple` — The match as it stands (rounds, wins, timer and the fight), as plain values nothing changes later, for `restore`.
+- `.restore(saved: tuple) -> None` — Go back (or forward) to a `snapshot` of this match, or of one between the same fighters with the same rules: the same intents from there play out exactly the same.
+- `.checksum() -> int` — A number for the match as it stands, the same on every computer: compare two to see whether both sides have the same match.
 - `.round_winner() -> int | None` — Who's winning the round now: whoever has more health left (None: level).
 
 ### `Cpu(me: int = 1, level: int = 4, seed: int | None = None)`

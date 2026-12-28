@@ -448,16 +448,16 @@ Each template is a playable game made of files, with its own tests and a key int
 """
 
 SECURITY_INTRO = {
-    "capture": ("Capture 2.0", "⇄", "0.20",
+    "capture": ("Capture 2.0", "⇄", "0.22",
                 "Packet capture that filters in the kernel, follows whole conversations and reads more protocols, "
                 "building on today's `hearthglyph pcap` and live capture."),
-    "scanning": ("Scanning and scripts", "⌖", "0.21",
+    "scanning": ("Scanning and scripts", "⌖", "0.23",
                  "Find what's on your own network and what it runs, with an nmap-style scripting engine whose "
                  "library holds safe checks only: no exploits, no password guessing."),
-    "firewall": ("Firewall", "▦", "0.22",
+    "firewall": ("Firewall", "▦", "0.24",
                  "Read, audit and change the firewall your system already has (pf, nftables, Windows Firewall) "
                  "in one rule language, with a simulator and a safe apply that rolls itself back."),
-    "siem": ("SIEM", "◉", "0.23 – 0.24",
+    "siem": ("SIEM", "◉", "0.25 – 0.26",
              "Gather logs from your machines, search them, detect what matters with rules (Sigma included), "
              "and work alerts as cases, all on the standard library and sqlite."),
 }

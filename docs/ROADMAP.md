@@ -40,12 +40,27 @@ release actually holds.
 | 0.19 | arcade: Ember Fall, falling blocks whose full rows burn and whose cinders blast; Ember Hearth, a match-three that feeds a fire, with brands, firepots and blazes; Ember Drive, a road racer at night in a black car with ember lights; Ember Wing, a shoot-'em-up in a sci-fi ember ship with red lasers and wardens; templates for each (blocks, match, racer and shmup), a game made of one file |
 | 0.20 | story and cards: visual novels written as plain text, the story editor and Hearth Kingdom: Lady Talos; stories and the games' menus in other languages, Spanish for everything; a deckbuilding engine and Lady Talos: Into the Moor, with arms and a forge; a metroidvania engine and Lady Talos: The Northern Deep; templates for a visual novel, a deckbuilder and a metroidvania; `hearthglyph pack`, a game in one file |
 
-## After 0.20
+## Being built: 0.21, online fighting
+
+Ember Duel between two computers, and the parts for any game of two players to do the same.
+
+Done:
+- going back in a fight: keep a match as it stands, return to it at any frame, and a checksum to
+  compare two
+
+To do:
+- rollback: guess what the other side will press, and go back when the guess was wrong
+- a quick link between two computers, over UDP, that copes with lost messages
+- the match on screen, with rematches and replays
+- hosting and joining from Ember Duel, choosing fighters and a stage together
+- online play in the fighter template, and a tutorial
+
+## After 0.21
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
 
-**Fighting, later:** online versus with rollback netcode, tag-team and finishing moves.
+**Fighting, later:** tag-team and finishing moves.
 
 **Phones and tablets, alongside the releases:**
 - on-screen keys for the play page: tap buttons for the keys a program asks for (enter, esc,
@@ -59,7 +74,7 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 
 ## The security track
 
-**0.21, capture 2.0:**
+**0.22, capture 2.0:**
 - filters compiled for the kernel
 - Windows capture
 - stream reassembly
@@ -67,13 +82,13 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - expert analysis and anomaly checks
 - a dissector kit
 
-**0.22, scanning and scripts:**
+**0.23, scanning and scripts:**
 - host discovery
 - port scans and service detection
 - a scripting engine with a library of safe checks
 - scan diffs and exports
 
-**0.23, firewall:**
+**0.24, firewall:**
 - reading the rules of pf, nftables and Windows Firewall in one form
 - an audit and a "would this be allowed?" simulator
 - one rule language
@@ -82,13 +97,13 @@ moving parts, or as pictures drawn from several sides standing in the 3D scene, 
 - a live packet filter on Linux
 - per-application rules
 
-**0.24, SIEM core:**
+**0.25, SIEM core:**
 - ingest from files, syslog, journald, the macOS log and Windows event logs
 - parsing into common fields
 - storage on sqlite with search
 - a forwarder
 
-**0.25, SIEM detection and response:**
+**0.26, SIEM detection and response:**
 - detection rules, including Sigma
 - correlation and risk scores
 - threat intelligence

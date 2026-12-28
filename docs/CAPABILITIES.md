@@ -268,7 +268,8 @@ against the rest, `hearthglyph new my-war --template tactics` starts a game of y
 `hearthglyph.engine.fight` is the start of fighting games: moves made of startup, active and
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
 pushback and hit-stop, played a frame at a time. `hearthglyph frames` is a lab to watch it: a
-dummy to hit, each fighter's frames in a strip, and the advantage after every exchange.
+dummy to hit, each fighter's frames in a strip, and the advantage after every exchange. A fight
+can be kept at any frame and gone back to, and plays out the same again from there.
 
 `hearthglyph.term.distort` has passes that move things rather than recolour them: shockwave
 rings that push outward and fade, ripples from a drop in a pond, heat haze over a fire, an

@@ -27,11 +27,17 @@ Launchers knock fighters into the air, where they can be juggled; throws can be 
     fight = Fight(Fighter(TRAINEE, 60), Fighter(TRAINEE, 140), width=200)
     fight.step(Intent(attack="jab"), Intent(dx=1))      # one frame: P1 jabs, P2 holds back
     for event in fight.events: ...                      # ("hit", Contact(...)), ("block", ...), ("ko", 1)
+
+The same intents always make the same fight, so it can go back: :meth:`Fight.snapshot` keeps the
+fight as it stands, :meth:`Fight.restore` puts it back, and :meth:`Fight.checksum` is a number two
+computers can compare to see that they have the same one.
 """
 from __future__ import annotations
 
 import json
+import zlib
 from dataclasses import dataclass, field, replace
+from operator import attrgetter
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -371,6 +377,16 @@ class Character:
 
 
 # ------------------------------------------------------------------------------- fighters
+#: What a :class:`Fighter`'s snapshot holds as it is, in order (then the move's name, and the inputs).
+_KEPT = ("x", "y", "facing", "hp", "state", "frame", "stun", "connected", "crouching", "blocking", "combo", "slide",
+         "hitstop", "vy", "juggle", "holding", "grabbed_at", "clock", "meter", "z", "aim", "side")
+_kept = attrgetter(*_KEPT)
+
+
+def _checksum(snapshot: tuple) -> int:
+    return zlib.crc32(repr(snapshot).encode("utf-8"))
+
+
 @dataclass
 class Intent:
     """What a player wants this frame: ``dx`` along the stage (-1 left, 0, 1 right), crouching,
@@ -401,6 +417,14 @@ class InputLog:
         """One frame's direction (numpad) and the button pressed in it, if any."""
         self.frames.append([frame, direction, button, False])
         del self.frames[:-self.keep]
+
+    def snapshot(self) -> tuple:
+        """The inputs as they stand, for :meth:`restore`."""
+        return tuple([tuple(f) for f in self.frames])
+
+    def restore(self, saved: tuple) -> None:
+        """Go back to a :meth:`snapshot`."""
+        self.frames = [list(f) for f in saved]
 
     def press(self, now: int, buffer: int = BUFFER) -> tuple[int, str] | None:
         """The newest unused button press within ``buffer`` frames: ``(index, button)``."""
@@ -593,6 +617,30 @@ class Fighter:
             state = "blockstun"
         return art.pose_for(state, self.clock)
 
+    def snapshot(self) -> tuple:
+        """Everything about them that changes in a fight, as plain values, for :meth:`restore`."""
+        move, moves = self.move, self.character.moves
+        name = None if move is None else move.name
+        if move is not None and moves.get(name) is not move:      # listed under another name than its own
+            name = next((k for k, m in moves.items() if m is move), name)
+        return (*_kept(self), name, self.inputs.snapshot())
+
+    def restore(self, saved: tuple) -> None:
+        """Go back to a :meth:`snapshot` of this fighter (or of one with the same character).
+
+        :raises HearthValueError: it isn't a fighter's snapshot, or it's in a move they don't have
+        """
+        if len(saved) != len(_KEPT) + 2:
+            raise HearthValueError("that isn't a fighter's snapshot")
+        *values, move, inputs = saved
+        if move is not None and move not in self.character.moves:
+            raise HearthValueError(f"{self.character.name} has no move {move!r}", value=move,
+                                   hint="a snapshot only fits a fighter with the same character")
+        for name, value in zip(_KEPT, values):
+            setattr(self, name, value)
+        self.move = None if move is None else self.character.moves[move]
+        self.inputs.restore(inputs)
+
     def can_cancel(self, name: str) -> bool:
         """Could the move they're doing be cancelled into ``name`` now? (Only once it has
         connected, and only into what it lists.)"""
@@ -698,6 +746,38 @@ class Fight:
         self._face()
         self._hits()
         return self.events
+
+    # ----------------------------------------------------------------- going back
+    def snapshot(self) -> tuple:
+        """The fight as it stands, as plain values nothing changes later, for :meth:`restore`. (Not
+        its ``events``: those belong to the step that made them.)"""
+        a, b = self.fighters
+        return self.frame, self.tick, self.hitstop, a.snapshot(), b.snapshot()
+
+    def restore(self, saved: tuple) -> None:
+        """Go back (or forward) to a :meth:`snapshot`: the same intents from there play out exactly
+        the same. ``events`` is empty until the next step.
+
+        :raises HearthValueError: it isn't a fight's snapshot, or its fighters are others
+        """
+        if len(saved) != 5:
+            raise HearthValueError("that isn't a fight's snapshot")
+        frame, tick, hitstop, *each = saved
+        before = [f.snapshot() for f in self.fighters]
+        try:
+            for f, one in zip(self.fighters, each):
+                f.restore(one)
+        except HearthValueError:                      # leave the fight as it was
+            for f, one in zip(self.fighters, before):
+                f.restore(one)
+            raise
+        self.frame, self.tick, self.hitstop = frame, tick, hitstop
+        self.events = []
+
+    def checksum(self) -> int:
+        """A number for the fight as it stands: two that differ have different ones (all but
+        certainly), the same on every computer."""
+        return _checksum(self.snapshot())
 
     # ----------------------------------------------------------------- each fighter
     def _act(self, f: Fighter, want: Intent, other: Fighter) -> None:

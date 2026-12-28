@@ -2797,6 +2797,34 @@ def watch(path):                                      # ... and later, to watch 
     return VersusScene(replay=FightReplay.load(path))
 ```
 
+### Going back in a fight
+
+`match.snapshot()` keeps a match as it stands, between any two frames, and `match.restore(saved)`
+goes back to it. The same intents from there play out exactly the same, across rounds too. A `Fight` and a
+`Fighter` have the same two. It's what online play needs, going back a few frames when the other
+side turns out to have pressed something else, and it's handy for a "try that again" key:
+
+```python
+from hearthglyph.engine.fight import Intent
+from hearthglyph.engine.versus import Match
+
+match = Match()
+for _ in range(150):                                  # the calls, then half a second of the round
+    match.step(Intent(dx=1), Intent())
+saved, was = match.snapshot(), match.checksum()
+for _ in range(20):
+    match.step(Intent(attack="jab"), Intent())
+assert match.checksum() != was
+match.restore(saved)                                  # as if those 20 frames never happened
+assert match.checksum() == was
+```
+
+A snapshot is plain values that nothing changes later, so keep as many as you like. It fits the
+match it came from, or another between the same fighters with the same rules. It leaves out
+`events`, which belong to the step that made them. `checksum()` is one number for the whole
+state, the same on every computer, so two of them can check they still have the same fight
+without sending it.
+
 ### A whole game from files
 
 ([Tutorial 22](tutorials/22-fighter.md) builds a small fighting game in code, step by step.)

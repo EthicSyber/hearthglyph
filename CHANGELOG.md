@@ -6,6 +6,15 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Going back in a fight: `snapshot()` and `restore()` on `Match`, `Fight` and `Fighter` keep a
+  fight as it stands and return to it at any frame, rounds and all, and `checksum()` is a number
+  two computers can compare to see they have the same one. The first step towards online fighting.
+
+### Fixed
+- The website's security pages say the release each part is planned for, as the roadmap does
+  (they were behind it).
+
 ## [0.20.0] - 2026-12-27
 
 Story and cards. Visual novels written as plain text, with a story editor that maps the scenes

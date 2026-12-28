@@ -24,7 +24,7 @@ from ..term import Key, Scene, Surface, key_hints
 from ..term.bigtext import Announcer
 from ..term.particles import ParticleSystem, hit_spark, spark
 from ..term.pixels import PixelCanvas, pixel_mode
-from .fight import DOWN, FPS, LANE, METER, PROXIMITY, SIDE_SPEED, TRAINEE, Character, Fight, Fighter, Intent, Move, overlap
+from .fight import DOWN, FPS, LANE, METER, PROXIMITY, SIDE_SPEED, TRAINEE, Character, Fight, Fighter, Intent, Move, _checksum, overlap
 from .stage import Stage, stage as _stage
 
 #: The stage's width in pixels, and how much of it is seen at once.
@@ -49,6 +49,9 @@ class Match:
     Each :meth:`step` returns the fight's events plus the match's own: ``("round", n)``,
     ``("fight",)``, ``("time",)``, ``("round_won", winner or None)`` and
     ``("match", winner or None)`` (None: a draw).
+
+    :meth:`snapshot` keeps the match as it stands and :meth:`restore` goes back to it, from any
+    frame to any other, rounds and all.
     """
 
     def __init__(self, p1: Character = TRAINEE, p2: Character = TRAINEE, rounds: int = 2,
@@ -120,6 +123,29 @@ class Match:
         if self.frame >= OUTRO and all(f.state in ("idle", "down") or f.hp <= 0 for f in self.fighters):
             events += self._end_round()
         return events
+
+    def snapshot(self) -> tuple:
+        """The match as it stands (rounds, wins, timer and the fight), as plain values nothing
+        changes later, for :meth:`restore`."""
+        return (self.phase, self.frame, self.timer, self.round, tuple(self.wins), tuple(self.meters), self.winner,
+                self.fight.snapshot())
+
+    def restore(self, saved: tuple) -> None:
+        """Go back (or forward) to a :meth:`snapshot` of this match, or of one between the same
+        fighters with the same rules: the same intents from there play out exactly the same.
+
+        :raises HearthValueError: it isn't a match's snapshot, or its fighters are others
+        """
+        if len(saved) != 8:
+            raise HearthValueError("that isn't a match's snapshot")
+        self.fight.restore(saved[7])                      # the one that can refuse goes first
+        self.phase, self.frame, self.timer, self.round, wins, meters, self.winner = saved[:7]
+        self.wins, self.meters = list(wins), list(meters)
+
+    def checksum(self) -> int:
+        """A number for the match as it stands, the same on every computer: compare two to see
+        whether both sides have the same match."""
+        return _checksum(self.snapshot())
 
     def round_winner(self) -> int | None:
         """Who's winning the round now: whoever has more health left (None: level)."""
