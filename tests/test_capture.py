@@ -104,6 +104,7 @@ def test_a_capture_in_the_background(tmp_path):
     c = Capturer("lo", "udp and port 39992", write=str(tmp_path / "live.pcap"), seconds=5,
                  on_packet=lambda: seen.append(1))
     c.start()
+    assert c.in_kernel
     _send_later(39992, 4, 0.2)
     deadline = time.monotonic() + 5
     while c.summary.result().count < 4 and time.monotonic() < deadline:
@@ -138,7 +139,7 @@ def test_the_live_screen():
     _send_later(39993, 3, 0.1)
     assert app.wait_until(lambda: sc.capturer.summary.result().count >= 3, 5)
     shot = app.step()
-    assert "capturing on lo" in shot and "3 packets" in shot and ":39993" in shot
+    assert "capturing on lo" in shot and "(in the kernel)" in shot and "3 packets" in shot and ":39993" in shot
     app.feed("s")
     app.step()
     assert isinstance(app.scene, PcapScene) and app.scene.cap.count == 3

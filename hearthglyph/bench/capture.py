@@ -12,11 +12,13 @@ with ``sudo``). Windows has no built-in way to do it (it needs the Npcap driver)
     ...
     cap.stop()
 
-The filter language (addresses, networks, ports, sizes, TCP flags, brackets) is described in
+Linux and macOS run the filter in the kernel, so packets it drops cost next to nothing (when they
+can't, it's done here instead). The filter language (addresses, networks, ports, sizes, TCP flags, brackets) is described in
 :mod:`hearthglyph.bench.filters`.
 """
 from __future__ import annotations
 
+import ctypes
 import os
 import select
 import socket
@@ -27,6 +29,7 @@ import time
 from typing import Callable, Iterator
 
 from ..errors import HearthOSError
+from .bpf import compile_filter
 from .filters import Filter, parse_filter
 from .pcap import Packet, PcapWriter, Summarizer, decode
 
@@ -59,22 +62,38 @@ def can_capture() -> tuple[bool, str]:
 
 
 # ------------------------------------------------------------------- Linux
+_SO_ATTACH_FILTER = 26
+
+
+def _attach(s: socket.socket, flt: Filter, linktype: int) -> bool:
+    """Have Linux run the filter on what a socket receives; False if it can't."""
+    prog = compile_filter(flt, linktype)
+    if prog is None:
+        return False
+    code = ctypes.create_string_buffer(prog.to_bytes())              # has to last until the call returns
+    try:
+        s.setsockopt(socket.SOL_SOCKET, _SO_ATTACH_FILTER, struct.pack("@HP", len(prog), ctypes.addressof(code)))
+    except OSError:
+        return False
+    return True
+
+
 class _LinuxSource:
-    def __init__(self, iface: str):
-        try:
-            self.s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0003))
+    def __init__(self, iface: str, flt: Filter):
+        try:                                         # hears nothing until it's bound
+            self.s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, 0)
         except PermissionError:
             raise CaptureError("capturing needs administrator rights", hint="run it with sudo") from None
         except OSError as e:
             raise CaptureError(f"couldn't open a capture socket: {e.strerror or e}") from None
-        if iface and iface != "any":
-            try:
-                self.s.bind((iface, 0))
-            except OSError:
-                self.s.close()
-                raise CaptureError(f"there's no interface called {iface}",
-                                   hint="these exist: " + ", ".join(interfaces())) from None
         self.linktype = 1
+        self.in_kernel = _attach(self.s, flt, self.linktype)
+        try:
+            self.s.bind(("" if iface == "any" else iface, 0x0003))               # every protocol
+        except OSError:
+            self.s.close()
+            raise CaptureError(f"there's no interface called {iface}",
+                               hint="these exist: " + ", ".join(interfaces())) from None
 
     def read(self, timeout: float) -> list[Packet]:
         r, _w, _x = select.select([self.s], [], [], timeout)
@@ -94,6 +113,7 @@ _BIOCGBLEN = 0x40044266
 _BIOCSETIF = 0x8020426C
 _BIOCIMMEDIATE = 0x80044270
 _BIOCGDLT = 0x4004426A
+_BIOCSETF = 0x80104267
 _DLT_TO_LINKTYPE = {0: 0, 1: 1, 12: 101, 108: 108}
 
 
@@ -114,7 +134,7 @@ def parse_bpf_buffer(buf: bytes, linktype: int) -> list[Packet]:
 
 
 class _BpfSource:
-    def __init__(self, iface: str):
+    def __init__(self, iface: str, flt: Filter):
         import fcntl
         fd = -1
         for n in range(256):
@@ -146,6 +166,15 @@ class _BpfSource:
             raise CaptureError(f"couldn't set up the capture: {e.strerror or e}") from None
         self.blen = blen
         self.linktype = _DLT_TO_LINKTYPE.get(dlt, dlt)
+        self.in_kernel = False
+        prog = compile_filter(flt, self.linktype)
+        if prog is not None:
+            code = ctypes.create_string_buffer(prog.to_bytes())      # has to last until the call returns
+            try:                                     # this also throws away what's come in so far
+                fcntl.ioctl(fd, _BIOCSETF, struct.pack("@IP", len(prog), ctypes.addressof(code)))
+                self.in_kernel = True
+            except OSError:                          # too long for this kernel: done here instead
+                pass
 
     def read(self, timeout: float) -> list[Packet]:
         r, _w, _x = select.select([self.fd], [], [], timeout)
@@ -157,15 +186,15 @@ class _BpfSource:
         os.close(self.fd)
 
 
-def _source(iface: str):
+def _source(iface: str, flt: Filter) -> _LinuxSource | _BpfSource:
     ok, why = can_capture()
     if not ok and sys.platform == "win32":
         raise CaptureError(why)
     if sys.platform.startswith("linux"):
-        return _LinuxSource(iface)
+        return _LinuxSource(iface, flt)
     if not iface or iface == "any":
         raise CaptureError("on this system, name the interface to capture on", hint="like en0")
-    return _BpfSource(iface)
+    return _BpfSource(iface, flt)
 
 
 # ----------------------------------------------------------------- capturing
@@ -178,7 +207,11 @@ def capture(iface: str, filter: str | Filter = "", count: int | None = None, sec
     :raises HearthValueError: the filter can't be read
     """
     flt = filter if isinstance(filter, Filter) else parse_filter(filter)
-    src = _source(iface)
+    yield from _packets(_source(iface, flt), flt, count, seconds, stop)
+
+
+def _packets(src: _LinuxSource | _BpfSource, flt: Filter, count: int | None, seconds: float | None,
+             stop: Callable[[], bool] | None) -> Iterator[Packet]:
     end = time.monotonic() + seconds if seconds else None
     n = 0
     try:
@@ -189,7 +222,7 @@ def capture(iface: str, filter: str | Filter = "", count: int | None = None, sec
             if end is not None and left <= 0:
                 return
             for p in src.read(left):
-                if flt and not flt(decode(p)):
+                if flt and not flt(decode(p)):       # the kernel lets through what it isn't sure of
                     continue
                 yield p
                 n += 1
@@ -204,6 +237,8 @@ class Capturer:
     :class:`~hearthglyph.bench.pcap.Summarizer`) and written to ``write`` (a ``.pcap`` file) if given.
 
     :param on_packet: called (from the capturing thread) after each packet
+
+    Once started, ``in_kernel`` says whether the kernel is running the filter.
     """
 
     def __init__(self, iface: str, filter: str | Filter = "", write: str | None = None, count: int | None = None,
@@ -215,6 +250,7 @@ class Capturer:
         self.summary = Summarizer(f"live on {iface}")
         self.error: str | None = None
         self.running = False
+        self.in_kernel = False
         self.started = 0.0
         self._stop = False
         self._writer: PcapWriter | None = None
@@ -222,16 +258,16 @@ class Capturer:
 
     def start(self) -> "Capturer":
         """Start capturing. Errors that stop it at once (rights, interface) are raised here."""
-        src = _source(self.iface)                       # fail now, not in the thread
-        src.close()
+        src = _source(self.iface, self.filter)
+        self.in_kernel = src.in_kernel
         self.running, self._stop, self.started = True, False, time.time()
-        self._thread = threading.Thread(target=self._run, daemon=True, name=f"capture {self.iface}")
+        self._thread = threading.Thread(target=self._run, args=(src,), daemon=True, name=f"capture {self.iface}")
         self._thread.start()
         return self
 
-    def _run(self) -> None:
+    def _run(self, src: _LinuxSource | _BpfSource) -> None:
         try:
-            for p in capture(self.iface, self.filter, self.count, self.seconds, stop=lambda: self._stop):
+            for p in _packets(src, self.filter, self.count, self.seconds, stop=lambda: self._stop):
                 self.summary.add(p)
                 if self.write_path:
                     if self._writer is None:

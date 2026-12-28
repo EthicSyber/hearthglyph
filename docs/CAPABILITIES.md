@@ -578,6 +578,8 @@ prints a service's banner, and `hearthglyph sockets --listen 9000` shows what a 
 captures live on Linux and macOS: `sudo hearthglyph pcap --capture en0 --filter "port 53" --write dns.pcap`.
 `--filter` works on files as well: `hearthglyph pcap capture.pcapng --filter "tcp port 443 and not net 10.0.0.0/8"`.
 
+A live capture's filter runs in the kernel, so the packets it drops cost next to nothing.
+
 | In a filter | Keeps |
 |---|---|
 | `tcp`, `udp`, `icmp`, `arp`, `ip`, `ip6` | packets of that protocol (`icmp6`, `igmp`, `gre`, `esp`, `ospf` and `sctp` too) |

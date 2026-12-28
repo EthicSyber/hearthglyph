@@ -65,7 +65,7 @@ the last.
 
 **0.22, capture 2.0:**
 - done: a fuller filter language, with brackets, networks, port ranges, sizes and TCP flags
-- filters compiled for the kernel
+- done: filters compiled for the kernel, on Linux and macOS
 - Windows capture
 - stream reassembly
 - more decoders (TLS, QUIC, HTTP/2 and more)

@@ -15,6 +15,9 @@ All notable changes are recorded here. The format follows
 - Filters work on capture files too: `hearthglyph pcap FILE --filter "..."`, `read(path, filter=...)`,
   `summarize`, `Summarizer` and `PcapScene`. The summary says how many packets were left out.
 - `Decoded` has `length` (the whole packet on the wire) and `size` (its payload on the wire).
+- Live captures run their filter in the kernel, on Linux and macOS, so a busy network costs little when
+  only a few packets are wanted. The live screen says so. `hearthglyph.bench.bpf` is the compiler:
+  `compile_filter` makes a `Program`, which can be listed and run on a packet too.
 
 ### Changed
 - `not udp port 53` now drops DNS and keeps everything else: a protocol straight before an address
@@ -22,6 +25,8 @@ All notable changes are recorded here. The format follows
 - `Filter` holds a tree of tests (`tree`) instead of a list of groups.
 
 ### Fixed
+- A live capture on Linux could begin with a few packets from other interfaces.
+- Later pieces of a split packet are named by their protocol whatever it is, not only TCP, UDP and ICMP.
 - Later pieces of a split IPv6 packet no longer have ports made up from their contents.
 
 ## [0.21.0] - 2026-12-28

@@ -379,7 +379,7 @@ class LiveScene(Scene):
         secs = time.time() - c.started if c.started else 0
         state = "capturing" if c.running else "stopped"
         head = (f"{state} on {c.iface} · {cap.count:,} packets · {_human(cap.bytes)} · {secs:.0f}s"
-                + (f" · filter: {c.filter}" if str(c.filter) else "")
+                + (f" · filter: {c.filter}" + (" (in the kernel)" if c.in_kernel else "") if str(c.filter) else "")
                 + (f" · saving to {Path(c.write_path).name}" if c.write_path else ""))
         s.text(1, 0, truncate(head, W - 2), th.title if c.running else th.muted)
         if c.error:

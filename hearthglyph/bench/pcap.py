@@ -175,6 +175,7 @@ class Decoded:
     size: int = 0                    # the payload's bytes on the wire (more than ``payload`` if it was cut short)
 
 
+_IP_PROTOS = {1: "icmp", 2: "igmp", 6: "tcp", 17: "udp", 47: "gre", 50: "esp", 58: "icmpv6", 89: "ospf", 132: "sctp"}
 _TCP_FLAGS = ((0x02, "S"), (0x10, "A"), (0x01, "F"), (0x04, "R"), (0x08, "P"), (0x20, "U"))
 
 #: ICMP message types by number (RFC 792 and later)
@@ -203,7 +204,7 @@ def _ip(data: bytes, d: Decoded) -> None:
         d.ip, d.src, d.dst = 4, str(ipaddress.IPv4Address(data[12:16])), str(ipaddress.IPv4Address(data[16:20]))
         body, room = data[ihl:total], total - ihl
         if frag:                                     # a later fragment: no ports in it
-            d.proto, d.info = {6: "tcp", 17: "udp", 1: "icmp"}.get(proto, str(proto)), "fragment"
+            d.proto, d.info = _IP_PROTOS.get(proto, str(proto)), "fragment"
             return
     elif v == 6 and len(data) >= 40:
         proto = data[6]
@@ -219,7 +220,7 @@ def _ip(data: bytes, d: Decoded) -> None:
             later = struct.unpack("!H", body[2:4])[0] >> 3
             proto, body, room = body[0], body[8:], room - 8
             if later:                                # no ports in it
-                d.proto, d.info = {6: "tcp", 17: "udp", 58: "icmpv6"}.get(proto, str(proto)), "fragment"
+                d.proto, d.info = _IP_PROTOS.get(proto, str(proto)), "fragment"
                 return
     else:
         return
@@ -243,7 +244,7 @@ def _ip(data: bytes, d: Decoded) -> None:
         if body:
             d.info = ICMP6_TYPES.get(body[0], f"type {body[0]}")
     else:
-        d.proto = {2: "igmp", 47: "gre", 50: "esp", 89: "ospf", 132: "sctp"}.get(proto, str(proto))
+        d.proto = str(proto) if proto in (6, 17) else _IP_PROTOS.get(proto, str(proto))      # a header cut short
 
 
 def decode(p: Packet) -> Decoded:

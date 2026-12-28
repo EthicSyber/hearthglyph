@@ -274,6 +274,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Workbench: packet filters", "hearthglyph.bench.filters", ["parse_filter", "Filter", "PORT_NAMES"],
      "The filter language for live captures and capture files: "
      "``tcp port 80,443 and not (net 10.0.0.0/8 or host example.com)``."),
+    ("Workbench: filters for the kernel", "hearthglyph.bench.bpf", ["compile_filter", "Program"],
+     "Packet filters compiled to classic BPF, which Linux and macOS run on each packet before handing it over."),
     ("Workbench: live capture", "hearthglyph.bench.capture",
      ["capture", "Capturer", "interfaces", "can_capture", "parse_bpf_buffer", "CaptureError"],
      "Packets read live off a network interface (Linux and macOS, as root), in pure Python."),

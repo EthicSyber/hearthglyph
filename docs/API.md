@@ -88,6 +88,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
 - [Workbench: packet filters](#workbench-packet-filters)
+- [Workbench: filters for the kernel](#workbench-filters-for-the-kernel)
 - [Workbench: live capture](#workbench-live-capture)
 - [Workbench: the pcap screens](#workbench-the-pcap-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
@@ -7139,6 +7140,28 @@ Which packets to keep: call it with a `hearthglyph.bench.pcap.Decoded` packet. M
 `parse_filter`; `str()` gives back its text. An empty filter keeps everything, and is
 false in an `if`.
 
+## Workbench: filters for the kernel
+
+`hearthglyph.bench.bpf` — Packet filters compiled to classic BPF, which Linux and macOS run on each packet before handing it over.
+
+### `compile_filter(flt: Filter, linktype: int = 1) -> Program | None`
+
+*function*
+
+A filter as a program for the kernel, for packets of a link type (1 is Ethernet). None if there's
+nothing to compile: an empty filter, a link type it doesn't know, or a filter too long for any kernel.
+
+### `Program(steps: tuple[tuple[int, int, int, int], ...], linktype: int)`
+
+*class*
+
+A filter as a classic BPF program: `steps` are `(code, jump if true, jump if false, value)`.
+
+- `.to_bytes() -> bytes` — The program as the kernel takes it: eight bytes an instruction.
+- `.listing() -> str` — One instruction a line, with where each jump goes.
+- `.keeps(data: bytes, length: int | None = None) -> bool` — Whether the kernel would hand this packet over (`length` is its size on the wire, when `data` was cut short).
+- `.run(data: bytes, length: int | None = None) -> int` — Run it on a packet, as the kernel does: how many bytes to hand over, 0 for none.
+
 ## Workbench: live capture
 
 `hearthglyph.bench.capture` — Packets read live off a network interface (Linux and macOS, as root), in pure Python.
@@ -7161,6 +7184,8 @@ A capture running in the background, summed up as it goes (`summary`, a
 `hearthglyph.bench.pcap.Summarizer`) and written to `write` (a `.pcap` file) if given.
 
 - `on_packet` — called (from the capturing thread) after each packet
+
+Once started, `in_kernel` says whether the kernel is running the filter.
 
 - `.start() -> 'Capturer'` — Start capturing. Errors that stop it at once (rights, interface) are raised here.
 - `.stop(wait: float = 2.0) -> None` — Stop capturing (and finish the file).
