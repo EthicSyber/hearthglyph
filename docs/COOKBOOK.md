@@ -283,6 +283,21 @@ conn = connect(app, "192.168.1.20", 7341, on_open=lambda c: c.send({"hello": 1})
 Dicts as JSON lines; failures arrive as `on_close` reasons, never exceptions. See
 [tutorial 15](tutorials/15-network.md).
 
+### A quick link for a game in real time
+
+```python
+from hearthglyph.term.link import Link
+
+link = Link.host(7341, key="ember-42")                       # or Link.join("192.168.1.20", 7341, key="ember-42")
+
+def update(self, dt):                                        # every frame, on both sides
+    for msg in link.poll():                                  # what's arrived; this keeps the link going too
+        self.other = msg["x"]
+    link.send({"x": self.x})                                 # may not arrive: send the latest every frame
+```
+
+UDP, so a lost message never holds up the next. `connect` and `listen` are for what must arrive.
+
 ### Run something every few seconds
 
 ```python

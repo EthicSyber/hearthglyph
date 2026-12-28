@@ -623,7 +623,8 @@ won how many.
 |---|---|
 | ![The host's lobby](images/online-lobby.svg) | ![A guest's view of the table](images/online-table.svg) |
  The same building blocks (`app.spawn`, `listen`, `connect`) are in the
-toolkit for your own apps: see [tutorial 15](tutorials/15-network.md).
+toolkit for your own apps: see [tutorial 15](tutorials/15-network.md). For games in real time there's
+also a quick link over UDP (`hearthglyph.term.link`), where a lost message never holds up the next.
 
 ## Realm: dungeons, quests and battles
 

@@ -104,6 +104,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Dialogs](#dialogs)
 - [Background work](#background-work)
 - [Networking](#networking)
+- [A quick link (UDP)](#a-quick-link-udp)
 - [Recording](#recording)
 - [Testing (pytest plugin)](#testing-pytest-plugin)
 - [Fuzzy matching](#fuzzy-matching)
@@ -8271,6 +8272,37 @@ This machine's address that others on the network can use, then loopback.
 It never looks anything up by name: resolving the computer's own hostname can stall for
 seconds on macOS, so the address comes from the routing table alone (no packets are sent).
 The answer is cached for `max_age` seconds, so it's cheap to call while drawing.
+
+## A quick link (UDP)
+
+`hearthglyph.term.link` — Small messages between two computers for games in real time: quick rather than certain.
+
+### `Link(sock: socket.socket, key: str, to: tuple | None, timeout: float, wait: float | None, clock: Callable[[], float] = monotonic)`
+
+*class*
+
+One end of a quick link: make it with `host` or `join`.
+
+`state` is `"waiting"` (nobody there yet), `"open"` or `"closed"`, with the `reason`
+in words. `peer` is the other side's address and `port` our own. `ping` is how long
+a message takes there and back, in milliseconds (None until it's known), `loss` the share of
+their recent packets that never came (0 to 1), and `quiet` the seconds since anything did.
+
+- `.host(port: int = 7341, key: str = '', address: str = '0.0.0.0', timeout: float = 10.0, wait: float | None = None, clock: Callable[[], float] = monotonic) -> 'Link'` — Wait for someone with the `key` to join on `port` (0: any free one, then `port` says which), for `wait` seconds (None: as long as it takes).
+- `.join(address: str, port: int = 7341, key: str = '', timeout: float = 10.0, wait: float | None = 10.0, clock: Callable[[], float] = monotonic) -> 'Link'` — Join a link hosted at `address`, trying for `wait` seconds. (A name rather than a number is looked up first, which can take a moment.)
+- `.peer` — The other side's address, as `host:port` ("" until someone's there).
+- `.quiet` — Seconds since anything came from the other side (or since the start).
+- `.loss` — The share of the other side's last packets that never came, 0 to 1.
+- `.send(msg: dict[str, Any]) -> bool` — Send a message: a dict JSON can hold, :data:`MOST` bytes at most. It may not arrive. False if the link isn't open.
+- `.poll() -> list[dict[str, Any]]` — Once a frame: the messages that have arrived. It also joins, keeps the link going and notices when the other side has gone.
+- `.close() -> None` — Leave, and tell the other side.
+- `.spoil(delay: float = 0.0, jitter: float = 0.0, loss: float = 0.0, seed: int | None = None) -> None` — Make what we send worse on purpose, to try a game on a bad line: `delay` milliseconds late, up to `jitter` more, and a share `loss` of it lost.
+
+### `LinkError`
+
+*exception* · extends `HearthOSError`
+
+A link couldn't start: the port is taken, or there's no such address.
 
 ## Recording
 

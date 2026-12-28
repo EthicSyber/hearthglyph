@@ -315,6 +315,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Networking", "hearthglyph.term.net",
      ["listen", "connect", "Server", "Connection", "parse_address", "local_addresses"],
      "JSON messages over TCP, with every callback on the app's thread."),
+    ("A quick link (UDP)", "hearthglyph.term.link", ["Link", "LinkError", "MOST", "TIMEOUT", "KEEP"],
+     "Small messages between two computers for games in real time: quick rather than certain."),
     ("Recording", "hearthglyph.term.record", ["Recorder", "record_script", "parse_script", "play", "to_cast"],
      "Record apps to asciicast (.cast) or GIF, live or from a script of keys, and play casts back."),
     ("Testing (pytest plugin)", "hearthglyph.testing", ["Pilot", "Snapshot", "keys"],

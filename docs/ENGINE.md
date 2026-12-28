@@ -2884,6 +2884,48 @@ pressed during a wait isn't lost. `waited` counts the frames in a row spent wait
 certain frame, which is all a `FightReplay` needs. `hear()` never raises: a message that makes
 no sense changes nothing and returns False.
 
+To play for real, put a `Link` where the pretend lines are. `hearthglyph.term.link` sends small
+messages over UDP, where one that's lost doesn't hold up the rest. One side hosts, the other joins
+with the same key, a word made up for that game:
+
+```python
+from hearthglyph.engine.fight import Intent
+from hearthglyph.engine.rollback import Rollback
+from hearthglyph.engine.versus import Match
+from hearthglyph.term.link import Link
+
+host = Link.host(port=0, key="ember-42")                                 # 0: any free port
+guest = Link.join("127.0.0.1", host.port, key="ember-42")                # on the other computer, its address
+
+
+def side(me):
+    return Rollback(Match(), me, idle=Intent(), guess=Intent.held, encode=Intent.to_data, decode=Intent.from_data)
+
+
+def frame(link, rollback, mine):                                         # 60 times a second, on each side
+    for msg in link.poll():                                              # call it while waiting, too
+        rollback.hear(msg)
+    if link.state == "open":
+        turn = rollback.advance(mine)
+        link.send(rollback.message())
+
+
+ours, theirs = side(0), side(1)
+for n in range(10):
+    frame(host, ours, Intent(dx=1))
+    frame(guest, theirs, Intent())
+guest.close()
+host.close()
+```
+
+`link.state` is `"waiting"`, `"open"` or `"closed"`, and `link.reason` says why it closed: the other
+side left, nothing came for `timeout` seconds (10), nobody answered, or their version differs.
+`ping` (milliseconds there and back), `loss` (0 to 1) and `quiet` (seconds since anything came) are
+for a sign on screen. `link.spoil(delay=80, jitter=20, loss=0.05)` makes what it sends late and
+patchy on purpose, to feel a bad line on a good network. The key keeps strangers out, but nothing
+is encrypted: use it on networks you trust. Across the internet, the host's router must
+pass the port (UDP) on to the host's computer; the one joining needs nothing.
+
 ### A whole game from files
 
 ([Tutorial 22](tutorials/22-fighter.md) builds a small fighting game in code, step by step.)

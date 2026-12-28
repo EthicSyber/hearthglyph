@@ -414,7 +414,7 @@ def test_watching_from_the_lobby_and_after_the_start(apps):
     w.push(JoinScene(f"127.0.0.1:{port}", "Wanda", watch=True))
     assert pump(host, a, w, until=lambda: len(lobby.joined) == 1 and len(lobby.watchers) == 1)
     assert pump(host, a, w, until=lambda: "Watching: Wanda" in a.snapshot() and "Watching: Wanda" in host.snapshot())
-    assert "Watching Hearts" in w.snapshot()
+    assert pump(host, a, w, until=lambda: "Watching Hearts" in w.snapshot())
     lobby.start()
     table = host.scene
     assert pump(host, a, w, until=lambda: isinstance(w.scene, ClientTable) and isinstance(a.scene, ClientTable))
