@@ -765,3 +765,67 @@ def test_t27_bonfire(tmp_path, monkeypatch):
 
 def test_t27_bonfire_redraws_on_its_own():
     assert load("t27_bonfire").Bonfire.animated is True
+
+
+def test_t28_volley():
+    import random
+
+    from hearthglyph.engine.rollback import BadLine
+    from hearthglyph.term.link import Link
+    mod = load("t28_volley")
+    game, rng = mod.Volley(), random.Random(3)
+    saved, played = game.snapshot(), []
+    inputs = [((rng.randrange(-1, 2), True), (rng.randrange(-1, 2), True)) for _ in range(4000)]
+    for pair in inputs:
+        played.append(game.step(*pair))
+    assert {e[0] for events in played for e in events} == {"wall", "hit", "point", "won", "start"}
+    end = game.snapshot()
+    game.restore(saved)                                       # from the same place, the same game
+    assert [game.step(*pair) for pair in inputs] == played and game.snapshot() == end
+
+    a, b = mod.side(0), mod.side(1)                           # two sides, a bad line between them
+    there, back = (BadLine(delay=4, jitter=3, loss=0.2, seed=n) for n in (1, 2))
+    for _ in range(1500):
+        for msg in back.arrived():
+            a.hear(msg)
+        for msg in there.arrived():
+            b.hear(msg)
+        a.advance((rng.randrange(-1, 2), True))
+        b.advance((rng.randrange(-1, 2), True))
+        there.send(a.message())
+        back.send(b.message())
+    known = min(a.known, b.known)
+    assert known > 1400 and a.inputs()[:known] == b.inputs()[:known]
+    assert a.backs > 50 and a.desync is b.desync is None
+    for bad in (None, [0], [2, True], [0, 1], ["up", True], [True, True]):
+        with pytest.raises((ValueError, TypeError)):
+            mod.read_input(bad)
+
+    scene = mod.play([])                                      # against the robot
+    app = App(scene, headless=(80, 24))
+    for _ in range(60 * 40):
+        app.update(1 / 60)
+        if scene.said.endswith("again"):
+            break
+    assert scene.said == "They win! space plays again" and scene.rollback.game.score[1] == 5
+    assert scene.said in app.step(dt=0)
+    app.feed(Key("space"))
+    app.step(dt=1 / 60)
+    for _ in range(60):
+        app.update(1 / 60)
+    assert scene.rollback.game.score == [0, 0] and scene.said == ""
+
+    host = mod.play(["--host", "--port", "0"])                # two scenes, over a real link
+    apps = [App(host, headless=(80, 24))]
+    assert host.link.key in apps[0].step(dt=0)
+    guest = mod.play(["--join", f"127.0.0.1:{host.link.port}", host.link.key])
+    assert isinstance(guest.link, Link)
+    apps.append(App(guest, headless=(80, 24)))
+    assert apps[1].wait_until(lambda: apps[0].step(1 / 60) is not None and guest.rollback.known > 10)
+    apps[1].feed(Key("up"))
+    assert apps[1].wait_until(lambda: apps[0].step(1 / 60) is not None and host.rollback.game.paddles[1] < 38)
+    apps[1].close()
+    assert apps[0].wait_until(lambda: "left" in apps[0].snapshot())
+    apps[0].close()
+    with pytest.raises(SystemExit):
+        mod.play(["--join", "", "k"])

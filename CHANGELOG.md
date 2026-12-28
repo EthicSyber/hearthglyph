@@ -32,6 +32,12 @@ All notable changes are recorded here. The format follows
   checked before it's used.
 - `hearthglyph.engine.online`: `OnlineFight` (hosting and joining), `OnlineSelect` (choosing together
   over a link), `Parcels` (things too big for one message), `check_fighter` and `check_stage`.
+- The fighter template plays online: `python game.py --host`, or `--join ADDRESS --key KEY`, with your
+  own fighters, and tests that they can be sent.
+- Tutorial 28, a game for two computers: Ember Volley, two paddles and an ember, with rollback, a link
+  and a robot on a pretend bad line to play against (`examples/t28_volley.py`).
+- A guide to [playing on two computers](docs/ONLINE.md): at home, across the internet (opening a port on
+  the router, step by step), what to look at when it doesn't work, and what's safe.
 - `SelectScene` has `fighter(side)`, `costumes(side)`, `heading()` and `label(side)` to build on, and its
   headings are in Spanish too. `App.fps` can be changed while it runs.
 - `clean_name` in `hearthglyph.term.net` (it was in the card games).

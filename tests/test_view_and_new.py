@@ -314,13 +314,14 @@ def test_a_new_fighting_game_plays_and_its_tests_pass(tmp_path, capsys):
     assert names == {"game.py", "test_game.py", "conftest.py", "README.md", "requirements.txt", "pyproject.toml",
                      "endings.json", "fighters/1-ash.json", "fighters/2-cinder.json", "stages/1-the-yard.json"}
     game = (folder / "game.py").read_text("utf-8")
+    assert "--host" in game and "--join" in game
     assert 'TITLE = "Back alley"' in game and 'game="back-alley"' in game and "__TITLE__" not in game
     root = Path(__file__).resolve().parents[1]
     env = {**os.environ, "PYTHONPATH": str(root)}
     run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=folder,
                          capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr
-    assert "4 passed" in run.stdout
+    assert "6 passed" in run.stdout
     assert "fighter" in TEMPLATES
 
 

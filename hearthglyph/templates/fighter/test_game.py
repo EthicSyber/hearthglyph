@@ -2,6 +2,7 @@
 from hearthglyph.engine.arcade import ArcadeScene
 from hearthglyph.engine.fight import Intent
 from hearthglyph.engine.fightgame import endings, fighters, stages
+from hearthglyph.engine.online import OnlineFight, check_fighter, check_stage
 from hearthglyph.engine.select import SelectScene
 from hearthglyph.engine.trials import TrialsScene, trials_for
 from hearthglyph.engine.versus import Cpu, Match
@@ -72,3 +73,19 @@ def test_the_menu_opens_arcade(tmp_path):
     app.feed(Key("z"))
     app.step(dt=0)
     assert isinstance(app.scene, ArcadeScene)
+
+
+def test_the_fighters_and_stages_can_play_online():
+    """What's sent to the other player is checked there: these would pass."""
+    for fighter in fighters(game.HERE):
+        assert check_fighter(fighter.to_data(compact=True)).name == fighter.name
+    for stage in stages(game.HERE):
+        assert check_stage(stage.to_data()).name == stage.name
+
+
+def test_hosting_shows_what_to_run(tmp_path):
+    app = App(game.game(replays=tmp_path, online={"host": True, "port": 0, "name": "Ada"}), headless=(100, 30))
+    app.step(dt=0)
+    assert isinstance(app.scene, OnlineFight)
+    assert f"--key {app.scene.link.key}" in app.screen.front.text() and "python game.py --join" in app.screen.front.text()
+    app.close()

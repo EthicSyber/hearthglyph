@@ -6,10 +6,11 @@
 |---|---|
 | [Getting started](QUICKSTART.md) | install, look around, write your first app and script (10 minutes) |
 | [What hearthglyph can do](CAPABILITIES.md) | everything, with a GIF or screenshot of each |
-| [Tutorials](tutorials/README.md) | twenty-six guides, each building a complete program |
+| [Tutorials](tutorials/README.md) | twenty-eight guides, each building a complete program |
 | [Cookbook](COOKBOOK.md) | short answers to "how do I…?" |
 | [Making an adventure](ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 | [How battles work out](DAMAGE.md) | the damage maths, attack types, weaknesses and the damage scale |
+| [Playing on two computers](ONLINE.md) | hosting and joining a fight, at home and across the internet, and opening a port |
 | [The game engine](ENGINE.md) | real-time games: a steady game loop, smooth drawing, input on steps |
 
 | Look things up | |

@@ -905,7 +905,9 @@ The fighters are files in `hearthglyph/games/duel/fighters/`, the stages in `sta
 endings in `endings.json`: open them in `hearthglyph fighteredit`, `moveedit` and `stageedit`.
 The menu sets the computer's level (← →) and turns sidesteps on. **Play online** hosts or joins a fight
 between two computers: both choose their fighters, the host the stage, with rematches and
-replays ([how it works](ENGINE.md#hosting-joining-and-choosing-together)).
+replays ([how to set it up, at home or across the internet](ONLINE.md), and
+[how it works](ENGINE.md#hosting-joining-and-choosing-together)). Games made with the fighter template have it
+too, and [tutorial 28](tutorials/28-volley.md) makes a game for two computers from scratch.
 `hearthglyph new my-fighter --template fighter` starts a fighting game of your own the same
 way: two fighters, a stage and endings, ready to change, and [tutorial 22](tutorials/22-fighter.md)
 builds one in code: a fighter with a move of its own, a stage, a ladder with a boss. The [engine's
@@ -1215,7 +1217,7 @@ hearthglyph/
               (talos, talos_art and stories/), Lady Talos: Into the Moor (moor, moor_art
               and decks/), Lady Talos: The Northern Deep (deep, deep_art and deep/)
 docs/         guides, tutorials, reference and generated pages
-examples/     the finished tutorial programs (t01–t27)
+examples/     the finished tutorial programs (t01–t28)
 scripts/      make_reference.py (generated docs), make_screenshots.py, make_gifs.py, make_brand.py
 tests/        the test suite (runs headless in seconds)
 ```

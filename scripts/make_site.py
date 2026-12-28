@@ -362,6 +362,7 @@ DOC_GROUPS = [
     ("Start", [("docs/QUICKSTART.md", "Getting started"), ("docs/CAPABILITIES.md", "What it can do"),
                ("docs/tutorials/README.md", "Tutorials")]),
     ("Guides", [("docs/ENGINE.md", "The game engine"), ("docs/ADVENTURES.md", "Making an adventure"),
+                ("docs/ONLINE.md", "Playing on two computers"),
                 ("docs/COOKBOOK.md", "Cookbook"), ("docs/REFERENCE.md", "Reference"), ("docs/DAMAGE.md", "The damage model"),
                 ("docs/KINDLE.md", "The lore of Kindle")]),
     ("References", [("docs/API.md", "API"), ("docs/CLI.md", "Command line"), ("docs/GAMES.md", "Games")]),

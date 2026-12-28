@@ -297,7 +297,8 @@ def update(self, dt):                                        # every frame, on b
     link.send({"x": self.x})                                 # may not arrive: send the latest every frame
 ```
 
-UDP, so a lost message never holds up the next. `connect` and `listen` are for what must arrive.
+UDP, so a lost message never holds up the next. `connect` and `listen` are for what must arrive. See
+[tutorial 28](tutorials/28-volley.md).
 
 ### Run something every few seconds
 

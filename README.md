@@ -28,7 +28,7 @@ doc, the API, and a [play area](https://ethicsyber.github.io/hearthglyph/play.ht
 real package in your browser.
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes, and the
-[tutorials](docs/tutorials/README.md) build twenty-six complete programs. Everything it can do, with
+[tutorials](docs/tutorials/README.md) build twenty-eight complete programs. Everything it can do, with
 a GIF of each, is in **[What hearthglyph can do](docs/CAPABILITIES.md)**.
 
 ## A taste
@@ -120,8 +120,9 @@ colour, and effects. They're defensive: anything outside your own network asks f
 | [The website](https://ethicsyber.github.io/hearthglyph/) | all of these as themed pages, the API with a filter, and a play area in your browser |
 | [What it can do](docs/CAPABILITIES.md) | everything, with a GIF of each: the long version of this page |
 | [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
-| [Tutorials](docs/tutorials/README.md) | twenty-six complete programs, step by step |
+| [Tutorials](docs/tutorials/README.md) | twenty-eight complete programs, step by step |
 | [Making an adventure](docs/ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
+| [Playing on two computers](docs/ONLINE.md) | hosting and joining a fight, at home and across the internet |
 | [The game engine](docs/ENGINE.md) | real-time games: the loop, entities, physics, cameras, animation, scripts, replays, the level editor |
 | [Cookbook](docs/COOKBOOK.md) | short answers to "how do I…?" |
 | [Reference](docs/REFERENCE.md) | how it works: rendering, input, scenes, focus, errors, compatibility |

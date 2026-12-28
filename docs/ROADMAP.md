@@ -53,9 +53,11 @@ Done:
 - the match on screen, with rematches and replays
 - hosting and joining from Ember Duel, choosing fighters and a stage together, with your own fighters
   sent across and checked
+- online play in the fighter template, a tutorial that makes a game for two computers, and a guide to
+  playing across the internet
 
 To do:
-- online play in the fighter template, and a tutorial
+- the release
 
 ## After 0.21
 

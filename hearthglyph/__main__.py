@@ -740,7 +740,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --edit\n  pytest")
             return 0
         if args.template == "fighter":
-            print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --edit fighters/1-ash.json\n  pytest")
+            print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --edit fighters/1-ash.json\n"
+                  f"  python game.py --host\n  pytest")
             return 0
         if args.template == "roguelike":
             print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --monsters\n  python game.py --loot\n  pytest")

@@ -2932,7 +2932,8 @@ whoever has the key can join. A word of your own works as a key (`Link.host(key=
 recorded a game could guess it, which the made-up ones are too long for.
 
 Across the internet, the host's router must
-pass the port (UDP) on to the host's computer; the one joining needs nothing.
+pass the port (UDP) on to the host's computer ([how](ONLINE.md#across-the-internet)); the one joining needs
+nothing. [Tutorial 28](tutorials/28-volley.md) builds a small game this way from the start.
 
 `OnlineVersus` puts all of it on screen: a `VersusScene` whose other side is at the end of an open link.
 Both computers make it with the same fighters, stage and rules, and their own `me` (0 is the
@@ -2972,7 +2973,7 @@ To try it on one computer, use two Terminal windows. Each player chooses a fight
 roster, the host (on the left) chooses the stage, and after the fight `enter` is a rematch and `f` goes
 back to choosing. The key is never sent, so tell it to the other player yourself. The address shown works
 on your own network; from further away the other player needs your public address, and your router has to pass
-UDP port 7341 on to your computer (`--port` for another).
+UDP port 7341 on to your computer (`--port` for another): [how to set that up](ONLINE.md#across-the-internet).
 
 ```python
 from hearthglyph.engine.online import OnlineFight, check_fighter
