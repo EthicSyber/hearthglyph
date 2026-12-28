@@ -1,6 +1,7 @@
 """The quick link: real UDP sockets on this computer, with a clock the tests move."""
 from __future__ import annotations
 
+import re
 import socket
 import time
 
@@ -11,7 +12,7 @@ from hearthglyph.engine.rollback import Rollback
 from hearthglyph.engine.versus import INTRO, Cpu, Match
 from hearthglyph.errors import HearthTypeError, HearthValueError
 from hearthglyph.term import link as links
-from hearthglyph.term.link import MOST, Link, LinkError
+from hearthglyph.term.link import MOST, Link, LinkError, new_key
 
 
 class Clock:
@@ -30,7 +31,7 @@ def clock():
 def ends(clock):
     """A host and a guest, open."""
     host = Link.host(0, "ember", "127.0.0.1", clock=clock)
-    guest = Link.join("127.0.0.1", host.port, "ember", clock=clock)
+    guest = Link.join("127.0.0.1", "ember", host.port, clock=clock)
     until(lambda: host.state == guest.state == "open", host, guest, clock=clock)
     yield host, guest
     host.close()
@@ -70,15 +71,15 @@ def test_messages_both_ways(ends):
 
 
 def test_waiting_and_joining_before_the_host(clock):
-    with Link.host(0, address="127.0.0.1", clock=clock) as host:
+    with Link.host(0, "k", "127.0.0.1", clock=clock) as host:
         assert host.state == "waiting" and host.peer == "" and not host.send({}) and host.poll() == []
         port = host.port
         clock.now += 1000
         host.poll()
         assert host.state == "waiting"                       # a host waits as long as it takes
-    guest = Link.join("127.0.0.1", port, clock=clock)
+    guest = Link.join("127.0.0.1", "k", port, clock=clock)
     guest.poll()                                             # nobody there yet
-    with Link.host(port, address="127.0.0.1", clock=clock) as host:
+    with Link.host(port, "k", "127.0.0.1", clock=clock) as host:
         until(lambda: host.state == guest.state == "open", host, guest, clock=clock)
     guest.close()
 
@@ -86,9 +87,9 @@ def test_waiting_and_joining_before_the_host(clock):
 def test_nobody_answers(clock):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as mute:       # there, but says nothing
         mute.bind(("127.0.0.1", 0))
-        guest = Link.join("127.0.0.1", mute.getsockname()[1], wait=3, clock=clock)
+        guest = Link.join("127.0.0.1", "k", mute.getsockname()[1], wait=3, clock=clock)
         until(lambda: guest.state == "closed", guest, clock=clock)
-    assert guest.reason == f"no answer from {guest.peer}" and guest.poll() == [] and not guest.send({})
+    assert guest.reason == f"no answer from {guest.peer} (is the key right?)" and guest.poll() == [] and not guest.send({})
     host = Link.host(0, address="127.0.0.1", wait=3, clock=clock)
     until(lambda: host.state == "closed", host, clock=clock)
     assert host.reason == "nobody joined"
@@ -105,7 +106,7 @@ def test_leaving_and_going_quiet(ends, clock):
     assert host.state == "closed" and "10 seconds" in host.reason
     clock.now += 1
     with Link.host(0, "k", "127.0.0.1", clock=clock) as other:
-        friend = Link.join("127.0.0.1", other.port, "k", clock=clock)
+        friend = Link.join("127.0.0.1", "k", other.port, clock=clock)
         until(lambda: friend.state == other.state == "open", friend, other, clock=clock)
         friend.close()
         assert friend.reason == "you left"
@@ -113,42 +114,104 @@ def test_leaving_and_going_quiet(ends, clock):
         assert other.reason == "the other side left"
 
 
-def test_strangers_and_nonsense_are_ignored(ends, clock):
+def recorded(link):
+    """Every packet the link sends from now on, as someone on the way would see them."""
+    packets, out = [], link._out
+    link._out = lambda packet, to: (packets.append(packet), out(packet, to))
+    return packets
+
+
+def test_packets_a_stranger_sends_are_ignored(ends, clock):
     host, guest = ends
-    taps, real = [], guest._sock.send
-    guest._out = lambda packet: (taps.append(packet), real(packet))
+    seen, said = recorded(guest), recorded(host)
     guest.send({"n": 1})
-    assert receive(host, 1) == [{"n": 1}]
-    packet, home = taps[-1], host.peer
+    host.send({"n": 1})
+    assert receive(host, 1) == receive(guest, 1) == [{"n": 1}]
+    packet, home = seen[0], host.peer
+    changed = [packet[:i] + bytes([packet[i] ^ 1]) + packet[i + 1:] for i in range(len(packet))]
+    longer = packet[:4] + (1000).to_bytes(4, "big") + packet[8:18] + b'{"n":666}' + packet[-16:]
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as stranger:
-        at = ("127.0.0.1", host.port)
-        for bad in (b"", b"hello", packet[:5], packet[:20], packet, b"\0" * 3000, b"HG\x01" + b"\0" * 60,
-                    packet[:11] + b"\x09" + packet[12:]):
-            stranger.sendto(bad, at)                         # a copied packet doesn't count again, either
-        with Link.join("127.0.0.1", host.port, "wrong", clock=clock) as wrong:
-            for _ in range(5):
-                wrong.poll()
-            guest.send({"n": 2})
-            assert receive(host, 1) == [{"n": 2}]            # all of that came to nothing
-            assert wrong.state == "waiting"
-    assert host.peer == home and host.state == "open"
-    head = len(packet) - len(b'{"n":1}')
-    for i, body in enumerate((b"[1]", b"{", b"\xff", b'{"x":NaN}', b"[" * 1100, b'{"n":3}')):
-        number = (guest._sent + i + 1).to_bytes(4, "big")
-        real(packet[:12] + number + packet[16:head] + body)
+        for bad in (b"", b"hello", packet[:5], packet[:20], b"\0" * 3000, b"HG\x01" + b"\0" * 60, longer,
+                    packet, *said, *changed):                # copied, sent back to where it came from, changed
+            stranger.sendto(bad, ("127.0.0.1", host.port))
+        for _ in range(5):
+            assert host.poll() == []
+            time.sleep(0.002)
+    guest.send({"n": 2})
+    assert receive(host, 1) == [{"n": 2}] and host.peer == home and host.state == "open"
+
+
+def test_nonsense_from_the_other_side_is_ignored(ends):
+    host, guest = ends
+    for body in (b"[1]", b"{", b"\xff", b'{"x":NaN}', b"[" * 1100, b'{"n":3}'):
+        guest._send(1, body)                                 # signed as it should be
     assert receive(host, 1) == [{"n": 3}]
-    del guest._out
+
+
+def test_a_recorded_link_opens_nothing(clock):
+    packets = {}
+    with Link.host(0, "same key", "127.0.0.1", clock=clock) as host:
+        with Link.join("127.0.0.1", "same key", host.port, clock=clock) as guest:
+            packets = {"host": recorded(host), "guest": recorded(guest)}
+            until(lambda: host.state == guest.state == "open", host, guest, clock=clock)
+            guest.send({"move": 1})
+            host.send({"move": 2})
+            assert receive(host, 1) and receive(guest, 1)
+    assert len(packets["guest"]) > 3 and len(packets["host"]) > 3
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as stranger:
+        stranger.bind(("127.0.0.1", 0))
+        host = Link.host(0, "same key", "127.0.0.1", clock=clock)            # the same key again: a new link
+        guest = Link.join("127.0.0.1", "same key", stranger.getsockname()[1], clock=clock)
+        for _ in range(3):
+            for packet in packets["guest"]:
+                stranger.sendto(packet, ("127.0.0.1", host.port))
+            for packet in packets["host"]:
+                stranger.sendto(packet, ("127.0.0.1", guest.port))
+            time.sleep(0.002)
+            assert host.poll() == guest.poll() == []
+        assert host.state == guest.state == "waiting" and host.peer == ""
+        guest.close()
+        with Link.join("127.0.0.1", "same key", host.port, clock=clock) as real:     # and it still opens
+            until(lambda: host.state == real.state == "open", host, real, clock=clock)
+        host.close()
+
+
+def test_keys(clock):
+    key = new_key()
+    assert re.fullmatch(r"([2-9a-hjkmnp-z]{4}-){3}[2-9a-hjkmnp-z]{4}", key) and key != new_key()
+    with Link.host(0, address="127.0.0.1", clock=clock) as host:
+        assert len(host.key) == 19 and host.key not in repr(host)
+        sent = recorded(host)
+        with Link.join("127.0.0.1", new_key(), host.port, wait=1, clock=clock) as wrong:
+            until(lambda: wrong.state == "closed", wrong, host, clock=clock)
+            assert "is the key right?" in wrong.reason and host.state == "waiting" and not sent
+        typed = " " + host.key.upper().replace("-", " ")     # as someone might type it
+        with Link.join("127.0.0.1", typed, host.port, clock=clock) as guest:
+            sent += recorded(guest)
+            until(lambda: host.state == guest.state == "open", host, guest, clock=clock)
+        for secret in (host.key.encode(), host.key.replace("-", "").encode(), host._secret[:8]):
+            assert sent and not any(secret in packet for packet in sent)
+
+
+def test_joining_over_a_bad_line(clock):
+    for seed in range(5):
+        with Link.host(0, "k", "127.0.0.1", clock=clock) as host:
+            with Link.join("127.0.0.1", "k", host.port, clock=clock) as guest:
+                host.spoil(60, 40, 0.5, seed)
+                guest.spoil(60, 40, 0.5, seed + 50)
+                until(lambda: host.state == guest.state == "open", host, guest, clock=clock)
 
 
 def test_another_version(clock, monkeypatch):
     host = Link.host(0, "k", "127.0.0.1", clock=clock)
-    guest = Link.join("127.0.0.1", host.port, "k", clock=clock)
+    guest = Link.join("127.0.0.1", "k", host.port, clock=clock)
     monkeypatch.setattr(links, "_VERSION", 2)
-    guest.poll()                                             # sent by a newer one
-    monkeypatch.setattr(links, "_VERSION", 1)
-    until(lambda: host.state == "closed", host)
-    monkeypatch.setattr(links, "_VERSION", 2)
-    until(lambda: guest.state == "closed", guest)
+    end = time.monotonic() + 10
+    while "waiting" in (host.state, guest.state) and time.monotonic() < end:
+        for version, link in ((2, guest), (1, host)):
+            monkeypatch.setattr(links, "_VERSION", version)
+            link.poll()
+            clock.now += 0.01
     assert "different version" in host.reason and "different version" in guest.reason
 
 
@@ -167,12 +230,15 @@ def test_starting_up_can_fail():
         with pytest.raises(LinkError, match=str(host.port)):
             Link.host(host.port, address="127.0.0.1")
     with pytest.raises(LinkError, match="reach"):
-        Link.join("no..place", 7341)
+        Link.join("no..place", "k")
     for port in (-1, 70000, "7341"):
         with pytest.raises(HearthValueError):
             Link.host(port)
         with pytest.raises(HearthValueError):
-            Link.join("127.0.0.1", port)
+            Link.join("127.0.0.1", "k", port)
+    for key in ("", " - ", None, 5):
+        with pytest.raises(HearthValueError, match="key"):
+            Link.join("127.0.0.1", key)
 
 
 def test_packets_are_counted():

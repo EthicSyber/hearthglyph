@@ -2885,8 +2885,8 @@ certain frame, which is all a `FightReplay` needs. `hear()` never raises: a mess
 no sense changes nothing and returns False.
 
 To play for real, put a `Link` where the pretend lines are. `hearthglyph.term.link` sends small
-messages over UDP, where one that's lost doesn't hold up the rest. One side hosts, the other joins
-with the same key, a word made up for that game:
+messages over UDP, where one that's lost doesn't hold up the rest. One side hosts, which makes up a
+key such as `k7mq-2xwd-p4tn-9hvc` for that game, and the other joins with it:
 
 ```python
 from hearthglyph.engine.fight import Intent
@@ -2894,8 +2894,8 @@ from hearthglyph.engine.rollback import Rollback
 from hearthglyph.engine.versus import Match
 from hearthglyph.term.link import Link
 
-host = Link.host(port=0, key="ember-42")                                 # 0: any free port
-guest = Link.join("127.0.0.1", host.port, key="ember-42")                # on the other computer, its address
+host = Link.host(port=0)                                                 # 0: any free port
+guest = Link.join("127.0.0.1", host.key, port=host.port)                 # on the other computer, its address
 
 
 def side(me):
@@ -2922,8 +2922,15 @@ host.close()
 side left, nothing came for `timeout` seconds (10), nobody answered, or their version differs.
 `ping` (milliseconds there and back), `loss` (0 to 1) and `quiet` (seconds since anything came) are
 for a sign on screen. `link.spoil(delay=80, jitter=20, loss=0.05)` makes what it sends late and
-patchy on purpose, to feel a bad line on a good network. The key keeps strangers out, but nothing
-is encrypted: use it on networks you trust. Across the internet, the host's router must
+patchy on purpose, to feel a bad line on a good network.
+
+Every packet is signed with the key, so one that a stranger made up, changed on the way, or
+recorded and sent again is ignored. The key itself is never sent: say it, or pass it on in a private
+message. Nothing is encrypted, though, so anyone on the way can read what's sent, or hold it up, and
+whoever has the key can join. A word of your own works as a key (`Link.host(key=...)`), but someone who
+recorded a game could guess it, which the made-up ones are too long for.
+
+Across the internet, the host's router must
 pass the port (UDP) on to the host's computer; the one joining needs nothing.
 
 ### A whole game from files

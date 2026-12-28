@@ -16,9 +16,10 @@ All notable changes are recorded here. The format follows
   computer catch up, and notices if the two games come apart. `BadLine` is a pretend line that
   delays, loses, doubles and reorders messages, for trying a game without a network.
 - A quick link between two computers (`hearthglyph.term.link`): `Link.host` and `Link.join` send
-  small messages over UDP, so one that's lost never holds up the rest. A key keeps strangers out, and it
-  measures the ping and the loss, notices when the other side goes, and can be spoilt on purpose
-  to try a game on a bad line. No threads: `poll()` it every frame.
+  small messages over UDP, so one that's lost never holds up the rest. Every packet is signed with
+  a random key the players share, so made-up, changed and replayed ones are ignored (it isn't
+  encrypted). It measures the ping and the loss, notices when the other side goes, and can be
+  spoilt on purpose to try a game on a bad line. No threads: `poll()` it every frame.
 - `Intent.to_data`, `Intent.from_data` and `Intent.held` in `hearthglyph.engine.fight`.
 
 ### Fixed

@@ -8283,13 +8283,14 @@ The answer is cached for `max_age` seconds, so it's cheap to call while drawing.
 
 One end of a quick link: make it with `host` or `join`.
 
+`key` is what the other side needs to join (capitals, spaces and dashes in it don't matter).
 `state` is `"waiting"` (nobody there yet), `"open"` or `"closed"`, with the `reason`
 in words. `peer` is the other side's address and `port` our own. `ping` is how long
 a message takes there and back, in milliseconds (None until it's known), `loss` the share of
 their recent packets that never came (0 to 1), and `quiet` the seconds since anything did.
 
-- `.host(port: int = 7341, key: str = '', address: str = '0.0.0.0', timeout: float = 10.0, wait: float | None = None, clock: Callable[[], float] = monotonic) -> 'Link'` — Wait for someone with the `key` to join on `port` (0: any free one, then `port` says which), for `wait` seconds (None: as long as it takes).
-- `.join(address: str, port: int = 7341, key: str = '', timeout: float = 10.0, wait: float | None = 10.0, clock: Callable[[], float] = monotonic) -> 'Link'` — Join a link hosted at `address`, trying for `wait` seconds. (A name rather than a number is looked up first, which can take a moment.)
+- `.host(port: int = 7341, key: str | None = None, address: str = '0.0.0.0', timeout: float = 10.0, wait: float | None = None, clock: Callable[[], float] = monotonic) -> 'Link'` — Wait for someone with the `key` to join on `port` (0: any free one, then `port` says which), for `wait` seconds (None: as long as it takes). Without a key, it makes a `new_key`: show the player `link.key` to pass on.
+- `.join(address: str, key: str, port: int = 7341, timeout: float = 10.0, wait: float | None = 10.0, clock: Callable[[], float] = monotonic) -> 'Link'` — Join a link hosted at `address` with its `key`, trying for `wait` seconds. (A name rather than a number is looked up first, which can take a moment.)
 - `.peer` — The other side's address, as `host:port` ("" until someone's there).
 - `.quiet` — Seconds since anything came from the other side (or since the start).
 - `.loss` — The share of the other side's last packets that never came, 0 to 1.
@@ -8297,6 +8298,12 @@ their recent packets that never came (0 to 1), and `quiet` the seconds since any
 - `.poll() -> list[dict[str, Any]]` — Once a frame: the messages that have arrived. It also joins, keeps the link going and notices when the other side has gone.
 - `.close() -> None` — Leave, and tell the other side.
 - `.spoil(delay: float = 0.0, jitter: float = 0.0, loss: float = 0.0, seed: int | None = None) -> None` — Make what we send worse on purpose, to try a game on a bad line: `delay` milliseconds late, up to `jitter` more, and a share `loss` of it lost.
+
+### `new_key() -> str`
+
+*function*
+
+A random key for a link, easy to read out and too long to guess: `k7mq-2xwd-p4tn-9hvc`.
 
 ### `LinkError`
 

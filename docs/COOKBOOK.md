@@ -288,7 +288,8 @@ Dicts as JSON lines; failures arrive as `on_close` reasons, never exceptions. Se
 ```python
 from hearthglyph.term.link import Link
 
-link = Link.host(7341, key="ember-42")                       # or Link.join("192.168.1.20", 7341, key="ember-42")
+link = Link.host(7341)                                       # link.key is for the other player, who does:
+# link = Link.join("192.168.1.20", "k7mq-2xwd-p4tn-9hvc")    # your address, and that key
 
 def update(self, dt):                                        # every frame, on both sides
     for msg in link.poll():                                  # what's arrived; this keeps the link going too
