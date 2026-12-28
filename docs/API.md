@@ -84,6 +84,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the sockets screen](#workbench-the-sockets-screen)
 - [Workbench: ports](#workbench-ports)
 - [Workbench: the ports screens](#workbench-the-ports-screens)
+- [Workbench: finding devices](#workbench-finding-devices)
+- [Workbench: the scan screen](#workbench-the-scan-screen)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -6864,6 +6866,227 @@ is checked only after you confirm it's yours to test. Up to 1024 ports at a time
 *function*
 
 Open the ports screen (this computer's), or the check screen for `host`.
+
+## Workbench: finding devices
+
+`hearthglyph.bench.scan` — What ``hearthglyph scan`` uses: the devices on your own network, found without administrator rights.
+
+### `discover(target: 'str | Sequence[str] | None' = None, pace: float = 100, timeout: float = 1.5, wire: Asker | None = None) -> Scan`
+
+*function*
+
+Find the devices on a network (this computer's own, unless you say): see `parse_targets` for
+what `target` can be. Only scan what's yours, or that you have permission to.
+
+:raises HearthValueError: the target can't be read, or is too big
+:raises ScanError: no target was given and this computer is on no network
+
+### `Scanner(addresses: Sequence[str], pace: float = 100, timeout: float = 1.5, wire: Asker | None = None, on_change: Callable[[], None] | None = None)`
+
+*class*
+
+Finds devices. `run` does it and gives the `Scan`; `start` does it in the background,
+where `so_far` is what's found, `doing` says what it's at, and `progress` is 0 to 1.
+
+- `addresses` — what to scan (from `parse_targets`)
+- `pace` — how many questions a second, up to :data:`MAX_PACE`
+- `timeout` — how long to wait for the last answers of each round, in seconds
+- `wire` — what to ask through (tests pass a pretend one)
+- `on_change` — called from the scanner's thread when something is found or it moves on
+
+- `.start() -> 'Scanner'` — Scan in the background.
+- `.stop() -> None` — Stop soon, keeping what's been found.
+- `.running` — Whether it's scanning in the background now.
+- `.so_far() -> Scan` — A copy of what's been found, safe to read while it runs.
+- `.run() -> Scan` — Scan, and give what was found.
+
+### `Scan(asked: int = 0, started: float = 0.0, seconds: float = 0.0, hosts: dict[str, Host] = <factory>, notes: list[str] = <factory>, finished: bool = False)`
+
+*class*
+
+What a scan found: the `hosts` by address, how many addresses were `asked`, when it `started`
+(seconds since 1970), how long it took, and any `notes`. `finished` is False for one stopped early.
+
+- `.found` — The devices, in address order.
+- `.to_dict() -> dict[str, Any]`
+
+### `Host(address: str, mac: str = '', how: set[str] = <factory>, named: dict[str, str] = <factory>, kinds: set[str] = <factory>, model: str = '', software: str = '', ms: float | None = None, ports: set[int] = <factory>, here: bool = False, router: bool = False, quiet: bool = False)`
+
+*class*
+
+A device that was found. `how` holds the ways it answered: `ping`, `port` (a TCP connection,
+accepted or refused), `neighbour` (it gave its hardware address), `mdns`, `upnp`, `windows`.
+`named` holds its names by who gave them, `ports` those that accepted a connection, and `quiet`
+means that it's only remembered: it was in the neighbour table before the scan and hasn't answered
+since, so it may be asleep or gone.
+
+- `.name` — What it's called, going by what it says itself before what the network's DNS says.
+- `.made_up` — Whether the hardware address was made up by the device, as phones do to stay private.
+- `.what` — What it seems to be, in a few words.
+- `.to_dict() -> dict[str, Any]`
+
+### `parse_targets(texts: Iterable[str]) -> list[str]`
+
+*function*
+
+The addresses to scan, each once, from networks (`192.168.1.0/24`), ranges (`192.168.1.1-50`),
+addresses and names. A network's own address and its broadcast address are left out.
+
+:raises HearthValueError: something isn't one of those, or there are more than :data:`MAX_ADDRESSES`
+
+### `outside(addresses: Iterable[str]) -> list[str]`
+
+*function*
+
+Those of `addresses` that aren't this computer or on a private network: only scan them if they're
+yours, or you have permission to.
+
+### `local_networks() -> list[LocalNetwork]`
+
+*function*
+
+The IPv4 networks this computer is on, the one used for the internet first. Leaves out this computer's
+own loopback, and links with nobody else on them.
+
+### `LocalNetwork(name: str, address: str, network: ipaddress.IPv4Network, mac: str = '', main: bool = False, router: str = '')`
+
+*class*
+
+A network this computer is on: the interface's `name`, this computer's `address` and hardware
+address (`mac`, when the system says) there, and the `network`. `main` is the one used for the
+internet, and `router` its way out.
+
+- `.target` — What to scan for this network: all of it, or for a very big one the 256 addresses around this computer.
+- `.to_dict() -> dict[str, Any]`
+
+### `neighbours() -> dict[str, str] | None`
+
+*function*
+
+The devices this computer has talked to lately on its own networks: address to hardware address.
+None if the system won't say.
+
+### `gateway() -> str`
+
+*function*
+
+The address of the router this computer reaches the internet by, or nothing.
+
+### `Wire(timeout: float = 1.5, networks: Sequence[LocalNetwork] | None = None)`
+
+*class*
+
+The real network: sends the questions, and `listen` gives the answers. Not for sharing between
+threads, apart from `name_of` and `describe`.
+
+- `.ping(address: str) -> None` — Send a ping.
+- `.nudge(address: str) -> None` — Ask for Windows' names. Whatever is there has to give its hardware address first, even if it ignores this.
+- `.knock(address: str, port: int) -> bool` — Start a TCP connection; False if too many are waiting already.
+- `.call_out() -> None` — Ask every device on this computer's networks to say what it is, over mDNS and UPnP.
+- `.ask_mdns(names: Sequence[str]) -> None` — Ask who has these mDNS names (their PTR records).
+- `.listen(wait: float) -> list[Heard]` — What's been answered, waiting up to `wait` seconds for something.
+- `.neighbours() -> dict[str, str] | None` — The system's neighbour table (`neighbours`).
+- `.name_of(address: str) -> str` — What the network's own DNS calls an address, or nothing.
+- `.describe(address: str, location: str) -> tuple[str, str]` — A UPnP device's name and model, from the description it offers at `location`.
+- `.close() -> None` — Let go of every socket.
+
+### `Asker(*args, **kwargs)`
+
+*class* · extends `Protocol`
+
+What a `Scanner` asks through: `Wire`, or a pretend one with the same methods.
+
+- `.ping(address: str) -> None`
+- `.nudge(address: str) -> None`
+- `.knock(address: str, port: int) -> bool`
+- `.call_out() -> None`
+- `.ask_mdns(names: Sequence[str]) -> None`
+- `.listen(wait: float) -> list[Heard]`
+- `.neighbours() -> dict[str, str] | None`
+- `.name_of(address: str) -> str`
+- `.describe(address: str, location: str) -> tuple[str, str]`
+- `.close() -> None`
+
+### `Heard(address: str, how: str, ms: float | None = None, mac: str = '', port: int = 0, names: set[str] = <factory>, kinds: set[str] = <factory>, software: str = '', location: str = '', services: set[str] = <factory>)`
+
+*class*
+
+An answer from `address`. `how` is `ping`, `port`, `mdns`, `upnp` or `windows` (its name
+service); the rest is what it said: its `names`, what `kinds` of thing it is, its `software`, the
+`port` that accepted a connection, the `location` of its UPnP description, and the mDNS `services`
+worth asking about.
+
+### `ScanError`
+
+*exception* · extends `HearthOSError`
+
+A scan that couldn't start, such as one from a computer that's on no network.
+
+### `netbios_names(data: bytes) -> tuple[str, str, bool] | None`
+
+*function*
+
+Read a Windows (NetBIOS) name answer: the computer's name, its hardware address, and whether it shares
+files. None if it isn't one.
+
+### `upnp_answer(data: bytes) -> dict[str, str] | None`
+
+*function*
+
+Read an answer to a UPnP search: its `server`, `location` and `kind` (in plain words, or
+nothing). None if it isn't one.
+
+### `parse_ifconfig(text: str) -> list[LocalNetwork]`
+
+*function*
+
+Read `ifconfig` output (macOS and the BSDs).
+
+### `parse_arp(text: str) -> dict[str, str]`
+
+*function*
+
+Read `arp -an` output (macOS and the BSDs): address to hardware address.
+
+### `parse_proc_arp(text: str) -> dict[str, str]`
+
+*function*
+
+Read Linux's `/proc/net/arp`: address to hardware address, for those that answered.
+
+## Workbench: the scan screen
+
+`hearthglyph.bench.scan_ui`
+
+### `ScanScene(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None, checker: Callable[..., Any] | None = None)`
+
+*class* · extends `Scene`
+
+Find the devices on a network. Type what to scan (this computer's network is filled in for you) and
+press enter; devices appear as they answer. Then enter checks the chosen device's ports, `r` scans
+again, `t` changes what to scan, `x` stops, `s` sorts and `ctrl+y` copies the list. An address
+that isn't on a private network is scanned only after you confirm that it's yours to test.
+
+- `targets` — what to scan; with some given, it starts at once
+- `pace` — questions a second
+- `networks` — what lists this computer's networks, and `scanner` what scans (tests pass their own)
+- `mine` — whether you've already said that addresses outside your network are yours to test
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.busy` — Whether it's scanning.
+- `.run() -> None` — Scan what's typed.
+- `.stop() -> None` — Stop the scan, keeping what it found.
+- `.check(row: dict[str, Any]) -> None` — Check the chosen device's ports.
+- `.copy() -> None` — Copy the list, tab-separated.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, **app_options: Any) -> None`
+
+*function*
+
+Open the scan screen.
 
 ## Workbench: netwatch
 

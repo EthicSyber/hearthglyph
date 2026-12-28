@@ -65,8 +65,9 @@ the last.
 ## The security track
 
 **0.23, scanning and scripts:**
-- host discovery
+- host discovery (built: `hearthglyph scan`)
 - port scans and service detection
+- known weaknesses in the versions found, by looking them up, never by trying them
 - a scripting engine with a library of safe checks
 - scan diffs and exports
 

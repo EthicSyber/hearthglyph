@@ -31,6 +31,7 @@ TARGETS = {
     "dns": "look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]]",
     "sockets": "talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT",
     "ports": "what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]]",
+    "scan": "find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
@@ -237,12 +238,15 @@ def build_parser() -> argparse.ArgumentParser:
     sk.add_argument("--wait", type=float, metavar="SECONDS", default=None,
                     help="how long a quiet line means it's done (default 2)")
     sk.add_argument("--hex", action="store_true", help="print what comes back as a hexdump")
-    pg = ap.add_argument_group("ports", "With --format (or when the output isn't a terminal) the answer is printed.")
+    pg = ap.add_argument_group("ports and scan", "With --format (or when the output isn't a terminal) the answer is printed.")
     pg.add_argument("--mine", action="store_true",
-                    help="checking a host outside this computer and your private network: say it's yours (or that "
-                         "you have permission to test it)")
-    pg.add_argument("--timeout", type=float, metavar="SECONDS", default=1.0,
-                    help="how long to wait for each port when checking a host (default 1)")
+                    help="checking or scanning something outside this computer and your private network: say it's yours "
+                         "(or that you have permission to test it)")
+    pg.add_argument("--timeout", type=float, metavar="SECONDS", default=None,
+                    help="how long to wait for an answer (default 1 for each port, 1.5 for a scan)")
+    pg.add_argument("--pace", type=float, metavar="N", default=100.0,
+                    help="scan: questions a second, up to 1000 (default 100)")
+    pg.add_argument("--networks", action="store_true", help="scan: list the networks this computer is on, and stop")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -815,6 +819,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _sockets(args, ap)
     if w == "ports":
         return _ports(args, ap)
+    if w == "scan":
+        return _scan(args, ap)
     if w == "netwatch":
         return _netwatch(args, ap)
     if w == "pcap":
@@ -1367,7 +1373,7 @@ def _ports(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return 0
     if host:
         try:
-            results = check(host, ports, timeout=args.timeout)
+            results = check(host, ports, timeout=1.0 if args.timeout is None else args.timeout)
         except HearthglyphException as e:
             ap.error(e.message)
         shown = [r for r in results if r.state == "open"] if args.format != "json" else results
@@ -1396,6 +1402,72 @@ def _ports(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                   + (f" ({p.pid})" if p.pid else ""))
         for level, text in findings(found):
             print(("⚠ " if level == "warn" else "· ") + text)
+    return 0
+
+
+def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import csv
+    import json
+    from .bench.scan import Scanner, local_networks, outside, parse_targets
+    from .errors import HearthglyphException
+    if args.format not in (None, "text", "json", "csv"):
+        ap.error("scan prints --format text, json or csv")
+    if args.networks:
+        nets = local_networks()
+        if args.format == "json":
+            print(json.dumps([n.to_dict() for n in nets], indent=2))
+            return 0
+        for n in nets:
+            print(f"{str(n.network):<18} {n.name:<10} {n.address}" + (f"  (router {n.router})" if n.router else ""))
+        if not nets:
+            print("this computer doesn't seem to be on a network")
+        return 0
+    timeout = 1.5 if args.timeout is None else args.timeout
+    try:
+        printing = args.format or not sys.stdout.isatty()
+        texts = list(args.args)
+        if printing and not texts:
+            nets = local_networks()
+            if not nets:
+                ap.error("this computer doesn't seem to be on a network: say what to scan, like 192.168.1.0/24")
+            texts = [nets[0].target]
+        addresses = parse_targets(texts)
+        away = outside(addresses)
+        if away and not args.mine:
+            ap.error(f"{away[0]} isn't on a private network: scan it only if it's yours, or you have permission to "
+                     "test it, and say so with --mine")
+        if addresses:
+            scanner = Scanner(addresses, args.pace, timeout)
+        elif not 0 < args.pace <= 1000 or timeout <= 0:
+            ap.error("--pace is up to 1000, and --pace and --timeout are more than 0")
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if not printing:
+        from .bench.scan_ui import run_scan
+        run_scan(texts, args.pace, timeout, args.mine, mouse=not args.no_mouse, fps=args.fps, debug=args.debug,
+                 log_file=args.log)
+        return 0
+    found = scanner.run()
+    if args.format == "json":
+        print(json.dumps(found.to_dict(), indent=2))
+    elif args.format == "csv":
+        out = csv.writer(sys.stdout, lineterminator="\n")
+        out.writerow(["address", "name", "what", "mac", "ms", "how", "quiet"])
+
+        def plain(text: str) -> str:                     # a device picks its own name: don't let a spreadsheet run it
+            return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+        for h in found.found:
+            out.writerow([h.address, plain(h.name), plain(h.what), h.mac, "" if h.ms is None else round(h.ms, 1), " ".join(sorted(h.how)),
+                          "yes" if h.quiet else ""])
+    else:
+        n = len(found.hosts)
+        print(f"{', '.join(texts)}: {n} device{'s' if n != 1 else ''} among {found.asked:,} "
+              f"address{'es' if found.asked != 1 else ''}, in {found.seconds:.1f} s")
+        for h in found.found:
+            what = h.what + ("" if not h.quiet else " (silent now)" if h.what else "silent now")
+            print(f"{h.address:<15}  {h.mac or '-':<17}  {h.name or '-':<28} {what}".rstrip())
+        for note in found.notes:
+            print("· " + note)
     return 0
 
 

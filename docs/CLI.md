@@ -22,15 +22,16 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--mail] [--selector NAME] [--compare] [--udp] [--tls]
                    [--listen PORT] [--everywhere] [--echo] [--say TEXT]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
-                   [--timeout SECONDS] [--every SECONDS] [--slow MS]
-                   [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
-                   [--protocol FILE] [--protocols] [--messages]
-                   [--extract DIR] [--packets N] [--seconds S] [--level N]
-                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--timeout SECONDS] [--pace N] [--networks]
+                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--capture IFACE] [--interfaces] [--filter EXPR]
+                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
+                   [--protocols] [--messages] [--extract DIR] [--packets N]
+                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
+                   [--watch-cpu] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -39,7 +40,7 @@ positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
-                        http, ip, dns, sockets, ports, netwatch, pcap,
+                        http, ip, dns, sockets, ports, scan, netwatch, pcap,
                         headers, colors, fx, particles, cyber, retro, ui,
                         bigtext, road, monsteredit, defence, mission, rtsmap,
                         unitedit, lootedit, delve, wing, drive, hearth, fall,
@@ -236,14 +237,16 @@ sockets:
   --wait SECONDS        how long a quiet line means it's done (default 2)
   --hex                 print what comes back as a hexdump
 
-ports:
+ports and scan:
   With --format (or when the output isn't a terminal) the answer is printed.
 
-  --mine                checking a host outside this computer and your private
-                        network: say it's yours (or that you have permission
-                        to test it)
-  --timeout SECONDS     how long to wait for each port when checking a host
-                        (default 1)
+  --mine                checking or scanning something outside this computer
+                        and your private network: say it's yours (or that you
+                        have permission to test it)
+  --timeout SECONDS     how long to wait for an answer (default 1 for each
+                        port, 1.5 for a scan)
+  --pace N              scan: questions a second, up to 1000 (default 100)
+  --networks            scan: list the networks this computer is on, and stop
 
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.
@@ -336,6 +339,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `dns` | look names up, check a domain's mail set-up, compare resolvers: hearthglyph dns [NAME [TYPE ...]] |
 | `sockets` | talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT |
 | `ports` | what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]] |
+| `scan` | find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |

@@ -447,6 +447,7 @@ hearthglyph dns example.com          # records, a domain's SPF/DMARC/DKIM, and w
 hearthglyph headers suspicious.eml   # an email's route, its SPF/DKIM/DMARC results, and its warning signs
 hearthglyph sockets mail.example.com:25        # talk to a service by hand (TCP, UDP, TLS), or --listen
 hearthglyph ports                    # what's listening on this computer, which program, who can reach it
+hearthglyph scan                     # the devices on your own network: names, what they are, how they answered
 hearthglyph netwatch github.com 192.168.1.1:80   # live latency, loss and traffic, with alerts
 hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites, DNS, every packet
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
@@ -573,6 +574,15 @@ domain heaviest, and `--network` also checks the sender's DMARC and DKIM keys.
 prints a service's banner, and `hearthglyph sockets --listen 9000` shows what a client sends.
 `ports HOST` checks a host's ports by connecting to each: `hearthglyph ports 192.168.1.10 common`
 (a host outside your own network needs `--mine`: only check what's yours to test).
+`scan` finds the devices on your own network without administrator rights. The screen fills in the network this
+computer is on and waits for enter; `hearthglyph scan 192.168.1.0/24 --format csv` prints a list (or `text` or
+`json`), and `--networks` says which networks you're on. It asks in several ways, since phones and PCs often
+ignore some: a ping, the system's neighbour table (nothing on your network can be reached without giving its
+hardware address, so even a silent computer shows up), mDNS and UPnP for names and what things are, and Windows'
+names. A device that's only remembered from before is marked as silent now. It asks at most `--pace` questions a
+second (100 unless you say, 1000 at most), so 254 addresses take about 15 seconds. Enter on a device checks its
+ports. Scan only networks that are yours: addresses that aren't private need `--mine`. On macOS, a terminal that
+finds nothing but this computer may need turning on under System Settings, Privacy & Security, Local Network.
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and
@@ -1261,7 +1271,7 @@ hearthglyph/
   testing.py  the pytest plugin (pilot and snapshot fixtures)
     widgets/  basic, controls, data, containers, progress, textarea, viewers, explore, charts
   bench/      the workbenches: decode, url (and its network checks), http, ip, dns (and mail checks), headers,
-              sockets, ports, netwatch, pcap, colors
+              sockets, ports, scan, netwatch, pcap, colors
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the fourteen built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI,

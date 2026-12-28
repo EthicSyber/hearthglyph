@@ -6,6 +6,17 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `hearthglyph scan` finds the devices on your own network, without administrator rights, on macOS, Linux and
+  Windows: their names, what they are, their hardware addresses and how each one answered. It asks by ping, the
+  system's neighbour table, mDNS, UPnP and Windows' names, at a set `--pace`, and tries a few ports on addresses
+  beyond your own segment. The screen lists devices as they're found, and enter checks one's ports; it prints
+  text, JSON or CSV too. Addresses that aren't private need `--mine`. In Python it's `hearthglyph.bench.scan`:
+  `discover`, `Scanner`, `local_networks`, `neighbours`.
+
+### Changed
+- `--timeout` is for `hearthglyph scan` too (1.5 seconds there; still 1 second a port for `hearthglyph ports`).
+
 ## [0.22.0] - 2026-12-28
 
 Capture 2.0, the first release of the security track. `hearthglyph pcap` captures on macOS, Linux and
