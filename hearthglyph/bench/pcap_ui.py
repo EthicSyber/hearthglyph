@@ -13,6 +13,7 @@ from ..term.keys import Key
 from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate
+from .filters import Filter
 from .pcap import LINKTYPES, Capture, Decoded, Packet, read
 from .sockets import hexdump, printable
 
@@ -54,9 +55,12 @@ class PcapScene(Scene):
     as ``.json``).
 
     :param source: a capture file's path, or a :class:`~hearthglyph.bench.pcap.Capture` already read
+    :param filter: keep only some of a file's packets (text, or a
+        :class:`~hearthglyph.bench.filters.Filter`)
     """
 
-    def __init__(self, source: str | Path | Capture):
+    def __init__(self, source: str | Path | Capture, filter: str | Filter = ""):
+        self.filter = filter
         self.path = source.path if isinstance(source, Capture) else str(source)
         self.cap: Capture | None = source if isinstance(source, Capture) else None
         self.error: str | None = None
@@ -82,7 +86,7 @@ class PcapScene(Scene):
             msg = getattr(e, "message", None) or str(e)
             hint = getattr(e, "hint", None)
             self.error = msg + (f" ({hint})" if hint else "")
-        self.app.run_in_thread(lambda: read(self.path), on_done=done, on_error=failed, name="read capture")
+        self.app.run_in_thread(lambda: read(self.path, filter=self.filter), on_done=done, on_error=failed, name="read capture")
 
     def _rel(self, t: float) -> float:
         return t - (self.cap.first or 0.0) if self.cap and t else 0.0
@@ -220,6 +224,8 @@ class PcapScene(Scene):
         if sm["start"]:
             lines.append((f"from {sm['start']} to {sm['end']}", th.muted))
         lines.append(("link: " + ", ".join(f"{k} ({v:,})" for k, v in sm["link"].items()), th.muted))
+        if cap.filter:
+            lines.append((f"filter: {cap.filter} (left out {cap.left_out:,} other packets)", th.accent))
         if cap.truncated:
             lines.append((f"{cap.truncated:,} packets were captured cut short (a snap length)", th.warn))
         if cap.undecoded:
@@ -312,9 +318,9 @@ class PacketScene(Scene):
                                     ("esc", "back")])
 
 
-def run_pcap(path: str, **app_options: Any) -> None:
-    """Open a capture file."""
-    app = App(PcapScene(path), title="pcap", **app_options)
+def run_pcap(path: str, filter: str | Filter = "", **app_options: Any) -> None:
+    """Open a capture file, whole or only the packets a ``filter`` keeps."""
+    app = App(PcapScene(path, filter), title="pcap", **app_options)
     app.keymap.standard()
     app.run()
 
@@ -401,7 +407,7 @@ class LiveScene(Scene):
         key_hints(s, H - 1, [("s", "stop and look at it all"), ("q", "stop and quit")])
 
 
-def run_live(iface: str, filter: str = "", write: str | None = None, count: int | None = None,
+def run_live(iface: str, filter: str | Filter = "", write: str | None = None, count: int | None = None,
              seconds: float | None = None, **app_options: Any) -> None:
     """Capture live on ``iface``, showing it as it happens."""
     from .capture import Capturer

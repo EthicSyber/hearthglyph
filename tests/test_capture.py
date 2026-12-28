@@ -41,7 +41,7 @@ def test_filters(text, keeps, drops):
 
 @pytest.mark.parametrize("text, problem", [
     ("hots 1.2.3.4", "isn't something the filter knows"), ("port", "needs a value"),
-    ("host example.com", "isn't an IP address"), ("port 0", "1 to 65535"), ("tcp or", "nothing on one side"),
+    ("host 10.0.0.300", "isn't an IP address"), ("port 0", "1 to 65535"), ("tcp or", "needs something after it"),
 ])
 def test_bad_filters(text, problem):
     with pytest.raises(HearthValueError, match=problem):

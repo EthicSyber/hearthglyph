@@ -12,9 +12,8 @@ with ``sudo``). Windows has no built-in way to do it (it needs the Npcap driver)
     ...
     cap.stop()
 
-The filter is small: ``host ADDR``, ``src ADDR``, ``dst ADDR``, ``port N``, ``src port N``,
-``dst port N``, ``tcp``, ``udp``, ``icmp``, ``arp``, ``ip``, ``ip6``, joined with ``and``, ``or``
-and ``not`` (``and`` binds tighter than ``or``; no brackets).
+The filter language (addresses, networks, ports, sizes, TCP flags, brackets) is described in
+:mod:`hearthglyph.bench.filters`.
 """
 from __future__ import annotations
 
@@ -25,11 +24,11 @@ import struct
 import sys
 import threading
 import time
-from dataclasses import dataclass
 from typing import Callable, Iterator
 
-from ..errors import HearthOSError, HearthValueError
-from .pcap import Decoded, Packet, PcapWriter, Summarizer, decode
+from ..errors import HearthOSError
+from .filters import Filter, parse_filter
+from .pcap import Packet, PcapWriter, Summarizer, decode
 
 __all__ = ["CaptureError", "Filter", "parse_filter", "interfaces", "capture", "Capturer", "parse_bpf_buffer",
            "can_capture"]
@@ -37,104 +36,6 @@ __all__ = ["CaptureError", "Filter", "parse_filter", "interfaces", "capture", "C
 
 class CaptureError(HearthOSError):
     """Capture couldn't start: no permission, no such interface, or a system that can't."""
-
-
-# ------------------------------------------------------------------ filters
-@dataclass
-class _Term:
-    kind: str                         # host, src, dst, port, sport, dport, proto
-    value: str = ""
-    negate: bool = False
-
-    def matches(self, d: Decoded) -> bool:
-        k, v = self.kind, self.value
-        if k == "host":
-            ok = v in (d.src, d.dst)
-        elif k == "src":
-            ok = d.src == v
-        elif k == "dst":
-            ok = d.dst == v
-        elif k == "port":
-            ok = int(v) in (d.sport, d.dport) and d.proto in ("tcp", "udp")
-        elif k == "sport":
-            ok = d.sport == int(v) and d.proto in ("tcp", "udp")
-        elif k == "dport":
-            ok = d.dport == int(v) and d.proto in ("tcp", "udp")
-        elif v in ("ip", "ip4"):
-            ok = d.ip == 4
-        elif v == "ip6":
-            ok = d.ip == 6
-        elif v == "icmp":
-            ok = d.proto in ("icmp", "icmpv6")
-        else:
-            ok = d.proto == v
-        return ok != self.negate
-
-
-class Filter:
-    """Which packets to keep: a list of alternatives (``or``), each a list of terms that must all
-    hold (``and``). An empty filter keeps everything."""
-
-    def __init__(self, groups: list[list[_Term]], text: str = ""):
-        self.groups = groups
-        self.text = text
-
-    def __call__(self, d: Decoded) -> bool:
-        return not self.groups or any(all(t.matches(d) for t in g) for g in self.groups)
-
-    def __str__(self) -> str:
-        return self.text
-
-
-def parse_filter(text: str) -> Filter:
-    """Read a filter: ``host 10.0.0.5 and port 443``, ``udp and not port 53``, ``arp or icmp``.
-
-    :raises HearthValueError: a word it doesn't know, or one missing its value
-    """
-    import ipaddress
-    words = text.lower().split()
-    groups: list[list[_Term]] = [[]]
-    i, negate = 0, False
-    protos = ("tcp", "udp", "icmp", "arp", "ip", "ip4", "ip6")
-    while i < len(words):
-        w = words[i]
-        if w == "and":
-            i += 1
-            continue
-        if w == "or":
-            groups.append([])
-            i += 1
-            continue
-        if w == "not":
-            negate = not negate
-            i += 1
-            continue
-        if w in protos:
-            groups[-1].append(_Term("proto", w, negate))
-            i, negate = i + 1, False
-            continue
-        if w in ("src", "dst") and i + 2 < len(words) and words[i + 1] == "port":
-            kind, value, i = ("sport" if w == "src" else "dport"), words[i + 2], i + 3
-        elif w in ("host", "src", "dst", "port"):
-            if i + 1 >= len(words):
-                raise HearthValueError(f"{w!r} needs a value", hint="like host 10.0.0.5 or port 443")
-            kind, value, i = w, words[i + 1], i + 2
-        else:
-            raise HearthValueError(f"{w!r} isn't something the filter knows",
-                                   hint="host, src, dst, port, tcp, udp, icmp, arp, ip, ip6, and, or, not")
-        if kind in ("port", "sport", "dport"):
-            if not value.isdigit() or not 0 < int(value) < 65536:
-                raise HearthValueError(f"port {value} isn't 1 to 65535")
-        else:
-            try:
-                value = str(ipaddress.ip_address(value))
-            except ValueError:
-                raise HearthValueError(f"{value!r} isn't an IP address (the filter takes addresses, not names)") from None
-        groups[-1].append(_Term(kind, value, negate))
-        negate = False
-    if any(not g for g in groups) and len(groups) > 1:
-        raise HearthValueError("an 'or' with nothing on one side")
-    return Filter([g for g in groups if g], text.strip())
 
 
 # --------------------------------------------------------------- interfaces
@@ -288,7 +189,7 @@ def capture(iface: str, filter: str | Filter = "", count: int | None = None, sec
             if end is not None and left <= 0:
                 return
             for p in src.read(left):
-                if flt.groups and not flt(decode(p)):
+                if flt and not flt(decode(p)):
                     continue
                 yield p
                 n += 1
@@ -305,10 +206,10 @@ class Capturer:
     :param on_packet: called (from the capturing thread) after each packet
     """
 
-    def __init__(self, iface: str, filter: str = "", write: str | None = None, count: int | None = None,
+    def __init__(self, iface: str, filter: str | Filter = "", write: str | None = None, count: int | None = None,
                  seconds: float | None = None, on_packet: Callable[[], None] | None = None):
         self.iface, self.count, self.seconds = iface, count, seconds
-        self.filter = parse_filter(filter)
+        self.filter = filter if isinstance(filter, Filter) else parse_filter(filter)
         self.write_path = write
         self.on_packet = on_packet
         self.summary = Summarizer(f"live on {iface}")

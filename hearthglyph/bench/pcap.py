@@ -23,9 +23,12 @@ import time
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, BinaryIO, Iterable, Iterator
+from typing import TYPE_CHECKING, Any, BinaryIO, Iterable, Iterator
 
 from ..errors import CorruptSaveError, HearthValueError, StorageError
+
+if TYPE_CHECKING:
+    from .filters import Filter
 
 __all__ = ["PcapError", "Packet", "Decoded", "Flow", "Capture", "read", "read_bytes", "packets", "decode",
            "tls_server_name", "http_request", "write_pcap", "build", "MAX_PACKETS", "LINKTYPES", "Summarizer",
@@ -168,6 +171,8 @@ class Decoded:
     payload: bytes = b""
     ip: int = 0                      # 4 or 6
     info: str = ""
+    length: int = 0                  # the whole packet's bytes on the wire
+    size: int = 0                    # the payload's bytes on the wire (more than ``payload`` if it was cut short)
 
 
 _TCP_FLAGS = ((0x02, "S"), (0x10, "A"), (0x01, "F"), (0x04, "R"), (0x08, "P"), (0x20, "U"))
@@ -196,21 +201,26 @@ def _ip(data: bytes, d: Decoded) -> None:
         proto = data[9]
         frag = struct.unpack("!H", data[6:8])[0] & 0x1FFF
         d.ip, d.src, d.dst = 4, str(ipaddress.IPv4Address(data[12:16])), str(ipaddress.IPv4Address(data[16:20]))
-        body = data[ihl:total]
+        body, room = data[ihl:total], total - ihl
         if frag:                                     # a later fragment: no ports in it
             d.proto, d.info = {6: "tcp", 17: "udp", 1: "icmp"}.get(proto, str(proto)), "fragment"
             return
     elif v == 6 and len(data) >= 40:
         proto = data[6]
         d.ip, d.src, d.dst = 6, str(ipaddress.IPv6Address(data[8:24])), str(ipaddress.IPv6Address(data[24:40]))
-        body = data[40:40 + struct.unpack("!H", data[4:6])[0]]
+        room = struct.unpack("!H", data[4:6])[0]
+        body = data[40:40 + room]
         hops = 0
         while proto in (0, 43, 60, 51) and len(body) >= 8 and hops < 8:      # extension headers
             proto, ext = body[0], (body[1] + 1) * 8 if proto != 51 else (body[1] + 2) * 4
-            body = body[ext:]
+            body, room = body[ext:], room - ext
             hops += 1
         if proto == 44 and len(body) >= 8:            # fragment header
-            proto, body = body[0], body[8:]
+            later = struct.unpack("!H", body[2:4])[0] >> 3
+            proto, body, room = body[0], body[8:], room - 8
+            if later:                                # no ports in it
+                d.proto, d.info = {6: "tcp", 17: "udp", 58: "icmpv6"}.get(proto, str(proto)), "fragment"
+                return
     else:
         return
     if proto == 6 and len(body) >= 20:
@@ -219,11 +229,11 @@ def _ip(data: bytes, d: Decoded) -> None:
         off = (body[12] >> 4) * 4
         fl = body[13]
         d.flags = "".join(c for bit, c in _TCP_FLAGS if fl & bit)
-        d.payload = body[off:]
+        d.payload, d.size = body[off:], max(0, room - off)
     elif proto == 17 and len(body) >= 8:
         d.proto = "udp"
         d.sport, d.dport = struct.unpack("!HH", body[:4])
-        d.payload = body[8:]
+        d.payload, d.size = body[8:], max(0, room - 8)
     elif proto == 1:
         d.proto = "icmp"
         if body:
@@ -238,7 +248,7 @@ def _ip(data: bytes, d: Decoded) -> None:
 
 def decode(p: Packet) -> Decoded:
     """Take a packet apart as far as its link type allows."""
-    d = Decoded()
+    d = Decoded(length=p.length)
     data, lt = p.data, p.linktype
     try:
         if lt == 1:
@@ -372,6 +382,8 @@ class Capture:
     packets: list[tuple[Packet, Decoded]] = field(default_factory=list)
     truncated: int = 0
     undecoded: int = 0
+    filter: str = ""                 # the filter it was read with, and how many packets that left out
+    left_out: int = 0
 
     @property
     def duration(self) -> float:
@@ -380,7 +392,8 @@ class Capture:
     def summary(self) -> dict[str, Any]:
         def when(t: float | None) -> str | None:
             return None if t is None else time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(t)) + "Z"
-        return {"file": self.path, "packets": self.count, "bytes": self.bytes, "start": when(self.first),
+        kept = {"filter": self.filter, "left_out": self.left_out} if self.filter else {}
+        return {"file": self.path, **kept, "packets": self.count, "bytes": self.bytes, "start": when(self.first),
                 "end": when(self.last), "seconds": round(self.duration, 3), "flows": len(self.flows),
                 "link": {LINKTYPES.get(k, str(k)): v for k, v in self.linktypes.items()},
                 "protocols": dict(self.protocols.most_common()), "talkers": dict(self.talkers.most_common(10)),
@@ -400,6 +413,8 @@ class Capture:
         lines = [f"{s['packets']:,} packets, {s['bytes']:,} bytes over {s['seconds']:g}s"
                  + (f" ({s['start']} to {s['end']})" if s["start"] else ""),
                  "Protocols: " + ", ".join(f"{k} {v:,}" for k, v in self.protocols.most_common(12))]
+        if self.filter:
+            lines.insert(1, f"Filter: {self.filter} (left out {self.left_out:,} other packets)")
         if self.truncated:
             lines.append(f"{self.truncated:,} packets were captured cut short (a snap length)")
         lines += ["", f"Biggest flows (of {len(self.flows):,})"]
@@ -420,11 +435,16 @@ class Capture:
 
 class Summarizer:
     """Sums packets up one at a time (for a capture still being made): :meth:`add` each packet,
-    :meth:`result` for the :class:`Capture` so far. Safe to read from another thread."""
+    :meth:`result` for the :class:`Capture` so far. Safe to read from another thread. With a
+    ``filter``, packets it doesn't keep are only counted (``left_out``)."""
 
-    def __init__(self, path: str = "", keep: int = MAX_PACKETS):
+    def __init__(self, path: str = "", keep: int = MAX_PACKETS, filter: "str | Filter" = ""):
         import threading
-        self.cap = Capture(path)
+        if isinstance(filter, str):
+            from .filters import parse_filter
+            filter = parse_filter(filter)
+        self.filter = filter
+        self.cap = Capture(path, filter=str(filter))
         self.keep = keep
         self._flows: dict[tuple, Flow] = {}
         self.lock = threading.Lock()
@@ -442,6 +462,10 @@ class Summarizer:
     def _add(self, p: Packet) -> Decoded:
         from .dns import DnsError, parse_message
         cap, flows = self.cap, self._flows
+        d = decode(p)
+        if self.filter and not self.filter(d):
+            cap.left_out += 1
+            return d
         cap.count += 1
         cap.bytes += p.length
         cap.linktypes[p.linktype] += 1
@@ -450,7 +474,6 @@ class Summarizer:
         if p.t:
             cap.first = p.t if cap.first is None else min(cap.first, p.t)
             cap.last = p.t if cap.last is None else max(cap.last, p.t)
-        d = decode(p)
         if len(cap.packets) < self.keep:
             cap.packets.append((p, d))
         if not d.proto:
@@ -511,34 +534,37 @@ class Summarizer:
         return d
 
 
-def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS) -> Capture:
-    """Sum packets up into a :class:`Capture`."""
-    s = Summarizer(path, keep)
+def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS,
+              filter: "str | Filter" = "") -> Capture:
+    """Sum packets up into a :class:`Capture`: all of them, or those the ``filter`` keeps."""
+    s = Summarizer(path, keep, filter)
     for p in source:
         s._add(p)
     return s.result()
 
 
-def read(path: str | Path, keep: int = MAX_PACKETS) -> Capture:
-    """Read and sum up a capture file.
+def read(path: str | Path, keep: int = MAX_PACKETS, filter: "str | Filter" = "") -> Capture:
+    """Read and sum up a capture file: all of it, or only the packets a ``filter`` keeps
+    (``"tcp port 443 and not net 10.0.0.0/8"``; see :func:`~hearthglyph.bench.filters.parse_filter`).
 
     :raises PcapError: it isn't a capture, or it's damaged
     :raises StorageError: it can't be read
+    :raises HearthValueError: the filter can't be read
     """
     p = Path(path)
     try:
         with p.open("rb") as f:
-            return summarize(packets(f), str(p), keep)
+            return summarize(packets(f), str(p), keep, filter)
     except PcapError:
         raise
     except OSError as e:
         raise StorageError(f"couldn't read {p.name}: {e.strerror or e}", cause=e, path=str(p)) from e
 
 
-def read_bytes(data: bytes, keep: int = MAX_PACKETS) -> Capture:
+def read_bytes(data: bytes, keep: int = MAX_PACKETS, filter: "str | Filter" = "") -> Capture:
     """Sum up a capture held in memory."""
     import io
-    return summarize(packets(io.BytesIO(data)), "", keep)
+    return summarize(packets(io.BytesIO(data)), "", keep, filter)
 
 
 # --------------------------------------------------------------- writing

@@ -6,6 +6,24 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- A fuller packet filter language (`hearthglyph.bench.filters`): brackets, networks
+  (`net 10.0.0.0/8`), port lists, ranges and names (`port 80,443`, `port 8000-8100`, `port dns`; a name
+  means every port the flows call by it),
+  sizes (`len > 1000`, `payload = 0`), TCP flags (`syn and not ack`), more protocols, and hosts by
+  name, looked up once when the filter is read. What's wrong with a filter is said plainly.
+- Filters work on capture files too: `hearthglyph pcap FILE --filter "..."`, `read(path, filter=...)`,
+  `summarize`, `Summarizer` and `PcapScene`. The summary says how many packets were left out.
+- `Decoded` has `length` (the whole packet on the wire) and `size` (its payload on the wire).
+
+### Changed
+- `not udp port 53` now drops DNS and keeps everything else: a protocol straight before an address
+  or a port is one test with it. Before, `not` covered only the `udp`.
+- `Filter` holds a tree of tests (`tree`) instead of a list of groups.
+
+### Fixed
+- Later pieces of a split IPv6 packet no longer have ports made up from their contents.
+
 ## [0.21.0] - 2026-12-28
 
 Online fighting. Ember Duel between two computers: one player hosts, the other joins with an address

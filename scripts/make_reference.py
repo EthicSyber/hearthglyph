@@ -271,8 +271,11 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      ["read", "read_bytes", "Capture", "Flow", "Packet", "Decoded", "PcapError", "packets", "decode", "summarize",
       "Summarizer", "tls_server_name", "http_request", "write_pcap", "PcapWriter", "build", "MAX_PACKETS"],
      "What ``hearthglyph pcap`` uses: .pcap and .pcapng files read and summed up in pure Python."),
+    ("Workbench: packet filters", "hearthglyph.bench.filters", ["parse_filter", "Filter", "PORT_NAMES"],
+     "The filter language for live captures and capture files: "
+     "``tcp port 80,443 and not (net 10.0.0.0/8 or host example.com)``."),
     ("Workbench: live capture", "hearthglyph.bench.capture",
-     ["capture", "Capturer", "parse_filter", "Filter", "interfaces", "can_capture", "parse_bpf_buffer", "CaptureError"],
+     ["capture", "Capturer", "interfaces", "can_capture", "parse_bpf_buffer", "CaptureError"],
      "Packets read live off a network interface (Linux and macOS, as root), in pure Python."),
     ("Workbench: the pcap screens", "hearthglyph.bench.pcap_ui",
      ["PcapScene", "PacketScene", "LiveScene", "run_pcap", "run_live"], ""),

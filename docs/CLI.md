@@ -252,8 +252,9 @@ pcap:
   --capture IFACE       capture live on an interface (en0, eth0; any for all
                         of them on Linux)
   --interfaces          list the network interfaces to capture on
-  --filter EXPR         keep only some packets: "host 10.0.0.5 and port 443",
-                        "udp and not port 53", "arp or icmp"
+  --filter EXPR         keep only some packets, live or from a file: "tcp port
+                        80,443 and net 10.0.0.0/8", "not (arp or port dns)",
+                        "syn and not ack", "len > 1000"
   --write FILE          save the live capture to a .pcap file too
   --packets N           stop after N packets
   --seconds S           stop after S seconds

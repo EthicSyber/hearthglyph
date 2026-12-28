@@ -917,7 +917,7 @@ class Site:
                     title = "SIEM detection and response"
                 items.append(f"<h2 id='{slug(title)}'>{html.escape(title)}</h2><ul>" +
                              "".join(f"<li>{Markdown().inline(b)}</li>" for b in bullets) + "</ul>")
-            now = {"capture": ("pcap", "Packet captures read today: flows, protocols, sites, DNS, every packet, and live capture with filters."),
+            now = {"capture": ("pcap", "Packet captures read today: flows, protocols, sites, DNS, every packet, and live capture, with a filter language for both."),
                    "scanning": ("ports", "Today: what's listening on this computer, which program, and who can reach it, plus a connect check of a host."),
                    "firewall": ("netwatch", "Today: hosts watched live for latency, loss and traffic, with alerts."),
                    "siem": ("view", "Today: any log as filterable columns, with a query language, summaries and diffs.")}[k]

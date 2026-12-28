@@ -251,7 +251,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="capture live on an interface (en0, eth0; any for all of them on Linux)")
     pc.add_argument("--interfaces", action="store_true", help="list the network interfaces to capture on")
     pc.add_argument("--filter", metavar="EXPR", default="",
-                    help='keep only some packets: "host 10.0.0.5 and port 443", "udp and not port 53", "arp or icmp"')
+                    help='keep only some packets, live or from a file: "tcp port 80,443 and net 10.0.0.0/8", '
+                         '"not (arp or port dns)", "syn and not ack", "len > 1000"')
     pc.add_argument("--write", metavar="FILE", default=None, help="save the live capture to a .pcap file too")
     pc.add_argument("--packets", type=int, metavar="N", default=None, help="stop after N packets")
     pc.add_argument("--seconds", type=float, metavar="S", default=None, help="stop after S seconds")
@@ -1439,15 +1440,21 @@ def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         from .bench.capture import interfaces
         print("\n".join(interfaces()))
         return 0
+    from .bench.filters import parse_filter
+    from .errors import HearthglyphException
+    try:
+        flt = parse_filter(args.filter)
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     if args.capture:
-        return _capture(args, ap)
+        return _capture(args, flt)
     if len(args.args) != 1:
         ap.error("give one capture file: hearthglyph pcap capture.pcapng (or --capture IFACE to capture live)")
     if not args.format and sys.stdout.isatty():
         from .bench.pcap_ui import run_pcap
-        run_pcap(args.args[0], mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        run_pcap(args.args[0], flt, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
         return 0
-    cap = read(args.args[0])
+    cap = read(args.args[0], filter=flt)
     if args.format == "json":
         print(json.dumps(cap.to_dict(), indent=1))
     elif args.format == "csv":
@@ -1461,20 +1468,15 @@ def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     return 0
 
 
-def _capture(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+def _capture(args: argparse.Namespace, flt: object) -> int:
     import json
-    from .bench.capture import Capturer, parse_filter
-    from .errors import HearthglyphException
-    try:
-        parse_filter(args.filter)
-    except HearthglyphException as e:
-        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    from .bench.capture import Capturer
     if not args.format and sys.stdout.isatty():
         from .bench.pcap_ui import run_live
-        run_live(args.capture, args.filter, args.write, args.packets, args.seconds, mouse=not args.no_mouse,
+        run_live(args.capture, flt, args.write, args.packets, args.seconds, mouse=not args.no_mouse,
                  fps=args.fps, debug=args.debug, log_file=args.log)
         return 0
-    c = Capturer(args.capture, args.filter, args.write, args.packets, args.seconds)
+    c = Capturer(args.capture, flt, args.write, args.packets, args.seconds)
     c.start()
     try:
         while c.running:

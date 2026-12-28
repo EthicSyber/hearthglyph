@@ -64,6 +64,7 @@ the last.
 ## The security track
 
 **0.22, capture 2.0:**
+- done: a fuller filter language, with brackets, networks, port ranges, sizes and TCP flags
 - filters compiled for the kernel
 - Windows capture
 - stream reassembly

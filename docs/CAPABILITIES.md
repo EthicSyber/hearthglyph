@@ -576,6 +576,19 @@ prints a service's banner, and `hearthglyph sockets --listen 9000` shows what a 
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and
 captures live on Linux and macOS: `sudo hearthglyph pcap --capture en0 --filter "port 53" --write dns.pcap`.
+`--filter` works on files as well: `hearthglyph pcap capture.pcapng --filter "tcp port 443 and not net 10.0.0.0/8"`.
+
+| In a filter | Keeps |
+|---|---|
+| `tcp`, `udp`, `icmp`, `arp`, `ip`, `ip6` | packets of that protocol (`icmp6`, `igmp`, `gre`, `esp`, `ospf` and `sctp` too) |
+| `host 10.0.0.5`, `src 10.0.0.5`, `dst example.com` | packets to or from an address, or a name looked up once |
+| `net 10.0.0.0/8`, `src net fe80::/10` | packets to or from a network |
+| `port 443`, `dst port 8000-8100`, `port dns` | packets to or from a TCP or UDP port, a range, or a service |
+| `len > 1000`, `payload = 0` | packets by size in bytes: the whole packet, or what TCP or UDP carries |
+| `syn`, `ack`, `fin`, `rst`, `psh`, `urg` | TCP packets with that flag |
+| `port 80,443` | any of several values |
+| `and`, `or`, `not`, `( )` | tests joined; `not` binds tightest, then `and`, then `or` |
+
 `colors` prints too: `hearthglyph colors "#e04a1a" --ramp 5 --contrast "#fff"`, or
 `--export gpl` for a palette your pixel-art tool can open.
 See the [cookbook](COOKBOOK.md#decode-something) for more.

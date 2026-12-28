@@ -87,6 +87,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
+- [Workbench: packet filters](#workbench-packet-filters)
 - [Workbench: live capture](#workbench-live-capture)
 - [Workbench: the pcap screens](#workbench-the-pcap-screens)
 - [Workbench: the effects playground](#workbench-the-effects-playground)
@@ -6991,22 +6992,24 @@ Open the netwatch screen.
 
 `hearthglyph.bench.pcap` — What ``hearthglyph pcap`` uses: .pcap and .pcapng files read and summed up in pure Python.
 
-### `read(path: str | Path, keep: int = 200000) -> Capture`
+### `read(path: str | Path, keep: int = 200000, filter: 'str | Filter' = '') -> Capture`
 
 *function*
 
-Read and sum up a capture file.
+Read and sum up a capture file: all of it, or only the packets a `filter` keeps
+(`"tcp port 443 and not net 10.0.0.0/8"`; see `hearthglyph.bench.filters.parse_filter`).
 
 :raises PcapError: it isn't a capture, or it's damaged
 :raises StorageError: it can't be read
+:raises HearthValueError: the filter can't be read
 
-### `read_bytes(data: bytes, keep: int = 200000) -> Capture`
+### `read_bytes(data: bytes, keep: int = 200000, filter: 'str | Filter' = '') -> Capture`
 
 *function*
 
 Sum up a capture held in memory.
 
-### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0)`
+### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0, filter: str = '', left_out: int = 0)`
 
 *class*
 
@@ -7036,7 +7039,7 @@ that's known (it sent the first packet).
 One captured packet: when (seconds since 1970), its bytes as captured, and how long it
 really was (`length`; longer than `data` when the capture cut it short).
 
-### `Decoded(proto: str = '', src: str = '', dst: str = '', sport: int = 0, dport: int = 0, flags: str = '', payload: bytes = b'', ip: int = 0, info: str = '')`
+### `Decoded(proto: str = '', src: str = '', dst: str = '', sport: int = 0, dport: int = 0, flags: str = '', payload: bytes = b'', ip: int = 0, info: str = '', length: int = 0, size: int = 0)`
 
 *class*
 
@@ -7062,18 +7065,19 @@ The packets in an open capture file (pcap or pcapng), one at a time.
 
 Take a packet apart as far as its link type allows.
 
-### `summarize(source: Iterable[Packet], path: str = '', keep: int = 200000) -> Capture`
+### `summarize(source: Iterable[Packet], path: str = '', keep: int = 200000, filter: 'str | Filter' = '') -> Capture`
 
 *function*
 
-Sum packets up into a `Capture`.
+Sum packets up into a `Capture`: all of them, or those the `filter` keeps.
 
-### `Summarizer(path: str = '', keep: int = 200000)`
+### `Summarizer(path: str = '', keep: int = 200000, filter: 'str | Filter' = '')`
 
 *class*
 
 Sums packets up one at a time (for a capture still being made): `add` each packet,
-`result` for the `Capture` so far. Safe to read from another thread.
+`result` for the `Capture` so far. Safe to read from another thread. With a
+`filter`, packets it doesn't keep are only counted (`left_out`).
 
 - `.add(p: Packet) -> Decoded`
 - `.result() -> Capture` — The capture so far (flows biggest first).
@@ -7112,6 +7116,29 @@ Writes packets to a classic pcap file as they come (for a live capture).
 A packet made by hand (IPv4 or IPv6, TCP, UDP or ICMP echo), in an Ethernet frame unless
 `ethernet=False`: for tests, and for making a capture to try things on.
 
+## Workbench: packet filters
+
+`hearthglyph.bench.filters` — The filter language for live captures and capture files: ``tcp port 80,443 and not (net 10.0.0.0/8 or host example.com)``.
+
+### `parse_filter(text: str, lookup: Callable[[str], Iterable[str]] | None = None) -> Filter`
+
+*function*
+
+Read a filter: `tcp port 80,443 and (net 10.0.0.0/8 or host example.com)`. The language is
+described at the top of :mod:`hearthglyph.bench.filters`.
+
+- `lookup` — gives the addresses of a host's name (by default this computer looks it up; only
+    filters with a name in them ask)
+:raises HearthValueError: it can't be read, or a name in it can't be looked up
+
+### `Filter(tree: _Node | None = None, text: str = '')`
+
+*class*
+
+Which packets to keep: call it with a `hearthglyph.bench.pcap.Decoded` packet. Made by
+`parse_filter`; `str()` gives back its text. An empty filter keeps everything, and is
+false in an `if`.
+
 ## Workbench: live capture
 
 `hearthglyph.bench.capture` — Packets read live off a network interface (Linux and macOS, as root), in pure Python.
@@ -7126,7 +7153,7 @@ Packets from `iface` (`any` for every interface, on Linux) as they arrive, those
 :raises CaptureError: it can't capture there (rights, interface, system)
 :raises HearthValueError: the filter can't be read
 
-### `Capturer(iface: str, filter: str = '', write: str | None = None, count: int | None = None, seconds: float | None = None, on_packet: Callable[[], None] | None = None)`
+### `Capturer(iface: str, filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, on_packet: Callable[[], None] | None = None)`
 
 *class*
 
@@ -7137,21 +7164,6 @@ A capture running in the background, summed up as it goes (`summary`, a
 
 - `.start() -> 'Capturer'` — Start capturing. Errors that stop it at once (rights, interface) are raised here.
 - `.stop(wait: float = 2.0) -> None` — Stop capturing (and finish the file).
-
-### `parse_filter(text: str) -> Filter`
-
-*function*
-
-Read a filter: `host 10.0.0.5 and port 443`, `udp and not port 53`, `arp or icmp`.
-
-:raises HearthValueError: a word it doesn't know, or one missing its value
-
-### `Filter(groups: list[list[_Term]], text: str = '')`
-
-*class*
-
-Which packets to keep: a list of alternatives (`or`), each a list of terms that must all
-hold (`and`). An empty filter keeps everything.
 
 ### `interfaces() -> list[str]`
 
@@ -7183,7 +7195,7 @@ Capture couldn't start: no permission, no such interface, or a system that can't
 
 `hearthglyph.bench.pcap_ui`
 
-### `PcapScene(source: str | Path | Capture)`
+### `PcapScene(source: str | Path | Capture, filter: str | Filter = '')`
 
 *class* · extends `Scene`
 
@@ -7193,6 +7205,8 @@ table (`app ~ dns`, `bytes > 10000`); `ctrl+e` exports (flows as `.csv`, or ever
 as `.json`).
 
 - `source` — a capture file's path, or a `hearthglyph.bench.pcap.Capture` already read
+- `filter` — keep only some of a file's packets (text, or a
+    `hearthglyph.bench.filters.Filter`)
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.show_flow(row: dict) -> None`
@@ -7226,13 +7240,13 @@ twice a second. `s` stops and opens the whole capture (flows, packets and the re
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_pcap(path: str, **app_options: Any) -> None`
+### `run_pcap(path: str, filter: str | Filter = '', **app_options: Any) -> None`
 
 *function*
 
-Open a capture file.
+Open a capture file, whole or only the packets a `filter` keeps.
 
-### `run_live(iface: str, filter: str = '', write: str | None = None, count: int | None = None, seconds: float | None = None, **app_options: Any) -> None`
+### `run_live(iface: str, filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, **app_options: Any) -> None`
 
 *function*
 
