@@ -1,0 +1,28 @@
+{
+  "name": "ntp",
+  "title": "NTP",
+  "about": "Computers setting their clocks",
+  "on": "udp port 123",
+  "fields": [
+    {"type": "u8", "bits": [
+      {"name": "leap", "size": 2, "names": {"0": "no warning", "1": "a second more today", "2": "a second less today", "3": "not set"}},
+      {"name": "version", "size": 3, "expect": [1, 2, 3, 4]},
+      {"name": "mode", "size": 3, "names": {"0": "reserved", "1": "peer", "2": "peer, passive", "3": "question", "4": "answer", "5": "broadcast", "6": "control", "7": "private"}}
+    ]},
+    {"when": "mode >= 1 and mode <= 5", "fields": [
+      {"name": "stratum", "type": "u8", "about": "steps from a reference clock"},
+      {"name": "poll", "type": "i8", "about": "how often it asks, as a power of 2 in seconds"},
+      {"name": "precision", "type": "i8", "about": "as a power of 2 in seconds"},
+      {"name": "root_delay", "type": "u32", "scale": 0.0000152587890625, "unit": "seconds"},
+      {"name": "root_spread", "type": "u32", "scale": 0.0000152587890625, "unit": "seconds"},
+      {"name": "source_name", "type": "text", "length": 4, "encoding": "latin-1", "when": "stratum < 2"},
+      {"name": "source", "type": "ipv4", "when": "stratum >= 2"},
+      {"name": "set_at", "type": "u64", "show": "ntp"},
+      {"name": "asked_at", "type": "u64", "show": "ntp"},
+      {"name": "heard_at", "type": "u64", "show": "ntp"},
+      {"name": "sent_at", "type": "u64", "show": "ntp"}
+    ]},
+    {"name": "extra", "type": "bytes", "when": "left > 0"}
+  ],
+  "info": "version {version} {mode}"
+}

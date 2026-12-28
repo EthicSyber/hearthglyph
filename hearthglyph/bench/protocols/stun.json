@@ -1,0 +1,28 @@
+{
+  "name": "stun",
+  "title": "STUN",
+  "about": "Calls and games finding their way through a router",
+  "on": "udp port 3478 or udp port 19302",
+  "fields": [
+    {"name": "kind", "type": "u16", "show": "hex", "expect": [1, 17, 257, 273, 3, 4, 8, 9, 22, 23, 259, 260, 264, 265, 275, 276, 280, 281], "names": {
+      "0x0001": "question", "0x0011": "hint", "0x0101": "answer", "0x0111": "error", "0x0003": "ask for a relay", "0x0103": "relay given",
+      "0x0113": "relay refused", "0x0004": "renew the relay", "0x0104": "relay renewed", "0x0114": "renewal refused", "0x0008": "allow an address",
+      "0x0108": "address allowed", "0x0118": "address refused", "0x0009": "open a channel", "0x0109": "channel open", "0x0119": "channel refused",
+      "0x0016": "send", "0x0017": "data"}},
+    {"name": "length", "type": "u16"},
+    {"name": "cookie", "type": "u32", "show": "hex", "expect": "0x2112A442"},
+    {"name": "id", "type": "bytes", "length": 12},
+    {"length": "length", "fields": [
+      {"name": "part", "repeat": "all", "fields": [
+        {"name": "what", "type": "u16", "show": "hex", "names": {"0x0001": "address", "0x0006": "user name", "0x0008": "signature", "0x0009": "error",
+          "0x000D": "how long", "0x0012": "peer address", "0x0014": "realm", "0x0015": "nonce", "0x0016": "relay address", "0x0020": "address, masked",
+          "0x0024": "priority", "0x8022": "software", "0x8028": "fingerprint"}},
+        {"name": "size", "type": "u16"},
+        {"name": "words", "type": "text", "length": "size", "when": "what == 6 or what == 0x14 or what == 0x8022"},
+        {"name": "value", "type": "bytes", "length": "size", "when": "not (what == 6 or what == 0x14 or what == 0x8022)"},
+        {"type": "skip", "length": "(4 - size % 4) % 4"}
+      ]}
+    ]}
+  ],
+  "info": "{kind}"
+}

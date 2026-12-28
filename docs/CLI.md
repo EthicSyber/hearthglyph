@@ -11,7 +11,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--log FILE] [--host] [--players PLAYERS] [--port PORT]
                    [--name NAME] [--join ADDRESS] [--key KEY] [--lag MS]
                    [--as VIEW] [--follow]
-                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania}]
+                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol}]
                    [--out FILE] [--main FILE] [--recipe STEPS] [--magic]
                    [--describe] [--text TEXT] [--list] [--own DOMAINS]
                    [--format {text,json,csv,markdown}] [--defang] [--refang]
@@ -25,6 +25,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--timeout SECONDS] [--every SECONDS] [--slow MS]
                    [--rounds N] [--capture IFACE] [--interfaces]
                    [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
+                   [--protocol FILE] [--protocols] [--messages]
                    [--extract DIR] [--packets N] [--seconds S] [--level N]
                    [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
                    [--pick NAME] [--include] [--insecure] [--record FILE]
@@ -90,7 +91,7 @@ view and new:
                         lines, text, code, markdown, hex)
   --follow              view: follow a log file as it grows; pcap: print each
                         conversation, put back together
-  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania}
+  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
                         command-line tool: a form from argparse, background
@@ -140,7 +141,10 @@ view and new:
                         the sprite editor; vania = a metroidvania whose world
                         is a file: rooms drawn as rows of tiles, two powers
                         that open the way, rubble to break, foes, a boss, a
-                        check that it can be finished, and pictures to draw
+                        check that it can be finished, and pictures to draw;
+                        protocol = a network protocol described in a file, so
+                        captures show its messages decoded: a weather
+                        station's, a sample capture to try it on, and tests
 
 pack:
   --out FILE            pack: where to write the packed file (NAME.pyz)
@@ -262,6 +266,11 @@ pcap:
   --rotate WHEN         with --write, start a new file every so often: 100MB,
                         1h, or 100MB,1h
   --keep N              with --rotate, keep only the newest N files
+  --protocol FILE       decode a protocol described in a JSON file too (more
+                        than once for several)
+  --protocols           list the described protocols it knows
+  --messages            print the messages of described protocols, field by
+                        field
   --extract DIR         save the files HTTP carried in a folder, unchecked
                         (nothing there is replaced)
   --packets N           stop after N packets

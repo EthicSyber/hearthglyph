@@ -44,6 +44,13 @@ All notable changes are recorded here. The format follows
   remembers where it came from, in the list of packets and in the file (`PcapngWriter` writes pcapng).
 - `--rotate 100MB` or `--rotate 1h` starts a new capture file every so often, and `--keep 10` keeps only the
   newest (`RotatingWriter`).
+- The dissector kit (`hearthglyph.bench.dissect`): describe a protocol in a JSON file, and captures show its
+  messages decoded, field by field, live or from a file. `hearthglyph pcap FILE --protocol mine.json` shows them in
+  a new Messages tab (`ctrl+r` reads the description again after a change), and `--messages` prints them. Over TCP,
+  messages are put together first, however they were cut up.
+- MQTT, Modbus, NTP, STUN and Wake-on-LAN come described, and are always looked for (`--protocols` lists them).
+- Filters look inside described messages: `mqtt.topic contains porch`, `modbus.function = 3`, `not ntp`.
+- `hearthglyph new my-protocol --template protocol` starts a description of your own, with a sample and tests.
 - A live capture says how many packets it missed (`Capture.dropped`), and `Decoded` has TCP's `window`.
 
 ### Changed

@@ -1,0 +1,61 @@
+{
+  "name": "mqtt",
+  "title": "MQTT",
+  "about": "Messages between sensors, switches and a home hub (version 3.1.1)",
+  "on": "tcp port 1883",
+  "fields": [
+    {"type": "u8", "bits": [
+      {"name": "type", "size": 4, "names": {"1": "CONNECT", "2": "CONNACK", "3": "PUBLISH", "4": "PUBACK", "5": "PUBREC",
+        "6": "PUBREL", "7": "PUBCOMP", "8": "SUBSCRIBE", "9": "SUBACK", "10": "UNSUBSCRIBE", "11": "UNSUBACK",
+        "12": "PINGREQ", "13": "PINGRESP", "14": "DISCONNECT", "15": "AUTH", "0": "reserved"}},
+      {"name": "dup", "size": 1, "about": "sent again"},
+      {"name": "qos", "size": 2, "names": {"0": "at most once", "1": "at least once", "2": "exactly once", "3": "reserved"}},
+      {"name": "retain", "size": 1, "about": "kept for those who ask later"}
+    ]},
+    {"name": "length", "type": "varint"},
+    {"length": "length", "fields": [
+      {"switch": "type", "cases": {
+        "1": [
+          {"name": "protocol", "type": "text", "length": "u16", "expect": ["MQTT", "MQIsdp"]},
+          {"name": "version", "type": "u8", "names": {"3": "3.1", "4": "3.1.1", "5": "5"}},
+          {"name": "options", "type": "u8", "show": "hex", "flags": {"0x80": "user name", "0x40": "password", "0x20": "keep will", "0x04": "will", "0x02": "clean start"}},
+          {"name": "keep_alive", "type": "u16", "unit": "seconds"},
+          {"when": "version < 5", "fields": [
+            {"name": "client", "type": "text", "length": "u16"},
+            {"name": "will_topic", "type": "text", "length": "u16", "when": "options & 4"},
+            {"name": "will", "type": "bytes", "length": "u16", "when": "options & 4"},
+            {"name": "user", "type": "text", "length": "u16", "when": "options & 0x80"},
+            {"type": "skip", "length": "left", "when": "options & 0x40", "about": "the password isn't shown"}
+          ]}
+        ],
+        "2": [
+          {"name": "session", "type": "u8", "names": {"0": "new", "1": "carried on"}},
+          {"name": "answer", "type": "u8", "names": {"0": "accepted", "1": "wrong version", "2": "name refused", "3": "unavailable",
+            "4": "wrong user name or password", "5": "not allowed"}}
+        ],
+        "3": [
+          {"name": "topic", "type": "text", "length": "u16"},
+          {"name": "id", "type": "u16", "when": "qos > 0"},
+          {"name": "body", "type": "text"}
+        ],
+        "4-7,11": [{"name": "id", "type": "u16"}],
+        "8": [
+          {"name": "id", "type": "u16"},
+          {"name": "asks", "repeat": "all", "fields": [
+            {"name": "topic", "type": "text", "length": "u16"},
+            {"name": "most", "type": "u8", "about": "the highest quality of service it wants"}
+          ]}
+        ],
+        "9": [
+          {"name": "id", "type": "u16"},
+          {"repeat": "all", "fields": [{"name": "granted", "type": "u8", "names": {"0-2": "yes", "0x80": "no"}}]}
+        ],
+        "10": [
+          {"name": "id", "type": "u16"},
+          {"repeat": "all", "fields": [{"name": "topic", "type": "text", "length": "u16"}]}
+        ]
+      }}
+    ]}
+  ],
+  "info": "{type} {client} {topic} {body} {answer}"
+}

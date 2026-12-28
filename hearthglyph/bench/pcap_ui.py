@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
+from ..errors import HearthglyphException
 from ..term import App, Keymap, RecordView, Scene, key_hints, panel, pick_file
+from ..term.app import alert
 from ..term.buffer import Surface
 from ..term.keys import Key
 from ..term.layout import Rect
@@ -22,7 +24,7 @@ from .streams import Exchange, HttpMessage, Stream, exchanges, in_flow, show, st
 
 __all__ = ["PcapScene", "PacketScene", "FollowScene", "ExchangeScene", "HandshakeScene", "FindingScene", "LiveScene", "run_pcap", "run_live", "TABS"]
 
-TABS = ("Summary", "Flows", "Sites", "DNS", "Packets", "HTTP", "Handshakes", "Devices", "Findings")
+TABS = ("Summary", "Flows", "Sites", "DNS", "Packets", "HTTP", "Messages", "Handshakes", "Devices", "Findings")
 
 
 def _human(n: float) -> str:
@@ -44,7 +46,7 @@ def _decimals(view: RecordView, places: int, column: str = "t") -> None:
 
 
 def _info(d: Decoded) -> str:
-    what = one_line(d)
+    what = "; ".join(f"{m.protocol.title} {m.info}" for m in d.messages[:3]) or one_line(d)
     if what:
         return f"{d.sport} → {d.dport} {what}"
     if d.proto == "tcp":
@@ -56,7 +58,7 @@ def _info(d: Decoded) -> str:
 
 class PcapScene(Scene):
     """A capture, summed up. ``tab`` goes through Summary, Flows, Sites, DNS, Packets, HTTP,
-    Handshakes (how encrypted conversations started, with fingerprints) and Devices (what's on the network, by
+    Messages (of described protocols), Handshakes (how encrypted conversations started, with fingerprints) and Devices (what's on the network, by
     its own account) and Findings (what's worth a look, and why); enter on a flow shows its packets, enter on a packet shows it decoded and as bytes, enter
     on an HTTP request shows it with its answer; ``f`` follows a flow's conversation; ``/`` filters any
     table (``app ~ dns``, ``bytes > 10000``); ``ctrl+e`` exports (flows as ``.csv``, or everything
@@ -65,10 +67,13 @@ class PcapScene(Scene):
     :param source: a capture file's path, or a :class:`~hearthglyph.bench.pcap.Capture` already read
     :param filter: keep only some of a file's packets (text, or a
         :class:`~hearthglyph.bench.filters.Filter`)
+    :param protocols: files describing protocols to look for (see :mod:`hearthglyph.bench.dissect`); ``ctrl+r``
+        reads them and the capture again, to try a change to one
     """
 
-    def __init__(self, source: str | Path | Capture, filter: str | Filter = ""):
+    def __init__(self, source: str | Path | Capture, filter: str | Filter = "", protocols: Sequence[str | Path] = ()):
         self.filter = filter
+        self.protocols = protocols
         self.path = source.path if isinstance(source, Capture) else str(source)
         self.cap: Capture | None = source if isinstance(source, Capture) else None
         self.error: str | None = None
@@ -77,6 +82,8 @@ class PcapScene(Scene):
         self.flow_filter: Any = None
         self._reading = False
         self.keymap = Keymap(name="Capture")
+        if protocols and not isinstance(source, Capture):
+            self.keymap.add("Read it again", self.reread, "ctrl+r", group="Capture", hint="after changing a protocol's file")
         self.keymap.add("Export", self.export, "ctrl+e", group="Capture", hint="flows .csv, or all as .json")
 
     # ---------------------------------------------------------------- loading
@@ -87,15 +94,29 @@ class PcapScene(Scene):
         if self.views or self.error:
             return
 
+        self._read()
+
+    def reread(self) -> None:
+        """Read the capture again, with its protocols' files as they are now."""
+        self._read(again=True)
+
+    def _read(self, again: bool = False) -> None:
         def done(cap: Capture) -> None:
-            self.cap = cap
+            self.cap, self.error, self.flow_filter = cap, None, None
+            self.views.pop("HTTP", None)
             self._build()
+            if again:
+                self.app.toast("read again")
 
         def failed(e: BaseException) -> None:
+            if again and self.cap is not None:       # what was there stays
+                alert(self.app, "Couldn't read it again", e.describe() if isinstance(e, HearthglyphException) else str(e))
+                return
             msg = getattr(e, "message", None) or str(e)
             hint = getattr(e, "hint", None)
             self.error = msg + (f" ({hint})" if hint else "")
-        self.app.run_in_thread(lambda: read(self.path, filter=self.filter), on_done=done, on_error=failed, name="read capture")
+        self.app.run_in_thread(lambda: read(self.path, filter=str(self.filter) if self.protocols else self.filter,
+                                             protocols=self.protocols), on_done=done, on_error=failed, name="read capture")
 
     def _rel(self, t: float) -> float:
         return t - (self.cap.first or 0.0) if self.cap and t else 0.0
@@ -117,6 +138,13 @@ class PcapScene(Scene):
         self.views["DNS"] = RecordView(["t", "client", "name", "type", "answer"], dns, app=self.app,
                                        title=f"DNS · {len(dns):,}")
         _decimals(self.views["DNS"], 3)
+        said = [{"t": round(self._rel(m.t), 3), "from": m.src, "to": m.dst, "protocol": m.message.protocol.name,
+                 "info": m.message.info, "_n": m.packet} for m in cap.messages]
+        total = sum(cap.message_counts.values())
+        self.views["Messages"] = RecordView(["t", "from", "to", "protocol", "info"], said, app=self.app, title=f"Messages · {len(said):,}"
+                                            + (f" (the first of {total:,})" if total > len(said) else ""))
+        self.views["Messages"].table.on_select = self.show_message
+        _decimals(self.views["Messages"], 3)
         starts = [{**h.to_dict(), "t": round(self._rel(h.t), 3), "_h": h} for h in cap.handshakes]
         self.views["Handshakes"] = RecordView(["t", "client", "server", "via", "name", "version", "fingerprint", "alpn"],
                                               starts, app=self.app, title=f"Handshakes · {len(starts):,}")
@@ -161,6 +189,13 @@ class PcapScene(Scene):
         self.views["Packets"].focused = True
 
     # ----------------------------------------------------------------- actions
+    def show_message(self, row: dict) -> None:
+        assert self.cap is not None
+        if row["_n"] <= len(self.cap.packets):
+            self.app.push(PacketScene(row["_n"], *self.cap.packets[row["_n"] - 1]))
+        else:
+            self.app.toast("its packet wasn't kept: a filter can narrow it down")
+
     def show_flow(self, row: dict) -> None:
         self.flow_filter = row["_f"]
         self._packets(row["_f"])
@@ -358,7 +393,10 @@ class PacketScene(Scene):
         from .pcap import http_request
         if d.payload:
             req = http_request(d.payload)
-            out += describe(d)
+            if d.messages:
+                out += [ln for m in d.messages for ln in ["", *m.lines()]]
+            else:
+                out += describe(d)
             if req:
                 req = tuple(printable(x.encode()) for x in req)
                 out.append(f"HTTP {req[0]} {req[1]}" + (f" (host {req[2]})" if req[2] else ""))
@@ -612,9 +650,9 @@ class FindingScene(_Reading):
         return out
 
 
-def run_pcap(path: str, filter: str | Filter = "", **app_options: Any) -> None:
+def run_pcap(path: str, filter: str | Filter = "", protocols: Sequence[str] = (), **app_options: Any) -> None:
     """Open a capture file, whole or only the packets a ``filter`` keeps."""
-    app = App(PcapScene(path, filter), title="pcap", **app_options)
+    app = App(PcapScene(path, filter, protocols), title="pcap", **app_options)
     app.keymap.standard()
     app.run()
 
@@ -713,9 +751,9 @@ class LiveScene(Scene):
 
 
 def run_live(iface: str, filter: str | Filter = "", write: str | None = None, count: int | None = None,
-             seconds: float | None = None, rotate: str = "", keep: int | None = None, **app_options: Any) -> None:
+             seconds: float | None = None, rotate: str = "", keep: int | None = None, protocols: Sequence[str] = (), **app_options: Any) -> None:
     """Capture live on ``iface`` (or several, with commas between), showing it as it happens."""
     from .capture import Capturer
-    app = App(LiveScene(Capturer(iface, filter, write, count, seconds, rotate=rotate, keep=keep)), title="pcap", **app_options)
+    app = App(LiveScene(Capturer(iface, filter, write, count, seconds, rotate=rotate, keep=keep, protocols=protocols)), title="pcap", **app_options)
     app.keymap.standard()
     app.run()

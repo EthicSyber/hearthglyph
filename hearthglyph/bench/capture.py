@@ -30,12 +30,15 @@ import sys
 import threading
 import time
 from dataclasses import replace
-from typing import Callable, Iterator, Protocol, Sequence
+from typing import TYPE_CHECKING, Callable, Iterator, Protocol, Sequence
 
 from ..errors import HearthOSError, HearthValueError
 from .bpf import compile_filter
 from .filters import Filter, parse_filter
 from .pcap import Packet, PcapngWriter, PcapWriter, RotatingWriter, Summarizer, decode, parse_rotate
+
+if TYPE_CHECKING:
+    from .dissect import Protocol as Protocol_
 
 __all__ = ["CaptureError", "Filter", "parse_filter", "interfaces", "capture", "Capturer", "parse_bpf_buffer",
            "can_capture"]
@@ -374,13 +377,18 @@ def capture(iface: str | Sequence[str], filter: str | Filter = "", count: int | 
     :raises HearthValueError: the filter can't be read
     """
     flt = filter if isinstance(filter, Filter) else parse_filter(filter)
-    yield from _packets(_source(iface, flt), flt, count, seconds, stop)
+    yield from _packets(_source(iface, flt.loose()), flt, count, seconds, stop)
 
 
 def _packets(src: _Source, flt: Filter, count: int | None, seconds: float | None,
              stop: Callable[[], bool] | None, missed: Callable[[int], None] | None = None) -> Iterator[Packet]:
     end = time.monotonic() + seconds if seconds else None
     n = 0
+    if flt.protocols:                                # it looks inside messages, so they have to be read
+        from .dissect import Dissector
+        reader = Dissector(flt.protocols)
+    else:
+        reader = None
     asked = time.monotonic()
     try:
         while True:
@@ -393,8 +401,12 @@ def _packets(src: _Source, flt: Filter, count: int | None, seconds: float | None
             if end is not None and left <= 0:
                 return
             for p in src.read(left):
-                if flt and not flt(decode(p)):       # the kernel lets through what it isn't sure of
-                    continue
+                if flt:                              # the kernel lets through what it isn't sure of
+                    d = decode(p)
+                    if reader is not None and d.piece is None:
+                        d.messages = reader.add(d)
+                    if not flt(d):
+                        continue
                 yield p
                 n += 1
                 if count is not None and n >= count:
@@ -411,6 +423,8 @@ class Capturer:
     ``.pcapng`` or there are several interfaces.
 
     :param iface: an interface, several (a list, or names with commas between), or ``any``
+    :param protocols: described protocols to look for as well as the built-in ones, or their files. A filter on
+        what's in their messages counts only the packets it keeps, but the file gets all it had to look at
     :param rotate: start a new file every so often: ``"100MB"``, ``"1h"``, or ``"100MB,1h"`` for whichever is first
     :param keep: with ``rotate``, how many files to keep: the oldest of this capture's are deleted
     :param on_packet: called (from the capturing thread) after each packet
@@ -421,14 +435,18 @@ class Capturer:
 
     def __init__(self, iface: str | Sequence[str], filter: str | Filter = "", write: str | None = None, count: int | None = None,
                  seconds: float | None = None, on_packet: Callable[[], None] | None = None,
-                 rotate: str = "", keep: int | None = None):
+                 rotate: str = "", keep: int | None = None, protocols: Sequence[Protocol_ | str] = ()):
         self._asked = iface
         iface = iface if isinstance(iface, str) else ", ".join(iface)
         self.iface, self.count, self.seconds = iface, count, seconds
-        self.filter = filter if isinstance(filter, Filter) else parse_filter(filter)
+        from .dissect import with_built_in
+        known = with_built_in(protocols)
+        self.filter = filter if isinstance(filter, Filter) else parse_filter(filter, protocols=known)
+        self._loose = self.filter.loose()
+        inside = self._loose is not self.filter
         self.write_path = write
         self.on_packet = on_packet
-        self.summary = Summarizer(f"live on {iface}")
+        self.summary = Summarizer(f"live on {iface}", filter=self.filter if inside else "", protocols=known)
         self.error: str | None = None
         self.running = False
         self.in_kernel = False
@@ -445,7 +463,7 @@ class Capturer:
 
     def start(self) -> "Capturer":
         """Start capturing. Errors that stop it at once (rights, interface) are raised here."""
-        src = _source(self._asked, self.filter)
+        src = _source(self._asked, self._loose)
         self.summary.cap.interfaces = src.names
         self.in_kernel = src.in_kernel
         self.running, self._stop, self.started = True, False, time.time()
@@ -455,7 +473,8 @@ class Capturer:
 
     def _run(self, src: _Source) -> None:
         try:
-            for p in _packets(src, self.filter, self.count, self.seconds, lambda: self._stop, self._missed):
+            inside = self._loose is not self.filter
+            for p in _packets(src, self._loose, None if inside else self.count, self.seconds, lambda: self._stop, self._missed):
                 self.summary.add(p)
                 if self.write_path:
                     if self._writer is None:
@@ -466,6 +485,8 @@ class Capturer:
                         self.on_packet()
                     except Exception:                       # noqa: BLE001 - a screen gone away
                         pass
+                if inside and self.count is not None and self.summary.cap.count >= self.count:
+                    break
         except Exception as e:                              # noqa: BLE001 - shown on screen
             self.error = getattr(e, "message", None) or str(e)
         finally:

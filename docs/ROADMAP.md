@@ -70,7 +70,7 @@ the last.
 - done: conversations put back together, with HTTP requests, answers and files read out of them
 - done: more decoders: TLS, QUIC and SSH handshakes with their fingerprints, DHCP and mDNS, and HTTP/2 that isn't encrypted
 - done: what's worth a look in a capture: resends, slow connections, scans, call-home traffic, open passwords
-- a dissector kit
+- done: a dissector kit: a protocol described in a file, decoded live, with filters on its fields
 
 **0.23, scanning and scripts:**
 - host discovery

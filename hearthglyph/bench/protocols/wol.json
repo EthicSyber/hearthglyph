@@ -1,0 +1,13 @@
+{
+  "name": "wol",
+  "title": "Wake-on-LAN",
+  "about": "Waking a sleeping computer over the network",
+  "on": "udp port 7,9",
+  "fields": [
+    {"name": "start", "type": "bytes", "length": 6, "expect": "ff ff ff ff ff ff"},
+    {"name": "wake", "type": "mac"},
+    {"type": "skip", "length": 90, "about": "the same address, fifteen more times"},
+    {"type": "skip", "length": "left"}
+  ],
+  "info": "wake {wake}"
+}

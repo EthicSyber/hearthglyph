@@ -1,0 +1,41 @@
+{
+  "name": "modbus",
+  "title": "Modbus",
+  "about": "Heating, meters and machines being read and set, over TCP",
+  "on": "tcp port 502",
+  "fields": [
+    {"name": "id", "type": "u16", "about": "an answer has its question's"},
+    {"name": "zero", "type": "u16", "expect": 0},
+    {"name": "length", "type": "u16"},
+    {"length": "length", "fields": [
+      {"name": "unit", "type": "u8"},
+      {"type": "u8", "bits": [
+        {"name": "failed", "size": 1},
+        {"name": "function", "size": 7, "names": {"1": "read coils", "2": "read inputs", "3": "read registers", "4": "read input registers",
+          "5": "set a coil", "6": "set a register", "15": "set coils", "16": "set registers", "23": "read and set registers", "43": "identify"}}
+      ]},
+      {"name": "error", "type": "u8", "when": "failed", "names": {"1": "no such function", "2": "no such address", "3": "a value it can't take",
+        "4": "the device failed", "5": "still working on it", "6": "busy", "10": "no way to the device", "11": "the device didn't answer"}},
+      {"when": "not failed", "fields": [
+        {"switch": "function", "cases": {
+          "1-4": [
+            {"when": "dport == 502", "fields": [{"name": "address", "type": "u16"}, {"name": "count", "type": "u16"}]},
+            {"when": "dport != 502", "fields": [
+              {"name": "size", "type": "u8"},
+              {"when": "function <= 2", "fields": [{"name": "states", "type": "bytes", "length": "size"}]},
+              {"when": "function >= 3", "repeat": "size // 2", "fields": [{"name": "register", "type": "u16"}]}
+            ]}
+          ],
+          "5": [{"name": "address", "type": "u16"}, {"name": "coil", "type": "u16", "names": {"0": "off", "0xFF00": "on"}}],
+          "6": [{"name": "address", "type": "u16"}, {"name": "register", "type": "u16"}],
+          "15,16": [
+            {"name": "address", "type": "u16"}, {"name": "count", "type": "u16"},
+            {"name": "values", "type": "bytes", "length": "u8", "when": "dport == 502"}
+          ],
+          "else": [{"name": "body", "type": "bytes"}]
+        }}
+      ]}
+    ]}
+  ],
+  "info": "unit {unit} {function} {address} {error}"
+}

@@ -19,6 +19,9 @@ and grouped with brackets:
 - **Sizes:** ``len > 1000`` (the whole packet) and ``payload = 0`` (what TCP or UDP carries),
   in bytes, with ``>``, ``>=``, ``<``, ``<=``, ``=`` or ``!=``.
 - **TCP flags:** ``syn``, ``ack``, ``fin``, ``rst``, ``psh``, ``urg``.
+- **Described protocols** (:mod:`hearthglyph.bench.dissect`): ``mqtt`` keeps packets where one of its messages ends;
+  ``mqtt.topic`` those with that field, ``mqtt.type = publish``, ``ntp.stratum > 3`` or ``mqtt.topic contains porch``
+  those where it has a value, by number, meaning or text (capitals don't matter).
 
 Commas give a choice of values: ``port 80,443``, ``host 10.0.0.5,10.0.0.6``. ``not`` binds tightest,
 then ``and``, then ``or``. Tests side by side mean ``and``. A protocol straight before an address or
@@ -32,10 +35,13 @@ import re
 import socket
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Callable, Iterable, Union
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Union
 
 from ..errors import HearthValueError
 from .pcap import APPS, Decoded
+
+if TYPE_CHECKING:
+    from .dissect import Protocol
 
 __all__ = ["Filter", "parse_filter", "PORT_NAMES"]
 
@@ -166,7 +172,77 @@ class _Any:
         return any(p(d) for p in self.parts)
 
 
-_Node = Union[_Proto, _Nets, _Ports, _Size, _Flag, _Not, _All, _Any]
+@dataclass(frozen=True)
+class _Field:
+    """Something about a described protocol's messages. ``name`` is a field's, or "" for any message at all."""
+    protocol: "Protocol"
+    name: str = ""
+    op: str = ""
+    value: str = ""
+
+    def __call__(self, d: Decoded) -> bool:
+        for m in d.messages:
+            if m.protocol.name != self.protocol.name:
+                continue
+            found = m.find(self.name) if self.name else []
+            if not self.name or found and (not self.op or self._fits(found)):
+                return True
+        return False
+
+    def _fits(self, found: list[Any]) -> bool:
+        if self.op == "!=":
+            return not any(self._same(v) for v in found)
+        return any(self._same(v) if self.op == "=" else self._compared(v) for v in found)
+
+    def _same(self, v: Any) -> bool:
+        number = _number(self.value)
+        if number is not None and isinstance(v.value, (int, float)):
+            return bool(v.value == number)
+        if isinstance(v.value, bytes):
+            return v.value.hex() == self.value.replace(":", "")
+        label = v.label.casefold()
+        return self.value in (str(v.value).casefold(), label, *(x.strip() for x in label.split(",")))
+
+    def _compared(self, v: Any) -> bool:
+        if self.op == "contains":
+            return self.value in (v.value.hex() if isinstance(v.value, bytes) else f"{v.value} {v.label}".casefold())
+        number = _number(self.value)
+        return number is not None and isinstance(v.value, (int, float)) and _COMPARE[self.op](v.value, number)  # type: ignore[arg-type]
+
+
+def _number(text: str) -> int | float | None:
+    try:
+        return int(text, 0)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+_Node = Union[_Proto, _Nets, _Ports, _Size, _Flag, _Field, _Not, _All, _Any]
+
+
+def _fields_in(node: "_Node | None") -> "list[_Field]":
+    if isinstance(node, (_All, _Any)):
+        return [f for p in node.parts for f in _fields_in(p)]
+    return _fields_in(node.part) if isinstance(node, _Not) else [node] if isinstance(node, _Field) else []
+
+
+def _loosen(node: "_Node") -> "_Node | None":
+    """The same without what's in messages, letting through whatever might fit; None lets everything through."""
+    if isinstance(node, _Field):
+        return node.protocol.on.tree
+    if isinstance(node, _Not):
+        return None if _fields_in(node) else node
+    if isinstance(node, _All):
+        parts = [x for x in map(_loosen, node.parts) if x is not None]
+        return _All(tuple(parts)) if len(parts) > 1 else parts[0] if parts else None
+    if isinstance(node, _Any):
+        some = [_loosen(p) for p in node.parts]
+        return None if None in some else _Any(tuple(x for x in some if x is not None))
+    return node
 
 
 class Filter:
@@ -187,6 +263,16 @@ class Filter:
     def __str__(self) -> str:
         return self.text
 
+    @property
+    def protocols(self) -> "list[Protocol]":
+        """The described protocols it looks inside: packets need decoding with them first (``Decoded.messages``)."""
+        return list({f.protocol.name: f.protocol for f in _fields_in(self.tree)}.values())
+
+    def loose(self) -> "Filter":
+        """A filter that keeps every packet this one might, without looking inside messages. A message can be
+        spread over packets, so all of them are needed to tell."""
+        return Filter(_loosen(self.tree), self.text) if self.tree is not None and self.protocols else self
+
 
 # ------------------------------------------------------------------- reading
 def _look_up(name: str) -> list[str]:
@@ -194,7 +280,8 @@ def _look_up(name: str) -> list[str]:
 
 
 class _Parser:
-    def __init__(self, text: str, lookup: Callable[[str], Iterable[str]]):
+    def __init__(self, text: str, lookup: Callable[[str], Iterable[str]], protocols: "Iterable[Protocol] | None" = None):
+        self.protocols = protocols
         self.words = [_JOINS.get(w, w) for w in _TOKEN.findall(text.lower())]
         self.i = 0
         self.depth = 0
@@ -275,7 +362,35 @@ class _Parser:
             return self.addressed()
         if w in ("len", "payload"):
             return self.size()
+        known = self.described(w)
+        if known is not None:
+            return known
         raise HearthValueError(f"{w!r} isn't something the filter knows", hint=_KNOWS)
+
+    def described(self, w: str) -> _Node | None:
+        """A test of a described protocol, or of one of its fields."""
+        if self.protocols is None:
+            from .dissect import built_in
+            self.protocols = built_in()
+        name, dot, path = w.partition(".")
+        p = next((p for p in self.protocols if p.name == name), None)
+        if p is None:
+            return None
+        if dot and any(part not in p.names for part in path.split(".")):
+            raise HearthValueError(f"{name} has no field called {path!r}", hint="it has " + ", ".join(sorted(p.names)))
+        self.i += 1
+        op = self.peek()
+        if op not in _COMPARE and op != "contains":
+            return _Field(p, path)
+        if not path:
+            raise HearthValueError(f"{name} is a protocol: compare one of its fields", hint="like " + ", ".join(f"{name}.{x}" for x in sorted(p.names)[:3]))
+        value = self.peek(1)
+        if value in ("", "and", "or", "not", "(", ")", ","):
+            raise HearthValueError(f"{w} {op} needs a value after it")
+        if op in (">", ">=", "<", "<=") and _number(value) is None:
+            raise HearthValueError(f"{w} {op} needs a number after it, not {value!r}")
+        self.i += 2
+        return _Field(p, path, "=" if op == "==" else op, value)
 
     def addressed(self) -> _Node:
         side = ""
@@ -361,12 +476,14 @@ def _ports(value: str) -> list[tuple[int, int]]:
     return [(int(ends[0]), int(ends[1]))]
 
 
-def parse_filter(text: str, lookup: Callable[[str], Iterable[str]] | None = None) -> Filter:
+def parse_filter(text: str, lookup: Callable[[str], Iterable[str]] | None = None,
+                 protocols: "Iterable[Protocol] | None" = None) -> Filter:
     """Read a filter: ``tcp port 80,443 and (net 10.0.0.0/8 or host example.com)``. The language is
     described at the top of :mod:`hearthglyph.bench.filters`.
 
     :param lookup: gives the addresses of a host's name (by default this computer looks it up; only
         filters with a name in them ask)
+    :param protocols: the described protocols it can look inside (by default the built-in ones)
     :raises HearthValueError: it can't be read, or a name in it can't be looked up
     """
-    return Filter(_Parser(text, lookup or _look_up).whole(), text.strip())
+    return Filter(_Parser(text, lookup or _look_up, protocols).whole(), text.strip())

@@ -536,6 +536,7 @@ hearthglyph new my-wing --template shmup       # a shoot-'em-up whose waves are 
 hearthglyph new my-tale --template novel       # a visual novel whose story is a plain text file
 hearthglyph new my-deck --template deck        # a deckbuilder whose cards, arms and foes are a file
 hearthglyph new my-mine --template vania       # a metroidvania whose world is a file
+hearthglyph new my-protocol --template protocol # a network protocol described in a file, decoded in captures
 hearthglyph pack my-mine                       # the game, its files and hearthglyph as my-mine.pyz:
                                                #   python my-mine.pyz runs it anywhere, nothing to install
 ```
@@ -600,6 +601,25 @@ captures on several interfaces at once, and `any` on all of them; the list of pa
 from. For a capture that runs for days, `--write day.pcap --rotate 100MB --keep 10` starts a new file at every
 100 MB (or `--rotate 1h`, every hour) and deletes the oldest of its own, so it never fills the disk.
 
+**Your own protocols:** describe one in a JSON file, and captures decode it. This is a garden lamp's:
+
+```json
+{"name": "lamp", "title": "Garden lamps", "on": "udp port 4210",
+ "fields": [
+   {"name": "magic", "type": "u16", "expect": "0x4C50", "show": "hex"},
+   {"name": "kind", "type": "u8", "names": {"1": "hello", "2": "level"}},
+   {"name": "level", "type": "u8", "when": "kind == 2", "unit": "%"},
+   {"name": "lamp", "type": "text", "length": "u8"}],
+ "info": "{kind} {lamp} {level}"}
+```
+
+`hearthglyph pcap capture.pcapng --protocol lamp.json` shows the messages in the Messages tab, and each field on its
+packet. Change the file, press `ctrl+r`, and both are read again. `--messages` prints them, and all of it works live
+too. Filters can look inside: `--filter "lamp.level > 50"`. Descriptions have groups, repeats, choices, bits, flags
+and sums over earlier fields; what's wrong with one is said by field. A description is only data: nothing in it runs.
+MQTT, Modbus, NTP, STUN and Wake-on-LAN come with it: `hearthglyph pcap --protocols` says where their files are, as
+examples. The full list of what a description can say is in the API reference, under `Protocol`.
+
 **On Windows**, install [Npcap](https://npcap.com) first (Wireshark's installer offers it too).
 `hearthglyph pcap --interfaces` lists what it can capture on, by the names in Windows' settings:
 `hearthglyph pcap --capture Wi-Fi`, or `--capture loopback` for traffic within the computer. If Npcap was
@@ -612,6 +632,7 @@ installed for administrators only, open the terminal as administrator.
 | `net 10.0.0.0/8`, `src net fe80::/10` | packets to or from a network |
 | `port 443`, `dst port 8000-8100`, `port dns` | packets to or from a TCP or UDP port, a range, or a service |
 | `len > 1000`, `payload = 0` | packets by size in bytes: the whole packet, or what TCP or UDP carries |
+| `mqtt`, `mqtt.topic contains porch`, `lamp.level > 50` | described protocols, by what's in their messages |
 | `syn`, `ack`, `fin`, `rst`, `psh`, `urg` | TCP packets with that flag |
 | `port 80,443` | any of several values |
 | `and`, `or`, `not`, `( )` | tests joined; `not` binds tightest, then `and`, then `or` |

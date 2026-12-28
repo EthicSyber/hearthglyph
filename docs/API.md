@@ -92,6 +92,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: conversations in a capture](#workbench-conversations-in-a-capture)
 - [Workbench: handshakes and devices](#workbench-handshakes-and-devices)
 - [Workbench: what's worth a look](#workbench-whats-worth-a-look)
+- [Workbench: your own protocols](#workbench-your-own-protocols)
 - [Workbench: TLS hellos](#workbench-tls-hellos)
 - [Workbench: QUIC's opening](#workbench-quics-opening)
 - [Workbench: HTTP/2](#workbench-http2)
@@ -7000,24 +7001,26 @@ Open the netwatch screen.
 
 `hearthglyph.bench.pcap` — What ``hearthglyph pcap`` uses: .pcap and .pcapng files read and summed up in pure Python.
 
-### `read(path: str | Path, keep: int = 200000, filter: 'str | Filter' = '') -> Capture`
+### `read(path: str | Path, keep: int = 200000, filter: 'str | Filter' = '', protocols: 'Iterable[Protocol | str | Path]' = ()) -> Capture`
 
 *function*
 
 Read and sum up a capture file: all of it, or only the packets a `filter` keeps
 (`"tcp port 443 and not net 10.0.0.0/8"`; see `hearthglyph.bench.filters.parse_filter`).
 
+- `protocols` — described protocols to look for as well as the built-in ones, or their files
+    (see :mod:`hearthglyph.bench.dissect`)
 :raises PcapError: it isn't a capture, or it's damaged
 :raises StorageError: it can't be read
 :raises HearthValueError: the filter can't be read
 
-### `read_bytes(data: bytes, keep: int = 200000, filter: 'str | Filter' = '') -> Capture`
+### `read_bytes(data: bytes, keep: int = 200000, filter: 'str | Filter' = '', protocols: 'Iterable[Protocol | str | Path]' = ()) -> Capture`
 
 *function*
 
 Sum up a capture held in memory.
 
-### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, handshakes: list[Handshake] = <factory>, devices: list[Device] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0, filter: str = '', left_out: int = 0, dropped: int = 0, interfaces: list[str] = <factory>, per_interface: Counter = <factory>)`
+### `Capture(path: str = '', count: int = 0, bytes: int = 0, first: float | None = None, last: float | None = None, linktypes: Counter = <factory>, protocols: Counter = <factory>, talkers: Counter = <factory>, flows: list[Flow] = <factory>, dns: list[tuple[float, str, str, str, list[str]]] = <factory>, names: list[tuple[float, str, str, str, str]] = <factory>, handshakes: list[Handshake] = <factory>, devices: list[Device] = <factory>, packets: list[tuple[Packet, Decoded]] = <factory>, truncated: int = 0, undecoded: int = 0, filter: str = '', left_out: int = 0, dropped: int = 0, messages: list[Heard] = <factory>, message_counts: Counter = <factory>, interfaces: list[str] = <factory>, per_interface: Counter = <factory>)`
 
 *class*
 
@@ -7031,7 +7034,7 @@ A whole capture, summed up: `flows` (biggest first), `protocols`,
 - `.to_dict() -> dict[str, Any]`
 - `.text(top: int = 15) -> str`
 
-### `Flow(proto: str, a: str, b: str, packets: int = 0, bytes: int = 0, first: float = 0.0, last: float = 0.0, a_bytes: int = 0, b_bytes: int = 0, flags: set = <factory>, names: set = <factory>, seen: str = '')`
+### `Flow(proto: str, a: str, b: str, packets: int = 0, bytes: int = 0, first: float = 0.0, last: float = 0.0, a_bytes: int = 0, b_bytes: int = 0, flags: set = <factory>, names: set = <factory>, kit: str = '', seen: str = '')`
 
 *class*
 
@@ -7049,7 +7052,7 @@ that's known (it sent the first packet).
 One captured packet: when (seconds since 1970), its bytes as captured, and how long it
 really was (`length`; longer than `data` when the capture cut it short).
 
-### `Decoded(proto: str = '', src: str = '', dst: str = '', sport: int = 0, dport: int = 0, flags: str = '', payload: bytes = b'', ip: int = 0, info: str = '', length: int = 0, size: int = 0, seq: int = 0, ack: int = 0, window: int = 0, piece: Piece | None = None)`
+### `Decoded(proto: str = '', src: str = '', dst: str = '', sport: int = 0, dport: int = 0, flags: str = '', payload: bytes = b'', ip: int = 0, info: str = '', length: int = 0, size: int = 0, seq: int = 0, ack: int = 0, window: int = 0, messages: 'list[Message]' = <factory>, piece: Piece | None = None)`
 
 *class*
 
@@ -7076,13 +7079,13 @@ came from are added to `interfaces` as they're met, in the order `Packet.interfa
 
 Take a packet apart as far as its link type allows.
 
-### `summarize(source: Iterable[Packet], path: str = '', keep: int = 200000, filter: 'str | Filter' = '') -> Capture`
+### `summarize(source: Iterable[Packet], path: str = '', keep: int = 200000, filter: 'str | Filter' = '', protocols: 'Iterable[Protocol | str | Path]' = ()) -> Capture`
 
 *function*
 
 Sum packets up into a `Capture`: all of them, or those the `filter` keeps.
 
-### `Summarizer(path: str = '', keep: int = 200000, filter: 'str | Filter' = '')`
+### `Summarizer(path: str = '', keep: int = 200000, filter: 'str | Filter' = '', protocols: 'Iterable[Protocol | str | Path]' = ())`
 
 *class*
 
@@ -7171,6 +7174,14 @@ named by when each begins.
 
 How often to start a new file, as `(bytes, seconds)`: `100MB`, `1h`, or both with a comma between.
 
+### `Heard(t: float, src: str, dst: str, packet: int, message: 'Message')`
+
+*class*
+
+A message of a described protocol: when, between which ends, and the number of the packet it ends in (from 1).
+
+- `.to_dict() -> dict[str, Any]`
+
 ### `build(src: str, dst: str, proto: str = 'tcp', sport: int = 0, dport: int = 0, payload: bytes = b'', flags: str = 'PA', ethernet: bool = True, seq: int = 1, ack: int = 1) -> bytes`
 
 *function*
@@ -7182,7 +7193,7 @@ A packet made by hand (IPv4 or IPv6, TCP, UDP or ICMP echo), in an Ethernet fram
 
 `hearthglyph.bench.filters` — The filter language for live captures and capture files: ``tcp port 80,443 and not (net 10.0.0.0/8 or host example.com)``.
 
-### `parse_filter(text: str, lookup: Callable[[str], Iterable[str]] | None = None) -> Filter`
+### `parse_filter(text: str, lookup: Callable[[str], Iterable[str]] | None = None, protocols: 'Iterable[Protocol] | None' = None) -> Filter`
 
 *function*
 
@@ -7191,6 +7202,7 @@ described at the top of :mod:`hearthglyph.bench.filters`.
 
 - `lookup` — gives the addresses of a host's name (by default this computer looks it up; only
     filters with a name in them ask)
+- `protocols` — the described protocols it can look inside (by default the built-in ones)
 :raises HearthValueError: it can't be read, or a name in it can't be looked up
 
 ### `Filter(tree: _Node | None = None, text: str = '')`
@@ -7200,6 +7212,9 @@ described at the top of :mod:`hearthglyph.bench.filters`.
 Which packets to keep: call it with a `hearthglyph.bench.pcap.Decoded` packet. Made by
 `parse_filter`; `str()` gives back its text. An empty filter keeps everything, and is
 false in an `if`.
+
+- `.protocols` — The described protocols it looks inside: packets need decoding with them first (`Decoded.messages`).
+- `.loose() -> 'Filter'` — A filter that keeps every packet this one might, without looking inside messages. A message can be spread over packets, so all of them are needed to tell.
 
 ## Workbench: filters for the kernel
 
@@ -7427,6 +7442,92 @@ fixed amount of memory however long the capture is.
 Whether some times keep to a beat: `(seconds between them, how far they stray)`, or None. A few missed
 or extra ones don't matter.
 
+## Workbench: your own protocols
+
+`hearthglyph.bench.dissect` — A network protocol described as data, and its messages decoded in captures.
+
+### `load_protocol(path: str | Path) -> Protocol`
+
+*function*
+
+A protocol from its file.
+
+:raises HearthValueError: something in it isn't right
+:raises StorageError: it can't be read
+
+### `read_protocol(text: str | dict[str, Any], path: str = '') -> Protocol`
+
+*function*
+
+A protocol from its description, as JSON or already read from it.
+
+:raises HearthValueError: something in it isn't right; it says which field
+
+### `Protocol(data: dict[str, Any], path: str = '')`
+
+*class*
+
+A protocol, from its description. Made by `load_protocol` or `read_protocol`.
+
+**The file:** `name` (lower case, used in filters), `title`, `about`, `on` (a filter saying which packets to
+try), `order` (`big`, the usual one on networks, or `little`), `fields`, and `info`, a message on one line.
+Over TCP, messages may be spread over packets or share one: the description says where each ends.
+
+**A field** has a `name` and a `type`:
+
+- `u8 u16 u24 u32 u40 u48 u56 u64` and `i8` to `i64` (signed), `f32 f64`; `le` or `be` on the end sets the
+  order for one (`u16le`). `varint` is seven bits a byte, the lowest first.
+- `text` and `bytes`: as long as `length` says, up to `until` (some text that ends it), or all that's left.
+  `length` is a number, a sum, or a whole number's type that comes first (`"length": "u16"`). `encoding` is for text.
+- `ipv4 ipv6 mac uuid`, and `skip` with a `length`, for what doesn't matter.
+
+and any of: `names` (what values mean: `{"1": "hello", "4-7": "reserved"}`), `flags` (what bits mean:
+`{"0x01": "urgent"}`), `bits` (a whole number split up from the top: `[{"name": "version", "size": 4}, ...]`),
+`show` (`hex`, `time` for seconds since 1970, or `ntp`), `scale` and `unit`, `about`, `when` (only there if a
+sum isn't 0), and `expect` (a value, or a list: anything else means it isn't this protocol).
+
+**A group** has `fields` of its own; `length` keeps them within so many bytes, and `repeat` (a sum, or
+`"all"` for as long as there are bytes) reads it again and again. **A choice** has `switch`, a sum, and
+`cases`: `{"1": [fields], "2,5-7": [fields], "else": [fields]}`.
+
+**A sum** is made of numbers, text in quotes, earlier fields by name, `+ - * // % & | ^ << >>`, comparisons, `and`, `or`,
+`not` and brackets. A field inside a group is `header.length`. One that wasn't there counts as 0. There's also
+`left` (bytes left, in the group or the packet), `at` (bytes read so far), `index` (which time round, from 0),
+`sport` and `dport`.
+
+- `.read(data: bytes, sport: int = 0, dport: int = 0) -> list[Message]` — The messages in some bytes; the last may have a `problem`. Empty if it isn't this protocol.
+
+### `Message(protocol: 'Protocol', values: list[Value], size: int = 0, problem: str = '')`
+
+*class*
+
+One message of a described protocol. `problem` says what's wrong with it, if it didn't fit.
+
+- `.info` — The message on one line.
+- `.walk() -> Iterator[tuple[str, Value]]` — Every field, groups first, with its whole name (`header.length`).
+- `.find(name: str) -> list[Value]` — The fields with a name: `length` finds it in any group, `header.length` only there.
+- `.get(name: str, default: Any = None) -> Any` — The value of the first field with a name.
+- `.lines() -> list[str]` — The message in full, a field to a line.
+- `.to_dict() -> dict[str, Any]`
+
+### `Value(name: str, value: Any, text: str, at: int = 0, size: int = 0, label: str = '', about: str = '', parts: list['Value'] = <factory>)`
+
+*class*
+
+One field of a message: its `value`, how it reads (`text`), and where it was, in bytes from the
+message's start. `parts` are the fields inside a group.
+
+- `.to_dict() -> dict[str, Any]`
+
+### `Dissector(protocols: Iterable[Protocol] | None = None)`
+
+*class*
+
+Decodes a capture's packets with some protocols, one packet at a time, in order: `add` gives the
+messages that end in each. TCP is put together first, so a message can be spread over packets.
+
+- `.add(d: Decoded) -> list[Message]` — The messages that end in a packet. For a split packet, give it whole.
+
 ## Workbench: TLS hellos
 
 `hearthglyph.bench.tls` — The start of a TLS conversation read, and its JA3, JA3S and JA4 fingerprints.
@@ -7547,7 +7648,7 @@ interface), those the `filter` keeps, until `count` packets or `seconds` have go
 :raises CaptureError: it can't capture there (rights, interface, system)
 :raises HearthValueError: the filter can't be read
 
-### `Capturer(iface: str | Sequence[str], filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, on_packet: Callable[[], None] | None = None, rotate: str = '', keep: int | None = None)`
+### `Capturer(iface: str | Sequence[str], filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, on_packet: Callable[[], None] | None = None, rotate: str = '', keep: int | None = None, protocols: Sequence[Protocol_ | str] = ())`
 
 *class*
 
@@ -7556,6 +7657,8 @@ A capture running in the background, summed up as it goes (`summary`, a
 `.pcapng` or there are several interfaces.
 
 - `iface` — an interface, several (a list, or names with commas between), or `any`
+- `protocols` — described protocols to look for as well as the built-in ones, or their files. A filter on
+    what's in their messages counts only the packets it keeps, but the file gets all it had to look at
 - `rotate` — start a new file every so often: `"100MB"`, `"1h"`, or `"100MB,1h"` for whichever is first
 - `keep` — with `rotate`, how many files to keep: the oldest of this capture's are deleted
 - `on_packet` — called (from the capturing thread) after each packet
@@ -7627,12 +7730,12 @@ Packets from one device, as :mod:`hearthglyph.bench.capture` reads them.
 
 `hearthglyph.bench.pcap_ui`
 
-### `PcapScene(source: str | Path | Capture, filter: str | Filter = '')`
+### `PcapScene(source: str | Path | Capture, filter: str | Filter = '', protocols: Sequence[str | Path] = ())`
 
 *class* · extends `Scene`
 
 A capture, summed up. `tab` goes through Summary, Flows, Sites, DNS, Packets, HTTP,
-Handshakes (how encrypted conversations started, with fingerprints) and Devices (what's on the network, by
+Messages (of described protocols), Handshakes (how encrypted conversations started, with fingerprints) and Devices (what's on the network, by
 its own account) and Findings (what's worth a look, and why); enter on a flow shows its packets, enter on a packet shows it decoded and as bytes, enter
 on an HTTP request shows it with its answer; `f` follows a flow's conversation; `/` filters any
 table (`app ~ dns`, `bytes > 10000`); `ctrl+e` exports (flows as `.csv`, or everything
@@ -7641,8 +7744,12 @@ as `.json`).
 - `source` — a capture file's path, or a `hearthglyph.bench.pcap.Capture` already read
 - `filter` — keep only some of a file's packets (text, or a
     `hearthglyph.bench.filters.Filter`)
+- `protocols` — files describing protocols to look for (see :mod:`hearthglyph.bench.dissect`); `ctrl+r`
+    reads them and the capture again, to try a change to one
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.reread() -> None` — Read the capture again, with its protocols' files as they are now.
+- `.show_message(row: dict) -> None`
 - `.show_flow(row: dict) -> None`
 - `.follow() -> None` — Follow the conversation of the chosen flow, or the one whose packets are showing.
 - `.export() -> None`
@@ -7718,13 +7825,13 @@ twice a second. `s` stops and opens the whole capture (flows, packets and the re
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_pcap(path: str, filter: str | Filter = '', **app_options: Any) -> None`
+### `run_pcap(path: str, filter: str | Filter = '', protocols: Sequence[str] = (), **app_options: Any) -> None`
 
 *function*
 
 Open a capture file, whole or only the packets a `filter` keeps.
 
-### `run_live(iface: str, filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, rotate: str = '', keep: int | None = None, **app_options: Any) -> None`
+### `run_live(iface: str, filter: str | Filter = '', write: str | None = None, count: int | None = None, seconds: float | None = None, rotate: str = '', keep: int | None = None, protocols: Sequence[str] = (), **app_options: Any) -> None`
 
 *function*
 

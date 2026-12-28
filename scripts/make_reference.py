@@ -269,7 +269,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Workbench: the netwatch screen", "hearthglyph.bench.netwatch_ui", ["NetwatchScene", "run_netwatch"], ""),
     ("Workbench: packet captures", "hearthglyph.bench.pcap",
      ["read", "read_bytes", "Capture", "Flow", "Packet", "Decoded", "PcapError", "packets", "decode", "summarize",
-      "Summarizer", "Reassembler", "Piece", "tls_server_name", "http_request", "write_pcap", "PcapWriter", "PcapngWriter", "RotatingWriter", "parse_rotate", "build", "MAX_PACKETS"],
+      "Summarizer", "Reassembler", "Piece", "tls_server_name", "http_request", "write_pcap", "PcapWriter", "PcapngWriter", "RotatingWriter", "parse_rotate", "Heard", "MAX_MESSAGES", "build", "MAX_PACKETS"],
      "What ``hearthglyph pcap`` uses: .pcap and .pcapng files read and summed up in pure Python."),
     ("Workbench: packet filters", "hearthglyph.bench.filters", ["parse_filter", "Filter", "PORT_NAMES"],
      "The filter language for live captures and capture files: "
@@ -287,6 +287,9 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Workbench: what's worth a look", "hearthglyph.bench.expert",
      ["Finding", "Limits", "Expert", "regular", "LEVELS"],
      "Trouble on the network, and signs of someone up to no good, pointed out in a capture."),
+    ("Workbench: your own protocols", "hearthglyph.bench.dissect",
+     ["load_protocol", "read_protocol", "Protocol", "Message", "Value", "Dissector", "built_in", "PROTOCOLS"],
+     "A network protocol described as data, and its messages decoded in captures."),
     ("Workbench: TLS hellos", "hearthglyph.bench.tls",
      ["records", "client_hello", "ClientHello", "server_hello", "ServerHello", "cipher_name", "CIPHERS", "VERSIONS"],
      "The start of a TLS conversation read, and its JA3, JA3S and JA4 fingerprints."),

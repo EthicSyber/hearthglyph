@@ -259,6 +259,10 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--write", metavar="FILE", default=None, help="save the live capture to a file too (.pcap, or .pcapng)")
     pc.add_argument("--rotate", metavar="WHEN", default="", help="with --write, start a new file every so often: 100MB, 1h, or 100MB,1h")
     pc.add_argument("--keep", type=int, metavar="N", default=None, help="with --rotate, keep only the newest N files")
+    pc.add_argument("--protocol", metavar="FILE", action="append", default=None,
+                    help="decode a protocol described in a JSON file too (more than once for several)")
+    pc.add_argument("--protocols", action="store_true", help="list the described protocols it knows")
+    pc.add_argument("--messages", action="store_true", help="print the messages of described protocols, field by field")
     pc.add_argument("--extract", metavar="DIR", default=None,
                     help="save the files HTTP carried in a folder, unchecked (nothing there is replaced)")
     pc.add_argument("--packets", type=int, metavar="N", default=None, help="stop after N packets")
@@ -784,6 +788,9 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if args.template == "strategy":
             print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --edit maps/1-meadow.json\n"
                   f"  python game.py --units\n  pytest")
+            return 0
+        if args.template == "protocol":
+            print(f"\nnext:\n  cd {folder}\n  python sample.py\n  hearthglyph pcap sample.pcap --protocol protocol.json\n  pytest")
             return 0
         main_file = "app.py" if args.template == "app" else "tool.py"
         print(f"\nnext:\n  cd {folder}\n  python {main_file}\n  pytest")
@@ -1454,15 +1461,25 @@ def _interfaces() -> int:
 
 
 def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    from .errors import HearthglyphException
     from .bench.pcap import read
     if args.format not in (None, "text", "json", "csv"):
         ap.error("pcap prints --format text, json or csv (the flows)")
     if args.interfaces:
         return _interfaces()
-    from .bench.filters import parse_filter
-    from .errors import HearthglyphException
+    from .bench.dissect import with_built_in
     try:
-        flt = parse_filter(args.filter)
+        known = with_built_in(args.protocol or ())
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.protocols:
+        for p in known:
+            print(f"{p.name:<10} {p.title}: {p.about}" if p.about else f"{p.name:<10} {p.title}")
+            print(f"{'':<10} {p.on}  {p.path}")
+        return 0
+    from .bench.filters import parse_filter
+    try:
+        flt = parse_filter(args.filter, protocols=known)
     except HearthglyphException as e:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     if args.keep is not None and not args.rotate or args.rotate and not (args.write and args.capture):
@@ -1473,11 +1490,11 @@ def _pcap(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _capture(args, flt)
     if len(args.args) != 1:
         ap.error("give one capture file: hearthglyph pcap capture.pcapng (or --capture IFACE to capture live)")
-    if not args.format and sys.stdout.isatty() and not args.follow and not args.extract:
+    if not args.format and sys.stdout.isatty() and not args.follow and not args.extract and not args.messages:
         from .bench.pcap_ui import run_pcap
-        run_pcap(args.args[0], flt, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        run_pcap(args.args[0], flt, args.protocol or (), mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
         return 0
-    return _print_capture(args, read(args.args[0], filter=flt))
+    return _print_capture(args, read(args.args[0], filter=flt, protocols=known))
 
 
 def _print_capture(args: argparse.Namespace, cap: Any) -> int:
@@ -1496,6 +1513,16 @@ def _print_capture(args: argparse.Namespace, cap: Any) -> int:
             print(f"{path}  {len(x.response.body):,} B  {x.type or '?'}  {x.url or x.server}"
                   + (f"  ({x.response.note})" if x.response.note else ""))
         print(f"{len(saved)} file{'' if len(saved) == 1 else 's'} saved. They haven't been checked: treat them as you would a stranger's")
+    elif args.messages:
+        if args.format == "json":
+            print(json.dumps([m.to_dict() for m in cap.messages], indent=1))
+        for m in cap.messages if args.format != "json" else ():
+            print(f"#{m.packet} {m.t - (cap.first or 0):.3f}s  {m.src} → {m.dst}")
+            print("\n".join("  " + ln for ln in m.message.lines()))
+        if not cap.messages:
+            print("no messages of a protocol it knows (--protocols lists them)", file=sys.stderr)
+        elif sum(cap.message_counts.values()) > len(cap.messages):
+            print(f"hearthglyph: only the first {len(cap.messages):,} messages were kept (--filter can narrow it down)", file=sys.stderr)
     elif args.follow:
         found = streams(cap)
         if args.format == "json":
@@ -1517,12 +1544,13 @@ def _print_capture(args: argparse.Namespace, cap: Any) -> int:
 
 def _capture(args: argparse.Namespace, flt: object) -> int:
     from .bench.capture import Capturer
-    if not args.format and sys.stdout.isatty() and not args.follow and not args.extract:
+    if not args.format and sys.stdout.isatty() and not args.follow and not args.extract and not args.messages:
         from .bench.pcap_ui import run_live
-        run_live(args.capture, flt, args.write, args.packets, args.seconds, args.rotate, args.keep, mouse=not args.no_mouse,
+        run_live(args.capture, flt, args.write, args.packets, args.seconds, args.rotate, args.keep, args.protocol or (), mouse=not args.no_mouse,
                  fps=args.fps, debug=args.debug, log_file=args.log)
         return 0
-    c = Capturer(args.capture, flt, args.write, args.packets, args.seconds, rotate=args.rotate, keep=args.keep)
+    c = Capturer(args.capture, flt, args.write, args.packets, args.seconds, rotate=args.rotate, keep=args.keep,
+                 protocols=args.protocol or ())
     c.start()
     try:
         while c.running:

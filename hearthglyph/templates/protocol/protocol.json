@@ -1,0 +1,20 @@
+{
+  "name": "station",
+  "title": "Weather station",
+  "about": "What __TITLE__ says about the weather",
+  "on": "udp port 4210",
+  "fields": [
+    {"name": "magic", "type": "bytes", "length": 2, "expect": "57 58", "about": "WX: anything else isn't one of these"},
+    {"name": "kind", "type": "u8", "names": {"1": "hello", "2": "readings", "3": "goodbye"}},
+    {"name": "station", "type": "text", "length": "u8"},
+    {"when": "kind == 2", "fields": [
+      {"name": "taken", "type": "u32", "show": "time"},
+      {"name": "count", "type": "u8"},
+      {"name": "reading", "repeat": "count", "fields": [
+        {"name": "what", "type": "u8", "names": {"1": "temperature", "2": "wind", "3": "rain"}},
+        {"name": "value", "type": "i16", "scale": 0.1}
+      ]}
+    ]}
+  ],
+  "info": "{kind} from {station}"
+}

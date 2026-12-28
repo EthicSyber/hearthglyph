@@ -30,12 +30,13 @@ from ..errors import CorruptSaveError, HearthValueError, StorageError
 
 if TYPE_CHECKING:
     from .decoders import Device, Handshake
+    from .dissect import Message, Protocol
     from .expert import Expert, Finding
     from .filters import Filter
 
 __all__ = ["PcapError", "Packet", "Decoded", "Flow", "Capture", "read", "read_bytes", "packets", "decode",
            "tls_server_name", "http_request", "Piece", "Reassembler", "write_pcap", "build", "MAX_PACKETS", "LINKTYPES", "Summarizer",
-           "summarize", "PcapWriter", "PcapngWriter", "RotatingWriter", "parse_rotate", "ICMP_TYPES", "ICMP6_TYPES"]
+           "summarize", "PcapWriter", "PcapngWriter", "RotatingWriter", "Heard", "MAX_MESSAGES", "parse_rotate", "ICMP_TYPES", "ICMP6_TYPES"]
 
 #: Packets kept for the packet list (flows and counts cover every packet however many there are).
 MAX_PACKETS = 200_000
@@ -196,6 +197,7 @@ class Decoded:
     seq: int = 0                     # TCP: where its payload goes in the conversation
     ack: int = 0                     # TCP: how far the other side's was received
     window: int = 0                  # TCP: how much more it has room for, before any scaling
+    messages: "list[Message]" = field(default_factory=list)        # of described protocols, that end in it
     piece: Piece | None = None       # set if it's one piece of a packet split on the way
 
 
@@ -369,11 +371,14 @@ class Flow:
     b_bytes: int = 0
     flags: set = field(default_factory=set)
     names: set = field(default_factory=set)
+    kit: str = ""                    # the described protocol found in it
     seen: str = ""                   # what it turned out to be: tls, quic, ssh, http or http2
 
     @property
     def app(self) -> str:
         """What it probably was, from its ports (and what was seen in it)."""
+        if self.kit:
+            return self.kit
         if self.seen in ("quic", "ssh", "http2"):
             return self.seen
         for end in (self.b, self.a):
@@ -400,6 +405,23 @@ def _end(addr: str, port: int, proto: str) -> str:
 
 
 @dataclass
+class Heard:
+    """A message of a described protocol: when, between which ends, and the number of the packet it ends in (from 1)."""
+    t: float
+    src: str
+    dst: str
+    packet: int
+    message: "Message"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"t": round(self.t, 6), "src": self.src, "dst": self.dst, "packet": self.packet, **self.message.to_dict()}
+
+
+#: Messages kept (every one is counted)
+MAX_MESSAGES = 50_000
+
+
+@dataclass
 class Capture:
     """A whole capture, summed up: :attr:`flows` (biggest first), :attr:`protocols`,
     :attr:`talkers`, :attr:`dns`, :attr:`names` and the first :data:`MAX_PACKETS` :attr:`packets`."""
@@ -422,6 +444,8 @@ class Capture:
     filter: str = ""                 # the filter it was read with, and how many packets that left out
     left_out: int = 0
     dropped: int = 0                 # packets a live capture missed, when they came too fast
+    messages: list[Heard] = field(default_factory=list)            # of described protocols: the first MAX_MESSAGES
+    message_counts: Counter = field(default_factory=Counter)       # all of them, by protocol
     interfaces: list[str] = field(default_factory=list)            # by name, as Packet.interface numbers them
     per_interface: Counter = field(default_factory=Counter)        # packets from each, by that number
     _expert: Expert | None = field(default=None, repr=False)
@@ -457,7 +481,7 @@ class Capture:
                 "protocols": dict(self.protocols.most_common()), "talkers": dict(self.talkers.most_common(10)),
                 "dns_questions": sum(1 for q in self.dns if q[4] is None),
                 "dns_answers": sum(1 for q in self.dns if q[4] is not None), "names": len(self.names),
-                "handshakes": len(self.handshakes), "devices": len(self.devices),
+                "messages": dict(self.message_counts), "handshakes": len(self.handshakes), "devices": len(self.devices),
                 "cut_short": self.truncated, "undecoded": self.undecoded}
 
     def to_dict(self) -> dict[str, Any]:
@@ -466,7 +490,8 @@ class Capture:
                         for t, c, n, ty, a in self.dns],
                 "names": [{"t": round(t, 6), "client": c, "server": s, "how": h, "name": n}
                           for t, c, s, h, n in self.names],
-                "handshakes": [h.to_dict() for h in self.handshakes], "devices": [d.to_dict() for d in self.devices]}
+                "handshakes": [h.to_dict() for h in self.handshakes], "devices": [d.to_dict() for d in self.devices],
+                "messages": [m.to_dict() for m in self.messages]}
 
     def text(self, top: int = 15) -> str:
         s = self.summary()
@@ -492,6 +517,10 @@ class Capture:
             lines += ["", "Sites (TLS names and HTTP hosts)"]
             seen = Counter(n for _t, _c, _s, _h, n in self.names)
             lines += [f"  {n}  ×{k}" for n, k in seen.most_common(top)]
+        if self.messages:
+            lines += ["", "Messages (" + ", ".join(f"{k} {v:,}" for k, v in self.message_counts.most_common()) + ")"]
+            said = Counter((m.message.protocol.name, m.message.info) for m in self.messages)
+            lines += [f"  {name:<8} {info}  ×{k}" for (name, info), k in said.most_common(top)]
         if self.handshakes:
             lines += ["", "Programs, by how they start (JA4, or HASSH for SSH)"]
             kinds: dict[tuple[str, str, str], Counter] = {}
@@ -590,11 +619,16 @@ class Summarizer:
     :meth:`result` for the :class:`Capture` so far. Safe to read from another thread. With a
     ``filter``, packets it doesn't keep are only counted (``left_out``)."""
 
-    def __init__(self, path: str = "", keep: int = MAX_PACKETS, filter: "str | Filter" = ""):
+    def __init__(self, path: str = "", keep: int = MAX_PACKETS, filter: "str | Filter" = "",
+                 protocols: "Iterable[Protocol | str | Path]" = ()):
         import threading
+        from .dissect import Dissector, with_built_in
+        known = with_built_in(protocols)
         if isinstance(filter, str):
             from .filters import parse_filter
-            filter = parse_filter(filter)
+            filter = parse_filter(filter, protocols=known)
+        own = {p.name for p in filter.protocols}     # as the filter knows them, if it was read elsewhere
+        self._dissector = Dissector([*filter.protocols, *(p for p in known if p.name not in own)])
         self.filter = filter
         self.cap = Capture(path, filter=str(filter))
         self.keep = keep
@@ -628,6 +662,9 @@ class Summarizer:
         cap, flows = self.cap, self._flows
         d = decode(p)
         whole = self._pieces.add(p, d) if d.piece is not None else p
+        full = d if whole is p else decode(whole) if whole is not None else None
+        if full is not None and full.proto in ("tcp", "udp"):        # before the filter, which may look inside messages
+            full.messages = d.messages = self._dissector.add(full)
         if self.filter and not self.filter(d):
             cap.left_out += 1
             return d
@@ -670,9 +707,16 @@ class Summarizer:
             f.b_bytes += p.length
         if d.flags:
             f.flags.update(c for c in d.flags if c in "SFR")
-        if whole is None:                            # the rest of it is still to come
+        if d.messages:
+            f.kit = d.messages[0].protocol.name
+            cap.protocols[f.kit] += 1
+            for m in d.messages:
+                cap.message_counts[m.protocol.name] += 1
+                if len(cap.messages) < MAX_MESSAGES:
+                    cap.messages.append(Heard(p.t, src, dst, cap.count, m))
+        if full is None:                             # the rest of it is still to come
             return d
-        self._carried(p, d if whole is p else decode(whole), f, src, dst)
+        self._carried(p, full, f, src, dst)
         return d
 
     def _carried(self, p: Packet, d: Decoded, f: Flow, src: str, dst: str) -> None:
@@ -731,18 +775,22 @@ class Summarizer:
 
 
 def summarize(source: Iterable[Packet], path: str = "", keep: int = MAX_PACKETS,
-              filter: "str | Filter" = "") -> Capture:
+              filter: "str | Filter" = "",
+              protocols: "Iterable[Protocol | str | Path]" = ()) -> Capture:
     """Sum packets up into a :class:`Capture`: all of them, or those the ``filter`` keeps."""
-    s = Summarizer(path, keep, filter)
+    s = Summarizer(path, keep, filter, protocols)
     for p in source:
         s._add(p)
     return s.result()
 
 
-def read(path: str | Path, keep: int = MAX_PACKETS, filter: "str | Filter" = "") -> Capture:
+def read(path: str | Path, keep: int = MAX_PACKETS, filter: "str | Filter" = "",
+              protocols: "Iterable[Protocol | str | Path]" = ()) -> Capture:
     """Read and sum up a capture file: all of it, or only the packets a ``filter`` keeps
     (``"tcp port 443 and not net 10.0.0.0/8"``; see :func:`~hearthglyph.bench.filters.parse_filter`).
 
+    :param protocols: described protocols to look for as well as the built-in ones, or their files
+        (see :mod:`hearthglyph.bench.dissect`)
     :raises PcapError: it isn't a capture, or it's damaged
     :raises StorageError: it can't be read
     :raises HearthValueError: the filter can't be read
@@ -750,22 +798,24 @@ def read(path: str | Path, keep: int = MAX_PACKETS, filter: "str | Filter" = "")
     p = Path(path)
     try:
         with p.open("rb") as f:
-            return _read(f, str(p), keep, filter)
+            return _read(f, str(p), keep, filter, protocols)
     except PcapError:
         raise
     except OSError as e:
         raise StorageError(f"couldn't read {p.name}: {e.strerror or e}", cause=e, path=str(p)) from e
 
 
-def read_bytes(data: bytes, keep: int = MAX_PACKETS, filter: "str | Filter" = "") -> Capture:
+def read_bytes(data: bytes, keep: int = MAX_PACKETS, filter: "str | Filter" = "",
+              protocols: "Iterable[Protocol | str | Path]" = ()) -> Capture:
     """Sum up a capture held in memory."""
     import io
-    return _read(io.BytesIO(data), "", keep, filter)
+    return _read(io.BytesIO(data), "", keep, filter, protocols)
 
 
-def _read(f: BinaryIO, path: str, keep: int, filter: "str | Filter") -> Capture:
+def _read(f: BinaryIO, path: str, keep: int, filter: "str | Filter",
+          protocols: "Iterable[Protocol | str | Path]") -> Capture:
     names: list[str] = []
-    cap = summarize(packets(f, names), path, keep, filter)
+    cap = summarize(packets(f, names), path, keep, filter, protocols)
     cap.interfaces = names
     return cap
 
