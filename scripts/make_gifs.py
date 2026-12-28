@@ -810,7 +810,9 @@ def _client_hello(name: str) -> bytes:
 
 
 def sample_capture() -> Path:
-    """A made-up capture: a laptop looking names up, opening a few sites, and some chatter."""
+    """A made-up capture: a laptop looking names up, opening a few sites, setting its clock, and a port scan."""
+    import struct
+
     from hearthglyph.bench.dns import Message, Record, encode_message
     from hearthglyph.bench.pcap import build, write_pcap
     rng = random.Random(11)
@@ -828,18 +830,37 @@ def sample_capture() -> Path:
                   (t + 0.012, build(router, me, "udp", 53, 50300 + i, encode_message(a)))]
         t += 0.02
         sport += 1
-        items += [(t, build(me, addr, "tcp", sport, 443, flags="S")), (t + 0.02, build(addr, me, "tcp", 443, sport, flags="SA")),
-                  (t + 0.021, build(me, addr, "tcp", sport, 443, flags="A")),
-                  (t + 0.022, build(me, addr, "tcp", sport, 443, _client_hello(name)))]
+        hello, got = _client_hello(name), 1
+        said = 1 + len(hello)
+        items += [(t, build(me, addr, "tcp", sport, 443, flags="S", seq=0)),
+                  (t + 0.02, build(addr, me, "tcp", 443, sport, flags="SA", seq=0, ack=1)),
+                  (t + 0.021, build(me, addr, "tcp", sport, 443, flags="A", seq=1, ack=1)),
+                  (t + 0.022, build(me, addr, "tcp", sport, 443, hello, seq=1, ack=1))]
         t += 0.05
         for _ in range(rng.randint(6, 40)):
             t += rng.random() * 0.03
-            items.append((t, build(addr, me, "tcp", 443, sport, bytes(rng.randint(600, 1400)))))
+            size = rng.randint(600, 1400)
+            items.append((t, build(addr, me, "tcp", 443, sport, bytes(size), seq=got, ack=said)))
+            got += size
             if rng.random() < 0.4:
-                items.append((t + 0.001, build(me, addr, "tcp", sport, 443, flags="A")))
+                items.append((t + 0.001, build(me, addr, "tcp", sport, 443, flags="A", seq=said, ack=got)))
         t += 0.3
-    items.append((t, build(me, "93.184.215.14", "tcp", 52200, 80,
-                           b"GET /index.html HTTP/1.1\r\nHost: example.com\r\nUser-Agent: curl/8.4\r\n\r\n")))
+    page = b"<!doctype html>\n<title>Example</title>\n<h1>Hello from the example page</h1>\n" + b"<p>More of it.</p>\n" * 12
+    asked = b"GET /index.html HTTP/1.1\r\nHost: example.com\r\nUser-Agent: curl/8.4\r\n\r\n"
+    answer = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: %d\r\n\r\n" % len(page) + page
+    web, seq = "93.184.215.14", 1
+    items += [(t, build(me, web, "tcp", 52200, 80, flags="S", seq=0)), (t + 0.02, build(web, me, "tcp", 80, 52200, flags="SA", seq=0, ack=1)),
+              (t + 0.021, build(me, web, "tcp", 52200, 80, asked, seq=1, ack=1))]
+    for k in range(0, len(answer), 200):
+        items.append((t + 0.05 + k / 1e5, build(web, me, "tcp", 80, 52200, answer[k:k + 200], seq=seq + k, ack=1 + len(asked))))
+    for k in range(3):                               # its clock, set by NTP
+        ntp = [int((t + k * 0.4 + d + 2_208_988_800) * 2 ** 32) for d in (-30.0, 0.0, 0.01, 0.0101)]
+        items += [(t + k * 0.4, build(me, "17.253.34.123", "udp", 123, 123, struct.pack("!4B2I4s4Q", 0x23, 0, 6, 0, 0, 0, b"", 0, 0, 0, ntp[1]))),
+                  (t + k * 0.4 + 0.02, build("17.253.34.123", me, "udp", 123, 123,
+                                             struct.pack("!4B2I4s4Q", 0x24, 1, 6, 236, 0, 66, b"GPSs", ntp[0], ntp[1], ntp[2], ntp[3])))]
+    for k, port in enumerate(range(20, 60)):         # something looking round
+        items += [(t + 1 + k * 0.03, build("192.168.1.66", me, "tcp", 41000 + k, port, flags="S", seq=9)),
+                  (t + 1.001 + k * 0.03, build(me, "192.168.1.66", "tcp", port, 41000 + k, flags="SA" if port == 22 else "RA", ack=10))]
     for k in range(6):
         items.append((t + k * 0.5, build("192.168.1.31", "224.0.0.251", "udp", 5353, 5353, bytes(80))))
         items.append((t + k * 0.5 + 0.1, build(me, "1.1.1.1", "icmp")))
@@ -852,12 +873,21 @@ def sample_capture() -> Path:
 def clip_pcap() -> None:
     from hearthglyph.bench.pcap_ui import PcapScene
     scene = PcapScene(str(sample_capture()))
-    script: list = [settled(lambda: scene.cap is not None or scene.error is not None), ("wait", 3.0),
-                    "tab", ("wait", 1.6), "down", ("wait", 0.3), "enter", ("wait", 1.6)]
-    script += ["down", ("wait", 0.2), "down", ("wait", 0.2), "down", ("wait", 0.3), "enter", ("wait", 2.6),
-               "escape", ("wait", 0.4), "escape", ("wait", 0.6), "tab", ("wait", 2.0), "tab", ("wait", 2.2)]
+    script: list = [settled(lambda: scene.cap is not None or scene.error is not None), ("wait", 2.6),
+                    "tab", ("wait", 1.4), "down", ("wait", 0.3), "enter", ("wait", 1.4)]
+    script += ["down", ("wait", 0.2), "down", ("wait", 0.2), "down", ("wait", 0.3), "enter", ("wait", 2.2),
+               "escape", ("wait", 0.4), "escape", ("wait", 0.4), "tab", ("wait", 0.8), "tab", ("wait", 0.8), "tab", ("wait", 0.5),
+               "tab", settled(lambda: "HTTP" in scene.views), ("wait", 0.8), "enter", ("wait", 2.0), "escape", ("wait", 0.3),
+               "tab", ("wait", 0.8), "down", ("wait", 0.3), "enter", ("wait", 2.2), "escape", ("wait", 0.3), "tab", ("wait", 1.0), "tab", ("wait", 0.3),
+               "tab", ("wait", 1.4), "enter", ("wait", 2.8)]
     record("pcap", scene, (112, 30), script, "hearthglyph pcap laptop.pcap", fps=12,
            setup=lambda app: app.keymap.standard())
+
+
+def clip_greenhouse() -> None:
+    """Tutorial 29: a pretend night, played quickly."""
+    record("greenhouse", example("t29_greenhouse").main([]), (104, 22), [("wait", 38.0), "down", ("wait", 2.5)],
+           "python examples/t29_greenhouse.py", fps=8)
 
 
 def _replay_of_chunks(run: str, chunk: int = 9):
@@ -1499,7 +1529,7 @@ def tour(name: str) -> None:
             if i >= len(frames):
                 break
             f = frames[i]
-            if f.width > TOUR_WIDTH:
+            if f.width > TOUR_WIDTH * 1.05:                  # a little over is let be: shrinking it would only blur it
                 f = f.resize((TOUR_WIDTH, round(f.height * TOUR_WIDTH / f.width)), Image.Resampling.LANCZOS)
             picked.append(f)
         parts.append(picked)
@@ -2059,7 +2089,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http,
          "ip": clip_ip, "dns": clip_dns, "headers": clip_headers, "sockets": clip_sockets, "ports": clip_ports,
-         "netwatch": clip_netwatch, "pcap": clip_pcap, "climb": clip_climb, "warden": clip_warden,
+         "netwatch": clip_netwatch, "pcap": clip_pcap, "greenhouse": clip_greenhouse, "climb": clip_climb, "warden": clip_warden,
          "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,
          "weather": clip_weather, "bigtext": clip_bigtext, "crypt": clip_crypt, "dungeonedit": clip_dungeonedit,

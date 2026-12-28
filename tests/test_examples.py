@@ -829,3 +829,30 @@ def test_t28_volley():
     apps[0].close()
     with pytest.raises(SystemExit):
         mod.play(["--join", "", "k"])
+
+
+def test_t29_greenhouse(tmp_path, capsys):
+    from hearthglyph.bench.pcap import read
+    mod = load("t29_greenhouse")
+    reading = mod.message("tomatoes", 16.5, 64, 80)
+    assert reading.hex(" ") == "47 48 01 08 74 6f 6d 61 74 6f 65 73 00 a5 40 50"          # as the tutorial shows it
+    m = mod.GREENHOUSE.read(reading)[0]
+    assert m.info == "tomatoes reading 16.5 °C 64 %" and m.get("heat") == 16.5
+    assert mod.GREENHOUSE.read(mod.message("ferns", 16, 60, 9))[0].info == "ferns battery low"
+    assert mod.GREENHOUSE.read(b"something else") == [] and mod.night() == mod.night()
+
+    scene = mod.main([])
+    app = App(scene, headless=(110, 30))
+    for _ in range(40 * 10):
+        app.update(1 / 10)
+    shot = app.step(dt=0)
+    assert scene.benches["tomatoes"]["heat"][-1] < mod.FROST < scene.benches["seedlings"]["heat"][-1]
+    assert [f.kind for f in scene.findings] == ["port-scan"] + ["on-the-clock"] * 3
+    assert "battery low" in shot and "tried 70 ports" in shot and "Open: 80." in shot
+    app.feed(Key("down"))
+    assert "calling home" in " ".join(app.step(dt=0).split())
+
+    assert mod.main(["--save", str(tmp_path / "night.pcap")]) is None and "wrote" in capsys.readouterr().out
+    cold = read(tmp_path / "night.pcap", protocols=[tmp_path / "greenhouse.json"], filter="greenhouse.heat < 5")
+    assert cold.count > 5 and {h.message.get("sensor") for h in cold.messages} == {"tomatoes"}
+    assert len(mod.main([str(tmp_path / "night.pcap")]).waiting) == len(mod.night())

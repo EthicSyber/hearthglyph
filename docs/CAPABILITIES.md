@@ -556,7 +556,7 @@ hearthglyph pack my-mine                       # the game, its files and hearthg
 | ![This computer's listening ports filtered to those open to every network, then a host checked](images/ports.gif) | ![Five hosts watched: a slow spell, a host down and back, and the traffic on each interface](images/netwatch.gif) |
 | `ports`: each listening port's program and who can reach it; `c` checks a host (yours only) | `netwatch`: latency, jitter and loss by TCP connect (no admin rights), with alerts |
 
-![A capture read: flows, one flow's packets, a TLS hello decoded, then the sites and DNS lookups](images/pcap.gif)
+![A capture read: flows, a TLS hello decoded, a web page put back together, a clock being set, then a port scan pointed out](images/pcap.gif)
 
 `pcap`: tcpdump and Wireshark captures read in pure Python, or captured live on Linux, macOS and Windows (with Npcap).
 Enter on a flow shows its packets; enter on a packet shows it decoded and as bytes.

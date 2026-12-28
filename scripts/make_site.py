@@ -450,8 +450,8 @@ Each template is a playable game made of files, with its own tests and a key int
 
 SECURITY_INTRO = {
     "capture": ("Capture 2.0", "⇄", "0.22",
-                "Packet capture that filters in the kernel, follows whole conversations and reads more protocols, "
-                "building on today's `hearthglyph pcap` and live capture."),
+                "Packet capture that filters in the kernel, follows whole conversations, points out what's worth "
+                "a look and decodes protocols you describe, all in `hearthglyph pcap`."),
     "scanning": ("Scanning and scripts", "⌖", "0.23",
                  "Find what's on your own network and what it runs, with an nmap-style scripting engine whose "
                  "library holds safe checks only: no exploits, no password guessing."),
@@ -461,6 +461,19 @@ SECURITY_INTRO = {
     "siem": ("SIEM", "◉", "0.25 – 0.26",
              "Gather logs from your machines, search them, detect what matters with rules (Sigma included), "
              "and work alerts as cases, all on the standard library and sqlite."),
+}
+
+# What a part of the security track does, once it's out (the rest are read from the roadmap)
+SECURITY_DONE = {
+    "capture": [
+        "Live capture on macOS, Linux and Windows (with Npcap), on several interfaces at once, and into files that rotate",
+        "A filter language for live captures and files, run in the kernel on macOS and Linux",
+        "Conversations put back together: read as text or hex, with web requests, answers and files saved out of them",
+        "The names of sites reached over TLS and QUIC, fingerprints of the programs talking, and the devices on the network",
+        "What's worth a look: port scans, open passwords, slow or refused connections, and traffic that keeps to a beat",
+        "Protocols described in a JSON file and decoded live, with filters on their fields; MQTT, Modbus, NTP, STUN and "
+        "Wake-on-LAN come with it",
+    ],
 }
 
 DEMOS = [
@@ -772,8 +785,8 @@ class Site:
           <span class="more">Explore <span class="arrow">→</span></span></div>
       </a>""" for t in TOPICS)
         security = "".join(f"""
-        <div class="step soon reveal"><a class="card lift" href="security/{k}.html" style="padding:16px 20px">
-          <div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><h3 style="margin:0"><span class="g">{g}</span>{html.escape(n)}</h3><span class="chip soon">{v}</span></div>
+        <div class="step{"" if k in SECURITY_DONE else " soon"} reveal"><a class="card lift" href="security/{k}.html" style="padding:16px 20px">
+          <div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><h3 style="margin:0"><span class="g">{g}</span>{html.escape(n)}</h3><span class="chip{"" if k in SECURITY_DONE else " soon"}">{v}</span></div>
           <p style="margin-top:6px">{Markdown().inline(lead)}</p></a></div>""" for k, (n, g, v, lead) in SECURITY_INTRO.items())
         app_code, script_code, game_code = (html.escape(x) for x in _taste())
         body = f"""
@@ -810,7 +823,7 @@ class Site:
     <div class="grid">{cards}
       <a class="card reveal" href="security/index.html">
         <div class="shot"><img src="assets/images/pcap.gif" alt="The packet capture workbench" loading="lazy"></div>
-        <div class="body"><h3><span class="g">⛨</span>The security track</h3><p>Capture 2.0, network scanning with safe scripts, a firewall you can read and trust, and a SIEM: the releases after the games.</p>
+        <div class="body"><h3><span class="g">⛨</span>The security track</h3><p>Capture 2.0 is out. Next: network scanning with safe scripts, a firewall you can read and trust, and a SIEM.</p>
           <span class="more">See what's coming <span class="arrow">→</span></span></div>
       </a>
     </div>
@@ -836,7 +849,7 @@ class Site:
   <div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:40px;align-items:start">
     <div>
       <span class="eyebrow">Next</span><h2 class="brk" style="font:800 clamp(24px,3vw,34px)/1.2 var(--mono);margin:10px 0">The security track</h2>
-      <p class="lead">After the game releases come tools for watching and defending your own networks, built on today's packet capture, ports and DNS workbenches. Defensive by design: anything aimed beyond your own network asks first.</p>
+      <p class="lead">After the game releases come tools for watching and defending your own networks. Packet capture is out; scanning, a firewall and a SIEM come next. Defensive by design: anything aimed beyond your own network asks first.</p>
       <p><a class="btn" href="docs/roadmap.html">The whole roadmap <span class="arrow">→</span></a></p>
     </div>
     <div class="timeline">{security}</div>
@@ -910,35 +923,41 @@ class Site:
         for k, (name, glyph, ver, lead) in SECURITY_INTRO.items():
             url = f"security/{k}.html"
             items = []
+            done = SECURITY_DONE.get(k)
             for p in keys[k]:
-                bullets = plans.get(p, [])
+                bullets = done or plans.get(p, [])
                 title = p[0].upper() + p[1:] if p != "siem core" else "SIEM core"
                 if p == "siem detection and response":
                     title = "SIEM detection and response"
                 items.append(f"<h2 id='{slug(title)}'>{html.escape(title)}</h2><ul>" +
                              "".join(f"<li>{Markdown().inline(b)}</li>" for b in bullets) + "</ul>")
-            now = {"capture": ("pcap", "Packet captures read today: flows, protocols, sites, DNS, every packet, and live capture, with a filter language for both."),
+            now = {"capture": ("pcap", "A capture read: flows, a web page put back together, messages decoded, and a port scan pointed out."),
                    "scanning": ("ports", "Today: what's listening on this computer, which program, and who can reach it, plus a connect check of a host."),
                    "firewall": ("netwatch", "Today: hosts watched live for latency, loss and traffic, with alerts."),
                    "siem": ("view", "Today: any log as filterable columns, with a query language, summaries and diffs.")}[k]
+            soon = "" if done else ("<div class=\"soon-box\"><b>Planned, not built yet.</b> This page fills in as "
+                                    f"{ver} is built; until then it lists what's planned. {html.escape(now[1])}</div>")
+            if done:
+                items.append('<p>Start with <a href="../docs/tutorials/29-greenhouse.html">the tutorial</a>, or see every '
+                             'option on the <a href="../docs/cli.html">command line</a> page.</p>')
             body = f"""
 <section class="page-hero"><canvas class="embers" data-density=".45" aria-hidden="true"></canvas>
   <div class="wrap split">
-    <div><span class="eyebrow">The security track · coming in {ver}</span><h1><span class="glyphs">{glyph}</span> {html.escape(name)}</h1>
+    <div><span class="eyebrow">The security track · {"out in" if done else "coming in"} {ver}</span><h1><span class="glyphs">{glyph}</span> {html.escape(name)}</h1>
       <p class="lead">{Markdown().inline(lead)}</p><div class="cta" style="justify-content:flex-start"><a class="btn" href="index.html">The whole track <span class="arrow">→</span></a><a class="btn ghost" href="../network.html">Today's workbenches</a></div></div>
-    <div class="shot reveal"><img src="../assets/images/{now[0]}.gif" alt="{html.escape(now[1])}" data-zoom></div>
+    <div class="shot reveal"><img src="../assets/images/{now[0]}.gif" alt="{html.escape(now[1], quote=True)}" data-zoom></div>
   </div></section>
 <div class="wrap doc wide"><aside class="side"><h4>The security track</h4>{"".join(f'<a href="{kk}.html"{" class=on" if kk == k else ""}>{html.escape(v[0])}</a>' for kk, v in SECURITY_INTRO.items())}<h4>Today</h4><a href="../network.html">Workbenches</a><a href="../docs/roadmap.html">Roadmap</a></aside>
-<article class="prose"><div class="soon-box"><b>Planned, not built yet.</b> This page fills in as {ver} is built; until then it lists what's planned. {html.escape(now[1])}</div>
+<article class="prose">{soon}
 {"".join(items)}
 <h2 id="rules">Rules this track keeps</h2><ul><li>Defensive, for your own networks: anything aimed outside asks first (<code>--mine</code>), and scans are rate-limited.</li><li>Safe checks only: no exploits and no password guessing.</li><li>Zero dependencies: the standard library and sqlite3; raw-socket features say they need sudo and fall back where they can.</li></ul>
 </article></div>"""
             self.index(url, name, [Heading(2, x, x, slug(x)) for x in keys[k]], "the security track")
             self.write(url, self.layout(url, name, body, description=lead))
-            cards.append(f"""<a class="card reveal" href="{k}.html"><div class="body"><div style="display:flex;justify-content:space-between;align-items:center"><h3><span class="g">{glyph}</span>{html.escape(name)}</h3><span class="chip soon">{ver}</span></div><p>{Markdown().inline(lead)}</p><span class="more">What's planned <span class="arrow">→</span></span></div></a>""")
+            cards.append(f"""<a class="card reveal" href="{k}.html"><div class="body"><div style="display:flex;justify-content:space-between;align-items:center"><h3><span class="g">{glyph}</span>{html.escape(name)}</h3><span class="chip{"" if done else " soon"}">{ver}</span></div><p>{Markdown().inline(lead)}</p><span class="more">{"What it does" if done else "What's planned"} <span class="arrow">→</span></span></div></a>""")
         body = f"""
 <section class="page-hero"><canvas class="embers" data-density=".5" aria-hidden="true"></canvas>
-  <div class="wrap"><span class="eyebrow">Coming after the games</span><h1><span class="glyphs">⛨</span> The security track</h1>
+  <div class="wrap"><span class="eyebrow">Capture is out, the rest is on its way</span><h1><span class="glyphs">⛨</span> The security track</h1>
   <p class="lead">Tools for watching and defending your own networks, built on today's packet capture, ports, DNS and log workbenches. Each gets a page here as it's built.</p></div></section>
 <section class="band" style="padding-top:20px"><div class="wrap"><div class="grid">{"".join(cards)}</div>
 <div class="prose" style="margin-top:40px"><h2 id="today">Already here</h2><p>The thirteen workbenches are on the <a href="../network.html">networking page</a>: IP, DNS and mail, email headers, sockets, ports, network health and packet capture, all defensive and all with a command line that prints.</p></div></div></section>"""

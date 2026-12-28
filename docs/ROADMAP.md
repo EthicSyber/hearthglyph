@@ -40,8 +40,9 @@ release actually holds.
 | 0.19 | arcade: Ember Fall, falling blocks whose full rows burn and whose cinders blast; Ember Hearth, a match-three that feeds a fire, with brands, firepots and blazes; Ember Drive, a road racer at night in a black car with ember lights; Ember Wing, a shoot-'em-up in a sci-fi ember ship with red lasers and wardens; templates for each (blocks, match, racer and shmup), a game made of one file |
 | 0.20 | story and cards: visual novels written as plain text, the story editor and Hearth Kingdom: Lady Talos; stories and the games' menus in other languages, Spanish for everything; a deckbuilding engine and Lady Talos: Into the Moor, with arms and a forge; a metroidvania engine and Lady Talos: The Northern Deep; templates for a visual novel, a deckbuilder and a metroidvania; `hearthglyph pack`, a game in one file |
 | 0.21 | online fighting: Ember Duel between two computers, hosting and joining from the menu or the command line, choosing together, rematches and replays; rollback for any game of two players, a quick signed link over UDP and a pretend bad line to try it on; your own fighters and stages sent across and checked; the fighter template online, tutorial 28 and a guide to playing across the internet |
+| 0.22 | capture 2.0, the first of the security track: a fuller filter language, compiled for the kernel on macOS and Linux; capture on Windows through Npcap, on several interfaces at once and into files that rotate; conversations put back together, with web requests and files read out of them; TLS, QUIC and SSH handshakes with their fingerprints, and the devices on a network; what's worth a look, such as port scans, slow connections and call-home traffic; protocols described in a file and decoded live; tutorial 29 |
 
-## After 0.21
+## After 0.22
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
@@ -62,15 +63,6 @@ the last.
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 ## The security track
-
-**0.22, capture 2.0:**
-- done: a fuller filter language, with brackets, networks, port ranges, sizes and TCP flags
-- done: filters compiled for the kernel, on Linux and macOS
-- done: Windows capture through Npcap, several interfaces at once, and files that rotate
-- done: conversations put back together, with HTTP requests, answers and files read out of them
-- done: more decoders: TLS, QUIC and SSH handshakes with their fingerprints, DHCP and mDNS, and HTTP/2 that isn't encrypted
-- done: what's worth a look in a capture: resends, slow connections, scans, call-home traffic, open passwords
-- done: a dissector kit: a protocol described in a file, decoded live, with filters on its fields
 
 **0.23, scanning and scripts:**
 - host discovery

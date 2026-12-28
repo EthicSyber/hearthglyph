@@ -6,7 +6,17 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-28
+
+Capture 2.0, the first release of the security track. `hearthglyph pcap` captures on macOS, Linux and
+Windows, on several interfaces at once and into files that rotate, with filters that run in the kernel on
+macOS and Linux. It puts conversations back together and saves the files in them, names the sites, programs
+and devices talking, points out what's worth a look, and decodes protocols you describe in a file. There's
+a tutorial too. All of it only listens.
+
 ### Added
+- Tutorial 29, reading your own network: a watch over a greenhouse's sensors, with their protocol described
+  as data, and a pretend night to try it on.
 - A fuller packet filter language (`hearthglyph.bench.filters`): brackets, networks
   (`net 10.0.0.0/8`), port lists, ranges and names (`port 80,443`, `port 8000-8100`, `port dns`; a name
   means every port the flows call by it),
@@ -2792,7 +2802,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.18.1...v0.19.0
