@@ -19,6 +19,8 @@ from hearthglyph.games.duel import DuelMenu, fighters, stages
 from hearthglyph.term import App, Key, Paste
 from hearthglyph.term.link import Link
 
+from loopback import joined
+
 WICK = replace(TRAINEE, name="Wick", walk=2, hp=900)
 YARD = Stage("The Yard", 400, layers=[Layer("sun", 0.1, "#f0a050"), Layer("prop", 0.5, prop="tree", gap=60)])
 
@@ -36,7 +38,7 @@ class Pair:
     def __init__(self, spoil=None, sides=({}, {}), **say):
         self.clock = Clock()
         host = Link.host(0, "k", "127.0.0.1", clock=self.clock)
-        self.links = [host, Link.join("127.0.0.1", "k", host.port, clock=self.clock)]
+        self.links = joined(host, Link.join("127.0.0.1", "k", host.port, clock=self.clock))
         for _ in range(2000):
             for link in self.links:
                 link.poll()

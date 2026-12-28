@@ -14,6 +14,8 @@ from hearthglyph.errors import HearthTypeError, HearthValueError
 from hearthglyph.term import link as links
 from hearthglyph.term.link import MOST, Link, LinkError, new_key
 
+from loopback import joined
+
 
 class Clock:
     now = 100.0
@@ -31,7 +33,7 @@ def clock():
 def ends(clock):
     """A host and a guest, open."""
     host = Link.host(0, "ember", "127.0.0.1", clock=clock)
-    guest = Link.join("127.0.0.1", "ember", host.port, clock=clock)
+    host, guest = joined(host, Link.join("127.0.0.1", "ember", host.port, clock=clock))
     until(lambda: host.state == guest.state == "open", host, guest, clock=clock)
     yield host, guest
     host.close()
@@ -204,7 +206,7 @@ def test_joining_over_a_bad_line(clock):
 
 def test_another_version(clock, monkeypatch):
     host = Link.host(0, "k", "127.0.0.1", clock=clock)
-    guest = Link.join("127.0.0.1", "k", host.port, clock=clock)
+    host, guest = joined(host, Link.join("127.0.0.1", "k", host.port, clock=clock))
     monkeypatch.setattr(links, "_VERSION", 2)
     end = time.monotonic() + 10
     while "waiting" in (host.state, guest.state) and time.monotonic() < end:

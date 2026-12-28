@@ -12,6 +12,8 @@ from hearthglyph.errors import HearthValueError
 from hearthglyph.term import App, Key
 from hearthglyph.term.link import Link
 
+from loopback import joined
+
 NAMES = ("Ada", "Sam")
 
 
@@ -36,7 +38,7 @@ class Pair:
     def __init__(self, spoil=None, sides=({}, {}), **say):
         self.clock = Clock()
         host = Link.host(0, "k", "127.0.0.1", clock=self.clock)
-        self.links = [host, Link.join("127.0.0.1", "k", host.port, clock=self.clock)]
+        self.links = joined(host, Link.join("127.0.0.1", "k", host.port, clock=self.clock))
         for _ in range(2000):
             for link in self.links:
                 link.poll()
