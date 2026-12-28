@@ -562,7 +562,6 @@ class App:
             raise StateError("nothing to run: push a scene first")
         self.term.require_tty()
         self.running = True
-        tick = 1.0 / self.fps
         releases = self.key_releases or any(s.key_releases for s in self.stack)
         with self.term.session(mouse=self.mouse, title=self.title, key_releases=releases, suspend_key=False):
             if any(getattr(s, "mouse_moves", False) for s in self.stack):
@@ -570,7 +569,7 @@ class App:
             self.screen = Screen(self.term)
             self.term.on_resume = self.screen.invalidate
             last = time.monotonic()
-            next_tick = last + tick
+            next_tick = last + 1.0 / self.fps
             try:
                 while self.running and self.stack:
                     self._pump()
@@ -585,7 +584,7 @@ class App:
                     if now >= next_tick:
                         self.update(min(0.25, now - last))
                         last = now
-                        next_tick = max(next_tick + tick, now)
+                        next_tick = max(next_tick + 1.0 / self.fps, now)     # (a scene can change fps)
             except KeyboardInterrupt:
                 pass
             finally:

@@ -20,6 +20,7 @@ from typing import Any, Callable, Sequence
 from ..errors import HearthValueError
 from ..term import Key, Scene, Surface, key_hints
 from ..term.pixels import PixelCanvas, pixel_mode
+from ..term.words import tr
 from .fight import Character
 from .roster import ROSTER, portrait
 from .stage import STAGES, Stage
@@ -139,7 +140,7 @@ class SelectScene(Scene):
         if self.chosen[side]:
             return
         if action == "costume":
-            self.costume[side] = (self.costume[side] + 1) % (1 + len(self._costumes(self.cursor[side])))
+            self.costume[side] = (self.costume[side] + 1) % (1 + len(self.costumes(side)))
             self._play("blip")
         elif action == "random":
             self.cursor[side] = self.rng.randrange(len(self.roster))
@@ -173,21 +174,26 @@ class SelectScene(Scene):
             self.chosen[0] = False
             self.picking = 0
 
-    def _costumes(self, i: int) -> list[str]:
-        art = self.roster[i].art
-        return list(art.costumes) if art is not None else []
+    def fighter(self, side: int) -> Character | None:
+        """The fighter ``side`` is on (None: not known here yet, which only happens online)."""
+        return self.roster[self.cursor[side]]
+
+    def costumes(self, side: int) -> list[str]:
+        """The names of that fighter's costumes, besides its own colours."""
+        ch = self.fighter(side)
+        return list(ch.art.costumes) if ch is not None and ch.art is not None else []
 
     def _clash(self) -> None:
         """The same fighter in the same costume: the second one in its next."""
         if self.cursor[0] == self.cursor[1] and self.costume[0] == self.costume[1]:
-            self.costume[1] = (self.costume[1] + 1) % (1 + len(self._costumes(self.cursor[1])))
+            self.costume[1] = (self.costume[1] + 1) % (1 + len(self.costumes(1)))
 
-    def dressed(self, side: int) -> Character:
+    def dressed(self, side: int) -> Character | None:
         """The fighter chosen on ``side`` in the costume chosen."""
-        ch = self.roster[self.cursor[side]]
-        names = self._costumes(self.cursor[side])
+        ch = self.fighter(side)
+        names = self.costumes(side)
         c = self.costume[side]
-        if ch.art is None or c == 0 or c > len(names):
+        if ch is None or ch.art is None or c == 0 or c > len(names):
             return ch
         return replace(ch, art=ch.art.costume(names[c - 1]))
 
@@ -227,6 +233,16 @@ class SelectScene(Scene):
         self.clock += min(dt, 0.1)
 
     # ----------------------------------------------------------------- draw
+    def heading(self) -> str:
+        """The line along the top."""
+        if self.on_stage:
+            return tr("CHOOSE THE STAGE")
+        return tr("CHOOSE YOUR FIGHTER") if self.picking == 0 or self.two else tr("CHOOSE WHO YOU FACE")
+
+    def label(self, side: int) -> str:
+        """Whose side it is, and the fighter they're on."""
+        return f"{'P1' if side == 0 else 'P2' if self.two else 'CPU'} {self.fighter(side).name.upper()}"
+
     def draw(self, s: Surface) -> None:
         W, H = s.width, s.height
         rows = max(8, H - 3)
@@ -242,19 +258,17 @@ class SelectScene(Scene):
         if self.on_stage:
             self.draw_stage_preview(c, side_w + 2, grid + 1, W - 2 * side_w - 4, rows - grid - 2)
         c.draw(s, 0, 1)
-        title = "CHOOSE THE STAGE" if self.on_stage else "CHOOSE YOUR FIGHTER" if self.picking == 0 or self.two \
-            else "CHOOSE WHO YOU FACE"
+        title = self.heading()
         s.text(0, 0, " " * W, "on #10141c")
         s.text((W - len(title)) // 2, 0, title, "bold #ffd27a on #10141c")
         for side in ((0,) if self.solo else (0, 1)):
-            ch = self.roster[self.cursor[side]]
+            ch = self.fighter(side)
             x = 1 if side == 0 else W - side_w
-            label = ("P1" if side == 0 else ("P2" if self.two else "CPU"))
-            s.text(x, 2, f"{label} {ch.name.upper()}"[:side_w - 1], "bold #f0e0c0" if self.chosen[side]
-                   else "#c8c0b0")
-            names = ["default", *self._costumes(self.cursor[side])]
-            s.text(x, 3, f"costume: {names[self.costume[side] % len(names)]}"[:side_w - 1], "#a8a090")
-            s.text(x, 4, f"health {ch.hp} · walk {ch.walk:g}"[:side_w - 1], "#a8a090")
+            s.text(x, 2, self.label(side)[:side_w - 1], "bold #f0e0c0" if self.chosen[side] else "#c8c0b0")
+            if ch is not None:
+                names = ["default", *self.costumes(side)]
+                s.text(x, 3, f"costume: {names[self.costume[side] % len(names)]}"[:side_w - 1], "#a8a090")
+                s.text(x, 4, f"health {ch.hp} · walk {ch.walk:g}"[:side_w - 1], "#a8a090")
             if self.chosen[side]:
                 s.text(x, 5, "READY", "bold #10141c on #5ad06a")
         if self.on_stage:
@@ -274,7 +288,8 @@ class SelectScene(Scene):
     def draw_fighter(self, c: PixelCanvas, side: int, x: int, width: int, rows: int) -> None:
         """The fighter on ``side``, big, standing (facing the middle), in cells ``x`` to
         ``x + width``."""
-        art = self.dressed(side).art
+        ch = self.dressed(side)
+        art = ch.art if ch is not None else None
         frame = art.pose_for("idle", int(self.clock * 60)) if art is not None else None
         if frame is None:
             return

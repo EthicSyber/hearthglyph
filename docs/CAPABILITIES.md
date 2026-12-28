@@ -272,7 +272,8 @@ dummy to hit, each fighter's frames in a strip, and the advantage after every ex
 can be kept at any frame and gone back to, and plays out the same again from there, which is what
 `hearthglyph.engine.rollback` uses for games of two players on two computers: it guesses what the
 other side is pressing, and puts it right when it hears. `hearthglyph.engine.netversus` is the versus
-screen played that way.
+screen played that way, and `hearthglyph.engine.online` is hosting, joining and choosing fighters
+together, with fighters the other side doesn't have sent across and checked.
 
 `hearthglyph.term.distort` has passes that move things rather than recolour them: shockwave
 rings that push outward and fade, ripples from a drop in a pond, heat haze over a fire, an
@@ -889,7 +890,9 @@ other costumes, six combo trials and an ending; five stages, from the Hearth to 
 and Ash Peak.
 
 ```sh
-hearthglyph duel                      # arcade, versus, two players, training, trials, replays
+hearthglyph duel                      # arcade, versus, two players, online, training, trials, replays
+hearthglyph duel --host               # play someone on another computer: shows an address and a key
+hearthglyph duel --join 192.168.1.20 --key k7mq-2xwd-p4tn-9hvc
 ```
 
 | | |
@@ -900,7 +903,9 @@ hearthglyph duel                      # arcade, versus, two players, training, t
 
 The fighters are files in `hearthglyph/games/duel/fighters/`, the stages in `stages/` and the
 endings in `endings.json`: open them in `hearthglyph fighteredit`, `moveedit` and `stageedit`.
-The menu sets the computer's level (← →) and turns sidesteps on.
+The menu sets the computer's level (← →) and turns sidesteps on. **Play online** hosts or joins a fight
+between two computers: both choose their fighters, the host the stage, with rematches and
+replays ([how it works](ENGINE.md#hosting-joining-and-choosing-together)).
 `hearthglyph new my-fighter --template fighter` starts a fighting game of your own the same
 way: two fighters, a stage and endings, ready to change, and [tutorial 22](tutorials/22-fighter.md)
 builds one in code: a fighter with a move of its own, a stage, a ladder with a boss. The [engine's

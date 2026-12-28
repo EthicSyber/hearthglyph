@@ -272,6 +272,8 @@ Two players
 = Dos jugadores
 one keyboard
 = un teclado
+someone on another computer
+= alguien en otro ordenador
 Training
 = Entrenamiento
 a dummy, frame data, recordings
@@ -329,6 +331,30 @@ all
 ✓ ready to play
 = ✓ listo para jugar
 
+== hearthglyph/engine/netversus.py
+{trouble} · q leaves
+= {trouble} · q sale
+leave the fight? · q leaves · esc carries on
+= ¿dejar el combate? · q sale · esc sigue
+waiting for {other}… {n} s
+= esperando a {other}… {n} s
+waiting for {other}…
+= esperando a {other}…
+back to choosing…
+= de vuelta a elegir…
+{other} wants a rematch · enter
+= {other} quiere la revancha · enter
+waiting for {other} to say yes to a rematch…
+= esperando a que {other} acepte la revancha…
+saved
+= guardado
+save the replay
+= guardar la repetición
+other fighters
+= otros luchadores
+▲ you
+= ▲ tú
+
 == hearthglyph/engine/novel.py
 Saved
 = Guardado
@@ -373,6 +399,72 @@ scroll
 back to the story
 = volver a la historia
 
+== hearthglyph/engine/online.py
+the other player
+= la otra persona
+CHOOSE THE STAGE
+= ELIGE EL ESCENARIO
+{host} CHOOSES THE STAGE
+= {host} ELIGE EL ESCENARIO
+leave? · q leaves · esc carries on
+= ¿salir? · q sale · esc sigue
+fetching {other}'s fighter… {done}
+= trayendo el luchador de {other}… {done}
+fetching {other}'s stage… {done}
+= trayendo el escenario de {other}… {done}
+here it comes…
+= allá vamos…
+{other} is still choosing
+= {other} todavía está eligiendo
+move
+= moverse
+costume
+= traje
+random
+= al azar
+Port {port} is busy, so it's on {other}.
+= El puerto {port} está ocupado, así que usa el {other}.
+type the key the host gave you
+= escribe la clave que te han dado
+ONLINE
+= EN LÍNEA
+Joining {address}
+= Conectando con {address}
+stop
+= parar
+Waiting for someone to join
+= Esperando a que alguien se una
+address
+= dirección
+key
+= clave
+Tell them both: they choose Play online on their computer, and type them in.
+= Dale las dos cosas: en su ordenador elige Jugar en línea y las escribe.
+Or they can run:
+= O puede ejecutar:
+That address works on your own network. From further away they need your
+= Esa dirección vale en tu propia red. Desde más lejos hace falta tu
+public address, and your router has to pass on UDP port {port}.
+= dirección pública, y que tu router deje pasar el puerto UDP {port}.
+copied
+= copiado
+copy both
+= copiar las dos
+Your name
+= Tu nombre
+Host a fight
+= Crear combate
+you get an address and a key to pass on
+= te da una dirección y una clave
+Address
+= Dirección
+Key
+= Clave
+Join a fight
+= Unirse
+with what the host gave you
+= con lo que te han dado
+
 == hearthglyph/engine/rogue.py
 You climb back up to the town.
 = Vuelves a subir al pueblo.
@@ -384,8 +476,6 @@ There are no stairs down here.
 = Aquí no hay escaleras de bajada.
 There are no stairs up here.
 = Aquí no hay escaleras de subida.
-move
-= moverse
 wait
 = esperar
 get
@@ -404,12 +494,12 @@ empty
 = vacía
 
 == hearthglyph/engine/select.py
+CHOOSE YOUR FIGHTER
+= ELIGE A TU LUCHADOR
+CHOOSE WHO YOU FACE
+= ELIGE A TU RIVAL
 READY
 = ¿LISTO?
-costume
-= traje
-random
-= al azar
 
 == hearthglyph/engine/settings.py
 ←→ change

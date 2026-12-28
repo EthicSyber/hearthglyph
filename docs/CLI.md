@@ -9,7 +9,8 @@ Installing hearthglyph adds a `hearthglyph` command (the same as `python -m hear
 usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--seed SEED] [--no-mouse] [--fps FPS] [--debug]
                    [--log FILE] [--host] [--players PLAYERS] [--port PORT]
-                   [--name NAME] [--as VIEW] [--follow]
+                   [--name NAME] [--join ADDRESS] [--key KEY] [--lag MS]
+                   [--as VIEW] [--follow]
                    [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania}]
                    [--out FILE] [--main FILE] [--recipe STEPS] [--magic]
                    [--describe] [--text TEXT] [--list] [--own DOMAINS]
@@ -50,13 +51,13 @@ positional arguments:
                         models, distort, sprites, iso, steampunk, weather,
                         sounds, sequencer, voices, fxedit, a card game key, or
                         a Python file
-  ARG                   a file for play, climb, crypt, models, world, shoot,
-                        worldedit, armouryedit, modeledit, frames, moveedit,
-                        fighteredit, stageedit, mapedit, leveledit, storyedit,
-                        novel, vania, dungeon, dungeonedit, spriteedit,
-                        sounds, fxedit or view, a folder for arena or front
-                        (or front's mission number), a name for new, or
-                        arguments for a Python file
+  ARG                   a file for play, duel, climb, crypt, models, world,
+                        shoot, worldedit, armouryedit, modeledit, frames,
+                        moveedit, fighteredit, stageedit, mapedit, leveledit,
+                        storyedit, novel, vania, dungeon, dungeonedit,
+                        spriteedit, sounds, fxedit or view, a folder for arena
+                        or front (or front's mission number), a name for new,
+                        or arguments for a Python file
 
 options:
   -h, --help            show this help message and exit
@@ -71,12 +72,17 @@ options:
   --log FILE            write a debug log to FILE
   --version             show program's version number and exit
 
-online card games:
-  --host                host the card game for others to join (with a game
-                        key)
+online games:
+  --host                host the game for others to join (with a card game
+                        key, or duel)
   --players PLAYERS     seats at a hosted table (default: the game's usual)
   --port PORT           port to host on (default 7341)
-  --name NAME           your name at the table
+  --name NAME           your name in the game
+  --join ADDRESS        duel: join the fight hosted at ADDRESS (for a card
+                        game: hearthglyph join ADDRESS)
+  --key KEY             duel: with --join, the key the host was given
+  --lag MS              duel: hold up what you send by MS milliseconds, to try
+                        a slower line
 
 view and new:
   --as VIEW             view: start with this viewer (table, tree, records,
@@ -344,7 +350,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `stageedit` | the stage editor: a fighting stage's sky, floor and layers: stageedit [STAGE.json | NAME] |
 | `fighteredit` | the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json] |
 | `moveedit` | the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json] |
-| `duel` | Ember Duel: a fighting game in the Kindle world: arcade, versus, training, trials and replays |
+| `duel` | Ember Duel: a fighting game in the Kindle world: arcade, versus, online, training, trials and replays: duel [FIGHTER.json ...], --host or --join ADDRESS --key KEY to play someone on another computer |
 | `trials` | combo trials: choose a fighter and land each combo on the dummy |
 | `talos` | Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos |
 | `moor` | Lady Talos: Into the Moor, a deckbuilder: march into Envordius Moor, a card after every win, Vlad Wilhelmson at the top: hearthglyph moor |

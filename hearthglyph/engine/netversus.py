@@ -21,7 +21,8 @@ from typing import Any, Callable
 from ..errors import HearthValueError
 from ..term import Key, Surface
 from ..term.link import Link
-from .fight import TRAINEE, Character, Contact, Intent
+from ..term.words import tr
+from .fight import FPS, TRAINEE, Character, Contact, Intent
 from .rollback import DELAY, Rollback
 from .stage import Stage
 from .versus import ONE, FightReplay, Match, VersusScene
@@ -56,6 +57,9 @@ class OnlineVersus(VersusScene):
     :param delay: frames between a key and its effect (see :class:`~hearthglyph.engine.rollback.Rollback`)
     :param back: called with the winner (0, 1 or None) when leaving, instead of quitting
 
+    :param choose: called when either player goes back to choosing fighters (``f``, once it's over),
+        with the link still open for the next scene to use
+
     ``trouble`` says in words why the match can't go on (the other player left, say), or is empty.
     The other options are :class:`~hearthglyph.engine.versus.VersusScene`'s."""
     key_releases = True
@@ -64,18 +68,21 @@ class OnlineVersus(VersusScene):
                  names: tuple[str, str] = ("P1", "P2"), rounds: int = 2, seconds: int | None = 99,
                  stage: "Stage | str | None" = None, lanes: bool = False, mode: str | None = None,
                  back: Callable[[int | None], Any] | None = None, sounds=None, delay: int = DELAY,
-                 replays: "str | Path | None" = None, seed: int | None = None):
+                 replays: "str | Path | None" = None, seed: int | None = None, choose: Callable[[], Any] | None = None):
         if me not in (0, 1):
             raise HearthValueError("me is 0 or 1: which fighter is played here", value=me)
         super().__init__(p1, p2, level=None, rounds=rounds, seconds=seconds, mode=mode, back=back, sounds=sounds,
                          seed=seed, stage=stage, lanes=lanes, replays=replays)
-        self.link, self.me, self.names, self.delay = link, me, names, delay
+        self.link, self.me, self.names, self.delay, self.choose = link, me, names, delay, choose
         self.keys = (ONE, None) if me == 0 else (None, ONE)
         self.trouble = ""
         self.asking = False                               # "leave the fight?"
         self.game = 0                                     # rematches count up from here
         self.again = [False, False]                       # who wants a rematch
         self._setup = _setup(self.match)
+        self._gone = False                                # back to choosing, the link handed on
+        self._fps = 0                                     # the app's own rate, while ours is quicker
+        self._undrawn = 0.0
         self._begin()
 
     def _begin(self) -> None:
@@ -90,6 +97,7 @@ class OnlineVersus(VersusScene):
                                  encode=Intent.to_data, decode=decode, same=_alike)
         self._length = 0                                  # frames in the match, once it's over for certain
         self.again = [False, False]
+        self.choosing = False                             # we've asked to go back to choosing
 
     @property
     def finished(self) -> bool:
@@ -100,6 +108,9 @@ class OnlineVersus(VersusScene):
         for msg in self.link.poll():
             game, setup, inner = msg.get("g"), msg.get("f"), msg.get("r")
             if type(game) is not int or type(setup) is not int:
+                if "s" in msg and self.finished and self.choose is not None:
+                    self._choose()                        # they're choosing already
+                    return
                 continue
             if setup != self._setup:
                 self._stop("the two sides set up different fights")
@@ -108,6 +119,9 @@ class OnlineVersus(VersusScene):
                 self._next_game()                         # they've heard that we both want one, and begun
             if game != self.game:
                 continue
+            if msg.get("c") is True and self.finished and self.choose is not None:
+                self._choose()
+                return
             self.again[1 - self.me] |= msg.get("a") is True
             self.rollback.hear(inner)
         if self.again == [True, True] and self.finished:
@@ -119,13 +133,18 @@ class OnlineVersus(VersusScene):
 
     def _tell(self) -> None:
         if self.link.state == "open":
-            self.link.send({"g": self.game, "f": self._setup, "a": self.again[self.me], "r": self.rollback.message()})
+            self.link.send({"g": self.game, "f": self._setup, "a": self.again[self.me], "c": self.choosing,
+                            "r": self.rollback.message()})
 
     def _stop(self, why: str) -> None:
         if not self.trouble:
             self.trouble = why
             self._tell()                                  # the same news brings them to the same end
             self.link.close()
+
+    def _choose(self) -> None:
+        self._gone = True
+        self.choose()
 
     def _next_game(self) -> None:
         self.game += 1
@@ -134,8 +153,11 @@ class OnlineVersus(VersusScene):
 
     # -------------------------------------------------------------- playing
     def update(self, dt: float) -> None:
+        self._undrawn += dt
         if not self.trouble:
             self._listen()
+        if self._gone:
+            return
         super().update(dt)
         if not self.trouble:
             self._tell()
@@ -171,7 +193,7 @@ class OnlineVersus(VersusScene):
 
     def rematch(self) -> None:
         """Say you'd like another: it begins when both players have."""
-        self.again[self.me] = True
+        self.again[self.me] = not self.choosing
 
     def leave(self) -> None:
         self.link.close()
@@ -180,8 +202,21 @@ class OnlineVersus(VersusScene):
         else:
             self.app.quit()
 
+    def on_enter(self) -> None:
+        self.app.on_close(lambda: self._gone or self.link.close())      # quitting tells them too
+        if self.app.fps < FPS:                            # news every frame, however often it's drawn
+            self._fps, self.app.fps = self.app.fps, FPS
+
     def on_exit(self) -> None:
-        self.link.close()
+        if self._fps:
+            self.app.fps, self._fps = self._fps, 0
+        if not self._gone:
+            self.link.close()
+
+    @property
+    def animated(self) -> bool:
+        """Drawn as often as the app was drawing before."""
+        return not self._fps or self._undrawn >= 1 / self._fps - 0.002
 
     def to_replay(self) -> FightReplay:
         """The match so far (what's certain of it), to watch again."""
@@ -204,6 +239,9 @@ class OnlineVersus(VersusScene):
         if k == "q" and self.asking or self.trouble and k in ("q", "enter"):
             self.leave()
             return True
+        if k == "f" and self.finished and not self.trouble and self.choose is not None:
+            self.choosing, self.again[self.me] = True, False       # they go first, then we follow
+            return True
         if k == "s" and self.trouble:
             self.save_replay()
             return True
@@ -223,22 +261,27 @@ class OnlineVersus(VersusScene):
         """The sign over the fight, if there's something to say."""
         other = self.names[1 - self.me]
         if self.trouble:
-            return f"{self.trouble} · q leaves"
+            return tr("{trouble} · q leaves", trouble=self.trouble)
         if self.asking:
-            return "leave the fight? · q leaves · esc carries on"
+            return tr("leave the fight? · q leaves · esc carries on")
         if self.link.state == "waiting" or self.rollback.waited > PATIENCE:
-            left = self.link.timeout - self.link.quiet
-            return f"waiting for {other}…" + (f" {max(0, left):.0f} s" if self.link.quiet > 3 else "")
+            left = round(max(0, self.link.timeout - self.link.quiet))
+            return tr("waiting for {other}… {n} s", other=other, n=left) if self.link.quiet > 3 else \
+                tr("waiting for {other}…", other=other)
+        if self.choosing:
+            return tr("back to choosing…")
         if self.finished and self.again[1 - self.me]:
-            return f"{other} wants a rematch · enter"
+            return tr("{other} wants a rematch · enter", other=other)
         if self.finished and self.again[self.me]:
-            return f"waiting for {other} to say yes to a rematch…"
+            return tr("waiting for {other} to say yes to a rematch…", other=other)
         return ""
 
     def hints(self) -> list[tuple[str, str]]:
         if self.trouble:
             return [("s", "saved" if self.saved else "save the replay")] * (self.replays is not None) + [("q", "leave")]
         hints = super().hints()
+        if self.finished and self.choose is not None:
+            hints.insert(1, ("f", tr("other fighters")))
         return hints if self.finished else hints[:-1] + [("esc", "leave")]
 
     def draw_marks(self, s: Surface, at: Callable[[float, float], tuple[float, float]]) -> None:
@@ -247,6 +290,7 @@ class OnlineVersus(VersusScene):
             s.text(max(0, round(x) - 3), min(s.height - 2, round(y) + 1), " ▲ you ", "bold #10141c on #ffd27a")
 
     def draw(self, s: Surface) -> None:
+        self._undrawn = 0.0
         super().draw(s)
         ping = self.link.ping
         if self.link.state == "open" and ping is not None:

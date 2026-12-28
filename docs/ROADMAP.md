@@ -51,9 +51,10 @@ Done:
   game of two players, with a pretend bad line to try it on
 - a quick link between two computers, over UDP, that copes with lost messages, every one signed
 - the match on screen, with rematches and replays
+- hosting and joining from Ember Duel, choosing fighters and a stage together, with your own fighters
+  sent across and checked
 
 To do:
-- hosting and joining from Ember Duel, choosing fighters and a stage together
 - online play in the fighter template, and a tutorial
 
 ## After 0.21

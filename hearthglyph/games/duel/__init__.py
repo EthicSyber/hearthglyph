@@ -4,10 +4,12 @@ Four fighters (``fighters/1-kindle.json`` … ``4-lamplighter.json``), the Cinde
 top of the arcade ladder (``fighters/boss-cinder-warden.json``), five stages (``stages/``) and
 an ending for each fighter (``endings.json``). Everything else comes from the engine's
 :class:`~hearthglyph.engine.fightgame.FightGame`: arcade, versus against the computer or a
-friend, training, combo trials and replays. Open any of the files in ``hearthglyph
+friend, playing online, training, combo trials and replays. Open any of the files in ``hearthglyph
 fighteredit``, ``moveedit`` or ``stageedit`` to change them.
 
-    hearthglyph duel
+    hearthglyph duel [FIGHTER.json ...]             # your own fighters join the roster
+    hearthglyph duel --host                         # wait for a friend: shows an address and a key
+    hearthglyph duel --join ADDRESS --key KEY
 """
 from __future__ import annotations
 
@@ -42,7 +44,8 @@ class DuelMenu(FightGame):
     """Ember Duel's menu (a :class:`FightGame` over this package's files)."""
 
     def __init__(self, folder: Path | str = FOLDER, **kw):
-        super().__init__(folder, title="EMBER DUEL", subtitle="a fighting game in the Kindle world", game=GAME, **kw)
+        super().__init__(folder, title="EMBER DUEL", subtitle="a fighting game in the Kindle world", game=GAME,
+                         command="hearthglyph duel", **kw)
 
 
 __all__ = ["DuelMenu", "FOLDER", "boss", "endings", "fighters", "stages"]

@@ -62,7 +62,7 @@ TARGETS = {
     "stageedit": "the stage editor: a fighting stage's sky, floor and layers: stageedit [STAGE.json | NAME]",
     "fighteredit": "the fighter editor: body, colours and build, poses, buttons and costumes: fighteredit [FIGHTER.json]",
     "moveedit": "the move editor: a fighter's moves frame by frame, their numbers, boxes and pictures: moveedit [FIGHTER.json]",
-    "duel": "Ember Duel: a fighting game in the Kindle world: arcade, versus, training, trials and replays",
+    "duel": "Ember Duel: a fighting game in the Kindle world: arcade, versus, online, training, trials and replays: duel [FIGHTER.json ...], --host or --join ADDRESS --key KEY to play someone on another computer",
     "trials": "combo trials: choose a fighter and land each combo on the dummy",
     "talos": "Hearth Kingdom: Lady Talos, a visual novel: the siege at Helms Gate, the void and its stolen light, four endings: hearthglyph talos",
     "moor": "Lady Talos: Into the Moor, a deckbuilder: march into Envordius Moor, a card after every win, Vlad Wilhelmson at the top: hearthglyph moor",
@@ -125,7 +125,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("what", nargs="?", default="title", metavar="TARGET",
                     help="what to open: " + ", ".join(TARGETS) + ", a card game key, or a Python file")
     ap.add_argument("args", nargs="*", metavar="ARG",
-                    help="a file for play, climb, crypt, models, world, shoot, worldedit, armouryedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, storyedit, novel, vania, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena or front (or front's mission number), "
+                    help="a file for play, duel, climb, crypt, models, world, shoot, worldedit, armouryedit, modeledit, frames, moveedit, fighteredit, stageedit, mapedit, leveledit, storyedit, novel, vania, dungeon, dungeonedit, spriteedit, sounds, fxedit or view, a folder for arena or front (or front's mission number), "
                          "a name for new, "
                          "or arguments for a Python file")
     ap.add_argument("--theme", choices=["ember", "frost", "mono", "cyber", "brass"], default=None,
@@ -138,11 +138,16 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--fps", type=int, default=30, help="redraw rate for animated screens (1-240, default 30)")
     ap.add_argument("--debug", action="store_true", help="enable the F12 debug overlay")
     ap.add_argument("--log", metavar="FILE", default=None, help="write a debug log to FILE")
-    net = ap.add_argument_group("online card games")
-    net.add_argument("--host", action="store_true", help="host the card game for others to join (with a game key)")
+    net = ap.add_argument_group("online games")
+    net.add_argument("--host", action="store_true", help="host the game for others to join (with a card game key, or duel)")
     net.add_argument("--players", type=int, default=None, help="seats at a hosted table (default: the game's usual)")
     net.add_argument("--port", type=int, default=7341, help="port to host on (default 7341)")
-    net.add_argument("--name", default=None, help="your name at the table")
+    net.add_argument("--name", default=None, help="your name in the game")
+    net.add_argument("--join", metavar="ADDRESS", default=None,
+                     help="duel: join the fight hosted at ADDRESS (for a card game: hearthglyph join ADDRESS)")
+    net.add_argument("--key", default=None, help="duel: with --join, the key the host was given")
+    net.add_argument("--lag", type=float, default=0, metavar="MS",
+                     help="duel: hold up what you send by MS milliseconds, to try a slower line")
     tools = ap.add_argument_group("view and new")
     tools.add_argument("--as", dest="view_as", metavar="VIEW", default=None,
                        help="view: start with this viewer (table, tree, records, lines, text, code, markdown, hex)")
@@ -411,7 +416,13 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "duel":
         from .games.duel import DuelMenu
         from .games.options import sounds
-        return DuelMenu(sounds=sounds(), replays=_replays(), seed=args.seed), "Ember Duel"
+        from .engine.fight import Character
+        online = None
+        if args.host or args.join:
+            online = {"host": args.host, "join": args.join, "key": args.key or "", "port": args.port,
+                      "name": args.name, "lag": args.lag, "lanes": args.lanes}
+        return DuelMenu(sounds=sounds(), replays=_replays(), seed=args.seed, online=online,
+                        extra=[Character.load(p) for p in args.args]), "Ember Duel"
     if w == "trials":
         from .engine.settings import Stats
         from .engine.trials import trials
@@ -794,16 +805,22 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _pcap(args, ap)
     if w == "colors":
         return _colors(args, ap)
+    if (args.join or args.key) and w != "duel":
+        ap.error("--join and --key are for duel (for a card game: hearthglyph join ADDRESS)")
+    if args.join and args.host:
+        ap.error("--host or --join, not both")
+    if not 0 <= args.lag <= 2000:
+        ap.error("--lag is from 0 to 2000 milliseconds")
     if w in ("join", "watch"):
         if len(args.args) != 1:
             ap.error(f"{w} needs the host's address: hearthglyph {w} 192.168.1.20")
         from .cards.online import JoinScene, _prefs
         found = (JoinScene(args.args[0], args.name or _prefs().get("name", "Player"), watch=w == "watch"),
                  "Card Table")
-    elif args.host:
+    elif args.host and w != "duel":
         from .cards.game import REGISTRY
         if w not in REGISTRY:
-            ap.error("--host needs a card game key, e.g. hearthglyph hearts --host")
+            ap.error("--host needs a card game key or duel, e.g. hearthglyph hearts --host")
         from .cards.online import HostLobby, _prefs
         found = (HostLobby(REGISTRY[w], args.players, args.name or _prefs().get("name", "Host"), args.port,
                            seed=args.seed), REGISTRY[w].name)

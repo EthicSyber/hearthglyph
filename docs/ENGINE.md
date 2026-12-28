@@ -2954,7 +2954,44 @@ certain. Nobody can pause: `esc` asks whether to leave, and the fight goes on be
 says when it's waiting for the other player, and `scene.trouble` says why a match had to stop: they left,
 nothing came for ten seconds, or the two sides had different fighters or rules. After a match `enter`
 asks for a rematch, which begins when both players have, and `s` saves the replay, an
-ordinary one.
+ordinary one. Give it `choose=` and `f` takes both players back to choosing, the link still open.
+
+### Hosting, joining and choosing together
+
+`OnlineFight` is everything before the fight, and every `FightGame` has it on its menu as **Play
+online**. In Ember Duel:
+
+```sh
+hearthglyph duel --host                               # shows an address and a key to pass on
+hearthglyph duel --join 192.168.1.20 --key k7mq-2xwd-p4tn-9hvc      # on the other computer
+hearthglyph duel my-fighter.json --host               # with a fighter of your own (files go first)
+hearthglyph duel --host --lag 80                      # hold up what you send by 80 ms, to try a slow line
+```
+
+To try it on one computer, use two Terminal windows. Each player chooses a fighter from their own
+roster, the host (on the left) chooses the stage, and after the fight `enter` is a rematch and `f` goes
+back to choosing. The key is never sent, so tell it to the other player yourself. The address shown works
+on your own network; from further away the other player needs your public address, and your router has to pass
+UDP port 7341 on to your computer (`--port` for another).
+
+```python
+from hearthglyph.engine.online import OnlineFight, check_fighter
+from hearthglyph.engine.roster import ROSTER
+from hearthglyph.engine.stage import STAGES
+
+scene = OnlineFight(ROSTER, list(STAGES.values()), name="Ada", saved={}, back=lambda: print("left"))
+wick = check_fighter(ROSTER[0].to_data(compact=True))         # every value checked, or CorruptSaveError
+```
+
+The rosters needn't match. A fighter or stage the other side doesn't have is sent across when it's chosen,
+as data and never as code, and `check_fighter` and `check_stage` go through all of it before it's used: numbers in
+range, colours that are colours, text that can be shown, pictures of a sensible size. They don't judge
+whether a fighter is fair: that's for the players. Both computers need the same version of
+hearthglyph, and it says so if they differ.
+
+With a link of your own already open, `OnlineSelect(link, me)` is the choosing by itself. `Parcels` is
+how things too big for one message cross a quick link: the side that wants something asks for the pieces it's
+missing, so a lost one is asked for again.
 
 ### A whole game from files
 
@@ -2962,8 +2999,8 @@ ordinary one.
 
 `FightGame(folder, title=...)` is a fighting game's menu over a folder: `fighters/*.json` (a
 `boss-*.json` there is the arcade's boss), `stages/*.json` and `endings.json`. It offers arcade,
-versus the computer (its level on ← →), two players, training, combo trials and saved replays,
-and turns sidesteps on. Ember Duel (`hearthglyph duel`) is one; the fighter template is another.
+versus the computer (its level on ← →), two players, playing online, training, combo trials and saved
+replays, and turns sidesteps on. `extra=` adds fighters to the roster. Ember Duel (`hearthglyph duel`) is one; the fighter template is another.
 `fighters()`, `boss()`, `stages()` and `endings()` read a folder's files.
 
 Fighter files can be saved compact (`character.save(path, compact=True)`): the pictures drawn

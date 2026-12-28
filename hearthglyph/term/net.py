@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import json
+import re
 import socket
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 
 MAX_BYTES = 256 * 1024
 DEFAULT_PORT = 7341
+MAX_NAME = 16
 _ids = itertools.count(1)
 
 
@@ -339,5 +341,11 @@ def _port(text: str) -> int:
     return p
 
 
-__all__ = ["Connection", "Server", "listen", "connect", "local_addresses", "parse_address", "DEFAULT_PORT",
-           "MAX_BYTES"]
+def clean_name(text: str) -> str:
+    """A player name that's safe to show: printable, trimmed, at most 16 characters."""
+    name = re.sub(r"[^\w .'\-]", "", str(text), flags=re.UNICODE).strip()[:MAX_NAME]
+    return name or "Player"
+
+
+__all__ = ["Connection", "Server", "listen", "connect", "local_addresses", "parse_address", "clean_name",
+           "DEFAULT_PORT", "MAX_BYTES", "MAX_NAME"]

@@ -22,7 +22,19 @@ All notable changes are recorded here. The format follows
   spoilt on purpose to try a game on a bad line. No threads: `poll()` it every frame.
 - `OnlineVersus` (`hearthglyph.engine.netversus`): the versus screen with the other player on another
   computer, with the ping, signs for waiting and leaving, rematches when both say yes, and replays.
-  Hosting and joining from Ember Duel come next.
+  `f` takes both players back to choosing (`choose=`).
+- Ember Duel between two computers: **Play online** on its menu, or `hearthglyph duel --host` and
+  `--join ADDRESS --key KEY`. Both players choose their fighters, the host the stage, on one screen
+  each; then the fight, a rematch, or back to choosing. `--lag` tries it on a slower line. Every
+  `FightGame` has it, so games made with the fighter template do too.
+- `hearthglyph duel FIGHTER.json` adds your own fighters to the roster (`FightGame(extra=...)`).
+  Online, a fighter or stage the other side doesn't have is sent across, and every value in it is
+  checked before it's used.
+- `hearthglyph.engine.online`: `OnlineFight` (hosting and joining), `OnlineSelect` (choosing together
+  over a link), `Parcels` (things too big for one message), `check_fighter` and `check_stage`.
+- `SelectScene` has `fighter(side)`, `costumes(side)`, `heading()` and `label(side)` to build on, and its
+  headings are in Spanish too. `App.fps` can be changed while it runs.
+- `clean_name` in `hearthglyph.term.net` (it was in the card games).
 - A `Match` gives `("perfect", who)` for a round won unhurt.
 - `Intent.to_data`, `Intent.from_data` and `Intent.held` in `hearthglyph.engine.fight`.
 

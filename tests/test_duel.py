@@ -7,6 +7,7 @@ import pytest
 
 from hearthglyph.engine.arcade import ArcadeScene
 from hearthglyph.engine.fight import TRAINEE, Character, Intent
+from hearthglyph.engine.online import OnlineFight
 from hearthglyph.engine.select import SelectScene
 from hearthglyph.engine.settings import Stats
 from hearthglyph.engine.training import TrainingScene
@@ -101,6 +102,8 @@ def test_the_menu(tmp_path):
     keys("escape")
     keys("down", "enter")
     assert app.scene.two
+    keys("escape", "down", "enter")
+    assert isinstance(app.scene, OnlineFight)
     keys("escape", "down", "enter", "z")
     assert isinstance(app.scene, TrainingScene) and app.scene.stage.name == "The Hearth"
     app.scene.leave()
@@ -122,7 +125,7 @@ def test_the_menu(tmp_path):
     assert app.scene.__class__.__name__ == "FilePicker"
     app.pop(app.scene)
     keys("down", "enter")
-    assert menu.lanes and "Sidesteps: on" in menu.menu.items[6].label
+    assert menu.lanes and "Sidesteps: on" in menu.menu.items[7].label
 
 
 def test_duel_from_the_title_and_the_command_line():

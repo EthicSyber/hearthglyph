@@ -33,14 +33,14 @@ from typing import Any
 from ..errors import HearthglyphException
 from ..term import (Dialog, Key, Menu, MenuItem, Rect, Scene, Surface, ask_text, confirm, key_hints, panel,
                     current_theme as theme)
-from ..term.net import DEFAULT_PORT, Connection, connect, listen, local_addresses, parse_address
+from ..term.net import (DEFAULT_PORT, MAX_NAME, Connection, clean_name, connect, listen, local_addresses,
+                        parse_address)
 from ..term.width import truncate
 from .card import Card
 from .game import REGISTRY, Action, CardGame, Player, TableView, Zone
 from .ui import TableScene
 
 PROTO = 2
-MAX_NAME = 16
 MAX_WATCHERS = 8
 WATCHER = -1                                   # the seat a watcher sees the table from
 
@@ -92,12 +92,6 @@ def action_to_data(a: Action, i: int) -> dict[str, Any]:
 def action_from_data(d: dict[str, Any]) -> Action:
     return Action("remote", str(d["label"]), tuple(c for c in (card_from(x) for x in d.get("cards", [])) if c),
                   d.get("source"), d.get("target"), int(d["i"]), d.get("hotkey"), str(d.get("hint", "")))
-
-
-def clean_name(text: str) -> str:
-    """A player name that's safe to show: printable, trimmed, at most 16 characters."""
-    name = re.sub(r"[^\w .'\-]", "", str(text), flags=re.UNICODE).strip()[:MAX_NAME]
-    return name or "Player"
 
 
 # ========================================================================= host

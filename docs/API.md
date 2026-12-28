@@ -179,6 +179,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: versus](#engine-versus)
 - [Engine: rollback (two computers)](#engine-rollback-two-computers)
 - [Engine: versus between two computers](#engine-versus-between-two-computers)
+- [Engine: hosting and joining a fight](#engine-hosting-and-joining-a-fight)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
 - [Engine: first-person games](#engine-first-person-games)
 - [Engine: the dungeon editor](#engine-the-dungeon-editor)
@@ -8274,6 +8275,12 @@ It never looks anything up by name: resolving the computer's own hostname can st
 seconds on macOS, so the address comes from the routing table alone (no packets are sent).
 The answer is cached for `max_age` seconds, so it's cheap to call while drawing.
 
+### `clean_name(text: str) -> str`
+
+*function*
+
+A player name that's safe to show: printable, trimmed, at most 16 characters.
+
 ## A quick link (UDP)
 
 `hearthglyph.term.link` — Small messages between two computers for games in real time: quick rather than certain.
@@ -11666,11 +11673,15 @@ Choose fighters, costumes and a stage, then fight.
 - `.move(side: int, k: str, keys: dict) -> None`
 - `.act(side: int, action: str) -> None`
 - `.undo(side: int | None = None) -> None` — Take back a choice (`side`'s, or the last one made).
-- `.dressed(side: int) -> Character` — The fighter chosen on `side` in the costume chosen.
+- `.fighter(side: int) -> Character | None` — The fighter `side` is on (None: not known here yet, which only happens online).
+- `.costumes(side: int) -> list[str]` — The names of that fighter's costumes, besides its own colours.
+- `.dressed(side: int) -> Character | None` — The fighter chosen on `side` in the costume chosen.
 - `.go() -> None` — Start the fight (or hand the choices to `start`).
 - `.after(scene: Scene | None = None) -> None` — Back from a fight: choose again (the fighters kept, to change or confirm).
 - `.leave() -> None`
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.heading() -> str` — The line along the top.
+- `.label(side: int) -> str` — Whose side it is, and the fighter they're on.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 - `.hints() -> list[tuple[str, str]]`
 - `.draw_fighter(c: PixelCanvas, side: int, x: int, width: int, rows: int) -> None` — The fighter on `side`, big, standing (facing the middle), in cells `x` to `x + width`.
@@ -11681,12 +11692,12 @@ Choose fighters, costumes and a stage, then fight.
 
 `hearthglyph.engine.fightgame` — A fighting game's menu over a folder of fighter, stage and ending files.
 
-### `FightGame(folder: Path | str, title: str = 'FIGHT', subtitle: str = '', game: str = 'fight', sounds=None, stats=None, replays: Path | str | None = None, mode: str | None = None, back: Callable[[], Any] | None = None, seed: int | None = None)`
+### `FightGame(folder: Path | str, title: str = 'FIGHT', subtitle: str = '', game: str = 'fight', sounds=None, stats=None, replays: Path | str | None = None, mode: str | None = None, back: Callable[[], Any] | None = None, seed: int | None = None, extra: Sequence[Character] = (), command: str = '', online: Mapping[str, Any] | None = None)`
 
 *class* · extends `Scene`
 
 A fighting game's menu over a folder of files: arcade, versus the computer, two players,
-training, combo trials and replays.
+playing online, training, combo trials and replays.
 
 - `folder` — the game's folder: `fighters/*.json` (a `boss-*.json` among them is the
     arcade's boss), `stages/*.json` and `endings.json`
@@ -11695,7 +11706,13 @@ training, combo trials and replays.
     (`Stats(game)` if not given)
 - `replays` — the folder fights save replays in (`s` after a fight), or None
 - `back` — called when leaving, instead of quitting
+- `extra` — more fighters for the roster, after the folder's
+- `command` — how players start this game, to show whoever hosts online
+    (see `hearthglyph.engine.online.OnlineFight`)
+- `online` — open **Play online** at once, with these options (`{"host": True}`, or `{"join":
+    address, "key": key}`)
 
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.leave() -> None`
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
@@ -14681,7 +14698,7 @@ in frames: `arrived` moves it on by one.
 
 `hearthglyph.engine.netversus` — The versus screen with the other player at the end of a quick link.
 
-### `OnlineVersus(link: Link, me: int, p1: Character = TRAINEE, p2: Character | None = None, names: tuple[str, str] = ('P1', 'P2'), rounds: int = 2, seconds: int | None = 99, stage: 'Stage | str | None' = None, lanes: bool = False, mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None, delay: int = 2, replays: 'str | Path | None' = None, seed: int | None = None)`
+### `OnlineVersus(link: Link, me: int, p1: Character = TRAINEE, p2: Character | None = None, names: tuple[str, str] = ('P1', 'P2'), rounds: int = 2, seconds: int | None = 99, stage: 'Stage | str | None' = None, lanes: bool = False, mode: str | None = None, back: Callable[[int | None], Any] | None = None, sounds=None, delay: int = 2, replays: 'str | Path | None' = None, seed: int | None = None, choose: Callable[[], Any] | None = None)`
 
 *class* · extends `VersusScene`
 
@@ -14695,6 +14712,9 @@ A match on screen against someone on another computer.
 - `delay` — frames between a key and its effect (see `hearthglyph.engine.rollback.Rollback`)
 - `back` — called with the winner (0, 1 or None) when leaving, instead of quitting
 
+- `choose` — called when either player goes back to choosing fighters (`f`, once it's over),
+    with the link still open for the next scene to use
+
 `trouble` says in words why the match can't go on (the other player left, say), or is empty.
 The other options are `hearthglyph.engine.versus.VersusScene`'s.
 
@@ -14704,7 +14724,9 @@ The other options are `hearthglyph.engine.versus.VersusScene`'s.
 - `.yours() -> list[int]` — The sides played by people here.
 - `.rematch() -> None` — Say you'd like another: it begins when both players have.
 - `.leave() -> None`
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.animated` — Drawn as often as the app was drawing before.
 - `.to_replay() -> FightReplay` — The match so far (what's certain of it), to watch again.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.label(i: int) -> str` — The name over a side's health.
@@ -14712,6 +14734,108 @@ The other options are `hearthglyph.engine.versus.VersusScene`'s.
 - `.hints() -> list[tuple[str, str]]` — The keys shown along the bottom.
 - `.draw_marks(s: Surface, at: Callable[[float, float], tuple[float, float]]) -> None` — Anything to draw over the fight (nothing, here): `at(x, y)` is where a point of the stage is on screen, in cells.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+## Engine: hosting and joining a fight
+
+`hearthglyph.engine.online` — An address and a key to pass on, choosing fighters together, and fighters sent across and checked.
+
+### `OnlineFight(roster: Sequence[Character] | None = None, stages: Sequence[Stage] | None = None, lanes: bool = False, name: str | None = None, host: bool = False, join: str | None = None, key: str = '', port: int = 7341, command: str = '', lag: float = 0, mode: str | None = None, sounds=None, replays: 'str | Path | None' = None, back: Callable[[], Any] | None = None, saved: Any = None, seed: int | None = None)`
+
+*class* · extends `Scene`
+
+Host a fight or join one, then choose fighters and fight.
+
+- `roster` — this player's fighters, and `stages` to host on; `lanes` to host with sidesteps
+- `name` — this player's name (the one they used last if not given)
+- `host` — start hosting at once, on `port`
+- `join` — start joining this address at once (`host` or `host:port`) with the `key`; without a key,
+    it waits for one to be typed
+- `command` — how a player starts this game, to show beside the address (`"hearthglyph duel"`: with
+    `--join` and `--key` after it)
+- `lag` — milliseconds to hold up everything we send, to try the game on a slower line
+- `saved` — where the name and address are kept (any mapping; the player's own file if not given)
+- `back` — called on leaving, instead of quitting
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.host() -> None` — Wait for someone to join.
+- `.join() -> None` — Join the fight at the address typed, with the key typed.
+- `.leave() -> None`
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.invite() -> str` — What the other player needs: the address and the key.
+- `.where() -> str` — The address to join, with the port if it isn't the usual one.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `OnlineSelect(link: Link, me: int, name: str = 'Player', roster: Sequence[Character] | None = None, stages: Sequence[Stage] | None = None, lanes: bool = False, rounds: int = 2, seconds: int | None = 99, mode: str | None = None, sounds=None, replays: 'str | Path | None' = None, back: Callable[[], Any] | None = None, seed: int | None = None)`
+
+*class* · extends `SelectScene`
+
+Two players choosing fighters together over an open link, then fighting.
+
+Each chooses from their own `roster`; the host (`me` 0, on the left) chooses the stage too, and their
+`lanes`, `rounds` and `seconds` count. Then an `hearthglyph.engine.netversus.OnlineVersus`
+takes its place, and comes back here when either player wants other fighters.
+
+- `link` — an open `hearthglyph.term.link.Link`; it's closed on leaving
+- `me` — 0 for the host, 1 for who joined
+- `name` — this player's name
+- `back` — called on leaving, instead of quitting
+
+`trouble` says in words why it can't go on, or is empty.
+
+- `.names`
+- `.message() -> dict[str, Any]` — Where we are in the choosing, for the other side.
+- `.fighter(side: int) -> Character | None` — The fighter `side` is on (None: not known here yet, which only happens online).
+- `.dressed(side: int) -> Character | None` — The fighter chosen on `side` in the costume chosen.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.act(side: int, action: str) -> None`
+- `.keys_for(side: int) -> dict`
+- `.leave() -> None`
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.update(dt: float) -> None` — Advance time by `dt` seconds (called every tick).
+- `.heading() -> str` — The line along the top.
+- `.label(side: int) -> str` — Whose side it is, and the fighter they're on.
+- `.notice() -> str` — The sign along the bottom, if there's something to say.
+- `.hints() -> list[tuple[str, str]]`
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `Parcels()`
+
+*class*
+
+Sends things too big for one message over a `hearthglyph.term.link.Link`, in pieces.
+
+Things are plain data, known by a digest of what's in them, so both sides know the same thing by
+the same name. `offer` what you have. The side that wants one asks for the pieces it's missing
+(`ask`, sent every so often), the other answers (`answer`), and `take` keeps what
+comes, so a lost piece is simply asked for again. Nothing comes that wasn't asked for.
+
+- `.digest(text: bytes) -> str`
+- `.offer(data: Any) -> str` — Have `data` ready to send, and return its digest.
+- `.want(digest: str) -> None` — Ask for this one from now on, unless it's here or on its way.
+- `.progress` — How much of what's wanted has come, 0 to 1.
+- `.ask() -> list | None` — What to ask the other side for: a digest and the next few pieces missing (None: nothing).
+- `.answer(asked: Any) -> list[list]` — The pieces for what the other side `ask`\ s.
+- `.take(piece: Any) -> bool` — Keep a piece that's come. True when it was news.
+
+### `check_fighter(data: Any) -> Character`
+
+*function*
+
+A fighter from someone else's data (`Character.to_data`), with every value checked: it can be
+fought and drawn without surprises. (Whether it's a *fair* fighter is for the players to say.)
+
+:raises CorruptSaveError: something in it isn't right
+
+### `check_stage(data: Any) -> Stage`
+
+*function*
+
+A stage from someone else's data (`Stage.to_data`), with every value checked.
+
+:raises CorruptSaveError: something in it isn't right
 
 ## Engine: fighters' pictures
 
