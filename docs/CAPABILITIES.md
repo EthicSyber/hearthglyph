@@ -269,7 +269,9 @@ against the rest, `hearthglyph new my-war --template tactics` starts a game of y
 recovery frames, hit and hurt boxes, hitstun and blockstun, guards high and low, chip damage,
 pushback and hit-stop, played a frame at a time. `hearthglyph frames` is a lab to watch it: a
 dummy to hit, each fighter's frames in a strip, and the advantage after every exchange. A fight
-can be kept at any frame and gone back to, and plays out the same again from there.
+can be kept at any frame and gone back to, and plays out the same again from there, which is what
+`hearthglyph.engine.rollback` uses for games of two players on two computers: it guesses what the
+other side is pressing, and puts it right when it hears.
 
 `hearthglyph.term.distort` has passes that move things rather than recolour them: shockwave
 rings that push outward and fade, ripples from a drop in a pond, heat haze over a fire, an
@@ -1197,7 +1199,7 @@ hearthglyph/
               scripted sequences, replays and ghosts, settings, controls and achievements,
               the level editor, first person (sectors, dungeons, creatures, the dungeon editor),
               true 3D (maths, meshes, the renderer),
-              fighting (frame data, versus, stages, training, select, arcade, trials),
+              fighting (frame data, versus, rollback, stages, training, select, arcade, trials),
               worlds and minds (pathfinding, generation, behaviour trees, loot, places, town
               life, quests, the roguelike)
   games/      launcher (with Kindle), showcase, Alien Chase and its pixel art, Ember Climb,

@@ -327,18 +327,6 @@ class Cpu:
 
 
 # ----------------------------------------------------------------------------- replays
-def _intent_data(i: Intent) -> list:
-    out = [i.dx, int(i.crouch), i.attack, i.button, i.side]
-    while out and out[-1] in (0, None):
-        out.pop()
-    return out
-
-
-def _intent(data: list) -> Intent:
-    data = list(data) + [0, 0, None, None, 0][len(data):]
-    return Intent(int(data[0]), bool(data[1]), data[2], data[3], int(data[4]))
-
-
 @dataclass
 class FightReplay:
     """A whole match, kept to watch again: both fighters, the stage, the rules, and what each
@@ -356,7 +344,7 @@ class FightReplay:
     def to_data(self) -> dict:
         runs: list[list] = []                              # frames run-length packed
         for a, b in self.frames:
-            pair = [_intent_data(a), _intent_data(b)]
+            pair = [a.to_data(), b.to_data()]
             if runs and runs[-1][1:] == pair:
                 runs[-1][0] += 1
             else:
@@ -370,11 +358,11 @@ class FightReplay:
         """:raises CorruptSaveError: it isn't a fight replay"""
         from ..errors import CorruptSaveError
         try:
-            frames = [(_intent(a), _intent(b)) for n, a, b in data["frames"] for _ in range(int(n))]
+            frames = [(Intent.from_data(a), Intent.from_data(b)) for n, a, b in data["frames"] for _ in range(int(n))]
             return cls(Character.from_data(data["p1"]), Character.from_data(data["p2"]), Stage.from_data(data["stage"]),
                        int(data["rounds"]), data.get("seconds"), bool(data.get("lanes")), frames, data.get("winner"),
                        tuple(data.get("names", ("P1", "P2"))))
-        except (KeyError, TypeError, ValueError) as e:
+        except (KeyError, TypeError, ValueError, HearthValueError) as e:
             raise CorruptSaveError(f"not a fight replay: {e}", cause=e) from e
 
     def save(self, path: Any) -> Path:

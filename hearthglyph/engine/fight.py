@@ -399,6 +399,28 @@ class Intent:
     button: str | None = None
     side: int = 0
 
+    def held(self) -> "Intent":
+        """What of it is likely still so next frame: the direction and the crouch, not the presses."""
+        return Intent(self.dx, self.crouch)
+
+    def to_data(self) -> list:
+        """As a short list, the nothings at its end left out."""
+        out = [self.dx, int(self.crouch), self.attack, self.button, self.side]
+        while out and out[-1] in (0, None):
+            out.pop()
+        return out
+
+    @classmethod
+    def from_data(cls, data: Any) -> "Intent":
+        """:raises HearthValueError: it isn't an intent"""
+        if not isinstance(data, (list, tuple)) or len(data) > 5:
+            raise HearthValueError("that isn't an intent")
+        dx, crouch, attack, button, side = [*data, *(0, 0, None, None, 0)[len(data):]]
+        if dx not in (-1, 0, 1) or side not in (-1, 0, 1) or crouch not in (0, 1) \
+                or not all(x is None or isinstance(x, str) for x in (attack, button)):
+            raise HearthValueError("that isn't an intent")
+        return cls(int(dx), bool(crouch), attack, button, int(side))
+
 
 def numpad(dx: int, crouch: bool, facing: int) -> int:
     """A direction in numpad notation from the fighter's side: 6 forward, 4 back, 2 down..."""

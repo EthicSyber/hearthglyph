@@ -10,6 +10,12 @@ All notable changes are recorded here. The format follows
 - Going back in a fight: `snapshot()` and `restore()` on `Match`, `Fight` and `Fighter` keep a
   fight as it stands and return to it at any frame, rounds and all, and `checksum()` is a number
   two computers can compare to see they have the same one. The first step towards online fighting.
+- Rollback (`hearthglyph.engine.rollback`), for a game of two players on two computers: `Rollback`
+  plays on by guessing what the other side is pressing, and goes back and plays the frames again
+  when the guess was wrong. It gives each event once, waits when it's too far ahead, lets a slower
+  computer catch up, and notices if the two games come apart. `BadLine` is a pretend line that
+  delays, loses, doubles and reorders messages, for trying a game without a network.
+- `Intent.to_data`, `Intent.from_data` and `Intent.held` in `hearthglyph.engine.fight`.
 
 ### Fixed
 - The website's security pages say the release each part is planned for, as the roadmap does

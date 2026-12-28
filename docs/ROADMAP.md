@@ -47,9 +47,10 @@ Ember Duel between two computers, and the parts for any game of two players to d
 Done:
 - going back in a fight: keep a match as it stands, return to it at any frame, and a checksum to
   compare two
+- rollback: guess what the other side will press, and go back when the guess was wrong, for any
+  game of two players, with a pretend bad line to try it on
 
 To do:
-- rollback: guess what the other side will press, and go back when the guess was wrong
 - a quick link between two computers, over UDP, that copes with lost messages
 - the match on screen, with rematches and replays
 - hosting and joining from Ember Duel, choosing fighters and a stage together

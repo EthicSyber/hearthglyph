@@ -176,6 +176,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Engine: the roguelike](#engine-the-roguelike)
 - [Engine: fighting stages](#engine-fighting-stages)
 - [Engine: versus](#engine-versus)
+- [Engine: rollback (two computers)](#engine-rollback-two-computers)
 - [Engine: fighters' pictures](#engine-fighters-pictures)
 - [Engine: first-person games](#engine-first-person-games)
 - [Engine: the dungeon editor](#engine-the-dungeon-editor)
@@ -11526,6 +11527,10 @@ a `button` pressed this frame (the character turns it into a move), an `attack` 
 start by name, or (in a fight with lanes) a `side` step: 1 into the screen, -1 out of it
 (down tapped twice also steps out).
 
+- `.held() -> 'Intent'` — What of it is likely still so next frame: the direction and the crouch, not the presses.
+- `.to_data() -> list` — As a short list, the nothings at its end left out.
+- `.from_data(data: Any) -> 'Intent'` — :raises HearthValueError: it isn't an intent
+
 ### `InputLog(keep: int = 120)`
 
 *class*
@@ -14561,6 +14566,69 @@ side did every frame (the fight is the same every time it's played from these).
 *function*
 
 How far in front a move's hit boxes reach, from the feet, with what it moves forward.
+
+## Engine: rollback (two computers)
+
+`hearthglyph.engine.rollback` — A game of two players on two computers: guess what the other side is pressing, and go back when the guess was wrong. A pretend bad line to try it on.
+
+### `Rollback(game: Any, me: int, idle: Any = None, guess: Callable[[Any], Any] = _same, delay: int = 2, ahead: int = 8, encode: Callable[[Any], Any] = _same, decode: Callable[[Any], Any] = _same, same: Callable[[Any], Any] = _same, checksum: Callable[[Any], int] = _crc)`
+
+*class*
+
+One side of a game played on two computers.
+
+- `game` — what's being played, set up the same on both sides (see the module)
+- `me` — which player is on this computer, 0 or 1
+- `idle` — the input for doing nothing
+- `guess` — from the other side's last input, what they're likely doing next (the same, by
+    default). Leave out anything pressed for a single frame
+- `delay` — frames between a key and its effect. The two sides may differ
+- `ahead` — how many frames to play on guesses before waiting
+- `encode` — an input as something JSON can hold; `decode` turns it back, raising an
+    error at anything that isn't an input
+- `same` — two events with the same `same(event)` count as one when a frame is played again
+    (by default, only equal ones)
+- `checksum` — a number for a snapshot, to compare with the other side's
+
+`frame` is how many frames have been played; `known` how many of them both sides'
+inputs are known for. `backs` counts the times it went back, `furthest` the most frames at
+once, and `waited` the frames in a row spent waiting for the other side. `desync` is None,
+or the frame by which the two games had come apart (they should never: something in the game
+differs between the two computers).
+
+- `.known` — How many frames have been played on what both sides really pressed.
+- `.settled` — Is everything played so far certain, with no guesses in it?
+- `.lead` — Roughly how many frames this side is ahead of the other (behind, below 0), whatever the line's delay.
+- `.inputs() -> list[tuple]` — What both sides did in every frame that's certain, first player first: a replay.
+- `.advance(mine: Any = None) -> Turn` — Once a frame: put right any wrong guess, then play the next frame.
+- `.message() -> dict[str, Any]` — What to send the other side, every frame (and while waiting): plain data JSON can hold. It has every input of ours they haven't said they have, so a lost one does no harm.
+- `.hear(msg: Any) -> bool` — Take in a message from the other side. One that makes no sense changes nothing, and returns False: whatever's sent, this never raises.
+
+### `Turn(stepped: bool = False, events: list = <factory>, sure: list = <factory>, back: int = 0)`
+
+*class*
+
+What one `Rollback.advance` did.
+
+`stepped`: a new frame was played (False: this side waited). `events` are the ones to
+show now: the new frame's, and any that came to light on going back, each only once however
+often its frame is played again. They can still turn out not to have happened. `sure` are the
+events of frames both sides' inputs are now known for, in order, each exactly once: nothing
+can change them. `back` is how many frames were played again.
+
+### `BadLine(delay: int = 3, jitter: int = 0, loss: float = 0.0, twice: float = 0.0, seed: int | None = None)`
+
+*class*
+
+A pretend line one way between two sides, for trying a game without a network. Time goes
+in frames: `arrived` moves it on by one.
+
+- `delay` — frames each message takes, and up to `jitter` more, so some overtake others
+- `loss` — the share of messages that never arrive (0 to 1)
+- `twice` — the share that arrive twice
+
+- `.send(msg: Any) -> None` — Send a message (as JSON, so what arrives is a copy, as from another computer).
+- `.arrived() -> list` — One frame on: the messages that arrive in it.
 
 ## Engine: fighters' pictures
 

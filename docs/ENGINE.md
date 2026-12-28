@@ -2825,6 +2825,65 @@ match it came from, or another between the same fighters with the same rules. It
 state, the same on every computer, so two of them can check they still have the same fight
 without sending it.
 
+### Two players, two computers: rollback
+
+What the other player presses takes a while to arrive. `hearthglyph.engine.rollback` doesn't wait
+for it: `Rollback` guesses (they're still holding what they held), plays on, and when a guess turns
+out wrong it takes the game back to that frame and plays it again as it really went, before the
+next frame is drawn. Your own keys always answer at once. It works for any game of two players
+with `step(first, second)`, `snapshot()` and `restore(saved)`, as a `Match` has, that plays
+out the same every time from the same inputs (so its random numbers come from a seed kept in the
+snapshot).
+
+There's no network in it. Each frame, send the other side `message()` and give whatever arrives
+to `hear()`. Messages can be lost, come twice or come out of order. `BadLine` is a pretend line
+that does all that, so a game can be tried on a bad one without a second computer:
+
+```python
+from hearthglyph.engine.fight import Intent
+from hearthglyph.engine.rollback import BadLine, Rollback
+from hearthglyph.engine.versus import INTRO, Match
+
+
+def side(me):
+    return Rollback(Match(), me, idle=Intent(), guess=Intent.held,       # guess: the arrows held, no presses
+                    encode=Intent.to_data, decode=Intent.from_data, same=lambda event: event[0])
+
+
+a, b = side(0), side(1)
+there, back = BadLine(delay=4, jitter=2, loss=0.1, seed=1), BadLine(delay=4, jitter=2, loss=0.1, seed=2)
+for n in range(INTRO + 200):
+    for msg in back.arrived():
+        a.hear(msg)
+    for msg in there.arrived():
+        b.hear(msg)
+    turn = a.advance(Intent(dx=1))                                       # walks in
+    b.advance(Intent(dx=-1, button="z" if n % 40 == 0 else None))        # walks in too, jabbing
+    there.send(a.message())
+    back.send(b.message())
+
+known = min(a.known, b.known)
+assert a.inputs()[:known] == b.inputs()[:known] and a.desync is None
+print(a.backs, "times back, at most", a.furthest, "frames")
+```
+
+`advance` returns a `Turn`:
+
+| | |
+|---|---|
+| `stepped` | a frame was played. False: this side waited, because it was `ahead` frames (8) past what it knows, or to let a slower computer catch up |
+| `events` | what to show and sound now. A frame played again doesn't give its events twice, by `same`; a guess may turn out never to have happened |
+| `sure` | the events of frames both sides' inputs are known for, each exactly once, in order: for the score, the end of a round, anything that can't be taken back |
+| `back` | how many frames were played again |
+
+Your keys count `delay` frames after they're pressed (2), which hides much of the guessing. Pass
+`advance` a function instead of an input and it's only called when a frame is played, so a key
+pressed during a wait isn't lost. `waited` counts the frames in a row spent waiting, for a
+"waiting for the other player" sign. Every `CHECK` frames the two sides compare checksums, and
+`desync` is the frame by which the games had come apart, if they ever do. `inputs()` is every
+certain frame, which is all a `FightReplay` needs. `hear()` never raises: a message that makes
+no sense changes nothing and returns False.
+
 ### A whole game from files
 
 ([Tutorial 22](tutorials/22-fighter.md) builds a small fighting game in code, step by step.)

@@ -9,6 +9,7 @@
 * :mod:`.devtools` - the developer overlay and hot reload
 * :mod:`.script` - scripted sequences (cutscenes, boss patterns), the event bus and game-time timers
 * :mod:`.replay` - replays that play a game back exactly, and ghosts of a best run
+* :mod:`.rollback` - games of two players on two computers: guess, and go back when the guess was wrong
 * :mod:`.settings` - shared game settings, controls players can rebind, achievements and stats
 * :mod:`.leveledit` - text level files and the level editor, with playtesting in place
 * :mod:`.novel` - visual novels: stories as plain text, read with portraits, backgrounds and choices
