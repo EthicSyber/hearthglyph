@@ -98,6 +98,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the firewall screens](#workbench-the-firewall-screens)
 - [Workbench: would this be allowed?](#workbench-would-this-be-allowed)
 - [Workbench: the firewall audit](#workbench-the-firewall-audit)
+- [Workbench: firewall rule files](#workbench-firewall-rule-files)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -7833,7 +7834,7 @@ Read rules saved in a file (see `read_text`).
 *function*
 
 Read rules printed or saved on another computer: `nft list ruleset`, `pfctl -s rules`, or a `.reg` file of
-Windows Firewall's settings.
+Windows Firewall's settings. It reads a rule file too (:mod:`hearthglyph.bench.rulefile`), as the rules it has for this system.
 
 :raises FirewallError: it's none of those
 
@@ -8160,6 +8161,73 @@ Whether a rule's program is still on this computer. None if that can't be told: 
 *function*
 
 The findings as rows of CSV, a row for each rule.
+
+## Workbench: firewall rule files
+
+`hearthglyph.bench.rulefile` — What ``hearthglyph firewall --for`` and ``--changes`` use: rules written once in a small file, for Windows, macOS and Linux. Nothing is changed.
+
+### `parse_rules(text: str) -> RuleFile`
+
+*function*
+
+Read a rule file.
+
+:raises FirewallError: something in it can't be read. It says what, and on which lines
+
+### `RuleFile(rules: list[Rule] = <factory>, systems: list[tuple[str, ...]] = <factory>, defaults: dict[str, str] = <factory>)`
+
+*class*
+
+Rules read from a file: each with the `systems` it's for, in the same place in both lists, and the `defaults` for `in`
+and `out`.
+
+- `.on(system: str) -> list[Rule]` — The rules for one of :data:`SYSTEMS`.
+- `.firewall(system: str = '') -> Firewall` — The file as a firewall, so that it can be asked, audited and shown like any other.
+
+### `translate(rules: RuleFile, system: str, networks: Sequence[Any] | None = None) -> Translation`
+
+*function*
+
+Write a rule file out for one system. Nothing is changed: it's text, to read or to use.
+
+- `system` — one of :data:`SYSTEMS`
+- `networks` — the networks that `local` stands for, as :mod:`ipaddress` has them (Windows works them out by itself)
+
+### `Translation(system: str, parts: list[tuple[str, str]] = <factory>, notes: list[str] = <factory>, left_out: list[tuple[Rule, str]] = <factory>)`
+
+*class*
+
+A rule file written out for one system. `parts` holds each piece with what it's for, `notes` what's worth knowing, and
+`left_out` the rules that system can't keep to exactly, with why.
+
+- `.to_dict() -> dict[str, Any]`
+
+### `compare(rules: RuleFile, walls: Sequence[Firewall], here: Here | None = None, system: str = '') -> tuple[list[Difference], int]`
+
+*function*
+
+Hold a rule file up against the rules a computer has now. It tries a connection for each rule in both, and one that no rule names,
+and gives those that would be treated differently, and how many came out the same. Firewalls that couldn't be read are left out.
+
+- `here` — what's known about the computer (`hearthglyph.bench.allowed.this_computer`)
+- `system` — which rules in the file to use (this computer's, unless you say)
+
+### `Difference(asked: Connection, now: str, then: str, rule: Rule | None = None, mine: bool = False)`
+
+*class*
+
+A connection that the rules there now and the file treat differently: `now` and `then` are verdicts (empty for "it depends"),
+`rule` is what the example was taken from, in the file or in the firewall, and None for what no rule names.
+
+- `.kind` — `opens`, `closes`, or `unsure`.
+- `.text` — In plain words.
+- `.to_dict() -> dict[str, Any]`
+
+### `this_system() -> str`
+
+*function*
+
+Which of :data:`SYSTEMS` this is, or empty if it's none of them.
 
 ## Workbench: netwatch
 

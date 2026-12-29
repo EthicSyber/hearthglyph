@@ -26,7 +26,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--services FILE] [--check WHICH] [--checks FILE]
                    [--weaknesses] [--look-up PRODUCT] [--update] [--save FILE]
                    [--open FILE] [--since FILE] [--repeat MINUTES]
-                   [--networks] [--allowed WORDS] [--audit] [--every SECONDS]
+                   [--networks] [--allowed WORDS] [--audit]
+                   [--for {windows,mac,linux}] [--changes] [--every SECONDS]
                    [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
                    [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
                    [--protocol FILE] [--protocols] [--messages]
@@ -288,6 +289,13 @@ firewall:
   --audit               look for weak spots in the rules, and say why each
                         matters and how to fix it. Nothing is changed. Exits
                         with 1 if there's a high or medium one
+  --for {windows,mac,linux}
+                        write a rule file out for one system. Nothing is
+                        changed: it's printed. Exits with 1 if a rule had to
+                        be left out
+  --changes             hold a rule file up against the rules this computer
+                        has now, and say what would be different. Exits with 1
+                        if anything would
 
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.
@@ -382,7 +390,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `ports` | what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]] |
 | `scan` | find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...] |
 | `checkedit` | the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json] |
-| `firewall` | read this computer's firewall rules in one form, changing nothing: hearthglyph firewall [FILE] |
+| `firewall` | read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |

@@ -72,6 +72,8 @@ class LetIn:
     def text(self) -> str:
         """In plain words."""
         name = service_name(self.port.port, self.port.proto)
+        if self.port.port in (5000, 7000) and _file(self.program) == "ControlCenter":
+            name = "airplay"                                           # a Mac answers on both
         return f"{self.port.proto[:3]} {self.port.port}{f' ({name})' if name else ''}, {self.program or 'a program that isn’t known'}: {WHO[self.who]}"
 
     def to_dict(self) -> dict[str, Any]:
@@ -179,7 +181,7 @@ def _never_used(wall: Firewall) -> Iterable[tuple[Rule, Rule]]:
 def _networks(wall: Firewall, chain: Chain, r: Rule) -> tuple[str, ...]:
     """The kinds of network a rule counts on (Windows). Elsewhere it's one nameless kind."""
     if wall.kind != "windows":
-        return ("",)
+        return r.profiles or ("",)
     return tuple(p.name for p in wall.profiles if p.on and not (p.shut and r.direction == "in" and r.action == "allow")
                  and (p.local or chain.name != "this computer") and (not r.profiles or p.name in r.profiles))
 
@@ -227,11 +229,13 @@ def program_exists(program: str) -> bool | None:
 _DELETE = {"windows": "Delete it in Windows Defender Firewall with Advanced Security, under Inbound Rules, or turn it off there first to see if anything misses it.",
            "macos": "Take it off the list in System Settings, Network, Firewall, Options.",
            "pf": "Take it out of the file it's in, usually /etc/pf.conf.",
-           "nftables": "Take it out where it was made: /etc/nftables.conf, or ufw or firewalld if they wrote it."}
+           "nftables": "Take it out where it was made: /etc/nftables.conf, or ufw or firewalld if they wrote it.",
+           "rules": "Take it out of the file."}
 _NARROW = {"windows": "In Windows Defender Firewall with Advanced Security, open the rule and set Scope to the addresses that need it, or untick Public under Advanced.",
            "macos": "Turn the service off in System Settings, General, Sharing, if you don't need it.",
            "pf": "Say who may connect: from 192.168.1.0/24, with your own network's addresses.",
-           "nftables": "Say who may connect: ip saddr 192.168.1.0/24, with your own network's addresses."}
+           "nftables": "Say who may connect: ip saddr 192.168.1.0/24, with your own network's addresses.",
+           "rules": "Say who may connect: from local, or from some addresses."}
 
 
 class _Auditor:
@@ -378,7 +382,7 @@ class _Auditor:
         allows = [(c, r) for c, r in _live(wall) if r.action == "allow" and r.direction in ("in", "any") and r.program]
         if not allows:
             return
-        windows = wall.kind == "windows"
+        windows = bool(wall.profiles)                                  # a rule file can say which networks as well
         wide = [(c, r) for c, r in allows if _everyone(r) and not r.dport and not r.also and not r.service and r.program.lower() != "system"]
         scripts = [(c, r) for c, r in wide if _RUNS_SCRIPTS.fullmatch(_file(r.program))]
         if scripts:
@@ -445,6 +449,9 @@ class _Auditor:
             key = (p.proto[:3], p.port, program)
             if key not in rows or list(WHO).index(who) < list(WHO).index(rows[key].who):
                 rows[key] = LetIn(p, program, who)
+        for proto, port, program in list(rows):                        # a Mac's launchd holds a port for the program that answers on it
+            if _file(program) == "launchd" and any(k[:2] == (proto, port) and k[2] != program for k in rows):
+                del rows[proto, port, program]
         self.out.let_in = sorted(rows.values(), key=lambda x: (list(WHO).index(x.who), x.port.port, x.port.proto))
         said = {r for f in self.out.findings if f.name == "open-port" for r in re.findall(r"^Port (\d+)", f.title)}
         for x in self.out.let_in:

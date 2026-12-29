@@ -23,6 +23,11 @@ All notable changes are recorded here. The format follows
   rules that never decide because another one always does, programs that run any script, and rules left behind by programs that
   are gone. It lists what's listening here and who the firewall lets reach it. Nothing is changed. In Python it's
   `hearthglyph.bench.audit`: `audit`, `audit_this_computer`.
+- One rule file for every system: rules written once in a small file (`allow in tcp 22 from local`), which
+  `hearthglyph firewall home.rules --for windows` (or `mac`, or `linux`) writes out for Windows Firewall, pf and the application
+  firewall, or nftables. `--changes` says what would be different from the rules here now. The file can be shown, asked with `--allowed` and
+  audited too. A rule that a system can't keep to exactly is left out, with the reason. Nothing is changed. In Python it's
+  `hearthglyph.bench.rulefile`: `parse_rules`, `translate`, `compare`.
 
 ## [0.23.0] - 2026-12-29
 

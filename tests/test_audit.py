@@ -245,3 +245,13 @@ def test_the_screen_with_nothing_and_with_a_fault():
     app = App(AuditScene(fails), headless=(60, 12))
     app.step()
     assert app.wait_until(lambda: app.scene.error, 3) and "no such luck" in app.step()
+
+
+def test_a_macs_own_programs():
+    center = "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter"
+    ports = [Listening("tcp", "*", 5000, 1, "ControlCe"), Listening("tcp", "*", 5001, 2, "kiln"), Listening("udp", "*", 137, 3, "launchd"), Listening("udp", "*", 137, 4, "netbiosd"),
+             Listening("tcp", "*", 22, 3, "launchd")]
+    paths = {1: center, 2: "/opt/kiln", 3: "/sbin/launchd", 4: "/usr/sbin/netbiosd"}
+    got = audit([alf()], Here(NETS, ports, lambda pid: (paths[pid], None))).let_in
+    assert sorted((x.port.port, x.program) for x in got) == [(22, "/sbin/launchd"), (137, "/usr/sbin/netbiosd"), (5000, center), (5001, "/opt/kiln")]      # launchd holds 137 for netbiosd
+    assert next(x for x in got if x.port.port == 5000).text.startswith("tcp 5000 (airplay), ")

@@ -749,6 +749,44 @@ On this computer it also lists what's listening and who the firewall lets reach 
 A rule is only said never to decide if another one clearly covers all of it. Rules that are turned off aren't looked at. In a
 script, it exits with 1 if there's a high or medium weak spot. An audit that finds nothing isn't a promise that there's nothing.
 
+**One rule file for every system:** write the rules once, in a small file, and hearthglyph writes them out for Windows Firewall,
+for pf and the application firewall on macOS, and for nftables. It changes nothing by itself.
+
+```text
+# home.rules
+default in block
+default out allow
+
+office = 192.168.1.0/24, 10.0.0.5          # a name for some addresses
+web = 80, 443                              # or for some ports
+
+allow in tcp 22 from office as "sign in"
+allow in tcp web, 8000-8010 from local     # local: the networks the computer is on
+allow in ping
+block out udp 53 to 8.8.8.8
+
+[windows]                                  # from here on, only for that system
+allow in tcp 3389 from local on private
+allow in tcp for "C:\Tools\kiln.exe"
+```
+
+The order of the rules doesn't matter: a rule that blocks beats one that allows, and what no rule names gets the default. A rule
+says `allow`, `block` or `refuse` (turn it away, and say so), then `in` or `out`, and then what it's about: `tcp`, `udp`, `tcp, udp`
+or `ping`, with ports; `from` and `to`; `on private`, `public` or `domain` (Windows' kinds of network); `by en0`, for one interface;
+`for` a program; and `as` a name. Sections are `[windows]`, `[mac]`, `[linux]` and `[all]`. A mistake is explained with its line.
+
+```sh
+hearthglyph firewall home.rules                                  # read it, ask it or audit it like any other rules
+hearthglyph firewall home.rules --allowed "in tcp 22 from 192.168.1.9"
+hearthglyph firewall home.rules --for linux                      # or mac, or windows: written out
+sudo "$(which hearthglyph)" firewall home.rules --changes        # against the rules here now (no sudo on Windows)
+```
+
+`--changes` tries a connection for each rule, in the file and in the firewall, and lists those the two would treat differently. A
+rule that a system can't keep to exactly is left out, with the reason, and never made wider: neither pf nor nftables can tell which
+program a connection is for. On macOS and Linux, `local` is this computer's IPv4 networks and IPv6's link-local addresses. Replies, what
+stays on the computer, and the few messages IPv6 can't do without are always let through.
+
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and

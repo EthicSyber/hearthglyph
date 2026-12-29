@@ -388,8 +388,10 @@ class _Fit:
         if item.lower() == "localsubnet" and ip is not None:
             if ip.is_link_local:
                 return True
-            if ip.version == 4 and self.here.networks is not None:
-                return any(ip in n for n in self.here.networks)
+            if self.here.networks is not None:
+                mine = [n for n in self.here.networks if n.version == ip.version]
+                if mine or ip.version == 4:                            # IPv6 networks aren't always known
+                    return any(ip in n for n in mine)
         return None
 
     def port(self, item: str, port: int | None) -> bool | None:
@@ -419,6 +421,9 @@ class _Fit:
         kind = item.split(":")[0]
         if kind == "*":
             return True
+        first, dash, last = kind.partition("-")
+        if dash and first.isdigit() and last.isdigit():
+            return int(first) <= ping <= int(last)
         n = int(kind) if kind.isdigit() else names.get(kind)
         return None if n is None else n == ping
 
@@ -704,14 +709,14 @@ def _windows(fit: _Fit, notes: list[str]) -> Answer:
     """Windows: a block beats an allow, and then there's the default for the kind of network."""
     wall, c = fit.wall, fit.c
     if c.direction == "forward":
-        return Answer(wall.name, "", [Way("", None, (), "What passes through a Windows computer isn't worked out here.")], notes)
+        return Answer(wall.name, "", [Way("", None, (), "What passes through a computer isn't worked out here.")], notes)
     if c.loopback:
-        return Answer(wall.name, "allow", [Way("allow", None, (), "Windows Firewall doesn't look at what stays on this computer.")], notes)
+        return Answer(wall.name, "allow", [Way("allow", None, (), "What stays on this computer isn't looked at.")], notes)
     profiles = [p for p in wall.profiles if p.name == c.network] if c.network else [p for p in wall.profiles if p.active] or wall.profiles
     each = [(p, _settle(wall, _windows_ways(fit, p), notes)) for p in profiles]
     if len({a.verdict for _, a in each}) == 1 and each[0][1].verdict:
         return each[-1][1]
-    if len(each) == 1:
+    if all(a.ways == each[0][1].ways for _, a in each):                 # the kind of network makes no difference
         return each[0][1]
     ways = [replace(w, needs=(f"it's on a {p.name} network", *w.needs)) for p, a in each for w in a.ways]
     return Answer(wall.name, "", ways[:_MOST_WAYS], notes)
@@ -733,15 +738,16 @@ def _windows_ways(fit: _Fit, p: Profile) -> list[Way]:
             if got is False:
                 continue
             made = Way(r.action if r.action in _ENDS else "", r, needs)
-            if got and r.action == "block":
+            if got and r.action in ("block", "refuse"):
                 return [made]
             (blocks if r.action != "allow" else allows).append(made)
     sure = next((w for w in allows if not w.needs), None)
     if sure is not None:
         return [*blocks, sure]
     default = p.incoming if way == "in" else p.outgoing
-    does = "lets it through" if default == "allow" else "blocks it"
-    return [*blocks, *allows, Way(default, None, (), f"No rule decides, and then Windows {does} on {p.name} networks.")]
+    does = {"allow": "lets it through", "refuse": "turns it away"}.get(default, "blocks it")
+    return [*blocks, *allows, Way(default, None, (), f"No rule names it, and then the file {does}." if fit.wall.kind == "rules" else
+                                     f"No rule decides, and then Windows {does} on {p.name} networks.")]
 
 
 def _counting(wall: Firewall, p: Profile) -> list[Chain]:
@@ -801,7 +807,7 @@ def decide(wall: Firewall, connection: Connection, here: Here | None = None) -> 
         notes.append("Some rules here change addresses (NAT). They aren't taken into account.")
     if wall.kind == "pf" and connection.loopback:
         notes.append("pf can be told to leave the loopback alone, which its rules don't show.")
-    return {"nftables": _nftables, "pf": _pf, "windows": _windows, "macos": _macos}[wall.kind](_Fit(wall, connection, here), notes)
+    return {"nftables": _nftables, "pf": _pf, "windows": _windows, "rules": _windows, "macos": _macos}[wall.kind](_Fit(wall, connection, here), notes)
 
 
 def overall(answers: Sequence[Answer]) -> str:

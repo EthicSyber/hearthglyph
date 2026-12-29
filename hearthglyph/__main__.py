@@ -33,7 +33,7 @@ TARGETS = {
     "ports": "what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]]",
     "scan": "find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...]",
     "checkedit": "the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json]",
-    "firewall": "read this computer's firewall rules in one form, changing nothing: hearthglyph firewall [FILE]",
+    "firewall": "read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
@@ -277,6 +277,10 @@ def build_parser() -> argparse.ArgumentParser:
     fw.add_argument("--audit", action="store_true",
                     help="look for weak spots in the rules, and say why each matters and how to fix it. Nothing is changed. Exits with 1 if "
                          "there's a high or medium one")
+    fw.add_argument("--for", dest="for_system", choices=("windows", "mac", "linux"), default=None,
+                    help="write a rule file out for one system. Nothing is changed: it's printed. Exits with 1 if a rule had to be left out")
+    fw.add_argument("--changes", action="store_true",
+                    help="hold a rule file up against the rules this computer has now, and say what would be different. Exits with 1 if anything would")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -1453,8 +1457,10 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("firewall reads one file at a time")
     path = args.args[0] if args.args else ""
-    if args.allowed and args.audit:
-        ap.error("--allowed and --audit are two questions: ask one at a time")
+    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes))) > 1:
+        ap.error("--allowed, --audit, --for and --changes are separate questions: ask one at a time")
+    if args.for_system or args.changes:
+        return _rule_file(args, ap, path)
     if args.allowed:
         return _allowed(args, ap, path)
     if args.audit:
@@ -1494,6 +1500,56 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             for note in wall.notes:
                 print("· " + note)
     return 1 if all(w.problem for w in walls) else 0
+
+
+def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
+    import json
+    from .bench.allowed import this_computer
+    from .bench.firewall import file_text, is_rule_file, read_firewalls
+    from .bench.rulefile import SYSTEMS, compare, parse_rules, this_system, translate
+    from .bench.scan import local_networks
+    from .errors import HearthglyphException
+    flag = "--changes" if args.changes else "--for"
+    if args.format == "csv":
+        ap.error(f"{flag} prints --format text or json")
+    if not path:
+        ap.error(f"{flag} needs a rule file: hearthglyph firewall home.rules {flag}" + ("" if args.changes else " linux"))
+    try:
+        text = sys.stdin.buffer.read().decode("utf-8", "replace") if path == "-" else file_text(path)
+        if not is_rule_file(text):
+            ap.error(f"{path} isn't a rule file: it has no line such as default in block")
+        rules = parse_rules(text)
+        if args.changes:
+            found, same = compare(rules, read_firewalls(), this_computer())
+            if args.format == "json":
+                print(json.dumps({"same": same, "different": [d.to_dict() for d in found]}, indent=2))
+                return 1 if found else 0
+            print(f"The file and the rules here now: {len(found):,} different, {same:,} the same. Nothing is changed.")
+            for kind, title in (("opens", "The file lets in or out, and it's stopped now"), ("closes", "The file stops, and it's let through now"),
+                                ("unsure", "It depends")):
+                some = [d for d in found if d.kind == kind]
+                if some:
+                    print(f"\n{title} ({len(some):,})")
+                for d in some[:15]:
+                    print("  " + d.text)
+                if len(some) > 15:
+                    print(f"  and {len(some) - 15:,} more (--format json has them)")
+            return 1 if found else 0
+        mine = args.for_system == this_system()
+        got = translate(rules, args.for_system, [n.network for n in local_networks()] if mine else None)
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "json":
+        print(json.dumps(got.to_dict(), indent=2))
+    else:
+        print(f"# {SYSTEMS[got.system]}, written out from {'the rules given' if path == '-' else path}. Nothing has been changed.")
+        for r, why in got.left_out:
+            print(f"# LEFT OUT: {r.raw}\n#   {why}.")
+        for note in got.notes:
+            print("# " + note)
+        for title, part in got.parts:
+            print(f"\n# {title}\n{part}", end="")
+    return 1 if got.left_out else 0
 
 
 def _audit(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:

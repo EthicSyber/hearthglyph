@@ -170,7 +170,7 @@ class Profile:
 class Firewall:
     """A firewall and its rules. ``on`` is None if that couldn't be told, and ``problem`` says why its rules couldn't
     be read. ``order`` is one of :data:`ORDERS`."""
-    kind: str                                                          # nftables, pf, macos or windows
+    kind: str                                                          # nftables, pf, macos or windows, or rules for a rule file
     name: str
     on: bool | None = None
     order: str = "first"
@@ -216,6 +216,8 @@ class Firewall:
             return "can't tell if it's on"
         if not self.on:
             return "off: it lets everything through"
+        if self.kind == "rules":
+            return f"what no rule names is, coming in, {self.default('in')}ed; going out, {self.default('out')}ed".replace("refuseed", "refused")
         if self.profiles:
             parts = []
             for p in self.profiles:
@@ -1173,9 +1175,14 @@ def read_firewalls(run: Runner = _run, platform: str = "") -> list[Firewall]:
     raise FirewallError(f"reading the firewall isn't built for {platform}", hint="it reads nftables, pf on macOS, and Windows Firewall")
 
 
+def is_rule_file(text: str) -> bool:
+    """Whether text is a rule file of hearthglyph's own: only those have a line such as ``default in block``."""
+    return re.search(r"^\s*default\s+(in|out)\b", text, re.M | re.I) is not None
+
+
 def read_text(text: str) -> list[Firewall]:
     """Read rules printed or saved on another computer: ``nft list ruleset``, ``pfctl -s rules``, or a ``.reg`` file of
-    Windows Firewall's settings.
+    Windows Firewall's settings. It reads a rule file too (:mod:`hearthglyph.bench.rulefile`), as the rules it has for this system.
 
     :raises FirewallError: it's none of those
     """
@@ -1186,13 +1193,17 @@ def read_text(text: str) -> list[Firewall]:
             raise FirewallError("that .reg file doesn't have Windows Firewall's settings in it", hint=r"export HKLM\SYSTEM\CurrentControlSet\Services"
                                 r"\SharedAccess\Parameters\FirewallPolicy")
         return [wall]
+    if is_rule_file(text):
+        from .rulefile import parse_rules
+        return [parse_rules(text).firewall()]
     if re.search(r"^\s*table (\w+ )?\S+ \{", text, re.M):
         return [parse_nft(text)]
     if re.search(r"^\s*(pass|block|anchor|scrub|scrub-anchor)\b", text, re.M):
         return [parse_pf(text)]
     if text.lstrip().startswith("{") and '"nftables"' in text:
         raise FirewallError("that's nft's JSON, which leaves parts of some rules out", hint="save it with: sudo nft list ruleset")
-    raise FirewallError("that doesn't look like firewall rules", hint="it reads what nft list ruleset and pfctl -s rules print, and .reg files")
+    raise FirewallError("that doesn't look like firewall rules", hint="it reads what nft list ruleset and pfctl -s rules print, .reg files, and "
+                        "rule files, which have a line such as default in block")
 
 
 def read_file(path: "str | os.PathLike[str]") -> list[Firewall]:
@@ -1200,11 +1211,19 @@ def read_file(path: "str | os.PathLike[str]") -> list[Firewall]:
 
     :raises FirewallError: it can't be read, or isn't firewall rules
     """
+    return read_text(file_text(path))
+
+
+def file_text(path: "str | os.PathLike[str]") -> str:
+    """The text of a file of rules, whichever way Windows saved it.
+
+    :raises FirewallError: it can't be read
+    """
     try:
         data = Path(path).read_bytes()
     except OSError as e:
         raise FirewallError(f"can't read {path}: {e.strerror or e}") from None
-    return read_text(data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "replace"))
+    return data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "replace")
 
 
 def _spreadsheet_safe(cell: str) -> str:
