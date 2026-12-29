@@ -24,8 +24,9 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
                    [--timeout SECONDS] [--pace N] [--ports PORTS]
                    [--services FILE] [--check WHICH] [--checks FILE]
-                   [--weaknesses] [--look-up PRODUCT] [--update] [--networks]
-                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--weaknesses] [--look-up PRODUCT] [--update] [--save FILE]
+                   [--open FILE] [--since FILE] [--repeat MINUTES]
+                   [--networks] [--every SECONDS] [--slow MS] [--rounds N]
                    [--capture IFACE] [--interfaces] [--filter EXPR]
                    [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
                    [--protocols] [--messages] [--extract DIR] [--packets N]
@@ -264,6 +265,12 @@ ports and scan:
                         9.6p1", without scanning anything
   --update              scan: fetch the latest list of published weaknesses
                         first, then scan if you say what
+  --save FILE           scan: save it: .json to open or compare later, .html
+                        for a report to read or print, .csv for a table
+  --open FILE           scan: show a scan saved as .json, instead of scanning
+  --since FILE          scan: say what's new since a scan saved as .json
+  --repeat MINUTES      scan: do it again every so often, and say what's new
+                        each time (--rounds N to stop after N)
   --networks            scan: list the networks this computer is on, and stop
 
 netwatch:

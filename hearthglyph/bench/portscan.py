@@ -375,7 +375,10 @@ class DevicePorts:
                 if r.proto == "tcp" and r.port in RISKY and is_that(r)]
 
     def to_dict(self) -> dict[str, Any]:
-        return {"open": [r.to_dict() for r in self.open], "closed": self.refused, "filtered": self.unanswered}
+        def spec(those: set[tuple[str, int]]) -> str:
+            return Ports(tuple(p for proto, p in those if proto == "tcp"), tuple(p for proto, p in those if proto == "udp")).text
+        return {"open": [r.to_dict() for r in self.open], "closed": self.refused, "filtered": self.unanswered,
+                "closed_ports": spec(self.closed), "silent_ports": spec(self.silent)}
 
     def _copy(self) -> "DevicePorts":
         return DevicePorts(self.address, list(self.open), set(self.closed), set(self.silent))

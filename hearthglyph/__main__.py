@@ -261,6 +261,12 @@ def build_parser() -> argparse.ArgumentParser:
     pg.add_argument("--look-up", metavar="PRODUCT", default="",
                     help="scan: what's published about a program, like \"openssh 9.6p1\", without scanning anything")
     pg.add_argument("--update", action="store_true", help="scan: fetch the latest list of published weaknesses first, then scan if you say what")
+    pg.add_argument("--save", metavar="FILE", default="",
+                    help="scan: save it: .json to open or compare later, .html for a report to read or print, .csv for a table")
+    pg.add_argument("--open", metavar="FILE", default="", help="scan: show a scan saved as .json, instead of scanning")
+    pg.add_argument("--since", metavar="FILE", default="", help="scan: say what's new since a scan saved as .json")
+    pg.add_argument("--repeat", type=float, metavar="MINUTES", default=0.0,
+                    help="scan: do it again every so often, and say what's new each time (--rounds N to stop after N)")
     pg.add_argument("--networks", action="store_true", help="scan: list the networks this computer is on, and stop")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -1421,12 +1427,13 @@ def _ports(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
 
 
 def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
-    import csv
     import json
     import time
+    from pathlib import Path
+    from .bench import scanfile
     from .bench.portscan import PortScanner, parse_spec
     from .bench import services, weaknesses
-    from .bench.checks import SEVERITIES, Checker, choose, load_checks
+    from .bench.checks import Checker, choose, load_checks
     from .bench.scan import Scanner, local_networks, outside, parse_targets
     from .errors import HearthglyphException
     if args.format not in (None, "text", "json", "csv"):
@@ -1442,11 +1449,15 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             print("this computer doesn't seem to be on a network")
         return 0
     timeout = 1.5 if args.timeout is None else args.timeout
+    if args.repeat < 0 or args.rounds is not None and args.rounds < 1:
+        ap.error("--repeat and --rounds are more than 0")
+    if args.open and (args.args or args.repeat or args.ports or args.check):
+        ap.error("--open shows a saved scan, so there's nothing to scan with it (--since and --save can go with it)")
     try:
         if args.update:
             had = weaknesses.load_weaknesses()
             got = weaknesses.fetch_weaknesses()
-            on = bool(args.args or args.ports or args.check or args.look_up)     # there's something to go on with
+            on = bool(args.args or args.ports or args.check or args.look_up or args.open or args.repeat)     # there's something to go on with
             print(f"{len(got):,} published weaknesses, {got.text}" + (" (you had the latest)" if got.day <= had.day else ""),
                   file=sys.stderr if on else sys.stdout)
             if not on:
@@ -1474,7 +1485,22 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             else:
                 print("\n".join([*_weak_lines(report, True), "· " + known.text, "· " + weaknesses.NOTICE]))
             return 0
-        printing = args.format or not sys.stdout.isatty()
+        printing = bool(args.format or args.save or not sys.stdout.isatty())
+        before = None
+        if args.since and args.since == args.save and not Path(args.since).expanduser().exists():
+            print(f"{args.since} isn't there yet: it will be there to compare with next time", file=sys.stderr)
+        elif args.since:
+            before = scanfile.load_scan(args.since)
+        if args.save and Path(args.save).suffix.lower() not in (".json", ".html", ".htm", ".csv"):
+            ap.error("--save takes a name that ends in .json, .html or .csv")
+        opened = scanfile.load_scan(args.open) if args.open else None
+        if opened is not None and not printing:
+            from .bench.scan_ui import run_scan
+            run_scan((), args.pace, timeout, args.mine, known=known, checks=checks, opened=opened, before=before, mouse=not args.no_mouse,
+                     fps=args.fps, debug=args.debug, log_file=args.log)
+            return 0
+        if opened is not None:
+            return _print_scan(args, opened, before, [args.open], bool(opened.checks), [], known.text)
         texts = list(args.args)
         ports = parse_spec(args.ports) if args.ports else None
         book = services.load_book(*(args.services or ()))
@@ -1489,64 +1515,101 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             ap.error(f"{away[0]} isn't on a private network: scan it only if it's yours, or you have permission to "
                      "test it, and say so with --mine")
         if addresses:
-            scanner = Scanner(addresses, args.pace, timeout)
+            Scanner(addresses, args.pace, timeout)                       # to know that it's allowed before anything is asked
         elif not 0 < args.pace <= 1000 or timeout <= 0:
             ap.error("--pace is up to 1000, and --pace and --timeout are more than 0")
     except HearthglyphException as e:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     if not printing:
         from .bench.scan_ui import run_scan
-        run_scan(texts, args.pace, timeout, args.mine, args.ports, book, known, checks, bool(args.check), mouse=not args.no_mouse, fps=args.fps,
-                 debug=args.debug, log_file=args.log)
+        run_scan(texts, args.pace, timeout, args.mine, args.ports, book, known, checks, bool(args.check), before=before, repeat=args.repeat,
+                 mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
         return 0
-    found = scanner.run()
-    if ports is not None:
+
+    def look() -> Any:
+        found = Scanner(addresses, args.pace, timeout).run()
         # one address asked for by itself is tried even if it seems not to be there: a firewall can hide it
         there = addresses if len(addresses) == 1 else [h.address for h in found.found if not h.quiet]
-        if there:
-            try:
-                prober = PortScanner(there, ports, args.pace, timeout, identify=lambda address, port, turn: services.identify(
-                    address, port, turn=turn, book=book), look_up=known.check)
-            except HearthglyphException as e:
-                ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
-            if prober.seconds > 10:
-                print(f"{prober.total:,} ports to try: {prober.seconds:.0f} s or more at this --pace", file=sys.stderr)
+        if ports is None or not there:
+            return found
+        prober = PortScanner(there, ports, args.pace, timeout, identify=lambda address, port, turn: services.identify(
+            address, port, turn=turn, book=book), look_up=known.check)
+        if prober.seconds > 10 and not args.repeat:
+            print(f"{prober.total:,} ports to try: {prober.seconds:.0f} s or more at this --pace", file=sys.stderr)
+        start = time.monotonic()
+        tried = prober.run()
+        if args.check:
+            checker = Checker(tried.values(), checks, args.pace, max(timeout, 2.0))
+            checker.run()
+            found.checks = [c.name for c in checks]
+            for problem in checker.problems:
+                print("a check went wrong: " + problem, file=sys.stderr)
+        found.add_ports(tried, ports.text)
+        found.seconds += time.monotonic() - start
+        return found
+    done = 0
+    try:
+        while True:
             start = time.monotonic()
-            tried = prober.run()
-            if args.check:
-                checker = Checker(tried.values(), checks, args.pace, max(timeout, 2.0))
-                checker.run()
-                for problem in checker.problems:
-                    print("a check went wrong: " + problem, file=sys.stderr)
-            found.add_ports(tried, ports.text)
-            found.seconds += time.monotonic() - start
-    if args.format == "json":
-        print(json.dumps(found.to_dict(), indent=2))
-    elif args.format == "csv":
-        out = csv.writer(sys.stdout, lineterminator="\n")
+            done += 1
+            try:
+                found = look()
+            except HearthglyphException as e:
+                if done == 1:
+                    raise
+                print(f"that scan didn't work: {e.message}", file=sys.stderr)       # the network may be back next time
+                found = None
+            if found is None:
+                pass
+            elif done == 1:
+                code = _print_scan(args, found, before, texts, bool(args.check), left_out, known.text)
+            else:
+                assert before is not None
+                since = scanfile.compare(before, found)
+                if args.save:
+                    scanfile.save_scan(scanfile.remember(before, found) if args.save.lower().endswith(".json") else found, args.save, since)
+                if args.format == "json":
+                    print(json.dumps(since.to_dict()), flush=True)
+                else:
+                    print("\n".join([f"{scanfile.when(found.started)}  " + ("nothing new" if not since.changes else since.text)]
+                                    + _since_lines(since)), flush=True)
+            if found is not None:
+                before = found if before is None else scanfile.remember(before, found)
+            if not args.repeat or done == args.rounds:
+                return code
+            time.sleep(max(0.0, args.repeat * 60 - (time.monotonic() - start)))
+    except KeyboardInterrupt:
+        if not args.repeat:
+            raise
+        return 0
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
 
-        def plain(text: str) -> str:                     # a device picks its own name: don't let a spreadsheet run it
-            return "'" + text if text[:1] in ("=", "+", "-", "@") else text
-        if ports is not None:                            # a row for each open port
-            out.writerow(["address", "name", "proto", "port", "usually", "service", "product", "version", "system", "ms",
-                          "weaknesses", "maybe", "used by attackers", "update to", "checks"])
-            for h in found.found:
-                for r in h.checked.open if h.checked is not None else ():
-                    p = r.found.products[0] if r.found is not None and r.found.products else services.Product("")
-                    out.writerow([h.address, plain(h.name), r.proto, r.port, r.service, r.found.service if r.found is not None else "",
-                                  plain(p.name), plain(p.version), plain(p.system), "" if r.ms is None else round(r.ms, 1),
-                                  *([len(w.likely), len(w.found) - len(w.likely), " ".join(x.cve for x in w.exploited), w.update_to]
-                                    if (w := next(iter(r.weak or ()), None)) is not None and not w.problem else [""] * 4),
-                                  " ".join(f.name for f in r.checks or ())])
-            return 0
-        out.writerow(["address", "name", "what", "mac", "ms", "how", "quiet"])
-        for h in found.found:
-            out.writerow([h.address, plain(h.name), plain(h.what), h.mac, "" if h.ms is None else round(h.ms, 1), " ".join(sorted(h.how)),
-                          "yes" if h.quiet else ""])
+
+def _since_lines(since: Any) -> list[str]:
+    """What's new, for printing."""
+    return ["  ● " + c.line for c in since.new] + ["  · " + c.line for c in since.other] + ["  · not compared: " + n for n in since.notes]
+
+
+def _print_scan(args: argparse.Namespace, found: Any, before: Any, texts: list[str], checked: bool, left_out: list[str], known: str) -> int:
+    """Print a scan and what's new since ``before``, and save it if asked."""
+    import json
+    from .bench import scanfile, weaknesses
+    from .bench.checks import SEVERITIES
+    since = None if before is None else scanfile.compare(before, found)
+    if args.save:
+        keep = scanfile.remember(before, found) if before is not None and args.save == args.since else found
+        saved = scanfile.save_scan(keep, args.save, since)
+        print(f"saved {saved}", file=sys.stderr)
+    if args.format == "json":
+        said = json.loads(scanfile.scan_json(found))
+        print(json.dumps({**said, **({} if since is None else {"since": since.to_dict()})}, indent=2))
+    elif args.format == "csv":
+        print(scanfile.scan_csv(found), end="")
     else:
         n = len(found.hosts)
         print(f"{', '.join(texts)}: {n} device{'s' if n != 1 else ''} among {found.asked:,} "
-              f"address{'es' if found.asked != 1 else ''}, in {found.seconds:.1f} s")
+              f"address{'es' if found.asked != 1 else ''}, in {found.seconds:.1f} s" + (f", on {scanfile.when(found.started)}" if args.open else ""))
         for h in found.found:
             what = h.what + ("" if not h.quiet else " (silent now)" if h.what else "silent now")
             print(f"{h.address:<15}  {h.mac or '-':<17}  {h.name or '-':<28} {what}".rstrip())
@@ -1571,15 +1634,18 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                     print("    · " + text)
         for note in found.notes:
             print("· " + note)
-        if args.check:
+        if checked:
             seen = [f.severity for h in found.found if h.checked is not None for r in h.checked.open for f in r.checks or ()]
             print("· checks: " + (", ".join(f"{seen.count(s)} {s}" for s in SEVERITIES if s in seen) if seen else
                                   "nothing seen, which isn't proof that it's safe"))
             if left_out:
                 print(f"· left out, since they sign in as a guest: {', '.join(left_out)}. To do them too: --check all,{','.join(left_out)}")
         if any(r.weak for h in found.found if h.checked is not None for r in h.checked.open):
-            print(f"· weaknesses: {known.text}. A match isn't proof that it can be used, and no match isn't proof that it's safe")
+            old = max((w.date for h in found.found if h.checked is not None for r in h.checked.open for w in r.weak or ()), default="")
+            print(f"· weaknesses: {f'list of {old}' if args.open else known}. A match isn't proof that it can be used, and no match isn't proof that it's safe")
             print("· " + weaknesses.NOTICE)
+        if since is not None:
+            print("\n".join([since.text[:1].upper() + since.text[1:] + (":" if since.changes else ""), *_since_lines(since)]))
     return 0
 
 

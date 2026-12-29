@@ -266,7 +266,7 @@ class Report:
         return said + " The version is only what it says about itself, so check it on that computer."
 
     def to_dict(self) -> dict[str, Any]:
-        return {"product": self.product.to_dict(), "list": self.date, "problem": self.problem, "maker": self.maker,
+        return {"product": self.product.to_dict(), "list": self.date, "problem": self.problem, "maker": self.maker, "look": self.look,
                 "update_to": self.update_to, "found": [w.to_dict() for w in self.found]}
 
 

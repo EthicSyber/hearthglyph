@@ -651,6 +651,24 @@ itself, and it's made again every week. It's made from the US National
 Vulnerability Database's records and CISA's list of weaknesses in use. This product uses the NVD API but is not
 endorsed or certified by the NVD.
 
+**Saving and comparing:** `ctrl+s` saves a scan. A name ending in `.json` can be opened again (`o`, or `ctrl+o` while you
+type) and compared, `.html` is a report to read or print, and `.csv` is a table. `n` says what's new since an earlier
+scan: devices, open ports, changed programs, published weaknesses, and things the checks saw. `e` scans again every so
+often, and points out anything new. From the command line:
+
+```sh
+hearthglyph scan --ports common --check all --save report.html       # a report
+hearthglyph scan --ports common --since home.json --save home.json   # what's new since last time, then remember this one
+hearthglyph scan --repeat 30 --ports common --format text            # every half an hour, what's new
+hearthglyph scan --open home.json                                    # look at it again, without scanning
+```
+
+The report starts with what to look at first and how to fix it. It's one page with no scripts, and it fetches nothing.
+A device is known again by its hardware address, or else by its address or its name, so a new address doesn't make it
+new. Phones make up hardware addresses, so one may be called new when it isn't. Something that wasn't looked at last time isn't called new
+either: it's listed as not compared. A device that has gone to sleep is remembered, so it isn't new when it wakes up.
+A saved scan says a lot about a network, so keep it to yourself.
+
 `--services mine.json` adds patterns of your own, tried before the ones that come with it (which are in
 `hearthglyph/bench/services.json`, in the same form):
 

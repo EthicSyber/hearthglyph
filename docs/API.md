@@ -89,6 +89,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: what's running on a port](#workbench-whats-running-on-a-port)
 - [Workbench: safe checks](#workbench-safe-checks)
 - [Workbench: known weaknesses](#workbench-known-weaknesses)
+- [Workbench: saved scans and what's new](#workbench-saved-scans-and-whats-new)
 - [Workbench: the weaknesses screen](#workbench-the-weaknesses-screen)
 - [Workbench: the scan screens](#workbench-the-scan-screens)
 - [Workbench: netwatch](#workbench-netwatch)
@@ -6906,13 +6907,14 @@ Finds devices. `run` does it and gives the `Scan`; `start` does it in the backgr
 - `.so_far() -> Scan` — A copy of what's been found, safe to read while it runs.
 - `.run() -> Scan` — Scan, and give what was found.
 
-### `Scan(asked: int = 0, started: float = 0.0, seconds: float = 0.0, hosts: dict[str, Host] = <factory>, notes: list[str] = <factory>, finished: bool = False, ports: str = '')`
+### `Scan(asked: int = 0, started: float = 0.0, seconds: float = 0.0, hosts: dict[str, Host] = <factory>, notes: list[str] = <factory>, finished: bool = False, ports: str = '', targets: str = '', checks: list[str] = <factory>)`
 
 *class*
 
 What a scan found: the `hosts` by address, how many addresses were `asked`, when it `started`
 (seconds since 1970), how long it took, any `notes`, and which `ports` were tried on them, if any (as
-`hearthglyph.bench.portscan.parse_spec` reads them). `finished` is False for one stopped early.
+`hearthglyph.bench.portscan.parse_spec` reads them). `finished` is False for one stopped early. `targets` are the
+addresses asked, written shortly, and `checks` the names of the checks done.
 
 - `.add_ports(checked: dict[str, DevicePorts], ports: str) -> None` — Take in a port scan of these devices. An address that only answered there is a device too.
 - `.found` — The devices, in address order.
@@ -7463,6 +7465,97 @@ told, because the version is cut short: `2.4` could be 2.4.1 or 2.4.60.
 The Linux maker a service's `system` names (`Ubuntu` for `Ubuntu-3ubuntu13.5`), if it's one that fixes
 weaknesses without changing the version. Otherwise empty.
 
+## Workbench: saved scans and what's new
+
+`hearthglyph.bench.scanfile` — What ``hearthglyph scan --save``, ``--since`` and ``--repeat`` use.
+
+### `save_scan(scan: Scan, path: 'str | Path', since: 'Comparison | None' = None) -> Path`
+
+*function*
+
+Save a scan, by the name's ending: `.json` to open or compare later, `.html` for a report (with what's new, if
+`since` is given) or `.csv` for a table.
+
+:raises ScanFileError: it ends in something else
+:raises StorageError: it can't be written
+
+### `load_scan(path: 'str | Path') -> Scan`
+
+*function*
+
+Read a scan that `save_scan` saved as `.json`.
+
+:raises ScanFileError: it isn't one
+:raises StorageError: it can't be read
+
+### `read_scan(text: str, name: str = 'the file') -> Scan`
+
+*function*
+
+A scan from the JSON that `scan_json` or `hearthglyph scan --format json` gives. `name` is for messages.
+
+:raises ScanFileError: it isn't one
+
+### `compare(before: Scan, now: Scan) -> Comparison`
+
+*function*
+
+What's different in `now`: new devices, ports, weaknesses and things checks saw, and what's gone or changed.
+
+### `remember(before: Scan, now: Scan) -> Scan`
+
+*function*
+
+`now`, with the devices from `before` that aren't there any more, marked as quiet. Compare the next scan with this one,
+so that a phone that was asleep isn't new when it wakes up.
+
+### `Comparison(before: float, now: float, changes: list[Change] = <factory>, notes: list[str] = <factory>)`
+
+*class*
+
+What's different between two scans. `before` and `now` are when they started, `changes` the differences, in address
+order, and `notes` what couldn't be compared.
+
+- `.new` — Those worth a look: something that wasn't there before.
+- `.other` — The rest: what's gone, moved, updated or put right.
+- `.text` — In a few words, such as `2 new things to look at since 2026-12-28 14:05`.
+- `.to_dict() -> dict[str, Any]`
+
+### `Change(address: str, name: str, kind: str, new: bool, text: str, port: int = 0)`
+
+*class*
+
+One thing that's different: the `address` and `name` of the device, the `port` (0 if it's about all of it), its `kind`
+(`device`, `port`, `program`, `weakness` or `check`), whether it's `new` and worth a look, and `text` in words.
+
+- `.line` — All of it on one line.
+- `.to_dict() -> dict[str, Any]`
+
+### `scan_json(scan: Scan) -> str`
+
+*function*
+
+A scan as the JSON that `load_scan` reads.
+
+### `scan_html(scan: Scan, since: 'Comparison | None' = None) -> str`
+
+*function*
+
+A scan as a web page of its own, to read, keep or print: what to look at first, what's new if `since` is given, and then every
+device. It has no scripts and fetches nothing.
+
+### `scan_csv(scan: Scan) -> str`
+
+*function*
+
+A scan as a table: a row for each open port if ports were tried, or else for each device.
+
+### `ScanFileError`
+
+*exception* · extends `HearthValueError`
+
+A file that isn't a saved scan, or says something a scan can't.
+
 ## Workbench: the weaknesses screen
 
 `hearthglyph.bench.weaknesses_ui`
@@ -7497,6 +7590,7 @@ latest one while the screens stay open, and looks up again what was found so far
 - `.old` — Whether the list has been read and is an old one.
 - `.text` — How old the list is, and which key gets a newer one if it's old. Nothing before it has been read.
 - `.check(results: Sequence[PortResult]) -> None` — Look up what was found on a device's ports (see `hearthglyph.bench.weaknesses.WeaknessList.check`).
+- `.watch(results: Sequence[PortResult]) -> None` — Look these up again too when a newer list comes, though they weren't looked up here: they're from a saved scan.
 - `.forget() -> None` — Let go of what was found: a new scan is starting.
 - `.update(app: Any, then: Callable[[], None] = <lambda>) -> None` — Fetch the latest list in the background, look up again what was found, say how it went, and call `then`.
 
@@ -7504,14 +7598,15 @@ latest one while the screens stay open, and looks up again what was found so far
 
 `hearthglyph.bench.scan_ui`
 
-### `ScanScene(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None, prober: Callable[..., PortScanner] | None = None, ports: str = '', checks: 'Sequence[Check] | None' = None, check: bool = False, latest: 'LatestList | None' = None)`
+### `ScanScene(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None, prober: Callable[..., PortScanner] | None = None, ports: str = '', checks: 'Sequence[Check] | None' = None, check: bool = False, latest: 'LatestList | None' = None, opened: 'Scan | None' = None, before: 'Scan | None' = None, repeat: float = 0.0)`
 
 *class* · extends `Scene`
 
 Find the devices on a network. Type what to scan (this computer's network is filled in for you) and
 press enter; devices appear as they answer. Then enter shows the chosen device's open ports, `p` tries
 ports on every device found, `c` does the safe checks on what's open, `r` scans again,
-`u` fetches the latest list of weaknesses, `t` changes what to scan, `x` stops, `s` sorts and
+`u` fetches the latest list of weaknesses, `n` says what's new since an earlier scan, `e` scans again
+every so often, `ctrl+s` saves and `o` opens a saved one, `t` changes what to scan, `x` stops, `s` sorts and
 `ctrl+y` copies the list. An address that isn't on a private network is scanned only after you confirm
 that it's yours to test.
 
@@ -7524,11 +7619,18 @@ that it's yours to test.
 - `checks` — the checks `c` does (`hearthglyph.bench.checks.load_checks`'s, unless you say), and `check` whether
     to do them by themselves once ports have been tried
 - `latest` — the list of weaknesses, which `u` updates; give a `prober` of your own the same one
+- `opened` — a saved scan to show, instead of scanning
+- `before` — an earlier scan to say what's new since, and `repeat` how many minutes to leave between scans (0: only one)
 - `mine` — whether you've already said that addresses outside your network are yours to test
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.busy` — Whether it's scanning, for devices or for ports, or checking.
 - `.run() -> None` — Scan what's typed.
+- `.every() -> None` — Ask how often to scan again.
+- `.show(scan: Scan) -> None` — Show a saved scan.
+- `.open() -> None` — Choose a saved scan and show it.
+- `.save() -> None` — Save what was found: .json to open or compare later, .html for a report, .csv for a table.
+- `.changes() -> None` — Show what's new since an earlier scan, choosing it first if there isn't one.
 - `.stop() -> None` — Stop the scan, keeping what it found.
 - `.check() -> None` — Do the safe checks on every open port found so far.
 - `.fetch() -> None` — Fetch the latest list of weaknesses, and look up again what was found.
@@ -7569,11 +7671,25 @@ chosen one by hand (TCP), `w` lists its weaknesses, `c` does the safe checks, `p
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = '', book: 'services.Book | None' = None, known: 'WeaknessList | None' = None, checks: 'Sequence[Check] | None' = None, check: bool = False, **app_options: Any) -> None`
+### `ChangesScene(since: 'Comparison | None', news: 'Sequence[tuple[float, Change]]' = (), choose: 'Callable[[], None] | None' = None)`
+
+*class* · extends `Scene`
+
+What's new since an earlier scan. `o` compares with another one, and `ctrl+y` copies the list.
+
+- `since` — from `hearthglyph.bench.scanfile.compare`
+- `news` — for a repeated scan, everything new so far, as (when, change) pairs
+- `choose` — called for `o`
+
+- `.copy() -> None` — Copy the list, tab-separated.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = '', book: 'services.Book | None' = None, known: 'WeaknessList | None' = None, checks: 'Sequence[Check] | None' = None, check: bool = False, opened: 'Scan | None' = None, before: 'Scan | None' = None, repeat: float = 0.0, **app_options: Any) -> None`
 
 *function*
 
-Open the scan screen.
+Open the scan screen (see `ScanScene`), on a saved scan if one is `opened`.
 
 ### `port_prober(book: 'services.Book | None' = None, known: 'WeaknessList | LatestList | None' = None) -> Callable[..., PortScanner]`
 

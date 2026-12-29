@@ -23,6 +23,11 @@ All notable changes are recorded here. The format follows
   is logged in to, and printers' raw ports and industrial controllers are left alone. `--services FILE` adds
   patterns of your own. In Python it's `hearthglyph.bench.services`: `identify`, `load_book`, `Service`.
 
+- Scans can be saved, opened again and compared: `--save` (`.json`, an `.html` report to read or print, or `.csv`), `--open`,
+  and `--since` for what's new since an earlier one: devices, ports, programs, weaknesses and things the checks saw.
+  `--repeat MINUTES` scans again and again and points out anything new. On the scan screen they're `ctrl+s`, `o`, `n` and
+  `e`. In Python it's `hearthglyph.bench.scanfile`: `save_scan`, `load_scan`, `compare`, `remember`, `scan_html`. The JSON a
+  scan prints can be opened too, and says which ports were closed or silent.
 - Safe checks of what's open: `hearthglyph scan --check all`, or `c` on the scan screens. Twenty that never
   sign in: databases, Docker, Jupyter and remote desktops that answer anyone, web pages that show too much, logins
   that aren't encrypted, old TLS, SSH 1 and SMB 1, and certificates out of date. Three more sign in as a guest (FTP,

@@ -1,10 +1,13 @@
 """The ``hearthglyph scan`` screens: the devices on your network, found as you watch, and the open ports of each."""
 from __future__ import annotations
 
+import time
+from dataclasses import replace
+from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from ..errors import HearthglyphException
-from ..term import App, Column, Keymap, Scene, Table, TextInput, ask_text, confirm, gauge, key_hints, panel
+from ..errors import HearthglyphException, HearthValueError
+from ..term import App, Column, Keymap, Scene, Table, TextInput, ask_text, confirm, gauge, key_hints, panel, pick_file
 from ..term.buffer import Surface
 from ..term.keys import Key
 from ..term.layout import Rect
@@ -15,11 +18,12 @@ from .ports import PortResult, service_name
 from .portscan import DevicePorts, PortScanner, Ports, parse_spec, ranges
 from . import services
 from .scan import Host, LocalNetwork, Scan, Scanner, local_networks, outside, parse_targets
+from .scanfile import Change, Comparison, compare, load_scan, remember, save_scan, when
 from .checks import Check, Checker, choose, load_checks
 from .weaknesses import WeaknessList
 from .weaknesses_ui import LatestList, WeaknessScene
 
-__all__ = ["ScanScene", "DeviceScene", "run_scan", "port_prober", "HOW"]
+__all__ = ["ScanScene", "DeviceScene", "ChangesScene", "run_scan", "port_prober", "HOW"]
 
 #: The ways a device can have answered, in plain words
 HOW = {"ping": "a ping", "port": "a connection", "neighbour": "its hardware address", "mdns": "mDNS", "upnp": "UPnP",
@@ -75,8 +79,8 @@ def _seen(device: DevicePorts) -> list[str]:
     return [f"‼ port {r.port}: {f.title}. {f.text} ({f.severity})" for r in device.open for f in r.checks or ()]
 
 
-def _start_checks(scene: Any, devices: Sequence[DevicePorts]) -> "Checker | None":
-    """Do a scene's checks on these devices in the background, and say how it went."""
+def _start_checks(scene: Any, devices: Sequence[DevicePorts], then: Callable[[], None] = lambda: None) -> "Checker | None":
+    """Do a scene's checks on these devices in the background, say how it went, and call ``then``."""
     try:
         checks = scene.checks if scene.checks is not None else choose(load_checks(), "all")
         job = Checker(devices, checks, scene.pace)
@@ -85,6 +89,7 @@ def _start_checks(scene: Any, devices: Sequence[DevicePorts]) -> "Checker | None
         return None
     if not job.total:
         scene.app.toast("no checks fit what's open here")
+        then()
         return None
 
     told: list[bool] = []
@@ -98,11 +103,13 @@ def _start_checks(scene: Any, devices: Sequence[DevicePorts]) -> "Checker | None
         told.append(True)
         if job.error is not None:
             scene.app.toast(getattr(job.error, "message", "") or str(job.error), "bad")
+            then()
             return
         n = len(job.found)
         scene.app.toast(("stopped: " if not job.finished else "") + (f"{n} thing{'s' if n != 1 else ''} to look at" if n else
                         "the checks saw nothing wrong, which isn't proof that it's safe") + (f"; {len(job.problems)} went wrong" if job.problems else ""),
                         "warn" if n else "info")
+        then()
     job.on_change = heard
     job.start()
     return job
@@ -116,7 +123,8 @@ class ScanScene(Scene):
     """Find the devices on a network. Type what to scan (this computer's network is filled in for you) and
     press enter; devices appear as they answer. Then enter shows the chosen device's open ports, ``p`` tries
     ports on every device found, ``c`` does the safe checks on what's open, ``r`` scans again,
-    ``u`` fetches the latest list of weaknesses, ``t`` changes what to scan, ``x`` stops, ``s`` sorts and
+    ``u`` fetches the latest list of weaknesses, ``n`` says what's new since an earlier scan, ``e`` scans again
+    every so often, ``ctrl+s`` saves and ``o`` opens a saved one, ``t`` changes what to scan, ``x`` stops, ``s`` sorts and
     ``ctrl+y`` copies the list. An address that isn't on a private network is scanned only after you confirm
     that it's yours to test.
 
@@ -129,21 +137,31 @@ class ScanScene(Scene):
     :param checks: the checks ``c`` does (:func:`~hearthglyph.bench.checks.load_checks`'s, unless you say), and ``check`` whether
         to do them by themselves once ports have been tried
     :param latest: the list of weaknesses, which ``u`` updates; give a ``prober`` of your own the same one
+    :param opened: a saved scan to show, instead of scanning
+    :param before: an earlier scan to say what's new since, and ``repeat`` how many minutes to leave between scans (0: only one)
     :param mine: whether you've already said that addresses outside your network are yours to test
     """
 
     def __init__(self, targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False,
                  networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None,
                  prober: Callable[..., PortScanner] | None = None, ports: str = "",
-                 checks: "Sequence[Check] | None" = None, check: bool = False, latest: "LatestList | None" = None):
+                 checks: "Sequence[Check] | None" = None, check: bool = False, latest: "LatestList | None" = None,
+                 opened: "Scan | None" = None, before: "Scan | None" = None, repeat: float = 0.0):
         self.latest = latest or LatestList()
+        self.opened, self.before, self.repeat = opened, before, repeat
+        self.since: Comparison | None = None                         # what's new in the scan on show
+        self.news: list[tuple[float, Change]] = []                   # and in every one so far, for a repeated scan
+        self._timer: Any = None
+        self._again: list[str] = []                                  # the addresses a repeated scan asks
+        self._over = True                                            # the scan on show has been compared
         self.checks, self._then_checks = checks, check
         self.checking: Checker | None = None
         self.networks = networks or local_networks
         self.scanner = scanner or Scanner
         self.prober = prober or port_prober(None, self.latest)
         self.spec = ports or "common"
-        self._then_ports = bool(ports)
+        self._then_ports = self._wants_ports = bool(ports)
+        self._wants_checks = check
         self.probe: PortScanner | None = None
         self.checked: dict[str, DevicePorts] = {}                    # what's known of each device's ports
         self.tried = ""
@@ -166,6 +184,8 @@ class ScanScene(Scene):
         self.keymap = Keymap(name="Scan")
         self.keymap.add("Stop", self.stop, "ctrl+x", group="Scan")
         self.keymap.add("Copy the list", self.copy, "ctrl+y", group="Scan")
+        self.keymap.add("Save it", self.save, "ctrl+s", group="Scan")
+        self.keymap.add("Open a saved scan", self.open, "ctrl+o", group="Scan")
         self.keymap.add("Get the latest list of weaknesses", self.fetch, "f5", group="Scan")
 
     # ---------------------------------------------------------------- running
@@ -178,7 +198,9 @@ class ScanScene(Scene):
         if not self.nets:
             self.app.run_in_thread(self.networks, on_done=done, on_error=lambda e: None, name="networks")
             self.app.run_in_thread(lambda: self.latest.known, on_error=lambda e: None, name="weaknesses")    # to say how old it is
-        if self._start:
+        if self.opened is not None and self.scan is None:
+            self.show(self.opened)
+        elif self._start:
             self._start = False
             self.run()
 
@@ -191,6 +213,7 @@ class ScanScene(Scene):
         """Scan what's typed."""
         if self.busy:
             return
+        self._wait_no_more()
         texts = self.input.value.replace(",", " ").split()
         self.error = "" if texts else "say what to scan, like 192.168.1.0/24"
         if not texts:
@@ -222,9 +245,10 @@ class ScanScene(Scene):
         self.rows.clear()
         self.table.set_rows([])
         self.scan, self.probe, self.tried = None, None, ""
-        self.checked.clear()
+        self.checked = {}
         self.latest.forget()
         self._focus(False)
+        self.opened, self.since, self._over, self._again = None, None, False, addresses
         self.now.start()
 
     def _heard(self) -> None:                                        # from the scanner's thread
@@ -234,15 +258,20 @@ class ScanScene(Scene):
 
     def _refresh(self) -> None:
         self._dirty = False
-        if self.now is None:
+        if self.now is None and self.opened is None:
             return
         for job in (self.now, self.probe):
             if job is not None and job.error is not None:
                 self.error = getattr(job.error, "message", "") or str(job.error)
-        self.scan = self.now.so_far()
+        self.scan = self.now.so_far() if self.now is not None else replace(self.opened, hosts={a: h._copy() for a, h in self.opened.hosts.items()})  # type: ignore[union-attr, type-var]
         if self.probe is not None:
             self.checked.update(self.probe.so_far())
-        self.scan.add_ports(self.checked, self.tried)
+        if self.tried:
+            self.scan.add_ports(self.checked, self.tried)
+        elif self.checked:                                           # only some devices' own screens tried theirs
+            self.scan.add_ports(self.checked, self.scan.ports or parse_spec(self.spec).text)
+        if any(r.checks is not None for d in self.checked.values() for r in d.open) and not self.scan.checks:
+            self.scan.checks = [c.name for c in self._checks()]
         for gone in set(self.rows) - set(self.scan.hosts):
             del self.rows[gone]
         for h in self.scan.found:
@@ -251,12 +280,155 @@ class ScanScene(Scene):
             row.update(address=h.address, name=h.name, what=h.what + ("silent now" if not h.what else " (silent now)") * h.quiet,
                        mac=h.mac, ms=ms, host=h, open=_opened(h.checked))
         self.table.set_rows(self.rows.values())
-        if self._then_ports and self.scan.finished and self.now.progress >= 1:
+        if self.now is None:
+            self._settled()
+        elif self._then_ports and self.scan.finished and self.now.progress >= 1:
             self._then_ports = False
             self.try_ports(self.spec)
+            if self.probe is None:                                   # there was nothing to try
+                self._then_checks = False
+                self._settled()
         elif self._then_checks and self.probe is not None and self.probe.finished:
             self._then_checks = False
             self.check()
+        elif not self.busy:
+            self._settled()
+
+    def _checks(self) -> list[Check]:
+        return list(self.checks) if self.checks is not None else choose(load_checks(), "all")
+
+    # ---------------------------------------------------------------- files, and what's new
+    def _settled(self) -> None:
+        """A scan is over, and its ports and checks if they were asked for: say what's new, and wait for the next one."""
+        if self.scan is None or self.busy:
+            return
+        if self.before is not None and not (self._over and self.repeat):  # a repeated scan is compared once, with the one before
+            self.since = compare(self.before, self.scan)
+        if self._over or self.now is None:
+            return
+        self._over = True
+        if self.since is not None and self.since.new:
+            self.news += [(self.scan.started, c) for c in self.since.new]
+            n = len(self.since.new)
+            self.app.toast(f"{n} new thing{'s' if n != 1 else ''}: n shows {'them' if n != 1 else 'it'}", "warn")
+        if self.repeat and self.scan.finished:
+            self.before = remember(self.before, self.scan) if self.before is not None else self.scan
+            self._wait()
+
+    def _wait(self) -> None:
+        self._wait_no_more()
+        self._next = time.time() + self.repeat * 60
+        self._timer = self.app.call_later(self.repeat * 60, self._repeat)
+
+    def _wait_no_more(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+    def _repeat(self) -> None:
+        self._timer = None
+        if self.busy:
+            self._wait()
+            return
+        self._then_ports, self._then_checks = self._wants_ports, self._wants_checks
+        self._go(self._again)
+
+    def every(self) -> None:
+        """Ask how often to scan again."""
+        def chosen(text: str) -> None:
+            self._wait_no_more()
+            self.repeat = 0.0 if text.strip() in ("", "0") else float(text)
+            if self.repeat and self.scan is not None and self.now is not None and not self.busy:
+                self.before = remember(self.before, self.scan) if self.before is not None else self.scan
+                self._wait()
+
+        def check(text: str) -> None:
+            try:
+                fine = text.strip() in ("", "0") or 1 <= float(text) <= 10080
+            except ValueError:
+                fine = False
+            if not fine:
+                raise HearthValueError("a number of minutes from 1 to 10080 (a week), or 0")
+        ask_text(self.app, "Scan again every so often", "Minutes between scans (0 to stop). It points out what's new each time.", on_submit=chosen,
+                 value=f"{self.repeat or 30:g}", validate=check, width=66)
+
+    def show(self, scan: Scan) -> None:
+        """Show a saved scan."""
+        self.stop()
+        self._wait_no_more()
+        self.now, self.probe, self.tried, self.error, self.repeat = None, None, "", "", 0.0
+        self.opened, self.since, self._over = scan, None, True
+        self.checked = {a: h.checked for a, h in scan.hosts.items() if h.checked is not None}
+        self.latest.forget()
+        for d in self.checked.values():
+            self.latest.watch(d.open)
+        self.spec = scan.ports or self.spec
+        self.rows.clear()
+        self.table.set_rows([])
+        self._focus(False)
+        self._refresh()
+
+    def _load(self, title: str, then: Callable[[Scan], None]) -> None:
+        def picked(path: Path) -> None:
+            try:
+                scan = load_scan(path)
+            except HearthglyphException as e:
+                self.app.toast(e.message, "bad")
+                return
+            then(scan)
+        pick_file(self.app, patterns=["*.json"], on_pick=picked, title=title)
+
+    def open(self) -> None:
+        """Choose a saved scan and show it."""
+        if self.busy:
+            self.app.toast("it's still busy", "warn")
+            return
+        self._load("Open a saved scan", self.show)
+
+    def save(self) -> None:
+        """Save what was found: .json to open or compare later, .html for a report, .csv for a table."""
+        if self.scan is None or self.busy:
+            self.app.toast("it's still busy" if self.busy else "there's nothing to save yet", "warn")
+            return
+
+        def write(path: Path) -> None:
+            assert self.scan is not None
+            try:
+                save_scan(self.scan, path, self.since)
+            except HearthglyphException as e:
+                self.app.toast(e.message, "bad")
+                return
+            self.app.toast(f"saved {path.name}")
+
+        def named(text: str) -> None:
+            path = Path(text.strip()).expanduser()
+            if path.exists():
+                confirm(self.app, "Replace it?", f"{path.name} is there already.", lambda: write(path), yes="Replace it", no="Cancel")
+            else:
+                write(path)
+        ask_text(self.app, "Save this scan", "A name ending in .json (to open or compare), .html (a report) or .csv (a table)", on_submit=named,
+                 value=time.strftime("scan-%Y-%m-%d.json", time.localtime(self.scan.started or None)), width=74)
+
+    def changes(self) -> None:
+        """Show what's new since an earlier scan, choosing it first if there isn't one."""
+        if self.scan is None or self.busy:
+            self.app.toast("it's still busy" if self.busy else "scan first, or open a saved scan", "warn")
+            return
+        if self.news and self.repeat:
+            self.app.push(ChangesScene(self.since, self.news, self._choose))
+        elif self.since is not None:
+            self.app.push(ChangesScene(self.since, (), self._choose))
+        else:
+            self._choose()
+
+    def _choose(self) -> None:
+        def then(scan: Scan) -> None:
+            assert self.scan is not None
+            self.before, self.since, self.news = scan, compare(scan, self.scan), []
+            if isinstance(self.app.scene, ChangesScene):
+                self.app.pop(self.app.scene)
+            self.app.push(ChangesScene(self.since, (), self._choose))
+        self._load("What's new since which scan?", then)
 
     # ---------------------------------------------------------------- actions
     def _focus(self, typing: bool) -> None:
@@ -273,7 +445,8 @@ class ScanScene(Scene):
         if self.busy or not self.checked:
             self.app.toast("it's still busy" if self.busy else "try some ports first: p", "warn")
             return
-        self.checking = _start_checks(self, list(self.checked.values()))
+        self._wants_checks = True
+        self.checking = _start_checks(self, list(self.checked.values()), self._refresh)
 
     def fetch(self) -> None:
         """Fetch the latest list of weaknesses, and look up again what was found."""
@@ -298,7 +471,8 @@ class ScanScene(Scene):
             self.app.toast(e.message + (f" ({e.hint})" if e.hint else ""), "bad")
             return
         self.spec, self.tried = spec, ports.text
-        self.checked.clear()
+        self._wants_ports = True
+        self.checked = {}
         self.probe.start()
 
     def look(self, row: dict[str, Any]) -> None:
@@ -320,6 +494,7 @@ class ScanScene(Scene):
 
     def on_exit(self) -> None:
         self.stop()
+        self._wait_no_more()
 
     def handle(self, ev) -> bool:
         if not isinstance(ev, Key):
@@ -327,7 +502,7 @@ class ScanScene(Scene):
         if self.input.focused:
             if ev == "enter":
                 self.run()
-            elif ev == "escape" and self.now is not None:
+            elif ev == "escape" and self.scan is not None:
                 self._focus(False)
             elif ev == "escape":
                 self._leave()
@@ -346,6 +521,12 @@ class ScanScene(Scene):
             self.check()
         elif ev == "u":
             self.fetch()
+        elif ev == "n":
+            self.changes()
+        elif ev == "e":
+            self.every()
+        elif ev == "o":
+            self.open()
         elif ev in ("escape", "q"):
             self._leave()
         else:
@@ -377,8 +558,9 @@ class ScanScene(Scene):
             n = len(self.scan.hosts)
             s.text(1, 3, truncate(f"{n} device{'s' if n != 1 else ''} among {self.scan.asked:,} "
                                   f"address{'es' if self.scan.asked != 1 else ''}, in {self.scan.seconds:.0f} s"
-                                  + (f"; ports tried: {self.spec}" if self.tried else ""), W - 2), th.title)
-        if self.now is None:
+                                  + (f"; ports tried: {self.spec}" if self.tried else "") + self._about_time(), W - 2),
+                   th.warn if self.since is not None and self.since.new else th.title)
+        if self.now is None and self.opened is None:
             self._welcome(panel(s, Rect(0, 4, W, H - 5), None))
         else:
             old = [f"weaknesses: {self.latest.text}"] if self.latest.old and self.checked else []
@@ -391,13 +573,25 @@ class ScanScene(Scene):
             for i, line in enumerate(notes):
                 s.text(1, H - 1 - len(notes) + i, truncate(line, W - 2), th.muted)
         if self.input.focused:
-            hints = [("enter", "scan"), ("esc", "back" if self.now is not None else "quit")]
+            hints = [("enter", "scan"), ("esc", "back" if self.scan is not None else "quit"), ("ctrl+o", "open a saved one")]
         elif self.busy:
             hints = [("x", "stop"), ("enter", "its ports"), ("?", "keys"), ("q", "quit")]
         else:
-            hints = [("enter", "its ports"), ("p", "ports of them all"), ("c", "check"), ("r", "again"), ("t", "scan something else"), ("u", "latest weaknesses"),
+            hints = [("enter", "its ports"), ("p", "ports of them all"), ("c", "check"), ("n", "what's new"), ("ctrl+s", "save"), ("r", "again"),
+                     ("e", "every so often"), ("t", "scan something else"), ("o", "open"), ("u", "latest weaknesses"),
                      ("ctrl+y", "copy"), ("?", "keys"), ("q", "quit")]
         key_hints(s, H - 1, hints)
+
+    def _about_time(self) -> str:
+        """When a saved scan was made, what's new, and when the next one is."""
+        assert self.scan is not None
+        out = f", on {when(self.scan.started)}" if self.opened is not None else ""
+        if self.since is not None:
+            n = len(self.since.new)
+            out += f"; {n or 'nothing'} new" + (" (n)" if n else "")
+        if self._timer is not None:
+            out += "; again at " + time.strftime("%H:%M", time.localtime(self._next))
+        return out
 
     def _welcome(self, box: Surface) -> None:
         th = _theme()
@@ -432,6 +626,7 @@ class ScanScene(Scene):
         lines = [(h.name or h.address, th.title), (h.address, th.text)]
         if h.what:
             lines.append((h.what, th.text))
+        lines += [("● New: " + c.text, th.warn) for c in (self.since.new if self.since is not None else ()) if c.address == h.address]
         lines.append(("", th.text))
         if h.mac:
             lines.append((h.mac, th.text))
@@ -461,6 +656,61 @@ class ScanScene(Scene):
                 if y < box.height:
                     box.text(0, y, truncate(part, box.width), style)
                 y += 1
+
+
+class ChangesScene(Scene):
+    """What's new since an earlier scan. ``o`` compares with another one, and ``ctrl+y`` copies the list.
+
+    :param since: from :func:`~hearthglyph.bench.scanfile.compare`
+    :param news: for a repeated scan, everything new so far, as (when, change) pairs
+    :param choose: called for ``o``
+    """
+
+    def __init__(self, since: "Comparison | None", news: "Sequence[tuple[float, Change]]" = (), choose: "Callable[[], None] | None" = None):
+        self.since, self.choose = since, choose
+        rows = [(at, c) for at, c in reversed(news)] if news else [(0.0, c) for c in (since.new + since.other if since is not None else ())]
+        self.table = Table(([Column("when", width=16)] if news else [Column("new", "", width=1)])
+                           + [Column("address", width=15, sort_key=_number), Column("name", width="1*", fmt=escape), Column("text", "What", width="4*", fmt=escape)],
+                           empty_text="nothing's different")
+        self.news = bool(news)
+        self.table.focused = True
+        self.table.set_rows([{"when": when(at), "new": "●" if c.new else "", "address": c.address, "name": c.name, "text": c.text} for at, c in rows])
+        self.keymap = Keymap(name="What's new")
+        self.keymap.add("Copy the list", self.copy, "ctrl+y", group="What's new")
+
+    def copy(self) -> None:
+        """Copy the list, tab-separated."""
+        self.app.copy("".join("\t".join((*([r["when"]] if self.news else []), "new" if r["new"] else "changed", r["address"], r["name"], r["text"])) + "\n"
+                              for r in self.table.view))
+        self.app.toast("copied")
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key):
+            if ev in ("escape", "q"):
+                if len(self.app.stack) > 1:
+                    self.app.pop(self)
+                else:
+                    self.app.quit()
+                return True
+            if ev == "o" and self.choose is not None:
+                self.choose()
+                return True
+        return self.table.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        n = len(self.table.rows)
+        said = f"{n} new thing{'s' if n != 1 else ''} so far" if self.news else self.since.text if self.since is not None else ""
+        s.text(1, 0, truncate(said[:1].upper() + said[1:], W - 2), th.title)
+        row = self.table.current
+        below = [(line, th.text) for line in wrap(row["text"], W - 4)[:4]] if row else []
+        below += [(line, th.muted) for note in (self.since.notes if self.since is not None else ()) for line in wrap("· not compared: " + note, W - 4)]
+        below = below[:max(0, H - 9)]
+        self.table.draw(panel(s, Rect(0, 1, W, H - 2 - len(below)), "What's new", focus=True))
+        for i, (text, style) in enumerate(below):
+            s.text(1, H - 1 - len(below) + i, truncate(text, W - 2), style)
+        key_hints(s, H - 1, ([("o", "since another scan")] if self.choose is not None else []) + [("ctrl+y", "copy"), ("?", "keys"), ("esc", "back")])
 
 
 class DeviceScene(Scene):
@@ -692,10 +942,11 @@ class DeviceScene(Scene):
 
 def run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = "",
              book: "services.Book | None" = None, known: "WeaknessList | None" = None,
-             checks: "Sequence[Check] | None" = None, check: bool = False, **app_options: Any) -> None:
-    """Open the scan screen."""
+             checks: "Sequence[Check] | None" = None, check: bool = False, opened: "Scan | None" = None, before: "Scan | None" = None,
+             repeat: float = 0.0, **app_options: Any) -> None:
+    """Open the scan screen (see :class:`ScanScene`), on a saved scan if one is ``opened``."""
     latest = LatestList(known)
     app = App(ScanScene(targets, pace, timeout, mine, ports=ports, prober=port_prober(book, latest), checks=checks, check=check,
-                        latest=latest), title="scan", **app_options)
+                        latest=latest, opened=opened, before=before, repeat=repeat), title="scan", **app_options)
     app.keymap.standard()
     app.run()

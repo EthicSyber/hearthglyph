@@ -419,7 +419,8 @@ class Host:
 class Scan:
     """What a scan found: the ``hosts`` by address, how many addresses were ``asked``, when it ``started``
     (seconds since 1970), how long it took, any ``notes``, and which ``ports`` were tried on them, if any (as
-    :func:`~hearthglyph.bench.portscan.parse_spec` reads them). ``finished`` is False for one stopped early."""
+    :func:`~hearthglyph.bench.portscan.parse_spec` reads them). ``finished`` is False for one stopped early. ``targets`` are the
+    addresses asked, written shortly, and ``checks`` the names of the checks done."""
     asked: int = 0
     started: float = 0.0
     seconds: float = 0.0
@@ -427,6 +428,8 @@ class Scan:
     notes: list[str] = field(default_factory=list)
     finished: bool = False
     ports: str = ""
+    targets: str = ""
+    checks: list[str] = field(default_factory=list)
 
     def add_ports(self, checked: dict[str, DevicePorts], ports: str) -> None:
         """Take in a port scan of these devices. An address that only answered there is a device too."""
@@ -454,7 +457,18 @@ class Scan:
 
     def to_dict(self) -> dict[str, Any]:
         return {"started": round(self.started, 3), "seconds": round(self.seconds, 2), "asked": self.asked,
-                "finished": self.finished, "ports": self.ports, "notes": list(self.notes), "hosts": [h.to_dict() for h in self.found]}
+                "finished": self.finished, "targets": self.targets, "ports": self.ports, "checks": list(self.checks), "notes": list(self.notes), "hosts": [h.to_dict() for h in self.found]}
+
+
+def _runs(addresses: Iterable[str]) -> str:
+    """Addresses written shortly: ``192.168.1.1-192.168.1.254, 10.0.0.5``."""
+    out: list[list[int]] = []
+    for n in sorted({int(ipaddress.IPv4Address(a)) for a in addresses}):
+        if out and out[-1][1] == n - 1:
+            out[-1][1] = n
+        else:
+            out.append([n, n])
+    return ", ".join(str(ipaddress.IPv4Address(a)) + (f"-{ipaddress.IPv4Address(b)}" if b > a else "") for a, b in out)
 
 
 # ------------------------------------------------------------ reading answers
@@ -766,7 +780,7 @@ class Scanner(Paced):
             raise HearthValueError(f"at most {MAX_ADDRESSES:,} addresses at once")
         super().__init__(pace, timeout, on_change)
         self.addresses = list(addresses)
-        self.scan = Scan(asked=len(self.addresses))
+        self.scan = Scan(asked=len(self.addresses), targets=_runs(self.addresses))
         self._wire = wire
         self._wanted = set(self.addresses)
         self._asked_mdns = {f"{name}.local" for name in _ASKED}

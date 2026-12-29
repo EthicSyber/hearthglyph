@@ -71,7 +71,7 @@ the last.
 - known weaknesses in the versions found, by looking them up, never by trying them (built)
 - checks as small scripts, and a library of safe ones (built: `hearthglyph scan --check`)
 - a list of weaknesses that's made again every week (built: `u` on the scan screens, or `--update`)
-- scan diffs and exports
+- saved scans, what's new since an earlier one, reports, and repeated scans (built: `--save`, `--since`, `--repeat`)
 
 **0.24, firewall:**
 - reading the rules of pf, nftables and Windows Firewall in one form

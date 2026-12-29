@@ -58,6 +58,10 @@ class LatestList:
         self._checked.append(results)
         self.known.check(results)
 
+    def watch(self, results: Sequence[PortResult]) -> None:
+        """Look these up again too when a newer list comes, though they weren't looked up here: they're from a saved scan."""
+        self._checked.append(results)
+
     def forget(self) -> None:
         """Let go of what was found: a new scan is starting."""
         self._checked.clear()
