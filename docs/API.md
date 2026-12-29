@@ -94,6 +94,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: saved scans and what's new](#workbench-saved-scans-and-whats-new)
 - [Workbench: the weaknesses screen](#workbench-the-weaknesses-screen)
 - [Workbench: the scan screens](#workbench-the-scan-screens)
+- [Workbench: the firewall](#workbench-the-firewall)
+- [Workbench: the firewall screens](#workbench-the-firewall-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -7800,6 +7802,172 @@ Open the scan screen (see `ScanScene`), on a saved scan if one is `opened`.
 
 What makes a `hearthglyph.bench.portscan.PortScanner` that asks what's running, too, and looks up what's
 published about it (in `known`, or else `hearthglyph.bench.weaknesses.load_weaknesses`).
+
+## Workbench: the firewall
+
+`hearthglyph.bench.firewall` — What ``hearthglyph firewall`` uses: the rules of the firewall your system already has, read into one form. Nothing is changed.
+
+### `read_firewalls(run: Runner = _run, platform: str = '') -> list[Firewall]`
+
+*function*
+
+This computer's firewalls and their rules. One that couldn't be read has a `Firewall.problem`. Nothing is changed.
+
+- `run` — runs a command (tests pass a pretend one)
+- `platform` — which system this is, as `sys.platform` says it (worked out unless given)
+
+:raises FirewallError: this system's firewall isn't one it knows
+
+### `read_file(path: 'str | os.PathLike[str]') -> list[Firewall]`
+
+*function*
+
+Read rules saved in a file (see `read_text`).
+
+:raises FirewallError: it can't be read, or isn't firewall rules
+
+### `read_text(text: str) -> list[Firewall]`
+
+*function*
+
+Read rules printed or saved on another computer: `nft list ruleset`, `pfctl -s rules`, or a `.reg` file of
+Windows Firewall's settings.
+
+:raises FirewallError: it's none of those
+
+### `Firewall(kind: str, name: str, on: bool | None = None, order: str = 'first', chains: list[Chain] = <factory>, profiles: list[Profile] = <factory>, settings: dict[str, str] = <factory>, sets: dict[str, tuple[str, ...]] = <factory>, notes: list[str] = <factory>, problem: str = '')`
+
+*class*
+
+A firewall and its rules. `on` is None if that couldn't be told, and `problem` says why its rules couldn't
+be read. `order` is one of :data:`ORDERS`.
+
+- `.rules` — Every rule, those turned off included.
+- `.members(name: str, table: str = '') -> tuple[str, ...] | None` — What's in a set that a rule names (`@office`), or None if that isn't known.
+- `.default(direction: str) -> str` — What happens `in`, `out` or `forward` when no rule decides: allow, block, ask, or empty if it isn't known or (on Windows) differs between the networks the computer may be on.
+- `.summary` — Whether it's on, and what it does when no rule decides.
+- `.to_dict() -> dict[str, Any]`
+
+### `Chain(name: str, direction: str = '', default: str = '', rules: list[Rule] = <factory>, priority: int = 0, table: str = '')`
+
+*class*
+
+Rules looked at together. `direction` is empty for one that's only reached by a jump, and `default` is what
+happens when no rule in it decides (empty if it says nothing). `table` is what its sets belong to.
+
+- `.to_dict() -> dict[str, Any]`
+
+### `Rule(action: str, direction: str = '', proto: tuple[str, ...] = (), source: tuple[str, ...] = (), sport: tuple[str, ...] = (), destination: tuple[str, ...] = (), dport: tuple[str, ...] = (), came: tuple[str, ...] = (), leaves: tuple[str, ...] = (), state: tuple[str, ...] = (), icmp: tuple[str, ...] = (), program: str = '', service: str = '', profiles: tuple[str, ...] = (), family: str = '', but: tuple[str, ...] = (), also: tuple[str, ...] = (), enabled: bool = True, quick: bool = False, target: str = '', name: str = '', group: str = '', chain: str = '', raw: str = '')`
+
+*class*
+
+One rule. An empty field means anything will do. Ports are numbers, ranges (`8000-8010`) or the firewall's own
+words; addresses are addresses, networks, ranges, sets (`@office`) or words (`LocalSubnet`).
+
+- `.text` — The rule in one line of plain words.
+- `.to_dict() -> dict[str, Any]`
+
+### `Profile(name: str, on: bool = True, incoming: str = 'block', outgoing: str = 'allow', shut: bool = False, active: bool | None = None)`
+
+*class*
+
+Windows' settings for one kind of network (`domain`, `private` or `public`). `active` says whether the
+computer is on one now, or None if that isn't known, and `shut` that everything coming in is blocked,
+whatever the rules allow.
+
+- `.to_dict() -> dict[str, Any]`
+
+### `FirewallError`
+
+*exception* · extends `HearthglyphException`
+
+The rules can't be read.
+
+### `parse_nft(text: str) -> Firewall`
+
+*function*
+
+Read what `nft list ruleset` prints (`-a` or not). Rules that only change addresses are counted, not listed.
+
+:raises FirewallError: it's a file written by hand, in ways that nft never prints
+
+### `parse_pf(rules: str, info: str = '', anchors: Mapping[str, str] | None = None, tables: Mapping[str, str] | None = None) -> Firewall`
+
+*function*
+
+Read what `pfctl -s rules` prints, and with it `pfctl -s info`, the rules of each anchor by name, and what's in
+each table by name.
+
+### `parse_alf(said: Mapping[str, str]) -> Firewall`
+
+*function*
+
+Read what macOS's `socketfilterfw` answers to `--getglobalstate`, `--getblockall`, `--getstealthmode`,
+`--getallowsigned` and `--listapps` (`said` holds each answer by the question's name, without the dashes).
+
+### `parse_windows(keys: Registry, active: Sequence[str] | None = None, say: Callable[[str], str] = str) -> Firewall`
+
+*function*
+
+Read Windows Firewall's settings from registry values by key.
+
+- `keys` — keys in lower case without the hive, such as
+    `system\currentcontrolset\services\sharedaccess\parameters\firewallpolicy\firewallrules`
+- `active` — the kinds of network the computer is on now (`private`...), if that's known
+- `say` — turns a name kept in a file (`@FirewallAPI.dll,-25000`) into words
+
+### `parse_reg(text: str) -> dict[str, dict[str, Any]]`
+
+*function*
+
+Read a `.reg` file (what `reg export` writes) into what `parse_windows` takes.
+
+### `firewalls_csv(walls: Sequence[Firewall]) -> str`
+
+*function*
+
+Every rule as a row of CSV.
+
+## Workbench: the firewall screens
+
+`hearthglyph.bench.firewall_ui`
+
+### `FirewallScene(walls: Sequence[Firewall] | None = None, reader: Callable[[], list[Firewall]] = read_firewalls, source: str = '')`
+
+*class* · extends `Scene`
+
+A firewall's rules in one form. `tab` shows the next firewall (a Mac has two), enter a rule in full, `a` the
+rules that are turned off too, `r` reads them again, and `/` filters (`does = allow`, `to ~ 22`). Nothing is changed.
+
+- `walls` — firewalls read already, such as from a file (this computer's unless you give some)
+- `reader` — what reads this computer's (tests pass their own)
+- `source` — what to call where they came from
+
+- `.wall` — The one on screen.
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.refresh() -> None` — Read this computer's rules again.
+- `.next() -> None` — Show the next firewall.
+- `.toggle() -> None` — Show the rules that are turned off, or hide them again.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `RuleScene(wall: Firewall, rule: Rule)`
+
+*class* · extends `Scene`
+
+One rule in full: what it does in plain words, what's in the sets it names, and how the firewall wrote it.
+`ctrl+y` copies the firewall's own words.
+
+- `.copy() -> None` — Copy the rule as the firewall wrote it.
+- `.lines(width: int) -> list[tuple[str, Any]]` — What's shown, with a style for each line.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_firewall(walls: Sequence[Firewall] | None = None, source: str = '', **app_options: Any) -> None`
+
+*function*
+
+Open the firewall screen on this computer's rules, or on some read already.
 
 ## Workbench: netwatch
 

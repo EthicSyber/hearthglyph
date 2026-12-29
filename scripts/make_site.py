@@ -408,7 +408,7 @@ TOPICS = [
           [("docs/engine.html", "The game engine"), ("docs/adventures.html", "Making an adventure"),
            ("docs/tutorials/index.html", "Tutorials")]),
     Topic("network", "Networking and workbenches", "⌁",
-          "Fourteen workbenches for everyday and security work: logs, encoded data, links and emails, HTTP, "
+          "Fifteen workbenches for everyday and security work: logs, encoded data, links and emails, HTTP, "
           "sockets, ports, scanning, network health, packet captures, addresses, DNS and mail. Defensive by design.",
           "tour-tools.gif", ["Tools"], ["decode", "url", "ip", "colors"],
           [("security/index.html", "The security track"), ("docs/cli.html", "Command line")]),
@@ -969,7 +969,7 @@ class Site:
   <div class="wrap"><span class="eyebrow">Capture and scanning are out, the rest is on its way</span><h1><span class="glyphs">⛨</span> The security track</h1>
   <p class="lead">Tools for watching and defending your own networks, built on today's packet capture, ports, DNS and log workbenches. Each gets a page here as it's built.</p></div></section>
 <section class="band" style="padding-top:20px"><div class="wrap"><div class="grid">{"".join(cards)}</div>
-<div class="prose" style="margin-top:40px"><h2 id="today">Already here</h2><p>The fourteen workbenches are on the <a href="../network.html">networking page</a>: IP, DNS and mail, email headers, sockets, ports, scanning, network health and packet capture, all defensive and all with a command line that prints.</p></div></div></section>"""
+<div class="prose" style="margin-top:40px"><h2 id="today">Already here</h2><p>The fifteen workbenches are on the <a href="../network.html">networking page</a>: IP, DNS and mail, email headers, sockets, ports, scanning, the firewall, network health and packet capture, all defensive and all with a command line that prints.</p></div></div></section>"""
         self.index("security/index.html", "The security track", where="features")
         self.write("security/index.html", self.layout("security/index.html", "The security track", body))
 

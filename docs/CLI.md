@@ -44,19 +44,19 @@ positional arguments:
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, scan, checkedit,
-                        netwatch, pcap, headers, colors, fx, particles, cyber,
-                        retro, ui, bigtext, road, monsteredit, defence,
-                        mission, rtsmap, unitedit, lootedit, delve, wing,
-                        drive, hearth, fall, beat, banners, front, hold,
-                        crypt, dungeon, dungeonedit, stageedit, fighteredit,
-                        moveedit, duel, trials, talos, moor, novel, vania,
-                        deep, translate, pack, storyedit, replay, arcade,
-                        fight, training, versus, frames, paths, tactics,
-                        jobedit, tracker, tacticsmap, rts, atlas, loot, minds,
-                        genlab, sectors, 3d, world, shoot, worldedit,
-                        armouryedit, modeledit, models, distort, sprites, iso,
-                        steampunk, weather, sounds, sequencer, voices, fxedit,
-                        a card game key, or a Python file
+                        firewall, netwatch, pcap, headers, colors, fx,
+                        particles, cyber, retro, ui, bigtext, road,
+                        monsteredit, defence, mission, rtsmap, unitedit,
+                        lootedit, delve, wing, drive, hearth, fall, beat,
+                        banners, front, hold, crypt, dungeon, dungeonedit,
+                        stageedit, fighteredit, moveedit, duel, trials, talos,
+                        moor, novel, vania, deep, translate, pack, storyedit,
+                        replay, arcade, fight, training, versus, frames,
+                        paths, tactics, jobedit, tracker, tacticsmap, rts,
+                        atlas, loot, minds, genlab, sectors, 3d, world, shoot,
+                        worldedit, armouryedit, modeledit, models, distort,
+                        sprites, iso, steampunk, weather, sounds, sequencer,
+                        voices, fxedit, a card game key, or a Python file
   ARG                   a file for play, duel, climb, crypt, models, world,
                         shoot, worldedit, armouryedit, modeledit, frames,
                         moveedit, fighteredit, stageedit, mapedit, leveledit,
@@ -370,6 +370,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `ports` | what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]] |
 | `scan` | find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...] |
 | `checkedit` | the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json] |
+| `firewall` | read this computer's firewall rules in one form, changing nothing: hearthglyph firewall [FILE] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |

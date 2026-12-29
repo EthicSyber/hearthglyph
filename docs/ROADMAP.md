@@ -66,7 +66,7 @@ the last.
 ## The security track
 
 **0.24, firewall:**
-- reading the rules of pf, nftables and Windows Firewall in one form
+- reading the rules of pf, nftables and Windows Firewall in one form (built: `hearthglyph firewall`)
 - an audit and a "would this be allowed?" simulator
 - one rule language
 - safe apply with rollback

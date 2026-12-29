@@ -33,6 +33,7 @@ TARGETS = {
     "ports": "what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]]",
     "scan": "find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...]",
     "checkedit": "the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json]",
+    "firewall": "read this computer's firewall rules in one form, changing nothing: hearthglyph firewall [FILE]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
@@ -850,6 +851,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _ports(args, ap)
     if w == "scan":
         return _scan(args, ap)
+    if w == "firewall":
+        return _firewall(args, ap)
     if w == "netwatch":
         return _netwatch(args, ap)
     if w == "pcap":
@@ -1432,6 +1435,52 @@ def _ports(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         for level, text in findings(found):
             print(("⚠ " if level == "warn" else "· ") + text)
     return 0
+
+
+def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    from .bench.firewall import ORDERS, firewalls_csv, read_file, read_firewalls, read_text
+    from .errors import HearthglyphException
+    if args.format not in (None, "text", "json", "csv"):
+        ap.error("firewall prints --format text, json or csv")
+    if len(args.args) > 1:
+        ap.error("firewall reads one file at a time")
+    path = args.args[0] if args.args else ""
+    if not args.format and sys.stdout.isatty() and path != "-":
+        from .bench.firewall_ui import run_firewall
+        try:
+            walls = read_file(path) if path else None
+        except HearthglyphException as e:
+            ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+        run_firewall(walls, path, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    try:
+        walls = read_text(sys.stdin.buffer.read().decode("utf-8", "replace")) if path == "-" else read_file(path) if path else read_firewalls()
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "json":
+        print(json.dumps([w.to_dict() for w in walls], indent=2))
+    elif args.format == "csv":
+        sys.stdout.write(firewalls_csv(walls))
+    else:
+        for n, wall in enumerate(walls):
+            print(("\n" if n else "") + f"{wall.name}: {wall.summary}")
+            for name, value in wall.settings.items():
+                print(f"  {name}: {value}")
+            on = [r for r in wall.rules if r.enabled]
+            if on:
+                print(f"  {ORDERS[wall.order]}")
+            for chain in wall.chains:
+                shown = [r for r in chain.rules if r.enabled]
+                if shown:
+                    print(f"\n  {chain.name}" + (f" ({chain.table})" if chain.table else ""))
+                for r in shown:
+                    print(f"    {r.text}" + (f"  # {r.name}" if r.name else ""))
+            if len(on) < len(wall.rules):
+                print(f"\n· turned off, and not shown: {len(wall.rules) - len(on):,} (--format json has them)")
+            for note in wall.notes:
+                print("· " + note)
+    return 1 if all(w.problem for w in walls) else 0
 
 
 def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

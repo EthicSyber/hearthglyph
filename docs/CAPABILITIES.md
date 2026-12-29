@@ -433,7 +433,7 @@ def test_menu(pilot, snapshot):
 
 ## Tools
 
-Fourteen workbenches come with it, built from the same toolkit. Each one has a screen, and a
+Fifteen workbenches come with it, built from the same toolkit. Each one has a screen, and a
 command-line mode that prints, so it works in pipes and scripts.
 
 ```sh
@@ -448,6 +448,7 @@ hearthglyph headers suspicious.eml   # an email's route, its SPF/DKIM/DMARC resu
 hearthglyph sockets mail.example.com:25        # talk to a service by hand (TCP, UDP, TLS), or --listen
 hearthglyph ports                    # what's listening on this computer, which program, who can reach it
 hearthglyph scan                     # the devices on your own network: names, what they are, how they answered
+hearthglyph firewall                 # your firewall's rules in one form, on macOS, Linux and Windows
 hearthglyph netwatch github.com 192.168.1.1:80   # live latency, loss and traffic, with alerts
 hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites, DNS, every packet
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
@@ -687,6 +688,28 @@ A saved scan says a lot about a network, so keep it to yourself.
 ```json
 {"asks": [{"name": "kettle", "ports": [7777], "send": "HOW HOT?\r\n"}],
  "patterns": [{"from": "kettle", "match": "^HOT ([\\d.]+)", "service": "kettle", "name": "Kettle", "version": "$1"}]}
+```
+
+**The firewall:** `hearthglyph firewall` shows the rules of the firewall this computer already has, in one form on every
+system, and changes nothing. It says whether the firewall is on, what happens when no rule decides, and how it chooses
+between rules, since they differ: in nftables the first rule that fits decides, in pf the last, and on Windows a block
+beats an allow. Enter shows a rule in full, with the firewall's own words; `/` filters, `a` shows the rules that are
+turned off too, and `tab` goes to the next firewall, since a Mac has two.
+
+| System | What it reads | Needs |
+|---|---|---|
+| Windows | Windows Firewall: the settings for each kind of network, and every rule | nothing |
+| macOS | the application firewall (which programs may take connections), and pf (ports and addresses) | sudo for pf |
+| Linux | nftables, which also holds the rules made by ufw, firewalld and newer iptables | sudo, and the `nft` command |
+
+If part of a rule has no place in the common form, it's shown under "only if" in the firewall's own words, so a rule never
+looks wider than it is. Rules that only change addresses (NAT) are counted, not listed. With sudo, a virtual environment
+needs the whole path: `sudo "$(which hearthglyph)" firewall`. It reads rules saved on another computer too:
+
+```sh
+ssh server sudo nft list ruleset > server.nft
+hearthglyph firewall server.nft
+hearthglyph firewall --format csv > rules.csv      # or text, or json
 ```
 
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
@@ -1377,7 +1400,7 @@ hearthglyph/
   testing.py  the pytest plugin (pilot and snapshot fixtures)
     widgets/  basic, controls, data, containers, progress, textarea, viewers, explore, charts
   bench/      the workbenches: decode, url (and its network checks), http, ip, dns (and mail checks), headers,
-              sockets, ports, scan, netwatch, pcap, colors
+              sockets, ports, scan, firewall, netwatch, pcap, colors
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the fourteen built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI,

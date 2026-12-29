@@ -6,6 +6,14 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `hearthglyph firewall` reads the rules of the firewall this computer already has into one form, and changes nothing:
+  Windows Firewall, macOS's application firewall and pf, and nftables on Linux, which holds the rules ufw, firewalld and
+  newer iptables make too. It says whether the firewall is on, what happens when no rule decides, and how it chooses
+  between rules. A part of a rule that has no place in the common form is shown in the firewall's own words. nftables and
+  pf need sudo. It also reads rules saved on another computer: what `nft list ruleset` or `pfctl -s rules` print, or a
+  `.reg` file. It prints text, JSON or CSV. In Python it's `hearthglyph.bench.firewall`: `read_firewalls`, `read_file`.
+
 ## [0.23.0] - 2026-12-29
 
 Network scanning, the second release of the security track. `hearthglyph scan` finds the devices on your own
