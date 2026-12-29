@@ -49,6 +49,10 @@ _FILE = Path(__file__).with_name("weaknesses.json")
 _MOST = 20_000_000                                    # bytes of a list that's fetched
 _APP = "hearthglyph"
 _SYSTEMS = re.compile(r"linux(?! kernel)|windows|mac ?os|bsd|solaris|aix|hp-ux|fedora|android|ubuntu|debian|suse", re.I)
+# Programs whose records cover the tools people run as well as the service: when a line is about only the tools
+_TOOLS = {"openbsd:openssh": re.compile(r"^(?!.*\bsshd|.*sftp-server|.*ssh-keysign)(?:.*\b(?:scp|sftp|ssh-(?:agent|add|keygen|keyscan))\b"
+                                        r"|.*\b(?:In |^)ssh in OpenSSH|.*(?:client side|AddKeysToAgent|VerifyHostKeyDNS))", re.I),
+          "dropbear_ssh_project:dropbear_ssh": re.compile(r"\bdbclient\b|client-side", re.I)}
 _CVE = re.compile(r"^CVE-\d{4}-\d{4,}$")
 _DATE = re.compile(r"^\d{4}-\d\d-\d\d$")
 
@@ -235,7 +239,8 @@ class Report:
 
     @property
     def text(self) -> str:
-        """In a few words, such as ``3 published weaknesses, 1 used by attackers``. Never that it's safe."""
+        """In a few words, such as ``9 published weaknesses, 3 serious, 1 used by attackers`` (serious is a score of 7 or
+        more). Never that it's safe."""
         if self.problem:
             return self.problem
         if not self.found:
@@ -243,7 +248,8 @@ class Report:
         rows = self.likely or self.found
         n, used, more = len(rows), sum(bool(w.exploited) for w in rows), len(self.found) - len(rows)
         kind = "published" if self.likely else "possible"
-        return (f"{n} {kind} weakness{'es' if n != 1 else ''}" + (f", {used} used by attackers" if used else "")
+        serious = sum((w.score or 0) >= 7 for w in rows)
+        return (f"{n} {kind} weakness{'es' if n != 1 else ''}" + (f", {serious} serious" if serious else "") + (f", {used} used by attackers" if used else "")
                 + (f", and {more} that may not apply" if more else ""))
 
     @property
@@ -359,6 +365,8 @@ class WeaknessList:
                 why = "it gives only part of its version"
             elif others:
                 why = "only together with " + " or ".join(others[:3]) + (" and others" if len(others) > 3 else "")
+            elif product.cpe in _TOOLS and _TOOLS[product.cpe].search(text):
+                why = "it's in a tool that comes with it for connecting to others, not in what answered here"
             elif disputed:
                 why = "its maker disputes that it's a weakness"
             used = self.exploited.get(cve, "")

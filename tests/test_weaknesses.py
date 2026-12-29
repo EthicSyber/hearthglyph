@@ -78,7 +78,7 @@ def test_likely_and_unsure():
     assert {w.cve[-1]: w.why for w in r.found if w.why} == {
         "4": "only together with microsoft windows", "5": "only together with mod thing", "6": "its maker disputes that it's a weakness",
         "7": "the list doesn't say which versions have it"}
-    assert r.text == "3 published weaknesses, 1 used by attackers, and 4 that may not apply" and r.update_to == "something later than 2.4.55"
+    assert r.text == "3 published weaknesses, 2 serious, 1 used by attackers, and 4 that may not apply" and r.update_to == "something later than 2.4.55"
     assert r.advice.startswith("Update to something later than 2.4.55.") and json.loads(json.dumps(r.to_dict()))["found"][0]["ransomware"]
     assert r.found[-1].severity == "not scored"
 
@@ -87,7 +87,7 @@ def test_a_linux_maker_may_have_fixed_it():
     known = WeaknessList(a_list())
     r = known.look_up(web(system="Ubuntu"))
     assert r.found and not r.likely and "CVE-2023-0004" not in [w.cve for w in r.found]      # that one is only on Windows
-    assert r.text == "6 possible weaknesses, 1 used by attackers" and "apt list --upgradable" in r.advice and "ubuntu.com" in r.page
+    assert r.text == "6 possible weaknesses, 2 serious, 1 used by attackers" and "apt list --upgradable" in r.advice and "ubuntu.com" in r.page
     r = known.look_up(web(), "Debian")
     assert r.maker == "Debian" and "that computer seems to run Debian" in r.found[0].why
     r = known.look_up(web(system="Windows"))
@@ -101,6 +101,16 @@ def test_nothing_is_ever_called_safe():
     assert "doesn't give its version" in known.look_up(web("")).text and "not in the list" in known.look_up(Product("X", "1", cpe="a:b")).text
     r = known.look_up(web("2.4"))
     assert r.found and not r.likely and "It can't be told from here" in r.advice
+
+
+def test_the_tools_that_come_with_it():
+    known = load_weaknesses()
+    r = known.look_up(Product("OpenSSH", "7.4", cpe="openbsd:openssh"))
+    sure = {w.cve: w.sure for w in r.found}
+    assert sure["CVE-2018-15473"] == "likely" and sure["CVE-2023-38408"] == sure["CVE-2018-20685"] == "unsure"      # sshd; ssh-agent, scp
+    assert "in a tool that comes with it" in next(w.why for w in r.found if w.cve == "CVE-2023-38408")
+    r = known.look_up(Product("Dropbear", "2022.83", cpe="dropbear_ssh_project:dropbear_ssh"))
+    assert {w.cve: w.sure for w in r.found}["CVE-2025-47203"] == "unsure"
 
 
 def test_a_device_as_a_whole():
@@ -231,7 +241,7 @@ def test_on_a_device(monkeypatch):
     assert "nothing to look up" in app.step()
     app.feed("end")
     shot = app.step()
-    assert "3, 1 used" in shot and "Apache: 3 published weaknesses, 1 used by attackers" in shot and "w lists them" in shot
+    assert "3, 1 used" in shot and "Apache: 3 published weaknesses, 2 serious, 1 used by attackers" in shot and "w lists them" in shot
     app.feed("w")
     shot = app.step()
     assert isinstance(app.scene, WeaknessScene)
@@ -290,7 +300,7 @@ def test_a_scan_from_the_command_line(capsys, monkeypatch):
     assert "  CVE-2014-0160 " in capsys.readouterr().out
     main(["scan", "192.168.1.1", "--ports", "80", "--pace", "1000", "--format", "csv"])
     head, row = capsys.readouterr().out.splitlines()[:2]
-    assert head.endswith("ms,weaknesses,maybe,used by attackers,update to") and "CVE-2021-41773" in row
+    assert head.endswith("ms,weaknesses,maybe,used by attackers,update to,checks") and "CVE-2021-41773" in row
 
 
 def test_devices_without_any():

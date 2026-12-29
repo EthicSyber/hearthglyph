@@ -546,7 +546,7 @@ def test_the_command_line_tries_ports(capsys, monkeypatch):
     assert got["ports"] == "23,80-81,udp:53" and [p["port"] for p in got["hosts"][0]["port_scan"]["open"]] == [23, 80, 53]
     assert main(["scan", "192.168.1.1", "--format", "csv", *fast]) == 0
     rows = capsys.readouterr().out.splitlines()
-    assert rows[0] == "address,name,proto,port,usually,service,product,version,system,ms,weaknesses,maybe,used by attackers,update to"
+    assert rows[0] == "address,name,proto,port,usually,service,product,version,system,ms,weaknesses,maybe,used by attackers,update to,checks"
     assert rows[1].startswith("192.168.1.1,OMEN,tcp,23,telnet,ssh,OpenSSH,9.6,Ubuntu-3,")
     assert main(["scan", "10.2.0.77", "--format", "json", *fast]) == 0             # asked for by itself: tried anyway
     assert [h["address"] for h in json.loads(capsys.readouterr().out)["hosts"]] == ["10.2.0.77"]

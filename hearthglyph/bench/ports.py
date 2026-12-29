@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Callable, Iterable, Sequence
 from ..errors import HearthValueError
 
 if TYPE_CHECKING:
+    from .checks import Finding
     from .services import Service
     from .weaknesses import Report
 
@@ -308,7 +309,8 @@ class PortResult:
     ``filtered`` (no answer at all: a firewall drops it, or the host is down), and any greeting it sent. ``service``
     is what usually listens there; ``found`` is what really does, once :func:`~hearthglyph.bench.services.identify`
     has asked, and ``weak`` what's published about each program there, once a
-    :class:`~hearthglyph.bench.weaknesses.WeaknessList` has checked."""
+    :class:`~hearthglyph.bench.weaknesses.WeaknessList` has checked, and ``checks`` what the
+    :class:`~hearthglyph.bench.checks.Checker` saw there."""
     port: int
     state: str
     ms: float | None = None
@@ -317,6 +319,7 @@ class PortResult:
     proto: str = "tcp"
     found: Service | None = None
     weak: list[Report] | None = None
+    checks: list[Finding] | None = None
 
     @property
     def service(self) -> str:
@@ -325,7 +328,8 @@ class PortResult:
     def to_dict(self) -> dict:
         return {"port": self.port, "proto": self.proto, "state": self.state, "service": self.service, "ms": self.ms, "banner": self.banner,
                 **({} if self.found is None else {"found": self.found.to_dict()}),
-                **({} if self.weak is None else {"weaknesses": [w.to_dict() for w in self.weak]})}
+                **({} if self.weak is None else {"weaknesses": [w.to_dict() for w in self.weak]}),
+                **({} if self.checks is None else {"checks": [f.to_dict() for f in self.checks]})}
 
 
 def is_own_network(host: str) -> bool:

@@ -23,16 +23,17 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--listen PORT] [--everywhere] [--echo] [--say TEXT]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
                    [--timeout SECONDS] [--pace N] [--ports PORTS]
-                   [--services FILE] [--weaknesses] [--look-up PRODUCT]
-                   [--update] [--networks] [--every SECONDS] [--slow MS]
-                   [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
-                   [--protocol FILE] [--protocols] [--messages]
-                   [--extract DIR] [--packets N] [--seconds S] [--level N]
-                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--services FILE] [--check WHICH] [--checks FILE]
+                   [--weaknesses] [--look-up PRODUCT] [--update] [--networks]
+                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--capture IFACE] [--interfaces] [--filter EXPR]
+                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
+                   [--protocols] [--messages] [--extract DIR] [--packets N]
+                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
+                   [--watch-cpu] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -252,6 +253,10 @@ ports and scan:
                         udp:53,123
   --services FILE       scan: recognise services by the patterns in a JSON
                         file of your own too (more than once for several)
+  --check WHICH         scan: do safe checks on what's open: all, or names
+                        with commas between; list says which there are
+  --checks FILE         scan: checks of your own too, from a JSON or Python
+                        file (more than once for several)
   --weaknesses          scan: list every published weakness of what's found,
                         not only how many
   --look-up PRODUCT     scan: what's published about a program, like "openssh

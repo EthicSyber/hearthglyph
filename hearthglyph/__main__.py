@@ -251,6 +251,10 @@ def build_parser() -> argparse.ArgumentParser:
                          "like 22,80,8000-8100 and udp:53,123")
     pg.add_argument("--services", metavar="FILE", action="append", default=None,
                     help="scan: recognise services by the patterns in a JSON file of your own too (more than once for several)")
+    pg.add_argument("--check", metavar="WHICH", default="",
+                    help="scan: do safe checks on what's open: all, or names with commas between; list says which there are")
+    pg.add_argument("--checks", metavar="FILE", action="append", default=None,
+                    help="scan: checks of your own too, from a JSON or Python file (more than once for several)")
     pg.add_argument("--weaknesses", action="store_true",
                     help="scan: list every published weakness of what's found, not only how many")
     pg.add_argument("--look-up", metavar="PRODUCT", default="",
@@ -1421,6 +1425,7 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import time
     from .bench.portscan import PortScanner, parse_spec
     from .bench import services, weaknesses
+    from .bench.checks import SEVERITIES, Checker, choose, load_checks
     from .bench.scan import Scanner, local_networks, outside, parse_targets
     from .errors import HearthglyphException
     if args.format not in (None, "text", "json", "csv"):
@@ -1442,6 +1447,18 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             got = weaknesses.fetch_weaknesses()
             print(f"{len(got):,} published weaknesses, {got.text}" + (" (you had the latest)" if got.day <= had.day else ""))
             return 0
+        checks = load_checks(*(args.checks or ()))
+        if args.check == "list":
+            if args.format == "json":
+                print(json.dumps([{"name": c.name, "title": c.title, "severity": c.severity, "service": c.service, "ports": c.ports,
+                                   "why": c.why, "fix": c.fix, "from": c.source} for c in checks], indent=2))
+                return 0
+            for c in checks:
+                print(f"{c.name:<18} {c.severity:<7} {c.title}" + (f"  ({c.source})" if c.source != "checks.json" else ""))
+            return 0
+        checks = choose(checks, args.check)
+        if args.check and not args.ports:
+            args.ports = "common"
         known = weaknesses.load_weaknesses()
         if args.look_up:
             report = known.look_up(known.named(args.look_up, services.load_book().products))
@@ -1472,7 +1489,7 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     if not printing:
         from .bench.scan_ui import run_scan
-        run_scan(texts, args.pace, timeout, args.mine, args.ports, book, known, mouse=not args.no_mouse, fps=args.fps,
+        run_scan(texts, args.pace, timeout, args.mine, args.ports, book, known, checks, bool(args.check), mouse=not args.no_mouse, fps=args.fps,
                  debug=args.debug, log_file=args.log)
         return 0
     found = scanner.run()
@@ -1488,7 +1505,13 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             if prober.seconds > 10:
                 print(f"{prober.total:,} ports to try: {prober.seconds:.0f} s or more at this --pace", file=sys.stderr)
             start = time.monotonic()
-            found.add_ports(prober.run(), ports.text)
+            tried = prober.run()
+            if args.check:
+                checker = Checker(tried.values(), checks, args.pace, max(timeout, 2.0))
+                checker.run()
+                for problem in checker.problems:
+                    print("a check went wrong: " + problem, file=sys.stderr)
+            found.add_ports(tried, ports.text)
             found.seconds += time.monotonic() - start
     if args.format == "json":
         print(json.dumps(found.to_dict(), indent=2))
@@ -1499,14 +1522,15 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             return "'" + text if text[:1] in ("=", "+", "-", "@") else text
         if ports is not None:                            # a row for each open port
             out.writerow(["address", "name", "proto", "port", "usually", "service", "product", "version", "system", "ms",
-                          "weaknesses", "maybe", "used by attackers", "update to"])
+                          "weaknesses", "maybe", "used by attackers", "update to", "checks"])
             for h in found.found:
                 for r in h.checked.open if h.checked is not None else ():
                     p = r.found.products[0] if r.found is not None and r.found.products else services.Product("")
                     out.writerow([h.address, plain(h.name), r.proto, r.port, r.service, r.found.service if r.found is not None else "",
                                   plain(p.name), plain(p.version), plain(p.system), "" if r.ms is None else round(r.ms, 1),
                                   *([len(w.likely), len(w.found) - len(w.likely), " ".join(x.cve for x in w.exploited), w.update_to]
-                                    if (w := next(iter(r.weak or ()), None)) is not None and not w.problem else [""] * 4)])
+                                    if (w := next(iter(r.weak or ()), None)) is not None and not w.problem else [""] * 4),
+                                  " ".join(f.name for f in r.checks or ())])
             return 0
         out.writerow(["address", "name", "what", "mac", "ms", "how", "quiet"])
         for h in found.found:
@@ -1525,6 +1549,11 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                     speaks = r.found.service if r.found is not None else ""
                     more = ", ".join([r.found.text] + [p.text for p in r.found.products[1:]]) if r.found is not None else ""
                     print(f"    {r.port:>5}/{r.proto}  {speaks or (r.service + '?' if r.service else '-'):<14} {more}".rstrip())
+                    for f in r.checks or ():
+                        print(f"              ‼ {f.severity}: {f.title}. {f.text}")
+                        for text in (f.why, f.fix and "To fix it: " + f.fix):
+                            if text:
+                                print("                " + text)
                     for report in r.weak or ():
                         if report.found:
                             print("\n".join("              " + line for line in _weak_lines(report, args.weaknesses, quiet)))
@@ -1535,6 +1564,10 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                     print("    · " + text)
         for note in found.notes:
             print("· " + note)
+        if args.check:
+            seen = [f.severity for h in found.found if h.checked is not None for r in h.checked.open for f in r.checks or ()]
+            print("· checks: " + (", ".join(f"{seen.count(s)} {s}" for s in SEVERITIES if s in seen) if seen else
+                                  "nothing seen, which isn't proof that it's safe"))
         if any(r.weak for h in found.found if h.checked is not None for r in h.checked.open):
             print(f"· weaknesses: {known.text}. A match isn't proof that it can be used, and no match isn't proof that it's safe")
             print("· " + weaknesses.NOTICE)

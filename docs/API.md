@@ -87,6 +87,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: finding devices](#workbench-finding-devices)
 - [Workbench: port scans](#workbench-port-scans)
 - [Workbench: what's running on a port](#workbench-whats-running-on-a-port)
+- [Workbench: safe checks](#workbench-safe-checks)
 - [Workbench: known weaknesses](#workbench-known-weaknesses)
 - [Workbench: the weaknesses screen](#workbench-the-weaknesses-screen)
 - [Workbench: the scan screens](#workbench-the-scan-screens)
@@ -6776,7 +6777,7 @@ anything it says first). In port order. Only check hosts you own or may test.
 
 :raises HearthValueError: the host doesn't resolve, or there are too many ports
 
-### `PortResult(port: int, state: str, ms: float | None = None, banner: str = '', error: str = '', proto: str = 'tcp', found: Service | None = None, weak: list[Report] | None = None)`
+### `PortResult(port: int, state: str, ms: float | None = None, banner: str = '', error: str = '', proto: str = 'tcp', found: Service | None = None, weak: list[Report] | None = None, checks: list[Finding] | None = None)`
 
 *class*
 
@@ -6784,7 +6785,8 @@ What a port did when connected to: `open` (something answered), `closed` (refuse
 `filtered` (no answer at all: a firewall drops it, or the host is down), and any greeting it sent. `service`
 is what usually listens there; `found` is what really does, once `hearthglyph.bench.services.identify`
 has asked, and `weak` what's published about each program there, once a
-`hearthglyph.bench.weaknesses.WeaknessList` has checked.
+`hearthglyph.bench.weaknesses.WeaknessList` has checked, and `checks` what the
+`hearthglyph.bench.checks.Checker` saw there.
 
 - `.service`
 - `.to_dict() -> dict`
@@ -7254,6 +7256,101 @@ A file of patterns that can't be used.
 The computer's name and its Windows version, from the answer to the first step of a Windows sign-in (NTLM's
 challenge, which holds both before anybody has said who they are). None if it isn't there.
 
+## Workbench: safe checks
+
+`hearthglyph.bench.checks` — What ``hearthglyph scan --check`` uses: small checks of what a scan found, that can only ask harmless questions.
+
+### `load_checks(*paths: 'str | Path') -> list[Check]`
+
+*function*
+
+The checks that come with hearthglyph, and those in files of your own: JSON, or Python (`.py`), which is run. One of
+yours with the same name takes the other's place.
+
+:raises StorageError: a file can't be read
+:raises CheckError: something in one is wrong
+
+### `choose(checks: Sequence[Check], names: str) -> list[Check]`
+
+*function*
+
+The checks that `names` picks: `all`, or names with commas between.
+
+:raises CheckError: there's no such check
+
+### `Checker(devices: Iterable[DevicePorts], checks: Sequence[Check], pace: float = 100, timeout: float = 2.0, on_change: Callable[[], None] | None = None)`
+
+*class* · extends `Paced`
+
+Does checks on the open ports of devices that have been scanned, and puts what it finds in each port's `checks`, worst
+first. `run` does it and gives (port, finding) pairs; `start` does it in the background. A check that goes wrong
+doesn't stop the rest: `problems` says what happened. Only check what's yours, or what you have permission to test.
+
+- `devices` — from `hearthglyph.bench.portscan.scan_ports`, with `identify`
+- `checks` — from `load_checks`
+- `pace` — questions a second, over all the devices
+
+- `.found` — What's been found so far.
+- `.run() -> list[tuple[PortResult, Finding]]` — Do them all.
+
+### `Finding(name: str, title: str, severity: str = 'medium', text: str = '', why: str = '', fix: str = '')`
+
+*class*
+
+What a check saw on a port: its `name`, `title` and `severity`, `text` on what it saw, `why` it matters and how to
+`fix` it.
+
+- `.to_dict() -> dict[str, str]`
+
+### `check(name: str, title: str, severity: str = 'medium', service: 'str | Sequence[str]' = (), ports: Sequence[int] = (), why: str = '', fix: str = '') -> Callable[[Callable[[Visit], Any]], Check]`
+
+*function*
+
+Make a check of a function, in a Python file for `load_checks`::
+
+@check("old-tls", "Old TLS", service=["https"], why="...", fix="...")
+def old_tls(visit):
+    if visit.facts.get("tls") in ("TLSv1", "TLSv1.1"):
+        return f"It agreed to {visit.facts['tls']}"        # or ("high", "..."), or None if all's well
+
+### `Check(name: str, title: str, severity: str = 'medium', service: tuple[str, ...] = (), ports: tuple[int, ...] = (), why: str = '', fix: str = '', asks: tuple[_Ask, ...] = (), finds: tuple[_Find, ...] = (), function: 'Callable[[Visit], Any] | None' = None, source: str = '')`
+
+*class*
+
+One check, from `load_checks` or `check`. `service` and `ports` say what it's for (both empty for everything
+that was recognised), and `function` is what a Python one runs.
+
+- `.fits(r: PortResult) -> bool` — Whether it's for this open port.
+- `.visit(v: Visit) -> 'Finding | None'` — Do the check, and give what it found, if anything.
+
+### `Visit(address: str, result: PortResult, timeout: float = 2.0, turn: Callable[[], None] = <lambda>)`
+
+*class*
+
+One check's visit to one port. `result` is what the scan found there. It can ask up to :data:`MAX_ASKS` times, at the
+scan's pace, over TLS if that's what the port speaks.
+
+- `.found` — What's running there.
+- `.facts` — What the scan already knows: those of :data:`FACTS` that it does.
+- `.greeting() -> bytes` — What it says first, if anything.
+- `.send(text: str, wait: bool = False) -> bytes` — Send harmless lines of text, and give what comes back. `wait` hears its greeting out first.
+- `.get(path: str = '/') -> 'dict[str, str] | None'` — Ask for a web page: its `status`, `head` and `page`, or None if it isn't a web server.
+- `.binary(data: bytes, wait: bool = False) -> bytes` — Send bytes, for protocols that aren't text. Only Python checks can, and nothing looks at what's in them: it's up to you that they're harmless.
+
+### `harmless(send: str = '', get: str = '') -> str`
+
+*function*
+
+Why a question isn't allowed in a check, or nothing if it is. Text may only be lines that look something up, such
+as `PING`, `INFO server` or `EHLO name`. A web path has plain letters only, without `..`, `?` or a word like
+`reboot`, since some devices act on just being asked for a page.
+
+### `CheckError`
+
+*exception* · extends `HearthValueError`
+
+A check that can't be used, or that asked for something that isn't allowed.
+
 ## Workbench: known weaknesses
 
 `hearthglyph.bench.weaknesses` — What ``hearthglyph scan`` uses to look versions up in a list of published weaknesses. Nothing is tried on a device.
@@ -7296,7 +7393,7 @@ old the list is.
 - `.likely`
 - `.exploited`
 - `.update_to` — What to update to, for every fix the list knows of: `2.4.51 or later`, or `something later than 2.4.71` if that's the last one known to have a weakness. Empty if the list gives no fixes.
-- `.text` — In a few words, such as `3 published weaknesses, 1 used by attackers`. Never that it's safe.
+- `.text` — In a few words, such as `9 published weaknesses, 3 serious, 1 used by attackers` (serious is a score of 7 or more). Never that it's safe.
 - `.advice` — What to do about it, in a sentence or two.
 - `.to_dict() -> dict[str, Any]`
 
@@ -7373,13 +7470,13 @@ program, `l` only the likely ones, and `ctrl+y` copies the list.
 
 `hearthglyph.bench.scan_ui`
 
-### `ScanScene(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None, prober: Callable[..., PortScanner] | None = None, ports: str = '')`
+### `ScanScene(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None, prober: Callable[..., PortScanner] | None = None, ports: str = '', checks: 'Sequence[Check] | None' = None, check: bool = False)`
 
 *class* · extends `Scene`
 
 Find the devices on a network. Type what to scan (this computer's network is filled in for you) and
 press enter; devices appear as they answer. Then enter shows the chosen device's open ports, `p` tries
-ports on every device found, `r` scans again, `t` changes what to scan, `x` stops, `s` sorts and
+ports on every device found, `c` does the safe checks on what's open, `r` scans again, `t` changes what to scan, `x` stops, `s` sorts and
 `ctrl+y` copies the list. An address that isn't on a private network is scanned only after you confirm
 that it's yours to test.
 
@@ -7389,12 +7486,15 @@ that it's yours to test.
     their ports (tests pass their own)
 - `ports` — ports to try on every device, as soon as they're found (see
     `hearthglyph.bench.portscan.parse_spec`)
+- `checks` — the checks `c` does (`hearthglyph.bench.checks.load_checks`'s, unless you say), and `check` whether
+    to do them by themselves once ports have been tried
 - `mine` — whether you've already said that addresses outside your network are yours to test
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
-- `.busy` — Whether it's scanning, for devices or for ports.
+- `.busy` — Whether it's scanning, for devices or for ports, or checking.
 - `.run() -> None` — Scan what's typed.
 - `.stop() -> None` — Stop the scan, keeping what it found.
+- `.check() -> None` — Do the safe checks on every open port found so far.
 - `.ask_ports() -> None` — Ask which ports to try on every device found, then try them.
 - `.try_ports(spec: str) -> None` — Try these ports on every device found (apart from those that are silent now).
 - `.look(row: dict[str, Any]) -> None` — Show the chosen device's open ports, trying them first if that hasn't been done.
@@ -7403,30 +7503,32 @@ that it's yours to test.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `DeviceScene(host: Host, spec: str = 'common', known: Callable[[], DevicePorts | None] | None = None, pace: float = 100, timeout: float = 1.5, prober: Callable[..., PortScanner] | None = None, on_found: Callable[[DevicePorts], None] | None = None)`
+### `DeviceScene(host: Host, spec: str = 'common', known: Callable[[], DevicePorts | None] | None = None, pace: float = 100, timeout: float = 1.5, prober: Callable[..., PortScanner] | None = None, on_found: Callable[[DevicePorts], None] | None = None, checks: 'Sequence[Check] | None' = None)`
 
 *class* · extends `Scene`
 
 One device's open ports, with what's running on each and how many weaknesses are published for it. Enter talks to the
-chosen one by hand (TCP), `w` lists its weaknesses, `p` tries other ports, `r` tries them again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies the list.
+chosen one by hand (TCP), `w` lists its weaknesses, `c` does the safe checks, `p` tries other ports, `r` tries them again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies the list.
 
 - `spec` — the ports to try, unless `known` already has an answer
 - `known` — gives what's known of its ports, or None
 - `on_found` — called with what's found
+- `checks` — the checks `c` does (`hearthglyph.bench.checks.load_checks`'s, unless you say)
 
 - `.device` — What's known so far.
-- `.busy` — Whether it's trying ports.
+- `.busy` — Whether it's trying ports, or checking.
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.on_exit() -> None` — Called when the scene is popped or replaced.
 - `.run(spec: str) -> None` — Try these ports.
 - `.stop() -> None` — Stop, keeping what's been found.
+- `.check() -> None` — Do the safe checks on its open ports.
 - `.copy() -> None` — Copy the list, tab-separated.
 - `.weaknesses() -> None` — List what's published about what's on the chosen port.
 - `.talk(row: dict[str, Any]) -> None` — Talk to a port by hand.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = '', book: 'services.Book | None' = None, known: 'WeaknessList | None' = None, **app_options: Any) -> None`
+### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = '', book: 'services.Book | None' = None, known: 'WeaknessList | None' = None, checks: 'Sequence[Check] | None' = None, check: bool = False, **app_options: Any) -> None`
 
 *function*
 

@@ -1,0 +1,45 @@
+{
+  "about": "Safe checks for hearthglyph scan --check. See hearthglyph/bench/checks.py for what each part means.",
+  "checks": [
+    {
+      "name": "redis-open",
+      "title": "Redis without a password",
+      "severity": "high",
+      "service": ["redis"],
+      "asks": [{"name": "ping", "send": "PING\r\n"}],
+      "finds": [{"from": "ping", "match": "^\\+PONG", "say": "It answers whoever connects, without a password"}],
+      "why": "Anyone on the network can read, change or delete everything in it, and often run programs through it.",
+      "fix": "In redis.conf, set bind to 127.0.0.1 if only that computer uses it. Otherwise set requirepass to a long password."
+    },
+    {
+      "name": "memcached-open",
+      "title": "memcached open to the network",
+      "severity": "high",
+      "service": ["memcached"],
+      "asks": [{"name": "stats", "send": "stats\r\n"}],
+      "finds": [{"from": "stats", "match": "^STAT pid ", "say": "It answers whoever connects, without a password"}],
+      "why": "Anyone on the network can read and change what programs keep in it, which can include people's logins.",
+      "fix": "Start it with -l 127.0.0.1 if only that computer uses it, or let only the computers that need it through the firewall."
+    },
+    {
+      "name": "telnet",
+      "title": "Telnet is on",
+      "severity": "medium",
+      "service": ["telnet"],
+      "finds": [{"from": "service", "match": "^telnet$", "say": "It takes logins over a connection that isn't encrypted"}],
+      "why": "Anyone who can watch the network sees everything typed, passwords too.",
+      "fix": "Turn telnet off in its settings, and use SSH if it has it."
+    },
+    {
+      "name": "certificate",
+      "title": "Certificate out of date",
+      "severity": "medium",
+      "finds": [
+        {"from": "days_left", "below": 0, "say": "Its certificate for $subject has expired"},
+        {"from": "days_left", "below": 14, "say": "Its certificate for $subject expires in $0 days", "severity": "low"}
+      ],
+      "why": "Browsers and programs refuse it or warn about it, and people learn to click warnings away.",
+      "fix": "Renew the certificate, or update the device: many make a new one by themselves."
+    }
+  ]
+}

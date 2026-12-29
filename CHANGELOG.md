@@ -23,10 +23,14 @@ All notable changes are recorded here. The format follows
   is logged in to, and printers' raw ports and industrial controllers are left alone. `--services FILE` adds
   patterns of your own. In Python it's `hearthglyph.bench.services`: `identify`, `load_book`, `Service`.
 
+- Safe checks of what's open: `hearthglyph scan --check all`, or `c` on the scan screens. The first four see Redis
+  and memcached that answer anyone, telnet, and certificates that are out of date, and say how to fix each.
+  `--checks FILE` adds your own: a small JSON format that can only ask harmless questions, or Python functions for
+  harder ones. In Python it's `hearthglyph.bench.checks`: `load_checks`, `Checker`, `check`, `Visit`, `Finding`.
 - Known weaknesses: the versions a scan finds are looked up in a list of published ones, with those attackers use
-  first, who could use each and the version that fixes it. `w` on a device's ports lists them, `--weaknesses` prints
+  first, how many are serious, who could use each and the version that fixes it. `w` on a device's ports lists them, `--weaknesses` prints
   them, and `--look-up "openssh 9.6p1"` needs no scan. Nothing is tried on a device: each is likely, or can't be told
-  from here, such as when a Linux maker fixes without changing the version. The list comes with hearthglyph and
+  from here, such as when a Linux maker fixes without changing the version, or it's only in a tool for connecting to others. The list comes with hearthglyph and
   works offline; `--update` fetches a newer one. In Python it's `hearthglyph.bench.weaknesses`: `load_weaknesses`,
   `WeaknessList`, `Report`, `Weakness`. `scripts/make_weaknesses.py` makes the list from the National Vulnerability
   Database's records and CISA's Known Exploited Vulnerabilities.

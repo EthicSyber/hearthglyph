@@ -144,6 +144,7 @@ class Paced:
         self.error: BaseException | None = None
         self._stop = threading.Event()
         self._lock = threading.Lock()
+        self._turns = threading.Lock()
         self._thread: threading.Thread | None = None
         self._next = 0.0
 
@@ -178,6 +179,15 @@ class Paced:
                 self.on_change()
             except Exception:                                        # noqa: BLE001 - a screen gone away
                 pass
+
+    def _turn(self) -> None:
+        """Wait for a turn to connect, so that all the threads together keep the pace."""
+        with self._turns:
+            now = time.monotonic()
+            at = max(self._next, now)
+            self._next = at + 1 / self.pace
+        if self._stop.wait(max(0.0, at - now)):
+            raise CancelledError("stopped")
 
     def _ask_all(self, asks: Iterable[Callable[[], Any]], hear: Callable[[float], None],
                  each: Callable[[int], None]) -> None:
@@ -401,7 +411,6 @@ class PortScanner(Paced):
         self.finished = False
         self._dialler = dialler
         self._identify, self._look_up = identify, look_up
-        self._turns = threading.Lock()
 
     @property
     def seconds(self) -> float:
@@ -453,15 +462,6 @@ class PortScanner(Paced):
         self._changed()
         return self.found
 
-
-    def _turn(self) -> None:
-        """Wait for a turn to connect, so that all the threads together keep the pace."""
-        with self._turns:
-            now = time.monotonic()
-            at = max(self._next, now)
-            self._next = at + 1 / self.pace
-        if self._stop.wait(max(0.0, at - now)):
-            raise CancelledError("stopped")
 
     def _whats_there(self, identify: "Callable[..., Service]") -> None:
         """Find out what's on each open TCP port, a few devices at a time and never all of one device's at once."""

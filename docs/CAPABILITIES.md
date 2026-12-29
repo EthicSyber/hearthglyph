@@ -602,16 +602,36 @@ because some would print it or act on it. A name with a question mark, such as `
 listens on that port. A version is what the service says about itself: Linux systems often fix a problem without
 changing the number.
 
+**Safe checks:** `c` on a device's ports, or on the list of devices, checks what's open for things that can be
+seen for certain, such as a database that answers anyone or a certificate that has expired. Each one says why it
+matters and how to fix it. `hearthglyph scan --check all` does them after a port scan, and `--check list` says which
+there are. No check logs in, guesses a password, tries an exploit or changes anything.
+
+`--checks mine.json` adds your own:
+
+```json
+{"checks": [{"name": "status-page", "title": "Server status for everyone", "severity": "low", "service": ["http", "https"],
+             "asks": [{"name": "page", "get": "/server-status"}],
+             "finds": [{"from": "page", "match": "Apache Server Status", "say": "It shows who is visiting what"}],
+             "why": "Visitors' addresses and pages are nobody else's business.",
+             "fix": "Allow it only from the computer itself."}]}
+```
+
+A check can ask up to four things, and only harmless ones: a plain web page, or lines such as `PING`, `INFO` and
+`EHLO`. Anything else is refused when the file is read, which makes a check from somebody else far less of a worry. For
+harder ones, `--checks harder.py` runs functions with `@check(...)` above them, which can send bytes too. A Python file is
+a program: run only ones you've read.
+
 **Known weaknesses:** each version found is looked up in a list of published weaknesses (CVEs) that comes with
 hearthglyph, and the ones attackers are known to use come first. In the ports of a device, `w` lists them: the
-number, how serious it is out of 10, who could use it (anyone, someone with a login, someone already on that
+number, how serious it is out of 10 (7 or more counts as serious), who could use it (anyone, someone with a login, someone already on that
 computer), and the version that fixes it. `hearthglyph scan --ports common` prints how many, and `--weaknesses` every
 one. `hearthglyph scan --look-up "openssh 9.6p1"` looks one up without scanning.
 
 It only compares versions. Nothing is tried on the device, so it can't say that somebody could break in, and
 finding nothing doesn't mean it's safe. Each one is *likely*, or *maybe* where it can't be told from here: Ubuntu,
 Debian, Red Hat and others often fix a weakness without changing the version, so it says how to check on that
-computer instead.
+computer instead. One that's only in a tool for connecting to others, such as `scp`, is a *maybe* as well.
 
 The list has the programs a scan can name, about 5,700 weaknesses, and says how old it is. `hearthglyph scan
 --update` fetches the latest one, whole, so nobody learns what's on your network. It's made from the US National

@@ -33,7 +33,7 @@ work, and record each push in the log.
 hearthglyph/term/     the toolkit: rendering, input, widgets, layout, app, motion, images, effects,
                       and the `view` workbench (term/view.py)
 hearthglyph/bench/    workbenches: decode, url (+ netcheck), http, colors, fx, ip, dns, mailauth,
-                      headers, sockets, ports, scan (+ portscan, services, weaknesses), netwatch,
+                      headers, sockets, ports, scan (+ portscan, services, weaknesses, checks), netwatch,
                       pcap, capture (each x.py + x_ui.py)
 hearthglyph/cards/    card-game framework, its games (cards/games/) and online play
 hearthglyph/realm/    RPG toolkit: maps, dialogue, events, rules, battles, tactics, adventures
