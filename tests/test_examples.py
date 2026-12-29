@@ -856,3 +856,45 @@ def test_t29_greenhouse(tmp_path, capsys):
     cold = read(tmp_path / "night.pcap", protocols=[tmp_path / "greenhouse.json"], filter="greenhouse.heat < 5")
     assert cold.count > 5 and {h.message.get("sensor") for h in cold.messages} == {"tomatoes"}
     assert len(mod.main([str(tmp_path / "night.pcap")]).waiting) == len(mod.night())
+
+
+def test_t30_pottery(tmp_path, capsys, monkeypatch):
+    from hearthglyph.bench import services
+    from hearthglyph.bench.checks import load_checks, read_checks
+    from hearthglyph.bench.checktry import try_all
+    from hearthglyph.bench.scanfile import load_scan
+
+    def never(*a, **k):
+        raise AssertionError("the pretend pottery asked a real network")
+    monkeypatch.setattr(services._Talk, "open", never)
+    mod = load("t30_pottery")
+    tried = [a for _, a in try_all(read_checks(mod.json.dumps({"checks": [mod.KILN]})))]
+    assert [a.text for a in tried] == ["high: It's at 1240 °C, and its page would change that for anyone", "it sees nothing"] and all(a.right for a in tried)
+
+    before = mod.pottery(mod.LAST_WEEK, mod.MONDAY - 7 * 86400)
+    todo = mod.jobs(mod.pottery(), before)
+    assert [(j.where, j.level, j.new) for j in todo[:2]] == [("shelf port 6379", "high", True), ("kiln port 80", "high", False)]
+    assert {j.where for j in todo if j.new} == {"shelf port 6379", "192.168.1.23 port 23", "192.168.1.23"}
+    assert any("OpenSSH 7.4" in j.what for j in todo) and not any(j.new for j in mod.jobs(mod.pottery()))
+
+    scene = mod.main([])
+    app = App(scene, headless=(104, 24))
+    assert "Looking round" in app.step()
+    assert app.wait_until(lambda: scene.scan is not None, 20)
+    shot = app.step()
+    assert "4 devices" in shot and "3 new since 21 December" in shot and "redis.conf" in shot
+    app.feed(Key("down"))
+    assert "Set a password on the kiln" in app.step()
+    app.feed("r")
+    assert "looking again" in app.step() and app.wait_until(lambda: not scene.busy, 20)
+    scene.look = never
+    app.feed("r")
+    assert app.wait_until(lambda: not scene.busy, 20) and "asked a real network" in app.step()
+
+    assert mod.main(["--save", str(tmp_path / "p.json")]) is None and "high   new  shelf port 6379" in capsys.readouterr().out
+    assert len(load_scan(tmp_path / "p.json").hosts) == 4 and any(c.name == "kiln-open" for c in load_checks(tmp_path / "kiln.json"))
+    mod.main(["--since", str(tmp_path / "p.json"), "--save", str(tmp_path / "p.html")])
+    assert "new  " not in capsys.readouterr().out and "<html" in (tmp_path / "p.html").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit):
+        mod.main(["--live", "8.8.8.8"])
+    assert "isn't a private network" in capsys.readouterr().err

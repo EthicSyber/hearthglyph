@@ -92,6 +92,7 @@ def save(frames: list, path: Path, fps: float) -> None:
 def example(name: str):
     spec = importlib.util.spec_from_file_location(name, ROOT / "examples" / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
     spec.loader.exec_module(mod)  # type: ignore[union-attr]
     return mod
 
@@ -890,6 +891,109 @@ def clip_greenhouse() -> None:
            "python examples/t29_greenhouse.py", fps=8)
 
 
+def clip_scan() -> None:
+    """A made-up home: its devices found, one's ports and the published weaknesses of what's there, then the safe checks.
+    Nothing is sent anywhere."""
+    import ipaddress
+    import socket
+    from functools import partial
+
+    from hearthglyph.bench import scan_ui
+    from hearthglyph.bench.checks import Checker
+    from hearthglyph.bench.checktry import PretendVisit
+    from hearthglyph.bench.portscan import PortScanner
+    from hearthglyph.bench.scan import Heard, LocalNetwork, Scanner
+    from hearthglyph.bench.services import Certificate, Product, Service
+    from hearthglyph.bench.weaknesses_ui import LatestList
+    home = "192.168.1."
+    devices = {1: ("gateway", "00:11:22:00:00:01", 1.8), 12: ("nas", "00:11:22:00:00:12", 2.4), 20: ("Studio Mac", "00:11:22:00:00:20", 3.9),
+               31: ("Lounge TV", "00:11:22:00:00:31", 7.2), 44: ("Ada's phone", "02:11:22:00:00:44", 38.0), 77: ("", "00:11:22:00:00:77", 11.0)}
+    kinds = {20: {"SSH", "file sharing"}, 31: {"media player"}, 77: {"camera"}}
+    page = lambda title: Service("http", title=title)                                              # noqa: E731
+    there = {1: {53: Service(), 80: page("Router")}, 20: {22: Service("ssh", [Product("OpenSSH", "10.7", cpe="openbsd:openssh")])},
+             12: {22: Service("ssh", [Product("OpenSSH", "7.4", cpe="openbsd:openssh")]), 80: page("Files"), 443: Service(
+                 "https", [Product("nginx", "1.18.0", cpe="f5:nginx")], "Files", certificate=Certificate("nas", "nas", days_left=-12, tls="TLSv1.3")),
+                 6379: Service("redis")},
+             31: {8008: Service("http")}, 77: {23: Service("telnet", said="login:"), 80: page("Camera")}}
+    things = {home + str(n): x for n, x in there.items()}
+
+    class Wire:
+        """The home, as a scan sees it."""
+        def __init__(self) -> None:
+            self.heard: list = []
+
+        def ping(self, a: str) -> None:
+            n = int(a.rsplit(".", 1)[1])
+            if n in devices:
+                self.heard.append(Heard(a, "ping", devices[n][2]))
+                if n in kinds:
+                    self.heard.append(Heard(a, "mdns", names={devices[n][0]} - {""}, kinds=kinds[n]))
+        can_ping = True
+        networks = [LocalNetwork("en0", home + "20", ipaddress.ip_network(home + "0/24"))]
+        nudge = lambda self, a: None                                                              # noqa: E731
+        knock = lambda self, a, port: True                                                        # noqa: E731
+        call_out = lambda self: None                                                              # noqa: E731
+        ask_mdns = lambda self, names: None                                                       # noqa: E731
+        neighbours = lambda self: {home + str(n): d[1] for n, d in devices.items()}               # noqa: E731
+        name_of = lambda self, a: devices.get(int(a.rsplit(".", 1)[1]), ("",))[0]                 # noqa: E731
+        describe = lambda self, a, location: ("", "")                                             # noqa: E731
+        close = lambda self: None                                                                 # noqa: E731
+
+        def listen(self, wait: float) -> list:
+            time.sleep(min(wait, 0.002))
+            out, self.heard = self.heard, []
+            return out
+
+    def visit(address: str, result, timeout: float, turn) -> PretendVisit:
+        pretend = PretendVisit(result.port, answers={"PING": "+PONG"} if result.port == 6379 else {"/": "A page"})
+        pretend.result = result
+        return pretend
+    dialler = example("t30_pottery").PretendDialler
+    latest = LatestList()
+
+    def prober(addresses, ports, pace, timeout, on_change) -> PortScanner:
+        return PortScanner(addresses, ports, 1000, timeout, dialler({a: things.get(a, {}) for a in addresses}), on_change,
+                           identify=lambda a, port, turn: things[a][port], look_up=lambda results: latest.check(results))
+    scene = scan_ui.ScanScene(networks=lambda: Wire.networks, scanner=lambda a, pace, timeout, on_change: Scanner(a, 1000, 0.3, Wire(), on_change),
+                              prober=prober, latest=latest)
+    script: list = [settled(lambda: bool(scene.input.value)), ("wait", 1.6), "enter", settled(lambda: scene.scan is not None and scene.scan.finished and not scene.busy, 20),
+                    ("wait", 2.4), "down", ("wait", 0.4), "enter", settled(lambda: getattr(app_scene(), "device", None) is not None and not app_scene().busy, 20),
+                    ("wait", 2.6), "w", ("wait", 2.8), "escape", ("wait", 0.4), "c", settled(lambda: not getattr(app_scene(), "busy", False), 20), ("wait", 4.0)]
+    real, scan_ui.Checker = scan_ui.Checker, partial(Checker, visit=visit)
+    called, socket.gethostname = socket.gethostname, lambda: devices[20][0]             # not the name of whoever makes this
+    try:
+        record("scan", scene, (116, 28), script, "hearthglyph scan", fps=10, setup=keep_app)
+    finally:
+        scan_ui.Checker, socket.gethostname = real, called
+
+
+def clip_checkedit() -> None:
+    """The tutorial's check for a kiln: tried as it's typed, its other try, then a mistake."""
+    import json
+
+    from hearthglyph.bench.checkedit import CheckEditor
+    kiln = json.loads(json.dumps(example("t30_pottery").KILN))
+    path = Path(tempfile.mkdtemp()) / "kiln.json"
+    path.write_text(json.dumps({"checks": [kiln]}, indent=2, ensure_ascii=False), "utf-8")
+    scene = CheckEditor(path)
+
+    def to(word: str, end: bool = False) -> tuple:
+        def go(app: App) -> None:
+            row = next(i for i, line in enumerate(scene.area.lines) if word in line)
+            scene.area.goto(row, len(scene.area.lines[row]) if end else scene.area.lines[row].index(word))
+        return ("call", go)
+    script: list = [("wait", 2.4), "ctrl+t", ("wait", 2.0), "ctrl+t", ("wait", 0.8), to("Kiln at"), ("wait", 0.8)] + typed("The ", 0.12) + [
+        ("wait", 2.4)] + ["backspace", ("wait", 0.1)] * 4 + [("wait", 1.4), to('"severity"', True), ("wait", 0.4), "backspace", ("wait", 2.4), ",", ("wait", 1.8)]
+    record("checkedit", scene, (116, 28), script, "hearthglyph checkedit kiln.json", fps=10, setup=lambda app: app.keymap.standard())
+
+
+def clip_pottery() -> None:
+    """Tutorial 30: the week's jobs, and what to do about each."""
+    scene = example("t30_pottery").main([])
+    record("pottery", scene, (106, 24), [settled(lambda: scene.scan is not None, 20), ("wait", 3.0)] + ["down", ("wait", 2.0)] * 5,
+           "python examples/t30_pottery.py", fps=8)
+
+
 def _replay_of_chunks(run: str, chunk: int = 9):
     """A Replay from runs written in chunks of steps (as in tests/test_climb.py)."""
     from hearthglyph.engine import Replay
@@ -1501,7 +1605,7 @@ TOURS = {
                        ("sounds", 0.5, 4.0), ("voices", 0.4, 4.0), ("adventure", 0.5, 4.0),
                        ("storyedit", 1.0, 5.5)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
-                   ("pcap", -4.0, 4.0), ("netwatch", 1.0, 4.0)],
+                   ("pcap", -4.0, 4.0), ("scan", 1.8, 6.5), ("netwatch", 1.0, 4.0)],
 }
 """Each README section's GIF: a few seconds of several clips, one after another, as (clip, start,
 seconds); a start below 0 counts back from the clip's end."""
@@ -2089,7 +2193,8 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "cards": clip_cards, "klondike": clip_klondike, "shop": clip_shop, "view": clip_view,
          "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http,
          "ip": clip_ip, "dns": clip_dns, "headers": clip_headers, "sockets": clip_sockets, "ports": clip_ports,
-         "netwatch": clip_netwatch, "pcap": clip_pcap, "greenhouse": clip_greenhouse, "climb": clip_climb, "warden": clip_warden,
+         "netwatch": clip_netwatch, "pcap": clip_pcap, "greenhouse": clip_greenhouse, "scan": clip_scan, "checkedit": clip_checkedit, "pottery": clip_pottery,
+         "climb": clip_climb, "warden": clip_warden,
          "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,
          "weather": clip_weather, "bigtext": clip_bigtext, "crypt": clip_crypt, "dungeonedit": clip_dungeonedit,

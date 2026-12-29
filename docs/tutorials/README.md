@@ -35,6 +35,7 @@ example is exercised by the test suite, so the code you see here works.
 | 27 | [Sound of your own](27-bonfire.md) | the bonfire | sounds of your own from the synth's settings, a song in code with an intro and layers, `Music` changing layer on the bar and playing a stinger, keeping time (`beat`, `pulse`, `new_beats`), an ambience bed, captions, the song saved for the tracker, testing with a clock of your own |
 | 28 | [A game for two computers](28-volley.md) | Ember Volley | a game that can go back a few frames (`snapshot`, `restore`), `Rollback` guessing the other player's keys, `Link` with a key to join, what to show at once and what to be sure of first, a robot on a pretend bad line (`BadLine`), testing that two sides agree |
 | 29 | [Reading your own network](29-greenhouse.md) | a watch over a greenhouse | a protocol described as data (`read_protocol`), packets made to try it on (`build`, `write_pcap`), `Summarizer` and what's worth a look, `Capturer` for your own network, filters that look inside messages, testing on a pretend night |
+| 30 | [A health check for your network](30-pottery.md) | a pottery's weekly round | finding devices and what's open (`discover`, `scan_ports`), looking versions up (`load_weaknesses`), a check of your own as data with pretend devices to try it on (`Checker`, `try_all`), what's new since last time (`compare`, `save_scan`), one list of jobs, testing on a pretend network |
 
 Run any finished example with `python examples/<file>.py`. The ones that open a full screen
 quit with `q` (or `ctrl+c`).

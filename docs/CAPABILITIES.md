@@ -433,7 +433,7 @@ def test_menu(pilot, snapshot):
 
 ## Tools
 
-Thirteen workbenches come with it, built from the same toolkit. Each one has a screen, and a
+Fourteen workbenches come with it, built from the same toolkit. Each one has a screen, and a
 command-line mode that prints, so it works in pipes and scripts.
 
 ```sh
@@ -585,6 +585,8 @@ second (100 unless you say, 1000 at most), so 254 addresses take about 15 second
 that are yours: addresses that aren't private need `--mine`. On macOS, a terminal that finds nothing but this
 computer may need turning on under System Settings, Privacy & Security, Local Network.
 
+![A network scanned: its devices, one's open ports, the safe checks and the published weaknesses of what's there](images/scan.gif)
+
 **Open ports:** enter on a device shows its open ports, and `p` tries ports on every device found; from the
 command line it's `hearthglyph scan --ports common,udp`. Ports are `common`, `all` (every TCP port), numbers
 like `22,80,8000-8100`, or `udp` for the few UDP services with a harmless question to ask, such as the time or a
@@ -639,7 +641,9 @@ answer, and what the check should say of them. The editor does them as you type,
 asked, what came back, and any mistake. `ctrl+n` adds a check to start from, and `f6` does the check on a real port of
 yours and offers to keep the answers as a new try. In the ports of a device, `k` starts a check for the chosen one.
 `hearthglyph scan --checks mine.json --check try` does every try without a network, and
-`hearthglyph new my-checks --template check` makes a project with examples and tests.
+`hearthglyph new my-checks --template check` makes a project with examples and tests. [Tutorial 30](tutorials/30-pottery.md) writes a check for a kiln.
+
+![A check written in the editor: each pretend device tried as it's typed, and a mistake pointed out](images/checkedit.gif)
 
 **Known weaknesses:** each version found is looked up in a list of published weaknesses (CVEs) that comes with
 hearthglyph, and the ones attackers are known to use come first. In the ports of a device, `w` lists them: the

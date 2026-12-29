@@ -41,8 +41,9 @@ release actually holds.
 | 0.20 | story and cards: visual novels written as plain text, the story editor and Hearth Kingdom: Lady Talos; stories and the games' menus in other languages, Spanish for everything; a deckbuilding engine and Lady Talos: Into the Moor, with arms and a forge; a metroidvania engine and Lady Talos: The Northern Deep; templates for a visual novel, a deckbuilder and a metroidvania; `hearthglyph pack`, a game in one file |
 | 0.21 | online fighting: Ember Duel between two computers, hosting and joining from the menu or the command line, choosing together, rematches and replays; rollback for any game of two players, a quick signed link over UDP and a pretend bad line to try it on; your own fighters and stages sent across and checked; the fighter template online, tutorial 28 and a guide to playing across the internet |
 | 0.22 | capture 2.0, the first of the security track: a fuller filter language, compiled for the kernel on macOS and Linux; capture on Windows through Npcap, on several interfaces at once and into files that rotate; conversations put back together, with web requests and files read out of them; TLS, QUIC and SSH handshakes with their fingerprints, and the devices on a network; what's worth a look, such as port scans, slow connections and call-home traffic; protocols described in a file and decoded live; tutorial 29 |
+| 0.23 | network scanning: the devices on your own network and what they are, their open ports, what's running there and its version, without administrator rights; published weaknesses in those versions looked up, never tried, from a list made again every week; twenty-three safe checks with how to fix what they see, checks of your own as small files, and an editor that tries them on pretend devices; saved scans, what's new since last time, repeated scans and reports; tutorial 30 |
 
-## After 0.22
+## After 0.23
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
@@ -63,16 +64,6 @@ the last.
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 ## The security track
-
-**0.23, scanning and scripts:**
-- host discovery (built: `hearthglyph scan`)
-- port scans (built: `hearthglyph scan --ports`)
-- service detection, with versions (built: part of `--ports`)
-- known weaknesses in the versions found, by looking them up, never by trying them (built)
-- checks as small scripts, and a library of safe ones (built: `hearthglyph scan --check`)
-- a workshop for checks: an editor that tries them on pretend devices, and a template (built: `hearthglyph checkedit`)
-- a list of weaknesses that's made again every week (built: `u` on the scan screens, or `--update`)
-- saved scans, what's new since an earlier one, reports, and repeated scans (built: `--save`, `--since`, `--repeat`)
 
 **0.24, firewall:**
 - reading the rules of pf, nftables and Windows Firewall in one form

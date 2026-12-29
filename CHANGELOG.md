@@ -6,7 +6,17 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-29
+
+Network scanning, the second release of the security track. `hearthglyph scan` finds the devices on your own
+network, what's open on them and what's running there, without administrator rights. It looks versions up in a
+list of published weaknesses, does safe checks, says how to fix what it finds, and points out what's new since
+last time. You can write checks of your own, in an editor that tries them on pretend devices. It never tries an
+exploit or guesses a password, and anything outside your own network needs `--mine`.
+
 ### Added
+- Tutorial 30, a health check for your network: a pottery's weekly round, with a check of its own for the kiln,
+  one list of jobs, and a pretend network to try it on. `Checker` takes `visit`, for pretend networks of yours.
 - `hearthglyph scan` finds the devices on your own network, without administrator rights, on macOS, Linux and
   Windows: their names, what they are, their hardware addresses and how each one answered. It asks by ping, the
   system's neighbour table, mDNS, UPnP and Windows' names, at a set `--pace`, and tries a few ports on addresses
@@ -22,7 +32,6 @@ All notable changes are recorded here. The format follows
   named from their file sharing or remote desktop, and TLS certificates that have expired are pointed out. Nothing
   is logged in to, and printers' raw ports and industrial controllers are left alone. `--services FILE` adds
   patterns of your own. In Python it's `hearthglyph.bench.services`: `identify`, `load_book`, `Service`.
-
 - Scans can be saved, opened again and compared: `--save` (`.json`, an `.html` report to read or print, or `.csv`), `--open`,
   and `--since` for what's new since an earlier one: devices, ports, programs, weaknesses and things the checks saw.
   `--repeat MINUTES` scans again and again and points out anything new. On the scan screen they're `ctrl+s`, `o`, `n` and
@@ -2848,7 +2857,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.19.0...v0.20.0

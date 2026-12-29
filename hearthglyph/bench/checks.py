@@ -535,12 +535,14 @@ class Checker(Paced):
     :param devices: from :func:`~hearthglyph.bench.portscan.scan_ports`, with ``identify``
     :param checks: from :func:`load_checks`
     :param pace: questions a second, over all the devices
+    :param visit: makes each :class:`Visit` (tests, and pretend networks, pass their own)
     """
 
     def __init__(self, devices: Iterable[DevicePorts], checks: Sequence[Check], pace: float = 100, timeout: float = 2.0,
-                 on_change: Callable[[], None] | None = None):
+                 on_change: Callable[[], None] | None = None, visit: "Callable[..., Visit]" = Visit):
         super().__init__(pace, timeout, on_change)
         self.devices = list(devices)
+        self._visit = visit
         self.checks = list(checks)
         self.jobs = [(d.address, r, [c for c in self.checks if c.fits(r)]) for d in self.devices for r in d.open]
         self.total = sum(len(cs) for _, _, cs in self.jobs)
@@ -565,7 +567,7 @@ class Checker(Paced):
                     if self._stop.is_set():
                         raise CancelledError("stopped")
                     try:
-                        got = c.visit(Visit(address, r, self.timeout, self._turn))
+                        got = c.visit(self._visit(address, r, self.timeout, self._turn))
                     except CancelledError:
                         raise
                     except OSError:                                  # it hung up: nothing was seen

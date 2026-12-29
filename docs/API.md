@@ -7291,7 +7291,7 @@ which have to be named: `all,ftp-anonymous`.
 
 :raises CheckError: there's no such check
 
-### `Checker(devices: Iterable[DevicePorts], checks: Sequence[Check], pace: float = 100, timeout: float = 2.0, on_change: Callable[[], None] | None = None)`
+### `Checker(devices: Iterable[DevicePorts], checks: Sequence[Check], pace: float = 100, timeout: float = 2.0, on_change: Callable[[], None] | None = None, visit: 'Callable[..., Visit]' = Visit)`
 
 *class* · extends `Paced`
 
@@ -7302,6 +7302,7 @@ doesn't stop the rest: `problems` says what happened. Only check what's yours, o
 - `devices` — from `hearthglyph.bench.portscan.scan_ports`, with `identify`
 - `checks` — from `load_checks`
 - `pace` — questions a second, over all the devices
+- `visit` — makes each `Visit` (tests, and pretend networks, pass their own)
 
 - `.found` — What's been found so far.
 - `.run() -> list[tuple[PortResult, Finding]]` — Do them all.
