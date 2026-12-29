@@ -66,7 +66,8 @@ the last.
 
 **0.23, scanning and scripts:**
 - host discovery (built: `hearthglyph scan`)
-- port scans (built: `hearthglyph scan --ports`) and service detection
+- port scans (built: `hearthglyph scan --ports`)
+- service detection, with versions (built: part of `--ports`)
 - known weaknesses in the versions found, by looking them up, never by trying them
 - a scripting engine with a library of safe checks
 - scan diffs and exports

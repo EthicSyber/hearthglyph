@@ -11,8 +11,9 @@ from ..term.layout import Rect
 from ..term.markup import escape
 from ..term.theme import current as _theme
 from ..term.width import truncate, wrap
-from .ports import service_name
+from .ports import PortResult, service_name
 from .portscan import DevicePorts, PortScanner, Ports, parse_spec, ranges
+from . import services
 from .scan import Host, LocalNetwork, Scan, Scanner, local_networks, outside, parse_targets
 
 __all__ = ["ScanScene", "DeviceScene", "run_scan", "HOW"]
@@ -31,6 +32,24 @@ def _opened(device: DevicePorts | None) -> str:
     if device is None:
         return ""
     return Ports(tuple(r.port for r in device.open if r.proto == "tcp"), tuple(r.port for r in device.open if r.proto == "udp")).text
+
+
+def _whats_there(r: PortResult) -> str:
+    """What's on a port, or what usually is."""
+    if r.found is not None and r.found.text:
+        return ", ".join([r.found.text] + [p.text for p in r.found.products[1:]])
+    if r.found is not None and r.found.note:
+        return r.found.note
+    if r.found is not None and r.found.service:
+        return ""
+    return f"usually {r.service}" if r.service else "not known"
+
+
+def port_prober(book: "services.Book | None" = None) -> Callable[..., PortScanner]:
+    """What makes a :class:`~hearthglyph.bench.portscan.PortScanner` that asks what's running, too."""
+    def make(*args: Any, **kw: Any) -> PortScanner:
+        return PortScanner(*args, identify=lambda address, port, turn: services.identify(address, port, turn=turn, book=book), **kw)
+    return make
 
 
 def _number(address: str) -> tuple[int, ...]:
@@ -58,7 +77,7 @@ class ScanScene(Scene):
                  prober: Callable[..., PortScanner] | None = None, ports: str = ""):
         self.networks = networks or local_networks
         self.scanner = scanner or Scanner
-        self.prober = prober or PortScanner
+        self.prober = prober or port_prober()
         self.spec = ports or "common"
         self._then_ports = bool(ports)
         self.probe: PortScanner | None = None
@@ -332,7 +351,9 @@ class ScanScene(Scene):
         if others:
             lines.append(("Also called " + ", ".join(others), th.muted))
         if h.checked is not None:
+            known = [r for r in h.checked.open if r.found is not None and (r.found.text or r.found.service)]
             lines.append((f"Open: {_opened(h.checked) or 'none of those tried'}", th.text))
+            lines += [(f"{r.port} {_whats_there(r) or r.found.service}", th.text) for r in known]     # type: ignore[union-attr]
             lines += [("⚠ " + text, th.warn) for text in h.checked.remarks]
         elif h.ports:
             lines.append(("Accepts connections on " + ranges(h.ports), th.text))
@@ -349,7 +370,7 @@ class ScanScene(Scene):
 
 
 class DeviceScene(Scene):
-    """One device's ports. Enter talks to the chosen one by hand (TCP), ``p`` tries other ports, ``r`` tries them
+    """One device's open ports, with what's running on each. Enter talks to the chosen one by hand (TCP), ``p`` tries other ports, ``r`` tries them
     again, ``a`` lists the closed and silent ones too, ``x`` stops and ``ctrl+y`` copies the list.
 
     :param spec: the ports to try, unless ``known`` already has an answer
@@ -362,13 +383,14 @@ class DeviceScene(Scene):
                  on_found: Callable[[DevicePorts], None] | None = None):
         self.host, self.spec, self.pace, self.timeout = host, spec, pace, timeout
         self.known = known or (lambda: None)
-        self.prober = prober or PortScanner
+        self.prober = prober or port_prober()
         self.on_found = on_found
         self.probe: PortScanner | None = None
         self.show_all = False
         self.table = Table([Column("port", width=6, align="right"), Column("proto", "", width=4),
                             Column("state", width=10),
-                            Column("service", "Usually", width="1*", fmt=escape), Column("ms", "ms", width=6, align="right")],
+                            Column("speaks", "Speaks", width=14, fmt=escape),
+                            Column("service", "What's there", width="1*", fmt=escape), Column("ms", "ms", width=6, align="right")],
                            on_select=self.talk, empty_text="")
         self.table.focused = True
         self._shown: Any = None
@@ -420,7 +442,7 @@ class DeviceScene(Scene):
 
     def copy(self) -> None:
         """Copy the list, tab-separated."""
-        self.app.copy("".join(f"{r['port']}/{r['proto']}\t{r['state']}\t{r['service']}\n" for r in self.table.view))
+        self.app.copy("".join(f"{r['port']}/{r['proto']}\t{r['state']}\t{r['speaks']}\t{r['service']}\n" for r in self.table.view))
         self.app.toast("copied")
 
     def talk(self, row: dict[str, Any]) -> None:
@@ -455,16 +477,37 @@ class DeviceScene(Scene):
                 return True
         return self.table.handle(ev)
 
+    def _more(self) -> list[str]:
+        """What else the chosen port said."""
+        row = self.table.current
+        r = row.get("result") if row else None
+        if r is None or r.found is None:
+            return []
+        f, out = r.found, []
+        if f.title:
+            out.append(f"  Its page is called {f.title!r}")
+        if f.said and f.said != f.text:
+            out.append(f"  It said {f.said!r}")
+        if f.host or f.runs:
+            out.append("  It gives " + " and ".join(x for x in (f"its name as {f.host}" if f.host else "", f"its system as {f.runs}" if f.runs else "") if x))
+        c = f.certificate
+        if c is not None:
+            left = "" if c.days_left is None else f", {c.days_left} days left" if c.days_left >= 0 else ", expired"
+            out.append(f"  Its certificate is for {c.subject or 'nobody'}, signed by {'itself' if c.issuer == c.subject else c.issuer or 'nobody'}{left} ({c.tls})")
+        return out
+
     def _fill(self, device: DevicePorts) -> None:
-        now = (self.show_all, len(device.open), device.tried, id(self.probe))
+        now = (self.show_all, len(device.open), device.tried, sum(r.found is not None for r in device.open), id(self.probe))
         if now == self._shown:
             return
         self._shown = now
-        rows = [{"port": r.port, "proto": r.proto, "state": "open", "service": r.service,
+        rows = [{"port": r.port, "proto": r.proto, "state": "open", "service": _whats_there(r),
+                 "speaks": r.found.service if r.found is not None else "", "result": r,
                  "ms": "" if r.ms is None else f"{r.ms:.0f}"} for r in device.open]
         if self.show_all:
             for state, those in (("closed", device.closed), ("no answer", device.silent)):
-                rows += [{"port": port, "proto": proto, "state": state, "service": service_name(port, proto), "ms": ""}
+                rows += [{"port": port, "proto": proto, "state": state, "speaks": "", "ms": "",
+                          "service": f"usually {service_name(port, proto)}" if service_name(port, proto) else ""}
                          for proto, port in those]
             rows.sort(key=lambda r: (r["proto"], r["port"]))
         self.table.set_rows(rows)
@@ -483,11 +526,12 @@ class DeviceScene(Scene):
         notes: list[str] = []
         if device is not None:
             self._fill(device)
+            notes += [truncate(line, W - 4) for line in self._more()]
             for text in device.remarks:
                 notes += wrap("⚠ " + text, W - 4)
             if any(proto == "udp" for proto, _p in device.silent):
                 notes += wrap("· a UDP port that doesn't answer may be open or not: there's no telling", W - 4)
-            notes = notes[:max(0, min(6, H - 10))]
+            notes = notes[:max(0, min(9, H - 11))]
         self.table.empty_text = "none open so far" if self.busy else "none of these are open"
         self.table.draw(panel(s, Rect(0, 2, W, H - 3 - len(notes)), "All ports tried" if self.show_all else "Open ports", focus=True))
         for i, line in enumerate(notes):
@@ -497,8 +541,8 @@ class DeviceScene(Scene):
 
 
 def run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = "",
-             **app_options: Any) -> None:
+             book: "services.Book | None" = None, **app_options: Any) -> None:
     """Open the scan screen."""
-    app = App(ScanScene(targets, pace, timeout, mine, ports=ports), title="scan", **app_options)
+    app = App(ScanScene(targets, pace, timeout, mine, ports=ports, prober=port_prober(book)), title="scan", **app_options)
     app.keymap.standard()
     app.run()

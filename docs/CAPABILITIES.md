@@ -591,8 +591,24 @@ version (`udp:53,123` picks some). Each TCP port gets a connection, closed again
 open, closed (refused) and no answer, and a silent UDP port could be either. Questions go out at the same `--pace`,
 spread over the devices, so the common ports of ten devices take about 5 seconds and every port of one about 11
 minutes (`--pace 1000` makes that about a minute). A device whose firewall ignores them takes several times
-longer, since each one has to be waited for. What's named beside a port is what usually listens there, not
-what was found to; enter on an open one talks to it by hand.
+longer, since each one has to be waited for. Enter on an open one talks to it by hand.
+
+**What's there:** each open TCP port is then asked what it is. Many services say so as soon as something connects
+(SSH, mail, FTP, MariaDB); the others get a request any client would make, such as a web server's front page,
+Redis' version or a Windows PC's first greeting, which has its name and its build. You see the program and its
+version where it gives them, a page's title, and who a TLS certificate is for and whether it has expired. It
+never logs in and never guesses a password, and printers' raw ports and industrial controllers are sent nothing,
+because some would print it or act on it. A name with a question mark, such as `dns?`, is only what usually
+listens on that port. A version is what the service says about itself: Linux systems often fix a problem without
+changing the number.
+
+`--services mine.json` adds patterns of your own, tried before the ones that come with it (which are in
+`hearthglyph/bench/services.json`, in the same form):
+
+```json
+{"asks": [{"name": "kettle", "ports": [7777], "send": "HOW HOT?\r\n"}],
+ "patterns": [{"from": "kettle", "match": "^HOT ([\\d.]+)", "service": "kettle", "name": "Kettle", "version": "$1"}]}
+```
 
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.

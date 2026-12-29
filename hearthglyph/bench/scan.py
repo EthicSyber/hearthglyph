@@ -441,6 +441,11 @@ class Scan:
             if device.there and not h.here:
                 h.how.add("port")
                 h.quiet = False
+            for r in device.open:
+                if r.found is not None:                              # some say whose they are
+                    if r.found.host:
+                        h.named.setdefault("windows", r.found.host)
+                    h.software = h.software or r.found.runs
 
     @property
     def found(self) -> list[Host]:

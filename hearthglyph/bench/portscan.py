@@ -28,12 +28,16 @@ import socket
 import struct
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, NamedTuple, Protocol, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, NamedTuple, Protocol, Sequence
 
-from ..errors import HearthOSError, HearthValueError
+from ..errors import CancelledError, HearthOSError, HearthValueError
 from .dns import build_query
 from .ports import COMMON, RISKY, PortResult, parse_ports
+
+if TYPE_CHECKING:
+    from .services import Service
 
 __all__ = ["Asker", "Ports", "parse_spec", "scan_ports", "PortScanner", "DevicePorts", "Dialler", "Reply", "Paced", "ranges",
            "UDP_ASKS", "MAX_PACE", "MAX_QUESTIONS"]
@@ -354,8 +358,11 @@ class DevicePorts:
     @property
     def remarks(self) -> list[str]:
         """What's worth knowing about the open ports, going by what usually listens there. That's a guess, not a
-        fault found."""
-        return [f"port {r.port} ({r.service}): {RISKY[r.port]}" for r in self.open if r.proto == "tcp" and r.port in RISKY]
+        fault found. A port that turned out to be something else is left out."""
+        def is_that(r: PortResult) -> bool:                          # once asked, only if it's what's usually there
+            return r.found is None or not r.found.service or r.found.service == r.service or r.port in (139, 2049, 2375, 5985)
+        return [f"port {r.port} ({r.service}): {RISKY[r.port]}" for r in self.open
+                if r.proto == "tcp" and r.port in RISKY and is_that(r)]
 
     def to_dict(self) -> dict[str, Any]:
         return {"open": [r.to_dict() for r in self.open], "closed": self.refused, "filtered": self.unanswered}
@@ -371,10 +378,13 @@ class PortScanner(Paced):
     :param addresses: IPv4 addresses
     :param ports: from :func:`parse_spec`
     :param dialler: what to ask through (tests pass a pretend one)
+    :param identify: finds out what's on each open TCP port afterwards, such as
+        :func:`hearthglyph.bench.services.identify` (nothing does, unless you say)
     """
 
     def __init__(self, addresses: Sequence[str], ports: Ports, pace: float = 100, timeout: float = 1.5,
-                 dialler: Asker | None = None, on_change: Callable[[], None] | None = None):
+                 dialler: Asker | None = None, on_change: Callable[[], None] | None = None,
+                 identify: "Callable[..., Service] | None" = None):
         super().__init__(pace, timeout, on_change)
         self.addresses = list(dict.fromkeys(addresses))
         self.ports = ports
@@ -387,6 +397,8 @@ class PortScanner(Paced):
         self.found = {a: DevicePorts(a) for a in self.addresses}
         self.finished = False
         self._dialler = dialler
+        self._identify = identify
+        self._turns = threading.Lock()
 
     @property
     def seconds(self) -> float:
@@ -420,7 +432,7 @@ class PortScanner(Paced):
                         yield lambda a=a, port=port, proto=proto: dialler.dial(a, port, proto)
 
         def each(n: int) -> None:
-            self.progress = 0.98 * n / self.total
+            self.progress = (0.98 if self._identify is None else 0.7) * n / self.total
         try:
             self._ask_all(asks(), hear, each)
             hear(0)
@@ -428,17 +440,55 @@ class PortScanner(Paced):
                 hear(0.1)
         finally:
             dialler.close()
+        if self._identify is not None:
+            self._whats_there(self._identify)
         self.finished = not self._stop.is_set()
         self.doing, self.progress = "done" if self.finished else "stopped", 1.0
         self._changed()
         return self.found
 
 
+    def _turn(self) -> None:
+        """Wait for a turn to connect, so that all the threads together keep the pace."""
+        with self._turns:
+            now = time.monotonic()
+            at = max(self._next, now)
+            self._next = at + 1 / self.pace
+        if self._stop.wait(max(0.0, at - now)):
+            raise CancelledError("stopped")
+
+    def _whats_there(self, identify: "Callable[..., Service]") -> None:
+        """Find out what's on each open TCP port, a few devices at a time and never all of one device's at once."""
+        todo = [(d.address, r) for d in self.found.values() for r in d.open if r.proto == "tcp"]
+        if not todo or self._stop.is_set():
+            return
+        self.doing, self.progress = "asking what's running", 0.7
+        self._changed()
+        places = {a: threading.Semaphore(4) for a in self.found}
+
+        def ask(address: str, r: PortResult) -> None:
+            with places[address]:
+                found = identify(address, r.port, turn=self._turn)
+            with self._lock:
+                r.found = found
+        pool = ThreadPoolExecutor(16, thread_name_prefix="services")
+        try:
+            jobs = [pool.submit(ask, a, r) for a, r in todo]
+            for n, job in enumerate(as_completed(jobs), 1):
+                if job.exception() is not None and not isinstance(job.exception(), CancelledError):
+                    raise job.exception()                            # type: ignore[misc]
+                self.progress = 0.7 + 0.28 * n / len(todo)
+                self._changed()
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+
+
 def scan_ports(addresses: Sequence[str], ports: "Ports | str" = Ports(COMMON), pace: float = 100, timeout: float = 1.5,
-               dialler: Asker | None = None) -> dict[str, DevicePorts]:
-    """Try ports on each address (:func:`parse_spec` says how to write them), and give what came of it. Only scan
-    what's yours, or that you have permission to.
+               dialler: Asker | None = None, identify: "Callable[..., Service] | None" = None) -> dict[str, DevicePorts]:
+    """Try ports on each address (:func:`parse_spec` says how to write them), and give what came of it. Pass
+    :func:`hearthglyph.bench.services.identify` as ``identify`` to learn what's running on the open ones. Only scan what's yours, or that you have permission to.
 
     :raises HearthValueError: a port can't be read, or it's too many at once
     """
-    return PortScanner(addresses, parse_spec(ports) if isinstance(ports, str) else ports, pace, timeout, dialler).run()
+    return PortScanner(addresses, parse_spec(ports) if isinstance(ports, str) else ports, pace, timeout, dialler,
+                       identify=identify).run()

@@ -381,7 +381,7 @@ def test_the_real_wire_on_this_computer(monkeypatch):
 
 
 # ---------------------------------------------------------------------- the screen
-def screen(targets=(), wire=None, size=(120, 24), **kw):
+def screen(targets=(), wire=None, size=(120, 24), identify=None, **kw):
     from hearthglyph.bench.scan_ui import ScanScene
     made = []
 
@@ -390,7 +390,7 @@ def screen(targets=(), wire=None, size=(120, 24), **kw):
         return Scanner(addresses, 1000, 0.02, wire or PretendWire(), on_change)
 
     def prober(addresses, ports, pace, timeout, on_change):
-        return PortScanner(addresses, ports, 1000, 0.02, PretendDialler(), on_change)
+        return PortScanner(addresses, ports, 1000, 0.02, PretendDialler(), on_change, identify=identify)
     sc = ScanScene(targets, networks=lambda: [HOME], scanner=scanner, prober=prober, **kw)
     app = App(sc, headless=size)
     app.step()
@@ -450,6 +450,19 @@ def test_the_screen_tries_ports_on_everything():
     app.step()
     app.feed("ctrl+y")
     app.step()
+
+
+def test_the_screen_says_whats_running():
+    from test_services import pretend
+    sc, app, _ = screen(["192.168.1.1-9"], ports="23,80", identify=pretend)
+    assert app.wait_until(lambda: sc.probe is not None and sc.probe.finished and not sc.busy, 10)
+    assert "23 OpenSSH 9.6" in app.step()
+    app.feed("enter")
+    shot = app.step()
+    assert "OpenSSH 9.6 (Ubuntu-3)" in shot and "its name as OMEN" in shot
+    app.feed("end")
+    shot = app.step()
+    assert "Lounge" in shot and "signed by itself, expired (TLSv1.2)" in shot
 
 
 def test_the_screen_asks_about_other_peoples_addresses():
@@ -520,18 +533,26 @@ def test_the_command_line_tries_ports(capsys, monkeypatch):
     from hearthglyph.bench import portscan
     monkeypatch.setattr(scanning, "Wire", lambda timeout: PretendWire())
     monkeypatch.setattr(portscan, "Dialler", lambda timeout: PretendDialler())
+    from test_services import pretend
+
+    from hearthglyph.bench import services
+    monkeypatch.setattr(services, "identify", pretend)
     fast = ["--pace", "1000", "--timeout", "0.02", "--ports", "23,80,81,udp:53"]
     assert main(["scan", "192.168.1.0/24", "--format", "text", *fast]) == 0
     out = capsys.readouterr().out
-    assert "   23/tcp  telnet" in out and "   53/udp  dns" in out and "3 open, 1 closed, 0 no answer" in out and "⚠ port 23" in out
+    assert "   23/tcp  ssh            OpenSSH 9.6 (Ubuntu-3)" in out and "   53/udp  dns?" in out and "3 open, 1 closed, 0 no answer" in out
     assert main(["scan", "192.168.1.1-9", "--format", "json", *fast]) == 0
     got = json.loads(capsys.readouterr().out)
     assert got["ports"] == "23,80-81,udp:53" and [p["port"] for p in got["hosts"][0]["port_scan"]["open"]] == [23, 80, 53]
     assert main(["scan", "192.168.1.1", "--format", "csv", *fast]) == 0
     rows = capsys.readouterr().out.splitlines()
-    assert rows[0] == "address,name,proto,port,service,ms" and rows[1].startswith("192.168.1.1,gateway.lan,tcp,23,telnet,")
+    assert rows[0] == "address,name,proto,port,usually,service,product,version,system,ms"
+    assert rows[1].startswith("192.168.1.1,OMEN,tcp,23,telnet,ssh,OpenSSH,9.6,Ubuntu-3,")
     assert main(["scan", "10.2.0.77", "--format", "json", *fast]) == 0             # asked for by itself: tried anyway
     assert [h["address"] for h in json.loads(capsys.readouterr().out)["hosts"]] == ["10.2.0.77"]
     with pytest.raises(SystemExit):
         main(["scan", "10.0.0.1", "--ports", "udp:9999"])
     assert "no harmless question" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main(["scan", "10.0.0.1", "--ports", "80", "--services", "no-such-file.json"])
+    assert "couldn't read no-such-file.json" in capsys.readouterr().err

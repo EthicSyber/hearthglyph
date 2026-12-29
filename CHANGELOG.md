@@ -17,6 +17,11 @@ All notable changes are recorded here. The format follows
   screen, and enter for one device's ports. TCP ports by connecting, and nine UDP services that have a harmless
   question to ask. Open, closed and no answer are told apart. `hearthglyph.bench.portscan` has `scan_ports`,
   `PortScanner`, `parse_spec` and `Dialler`, which tries many ports together without a thread for each.
+- What's running on each open port, and its version: `hearthglyph scan --ports` and the scan screens now ask, and
+  read SSH, web, mail, FTP, file sharing, remote desktop, database, printer and other services. Windows PCs are
+  named from their file sharing or remote desktop, and TLS certificates that have expired are pointed out. Nothing
+  is logged in to, and printers' raw ports and industrial controllers are left alone. `--services FILE` adds
+  patterns of your own. In Python it's `hearthglyph.bench.services`: `identify`, `load_book`, `Service`.
 
 ### Changed
 - The `common` ports take in what homes have: cameras, printers, Chromecast, Plex, Home Assistant and Apple file

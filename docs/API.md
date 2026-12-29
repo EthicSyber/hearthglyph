@@ -86,6 +86,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the ports screens](#workbench-the-ports-screens)
 - [Workbench: finding devices](#workbench-finding-devices)
 - [Workbench: port scans](#workbench-port-scans)
+- [Workbench: what's running on a port](#workbench-whats-running-on-a-port)
 - [Workbench: the scan screens](#workbench-the-scan-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
@@ -6773,12 +6774,14 @@ anything it says first). In port order. Only check hosts you own or may test.
 
 :raises HearthValueError: the host doesn't resolve, or there are too many ports
 
-### `PortResult(port: int, state: str, ms: float | None = None, banner: str = '', error: str = '', proto: str = 'tcp')`
+### `PortResult(port: int, state: str, ms: float | None = None, banner: str = '', error: str = '', proto: str = 'tcp', found: Service | None = None)`
 
 *class*
 
 What a port did when connected to: `open` (something answered), `closed` (refused) or
-`filtered` (no answer at all: a firewall drops it, or the host is down), and any greeting it sent.
+`filtered` (no answer at all: a firewall drops it, or the host is down), and any greeting it sent. `service`
+is what usually listens there; `found` is what really does, once `hearthglyph.bench.services.identify`
+has asked.
 
 - `.service`
 - `.to_dict() -> dict`
@@ -7059,16 +7062,16 @@ Read Linux's `/proc/net/arp`: address to hardware address, for those that answer
 
 `hearthglyph.bench.portscan` — What ``hearthglyph scan --ports`` uses: the open ports of one device or a whole network, at a set pace.
 
-### `scan_ports(addresses: Sequence[str], ports: 'Ports | str' = …, pace: float = 100, timeout: float = 1.5, dialler: Asker | None = None) -> dict[str, DevicePorts]`
+### `scan_ports(addresses: Sequence[str], ports: 'Ports | str' = …, pace: float = 100, timeout: float = 1.5, dialler: Asker | None = None, identify: 'Callable[..., Service] | None' = None) -> dict[str, DevicePorts]`
 
 *function*
 
-Try ports on each address (`parse_spec` says how to write them), and give what came of it. Only scan
-what's yours, or that you have permission to.
+Try ports on each address (`parse_spec` says how to write them), and give what came of it. Pass
+`hearthglyph.bench.services.identify` as `identify` to learn what's running on the open ones. Only scan what's yours, or that you have permission to.
 
 :raises HearthValueError: a port can't be read, or it's too many at once
 
-### `PortScanner(addresses: Sequence[str], ports: Ports, pace: float = 100, timeout: float = 1.5, dialler: Asker | None = None, on_change: Callable[[], None] | None = None)`
+### `PortScanner(addresses: Sequence[str], ports: Ports, pace: float = 100, timeout: float = 1.5, dialler: Asker | None = None, on_change: Callable[[], None] | None = None, identify: 'Callable[..., Service] | None' = None)`
 
 *class* · extends `Paced`
 
@@ -7078,6 +7081,8 @@ address; `start` does it in the background, where `so_far` is what's found.
 - `addresses` — IPv4 addresses
 - `ports` — from `parse_spec`
 - `dialler` — what to ask through (tests pass a pretend one)
+- `identify` — finds out what's on each open TCP port afterwards, such as
+    `hearthglyph.bench.services.identify` (nothing does, unless you say)
 
 - `.seconds` — About how long it takes at this pace, if most ports answer or refuse. A device that ignores them takes longer.
 - `.so_far() -> dict[str, DevicePorts]` — A copy of what's been found, safe to read while it runs.
@@ -7095,7 +7100,7 @@ What came of trying a device's ports: those that are `open`, and the (protocol, 
 - `.tried` — How many are settled.
 - `.there` — Whether anything at all came back.
 - `.add(r: PortResult) -> None` — Take in one result.
-- `.remarks` — What's worth knowing about the open ports, going by what usually listens there. That's a guess, not a fault found.
+- `.remarks` — What's worth knowing about the open ports, going by what usually listens there. That's a guess, not a fault found. A port that turned out to be something else is left out.
 - `.to_dict() -> dict[str, Any]`
 
 ### `Ports(tcp: ForwardRef('tuple[int, ...]') = (), udp: ForwardRef('tuple[int, ...]') = ())`
@@ -7167,6 +7172,82 @@ and `error` is what stopped it, if something did.
 - `.stop() -> None` — Stop soon, keeping what's been found.
 - `.running` — Whether it's working in the background now.
 
+## Workbench: what's running on a port
+
+`hearthglyph.bench.services` — What ``hearthglyph scan --ports`` uses to name each service and its version, by what it says about itself.
+
+### `identify(address: str, port: int, timeout: float = 2.0, turn: Callable[[], None] = _silence, book: Book | None = None) -> Service`
+
+*function*
+
+Find out what's on an open TCP port of a device that's yours. Always gives a `Service`, an empty one if
+nothing was learnt.
+
+- `timeout` — how long to wait for each answer, in seconds
+- `turn` — called before each connection, so that a scan can keep its pace
+- `book` — what to recognise it by (`load_book`)
+
+### `Service(service: str = '', products: list[Product] = <factory>, title: str = '', said: str = '', host: str = '', runs: str = '', certificate: Certificate | None = None, note: str = '')`
+
+*class*
+
+What an open port turned out to be. `service` is what it speaks (`ssh`, `http`; empty if that's not known),
+`products` the programs it named, `title` its web page's, `said` the start of what it said, `host` the
+computer's name if it gave it, `runs` its system, and `note` anything worth knowing.
+
+- `.text` — In a few words: the first product, or else the page's title, or what it said.
+- `.to_dict() -> dict[str, Any]`
+
+### `Product(name: str, version: str = '', system: str = '', cpe: str = '')`
+
+*class*
+
+A program: its `name`, its `version` and what it said of the `system` it's on (often a Linux maker's own
+package version, as in `Ubuntu-3ubuntu13.5`). `cpe` is `maker:product` as lists of weaknesses write it.
+
+- `.text` — Written out: `OpenSSH 9.6p1 (Ubuntu-3ubuntu13.5)`.
+- `.to_dict() -> dict[str, str]`
+
+### `Certificate(subject: str = '', issuer: str = '', names: list[str] = <factory>, days_left: int | None = None, tls: str = '')`
+
+*class*
+
+The certificate a TLS service showed, unchecked: who it's for, who signed it, its other `names`, the days it has
+left (negative once expired), and the `tls` version agreed.
+
+- `.to_dict() -> dict[str, Any]`
+
+### `Book()`
+
+*class*
+
+Questions to ask and patterns to recognise services by. `load_book` makes one.
+
+- `.add(data: Any, where: str = 'the patterns') -> 'Book'` — Take in patterns and questions, ahead of those already here.
+- `.read(parts: dict[str, str], into: Service) -> Service` — Recognise what can be in the parts of an answer, and add it to `into`.
+
+### `load_book(*paths: 'str | Path') -> Book`
+
+*function*
+
+The patterns that come with hearthglyph, and any files of your own, which are tried first.
+
+:raises StorageError: a file can't be read
+:raises ServiceError: something in one is wrong
+
+### `ServiceError`
+
+*exception* · extends `HearthValueError`
+
+A file of patterns that can't be used.
+
+### `windows_greeting(data: bytes) -> tuple[str, str] | None`
+
+*function*
+
+The computer's name and its Windows version, from the answer to the first step of a Windows sign-in (NTLM's
+challenge, which holds both before anybody has said who they are). None if it isn't there.
+
 ## Workbench: the scan screens
 
 `hearthglyph.bench.scan_ui`
@@ -7205,7 +7286,7 @@ that it's yours to test.
 
 *class* · extends `Scene`
 
-One device's ports. Enter talks to the chosen one by hand (TCP), `p` tries other ports, `r` tries them
+One device's open ports, with what's running on each. Enter talks to the chosen one by hand (TCP), `p` tries other ports, `r` tries them
 again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies the list.
 
 - `spec` — the ports to try, unless `known` already has an answer
@@ -7223,11 +7304,17 @@ again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies t
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = '', **app_options: Any) -> None`
+### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = '', book: 'services.Book | None' = None, **app_options: Any) -> None`
 
 *function*
 
 Open the scan screen.
+
+### `port_prober(book: 'services.Book | None' = None) -> Callable[..., PortScanner]`
+
+*function*
+
+What makes a `hearthglyph.bench.portscan.PortScanner` that asks what's running, too.
 
 ## Workbench: netwatch
 

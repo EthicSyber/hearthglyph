@@ -22,16 +22,16 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--mail] [--selector NAME] [--compare] [--udp] [--tls]
                    [--listen PORT] [--everywhere] [--echo] [--say TEXT]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
-                   [--timeout SECONDS] [--pace N] [--ports PORTS] [--networks]
-                   [--every SECONDS] [--slow MS] [--rounds N]
-                   [--capture IFACE] [--interfaces] [--filter EXPR]
-                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
-                   [--protocols] [--messages] [--extract DIR] [--packets N]
-                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
-                   [--watch-cpu] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--timeout SECONDS] [--pace N] [--ports PORTS]
+                   [--services FILE] [--networks] [--every SECONDS]
+                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
+                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
+                   [--protocol FILE] [--protocols] [--messages]
+                   [--extract DIR] [--packets N] [--seconds S] [--level N]
+                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -249,6 +249,8 @@ ports and scan:
   --ports PORTS         scan: try these ports on every device found: common,
                         all, udp, or numbers like 22,80,8000-8100 and
                         udp:53,123
+  --services FILE       scan: recognise services by the patterns in a JSON
+                        file of your own too (more than once for several)
   --networks            scan: list the networks this computer is on, and stop
 
 netwatch:

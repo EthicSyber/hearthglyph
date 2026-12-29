@@ -249,6 +249,8 @@ def build_parser() -> argparse.ArgumentParser:
     pg.add_argument("--ports", metavar="PORTS", default="",
                     help="scan: try these ports on every device found: common, all, udp, or numbers "
                          "like 22,80,8000-8100 and udp:53,123")
+    pg.add_argument("--services", metavar="FILE", action="append", default=None,
+                    help="scan: recognise services by the patterns in a JSON file of your own too (more than once for several)")
     pg.add_argument("--networks", action="store_true", help="scan: list the networks this computer is on, and stop")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -1413,6 +1415,7 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import json
     import time
     from .bench.portscan import PortScanner, parse_spec
+    from .bench import services
     from .bench.scan import Scanner, local_networks, outside, parse_targets
     from .errors import HearthglyphException
     if args.format not in (None, "text", "json", "csv"):
@@ -1432,6 +1435,7 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         printing = args.format or not sys.stdout.isatty()
         texts = list(args.args)
         ports = parse_spec(args.ports) if args.ports else None
+        book = services.load_book(*(args.services or ()))
         if printing and not texts:
             nets = local_networks()
             if not nets:
@@ -1450,8 +1454,8 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     if not printing:
         from .bench.scan_ui import run_scan
-        run_scan(texts, args.pace, timeout, args.mine, args.ports, mouse=not args.no_mouse, fps=args.fps, debug=args.debug,
-                 log_file=args.log)
+        run_scan(texts, args.pace, timeout, args.mine, args.ports, book, mouse=not args.no_mouse, fps=args.fps,
+                 debug=args.debug, log_file=args.log)
         return 0
     found = scanner.run()
     if ports is not None:
@@ -1459,7 +1463,8 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         there = addresses if len(addresses) == 1 else [h.address for h in found.found if not h.quiet]
         if there:
             try:
-                prober = PortScanner(there, ports, args.pace, timeout)
+                prober = PortScanner(there, ports, args.pace, timeout, identify=lambda address, port, turn: services.identify(
+                    address, port, turn=turn, book=book))
             except HearthglyphException as e:
                 ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
             if prober.seconds > 10:
@@ -1475,10 +1480,12 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         def plain(text: str) -> str:                     # a device picks its own name: don't let a spreadsheet run it
             return "'" + text if text[:1] in ("=", "+", "-", "@") else text
         if ports is not None:                            # a row for each open port
-            out.writerow(["address", "name", "proto", "port", "service", "ms"])
+            out.writerow(["address", "name", "proto", "port", "usually", "service", "product", "version", "system", "ms"])
             for h in found.found:
                 for r in h.checked.open if h.checked is not None else ():
-                    out.writerow([h.address, plain(h.name), r.proto, r.port, r.service, "" if r.ms is None else round(r.ms, 1)])
+                    p = r.found.products[0] if r.found is not None and r.found.products else services.Product("")
+                    out.writerow([h.address, plain(h.name), r.proto, r.port, r.service, r.found.service if r.found is not None else "",
+                                  plain(p.name), plain(p.version), plain(p.system), "" if r.ms is None else round(r.ms, 1)])
             return 0
         out.writerow(["address", "name", "what", "mac", "ms", "how", "quiet"])
         for h in found.found:
@@ -1493,7 +1500,9 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             print(f"{h.address:<15}  {h.mac or '-':<17}  {h.name or '-':<28} {what}".rstrip())
             if h.checked is not None:
                 for r in h.checked.open:
-                    print(f"    {r.port:>5}/{r.proto}  {r.service}".rstrip())
+                    speaks = r.found.service if r.found is not None else ""
+                    more = ", ".join([r.found.text] + [p.text for p in r.found.products[1:]]) if r.found is not None else ""
+                    print(f"    {r.port:>5}/{r.proto}  {speaks or (r.service + '?' if r.service else '-'):<14} {more}".rstrip())
                 print(f"    {len(h.checked.open)} open, {h.checked.refused} closed, {h.checked.unanswered} no answer")
                 for text in h.checked.remarks:
                     print("    ⚠ " + text)

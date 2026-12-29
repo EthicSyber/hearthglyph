@@ -28,9 +28,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Sequence
+from typing import TYPE_CHECKING, Callable, Iterable, Sequence
 
 from ..errors import HearthValueError
+
+if TYPE_CHECKING:
+    from .services import Service
 
 __all__ = ["Listening", "PortResult", "listening", "parse_proc", "parse_lsof", "parse_netstat", "findings",
            "parse_ports", "check", "is_own_network", "service_name", "SERVICES", "COMMON", "RISKY", "MAX_PORTS"]
@@ -301,20 +304,24 @@ def parse_ports(text: str, most: int = MAX_PORTS) -> list[int]:
 @dataclass
 class PortResult:
     """What a port did when connected to: ``open`` (something answered), ``closed`` (refused) or
-    ``filtered`` (no answer at all: a firewall drops it, or the host is down), and any greeting it sent."""
+    ``filtered`` (no answer at all: a firewall drops it, or the host is down), and any greeting it sent. ``service``
+    is what usually listens there; ``found`` is what really does, once :func:`~hearthglyph.bench.services.identify`
+    has asked."""
     port: int
     state: str
     ms: float | None = None
     banner: str = ""
     error: str = ""
     proto: str = "tcp"
+    found: Service | None = None
 
     @property
     def service(self) -> str:
         return service_name(self.port, self.proto)
 
     def to_dict(self) -> dict:
-        return {"port": self.port, "proto": self.proto, "state": self.state, "service": self.service, "ms": self.ms, "banner": self.banner}
+        return {"port": self.port, "proto": self.proto, "state": self.state, "service": self.service, "ms": self.ms, "banner": self.banner,
+                **({} if self.found is None else {"found": self.found.to_dict()})}
 
 
 def is_own_network(host: str) -> bool:
