@@ -26,7 +26,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--services FILE] [--check WHICH] [--checks FILE]
                    [--weaknesses] [--look-up PRODUCT] [--update] [--save FILE]
                    [--open FILE] [--since FILE] [--repeat MINUTES]
-                   [--networks] [--allowed WORDS] [--every SECONDS]
+                   [--networks] [--allowed WORDS] [--audit] [--every SECONDS]
                    [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
                    [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
                    [--protocol FILE] [--protocols] [--messages]
@@ -278,13 +278,16 @@ ports and scan:
   --networks            scan: list the networks this computer is on, and stop
 
 firewall:
-  With --format or --allowed (or when the output isn't a terminal) the answer is printed.
+  With --format, --allowed or --audit (or when the output isn't a terminal) the answer is printed.
 
   --allowed WORDS       would a connection be let through, and which rule
                         decides? "in tcp 22 from 192.168.1.50", "out udp 53 to
                         1.1.1.1", "in ping", "in tcp 8000 for python.exe".
                         Nothing is sent. Exits with 0 if so, 1 if not, 3 if it
                         depends
+  --audit               look for weak spots in the rules, and say why each
+                        matters and how to fix it. Nothing is changed. Exits
+                        with 1 if there's a high or medium one
 
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.

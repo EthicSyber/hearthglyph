@@ -18,6 +18,11 @@ All notable changes are recorded here. The format follows
   connection up against the rules and says what would happen and which rule decides. Nothing is sent. If you don't name
   the program, it looks for the one listening on that port. What it can't know it says: the answer is then "it depends", with each way
   it could go. In Python it's `hearthglyph.bench.allowed`: `decide`, `parse_connection`.
+- The firewall audit: `hearthglyph firewall --audit`, or `w` on the screen, looks for weak spots and says why each matters and
+  how to fix it. It finds a firewall that's off or lets everything in, IPv6 that was forgotten, services open to everyone,
+  rules that never decide because another one always does, programs that run any script, and rules left behind by programs that
+  are gone. It lists what's listening here and who the firewall lets reach it. Nothing is changed. In Python it's
+  `hearthglyph.bench.audit`: `audit`, `audit_this_computer`.
 
 ## [0.23.0] - 2026-12-29
 

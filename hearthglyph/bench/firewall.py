@@ -1207,6 +1207,11 @@ def read_file(path: "str | os.PathLike[str]") -> list[Firewall]:
     return read_text(data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "replace"))
 
 
+def _spreadsheet_safe(cell: str) -> str:
+    """A cell that starts like a formula is kept as words in a spreadsheet, since a rule's name can be anyone's."""
+    return "'" + cell if cell[:1] in ("=", "+", "-", "@") else cell
+
+
 def firewalls_csv(walls: Sequence[Firewall]) -> str:
     """Every rule as a row of CSV."""
     out = io.StringIO()
@@ -1216,6 +1221,5 @@ def firewalls_csv(walls: Sequence[Firewall]) -> str:
     for wall in walls:
         for r in wall.rules:
             cells = [" ".join(v) if isinstance(v, tuple) else str(v).lower() if isinstance(v, bool) else v for v in (getattr(r, n) for n in names)]
-            # a cell that starts like a formula is kept as words in a spreadsheet, since a rule's name can be anyone's
-            rows.writerow([wall.kind, *("'" + c if c[:1] in ("=", "+", "-", "@") else c for c in cells)])
+            rows.writerow([wall.kind, *map(_spreadsheet_safe, cells)])
     return out.getvalue()

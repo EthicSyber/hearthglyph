@@ -212,7 +212,7 @@ def _program(pid: int) -> tuple[str, tuple[str, ...] | None]:
         if sys.platform.startswith("linux"):
             return os.readlink(f"/proc/{pid}/exe"), None
         if sys.platform == "win32":
-            return _windows_program(pid), _windows_services(pid)
+            return _windows_program(pid), _all_services().get(pid)
         done = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
         path = done.stdout.strip()
         return path if path.startswith("/") else "", None
@@ -239,17 +239,36 @@ def _windows_program(pid: int) -> str:
         kernel.CloseHandle(handle)
 
 
-def _windows_services(pid: int) -> tuple[str, ...] | None:
-    done = subprocess.run(["tasklist", "/svc", "/fi", f"PID eq {pid}", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace", timeout=15)
-    parts = done.stdout.strip().strip('"').split('","')
-    if len(parts) != 3 or parts[1] != str(pid):
-        return None
-    return () if parts[2] in ("N/A", "") else tuple(s.strip() for s in parts[2].split(","))
+def _parse_services(text: str) -> dict[int, tuple[str, ...]]:
+    """What ``tasklist /svc /fo csv /nh`` prints: the services in each program, by its process id."""
+    rows = [line.strip().strip('"').split('","') for line in text.splitlines()]
+    said = {int(r[1]): r[2].strip() for r in rows if len(r) == 3 and r[1].isdigit()}
+    none = {"N/A", "", said.get(0, ""), said.get(4, "")}               # the system itself has none, which tells what that's called here
+    return {pid: () if text in none else tuple(x.strip() for x in text.split(",")) for pid, text in said.items()}
+
+
+def _all_services() -> dict[int, tuple[str, ...]]:
+    try:
+        done = subprocess.run(["tasklist", "/svc", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace", timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    return _parse_services(done.stdout)
 
 
 def this_computer() -> Here:
     """What :func:`decide` can use about this computer."""
-    return Here(tuple(n.network for n in local_networks()), listening(), _program)
+    services: dict[int, tuple[str, ...]] = {}
+
+    def look(pid: int) -> tuple[str, tuple[str, ...] | None]:
+        if sys.platform != "win32":
+            return _program(pid)
+        if not services:                                               # one slow question for all of them, not one each
+            services.update(_all_services())
+        try:
+            return _windows_program(pid), services.get(pid)
+        except (OSError, AttributeError):
+            return "", services.get(pid)
+    return Here(tuple(n.network for n in local_networks()), listening(), look)
 
 
 # ------------------------------------------------------------------- the question

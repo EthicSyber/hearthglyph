@@ -97,6 +97,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the firewall](#workbench-the-firewall)
 - [Workbench: the firewall screens](#workbench-the-firewall-screens)
 - [Workbench: would this be allowed?](#workbench-would-this-be-allowed)
+- [Workbench: the firewall audit](#workbench-the-firewall-audit)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -7935,17 +7936,18 @@ Every rule as a row of CSV.
 
 `hearthglyph.bench.firewall_ui`
 
-### `FirewallScene(walls: Sequence[Firewall] | None = None, reader: Callable[[], list[Firewall]] = read_firewalls, source: str = '', about: Callable[[], Here] = this_computer)`
+### `FirewallScene(walls: Sequence[Firewall] | None = None, reader: Callable[[], list[Firewall]] = read_firewalls, source: str = '', about: Callable[[], Here] = this_computer, auditor: Callable[[Sequence[Firewall]], Audit] = audit_this_computer)`
 
 *class* · extends `Scene`
 
 A firewall's rules in one form. `tab` shows the next firewall (a Mac has two), enter a rule in full, `a` the
-rules that are turned off too, `t` tries a connection against them, `r` reads them again, and `/` filters (`does = allow`, `to ~ 22`). Nothing is changed.
+rules that are turned off too, `t` tries a connection against them, `w` looks for weak spots, `r` reads them again, and `/` filters (`does = allow`, `to ~ 22`). Nothing is changed.
 
 - `walls` — firewalls read already, such as from a file (this computer's unless you give some)
 - `reader` — what reads this computer's (tests pass their own)
 - `source` — what to call where they came from
 - `about` — what finds out about this computer, for trying a connection (tests pass their own)
+- `auditor` — what looks for weak spots in this computer's firewalls (tests pass their own)
 
 - `.wall` — The one on screen.
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
@@ -7953,6 +7955,7 @@ rules that are turned off too, `t` tries a connection against them, `r` reads th
 - `.next() -> None` — Show the next firewall.
 - `.toggle() -> None` — Show the rules that are turned off, or hide them again.
 - `.ask() -> None` — Try a connection against the rules.
+- `.weak_spots() -> None` — Audit the rules.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
@@ -7981,6 +7984,23 @@ rule that decides. Nothing is sent. `ctrl+y` copies the answer.
 - `.work_out() -> None` — Answer what's typed.
 - `.lines(width: int) -> list[tuple[str, Any]]` — The answer, with a style for each line.
 - `.copy() -> None` — Copy the answer.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `AuditScene(auditor: Callable[[], Audit])`
+
+*class* · extends `Scene`
+
+The firewall audit: weak spots from the worst, with the one that's chosen explained below. `tab` shows what's listening here
+and who the firewall lets reach it. `pageup` and `pagedown` scroll the explanation, and `ctrl+y` copies it. Nothing is changed.
+
+- `auditor` — what does the looking, on a thread of its own
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.finding` — The one that's chosen.
+- `.other() -> None` — Go between the weak spots and what's listening.
+- `.lines(width: int) -> list[tuple[str, Any]]` — The chosen one explained, with a style for each line.
+- `.copy() -> None` — Copy the explanation of the chosen one.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
@@ -8081,6 +8101,65 @@ What `decide` can use about this computer.
 *function*
 
 Whether a rule fits a connection: True, False, or None if that isn't known, with what it depends on.
+
+## Workbench: the firewall audit
+
+`hearthglyph.bench.audit` — What ``hearthglyph firewall --audit`` uses: weak spots in a firewall's rules, why each matters and how to fix it. Nothing is changed.
+
+### `audit(walls: Sequence[Firewall], here: Here | None = None, exists: 'Callable[[str], bool | None] | None' = None) -> Audit`
+
+*function*
+
+Look for weak spots in firewalls' rules.
+
+- `here` — what's known about the computer they're from (`hearthglyph.bench.allowed.this_computer`, if it's this one)
+- `exists` — says whether a program is still there (`program_exists`, if it's this computer)
+
+### `audit_this_computer(walls: Sequence[Firewall] | None = None) -> Audit`
+
+*function*
+
+Audit this computer's own firewalls, together with what's listening here.
+
+### `Audit(findings: list[AuditFinding] = <factory>, let_in: list[LetIn] = <factory>, notes: list[str] = <factory>)`
+
+*class*
+
+What an audit found: `findings` from the worst, what's listening and `let_in`, and `notes` on what couldn't be looked at.
+
+- `.worst` — The worst severity found, or nothing.
+- `.summary` — How many there are of each.
+- `.to_dict() -> dict[str, Any]`
+
+### `AuditFinding(name: str, title: str, severity: str, text: str, why: str = '', fix: str = '', wall: str = '', rules: list[Rule] = <factory>)`
+
+*class*
+
+A weak spot: its `name`, `title` and `severity` (one of :data:`~hearthglyph.bench.checks.SEVERITIES`), `text` on what was
+seen, `why` it matters, how to `fix` it, which firewall it's in, and the `rules` it's about.
+
+- `.to_dict() -> dict[str, Any]`
+
+### `LetIn(port: Listening, program: str, who: str)`
+
+*class*
+
+A program listening here, and `who` the firewall lets reach it: a key of :data:`WHO`.
+
+- `.text` — In plain words.
+- `.to_dict() -> dict[str, Any]`
+
+### `program_exists(program: str) -> bool | None`
+
+*function*
+
+Whether a rule's program is still on this computer. None if that can't be told: it's just a name, or on a drive that isn't here.
+
+### `audit_csv(report: Audit) -> str`
+
+*function*
+
+The findings as rows of CSV, a row for each rule.
 
 ## Workbench: netwatch
 

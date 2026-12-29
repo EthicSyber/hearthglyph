@@ -270,10 +270,13 @@ def build_parser() -> argparse.ArgumentParser:
     pg.add_argument("--repeat", type=float, metavar="MINUTES", default=0.0,
                     help="scan: do it again every so often, and say what's new each time (--rounds N to stop after N)")
     pg.add_argument("--networks", action="store_true", help="scan: list the networks this computer is on, and stop")
-    fw = ap.add_argument_group("firewall", "With --format or --allowed (or when the output isn't a terminal) the answer is printed.")
+    fw = ap.add_argument_group("firewall", "With --format, --allowed or --audit (or when the output isn't a terminal) the answer is printed.")
     fw.add_argument("--allowed", metavar="WORDS", default="",
                     help='would a connection be let through, and which rule decides? "in tcp 22 from 192.168.1.50", "out udp 53 to 1.1.1.1", '
                          '"in ping", "in tcp 8000 for python.exe". Nothing is sent. Exits with 0 if so, 1 if not, 3 if it depends')
+    fw.add_argument("--audit", action="store_true",
+                    help="look for weak spots in the rules, and say why each matters and how to fix it. Nothing is changed. Exits with 1 if "
+                         "there's a high or medium one")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -1450,8 +1453,12 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("firewall reads one file at a time")
     path = args.args[0] if args.args else ""
+    if args.allowed and args.audit:
+        ap.error("--allowed and --audit are two questions: ask one at a time")
     if args.allowed:
         return _allowed(args, ap, path)
+    if args.audit:
+        return _audit(args, ap, path)
     if not args.format and sys.stdout.isatty() and path != "-":
         from .bench.firewall_ui import run_firewall
         try:
@@ -1487,6 +1494,38 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             for note in wall.notes:
                 print("· " + note)
     return 1 if all(w.problem for w in walls) else 0
+
+
+def _audit(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
+    import json
+    from .bench.audit import audit, audit_csv, audit_this_computer
+    from .bench.firewall import read_file, read_text
+    from .errors import HearthglyphException
+    try:
+        report = (audit(read_text(sys.stdin.buffer.read().decode("utf-8", "replace"))) if path == "-" else audit(read_file(path)) if path
+                  else audit_this_computer())
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "json":
+        print(json.dumps(report.to_dict(), indent=2))
+    elif args.format == "csv":
+        sys.stdout.write(audit_csv(report))
+    else:
+        print("The firewall audit: " + report.summary)
+        for f in report.findings:
+            print(f"\n{f.severity}: {f.title}" + (f" ({f.wall})" if f.wall else ""))
+            print("\n".join("  " + x for x in (f.text, f.why, f.fix and "To fix it: " + f.fix) if x))
+            for r in f.rules[:5]:
+                print(f"    {r.text}" + (f"  # {r.name}" if r.name else ""))
+            if len(f.rules) > 5:
+                print(f"    and {len(f.rules) - 5:,} more (--format json has them)")
+        if report.let_in:
+            print("\nListening here, and who can reach it")
+            for x in report.let_in:
+                print("  " + x.text)
+        for n, note in enumerate(report.notes):
+            print(("" if n else "\n") + "· " + note)
+    return 1 if report.worst in ("high", "medium") else 0
 
 
 def _allowed(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:

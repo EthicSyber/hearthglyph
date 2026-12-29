@@ -729,6 +729,26 @@ which program, or a part of a rule in the firewall's own words. Rules that diffe
 through, so without sudo the answer for pf is missing. It's about the first packet of a new connection, and it doesn't take rules
 that change addresses (NAT) into account. In a script, it exits with 0 for yes, 1 for no and 3 for "it depends".
 
+**The audit:** `w` on that screen, or `--audit` on the command line, looks for weak spots, and says why each matters and how to
+fix it. It changes nothing.
+
+```sh
+hearthglyph firewall --audit                    # with sudo on macOS and Linux, to see everything
+hearthglyph firewall server.nft --audit         # rules saved from another computer
+```
+
+| What it looks for | For example |
+|---|---|
+| a firewall that's off, or lets in what no rule names | IPv4 is covered and IPv6 was forgotten |
+| services that shouldn't be open to everyone | a database, file sharing or remote desktop |
+| rules that never decide, because another one always does | a block below an allow that covers it |
+| programs that run any script | Python, allowed on every port on public networks |
+| rules left behind | programs that are gone or ran from a temporary folder, and one rule for each old version |
+
+On this computer it also lists what's listening and who the firewall lets reach it: anyone, only your own network, or nobody.
+A rule is only said never to decide if another one clearly covers all of it. Rules that are turned off aren't looked at. In a
+script, it exits with 1 if there's a high or medium weak spot. An audit that finds nothing isn't a promise that there's nothing.
+
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and

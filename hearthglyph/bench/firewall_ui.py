@@ -11,9 +11,10 @@ from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate, wrap
 from .allowed import YES_NO, Answer, Here, decide_all, parse_connection, this_computer
+from .audit import WHO, Audit, AuditFinding, audit, audit_this_computer
 from .firewall import ACTIONS, ORDERS, WINDOWS_WORDS, Firewall, Rule, read_firewalls
 
-__all__ = ["FirewallScene", "RuleScene", "AllowedScene", "run_firewall"]
+__all__ = ["FirewallScene", "RuleScene", "AllowedScene", "AuditScene", "run_firewall"]
 
 COLUMNS = ["does", "way", "protocol", "from", "to", "program", "networks", "only if", "name", "where"]
 
@@ -35,16 +36,18 @@ def _row(r: Rule) -> dict[str, Any]:
 
 class FirewallScene(Scene):
     """A firewall's rules in one form. ``tab`` shows the next firewall (a Mac has two), enter a rule in full, ``a`` the
-    rules that are turned off too, ``t`` tries a connection against them, ``r`` reads them again, and ``/`` filters (``does = allow``, ``to ~ 22``). Nothing is changed.
+    rules that are turned off too, ``t`` tries a connection against them, ``w`` looks for weak spots, ``r`` reads them again, and ``/`` filters (``does = allow``, ``to ~ 22``). Nothing is changed.
 
     :param walls: firewalls read already, such as from a file (this computer's unless you give some)
     :param reader: what reads this computer's (tests pass their own)
     :param source: what to call where they came from
     :param about: what finds out about this computer, for trying a connection (tests pass their own)
+    :param auditor: what looks for weak spots in this computer's firewalls (tests pass their own)
     """
 
     def __init__(self, walls: Sequence[Firewall] | None = None, reader: Callable[[], list[Firewall]] = read_firewalls, source: str = "",
-                 about: Callable[[], Here] = this_computer):
+                 about: Callable[[], Here] = this_computer, auditor: Callable[[Sequence[Firewall]], Audit] = audit_this_computer):
+        self.auditor = audit if walls is not None else auditor
         self.about = None if walls is not None else about
         self.walls = list(walls or ())
         self.reader = None if walls is not None else reader
@@ -59,6 +62,7 @@ class FirewallScene(Scene):
         self.keymap.add("Next firewall", self.next, "tab", group="Firewall")
         self.keymap.add("Show rules that are turned off too", self.toggle, "a", group="Firewall")
         self.keymap.add("Would this be allowed?", self.ask, "t", group="Firewall")
+        self.keymap.add("Look for weak spots", self.weak_spots, "w", group="Firewall")
 
     @property
     def wall(self) -> Firewall | None:
@@ -116,6 +120,12 @@ class FirewallScene(Scene):
         if self.walls:
             self.app.push(AllowedScene(self.walls, self.about))
 
+    def weak_spots(self) -> None:
+        """Audit the rules."""
+        if self.walls:
+            walls = list(self.walls)
+            self.app.push(AuditScene(lambda: self.auditor(walls)))
+
     def handle(self, ev) -> bool:
         if self.view is not None and self.view.handle(ev):
             return True
@@ -155,7 +165,7 @@ class FirewallScene(Scene):
             s.text(1, y, "reading the rules…", th.muted)
         elif self.view is not None and wall is not None and not wall.problem:
             self.view.draw(s.sub(0, y, W, H - 1 - y))
-        hints = [("t", "would this be allowed?"), ("enter", "in full"), ("/", "filter")]
+        hints = [("t", "would this be allowed?"), ("w", "weak spots"), ("enter", "in full"), ("/", "filter")]
         hints += [("tab", "next firewall")] if len(self.walls) > 1 else []
         hints += [("a", "only those on" if self.all else "turned off too")] if wall is not None and any(not r.enabled for r in wall.rules) else []
         hints += [("r", "read again")] if self.reader is not None else []
@@ -330,6 +340,116 @@ class AllowedScene(Scene):
             for i, (text, style) in enumerate(lines[self.top:self.top + room]):
                 s.text(1, 6 + i, truncate(text, W - 2), style)
         key_hints(s, H - 1, [("↑↓", "scroll"), ("ctrl+y", "copy"), ("ctrl+u", "clear"), ("esc", "back")])
+
+
+class AuditScene(Scene):
+    """The firewall audit: weak spots from the worst, with the one that's chosen explained below. ``tab`` shows what's listening here
+    and who the firewall lets reach it. ``pageup`` and ``pagedown`` scroll the explanation, and ``ctrl+y`` copies it. Nothing is changed.
+
+    :param auditor: what does the looking, on a thread of its own
+    """
+
+    def __init__(self, auditor: Callable[[], Audit]):
+        self.auditor = auditor
+        self.report: Audit | None = None
+        self.error = ""
+        self.at = self.top = 0
+        self.ports = False
+        self.keymap = Keymap(name="Weak spots")
+        self.keymap.add("What's listening, or the weak spots", self.other, "tab", group="Weak spots")
+        self.keymap.add("Copy the explanation", self.copy, "ctrl+y", group="Weak spots")
+
+    def on_enter(self) -> None:
+        if self.report is None:
+            def done(report: Audit) -> None:
+                self.report = report
+
+            def failed(e: BaseException) -> None:
+                self.error = getattr(e, "message", "") or str(e) or type(e).__name__
+            self.app.run_in_thread(self.auditor, on_done=done, on_error=failed, name="firewall audit")
+
+    @property
+    def finding(self) -> AuditFinding | None:
+        """The one that's chosen."""
+        got = self.report.findings if self.report is not None else []
+        return got[min(self.at, len(got) - 1)] if got else None
+
+    def other(self) -> None:
+        """Go between the weak spots and what's listening."""
+        self.ports = not self.ports
+        self.at = self.top = 0
+
+    def lines(self, width: int) -> list[tuple[str, Any]]:
+        """The chosen one explained, with a style for each line."""
+        th, f = _theme(), self.finding
+        if f is None:
+            return []
+        out = [(x, th.title) for x in wrap(f.title + (f" ({f.wall})" if f.wall else ""), width)]
+        for text, style in ((f.text, th.text), (f.why, th.muted), (f.fix and "To fix it: " + f.fix, th.good)):
+            out += [(x, style) for x in wrap(text, width)] if text else []
+        if f.rules:
+            out += [("", th.text), ("The rule" if len(f.rules) == 1 else f"The rules ({len(f.rules):,})", th.muted)]
+            out += [("  " * (i > 0) + x, th.text) for r in f.rules[:200] for i, x in enumerate(wrap(r.text + (f"  # {r.name}" if r.name else ""), width - 2))]
+            out += [(f"and {len(f.rules) - 200:,} more", th.muted)] if len(f.rules) > 200 else []
+        return out
+
+    def copy(self) -> None:
+        """Copy the explanation of the chosen one."""
+        if self.finding is not None and not self.ports:
+            self.app.copy("\n".join(x for x, _style in self.lines(200)))
+            self.app.toast("copied")
+
+    def handle(self, ev) -> bool:
+        if not isinstance(ev, Key):
+            return False
+        if ev in ("up", "down"):
+            many = 0 if self.report is None else len(self.report.let_in if self.ports else self.report.findings)
+            self.at = max(0, min(many - 1, self.at + (1 if ev == "down" else -1)))
+            self.top = 0
+        elif ev in ("pageup", "pagedown"):
+            self.top = max(0, self.top + (8 if ev == "pagedown" else -8))
+        elif ev in ("escape", "q"):
+            self.app.pop(self)
+        else:
+            return False
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        key_hints(s, H - 1, [("↑↓", "choose"), ("tab", "weak spots" if self.ports else "what's listening"), ("pgdn", "scroll"), ("ctrl+y", "copy"), ("esc", "back")])
+        report = self.report
+        if report is None:
+            s.text(1, 0, truncate("✖ " + self.error, W - 2) if self.error else "looking for weak spots…", th.bad if self.error else th.muted)
+            return
+        s.text(1, 0, truncate("Listening here, and who can reach it" if self.ports else "Weak spots: " + report.summary, W - 2), th.title)
+        notes = [x for n in report.notes for x in wrap("· " + n, W - 2)][:max(0, H // 4)]
+        for i, text in enumerate(notes):
+            s.text(1, H - 1 - len(notes) + i, text, th.muted)
+        room = H - 2 - len(notes)
+        colours = {"high": th.bad, "medium": th.warn, "anyone": th.warn, "network": th.warn, "nobody": th.good}
+        if self.ports:
+            rows = [(WHO[x.who], colours.get(x.who, th.text), x.text.rsplit(": ", 1)[0]) for x in report.let_in]
+            tall = room
+        else:
+            rows = [(f.severity, colours.get(f.severity, th.text), f.title + (f" ({f.wall})" if f.wall else "")) for f in report.findings]
+            tall = min(len(rows), max(1, room // 3))
+        if not rows:
+            s.text(1, 2, "nothing is known to be listening" if self.ports else "Nothing stood out. That's no promise that there's nothing.", th.muted)
+            return
+        wide = max(len(r[0]) for r in rows) + 2
+        first = max(0, min(self.at - tall // 2, len(rows) - tall))
+        for y, (word, style, text) in enumerate(rows[first:first + tall], 1):
+            chosen = first + y - 1 == self.at
+            s.text(1, y, "▸" if chosen else " ", th.accent)
+            s.text(3, y, truncate(word, W - 4), style)
+            s.text(3 + wide, y, truncate(text, max(0, W - 4 - wide)), th.title if chosen else th.text)
+        if not self.ports:
+            lines = self.lines(max(10, W - 2))
+            left = max(0, room - tall - 1)
+            self.top = min(self.top, max(0, len(lines) - left))
+            for i, (text, style) in enumerate(lines[self.top:self.top + left]):
+                s.text(1, tall + 2 + i, truncate(text, W - 2), style)
 
 
 def run_firewall(walls: Sequence[Firewall] | None = None, source: str = "", **app_options: Any) -> None:
