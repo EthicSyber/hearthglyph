@@ -38,7 +38,7 @@ _ICMP = {"echo-reply": 0, "echorep": 0, "destination-unreachable": 3, "unreach":
 _ICMP6 = {"destination-unreachable": 1, "packet-too-big": 2, "time-exceeded": 3, "parameter-problem": 4, "echo-request": 128, "echoreq": 128,
           "echo-reply": 129, "echorep": 129, "nd-router-solicit": 133, "nd-router-advert": 134, "nd-neighbor-solicit": 135, "nd-neighbor-advert": 136}
 _WORD_PORTS = {"rpc-epmap": 135, "mdns": 5353}                         # Windows' words for ports that never change
-_MOST_WAYS = 200
+_MOST_WAYS = 2000
 
 
 @dataclass
@@ -98,11 +98,34 @@ class Way:
     def text(self) -> str:
         """In plain words."""
         does = {"allow": "let through", "block": "blocked", "refuse": "turned away", "ask": "you'd be asked"}.get(self.verdict, "can't tell")
-        because = f"{self.rule.name + ': ' if self.rule.name else ''}{self.rule.text}" if self.rule is not None else self.why
+        r = self.rule
+        because = self.why
+        if r is not None:                                              # what's said already isn't said twice
+            because = r.text if not r.name else r.name if r.program and self.needs else f"{r.name}: {r.text}"
+            if self.needs == (f"the program is {r.program}",) and because == f"{r.action} {r.direction} for {r.program}":
+                because = ""
         return (f"{self.step}: " if self.step else "") + does + (f" if {', and '.join(self.needs)}" if self.needs else "") + (f" ({because})" if because else "")
 
     def to_dict(self) -> dict[str, Any]:
         return {"verdict": self.verdict, "needs": list(self.needs), "why": self.why, "step": self.step, "rule": self.rule.to_dict() if self.rule is not None else None}
+
+
+def _by_program(w: Way) -> tuple[str, str, tuple[str, ...]]:
+    """If a way depends on nothing but which program it is: what kind of program, its short name, and the kind of network."""
+    always = tuple(n for n in w.needs if n.startswith("it's on a "))
+    needs = [n for n in w.needs if n not in always]
+    r = w.rule
+    if r is None or not needs:
+        return "", "", ()
+    if r.program and needs[0] == f"the program is {r.program}":
+        name = re.split(r"[\\/]", r.program.rstrip("\\/"))[-1]
+        if len(needs) == 1:
+            return "the program", name, always
+        if needs[1:] == [f"it's for the service {r.service}"]:
+            return "the Windows service", r.service, always
+    if needs[0].startswith("the store app is ") and all(n.startswith("the user is ") for n in needs[1:]):
+        return "the store app", needs[0].split()[-1].split("_")[0], always
+    return "", "", ()
 
 
 @dataclass
@@ -121,6 +144,36 @@ class Answer:
             way = self.ways[-1]
             return f"{YES_NO[self.verdict]} {way.rule.text if way.rule is not None else way.why}".strip()
         return YES_NO[self.verdict] + (f" {self.ways[0].why}" if len(self.ways) == 1 and self.ways[0].why else "")
+
+    def outline(self, most: int = 14) -> list[tuple[str, str]]:
+        """Each way it could go, if it isn't certain, as its verdict and plain words. Rules that differ only in their program
+        share a line, and if there are more than ``most`` lines, the last but one says how many were left out."""
+        if self.verdict or len(self.ways) < 2:
+            return []
+        groups: list[tuple[Way, str, tuple[str, ...], list[str]]] = []
+        at: dict[Any, list[str]] = {}
+        last = None
+        for w in self.ways:
+            if last != (w.verdict, w.step):                            # only what's next to each other: their order counts
+                at, last = {}, (w.verdict, w.step)
+            kind, name, always = _by_program(w)
+            if kind and (kind, always) in at:
+                at[kind, always].append(name)
+                continue
+            names = at[kind, always] = [name]
+            groups.append((w, kind, always, names))
+        out = []
+        for w, kind, always, got in groups:
+            if len(got) > 1:
+                names = list(dict.fromkeys(got))
+                shown = ", ".join(names[:12]) + (f" and {len(names) - 12} more" if len(names) > 12 else "")
+                is_one = f"{kind} is {'one with a rule of its own' if len(names) > 1 else 'this one'}: {shown}"
+                w = replace(w, rule=None, why="", needs=(*always, is_one))
+            out.append((w.verdict, w.text))
+        if len(out) > most > 2:
+            left = len(out) - most + 1
+            out = [*out[:most - 2], ("", f"and {left} more ways, which --format json has"), out[-1]]
+        return out
 
     def to_dict(self) -> dict[str, Any]:
         return {"firewall": self.wall, "verdict": self.verdict, "text": self.text, "ways": [w.to_dict() for w in self.ways], "notes": self.notes}
@@ -381,6 +434,12 @@ class _Fit:
         if m:
             got = _any(self.interface(x) for x in m.group(2).split(","))
             return got if got is None or not m.group(1) else not got
+        if text.startswith("the store app is ") and self.c.program:
+            mine = _store_app(self.c.program)
+            if mine:
+                return mine == text.split()[-1].lower()
+            if self.c.program.lower() == "system" or self.c.services:  # Windows' own, not an app's. Others can belong to one
+                return False
         if text == "any Windows service" and self.c.services is not None:
             return bool(self.c.services)
         return None
@@ -432,7 +491,7 @@ class _Fit:
             if got is False:
                 return False, ()
             if got is None:
-                needs.append(f'“{text}”')
+                needs.append(text if text.startswith(("the ", "it's ")) else f'“{text}”')
         return (None if needs else True), tuple(needs)
 
 
@@ -452,6 +511,12 @@ def _path(text: str) -> str:
         text = re.sub(r"%([^%]+)%", lambda m: os.environ.get(m.group(1)) or _FOLDERS.get(m.group(1).lower(), m.group(0)), text)
         return ntpath.normpath(text).lower().replace("\\", "/")
     return text.rstrip("/")
+
+
+def _store_app(program: str) -> str:
+    """The store app a Windows program belongs to, from its folder, in lower case: ``name_publisher``. Empty if it can't be told."""
+    m = re.search(r"/windowsapps/([^/_]+)_[^/]*_([^/_]+)/|/systemapps/([^/]+)/", _path(program))
+    return "" if m is None else m.group(3) or f"{m.group(1)}_{m.group(2)}"
 
 
 def _same_program(rule: str, asked: str) -> bool | None:

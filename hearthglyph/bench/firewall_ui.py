@@ -11,7 +11,7 @@ from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate, wrap
 from .allowed import YES_NO, Answer, Here, decide_all, parse_connection, this_computer
-from .firewall import ACTIONS, ORDERS, Firewall, Rule, read_firewalls
+from .firewall import ACTIONS, ORDERS, WINDOWS_WORDS, Firewall, Rule, read_firewalls
 
 __all__ = ["FirewallScene", "RuleScene", "AllowedScene", "run_firewall"]
 
@@ -189,8 +189,15 @@ class RuleScene(Scene):
         if r.group:
             out.append((f"It belongs to {r.group}.", th.text))
         if r.also:
-            out += [(x, th.warn) for x in wrap("It only applies if these are so too, in the firewall's own words:", width)]
+            out += [(x, th.warn) for x in wrap("It only applies if these are so too:", width)]
             out += [(x, th.text) for a in r.also for x in wrap("  " + a, width)]
+        out += [(x, th.text) for m in r.more for x in wrap(m[:1].upper() + m[1:] + ".", width)]
+        if r.about:
+            out += [("", th.text), ("What the firewall says about it", th.muted), *((x, th.text) for x in wrap(r.about, width))]
+        if self.wall.kind == "windows":
+            for word in dict.fromkeys(x for f in (r.source, r.destination, r.sport, r.dport) for v in f for x in v.split(",")):
+                if word.lower() in WINDOWS_WORDS:
+                    out += [(x, th.text) for x in wrap(f"{word}: {WINDOWS_WORDS[word.lower()]}", width)]
         table = next((c.table for c in self.wall.chains if any(x is r for x in c.rules)), "")
         for name in dict.fromkeys(x for f in (r.source, r.destination, r.sport, r.dport, r.came, r.leaves) for x in f if x.startswith("@")):
             got = self.wall.members(name, table)
@@ -273,16 +280,14 @@ class AllowedScene(Scene):
         th = _theme()
         styles = {"allow": th.good, "block": th.bad, "refuse": th.bad}
         out: list[tuple[str, Any]] = []
+        out += [(x, th.muted) for n in self.notes for x in wrap("· " + n, width)]
         for a in self.answers:
             out += [("", th.text)] if out else []
             out += [(x, styles.get(a.verdict, th.warn)) for x in wrap(f"{a.wall}: {a.text}", width)]
-            if not a.verdict and len(a.ways) > 1:
-                for way in a.ways:
-                    parts = wrap("• " + way.text, width - 2)
-                    out += [("  " * (1 + (i > 0)) + x, styles.get(way.verdict, th.warn) if i == 0 else th.text) for i, x in enumerate(parts)]
+            for verdict, text in a.outline(40):
+                parts = wrap("• " + text, width - 2)
+                out += [("  " * (1 + (i > 0)) + x, styles.get(verdict, th.warn) if i == 0 else th.text) for i, x in enumerate(parts)]
             out += [(x, th.muted) for n in a.notes for x in wrap("· " + n, width)]
-        out += [("", th.text)] if self.notes else []
-        out += [(x, th.muted) for n in self.notes for x in wrap("· " + n, width)]
         return out
 
     def copy(self) -> None:

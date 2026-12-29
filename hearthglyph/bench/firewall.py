@@ -67,7 +67,8 @@ class FirewallError(HearthglyphException):
 @dataclass
 class Rule:
     """One rule. An empty field means anything will do. Ports are numbers, ranges (``8000-8010``) or the firewall's own
-    words; addresses are addresses, networks, ranges, sets (``@office``) or words (``LocalSubnet``)."""
+    words; addresses are addresses, networks, ranges, sets (``@office``) or words (``LocalSubnet``). ``also`` holds what else has to
+    be so, ``more`` what it says that doesn't narrow it, and ``about`` the firewall's own explanation of it, if it has one."""
     action: str
     direction: str = ""                                                # in, out, forward, or "" for any
     proto: tuple[str, ...] = ()
@@ -92,6 +93,8 @@ class Rule:
     group: str = ""
     chain: str = ""
     raw: str = ""                                                      # as the firewall wrote it
+    more: tuple[str, ...] = ()
+    about: str = ""
 
     def _some(self, name: str, most: int = 4) -> str:
         got = getattr(self, name)
@@ -196,6 +199,8 @@ class Firewall:
         if not self.on:
             return "allow"
         if self.profiles:
+            if direction == "forward":                                 # Windows has no setting for that
+                return ""
             now = [p for p in self.profiles if p.active] or self.profiles
             said = {"allow" if not p.on else p.incoming if direction == "in" else p.outgoing for p in now}
             return said.pop() if len(said) == 1 else ""
@@ -825,7 +830,21 @@ _WIN_GROUP = r"software\policies\microsoft\windowsfirewall"
 _WIN_STORES = {_WIN_LOCAL: "this computer", _WIN_LOCAL + r"\mdm": "the organisation (MDM)", _WIN_GROUP: "group policy"}
 _WIN_PROFILES = {"domain": ("domainprofile",), "private": ("standardprofile", "privateprofile"), "public": ("publicprofile",)}
 _WIN_PROTOS = {"1": "icmp", "2": "igmp", "6": "tcp", "17": "udp", "41": "ipv6", "47": "gre", "58": "icmp6"}
-_WIN_FINE = {"desc", "skipver", "edge", "defer", "lsm", "lom", "pcross", "platform", "platform2"}
+_WIN_FINE = {"skipver", "lsm", "lom", "pcross"}
+#: Traffic that Windows itself has marked, by the word a rule uses for it.
+_WIN_MARKS = {"proximity": "nearby devices found by a tap", "proxsharing": "sharing with a nearby device", "wfdprint": "printing over Wi-Fi Direct",
+              "wfddisplay": "a wireless display", "wfddevices": "Wi-Fi Direct devices", "wfdkmdriver": "a Wi-Fi Direct dock",
+              "upnp": "UPnP over a secure socket", "wfdcdpsvc": "connected devices over Wi-Fi Direct"}
+_WIN_USERS = {"S-1-1-0": "everyone", "S-1-5-18": "Windows itself", "S-1-5-19": "Windows' local service account", "S-1-5-20": "Windows' network service account"}
+_WIN_AUTH = {"luauth": "the program runs as", "ruauth": "the person connecting is", "rmauth": "the computer connecting is"}
+_WIN_EDGE = "it also lets in what comes through a tunnel past your router, such as Teredo (edge traversal)"
+#: What Windows' own words for ports and addresses mean, in lower case.
+WINDOWS_WORDS = {
+    "localsubnet": "the networks this computer is on", "defaultgateway": "your router", "dns": "your DNS servers", "dhcp": "your DHCP servers",
+    "wins": "your WINS servers", "ply2renders": "devices you're casting to", "ply2disc": "the port used to look for devices to cast to",
+    "rpc": "whichever ports Windows has given to remote procedure calls", "rpc-epmap": "port 135, which says where remote procedure calls are answered",
+    "teredo": "whichever port Teredo uses, a tunnel for IPv6", "iptlsin": "IPv6 carried inside HTTPS", "iphttpsin": "IPv6 carried inside HTTPS",
+    "iptlsout": "IPv6 carried inside HTTPS", "iphttpsout": "IPv6 carried inside HTTPS", "mdns": "port 5353, finding devices by name"}
 #: Registry values by key, all in lower case but the values: what parse_windows reads.
 Registry = Mapping[str, Mapping[str, Any]]
 
@@ -844,6 +863,18 @@ def _network(text: str) -> str:
     return text
 
 
+def _windows_user(sid: str) -> str:
+    return f"{_WIN_USERS[sid]} ({sid})" if sid in _WIN_USERS else sid
+
+
+def _windows_name(text: str, program: str) -> str:
+    """A name Windows couldn't look up, made readable: a store app's is the name of its package."""
+    m = re.match(r"@\{([^_?}]+)[^}]*\}?$", text)
+    if m:
+        return m.group(1)
+    return program.rsplit("\\", 1)[-1] if text.lower().startswith("ms-resource:") else text
+
+
 def _windows_rule(value: str, store: str, say: Callable[[str], str]) -> Rule | None:
     parts = [p.partition("=") for p in value.split("|")[1:] if "=" in p]
     if not parts:
@@ -851,6 +882,9 @@ def _windows_rule(value: str, store: str, say: Callable[[str], str]) -> Rule | N
     r = Rule("unread", "", enabled=False, chain=store, raw=value)
     got: dict[str, list[str]] = {}
     also: list[str] = []
+    more: list[str] = []
+    marks: list[str] = []
+    platforms: list[str] = []
     for key, _, v in parts:
         k = key.lower()
         if k == "action":
@@ -866,7 +900,7 @@ def _windows_rule(value: str, store: str, say: Callable[[str], str]) -> Rule | N
             r.proto = (_WIN_PROTOS.get(v, v),)
         elif k == "profile":
             r.profiles += ({"domain": "domain", "private": "private", "public": "public"}.get(v.lower(), v),)
-        elif k in ("lport", "rport", "lport2_10", "rport2_10"):
+        elif re.fullmatch(r"[lr]port(2_\d+)?", k):
             got.setdefault(k[0] + "port", []).append(v)
         elif re.fullmatch(r"[lr]a[46]2?", k):
             got.setdefault(k[0] + "addr", []).append(_network(v))
@@ -881,11 +915,26 @@ def _windows_rule(value: str, store: str, say: Callable[[str], str]) -> Rule | N
         elif k == "name":
             r.name = say(v)
         elif k == "embedctxt":
-            r.group = say(v)
+            r.group = "" if re.fullmatch(r"\{[0-9A-Fa-f-]{36}\}", v) else say(v)
+        elif k == "desc":
+            r.about = say(v)
         elif k == "luown":
-            also.append(f"only for the user {v}")
-        elif k == "apppkgid":
-            also.append(f"only for the store app {v}")
+            also.append(f"the user is {_windows_user(v)}")
+        elif k in ("apppkgid", "pfn"):                                 # Windows 11 writes PFN, which isn't in its published format
+            also.append(f"the store app is {v}")
+        elif k in _WIN_AUTH:                                           # who, in Windows' language for permissions
+            who = re.findall(r"\(A;;CC;;;([^;()]+)\)", v)
+            plain = re.fullmatch(r"O:LSD:(\(A;;CC;;;[^;()]+\))+", v) is not None
+            also.append(f"{_WIN_AUTH[k]} {' or '.join(map(_windows_user, who))}" if plain else f"{key}={v}")
+        elif re.fullmatch(r"ttk(2_\d+)?", k):
+            marks.append(_WIN_MARKS.get(v.lower(), f"{key}={v}"))
+        elif k in ("platform", "platform2"):
+            platforms.append(f"{key}={v}")
+        elif k == "edge":
+            more += [_WIN_EDGE] if v.upper() == "TRUE" else []
+        elif k == "defer":
+            who_says = {"app": "the program", "user": "you, when Windows asks,"}.get(v.lower(), v)
+            more.append(f"{who_says} can decide whether it takes what comes through a tunnel past your router (edge traversal)")
         elif k not in _WIN_FINE:
             also.append(f"{key}={v}")
     here, there = ("destination", "dport"), ("source", "sport")
@@ -894,7 +943,14 @@ def _windows_rule(value: str, store: str, say: Callable[[str], str]) -> Rule | N
     for side, (address, port) in (("l", here), ("r", there)):
         setattr(r, address, tuple(dict.fromkeys(got.get(side + "addr", ()))))
         setattr(r, port, tuple(got.get(side + "port", ())))
-    r.also = tuple(also)
+    if marks:                                                          # any one of them will do
+        also.append("it's traffic for " + " or ".join(marks))
+    new_enough = re.fullmatch(r"Platform=2:(\d+):\d+;Platform2=GTEQ", ";".join(platforms), re.I)
+    if platforms and not (new_enough and int(new_enough.group(1)) < 10):   # "Windows 8 or later" is every Windows there is now
+        also += platforms
+    r.name, r.group = _windows_name(r.name, r.program), _windows_name(r.group, "")
+    r.about = "" if r.about.startswith(("@", "ms-resource:")) or r.about == r.name else r.about
+    r.also, r.more = tuple(also), tuple(more)
     if set(r.profiles) == set(_WIN_PROFILES):
         r.profiles = ()
     return r

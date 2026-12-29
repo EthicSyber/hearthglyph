@@ -7859,12 +7859,13 @@ is where in its way through the system nftables looks at a packet (`input`, `pre
 
 - `.to_dict() -> dict[str, Any]`
 
-### `Rule(action: str, direction: str = '', proto: tuple[str, ...] = (), source: tuple[str, ...] = (), sport: tuple[str, ...] = (), destination: tuple[str, ...] = (), dport: tuple[str, ...] = (), came: tuple[str, ...] = (), leaves: tuple[str, ...] = (), state: tuple[str, ...] = (), icmp: tuple[str, ...] = (), program: str = '', service: str = '', profiles: tuple[str, ...] = (), family: str = '', but: tuple[str, ...] = (), also: tuple[str, ...] = (), enabled: bool = True, quick: bool = False, target: str = '', name: str = '', group: str = '', chain: str = '', raw: str = '')`
+### `Rule(action: str, direction: str = '', proto: tuple[str, ...] = (), source: tuple[str, ...] = (), sport: tuple[str, ...] = (), destination: tuple[str, ...] = (), dport: tuple[str, ...] = (), came: tuple[str, ...] = (), leaves: tuple[str, ...] = (), state: tuple[str, ...] = (), icmp: tuple[str, ...] = (), program: str = '', service: str = '', profiles: tuple[str, ...] = (), family: str = '', but: tuple[str, ...] = (), also: tuple[str, ...] = (), enabled: bool = True, quick: bool = False, target: str = '', name: str = '', group: str = '', chain: str = '', raw: str = '', more: tuple[str, ...] = (), about: str = '')`
 
 *class*
 
 One rule. An empty field means anything will do. Ports are numbers, ranges (`8000-8010`) or the firewall's own
-words; addresses are addresses, networks, ranges, sets (`@office`) or words (`LocalSubnet`).
+words; addresses are addresses, networks, ranges, sets (`@office`) or words (`LocalSubnet`). `also` holds what else has to
+be so, `more` what it says that doesn't narrow it, and `about` the firewall's own explanation of it, if it has one.
 
 - `.text` — The rule in one line of plain words.
 - `.to_dict() -> dict[str, Any]`
@@ -8046,6 +8047,7 @@ What a firewall would do. `verdict` is `allow`, `block`, `refuse`, `ask`, or emp
 decides: one if it's certain, and otherwise each way it could go, looked at in that order.
 
 - `.text` — The answer, and why if it's certain.
+- `.outline(most: int = 14) -> list[tuple[str, str]]` — Each way it could go, if it isn't certain, as its verdict and plain words. Rules that differ only in their program share a line, and if there are more than `most` lines, the last but one says how many were left out.
 - `.to_dict() -> dict[str, Any]`
 
 ### `Way(verdict: str, rule: Rule | None = None, needs: tuple[str, ...] = (), why: str = '', step: str = '')`

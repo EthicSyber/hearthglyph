@@ -206,7 +206,7 @@ def test_windows():
     assert said(wall) == [
         r"allow in tcp to port 3389 for %SystemRoot%\system32\svchost.exe service termservice",
         "block out udp to 192.168.0.0/16,LocalSubnet,fe80::/64 port 100-200,53 on private,public networks for C:\\x\\y.exe "
-        "only if: only for the user S-1-5; New9=x", "allow in icmp to 10.0.0.5 type 8"]
+        "only if: the user is S-1-5; New9=x", "allow in icmp to 10.0.0.5 type 8"]
     assert [r.enabled for r in wall.rules] == [False, True, True] and wall.rules[0].name == "Remote Desktop" and "\x1b" not in wall.rules[0].group
     assert [(p.name, p.on, p.active) for p in wall.profiles] == [("domain", True, False), ("private", True, True), ("public", False, False)]
     assert wall.default("in") == "block" and wall.default("out") == "allow" and "1 more that Windows" in wall.notes[0]
@@ -214,6 +214,34 @@ def test_windows():
     assert anywhere.default("in") == ""                                # one kind of network is off, and it isn't known which it's on
     public = parse_windows(parse_reg(REG), ["public"])
     assert public.on is False and public.default("in") == "allow"
+
+
+def windows_rule(text, say=str):
+    key = r"system\currentcontrolset\services\sharedaccess\parameters\firewallpolicy\firewallrules"
+    return parse_windows({key: {"x": "v2.33|Action=Allow|Active=TRUE|Dir=In|" + text + "|"}}, ["public"], say).rules[0]
+
+
+@pytest.mark.parametrize("text, also", [
+    ("PFN=Kiln.Glaze_ab12|LUOwn=S-1-5-18", ("the store app is Kiln.Glaze_ab12", "the user is Windows itself (S-1-5-18)")),
+    ("AppPkgId=S-1-15-2-1", ("the store app is S-1-15-2-1",)),
+    ("TTK2_22=WFDPrint|TTK2_22=WFDDisplay", ("it's traffic for printing over Wi-Fi Direct or a wireless display",)), ("TTK2_99=New", ("it's traffic for TTK2_99=New",)),
+    ("LUAuth=O:LSD:(A;;CC;;;S-1-5-19)(A;;CC;;;S-1-5-84-0)", ("the program runs as Windows' local service account (S-1-5-19) or S-1-5-84-0",)),
+    ("RMAuth=O:LSD:(D;;CC;;;S-1-5-9)(A;;CC;;;S-1-1-0)", ("RMAuth=O:LSD:(D;;CC;;;S-1-5-9)(A;;CC;;;S-1-1-0)",)),
+    ("Platform=2:6:2|Platform2=GTEQ", ()), ("Platform=2:10:0|Platform2=GTEQ", ("Platform=2:10:0", "Platform2=GTEQ")), ("Platform=2:6:1", ("Platform=2:6:1",))])
+def test_what_else_a_windows_rule_asks_for(text, also):
+    assert windows_rule(text).also == also
+
+
+def test_windows_rules_are_explained():
+    r = windows_rule("Protocol=17|LPort2_20=Ply2Disc|LPort2_29=Next|Edge=TRUE|Defer=User|Desc=Looks for kilns.")
+    assert r.dport == ("Ply2Disc", "Next") and not r.also and r.about == "Looks for kilns."
+    assert len(r.more) == 2 and "Teredo" in r.more[0] and r.more[1].startswith("you, when Windows asks")
+    # names Windows can't look up any more
+    r = windows_rule("App=C:\\Kilns\\glaze.exe|Name=ms-resource:Title|Desc=@{Gone_1.0_x64__ab12?ms-resource://Gone/About}|EmbedCtxt={78E1CD88-0000-0000-0000-580E596AD309}")
+    assert (r.name, r.about, r.group) == ("glaze.exe", "", "")
+    r = windows_rule("Name=@{Kiln.Glaze_1.0_x64__ab12?ms-resource://Kiln.Glaze/Title}|EmbedCtxt=@{Kiln.Glaze_1.0_x64__ab12?ms-resource://Kiln.Glaze/Title}")
+    assert r.name == r.group == "Kiln.Glaze"
+    assert parse_windows(parse_reg(REG), ["private"]).default("forward") == ""      # it has no setting for that
 
 
 def test_an_organisations_settings_win():
@@ -322,6 +350,15 @@ def test_the_screens():
     app.feed("escape")
     app.step()
     assert app.scene is sc
+
+
+def test_a_windows_rule_in_full():
+    r = windows_rule("Protocol=17|LPort2_20=Ply2Disc|RA4=LocalSubnet|Edge=TRUE|PFN=Kiln_ab12|Desc=Looks for kilns.")
+    wall = parse_windows({}, ["public"])
+    text = "\n".join(x for x, _style in RuleScene(wall, r).lines(100))
+    for said_ in ("  the store app is Kiln_ab12", "It also lets in what comes through a tunnel", "Looks for kilns.", "Ply2Disc: the port used to look",
+                  "LocalSubnet: the networks this computer is on"):
+        assert said_ in text
 
 
 def test_the_screen_with_rules_turned_off_and_one_that_cant_be_read():

@@ -1505,18 +1505,13 @@ def _allowed(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -
     if args.format == "json":
         print(json.dumps({"asked": asked.text, "verdict": verdict, "text": YES_NO[verdict], "answers": [a.to_dict() for a in answers], "notes": notes}, indent=2))
     else:
-        print(f"{asked.text}\n{YES_NO[verdict]}")
+        print("\n".join([asked.text, YES_NO[verdict], *("· " + n for n in notes)]))
         for a in answers:
             print(f"\n{a.wall}: {a.text}")
-            if not a.verdict and len(a.ways) > 1:
-                for way in a.ways[:12]:
-                    print(f"  - {way.text}")
-                if len(a.ways) > 12:
-                    print(f"  and {len(a.ways) - 12} more (--format json has them)")
+            for _verdict, text in a.outline():
+                print(f"  - {text}")
             for note in a.notes:
                 print("  · " + note)
-        for n, note in enumerate(notes):
-            print(("" if n else "\n") + "· " + note)
     return {"allow": 0, "block": 1, "refuse": 1}.get(verdict, 3)
 
 

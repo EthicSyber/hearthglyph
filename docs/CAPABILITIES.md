@@ -694,7 +694,8 @@ A saved scan says a lot about a network, so keep it to yourself.
 system, and changes nothing. It says whether the firewall is on, what happens when no rule decides, and how it chooses
 between rules, since they differ: in nftables the first rule that fits decides, in pf the last, and on Windows a block
 beats an allow. Enter shows a rule in full, with the firewall's own words; `/` filters, `a` shows the rules that are
-turned off too, and `tab` goes to the next firewall, since a Mac has two.
+turned off too, and `tab` goes to the next firewall, since a Mac has two. Many Windows rules come with an explanation of
+their own, shown there with what Windows' words mean (`Teredo`, `LocalSubnet`) and which store app a rule is for.
 
 | System | What it reads | Needs |
 |---|---|---|
@@ -724,7 +725,7 @@ hearthglyph firewall server.nft --allowed "in ping"             # rules saved fr
 
 Leave the program out and it looks for the one listening on that port here; name it with `for` (`in tcp 8000 for
 python.exe`). If the answer turns on something it can't know, it says "it depends" and lists each way it could go: who it's from,
-which program, or a part of a rule in the firewall's own words. A Mac's two firewalls both have to let a connection
+which program, or a part of a rule in the firewall's own words. Rules that differ only in their program share a line. A Mac's two firewalls both have to let a connection
 through, so without sudo the answer for pf is missing. It's about the first packet of a new connection, and it doesn't take rules
 that change addresses (NAT) into account. In a script, it exits with 0 for yes, 1 for no and 3 for "it depends".
 

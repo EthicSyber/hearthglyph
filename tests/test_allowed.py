@@ -141,6 +141,36 @@ def test_a_block_beats_an_allow():
     assert ask(wall, "in tcp 1 from 127.0.0.1").verdict == "allow" and ask(wall, "out tcp 1").verdict == "allow"
 
 
+def test_store_apps():
+    wall = windows("Action=Allow|Dir=In|PFN=Kiln.Glaze_ab12|LUOwn=S-1-5-21-7")
+    glaze = "in tcp 1 for C:\\Program Files\\WindowsApps\\Kiln.Glaze_1.2.0.0_x64__ab12\\glaze.exe"
+    assert ask(wall, glaze).ways[0].needs == ("the user is S-1-5-21-7",)
+    assert ask(wall, glaze.replace("__ab12", "__cd34")).verdict == "block" and ask(wall, "in tcp 1 for System").verdict == "block"
+    assert ask(wall, "in tcp 1 for C:\\Windows\\SystemApps\\Kiln.Glaze_ab12\\glaze.exe").verdict == ""
+    assert ask(wall, "in tcp 1 for C:\\tools\\kiln.exe").ways[0].needs == ("the store app is Kiln.Glaze_ab12", "the user is S-1-5-21-7")
+    c = Connection(dport=1, program="C:\\Windows\\System32\\svchost.exe", services=("Dnscache",))
+    assert decide(wall, c).verdict == "block"
+
+
+def test_many_programs_share_a_line():
+    rules = [f"Action=Allow|Dir=In|App=C:\\Kilns\\kiln{i}.exe" for i in range(20)]
+    wall = windows(*rules, "Action=Allow|Dir=In|App=C:\\s.exe|Svc=one", "Action=Allow|Dir=In|App=C:\\s.exe|Svc=two",
+                   "Action=Allow|Dir=In|PFN=Kiln.A_x", "Action=Allow|Dir=In|PFN=Kiln.B_x|LUOwn=S-1", "Action=Allow|Dir=In|App=C:\\s.exe|TTK=Proximity|Name=Near",
+                   "Action=Block|Dir=In|App=C:\\bad.exe")
+    a = ask(wall, "in tcp 1")
+    assert len(a.ways) == 27 and [v for v, _ in a.outline()] == ["block", "allow", "allow", "allow", "allow", "block"]
+    text = [t for _, t in a.outline()]
+    assert text[0] == "blocked if the program is C:\\bad.exe"
+    assert text[1].startswith("let through if the program is one with a rule of its own: kiln0.exe, kiln1.exe") and text[1].endswith("kiln11.exe and 8 more")
+    assert text[2].endswith("the Windows service is one with a rule of its own: one, two") and text[3].endswith(": Kiln.A, Kiln.B")
+    assert text[4] == "let through if the program is C:\\s.exe, and it's traffic for nearby devices found by a tap (Near)" and "No rule decides" in text[5]
+    assert [t for _, t in a.outline(4)][2:] == ["and 3 more ways, which --format json has", text[5]]
+    assert ask(wall, "in tcp 1 for C:\\bad.exe").outline() == []
+    a = ask(windows(*rules[:2], on=None), "in tcp 1")                    # the kind of network isn't known
+    assert a.outline()[0][1] == "let through if it's on a domain network, and the program is one with a rule of its own: kiln0.exe, kiln1.exe"
+    assert ask(parse_alf(ALF), "in tcp 1").outline()[0][1] == "let through if the program is /usr/libexec/remoted"
+
+
 def test_kinds_of_network():
     rule = "Action=Allow|Dir=In|Protocol=6|LPort=22|Profile=Private"
     assert ask(windows(rule), "in tcp 22").verdict == "allow" and ask(windows(rule), "in tcp 22 on public").verdict == "block"
