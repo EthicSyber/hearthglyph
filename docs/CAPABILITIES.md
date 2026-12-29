@@ -538,6 +538,7 @@ hearthglyph new my-tale --template novel       # a visual novel whose story is a
 hearthglyph new my-deck --template deck        # a deckbuilder whose cards, arms and foes are a file
 hearthglyph new my-mine --template vania       # a metroidvania whose world is a file
 hearthglyph new my-protocol --template protocol # a network protocol described in a file, decoded in captures
+hearthglyph new my-checks --template check      # checks of your own for scans, with pretend devices to try them on
 hearthglyph pack my-mine                       # the game, its files and hearthglyph as my-mine.pyz:
                                                #   python my-mine.pyz runs it anywhere, nothing to install
 ```
@@ -632,6 +633,13 @@ A check can ask up to four things, and only harmless ones: a plain web page, or 
 `EHLO`. Anything else is refused when the file is read, which makes a check from somebody else far less of a worry. For
 harder ones, `--checks harder.py` runs functions with `@check(...)` above them, which can send bytes too. A Python file is
 a program: run only ones you've read.
+
+`hearthglyph checkedit mine.json` is an editor for these files. Each check can have `tries`: pretend devices, what they
+answer, and what the check should say of them. The editor does them as you type, beside the file, and shows what was
+asked, what came back, and any mistake. `ctrl+n` adds a check to start from, and `f6` does the check on a real port of
+yours and offers to keep the answers as a new try. In the ports of a device, `k` starts a check for the chosen one.
+`hearthglyph scan --checks mine.json --check try` does every try without a network, and
+`hearthglyph new my-checks --template check` makes a project with examples and tests.
 
 **Known weaknesses:** each version found is looked up in a list of published weaknesses (CVEs) that comes with
 hearthglyph, and the ones attackers are known to use come first. In the ports of a device, `w` lists them: the

@@ -11,7 +11,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--log FILE] [--host] [--players PLAYERS] [--port PORT]
                    [--name NAME] [--join ADDRESS] [--key KEY] [--lag MS]
                    [--as VIEW] [--follow]
-                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol}]
+                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check}]
                    [--out FILE] [--main FILE] [--recipe STEPS] [--magic]
                    [--describe] [--text TEXT] [--list] [--own DOMAINS]
                    [--format {text,json,csv,markdown}] [--defang] [--refang]
@@ -43,20 +43,20 @@ positional arguments:
   TARGET                what to open: title, showcase, cards, realm, chase,
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
-                        http, ip, dns, sockets, ports, scan, netwatch, pcap,
-                        headers, colors, fx, particles, cyber, retro, ui,
-                        bigtext, road, monsteredit, defence, mission, rtsmap,
-                        unitedit, lootedit, delve, wing, drive, hearth, fall,
-                        beat, banners, front, hold, crypt, dungeon,
-                        dungeonedit, stageedit, fighteredit, moveedit, duel,
-                        trials, talos, moor, novel, vania, deep, translate,
-                        pack, storyedit, replay, arcade, fight, training,
-                        versus, frames, paths, tactics, jobedit, tracker,
-                        tacticsmap, rts, atlas, loot, minds, genlab, sectors,
-                        3d, world, shoot, worldedit, armouryedit, modeledit,
-                        models, distort, sprites, iso, steampunk, weather,
-                        sounds, sequencer, voices, fxedit, a card game key, or
-                        a Python file
+                        http, ip, dns, sockets, ports, scan, checkedit,
+                        netwatch, pcap, headers, colors, fx, particles, cyber,
+                        retro, ui, bigtext, road, monsteredit, defence,
+                        mission, rtsmap, unitedit, lootedit, delve, wing,
+                        drive, hearth, fall, beat, banners, front, hold,
+                        crypt, dungeon, dungeonedit, stageedit, fighteredit,
+                        moveedit, duel, trials, talos, moor, novel, vania,
+                        deep, translate, pack, storyedit, replay, arcade,
+                        fight, training, versus, frames, paths, tactics,
+                        jobedit, tracker, tacticsmap, rts, atlas, loot, minds,
+                        genlab, sectors, 3d, world, shoot, worldedit,
+                        armouryedit, modeledit, models, distort, sprites, iso,
+                        steampunk, weather, sounds, sequencer, voices, fxedit,
+                        a card game key, or a Python file
   ARG                   a file for play, duel, climb, crypt, models, world,
                         shoot, worldedit, armouryedit, modeledit, frames,
                         moveedit, fighteredit, stageedit, mapedit, leveledit,
@@ -95,7 +95,7 @@ view and new:
                         lines, text, code, markdown, hex)
   --follow              view: follow a log file as it grows; pcap: print each
                         conversation, put back together
-  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol}
+  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
                         command-line tool: a form from argparse, background
@@ -148,7 +148,10 @@ view and new:
                         check that it can be finished, and pictures to draw;
                         protocol = a network protocol described in a file, so
                         captures show its messages decoded: a weather
-                        station's, a sample capture to try it on, and tests
+                        station's, a sample capture to try it on, and tests;
+                        check = checks of your own for hearthglyph scan: one
+                        that's only data, a harder one in Python, pretend
+                        devices to try them on, and tests
 
 pack:
   --out FILE            pack: where to write the packed file (NAME.pyz)
@@ -255,8 +258,9 @@ ports and scan:
   --services FILE       scan: recognise services by the patterns in a JSON
                         file of your own too (more than once for several)
   --check WHICH         scan: do safe checks on what's open: all, or names
-                        with commas between; list says which there are. Those
-                        that sign in as a guest are done only if you name them
+                        with commas between; list says which there are, and
+                        try tries them on their pretend devices. Those that
+                        sign in as a guest are done only if you name them
   --checks FILE         scan: checks of your own too, from a JSON or Python
                         file (more than once for several)
   --weaknesses          scan: list every published weakness of what's found,
@@ -365,6 +369,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `sockets` | talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT |
 | `ports` | what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]] |
 | `scan` | find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...] |
+| `checkedit` | the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |

@@ -32,6 +32,7 @@ TARGETS = {
     "sockets": "talk to a network service by hand over TCP, UDP or TLS, or listen on a port: hearthglyph sockets HOST:PORT",
     "ports": "what's listening on this computer, or check a host you own: hearthglyph ports [HOST [PORTS]]",
     "scan": "find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...]",
+    "checkedit": "the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
@@ -253,7 +254,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="scan: recognise services by the patterns in a JSON file of your own too (more than once for several)")
     pg.add_argument("--check", metavar="WHICH", default="",
                     help="scan: do safe checks on what's open: all, or names with commas between; list says which "
-                         "there are. Those that sign in as a guest are done only if you name them")
+                         "there are, and try tries them on their pretend devices. Those that sign in as a guest are done only if you name them")
     pg.add_argument("--checks", metavar="FILE", action="append", default=None,
                     help="scan: checks of your own too, from a JSON or Python file (more than once for several)")
     pg.add_argument("--weaknesses", action="store_true",
@@ -659,6 +660,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "modeledit":
         from .bench.modeledit import ModelEditor
         return ModelEditor(args.args[0] if args.args else None), "3D model editor"
+    if w == "checkedit":
+        from .bench.checkedit import CheckEditor
+        return CheckEditor(args.args[0] if args.args else None), "check editor"
     if w == "armouryedit":
         from .bench.armouryedit import ArmouryEditor
         return ArmouryEditor(args.args[0] if args.args else None), "armoury editor"
@@ -813,6 +817,10 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if args.template == "strategy":
             print(f"\nnext:\n  cd {folder}\n  python game.py\n  python game.py --edit maps/1-meadow.json\n"
                   f"  python game.py --units\n  pytest")
+            return 0
+        if args.template == "check":
+            print(f"\nnext:\n  cd {folder}\n  hearthglyph checkedit checks.json\n"
+                  "  hearthglyph scan --checks checks.json --checks harder.py --check try\n  pytest")
             return 0
         if args.template == "protocol":
             print(f"\nnext:\n  cd {folder}\n  python sample.py\n  hearthglyph pcap sample.pcap --protocol protocol.json\n  pytest")
@@ -1472,6 +1480,17 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                 print(f"{c.name:<18} {c.severity:<7} {c.title}" + (f"  ({c.source})" if c.source else "")
                       + ("  (signs in as a guest: only if you name it)" if c.guest else ""))
             return 0
+        if args.check == "try":
+            from .bench.checktry import try_all
+            tried = try_all(checks)
+            if args.format == "json":
+                print(json.dumps([{"check": c.name, "about": a.trying.about, "right": a.right, "text": a.text, "asked": [q for q, _ in a.asked]} for c, a in tried], indent=2))
+            else:
+                for c, a in tried:
+                    print({True: "✔", False: "✖", None: "·"}[a.right] + f" {c.name}: {a.trying.about or f'port {a.trying.port}'}: {a.text}")
+                if not tried:
+                    print("no check has any tries: add them in hearthglyph checkedit FILE.json, and name the file with --checks")
+            return 1 if any(a.right is False for _, a in tried) else 0
         left_out = [c.name for c in checks if c.guest]
         checks = choose(checks, args.check)
         left_out = [n for n in left_out if "all" in args.check and n not in [c.name for c in checks]]

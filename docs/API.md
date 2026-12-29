@@ -88,6 +88,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: port scans](#workbench-port-scans)
 - [Workbench: what's running on a port](#workbench-whats-running-on-a-port)
 - [Workbench: safe checks](#workbench-safe-checks)
+- [Workbench: trying checks](#workbench-trying-checks)
+- [Workbench: the check editor](#workbench-the-check-editor)
 - [Workbench: known weaknesses](#workbench-known-weaknesses)
 - [Workbench: saved scans and what's new](#workbench-saved-scans-and-whats-new)
 - [Workbench: the weaknesses screen](#workbench-the-weaknesses-screen)
@@ -7272,6 +7274,14 @@ yours with the same name takes the other's place.
 :raises StorageError: a file can't be read
 :raises CheckError: something in one is wrong
 
+### `read_checks(text: str, name: str = 'the text') -> list[Check]`
+
+*function*
+
+The checks in a JSON file's text. `name` is for messages, and the checks' `source`.
+
+:raises CheckError: something in it is wrong
+
 ### `choose(checks: Sequence[Check], names: str) -> list[Check]`
 
 *function*
@@ -7305,7 +7315,7 @@ What a check saw on a port: its `name`, `title` and `severity`, `text` on what i
 
 - `.to_dict() -> dict[str, str]`
 
-### `check(name: str, title: str, severity: str = 'medium', service: 'str | Sequence[str]' = (), ports: Sequence[int] = (), why: str = '', fix: str = '', guest: bool = False) -> Callable[[Callable[[Visit], Any]], Check]`
+### `check(name: str, title: str, severity: str = 'medium', service: 'str | Sequence[str]' = (), ports: Sequence[int] = (), why: str = '', fix: str = '', guest: bool = False, tries: 'Sequence[dict[str, Any]]' = ()) -> Callable[[Callable[[Visit], Any]], Check]`
 
 *function*
 
@@ -7316,15 +7326,16 @@ Make a check of a function, in a Python file for `load_checks`::
         if visit.facts.get("tls") in ("TLSv1", "TLSv1.1"):
             return f"It agreed to {visit.facts['tls']}"        # or ("high", "..."), or None if all's well
 
-Say `guest=True` if it signs in at all, even as nobody in particular.
+Say `guest=True` if it signs in at all, even as nobody in particular. `tries` are pretend devices to try it on, as in a
+JSON file (:mod:`hearthglyph.bench.checktry`).
 
-### `Check(name: str, title: str, severity: str = 'medium', service: tuple[str, ...] = (), ports: tuple[int, ...] = (), why: str = '', fix: str = '', asks: tuple[_Ask, ...] = (), finds: tuple[_Find, ...] = (), function: 'Callable[[Visit], Any] | None' = None, source: str = '', guest: bool = False)`
+### `Check(name: str, title: str, severity: str = 'medium', service: tuple[str, ...] = (), ports: tuple[int, ...] = (), why: str = '', fix: str = '', asks: tuple[_Ask, ...] = (), finds: tuple[_Find, ...] = (), function: 'Callable[[Visit], Any] | None' = None, source: str = '', guest: bool = False, tries: 'tuple[Try, ...]' = ())`
 
 *class*
 
 One check, from `load_checks` or `check`. `service` and `ports` say what it's for (both empty for everything
 that was recognised), and `function` is what a Python one runs. A `guest` one signs in the way strangers are let in, with no
-password of anybody's: `choose` only gives it when it's asked for by name.
+password of anybody's: `choose` only gives it when it's asked for by name. `tries` are pretend devices to try it on.
 
 - `.fits(r: PortResult) -> bool` — Whether it's for this open port.
 - `.visit(v: Visit) -> 'Finding | None'` — Do the check, and give what it found, if anything.
@@ -7366,6 +7377,96 @@ One connection a check is having a conversation on, from `Visit.open`.
 
 - `.hear() -> bytes` — What it says without being asked, if anything.
 - `.send(data: bytes) -> bytes` — Send up to :data:`MAX_SENT` bytes, and give what comes back.
+
+## Workbench: trying checks
+
+`hearthglyph.bench.checktry` — Pretend devices to try a check on. ``hearthglyph checkedit`` and ``hearthglyph scan --check try`` use it.
+
+### `Try(about: str = '', port: int = 80, facts: Mapping[str, 'str | int'] = <factory>, answers: Mapping[str, str] = <factory>, sees: 'str | None' = None)`
+
+*class*
+
+A pretend device to try a check on: the `port`, the `facts` a scan found there, its `answers`, and what the check should
+say (`sees`: empty for nothing, None if there's no telling).
+
+- `.to_dict() -> dict[str, Any]`
+
+### `Attempt(trying: Try, found: 'Finding | None' = None, asked: 'list[tuple[str, str | None]]' = <factory>, problem: str = '')`
+
+*class*
+
+How a try went: what the check `found` (None for nothing), each question it `asked` with its answer, and the
+`problem` if it couldn't be done. `right` is whether that's what the try says it should see (None if it doesn't say).
+
+- `.right`
+- `.text` — What came of it, in words.
+
+### `PretendVisit(port: int = 80, facts: 'Mapping[str, str | int] | None' = None, answers: 'Mapping[str, str | bytes] | None' = None)`
+
+*class* · extends `Visit`
+
+A visit to a device that isn't there, with the same limits as a real one. Nothing is sent anywhere. `asked_for` lists each
+question and its answer (None if it gave none).
+
+- `port` — the port it's on
+- `facts` — what a scan found there, by the names in :data:`~hearthglyph.bench.checks.FACTS`
+- `answers` — what it gives back, by what's asked: a path, lines of text, bytes as hex, or `greeting`
+
+- `.open(plain: bool = False) -> 'Iterator[Line]'` — Connect once, for a conversation that takes several turns, which counts as one ask::
+
+### `try_check(check: Check, trying: Try) -> Attempt`
+
+*function*
+
+Do a check on a pretend device.
+
+### `try_all(checks: 'list[Check] | tuple[Check, ...]') -> list[tuple[Check, Attempt]]`
+
+*function*
+
+Do every try of every check.
+
+### `record(check: Check, address: str, result: PortResult, timeout: float = 2.0) -> tuple[Attempt, Try]`
+
+*function*
+
+Do a check on a real port, and make a `Try` of what it answered. Only for what's yours. `result` is what a scan found there.
+
+### `RecordingVisit(*args: Any, **kw: Any)`
+
+*class* · extends `Visit`
+
+A real visit that keeps what was asked and answered, in `answers`, for a `Try`.
+
+## Workbench: the check editor
+
+`hearthglyph.bench.checkedit`
+
+### `CheckEditor(path: 'str | Path | None' = None, on: 'tuple[str, PortResult] | None' = None)`
+
+*class* · extends `Scene`
+
+The editor (see the module's notes).
+
+- `path` — the file to edit; one that isn't there yet is made when you save
+- `on` — start a new check from this `(address, port result)` of a scan
+
+- `.changed` — Whether there's something to save.
+- `.check` — The one the cursor is in.
+- `.save() -> None` — Save the file, asking for a name if it has none.
+- `.leave() -> None` — Close it, asking first if something isn't saved.
+- `.next_try() -> None` — Show the next pretend device.
+- `.to_problem() -> None` — Go to the line with the mistake.
+- `.add() -> None` — Choose a kind of check, and add one to start from.
+- `.ask_real() -> None` — Ask for the address of a real port, and do the check there.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `start_from(result: PortResult) -> dict[str, Any]`
+
+*function*
+
+A check to start from, for what a scan found on a port.
 
 ## Workbench: known weaknesses
 
@@ -7647,7 +7748,7 @@ that it's yours to test.
 *class* · extends `Scene`
 
 One device's open ports, with what's running on each and how many weaknesses are published for it. Enter talks to the
-chosen one by hand (TCP), `w` lists its weaknesses, `c` does the safe checks, `p` tries other ports, `r` tries them again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies the list.
+chosen one by hand (TCP), `w` lists its weaknesses, `c` does the safe checks, `k` starts a check of your own for it, `p` tries other ports, `r` tries them again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies the list.
 
 `u` fetches the latest list of weaknesses, too.
 
@@ -7667,6 +7768,7 @@ chosen one by hand (TCP), `w` lists its weaknesses, `c` does the safe checks, `p
 - `.copy() -> None` — Copy the list, tab-separated.
 - `.fetch() -> None` — Fetch the latest list of weaknesses, and look up again what was found.
 - `.weaknesses() -> None` — List what's published about what's on the chosen port.
+- `.write_check() -> None` — Start a check of your own for the chosen port, in the check editor.
 - `.talk(row: dict[str, Any]) -> None` — Talk to a port by hand.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.

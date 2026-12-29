@@ -22,6 +22,9 @@ what to report, with ``$0`` for all that matched, ``$1`` for its first group and
 ``from`` is an ask's name, or for a web page also ``name.status`` and ``name.head``; or a fact the scan already knows, one of
 :data:`FACTS`.
 
+``tries`` are for trying it out: pretend devices, each with what it ``answers`` and what the check should then see
+(:mod:`hearthglyph.bench.checktry`). ``hearthglyph checkedit mine.json`` tries them as you type.
+
 A harder check is a function in a Python file, with :func:`check` above it. It's given a :class:`Visit` to ask through.
 A Python file is a program: run only ones you've read. The harder ones that come with hearthglyph are in ``checks_library.py``.
 """
@@ -34,7 +37,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Sequence
 
 from ..errors import CancelledError, HearthValueError, StorageError
 from .decoders import _clean
@@ -42,7 +45,10 @@ from .ports import PortResult
 from .portscan import DevicePorts, Paced
 from .services import LEFT_ALONE, Service, _Talk, _web
 
-__all__ = ["Check", "check", "Finding", "Visit", "Checker", "load_checks", "choose", "harmless", "CheckError", "FACTS", "SEVERITIES",
+if TYPE_CHECKING:
+    from .checktry import Try
+
+__all__ = ["Check", "check", "Finding", "Visit", "Checker", "load_checks", "read_checks", "choose", "harmless", "CheckError", "FACTS", "SEVERITIES",
            "MAX_ASKS", "MAX_TURNS", "MAX_SENT", "Line"]
 
 #: From the worst to only worth knowing
@@ -119,6 +125,9 @@ class Line:
         if self._sent >= MAX_TURNS:
             raise CheckError(f"a check may send {MAX_TURNS} times in one conversation at most")
         self._sent += 1
+        return self._exchange(data)
+
+    def _exchange(self, data: bytes) -> bytes:
         self._s.sendall(data)
         return self.hear()
 
@@ -157,15 +166,19 @@ class Visit:
                 answer = line.send(b"...")
 
         ``plain`` leaves TLS out, even if the port speaks it. As with :meth:`binary`, what's sent is up to you."""
+        self._allowed()
+        with self._talk.open() as raw:
+            s, _ = self._talk.wrap(raw) if self.found.certificate is not None and not plain else (raw, None)
+            with s:
+                yield Line(self._talk, s)
+
+    def _allowed(self) -> None:
+        """Count one ask, if it's allowed."""
         if self.result.port in LEFT_ALONE:
             raise CheckError(f"nothing is sent to port {self.result.port}, which may act on whatever arrives")
         if self.asked >= MAX_ASKS:
             raise CheckError(f"a check may ask a port {MAX_ASKS} times at most")
         self.asked += 1
-        with self._talk.open() as raw:
-            s, _ = self._talk.wrap(raw) if self.found.certificate is not None and not plain else (raw, None)
-            with s:
-                yield Line(self._talk, s)
 
     def _ask(self, data: bytes, wait: bool, plain: bool = False) -> bytes:
         if len(data) > MAX_SENT:
@@ -231,7 +244,7 @@ class _Find:
 class Check:
     """One check, from :func:`load_checks` or :func:`check`. ``service`` and ``ports`` say what it's for (both empty for everything
     that was recognised), and ``function`` is what a Python one runs. A ``guest`` one signs in the way strangers are let in, with no
-    password of anybody's: :func:`choose` only gives it when it's asked for by name."""
+    password of anybody's: :func:`choose` only gives it when it's asked for by name. ``tries`` are pretend devices to try it on."""
     name: str
     title: str
     severity: str = "medium"
@@ -244,6 +257,7 @@ class Check:
     function: "Callable[[Visit], Any] | None" = field(default=None, repr=False)
     source: str = ""
     guest: bool = False
+    tries: "tuple[Try, ...]" = ()
 
     def fits(self, r: PortResult) -> bool:
         """Whether it's for this open port."""
@@ -313,7 +327,7 @@ class Check:
 
 
 # ----------------------------------------------------------------------- making them
-_KEYS = {"name", "title", "severity", "service", "ports", "why", "fix", "asks", "finds"}
+_KEYS = {"name", "title", "severity", "service", "ports", "why", "fix", "asks", "finds", "tries"}
 
 
 def _head(d: dict[str, Any]) -> dict[str, Any]:
@@ -321,6 +335,8 @@ def _head(d: dict[str, Any]) -> dict[str, Any]:
     name, title = d.get("name"), d.get("title")
     if not isinstance(name, str) or not _NAME.match(name):
         raise CheckError(f"{name!r:.50} isn't a name for a check: small letters, numbers and dashes")
+    if name in ("all", "list", "try"):
+        raise CheckError(f"--check {name} means something else already: call it something else")
     if not isinstance(title, str) or not title.strip():
         raise CheckError("it needs a title")
     severity = d.get("severity", "medium")
@@ -399,7 +415,7 @@ def _finds(rows: Any, asks: Sequence[_Ask]) -> tuple[_Find, ...]:
 
 
 def check(name: str, title: str, severity: str = "medium", service: "str | Sequence[str]" = (), ports: Sequence[int] = (),
-          why: str = "", fix: str = "", guest: bool = False) -> Callable[[Callable[[Visit], Any]], Check]:
+          why: str = "", fix: str = "", guest: bool = False, tries: "Sequence[dict[str, Any]]" = ()) -> Callable[[Callable[[Visit], Any]], Check]:
     """Make a check of a function, in a Python file for :func:`load_checks`::
 
         @check("old-tls", "Old TLS", service=["https"], why="...", fix="...")
@@ -407,24 +423,38 @@ def check(name: str, title: str, severity: str = "medium", service: "str | Seque
             if visit.facts.get("tls") in ("TLSv1", "TLSv1.1"):
                 return f"It agreed to {visit.facts['tls']}"        # or ("high", "..."), or None if all's well
 
-    Say ``guest=True`` if it signs in at all, even as nobody in particular."""
+    Say ``guest=True`` if it signs in at all, even as nobody in particular. ``tries`` are pretend devices to try it on, as in a
+    JSON file (:mod:`hearthglyph.bench.checktry`)."""
+    from .checktry import _tries
     def make(function: Callable[[Visit], Any]) -> Check:
         return Check(**_head({"name": name, "title": title, "severity": severity, "service": service, "ports": ports, "why": why, "fix": fix}),
-                     function=function, guest=guest)
+                     function=function, guest=guest, tries=_tries(list(tries)))
     return make
 
 
 def _from_json(path: Path) -> list[Check]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
         raise StorageError(f"couldn't read {path.name}", cause=e, path=str(path)) from e
+    return read_checks(text, path.name)
+
+
+def read_checks(text: str, name: str = "the text") -> list[Check]:
+    """The checks in a JSON file's text. ``name`` is for messages, and the checks' ``source``.
+
+    :raises CheckError: something in it is wrong
+    """
+    from .checktry import _tries
+    where = name
+    try:
+        data = json.loads(text)
     except json.JSONDecodeError as e:
-        raise CheckError(f"{path.name} isn't valid JSON: {e.msg} (line {e.lineno})") from None
-    except RecursionError:
-        raise CheckError(f"{path.name} isn't a file of checks") from None
+        raise CheckError(f"{where} isn't valid JSON: {e.msg} (line {e.lineno})") from None
+    except (RecursionError, ValueError):
+        raise CheckError(f"{where} isn't a file of checks") from None
     if not isinstance(data, dict) or not isinstance(data.get("checks"), list):
-        raise CheckError(f'{path.name}: it should look like {{"checks": [...]}}')
+        raise CheckError(f'{where}: it should look like {{"checks": [...]}}')
     out = []
     for i, d in enumerate(data["checks"], 1):
         try:
@@ -433,10 +463,10 @@ def _from_json(path: Path) -> list[Check]:
             if set(d) - _KEYS:
                 raise CheckError(f"{sorted(set(d) - _KEYS)[0]!r} isn't one of {', '.join(sorted(_KEYS))}")
             asks = _asks(d.get("asks", []))
-            out.append(Check(**_head(d), asks=asks, finds=_finds(d.get("finds"), asks), source=path.name))
+            out.append(Check(**_head(d), asks=asks, finds=_finds(d.get("finds"), asks), source=where, tries=_tries(d.get("tries", []))))
         except CheckError as e:
             name = d.get("name") if isinstance(d, dict) and isinstance(d.get("name"), str) else i
-            raise CheckError(f"{path.name}, check {name}: {e.message}") from None
+            raise CheckError(f"{where}, check {name}: {e.message}") from None
     return out
 
 

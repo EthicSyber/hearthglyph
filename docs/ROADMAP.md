@@ -70,6 +70,7 @@ the last.
 - service detection, with versions (built: part of `--ports`)
 - known weaknesses in the versions found, by looking them up, never by trying them (built)
 - checks as small scripts, and a library of safe ones (built: `hearthglyph scan --check`)
+- a workshop for checks: an editor that tries them on pretend devices, and a template (built: `hearthglyph checkedit`)
 - a list of weaknesses that's made again every week (built: `u` on the scan screens, or `--update`)
 - saved scans, what's new since an earlier one, reports, and repeated scans (built: `--save`, `--since`, `--repeat`)
 

@@ -28,6 +28,11 @@ All notable changes are recorded here. The format follows
   `--repeat MINUTES` scans again and again and points out anything new. On the scan screen they're `ctrl+s`, `o`, `n` and
   `e`. In Python it's `hearthglyph.bench.scanfile`: `save_scan`, `load_scan`, `compare`, `remember`, `scan_html`. The JSON a
   scan prints can be opened too, and says which ports were closed or silent.
+- The check editor, `hearthglyph checkedit [FILE.json]`: write checks of your own and see them tried on pretend devices as
+  you type. A check's `tries` say what a device answers and what the check should make of it; `--check try` does them
+  all without a network, `f6` keeps a real port's answers as a new one, and `k` in a device's ports starts a check for
+  it. `hearthglyph new --template check` makes a project with tests. In Python it's `hearthglyph.bench.checktry`:
+  `PretendVisit`, `try_check`, `try_all`.
 - Safe checks of what's open: `hearthglyph scan --check all`, or `c` on the scan screens. Twenty that never
   sign in: databases, Docker, Jupyter and remote desktops that answer anyone, web pages that show too much, logins
   that aren't encrypted, old TLS, SSH 1 and SMB 1, and certificates out of date. Three more sign in as a guest (FTP,

@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "name": "status-page",
+      "title": "Server status for everyone",
+      "severity": "low",
+      "service": ["http", "https"],
+      "asks": [{"name": "page", "get": "/server-status"}],
+      "finds": [{"from": "page", "match": "Apache Server Status for ([\\w.-]+)", "say": "It shows who is visiting $1"}],
+      "why": "Visitors' addresses and pages are nobody else's business.",
+      "fix": "Allow it only from the computer itself.",
+      "tries": [
+        {
+          "about": "anyone can see it",
+          "port": 80,
+          "facts": {"service": "http", "product": "Apache"},
+          "answers": {"/server-status": "Apache Server Status for nas.local"},
+          "sees": "visiting nas.local"
+        },
+        {
+          "about": "it's kept private",
+          "port": 80,
+          "facts": {"service": "http", "product": "Apache"},
+          "answers": {"/server-status": "HTTP/1.1 403 Forbidden\n\nForbidden"},
+          "sees": ""
+        }
+      ]
+    }
+  ]
+}

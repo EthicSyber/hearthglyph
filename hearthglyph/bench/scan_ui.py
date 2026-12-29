@@ -715,7 +715,7 @@ class ChangesScene(Scene):
 
 class DeviceScene(Scene):
     """One device's open ports, with what's running on each and how many weaknesses are published for it. Enter talks to the
-    chosen one by hand (TCP), ``w`` lists its weaknesses, ``c`` does the safe checks, ``p`` tries other ports, ``r`` tries them again, ``a`` lists the closed and silent ones too, ``x`` stops and ``ctrl+y`` copies the list.
+    chosen one by hand (TCP), ``w`` lists its weaknesses, ``c`` does the safe checks, ``k`` starts a check of your own for it, ``p`` tries other ports, ``r`` tries them again, ``a`` lists the closed and silent ones too, ``x`` stops and ``ctrl+y`` copies the list.
 
     ``u`` fetches the latest list of weaknesses, too.
 
@@ -824,6 +824,16 @@ class DeviceScene(Scene):
         else:
             self.app.toast("nothing to look up on this port")
 
+    def write_check(self) -> None:
+        """Start a check of your own for the chosen port, in the check editor."""
+        row = self.table.current
+        r = row.get("result") if row else None
+        if r is None or r.proto != "tcp":
+            self.app.toast("only open TCP ports can be checked", "warn")
+            return
+        from .checkedit import CheckEditor
+        self.app.push(CheckEditor(on=(self.host.address, r)))
+
     def talk(self, row: dict[str, Any]) -> None:
         """Talk to a port by hand."""
         if row["proto"] != "tcp" or row["state"] != "open":
@@ -851,6 +861,9 @@ class DeviceScene(Scene):
                 return True
             if ev == "u":
                 self.fetch()
+                return True
+            if ev == "k":
+                self.write_check()
                 return True
             if ev == "w":
                 self.weaknesses()
@@ -936,8 +949,9 @@ class DeviceScene(Scene):
         self.table.draw(panel(s, Rect(0, 2, W, H - 3 - len(notes)), "All ports tried" if self.show_all else "Open ports", focus=True))
         for i, line in enumerate(notes):
             s.text(1, H - 1 - len(notes) + i, truncate(line, W - 2), th.bad if line.startswith("‼") else th.warn if line.startswith("⚠") else th.muted)
-        key_hints(s, H - 1, ([("x", "stop")] if self.busy else [("enter", "talk to it"), ("w", "weaknesses"), ("c", "check"), ("r", "again"), ("p", "other ports"), ("u", "latest weaknesses")])
-                  + [("a", "only open" if self.show_all else "closed too"), ("?", "keys"), ("esc", "back")])
+        key_hints(s, H - 1, ([("x", "stop")] if self.busy else [("enter", "talk to it"), ("w", "weaknesses"), ("c", "check"), ("r", "again"), ("p", "other ports")])
+                  + [("a", "only open" if self.show_all else "closed too"), ("?", "keys"), ("esc", "back")]
+                  + ([] if self.busy else [("k", "write a check"), ("u", "latest weaknesses")]))
 
 
 def run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = "",
