@@ -602,6 +602,22 @@ because some would print it or act on it. A name with a question mark, such as `
 listens on that port. A version is what the service says about itself: Linux systems often fix a problem without
 changing the number.
 
+**Known weaknesses:** each version found is looked up in a list of published weaknesses (CVEs) that comes with
+hearthglyph, and the ones attackers are known to use come first. In the ports of a device, `w` lists them: the
+number, how serious it is out of 10, who could use it (anyone, someone with a login, someone already on that
+computer), and the version that fixes it. `hearthglyph scan --ports common` prints how many, and `--weaknesses` every
+one. `hearthglyph scan --look-up "openssh 9.6p1"` looks one up without scanning.
+
+It only compares versions. Nothing is tried on the device, so it can't say that somebody could break in, and
+finding nothing doesn't mean it's safe. Each one is *likely*, or *maybe* where it can't be told from here: Ubuntu,
+Debian, Red Hat and others often fix a weakness without changing the version, so it says how to check on that
+computer instead.
+
+The list has the programs a scan can name, about 5,700 weaknesses, and says how old it is. `hearthglyph scan
+--update` fetches the latest one, whole, so nobody learns what's on your network. It's made from the US National
+Vulnerability Database's records and CISA's list of weaknesses in use. This product uses the NVD API but is not
+endorsed or certified by the NVD.
+
 `--services mine.json` adds patterns of your own, tried before the ones that come with it (which are in
 `hearthglyph/bench/services.json`, in the same form):
 

@@ -33,8 +33,8 @@ work, and record each push in the log.
 hearthglyph/term/     the toolkit: rendering, input, widgets, layout, app, motion, images, effects,
                       and the `view` workbench (term/view.py)
 hearthglyph/bench/    workbenches: decode, url (+ netcheck), http, colors, fx, ip, dns, mailauth,
-                      headers, sockets, ports, scan (+ portscan, services), netwatch, pcap, capture (each x.py
-                      + x_ui.py)
+                      headers, sockets, ports, scan (+ portscan, services, weaknesses), netwatch,
+                      pcap, capture (each x.py + x_ui.py)
 hearthglyph/cards/    card-game framework, its games (cards/games/) and online play
 hearthglyph/realm/    RPG toolkit: maps, dialogue, events, rules, battles, tactics, adventures
 hearthglyph/games/    the launcher, Kindle, Alien Chase, the showcase and shared game options
@@ -42,7 +42,7 @@ hearthglyph/scaffold.py, testing.py   `hearthglyph new` templates; the pytest pl
 hearthglyph/__main__.py   the `hearthglyph` command: TARGETS, argument groups, one handler each
 docs/                 guides; API.md, CLI.md and GAMES.md are generated (don't edit by hand)
 examples/             tutorials (tNN_*.py) and examples, tested by tests/test_examples.py
-scripts/              make_reference.py, make_screenshots.py, make_gifs.py, make_site.py
+scripts/              make_reference.py, make_screenshots.py, make_gifs.py, make_site.py, make_weaknesses.py
 site/                 the website's own files: assets/ (CSS, JS) and play/bridge.py (hearthglyph
                       in the browser, under Pyodide); make_site.py builds the rest from docs/
 tests/                pytest; headless App and the `pilot`/`snapshot` fixtures
@@ -57,6 +57,7 @@ PYTHONPATH=. python scripts/make_reference.py    # regenerate docs/API.md, CLI.m
 PYTHONPATH=. python scripts/make_reference.py --check
 PYTHONPATH=. python scripts/make_screenshots.py  # docs/images/*.svg
 python scripts/make_site.py --out _site          # the website (CI publishes it on GitHub Pages)
+python scripts/make_weaknesses.py            # the published weaknesses `scan` knows (downloads 120 MB; before a release)
 PYTHONPATH=. python scripts/make_gifs.py ip dns  # docs/images/*.gif (needs '.[gif]')
 ```
 

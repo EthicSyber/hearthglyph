@@ -140,6 +140,11 @@ class Book:
         self.asks: dict[int, tuple[str, bytes]] = {}
         self.patterns: list[_Pattern] = []
 
+    @property
+    def products(self) -> list[tuple[str, str]]:
+        """The programs it can name, each with its ``maker:product``."""
+        return sorted({(p.name, p.cpe) for p in self.patterns if p.name and p.cpe})
+
     def add(self, data: Any, where: str = "the patterns") -> "Book":
         """Take in patterns and questions, ahead of those already here.
 

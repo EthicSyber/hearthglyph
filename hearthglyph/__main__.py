@@ -251,6 +251,11 @@ def build_parser() -> argparse.ArgumentParser:
                          "like 22,80,8000-8100 and udp:53,123")
     pg.add_argument("--services", metavar="FILE", action="append", default=None,
                     help="scan: recognise services by the patterns in a JSON file of your own too (more than once for several)")
+    pg.add_argument("--weaknesses", action="store_true",
+                    help="scan: list every published weakness of what's found, not only how many")
+    pg.add_argument("--look-up", metavar="PRODUCT", default="",
+                    help="scan: what's published about a program, like \"openssh 9.6p1\", without scanning anything")
+    pg.add_argument("--update", action="store_true", help="scan: fetch the latest list of published weaknesses, and stop")
     pg.add_argument("--networks", action="store_true", help="scan: list the networks this computer is on, and stop")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -1415,7 +1420,7 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import json
     import time
     from .bench.portscan import PortScanner, parse_spec
-    from .bench import services
+    from .bench import services, weaknesses
     from .bench.scan import Scanner, local_networks, outside, parse_targets
     from .errors import HearthglyphException
     if args.format not in (None, "text", "json", "csv"):
@@ -1432,6 +1437,19 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return 0
     timeout = 1.5 if args.timeout is None else args.timeout
     try:
+        if args.update:
+            had = weaknesses.load_weaknesses()
+            got = weaknesses.fetch_weaknesses()
+            print(f"{len(got):,} published weaknesses, {got.text}" + (" (you had the latest)" if got.day <= had.day else ""))
+            return 0
+        known = weaknesses.load_weaknesses()
+        if args.look_up:
+            report = known.look_up(known.named(args.look_up, services.load_book().products))
+            if args.format == "json":
+                print(json.dumps(report.to_dict(), indent=2))
+            else:
+                print("\n".join([*_weak_lines(report, True), "· " + known.text, "· " + weaknesses.NOTICE]))
+            return 0
         printing = args.format or not sys.stdout.isatty()
         texts = list(args.args)
         ports = parse_spec(args.ports) if args.ports else None
@@ -1454,7 +1472,7 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     if not printing:
         from .bench.scan_ui import run_scan
-        run_scan(texts, args.pace, timeout, args.mine, args.ports, book, mouse=not args.no_mouse, fps=args.fps,
+        run_scan(texts, args.pace, timeout, args.mine, args.ports, book, known, mouse=not args.no_mouse, fps=args.fps,
                  debug=args.debug, log_file=args.log)
         return 0
     found = scanner.run()
@@ -1464,7 +1482,7 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if there:
             try:
                 prober = PortScanner(there, ports, args.pace, timeout, identify=lambda address, port, turn: services.identify(
-                    address, port, turn=turn, book=book))
+                    address, port, turn=turn, book=book), look_up=known.check)
             except HearthglyphException as e:
                 ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
             if prober.seconds > 10:
@@ -1480,12 +1498,15 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         def plain(text: str) -> str:                     # a device picks its own name: don't let a spreadsheet run it
             return "'" + text if text[:1] in ("=", "+", "-", "@") else text
         if ports is not None:                            # a row for each open port
-            out.writerow(["address", "name", "proto", "port", "usually", "service", "product", "version", "system", "ms"])
+            out.writerow(["address", "name", "proto", "port", "usually", "service", "product", "version", "system", "ms",
+                          "weaknesses", "maybe", "used by attackers", "update to"])
             for h in found.found:
                 for r in h.checked.open if h.checked is not None else ():
                     p = r.found.products[0] if r.found is not None and r.found.products else services.Product("")
                     out.writerow([h.address, plain(h.name), r.proto, r.port, r.service, r.found.service if r.found is not None else "",
-                                  plain(p.name), plain(p.version), plain(p.system), "" if r.ms is None else round(r.ms, 1)])
+                                  plain(p.name), plain(p.version), plain(p.system), "" if r.ms is None else round(r.ms, 1),
+                                  *([len(w.likely), len(w.found) - len(w.likely), " ".join(x.cve for x in w.exploited), w.update_to]
+                                    if (w := next(iter(r.weak or ()), None)) is not None and not w.problem else [""] * 4)])
             return 0
         out.writerow(["address", "name", "what", "mac", "ms", "how", "quiet"])
         for h in found.found:
@@ -1499,16 +1520,43 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             what = h.what + ("" if not h.quiet else " (silent now)" if h.what else "silent now")
             print(f"{h.address:<15}  {h.mac or '-':<17}  {h.name or '-':<28} {what}".rstrip())
             if h.checked is not None:
+                quiet: list[str] = []                    # what's said once for the whole device
                 for r in h.checked.open:
                     speaks = r.found.service if r.found is not None else ""
                     more = ", ".join([r.found.text] + [p.text for p in r.found.products[1:]]) if r.found is not None else ""
                     print(f"    {r.port:>5}/{r.proto}  {speaks or (r.service + '?' if r.service else '-'):<14} {more}".rstrip())
+                    for report in r.weak or ():
+                        if report.found:
+                            print("\n".join("              " + line for line in _weak_lines(report, args.weaknesses, quiet)))
                 print(f"    {len(h.checked.open)} open, {h.checked.refused} closed, {h.checked.unanswered} no answer")
                 for text in h.checked.remarks:
                     print("    ⚠ " + text)
+                for text in quiet:
+                    print("    · " + text)
         for note in found.notes:
             print("· " + note)
+        if any(r.weak for h in found.found if h.checked is not None for r in h.checked.open):
+            print(f"· weaknesses: {known.text}. A match isn't proof that it can be used, and no match isn't proof that it's safe")
+            print("· " + weaknesses.NOTICE)
     return 0
+
+
+def _weak_lines(report: Any, every: bool, quiet: "list[str] | None" = None) -> list[str]:
+    """What's published about a program, for printing: how much and what to do, and ``every`` one if asked. What a Linux
+    maker's own fixes mean goes in ``quiet`` instead, once, if that's given."""
+    out = [("⚠ " if report.found else "") + f"{report.product.text}: {report.text}"]
+    if report.exploited:
+        out.append("  used by attackers: " + ", ".join(w.cve for w in report.exploited[:6]) + (" and more" if len(report.exploited) > 6 else ""))
+    if quiet is None or not report.maker:
+        out += ["  " + line for line in report.advice.splitlines()]
+    else:
+        quiet += [line for line in report.advice.splitlines() if line not in quiet]
+    for w in report.found if every else ():
+        out.append(f"  {w.cve:<16} {'' if w.score is None else w.score:>4} {w.severity:<10} {w.sure:<7} {w.text}")
+        for text in ("" if report.maker else w.why, f"used by attackers since {w.exploited}" if w.exploited else "", f"fixed in {w.fixed}" if w.fixed else ""):
+            if text:
+                out.append(f"  {'':<16} {text}")
+    return out
 
 
 def _netwatch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

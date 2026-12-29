@@ -23,6 +23,14 @@ All notable changes are recorded here. The format follows
   is logged in to, and printers' raw ports and industrial controllers are left alone. `--services FILE` adds
   patterns of your own. In Python it's `hearthglyph.bench.services`: `identify`, `load_book`, `Service`.
 
+- Known weaknesses: the versions a scan finds are looked up in a list of published ones, with those attackers use
+  first, who could use each and the version that fixes it. `w` on a device's ports lists them, `--weaknesses` prints
+  them, and `--look-up "openssh 9.6p1"` needs no scan. Nothing is tried on a device: each is likely, or can't be told
+  from here, such as when a Linux maker fixes without changing the version. The list comes with hearthglyph and
+  works offline; `--update` fetches a newer one. In Python it's `hearthglyph.bench.weaknesses`: `load_weaknesses`,
+  `WeaknessList`, `Report`, `Weakness`. `scripts/make_weaknesses.py` makes the list from the National Vulnerability
+  Database's records and CISA's Known Exploited Vulnerabilities.
+
 ### Changed
 - The `common` ports take in what homes have: cameras, printers, Chromecast, Plex, Home Assistant and Apple file
   sharing. `PortResult` has `proto`, and it's in the JSON that `hearthglyph ports` prints. `parse_ports` takes `most`.

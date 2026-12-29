@@ -15,8 +15,9 @@ from .ports import PortResult, service_name
 from .portscan import DevicePorts, PortScanner, Ports, parse_spec, ranges
 from . import services
 from .scan import Host, LocalNetwork, Scan, Scanner, local_networks, outside, parse_targets
+from .weaknesses import WeaknessList, load_weaknesses
 
-__all__ = ["ScanScene", "DeviceScene", "run_scan", "HOW"]
+__all__ = ["ScanScene", "DeviceScene", "run_scan", "port_prober", "HOW"]
 
 #: The ways a device can have answered, in plain words
 HOW = {"ping": "a ping", "port": "a connection", "neighbour": "its hardware address", "mdns": "mDNS", "upnp": "UPnP",
@@ -45,10 +46,30 @@ def _whats_there(r: PortResult) -> str:
     return f"usually {r.service}" if r.service else "not known"
 
 
-def port_prober(book: "services.Book | None" = None) -> Callable[..., PortScanner]:
-    """What makes a :class:`~hearthglyph.bench.portscan.PortScanner` that asks what's running, too."""
+def _weak(r: PortResult) -> str:
+    """How many weaknesses are published for what's on a port, shortly: the likely ones, or else those that may apply."""
+    out = []
+    for report in r.weak or ():
+        if report.found:
+            rows = report.likely or report.found
+            used = sum(bool(w.exploited) for w in rows)
+            out.append(("" if report.likely else "maybe ") + str(len(rows)) + (f", {used} used" if used else ""))
+    return " + ".join(out)
+
+
+def port_prober(book: "services.Book | None" = None, known: "WeaknessList | None" = None) -> Callable[..., PortScanner]:
+    """What makes a :class:`~hearthglyph.bench.portscan.PortScanner` that asks what's running, too, and looks up what's
+    published about it (in ``known``, or else :func:`~hearthglyph.bench.weaknesses.load_weaknesses`)."""
+    lists = [known] if known is not None else []
+
+    def look_up(results: Sequence[PortResult]) -> None:
+        if not lists:
+            lists.append(load_weaknesses())
+        lists[0].check(results)
+
     def make(*args: Any, **kw: Any) -> PortScanner:
-        return PortScanner(*args, identify=lambda address, port, turn: services.identify(address, port, turn=turn, book=book), **kw)
+        return PortScanner(*args, identify=lambda address, port, turn: services.identify(address, port, turn=turn, book=book),
+                           look_up=look_up, **kw)
     return make
 
 
@@ -354,6 +375,7 @@ class ScanScene(Scene):
             known = [r for r in h.checked.open if r.found is not None and (r.found.text or r.found.service)]
             lines.append((f"Open: {_opened(h.checked) or 'none of those tried'}", th.text))
             lines += [(f"{r.port} {_whats_there(r) or r.found.service}", th.text) for r in known]     # type: ignore[union-attr]
+            lines += [(f"⚠ {r.port}: {w.text}", th.warn) for r in known for w in r.weak or () if w.found]
             lines += [("⚠ " + text, th.warn) for text in h.checked.remarks]
         elif h.ports:
             lines.append(("Accepts connections on " + ranges(h.ports), th.text))
@@ -370,8 +392,8 @@ class ScanScene(Scene):
 
 
 class DeviceScene(Scene):
-    """One device's open ports, with what's running on each. Enter talks to the chosen one by hand (TCP), ``p`` tries other ports, ``r`` tries them
-    again, ``a`` lists the closed and silent ones too, ``x`` stops and ``ctrl+y`` copies the list.
+    """One device's open ports, with what's running on each and how many weaknesses are published for it. Enter talks to the
+    chosen one by hand (TCP), ``w`` lists its weaknesses, ``p`` tries other ports, ``r`` tries them again, ``a`` lists the closed and silent ones too, ``x`` stops and ``ctrl+y`` copies the list.
 
     :param spec: the ports to try, unless ``known`` already has an answer
     :param known: gives what's known of its ports, or None
@@ -390,7 +412,8 @@ class DeviceScene(Scene):
         self.table = Table([Column("port", width=6, align="right"), Column("proto", "", width=4),
                             Column("state", width=10),
                             Column("speaks", "Speaks", width=14, fmt=escape),
-                            Column("service", "What's there", width="1*", fmt=escape), Column("ms", "ms", width=6, align="right")],
+                            Column("service", "What's there", width="1*", fmt=escape),
+                            Column("weak", "Weaknesses", width=20), Column("ms", "ms", width=6, align="right")],
                            on_select=self.talk, empty_text="")
         self.table.focused = True
         self._shown: Any = None
@@ -442,8 +465,21 @@ class DeviceScene(Scene):
 
     def copy(self) -> None:
         """Copy the list, tab-separated."""
-        self.app.copy("".join(f"{r['port']}/{r['proto']}\t{r['state']}\t{r['speaks']}\t{r['service']}\n" for r in self.table.view))
+        self.app.copy("".join(f"{r['port']}/{r['proto']}\t{r['state']}\t{r['speaks']}\t{r['service']}\t{r['weak']}\n" for r in self.table.view))
         self.app.toast("copied")
+
+    def weaknesses(self) -> None:
+        """List what's published about what's on the chosen port."""
+        row = self.table.current
+        r = row.get("result") if row else None
+        reports = [w for w in (r.weak if r is not None else None) or () if w.found]
+        if reports:
+            from .weaknesses_ui import WeaknessScene
+            self.app.push(WeaknessScene(reports))
+        elif r is not None and r.weak:
+            self.app.toast(f"{r.weak[0].product.name}: {r.weak[0].text}")
+        else:
+            self.app.toast("nothing to look up on this port")
 
     def talk(self, row: dict[str, Any]) -> None:
         """Talk to a port by hand."""
@@ -467,6 +503,9 @@ class DeviceScene(Scene):
             if ev == "x":
                 self.stop()
                 return True
+            if ev == "w":
+                self.weaknesses()
+                return True
             if ev == "a":
                 self.show_all = not self.show_all
                 return True
@@ -484,6 +523,8 @@ class DeviceScene(Scene):
         if r is None or r.found is None:
             return []
         f, out = r.found, []
+        for w in r.weak or ():
+            out.append(f"{'⚠' if w.found else ' '} {w.product.name}: {w.text}" + ("  (w lists them)" if w.found else ""))
         if f.title:
             out.append(f"  Its page is called {f.title!r}")
         if f.said and f.said != f.text:
@@ -497,16 +538,17 @@ class DeviceScene(Scene):
         return out
 
     def _fill(self, device: DevicePorts) -> None:
-        now = (self.show_all, len(device.open), device.tried, sum(r.found is not None for r in device.open), id(self.probe))
+        now = (self.show_all, len(device.open), device.tried, sum((r.found is not None) + (r.weak is not None) for r in device.open),
+               id(self.probe))
         if now == self._shown:
             return
         self._shown = now
         rows = [{"port": r.port, "proto": r.proto, "state": "open", "service": _whats_there(r),
-                 "speaks": r.found.service if r.found is not None else "", "result": r,
+                 "speaks": r.found.service if r.found is not None else "", "result": r, "weak": _weak(r),
                  "ms": "" if r.ms is None else f"{r.ms:.0f}"} for r in device.open]
         if self.show_all:
             for state, those in (("closed", device.closed), ("no answer", device.silent)):
-                rows += [{"port": port, "proto": proto, "state": state, "speaks": "", "ms": "",
+                rows += [{"port": port, "proto": proto, "state": state, "speaks": "", "weak": "", "ms": "",
                           "service": f"usually {service_name(port, proto)}" if service_name(port, proto) else ""}
                          for proto, port in those]
             rows.sort(key=lambda r: (r["proto"], r["port"]))
@@ -536,13 +578,13 @@ class DeviceScene(Scene):
         self.table.draw(panel(s, Rect(0, 2, W, H - 3 - len(notes)), "All ports tried" if self.show_all else "Open ports", focus=True))
         for i, line in enumerate(notes):
             s.text(1, H - 1 - len(notes) + i, truncate(line, W - 2), th.warn if notes[i].startswith("⚠") else th.muted)
-        key_hints(s, H - 1, ([("x", "stop")] if self.busy else [("enter", "talk to it"), ("r", "again"), ("p", "other ports")])
+        key_hints(s, H - 1, ([("x", "stop")] if self.busy else [("enter", "talk to it"), ("w", "weaknesses"), ("r", "again"), ("p", "other ports")])
                   + [("a", "only open" if self.show_all else "closed too"), ("?", "keys"), ("esc", "back")])
 
 
 def run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = "",
-             book: "services.Book | None" = None, **app_options: Any) -> None:
+             book: "services.Book | None" = None, known: "WeaknessList | None" = None, **app_options: Any) -> None:
     """Open the scan screen."""
-    app = App(ScanScene(targets, pace, timeout, mine, ports=ports, prober=port_prober(book)), title="scan", **app_options)
+    app = App(ScanScene(targets, pace, timeout, mine, ports=ports, prober=port_prober(book, known)), title="scan", **app_options)
     app.keymap.standard()
     app.run()

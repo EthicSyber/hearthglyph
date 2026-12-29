@@ -87,6 +87,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: finding devices](#workbench-finding-devices)
 - [Workbench: port scans](#workbench-port-scans)
 - [Workbench: what's running on a port](#workbench-whats-running-on-a-port)
+- [Workbench: known weaknesses](#workbench-known-weaknesses)
+- [Workbench: the weaknesses screen](#workbench-the-weaknesses-screen)
 - [Workbench: the scan screens](#workbench-the-scan-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
@@ -6774,14 +6776,15 @@ anything it says first). In port order. Only check hosts you own or may test.
 
 :raises HearthValueError: the host doesn't resolve, or there are too many ports
 
-### `PortResult(port: int, state: str, ms: float | None = None, banner: str = '', error: str = '', proto: str = 'tcp', found: Service | None = None)`
+### `PortResult(port: int, state: str, ms: float | None = None, banner: str = '', error: str = '', proto: str = 'tcp', found: Service | None = None, weak: list[Report] | None = None)`
 
 *class*
 
 What a port did when connected to: `open` (something answered), `closed` (refused) or
 `filtered` (no answer at all: a firewall drops it, or the host is down), and any greeting it sent. `service`
 is what usually listens there; `found` is what really does, once `hearthglyph.bench.services.identify`
-has asked.
+has asked, and `weak` what's published about each program there, once a
+`hearthglyph.bench.weaknesses.WeaknessList` has checked.
 
 - `.service`
 - `.to_dict() -> dict`
@@ -7071,7 +7074,7 @@ Try ports on each address (`parse_spec` says how to write them), and give what c
 
 :raises HearthValueError: a port can't be read, or it's too many at once
 
-### `PortScanner(addresses: Sequence[str], ports: Ports, pace: float = 100, timeout: float = 1.5, dialler: Asker | None = None, on_change: Callable[[], None] | None = None, identify: 'Callable[..., Service] | None' = None)`
+### `PortScanner(addresses: Sequence[str], ports: Ports, pace: float = 100, timeout: float = 1.5, dialler: Asker | None = None, on_change: Callable[[], None] | None = None, identify: 'Callable[..., Service] | None' = None, look_up: 'Callable[[Sequence[PortResult]], None] | None' = None)`
 
 *class* · extends `Paced`
 
@@ -7083,6 +7086,8 @@ address; `start` does it in the background, where `so_far` is what's found.
 - `dialler` — what to ask through (tests pass a pretend one)
 - `identify` — finds out what's on each open TCP port afterwards, such as
     `hearthglyph.bench.services.identify` (nothing does, unless you say)
+- `look_up` — is given each device's open ports after that, to add what's published about them, such as
+    `hearthglyph.bench.weaknesses.WeaknessList.check`
 
 - `.seconds` — About how long it takes at this pace, if most ports answer or refuse. A device that ignores them takes longer.
 - `.so_far() -> dict[str, DevicePorts]` — A copy of what's been found, safe to read while it runs.
@@ -7223,6 +7228,7 @@ left (negative once expired), and the `tls` version agreed.
 
 Questions to ask and patterns to recognise services by. `load_book` makes one.
 
+- `.products` — The programs it can name, each with its `maker:product`.
 - `.add(data: Any, where: str = 'the patterns') -> 'Book'` — Take in patterns and questions, ahead of those already here.
 - `.read(parts: dict[str, str], into: Service) -> Service` — Recognise what can be in the parts of an answer, and add it to `into`.
 
@@ -7247,6 +7253,121 @@ A file of patterns that can't be used.
 
 The computer's name and its Windows version, from the answer to the first step of a Windows sign-in (NTLM's
 challenge, which holds both before anybody has said who they are). None if it isn't there.
+
+## Workbench: known weaknesses
+
+`hearthglyph.bench.weaknesses` — What ``hearthglyph scan`` uses to look versions up in a list of published weaknesses. Nothing is tried on a device.
+
+### `load_weaknesses(path: 'str | Path | None' = None) -> WeaknessList`
+
+*function*
+
+The list of weaknesses: the one at `path`, or the newer of the one that came with hearthglyph and the one
+`fetch_weaknesses` saved.
+
+:raises WeaknessError: it isn't a list of weaknesses
+:raises StorageError: it can't be read
+
+### `WeaknessList(data: Any, where: str = 'the list')`
+
+*class*
+
+A list of published weaknesses, of a `date` (such as `2026-12-29`). `load_weaknesses` reads one.
+
+- `data` — the list as JSON gives it: `date`, `products` (rows by `maker:product`) and `exploited`
+:raises WeaknessError: it isn't such a list
+
+- `.age(today: '_dt.date | None' = None) -> int` — How many days old it is.
+- `.text` — How old it is, in words, and what to do if it's old.
+- `.look_up(product: Product, system: str = '') -> Report` — What's published about a product. `system` is what else is known of the computer it's on, such as what another of its services said.
+- `.check(results: Sequence[PortResult]) -> None` — Look up what was found on a device's ports, and put it in each one's `weak`. What one service says of the system is taken into account for the others.
+- `.named(text: str, names: Iterable[tuple[str, str]]) -> Product` — A product from what someone typed, such as `apache 2.4.49` or `openssh 9.6p1 Ubuntu`. `names` are the pairs of name and `maker:product` to choose from (see `hearthglyph.bench.services.Book.products`).
+
+### `Report(product: Product, date: str = '', found: list[Weakness] = <factory>, problem: str = '', maker: str = '', look: str = '', page: str = '', age: str = '')`
+
+*class*
+
+What the list of `date` has for a `product`: the weaknesses `found`: the likely
+ones first, and among those the ones attackers use, then the most serious. `problem` says why it couldn't
+be looked up, if it couldn't; `maker` is the Linux maker that may have fixed them already, `look`
+what to run on that computer to see, and `page` its page about a weakness (put the number in with `format`). `age` says how
+old the list is.
+
+- `.likely`
+- `.exploited`
+- `.update_to` — What to update to, for every fix the list knows of: `2.4.51 or later`, or `something later than 2.4.71` if that's the last one known to have a weakness. Empty if the list gives no fixes.
+- `.text` — In a few words, such as `3 published weaknesses, 1 used by attackers`. Never that it's safe.
+- `.advice` — What to do about it, in a sentence or two.
+- `.to_dict() -> dict[str, Any]`
+
+### `Weakness(cve: str, score: float | None = None, reach: str = '', text: str = '', exploited: str = '', ransomware: bool = False, fixed: str = '', last: str = '', sure: str = 'likely', why: str = '')`
+
+*class*
+
+One published weakness: its `cve` number, `score` out of 10 (None if nobody has given one), who can use it
+(`reach`, a key of :data:`REACH`) and what it is. `exploited` is the day CISA listed it as used by attackers (empty
+if it isn't), and `ransomware` whether ransomware is known to. `fixed` is the version that fixes it, or else `last` is the
+last one known to have it; both are empty if the list doesn't say.
+`sure` is `likely` or `unsure`, and `why` says what stands in the way.
+
+- `.severity` — `critical`, `high`, `medium` or `low`, by the usual limits (9, 7 and 4); `not scored` without one.
+- `.link`
+- `.to_dict() -> dict[str, Any]`
+
+### `fetch_weaknesses(url: str = LIST_URL, get: 'Callable[[str], bytes] | None' = None) -> WeaknessList`
+
+*function*
+
+Get the latest list and keep it for next time. The whole list is fetched, so nobody learns what you looked up. If
+what you have is as new, that's what comes back.
+
+- `get` — what downloads it (tests pass their own)
+:raises WeaknessError: it couldn't be fetched, or isn't a list of weaknesses
+
+### `WeaknessError`
+
+*exception* · extends `HearthValueError`
+
+A list of weaknesses that can't be used or fetched.
+
+### `compare_versions(a: str, b: str) -> int`
+
+*function*
+
+Which of two versions is later: below 0 if `a` is earlier, 0 if they're the same, above 0 if it's later.
+`1.0.1` comes before `1.0.1g`, and `2.0rc1` before `2.0`, which is the same as `2.0.0`.
+
+### `in_range(version: str, text: str) -> 'bool | None'`
+
+*function*
+
+Whether a version is in a range written like `>=2.4.0 <2.4.51` (`*` is every version). None if it can't be
+told, because the version is cut short: `2.4` could be 2.4.1 or 2.4.60.
+
+### `fixes_quietly(system: str) -> str`
+
+*function*
+
+The Linux maker a service's `system` names (`Ubuntu` for `Ubuntu-3ubuntu13.5`), if it's one that fixes
+weaknesses without changing the version. Otherwise empty.
+
+## Workbench: the weaknesses screen
+
+`hearthglyph.bench.weaknesses_ui`
+
+### `WeaknessScene(reports: Sequence[Report])`
+
+*class* · extends `Scene`
+
+The published weaknesses of one or more programs, worst first, and what to do about them. `tab` shows the next
+program, `l` only the likely ones, and `ctrl+y` copies the list.
+
+- `reports` — from `hearthglyph.bench.weaknesses.WeaknessList.look_up`
+
+- `.report` — The one on screen.
+- `.copy() -> None` — Copy the list, tab-separated, with a link for each.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Workbench: the scan screens
 
@@ -7286,8 +7407,8 @@ that it's yours to test.
 
 *class* · extends `Scene`
 
-One device's open ports, with what's running on each. Enter talks to the chosen one by hand (TCP), `p` tries other ports, `r` tries them
-again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies the list.
+One device's open ports, with what's running on each and how many weaknesses are published for it. Enter talks to the
+chosen one by hand (TCP), `w` lists its weaknesses, `p` tries other ports, `r` tries them again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies the list.
 
 - `spec` — the ports to try, unless `known` already has an answer
 - `known` — gives what's known of its ports, or None
@@ -7300,21 +7421,23 @@ again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies t
 - `.run(spec: str) -> None` — Try these ports.
 - `.stop() -> None` — Stop, keeping what's been found.
 - `.copy() -> None` — Copy the list, tab-separated.
+- `.weaknesses() -> None` — List what's published about what's on the chosen port.
 - `.talk(row: dict[str, Any]) -> None` — Talk to a port by hand.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = '', book: 'services.Book | None' = None, **app_options: Any) -> None`
+### `run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, ports: str = '', book: 'services.Book | None' = None, known: 'WeaknessList | None' = None, **app_options: Any) -> None`
 
 *function*
 
 Open the scan screen.
 
-### `port_prober(book: 'services.Book | None' = None) -> Callable[..., PortScanner]`
+### `port_prober(book: 'services.Book | None' = None, known: 'WeaknessList | None' = None) -> Callable[..., PortScanner]`
 
 *function*
 
-What makes a `hearthglyph.bench.portscan.PortScanner` that asks what's running, too.
+What makes a `hearthglyph.bench.portscan.PortScanner` that asks what's running, too, and looks up what's
+published about it (in `known`, or else `hearthglyph.bench.weaknesses.load_weaknesses`).
 
 ## Workbench: netwatch
 

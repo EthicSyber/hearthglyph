@@ -148,3 +148,7 @@ written, and [TESTING.md](docs/TESTING.md) for what the tests cover and what to 
 ## Licence and credit
 
 MIT. See [LICENSE](LICENSE). Made by [EthicSyber](https://github.com/EthicSyber).
+
+The list of published weaknesses (`hearthglyph/bench/weaknesses.json`) is made from CVE records, copyright © The MITRE
+Corporation, and CISA's Known Exploited Vulnerabilities; their terms are at the top of the file. This product uses the
+NVD API but is not endorsed or certified by the NVD.

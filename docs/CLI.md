@@ -23,8 +23,9 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--listen PORT] [--everywhere] [--echo] [--say TEXT]
                    [--ending {none,LF,CRLF}] [--wait SECONDS] [--hex] [--mine]
                    [--timeout SECONDS] [--pace N] [--ports PORTS]
-                   [--services FILE] [--networks] [--every SECONDS]
-                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
+                   [--services FILE] [--weaknesses] [--look-up PRODUCT]
+                   [--update] [--networks] [--every SECONDS] [--slow MS]
+                   [--rounds N] [--capture IFACE] [--interfaces]
                    [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
                    [--protocol FILE] [--protocols] [--messages]
                    [--extract DIR] [--packets N] [--seconds S] [--level N]
@@ -251,6 +252,12 @@ ports and scan:
                         udp:53,123
   --services FILE       scan: recognise services by the patterns in a JSON
                         file of your own too (more than once for several)
+  --weaknesses          scan: list every published weakness of what's found,
+                        not only how many
+  --look-up PRODUCT     scan: what's published about a program, like "openssh
+                        9.6p1", without scanning anything
+  --update              scan: fetch the latest list of published weaknesses,
+                        and stop
   --networks            scan: list the networks this computer is on, and stop
 
 netwatch:

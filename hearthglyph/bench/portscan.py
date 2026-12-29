@@ -380,11 +380,14 @@ class PortScanner(Paced):
     :param dialler: what to ask through (tests pass a pretend one)
     :param identify: finds out what's on each open TCP port afterwards, such as
         :func:`hearthglyph.bench.services.identify` (nothing does, unless you say)
+    :param look_up: is given each device's open ports after that, to add what's published about them, such as
+        :meth:`hearthglyph.bench.weaknesses.WeaknessList.check`
     """
 
     def __init__(self, addresses: Sequence[str], ports: Ports, pace: float = 100, timeout: float = 1.5,
                  dialler: Asker | None = None, on_change: Callable[[], None] | None = None,
-                 identify: "Callable[..., Service] | None" = None):
+                 identify: "Callable[..., Service] | None" = None,
+                 look_up: "Callable[[Sequence[PortResult]], None] | None" = None):
         super().__init__(pace, timeout, on_change)
         self.addresses = list(dict.fromkeys(addresses))
         self.ports = ports
@@ -397,7 +400,7 @@ class PortScanner(Paced):
         self.found = {a: DevicePorts(a) for a in self.addresses}
         self.finished = False
         self._dialler = dialler
-        self._identify = identify
+        self._identify, self._look_up = identify, look_up
         self._turns = threading.Lock()
 
     @property
@@ -442,6 +445,9 @@ class PortScanner(Paced):
             dialler.close()
         if self._identify is not None:
             self._whats_there(self._identify)
+        if self._look_up is not None:
+            for d in self.so_far().values():
+                self._look_up(d.open)
         self.finished = not self._stop.is_set()
         self.doing, self.progress = "done" if self.finished else "stopped", 1.0
         self._changed()
