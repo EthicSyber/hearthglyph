@@ -270,6 +270,10 @@ def build_parser() -> argparse.ArgumentParser:
     pg.add_argument("--repeat", type=float, metavar="MINUTES", default=0.0,
                     help="scan: do it again every so often, and say what's new each time (--rounds N to stop after N)")
     pg.add_argument("--networks", action="store_true", help="scan: list the networks this computer is on, and stop")
+    fw = ap.add_argument_group("firewall", "With --format or --allowed (or when the output isn't a terminal) the answer is printed.")
+    fw.add_argument("--allowed", metavar="WORDS", default="",
+                    help='would a connection be let through, and which rule decides? "in tcp 22 from 192.168.1.50", "out udp 53 to 1.1.1.1", '
+                         '"in ping", "in tcp 8000 for python.exe". Nothing is sent. Exits with 0 if so, 1 if not, 3 if it depends')
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -1446,6 +1450,8 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("firewall reads one file at a time")
     path = args.args[0] if args.args else ""
+    if args.allowed:
+        return _allowed(args, ap, path)
     if not args.format and sys.stdout.isatty() and path != "-":
         from .bench.firewall_ui import run_firewall
         try:
@@ -1481,6 +1487,37 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             for note in wall.notes:
                 print("· " + note)
     return 1 if all(w.problem for w in walls) else 0
+
+
+def _allowed(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
+    import json
+    from .bench.allowed import YES_NO, Here, decide_all, parse_connection, this_computer
+    from .bench.firewall import read_file, read_firewalls, read_text
+    from .errors import HearthglyphException
+    if args.format == "csv":
+        ap.error("--allowed prints --format text or json")
+    try:
+        asked = parse_connection(args.allowed)
+        walls = read_text(sys.stdin.buffer.read().decode("utf-8", "replace")) if path == "-" else read_file(path) if path else read_firewalls()
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    verdict, answers, notes = decide_all(walls, asked, Here() if path else this_computer())
+    if args.format == "json":
+        print(json.dumps({"asked": asked.text, "verdict": verdict, "text": YES_NO[verdict], "answers": [a.to_dict() for a in answers], "notes": notes}, indent=2))
+    else:
+        print(f"{asked.text}\n{YES_NO[verdict]}")
+        for a in answers:
+            print(f"\n{a.wall}: {a.text}")
+            if not a.verdict and len(a.ways) > 1:
+                for way in a.ways[:12]:
+                    print(f"  - {way.text}")
+                if len(a.ways) > 12:
+                    print(f"  and {len(a.ways) - 12} more (--format json has them)")
+            for note in a.notes:
+                print("  · " + note)
+        for n, note in enumerate(notes):
+            print(("" if n else "\n") + "· " + note)
+    return {"allow": 0, "block": 1, "refuse": 1}.get(verdict, 3)
 
 
 def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

@@ -67,7 +67,7 @@ the last.
 
 **0.24, firewall:**
 - reading the rules of pf, nftables and Windows Firewall in one form (built: `hearthglyph firewall`)
-- an audit and a "would this be allowed?" simulator
+- an audit and a "would this be allowed?" simulator (the simulator is built: `hearthglyph firewall --allowed`)
 - one rule language
 - safe apply with rollback
 - blocklists and logs

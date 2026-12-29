@@ -118,7 +118,7 @@ def test_nftables():
         "block in when invalid", "allow in when established", "allow in when related", "allow in came by lo",
         "allow in icmp type destination-unreachable,echo-request only if: limit rate 10/second burst 5 packets", "allow in icmp6",
         "allow in IPv4 tcp from @office to port 22,8000-8010", "block in IPv4 udp from not 10.0.0.0/8 to port not 53",
-        "jump dns in tcp,udp to port 53", "refuse in tcp to port 0-1023", "note in only if: tcp flags syn / fin, syn, rst, ack add @bad { ip saddr }",
+        "jump dns in tcp,udp to port 53", "refuse in tcp to port 0-1023", "note in only if: tcp flags syn / fin, syn, rst, ack",
         "return in IPv4 from 10.0.0.5-10.0.0.9 came by not eth0", "allow in tcp to port 80", "jump dns in tcp to port 81",
         "allow IPv4 from 192.168.0.0/16", "allow IPv6 udp from fe80::/10 to port 5353", "block out IPv4 to 10.8.0.0/24 leaves by wg*"]
     assert wall.on and [wall.default(w) for w in ("in", "out", "forward")] == ["block", "allow", "allow"]
@@ -132,7 +132,7 @@ def test_nftables():
 def test_what_cant_be_placed_is_kept_as_words():
     wall = parse_nft(IPTABLES)
     assert said(wall) == ["allow in IPv4 when related,established", "allow in IPv4 tcp to port 22,80", "block in IPv4 only if: fib daddr type broadcast",
-                          'block in IPv4 only if: xt match "string"', "block in IPv4 only if: tcp flags != syn / fin, syn, rst, ack ct state new"]
+                          'block in IPv4 only if: xt match "string"', "block in IPv4 when new only if: tcp flags != syn / fin, syn, rst, ack"]
     assert any("couldn't show in full" in n for n in wall.notes)
 
     def one(rule):
@@ -142,6 +142,13 @@ def test_what_cant_be_placed_is_kept_as_words():
                  "ether saddr 00:11:22:33:44:55 ip saddr 10.0.0.1 accept"):
         (r,) = one(rule)
         assert r.action == "allow" and r.also, rule                    # never looks wider than it is
+    # what follows a part like that is still read
+    assert [r.text for r in one("fib daddr type local tcp dport vmap { 22 : accept, 80 : drop }")] == [
+        "allow in tcp to port 22 only if: fib daddr type local", "block in tcp to port 80 only if: fib daddr type local"]
+    assert one("limit rate over 10 mbytes/second burst 5 kbytes tcp dport 22 drop")[0].dport == ("22",)
+    assert one("ether saddr 00:11:22:33:44:55 tcp dport 22 drop")[0].dport == ("22",)
+    (r,) = one("ip saddr . tcp dport vmap { 10.0.0.1 . 22 : accept }")
+    assert r.action == "unread"                                        # not taken for one that only counts
     (r,) = one("tcp dport vmap @ports")
     assert r.action == "unread" and r.also
     assert not parse_nft("").on and parse_nft("").default("in") == "allow"
@@ -241,7 +248,7 @@ def test_asking_each_system(monkeypatch):
     assert len(linux.rules) == 17
     alf, pf = read_firewalls(run, "darwin")
     assert alf.on and len(alf.rules) == 3 and pf.on and pf.sets == {"bad": ("1.2.3.4",)}
-    assert pf.chains[-1].name == "com.apple/a" and any("com.apple/b" in n for n in pf.notes) and any("NAT" in n for n in pf.notes)
+    assert [(c.name, [r.action for r in c.rules]) for c in pf.chains[1:]] == [("com.apple/a", ["block"]), ("com.apple/b", ["unread"])] and any("com.apple/b" in n for n in pf.notes) and any("NAT" in n for n in pf.notes)
     with pytest.raises(FirewallError, match="isn't built"):
         read_firewalls(run, "sunos5")
 

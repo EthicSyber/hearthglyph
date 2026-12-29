@@ -131,16 +131,18 @@ class Rule:
 @dataclass
 class Chain:
     """Rules looked at together. ``direction`` is empty for one that's only reached by a jump, and ``default`` is what
-    happens when no rule in it decides (empty if it says nothing). ``table`` is what its sets belong to."""
+    happens when no rule in it decides (empty if it says nothing). ``table`` is what its sets belong to, and ``hook``
+    is where in its way through the system nftables looks at a packet (``input``, ``prerouting``...)."""
     name: str
     direction: str = ""
     default: str = ""
     rules: list[Rule] = field(default_factory=list)
     priority: int = 0
     table: str = ""
+    hook: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "direction": self.direction, "default": self.default, "priority": self.priority, "table": self.table,
+        return {"name": self.name, "direction": self.direction, "default": self.default, "priority": self.priority, "table": self.table, "hook": self.hook,
                 "rules": [r.to_dict() for r in self.rules]}
 
 
@@ -148,13 +150,14 @@ class Chain:
 class Profile:
     """Windows' settings for one kind of network (``domain``, ``private`` or ``public``). ``active`` says whether the
     computer is on one now, or None if that isn't known, and ``shut`` that everything coming in is blocked,
-    whatever the rules allow."""
+    whatever the rules allow. If ``local`` is False, only the organisation's rules count there."""
     name: str
     on: bool = True
     incoming: str = "block"
     outgoing: str = "allow"
     shut: bool = False
     active: bool | None = None
+    local: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return {f.name: getattr(self, f.name) for f in fields(self)}
@@ -324,7 +327,49 @@ class _NftRule:
         while self.i < len(self.t) and (deep > 0 or self.t[self.i] not in _NFT_STOPS):
             deep += (self.t[self.i] == "{") - (self.t[self.i] == "}")
             self.i += 1
+        if "vmap" in self.t[start:self.i]:                             # what it does is in there too
+            self.r.action = "unread"
+        self.keep(start)
+
+    def keep(self, start: int) -> None:
+        """Keep what's been read since ``start`` as words."""
         self.also.append(" ".join(self.t[start:self.i]).replace(" ,", ","))
+
+    def phrase(self) -> bool:
+        """Read past one condition that has no place of its own but whose end is known, and keep it as words. Without this,
+        what comes after it would be taken for a part of it."""
+        a, b, start = self.peek(), self.peek(1), self.i
+        fine = True
+        if a == "limit" and b == "rate":
+            self.i += 3 + (self.peek(2) == "over")
+            if self.peek().startswith(("bytes/", "kbytes/", "mbytes/")):
+                self.i += 1
+            if self.peek() == "burst":
+                self.i += 3
+        elif a == "xt" and b == "match":
+            self.i += 3
+        else:
+            if a == "fib":
+                while self.i < len(self.t) and self.t[self.i] not in ("type", "oif", "oifname"):
+                    self.i += 1
+                self.i += 1
+            elif a in ("meta", "ether", "ip", "ip6", "icmp", "icmpv6") or a == "tcp" and b == "flags" or a == "ct" and b in ("mark", "status", "zone", "direction"):
+                self.i += 2
+            else:
+                return False
+            self.i += self.peek() in _NFT_OPS
+            fine = self.peek() not in ("", ".", "&", "|", "^", "and", "or", "xor", "/", "set", "vmap", "map") and self.peek() not in _NFT_STOPS
+            if fine:
+                self.values()
+                if a == "tcp" and self.peek() == "/":
+                    self.i += 1
+                    self.values()
+                fine = self.peek() not in (".", "&", "|", "^", "<<", ">>", "and", "or", "xor", "/", "map", "vmap") and self.peek() not in _NFT_OPS
+        if not fine:
+            self.i = start
+            return False
+        self.keep(start)
+        return True
 
     def put(self, name: str, start: int, only: bool = True) -> bool:
         """Read ``[op] value`` into a field. False if it has to be left as words."""
@@ -463,9 +508,11 @@ class _NftRule:
             elif self.table is not None:                               # nothing should follow a verdict map
                 self.i += 1
                 self.also.append(tok)
-            elif not self.select():
+            elif not self.select() and not self.phrase():
                 self.leave(start)
         r.also = tuple(self.also)
+        if any("vmap" in a.split() for a in r.also):
+            r.action = "unread"
         if self.table is not None and r.action != "unread":
             for made in self.table:
                 made.also = r.also
@@ -528,7 +575,8 @@ def parse_nft(text: str) -> Firewall:
         m = re.match(r"type (\w+) hook (\w+)(?: devices? .*?)? priority ([^;]+);", line)
         if m:
             kind = m.group(1)
-            chain.direction = _NFT_HOOKS.get(m.group(2), "")
+            chain.hook = m.group(2)
+            chain.direction = _NFT_HOOKS.get(chain.hook, "")
             chain.priority = _priority(m.group(3))
             said = re.search(r"policy (\w+)", line)
             chain.default = _NFT_ENDS.get(said.group(1), "allow") if said else "allow"
@@ -699,23 +747,24 @@ def _pf_rule(line: str, chain: str) -> Rule | None:
     return r
 
 
-def parse_pf(rules: str, info: str = "", anchors: Mapping[str, str] | None = None, tables: Mapping[str, str] | None = None) -> Firewall:
+def parse_pf(rules: str, info: str = "", anchors: Mapping[str, str | None] | None = None, tables: Mapping[str, str] | None = None) -> Firewall:
     """Read what ``pfctl -s rules`` prints, and with it ``pfctl -s info``, the rules of each anchor by name, and what's in
-    each table by name."""
+    each table by name. An anchor whose rules are None is one that couldn't be read."""
     wall = Firewall("pf", "pf", order="last")
     m = re.search(r"Status:\s*(\w+)", info)
     wall.on = m.group(1).lower() == "enabled" if m else None if info else True
     for name, text in {"": rules, **(anchors or {})}.items():
         chain = Chain(name or "main", "" if name else "any", "" if name else "allow")
-        for line in _clean(text).splitlines():
+        if text is None:
+            chain.rules.append(Rule("unread", "any", chain=chain.name, raw=f"the rules in {name}"))
+        for line in _clean(text or "").splitlines():
             line = line.strip()
             if not line or line.startswith(("#", "No ALTQ", "ALTQ related", "pfctl:")):
                 continue
             got = _pf_rule(line, chain.name)
             if got is not None:
                 chain.rules.append(got)
-        if chain.rules or not name:
-            wall.chains.append(chain)
+        wall.chains.append(chain)
     for name, text in (tables or {}).items():
         wall.sets[name] = tuple(text.split()[:_MOST])
     return wall
@@ -867,7 +916,7 @@ def parse_windows(keys: Registry, active: Sequence[str] | None = None, say: Call
                 said.update({k.lower(): v for k, v in keys.get(f"{store}\\{folder}", {}).items()})
         wall.profiles.append(Profile(name, bool(said.get("enablefirewall", 1)), "block" if said.get("defaultinboundaction", 1) else "allow",
                                      "block" if said.get("defaultoutboundaction", 0) else "allow", bool(said.get("donotallowexceptions", 0)),
-                                     None if active is None else name in active))
+                                     None if active is None else name in active, bool(said.get("allowlocalpolicymerge", 1))))
         if said.get("allowlocalpolicymerge", 1) == 0:
             wall.notes.append(f"on {name} networks only the organisation's rules count, not this computer's own")
     now = [p for p in wall.profiles if p.active]
@@ -1009,13 +1058,12 @@ def _read_pf(run: Runner) -> Firewall:
     if code != 0:
         return Firewall("pf", "pf", order="last", problem=f"pfctl couldn't list the rules: {err.strip()[:200]}")
     names = [n.strip() for n in run([pfctl, "-v", "-s", "Anchors"])[1].splitlines() if n.strip()]
-    anchors = {}
+    anchors: dict[str, str | None] = {}
     failed = []
     for name in names:
         code, text, _err = run([pfctl, "-a", name, "-s", "rules"])
-        if code == 0:
-            anchors[name] = text
-        else:
+        anchors[name] = text if code == 0 else None
+        if code != 0:
             failed.append(name)
     wall = parse_pf(rules, info, anchors)
     for rule in wall.rules:

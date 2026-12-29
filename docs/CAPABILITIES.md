@@ -712,6 +712,22 @@ hearthglyph firewall server.nft
 hearthglyph firewall --format csv > rules.csv      # or text, or json
 ```
 
+**Would this be allowed?** `t` on that screen, or `--allowed` on the command line, takes a connection in plain words and says
+whether it would be let through, and which rule decides. Nothing is sent: it only reads the rules.
+
+```sh
+hearthglyph firewall --allowed "in tcp 22 from 192.168.1.50"
+hearthglyph firewall --allowed "out udp 53 to 1.1.1.1"
+hearthglyph firewall --allowed "in tcp 445 on public"           # Windows: on that kind of network
+hearthglyph firewall server.nft --allowed "in ping"             # rules saved from another computer
+```
+
+Leave the program out and it looks for the one listening on that port here; name it with `for` (`in tcp 8000 for
+python.exe`). If the answer turns on something it can't know, it says "it depends" and lists each way it could go: who it's from,
+which program, or a part of a rule in the firewall's own words. A Mac's two firewalls both have to let a connection
+through, so without sudo the answer for pf is missing. It's about the first packet of a new connection, and it doesn't take rules
+that change addresses (NAT) into account. In a script, it exits with 0 for yes, 1 for no and 3 for "it depends".
+
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and

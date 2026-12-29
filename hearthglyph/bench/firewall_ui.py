@@ -3,15 +3,17 @@ from __future__ import annotations
 
 from typing import Any, Callable, Sequence
 
-from ..term import App, Keymap, RecordView, Scene, key_hints, panel
+from ..errors import HearthglyphException
+from ..term import App, Keymap, RecordView, Scene, TextInput, key_hints, panel
 from ..term.buffer import Surface
 from ..term.keys import Key
 from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate, wrap
+from .allowed import YES_NO, Answer, Here, decide_all, parse_connection, this_computer
 from .firewall import ACTIONS, ORDERS, Firewall, Rule, read_firewalls
 
-__all__ = ["FirewallScene", "RuleScene", "run_firewall"]
+__all__ = ["FirewallScene", "RuleScene", "AllowedScene", "run_firewall"]
 
 COLUMNS = ["does", "way", "protocol", "from", "to", "program", "networks", "only if", "name", "where"]
 
@@ -33,14 +35,17 @@ def _row(r: Rule) -> dict[str, Any]:
 
 class FirewallScene(Scene):
     """A firewall's rules in one form. ``tab`` shows the next firewall (a Mac has two), enter a rule in full, ``a`` the
-    rules that are turned off too, ``r`` reads them again, and ``/`` filters (``does = allow``, ``to ~ 22``). Nothing is changed.
+    rules that are turned off too, ``t`` tries a connection against them, ``r`` reads them again, and ``/`` filters (``does = allow``, ``to ~ 22``). Nothing is changed.
 
     :param walls: firewalls read already, such as from a file (this computer's unless you give some)
     :param reader: what reads this computer's (tests pass their own)
     :param source: what to call where they came from
+    :param about: what finds out about this computer, for trying a connection (tests pass their own)
     """
 
-    def __init__(self, walls: Sequence[Firewall] | None = None, reader: Callable[[], list[Firewall]] = read_firewalls, source: str = ""):
+    def __init__(self, walls: Sequence[Firewall] | None = None, reader: Callable[[], list[Firewall]] = read_firewalls, source: str = "",
+                 about: Callable[[], Here] = this_computer):
+        self.about = None if walls is not None else about
         self.walls = list(walls or ())
         self.reader = None if walls is not None else reader
         self.source = source
@@ -53,6 +58,7 @@ class FirewallScene(Scene):
         self.keymap.add("Read the rules again", self.refresh, "r", group="Firewall")
         self.keymap.add("Next firewall", self.next, "tab", group="Firewall")
         self.keymap.add("Show rules that are turned off too", self.toggle, "a", group="Firewall")
+        self.keymap.add("Would this be allowed?", self.ask, "t", group="Firewall")
 
     @property
     def wall(self) -> Firewall | None:
@@ -105,6 +111,11 @@ class FirewallScene(Scene):
         self.all = not self.all
         self._fill()
 
+    def ask(self) -> None:
+        """Try a connection against the rules."""
+        if self.walls:
+            self.app.push(AllowedScene(self.walls, self.about))
+
     def handle(self, ev) -> bool:
         if self.view is not None and self.view.handle(ev):
             return True
@@ -144,7 +155,7 @@ class FirewallScene(Scene):
             s.text(1, y, "reading the rules…", th.muted)
         elif self.view is not None and wall is not None and not wall.problem:
             self.view.draw(s.sub(0, y, W, H - 1 - y))
-        hints = [("enter", "in full"), ("/", "filter")]
+        hints = [("t", "would this be allowed?"), ("enter", "in full"), ("/", "filter")]
         hints += [("tab", "next firewall")] if len(self.walls) > 1 else []
         hints += [("a", "only those on" if self.all else "turned off too")] if wall is not None and any(not r.enabled for r in wall.rules) else []
         hints += [("r", "read again")] if self.reader is not None else []
@@ -208,6 +219,112 @@ class RuleScene(Scene):
         for i, (text, style) in enumerate(lines[self.top:self.top + box.height]):
             box.text(0, i, truncate(text, box.width), style)
         key_hints(s, H - 1, [("↑↓", "scroll"), ("ctrl+y", "copy its own words"), ("?", "keys"), ("esc", "back")])
+
+
+class AllowedScene(Scene):
+    """Would this be allowed? Type a connection (``in tcp 22 from 192.168.1.50``) and the answer appears as you type, with the
+    rule that decides. Nothing is sent. ``ctrl+y`` copies the answer.
+
+    :param about: what finds out about the computer the rules are from, if it's this one
+    """
+
+    def __init__(self, walls: Sequence[Firewall], about: Callable[[], Here] | None = None, text: str = ""):
+        self.walls = list(walls)
+        self.about = about
+        self.here: Here | None = None if about is not None else Here()
+        self.input = TextInput(text, placeholder="in tcp 22 from 192.168.1.50", on_change=lambda _text: self.work_out())
+        self.input.focused = True
+        self.error = ""
+        self.verdict: str | None = None
+        self.answers: list[Answer] = []
+        self.notes: list[str] = []
+        self.asked = ""
+        self.top = 0
+        self.keymap = Keymap(name="Would this be allowed?")
+        self.keymap.add("Copy the answer", self.copy, "ctrl+y", group="Would this be allowed?")
+
+    def on_enter(self) -> None:
+        if self.here is None and self.about is not None:
+            def done(here: Here) -> None:
+                self.here = here
+                self.work_out()
+
+            def failed(_e: BaseException) -> None:                     # it can do without
+                self.here = Here()
+                self.work_out()
+            self.app.run_in_thread(self.about, on_done=done, on_error=failed, name="about this computer")
+        self.work_out()
+
+    def work_out(self) -> None:
+        """Answer what's typed."""
+        self.error, self.verdict, self.answers, self.notes, self.top = "", None, [], [], 0
+        if not self.input.value.strip() or self.here is None:
+            return
+        try:
+            asked = parse_connection(self.input.value)
+        except HearthglyphException as e:
+            self.error = e.message + (f" ({e.hint})" if e.hint else "")
+            return
+        self.asked = asked.text
+        self.verdict, self.answers, self.notes = decide_all(self.walls, asked, self.here)
+
+    def lines(self, width: int) -> list[tuple[str, Any]]:
+        """The answer, with a style for each line."""
+        th = _theme()
+        styles = {"allow": th.good, "block": th.bad, "refuse": th.bad}
+        out: list[tuple[str, Any]] = []
+        for a in self.answers:
+            out += [("", th.text)] if out else []
+            out += [(x, styles.get(a.verdict, th.warn)) for x in wrap(f"{a.wall}: {a.text}", width)]
+            if not a.verdict and len(a.ways) > 1:
+                for way in a.ways:
+                    parts = wrap("• " + way.text, width - 2)
+                    out += [("  " * (1 + (i > 0)) + x, styles.get(way.verdict, th.warn) if i == 0 else th.text) for i, x in enumerate(parts)]
+            out += [(x, th.muted) for n in a.notes for x in wrap("· " + n, width)]
+        out += [("", th.text)] if self.notes else []
+        out += [(x, th.muted) for n in self.notes for x in wrap("· " + n, width)]
+        return out
+
+    def copy(self) -> None:
+        """Copy the answer."""
+        if self.verdict is not None:
+            self.app.copy("\n".join([self.asked, YES_NO[self.verdict], *(text for text, _style in self.lines(200))]))
+            self.app.toast("copied")
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Key):
+            if ev == "escape":
+                self.app.pop(self)
+                return True
+            if ev in ("up", "down", "pageup", "pagedown"):
+                self.top = max(0, self.top + {"up": -1, "down": 1, "pageup": -10, "pagedown": 10}[ev])
+                return True
+        return self.input.handle(ev)
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        self.input.draw(panel(s, Rect(0, 0, W, 3), "Would this be allowed?", focus=True))
+        if self.here is None:
+            s.text(1, 3, "finding out what's listening here…", th.muted)
+        elif self.error:
+            for i, x in enumerate(wrap(self.error, W - 2)[:2]):
+                s.text(1, 3 + i, x, th.warn)
+        elif self.verdict is None:
+            tips = ["in tcp 22 from 192.168.1.50      someone connecting to this computer", "out udp 53 to 1.1.1.1            this computer asking someone else",
+                    "in ping                          a ping", "in tcp 8000 for python.exe       to one program", "in tcp 445 on public             Windows, on a public network", "",
+                    "Nothing is sent: it only reads the rules. It's about the start of a new connection."]
+            for i, x in enumerate(tips[:max(0, H - 5)]):
+                s.text(1, 4 + i, truncate(x, W - 2), th.muted)
+        else:
+            s.text(1, 3, truncate(self.asked, W - 2), th.muted)
+            s.text(1, 4, YES_NO[self.verdict], {"allow": th.good, "block": th.bad, "refuse": th.bad}.get(self.verdict, th.warn))
+            lines = self.lines(max(10, W - 2))
+            room = max(0, H - 7)
+            self.top = min(self.top, max(0, len(lines) - room))
+            for i, (text, style) in enumerate(lines[self.top:self.top + room]):
+                s.text(1, 6 + i, truncate(text, W - 2), style)
+        key_hints(s, H - 1, [("↑↓", "scroll"), ("ctrl+y", "copy"), ("ctrl+u", "clear"), ("esc", "back")])
 
 
 def run_firewall(walls: Sequence[Firewall] | None = None, source: str = "", **app_options: Any) -> None:

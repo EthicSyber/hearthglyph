@@ -96,6 +96,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the scan screens](#workbench-the-scan-screens)
 - [Workbench: the firewall](#workbench-the-firewall)
 - [Workbench: the firewall screens](#workbench-the-firewall-screens)
+- [Workbench: would this be allowed?](#workbench-would-this-be-allowed)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -7848,12 +7849,13 @@ be read. `order` is one of :data:`ORDERS`.
 - `.summary` — Whether it's on, and what it does when no rule decides.
 - `.to_dict() -> dict[str, Any]`
 
-### `Chain(name: str, direction: str = '', default: str = '', rules: list[Rule] = <factory>, priority: int = 0, table: str = '')`
+### `Chain(name: str, direction: str = '', default: str = '', rules: list[Rule] = <factory>, priority: int = 0, table: str = '', hook: str = '')`
 
 *class*
 
 Rules looked at together. `direction` is empty for one that's only reached by a jump, and `default` is what
-happens when no rule in it decides (empty if it says nothing). `table` is what its sets belong to.
+happens when no rule in it decides (empty if it says nothing). `table` is what its sets belong to, and `hook`
+is where in its way through the system nftables looks at a packet (`input`, `prerouting`...).
 
 - `.to_dict() -> dict[str, Any]`
 
@@ -7867,13 +7869,13 @@ words; addresses are addresses, networks, ranges, sets (`@office`) or words (`Lo
 - `.text` — The rule in one line of plain words.
 - `.to_dict() -> dict[str, Any]`
 
-### `Profile(name: str, on: bool = True, incoming: str = 'block', outgoing: str = 'allow', shut: bool = False, active: bool | None = None)`
+### `Profile(name: str, on: bool = True, incoming: str = 'block', outgoing: str = 'allow', shut: bool = False, active: bool | None = None, local: bool = True)`
 
 *class*
 
 Windows' settings for one kind of network (`domain`, `private` or `public`). `active` says whether the
 computer is on one now, or None if that isn't known, and `shut` that everything coming in is blocked,
-whatever the rules allow.
+whatever the rules allow. If `local` is False, only the organisation's rules count there.
 
 - `.to_dict() -> dict[str, Any]`
 
@@ -7891,12 +7893,12 @@ Read what `nft list ruleset` prints (`-a` or not). Rules that only change addres
 
 :raises FirewallError: it's a file written by hand, in ways that nft never prints
 
-### `parse_pf(rules: str, info: str = '', anchors: Mapping[str, str] | None = None, tables: Mapping[str, str] | None = None) -> Firewall`
+### `parse_pf(rules: str, info: str = '', anchors: Mapping[str, str | None] | None = None, tables: Mapping[str, str] | None = None) -> Firewall`
 
 *function*
 
 Read what `pfctl -s rules` prints, and with it `pfctl -s info`, the rules of each anchor by name, and what's in
-each table by name.
+each table by name. An anchor whose rules are None is one that couldn't be read.
 
 ### `parse_alf(said: Mapping[str, str]) -> Firewall`
 
@@ -7932,22 +7934,24 @@ Every rule as a row of CSV.
 
 `hearthglyph.bench.firewall_ui`
 
-### `FirewallScene(walls: Sequence[Firewall] | None = None, reader: Callable[[], list[Firewall]] = read_firewalls, source: str = '')`
+### `FirewallScene(walls: Sequence[Firewall] | None = None, reader: Callable[[], list[Firewall]] = read_firewalls, source: str = '', about: Callable[[], Here] = this_computer)`
 
 *class* · extends `Scene`
 
 A firewall's rules in one form. `tab` shows the next firewall (a Mac has two), enter a rule in full, `a` the
-rules that are turned off too, `r` reads them again, and `/` filters (`does = allow`, `to ~ 22`). Nothing is changed.
+rules that are turned off too, `t` tries a connection against them, `r` reads them again, and `/` filters (`does = allow`, `to ~ 22`). Nothing is changed.
 
 - `walls` — firewalls read already, such as from a file (this computer's unless you give some)
 - `reader` — what reads this computer's (tests pass their own)
 - `source` — what to call where they came from
+- `about` — what finds out about this computer, for trying a connection (tests pass their own)
 
 - `.wall` — The one on screen.
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.refresh() -> None` — Read this computer's rules again.
 - `.next() -> None` — Show the next firewall.
 - `.toggle() -> None` — Show the rules that are turned off, or hide them again.
+- `.ask() -> None` — Try a connection against the rules.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
@@ -7963,11 +7967,118 @@ One rule in full: what it does in plain words, what's in the sets it names, and 
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
+### `AllowedScene(walls: Sequence[Firewall], about: Callable[[], Here] | None = None, text: str = '')`
+
+*class* · extends `Scene`
+
+Would this be allowed? Type a connection (`in tcp 22 from 192.168.1.50`) and the answer appears as you type, with the
+rule that decides. Nothing is sent. `ctrl+y` copies the answer.
+
+- `about` — what finds out about the computer the rules are from, if it's this one
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.work_out() -> None` — Answer what's typed.
+- `.lines(width: int) -> list[tuple[str, Any]]` — The answer, with a style for each line.
+- `.copy() -> None` — Copy the answer.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
 ### `run_firewall(walls: Sequence[Firewall] | None = None, source: str = '', **app_options: Any) -> None`
 
 *function*
 
 Open the firewall screen on this computer's rules, or on some read already.
+
+## Workbench: would this be allowed?
+
+`hearthglyph.bench.allowed` — What ``hearthglyph firewall --allowed`` uses: a connection held up against a firewall's rules. Nothing is sent.
+
+### `decide(wall: Firewall, connection: Connection, here: Here | None = None) -> Answer`
+
+*function*
+
+What a firewall would do with a connection, and which rule decides. Nothing is sent.
+
+- `here` — what's known about the computer the rules are from (`this_computer`, if it's this one)
+
+### `decide_all(walls: Sequence[Firewall], connection: Connection, here: Here | None = None) -> tuple[str, list[Answer], list[str]]`
+
+*function*
+
+What a computer's firewalls would do between them: the verdict, each one's answer, and what's worth knowing. The program is
+filled in from what's listening here, if you didn't say which.
+
+### `overall(answers: Sequence[Answer]) -> str`
+
+*function*
+
+One verdict from every firewall's: each of them has to let it through.
+
+### `parse_connection(text: str) -> Connection`
+
+*function*
+
+Read a connection from words: `in tcp 22 from 192.168.1.50`, `out udp 53 to 1.1.1.1`, `in ping`, `through tcp 80 from 10.0.0.2 to
+10.9.0.4`, `in tcp 445 on public`, `in tcp 8000 for python.exe`. It's `in` and `tcp` unless you say. Addresses can have
+a port of their own (`from 10.0.0.2 port 53`), and `by eth0` names an interface.
+
+:raises HearthValueError: something in it can't be read
+
+### `Connection(direction: str = 'in', proto: str = 'tcp', dport: int | None = None, source: str = '', destination: str = '', sport: int | None = None, program: str = '', services: tuple[str, ...] | None = None, network: str = '', interface: str = '')`
+
+*class*
+
+A connection to ask about. What's left empty isn't known.
+
+`direction` is `in`, `out` or `forward` (passing through this computer), `proto` is `tcp`, `udp`, `icmp` (a
+ping) or another name, `program` a path or just a file name, `services` the Windows services in it, `network` the kind of
+network on Windows (`private`...), and `interface` where it comes in, or leaves if it's going out.
+
+- `.version` — 4 or 6, from its addresses. It's taken to be IPv4 if there are none.
+- `.loopback` — Whether it never leaves this computer.
+- `.text` — The connection in plain words.
+
+### `Answer(wall: str, verdict: str, ways: list[Way] = <factory>, notes: list[str] = <factory>)`
+
+*class*
+
+What a firewall would do. `verdict` is `allow`, `block`, `refuse`, `ask`, or empty if it depends. `ways` holds what
+decides: one if it's certain, and otherwise each way it could go, looked at in that order.
+
+- `.text` — The answer, and why if it's certain.
+- `.to_dict() -> dict[str, Any]`
+
+### `Way(verdict: str, rule: Rule | None = None, needs: tuple[str, ...] = (), why: str = '', step: str = '')`
+
+*class*
+
+One way it could go: the `verdict`, the `rule` that gives it (None if no rule fits and the default counts), and what
+would have to be so (`needs`; empty if it's certain, or is what's left when nothing before it was so). `step` names the
+chain, if there are several it has to get through.
+
+- `.text` — In plain words.
+- `.to_dict() -> dict[str, Any]`
+
+### `Here(networks: tuple[Any, ...] | None = None, listening: Sequence[Listening] | None = None, look: Callable[[int], 'tuple[str, tuple[str, ...] | None]'] | None = None)`
+
+*class*
+
+What's known about this computer that the rules depend on: the `networks` it's on, and which ports are
+`listening`. `look` gives a program's path and the Windows services in it, by its process id.
+
+- `.fill(c: Connection) -> tuple[Connection, list[str]]` — The connection with its program filled in, if you didn't say and a program here is listening on its port.
+
+### `this_computer() -> Here`
+
+*function*
+
+What `decide` can use about this computer.
+
+### `fits(wall: Firewall, rule: Rule, connection: Connection, here: Here | None = None) -> tuple[bool | None, tuple[str, ...]]`
+
+*function*
+
+Whether a rule fits a connection: True, False, or None if that isn't known, with what it depends on.
 
 ## Workbench: netwatch
 

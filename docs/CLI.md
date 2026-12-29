@@ -26,15 +26,15 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--services FILE] [--check WHICH] [--checks FILE]
                    [--weaknesses] [--look-up PRODUCT] [--update] [--save FILE]
                    [--open FILE] [--since FILE] [--repeat MINUTES]
-                   [--networks] [--every SECONDS] [--slow MS] [--rounds N]
-                   [--capture IFACE] [--interfaces] [--filter EXPR]
-                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
-                   [--protocols] [--messages] [--extract DIR] [--packets N]
-                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
-                   [--watch-cpu] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--networks] [--allowed WORDS] [--every SECONDS]
+                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
+                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
+                   [--protocol FILE] [--protocols] [--messages]
+                   [--extract DIR] [--packets N] [--seconds S] [--level N]
+                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -276,6 +276,15 @@ ports and scan:
   --repeat MINUTES      scan: do it again every so often, and say what's new
                         each time (--rounds N to stop after N)
   --networks            scan: list the networks this computer is on, and stop
+
+firewall:
+  With --format or --allowed (or when the output isn't a terminal) the answer is printed.
+
+  --allowed WORDS       would a connection be let through, and which rule
+                        decides? "in tcp 22 from 192.168.1.50", "out udp 53 to
+                        1.1.1.1", "in ping", "in tcp 8000 for python.exe".
+                        Nothing is sent. Exits with 0 if so, 1 if not, 3 if it
+                        depends
 
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.

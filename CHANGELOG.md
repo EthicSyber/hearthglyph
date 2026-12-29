@@ -13,6 +13,10 @@ All notable changes are recorded here. The format follows
   between rules. A part of a rule that has no place in the common form is shown in the firewall's own words. nftables and
   pf need sudo. It also reads rules saved on another computer: what `nft list ruleset` or `pfctl -s rules` print, or a
   `.reg` file. It prints text, JSON or CSV. In Python it's `hearthglyph.bench.firewall`: `read_firewalls`, `read_file`.
+- Would this be allowed? `hearthglyph firewall --allowed "in tcp 22 from 192.168.1.50"`, or `t` on the screen, holds a
+  connection up against the rules and says what would happen and which rule decides. Nothing is sent. If you don't name
+  the program, it looks for the one listening on that port. What it can't know it says: the answer is then "it depends", with each way
+  it could go. In Python it's `hearthglyph.bench.allowed`: `decide`, `parse_connection`.
 
 ## [0.23.0] - 2026-12-29
 
