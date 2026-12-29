@@ -309,11 +309,15 @@ class WeaknessList:
         return max(0, ((today or _dt.date.today()) - self.day).days)
 
     @property
+    def when(self) -> str:
+        """How old it is, in words."""
+        days = self.age()
+        return f"list of {self.date}, " + ("today's" if days == 0 else f"{days} day{'s' if days != 1 else ''} old")
+
+    @property
     def text(self) -> str:
         """How old it is, in words, and what to do if it's old."""
-        days = self.age()
-        said = f"list of {self.date}, " + ("today's" if days == 0 else f"{days} day{'s' if days != 1 else ''} old")
-        return said + (": hearthglyph scan --update gets a newer one" if days > OLD_DAYS else "")
+        return self.when + (": hearthglyph scan --update gets a newer one" if self.age() > OLD_DAYS else "")
 
     def look_up(self, product: Product, system: str = "") -> Report:
         """What's published about a product. ``system`` is what else is known of the computer it's on, such as what

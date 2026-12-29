@@ -15,7 +15,7 @@ from hearthglyph.bench.scan_ui import DeviceScene, port_prober
 from hearthglyph.bench.services import Product, Service, load_book
 from hearthglyph.bench.weaknesses import (WeaknessError, WeaknessList, compare_versions, fetch_weaknesses, fixes_quietly, in_range,
                                           load_weaknesses)
-from hearthglyph.bench.weaknesses_ui import WeaknessScene
+from hearthglyph.bench.weaknesses_ui import LatestList, WeaknessScene
 from hearthglyph.errors import StorageError
 from hearthglyph.term import App
 
@@ -193,12 +193,17 @@ def test_fetching(tmp_path):
 
 
 # ---------------------------------------------------------------------- the script that makes it
-def test_reading_records():
+def the_script():
     sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
     try:
-        import make_weaknesses as make
+        import make_weaknesses
     finally:
         sys.path.pop(0)
+    return make_weaknesses
+
+
+def test_reading_records():
+    make = the_script()
     made = make.from_maker
     assert made({"versions": [{"version": "0", "lessThan": "10.7", "status": "affected"}]}) == ["<10.7"]
     assert made({"versions": [{"version": ">= 6.0, < 6.7", "status": "affected"}, {"version": "8.4.0-8.4.13", "status": "affected"},
@@ -220,6 +225,13 @@ def test_reading_records():
     assert [(r[1], r[2], r[3], r[5], r[6]) for r in rows] == [("<9.8", 8.1, "L", "windows", "disputed"), ("9.8p1", 8.1, "L", "", "disputed")]
     assert rows[0][4].endswith("…") and len(rows[0][4]) <= make.LONGEST + 1
     assert make.rows_of({**record, "vulnStatus": "Rejected"}, {"openbsd:openssh"}) == {}
+
+
+def test_a_new_list_that_lost_much_is_kept_out():
+    make = the_script()
+    before = json.dumps(a_list(rows=ROWS * 20))
+    assert make.shrunk(before, before) == "" and make.shrunk(before, json.dumps(a_list(rows=ROWS * 21))) == ""
+    assert "far fewer for apache:http_server" in make.shrunk(before, json.dumps(a_list(rows=ROWS)))
 
 
 # ---------------------------------------------------------------------- on screen
@@ -267,6 +279,49 @@ def test_the_list_fits(size):
     app.step()
 
 
+def test_fetching_the_latest_on_screen(monkeypatch):
+    from hearthglyph.bench import services
+    monkeypatch.setattr(services, "identify", pretend)
+    today = dt.date.today()
+    lists = [WeaknessList(a_list(date=str(today), rows=ROWS[:1])), WeaknessError("couldn't fetch the list: no network")]
+
+    def fetch():
+        got = lists.pop(0) if len(lists) > 1 else lists[0]
+        if isinstance(got, Exception):
+            raise got
+        return got
+    latest = LatestList(WeaknessList(a_list(date=str(today - dt.timedelta(45)))), fetch)
+    prober = port_prober(None, latest)
+    scene = DeviceScene(Host("192.168.1.5"), "80", latest=latest, prober=lambda *a, **kw: prober(*a, dialler=PretendDialler(), **{**kw, "pace": 1000}))
+    app = App(scene, headless=(130, 30))
+    assert app.wait_until(lambda: scene.probe is not None and scene.probe.finished, 10)
+    app.step()
+    shot = app.step()
+    assert "45 days old: u gets the latest" in shot and "3, 1 used" in shot
+    app.feed("w")
+    assert "3 published weaknesses" in app.step() and "u gets the latest" in app.step()
+    app.feed("u")
+    assert app.wait_until(lambda: latest.updates == 1, 5)
+    shot = app.step()
+    assert "1 published weakness" in shot and "today's" in shot and "CVE-2023-0003" not in shot and "get the latest list" in shot
+    app.feed("escape")
+    app.step()
+    assert "1, 1 used" in app.step()
+    app.feed("u")
+    assert app.wait_until(lambda: "no network" in app.step(), 5) and not latest.busy and latest.updates == 1
+    lists[:] = [latest.known]
+    app.feed("f5")
+    assert app.wait_until(lambda: "you have the latest" in app.step(), 5)
+
+
+def test_the_first_screen_says_how_old_it_is():
+    from test_scan import screen
+    scene, app, _ = screen([])
+    assert app.wait_until(lambda: "F5 gets the latest" in app.step(), 10)
+    scene.latest._known = WeaknessList(a_list(date="2020-01-01"))
+    assert "list of 2020-01-01" in app.step()
+
+
 # ---------------------------------------------------------------------- from the command line
 def test_the_command_line(capsys, monkeypatch):
     from hearthglyph.__main__ import main
@@ -283,6 +338,9 @@ def test_the_command_line(capsys, monkeypatch):
     assert "8 published weaknesses, list of 2999-01-01" in capsys.readouterr().out
     main(["scan", "--update"])
     assert "you had the latest" in capsys.readouterr().out
+    main(["scan", "--update", "--look-up", "apache 2.4.49", "--format", "json"])
+    got = capsys.readouterr()
+    assert "you had the latest" in got.err and json.loads(got.out)["product"]
 
 
 def test_a_scan_from_the_command_line(capsys, monkeypatch):

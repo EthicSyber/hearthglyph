@@ -252,14 +252,15 @@ def build_parser() -> argparse.ArgumentParser:
     pg.add_argument("--services", metavar="FILE", action="append", default=None,
                     help="scan: recognise services by the patterns in a JSON file of your own too (more than once for several)")
     pg.add_argument("--check", metavar="WHICH", default="",
-                    help="scan: do safe checks on what's open: all, or names with commas between; list says which there are")
+                    help="scan: do safe checks on what's open: all, or names with commas between; list says which "
+                         "there are. Those that sign in as a guest are done only if you name them")
     pg.add_argument("--checks", metavar="FILE", action="append", default=None,
                     help="scan: checks of your own too, from a JSON or Python file (more than once for several)")
     pg.add_argument("--weaknesses", action="store_true",
                     help="scan: list every published weakness of what's found, not only how many")
     pg.add_argument("--look-up", metavar="PRODUCT", default="",
                     help="scan: what's published about a program, like \"openssh 9.6p1\", without scanning anything")
-    pg.add_argument("--update", action="store_true", help="scan: fetch the latest list of published weaknesses, and stop")
+    pg.add_argument("--update", action="store_true", help="scan: fetch the latest list of published weaknesses first, then scan if you say what")
     pg.add_argument("--networks", action="store_true", help="scan: list the networks this computer is on, and stop")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -1445,18 +1446,24 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if args.update:
             had = weaknesses.load_weaknesses()
             got = weaknesses.fetch_weaknesses()
-            print(f"{len(got):,} published weaknesses, {got.text}" + (" (you had the latest)" if got.day <= had.day else ""))
-            return 0
+            on = bool(args.args or args.ports or args.check or args.look_up)     # there's something to go on with
+            print(f"{len(got):,} published weaknesses, {got.text}" + (" (you had the latest)" if got.day <= had.day else ""),
+                  file=sys.stderr if on else sys.stdout)
+            if not on:
+                return 0
         checks = load_checks(*(args.checks or ()))
         if args.check == "list":
             if args.format == "json":
                 print(json.dumps([{"name": c.name, "title": c.title, "severity": c.severity, "service": c.service, "ports": c.ports,
-                                   "why": c.why, "fix": c.fix, "from": c.source} for c in checks], indent=2))
+                                   "why": c.why, "fix": c.fix, "guest": c.guest, "from": c.source} for c in checks], indent=2))
                 return 0
             for c in checks:
-                print(f"{c.name:<18} {c.severity:<7} {c.title}" + (f"  ({c.source})" if c.source != "checks.json" else ""))
+                print(f"{c.name:<18} {c.severity:<7} {c.title}" + (f"  ({c.source})" if c.source else "")
+                      + ("  (signs in as a guest: only if you name it)" if c.guest else ""))
             return 0
+        left_out = [c.name for c in checks if c.guest]
         checks = choose(checks, args.check)
+        left_out = [n for n in left_out if "all" in args.check and n not in [c.name for c in checks]]
         if args.check and not args.ports:
             args.ports = "common"
         known = weaknesses.load_weaknesses()
@@ -1568,6 +1575,8 @@ def _scan(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             seen = [f.severity for h in found.found if h.checked is not None for r in h.checked.open for f in r.checks or ()]
             print("· checks: " + (", ".join(f"{seen.count(s)} {s}" for s in SEVERITIES if s in seen) if seen else
                                   "nothing seen, which isn't proof that it's safe"))
+            if left_out:
+                print(f"· left out, since they sign in as a guest: {', '.join(left_out)}. To do them too: --check all,{','.join(left_out)}")
         if any(r.weak for h in found.found if h.checked is not None for r in h.checked.open):
             print(f"· weaknesses: {known.text}. A match isn't proof that it can be used, and no match isn't proof that it's safe")
             print("· " + weaknesses.NOTICE)

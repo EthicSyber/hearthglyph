@@ -603,9 +603,20 @@ listens on that port. A version is what the service says about itself: Linux sys
 changing the number.
 
 **Safe checks:** `c` on a device's ports, or on the list of devices, checks what's open for things that can be
-seen for certain, such as a database that answers anyone or a certificate that has expired. Each one says why it
-matters and how to fix it. `hearthglyph scan --check all` does them after a port scan, and `--check list` says which
-there are. No check logs in, guesses a password, tries an exploit or changes anything.
+seen for certain. Each one says why it matters and how to fix it. `hearthglyph scan --check all` does them after a
+port scan, and `--check list` says which there are. They look for:
+
+- things that answer anyone, without a login: Redis, memcached, MongoDB, Elasticsearch, Docker, Jupyter, remote
+  desktops (VNC), and lists of shares (rsync)
+- web pages that show too much: a `.git` folder, a list of files, Apache's status page
+- logins that aren't encrypted: telnet, FTP, mail, and web pages that ask for a password
+- old or weak protection: SSL 3 and TLS 1.0 and 1.1, SSH 1, SMB 1 file sharing, certificates out of date, and Remote
+  Desktop that shows its sign-in screen to anyone
+
+No check guesses a password, tries an exploit or changes anything. Three more sign in the way strangers are invited to,
+as anonymous or as a guest: `ftp-anonymous`, `mqtt-open` and `files-guest`, which says which Windows file shares anyone
+can open. That still counts as a login, so `all` and the `c` key leave them out until you name them:
+`--check all,files-guest`, or all three with `--check all,ftp-anonymous,mqtt-open,files-guest`.
 
 `--checks mine.json` adds your own:
 
@@ -633,8 +644,10 @@ finding nothing doesn't mean it's safe. Each one is *likely*, or *maybe* where i
 Debian, Red Hat and others often fix a weakness without changing the version, so it says how to check on that
 computer instead. One that's only in a tool for connecting to others, such as `scp`, is a *maybe* as well.
 
-The list has the programs a scan can name, about 5,700 weaknesses, and says how old it is. `hearthglyph scan
---update` fetches the latest one, whole, so nobody learns what's on your network. It's made from the US National
+The list has the programs a scan can name, about 5,700 weaknesses, and says how old it is. `u` on the scan
+screens fetches the latest one and looks up what was found again (F5 does too, even while you type), and so does
+`hearthglyph scan --update`. The whole list is fetched, so nobody learns what's on your network. It never fetches by
+itself, and it's made again every week. It's made from the US National
 Vulnerability Database's records and CISA's list of weaknesses in use. This product uses the NVD API but is not
 endorsed or certified by the NVD.
 

@@ -62,7 +62,7 @@ def test_web_paths():
 # ---------------------------------------------------------------------- the ones that come with it
 def test_the_ones_that_come_with_it():
     names = [c.name for c in load_checks()]
-    assert names == ["redis-open", "memcached-open", "telnet", "certificate"]
+    assert names[:4] == ["redis-open", "memcached-open", "telnet", "certificate"] and len(names) == 23
     assert all(c.why and c.fix and c.title for c in load_checks())
 
 
@@ -180,13 +180,13 @@ def test_checks_in_python(tmp_path):
     path = tmp_path / "harder.py"
     path.write_text(PYTHON, encoding="utf-8")
     all_of = load_checks(path)
-    assert [c.name for c in all_of] == ["redis-open", "memcached-open", "telnet", "certificate", "banner"]         # telnet took the other's place
-    assert [c.name for c in choose(all_of, "banner, telnet")] == ["banner", "telnet"] and choose(all_of, "all") == all_of
+    assert [c.name for c in all_of] == [c.name for c in load_checks()] + ["banner"]         # telnet took the other's place
+    assert [c.name for c in choose(all_of, "banner, telnet")] == ["banner", "telnet"] and choose(all_of, "all")[-1] is all_of[-1]
     with pytest.raises(CheckError, match="no check called 'nope'"):
         choose(all_of, "nope")
     assert all_of[2].visit(Visit("127.0.0.1", on(23, "telnet"))) == Finding("telnet", "My telnet", "high", "seen by mine")
     with greets(b"hello there") as s:
-        assert all_of[4].visit(Visit("127.0.0.1", on(s.port))).text == "hello there"
+        assert all_of[-1].visit(Visit("127.0.0.1", on(s.port))).text == "hello there"
 
 
 def test_a_visit_has_limits():
@@ -293,7 +293,7 @@ def test_the_command_line(capsys, monkeypatch, tmp_path):
     main(["scan", "--check", "list"])
     assert "redis-open         high    Redis without a password" in capsys.readouterr().out
     main(["scan", "--check", "list", "--format", "json"])
-    assert json.loads(capsys.readouterr().out)[0]["from"] == "checks.json"
+    assert json.loads(capsys.readouterr().out)[0]["from"] == ""
     monkeypatch.setattr(scan, "Wire", lambda *a, **kw: PretendWire())
     monkeypatch.setattr(portscan, "Dialler", lambda timeout: PretendDialler())
     monkeypatch.setattr(services, "identify", pretend)
@@ -306,6 +306,12 @@ def test_the_command_line(capsys, monkeypatch, tmp_path):
     main([*args, "oops", "--checks", str(mine), "--format", "csv"])
     got = capsys.readouterr()
     assert got.err.count("a check went wrong: oops on 192.168.1.1") == 2 and got.out.splitlines()[0].endswith(",checks")
+
+    def nobody(self):
+        raise ConnectionRefusedError
+    monkeypatch.setattr(services._Talk, "open", nobody)                            # so that nothing real is asked
+    main([*args, "all", "--format", "text"])
+    assert "left out, since they sign in as a guest: ftp-anonymous, mqtt-open, files-guest. To do them too: --check all,ftp-anonymous" in capsys.readouterr().out
     main([*args, "telnet", "--format", "text"])
     assert "· checks: nothing seen, which isn't proof that it's safe" in capsys.readouterr().out
     with pytest.raises(SystemExit):

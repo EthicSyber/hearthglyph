@@ -254,15 +254,16 @@ ports and scan:
   --services FILE       scan: recognise services by the patterns in a JSON
                         file of your own too (more than once for several)
   --check WHICH         scan: do safe checks on what's open: all, or names
-                        with commas between; list says which there are
+                        with commas between; list says which there are. Those
+                        that sign in as a guest are done only if you name them
   --checks FILE         scan: checks of your own too, from a JSON or Python
                         file (more than once for several)
   --weaknesses          scan: list every published weakness of what's found,
                         not only how many
   --look-up PRODUCT     scan: what's published about a program, like "openssh
                         9.6p1", without scanning anything
-  --update              scan: fetch the latest list of published weaknesses,
-                        and stop
+  --update              scan: fetch the latest list of published weaknesses
+                        first, then scan if you say what
   --networks            scan: list the networks this computer is on, and stop
 
 netwatch:

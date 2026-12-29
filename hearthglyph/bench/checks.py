@@ -7,8 +7,8 @@
     for port, found in Checker([device], checks).run():
         print(port.port, found.severity, found.title, found.text, found.fix)
 
-What a check finds was seen, not guessed from a version. None logs in, guesses a password, tries an exploit or changes
-anything.
+What a check finds was seen, not guessed from a version. None guesses a password, tries an exploit or changes
+anything, and the few that sign in as a guest are only done when they're asked for by name.
 
 A check is data, in a JSON file like ``checks.json`` beside this one: ``{"checks": [...]}``. Each has a ``name`` and a
 ``title``, and says which ports it's for by ``service`` (what was found there) or ``ports``, or neither for all of them.
@@ -23,7 +23,7 @@ what to report, with ``$0`` for all that matched, ``$1`` for its first group and
 :data:`FACTS`.
 
 A harder check is a function in a Python file, with :func:`check` above it. It's given a :class:`Visit` to ask through.
-A Python file is a program: run only ones you've read.
+A Python file is a program: run only ones you've read. The harder ones that come with hearthglyph are in ``checks_library.py``.
 """
 from __future__ import annotations
 
@@ -31,9 +31,10 @@ import json
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Iterable, Iterator, Sequence
 
 from ..errors import CancelledError, HearthValueError, StorageError
 from .decoders import _clean
@@ -42,7 +43,7 @@ from .portscan import DevicePorts, Paced
 from .services import LEFT_ALONE, Service, _Talk, _web
 
 __all__ = ["Check", "check", "Finding", "Visit", "Checker", "load_checks", "choose", "harmless", "CheckError", "FACTS", "SEVERITIES",
-           "MAX_ASKS", "MAX_SENT"]
+           "MAX_ASKS", "MAX_TURNS", "MAX_SENT", "Line"]
 
 #: From the worst to only worth knowing
 SEVERITIES = ("high", "medium", "low", "note")
@@ -50,6 +51,8 @@ SEVERITIES = ("high", "medium", "low", "note")
 FACTS = ("service", "said", "title", "host", "runs", "product", "version", "subject", "issuer", "tls", "days_left")
 #: The most times one check may ask one port something
 MAX_ASKS = 4
+#: The most times a check may send something in one conversation
+MAX_TURNS = 24
 #: The most bytes in one question
 MAX_SENT = 1024
 _FILE = Path(__file__).with_name("checks.json")
@@ -99,6 +102,27 @@ class Finding:
         return {"name": self.name, "title": self.title, "severity": self.severity, "text": self.text, "why": self.why, "fix": self.fix}
 
 
+class Line:
+    """One connection a check is having a conversation on, from :meth:`Visit.open`."""
+
+    def __init__(self, talk: _Talk, s: Any):
+        self._talk, self._s, self._sent = talk, s, 0
+
+    def hear(self) -> bytes:
+        """What it says without being asked, if anything."""
+        return self._talk.hear(self._s, self._talk.timeout)
+
+    def send(self, data: bytes) -> bytes:
+        """Send up to :data:`MAX_SENT` bytes, and give what comes back."""
+        if len(data) > MAX_SENT:
+            raise CheckError(f"{len(data)} bytes is too much for a check to send: at most {MAX_SENT}")
+        if self._sent >= MAX_TURNS:
+            raise CheckError(f"a check may send {MAX_TURNS} times in one conversation at most")
+        self._sent += 1
+        self._s.sendall(data)
+        return self.hear()
+
+
 class Visit:
     """One check's visit to one port. ``result`` is what the scan found there. It can ask up to :data:`MAX_ASKS` times, at the
     scan's pace, over TLS if that's what the port speaks."""
@@ -124,22 +148,31 @@ class Visit:
             out.update(subject=c.subject or "nobody", issuer=c.issuer or "nobody", tls=c.tls, days_left=c.days_left)
         return {k: v for k, v in out.items() if v not in ("", None)}
 
-    def _ask(self, data: bytes, wait: bool) -> bytes:
+    @contextmanager
+    def open(self, plain: bool = False) -> "Iterator[Line]":
+        """Connect once, for a conversation that takes several turns, which counts as one ask::
+
+            with visit.open() as line:
+                hello = line.hear()
+                answer = line.send(b"...")
+
+        ``plain`` leaves TLS out, even if the port speaks it. As with :meth:`binary`, what's sent is up to you."""
         if self.result.port in LEFT_ALONE:
             raise CheckError(f"nothing is sent to port {self.result.port}, which may act on whatever arrives")
-        if len(data) > MAX_SENT:
-            raise CheckError(f"{len(data)} bytes is too much for a check to send: at most {MAX_SENT}")
         if self.asked >= MAX_ASKS:
             raise CheckError(f"a check may ask a port {MAX_ASKS} times at most")
         self.asked += 1
         with self._talk.open() as raw:
-            s, _ = self._talk.wrap(raw) if self.found.certificate is not None else (raw, None)
+            s, _ = self._talk.wrap(raw) if self.found.certificate is not None and not plain else (raw, None)
             with s:
-                first = self._talk.hear(s, self._talk.timeout) if wait or not data else b""
-                if data:
-                    s.sendall(data)
-                    return self._talk.hear(s, self._talk.timeout)
-                return first
+                yield Line(self._talk, s)
+
+    def _ask(self, data: bytes, wait: bool, plain: bool = False) -> bytes:
+        if len(data) > MAX_SENT:
+            raise CheckError(f"{len(data)} bytes is too much for a check to send: at most {MAX_SENT}")
+        with self.open(plain) as line:
+            first = line.hear() if wait or not data else b""
+            return line.send(data) if data else first
 
     def greeting(self) -> bytes:
         """What it says first, if anything."""
@@ -169,10 +202,10 @@ class Visit:
             return None
         return {"status": (got["head"].split() + ["", ""])[1], "head": got["head"], "page": got["page"]}
 
-    def binary(self, data: bytes, wait: bool = False) -> bytes:
+    def binary(self, data: bytes, wait: bool = False, plain: bool = False) -> bytes:
         """Send bytes, for protocols that aren't text. Only Python checks can, and nothing looks at what's in them: it's up to
-        you that they're harmless."""
-        return self._ask(bytes(data), wait)
+        you that they're harmless. ``plain`` leaves TLS out, even if the port speaks it."""
+        return self._ask(bytes(data), wait, plain)
 
 
 @dataclass(frozen=True)
@@ -197,7 +230,8 @@ class _Find:
 @dataclass
 class Check:
     """One check, from :func:`load_checks` or :func:`check`. ``service`` and ``ports`` say what it's for (both empty for everything
-    that was recognised), and ``function`` is what a Python one runs."""
+    that was recognised), and ``function`` is what a Python one runs. A ``guest`` one signs in the way strangers are let in, with no
+    password of anybody's: :func:`choose` only gives it when it's asked for by name."""
     name: str
     title: str
     severity: str = "medium"
@@ -209,6 +243,7 @@ class Check:
     finds: tuple[_Find, ...] = ()
     function: "Callable[[Visit], Any] | None" = field(default=None, repr=False)
     source: str = ""
+    guest: bool = False
 
     def fits(self, r: PortResult) -> bool:
         """Whether it's for this open port."""
@@ -364,17 +399,18 @@ def _finds(rows: Any, asks: Sequence[_Ask]) -> tuple[_Find, ...]:
 
 
 def check(name: str, title: str, severity: str = "medium", service: "str | Sequence[str]" = (), ports: Sequence[int] = (),
-          why: str = "", fix: str = "") -> Callable[[Callable[[Visit], Any]], Check]:
+          why: str = "", fix: str = "", guest: bool = False) -> Callable[[Callable[[Visit], Any]], Check]:
     """Make a check of a function, in a Python file for :func:`load_checks`::
 
         @check("old-tls", "Old TLS", service=["https"], why="...", fix="...")
         def old_tls(visit):
             if visit.facts.get("tls") in ("TLSv1", "TLSv1.1"):
                 return f"It agreed to {visit.facts['tls']}"        # or ("high", "..."), or None if all's well
-    """
+
+    Say ``guest=True`` if it signs in at all, even as nobody in particular."""
     def make(function: Callable[[Visit], Any]) -> Check:
         return Check(**_head({"name": name, "title": title, "severity": severity, "service": service, "ports": ports, "why": why, "fix": fix}),
-                     function=function)
+                     function=function, guest=guest)
     return make
 
 
@@ -431,8 +467,11 @@ def load_checks(*paths: "str | Path") -> list[Check]:
     :raises StorageError: a file can't be read
     :raises CheckError: something in one is wrong
     """
-    out: dict[str, Check] = {}
-    for path in (_FILE, *map(Path, paths)):
+    from . import checks_library
+    out = {c.name: c for c in (*_from_json(_FILE), *checks_library.CHECKS)}
+    for c in out.values():
+        c.source = ""
+    for path in map(Path, paths):
         for c in _from_python(path) if path.suffix == ".py" else _from_json(path):
             if c.name in out and out[c.name].source == path.name:
                 raise CheckError(f"{path.name} has two checks called {c.name}")
@@ -441,18 +480,20 @@ def load_checks(*paths: "str | Path") -> list[Check]:
 
 
 def choose(checks: Sequence[Check], names: str) -> list[Check]:
-    """The checks that ``names`` picks: ``all``, or names with commas between.
+    """The checks that ``names`` picks: names with commas between, or ``all``. That's all but the ones that sign in as a guest,
+    which have to be named: ``all,ftp-anonymous``.
 
     :raises CheckError: there's no such check
     """
     want = [n for n in re.split(r"[,\s]+", names.strip()) if n]
-    if want in ([], ["all"]):
-        return list(checks)
     by = {c.name: c for c in checks}
+    out = [c for c in checks if not c.guest] if not want or "all" in want else []
     for n in want:
-        if n not in by:
+        if n not in by and n != "all":
             raise CheckError(f"there's no check called {n!r:.50}", hint="there are " + ", ".join(by))
-    return [by[n] for n in dict.fromkeys(want)]
+        if n != "all" and by[n] not in out:
+            out.append(by[n])
+    return out
 
 
 # ------------------------------------------------------------------------ running them

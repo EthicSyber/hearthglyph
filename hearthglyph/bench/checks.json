@@ -40,6 +40,90 @@
       ],
       "why": "Browsers and programs refuse it or warn about it, and people learn to click warnings away.",
       "fix": "Renew the certificate, or update the device: many make a new one by themselves."
+    },
+    {
+      "name": "elasticsearch-open",
+      "title": "Elasticsearch without a login",
+      "severity": "high",
+      "service": ["elasticsearch"],
+      "asks": [{"name": "front", "get": "/"}],
+      "finds": [{"from": "front", "match": "You Know, for Search", "say": "It answers whoever connects, without a login"}],
+      "why": "Anyone on the network can read, change or delete everything in it.",
+      "fix": "Turn its security on (xpack.security.enabled: true), or set network.host to 127.0.0.1 if only that computer uses it."
+    },
+    {
+      "name": "docker-open",
+      "title": "Docker controlled from the network",
+      "severity": "high",
+      "service": ["docker"],
+      "asks": [{"name": "about", "get": "/version"}],
+      "finds": [{"from": "about", "match": "\"ApiVersion\"", "say": "It takes orders from whoever connects"}],
+      "why": "Anyone on the network can start programs on that computer with full control of it.",
+      "fix": "Take the tcp:// address out of Docker's hosts setting, and reach it over SSH instead."
+    },
+    {
+      "name": "web-login",
+      "title": "Password asked for without encryption",
+      "severity": "medium",
+      "service": ["http"],
+      "asks": [{"name": "front", "get": "/"}],
+      "finds": [
+        {"from": "front.head", "match": "(?i)^WWW-Authenticate:[ \\t]*Basic", "say": "It asks for a name and password over a connection that isn't encrypted"},
+        {"from": "front", "match": "(?i)<input[^>]{1,400}type=[\"']?password", "say": "Its front page has a password box, and isn't encrypted"}
+      ],
+      "why": "Anyone who can watch the network can read what's typed, and use it later.",
+      "fix": "Turn on HTTPS in its settings and use that address. If it has none, use a password you don't use anywhere else."
+    },
+    {
+      "name": "git-folder",
+      "title": "A site's source code can be downloaded",
+      "severity": "high",
+      "service": ["http", "https"],
+      "asks": [{"name": "head", "get": "/.git/HEAD"}],
+      "finds": [{"from": "head", "match": "\\A(?:ref: refs/|[0-9a-f]{40}\\s*\\Z)", "say": "Its .git folder is open to everyone"}],
+      "why": "It holds everything the site's files ever had in them, often passwords and keys.",
+      "fix": "Keep .git out of the folder the web server shows, or tell the server to refuse names that start with a dot."
+    },
+    {
+      "name": "file-list",
+      "title": "A web server that lists its files",
+      "severity": "low",
+      "service": ["http", "https"],
+      "finds": [{"from": "title", "match": "^(?:Index of /|Directory listing for /)", "say": "Its front page is a list of files: $0"}],
+      "why": "People can find files that nobody meant to show.",
+      "fix": "Turn directory listings off (Options -Indexes in Apache, autoindex off in nginx), or stop the server if nobody uses it."
+    },
+    {
+      "name": "server-status",
+      "title": "Server status for everyone",
+      "severity": "low",
+      "service": ["http", "https"],
+      "asks": [{"name": "page", "get": "/server-status"}],
+      "finds": [{"from": "page", "match": "Apache Server Status", "say": "It shows who is asking for which page"}],
+      "why": "Visitors' addresses, and pages meant to be private, are there for anyone to read.",
+      "fix": "Allow /server-status only from that computer (Require local)."
+    },
+    {
+      "name": "ftp-unencrypted",
+      "title": "FTP without encryption",
+      "severity": "medium",
+      "service": ["ftp"],
+      "asks": [{"name": "can", "send": "FEAT\r\n", "wait": true}],
+      "finds": [
+        {"from": "can", "match": "\\A(?:220.*\\s+)*211-(?![\\s\\S]*AUTH (?:TLS|SSL))", "say": "It can't encrypt logins or files"},
+        {"from": "can", "match": "\\A50[0-2]", "say": "It's too old to say what it can do, so it can't encrypt logins or files"}
+      ],
+      "why": "Anyone who can watch the network can read the password and every file.",
+      "fix": "Use SFTP (it comes with SSH) instead, or turn on FTP over TLS in its settings."
+    },
+    {
+      "name": "ssh-1",
+      "title": "SSH version 1",
+      "severity": "high",
+      "service": ["ssh"],
+      "finds": [{"from": "said", "match": "^SSH-1\\.", "say": "It still speaks the first version of SSH"}],
+      "why": "That version is broken: someone in between can read and change what's sent.",
+      "fix": "Set Protocol 2 in its settings, or update it. Anything this old has other problems too."
     }
   ]
 }

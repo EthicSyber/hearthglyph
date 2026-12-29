@@ -5,7 +5,7 @@
 
 The records come from the US National Vulnerability Database (through the daily JSON copies kept by Fraunhofer FKIE), and
 CISA's Known Exploited Vulnerabilities. Only the products that hearthglyph/bench/services.json can name go in, one line
-for each weakness, so that `git diff` shows what's new. Nothing but the standard library is needed.
+for each weakness, so that `git diff` shows what's new. .github/workflows/weaknesses.yml runs this every week. Nothing but the standard library is needed.
 """
 from __future__ import annotations
 
@@ -322,6 +322,16 @@ def build(folder: Path) -> str:
     return text
 
 
+def shrunk(old: str, new: str) -> str:
+    """Why a new list can't be right, if it has lost much of the old one: a feed that's laid out in a new way, most likely."""
+    before, after = (json.loads(t)["products"] for t in (old, new))
+    lost = [name for name in before if len(after.get(name, ())) < 0.8 * len(before[name]) - 5]
+    a, b = (sum(map(len, p.values())) for p in (before, after))
+    if b < 0.95 * a or lost:
+        return f"kept the old list: the new one has {b:,} lines, not {a:,}" + (f", and far fewer for {', '.join(lost)}" if lost else "")
+    return ""
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--feeds", type=Path, metavar="FOLDER", help="where to keep the downloads, and use those already there")
@@ -331,6 +341,9 @@ def main() -> None:
         folder = args.feeds or Path(temp)
         folder.mkdir(parents=True, exist_ok=True)
         text = build(folder)
+    why = shrunk(args.output.read_text(encoding="utf-8"), text) if args.output.exists() else ""
+    if why:
+        raise SystemExit(why)
     args.output.write_text(text, encoding="utf-8", newline="\n")
     print("wrote", args.output)
 

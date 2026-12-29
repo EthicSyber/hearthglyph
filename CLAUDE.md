@@ -33,7 +33,7 @@ work, and record each push in the log.
 hearthglyph/term/     the toolkit: rendering, input, widgets, layout, app, motion, images, effects,
                       and the `view` workbench (term/view.py)
 hearthglyph/bench/    workbenches: decode, url (+ netcheck), http, colors, fx, ip, dns, mailauth,
-                      headers, sockets, ports, scan (+ portscan, services, weaknesses, checks), netwatch,
+                      headers, sockets, ports, scan (+ portscan, services, weaknesses, checks, checks_library), netwatch,
                       pcap, capture (each x.py + x_ui.py)
 hearthglyph/cards/    card-game framework, its games (cards/games/) and online play
 hearthglyph/realm/    RPG toolkit: maps, dialogue, events, rules, battles, tactics, adventures
@@ -57,7 +57,7 @@ PYTHONPATH=. python scripts/make_reference.py    # regenerate docs/API.md, CLI.m
 PYTHONPATH=. python scripts/make_reference.py --check
 PYTHONPATH=. python scripts/make_screenshots.py  # docs/images/*.svg
 python scripts/make_site.py --out _site          # the website (CI publishes it on GitHub Pages)
-python scripts/make_weaknesses.py            # the published weaknesses `scan` knows (downloads 120 MB; before a release)
+python scripts/make_weaknesses.py            # the published weaknesses `scan` knows (downloads 120 MB; .github/workflows/weaknesses.yml does it weekly)
 PYTHONPATH=. python scripts/make_gifs.py ip dns  # docs/images/*.gif (needs '.[gif]')
 ```
 

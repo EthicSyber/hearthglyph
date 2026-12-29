@@ -7274,7 +7274,8 @@ yours with the same name takes the other's place.
 
 *function*
 
-The checks that `names` picks: `all`, or names with commas between.
+The checks that `names` picks: names with commas between, or `all`. That's all but the ones that sign in as a guest,
+which have to be named: `all,ftp-anonymous`.
 
 :raises CheckError: there's no such check
 
@@ -7302,23 +7303,26 @@ What a check saw on a port: its `name`, `title` and `severity`, `text` on what i
 
 - `.to_dict() -> dict[str, str]`
 
-### `check(name: str, title: str, severity: str = 'medium', service: 'str | Sequence[str]' = (), ports: Sequence[int] = (), why: str = '', fix: str = '') -> Callable[[Callable[[Visit], Any]], Check]`
+### `check(name: str, title: str, severity: str = 'medium', service: 'str | Sequence[str]' = (), ports: Sequence[int] = (), why: str = '', fix: str = '', guest: bool = False) -> Callable[[Callable[[Visit], Any]], Check]`
 
 *function*
 
 Make a check of a function, in a Python file for `load_checks`::
 
-@check("old-tls", "Old TLS", service=["https"], why="...", fix="...")
-def old_tls(visit):
-    if visit.facts.get("tls") in ("TLSv1", "TLSv1.1"):
-        return f"It agreed to {visit.facts['tls']}"        # or ("high", "..."), or None if all's well
+    @check("old-tls", "Old TLS", service=["https"], why="...", fix="...")
+    def old_tls(visit):
+        if visit.facts.get("tls") in ("TLSv1", "TLSv1.1"):
+            return f"It agreed to {visit.facts['tls']}"        # or ("high", "..."), or None if all's well
 
-### `Check(name: str, title: str, severity: str = 'medium', service: tuple[str, ...] = (), ports: tuple[int, ...] = (), why: str = '', fix: str = '', asks: tuple[_Ask, ...] = (), finds: tuple[_Find, ...] = (), function: 'Callable[[Visit], Any] | None' = None, source: str = '')`
+Say `guest=True` if it signs in at all, even as nobody in particular.
+
+### `Check(name: str, title: str, severity: str = 'medium', service: tuple[str, ...] = (), ports: tuple[int, ...] = (), why: str = '', fix: str = '', asks: tuple[_Ask, ...] = (), finds: tuple[_Find, ...] = (), function: 'Callable[[Visit], Any] | None' = None, source: str = '', guest: bool = False)`
 
 *class*
 
 One check, from `load_checks` or `check`. `service` and `ports` say what it's for (both empty for everything
-that was recognised), and `function` is what a Python one runs.
+that was recognised), and `function` is what a Python one runs. A `guest` one signs in the way strangers are let in, with no
+password of anybody's: `choose` only gives it when it's asked for by name.
 
 - `.fits(r: PortResult) -> bool` — Whether it's for this open port.
 - `.visit(v: Visit) -> 'Finding | None'` — Do the check, and give what it found, if anything.
@@ -7332,10 +7336,11 @@ scan's pace, over TLS if that's what the port speaks.
 
 - `.found` — What's running there.
 - `.facts` — What the scan already knows: those of :data:`FACTS` that it does.
+- `.open(plain: bool = False) -> 'Iterator[Line]'` — Connect once, for a conversation that takes several turns, which counts as one ask::
 - `.greeting() -> bytes` — What it says first, if anything.
 - `.send(text: str, wait: bool = False) -> bytes` — Send harmless lines of text, and give what comes back. `wait` hears its greeting out first.
 - `.get(path: str = '/') -> 'dict[str, str] | None'` — Ask for a web page: its `status`, `head` and `page`, or None if it isn't a web server.
-- `.binary(data: bytes, wait: bool = False) -> bytes` — Send bytes, for protocols that aren't text. Only Python checks can, and nothing looks at what's in them: it's up to you that they're harmless.
+- `.binary(data: bytes, wait: bool = False, plain: bool = False) -> bytes` — Send bytes, for protocols that aren't text. Only Python checks can, and nothing looks at what's in them: it's up to you that they're harmless. `plain` leaves TLS out, even if the port speaks it.
 
 ### `harmless(send: str = '', get: str = '') -> str`
 
@@ -7350,6 +7355,15 @@ as `PING`, `INFO server` or `EHLO name`. A web path has plain letters only, with
 *exception* · extends `HearthValueError`
 
 A check that can't be used, or that asked for something that isn't allowed.
+
+### `Line(talk: _Talk, s: Any)`
+
+*class*
+
+One connection a check is having a conversation on, from `Visit.open`.
+
+- `.hear() -> bytes` — What it says without being asked, if anything.
+- `.send(data: bytes) -> bytes` — Send up to :data:`MAX_SENT` bytes, and give what comes back.
 
 ## Workbench: known weaknesses
 
@@ -7375,6 +7389,7 @@ A list of published weaknesses, of a `date` (such as `2026-12-29`). `load_weakne
 :raises WeaknessError: it isn't such a list
 
 - `.age(today: '_dt.date | None' = None) -> int` — How many days old it is.
+- `.when` — How old it is, in words.
 - `.text` — How old it is, in words, and what to do if it's old.
 - `.look_up(product: Product, system: str = '') -> Report` — What's published about a product. `system` is what else is known of the computer it's on, such as what another of its services said.
 - `.check(results: Sequence[PortResult]) -> None` — Look up what was found on a device's ports, and put it in each one's `weak`. What one service says of the system is taken into account for the others.
@@ -7452,31 +7467,51 @@ weaknesses without changing the version. Otherwise empty.
 
 `hearthglyph.bench.weaknesses_ui`
 
-### `WeaknessScene(reports: Sequence[Report])`
+### `WeaknessScene(reports: Sequence[Report], latest: 'LatestList | None' = None, again: 'Callable[[], Sequence[Report]] | None' = None)`
 
 *class* · extends `Scene`
 
 The published weaknesses of one or more programs, worst first, and what to do about them. `tab` shows the next
-program, `l` only the likely ones, and `ctrl+y` copies the list.
+program, `l` only the likely ones, `u` fetches the latest list, and `ctrl+y` copies what's shown.
 
 - `reports` — from `hearthglyph.bench.weaknesses.WeaknessList.look_up`
+- `latest` — what `u` updates, and `again` gives the reports afresh once it has
 
 - `.report` — The one on screen.
 - `.copy() -> None` — Copy the list, tab-separated, with a link for each.
+- `.fetch() -> None` — Fetch the latest list, and look these up in it.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `LatestList(known: 'WeaknessList | None' = None, fetch: Callable[[], WeaknessList] = fetch_weaknesses)`
+
+*class*
+
+The list of weaknesses the scan screens look versions up in, read when it's first needed. `update` fetches the
+latest one while the screens stay open, and looks up again what was found so far.
+
+- `known` — the list to start with (`hearthglyph.bench.weaknesses.load_weaknesses`'s, unless you say)
+- `fetch` — what fetches the latest (tests pass their own)
+
+- `.known` — The list.
+- `.old` — Whether the list has been read and is an old one.
+- `.text` — How old the list is, and which key gets a newer one if it's old. Nothing before it has been read.
+- `.check(results: Sequence[PortResult]) -> None` — Look up what was found on a device's ports (see `hearthglyph.bench.weaknesses.WeaknessList.check`).
+- `.forget() -> None` — Let go of what was found: a new scan is starting.
+- `.update(app: Any, then: Callable[[], None] = <lambda>) -> None` — Fetch the latest list in the background, look up again what was found, say how it went, and call `then`.
 
 ## Workbench: the scan screens
 
 `hearthglyph.bench.scan_ui`
 
-### `ScanScene(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None, prober: Callable[..., PortScanner] | None = None, ports: str = '', checks: 'Sequence[Check] | None' = None, check: bool = False)`
+### `ScanScene(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False, networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None, prober: Callable[..., PortScanner] | None = None, ports: str = '', checks: 'Sequence[Check] | None' = None, check: bool = False, latest: 'LatestList | None' = None)`
 
 *class* · extends `Scene`
 
 Find the devices on a network. Type what to scan (this computer's network is filled in for you) and
 press enter; devices appear as they answer. Then enter shows the chosen device's open ports, `p` tries
-ports on every device found, `c` does the safe checks on what's open, `r` scans again, `t` changes what to scan, `x` stops, `s` sorts and
+ports on every device found, `c` does the safe checks on what's open, `r` scans again,
+`u` fetches the latest list of weaknesses, `t` changes what to scan, `x` stops, `s` sorts and
 `ctrl+y` copies the list. An address that isn't on a private network is scanned only after you confirm
 that it's yours to test.
 
@@ -7488,6 +7523,7 @@ that it's yours to test.
     `hearthglyph.bench.portscan.parse_spec`)
 - `checks` — the checks `c` does (`hearthglyph.bench.checks.load_checks`'s, unless you say), and `check` whether
     to do them by themselves once ports have been tried
+- `latest` — the list of weaknesses, which `u` updates; give a `prober` of your own the same one
 - `mine` — whether you've already said that addresses outside your network are yours to test
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
@@ -7495,6 +7531,7 @@ that it's yours to test.
 - `.run() -> None` — Scan what's typed.
 - `.stop() -> None` — Stop the scan, keeping what it found.
 - `.check() -> None` — Do the safe checks on every open port found so far.
+- `.fetch() -> None` — Fetch the latest list of weaknesses, and look up again what was found.
 - `.ask_ports() -> None` — Ask which ports to try on every device found, then try them.
 - `.try_ports(spec: str) -> None` — Try these ports on every device found (apart from those that are silent now).
 - `.look(row: dict[str, Any]) -> None` — Show the chosen device's open ports, trying them first if that hasn't been done.
@@ -7503,16 +7540,19 @@ that it's yours to test.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `DeviceScene(host: Host, spec: str = 'common', known: Callable[[], DevicePorts | None] | None = None, pace: float = 100, timeout: float = 1.5, prober: Callable[..., PortScanner] | None = None, on_found: Callable[[DevicePorts], None] | None = None, checks: 'Sequence[Check] | None' = None)`
+### `DeviceScene(host: Host, spec: str = 'common', known: Callable[[], DevicePorts | None] | None = None, pace: float = 100, timeout: float = 1.5, prober: Callable[..., PortScanner] | None = None, on_found: Callable[[DevicePorts], None] | None = None, checks: 'Sequence[Check] | None' = None, latest: 'LatestList | None' = None)`
 
 *class* · extends `Scene`
 
 One device's open ports, with what's running on each and how many weaknesses are published for it. Enter talks to the
 chosen one by hand (TCP), `w` lists its weaknesses, `c` does the safe checks, `p` tries other ports, `r` tries them again, `a` lists the closed and silent ones too, `x` stops and `ctrl+y` copies the list.
 
+`u` fetches the latest list of weaknesses, too.
+
 - `spec` — the ports to try, unless `known` already has an answer
 - `known` — gives what's known of its ports, or None
 - `on_found` — called with what's found
+- `latest` — the list of weaknesses, which `u` updates; give a `prober` of your own the same one
 - `checks` — the checks `c` does (`hearthglyph.bench.checks.load_checks`'s, unless you say)
 
 - `.device` — What's known so far.
@@ -7523,6 +7563,7 @@ chosen one by hand (TCP), `w` lists its weaknesses, `c` does the safe checks, `p
 - `.stop() -> None` — Stop, keeping what's been found.
 - `.check() -> None` — Do the safe checks on its open ports.
 - `.copy() -> None` — Copy the list, tab-separated.
+- `.fetch() -> None` — Fetch the latest list of weaknesses, and look up again what was found.
 - `.weaknesses() -> None` — List what's published about what's on the chosen port.
 - `.talk(row: dict[str, Any]) -> None` — Talk to a port by hand.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
@@ -7534,7 +7575,7 @@ chosen one by hand (TCP), `w` lists its weaknesses, `c` does the safe checks, `p
 
 Open the scan screen.
 
-### `port_prober(book: 'services.Book | None' = None, known: 'WeaknessList | None' = None) -> Callable[..., PortScanner]`
+### `port_prober(book: 'services.Book | None' = None, known: 'WeaknessList | LatestList | None' = None) -> Callable[..., PortScanner]`
 
 *function*
 

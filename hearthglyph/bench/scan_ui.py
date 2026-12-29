@@ -15,8 +15,9 @@ from .ports import PortResult, service_name
 from .portscan import DevicePorts, PortScanner, Ports, parse_spec, ranges
 from . import services
 from .scan import Host, LocalNetwork, Scan, Scanner, local_networks, outside, parse_targets
-from .checks import Check, Checker, load_checks
-from .weaknesses import WeaknessList, load_weaknesses
+from .checks import Check, Checker, choose, load_checks
+from .weaknesses import WeaknessList
+from .weaknesses_ui import LatestList, WeaknessScene
 
 __all__ = ["ScanScene", "DeviceScene", "run_scan", "port_prober", "HOW"]
 
@@ -58,19 +59,14 @@ def _weak(r: PortResult) -> str:
     return " + ".join(out)
 
 
-def port_prober(book: "services.Book | None" = None, known: "WeaknessList | None" = None) -> Callable[..., PortScanner]:
+def port_prober(book: "services.Book | None" = None, known: "WeaknessList | LatestList | None" = None) -> Callable[..., PortScanner]:
     """What makes a :class:`~hearthglyph.bench.portscan.PortScanner` that asks what's running, too, and looks up what's
     published about it (in ``known``, or else :func:`~hearthglyph.bench.weaknesses.load_weaknesses`)."""
-    lists = [known] if known is not None else []
-
-    def look_up(results: Sequence[PortResult]) -> None:
-        if not lists:
-            lists.append(load_weaknesses())
-        lists[0].check(results)
+    lists = known if known is not None else LatestList()
 
     def make(*args: Any, **kw: Any) -> PortScanner:
         return PortScanner(*args, identify=lambda address, port, turn: services.identify(address, port, turn=turn, book=book),
-                           look_up=look_up, **kw)
+                           look_up=lists.check, **kw)
     return make
 
 
@@ -82,7 +78,7 @@ def _seen(device: DevicePorts) -> list[str]:
 def _start_checks(scene: Any, devices: Sequence[DevicePorts]) -> "Checker | None":
     """Do a scene's checks on these devices in the background, and say how it went."""
     try:
-        checks = scene.checks if scene.checks is not None else load_checks()
+        checks = scene.checks if scene.checks is not None else choose(load_checks(), "all")
         job = Checker(devices, checks, scene.pace)
     except HearthglyphException as e:
         scene.app.toast(e.message, "bad")
@@ -119,7 +115,8 @@ def _number(address: str) -> tuple[int, ...]:
 class ScanScene(Scene):
     """Find the devices on a network. Type what to scan (this computer's network is filled in for you) and
     press enter; devices appear as they answer. Then enter shows the chosen device's open ports, ``p`` tries
-    ports on every device found, ``c`` does the safe checks on what's open, ``r`` scans again, ``t`` changes what to scan, ``x`` stops, ``s`` sorts and
+    ports on every device found, ``c`` does the safe checks on what's open, ``r`` scans again,
+    ``u`` fetches the latest list of weaknesses, ``t`` changes what to scan, ``x`` stops, ``s`` sorts and
     ``ctrl+y`` copies the list. An address that isn't on a private network is scanned only after you confirm
     that it's yours to test.
 
@@ -131,18 +128,20 @@ class ScanScene(Scene):
         :func:`~hearthglyph.bench.portscan.parse_spec`)
     :param checks: the checks ``c`` does (:func:`~hearthglyph.bench.checks.load_checks`'s, unless you say), and ``check`` whether
         to do them by themselves once ports have been tried
+    :param latest: the list of weaknesses, which ``u`` updates; give a ``prober`` of your own the same one
     :param mine: whether you've already said that addresses outside your network are yours to test
     """
 
     def __init__(self, targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.5, mine: bool = False,
                  networks: Callable[[], list[LocalNetwork]] | None = None, scanner: Callable[..., Scanner] | None = None,
                  prober: Callable[..., PortScanner] | None = None, ports: str = "",
-                 checks: "Sequence[Check] | None" = None, check: bool = False):
+                 checks: "Sequence[Check] | None" = None, check: bool = False, latest: "LatestList | None" = None):
+        self.latest = latest or LatestList()
         self.checks, self._then_checks = checks, check
         self.checking: Checker | None = None
         self.networks = networks or local_networks
         self.scanner = scanner or Scanner
-        self.prober = prober or port_prober()
+        self.prober = prober or port_prober(None, self.latest)
         self.spec = ports or "common"
         self._then_ports = bool(ports)
         self.probe: PortScanner | None = None
@@ -167,6 +166,7 @@ class ScanScene(Scene):
         self.keymap = Keymap(name="Scan")
         self.keymap.add("Stop", self.stop, "ctrl+x", group="Scan")
         self.keymap.add("Copy the list", self.copy, "ctrl+y", group="Scan")
+        self.keymap.add("Get the latest list of weaknesses", self.fetch, "f5", group="Scan")
 
     # ---------------------------------------------------------------- running
     def on_enter(self) -> None:
@@ -177,6 +177,7 @@ class ScanScene(Scene):
                 self.input.cursor = len(self.input.value)
         if not self.nets:
             self.app.run_in_thread(self.networks, on_done=done, on_error=lambda e: None, name="networks")
+            self.app.run_in_thread(lambda: self.latest.known, on_error=lambda e: None, name="weaknesses")    # to say how old it is
         if self._start:
             self._start = False
             self.run()
@@ -222,6 +223,7 @@ class ScanScene(Scene):
         self.table.set_rows([])
         self.scan, self.probe, self.tried = None, None, ""
         self.checked.clear()
+        self.latest.forget()
         self._focus(False)
         self.now.start()
 
@@ -273,6 +275,10 @@ class ScanScene(Scene):
             return
         self.checking = _start_checks(self, list(self.checked.values()))
 
+    def fetch(self) -> None:
+        """Fetch the latest list of weaknesses, and look up again what was found."""
+        self.latest.update(self.app)
+
     def ask_ports(self) -> None:
         """Ask which ports to try on every device found, then try them."""
         if self.busy or not self.rows:
@@ -303,7 +309,8 @@ class ScanScene(Scene):
             self.checked[address] = device
             self._heard()
         self.app.push(DeviceScene(row["host"], self.spec, lambda: self.checked.get(address), pace=self.pace,
-                                  timeout=self.timeout, prober=self.prober, on_found=found, checks=self.checks))
+                                  timeout=self.timeout, prober=self.prober, on_found=found, checks=self.checks,
+                                  latest=self.latest))
 
     def copy(self) -> None:
         """Copy the list, tab-separated."""
@@ -337,6 +344,8 @@ class ScanScene(Scene):
             self.ask_ports()
         elif ev == "c":
             self.check()
+        elif ev == "u":
+            self.fetch()
         elif ev in ("escape", "q"):
             self._leave()
         else:
@@ -372,7 +381,8 @@ class ScanScene(Scene):
         if self.now is None:
             self._welcome(panel(s, Rect(0, 4, W, H - 5), None))
         else:
-            notes = [part for n in (self.scan.notes if self.scan else []) for part in wrap("· " + n, W - 4)][:4]
+            old = [f"weaknesses: {self.latest.text}"] if self.latest.old and self.checked else []
+            notes = [part for n in old + (self.scan.notes if self.scan else []) for part in wrap("· " + n, W - 4)][:4]
             side = _SIDE if W >= 100 else 0
             height = H - 5 - len(notes)
             self.table.draw(panel(s, Rect(0, 4, W - side, height), "Devices", focus=self.table.focused))
@@ -385,7 +395,7 @@ class ScanScene(Scene):
         elif self.busy:
             hints = [("x", "stop"), ("enter", "its ports"), ("?", "keys"), ("q", "quit")]
         else:
-            hints = [("enter", "its ports"), ("p", "ports of them all"), ("c", "check"), ("r", "again"), ("t", "scan something else"),
+            hints = [("enter", "its ports"), ("p", "ports of them all"), ("c", "check"), ("r", "again"), ("t", "scan something else"), ("u", "latest weaknesses"),
                      ("ctrl+y", "copy"), ("?", "keys"), ("q", "quit")]
         key_hints(s, H - 1, hints)
 
@@ -408,6 +418,10 @@ class ScanScene(Scene):
                     box.text(0, y, part, th.muted)
                 y += 1
             y += 1
+        if self.latest.text and y < box.height:
+            text = self.latest.text.replace(": u gets the latest", "")
+            said = text + "…" if self.latest.busy else f"Weaknesses are looked up in the {text}. F5 gets the latest."
+            box.text(0, y, truncate(said, box.width - 1), th.warn if self.latest.old else th.muted)
 
     def _details(self, box: Surface) -> None:
         th = _theme()
@@ -453,20 +467,25 @@ class DeviceScene(Scene):
     """One device's open ports, with what's running on each and how many weaknesses are published for it. Enter talks to the
     chosen one by hand (TCP), ``w`` lists its weaknesses, ``c`` does the safe checks, ``p`` tries other ports, ``r`` tries them again, ``a`` lists the closed and silent ones too, ``x`` stops and ``ctrl+y`` copies the list.
 
+    ``u`` fetches the latest list of weaknesses, too.
+
     :param spec: the ports to try, unless ``known`` already has an answer
     :param known: gives what's known of its ports, or None
     :param on_found: called with what's found
+    :param latest: the list of weaknesses, which ``u`` updates; give a ``prober`` of your own the same one
     :param checks: the checks ``c`` does (:func:`~hearthglyph.bench.checks.load_checks`'s, unless you say)
     """
 
     def __init__(self, host: Host, spec: str = "common", known: Callable[[], DevicePorts | None] | None = None,
                  pace: float = 100, timeout: float = 1.5, prober: Callable[..., PortScanner] | None = None,
-                 on_found: Callable[[DevicePorts], None] | None = None, checks: "Sequence[Check] | None" = None):
+                 on_found: Callable[[DevicePorts], None] | None = None, checks: "Sequence[Check] | None" = None,
+                 latest: "LatestList | None" = None):
+        self.latest = latest or LatestList()
         self.checks = checks
         self.checking: Checker | None = None
         self.host, self.spec, self.pace, self.timeout = host, spec, pace, timeout
         self.known = known or (lambda: None)
-        self.prober = prober or port_prober()
+        self.prober = prober or port_prober(None, self.latest)
         self.on_found = on_found
         self.probe: PortScanner | None = None
         self.show_all = False
@@ -481,6 +500,7 @@ class DeviceScene(Scene):
         self.keymap = Keymap(name="Device")
         self.keymap.add("Stop", self.stop, "ctrl+x", group="Device")
         self.keymap.add("Copy the list", self.copy, "ctrl+y", group="Device")
+        self.keymap.add("Get the latest list of weaknesses", self.fetch, "f5", group="Device")
 
     @property
     def device(self) -> DevicePorts | None:
@@ -538,14 +558,17 @@ class DeviceScene(Scene):
         self.app.copy("".join(f"{r['port']}/{r['proto']}\t{r['state']}\t{r['speaks']}\t{r['service']}\t{r['weak']}\n" for r in self.table.view))
         self.app.toast("copied")
 
+    def fetch(self) -> None:
+        """Fetch the latest list of weaknesses, and look up again what was found."""
+        self.latest.update(self.app)
+
     def weaknesses(self) -> None:
         """List what's published about what's on the chosen port."""
         row = self.table.current
         r = row.get("result") if row else None
         reports = [w for w in (r.weak if r is not None else None) or () if w.found]
         if reports:
-            from .weaknesses_ui import WeaknessScene
-            self.app.push(WeaknessScene(reports))
+            self.app.push(WeaknessScene(reports, self.latest, lambda: [w for w in r.weak or () if w.found]))
         elif r is not None and r.weak:
             self.app.toast(f"{r.weak[0].product.name}: {r.weak[0].text}")
         else:
@@ -575,6 +598,9 @@ class DeviceScene(Scene):
                 return True
             if ev == "c":
                 self.check()
+                return True
+            if ev == "u":
+                self.fetch()
                 return True
             if ev == "w":
                 self.weaknesses()
@@ -615,7 +641,7 @@ class DeviceScene(Scene):
 
     def _fill(self, device: DevicePorts) -> None:
         now = (self.show_all, len(device.open), device.tried, sum((r.found is not None) + (r.weak is not None) for r in device.open),
-               id(self.probe))
+               id(self.probe), self.latest.updates)
         if now == self._shown:
             return
         self._shown = now
@@ -638,7 +664,8 @@ class DeviceScene(Scene):
         if self.probe is not None and self.probe.error is not None:
             s.text(1, 1, truncate("✖ " + (getattr(self.probe.error, "message", "") or str(self.probe.error)), W - 2), th.bad)
         elif device is not None:
-            s.text(1, 1, truncate(f"{len(device.open)} open, {device.refused:,} closed, {device.unanswered:,} no answer", W - 2), th.muted)
+            s.text(1, 1, truncate(f"{len(device.open)} open, {device.refused:,} closed, {device.unanswered:,} no answer"
+                                  + (f"  · weaknesses: {self.latest.text}" if self.latest.text and not self.busy else ""), W - 2), th.muted)
             if self.busy and W > 60:
                 job: Any = self.probe if self.checking is None or self.checking.progress >= 1 else self.checking
                 gauge(s, 46, 1, W - 48, job.progress, 1.0)
@@ -659,7 +686,7 @@ class DeviceScene(Scene):
         self.table.draw(panel(s, Rect(0, 2, W, H - 3 - len(notes)), "All ports tried" if self.show_all else "Open ports", focus=True))
         for i, line in enumerate(notes):
             s.text(1, H - 1 - len(notes) + i, truncate(line, W - 2), th.bad if line.startswith("‼") else th.warn if line.startswith("⚠") else th.muted)
-        key_hints(s, H - 1, ([("x", "stop")] if self.busy else [("enter", "talk to it"), ("w", "weaknesses"), ("c", "check"), ("r", "again"), ("p", "other ports")])
+        key_hints(s, H - 1, ([("x", "stop")] if self.busy else [("enter", "talk to it"), ("w", "weaknesses"), ("c", "check"), ("r", "again"), ("p", "other ports"), ("u", "latest weaknesses")])
                   + [("a", "only open" if self.show_all else "closed too"), ("?", "keys"), ("esc", "back")])
 
 
@@ -667,6 +694,8 @@ def run_scan(targets: Sequence[str] = (), pace: float = 100, timeout: float = 1.
              book: "services.Book | None" = None, known: "WeaknessList | None" = None,
              checks: "Sequence[Check] | None" = None, check: bool = False, **app_options: Any) -> None:
     """Open the scan screen."""
-    app = App(ScanScene(targets, pace, timeout, mine, ports=ports, prober=port_prober(book, known), checks=checks, check=check), title="scan", **app_options)
+    latest = LatestList(known)
+    app = App(ScanScene(targets, pace, timeout, mine, ports=ports, prober=port_prober(book, latest), checks=checks, check=check,
+                        latest=latest), title="scan", **app_options)
     app.keymap.standard()
     app.run()

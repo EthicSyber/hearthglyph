@@ -1,0 +1,46 @@
+name: Weaknesses
+
+# Makes the list of published weaknesses again every week, and commits it to main, where
+# `hearthglyph scan --update` gets it from. To run it now: Actions → Weaknesses → Run workflow.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"            # Mondays, 05:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weaknesses
+
+jobs:
+  update:
+    if: github.repository == 'EthicSyber/hearthglyph'        # not in people's forks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Make the list
+        run: python scripts/make_weaknesses.py
+      - name: Test it
+        run: |
+          python -m pip install -e . pytest
+          pytest -q tests/test_weaknesses.py tests/test_services.py
+      - name: Commit it
+        run: |
+          if git diff --quiet -- hearthglyph/bench/weaknesses.json; then
+            echo "nothing new"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hearthglyph/bench/weaknesses.json
+          git commit -m "The week's published weaknesses"
+          git pull --rebase origin main
+          git push origin HEAD:main

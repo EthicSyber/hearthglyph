@@ -69,7 +69,8 @@ the last.
 - port scans (built: `hearthglyph scan --ports`)
 - service detection, with versions (built: part of `--ports`)
 - known weaknesses in the versions found, by looking them up, never by trying them (built)
-- checks as small scripts (built: `hearthglyph scan --check`), and a library of safe ones
+- checks as small scripts, and a library of safe ones (built: `hearthglyph scan --check`)
+- a list of weaknesses that's made again every week (built: `u` on the scan screens, or `--update`)
 - scan diffs and exports
 
 **0.24, firewall:**
