@@ -20,6 +20,9 @@ All notable changes are recorded here. The format follows
   `--everything` is given.
 - `hearthglyph logs --follow` shows events as they happen, and `--follow` with files shows what's added to them, also after a log is
   started afresh. `f` on the screen does the same. In Python it's `hearthglyph.bench.ownlog`: `read_own_log`, `follow_logs`.
+- `hearthglyph logs` opens Windows' own event log files, `.evtx`, on any computer: one copied from a PC can be read on a Mac, without
+  Windows. A file copied while Windows was writing to it, cut short or damaged is read as far as it can be, and says so. The commonest events
+  have a plain sentence, since Windows' own aren't in the file. In Python, `hearthglyph.bench.evtx.read_evtx` gives each event as XML.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
 
 ### Fixed

@@ -452,7 +452,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `scan` | find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...] |
 | `checkedit` | the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json] |
 | `firewall` | read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE] |
-| `logs` | read logs of any kind into the same fields, and filter them: system, web server, Windows, macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...] |
+| `logs` | read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |

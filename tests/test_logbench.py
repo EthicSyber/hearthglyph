@@ -286,7 +286,7 @@ def test_packed_files_and_files_that_arent_logs(tmp_path):
     for name, pack in (("a.gz", gzip.compress), ("a.bz2", bz2.compress), ("a.xz", lzma.compress)):
         (tmp_path / name).write_bytes(pack(AUTH.encode()))
         assert len(list(LogFile(tmp_path / name))) == 14
-    for data, words in ((b"ElfFile\0" + b"\0" * 90, "wevtutil"), (b"LPKSHHRH" + b"\0" * 90, "journalctl --file"), (b"\x7fELF\0\0", "isn't a log"), (gzip.compress(AUTH.encode())[:-90], "not all of it"),
+    for data, words in ((b"ElfFile\0" + b"\0" * 90, "only the beginning"), (b"LPKSHHRH" + b"\0" * 90, "journalctl --file"), (b"\x7fELF\0\0", "isn't a log"), (gzip.compress(AUTH.encode())[:-90], "not all of it"),
                         (b'[{"a": 1}, {', "can't be read")):
         with pytest.raises(LogError) as e:
             read(data)

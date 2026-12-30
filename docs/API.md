@@ -108,6 +108,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the live filter screen](#workbench-the-live-filter-screen)
 - [Workbench: logs](#workbench-logs)
 - [Workbench: this computer's own log](#workbench-this-computers-own-log)
+- [Workbench: Windows event log files](#workbench-windows-event-log-files)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
@@ -8682,7 +8683,8 @@ from being read. `read` counts every event there was, and `left_out` those that 
 *class*
 
 One log, read as it's gone through: `for event in LogFile(path)`. Afterwards `format` says what it was, `count` how many events it
-had and `unread` how many of its lines fitted nothing (they're events with only a message). It can be gone through once.
+had and `unread` how many of its lines fitted nothing (they're events with only a message). `damaged` counts the places in an .evtx file
+that can't be read. It can be gone through once.
 
 - `source` — a file, what's open already (in bytes), or lines of text. Files packed with gzip, bzip2 or xz are unpacked. Lines that are
     still coming can have a None among them when there's nothing more for now, so that the last event isn't held back
@@ -8800,6 +8802,33 @@ A log that a program prints, read as it's gone through.
 - `name` — what to call the log
 - `optional` — whether the other logs are worth reading without it
 - `refused` — what to say if the program says no
+
+## Workbench: Windows event log files
+
+`hearthglyph.bench.evtx` — What ``hearthglyph logs`` uses for a ``.evtx`` file: Windows' event logs, read without Windows. ``read_logs`` gives their events with the usual fields.
+
+### `read_evtx(f: BinaryIO) -> Iterator[EvtxRecord]`
+
+*function*
+
+The events of an .evtx file, as they're gone through. They come in the file's order, which isn't always that of time: once a log is full,
+Windows starts again from its beginning.
+
+- `f` — the file, open in bytes
+:raises EvtxError: it isn't one
+
+### `EvtxRecord(number: int, written: _dt.datetime | None, xml: str)`
+
+*class*
+
+One event of the file. `number` is Windows' for it, `written` when it was written down, in UTC, and `xml` what it says: empty if
+that's damaged. `number` is 0 where even that is lost.
+
+### `EvtxError`
+
+*exception* · extends `HearthglyphException`
+
+It isn't an .evtx file, or none of it can be read.
 
 ## Workbench: the logs screens
 

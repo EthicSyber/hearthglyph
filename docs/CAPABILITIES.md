@@ -910,8 +910,13 @@ hearthglyph logs server/ --filter "level >= warn" --format csv > trouble.csv    
 | Linux and macOS system logs, a program's own, nginx, Apache, IIS, Windows Firewall | they're files already |
 | the systemd journal | `journalctl -o json --since today > journal.json` |
 | the macOS log | `log show --last 1h --style ndjson > mac.json` (any other style works too) |
-| Windows events | `wevtutil qe Security /f:xml /c:5000 /rd:true > events.xml`, or save as XML from Event Viewer |
+| Windows events | `wevtutil epl Security security.evtx` in a terminal run as administrator, or "Save All Events As" in Event Viewer, as .evtx or XML |
 | JSON, one object to a line or a list, and `key=value` | |
+
+A Windows `.evtx` file can be read on any computer: copy it to a Mac and give it by name. The file doesn't have Windows' sentence for each
+event, which stays on the PC. The commonest events have one of ours, and the rest show their number and values. Events in a damaged part are
+marked as such, and the others are read. Saving a log from Event Viewer is better than copying the file Windows has open, whose last events may be
+missing.
 
 Without a file it reads this computer's own log, and `--follow` shows what happens from now on. On the screen, `f` does.
 

@@ -262,7 +262,7 @@ def test_the_command(capsys, monkeypatch):
     monkeypatch.setattr(ownlog, "follow_logs", fake)
     assert main(["logs", "--follow", "--everything", "--filter", "odd = 1"]) == 0
     out = capsys.readouterr()
-    assert "sign-in-failed    box sshd: a\\x1bb" in out.out and "not read: the Security log: no" in out.err and "there's no field called 'odd'" in out.err
+    assert "sign-in-failed     box sshd: a\\x1bb" in out.out and "not read: the Security log: no" in out.err and "there's no field called 'odd'" in out.err
     monkeypatch.setattr(ownlog, "read_own_log", lambda since, until, where, everything: Reading([Event(START, message="x", raw="x")], read=1, notes=["a note"]))
     assert main(["logs", "--format", "json"]) == 0
     out = capsys.readouterr()
@@ -278,3 +278,18 @@ def test_this_computers_own_log():
         assert e.message
         return
     assert all(e.raw and e.when for e in got.events)
+
+
+def test_a_mac_says_each_use_of_sudo_once(monkeypatch):
+    def said(message, second, pid, program="sudo"):
+        return json.dumps({"timestamp": f"2026-12-30 09:00:{second:02}.000000+0000", "messageType": "Default", "processID": pid,
+                           "processImagePath": f"/usr/bin/{program}", "eventMessage": message}) + "\n"
+    lines = [said("Reading config", 1, 50), said("Reading config", 1, 50), said("Authentication succeeded for <private>", 3, 9, "opendirectoryd"),
+             said("Reading config", 20, 51), said("Reading config", 21, 51)]
+    got = [e.what for e in ownlog._once(LogFile(lines))]
+    assert got == ["admin-tried", "password-accepted", "admin-tried"]
+    log = ownlog._MacLog(play("".join(lines)), "this Mac")
+    assert len(list(log)) == 3 and log.count == 3
+    monkeypatch.setattr(ownlog, "_printed", lambda command, stop: iter([*lines, None]))
+    assert [e.what for e in follow_logs(system="darwin")] == got
+    assert len(list(follow_logs(system="darwin", everything=True))) == 5

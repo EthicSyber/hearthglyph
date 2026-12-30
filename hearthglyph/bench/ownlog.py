@@ -103,6 +103,25 @@ class CommandLog(LogFile):
                 raise LogError(f"{self.name}: " + (self.refused if self.refused and (code == 5 or not words) else words[:300] or f"{self.command[0]} stopped with {code}"))
 
 
+def _once(events: Iterable[Event]) -> Iterator[Event]:
+    """sudo writes on a Mac that it was run, and a moment later the same again: once is enough."""
+    last: dict[int, _dt.datetime] = {}
+    for e in events:
+        if e.what == "admin-tried" and e.when is not None:
+            before = last.get(e.pid)
+            if before is not None and abs((e.when - before).total_seconds()) < 60:
+                continue
+            last = {e.pid: e.when}
+        yield e
+
+
+class _MacLog(CommandLog):
+    """The Mac's own log, with only what's asked for."""
+
+    def _events(self) -> Iterator[Event]:
+        return _once(super()._events())
+
+
 def _utc(t: _dt.datetime) -> str:
     return t.astimezone(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
@@ -138,7 +157,7 @@ def own_logs(since: _dt.datetime, until: _dt.datetime | None = None, everything:
     if system == "darwin":
         command = [_LOG, "show", "--style", "ndjson", "--start", since.astimezone().strftime("%Y-%m-%d %H:%M:%S%z")]
         command += ["--end", until.astimezone().strftime("%Y-%m-%d %H:%M:%S%z")] if until else []
-        return [CommandLog(command + ([] if everything else ["--predicate", _MAC_WANTED]), "this Mac")], own_notes(everything, system), []
+        return [CommandLog(command, "this Mac") if everything else _MacLog([*command, "--predicate", _MAC_WANTED], "this Mac")], own_notes(everything, system), []
     if system == "win32":
         query = f"*[System[TimeCreated[@SystemTime>='{_utc(since)}'" + (f" and @SystemTime<'{_utc(until)}'" if until else "") + "]]]"
         return [CommandLog(_windows_command(x, query, most), f"the {x} log", optional=True, refused=_ADMINISTRATOR) for x in WINDOWS_LOGS], [], []
@@ -324,7 +343,8 @@ def _sources(paths: Sequence["str | os.PathLike[str]"], everything: bool, zone: 
         return found
     system = system or sys.platform
     if system == "darwin":
-        return [(LogFile(_printed([_LOG, "stream", "--style", "ndjson", *(() if everything else ("--predicate", _MAC_WANTED))], stop), "this Mac"), False)]
+        lines = _printed([_LOG, "stream", "--style", "ndjson", *(() if everything else ("--predicate", _MAC_WANTED))], stop)
+        return [(LogFile(lines, "this Mac") if everything else _once(LogFile(lines, "this Mac")), False)]
     if system == "win32":
         return [(_windows_new(x, stop), True) for x in WINDOWS_LOGS]
     if _has_journal(run)[0]:

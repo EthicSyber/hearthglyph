@@ -34,7 +34,7 @@ TARGETS = {
     "scan": "find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...]",
     "checkedit": "the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json]",
     "firewall": "read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE]",
-    "logs": "read logs of any kind into the same fields, and filter them: system, web server, Windows, macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...]",
+    "logs": "read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
@@ -1571,7 +1571,7 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
 
     def line(e: Event) -> str:
         where = " ".join(x for x in (e.host, e.program) if x)
-        return (one_line(f"{e.when:%Y-%m-%d %H:%M:%S}  " if e.when else f"{'':21}") + f"{e.level:<6}  {e.what:<16}  " + one_line((where + ": " if where else "") + e.message)).rstrip()
+        return (one_line(f"{e.when:%Y-%m-%d %H:%M:%S}  " if e.when else f"{'':21}") + f"{e.level:<6}  {e.what:<17}  " + one_line((where + ": " if where else "") + e.message)).rstrip()
 
     def not_read(problem: str) -> None:
         print("· not read: " + one_line(problem), file=sys.stderr, flush=True)

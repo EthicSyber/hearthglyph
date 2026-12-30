@@ -5,7 +5,7 @@ It tells these apart by itself, line by line:
 - system logs of Linux and macOS (syslog, old and new), with the kernel's firewall lines
 - the systemd journal, as ``journalctl -o json`` prints it
 - the macOS log, as ``log show`` prints it, in any of its styles
-- Windows events saved as XML, from Event Viewer or ``wevtutil qe Security /f:xml``
+- Windows event logs, saved as .evtx or as XML, from Event Viewer or ``wevtutil qe Security /f:xml``
 - web servers: access logs, the error logs of nginx and Apache, and IIS
 - JSON, one object to a line or a list of them, and ``key=value``
 - the log of Windows Firewall, and what pf hands to ``pflog0``
@@ -40,6 +40,7 @@ from typing import Any, BinaryIO, Callable, Iterable, Iterator, Sequence
 
 from ..errors import HearthglyphException
 from ..term.logs import FORMATS, compile_query, parse_time
+from .evtx import EVTX_START, EvtxError, read_evtx
 from .firewall import FirewallError, _spreadsheet_safe
 from .fwlog import LogEntry, _kernel, _reader
 from .fwlog import parse_log as _parse_firewall
@@ -730,7 +731,7 @@ def _flat(got: dict[str, Any], before: str = "", depth: int = 0) -> dict[str, An
 
 # -------------------------------------------------------------- Windows events
 _SECURITY, _SERVICES = "Microsoft-Windows-Security-Auditing", "Service Control Manager"
-_DEFENDER = "Microsoft-Windows-Windows Defender"
+_DEFENDER, _UPDATES, _SYSMON = "Microsoft-Windows-Windows Defender", "Microsoft-Windows-WindowsUpdateClient", "Microsoft-Windows-Sysmon"
 _IDS: dict[tuple[str, int], tuple[str, str]] = {
     (_SECURITY, 4624): ("sign-in", "{TargetUserName} signed in"), (_SECURITY, 4625): ("sign-in-failed", "{TargetUserName} couldn't sign in"),
     (_SECURITY, 4634): ("sign-out", "{TargetUserName} signed out"), (_SECURITY, 4647): ("sign-out", "{TargetUserName} signed out"),
@@ -759,6 +760,26 @@ _IDS: dict[tuple[str, int], tuple[str, str]] = {
     ("User32", 1074): ("", "{param7} asked for the computer to {param5}"),
     (_DEFENDER, 1116): ("malware-found", "Defender found {Threat Name} in {Path}"), (_DEFENDER, 1117): ("malware-found", "Defender acted on {Threat Name}: {Action Name}"),
     ("Application Error", 1000): ("program-crashed", "{first} crashed"),
+    # Windows' own sentences aren't in an .evtx file, so the commonest have one here
+    (_SECURITY, 4648): ("", "{SubjectUserName} used the password of {TargetUserName} for {TargetServerName}"), (_SECURITY, 4689): ("", "{ProcessName} ended"),
+    (_SECURITY, 4699): ("", "{SubjectUserName} removed the scheduled task {TaskName}"), (_SECURITY, 4702): ("", "{SubjectUserName} changed the scheduled task {TaskName}"),
+    (_SECURITY, 4729): ("account-changed", "{SubjectUserName} took {MemberName} {MemberSid} out of the group {TargetUserName}"),
+    (_SECURITY, 4733): ("account-changed", "{SubjectUserName} took {MemberName} {MemberSid} out of the group {TargetUserName}"),
+    (_SECURITY, 4757): ("account-changed", "{SubjectUserName} took {MemberName} {MemberSid} out of the group {TargetUserName}"),
+    (_SECURITY, 4767): ("account-changed", "the account {TargetUserName} was unlocked by {SubjectUserName}"),
+    (_SECURITY, 4771): ("sign-in-failed", "{TargetUserName} couldn't sign in to the domain"),
+    (_SECURITY, 4781): ("account-changed", "the account {OldTargetUserName} was renamed {NewTargetUserName} by {SubjectUserName}"),
+    (_SECURITY, 5140): ("", "{SubjectUserName} opened the shared folder {ShareName}"),
+    (_SERVICES, 7023): ("service-failed", "the service {param1} stopped with an error: {param2}"),
+    (_SERVICES, 7040): ("", "the service {param1} went from starting {param2} to {param3}"),
+    ("Microsoft-Windows-Kernel-General", 1): ("", "the clock went from {OldTime} to {NewTime}"), ("Microsoft-Windows-Kernel-General", 12): ("", "Windows started"),
+    ("Microsoft-Windows-Kernel-General", 13): ("", "Windows is shutting down"), ("Microsoft-Windows-Kernel-Power", 42): ("", "the computer went to sleep"),
+    ("Microsoft-Windows-Kernel-Power", 107): ("", "the computer woke up"), (_UPDATES, 19): ("", "installed the update {updateTitle}"),
+    (_UPDATES, 20): ("", "couldn't install the update {updateTitle}: {errorCode}"), (_UPDATES, 43): ("", "started to install the update {updateTitle}"),
+    (_UPDATES, 44): ("", "started to download the update {updateTitle}"), ("MsiInstaller", 1033): ("", "installed {data1} {data2}"),
+    ("MsiInstaller", 1034): ("", "removed {data1} {data2}"), ("Microsoft-Windows-PowerShell", 4104): ("", "PowerShell was given: {ScriptBlockText}"),
+    (_SYSMON, 1): ("program-started", "{Image} was started by {User}: {CommandLine}"), (_SYSMON, 3): ("", "{Image} connected {SourceIp} to {DestinationIp} port {DestinationPort}"),
+    (_SYSMON, 5): ("", "{Image} ended"), (_SYSMON, 11): ("", "{Image} made the file {TargetFilename}"), (_SYSMON, 22): ("", "{Image} looked up {QueryName}"),
 }
 _SIGN_IN_KINDS = {"2": "at the computer", "3": "over the network", "4": "a scheduled task", "5": "a service", "7": "unlocked the screen", "8": "over the network, with a readable password",
                   "9": "with other credentials", "10": "remote desktop", "11": "at the computer, with a remembered password"}
@@ -811,7 +832,7 @@ def _windows_event(text: str) -> Event | None:
     if number in (4728, 4732, 4756) and source == _SECURITY:
         e.user = data.get("MemberName", "") or data.get("MemberSid", "")
     else:
-        e.user = data.get("TargetUserName", "") or subject
+        e.user = data.get("TargetUserName", "") or data.get("NewTargetUserName", "") or subject or (data.get("User", "") if source == _SYSMON else "")
     if number == 7036 and source == _SERVICES:
         e.what = {"running": "service-started", "stopped": "service-stopped"}.get(data.get("param2", "").lower(), "")
     if number in (4624, 4672) and source == _SECURITY and re.match(r"S-1-5-(18|19|20|90-|96-)", data.get("TargetUserSid", "") if number == 4624 else data.get("SubjectUserSid", "")):
@@ -820,11 +841,18 @@ def _windows_event(text: str) -> Event | None:
     e.port = _whole(data.get("IpPort") or data.get("SourcePort") or 0)
     if number in (5152, 5156, 5157) and source == _SECURITY and data.get("Direction") == "%%14593":                  # going out
         e.address, e.port = _address(data.get("DestAddress")), _whole(data.get("DestPort") or 0)
+    if number == 3 and source == _SYSMON:
+        there = "Destination" if data.get("Initiated") == "true" else "Source"
+        e.address, e.port = _address(data.get(there + "Ip")), _whole(data.get(there + "Port") or 0)
     shown = words(find(root, "RenderingInfo"), "Message")
     if plain:
         first = data.get("AppName", "") or data.get("data1", "")
-        e.message = re.sub(r"\{([\w ]+)\}", lambda m: first if m[1] == "first" else words(system, "Channel") if m[1] == "Channel" and "Channel" not in data else data.get(m[1], ""), plain)
-        e.message = re.sub(r"  +", " ", e.message).strip()
+
+        def value(m: re.Match[str]) -> str:
+            v = first if m[1] == "first" else words(system, "Channel") if m[1] == "Channel" and "Channel" not in data else data.get(m[1], "")
+            # a number that Windows has words for, and the file doesn't
+            return v if not re.fullmatch(r"%%\d+", v) else f"error {v[2:]}" if source == _SERVICES else ""
+        e.message = re.sub(r"  +", " ", re.sub(r"\{([\w ]+)\}", value, plain)).strip().removesuffix(":")
         kind, why = _SIGN_IN_KINDS.get(data.get("LogonType", "")), _WHY_NOT.get(data.get("SubStatus", "").lower()) or _WHY_NOT.get(data.get("Status", "").lower())
         if number in (4624, 4625) and kind:
             e.message += f" ({kind})"
@@ -847,7 +875,8 @@ _HEADINGS = re.compile(r"Timestamp +(?:Thread|\(process\)|Ty +Process)|Filtering
 
 class LogFile:
     """One log, read as it's gone through: ``for event in LogFile(path)``. Afterwards ``format`` says what it was, ``count`` how many events it
-    had and ``unread`` how many of its lines fitted nothing (they're events with only a message). It can be gone through once.
+    had and ``unread`` how many of its lines fitted nothing (they're events with only a message). ``damaged`` counts the places in an .evtx file
+    that can't be read. It can be gone through once.
 
     :param source: a file, what's open already (in bytes), or lines of text. Files packed with gzip, bzip2 or xz are unpacked. Lines that are
         still coming can have a None among them when there's nothing more for now, so that the last event isn't held back
@@ -867,7 +896,7 @@ class LogFile:
         self.zone, self.newest = zone, newest
         self.source = source
         self.format = ""
-        self.count = self.unread = 0
+        self.count = self.unread = self.damaged = 0
 
     def __iter__(self) -> Iterator[Event]:
         for e in self._events():
@@ -897,9 +926,9 @@ class LogFile:
                 if opener is None:
                     break
                 f = opener(f, "rb")
-            if head[:8] == b"ElfFile\0":
-                raise LogError(f"{self.name} is a Windows .evtx file, which can't be read yet",
-                               hint=f"on Windows, wevtutil qe {Path(self.name).name} /lf:true /f:xml > events.xml makes a file that can")
+            if head[:8] == EVTX_START:
+                yield from self._saved(f)
+                return
             if head[:8] == b"LPKSHHRH":
                 raise LogError(f"{self.name} is the journal's own file", hint=f"journalctl --file {self.name} -o json > journal.json makes one that can be read")
             if head[:4] in _PCAP:
@@ -932,6 +961,20 @@ class LogFile:
             e = Event(_here(t, None) if t else None, message=x.text, log="pf", raw=x.text)
             _firewall(e, x)
             yield e
+
+    def _saved(self, f: Any) -> Iterator[Event]:
+        self.format = "Windows events"
+        try:
+            for x in read_evtx(f):
+                e = _windows_event(x.xml) if x.xml else None
+                if e is None:                                          # what's known of it is still worth having
+                    self.damaged += 1
+                    said = f"event {x.number} is damaged, and can't be read" if x.number else "part of the file is damaged: an event or more is lost here"
+                    e = Event(_here(x.written, None) if x.written else None, message=said, log="Windows events", more={"record": x.number} if x.number else {})
+                e.raw = x.xml or e.message
+                yield e
+        except EvtxError as e:
+            raise LogError(f"{self.name}: {e.message}") from None
 
     def _xml(self, text: Any) -> Iterator[Event]:
         self.format = "Windows events"
@@ -1153,6 +1196,8 @@ def read_logs(paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = 
             out.problems.append(e.message)
             if not log.count:
                 continue
+        if log.damaged:
+            out.problems.append(f"{log.name}: it's damaged in {log.damaged:,} place{'s' if log.damaged > 1 else ''}, or was copied while in use; the rest is read")
         out.files.append(log)
     out.names = list(names)
     if where.strip() and out.read:
