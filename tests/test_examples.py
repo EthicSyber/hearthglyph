@@ -898,3 +898,43 @@ def test_t30_pottery(tmp_path, capsys, monkeypatch):
     with pytest.raises(SystemExit):
         mod.main(["--live", "8.8.8.8"])
     assert "isn't a private network" in capsys.readouterr().err
+
+
+def test_t31_bakery(tmp_path, capsys):
+    from hearthglyph.bench.audit import audit
+    from hearthglyph.bench.firewall import read_file
+    mod = load("t31_bakery")
+    for name in mod.COMPUTERS:
+        assert not mod.broken(name, mod.rules_for(name))
+    assert [t.trying.words for t in mod.broken("box", mod.rules_for("box", ("allow in tcp 445",)))] == ["in tcp 445 from 192.168.50.23", "in tcp 445 from 203.0.113.9"]
+    found = mod.reach({name: mod.rules_for(name) for name in mod.COMPUTERS})
+    assert found["till", "box", "files"] == (True, "files") and found["oven", "box", "files"] == (False, "no rule names it")
+    assert not any(yes for (who, *_), (yes, _) in found.items() if who in mod.NEVER)
+
+    scene = mod.main([])
+    app = App(scene, headless=(104, 30))
+    assert "28×  a guest" in app.step()
+    app.feed("a")
+    assert "No. This has to stay so: in tcp 445 from 192.168.50.23: block" in app.step() and not scene.learnt
+    app.feed("down", "down", "a")
+    assert "Added: allow in tcp 445 from 192.168.1.30" in app.step() and scene.reach["oven", "box", "files"][0]
+    app.feed("a")
+    assert "nothing to add" in app.step()
+    app.feed("u")
+    assert "Taken back" in app.step() and not scene.reach["oven", "box", "files"][0]
+
+    assert mod.main(["--save", str(tmp_path / "shop")]) is None and "box.rules, for linux" in capsys.readouterr().out
+    assert not [f for f in audit(read_file(tmp_path / "shop" / "box.rules")).findings if f.severity in ("high", "medium")]
+    log = tmp_path / "pfirewall.log"
+    log.write_text("nothing here\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="nothing from a firewall"):
+        mod.main(["--log", str(log)])
+    log.write_text("#Version: 1.5\n#Fields: date time action protocol src-ip dst-ip src-port dst-port\n", encoding="utf-8")
+    empty = mod.main(["--log", str(log)])
+    app = App(empty, headless=(104, 30))
+    app.feed("down", "a", "u")
+    assert "nothing to add" in app.step()
+    mod.COMPUTERS["box"].offers["files"] = (445, ("a guest",))
+    with pytest.raises(SystemExit, match="nothing was written"):
+        mod.main(["--save", str(tmp_path / "other")])
+    assert not (tmp_path / "other").exists()

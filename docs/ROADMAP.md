@@ -42,8 +42,9 @@ release actually holds.
 | 0.21 | online fighting: Ember Duel between two computers, hosting and joining from the menu or the command line, choosing together, rematches and replays; rollback for any game of two players, a quick signed link over UDP and a pretend bad line to try it on; your own fighters and stages sent across and checked; the fighter template online, tutorial 28 and a guide to playing across the internet |
 | 0.22 | capture 2.0, the first of the security track: a fuller filter language, compiled for the kernel on macOS and Linux; capture on Windows through Npcap, on several interfaces at once and into files that rotate; conversations put back together, with web requests and files read out of them; TLS, QUIC and SSH handshakes with their fingerprints, and the devices on a network; what's worth a look, such as port scans, slow connections and call-home traffic; protocols described in a file and decoded live; tutorial 29 |
 | 0.23 | network scanning: the devices on your own network and what they are, their open ports, what's running there and its version, without administrator rights; published weaknesses in those versions looked up, never tried, from a list made again every week; twenty-three safe checks with how to fix what they see, checks of your own as small files, and an editor that tries them on pretend devices; saved scans, what's new since last time, repeated scans and reports; tutorial 30 |
+| 0.24 | firewall: the rules of Windows Firewall, macOS's application firewall and pf, and nftables read in one form; whether a connection would be let through, and by which rule; an audit for weak spots, with how to fix them; one rule file for every system, put in place so that it goes back by itself unless it's kept; published blocklists; what was stopped, from the firewall's log; a live filter on Linux that asks about each program; an editor for rule files that tries connections as you type, and a project template; tutorial 31 |
 
-## After 0.23
+## After 0.24
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
@@ -64,17 +65,6 @@ the last.
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 ## The security track
-
-**0.24, firewall:**
-- reading the rules of pf, nftables and Windows Firewall in one form (built: `hearthglyph firewall`)
-- an audit and a "would this be allowed?" simulator (built: `hearthglyph firewall --audit` and `--allowed`)
-- one rule language (built: `hearthglyph firewall home.rules --for linux`)
-- safe apply with rollback (built: `hearthglyph firewall home.rules --apply`)
-- blocklists (built: `hearthglyph firewall --fetch drop`)
-- logs (built: `hearthglyph firewall --blocked`)
-- a live packet filter on Linux, which asks (built: `hearthglyph firewall --live`)
-- a rule editor and a project template (built: `hearthglyph ruleedit`, `hearthglyph new --template firewall`)
-- per-application rules (built: in a rule file for macOS and Windows, and with `--live` on Linux)
 
 **0.25, SIEM core:**
 - ingest from files, syslog, journald, the macOS log and Windows event logs

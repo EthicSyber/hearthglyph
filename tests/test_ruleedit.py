@@ -111,7 +111,8 @@ def test_mistakes_as_you_type(tmp_path):
     e.area.goto(2, len("allow in ping"))
     app.feed("x")
     shot = app.step()
-    assert "✖ line 3: 'pingx' isn't known here. Did you mean ping?" in shot and "✔ in ping: let through" in shot      # as it was before
+    assert "✖ line 3: 'pingx' isn't known here. Did you mean ping?" in shot and "Without what's wrong:" in shot
+    assert "✖ in ping: blocked" in shot                                    # a rule half written lets nothing in
     e.area.goto(0)
     app.feed("ctrl+g")
     app.step()

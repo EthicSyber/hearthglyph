@@ -445,7 +445,7 @@ def system_resolvers() -> list[str]:
     if sys.platform == "win32":
         try:
             import subprocess
-            text = subprocess.run(["ipconfig", "/all"], capture_output=True, text=True, timeout=5).stdout
+            text = subprocess.run(["ipconfig", "/all"], capture_output=True, text=True, encoding="locale", errors="replace", timeout=5).stdout
         except (OSError, subprocess.SubprocessError):
             return []
         grab = False

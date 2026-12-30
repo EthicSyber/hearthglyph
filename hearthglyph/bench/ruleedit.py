@@ -109,10 +109,15 @@ class RuleEditor(Scene):
         try:
             rules = reader.read(text)
             self.tried = try_rules(text, self.folder, self.networks, rules=rules)
-        except HearthglyphException as e:                                  # what was there before stays on the right
+        except HearthglyphException as e:
             self.problems = reader.faults or [e.message]
             found = [int(m[1]) for x in self.problems if (m := re.match(r"line (\d+): ", x))]
             self.problem_line = min(found) - 1 if found else -1
+            rest = "\n".join("" if i + 1 in found else line for i, line in enumerate(text.split("\n")))
+            try:                                                           # the tries, as they'd be without what's wrong
+                self.tried = try_rules(rest, self.folder, self.networks) if found else []
+            except HearthglyphException:
+                self.tried = []
             return
         said = read_tries(text)[1]
         self.rules, self.near = rules, self.networks if said is None else said
@@ -272,6 +277,8 @@ class RuleEditor(Scene):
                 gone = text.startswith("left out: ")
                 say(text, th.warn if gone else th.muted, f"{_NAMES[system]:<8}")
             lines.append(("", th.text))
+        if self.problems and self.tried:
+            say("Without what's wrong:", th.muted)
         for mark, text in in_few(self.tried):
             say(text, {True: th.good, False: th.bad, None: th.text}[mark], {True: "✔ ", False: "✖ ", None: "· "}[mark])
         if not self.tried and not self.problems:

@@ -714,6 +714,8 @@ hearthglyph firewall server.nft
 hearthglyph firewall --format csv > rules.csv      # or text, or json
 ```
 
+![A server's rules: one in full, two connections held up against them, then the weak spots](images/firewall.gif)
+
 **Would this be allowed?** `t` on that screen, or `--allowed` on the command line, takes a connection in plain words and says
 whether it would be let through, and which rule decides. Nothing is sent: it only reads the rules.
 
@@ -870,6 +872,9 @@ What's tried is kept in comments, so the file is still a rule file like any othe
 
 `hearthglyph firewall home.rules --tries` tries them all, for each system, and exits with 1 if one comes out differently. In a section such as `[mac]` they're only
 for that system. `hearthglyph new my-rules --template firewall` makes a project with rules, tries and tests.
+[Tutorial 31](tutorials/31-bakery.md) writes the rules of a small shop.
+
+![A rule file in the editor: what a rule becomes on each system, a mistake pointed out, a rule added and a connection tried](images/ruleedit.gif)
 
 **The live filter (Linux only):** `--live` holds each new connection, says which program it is and what it was looked up as, and asks you. nftables can't tell
 which program a connection is for, so this is also how rules for one program work on Linux. macOS and Windows have rules for programs of their own.

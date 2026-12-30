@@ -994,6 +994,65 @@ def clip_pottery() -> None:
            "python examples/t30_pottery.py", fps=8)
 
 
+def clip_firewall() -> None:
+    """A made-up computer's rules: one in full, a connection tried, then its weak spots."""
+    from hearthglyph.bench.firewall import parse_nft
+    from hearthglyph.bench.firewall_ui import FirewallScene
+    wall = parse_nft("""table inet filter {
+\tset office {
+\t\ttype ipv4_addr
+\t\tflags interval
+\t\telements = { 10.0.0.5, 192.168.1.0/24 }
+\t}
+\tchain input {
+\t\ttype filter hook input priority filter; policy drop;
+\t\tct state established,related accept comment "replies"
+\t\tiifname "lo" accept
+\t\tip saddr @office tcp dport 22 accept comment "sign in"
+\t\ttcp dport { 80, 443 } accept comment "web server"
+\t\ttcp dport 3306 accept comment "database"
+\t\ttcp dport 23 drop
+\t\tip saddr 192.168.1.40 tcp dport 443 drop comment "the old printer"
+\t\ticmp type echo-request limit rate 5/second accept comment "pings"
+\t}
+\tchain output {
+\t\ttype filter hook output priority filter; policy accept;
+\t\ttcp dport 25 reject comment "no mail from here"
+\t}
+}
+""")
+    scene = FirewallScene([wall], source="server.nft")
+    script: list = [("wait", 1.6), "down", ("wait", 0.4), "down", ("wait", 0.6), "enter", ("wait", 2.4), "escape", ("wait", 0.5), "t", ("wait", 0.6)]
+    script += typed("in tcp 22 from 203.0.113.9", 0.07) + ["enter", ("wait", 2.4)] + ["backspace"] * 11 + typed("192.168.1.50", 0.07) + ["enter", ("wait", 2.4), "escape", ("wait", 0.5), "w", ("wait", 2.6),
+                                                                                                                                       "down", ("wait", 2.4)]
+    record("firewall", scene, (116, 28), script, "hearthglyph firewall server.nft", fps=10, setup=lambda app: app.keymap.standard())
+
+
+def clip_ruleedit() -> None:
+    """The bakery's rules in the editor: what a rule becomes, a mistake, one that breaks a try, then a connection tried."""
+    from hearthglyph.bench.ruleedit import RuleEditor
+    path = Path(tempfile.mkdtemp()) / "box.rules"
+    path.write_text(example("t31_bakery").rules_for("box"), "utf-8")
+    scene = RuleEditor(path, networks=[])
+
+    def to(word: str) -> tuple:
+        def go(app: App) -> None:
+            row = next(i for i, line in enumerate(scene.area.lines) if word in line)
+            scene.area.goto(row)
+        return ("call", go)
+    script: list = [("wait", 1.0), to('as "files"'), ("wait", 2.6), to('as "sign in"'), ("wait", 1.0), "end", "enter"] + typed("allow in tpc 445", 0.08) + [("wait", 2.2)]
+    script += ["backspace"] * 7 + typed("tcp 445", 0.08) + [("wait", 3.0)] + typed(" from 192.168.1.30", 0.07) + [("wait", 1.6), "ctrl+t", ("wait", 0.6)] + typed("445 from 192.168.1.30", 0.06) + [
+        "enter", ("wait", 3.2)]
+    record("ruleedit", scene, (124, 30), script, "hearthglyph ruleedit box.rules", fps=10, setup=lambda app: app.keymap.standard())
+
+
+def clip_bakery() -> None:
+    """Tutorial 31: who can reach what, a guest kept out, and the oven let in."""
+    scene = example("t31_bakery").main([])
+    record("bakery", scene, (104, 26), [("wait", 2.4), "a", ("wait", 2.6), "down", ("wait", 0.5), "down", ("wait", 1.2), "a", ("wait", 3.0), "u", ("wait", 1.2), "a", ("wait", 1.6)],
+           "python examples/t31_bakery.py", fps=8)
+
+
 def _replay_of_chunks(run: str, chunk: int = 9):
     """A Replay from runs written in chunks of steps (as in tests/test_climb.py)."""
     from hearthglyph.engine import Replay
@@ -1605,7 +1664,7 @@ TOURS = {
                        ("sounds", 0.5, 4.0), ("voices", 0.4, 4.0), ("adventure", 0.5, 4.0),
                        ("storyedit", 1.0, 5.5)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
-                   ("pcap", -4.0, 4.0), ("scan", 1.8, 6.5), ("netwatch", 1.0, 4.0)],
+                   ("pcap", -4.0, 4.0), ("scan", 1.8, 6.5), ("firewall", 9.2, 6.5), ("netwatch", 1.0, 4.0)],
 }
 """Each README section's GIF: a few seconds of several clips, one after another, as (clip, start,
 seconds); a start below 0 counts back from the clip's end."""
@@ -2194,6 +2253,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "decode": clip_decode, "url": clip_url, "colors": clip_colors, "http": clip_http,
          "ip": clip_ip, "dns": clip_dns, "headers": clip_headers, "sockets": clip_sockets, "ports": clip_ports,
          "netwatch": clip_netwatch, "pcap": clip_pcap, "greenhouse": clip_greenhouse, "scan": clip_scan, "checkedit": clip_checkedit, "pottery": clip_pottery,
+         "firewall": clip_firewall, "ruleedit": clip_ruleedit, "bakery": clip_bakery,
          "climb": clip_climb, "warden": clip_warden,
          "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,

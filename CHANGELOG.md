@@ -6,7 +6,16 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-30
+
+The firewall, the third release of the security track. `hearthglyph firewall` reads the rules this computer already has into one
+form, on macOS, Linux and Windows, says whether a connection would be let through, and looks for weak spots. One rule file works on
+all three, and is put in place so that it goes back by itself unless you keep it. It reads the firewall's log and published
+blocklists, and on Linux it can ask about each connection as it's made. Only hearthglyph's own rules are ever changed.
+
 ### Added
+- Tutorial 31, firewall rules for a small shop: a bakery's rules written from who needs what, a table of who can reach what, and
+  last night's log to learn from, letting something in only if nothing that must be blocked gets in with it.
 - `hearthglyph firewall` reads the rules of the firewall this computer already has into one form, and changes nothing:
   Windows Firewall, macOS's application firewall and pf, and nftables on Linux, which holds the rules ufw, firewalld and
   newer iptables make too. It says whether the firewall is on, what happens when no rule decides, and how it chooses
@@ -49,6 +58,9 @@ All notable changes are recorded here. The format follows
 - The firewall workshop: `hearthglyph ruleedit home.rules` is an editor for rule files. As you type it shows mistakes, what each rule becomes on
   Windows, macOS and Linux, and how the connections you try come out. Those are kept in the file as comments, and `hearthglyph firewall home.rules
   --tries` tries them again. `hearthglyph new --template firewall` makes a project with tests. In Python it's `hearthglyph.bench.ruletry`: `try_rules`.
+
+### Fixed
+- `hearthglyph ports`, `scan`, `dns` and `netwatch` read what the system's own programs print without stopping at a letter they can't read.
 
 ## [0.23.0] - 2026-12-29
 
@@ -2901,7 +2913,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.20.0...v0.21.0

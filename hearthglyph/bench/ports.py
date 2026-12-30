@@ -225,7 +225,7 @@ def parse_netstat(text: str, names: dict[int, str] | None = None) -> list[Listen
 
 def _run(cmd: list[str]) -> str:
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=15).stdout
+        return subprocess.run(cmd, capture_output=True, text=True, encoding="locale", errors="replace", timeout=15).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
 

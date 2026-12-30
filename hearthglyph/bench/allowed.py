@@ -253,7 +253,7 @@ def _parse_services(text: str) -> dict[int, tuple[str, ...]]:
 
 def _all_services() -> dict[int, tuple[str, ...]]:
     try:
-        done = subprocess.run(["tasklist", "/svc", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace", timeout=30)
+        done = subprocess.run(["tasklist", "/svc", "/fo", "csv", "/nh"], capture_output=True, text=True, encoding="locale", errors="replace", timeout=30)
     except (OSError, subprocess.SubprocessError):
         return {}
     return _parse_services(done.stdout)

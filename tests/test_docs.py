@@ -89,3 +89,17 @@ def test_summary_fits_pypi():
     summary = re.search(r'^description\s*=\s*"([^"\n]*)"\s*$', text, re.M)
     assert summary, "description must be one line in double quotes"
     assert len(summary.group(1)) <= 512, f"description is {len(summary.group(1))} characters; PyPI allows 512"
+
+
+def test_every_program_that_is_run_for_its_text_names_an_encoding():
+    """Left out, it's a different one on each computer, and CI only notices the calls that its tests happen to reach."""
+    import ast
+    missing = []
+    for top in ("hearthglyph", "examples", "scripts", "tests"):
+        for path in sorted((ROOT / top).rglob("*.py")):
+            for call in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(call, ast.Call) and getattr(call.func, "attr", "") in ("run", "Popen", "check_output"):
+                    given = {k.arg: k.value for k in call.keywords}
+                    if any(getattr(given.get(k), "value", False) for k in ("text", "universal_newlines")) and "encoding" not in given:
+                        missing.append(f"{path.relative_to(ROOT)}:{call.lineno}")
+    assert not missing

@@ -258,7 +258,7 @@ def read_counters() -> dict[str, tuple[int, int]]:
     """Bytes received and sent so far, by network interface (empty if the system won't say)."""
     def run(cmd: list[str]) -> str:
         try:
-            return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout
+            return subprocess.run(cmd, capture_output=True, text=True, encoding="locale", errors="replace", timeout=5).stdout
         except (OSError, subprocess.SubprocessError):
             return ""
     if sys.platform.startswith("linux"):

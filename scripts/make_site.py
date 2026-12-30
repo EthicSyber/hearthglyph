@@ -409,7 +409,7 @@ TOPICS = [
            ("docs/tutorials/index.html", "Tutorials")]),
     Topic("network", "Networking and workbenches", "⌁",
           "Fifteen workbenches for everyday and security work: logs, encoded data, links and emails, HTTP, "
-          "sockets, ports, scanning, network health, packet captures, addresses, DNS and mail. Defensive by design.",
+          "sockets, ports, scanning, the firewall, network health, packet captures, addresses, DNS and mail. Defensive by design.",
           "tour-tools.gif", ["Tools"], ["decode", "url", "ip", "colors"],
           [("security/index.html", "The security track"), ("docs/cli.html", "Command line")]),
 ]
@@ -457,7 +457,7 @@ SECURITY_INTRO = {
                  "you can add to, all in `hearthglyph scan`: no exploits, no password guessing."),
     "firewall": ("Firewall", "▦", "0.24",
                  "Read, audit and change the firewall your system already has (pf, nftables, Windows Firewall) "
-                 "in one rule language, with a simulator and a safe apply that rolls itself back."),
+                 "in one rule language, with a simulator and a safe apply that goes back by itself, all in `hearthglyph firewall`."),
     "siem": ("SIEM", "◉", "0.25 – 0.26",
              "Gather logs from your machines, search them, detect what matters with rules (Sigma included), "
              "and work alerts as cases, all on the standard library and sqlite."),
@@ -481,6 +481,17 @@ SECURITY_DONE = {
         "Twenty-three safe checks, each with why it matters and how to fix it, and checks of your own as small files",
         "An editor for checks, `hearthglyph checkedit`, that tries them on pretend devices as you type",
         "Saved scans, what's new since last time, repeated scans, and reports to read or print",
+    ],
+    "firewall": [
+        "The rules of Windows Firewall, macOS's application firewall and pf, and nftables, read in one form",
+        "Would this be allowed? A connection in plain words, held up against the rules: the answer, and the rule that decides",
+        "An audit for weak spots: services open to everyone, IPv6 forgotten, rules that never decide, and how to fix each",
+        "One rule file for Windows, macOS and Linux, and what it would change on this computer",
+        "Put in place safely: it goes back by itself unless you type `keep`, and only hearthglyph's own rules are changed",
+        "Published lists of addresses to block, never your own network",
+        "What was stopped, how often and by which rule, from the firewall's log or as it happens",
+        "A live filter on Linux that holds each new connection, says which program it is, and asks",
+        "An editor for rule files that tries connections as you type, and a template with tests",
     ],
 }
 
@@ -714,7 +725,7 @@ class Site:
             f'<a href="{a(t.id + ".html")}"><span class="g">{t.glyph}</span><span>{t.title}<small>{html.escape(t.lead[:84].rsplit(" ", 1)[0])}…</small></span></a>'
             for t in TOPICS)
         topics += (f'<a href="{a("security/index.html")}"><span class="g">⛨</span><span>The security track'
-                   '<small>Capture and scanning, with a firewall and a SIEM on the way</small></span></a>')
+                   '<small>Capture, scanning and the firewall, with a SIEM on the way</small></span></a>')
         swatches = "".join(
             f'<button type="button" role="menuitemradio" data-theme-choice="{n}" aria-checked="false">'
             f'<span class="swatch" data-swatch="{n}"></span>{n}</button>' for n in self.theme_names)
@@ -831,7 +842,7 @@ class Site:
     <div class="grid">{cards}
       <a class="card reveal" href="security/index.html">
         <div class="shot"><img src="assets/images/scan.gif" alt="A home network, scanned" loading="lazy"></div>
-        <div class="body"><h3><span class="g">⛨</span>The security track</h3><p>Packet capture and network scanning are out. Next: a firewall you can read and trust, and a SIEM.</p>
+        <div class="body"><h3><span class="g">⛨</span>The security track</h3><p>Packet capture, network scanning and a firewall you can read and trust are out. Next: a SIEM.</p>
           <span class="more">See what's coming <span class="arrow">→</span></span></div>
       </a>
     </div>
@@ -857,7 +868,7 @@ class Site:
   <div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:40px;align-items:start">
     <div>
       <span class="eyebrow">Next</span><h2 class="brk" style="font:800 clamp(24px,3vw,34px)/1.2 var(--mono);margin:10px 0">The security track</h2>
-      <p class="lead">After the game releases come tools for watching and defending your own networks. Packet capture and network scanning are out; a firewall and a SIEM come next. Defensive by design: anything aimed beyond your own network asks first.</p>
+      <p class="lead">After the game releases come tools for watching and defending your own networks. Packet capture, network scanning and the firewall are out; a SIEM comes next. Defensive by design: anything aimed beyond your own network asks first.</p>
       <p><a class="btn" href="docs/roadmap.html">The whole roadmap <span class="arrow">→</span></a></p>
     </div>
     <div class="timeline">{security}</div>
@@ -941,11 +952,11 @@ class Site:
                              "".join(f"<li>{Markdown().inline(b)}</li>" for b in bullets) + "</ul>")
             now = {"capture": ("pcap", "A capture read: flows, a web page put back together, messages decoded, and a port scan pointed out."),
                    "scanning": ("scan", "A network scanned: its devices, one's open ports, the safe checks and the published weaknesses."),
-                   "firewall": ("netwatch", "Today: hosts watched live for latency, loss and traffic, with alerts."),
+                   "firewall": ("firewall", "A server's rules: one in full, two connections held up against them, then the weak spots."),
                    "siem": ("view", "Today: any log as filterable columns, with a query language, summaries and diffs.")}[k]
             soon = "" if done else ("<div class=\"soon-box\"><b>Planned, not built yet.</b> This page fills in as "
                                     f"{ver} is built; until then it lists what's planned. {html.escape(now[1])}</div>")
-            tutorial = {"capture": "29-greenhouse", "scanning": "30-pottery"}
+            tutorial = {"capture": "29-greenhouse", "scanning": "30-pottery", "firewall": "31-bakery"}
             if done:
                 items.append('<p>Start with <a href="../docs/tutorials/' + tutorial[k] + '.html">the tutorial</a>, or see every '
                              'option on the <a href="../docs/cli.html">command line</a> page.</p>')
@@ -966,7 +977,7 @@ class Site:
             cards.append(f"""<a class="card reveal" href="{k}.html"><div class="body"><div style="display:flex;justify-content:space-between;align-items:center"><h3><span class="g">{glyph}</span>{html.escape(name)}</h3><span class="chip{"" if done else " soon"}">{ver}</span></div><p>{Markdown().inline(lead)}</p><span class="more">{"What it does" if done else "What's planned"} <span class="arrow">→</span></span></div></a>""")
         body = f"""
 <section class="page-hero"><canvas class="embers" data-density=".5" aria-hidden="true"></canvas>
-  <div class="wrap"><span class="eyebrow">Capture and scanning are out, the rest is on its way</span><h1><span class="glyphs">⛨</span> The security track</h1>
+  <div class="wrap"><span class="eyebrow">Capture, scanning and the firewall are out, a SIEM is on its way</span><h1><span class="glyphs">⛨</span> The security track</h1>
   <p class="lead">Tools for watching and defending your own networks, built on today's packet capture, ports, DNS and log workbenches. Each gets a page here as it's built.</p></div></section>
 <section class="band" style="padding-top:20px"><div class="wrap"><div class="grid">{"".join(cards)}</div>
 <div class="prose" style="margin-top:40px"><h2 id="today">Already here</h2><p>The fifteen workbenches are on the <a href="../network.html">networking page</a>: IP, DNS and mail, email headers, sockets, ports, scanning, the firewall, network health and packet capture, all defensive and all with a command line that prints.</p></div></div></section>"""
