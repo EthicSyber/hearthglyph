@@ -42,6 +42,10 @@ All notable changes are recorded here. The format follows
   the line for a rule file that would let it in. `--follow` shows it as it happens. It reads the Linux kernel's log (ufw's lines too),
   Windows' `pfirewall.log`, and what pf logs on macOS. A rule file says what's logged with the word `log`: `default in block log`. In
   Python it's `hearthglyph.bench.fwlog`: `read_this_log`, `follow_log`, `suggest`.
+- A live filter for Linux: `hearthglyph firewall --live` holds each new connection, says which program it is, and asks. An answer can
+  count for now, or become a rule at the end of your rule file. Rules for one program work this way on Linux, which nftables can't do by
+  itself. With `--format text` it asks nobody and keeps to the file. It lasts while it runs, and if it's killed nothing gets stuck. In Python
+  it's `hearthglyph.bench.livefilter`: `LiveFilter`, `find_program`.
 
 ## [0.23.0] - 2026-12-29
 

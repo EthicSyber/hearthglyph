@@ -102,6 +102,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: applying firewall rules](#workbench-applying-firewall-rules)
 - [Workbench: blocklists](#workbench-blocklists)
 - [Workbench: the firewall's log](#workbench-the-firewalls-log)
+- [Workbench: the live filter](#workbench-the-live-filter)
+- [Workbench: the live filter screen](#workbench-the-live-filter-screen)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -8447,6 +8449,118 @@ decided it, if it does. `when` is the time as it was written, as `2026-12-30 10:
 The same thing stopped again and again: `count` times, between `first` and `last`.
 
 - `.to_dict() -> dict[str, Any]`
+
+## Workbench: the live filter
+
+`hearthglyph.bench.livefilter` — What ``hearthglyph firewall --live`` uses, on Linux: new connections held until a rule or you settle them, with the program behind each.
+
+### `LiveFilter(rules: RuleFile | None = None, asks: bool = True, seconds: float = 30.0, on_change: Callable[[], None] | None = None, run: Runner = _run, held: Held | None = None, find: Callable[..., Program | None] = find_program, networks: Callable[[], Sequence[Any]] = <lambda>)`
+
+*class*
+
+Holds each new connection until the rules, or `answer`, say what happens to it. Use it in a `with`, or call `start` and
+`stop`. It needs root, on Linux.
+
+- `rules` — the rules (:data:`NO_RULES` unless you give some). Rules for a program work here
+- `asks` — False asks nobody: what no rule names gets the default at once
+- `seconds` — how long a question waits for its answer before the default counts
+- `on_change` — called, from another thread, when there's a new question or decision
+- `run` — runs a command (tests pass a pretend one)
+- `held` — where held packets come from (tests pass a pretend one)
+- `find` — finds the program behind a connection, as `find_program` does
+
+- `.start() -> 'LiveFilter'` — Begin to hold new connections.
+- `.stop() -> None` — Take its table away. What's still waiting gets the default.
+- `.running` — Whether it's holding connections.
+- `.waiting` — The questions, the one that has waited longest first.
+- `.decisions` — What was done lately, oldest first.
+- `.answer(question: Question, action: str, line: str = '') -> bool` — Let a connection go on (`allow`), drop it (`block`) or turn it away (`refuse`). False if it was too late.
+
+### `Question(connection: Connection, program: Program, name: str = '', until: float = 0.0, near: bool = False, held: list[int] = <factory>)`
+
+*class*
+
+A connection that's being held. `name` is what its address was looked up as, if that was seen, `until` when it's too late to answer
+(by `time.monotonic`), and `count` how many packets are held for it.
+
+- `.count`
+- `.far` — The other end's address.
+- `.text` — The question in plain words.
+- `.lines(action: str) -> list[str]` — Lines for a rule file that would settle it from now on, from the narrowest to the widest: this address, everyone on your own network (if it's there), anywhere, and for one going out, whatever this program sends. Empty if a rule file can't say it.
+- `.to_dict() -> dict[str, Any]`
+
+### `Decision(when: float, connection: Connection, program: Program, name: str, verdict: str, why: str, again: int = 0)`
+
+*class*
+
+What was done with a connection: `when`, the `verdict` (allow, block or refuse), and `why`: the rule, or who said so.
+`again` counts the times since that the same thing was settled in the same way.
+
+- `.text` — The connection in plain words.
+- `.to_dict() -> dict[str, Any]`
+
+### `Program(path: str = '', pid: int = 0, command: str = '', user: str = '')`
+
+*class*
+
+The program behind a connection: its `path`, its process id, the `command` it was started with, and the user it runs as.
+What can't be told is empty.
+
+- `.name` — Its path, or what's known instead.
+- `.to_dict() -> dict[str, Any]`
+
+### `find_program(proto: str, own: tuple[str, int], far: tuple[str, int] | None = None, proc: 'str | os.PathLike[str]' = '/proc', first: Iterable[int] = ()) -> Program | None`
+
+*function*
+
+The program behind a connection on this Linux computer. None if there's no socket for it at all.
+
+- `proto` — `tcp`, `udp`, `icmp` for a ping (whose number then stands for the port), or `raw` (and then the protocol's number)
+- `own` — this computer's address and port
+- `far` — the other end's, or None for a program that's listening
+- `first` — process ids to look at first, which saves time
+
+### `add_rule(path: 'str | os.PathLike[str]', line: str) -> None`
+
+*function*
+
+Add a rule at the end of a rule file, for Linux only. Nothing else in the file is touched.
+
+:raises FirewallError: the file or the line can't be read, or the file can't be written. The file is as it was
+
+## Workbench: the live filter screen
+
+`hearthglyph.bench.livefilter_ui`
+
+### `LiveScene(live: LiveFilter, file: str = '')`
+
+*class* · extends `Scene`
+
+Each new connection as a question, with the program behind it. `y` lets it through and `n` turns it away, for now. `a` always
+allows and `b` always blocks, with the rule that's shown: `tab` makes that rule wider, up to anything the program sends. Below is what was
+done lately, and why.
+
+A question that has just appeared takes no answer for a moment, so that a key meant for the one before doesn't settle it.
+
+- `live` — the filter, started already
+- `file` — a rule file to add rules to. Without one, they last until this is closed
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.look() -> None` — Bring in what's new, and stay on the same question while it's there.
+- `.line(action: str) -> str` — The rule that would settle the question from now on.
+- `.allow() -> None` — Let it through, for now.
+- `.block() -> None` — Turn it away, for now.
+- `.always_allow() -> None` — Add the rule that's shown.
+- `.always_block() -> None` — Add the rule that's shown, as one that blocks.
+- `.wider() -> None` — Make the rule wider, and after the widest, narrow again.
+- `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_live(live: LiveFilter, file: str = '', **app_options: Any) -> None`
+
+*function*
+
+Open the screen on a filter that has been started. The filter goes on until it's stopped.
 
 ## Workbench: netwatch
 

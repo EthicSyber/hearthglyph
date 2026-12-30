@@ -852,6 +852,25 @@ refuse in tcp 23 log as "no telnet"
 | macOS | nowhere: pf shows it as it happens, so it's `--follow`, or a file that `tcpdump -w` saved from `pflog0` | pf says |
 | Windows | `pfirewall.log`, for everything that's blocked, not one rule | worked out from the rules here now |
 
+**The live filter (Linux only):** `--live` holds each new connection, says which program it is and what it was looked up as, and asks you. nftables can't tell
+which program a connection is for, so this is also how rules for one program work on Linux. macOS and Windows have rules for programs of their own.
+
+```sh
+sudo "$(which hearthglyph)" firewall --live                                # ask about everything
+sudo "$(which hearthglyph)" firewall home.rules --live                     # ask about what no rule names, and keep what you add
+sudo "$(which hearthglyph)" firewall home.rules --live --format text       # ask nobody: keep to the file, and print what's stopped
+```
+
+`y` lets it through and `n` turns it away, for now: the same again gets the same answer until there's been none for a minute. `a` always allows and
+`b` always blocks, by the rule that's shown, which goes at the end of the file, under `[linux]`. `tab` makes that rule wider: this address, your own network,
+anywhere, or anything the program sends. If nobody answers in 30 seconds (`--answer-in`), the file's default counts, and without a file it's blocked.
+
+- It only lasts while it runs. If it's killed, the kernel lets everything through its table from then on, so nothing gets stuck.
+- It comes after the computer's other rules: what they stop is never asked about.
+- It doesn't hold up connections that were open already, what stays on the computer, what passes through for containers, or anything but TCP, UDP and pings.
+- A rule for a program goes by its path, so one for `/usr/bin/python3` counts for every script it runs. The screen shows how it was started.
+- A program that has sent something and gone at once can't always be told.
+
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and

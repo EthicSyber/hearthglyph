@@ -519,7 +519,7 @@ def _cannot(r: Rule, system: str, networks: Sequence[Any] | None, rules: RuleFil
     if not r.program:
         return "" if _families(r, networks or (), rules.lists) else _NEVER_FITS
     if system == "linux":
-        return "nftables can't tell which program a connection is for"
+        return "nftables can't tell which program a connection is for. hearthglyph firewall --live can, while it runs"
     if r.direction == "out":
         return "macOS can't stop or allow what a program sends"
     if not r.program.startswith("/"):

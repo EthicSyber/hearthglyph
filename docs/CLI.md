@@ -29,15 +29,16 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--networks] [--allowed WORDS] [--audit]
                    [--for {windows,mac,linux}] [--changes] [--apply]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
-                   [--fetch LIST] [--blocked] [--every SECONDS] [--slow MS]
-                   [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
-                   [--protocol FILE] [--protocols] [--messages]
-                   [--extract DIR] [--packets N] [--seconds S] [--level N]
-                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--fetch LIST] [--blocked] [--live] [--answer-in SECONDS]
+                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--capture IFACE] [--interfaces] [--filter EXPR]
+                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
+                   [--protocols] [--messages] [--extract DIR] [--packets N]
+                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
+                   [--watch-cpu] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -324,6 +325,15 @@ firewall:
                         tcpdump saved from pflog0). With --follow, as it
                         happens. A rule file says what's logged: default in
                         block log
+  --live                Linux only: hold each new connection, say which
+                        program it is, and ask whether it may go on. Needs
+                        sudo. A rule FILE settles what it names, rules for
+                        programs too, and keeps what you add. With --format
+                        text or json nobody is asked: it keeps to the FILE. It
+                        lasts until it's closed
+  --answer-in SECONDS   how long --live waits for your answer before the
+                        file's default counts (default 30 seconds; without a
+                        file it's blocked)
 
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.

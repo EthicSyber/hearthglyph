@@ -297,6 +297,12 @@ def build_parser() -> argparse.ArgumentParser:
     fw.add_argument("--blocked", action="store_true",
                     help="what the firewall stopped, from its log, and by which rule: this computer's log, or a FILE (the Linux kernel's or ufw's log, Windows' "
                          "pfirewall.log, or what tcpdump saved from pflog0). With --follow, as it happens. A rule file says what's logged: default in block log")
+    fw.add_argument("--live", action="store_true",
+                    help="Linux only: hold each new connection, say which program it is, and ask whether it may go on. Needs sudo. A rule FILE settles what "
+                         "it names, rules for programs too, and keeps what you add. With --format text or json nobody is asked: it keeps to the FILE. "
+                         "It lasts until it's closed")
+    fw.add_argument("--answer-in", type=float, metavar="SECONDS", default=30.0,
+                    help="how long --live waits for your answer before the file's default counts (default 30 seconds; without a file it's blocked)")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -1473,8 +1479,10 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("firewall reads one file at a time")
     path = args.args[0] if args.args else ""
-    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo, args.fetch, args.blocked))) > 1:
-        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it, --undo, --fetch and --blocked are separate: use one at a time")
+    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo, args.fetch, args.blocked, args.live))) > 1:
+        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it, --undo, --fetch, --blocked and --live are separate: use one at a time")
+    if args.live:
+        return _live(args, ap, path)
     if args.blocked:
         return _blocked(args, ap, path)
     if args.fetch:
@@ -1621,6 +1629,54 @@ def _blocked(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -
     line = next((x for t in rows if (x := suggest(t.last))), "")
     if line:
         print(f"\nTo let one of them through, a rule file would say, for example:\n  {line}")
+    return 0
+
+
+def _live(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
+    import json
+    import signal
+    from .bench.firewall import file_text, is_rule_file
+    from .bench.livefilter import NO_RULES, LiveFilter
+    from .bench.rulefile import parse_rules
+    from .errors import HearthglyphException
+    if args.format == "csv":
+        ap.error("--live prints --format text or json")
+    asks = not args.format and sys.stdout.isatty()
+    if path == "-" or not path and not asks:
+        ap.error("--live without its screen keeps to a rule file, so it needs one: hearthglyph firewall home.rules --live --format text")
+    try:
+        text = file_text(path) if path else NO_RULES
+        if not is_rule_file(text):
+            ap.error(f"{path} isn't a rule file: it has no line such as default in block")
+        live = LiveFilter(parse_rules(text, os.path.dirname(path)), asks, args.answer_in)
+        if asks:
+            from .bench.livefilter_ui import run_live
+            live.start()
+            try:
+                run_live(live, path, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            finally:
+                live.stop()
+            if live.added and not path:
+                print("The rules you made. In a file, they'd be there next time: hearthglyph firewall home.rules --live\n\n" + NO_RULES + "\n[linux]\n" + "\n".join(live.added))
+        else:
+            def told(*_: Any) -> None:
+                raise KeyboardInterrupt
+            before = signal.signal(signal.SIGTERM, told)               # so that a service that's stopped tidies up
+            try:
+                with live:
+                    print(f"Keeping to {path} until ctrl+c. What it stops:", file=sys.stderr, flush=True)
+                    for d in live:
+                        if d.verdict != "allow":
+                            print(json.dumps(d.to_dict()) if args.format == "json" else f"{d.to_dict()['when']}  {d.verdict}  {d.text}  ({d.why})", flush=True)
+            except KeyboardInterrupt:
+                pass
+            finally:
+                signal.signal(signal.SIGTERM, before)
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if live.error:
+        print(live.error, file=sys.stderr)
+        return 1
     return 0
 
 

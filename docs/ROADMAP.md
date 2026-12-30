@@ -72,8 +72,8 @@ the last.
 - safe apply with rollback (built: `hearthglyph firewall home.rules --apply`)
 - blocklists (built: `hearthglyph firewall --fetch drop`)
 - logs (built: `hearthglyph firewall --blocked`)
-- a live packet filter on Linux
-- per-application rules
+- a live packet filter on Linux, which asks (built: `hearthglyph firewall --live`)
+- per-application rules (built: in a rule file for macOS and Windows, and with `--live` on Linux)
 
 **0.25, SIEM core:**
 - ingest from files, syslog, journald, the macOS log and Windows event logs
