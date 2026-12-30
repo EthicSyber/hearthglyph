@@ -29,15 +29,15 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--networks] [--allowed WORDS] [--audit]
                    [--for {windows,mac,linux}] [--changes] [--apply]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
-                   [--fetch LIST] [--every SECONDS] [--slow MS] [--rounds N]
-                   [--capture IFACE] [--interfaces] [--filter EXPR]
-                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
-                   [--protocols] [--messages] [--extract DIR] [--packets N]
-                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
-                   [--watch-cpu] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--fetch LIST] [--blocked] [--every SECONDS] [--slow MS]
+                   [--rounds N] [--capture IFACE] [--interfaces]
+                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
+                   [--protocol FILE] [--protocols] [--messages]
+                   [--extract DIR] [--packets N] [--seconds S] [--level N]
+                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -97,7 +97,8 @@ view and new:
   --as VIEW             view: start with this viewer (table, tree, records,
                         lines, text, code, markdown, hex)
   --follow              view: follow a log file as it grows; pcap: print each
-                        conversation, put back together
+                        conversation, put back together; firewall --blocked:
+                        what's stopped, as it happens
   --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
@@ -317,6 +318,12 @@ firewall:
                         It's drop, by The Spamhaus Project, or the https
                         address of any other, with --out FILE. Nothing is
                         blocked until a rule file says so
+  --blocked             what the firewall stopped, from its log, and by which
+                        rule: this computer's log, or a FILE (the Linux
+                        kernel's or ufw's log, Windows' pfirewall.log, or what
+                        tcpdump saved from pflog0). With --follow, as it
+                        happens. A rule file says what's logged: default in
+                        block log
 
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.

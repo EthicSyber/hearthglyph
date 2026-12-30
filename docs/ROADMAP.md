@@ -71,7 +71,7 @@ the last.
 - one rule language (built: `hearthglyph firewall home.rules --for linux`)
 - safe apply with rollback (built: `hearthglyph firewall home.rules --apply`)
 - blocklists (built: `hearthglyph firewall --fetch drop`)
-- logs
+- logs (built: `hearthglyph firewall --blocked`)
 - a live packet filter on Linux
 - per-application rules
 

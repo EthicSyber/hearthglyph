@@ -1,7 +1,9 @@
 """The ``hearthglyph firewall`` screens: the rules of this computer's firewall, or of one saved in a file."""
 from __future__ import annotations
 
-from typing import Any, Callable, Sequence
+import queue
+from collections import deque
+from typing import Any, Callable, Iterable, Sequence
 
 from ..errors import HearthglyphException
 from ..term import App, Keymap, RecordView, Scene, TextInput, key_hints, panel
@@ -13,8 +15,10 @@ from ..term.width import truncate, wrap
 from .allowed import YES_NO, Answer, Here, decide_all, parse_connection, this_computer
 from .audit import WHO, Audit, AuditFinding, audit, audit_this_computer
 from .firewall import ACTIONS, ORDERS, WINDOWS_WORDS, Firewall, Rule, read_firewalls
+from .fwlog import LogEntry, Together, follow_log, read_this_log, suggest, together, which_rule
+from .scan import local_networks
 
-__all__ = ["FirewallScene", "RuleScene", "AllowedScene", "AuditScene", "run_firewall"]
+__all__ = ["FirewallScene", "RuleScene", "AllowedScene", "AuditScene", "LogScene", "run_firewall", "run_log"]
 
 COLUMNS = ["does", "way", "protocol", "from", "to", "program", "networks", "only if", "name", "where"]
 
@@ -34,9 +38,14 @@ def _row(r: Rule) -> dict[str, Any]:
             "where": r.chain or None, "_r": r}
 
 
+def _networks_only() -> Here:
+    """What a rule file needs to know about this computer: which networks are local."""
+    return Here(tuple(n.network for n in local_networks()))
+
+
 class FirewallScene(Scene):
     """A firewall's rules in one form. ``tab`` shows the next firewall (a Mac has two), enter a rule in full, ``a`` the
-    rules that are turned off too, ``t`` tries a connection against them, ``w`` looks for weak spots, ``r`` reads them again, and ``/`` filters (``does = allow``, ``to ~ 22``). Nothing is changed.
+    rules that are turned off too, ``t`` tries a connection against them, ``w`` looks for weak spots, ``b`` shows what was blocked, ``r`` reads them again, and ``/`` filters (``does = allow``, ``to ~ 22``). Nothing is changed.
 
     :param walls: firewalls read already, such as from a file (this computer's unless you give some)
     :param reader: what reads this computer's (tests pass their own)
@@ -48,7 +57,7 @@ class FirewallScene(Scene):
     def __init__(self, walls: Sequence[Firewall] | None = None, reader: Callable[[], list[Firewall]] = read_firewalls, source: str = "",
                  about: Callable[[], Here] = this_computer, auditor: Callable[[Sequence[Firewall]], Audit] = audit_this_computer):
         self.auditor = audit if walls is not None else auditor
-        self.about = None if walls is not None else about
+        self.about = about if walls is None else _networks_only if walls and walls[0].kind == "rules" else None
         self.walls = list(walls or ())
         self.reader = None if walls is not None else reader
         self.source = source
@@ -63,6 +72,7 @@ class FirewallScene(Scene):
         self.keymap.add("Show rules that are turned off too", self.toggle, "a", group="Firewall")
         self.keymap.add("Would this be allowed?", self.ask, "t", group="Firewall")
         self.keymap.add("Look for weak spots", self.weak_spots, "w", group="Firewall")
+        self.keymap.add("What was blocked", self.blocked, "b", group="Firewall")
 
     @property
     def wall(self) -> Firewall | None:
@@ -126,6 +136,11 @@ class FirewallScene(Scene):
             walls = list(self.walls)
             self.app.push(AuditScene(lambda: self.auditor(walls)))
 
+    def blocked(self) -> None:
+        """Show what this computer's log says was stopped."""
+        if self.reader is not None:
+            self.app.push(LogScene(walls=self.walls))
+
     def handle(self, ev) -> bool:
         if self.view is not None and self.view.handle(ev):
             return True
@@ -166,6 +181,7 @@ class FirewallScene(Scene):
         elif self.view is not None and wall is not None and not wall.problem:
             self.view.draw(s.sub(0, y, W, H - 1 - y))
         hints = [("t", "would this be allowed?"), ("w", "weak spots"), ("enter", "in full"), ("/", "filter")]
+        hints += [("b", "what was blocked")] if self.reader is not None else []
         hints += [("tab", "next firewall")] if len(self.walls) > 1 else []
         hints += [("a", "only those on" if self.all else "turned off too")] if wall is not None and any(not r.enabled for r in wall.rules) else []
         hints += [("r", "read again")] if self.reader is not None else []
@@ -196,6 +212,8 @@ class RuleScene(Scene):
             out.append(("It's turned off, so it does nothing.", th.warn))
         if r.quick:
             out.append(("It's marked quick: if it fits, nothing after it is looked at.", th.text))
+        if r.log and r.action != "note":
+            out.append(("What fits it is written in the firewall's log.", th.text))
         if r.group:
             out.append((f"It belongs to {r.group}.", th.text))
         if r.also:
@@ -450,6 +468,169 @@ class AuditScene(Scene):
             self.top = min(self.top, max(0, len(lines) - left))
             for i, (text, style) in enumerate(lines[self.top:self.top + left]):
                 s.text(1, tall + 2 + i, truncate(text, W - 2), style)
+
+
+class LogScene(Scene):
+    """What the firewall stopped, from its log: the same thing again and again is one row, and new ones appear as they happen. The one that's
+    chosen is explained below, with the line for a rule file that would let it in. ``ctrl+y`` copies that line, ``n`` widens it to everyone on
+    your own network, and ``a`` shows what was let through too, if it's logged.
+
+    :param entries: read already, from a file (this computer's log unless you give some)
+    :param walls: this computer's firewalls, to work out which rule it was when the log doesn't say
+    :param read: what reads the log so far (tests pass their own)
+    :param follow: what gives new ones, until it's told to stop (tests pass their own)
+    """
+
+    def __init__(self, entries: Sequence[LogEntry] | None = None, walls: Sequence[Firewall] = (), source: str = "",
+                 read: Callable[[], list[LogEntry]] = read_this_log, follow: Callable[[Callable[[], bool]], Iterable[LogEntry]] = follow_log):
+        self.entries: deque[LogEntry] = deque(entries or (), maxlen=100_000)
+        self.walls, self.source = list(walls), source
+        self.read = None if entries is not None else read
+        self.follow = None if entries is not None else follow
+        self.new: queue.SimpleQueue[LogEntry] = queue.SimpleQueue()
+        self.error = self.live = ""
+        self.busy = self.stopped = self.near = self.all = False
+        self.started = False
+        self.rows: list[Together] = []
+        self.at = 0
+        self.keymap = Keymap(name="What was blocked")
+        self.keymap.add("Copy the line that lets it in", self.copy, "ctrl+y", group="What was blocked")
+        self.keymap.add("Only that address, or your whole network", self.wider, "n", group="What was blocked")
+        self.keymap.add("Show what was let through too", self.toggle, "a", group="What was blocked")
+
+    def on_enter(self) -> None:
+        if self.started:
+            return
+        self.started = True
+        self._group()
+        if self.read is None or self.follow is None:
+            return
+        self.busy = True
+        follow = self.follow
+
+        def done(got: list[LogEntry]) -> None:
+            self.busy = False
+            self.entries.extendleft(reversed(got))
+            self._group()
+
+        def failed(e: BaseException) -> None:
+            self.busy = False
+            self.error = _said(e)
+
+        def listen() -> None:
+            for x in follow(lambda: self.stopped):
+                self.new.put(x)
+
+        def broken(e: BaseException) -> None:
+            self.live = _said(e)
+        self.app.run_in_thread(self.read, on_done=done, on_error=failed, name="firewall log")
+        self.app.run_in_thread(listen, on_error=broken, name="firewall log, live")
+        self.app.every(0.5, self.take)
+
+    def on_exit(self) -> None:
+        self.stopped = True
+
+    def take(self) -> None:
+        """Bring in what's new."""
+        got = False
+        while not self.new.empty():
+            self.entries.append(self.new.get())
+            got = True
+        if got:
+            self._group()
+
+    def _group(self) -> None:
+        chosen = self.chosen
+        self.rows = together(x for x in self.entries if self.all or x.verdict != "allow")
+        if chosen is not None:                                         # stay on the same one, wherever it has moved to
+            self.at = next((i for i, t in enumerate(self.rows) if t.first is chosen.first), min(self.at, max(0, len(self.rows) - 1)))
+
+    @property
+    def chosen(self) -> Together | None:
+        """The one that's chosen."""
+        return self.rows[min(self.at, len(self.rows) - 1)] if self.rows else None
+
+    @property
+    def line(self) -> str:
+        """The line for a rule file that would let in the one that's chosen, or stop it if it was let through."""
+        t = self.chosen
+        return "" if t is None else suggest(t.last, "block" if t.last.verdict == "allow" else "allow", self.near)
+
+    def copy(self) -> None:
+        """Copy that line."""
+        if self.line:
+            self.app.copy(self.line)
+            self.app.toast("copied: put it in a rule file")
+
+    def wider(self) -> None:
+        """Make the line about one address, or about your whole network."""
+        self.near = not self.near
+
+    def toggle(self) -> None:
+        """Show what was let through too, or hide it."""
+        self.all = not self.all
+        self._group()
+
+    def handle(self, ev) -> bool:
+        if not isinstance(ev, Key):
+            return False
+        if ev in ("up", "down", "pageup", "pagedown"):
+            self.at = max(0, min(len(self.rows) - 1, self.at + {"up": -1, "down": 1, "pageup": -10, "pagedown": 10}[ev]))
+        elif ev in ("escape", "q"):
+            if len(self.app.stack) > 1:
+                self.app.pop(self)
+            else:
+                self.app.quit()
+        else:
+            return False
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        many = sum(t.count for t in self.rows)
+        title = "What was blocked" + (f" in {self.source}" if self.source else "") + (f": {many:,} times, {len(self.rows):,} different" if self.rows else "")
+        s.text(1, 0, truncate(title, W - 2), th.title)
+        y = 1
+        for text in (self.error, self.live if self.live != self.error else ""):
+            for x in wrap("· " + text, W - 2)[:3] if text else []:
+                s.text(1, y, x, th.warn)
+                y += 1
+        t = self.chosen
+        if t is None:
+            s.text(1, y, "reading the log…" if self.busy else "nothing yet" if self.follow is not None else "nothing was blocked", th.muted)
+        else:
+            below: list[tuple[str, Any]] = [(x, th.title) for x in wrap(t.last.text, W - 2)]
+            times = f"{t.count:,} times, from {t.first.when} to {t.last.when}" if t.count > 1 else f"once, {t.last.when}"
+            below.append((times + (f", by {t.last.interface}" if t.last.interface else ""), th.text))
+            rule = which_rule(t.last, self.walls)
+            below += [(x, th.text) for x in wrap(f"The rule: {rule}" if rule else "The log doesn't say which rule it was.", W - 2)]
+            if self.line:
+                below += [(("To stop it" if t.last.verdict == "allow" else "To let it in" if t.last.direction == "in" else "To let it out") + ", in a rule file:", th.muted), ("  " + self.line, th.good)]
+            below = below[:max(0, H - y - 4)]
+            tall = max(1, H - y - 2 - len(below))
+            first = max(0, min(self.at - tall // 2, len(self.rows) - tall))
+            for i, row in enumerate(self.rows[first:first + tall]):
+                on = first + i == self.at
+                s.text(1, y + i, "▸" if on else " ", th.accent)
+                s.text(3, y + i, f"{row.count:>7,}×", th.good if row.last.verdict == "allow" else th.warn)
+                s.text(13, y + i, truncate(f"{row.last.when[5:16]}  {row.last.text}", max(0, W - 14)), th.title if on else th.text)
+            for i, (text, style) in enumerate(below):
+                s.text(1, H - 1 - len(below) + i, truncate(text, W - 2), style)
+        key_hints(s, H - 1, [("↑↓", "choose"), ("ctrl+y", "copy the line"), ("n", "one address" if self.near else "whole network"),
+                             ("a", "only blocked" if self.all else "let through too"), ("esc", "back")])
+
+
+def _said(e: BaseException) -> str:
+    hint = getattr(e, "hint", "")
+    return (getattr(e, "message", "") or str(e) or type(e).__name__) + (f" ({hint})" if hint else "")
+
+
+def run_log(entries: Sequence[LogEntry] | None = None, source: str = "", walls: Sequence[Firewall] = (), **app_options: Any) -> None:
+    """Open the screen of what was blocked, from this computer's log or one read already."""
+    app = App(LogScene(entries, walls, source), title="firewall log", **app_options)
+    app.keymap.standard()
+    app.run()
 
 
 def run_firewall(walls: Sequence[Firewall] | None = None, source: str = "", **app_options: Any) -> None:

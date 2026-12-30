@@ -95,6 +95,7 @@ class Rule:
     raw: str = ""                                                      # as the firewall wrote it
     more: tuple[str, ...] = ()
     about: str = ""
+    log: bool = False                                                  # it's written in the firewall's log
 
     def _some(self, name: str, most: int = 4) -> str:
         got = getattr(self, name)
@@ -499,6 +500,7 @@ class _NftRule:
                 while self.peek() in ("packets", "bytes"):
                     self.i += 2
             elif tok == "log":
+                r.log = True
                 self.i += 1
                 while self.peek() in ("prefix", "level", "group", "snaplen", "queue-threshold", "flags"):
                     self.i += 2
@@ -703,6 +705,7 @@ def _pf_rule(line: str, chain: str) -> Rule | None:
             if i < len(t) and t[i].startswith("("):
                 i += 1
         elif word == "log":
+            r.log = True
             if i < len(t) and t[i].startswith("("):
                 i += 1
         elif word == "quick":

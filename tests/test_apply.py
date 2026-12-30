@@ -78,11 +78,14 @@ class Pf:
         return 0, "", said
 
 
+_LOG = ("False", "NotConfigured")
+
+
 class Shell:
     """As much of PowerShell as this needs."""
 
     def __init__(self):
-        self.profiles = {"Domain": ["True", "NotConfigured", "NotConfigured"], "Private": ["True", "Block", "Allow"], "Public": ["False", "Block", "Allow"]}
+        self.profiles = {"Domain": ["True", "NotConfigured", "NotConfigured", *_LOG], "Private": ["True", "Block", "Allow", *_LOG], "Public": ["False", "Block", "Allow", *_LOG]}
         self.rules, self.fail, self.longest = [], "", 0
 
     def __call__(self, command, text=""):
@@ -101,9 +104,9 @@ class Shell:
             elif line.startswith("New-NetFirewallRule -Group 'hearthglyph'"):
                 self.rules.append(line)
             else:
-                m = re.fullmatch(r"Set-NetFirewallProfile -Profile (\S+) -Enabled (\w+) -DefaultInboundAction (\w+) -DefaultOutboundAction (\w+)", line)
+                m = re.fullmatch(r"Set-NetFirewallProfile -Profile (\S+) -Enabled (\w+) -DefaultInboundAction (\w+) -DefaultOutboundAction (\w+)(?: -LogBlocked (\w+))?(?: -LogAllowed (\w+))?", line)
                 for name in m[1].split(","):
-                    self.profiles[name] = list(m.groups()[1:])
+                    self.profiles[name] = [new or old for new, old in zip(m.groups()[1:], self.profiles[name])]
         return 0, out, ""
 
 
@@ -234,10 +237,27 @@ def test_windows_settings_somebody_changed_since():
     a = make("windows", shell)
     a.apply(plan(FILE, "windows"))
     a.keep()
-    shell.profiles["Public"] = ["True", "Block", "Block"]
+    shell.profiles["Public"] = ["True", "Block", "Block", *_LOG]
     said = a.undo()
     assert "public networks have been changed since" in said
-    assert shell.profiles == {"Domain": ["True", "NotConfigured", "NotConfigured"], "Private": ["True", "Block", "Allow"], "Public": ["True", "Block", "Block"]}
+    assert shell.profiles == {"Domain": ["True", "NotConfigured", "NotConfigured", *_LOG], "Private": ["True", "Block", "Allow", *_LOG], "Public": ["True", "Block", "Block", *_LOG]}
+
+
+def test_windows_log_is_put_back_too():
+    shell = Shell()
+    first = state(shell)
+    a = make("windows", shell)
+    a.apply(plan(FILE.replace("default in block", "default in block log"), "windows"))
+    assert shell.profiles["Domain"][3:] == ["True", "NotConfigured"]
+    a.keep()
+    a.undo()
+    assert state(shell) == first
+    a.apply(plan(FILE, "windows"))
+    a.keep()
+    kept = a.notes.read("kept")                                        # as it was noted before there was a log to turn on
+    a.notes.write("kept", {**kept, "first": [x[:4] for x in kept["first"]], "set": [x[:4] for x in kept["set"]]})
+    a.undo()
+    assert [v[:3] for v in shell.profiles.values()] == [v[:3] for v in json.loads(first["profiles"]).values()]
 
 
 def test_many_rules_on_windows_go_a_few_at_a_time():

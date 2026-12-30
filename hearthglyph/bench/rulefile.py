@@ -27,6 +27,7 @@ of these, in any order:
 - ``on private`` (or ``public``, ``domain``): Windows' kinds of network. ``by en0``: one interface
 - ``for "a program's path"``
 - ``as "a name"``
+- ``log``: write it in the firewall's log (:mod:`hearthglyph.bench.fwlog`). A default can say so too: ``default in block log``
 
 A long list of addresses can have a file of its own (:mod:`hearthglyph.bench.blocklist`): ``bad = list "drop.txt"``, and then
 ``block in from bad``.
@@ -54,7 +55,7 @@ __all__ = ["parse_rules", "RuleFile", "translate", "Translation", "compare", "Di
 #: The systems a rule file can be written out for.
 SYSTEMS = {"windows": "Windows Firewall", "mac": "macOS", "linux": "nftables on Linux"}
 _NETWORKS = ("domain", "private", "public")
-_WORDS = ("tcp", "udp", "ping", "from", "to", "on", "by", "for", "as")
+_WORDS = ("tcp", "udp", "ping", "from", "to", "on", "by", "for", "as", "log")
 _ACTIONS = ("allow", "block", "refuse")
 _FAR = {4: "1.2.3.4", 6: "2600::1234"}                                 # only held up against rules: nothing is sent
 
@@ -72,6 +73,7 @@ class RuleFile:
     systems: list[tuple[str, ...]] = field(default_factory=list)
     defaults: dict[str, str] = field(default_factory=dict)
     lists: dict[str, AddressList] = field(default_factory=dict)
+    logs: tuple[str, ...] = ()                                         # the ways (in, out) whose default is written in the log
 
     def on(self, system: str) -> list[Rule]:
         """The rules for one of :data:`SYSTEMS`."""
@@ -187,13 +189,15 @@ class _Reader:
             tokens.append((t[1], True) if t[1] is not None else (t[2] or t[3], False))
         words = [x.lower() if not quoted else x for x, quoted in tokens]
         if words[0] == "default":
-            if len(words) != 3 or words[1] not in ("in", "out") or words[2] not in _ACTIONS:
+            log = len(words) == 4 and words[3] == "log"
+            if len(words) != 3 + log or words[1] not in ("in", "out") or words[2] not in _ACTIONS:
                 raise ValueError("a default is like “default in block” or “default out allow”")
             if self.systems != tuple(SYSTEMS):
                 raise ValueError("a default is for every system: put it above the sections")
             if words[1] in self.out.defaults:
                 raise ValueError(f"default {words[1]} has been given already")
             self.out.defaults[words[1]] = words[2]
+            self.out.logs += (words[1],) * log
             return
         self.rule(line, tokens, words)
 
@@ -258,7 +262,9 @@ class _Reader:
                     raise ValueError(f"a port needs tcp or udp before it: tcp {word}")
                 raise ValueError(f"{word!r} isn't known here" + _near(word, _WORDS))
             used.add(word)
-            if word in ("from", "to"):
+            if word == "log":
+                r.log = True
+            elif word in ("from", "to"):
                 got = some()
                 if not got:
                     raise ValueError(f"there's nothing after {word}")
@@ -548,6 +554,11 @@ def _nft_lines(r: Rule, networks: Sequence[Any], lists: Mapping[str, AddressList
     return _nft_plain(r, networks, lists)
 
 
+def _nft_log(action: str, name: str) -> str:
+    """A line that only writes in the log, and not so often that someone could fill the disk."""
+    return f'limit rate 10/second burst 50 packets log prefix "{_cut("hearthglyph " + action + " [" + re.sub(chr(34), "", name), 120)}] "'
+
+
 def _nft_plain(r: Rule, networks: Sequence[Any], lists: Mapping[str, AddressList]) -> list[str]:
     out = []
     does = {"allow": "accept", "block": "drop", "refuse": "reject"}[r.action]
@@ -565,6 +576,8 @@ def _nft_plain(r: Rule, networks: Sequence[Any], lists: Mapping[str, AddressList
         else:
             whats = [f"meta l4proto {_set(r.proto)}" if r.proto else ""]
         for what in whats:
+            if r.log:
+                out.append(" ".join(x for x in (*where, what, _nft_log(r.action, r.name or r.raw)) if x))
             tcp = r.action == "refuse" and r.proto == ("tcp",)
             out.append(" ".join(x for x in (*where, what, does + (" with tcp reset" if tcp else "") + note) if x))
     return out
@@ -588,6 +601,8 @@ def _linux(out: Translation, rules: RuleFile, ready: Sequence[Rule], networks: S
             text.append('\t\tip6 daddr ff02::1:2 udp sport 546 udp dport 547 accept comment "asking for an address"')
             text.append('\t\tip saddr 0.0.0.0 ip daddr 255.255.255.255 udp sport 68 udp dport 67 accept comment "asking for an address"')
         text += ["\t\t" + line for r in _in_order(ready) if r.direction == way for line in _nft_lines(r, networks, rules.lists)]
+        if way in rules.logs:
+            text.append("\t\t" + _nft_log(default, "no rule names it"))
         if default == "refuse":
             text += ["\t\tmeta l4proto tcp reject with tcp reset", "\t\treject"]
         text.append("\t}")
@@ -603,7 +618,7 @@ def _pf_lines(r: Rule, networks: Sequence[Any], lists: Mapping[str, AddressList]
     ports = _set([str(a) if a == b else f"{a}:{b}" for a, b in _ports(r.dport)]) if r.dport else ""
     for version, source, destination in _families(r, networks, lists):
         for v in (4, 6) if r.icmp and version is None else (version,):
-            words = [does, r.direction, "quick"]
+            words = [does, r.direction, *(["log"] if r.log else []), "quick"]
             words += [f"on {x}" for x in (*r.came, *r.leaves)]
             words += [{4: "inet", 6: "inet6"}[v]] if v else []
             words += [f"proto {'icmp' if v == 4 else 'icmp6'}"] if r.icmp else [f"proto {_set(r.proto)}"] if r.proto else []
@@ -626,7 +641,9 @@ def _mac(out: Translation, rules: RuleFile, ready: Sequence[Rule], networks: Seq
     programs = [r for r in ready if r.program]
     text += [line for r in _in_order(ready) if not r.program for line in _pf_lines(r, networks, rules.lists)]
     for way in ("in", "out"):
-        text.append({"allow": f"pass {way} quick all keep state", "block": f"block drop {way} quick all", "refuse": f"block return {way} quick all"}[rules.defaults[way]])
+        log = "log " if way in rules.logs else ""
+        text.append({"allow": f"pass {way} {log}quick all keep state", "block": f"block drop {way} {log}quick all", "refuse": f"block return {way} {log}quick all"}[rules.defaults[way]]
+                    + (' label "no rule names it"' if log else ""))
     out.parts.append(("pf: a set of rules of its own", "\n".join(text) + "\n"))
     if programs:
         tool, lines = "/usr/libexec/ApplicationFirewall/socketfilterfw", []
@@ -681,7 +698,11 @@ def _windows(out: Translation, rules: RuleFile, ready: Sequence[Rule]) -> None:
                     more.append(f"-{'Local' if r.direction == 'in' else 'Remote'}Port {','.join(_ps(p) for p in r.dport)}")
             text.append(" ".join((*words, *more)))
     ends = " ".join(f"-Default{word}Action {'Allow' if rules.defaults[way] == 'allow' else 'Block'}" for way, word in (("in", "Inbound"), ("out", "Outbound")))
+    logged = {r.action == "allow" for r in ready if r.log} | {rules.defaults[way] == "allow" for way in rules.logs}
+    ends += "".join(f" -Log{word} True" for word, allow in (("Blocked", False), ("Allowed", True)) if allow in logged)
     text.append(f"Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True {ends}")
+    if logged:
+        out.notes.append("Windows can't log for one rule: it logs everything that's " + " and ".join(w for w, allow in (("blocked", False), ("let through", True)) if allow in logged) + ".")
     out.parts.append(("PowerShell, as an administrator: a group of rules of its own", "\n".join(text) + "\n"))
     if refused or "refuse" in rules.defaults.values():
         out.notes.append("Windows can't refuse a connection. It blocks it without a word instead.")

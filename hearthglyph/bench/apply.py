@@ -334,7 +334,7 @@ class _Mac:
 
 
 class _Windows:
-    _SAY = "Get-NetFirewallProfile -Profile Domain,Private,Public | ForEach-Object { \"$($_.Name) $($_.Enabled) $($_.DefaultInboundAction) $($_.DefaultOutboundAction)\" }"
+    _SAY = "Get-NetFirewallProfile -Profile Domain,Private,Public | ForEach-Object { \"$($_.Name) $($_.Enabled) $($_.DefaultInboundAction) $($_.DefaultOutboundAction) $($_.LogBlocked) $($_.LogAllowed)\" }"
     _GROUP = "Get-NetFirewallRule -Group 'hearthglyph' -ErrorAction SilentlyContinue"
 
     def __init__(self, run: Runner) -> None:
@@ -358,7 +358,7 @@ class _Windows:
 
     def profiles(self) -> list[list[str]]:
         got = [x.split() for x in self.ask(self._SAY, what="read the firewall's settings").splitlines() if x.strip()]
-        if sorted(x[0].lower() for x in got) != list(_NETWORKS) or any(len(x) != 4 or not all(re.fullmatch(r"\w+", w) for w in x) for x in got):
+        if sorted(x[0].lower() for x in got) != list(_NETWORKS) or any(len(x) != 6 or not all(re.fullmatch(r"\w+", w) for w in x) for x in got):
             raise FirewallError("the firewall's settings couldn't be read, so they couldn't be put back either. Nothing was changed")
         return got
 
@@ -379,15 +379,16 @@ class _Windows:
         note("set", self.profiles())
 
     def settings(self, profiles: list[list[str]]) -> list[str]:
-        return [f"Set-NetFirewallProfile -Profile {name} -Enabled {on} -DefaultInboundAction {way_in} -DefaultOutboundAction {way_out}" for name, on, way_in, way_out in profiles]
+        return [f"Set-NetFirewallProfile -Profile {name} -Enabled {on} -DefaultInboundAction {way_in} -DefaultOutboundAction {way_out} "
+                f"-LogBlocked {blocked} -LogAllowed {allowed}" for name, on, way_in, way_out, blocked, allowed in profiles]
 
     def back(self, before: dict[str, Any], tried: dict[str, Any]) -> list[str]:
         said = []
-        want = before.get("profiles") or []
+        want = [[*x, "NotConfigured", "NotConfigured"][:6] for x in before.get("profiles") or []]       # noted before there was a log to turn on
         if want and tried.get("set") and tried.get("by_hand"):         # undone later: what somebody has set since is theirs
             now = {x[0]: x for x in self.profiles()}
             mine = {x[0]: x for x in tried["set"]}
-            theirs = [x for x in want if now[x[0]] != mine.get(x[0])]
+            theirs = [x for x in want if now[x[0]][:len(mine.get(x[0], ()))] != mine.get(x[0])]
             want = [x for x in want if x not in theirs]
             said = [f"The settings for {x[0].lower()} networks have been changed since, so they were left alone." for x in theirs]
         # the settings first: they're what could be keeping you out

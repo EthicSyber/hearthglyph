@@ -830,6 +830,28 @@ else, some addresses are left out of it, and it says which: this computer's own 
 link-local addresses, multicast, and networks so wide that they can't be meant. Lists change every day: fetch it again and `--apply`
 again, and you're told when it's more than a week old. Windows has no lists of its own, so a long one becomes several rules, for up to 10,000 networks.
 
+**What was blocked:** a firewall can write down what it stops, and `--blocked` (or `b` on the screen) reads it: what it was, how often, by which
+rule, and the line for a rule file that would let it in. On the screen new ones appear as they happen, and `ctrl+y` copies the line.
+
+```sh
+sudo "$(which hearthglyph)" firewall --blocked                   # Linux and Windows: this computer's log so far
+sudo "$(which hearthglyph)" firewall --blocked --follow          # as it happens
+hearthglyph firewall pfirewall.log --blocked --format json       # a log from somewhere else
+```
+
+A firewall only logs what it's told to, and in a rule file that's the word `log`:
+
+```text
+default in block log
+refuse in tcp 23 log as "no telnet"
+```
+
+| | where it's written | which rule it was |
+|---|---|---|
+| Linux | the kernel's log, at most ten lines a second for each rule. It reads ufw's and others' lines too | its name is in the line |
+| macOS | nowhere: pf shows it as it happens, so it's `--follow`, or a file that `tcpdump -w` saved from `pflog0` | pf says |
+| Windows | `pfirewall.log`, for everything that's blocked, not one rule | worked out from the rules here now |
+
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and

@@ -101,6 +101,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: firewall rule files](#workbench-firewall-rule-files)
 - [Workbench: applying firewall rules](#workbench-applying-firewall-rules)
 - [Workbench: blocklists](#workbench-blocklists)
+- [Workbench: the firewall's log](#workbench-the-firewalls-log)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -7865,7 +7866,7 @@ is where in its way through the system nftables looks at a packet (`input`, `pre
 
 - `.to_dict() -> dict[str, Any]`
 
-### `Rule(action: str, direction: str = '', proto: tuple[str, ...] = (), source: tuple[str, ...] = (), sport: tuple[str, ...] = (), destination: tuple[str, ...] = (), dport: tuple[str, ...] = (), came: tuple[str, ...] = (), leaves: tuple[str, ...] = (), state: tuple[str, ...] = (), icmp: tuple[str, ...] = (), program: str = '', service: str = '', profiles: tuple[str, ...] = (), family: str = '', but: tuple[str, ...] = (), also: tuple[str, ...] = (), enabled: bool = True, quick: bool = False, target: str = '', name: str = '', group: str = '', chain: str = '', raw: str = '', more: tuple[str, ...] = (), about: str = '')`
+### `Rule(action: str, direction: str = '', proto: tuple[str, ...] = (), source: tuple[str, ...] = (), sport: tuple[str, ...] = (), destination: tuple[str, ...] = (), dport: tuple[str, ...] = (), came: tuple[str, ...] = (), leaves: tuple[str, ...] = (), state: tuple[str, ...] = (), icmp: tuple[str, ...] = (), program: str = '', service: str = '', profiles: tuple[str, ...] = (), family: str = '', but: tuple[str, ...] = (), also: tuple[str, ...] = (), enabled: bool = True, quick: bool = False, target: str = '', name: str = '', group: str = '', chain: str = '', raw: str = '', more: tuple[str, ...] = (), about: str = '', log: bool = False)`
 
 *class*
 
@@ -7946,7 +7947,7 @@ Every rule as a row of CSV.
 *class* · extends `Scene`
 
 A firewall's rules in one form. `tab` shows the next firewall (a Mac has two), enter a rule in full, `a` the
-rules that are turned off too, `t` tries a connection against them, `w` looks for weak spots, `r` reads them again, and `/` filters (`does = allow`, `to ~ 22`). Nothing is changed.
+rules that are turned off too, `t` tries a connection against them, `w` looks for weak spots, `b` shows what was blocked, `r` reads them again, and `/` filters (`does = allow`, `to ~ 22`). Nothing is changed.
 
 - `walls` — firewalls read already, such as from a file (this computer's unless you give some)
 - `reader` — what reads this computer's (tests pass their own)
@@ -7961,6 +7962,7 @@ rules that are turned off too, `t` tries a connection against them, `w` looks fo
 - `.toggle() -> None` — Show the rules that are turned off, or hide them again.
 - `.ask() -> None` — Try a connection against the rules.
 - `.weak_spots() -> None` — Audit the rules.
+- `.blocked() -> None` — Show what this computer's log says was stopped.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
@@ -8009,11 +8011,41 @@ and who the firewall lets reach it. `pageup` and `pagedown` scroll the explanati
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
+### `LogScene(entries: Sequence[LogEntry] | None = None, walls: Sequence[Firewall] = (), source: str = '', read: Callable[[], list[LogEntry]] = read_this_log, follow: Callable[[Callable[[], bool]], Iterable[LogEntry]] = follow_log)`
+
+*class* · extends `Scene`
+
+What the firewall stopped, from its log: the same thing again and again is one row, and new ones appear as they happen. The one that's
+chosen is explained below, with the line for a rule file that would let it in. `ctrl+y` copies that line, `n` widens it to everyone on
+your own network, and `a` shows what was let through too, if it's logged.
+
+- `entries` — read already, from a file (this computer's log unless you give some)
+- `walls` — this computer's firewalls, to work out which rule it was when the log doesn't say
+- `read` — what reads the log so far (tests pass their own)
+- `follow` — what gives new ones, until it's told to stop (tests pass their own)
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.take() -> None` — Bring in what's new.
+- `.chosen` — The one that's chosen.
+- `.line` — The line for a rule file that would let in the one that's chosen, or stop it if it was let through.
+- `.copy() -> None` — Copy that line.
+- `.wider() -> None` — Make the line about one address, or about your whole network.
+- `.toggle() -> None` — Show what was let through too, or hide it.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
 ### `run_firewall(walls: Sequence[Firewall] | None = None, source: str = '', **app_options: Any) -> None`
 
 *function*
 
 Open the firewall screen on this computer's rules, or on some read already.
+
+### `run_log(entries: Sequence[LogEntry] | None = None, source: str = '', walls: Sequence[Firewall] = (), **app_options: Any) -> None`
+
+*function*
+
+Open the screen of what was blocked, from this computer's log or one read already.
 
 ## Workbench: would this be allowed?
 
@@ -8184,7 +8216,7 @@ Read a rule file.
 
 :raises FirewallError: something in it can't be read. It says what, and on which lines
 
-### `RuleFile(rules: list[Rule] = <factory>, systems: list[tuple[str, ...]] = <factory>, defaults: dict[str, str] = <factory>, lists: dict[str, AddressList] = <factory>)`
+### `RuleFile(rules: list[Rule] = <factory>, systems: list[tuple[str, ...]] = <factory>, defaults: dict[str, str] = <factory>, lists: dict[str, AddressList] = <factory>, logs: tuple[str, ...] = ())`
 
 *class*
 
@@ -8339,6 +8371,82 @@ weren't addresses (`skipped`), and the day it was `fetched`, if it says.
 *class*
 
 A published list that can be fetched by name: what it `is`, whose it is (`by`), and the `urls` it's in.
+
+## Workbench: the firewall's log
+
+`hearthglyph.bench.fwlog` — What ``hearthglyph firewall --blocked`` uses: what was stopped, by which rule, and the rule that would let it in.
+
+### `read_this_log(run: Runner = _run, system: str = '') -> list[LogEntry]`
+
+*function*
+
+What this computer's log has. macOS keeps none, so there it can only be followed (`follow_log`).
+
+:raises FirewallError: there's none, or it needs an administrator
+
+### `follow_log(stop: Callable[[], bool] = <lambda>, run: Runner = _run, system: str = '') -> Iterator[LogEntry]`
+
+*function*
+
+What's logged from now on, as it happens, until `stop()` says so.
+
+:raises FirewallError: it can't be followed here, or it needs an administrator
+
+### `read_log(path: 'str | os.PathLike[str]') -> list[LogEntry]`
+
+*function*
+
+Read a log from a file (see `parse_log`).
+
+:raises FirewallError: it can't be read, or there's nothing about a firewall in it
+
+### `parse_log(data: 'bytes | str', names: Sequence[str] = (), today: _dt.date | None = None) -> list[LogEntry]`
+
+*function*
+
+What a log says, in order. Lines that aren't about the firewall are passed over.
+
+- `names` — the names of hearthglyph's own rules in pf, in their order there
+
+:raises FirewallError: there's nothing about a firewall in it
+
+### `together(entries: Iterable[LogEntry]) -> list[Together]`
+
+*function*
+
+The same thing again and again as one, the most often first: only the port it came from may differ.
+
+### `suggest(x: LogEntry, action: str = 'allow', near: bool = False) -> str`
+
+*function*
+
+A line for a rule file about just this: `allow in tcp 8080 from 192.0.2.7`. Empty if a rule file can't say it.
+
+- `near` — for everyone on the networks this computer is on, not only that address
+
+### `which_rule(x: LogEntry, walls: Sequence[Firewall], here: Here | None = None) -> str`
+
+*function*
+
+What decided it: what the log says, or else what the rules here now would do with it, worked out.
+
+### `LogEntry(when: str = '', verdict: str = '', direction: str = '', proto: str = '', source: str = '', sport: int = 0, destination: str = '', dport: int = 0, interface: str = '', rule: str = '', ping: bool = False, raw: str = '')`
+
+*class*
+
+One line of a log. `verdict` is `allow`, `block`, `refuse`, or empty if the line doesn't say, and `rule` is what the log says
+decided it, if it does. `when` is the time as it was written, as `2026-12-30 10:00:00` where it can be.
+
+- `.text` — What it was, in plain words.
+- `.to_dict() -> dict[str, Any]`
+
+### `Together(first: LogEntry, last: LogEntry, count: int = 1)`
+
+*class*
+
+The same thing stopped again and again: `count` times, between `first` and `last`.
+
+- `.to_dict() -> dict[str, Any]`
 
 ## Workbench: netwatch
 

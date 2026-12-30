@@ -38,6 +38,10 @@ All notable changes are recorded here. The format follows
   `block in from bad`. `hearthglyph firewall --fetch drop` fetches The Spamhaus Project's list of networks run by criminals, and
   it takes the https address of any other. Your own network, the servers you ask for names and private addresses are always left
   out of a list, and it says so. In Python it's `hearthglyph.bench.blocklist`: `read_list`, `fetch_list`.
+- The firewall's log: `hearthglyph firewall --blocked`, or `b` on the screen, shows what was stopped, how often and by which rule, with
+  the line for a rule file that would let it in. `--follow` shows it as it happens. It reads the Linux kernel's log (ufw's lines too),
+  Windows' `pfirewall.log`, and what pf logs on macOS. A rule file says what's logged with the word `log`: `default in block log`. In
+  Python it's `hearthglyph.bench.fwlog`: `read_this_log`, `follow_log`, `suggest`.
 
 ## [0.23.0] - 2026-12-29
 

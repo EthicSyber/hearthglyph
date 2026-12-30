@@ -157,7 +157,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="view: start with this viewer (table, tree, records, lines, text, code, markdown, hex)")
     tools.add_argument("--follow", action="store_true",
                        help="view: follow a log file as it grows; "
-                            "pcap: print each conversation, put back together")
+                            "pcap: print each conversation, put back together; "
+                            "firewall --blocked: what's stopped, as it happens")
     from .scaffold import TEMPLATES
     tools.add_argument("--template", choices=list(TEMPLATES), default="app",
                        help="new: " + "; ".join(f"{k} = {v}" for k, v in TEMPLATES.items()))
@@ -293,6 +294,9 @@ def build_parser() -> argparse.ArgumentParser:
     fw.add_argument("--fetch", metavar="LIST", default="",
                     help='fetch a published list of addresses to block, and save it for a rule file to use (bad = list "drop.txt"). It\'s drop, by The '
                          "Spamhaus Project, or the https address of any other, with --out FILE. Nothing is blocked until a rule file says so")
+    fw.add_argument("--blocked", action="store_true",
+                    help="what the firewall stopped, from its log, and by which rule: this computer's log, or a FILE (the Linux kernel's or ufw's log, Windows' "
+                         "pfirewall.log, or what tcpdump saved from pflog0). With --follow, as it happens. A rule file says what's logged: default in block log")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -1469,8 +1473,10 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("firewall reads one file at a time")
     path = args.args[0] if args.args else ""
-    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo, args.fetch))) > 1:
-        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it, --undo and --fetch are separate: use one at a time")
+    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo, args.fetch, args.blocked))) > 1:
+        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it, --undo, --fetch and --blocked are separate: use one at a time")
+    if args.blocked:
+        return _blocked(args, ap, path)
     if args.fetch:
         return _fetch_list(args, ap, path)
     if args.apply or args.keep_it or args.undo:
@@ -1567,6 +1573,55 @@ def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str)
         for title, part in got.parts:
             print(f"\n# {title}\n{part}", end="")
     return 1 if got.left_out else 0
+
+
+def _blocked(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
+    import json
+    from .bench.firewall import read_firewalls
+    from .bench.fwlog import follow_log, parse_log, read_log, read_this_log, suggest, together, which_rule
+    from .errors import HearthglyphException
+    if args.format == "csv":
+        ap.error("--blocked prints --format text or json")
+    if args.follow and path:
+        ap.error("--follow shows this computer's own log, as it happens: it goes without a file")
+    try:
+        if args.follow:
+            print("What the firewall stops from now on, until ctrl+c:", file=sys.stderr, flush=True)
+            for x in follow_log():
+                if x.verdict != "allow":
+                    print(json.dumps(x.to_dict()) if args.format == "json" else f"{x.when}  {x.text}" + (f"  ({x.rule})" if x.rule else ""), flush=True)
+            return 0
+        if not path and not args.format and sys.stdout.isatty():
+            from .bench.firewall_ui import run_log
+            run_log(walls=read_firewalls(), mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            return 0
+        entries = parse_log(sys.stdin.buffer.read()) if path == "-" else read_log(path) if path else read_this_log()
+        if not args.format and sys.stdout.isatty() and path != "-":
+            from .bench.firewall_ui import run_log
+            run_log(entries, os.path.basename(path), mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            return 0
+        walls = [] if path else read_firewalls()                       # to work out which rule it was, where the log doesn't say
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    except KeyboardInterrupt:
+        return 0
+    stopped = [x for x in entries if x.verdict != "allow"]
+    rows = together(stopped)
+    if args.format == "json":
+        print(json.dumps([{**t.to_dict(), **({"rule": rule} if (rule := which_rule(t.last, walls)) else {})} for t in rows], indent=2))
+        return 0
+    passed = len(entries) - len(stopped)
+    print(f"What the firewall stopped: {len(stopped):,} time{'s' * (len(stopped) != 1)}, {len(rows):,} different"
+          + (f", from {stopped[0].when} to {stopped[-1].when}" if stopped else "") + (f". It let through {passed:,} that it logged." if passed else "."))
+    for t in rows[:40]:
+        rule = which_rule(t.last, walls)
+        print(f"{t.count:>7,}×  {t.last.text}  (last {t.last.when})" + (f"\n          the rule: {rule}" if rule else ""))
+    if len(rows) > 40:
+        print(f"and {len(rows) - 40:,} more (--format json has them)")
+    line = next((x for t in rows if (x := suggest(t.last))), "")
+    if line:
+        print(f"\nTo let one of them through, a rule file would say, for example:\n  {line}")
+    return 0
 
 
 def _fetch_list(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
@@ -1752,6 +1807,7 @@ def _allowed(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -
     import json
     from .bench.allowed import YES_NO, Here, decide_all, parse_connection, this_computer
     from .bench.firewall import read_file, read_firewalls, read_text
+    from .bench.scan import local_networks
     from .errors import HearthglyphException
     if args.format == "csv":
         ap.error("--allowed prints --format text or json")
@@ -1760,7 +1816,7 @@ def _allowed(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -
         walls = read_text(sys.stdin.buffer.read().decode("utf-8", "replace")) if path == "-" else read_file(path) if path else read_firewalls()
     except HearthglyphException as e:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
-    verdict, answers, notes = decide_all(walls, asked, Here() if path else this_computer())
+    verdict, answers, notes = decide_all(walls, asked, this_computer() if not path else Here(tuple(n.network for n in local_networks())) if walls[0].kind == "rules" else Here())
     if args.format == "json":
         print(json.dumps({"asked": asked.text, "verdict": verdict, "text": YES_NO[verdict], "answers": [a.to_dict() for a in answers], "notes": notes}, indent=2))
     else:
