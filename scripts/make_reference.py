@@ -309,6 +309,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "What ``hearthglyph firewall --for`` and ``--changes`` use: rules written once in a small file, for Windows, macOS and Linux. Nothing is changed."),
     ("Workbench: applying firewall rules", "hearthglyph.bench.apply", ["plan_rules", "Plan", "Applier", "is_administrator"],
      "What ``hearthglyph firewall --apply``, ``--keep-it`` and ``--undo`` use: a rule file put in place, which goes back by itself unless it's kept."),
+    ("Workbench: blocklists", "hearthglyph.bench.blocklist", ["read_list", "fetch_list", "own_networks", "AddressList", "KNOWN", "KnownList"],
+     "What a rule file's ``list`` and ``hearthglyph firewall --fetch`` use: published lists of addresses to block, without your own network."),
     ("Workbench: netwatch", "hearthglyph.bench.netwatch",
      ["Watch", "Target", "Alert", "probe", "parse_target", "Counters", "read_counters", "parse_proc_dev",
       "parse_netstat_ib", "parse_netstat_e", "human_rate"],

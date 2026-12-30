@@ -70,7 +70,8 @@ the last.
 - an audit and a "would this be allowed?" simulator (built: `hearthglyph firewall --audit` and `--allowed`)
 - one rule language (built: `hearthglyph firewall home.rules --for linux`)
 - safe apply with rollback (built: `hearthglyph firewall home.rules --apply`)
-- blocklists and logs
+- blocklists (built: `hearthglyph firewall --fetch drop`)
+- logs
 - a live packet filter on Linux
 - per-application rules
 

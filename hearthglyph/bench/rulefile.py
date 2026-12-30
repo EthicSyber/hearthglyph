@@ -28,6 +28,9 @@ of these, in any order:
 - ``for "a program's path"``
 - ``as "a name"``
 
+A long list of addresses can have a file of its own (:mod:`hearthglyph.bench.blocklist`): ``bad = list "drop.txt"``, and then
+``block in from bad``.
+
 Sections are ``[windows]``, ``[mac]``, ``[linux]`` and ``[all]``. :func:`translate` writes the rules out for one system. A rule
 that system can't keep to exactly is left out, and :attr:`Translation.left_out` says why: it's never made wider. Replies to what was let
 through, what stays on the computer, and the few messages IPv6 can't do without are always let through.
@@ -39,10 +42,12 @@ import ipaddress
 import re
 import sys
 from dataclasses import dataclass, field, replace
-from typing import Any, Iterable, Sequence
+from pathlib import Path
+from typing import Any, Iterable, Mapping, Sequence
 
 from .allowed import _PORTS, Connection, Here, decide, overall
-from .firewall import Chain, Firewall, FirewallError, Profile, Rule
+from .blocklist import AddressList, own_networks, read_list
+from .firewall import Chain, Firewall, FirewallError, Profile, Rule, file_text
 
 __all__ = ["parse_rules", "RuleFile", "translate", "Translation", "compare", "Difference", "in_few_lines", "SYSTEMS", "this_system"]
 
@@ -62,10 +67,11 @@ def this_system() -> str:
 @dataclass
 class RuleFile:
     """Rules read from a file: each with the ``systems`` it's for, in the same place in both lists, and the ``defaults`` for ``in``
-    and ``out``."""
+    and ``out``. ``lists`` holds the lists of addresses it uses, which its rules name with an @."""
     rules: list[Rule] = field(default_factory=list)
     systems: list[tuple[str, ...]] = field(default_factory=list)
     defaults: dict[str, str] = field(default_factory=dict)
+    lists: dict[str, AddressList] = field(default_factory=dict)
 
     def on(self, system: str) -> list[Rule]:
         """The rules for one of :data:`SYSTEMS`."""
@@ -81,6 +87,8 @@ class RuleFile:
         wall = Firewall("rules", f"The rule file, for {SYSTEMS[system]}", True, "block")
         wall.profiles = [Profile(n, True, self.defaults["in"], self.defaults["out"]) for n in _NETWORKS]
         wall.chains = [Chain("the file", "any", rules=rules)]
+        wall.sets = {name: x.addresses for name, x in self.lists.items()}
+        wall.notes += [f"{name}: {x.text}" for name, x in self.lists.items()]
         others = len(self.rules) - len(rules)
         if others:
             wall.notes.append(f"not shown: {others} for other systems")
@@ -94,7 +102,8 @@ _TOKEN = re.compile(r'\s*(?:"([^"]*)"|(,)|([^\s,"]+))')
 class _Reader:
     """Reads one file, and keeps every fault it finds."""
 
-    def __init__(self) -> None:
+    def __init__(self, folder: "str | Path" = ".", own: Sequence[Any] | None = None) -> None:
+        self.folder, self.own = Path(folder), own
         self.names: dict[str, list[str]] = {}
         self.faults: list[str] = []
         self.out = RuleFile()
@@ -114,8 +123,10 @@ class _Reader:
             name, got = m[1].lower(), [x.strip() for x in m[2].split(",")]
             if not re.fullmatch(r"[a-z][\w-]*", name) or name in (*_WORDS, *_ACTIONS, *_NETWORKS, "in", "out", "default", "local", "any") or name in _PORTS:
                 self.fault(n, f"{m[1]!r} can't be used as a name")
-            elif name in self.names:
+            elif name in self.names or name in self.out.lists:
                 self.fault(n, f"{m[1]!r} has been given already")
+            elif re.match(r'list\s*"', m[2], re.I):
+                self.list(n, name, m[2])
             elif not all(got):
                 self.fault(n, f"{m[1]} is missing something: write it like office = 192.168.1.0/24, 10.0.0.5")
             else:
@@ -137,6 +148,22 @@ class _Reader:
             shown = "; ".join(self.faults[:8]) + (f"; and {len(self.faults) - 8} more" if len(self.faults) > 8 else "")
             raise FirewallError(f"the rule file has {'a fault' if len(self.faults) == 1 else 'faults'}: {shown}")
         return self.out
+
+    def list(self, n: int, name: str, text: str) -> None:
+        """A list of addresses in a file of its own."""
+        m = re.fullmatch(r'list\s*"([^"]+)"', text, re.I)
+        if m is None:
+            self.fault(n, f'a list is one file: write it like {name} = list "drop.txt"')
+        elif not re.fullmatch(r"[a-z][a-z0-9_]{0,19}", name):
+            self.fault(n, f"{name} can't be a list's name: it's up to 20 of a to z, 0 to 9 and _")
+        else:
+            try:
+                text = file_text(self.folder / Path(m[1]).expanduser())
+                if self.own is None:
+                    self.own = own_networks()
+                self.out.lists[name] = read_list(text, self.own, m[1])
+            except FirewallError as e:
+                self.fault(n, e.message)
 
     def line(self, n: int, line: str) -> None:
         m = re.fullmatch(r"\[\s*(.*?)\s*\]", line)
@@ -292,6 +319,8 @@ class _Reader:
                     return [], why
                 out += got
             return out, ""
+        if word.lower() in self.out.lists:
+            return ["@" + word.lower()], ""
         if word.lower() in ("any", "local"):
             return ["any" if word.lower() == "any" else "LocalSubnet"], ""
         first, dash, last = word.partition("-")
@@ -305,7 +334,7 @@ class _Reader:
         except ValueError as e:
             if "host bits" in str(e):
                 return [], f"{word} is an address inside a network: write {ipaddress.ip_network(word, strict=False)} for the network, or {word.split('/')[0]} for the one address"
-            return [], f"{word!r} isn't an address" + _near(word.lower(), (*self.names, "local", "any"))
+            return [], f"{word!r} isn't an address" + _near(word.lower(), (*self.names, *self.out.lists, "local", "any"))
         return [str(net.network_address) if net.num_addresses == 1 else str(net)], ""
 
     def addresses(self, word: str) -> list[str]:
@@ -331,12 +360,15 @@ def _near(word: str, known: Iterable[str]) -> str:
     return f". Did you mean {got[0]}?" if got else ""
 
 
-def parse_rules(text: str) -> RuleFile:
+def parse_rules(text: str, folder: "str | Path" = ".", own: Sequence[Any] | None = None) -> RuleFile:
     """Read a rule file.
+
+    :param folder: where its lists of addresses are
+    :param own: networks that no list may block, besides private ones (this computer's, unless you say)
 
     :raises FirewallError: something in it can't be read. It says what, and on which lines
     """
-    return _Reader().read(text)
+    return _Reader(folder, own).read(text)
 
 
 # ------------------------------------------------------------ writing it out for a system
@@ -352,6 +384,19 @@ class Translation:
     def to_dict(self) -> dict[str, Any]:
         return {"system": self.system, "parts": [{"for": a, "text": b} for a, b in self.parts], "notes": self.notes,
                 "left_out": [{"rule": r.raw, "why": why} for r, why in self.left_out]}
+
+
+def _apart(r: Rule) -> list[Rule]:
+    """A rule that names a list, as one rule for each list and one for its other addresses: together they fit the same."""
+    def kinds(items: tuple[str, ...]) -> list[tuple[str, ...]]:
+        plain = tuple(x for x in items if not x.startswith("@"))
+        return [*([plain] if plain or not items else []), *((x,) for x in items if x.startswith("@"))]
+    return [replace(r, source=a, destination=b) for a in kinds(r.source) for b in kinds(r.destination)]
+
+
+def _versions(name: str, lists: Mapping[str, AddressList]) -> dict[int, bool]:
+    """Which versions of IP a list has addresses of."""
+    return {4: any(":" not in x for x in lists[name].addresses), 6: any(":" in x for x in lists[name].addresses)}
 
 
 def _split(items: Iterable[str], networks: Sequence[Any]) -> dict[int, list[Any]]:
@@ -379,12 +424,16 @@ def _ports(items: Iterable[str]) -> list[tuple[int, int]]:
     return out
 
 
-def _families(r: Rule, networks: Sequence[Any]) -> list[tuple[int | None, list[str], list[str]]]:
+def _families(r: Rule, networks: Sequence[Any], lists: Mapping[str, AddressList]) -> list[tuple[int | None, list[str], list[str]]]:
     """A rule's addresses for each version of IP it's about: nothing for the version if it's about both, whatever the address."""
     if not r.source and not r.destination:
         return [(None, [], [])]
-    a, b = _split(r.source, networks), _split(r.destination, networks)
-    return [(v, [_plain(n) for n in a[v]], [_plain(n) for n in b[v]]) for v in (4, 6) if (a[v] or not r.source) and (b[v] or not r.destination)]
+    def side(items: tuple[str, ...]) -> dict[int, list[str]]:
+        if items and items[0].startswith("@"):                         # a list by itself: see _apart
+            return {v: [f"@list_{items[0][1:]}{v}"] if there else [] for v, there in _versions(items[0][1:], lists).items()}
+        return {v: [_plain(n) for n in nets] for v, nets in _split(items, networks).items()}
+    a, b = side(r.source), side(r.destination)
+    return [(v, a[v], b[v]) for v in (4, 6) if (a[v] or not r.source) and (b[v] or not r.destination)]
 
 
 def _plain(net: Any) -> str:
@@ -412,11 +461,18 @@ def translate(rules: RuleFile, system: str, networks: Sequence[Any] | None = Non
     out = Translation(system)
     ready = []
     for r in rules.on(system):
-        why = _cannot(r, system, networks, rules.defaults["in"])
+        parts = _apart(r)
+        whys = [_cannot(x, system, networks, rules) for x in parts]
+        why = next((w for w in whys if w and w != _NEVER_FITS), _NEVER_FITS if all(whys) else "")
         if why:
             out.left_out.append((r, why))
         else:
-            ready.append(r)
+            ready += [x for x, w in zip(parts, whys) if not w]
+    for x in rules.lists.values():
+        out.notes.append(x.text + ".")
+        age = x.age()
+        if age is not None and age > 7:
+            out.notes.append(f"{x.name} was fetched {age} days ago, and lists like it change every day.")
     if system == "windows":
         _windows(out, rules, ready)
     elif system == "mac":
@@ -426,11 +482,25 @@ def translate(rules: RuleFile, system: str, networks: Sequence[Any] | None = Non
     return out
 
 
-def _cannot(r: Rule, system: str, networks: Sequence[Any] | None, default: str) -> str:
+_NEVER_FITS = "its addresses are IPv4 on one side and IPv6 on the other, so it never fits"
+_WINDOWS_MOST = 10_000                                                  # addresses from one list, in all its rules
+_AT_ONCE = 400                                                         # and in each rule
+
+
+def _cannot(r: Rule, system: str, networks: Sequence[Any] | None, rules: RuleFile) -> str:
     """Why a system can't keep to a rule exactly. Empty if it can."""
+    default = rules.defaults["in"]
+    named = [x[1:] for x in (*r.source, *r.destination) if x.startswith("@")]
+    empty = next((x for x in named if not rules.lists[x].addresses), "")
+    if empty:
+        return f"there's nothing in the list {empty} that's safe to block"
     if system == "windows":
         if r.program and not re.match(r"[A-Za-z]:\\|%\w+%\\|System$", r.program):
             return "Windows needs the program's whole path, like C:\\Tools\\kiln.exe"
+        if any(len(rules.lists[x].addresses) > _WINDOWS_MOST for x in named):
+            return f"Windows Firewall gets slow with very long lists, so the most is {_WINDOWS_MOST:,} networks"
+        if len(named) > 1:
+            return "for Windows, use one list in a rule: from it, or to it"
         return ""
     name = SYSTEMS[system].split()[0]
     if r.profiles:
@@ -441,7 +511,7 @@ def _cannot(r: Rule, system: str, networks: Sequence[Any] | None, default: str) 
         if system == "linux" and len(x.encode()) > 15 or " " in x or "(" in x:
             return f"{x!r} can't be an interface's name on {name}"
     if not r.program:
-        return "" if _families(r, networks or ()) else "its addresses are IPv4 on one side and IPv6 on the other, so it never fits"
+        return "" if _families(r, networks or (), rules.lists) else _NEVER_FITS
     if system == "linux":
         return "nftables can't tell which program a connection is for"
     if r.direction == "out":
@@ -463,21 +533,26 @@ _NFT_ALWAYS = '''		ct state established,related accept comment "replies"
 '''
 
 
+def _used(rules: Iterable[Rule]) -> list[str]:
+    """The lists that some rules name."""
+    return list(dict.fromkeys(x[1:] for r in rules for x in (*r.source, *r.destination) if x.startswith("@")))
+
+
 def _set(items: Sequence[str]) -> str:
     return items[0] if len(items) == 1 else "{ " + ", ".join(items) + " }"
 
 
-def _nft_lines(r: Rule, networks: Sequence[Any]) -> list[str]:
+def _nft_lines(r: Rule, networks: Sequence[Any], lists: Mapping[str, AddressList]) -> list[str]:
     if r.action == "refuse" and not r.icmp and r.proto not in (("tcp",), ("udp",)):      # each has its own way of being told
-        return [*_nft_plain(replace(r, proto=("tcp",)), networks), *_nft_plain(replace(r, proto=("udp",)) if r.proto else r, networks)]
-    return _nft_plain(r, networks)
+        return [*_nft_plain(replace(r, proto=("tcp",)), networks, lists), *_nft_plain(replace(r, proto=("udp",)) if r.proto else r, networks, lists)]
+    return _nft_plain(r, networks, lists)
 
 
-def _nft_plain(r: Rule, networks: Sequence[Any]) -> list[str]:
+def _nft_plain(r: Rule, networks: Sequence[Any], lists: Mapping[str, AddressList]) -> list[str]:
     out = []
     does = {"allow": "accept", "block": "drop", "refuse": "reject"}[r.action]
     note = f' comment "{_cut(r.name, 120)}"' if r.name else ""
-    for version, source, destination in _families(r, networks):
+    for version, source, destination in _families(r, networks, lists):
         ip = "ip6" if version == 6 else "ip"
         where = [f'iifname "{x}"' for x in r.came] + [f'oifname "{x}"' for x in r.leaves]
         where += [f"{ip} saddr {_set(source)}"] if source else []
@@ -497,6 +572,12 @@ def _nft_plain(r: Rule, networks: Sequence[Any]) -> list[str]:
 
 def _linux(out: Translation, rules: RuleFile, ready: Sequence[Rule], networks: Sequence[Any]) -> None:
     text = ["table inet hearthglyph", "delete table inet hearthglyph", "table inet hearthglyph {"]
+    for name in _used(ready):
+        for v, there in _versions(name, rules.lists).items():
+            if there:
+                some = [x for x in rules.lists[name].addresses if (":" in x) == (v == 6)]
+                text += [f"\tset list_{name}{v} {{", f"\t\ttype ipv{v}_addr; flags interval;", "\t\telements = {"]
+                text += ["\t\t\t" + ", ".join(some[i:i + 8]) + "," * (i + 8 < len(some)) for i in range(0, len(some), 8)] + ["\t\t}", "\t}"]
     for way, hook in (("in", "input"), ("out", "output")):
         default = rules.defaults[way]
         text += [f"\tchain {hook} {{", f"\t\ttype filter hook {hook} priority filter; policy {'drop' if default == 'block' else 'accept'};",
@@ -506,7 +587,7 @@ def _linux(out: Translation, rules: RuleFile, ready: Sequence[Rule], networks: S
         else:
             text.append('\t\tip6 daddr ff02::1:2 udp sport 546 udp dport 547 accept comment "asking for an address"')
             text.append('\t\tip saddr 0.0.0.0 ip daddr 255.255.255.255 udp sport 68 udp dport 67 accept comment "asking for an address"')
-        text += ["\t\t" + line for r in _in_order(ready) if r.direction == way for line in _nft_lines(r, networks)]
+        text += ["\t\t" + line for r in _in_order(ready) if r.direction == way for line in _nft_lines(r, networks, rules.lists)]
         if default == "refuse":
             text += ["\t\tmeta l4proto tcp reject with tcp reset", "\t\treject"]
         text.append("\t}")
@@ -516,17 +597,18 @@ def _linux(out: Translation, rules: RuleFile, ready: Sequence[Rule], networks: S
 
 
 # -- macOS
-def _pf_lines(r: Rule, networks: Sequence[Any]) -> list[str]:
+def _pf_lines(r: Rule, networks: Sequence[Any], lists: Mapping[str, AddressList]) -> list[str]:
     does = {"allow": "pass", "block": "block drop", "refuse": "block return"}[r.action]
     out = []
     ports = _set([str(a) if a == b else f"{a}:{b}" for a, b in _ports(r.dport)]) if r.dport else ""
-    for version, source, destination in _families(r, networks):
+    for version, source, destination in _families(r, networks, lists):
         for v in (4, 6) if r.icmp and version is None else (version,):
             words = [does, r.direction, "quick"]
             words += [f"on {x}" for x in (*r.came, *r.leaves)]
             words += [{4: "inet", 6: "inet6"}[v]] if v else []
             words += [f"proto {'icmp' if v == 4 else 'icmp6'}"] if r.icmp else [f"proto {_set(r.proto)}"] if r.proto else []
-            words.append(f"from {_set(source) if source else 'any'} to {_set(destination) if destination else 'any'}")
+            sides = ["any" if not x else f"<{x[0][1:-1]}>" if x[0].startswith("@") else _set(x) for x in (source, destination)]     # one table holds both versions
+            words.append(f"from {sides[0]} to {sides[1]}")
             words += [f"port {ports}"] if ports else []
             words += [f"{'icmp' if v == 4 else 'icmp6'}-type echoreq"] if r.icmp else []
             words += ["keep state"] if r.action == "allow" else []
@@ -538,8 +620,11 @@ def _pf_lines(r: Rule, networks: Sequence[Any]) -> list[str]:
 def _mac(out: Translation, rules: RuleFile, ready: Sequence[Rule], networks: Sequence[Any]) -> None:
     text = ["pass quick on lo0 all", "pass quick inet6 proto icmp6 all icmp6-type { 1, 2, 3, 4, 130, 131, 132, 133, 134, 135, 136 } keep state",
             "pass in quick inet6 proto udp from fe80::/10 port 547 to any port 546 keep state"]
+    for name in reversed(_used(ready)):
+        some = rules.lists[name].addresses
+        text.insert(0, f"table <list_{name}> {{ " + ", \\\n  ".join(", ".join(some[i:i + 8]) for i in range(0, len(some), 8)) + " }")
     programs = [r for r in ready if r.program]
-    text += [line for r in _in_order(ready) if not r.program for line in _pf_lines(r, networks)]
+    text += [line for r in _in_order(ready) if not r.program for line in _pf_lines(r, networks, rules.lists)]
     for way in ("in", "out"):
         text.append({"allow": f"pass {way} quick all keep state", "block": f"block drop {way} quick all", "refuse": f"block return {way} quick all"}[rules.defaults[way]])
     out.parts.append(("pf: a set of rules of its own", "\n".join(text) + "\n"))
@@ -558,10 +643,20 @@ def _ps(text: str) -> str:
     return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", text) + "'"
 
 
+def _pieces(r: Rule, lists: Mapping[str, AddressList]) -> list[Rule]:
+    """A rule that names a list, as several with some of its addresses each: Windows has no lists of its own."""
+    side = next((x for x in ("source", "destination") if getattr(r, x)[:1] and getattr(r, x)[0].startswith("@")), "")
+    if not side:
+        return [r]
+    some = lists[getattr(r, side)[0][1:]].addresses
+    many = (len(some) + _AT_ONCE - 1) // _AT_ONCE
+    return [replace(r, name=(r.name or r.raw) + (f" ({n + 1} of {many})" if many > 1 else ""), **{side: some[n * _AT_ONCE:(n + 1) * _AT_ONCE]}) for n in range(many)]
+
+
 def _windows(out: Translation, rules: RuleFile, ready: Sequence[Rule]) -> None:
     text = []
     refused = False
-    for n, r in enumerate(ready, 1):
+    for r in (part for one in ready for part in _pieces(one, rules.lists)):
         words = [f"New-NetFirewallRule -Group 'hearthglyph' -DisplayName {_ps(r.name or r.raw)} -Direction {'Inbound' if r.direction == 'in' else 'Outbound'}"
                  f" -Action {'Allow' if r.action == 'allow' else 'Block'}"]
         refused = refused or r.action == "refuse"
@@ -643,13 +738,15 @@ def in_few_lines(found: Sequence[Difference]) -> list[str]:
     return out
 
 
-def _examples(r: Rule, near: str) -> list[Connection]:
+def _examples(r: Rule, near: str, sets: Mapping[str, Sequence[str]]) -> list[Connection]:
     """Connections that a rule is about: one for each protocol, port and version of IP it names."""
     out = []
 
     def places(items: Sequence[str], mine: bool) -> dict[int, str]:
         got: dict[int, str] = {}
         for item in items:
+            if item.startswith("@") and sets.get(item[1:]):            # a list: the first in it stands for them all
+                item = sets[item[1:]][0]
             if item.lower() == "localsubnet":
                 got.setdefault(4, near)
                 continue
@@ -698,11 +795,11 @@ def compare(rules: RuleFile, walls: Sequence[Firewall], here: Here | None = None
     if here.networks is None:
         here = Here((ipaddress.ip_network(near + "/24", strict=False),), here.listening, here.look)
     tries: list[tuple[Connection, Rule | None, bool]] = [(Connection("in", "tcp", 47111, _FAR[4]), None, False), (Connection("out", "tcp", 47111, "", _FAR[4]), None, False)]
-    tries += [(c, r, True) for r in file.rules for c in _examples(r, near)]
+    tries += [(c, r, True) for r in file.rules for c in _examples(r, near, file.sets)]
     for wall in walls:
         ours = [r for r in wall.rules if r.enabled and wall.on and r.action in ("allow", "block", "refuse") and r.direction in ("in", "out")
                 and not r.also and not r.but and not r.sport and not (r.state and "new" not in r.state)]
-        tries += [(c, r, False) for r in ours for c in _examples(r, near)]
+        tries += [(c, r, False) for r in ours for c in _examples(r, near, wall.sets)]
     out, same = [], 0
     seen: set[str] = set()
     for c, r, mine in tries:

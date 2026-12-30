@@ -100,6 +100,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the firewall audit](#workbench-the-firewall-audit)
 - [Workbench: firewall rule files](#workbench-firewall-rule-files)
 - [Workbench: applying firewall rules](#workbench-applying-firewall-rules)
+- [Workbench: blocklists](#workbench-blocklists)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -7830,12 +7831,14 @@ Read rules saved in a file (see `read_text`).
 
 :raises FirewallError: it can't be read, or isn't firewall rules
 
-### `read_text(text: str) -> list[Firewall]`
+### `read_text(text: str, folder: 'str | os.PathLike[str]' = '.') -> list[Firewall]`
 
 *function*
 
 Read rules printed or saved on another computer: `nft list ruleset`, `pfctl -s rules`, or a `.reg` file of
 Windows Firewall's settings. It reads a rule file too (:mod:`hearthglyph.bench.rulefile`), as the rules it has for this system.
+
+- `folder` — where a rule file's lists of addresses are
 
 :raises FirewallError: it's none of those
 
@@ -8170,20 +8173,23 @@ The findings as rows of CSV, a row for each rule.
 
 `hearthglyph.bench.rulefile` — What ``hearthglyph firewall --for`` and ``--changes`` use: rules written once in a small file, for Windows, macOS and Linux. Nothing is changed.
 
-### `parse_rules(text: str) -> RuleFile`
+### `parse_rules(text: str, folder: 'str | Path' = '.', own: Sequence[Any] | None = None) -> RuleFile`
 
 *function*
 
 Read a rule file.
 
+- `folder` — where its lists of addresses are
+- `own` — networks that no list may block, besides private ones (this computer's, unless you say)
+
 :raises FirewallError: something in it can't be read. It says what, and on which lines
 
-### `RuleFile(rules: list[Rule] = <factory>, systems: list[tuple[str, ...]] = <factory>, defaults: dict[str, str] = <factory>)`
+### `RuleFile(rules: list[Rule] = <factory>, systems: list[tuple[str, ...]] = <factory>, defaults: dict[str, str] = <factory>, lists: dict[str, AddressList] = <factory>)`
 
 *class*
 
 Rules read from a file: each with the `systems` it's for, in the same place in both lists, and the `defaults` for `in`
-and `out`.
+and `out`. `lists` holds the lists of addresses it uses, which its rules name with an @.
 
 - `.on(system: str) -> list[Rule]` — The rules for one of :data:`SYSTEMS`.
 - `.firewall(system: str = '') -> Firewall` — The file as a firewall, so that it can be asked, audited and shown like any other.
@@ -8286,6 +8292,53 @@ Puts a `Plan` in place, and takes it back. It needs an administrator.
 *function*
 
 Whether this is running as an administrator (root, with sudo).
+
+## Workbench: blocklists
+
+`hearthglyph.bench.blocklist` — What a rule file's ``list`` and ``hearthglyph firewall --fetch`` use: published lists of addresses to block, without your own network.
+
+### `read_list(text: str, own: Sequence[Any] = (), name: str = '') -> AddressList`
+
+*function*
+
+Read a list of addresses.
+
+- `own` — networks that must never be blocked, besides those that never are (`own_networks`)
+
+:raises FirewallError: it isn't a list of addresses, or it's far too long
+
+### `fetch_list(what: str, get: 'Callable[[str], bytes] | None' = None, today: '_dt.date | None' = None) -> str`
+
+*function*
+
+Fetch a published list: one of :data:`KNOWN` by name, or any by its https address. It gives the text to save, as it was
+published (whose it is included), under a line that says when it was fetched and from where.
+
+- `get` — what downloads it (tests pass their own)
+
+:raises FirewallError: it couldn't be fetched, or isn't a list of addresses
+
+### `own_networks() -> list[Any]`
+
+*function*
+
+This computer's networks, and the servers it asks for names: what no list should be able to block.
+
+### `AddressList(addresses: tuple[str, ...] = (), left_out: list[tuple[str, str]] = <factory>, skipped: int = 0, fetched: str = '', name: str = '')`
+
+*class*
+
+What a list says to block: `addresses` in order and joined where they meet, what was `left_out` with why, how many lines
+weren't addresses (`skipped`), and the day it was `fetched`, if it says.
+
+- `.age(today: '_dt.date | None' = None) -> int | None` — How many days ago it was fetched, or None if it doesn't say.
+- `.text` — In a line.
+
+### `KnownList(about: str, by: str, urls: tuple[str, ...])`
+
+*class*
+
+A published list that can be fetched by name: what it `is`, whose it is (`by`), and the `urls` it's in.
 
 ## Workbench: netwatch
 

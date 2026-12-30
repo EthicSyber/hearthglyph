@@ -1180,9 +1180,11 @@ def is_rule_file(text: str) -> bool:
     return re.search(r"^\s*default\s+(in|out)\b", text, re.M | re.I) is not None
 
 
-def read_text(text: str) -> list[Firewall]:
+def read_text(text: str, folder: "str | os.PathLike[str]" = ".") -> list[Firewall]:
     """Read rules printed or saved on another computer: ``nft list ruleset``, ``pfctl -s rules``, or a ``.reg`` file of
     Windows Firewall's settings. It reads a rule file too (:mod:`hearthglyph.bench.rulefile`), as the rules it has for this system.
+
+    :param folder: where a rule file's lists of addresses are
 
     :raises FirewallError: it's none of those
     """
@@ -1195,7 +1197,7 @@ def read_text(text: str) -> list[Firewall]:
         return [wall]
     if is_rule_file(text):
         from .rulefile import parse_rules
-        return [parse_rules(text).firewall()]
+        return [parse_rules(text, Path(folder)).firewall()]
     if re.search(r"^\s*table (\w+ )?\S+ \{", text, re.M):
         return [parse_nft(text)]
     if re.search(r"^\s*(pass|block|anchor|scrub|scrub-anchor)\b", text, re.M):
@@ -1211,7 +1213,7 @@ def read_file(path: "str | os.PathLike[str]") -> list[Firewall]:
 
     :raises FirewallError: it can't be read, or isn't firewall rules
     """
-    return read_text(file_text(path))
+    return read_text(file_text(path), Path(path).parent)
 
 
 def file_text(path: "str | os.PathLike[str]") -> str:

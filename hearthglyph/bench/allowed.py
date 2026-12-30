@@ -21,6 +21,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field, replace
 from fnmatch import fnmatchcase
+from functools import lru_cache
 from typing import Any, Callable, Iterable, Sequence
 
 from ..errors import HearthValueError
@@ -347,6 +348,12 @@ def parse_connection(text: str) -> Connection:
 
 
 # ------------------------------------------------------------------ does it fit?
+@lru_cache(200_000)
+def _network(item: str) -> Any:
+    """An address or a network. Lists of thousands are asked about again and again."""
+    return ipaddress.ip_network(item, strict=False)
+
+
 def _any(got: Iterable[bool | None]) -> bool | None:
     """Whether any is True, or None if one may be."""
     unknown = False
@@ -379,7 +386,7 @@ class _Fit:
                 if ip is None:
                     return None
                 return ip.version == low.version and int(low) <= int(ip) <= int(high)
-            net = ipaddress.ip_network(item, strict=False)
+            net = _network(item)
         except ValueError:
             return self.word(item, ip)
         if net.prefixlen == 0 and net.version == self.c.version:

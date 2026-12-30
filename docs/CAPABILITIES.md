@@ -811,6 +811,25 @@ Other rules still count: what another firewall stops stays stopped, and on Windo
 Mac, rules about programs are left out, since they'd go in a list that macOS keeps itself, and connections that are open may be cut
 off. If Windows restarts during the trial, nothing puts it back until you use `--undo`.
 
+**Blocklists:** others publish lists of addresses that only do harm, and a rule file can block a whole list by name.
+
+```sh
+hearthglyph firewall --fetch drop                                # saves drop.txt: networks run by criminals, by The Spamhaus Project
+hearthglyph firewall --fetch https://example.org/list.txt --out other.txt
+```
+
+```text
+bad = list "drop.txt"                      # next to the rule file: an address, a network or a range on each line
+
+block in from bad
+block out to bad
+```
+
+A list is only fetched when you ask, and none comes with hearthglyph. It reads plain lists, CSV and JSON lines. Since a list is made by somebody
+else, some addresses are left out of it, and it says which: this computer's own networks and the servers it asks for names, private and
+link-local addresses, multicast, and networks so wide that they can't be meant. Lists change every day: fetch it again and `--apply`
+again, and you're told when it's more than a week old. Windows has no lists of its own, so a long one becomes several rules, for up to 10,000 networks.
+
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
 `pcap` reads tcpdump and Wireshark captures in pure Python (`--format csv` prints the flows), and

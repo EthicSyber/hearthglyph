@@ -29,7 +29,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--networks] [--allowed WORDS] [--audit]
                    [--for {windows,mac,linux}] [--changes] [--apply]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
-                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--fetch LIST] [--every SECONDS] [--slow MS] [--rounds N]
                    [--capture IFACE] [--interfaces] [--filter EXPR]
                    [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
                    [--protocols] [--messages] [--extract DIR] [--packets N]
@@ -157,7 +157,8 @@ view and new:
                         devices to try them on, and tests
 
 pack:
-  --out FILE            pack: where to write the packed file (NAME.pyz)
+  --out FILE            pack: where to write the packed file (NAME.pyz).
+                        firewall --fetch: where to save the list
   --main FILE           pack: the file the program starts from (game.py,
                         app.py, tool.py or main.py if left out)
 
@@ -311,6 +312,11 @@ firewall:
                         window
   --undo                put back what was there before the rules --apply is
                         trying, or take away the ones that were kept
+  --fetch LIST          fetch a published list of addresses to block, and save
+                        it for a rule file to use (bad = list "drop.txt").
+                        It's drop, by The Spamhaus Project, or the https
+                        address of any other, with --out FILE. Nothing is
+                        blocked until a rule file says so
 
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.

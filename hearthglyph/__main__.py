@@ -162,7 +162,7 @@ def build_parser() -> argparse.ArgumentParser:
     tools.add_argument("--template", choices=list(TEMPLATES), default="app",
                        help="new: " + "; ".join(f"{k} = {v}" for k, v in TEMPLATES.items()))
     pk = ap.add_argument_group("pack")
-    pk.add_argument("--out", metavar="FILE", default=None, help="pack: where to write the packed file (NAME.pyz)")
+    pk.add_argument("--out", metavar="FILE", default=None, help="pack: where to write the packed file (NAME.pyz). firewall --fetch: where to save the list")
     pk.add_argument("--main", metavar="FILE", default=None,
                     help="pack: the file the program starts from (game.py, app.py, tool.py or main.py if left out)")
     dec = ap.add_argument_group("decode", "With --recipe, --magic or --describe the result is printed instead "
@@ -290,6 +290,9 @@ def build_parser() -> argparse.ArgumentParser:
     fw.add_argument("--keep-it", action="store_true", help="keep the rules that --apply is trying, from another window")
     fw.add_argument("--undo", action="store_true",
                     help="put back what was there before the rules --apply is trying, or take away the ones that were kept")
+    fw.add_argument("--fetch", metavar="LIST", default="",
+                    help='fetch a published list of addresses to block, and save it for a rule file to use (bad = list "drop.txt"). It\'s drop, by The '
+                         "Spamhaus Project, or the https address of any other, with --out FILE. Nothing is blocked until a rule file says so")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -1466,8 +1469,10 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("firewall reads one file at a time")
     path = args.args[0] if args.args else ""
-    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo))) > 1:
-        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it and --undo are separate: use one at a time")
+    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo, args.fetch))) > 1:
+        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it, --undo and --fetch are separate: use one at a time")
+    if args.fetch:
+        return _fetch_list(args, ap, path)
     if args.apply or args.keep_it or args.undo:
         return _apply(args, ap, path)
     if args.for_system or args.changes:
@@ -1529,7 +1534,7 @@ def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str)
         text = sys.stdin.buffer.read().decode("utf-8", "replace") if path == "-" else file_text(path)
         if not is_rule_file(text):
             ap.error(f"{path} isn't a rule file: it has no line such as default in block")
-        rules = parse_rules(text)
+        rules = parse_rules(text, os.path.dirname(path) if path != "-" else ".")
         if args.changes:
             found, same = compare(rules, read_firewalls(), this_computer())
             if args.format == "json":
@@ -1564,12 +1569,46 @@ def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str)
     return 1 if got.left_out else 0
 
 
+def _fetch_list(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
+    import time
+    from pathlib import Path
+    from .bench.blocklist import KNOWN, fetch_list, own_networks, read_list
+    from .errors import HearthglyphException
+    if path or args.format not in (None, "text"):
+        ap.error("--fetch goes without a file, and prints text: --out says where to save the list")
+    if not args.out and args.fetch not in KNOWN and args.fetch.startswith("https://"):
+        ap.error("say where to save it: --out FILE")
+    out = Path(args.out or f"{args.fetch}.txt")
+    try:
+        if out.exists():
+            with out.open(encoding="utf-8", errors="replace") as f:
+                if not any(line.startswith("# fetched ") for line in f.readlines(400)):
+                    ap.error(f"{out} is there already, and it isn't a list that was fetched. Choose another name with --out")
+            if time.time() - out.stat().st_mtime < 3600:
+                print(f"{out} was fetched less than an hour ago, so it's left as it is: those who publish lists ask for that.")
+                return 0
+        text = fetch_list(args.fetch)
+        got = read_list(text, own_networks(), out.name)
+        part = out.with_name(out.name + ".part")
+        part.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(part, out)
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    except OSError as e:
+        ap.error(f"{out} can't be written: {e.strerror or e}")
+    known = KNOWN.get(args.fetch)
+    print(f"{got.text}." + (f"\nIt has {known.about}, by {known.by}." if known else ""))
+    print(f'\nTo use it, put these lines in a rule file in the same folder:\n  bad = list "{out.name}"\n  block in from bad\n  block out to bad')
+    return 0
+
+
 def _apply(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
     import json
     import threading
     import time
     from .bench.allowed import this_computer
     from .bench.apply import Applier, _signed_in, is_administrator, plan_rules
+    from .bench.blocklist import _shorter
     from .bench.firewall import file_text, is_rule_file, read_firewalls
     from .bench.rulefile import parse_rules
     from .errors import HearthglyphException
@@ -1593,13 +1632,13 @@ def _apply(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> 
         text = file_text(path)
         if not is_rule_file(text):
             ap.error(f"{path} isn't a rule file: it has no line such as default in block")
-        plan = plan_rules(parse_rules(text), "", read_firewalls(), this_computer(), _signed_in())
+        plan = plan_rules(parse_rules(text, os.path.dirname(path)), "", read_firewalls(), this_computer(), _signed_in())
         if args.format == "json":                                      # only the plan: nothing is changed
             print(json.dumps(plan.to_dict(), indent=2))
             return 0
         print(f"This goes to {plan.tool}, and changes only hearthglyph's own rules"
               + (" and what happens to what no rule names" if plan.system == "windows" else "") + ":\n")
-        print("\n".join("  " + line for line in plan.text.splitlines()))
+        print("\n".join("  " + line for line in _shorter(plan.text).splitlines()))
         if plan.left_out:
             print("\nLeft out:")
             for r, why in plan.left_out:

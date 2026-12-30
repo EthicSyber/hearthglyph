@@ -34,6 +34,10 @@ All notable changes are recorded here. The format follows
   or the window is closed. Only hearthglyph's own set of rules is changed, never anyone else's. `--keep-it` keeps it from another
   window, `--undo` takes it away again, and `--undo-after` sets the time. It needs an administrator. In Python it's
   `hearthglyph.bench.apply`: `plan_rules`, `Applier`.
+- Blocklists: a rule file can block a whole list of addresses, kept in a file next to it: `bad = list "drop.txt"`, then
+  `block in from bad`. `hearthglyph firewall --fetch drop` fetches The Spamhaus Project's list of networks run by criminals, and
+  it takes the https address of any other. Your own network, the servers you ask for names and private addresses are always left
+  out of a list, and it says so. In Python it's `hearthglyph.bench.blocklist`: `read_list`, `fetch_list`.
 
 ## [0.23.0] - 2026-12-29
 
