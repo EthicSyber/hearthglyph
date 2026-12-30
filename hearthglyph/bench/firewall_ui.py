@@ -506,6 +506,7 @@ class LogScene(Scene):
         if self.read is None or self.follow is None:
             return
         self.busy = True
+        self.app.on_close(self.on_exit)                                # quitting stops it too
         follow = self.follow
 
         def done(got: list[LogEntry]) -> None:

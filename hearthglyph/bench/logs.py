@@ -64,6 +64,9 @@ WHAT: dict[str, str] = {
     "sign-out": "somebody signed out",
     "admin": "somebody used administrator rights",
     "admin-refused": "somebody was refused administrator rights",
+    "admin-tried": "sudo was run, and the log doesn't say who by, what for, or whether it was let through",
+    "password-accepted": "a password was accepted, and the log doesn't say whose or what for",
+    "password-refused": "a password was refused, and the log doesn't say whose or what for",
     "account-added": "an account was made",
     "account-removed": "an account was removed",
     "account-changed": "an account, or the groups it's in, was changed",
@@ -80,6 +83,7 @@ WHAT: dict[str, str] = {
     "out-of-memory": "the system ran out of memory and stopped a program",
     "computer-started": "the computer started",
     "computer-stopped": "the computer was shut down",
+    "malware-found": "harmful software was found",
     "log-cleared": "a log was cleared",
     "time-changed": "the clock was changed",
     "allowed": "the firewall let something through",
@@ -257,7 +261,7 @@ _SSH: tuple[tuple[re.Pattern[str], str], ...] = tuple((re.compile(p), what) for 
     (r"(?:Connection (?:closed|reset) by|Received disconnect from|Connection from|Disconnected from) (?P<user>)(\S+) port (\d+)\b.*$", ""),
 ))
 _AT_THE_SCREEN = {"login", "gdm-password", "gdm-fingerprint", "gdm-autologin", "lightdm", "sddm", "kde", "xdm", "cockpit", "vsftpd"}
-_SUDO = re.compile(r"\s*(?P<user>\S+) : (?:(?P<why>[^;=]*?) ; )?TTY=(?P<tty>\S+) ; PWD=(?P<folder>.*?) ; USER=(?P<as>\S+)(?: ; (?:GROUP|ENV|TSID)=\S+)* ; COMMAND=(?P<command>.*)$")
+_SUDO = re.compile(r"\s*(?P<user>\S+) : (?:(?P<why>[^;=]*?) ; )?(?:HOST=\S+ ; )?(?:TTY=(?P<tty>\S+) ; )?(?:CHROOT=\S+ ; )?PWD=(?P<folder>.*?) ; USER=(?P<as>\S+)(?: ; (?:GROUP|ENV|TSID)=\S+)* ; COMMAND=(?P<command>.*)$")
 _ACCOUNTS: tuple[tuple[re.Pattern[str], str], ...] = tuple((re.compile(p), what) for p, what in (
     (r"new user: name=(?P<user>[^,\s]+)", "account-added"), (r"delete user '(?P<user>[^']+)'", "account-removed"),
     (r"(?:add|delete) '(?P<user>[^']+)' (?:to|from) (?:shadow )?group '(?P<group>[^']+)'", "account-changed"), (r"change user '(?P<user>[^']+)'", "account-changed"),
@@ -280,7 +284,9 @@ def _words(e: Event) -> None:
                 return
     elif name == "sudo" and (m := _SUDO.match(text)):
         e.user, e.what = m["user"], "admin-refused" if m["why"] else "admin"
-        e.more.update({"as": m["as"], "command": m["command"], "folder": m["folder"], "terminal": m["tty"]})
+        e.more.update({"as": m["as"], "command": m["command"], "folder": m["folder"]})
+        if m["tty"]:
+            e.more["terminal"] = m["tty"]
         if m["why"]:
             e.more["why"] = m["why"]
         return
@@ -319,6 +325,13 @@ def _words(e: Event) -> None:
     elif name.startswith("fail2ban") and (m := re.search(r"NOTICE\s+\[([^\]]{1,99})\] (?:Restore )?Ban (\S+)", text)):
         e.what, e.address = "blocked", _address(m[2])
         e.more["rule"] = m[1]
+        return
+    elif name == "sessionlogoutd" and "logout is complete" in text:
+        e.what = "sign-out"
+        return
+    elif name == "screensharingd" and (m := re.match(r"Authentication: (SUCCEEDED|FAILED) :: User Name: (.*?) :: Viewer Address: (\S+)", text)):
+        e.what, e.user, e.address = "sign-in" if m[1] == "SUCCEEDED" else "sign-in-failed", m[2], _address(m[3])
+        e.more["method"] = "screen sharing"
         return
     if m := re.match(r"pam_\w+\(([\w.-]+):(\w+)\): (.*)", text):
         service, _part, said = m.groups()
@@ -370,14 +383,18 @@ def _request(e: Event, status: Any) -> None:
 class _Lines:
     """What reads a line. It keeps what earlier lines said: which column is which, and the zone and the day to go by."""
 
-    def __init__(self, zone: _dt.tzinfo | None, newest: _dt.date) -> None:
-        self.zone, self.newest = zone, newest
+    def __init__(self, zone: _dt.tzinfo | None, newest: _dt.date | None) -> None:
+        self.zone, self._newest = zone, newest
         self.columns: list[str] = []
         self.hosts: set[str] = set()                                   # computers that system log lines were surely from
         self.windows: Callable[[str], LogEntry | None] | None = None
         self.kinds: dict[str, Callable[[str], Event | None]] = {
             "JSON": self.json, "Windows Firewall": self.w3c, "macOS log": self.mac, "system log": self.syslog, "web server": self.combined, "nginx errors": self.nginx,
             "Apache errors": self.apache, "pf": self.pf, "program's log": self.program, "key=value": self.logfmt}
+
+    @property
+    def newest(self) -> _dt.date:
+        return self._newest or _dt.date.today()                        # asked each time: a log can be followed into a new year
 
     def at(self, t: _dt.datetime | None) -> _dt.datetime | None:
         return None if t is None else _here(t, self.zone)
@@ -455,8 +472,17 @@ class _Lines:
             e.more.update(subsystem=x[1], category=x[2])
             text = text[x.end():]
         e.message = text
-        _words(e)
+        self.on_a_mac(e)
         return e
+
+    @staticmethod
+    def on_a_mac(e: Event) -> None:
+        """Since macOS 15, sudo leaves no word of who ran what. These are what's left of it."""
+        _words(e)
+        if e.program == "sudo" and e.message == "Reading config":
+            e.what = "admin-tried"
+        elif e.program == "opendirectoryd" and (m := re.match(r"Authentication (succeeded|failed) for ", e.message)):
+            e.what = "password-accepted" if m[1] == "succeeded" else "password-refused"
 
     # ---- web servers
     def combined(self, line: str) -> Event | None:
@@ -611,7 +637,7 @@ class _Lines:
         for name, key in (("subsystem", "subsystem"), ("category", "category"), ("file", "processImagePath"), ("part", "senderImagePath"), ("uid", "userID")):
             if v := got.get(key):
                 e.more[name] = v
-        _words(e)
+        self.on_a_mac(e)
         return e
 
     _NAMES = (("message", ("message", "msg", "text", "event", "log")), ("host", ("host", "hostname", "host.name", "computer")),
@@ -704,6 +730,7 @@ def _flat(got: dict[str, Any], before: str = "", depth: int = 0) -> dict[str, An
 
 # -------------------------------------------------------------- Windows events
 _SECURITY, _SERVICES = "Microsoft-Windows-Security-Auditing", "Service Control Manager"
+_DEFENDER = "Microsoft-Windows-Windows Defender"
 _IDS: dict[tuple[str, int], tuple[str, str]] = {
     (_SECURITY, 4624): ("sign-in", "{TargetUserName} signed in"), (_SECURITY, 4625): ("sign-in-failed", "{TargetUserName} couldn't sign in"),
     (_SECURITY, 4634): ("sign-out", "{TargetUserName} signed out"), (_SECURITY, 4647): ("sign-out", "{TargetUserName} signed out"),
@@ -730,6 +757,7 @@ _IDS: dict[tuple[str, int], tuple[str, str]] = {
     ("EventLog", 6005): ("computer-started", "the computer started"), ("EventLog", 6006): ("computer-stopped", "the computer was shut down"),
     ("EventLog", 6008): ("", "the last shutdown wasn't expected"), ("Microsoft-Windows-Kernel-Power", 41): ("", "the computer started again without having been shut down properly"),
     ("User32", 1074): ("", "{param7} asked for the computer to {param5}"),
+    (_DEFENDER, 1116): ("malware-found", "Defender found {Threat Name} in {Path}"), (_DEFENDER, 1117): ("malware-found", "Defender acted on {Threat Name}: {Action Name}"),
     ("Application Error", 1000): ("program-crashed", "{first} crashed"),
 }
 _SIGN_IN_KINDS = {"2": "at the computer", "3": "over the network", "4": "a scheduled task", "5": "a service", "7": "unlocked the screen", "8": "over the network, with a readable password",
@@ -795,7 +823,7 @@ def _windows_event(text: str) -> Event | None:
     shown = words(find(root, "RenderingInfo"), "Message")
     if plain:
         first = data.get("AppName", "") or data.get("data1", "")
-        e.message = re.sub(r"\{(\w+)\}", lambda m: first if m[1] == "first" else words(system, "Channel") if m[1] == "Channel" and "Channel" not in data else data.get(m[1], ""), plain)
+        e.message = re.sub(r"\{([\w ]+)\}", lambda m: first if m[1] == "first" else words(system, "Channel") if m[1] == "Channel" and "Channel" not in data else data.get(m[1], ""), plain)
         e.message = re.sub(r"  +", " ", e.message).strip()
         kind, why = _SIGN_IN_KINDS.get(data.get("LogonType", "")), _WHY_NOT.get(data.get("SubStatus", "").lower()) or _WHY_NOT.get(data.get("Status", "").lower())
         if number in (4624, 4625) and kind:
@@ -821,14 +849,20 @@ class LogFile:
     """One log, read as it's gone through: ``for event in LogFile(path)``. Afterwards ``format`` says what it was, ``count`` how many events it
     had and ``unread`` how many of its lines fitted nothing (they're events with only a message). It can be gone through once.
 
-    :param source: a file, what's open already (in bytes), or lines of text. Files packed with gzip, bzip2 or xz are unpacked
+    :param source: a file, what's open already (in bytes), or lines of text. Files packed with gzip, bzip2 or xz are unpacked. Lines that are
+        still coming can have a None among them when there's nothing more for now, so that the last event isn't held back
     :param name: what to call it
     :param zone: the time zone of times that don't say theirs (this computer's unless you say)
     :param newest: the day it was last written to, for times without a year
+    :param like: earlier lines of the same log, to tell what kind it is by
     :raises LogError: it can't be read, or isn't a log in text
     """
 
-    def __init__(self, source: "str | os.PathLike[str] | BinaryIO | Iterable[str]", name: str = "", zone: _dt.tzinfo | None = None, newest: _dt.date | None = None):
+    optional = False                                                   # whether the rest can be read without it
+
+    def __init__(self, source: "str | os.PathLike[str] | BinaryIO | Iterable[str | None]", name: str = "", zone: _dt.tzinfo | None = None, newest: _dt.date | None = None,
+                 like: Iterable[str] = ()):
+        self.like = list(like)
         self.name = name or (os.fspath(source) if isinstance(source, (str, os.PathLike)) else "the input")
         self.zone, self.newest = zone, newest
         self.source = source
@@ -944,14 +978,16 @@ class LogFile:
             yield e
 
     def _reader(self) -> _Lines:
-        return _Lines(self.zone, self.newest or _dt.date.today())
+        return _Lines(self.zone, self.newest)
 
-    def _lines(self, lines: Iterator[str]) -> Iterator[Event]:
-        sample = []
-        for line in lines:
-            sample.append(line)
-            if len(sample) >= _SAMPLE:
+    def _lines(self, lines: Iterator["str | None"]) -> Iterator[Event]:
+        sample: list[str] = list(self.like)
+        first: list[str | None] = []
+        for line in lines if not sample else ():
+            first.append(line)
+            if line is None or len(first) >= _SAMPLE:
                 break
+            sample.append(line)
         trial = self._reader()
         fits = dict.fromkeys(trial.kinds, 0)
         for line in sample:
@@ -962,16 +998,14 @@ class LogFile:
         best = max(fits, key=lambda k: fits[k])
         if not fits[best] or best == "key=value" and fits[best] * 2 < sum(1 for x in sample if x.strip()):
             best = ""
-        reader = self._reader()
-        reader.hosts = trial.hosts
-        kinds = reader.kinds
+        kinds = trial.kinds
         # key=value is found in any prose, so it's only tried on a log that is that
         order = ([kinds[best]] if best else []) + [read for kind, read in kinds.items() if kind not in (best, "key=value")]
         timed = best in ("program's log", "nginx errors", "Apache errors")                # a line without a time goes on from the one before
 
-        def every() -> Iterator[str]:
-            while sample:
-                yield sample.pop(0)
+        def every() -> Iterator["str | None"]:
+            yield from first
+            first.clear()
             yield from lines
         before: Event | None = None
         after: list[str] = []
@@ -983,6 +1017,11 @@ class LogFile:
                 after.clear()
             return e
         for line in every():
+            if line is None:                                           # nothing more for now
+                if before is not None:
+                    yield finished(before)
+                    before = None
+                continue
             line = line.rstrip("\r\n").replace("\0", "")
             if not line.strip() or _HEADINGS.match(line) or line[:1] == "{" and re.match(r'\{"count":\d+,"finished":\d+\}$', line):
                 continue
@@ -1020,6 +1059,7 @@ class Reading:
     read: int = 0
     left_out: int = 0
     names: list[str] = field(default_factory=list)                     # every field there was, for a filter
+    notes: list[str] = field(default_factory=list)                     # what's worth knowing about how it was read
 
     @property
     def unread(self) -> int:
@@ -1039,12 +1079,19 @@ class Reading:
         return out + (f", {shown:,} shown" if shown != self.read else "")
 
 
+def _fits(where: str) -> Callable[[Event], bool]:
+    if not where.strip():
+        return lambda e: True
+    keep = compile_query(where, orders={"level": LEVELS})
+    return lambda e: keep(e.row())
+
+
 def _files_in(paths: Sequence["str | os.PathLike[str] | LogFile"], zone: _dt.tzinfo | None, problems: list[str]) -> Iterator[tuple[LogFile, bool]]:
     """The files that are named, and those in a folder that's named (then they may turn out not to be logs)."""
     seen = set()
     for p in paths:
         if isinstance(p, LogFile):
-            yield p, True
+            yield p, not p.optional
             continue
         path = Path(p).expanduser()
         if not path.exists():
@@ -1074,7 +1121,7 @@ def read_logs(paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = 
     :raises QueryError: the filter can't be read, or names a field that no event has
     """
     orders = {"level": LEVELS}
-    fits = compile_query(where, orders=orders) if where.strip() else None
+    fits = _fits(where)
     out = Reading()
     names: dict[str, None] = dict.fromkeys(COLUMNS)
     kept: deque[tuple[_dt.datetime, int, Event]] = deque()
@@ -1097,7 +1144,7 @@ def read_logs(paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = 
                     names.update(dict.fromkeys(e.more))
                 if (since is not None or until is not None) and (e.when is None or since is not None and e.when < since or until is not None and e.when >= until):
                     continue
-                if fits is None or fits(e.row()):
+                if fits(e):
                     kept.append((last, out.read, e))
                     trim(most + most // 4)
         except LogError as e:

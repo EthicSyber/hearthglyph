@@ -14,7 +14,16 @@ All notable changes are recorded here. The format follows
   Sign-ins, failed ones, administrator rights, new accounts, services, crashes and blocked connections each have a name to filter by
   (`--filter "what = sign-in-failed"`), and `--since 2h` keeps to a time. A line it can't read is kept as it was written, and counted. In
   Python it's `hearthglyph.bench.logs`: `read_logs`, `LogFile`.
+- This computer's own log: `hearthglyph logs` without a file reads the systemd journal, the macOS log or the Windows event logs (System,
+  Application, Security and Defender), for the last hour on macOS and the last day elsewhere, or `--since` when you say. macOS writes
+  thousands of lines a minute, so only sign-ins, administrator rights and the errors of programs that aren't Apple's are asked for, unless
+  `--everything` is given.
+- `hearthglyph logs --follow` shows events as they happen, and `--follow` with files shows what's added to them, also after a log is
+  started afresh. `f` on the screen does the same. In Python it's `hearthglyph.bench.ownlog`: `read_own_log`, `follow_logs`.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
+
+### Fixed
+- Quitting from `hearthglyph firewall`'s screen of what was blocked no longer leaves the program waiting for the log.
 
 ## [0.24.0] - 2026-12-30
 

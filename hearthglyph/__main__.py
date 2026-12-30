@@ -34,7 +34,7 @@ TARGETS = {
     "scan": "find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...]",
     "checkedit": "the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json]",
     "firewall": "read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE]",
-    "logs": "read logs of any kind into the same fields, and filter them: system, web server, Windows, macOS, JSON: hearthglyph logs FILE ...",
+    "logs": "read logs of any kind into the same fields, and filter them: system, web server, Windows, macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
@@ -160,7 +160,8 @@ def build_parser() -> argparse.ArgumentParser:
     tools.add_argument("--follow", action="store_true",
                        help="view: follow a log file as it grows; "
                             "pcap: print each conversation, put back together; "
-                            "firewall --blocked: what's stopped, as it happens")
+                            "firewall --blocked: what's stopped, as it happens; "
+                            "logs: events as they happen, this computer's own or those added to files")
     from .scaffold import TEMPLATES
     tools.add_argument("--template", choices=list(TEMPLATES), default="app",
                        help="new: " + "; ".join(f"{k} = {v}" for k, v in TEMPLATES.items()))
@@ -309,10 +310,12 @@ def build_parser() -> argparse.ArgumentParser:
                          "It lasts until it's closed")
     fw.add_argument("--answer-in", type=float, metavar="SECONDS", default=30.0,
                     help="how long --live waits for your answer before the file's default counts (default 30 seconds; without a file it's blocked)")
-    lg = ap.add_argument_group("logs", "Reads files, folders of them, or what's piped in (-). With --format (or when the output isn't a terminal) the events are "
+    lg = ap.add_argument_group("logs", "Reads files, folders of them, or what's piped in (-). Without any, it's this computer's own log: the last hour on macOS and the "
+                               "last day elsewhere, unless --since says. With --format (or when the output isn't a terminal) the events are "
                                "printed, in order of time. --filter keeps only some, and --since those from a time on.")
     lg.add_argument("--until", metavar="WHEN", default="", help="only what happened before then (as --since; a day counts whole)")
     lg.add_argument("--zone", metavar="ZONE", default="", help="the time zone of times that don't say theirs: utc, +02:00, Europe/London (default: this computer's)")
+    lg.add_argument("--everything", action="store_true", help="this Mac's own log: everything it writes, not only sign-ins, administrator rights and other programs' errors")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -1555,23 +1558,50 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
 
 def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import json
-    from .bench.logs import LogFile, events_csv, one_line, parse_moment, parse_zone, read_logs
+    from .bench.logs import COLUMNS, LEVELS, Event, LogFile, events_csv, one_line, parse_moment, parse_zone, read_logs
+    from .bench.ownlog import follow_logs, own_notes, read_own_log
     from .errors import HearthglyphException
-    from .term.logs import QueryError
+    from .term.logs import QueryError, compile_query
     if args.format not in (None, "text", "json", "csv"):
         ap.error("logs prints --format text, json or csv")
-    if not args.args:
-        ap.error("logs needs a file, a folder of them, or - for what's piped in: hearthglyph logs /var/log/auth.log")
+    if args.follow and (args.format == "csv" or args.since or args.until or "-" in args.args):
+        ap.error("--follow shows events from now on, as --format text or json: it goes without --since, --until, --format csv and -")
+    if args.everything and args.args:
+        ap.error("--everything is for this computer's own log: a file is always read whole")
+
+    def line(e: Event) -> str:
+        where = " ".join(x for x in (e.host, e.program) if x)
+        return (one_line(f"{e.when:%Y-%m-%d %H:%M:%S}  " if e.when else f"{'':21}") + f"{e.level:<6}  {e.what:<16}  " + one_line((where + ": " if where else "") + e.message)).rstrip()
+
+    def not_read(problem: str) -> None:
+        print("· not read: " + one_line(problem), file=sys.stderr, flush=True)
     try:
         zone = parse_zone(args.zone) if args.zone else None
         since = parse_moment(args.since) if args.since else None
         until = parse_moment(args.until, end=True) if args.until else None
         paths = [LogFile(sys.stdin.buffer, "what was piped in", zone) if x == "-" else x for x in args.args]
+        if args.follow:
+            print("What happens from now on, until ctrl+c:", file=sys.stderr, flush=True)
+            for note in own_notes(args.everything) if not args.args else ():
+                print("· " + note, file=sys.stderr, flush=True)
+            if args.filter:
+                try:
+                    compile_query(args.filter, COLUMNS, {"level": LEVELS})
+                except QueryError as e:
+                    if "column" not in e.message:
+                        raise
+                    print(f"· {e.message.replace('column', 'field')} that every log has" + (f" ({e.hint})" if e.hint and e.hint.startswith("did") else ""), file=sys.stderr, flush=True)
+            for e in follow_logs(args.args, args.filter, args.everything, zone, problem=not_read):
+                print(json.dumps(e.to_dict()) if args.format == "json" else line(e), flush=True)
+            return 0
         if not args.format and sys.stdout.isatty() and "-" not in args.args:
             from .bench.logs_ui import run_logs
-            run_logs(lambda: read_logs(paths, since=since, until=until, zone=zone), args.filter, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            run_logs((lambda: read_logs(paths, since=since, until=until, zone=zone)) if paths else lambda: read_own_log(since, until, everything=args.everything),
+                     args.filter, (lambda stop: follow_logs(args.args, everything=args.everything, zone=zone, stop=stop)) if not until else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
             return 0
-        got = read_logs(paths, args.filter, since, until, zone)
+        got = read_logs(paths, args.filter, since, until, zone) if paths else read_own_log(since, until, args.filter, args.everything)
+    except KeyboardInterrupt:
+        return 0
     except QueryError as e:
         ap.error(f"--filter: {e.message}" + (f" ({e.hint})" if e.hint else ""))
     except HearthglyphException as e:
@@ -1582,15 +1612,16 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         sys.stdout.write(events_csv(got.events))
     else:
         for e in got.events:
-            where = " ".join(x for x in (e.host, e.program) if x)
-            print(one_line(f"{e.when:%Y-%m-%d %H:%M:%S}  " if e.when else f"{'':21}") + f"{e.level:<6}  {e.what:<16}  " + one_line((where + ": " if where else "") + e.message).rstrip())
+            print(line(e))
         print("· " + got.summary, file=sys.stderr)
     if got.unread:
         print(f"· lines that fit no kind of log it knows, kept as they were written: {got.unread:,}", file=sys.stderr)
     if got.left_out:
         print(f"· too many to keep, so the earliest {got.left_out:,} are left out: --since or --filter narrows it", file=sys.stderr)
+    for note in got.notes:
+        print("· " + note, file=sys.stderr)
     for problem in got.problems:
-        print("· not read: " + one_line(problem), file=sys.stderr)
+        not_read(problem)
     return 0 if got.events else 1
 
 

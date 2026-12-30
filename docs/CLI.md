@@ -30,15 +30,16 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--for {windows,mac,linux}] [--tries] [--changes] [--apply]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
                    [--fetch LIST] [--blocked] [--live] [--answer-in SECONDS]
-                   [--until WHEN] [--zone ZONE] [--every SECONDS] [--slow MS]
-                   [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
-                   [--protocol FILE] [--protocols] [--messages]
-                   [--extract DIR] [--packets N] [--seconds S] [--level N]
-                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--until WHEN] [--zone ZONE] [--everything]
+                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--capture IFACE] [--interfaces] [--filter EXPR]
+                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
+                   [--protocols] [--messages] [--extract DIR] [--packets N]
+                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
+                   [--watch-cpu] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -99,7 +100,8 @@ view and new:
                         lines, text, code, markdown, hex)
   --follow              view: follow a log file as it grows; pcap: print each
                         conversation, put back together; firewall --blocked:
-                        what's stopped, as it happens
+                        what's stopped, as it happens; logs: events as they
+                        happen, this computer's own or those added to files
   --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
@@ -344,12 +346,15 @@ firewall:
                         file it's blocked)
 
 logs:
-  Reads files, folders of them, or what's piped in (-). With --format (or when the output isn't a terminal) the events are printed, in order of time. --filter keeps only some, and --since those from a time on.
+  Reads files, folders of them, or what's piped in (-). Without any, it's this computer's own log: the last hour on macOS and the last day elsewhere, unless --since says. With --format (or when the output isn't a terminal) the events are printed, in order of time. --filter keeps only some, and --since those from a time on.
 
   --until WHEN          only what happened before then (as --since; a day
                         counts whole)
   --zone ZONE           the time zone of times that don't say theirs: utc,
                         +02:00, Europe/London (default: this computer's)
+  --everything          this Mac's own log: everything it writes, not only
+                        sign-ins, administrator rights and other programs'
+                        errors
 
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.
@@ -447,7 +452,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `scan` | find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...] |
 | `checkedit` | the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json] |
 | `firewall` | read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE] |
-| `logs` | read logs of any kind into the same fields, and filter them: system, web server, Windows, macOS, JSON: hearthglyph logs FILE ... |
+| `logs` | read logs of any kind into the same fields, and filter them: system, web server, Windows, macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |

@@ -1,7 +1,9 @@
 """The ``hearthglyph logs`` screens: events from any logs in the same columns, and one of them in full."""
 from __future__ import annotations
 
-from typing import Any, Callable
+import queue
+import threading
+from typing import Any, Callable, Iterable
 
 from ..errors import HearthglyphException
 from ..term import App, Keymap, RecordView, Scene, key_hints, panel
@@ -17,6 +19,7 @@ __all__ = ["LogsScene", "EventScene", "run_logs"]
 _FIRST = ("time", "level", "what", "host", "program", "user", "address", "message")
 _MOST_COLUMNS = 200
 _WORRY = "level >= warn"
+_MOST_ROWS = 200_000
 
 
 def _style(e: Event) -> Any:
@@ -40,13 +43,21 @@ def _about(e: Event) -> list[tuple[str, str]]:
 
 class LogsScene(Scene):
     """Events in one table, in order of time, with the chosen one below. Enter shows it in full, ``/`` filters (``what = sign-in-failed``), ``p`` keeps
-    only warnings and worse, and ``i`` sums a column up. ``r`` reads the logs again.
+    only warnings and worse, and ``i`` sums a column up. ``f`` adds new events as they happen, and ``r`` reads the logs again.
 
     :param reading: what's been read, or what reads it (it's run in the background)
     :param query: a filter to start with
+    :param follow: what gives new events, until it's told to stop
     """
 
-    def __init__(self, reading: "Reading | Callable[[], Reading]", query: str = ""):
+    def __init__(self, reading: "Reading | Callable[[], Reading]", query: str = "", follow: "Callable[[Callable[[], bool]], Iterable[Event]] | None" = None):
+        self.follow = follow
+        self.new: queue.SimpleQueue[Event] = queue.SimpleQueue()
+        self.live = ""                                                 # why it isn't following any more, if something went wrong
+        self.added = 0
+        self.turn = 0                                                  # goes up whenever following stops, so that what's left of the last time gives up
+        self.following = False
+        self.ticking = False
         self.reader = reading if callable(reading) else None
         self.reading: Reading | None = None if callable(reading) else reading
         self.query = query
@@ -55,9 +66,12 @@ class LogsScene(Scene):
         self.view: RecordView | None = None
         self.keymap = Keymap(name="Logs")
         self.keymap.add("Only warnings and worse", self.worries, "p", group="Logs")
+        if follow is not None:
+            self.keymap.add("New events as they happen", self.toggle, "f", group="Logs")
         self.keymap.add("Read the logs again", self.refresh, "r", group="Logs")
 
     def on_enter(self) -> None:
+        self.app.on_close(self._stop)                                  # quitting stops it too
         if self.view is None:
             if self.reading is not None:
                 self._fill()
@@ -78,7 +92,73 @@ class LogsScene(Scene):
             self.busy = False
             hint = getattr(e, "hint", "")
             self.error = (getattr(e, "message", "") or str(e)) + (f" ({hint})" if hint else "")
-        self.app.run_in_thread(self.reader, on_done=done, on_error=failed, name="logs")
+        self._aside(self.reader, done, failed)
+
+    def _aside(self, work: Callable[[], Any], done: Callable[[Any], None], failed: Callable[[BaseException], None]) -> None:
+        """Do it in the background. A log can take a long time, so unlike ``app.run_in_thread``'s, this never holds up quitting."""
+        app = self.app
+
+        def go() -> None:
+            try:
+                got = work()
+            except Exception as e:                                     # noqa: BLE001 - shown on the screen
+                app.call_soon(failed, e)
+            else:
+                app.call_soon(done, got)
+        threading.Thread(target=go, daemon=True, name="logs").start()
+
+    def on_exit(self) -> None:
+        self._stop()
+
+    def _stop(self) -> None:
+        self.turn += 1
+        self.following = False
+
+    def toggle(self) -> None:
+        """Add new events as they happen, or stop."""
+        if self.follow is None or self.view is None:
+            return
+        if self.following:
+            self._stop()
+            return
+        self._stop()
+        self.following, self.live, self.added = True, "", 0
+        follow, turn, new = self.follow, self.turn, queue.SimpleQueue()
+        self.new = new
+
+        def listen() -> None:
+            for e in follow(lambda: self.turn != turn):
+                new.put(e)
+
+        def broken(e: BaseException) -> None:
+            if self.turn == turn:
+                self._stop()
+                hint = getattr(e, "hint", "")
+                self.live = (getattr(e, "message", "") or str(e)) + (f" ({hint})" if hint else "")
+        self._aside(listen, lambda _: None, broken)
+        if not self.ticking:
+            self.ticking = True
+            self.app.every(0.3, self.take)
+        self.view.table.index = max(0, len(self.view.shown) - 1)
+
+    def take(self) -> None:
+        """Bring in what's new. If the last event is the chosen one, the new last one is chosen."""
+        rows = []
+        while len(rows) < 5000 and not self.new.empty():
+            e = self.new.get()
+            rows.append({**e.row(), "_e": e})
+        if not rows or self.view is None:
+            return
+        view = self.view
+        for row in rows:                                               # a filter may name what only a new one has
+            view.names.extend(k for k in row if k != "_e" and k not in view.names)
+        self.added += len(rows)
+        last = view.table.index >= len(view.shown) - 1
+        view.add_rows(rows)
+        if len(view.rows) > _MOST_ROWS * 5 // 4:
+            view.table.set_rows(view.rows[-_MOST_ROWS:])
+        if last:
+            view.table.index = max(0, len(view.shown) - 1)
 
     def _fill(self) -> None:
         assert self.reading is not None
@@ -88,7 +168,7 @@ class LogsScene(Scene):
         if len(names) > _MOST_COLUMNS:
             names = names[:_MOST_COLUMNS - 1] + ["message"]
         rows = [{**e.row(), "_e": e} for e in self.reading.events]
-        used = [c for c in _FIRST if c in ("time", "message") or any(r[c] is not None for r in rows)]
+        used = [c for c in _FIRST if c in ("time", "message") or self.follow is not None and c in ("level", "what", "program") or any(r[c] is not None for r in rows)]
         self.view = RecordView(names, rows, app=self.app, title="Events", orders={"level": LEVELS})
         for column in self.view.table.columns:
             if column.key == "time":                                   # in full in the event itself, and when it's exported
@@ -145,6 +225,11 @@ class LogsScene(Scene):
             notes = [f"· lines that fit no kind of log it knows, kept as they were written: {got.unread:,}"] if got.unread else []
             notes += [f"· too many to keep: the earliest {got.left_out:,} are left out"] if got.left_out else []
             notes += [f"· not read: {one_line(got.problems[0])}" + (f" (and {len(got.problems) - 1:,} more)" if len(got.problems) > 1 else "")] if got.problems else []
+            notes += ["· " + x for x in got.notes]
+            if self.following:
+                notes.append(f"● as it happens: {self.added:,} new")
+            elif self.live:
+                notes.append("✖ " + one_line(self.live))
             for note in notes:
                 s.text(1, y, truncate(note, W - 2), th.muted)
                 y += 1
@@ -164,7 +249,7 @@ class LogsScene(Scene):
                 rest = " · ".join(f"{k}: {one_line(v, 60)}" for k, v in _about(e) if k not in ("what", "raw"))
                 for n, line in enumerate(wrap(rest, box.width)[:box.height - len(lines)], len(lines)):
                     box.text(0, n, line, th.muted)
-        key_hints(s, H - 1, [("enter", "in full"), ("p", "warnings and worse")]
+        key_hints(s, H - 1, [("enter", "in full"), ("p", "warnings and worse")] + ([("f", "stop following" if self.following else "as it happens")] if self.follow is not None else [])
                   + ([("r", "read again")] if self.reader is not None else []) + [("?", "keys"), ("q", "quit")])
 
 
@@ -224,8 +309,9 @@ class EventScene(Scene):
         key_hints(s, H - 1, [("↑↓", "scroll"), ("ctrl+y", "copy the log's own words"), ("esc", "back")])
 
 
-def run_logs(reading: "Reading | Callable[[], Reading]", query: str = "", **app_options: Any) -> None:
+def run_logs(reading: "Reading | Callable[[], Reading]", query: str = "", follow: "Callable[[Callable[[], bool]], Iterable[Event]] | None" = None,
+             **app_options: Any) -> None:
     """Open the logs screen."""
-    app = App(LogsScene(reading, query), title="logs", **app_options)
+    app = App(LogsScene(reading, query, follow), title="logs", **app_options)
     app.keymap.standard()
     app.run()

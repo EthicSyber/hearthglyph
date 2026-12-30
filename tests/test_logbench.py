@@ -73,6 +73,21 @@ def test_a_linux_system_log():
     assert "".join(e.raw + "\n" for e in events) == AUTH
 
 
+def test_sudo_as_macos_writes_it():
+    """Without the terminal."""
+    e = one("2026-12-30 09:14:01.123456-0800  localhost sudo[62]: ana : PWD=/Users/ana ; USER=root ; COMMAND=/bin/ls -l\n")
+    assert (e.what, e.user, e.more) == ("admin", "ana", {"as": "root", "command": "/bin/ls -l", "folder": "/Users/ana"})
+    e = one("2026-12-30 09:14:01.123456-0800  localhost sudo[62]: ana : 3 incorrect password attempts ; TTY=ttys001 ; PWD=/Users/ana ; USER=root ; COMMAND=/bin/ls\n")
+    assert (e.what, e.more["why"], e.more["terminal"]) == ("admin-refused", "3 incorrect password attempts", "ttys001")
+    for program, message, what in (("sudo", "Reading config", "admin-tried"), ("opendirectoryd", "Authentication succeeded for <private> (UUID): ODNoError", "password-accepted"),
+                                   ("opendirectoryd", "Authentication failed for <private>", "password-refused"), ("other", "Reading config", ""),
+                                   ("sudo", "Too many groups requested (2147483647).", "")):
+        row = {"timestamp": "2026-12-30 09:14:01.123456-0800", "eventMessage": message, "messageType": "Default", "processImagePath": f"/usr/bin/{program}"}
+        assert one(json.dumps(row) + "\n").what == what and (not what or what in WHAT)
+    assert one("Dec 30 09:14:01 h sudo[1]: Reading config\n").what == ""
+    assert one("2026-12-30 09:14:01.123456-0800  localhost sessionlogoutd[62]: logout is complete.\n").what == "sign-out"
+
+
 def test_a_name_that_looks_like_an_address_doesnt_hide_the_real_one():
     e = one("Dec 30 09:15:30 server sshd[821]: Failed password for invalid user root from 192.0.2.1 port 22 ssh2 from 203.0.113.9 port 40023 ssh2\n")
     assert (e.what, e.address, e.port, e.user) == ("sign-in-failed", "203.0.113.9", 40023, "root from 192.0.2.1 port 22 ssh2")
@@ -162,6 +177,7 @@ def test_windows_events():
         windows(4732, data="MemberName=-|MemberSid=S-1-5-21-9|TargetUserName=Administrators|SubjectUserName=bob"),
         windows(7045, "Service Control Manager", "ServiceName=Tool|ImagePath=C:\\Temp\\t.exe", 4, "0x8080000000000000", "System"),
         windows(7036, "Service Control Manager", "param1=Print Spooler|param2=stopped", 4, channel="System"),
+        windows(1116, "Microsoft-Windows-Windows Defender", "Threat Name=Bad.Thing|Path=C:\\x", 3, channel="Microsoft-Windows-Windows Defender/Operational"),
         windows(1000, "Application Error", "AppName=game.exe", 2, channel="Application"),
         windows(42, "Something Else", "a=1 &lt; 2", 3, channel="Application", more="<RenderingInfo Culture='en-GB'><Message>It is so.\nTruly.</Message></RenderingInfo>"),
         windows(43, "Something Else", "a=1|b=2", 1, channel="Application")))
@@ -171,6 +187,7 @@ def test_windows_events():
         ("sign-in-failed", "warn", "ana couldn't sign in (remote desktop): the wrong password"), ("sign-in", "info", "ana signed in (at the computer)"),
         ("", "info", "SYSTEM signed in (a service)"), ("account-changed", "info", "bob added S-1-5-21-9 to the group Administrators"),
         ("service-added", "info", "the service Tool was installed: C:\\Temp\\t.exe"), ("service-stopped", "info", "the service Print Spooler: stopped"),
+        ("malware-found", "warn", "Defender found Bad.Thing in C:\\x"),
         ("program-crashed", "error", "game.exe crashed"), ("", "warn", "It is so.\nTruly."), ("", "crit", "event 43: a=1, b=2")]
     e = events[0]
     assert (e.user, e.address, e.port, e.host, e.pid, e.log, e.more["event"], at(e)) == ("ana", "203.0.113.9", 50000, "OFFICE-PC", 700, "Windows Security", 4625, "2026-12-30 09:14:01")
@@ -178,9 +195,9 @@ def test_windows_events():
     # as Event Viewer saves them, in the UTF-16 that PowerShell writes, and cut off part way through
     whole = f'<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n<Events>{text}</Events>'
     assert [x.message for x in read(whole.encode("utf-16"))[1]] == [x.message for x in events]
-    assert len(read(text.encode("utf-16-le"))[1]) == 9
+    assert len(read(text.encode("utf-16-le"))[1]) == 10
     log, some = read(whole[:-300])
-    assert len(some) == 9 and log.unread == 1
+    assert len(some) == 10 and log.unread == 1
 
 
 def test_windows_xml_cant_grow():
@@ -394,7 +411,7 @@ def test_the_command(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(sys, "stdin", Piped())
     assert main(["logs", "-", "--zone", "utc", "--since", "2026-12-30 08:59"]) in (0, 1)
     assert "from what was piped in" in capsys.readouterr().err
-    for bad, words in ((["logs"], "needs a file"), (["logs", str(path), "--filter", "usr = x"], "did you mean user"), (["logs", str(path), "--since", "soon"], "can't read 'soon'"),
+    for bad, words in ((["logs", str(path), "--everything"], "always read whole"), (["logs", "--follow", "--since", "1h"], "from now on"), (["logs", str(path), "--filter", "usr = x"], "did you mean user"), (["logs", str(path), "--since", "soon"], "can't read 'soon'"),
                        (["logs", str(tmp_path / "gone")], "there's no file"), (["logs", str(path), "--format", "markdown"], "text, json or csv")):
         with pytest.raises(SystemExit):
             main(bad)

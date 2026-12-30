@@ -449,7 +449,7 @@ hearthglyph sockets mail.example.com:25        # talk to a service by hand (TCP,
 hearthglyph ports                    # what's listening on this computer, which program, who can reach it
 hearthglyph scan                     # the devices on your own network: names, what they are, how they answered
 hearthglyph firewall                 # your firewall's rules in one form, on macOS, Linux and Windows
-hearthglyph logs /var/log            # logs of every kind in the same fields: who signed in, what failed, what was blocked
+hearthglyph logs                     # logs of every kind in the same fields: who signed in, what failed, what was blocked
 hearthglyph netwatch github.com 192.168.1.1:80   # live latency, loss and traffic, with alerts
 hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites, DNS, every packet
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
@@ -912,6 +912,30 @@ hearthglyph logs server/ --filter "level >= warn" --format csv > trouble.csv    
 | the macOS log | `log show --last 1h --style ndjson > mac.json` (any other style works too) |
 | Windows events | `wevtutil qe Security /f:xml /c:5000 /rd:true > events.xml`, or save as XML from Event Viewer |
 | JSON, one object to a line or a list, and `key=value` | |
+
+Without a file it reads this computer's own log, and `--follow` shows what happens from now on. On the screen, `f` does.
+
+```sh
+hearthglyph logs                                         # the last hour on macOS, the last day elsewhere
+hearthglyph logs --since 7d --filter "what = sign-in-failed"
+hearthglyph logs --follow --filter "level >= warn"       # this computer's, as it happens
+hearthglyph logs --follow /var/log/nginx/access.log      # or what's added to a file
+```
+
+| System | What it reads | Needs |
+|---|---|---|
+| Linux | the systemd journal, or the files in `/var/log` | sudo, or the `adm` or `systemd-journal` group, for more than your own events |
+| macOS | what's about signing in and administrator rights, and the errors of programs that aren't Apple's; `--everything` for all of it, which is thousands of lines a minute | an administrator's account |
+| Windows | the System, Application, Security and Defender event logs | a terminal run as administrator for Security, which has the sign-ins |
+
+Since macOS 15, `sudo` doesn't write down who used it or for which command, only what it refused. All that shows is that it was run
+(`admin-tried`), and that a password was accepted (`password-accepted`). To have each use written down, so that it shows as `admin` with who and
+which command, give it a settings file of one line, and check that its settings are still right. Deleting the file undoes it.
+
+```sh
+echo "Defaults log_allowed" | sudo tee /etc/sudoers.d/log_allowed
+sudo visudo -c
+```
 
 Every event has `time`, `level`, `what`, `host`, `program`, `user`, `address`, `port` and `message` where the log says so, and whatever else
 it had under the log's own names. `what` is what happened, for the events that matter most: `sign-in`, `sign-in-failed`, `admin`,

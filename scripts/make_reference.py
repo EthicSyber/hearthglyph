@@ -323,6 +323,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Workbench: logs", "hearthglyph.bench.logs",
      ["read_logs", "Reading", "LogFile", "Event", "WHAT", "LEVELS", "COLUMNS", "parse_moment", "parse_zone", "events_csv", "one_line", "LogError"],
      "What ``hearthglyph logs`` uses: logs of every kind read into the same fields. Nothing is changed."),
+    ("Workbench: this computer's own log", "hearthglyph.bench.ownlog", ["read_own_log", "follow_logs", "own_logs", "own_notes", "CommandLog", "WINDOWS_LOGS"],
+     "What ``hearthglyph logs`` uses without a file, and with ``--follow``: the journal, the macOS log, the Windows event logs, and files as they grow."),
     ("Workbench: the logs screens", "hearthglyph.bench.logs_ui", ["LogsScene", "EventScene", "run_logs"], ""),
     ("Workbench: netwatch", "hearthglyph.bench.netwatch",
      ["Watch", "Target", "Alert", "probe", "parse_target", "Counters", "read_counters", "parse_proc_dev",

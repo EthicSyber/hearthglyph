@@ -107,6 +107,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the live filter](#workbench-the-live-filter)
 - [Workbench: the live filter screen](#workbench-the-live-filter-screen)
 - [Workbench: logs](#workbench-logs)
+- [Workbench: this computer's own log](#workbench-this-computers-own-log)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
@@ -8666,7 +8667,7 @@ Read logs, whatever kinds they are, into one list in order of time.
 :raises LogError: a file that's named can't be read. In a folder it's a problem, and the rest are read
 :raises QueryError: the filter can't be read, or names a field that no event has
 
-### `Reading(events: list[Event] = <factory>, files: list[LogFile] = <factory>, problems: list[str] = <factory>, read: int = 0, left_out: int = 0, names: list[str] = <factory>)`
+### `Reading(events: list[Event] = <factory>, files: list[LogFile] = <factory>, problems: list[str] = <factory>, read: int = 0, left_out: int = 0, names: list[str] = <factory>, notes: list[str] = <factory>)`
 
 *class*
 
@@ -8676,17 +8677,19 @@ from being read. `read` counts every event there was, and `left_out` those that 
 - `.unread` — How many lines fitted no kind of log. They're kept as they were written.
 - `.summary` — In a line.
 
-### `LogFile(source: 'str | os.PathLike[str] | BinaryIO | Iterable[str]', name: str = '', zone: _dt.tzinfo | None = None, newest: _dt.date | None = None)`
+### `LogFile(source: 'str | os.PathLike[str] | BinaryIO | Iterable[str | None]', name: str = '', zone: _dt.tzinfo | None = None, newest: _dt.date | None = None, like: Iterable[str] = ())`
 
 *class*
 
 One log, read as it's gone through: `for event in LogFile(path)`. Afterwards `format` says what it was, `count` how many events it
 had and `unread` how many of its lines fitted nothing (they're events with only a message). It can be gone through once.
 
-- `source` — a file, what's open already (in bytes), or lines of text. Files packed with gzip, bzip2 or xz are unpacked
+- `source` — a file, what's open already (in bytes), or lines of text. Files packed with gzip, bzip2 or xz are unpacked. Lines that are
+    still coming can have a None among them when there's nothing more for now, so that the last event isn't held back
 - `name` — what to call it
 - `zone` — the time zone of times that don't say theirs (this computer's unless you say)
 - `newest` — the day it was last written to, for times without a year
+- `like` — earlier lines of the same log, to tell what kind it is by
 :raises LogError: it can't be read, or isn't a log in text
 
 ### `Event(when: _dt.datetime | None = None, level: str = '', what: str = '', host: str = '', program: str = '', user: str = '', address: str = '', port: int = 0, message: str = '', pid: int = 0, log: str = '', more: dict[str, Any] = <factory>, raw: str = '')`
@@ -8739,22 +8742,85 @@ With `width`, cut to that many letters.
 
 A log can't be read.
 
+## Workbench: this computer's own log
+
+`hearthglyph.bench.ownlog` — What ``hearthglyph logs`` uses without a file, and with ``--follow``: the journal, the macOS log, the Windows event logs, and files as they grow.
+
+### `read_own_log(since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = '', everything: bool = False, most: int = 200000, run: Runner = _run, system: str = '') -> Reading`
+
+*function*
+
+Read this computer's own log.
+
+- `since` — from when (the last hour on macOS, and the last day elsewhere, unless you say)
+- `until` — until when (now, unless you say)
+- `where` — keep only what fits a filter (see `hearthglyph.bench.logs.read_logs`)
+- `everything` — on macOS, everything it writes, not only sign-ins, administrator rights and other programs' errors
+- `most` — how many events to keep: the latest
+:raises LogError: there's none that can be read
+:raises QueryError: the filter can't be read, or names a field that no event has
+
+### `follow_logs(paths: Sequence['str | os.PathLike[str]'] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, stop: Stop = <lambda>, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '') -> Iterator[Event]`
+
+*function*
+
+Events as they happen, from now on, until `stop()` says so: this computer's own, or those added to files.
+
+- `paths` — the files to follow (this computer's own log unless you give some)
+- `where` — give only what fits a filter
+- `everything` — on macOS, everything it writes
+- `zone` — the time zone of times that don't say theirs
+- `problem` — what's told about a log that can't be followed when others can
+:raises LogError: none of them can be followed, or one that's named can't
+:raises QueryError: the filter can't be read
+
+### `own_logs(since: _dt.datetime, until: _dt.datetime | None = None, everything: bool = False, most: int = 200000, run: Runner = _run, system: str = '') -> tuple[list[LogFile], list[str], list[str]]`
+
+*function*
+
+This computer's logs, ready to be read, with what's worth knowing about them and what can't be read.
+
+:raises LogError: there's none here that can be read
+
+### `own_notes(everything: bool = False, system: str = '', version: str = '') -> list[str]`
+
+*function*
+
+What's worth knowing about what this computer's own log leaves out.
+
+- `version` — the version of macOS (this Mac's unless you say)
+
+### `CommandLog(command: Sequence[str], name: str, zone: _dt.tzinfo | None = None, optional: bool = False, refused: str = '')`
+
+*class* · extends `LogFile`
+
+A log that a program prints, read as it's gone through.
+
+- `command` — the program and what it's given
+- `name` — what to call the log
+- `optional` — whether the other logs are worth reading without it
+- `refused` — what to say if the program says no
+
 ## Workbench: the logs screens
 
 `hearthglyph.bench.logs_ui`
 
-### `LogsScene(reading: 'Reading | Callable[[], Reading]', query: str = '')`
+### `LogsScene(reading: 'Reading | Callable[[], Reading]', query: str = '', follow: 'Callable[[Callable[[], bool]], Iterable[Event]] | None' = None)`
 
 *class* · extends `Scene`
 
 Events in one table, in order of time, with the chosen one below. Enter shows it in full, `/` filters (`what = sign-in-failed`), `p` keeps
-only warnings and worse, and `i` sums a column up. `r` reads the logs again.
+only warnings and worse, and `i` sums a column up. `f` adds new events as they happen, and `r` reads the logs again.
 
 - `reading` — what's been read, or what reads it (it's run in the background)
 - `query` — a filter to start with
+- `follow` — what gives new events, until it's told to stop
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.refresh() -> None` — Read the logs again.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.toggle() -> None` — Add new events as they happen, or stop.
+- `.take() -> None` — Bring in what's new. If the last event is the chosen one, the new last one is chosen.
 - `.current` — The chosen event.
 - `.worries() -> None` — Keep only warnings and worse, or show everything the filter lets through again.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
@@ -8771,7 +8837,7 @@ One event in full: what it says, every field, and the log's own words. `ctrl+y` 
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_logs(reading: 'Reading | Callable[[], Reading]', query: str = '', **app_options: Any) -> None`
+### `run_logs(reading: 'Reading | Callable[[], Reading]', query: str = '', follow: 'Callable[[Callable[[], bool]], Iterable[Event]] | None' = None, **app_options: Any) -> None`
 
 *function*
 

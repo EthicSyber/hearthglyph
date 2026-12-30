@@ -68,7 +68,7 @@ the last.
 
 **0.25, SIEM core:**
 - logs of every kind read from files into common fields (built: `hearthglyph logs`)
-- this computer's own log, as it happens: journald, the macOS log and Windows event logs
+- this computer's own log, as it happens: journald, the macOS log and Windows event logs (built: `hearthglyph logs --follow`)
 - saved Windows logs (.evtx), read on any computer
 - storage on sqlite with search
 - a collector that keeps gathering, syslog from other devices included
