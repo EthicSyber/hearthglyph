@@ -429,7 +429,7 @@ class AuditScene(Scene):
         room = H - 2 - len(notes)
         colours = {"high": th.bad, "medium": th.warn, "anyone": th.warn, "network": th.warn, "nobody": th.good}
         if self.ports:
-            rows = [(WHO[x.who], colours.get(x.who, th.text), x.text.rsplit(": ", 1)[0]) for x in report.let_in]
+            rows = [(WHO[x.who], colours.get(x.who, th.text), x.name + (f" ({x.reach})" if x.on else "")) for x in report.let_in]
             tall = room
         else:
             rows = [(f.severity, colours.get(f.severity, th.text), f.title + (f" ({f.wall})" if f.wall else "")) for f in report.findings]

@@ -107,6 +107,46 @@ def test_whats_listening_and_let_in():
     assert {x.who for x in unknown} == {""} and set(WHO) >= {x.who for x in report.let_in}
 
 
+def listed(wall, *programs):
+    """What the audit says of programs listening, each a protocol, a port, a program and its services."""
+    ports = [Listening(proto, "0.0.0.0", port, i, name) for i, (proto, port, name, _) in enumerate(programs, 1)]
+    return audit([wall], Here(NETS, ports, lambda pid: ("", programs[pid - 1][3]))).let_in
+
+
+def test_what_it_depends_on():
+    allow = "v2.31|Action=Allow|Active=TRUE|Dir=In|"
+    dock = allow + "Protocol=6|App=System|TTK2_22=WFDKmDriver|Name=Dock"
+    tunnel = allow + "Protocol=6|LPort2_10=IPTLSIn|LPort2_10=IPHTTPSIn|App=System|Name=Tunnel"
+    cast = allow + "Protocol=17|LPort2_20=Ply2Disc|App=%SystemRoot%\\system32\\svchost.exe|Svc=ssdpsrv|Name=Cast"
+    teredo = allow + "Protocol=17|LPort=Teredo|App=%SystemRoot%\\system32\\svchost.exe|Svc=iphlpsvc|Name=Teredo"
+    app = allow + "AppPkgId=S-1-15-2-1-2-3|Name=Kiln"
+    wall = windows(dock, tunnel, cast, teredo, app)
+    got = {(x.port.proto, x.port.port, x.program): x for x in listed(
+        wall, ("tcp", 445, "System", ()), ("tcp", 443, "System", ()), ("udp", 50001, "svchost.exe", ("SSDPSRV",)), ("udp", 500, "svchost.exe", ("IKEEXT", "iphlpsvc")),
+        ("udp", 50002, "svchost.exe", ("iphlpsvc",)), ("tcp", 49665, "wininit.exe", ()), ("tcp", 9000, "kiln.exe", ()))}
+    smb = got["tcp", 445, "System"]
+    assert (smb.who, smb.otherwise, len(smb.on)) == ("depends", "block", 1)
+    assert smb.text == "tcp 445 (smb), System: nobody, unless it's traffic for a Wi-Fi Direct dock"     # and not the tunnel, which can't be on 445
+    assert smb.to_dict()["on"] == list(smb.on)
+    assert got["tcp", 443, "System"].reach == "nobody, unless it's traffic for a Wi-Fi Direct dock, or it's to IPv6 carried inside HTTPS"
+    assert got["udp", 50001, "svchost.exe"].reach == "nobody, unless it's to the port used to look for devices to cast to"
+    assert got["udp", 50002, "svchost.exe"].reach == "nobody, unless it's to whichever port Teredo uses, a tunnel for IPv6"
+    assert got["udp", 500, "svchost.exe"].who == got["tcp", 49665, "wininit.exe"].who == "nobody"        # Windows' own aren't store apps
+    assert got["tcp", 9000, "kiln.exe"].reach == "nobody, unless it belongs to a store app with a rule of its own"
+
+
+def test_what_it_depends_on_when_its_not_so_simple():
+    allow = "v2.31|Action=Allow|Active=TRUE|Dir=In|Protocol=6|App=System|"
+    near = windows(allow + "TTK2_22=WFDKmDriver|Name=Dock", allow + "RA4=LocalSubnet|TTK2_28=WFDPrint|Name=Print")
+    assert len(listed(near, ("tcp", 445, "System", ()))[0].on) == 2        # one of them only from near
+    both = listed(near, ("tcp", 445, "System", ()), ("tcp6", 445, "System", ()))
+    assert len(both) == 1 and len(both[0].on) == 2
+    let_in = listed(nft("tcp dport 22 meta mark 7 drop", "tcp dport 22 meta mark 8 accept"), ("tcp", 22, "sshd", ()))[0]
+    assert (let_in.who, let_in.on, let_in.reach) == ("depends", (), "it depends")           # a rule that stops some of it too
+    many = listed(windows(*(allow + f"TTK2_22={x}|Name={x}" for x in ("WFDKmDriver", "WFDPrint", "WFDDevices", "ProximitySharing"))), ("tcp", 445, "System", ()))[0]
+    assert many.reach.endswith((", or 2 other ways in", ", or 1 other way in"))
+
+
 def test_the_services_in_each_program():
     text = '"System Idle Process","0","Nicht zutreffend"\n"svchost.exe","900","RpcEptMapper,RpcSs"\n"x.exe","7","Nicht zutreffend"\n"kiln.exe","8","Kiln Heat Service"\nodd\n'
     assert _parse_services(text) == {0: (), 900: ("RpcEptMapper", "RpcSs"), 7: (), 8: ("Kiln Heat Service",)}

@@ -21,7 +21,8 @@ All notable changes are recorded here. The format follows
 - The firewall audit: `hearthglyph firewall --audit`, or `w` on the screen, looks for weak spots and says why each matters and
   how to fix it. It finds a firewall that's off or lets everything in, IPv6 that was forgotten, services open to everyone,
   rules that never decide because another one always does, programs that run any script, and rules left behind by programs that
-  are gone. It lists what's listening here and who the firewall lets reach it. Nothing is changed. In Python it's
+  are gone. It lists what's listening here and who the firewall lets reach it, and if that depends on something, on what.
+  Nothing is changed. In Python it's
   `hearthglyph.bench.audit`: `audit`, `audit_this_computer`.
 - One rule file for every system: rules written once in a small file (`allow in tcp 22 from local`), which
   `hearthglyph firewall home.rules --for windows` (or `mac`, or `linux`) writes out for Windows Firewall, pf and the application

@@ -38,6 +38,9 @@ _ICMP = {"echo-reply": 0, "echorep": 0, "destination-unreachable": 3, "unreach":
 _ICMP6 = {"destination-unreachable": 1, "packet-too-big": 2, "time-exceeded": 3, "parameter-problem": 4, "echo-request": 128, "echoreq": 128,
           "echo-reply": 129, "echorep": 129, "nd-router-solicit": 133, "nd-router-advert": 134, "nd-neighbor-solicit": 135, "nd-neighbor-advert": 136}
 _WORD_PORTS = {"rpc-epmap": 135, "mdns": 5353}                         # Windows' words for ports that never change
+_HANDED_OUT = ("iptlsin", "iphttpsin", "teredo")                       # tunnels, which don't take a port that's another service's
+_TAKEN = {500, 1900, 4500, 5353, 5355} | {p for p in SERVICES if p < 1024 and p != 443}
+_WINDOWS_OWN = re.compile(r"(system|((c:)?/windows/system32/)?(svchost|services|wininit|winlogon|lsass|spoolsv|csrss|smss)\.exe)", re.I)
 _MOST_WAYS = 2000
 
 
@@ -398,6 +401,8 @@ class _Fit:
         first, dash, last = item.partition("-")
         if first.isdigit() and (not dash or last.isdigit()):
             return None if port is None else int(first) <= port <= int(last if dash else first)
+        if port in _TAKEN and item.lower() in _HANDED_OUT:
+            return False
         known = _WORD_PORTS.get(item.lower())
         return None if known is None or port is None else port == known
 
@@ -462,7 +467,7 @@ class _Fit:
             mine = _store_app(self.c.program)
             if mine:
                 return mine == text.split()[-1].lower()
-            if self.c.program.lower() == "system" or self.c.services:  # Windows' own, not an app's. Others can belong to one
+            if self.c.services or _WINDOWS_OWN.fullmatch(_path(self.c.program)):      # Windows' own, not an app's. Others can belong to one
                 return False
         if text == "any Windows service" and self.c.services is not None:
             return bool(self.c.services)

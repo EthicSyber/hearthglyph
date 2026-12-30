@@ -26,9 +26,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field, fields
 from typing import Any, Callable, Iterable, Sequence
 
-from .allowed import Connection, Here, _path, decide, overall, this_computer
+from .allowed import Answer, Connection, Here, _path, decide, overall, this_computer
 from .checks import SEVERITIES
-from .firewall import Chain, Firewall, Rule, _spreadsheet_safe, read_firewalls
+from .firewall import WINDOWS_WORDS, Chain, Firewall, Rule, _spreadsheet_safe, read_firewalls
 from .ports import RISKY, Listening, service_name
 
 __all__ = ["audit", "audit_this_computer", "Audit", "AuditFinding", "LetIn", "program_exists", "audit_csv", "WHO"]
@@ -63,21 +63,39 @@ class AuditFinding:
 
 @dataclass
 class LetIn:
-    """A program listening here, and ``who`` the firewall lets reach it: a key of :data:`WHO`."""
+    """A program listening here, and ``who`` the firewall lets reach it: a key of :data:`WHO`. If it depends, ``on`` says on what,
+    one for each way in, and ``otherwise`` what happens if it's none of them. ``on`` is empty if it's not as simple as that."""
     port: Listening
     program: str
     who: str
+    on: tuple[str, ...] = ()
+    otherwise: str = ""
+
+    @property
+    def reach(self) -> str:
+        """Who can reach it, in plain words."""
+        if self.who != "depends" or not self.on:
+            return WHO[self.who]
+        left = len(self.on) - 2
+        some = ", or ".join(self.on[:2]) + (f", or {left} other way{'s' if left > 1 else ''} in" if left > 0 else "")
+        return f"nobody, unless {some}"
+
+    @property
+    def name(self) -> str:
+        """The port, what usually uses it, and the program."""
+        name = service_name(self.port.port, self.port.proto)
+        if self.port.port in (5000, 7000) and _file(self.program) == "ControlCenter":
+            name = "airplay"                                           # a Mac answers on both
+        return f"{self.port.proto[:3]} {self.port.port}{f' ({name})' if name else ''}, {self.program or 'a program that isn’t known'}"
 
     @property
     def text(self) -> str:
         """In plain words."""
-        name = service_name(self.port.port, self.port.proto)
-        if self.port.port in (5000, 7000) and _file(self.program) == "ControlCenter":
-            name = "airplay"                                           # a Mac answers on both
-        return f"{self.port.proto[:3]} {self.port.port}{f' ({name})' if name else ''}, {self.program or 'a program that isn’t known'}: {WHO[self.who]}"
+        return f"{self.name}: {self.reach}"
 
     def to_dict(self) -> dict[str, Any]:
-        return {"proto": self.port.proto, "address": self.port.address, "port": self.port.port, "program": self.program, "who": self.who}
+        return {"proto": self.port.proto, "address": self.port.address, "port": self.port.port, "program": self.program, "who": self.who, "on": list(self.on),
+                "otherwise": self.otherwise}
 
 
 @dataclass
@@ -445,10 +463,13 @@ class _Auditor:
             versions = {6} if p.proto.endswith("6") else {4}
             if p.address.strip("[]") in ("::", "*"):
                 versions = {4, 6}
-            who = max((self._who(walls, p, program, services, v, near) for v in versions), key=lambda w: -list(WHO).index(w)) if walls else ""
+            who, on, otherwise = _together([self._who(walls, p, program, services, v, near) for v in sorted(versions)]) if walls else ("", (), "")
             key = (p.proto[:3], p.port, program)
-            if key not in rows or list(WHO).index(who) < list(WHO).index(rows[key].who):
-                rows[key] = LetIn(p, program, who)
+            if key in rows:                                            # the same port for IPv4 and IPv6 is one line
+                old = rows[key]
+                rows[key] = LetIn(old.port, program, *_together([(old.who, old.on, old.otherwise), (who, on, otherwise)]))
+            else:
+                rows[key] = LetIn(p, program, who, on, otherwise)
         for proto, port, program in list(rows):                        # a Mac's launchd holds a port for the program that answers on it
             if _file(program) == "launchd" and any(k[:2] == (proto, port) and k[2] != program for k in rows):
                 del rows[proto, port, program]
@@ -464,16 +485,52 @@ class _Auditor:
                                                       "If only this computer uses it, have it listen on 127.0.0.1. If you don't use it, turn it off. Otherwise, let in only the addresses that need it.",
                                                       " and ".join(w.name for w in walls)))
 
-    def _who(self, walls: Sequence[Firewall], p: Listening, program: str, services: "tuple[str, ...] | None", version: int, near: dict[int, str]) -> str:
-        def ask(source: str) -> str:
+    def _who(self, walls: Sequence[Firewall], p: Listening, program: str, services: "tuple[str, ...] | None", version: int,
+             near: dict[int, str]) -> tuple[str, tuple[str, ...], str]:
+        def ask(source: str) -> tuple[str, tuple[str, ...], str]:
             c = Connection("in", p.proto[:3], p.port, source, program=program, services=services)
-            return overall([decide(w, c, self.here) for w in walls])
+            answers = [decide(w, c, self.here) for w in walls]
+            verdict = overall(answers)
+            unsure = [a for a in answers if not a.verdict]
+            return (verdict, (), "") if verdict else ("depends", *(_on(unsure[0]) if len(unsure) == 1 else ((), "")))    # two in doubt can't be said briefly
         far, close = ask(_FAR[version]), ask(near[version])
-        if far == "allow":
-            return "anyone"
-        if close == "allow":
-            return "network"
-        return "depends" if "" in (far, close) else "ask" if "ask" in (far, close) else "nobody"
+        if far[0] == "allow":
+            return "anyone", (), ""
+        if close[0] == "allow":
+            return "network", (), ""
+        both = [a if a[0] in ("depends", "ask") else ("nobody", (), "") for a in (far, close)]
+        return _together(both)
+
+
+def _together(answers: "Sequence[tuple[str, tuple[str, ...], str]]") -> tuple[str, tuple[str, ...], str]:
+    """The answer that lets in the most. Where several depend on something, it's on all of it, or nothing's said if one can't say."""
+    who = min((a[0] for a in answers), key=list(WHO).index)
+    same = [a for a in answers if a[0] == who]
+    if who != "depends" or not all(a[1] for a in same) or len({a[2] for a in same}) > 1 or any(a[0] == "ask" for a in answers):
+        return who, (), ""
+    on = {x: set(x.split(" and ")) for a in same for x in a[1]}
+    return who, tuple(x for x in on if not any(on[y] < on[x] for y in on)), same[0][2]      # what needs less covers what needs more
+
+
+def _on(answer: Answer) -> tuple[tuple[str, ...], str]:
+    """What would let something in, for an answer that depends, and what happens otherwise. Empty if it isn't as simple as that."""
+    *ways, last = answer.ways or [None]
+    if not ways or last is None or last.needs or last.verdict not in ("block", "refuse") or any(w.verdict != "allow" for w in ways):
+        return (), ""
+    return tuple(dict.fromkeys(_needs(w.needs) for w in ways)), last.verdict
+
+
+def _needs(needs: Sequence[str]) -> str:
+    """What a way needs, in plain words."""
+    said = []
+    for x in needs:
+        words = x.removeprefix("it's to port ").split(",")
+        if x.startswith("the store app is "):
+            return "it belongs to a store app with a rule of its own"
+        if x.startswith("it's to port ") and all(w.lower() in WINDOWS_WORDS for w in words):
+            x = "it's to " + " or ".join(dict.fromkeys(WINDOWS_WORDS[w.lower()] for w in words))
+        said.append(x)
+    return " and ".join(said)
 
 
 def _risk(port: int) -> str:

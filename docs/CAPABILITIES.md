@@ -745,7 +745,7 @@ hearthglyph firewall server.nft --audit         # rules saved from another compu
 | programs that run any script | Python, allowed on every port on public networks |
 | rules left behind | programs that are gone or ran from a temporary folder, and one rule for each old version |
 
-On this computer it also lists what's listening and who the firewall lets reach it: anyone, only your own network, or nobody.
+On this computer it also lists what's listening and who the firewall lets reach it: anyone, only your own network, or nobody. If it depends on something, it says on what.
 A rule is only said never to decide if another one clearly covers all of it. Rules that are turned off aren't looked at. In a
 script, it exits with 1 if there's a high or medium weak spot. An audit that finds nothing isn't a promise that there's nothing.
 

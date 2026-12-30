@@ -8141,12 +8141,15 @@ seen, `why` it matters, how to `fix` it, which firewall it's in, and the `rules`
 
 - `.to_dict() -> dict[str, Any]`
 
-### `LetIn(port: Listening, program: str, who: str)`
+### `LetIn(port: Listening, program: str, who: str, on: tuple[str, ...] = (), otherwise: str = '')`
 
 *class*
 
-A program listening here, and `who` the firewall lets reach it: a key of :data:`WHO`.
+A program listening here, and `who` the firewall lets reach it: a key of :data:`WHO`. If it depends, `on` says on what,
+one for each way in, and `otherwise` what happens if it's none of them. `on` is empty if it's not as simple as that.
 
+- `.reach` — Who can reach it, in plain words.
+- `.name` — The port, what usually uses it, and the program.
 - `.text` — In plain words.
 - `.to_dict() -> dict[str, Any]`
 
