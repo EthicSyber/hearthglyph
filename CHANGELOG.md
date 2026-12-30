@@ -29,6 +29,11 @@ All notable changes are recorded here. The format follows
   firewall, or nftables. `--changes` says what would be different from the rules here now. The file can be shown, asked with `--allowed` and
   audited too. A rule that a system can't keep to exactly is left out, with the reason. Nothing is changed. In Python it's
   `hearthglyph.bench.rulefile`: `parse_rules`, `translate`, `compare`.
+- Safe apply: `hearthglyph firewall home.rules --apply` puts a rule file in place on Windows, macOS or Linux. It shows what it
+  would do and what to look out for, asks, and then goes back by itself after a minute unless you type `keep`, even if you're cut off
+  or the window is closed. Only hearthglyph's own set of rules is changed, never anyone else's. `--keep-it` keeps it from another
+  window, `--undo` takes it away again, and `--undo-after` sets the time. It needs an administrator. In Python it's
+  `hearthglyph.bench.apply`: `plan_rules`, `Applier`.
 
 ## [0.23.0] - 2026-12-29
 

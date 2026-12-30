@@ -750,7 +750,7 @@ A rule is only said never to decide if another one clearly covers all of it. Rul
 script, it exits with 1 if there's a high or medium weak spot. An audit that finds nothing isn't a promise that there's nothing.
 
 **One rule file for every system:** write the rules once, in a small file, and hearthglyph writes them out for Windows Firewall,
-for pf and the application firewall on macOS, and for nftables. It changes nothing by itself.
+for pf and the application firewall on macOS, and for nftables. Nothing is changed until you ask for it with `--apply`.
 
 ```text
 # home.rules
@@ -786,6 +786,30 @@ sudo "$(which hearthglyph)" firewall home.rules --changes        # against the r
 rule that a system can't keep to exactly is left out, with the reason, and never made wider: neither pf nor nftables can tell which
 program a connection is for. On macOS and Linux, `local` is this computer's IPv4 networks and IPv6's link-local addresses. Replies, what
 stays on the computer, and the few messages IPv6 can't do without are always let through.
+
+**Putting it in place, with a way back:** `--apply` shows exactly what it would do, what had to be left out and what to look out for
+(what's listening now that others could no longer reach, or that you'd lock yourself out over ssh), and then asks. The rules
+go back by themselves after a minute, unless you type `keep`.
+
+```sh
+sudo "$(which hearthglyph)" firewall home.rules --apply                     # on Windows: a terminal run as administrator, without sudo
+sudo "$(which hearthglyph)" firewall home.rules --apply --undo-after 120    # two minutes to try it
+sudo "$(which hearthglyph)" firewall --keep-it                              # from another window, over ssh for one
+sudo "$(which hearthglyph)" firewall --undo                                 # back to how it was
+```
+
+A second program waits to put things back. It's started before anything is changed, and goes on if you're cut off or close the
+window. Only hearthglyph's own rules are ever changed:
+
+| | its own | how long it lasts |
+|---|---|---|
+| Linux | a table, `inet hearthglyph` | until the computer restarts, or `--undo` |
+| macOS | an anchor, `com.apple/hearthglyph`. `/etc/pf.conf` isn't changed | until the computer restarts, or `--undo` |
+| Windows | a group of rules, `hearthglyph`, and what happens to what no rule names, which `--undo` puts back | until `--undo` |
+
+Other rules still count: what another firewall stops stays stopped, and on Windows what another rule lets in is still let in. On a
+Mac, rules about programs are left out, since they'd go in a list that macOS keeps itself, and connections that are open may be cut
+off. If Windows restarts during the trial, nothing puts it back until you use `--undo`.
 
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.

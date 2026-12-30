@@ -44,7 +44,7 @@ from typing import Any, Iterable, Sequence
 from .allowed import _PORTS, Connection, Here, decide, overall
 from .firewall import Chain, Firewall, FirewallError, Profile, Rule
 
-__all__ = ["parse_rules", "RuleFile", "translate", "Translation", "compare", "Difference", "SYSTEMS", "this_system"]
+__all__ = ["parse_rules", "RuleFile", "translate", "Translation", "compare", "Difference", "in_few_lines", "SYSTEMS", "this_system"]
 
 #: The systems a rule file can be written out for.
 SYSTEMS = {"windows": "Windows Firewall", "mac": "macOS", "linux": "nftables on Linux"}
@@ -614,13 +614,33 @@ class Difference:
     @property
     def text(self) -> str:
         """In plain words."""
-        does = {"allow": "let through", "block": "blocked", "refuse": "turned away", "ask": "you're asked", "": "it depends"}
         where = "" if self.rule is None else f"  ({'the file' if self.mine else 'now'}: {self.rule.raw if self.mine else self.rule.name or self.rule.text})"
-        return f"{self.asked.text}: {does[self.now]} now, {does[self.then]} by the file{where}"
+        return f"{self.asked.text}: {_DOES[self.now]} now, {_DOES[self.then]} by the file{where}"
 
     def to_dict(self) -> dict[str, Any]:
         return {"kind": self.kind, "connection": self.asked.text, "now": self.now, "then": self.then,
                 "rule": None if self.rule is None else self.rule.to_dict(), "in_the_file": self.mine}
+
+
+_DOES = {"allow": "let through", "block": "blocked", "refuse": "turned away", "ask": "you're asked", "": "it depends"}
+
+
+def in_few_lines(found: Sequence[Difference]) -> list[str]:
+    """Differences in plain words. Those that differ only in their program share a line."""
+    groups: dict[Any, list[Difference]] = {}
+    for d in found:
+        c = replace(d.asked, program="", services=None)
+        groups.setdefault((c.text, d.now, d.then, d.mine) if d.asked.program else id(d), []).append(d)
+    out = []
+    for some in groups.values():
+        d = some[0]
+        names = list(dict.fromkeys(re.split(r"[\\/]", x.asked.program)[-1] for x in some))
+        if len(some) == 1:
+            out.append(d.text)
+            continue
+        out.append(f"{replace(d.asked, program='', services=None).text}, for {len(some)} programs: {_DOES[d.now]} now, {_DOES[d.then]} by the file")
+        out.append("    " + ", ".join(names[:10]) + (f" and {len(names) - 10} more" if len(names) > 10 else ""))
+    return out
 
 
 def _examples(r: Rule, near: str) -> list[Connection]:

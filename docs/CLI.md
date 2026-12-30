@@ -27,15 +27,17 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--weaknesses] [--look-up PRODUCT] [--update] [--save FILE]
                    [--open FILE] [--since FILE] [--repeat MINUTES]
                    [--networks] [--allowed WORDS] [--audit]
-                   [--for {windows,mac,linux}] [--changes] [--every SECONDS]
-                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
-                   [--protocol FILE] [--protocols] [--messages]
-                   [--extract DIR] [--packets N] [--seconds S] [--level N]
-                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--for {windows,mac,linux}] [--changes] [--apply]
+                   [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
+                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--capture IFACE] [--interfaces] [--filter EXPR]
+                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
+                   [--protocols] [--messages] [--extract DIR] [--packets N]
+                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
+                   [--watch-cpu] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -296,6 +298,19 @@ firewall:
   --changes             hold a rule file up against the rules this computer
                         has now, and say what would be different. Exits with 1
                         if anything would
+  --apply               put a rule file in place on this computer. It shows
+                        what it would do and asks first, and then it goes back
+                        by itself unless you type keep. Only hearthglyph's own
+                        rules are changed. It needs an administrator. With
+                        --format json it only shows the plan
+  --undo-after SECONDS  how long --apply waits before it puts things back
+                        (default 60 seconds)
+  --yes                 --apply without being asked first. It still goes back
+                        by itself unless it's kept
+  --keep-it             keep the rules that --apply is trying, from another
+                        window
+  --undo                put back what was there before the rules --apply is
+                        trying, or take away the ones that were kept
 
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.

@@ -69,7 +69,7 @@ the last.
 - reading the rules of pf, nftables and Windows Firewall in one form (built: `hearthglyph firewall`)
 - an audit and a "would this be allowed?" simulator (built: `hearthglyph firewall --audit` and `--allowed`)
 - one rule language (built: `hearthglyph firewall home.rules --for linux`)
-- safe apply with rollback
+- safe apply with rollback (built: `hearthglyph firewall home.rules --apply`)
 - blocklists and logs
 - a live packet filter on Linux
 - per-application rules

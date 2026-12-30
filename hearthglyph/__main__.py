@@ -281,6 +281,15 @@ def build_parser() -> argparse.ArgumentParser:
                     help="write a rule file out for one system. Nothing is changed: it's printed. Exits with 1 if a rule had to be left out")
     fw.add_argument("--changes", action="store_true",
                     help="hold a rule file up against the rules this computer has now, and say what would be different. Exits with 1 if anything would")
+    fw.add_argument("--apply", action="store_true",
+                    help="put a rule file in place on this computer. It shows what it would do and asks first, and then it goes back by itself unless "
+                         "you type keep. Only hearthglyph's own rules are changed. It needs an administrator. With --format json it only shows the plan")
+    fw.add_argument("--undo-after", type=float, metavar="SECONDS", default=60.0,
+                    help="how long --apply waits before it puts things back (default 60 seconds)")
+    fw.add_argument("--yes", action="store_true", help="--apply without being asked first. It still goes back by itself unless it's kept")
+    fw.add_argument("--keep-it", action="store_true", help="keep the rules that --apply is trying, from another window")
+    fw.add_argument("--undo", action="store_true",
+                    help="put back what was there before the rules --apply is trying, or take away the ones that were kept")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -1457,8 +1466,10 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("firewall reads one file at a time")
     path = args.args[0] if args.args else ""
-    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes))) > 1:
-        ap.error("--allowed, --audit, --for and --changes are separate questions: ask one at a time")
+    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo))) > 1:
+        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it and --undo are separate: use one at a time")
+    if args.apply or args.keep_it or args.undo:
+        return _apply(args, ap, path)
     if args.for_system or args.changes:
         return _rule_file(args, ap, path)
     if args.allowed:
@@ -1506,7 +1517,7 @@ def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str)
     import json
     from .bench.allowed import this_computer
     from .bench.firewall import file_text, is_rule_file, read_firewalls
-    from .bench.rulefile import SYSTEMS, compare, parse_rules, this_system, translate
+    from .bench.rulefile import SYSTEMS, compare, in_few_lines, parse_rules, this_system, translate
     from .bench.scan import local_networks
     from .errors import HearthglyphException
     flag = "--changes" if args.changes else "--for"
@@ -1530,10 +1541,11 @@ def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str)
                 some = [d for d in found if d.kind == kind]
                 if some:
                     print(f"\n{title} ({len(some):,})")
-                for d in some[:15]:
-                    print("  " + d.text)
-                if len(some) > 15:
-                    print(f"  and {len(some) - 15:,} more (--format json has them)")
+                lines = in_few_lines(some)
+                for line in lines[:20]:
+                    print("  " + line)
+                if len(lines) > 20:
+                    print(f"  and {len(lines) - 20:,} more lines (--format json has them all)")
             return 1 if found else 0
         mine = args.for_system == this_system()
         got = translate(rules, args.for_system, [n.network for n in local_networks()] if mine else None)
@@ -1550,6 +1562,119 @@ def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str)
         for title, part in got.parts:
             print(f"\n# {title}\n{part}", end="")
     return 1 if got.left_out else 0
+
+
+def _apply(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
+    import json
+    import threading
+    import time
+    from .bench.allowed import this_computer
+    from .bench.apply import Applier, _signed_in, is_administrator, plan_rules
+    from .bench.firewall import file_text, is_rule_file, read_firewalls
+    from .bench.rulefile import parse_rules
+    from .errors import HearthglyphException
+    flag = "--apply" if args.apply else "--keep-it" if args.keep_it else "--undo"
+    if args.format not in (None, "text") and not (args.apply and args.format == "json"):
+        ap.error(f"{flag} prints text")
+    if bool(path) != args.apply or path == "-":
+        ap.error("--apply needs a rule file: hearthglyph firewall home.rules --apply" if args.apply else f"{flag} goes without a file")
+    how = "open the terminal with “Run as administrator”" if sys.platform == "win32" else 'use sudo "$(which hearthglyph)" firewall ' + (f"{path} " if path else "") + flag
+    try:
+        if not args.apply:
+            if not is_administrator():
+                ap.error(f"{flag} needs an administrator: {how}")
+            applier = Applier()
+            if args.undo:
+                print(applier.undo())
+                return 0
+            kept = applier.keep()
+            print("Kept. hearthglyph firewall --undo takes them away again." if kept else "There's nothing being tried. If there was, it has gone back already.")
+            return 0 if kept else 1
+        text = file_text(path)
+        if not is_rule_file(text):
+            ap.error(f"{path} isn't a rule file: it has no line such as default in block")
+        plan = plan_rules(parse_rules(text), "", read_firewalls(), this_computer(), _signed_in())
+        if args.format == "json":                                      # only the plan: nothing is changed
+            print(json.dumps(plan.to_dict(), indent=2))
+            return 0
+        print(f"This goes to {plan.tool}, and changes only hearthglyph's own rules"
+              + (" and what happens to what no rule names" if plan.system == "windows" else "") + ":\n")
+        print("\n".join("  " + line for line in plan.text.splitlines()))
+        if plan.left_out:
+            print("\nLeft out:")
+            for r, why in plan.left_out:
+                print(f"  {r.raw}\n    {why}.")
+        if plan.warnings:
+            print("\nLook out:")
+            for x in plan.warnings:
+                print("  ! " + x)
+        print("\n" + "\n".join("· " + x for x in plan.notes))
+        if not is_administrator():
+            print(f"\nNothing has been changed. To apply it, {how}")
+            return 3
+        applier = Applier()
+        asks = sys.stdin.isatty()
+        if not args.yes:
+            if not asks:
+                ap.error("there's no one to ask: add --yes, and then --keep-it within the time")
+            if input(f"\nApply it? It goes back by itself after {args.undo_after:g} seconds, unless you say to keep it. Type yes: ").strip().lower() not in ("yes", "y"):
+                print("Nothing has been changed.")
+                return 3
+        name = applier.apply(plan, args.undo_after)
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    except (EOFError, KeyboardInterrupt):
+        print("\nNothing has been changed.")
+        return 3
+    end = time.monotonic() + args.undo_after
+    print(f"\nIn place, for {args.undo_after:g} seconds. See whether what you need still works, with a new connection: one that was open already proves nothing.")
+    if not asks:
+        print("hearthglyph firewall --keep-it keeps it. Otherwise it goes back by itself.")
+        return 0
+    print("Type keep to keep it, or undo to put it back now. From another window, use --keep-it or --undo.", flush=True)
+    said: list[str] = []
+
+    def listen() -> None:
+        while True:
+            try:
+                got = os.read(0, 1000)                                 # not input(), which would hold up leaving
+            except OSError:
+                return
+            if not got:
+                return
+            said.append(got.decode("utf-8", "replace").strip().lower())
+    threading.Thread(target=listen, daemon=True).start()
+    told = False
+    try:
+        while time.monotonic() < end + 90:
+            word = said.pop(0) if said else ""
+            if word == "keep":
+                kept = applier.keep()
+                print("Kept. hearthglyph firewall --undo takes them away again." if kept else "It was too late: it has gone back already.")
+                return 0 if kept else 1
+            if word == "undo":
+                break
+            if word:
+                print("Type keep or undo.", flush=True)
+            there = applier.trial()
+            if there is None or there["name"] != name:
+                done = applier.notes.read("kept")
+                if done and done["text"] == plan.text and time.monotonic() < end:
+                    print("Kept, from another window.")
+                    return 0
+                print("Put back as it was before.")
+                return 1
+            if not told and end - time.monotonic() < 10:
+                told = True
+                print("10 seconds left.", flush=True)
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        print()
+    try:
+        print(applier.undo() if applier.trial() else "Put back as it was before.")
+    except HearthglyphException as e:
+        ap.error(f"it couldn't be put back: {e.message}. It will be tried again by itself. If not, use --undo")
+    return 1
 
 
 def _audit(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:

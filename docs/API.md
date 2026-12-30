@@ -99,6 +99,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: would this be allowed?](#workbench-would-this-be-allowed)
 - [Workbench: the firewall audit](#workbench-the-firewall-audit)
 - [Workbench: firewall rule files](#workbench-firewall-rule-files)
+- [Workbench: applying firewall rules](#workbench-applying-firewall-rules)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -8226,11 +8227,65 @@ A connection that the rules there now and the file treat differently: `now` and 
 - `.text` — In plain words.
 - `.to_dict() -> dict[str, Any]`
 
+### `in_few_lines(found: Sequence[Difference]) -> list[str]`
+
+*function*
+
+Differences in plain words. Those that differ only in their program share a line.
+
 ### `this_system() -> str`
 
 *function*
 
 Which of :data:`SYSTEMS` this is, or empty if it's none of them.
+
+## Workbench: applying firewall rules
+
+`hearthglyph.bench.apply` — What ``hearthglyph firewall --apply``, ``--keep-it`` and ``--undo`` use: a rule file put in place, which goes back by itself unless it's kept.
+
+### `plan_rules(rules: RuleFile, system: str = '', walls: Sequence[Firewall] = (), here: Here | None = None, signed_in: tuple[str, int] | None = None) -> Plan`
+
+*function*
+
+Work out what putting a rule file in place would do. Nothing is changed.
+
+- `system` — which system (this one, unless you say)
+- `walls` — the rules here now (`hearthglyph.bench.firewall.read_firewalls`), to say what would stop working
+- `here` — what's known about the computer (`hearthglyph.bench.allowed.this_computer`)
+- `signed_in` — the address you're signed in from and the port, if you are from another computer
+
+:raises FirewallError: it isn't built for this system
+
+### `Plan(system: str, text: str, tool: str, defaults: dict[str, str] = <factory>, warnings: list[str] = <factory>, notes: list[str] = <factory>, left_out: list[tuple[Rule, str]] = <factory>)`
+
+*class*
+
+What `Applier.apply` would do: the `text` that's handed to `tool`, the rules `left_out` with why, `warnings` on what
+could go wrong, and `notes`. `defaults` is what happens to what no rule names.
+
+- `.to_dict() -> dict[str, Any]`
+
+### `Applier(system: str = '', run: Runner = _run, notes: Any = None, watch: Callable[[str, float], Callable[[], None]] | None = None)`
+
+*class*
+
+Puts a `Plan` in place, and takes it back. It needs an administrator.
+
+- `system` — which system (this one, unless you say)
+- `run` — runs a command, given its words and what to hand it (tests pass a pretend one)
+- `notes` — where to remember what was there before
+- `watch` — starts what puts it back, given the trial's name and its seconds, and gives a function to call once the rules are in place
+
+- `.trial() -> dict[str, Any] | None` — What's waiting to be kept, if anything.
+- `.apply(plan: Plan, seconds: float = 60) -> str` — Put the rules in place, to go back by itself after some `seconds` unless `keep` is called. If something goes wrong on the way, it goes back at once. Gives the trial's name.
+- `.keep() -> bool` — Keep the rules that are being tried. False if there are none: they may have gone back already.
+- `.undo() -> str` — If rules are being tried, put back what was there before. Otherwise, take away the rules that were kept. It says what it did.
+
+### `is_administrator() -> bool`
+
+*function*
+
+Whether this is running as an administrator (root, with sudo).
 
 ## Workbench: netwatch
 
