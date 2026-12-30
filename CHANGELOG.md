@@ -23,9 +23,14 @@ All notable changes are recorded here. The format follows
 - `hearthglyph logs` opens Windows' own event log files, `.evtx`, on any computer: one copied from a PC can be read on a Mac, without
   Windows. A file copied while Windows was writing to it, cut short or damaged is read as far as it can be, and says so. The commonest events
   have a plain sentence, since Windows' own aren't in the file. In Python, `hearthglyph.bench.evtx.read_evtx` gives each event as XML.
+- A store for events: `hearthglyph logs FILE ... --store` adds what's read to one sqlite file on this computer (without a file, this computer's
+  own log), and `--stored` shows what's in it, with `--filter`, `--since` and `--until`. An event is there once, however often its log is read.
+  The store keeps up to 2 GB until `--limit 90d,2GB` says otherwise; the oldest events go first, and what's deleted is overwritten. Only
+  your account can read the file. In Python it's `hearthglyph.bench.logstore`: `LogStore`.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
 
 ### Fixed
+- On older Pythons, 3.10 among them, a file after an option (`hearthglyph firewall --live rules.txt`) is taken for what it is, instead of being refused.
 - Quitting from `hearthglyph firewall`'s screen of what was blocked no longer leaves the program waiting for the log.
 
 ## [0.24.0] - 2026-12-30

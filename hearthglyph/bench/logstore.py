@@ -1,0 +1,539 @@
+"""Events kept, from logs of every kind, in one file: a sqlite database on this computer.
+
+An event that's added again, because the same log was read twice, is only there once. A line that a log really has three times is there three
+times. The store keeps as much as it's told to: a size, and a time if there's one. What's too old, or too much, is deleted, the oldest first,
+and what's deleted is overwritten too.
+
+Logs say a lot about people, so the file can be read by your account only.
+
+::
+
+    with LogStore() as store:
+        added = store.add_logs(["/var/log/auth.log"])
+        print(added.added, "new,", added.already, "there already")
+        for e in store.events(since=parse_moment("1d")):
+            print(e.when, e.what, e.message)
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import os
+import re
+import time as _time
+import zlib
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from hashlib import blake2b
+from pathlib import Path
+from typing import Any, Iterable, Iterator, Sequence
+
+from ..term.store import data_dir
+from .logs import Event, LogError, LogFile, Reading, _files_in, _fits, read_logs
+
+__all__ = ["LogStore", "StoreError", "Added", "store_path", "parse_limits", "size_words", "age_words", "GIGABYTE"]
+
+GIGABYTE = 10 ** 9
+_KIND = 0x48474C47                                                     # tells our file from anybody else's
+_VERSION = 1
+_BATCH = 2000
+_WAIT = 30                                                             # seconds to wait for another program that's writing
+_ALIKE = 100_000                                                       # how many events are remembered, to count those that are the same
+_SMALLEST = 10 ** 6
+_MOST = (1 << 63) - 1
+_COLUMNS = "time, level, what, host, program, user, address, port, message, pid, log, more, raw"
+_TABLES = f"""
+CREATE TABLE events (id INTEGER PRIMARY KEY, same BLOB NOT NULL UNIQUE, place INTEGER NOT NULL, added INTEGER NOT NULL, time INTEGER, level TEXT, what TEXT, host TEXT,
+    program TEXT, user TEXT, address TEXT, port INTEGER, message TEXT, pid INTEGER, log TEXT, more TEXT, raw);
+CREATE INDEX events_place ON events (place);
+CREATE INDEX events_time ON events (time);
+CREATE TABLE settings (name TEXT PRIMARY KEY, value);
+INSERT INTO settings VALUES ('most_bytes', {2 * GIGABYTE}), ('most_seconds', NULL);
+"""
+_EPOCH = _dt.datetime(1970, 1, 1, tzinfo=_dt.timezone.utc)
+_MICROSECOND = _dt.timedelta(microseconds=1)
+
+
+class StoreError(LogError):
+    """The store can't be opened, read or written."""
+
+
+def store_path() -> Path:
+    """Where the store is, unless you say: ``logs.db`` in the folder for hearthglyph's data."""
+    return data_dir("hearthglyph", create=False) / "logs.db"
+
+
+# --------------------------------------------------------------------- limits
+_UNITS = {"KB": 10 ** 3, "MB": 10 ** 6, "GB": 10 ** 9, "TB": 10 ** 12}
+_TIMES = {"h": 3600, "d": 86400, "w": 604800, "y": 31_536_000}
+
+
+def parse_limits(text: str) -> tuple[int | None, int | None]:
+    """How much to keep and for how long, as ``(bytes, seconds)``: ``"90d"``, ``"2GB"``, or ``"90d,2GB"``. What isn't said is None, and ``forever``
+    is 0 seconds.
+
+    :raises StoreError: it can't be read
+    """
+    size = age = None
+    for part in text.split(","):
+        t = part.strip()
+        if m := re.fullmatch(r"(\d{1,9}(?:\.\d{1,3})?) ?([KMGT]B)", t, re.I):
+            new, old = int(float(m[1]) * _UNITS[m[2].upper()]), size
+            size = new
+        elif m := re.fullmatch(r"(\d{1,6}) ?([hdwy])", t, re.I):
+            new, old = int(m[1]) * _TIMES[m[2].lower()], age
+            age = new
+            if not new:
+                raise StoreError("0 would keep nothing", hint="to empty the store, delete its file")
+        elif t.lower() == "forever":
+            old, age = age, 0
+        else:
+            raise StoreError(f"can't read {part.strip()!r} as how much to keep", hint="a time such as 12h, 90d, 8w, 1y or forever, a size such as 500MB or 2GB, or both: 90d,2GB")
+        if old is not None:
+            raise StoreError(f"{text!r} says it twice", hint="one time and one size: 90d,2GB")
+    if size is not None and size < _SMALLEST:
+        raise StoreError("a store needs 1MB or more")
+    return size, age
+
+
+def size_words(n: int) -> str:
+    """``1.5 MB``."""
+    for unit in ("TB", "GB", "MB", "KB"):
+        if n >= _UNITS[unit]:
+            return f"{n / _UNITS[unit]:.1f}".removesuffix(".0") + f" {unit}"
+    return f"{n} bytes"
+
+
+def age_words(seconds: int) -> str:
+    """``90 days``."""
+    for unit, one in ((86400, "day"), (3600, "hour"), (60, "minute")):
+        if seconds >= unit and seconds % unit == 0:
+            return f"{seconds // unit:,} {one}{'s' * (seconds != unit)}"
+    return f"{seconds:,} seconds"
+
+
+# --------------------------------------------------------------- one event as a row
+def _ticks(t: _dt.datetime) -> int:
+    return (t - _EPOCH) // _MICROSECOND
+
+
+def _moment(ticks: int | None) -> _dt.datetime | None:
+    if ticks is None:
+        return None
+    t = _EPOCH + ticks * _MICROSECOND
+    try:
+        return t.astimezone()
+    except (OSError, OverflowError, ValueError):                       # too long ago for this system
+        return t
+
+
+def _text(s: str) -> str:
+    """Words that a database takes: half a letter, which JSON can have, is shown as a mark."""
+    try:
+        s.encode("utf-8")
+        return s
+    except UnicodeEncodeError:
+        return s.encode("utf-8", "replace").decode("utf-8")
+
+
+def _whole(n: int) -> int:
+    return n if -_MOST <= n <= _MOST else 0
+
+
+def _packed(raw: str) -> str | bytes:
+    """The log's own words, squeezed if they're long."""
+    if len(raw) < 200:
+        try:
+            raw.encode("utf-8")
+            return raw
+        except UnicodeEncodeError:
+            pass
+    return zlib.compress(raw.encode("utf-8", "surrogatepass"), 6)
+
+
+def _unpacked(raw: Any) -> str:
+    return zlib.decompress(raw).decode("utf-8", "surrogatepass") if isinstance(raw, bytes) else raw or ""
+
+
+def _which(e: Event) -> bytes:
+    """What makes an event that one and no other. The same event can be written in several ways, so where a log has better than words, that's it."""
+    when = _ticks(e.when) if e.when is not None else ""
+    if e.log.startswith("Windows ") and e.more.get("record"):
+        parts = ("Windows", e.host, e.log, e.more["record"], when)
+    elif e.log in ("macOS log", "systemd journal"):
+        parts = (e.log, when, e.program, e.pid, e.message)
+    else:
+        parts = (when, e.raw or e.message)
+    return blake2b("\0".join(map(str, parts)).encode("utf-8", "surrogatepass"), digest_size=16).digest()
+
+
+@dataclass
+class Added:
+    """What came of adding events: how many were ``read`` and fitted, how many of those were ``added``, were there ``already``, or were ``too_old``
+    to keep, and how many were ``removed`` because the store was full or they had become too old. ``files``, ``problems`` and ``notes`` are as in
+    :class:`~hearthglyph.bench.logs.Reading`."""
+    read: int = 0
+    added: int = 0
+    already: int = 0
+    too_old: int = 0
+    removed: int = 0
+    files: list[LogFile] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def unread(self) -> int:
+        """How many lines fitted no kind of log. They're kept as they were written."""
+        return sum(f.unread for f in self.files)
+
+
+class _Stored(LogFile):
+    """The store, read as if it were a log."""
+
+    def __init__(self, store: "LogStore", since: _dt.datetime | None, until: _dt.datetime | None):
+        super().__init__([], "the store")
+        self.store, self.since, self.until = store, since, until
+
+    def _events(self) -> Iterator[Event]:
+        return self.store.events(self.since, self.until)
+
+
+class LogStore:
+    """The store, opened. It's made if it isn't there. Several programs can have it open at once.
+
+    :param path: its file (:func:`store_path` unless you say)
+    :param create: make it if it isn't there
+    :raises StoreError: it can't be opened, or the file is something else
+    """
+
+    def __init__(self, path: "str | os.PathLike[str] | None" = None, create: bool = True):
+        try:
+            import sqlite3
+        except ImportError:                                            # some Pythons are built without it
+            raise StoreError("this Python has no sqlite, which the store is kept in") from None
+        self._error = sqlite3.Error
+        self.path = Path(path).expanduser() if path is not None else store_path()
+        if self.path.is_dir():
+            raise StoreError(f"{self.path} is a folder", hint="name a file")
+        if not self.path.exists():
+            if not create:
+                raise StoreError(f"there's no store at {self.path} yet", hint="hearthglyph logs FILE --store makes it")
+            self._make()
+        try:
+            self._db = sqlite3.connect(self.path, timeout=_WAIT, isolation_level=None)
+        except sqlite3.Error as e:
+            raise StoreError(f"can't open {self.path}: {e}") from None
+        try:
+            self._prepare()
+        except BaseException:
+            self._db.close()
+            raise
+
+    def _make(self) -> None:
+        """An empty file that only this account can read, before anything's in it."""
+        folders = []
+        above = self.path.absolute().parent
+        while not above.exists() and above != above.parent:
+            folders.append(above)
+            above = above.parent
+        try:
+            for folder in reversed(folders):
+                folder.mkdir(exist_ok=True)
+            fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+        except FileExistsError:
+            return                                                     # somebody else just did
+        except OSError as e:
+            raise StoreError(f"can't make {self.path}: {e.strerror or e}") from None
+        try:
+            if hasattr(os, "geteuid") and os.geteuid() == 0:           # with sudo, in somebody's own folder: it's theirs, or they couldn't read it later
+                owner = above.stat()
+                if owner.st_uid:
+                    os.fchown(fd, owner.st_uid, owner.st_gid)
+                    for folder in folders:
+                        os.chown(folder, owner.st_uid, owner.st_gid, follow_symlinks=False)
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+
+    def _prepare(self) -> None:
+        until = _time.monotonic() + _WAIT
+        while True:
+            try:
+                return self._set_up()
+            except self._error as e:                                   # not everything here waits for another program by itself
+                if "locked" not in str(e) or _time.monotonic() > until:
+                    raise self._failed(e) from None
+                _time.sleep(0.05)
+
+    def _look(self) -> int:
+        """The version of the store that's here, or 0 for an empty file."""
+        kind, version, tables = self._db.execute("SELECT (SELECT application_id FROM pragma_application_id), (SELECT user_version FROM pragma_user_version), "
+                                                 "(SELECT count(*) FROM sqlite_master)").fetchone()
+        if kind != _KIND and (kind or version or tables):
+            raise StoreError(f"{self.path} is a database of something else", hint="name another file")
+        if version > _VERSION:
+            raise StoreError(f"{self.path} was made by a newer hearthglyph", hint="pip install --upgrade hearthglyph")
+        return version
+
+    def _set_up(self) -> None:
+        db = self._db
+        version = self._look()
+        if os.name == "posix" and self.path.stat().st_mode & 0o077:
+            try:
+                self.path.chmod(0o600)
+            except OSError:                                            # another account's, that this one may read
+                pass
+        db.execute("PRAGMA secure_delete = ON")
+        if not version:
+            db.execute("PRAGMA auto_vacuum = INCREMENTAL")             # only before there's anything in it
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                if not self._look():                                   # nobody else has, while this waited
+                    for statement in _TABLES.split(";\n"):
+                        db.execute(statement)
+                    db.execute(f"PRAGMA application_id = {_KIND}")
+                    db.execute(f"PRAGMA user_version = {_VERSION}")
+                db.execute("COMMIT")
+            except BaseException:
+                db.execute("ROLLBACK")
+                raise
+        db.execute("PRAGMA journal_mode = WAL")
+        db.execute("PRAGMA synchronous = NORMAL")
+
+    def _failed(self, e: BaseException) -> StoreError:
+        words = str(e)
+        if "not a database" in words:
+            return StoreError(f"{self.path} isn't a store: it's some other kind of file", hint="name another file")
+        if "readonly" in words or "unable to open" in words:
+            return StoreError(f"can't write to {self.path}", hint="it may be another account's")
+        if "malformed" in words:
+            return StoreError(f"{self.path} is damaged", hint="delete it, or put it out of the way, to start again")
+        return StoreError(f"{self.path}: {words}", hint="another program has kept it busy" if "locked" in words else None)
+
+    def _one(self, sql: str, values: Sequence[Any] = ()) -> Any:
+        row = self._db.execute(sql, values).fetchone()
+        return row[0] if row else None
+
+    def __enter__(self) -> "LogStore":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Close it."""
+        self._db.close()
+
+    # ---- what it keeps
+    @property
+    def limits(self) -> tuple[int, int]:
+        """The most it keeps, in bytes, and for how long, in seconds: 0 is for ever."""
+        try:
+            got = dict(self._db.execute("SELECT name, value FROM settings"))
+        except self._error as e:
+            raise self._failed(e) from None
+        return got.get("most_bytes") or 2 * GIGABYTE, got.get("most_seconds") or 0
+
+    def set_limits(self, size: int | None = None, age: int | None = None) -> int:
+        """Say how much it keeps and for how long, from now on. What's over that is deleted at once.
+
+        :param size: the most bytes (None leaves it as it is)
+        :param age: the most seconds (None leaves it as it is, 0 is for ever)
+        :returns: how many events were deleted
+        """
+        if size is not None and size < _SMALLEST:
+            raise StoreError("a store needs 1MB or more")
+        try:
+            for name, value in (("most_bytes", size), ("most_seconds", age)):
+                if value is not None:
+                    self._db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (name, value))
+        except self._error as e:
+            raise self._failed(e) from None
+        return self.tidy()
+
+    @property
+    def size(self) -> int:
+        """How many bytes of the file have something in them."""
+        try:
+            return (self._one("PRAGMA page_count") - self._one("PRAGMA freelist_count")) * self._one("PRAGMA page_size")
+        except self._error as e:
+            raise self._failed(e) from None
+
+    def __len__(self) -> int:
+        try:
+            return self._one("SELECT count(*) FROM events")
+        except self._error as e:
+            raise self._failed(e) from None
+
+    @property
+    def span(self) -> tuple[_dt.datetime | None, _dt.datetime | None]:
+        """When its first event was, and its last."""
+        try:
+            first, last = self._db.execute("SELECT min(time), max(time) FROM events").fetchone()
+        except self._error as e:
+            raise self._failed(e) from None
+        return _moment(first), _moment(last)
+
+    @property
+    def summary(self) -> str:
+        """What it has and what it keeps, in a line."""
+        n, (first, last), (size, age) = len(self), self.span, self.limits
+        out = f"the store has {n:,} event{'s' * (n != 1)}"
+        if first is not None and last is not None:
+            out += f" from {first:%Y-%m-%d} to {last:%Y-%m-%d}"
+        return out + f", {size_words(self.size)}. It keeps up to {size_words(size)}" + (f", for {age_words(age)}" if age else "")
+
+    def tidy(self) -> int:
+        """Delete what's too old or too much, the oldest first, and give back the room.
+
+        :returns: how many events were deleted
+        """
+        most, age = self.limits
+        gone = 0
+        try:
+            if age:
+                gone += self._db.execute("DELETE FROM events WHERE place < ?", (int((_time.time() - age) * 1e6),)).rowcount
+            while (size := self.size) > most:
+                n = self._one("SELECT count(*) FROM events")
+                if not n:
+                    break
+                few = min(n, max(1, int(n * (1 - 0.95 * most / size))))               # a little more than is needed, so that it isn't at it all the time
+                gone += self._db.execute("DELETE FROM events WHERE id IN (SELECT id FROM events ORDER BY place, id LIMIT ?)", (few,)).rowcount
+            if gone:
+                self._db.execute("PRAGMA incremental_vacuum").fetchall()
+                self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+        except self._error as e:
+            raise self._failed(e) from None
+        return gone
+
+    # ---- adding
+    def add(self, events: Iterable[Event], new: bool = False) -> Added:
+        """Add events, each once. What's added is there even if a later one fails.
+
+        :param events: from one log, in its order: that tells a line that's there twice from one that's been read twice
+        :param new: they've only just happened, so none of them can be there already
+        """
+        out = Added()
+        age = self.limits[1]
+        oldest = int((_time.time() - age) * 1e6) if age else None
+        seen: OrderedDict[bytes, int] = OrderedDict()
+        last: int | None = None
+        rows: list[tuple[Any, ...]] = []
+        for e in events:
+            out.read += 1
+            now = _time.time_ns() // 1000
+            when = _ticks(e.when) if e.when is not None else None
+            last = min(when, now) if when is not None else last        # one without a time stays by the one before it. A clock that's ahead doesn't keep one longer
+            place = last if last is not None else now
+            if oldest is not None and place < oldest:
+                out.too_old += 1
+                continue
+            same = _which(e)
+            turn = seen.pop(same, 0)
+            seen[same] = turn + 1
+            if len(seen) > _ALIKE:
+                seen.popitem(last=False)
+            rows.append((same + turn.to_bytes(4, "big"), place, now, when, e.level or None, *(_text(x) or None for x in (e.what, e.host, e.program, e.user, e.address)), _whole(e.port) or None,
+                         _text(e.message), _whole(e.pid) or None, _text(e.log) or None, json.dumps(e.more, default=str) if e.more else None, _packed(e.raw)))
+            if len(rows) >= _BATCH:
+                self._write(rows, out, new)
+                rows.clear()
+        self._write(rows, out, new)
+        return out
+
+    def _write(self, rows: list[tuple[Any, ...]], out: Added, new: bool) -> None:
+        if not rows:
+            return
+        put = f"INSERT OR IGNORE INTO events (same, place, added, {_COLUMNS}) VALUES ({', '.join('?' * 16)})"
+        try:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                if new:
+                    for row in rows:
+                        same = row[0][:16]
+                        there = self._one("SELECT max(same) FROM events WHERE same BETWEEN ? AND ?", (same + bytes(4), same + b"\xff" * 4))
+                        turn = int.from_bytes(there[16:], "big") + 1 if there else 0
+                        self._db.execute(put, (same + turn.to_bytes(4, "big"), *row[1:]))
+                    n = len(rows)
+                else:
+                    n = self._db.executemany(put, rows).rowcount
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+        except self._error as e:
+            raise self._failed(e) from None
+        out.added += n
+        out.already += len(rows) - n
+        out.removed += self.tidy()
+
+    def add_logs(self, paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None,
+                 zone: _dt.tzinfo | None = None) -> Added:
+        """Add what's in files, in folders of them, or in logs that are open.
+
+        :param paths: as for :func:`~hearthglyph.bench.logs.read_logs`, and so are the rest
+        :raises LogError: a file that's named can't be read. In a folder it's a problem, and the rest are added
+        :raises QueryError: the filter can't be read
+        """
+        fits = _fits(where)
+        out = Added()
+
+        def wanted(log: LogFile) -> Iterator[Event]:
+            for e in log:
+                if (since is not None or until is not None) and (e.when is None or since is not None and e.when < since or until is not None and e.when >= until):
+                    continue
+                if fits(e):
+                    yield e
+        for log, named in _files_in(paths, zone, out.problems):
+            stopped = None
+
+            def careful(log: LogFile = log) -> Iterator[Event]:
+                nonlocal stopped
+                try:
+                    yield from wanted(log)
+                except StoreError:
+                    raise
+                except LogError as e:                                  # what came before it is still added
+                    stopped = e
+            got = self.add(careful())
+            for name in ("read", "added", "already", "too_old", "removed"):
+                setattr(out, name, getattr(out, name) + getattr(got, name))
+            if stopped is not None:
+                if named and not log.count:
+                    raise stopped
+                out.problems.append(stopped.message)
+                if not log.count:
+                    continue
+            if log.damaged:
+                out.problems.append(log.trouble)
+            out.files.append(log)
+        return out
+
+    # ---- reading
+    def events(self, since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> Iterator[Event]:
+        """Its events in order of time, each as it was when it was added.
+
+        :param since: only those from then on (those without a time are left out)
+        :param until: only those before then
+        """
+        tests, values = ["1"], []
+        for t, how in ((since, ">="), (until, "<")):
+            if t is not None:
+                tests.append(f"time {how} ?")
+                values.append(_ticks(t.astimezone()))
+        try:
+            for row in self._db.execute(f"SELECT {_COLUMNS} FROM events WHERE {' AND '.join(tests)} ORDER BY place, id", values):
+                when, level, what, host, program, user, address, port, message, pid, log, more, raw = row
+                yield Event(_moment(when), level or "", what or "", host or "", program or "", user or "", address or "", port or 0, message or "", pid or 0, log or "",
+                            json.loads(more) if more else {}, _unpacked(raw))
+        except self._error as e:
+            raise self._failed(e) from None
+        except (ValueError, zlib.error) as e:
+            raise StoreError(f"{self.path} is damaged: {e}") from None
+
+    def read(self, where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None, most: int = 200_000) -> Reading:
+        """Its events that fit, as :func:`~hearthglyph.bench.logs.read_logs` gives them."""
+        got = read_logs([_Stored(self, since, until)], where, since, until, most=most)
+        got.notes.append(self.summary)
+        return got

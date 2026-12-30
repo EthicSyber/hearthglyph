@@ -5,7 +5,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 TARGETS = {
     "title": "launcher with everything below (default)",
@@ -315,6 +315,11 @@ def build_parser() -> argparse.ArgumentParser:
                                "printed, in order of time. --filter keeps only some, and --since those from a time on.")
     lg.add_argument("--until", metavar="WHEN", default="", help="only what happened before then (as --since; a day counts whole)")
     lg.add_argument("--zone", metavar="ZONE", default="", help="the time zone of times that don't say theirs: utc, +02:00, Europe/London (default: this computer's)")
+    lg.add_argument("--store", action="store_true", help="add the events to the store, a file on this computer that keeps them: each is there once, even if it's read twice")
+    lg.add_argument("--stored", action="store_true", help="show the store's events, with --filter, --since and --until, instead of reading a log")
+    lg.add_argument("--limit", metavar="HOW MUCH", default="", help="how much the store keeps, and for how long: 90d, 2GB, or 90d,2GB (it's 2GB, for ever, until you say). "
+                    "What's over that is deleted, the oldest first")
+    lg.add_argument("--store-file", metavar="FILE", default="", help="another file for the store (default: logs.db in hearthglyph's data folder)")
     lg.add_argument("--everything", action="store_true", help="this Mac's own log: everything it writes, not only sign-ins, administrator rights and other programs' errors")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -379,7 +384,12 @@ def _version() -> str:
 def main(argv: list[str] | None = None) -> int:
     """Entry point for the ``hearthglyph`` command."""
     ap = build_parser()
-    args = ap.parse_args(argv)
+    args, others = ap.parse_known_args(argv)
+    if any(x[:1] == "-" and x != "-" for x in others):
+        ap.error(f"unrecognized arguments: {' '.join(others)}")
+    if others and args.what == "title" and "title" not in (sys.argv[1:] if argv is None else argv):
+        args.what = others.pop(0)
+    args.args += others                                    # some Pythons don't take what's after an option (logs --follow FILE) for what it is
     from .errors import HearthglyphException
     from .term import set_theme
     if args.theme:
@@ -1556,9 +1566,50 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     return 1 if all(w.problem for w in walls) else 0
 
 
+def _store_limits(args: argparse.Namespace) -> None:
+    """Say how much the store keeps."""
+    from .bench.logstore import LogStore, parse_limits
+    size, age = parse_limits(args.limit)
+    with LogStore(args.store_file or None) as store:
+        gone = store.set_limits(size, age)
+        if gone:
+            print(f"deleted {gone:,} event{'s' * (gone != 1)} that {'was' if gone == 1 else 'were'} over that")
+        if not args.store and not args.stored:
+            print("· " + store.summary, file=sys.stderr)
+
+
+def _store_logs(args: argparse.Namespace, paths: list[Any], since: Any, until: Any, zone: Any, not_read: Callable[[str], None]) -> int:
+    """Add what's in logs to the store, and say what came of it."""
+    import datetime
+    from .bench.logstore import LogStore, age_words
+    from .bench.ownlog import own_logs
+    notes: list[str] = []
+    problems: list[str] = []
+    if not paths:
+        since = since or (until or datetime.datetime.now().astimezone()) - datetime.timedelta(hours=1 if sys.platform == "darwin" else 24)
+        paths, notes, problems = own_logs(since, until, args.everything)
+    with LogStore(args.store_file or None) as store:
+        got = store.add_logs(paths, args.filter, since, until, zone)
+        print(f"added {got.added:,} event{'s' * (got.added != 1)} to {store.path}")
+        if got.already:
+            print(f"· there already: {got.already:,}", file=sys.stderr)
+        if got.too_old:
+            print(f"· too old to keep, as the store keeps {age_words(store.limits[1])}: {got.too_old:,}", file=sys.stderr)
+        if got.removed:
+            print(f"· deleted from the store to make room, the oldest first: {got.removed:,}", file=sys.stderr)
+        if got.unread:
+            print(f"· lines that fit no kind of log it knows, kept as they were written: {got.unread:,}", file=sys.stderr)
+        print("· " + store.summary, file=sys.stderr)
+    for note in notes:
+        print("· " + note, file=sys.stderr)
+    for problem in problems + got.problems:
+        not_read(problem)
+    return 0 if got.read else 1
+
+
 def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import json
-    from .bench.logs import COLUMNS, LEVELS, Event, LogFile, events_csv, one_line, parse_moment, parse_zone, read_logs
+    from .bench.logs import COLUMNS, LEVELS, Event, LogFile, Reading, events_csv, one_line, parse_moment, parse_zone, read_logs
     from .bench.ownlog import follow_logs, own_notes, read_own_log
     from .errors import HearthglyphException
     from .term.logs import QueryError, compile_query
@@ -1566,6 +1617,17 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("logs prints --format text, json or csv")
     if args.follow and (args.format == "csv" or args.since or args.until or "-" in args.args):
         ap.error("--follow shows events from now on, as --format text or json: it goes without --since, --until, --format csv and -")
+    keeping = args.store or args.stored or args.limit
+    if args.store_file and not keeping:
+        ap.error("--store-file says where the store is: it goes with --store, --stored or --limit")
+    if keeping and args.follow:
+        ap.error("--follow shows events, and doesn't use the store")
+    if args.stored and (args.store or args.args or args.everything):
+        ap.error("--stored shows what's in the store: it goes without files, --store and --everything")
+    if args.store and args.format:
+        ap.error("--store adds events and shows none: --stored --format shows them")
+    if args.limit and args.args and not args.store:
+        ap.error("--limit is for the store: with files, it goes with --store")
     if args.everything and args.args:
         ap.error("--everything is for this computer's own log: a file is always read whole")
 
@@ -1579,7 +1641,19 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         zone = parse_zone(args.zone) if args.zone else None
         since = parse_moment(args.since) if args.since else None
         until = parse_moment(args.until, end=True) if args.until else None
+        if args.limit:
+            _store_limits(args)
+        if args.limit and not (args.store or args.stored):
+            return 0
         paths = [LogFile(sys.stdin.buffer, "what was piped in", zone) if x == "-" else x for x in args.args]
+        if args.store:
+            return _store_logs(args, paths, since, until, zone, not_read)
+        if args.stored:
+            from .bench.logstore import LogStore
+
+            def stored(where: str = "") -> Reading:
+                with LogStore(args.store_file or None, create=False) as store:
+                    return store.read(where, since, until)
         if args.follow:
             print("What happens from now on, until ctrl+c:", file=sys.stderr, flush=True)
             for note in own_notes(args.everything) if not args.args else ():
@@ -1596,10 +1670,13 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             return 0
         if not args.format and sys.stdout.isatty() and "-" not in args.args:
             from .bench.logs_ui import run_logs
+            if args.stored:
+                run_logs(stored, args.filter, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+                return 0
             run_logs((lambda: read_logs(paths, since=since, until=until, zone=zone)) if paths else lambda: read_own_log(since, until, everything=args.everything),
                      args.filter, (lambda stop: follow_logs(args.args, everything=args.everything, zone=zone, stop=stop)) if not until else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
             return 0
-        got = read_logs(paths, args.filter, since, until, zone) if paths else read_own_log(since, until, args.filter, args.everything)
+        got = stored(args.filter) if args.stored else read_logs(paths, args.filter, since, until, zone) if paths else read_own_log(since, until, args.filter, args.everything)
     except KeyboardInterrupt:
         return 0
     except QueryError as e:

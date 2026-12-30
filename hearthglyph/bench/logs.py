@@ -898,6 +898,11 @@ class LogFile:
         self.format = ""
         self.count = self.unread = self.damaged = 0
 
+    @property
+    def trouble(self) -> str:
+        """What to say about the places that are ``damaged``."""
+        return f"{self.name}: it's damaged in {self.damaged:,} place{'s' if self.damaged > 1 else ''}, or was copied while in use; the rest is read" if self.damaged else ""
+
     def __iter__(self) -> Iterator[Event]:
         for e in self._events():
             self.count += 1
@@ -1197,7 +1202,7 @@ def read_logs(paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = 
             if not log.count:
                 continue
         if log.damaged:
-            out.problems.append(f"{log.name}: it's damaged in {log.damaged:,} place{'s' if log.damaged > 1 else ''}, or was copied while in use; the rest is read")
+            out.problems.append(log.trouble)
         out.files.append(log)
     out.names = list(names)
     if where.strip() and out.read:

@@ -109,6 +109,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: logs](#workbench-logs)
 - [Workbench: this computer's own log](#workbench-this-computers-own-log)
 - [Workbench: Windows event log files](#workbench-windows-event-log-files)
+- [Workbench: the store of events](#workbench-the-store-of-events)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
@@ -8694,6 +8695,8 @@ that can't be read. It can be gone through once.
 - `like` — earlier lines of the same log, to tell what kind it is by
 :raises LogError: it can't be read, or isn't a log in text
 
+- `.trouble` — What to say about the places that are `damaged`.
+
 ### `Event(when: _dt.datetime | None = None, level: str = '', what: str = '', host: str = '', program: str = '', user: str = '', address: str = '', port: int = 0, message: str = '', pid: int = 0, log: str = '', more: dict[str, Any] = <factory>, raw: str = '')`
 
 *class*
@@ -8829,6 +8832,75 @@ that's damaged. `number` is 0 where even that is lost.
 *exception* · extends `HearthglyphException`
 
 It isn't an .evtx file, or none of it can be read.
+
+## Workbench: the store of events
+
+`hearthglyph.bench.logstore` — What ``hearthglyph logs --store``, ``--stored`` and ``--limit`` use: events of every kind kept in one sqlite file, each once.
+
+### `LogStore(path: 'str | os.PathLike[str] | None' = None, create: bool = True)`
+
+*class*
+
+The store, opened. It's made if it isn't there. Several programs can have it open at once.
+
+- `path` — its file (`store_path` unless you say)
+- `create` — make it if it isn't there
+:raises StoreError: it can't be opened, or the file is something else
+
+- `.close() -> None` — Close it.
+- `.limits` — The most it keeps, in bytes, and for how long, in seconds: 0 is for ever.
+- `.set_limits(size: int | None = None, age: int | None = None) -> int` — Say how much it keeps and for how long, from now on. What's over that is deleted at once.
+- `.size` — How many bytes of the file have something in them.
+- `.span` — When its first event was, and its last.
+- `.summary` — What it has and what it keeps, in a line.
+- `.tidy() -> int` — Delete what's too old or too much, the oldest first, and give back the room.
+- `.add(events: Iterable[Event], new: bool = False) -> Added` — Add events, each once. What's added is there even if a later one fails.
+- `.add_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None) -> Added` — Add what's in files, in folders of them, or in logs that are open.
+- `.events(since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> Iterator[Event]` — Its events in order of time, each as it was when it was added.
+- `.read(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, most: int = 200000) -> Reading` — Its events that fit, as `hearthglyph.bench.logs.read_logs` gives them.
+
+### `Added(read: int = 0, added: int = 0, already: int = 0, too_old: int = 0, removed: int = 0, files: list[LogFile] = <factory>, problems: list[str] = <factory>, notes: list[str] = <factory>)`
+
+*class*
+
+What came of adding events: how many were `read` and fitted, how many of those were `added`, were there `already`, or were `too_old`
+to keep, and how many were `removed` because the store was full or they had become too old. `files`, `problems` and `notes` are as in
+`hearthglyph.bench.logs.Reading`.
+
+- `.unread` — How many lines fitted no kind of log. They're kept as they were written.
+
+### `store_path() -> Path`
+
+*function*
+
+Where the store is, unless you say: `logs.db` in the folder for hearthglyph's data.
+
+### `parse_limits(text: str) -> tuple[int | None, int | None]`
+
+*function*
+
+How much to keep and for how long, as `(bytes, seconds)`: `"90d"`, `"2GB"`, or `"90d,2GB"`. What isn't said is None, and `forever`
+is 0 seconds.
+
+:raises StoreError: it can't be read
+
+### `size_words(n: int) -> str`
+
+*function*
+
+`1.5 MB`.
+
+### `age_words(seconds: int) -> str`
+
+*function*
+
+`90 days`.
+
+### `StoreError`
+
+*exception* · extends `LogError`
+
+The store can't be opened, read or written.
 
 ## Workbench: the logs screens
 

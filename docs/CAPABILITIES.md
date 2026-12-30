@@ -942,6 +942,23 @@ echo "Defaults log_allowed" | sudo tee /etc/sudoers.d/log_allowed
 sudo visudo -c
 ```
 
+**Keeping events:** logs are thrown away by the computers that write them, often after days. The store keeps their events in one file on this
+computer, and nothing leaves it.
+
+```sh
+hearthglyph logs /var/log/auth.log --store               # add what's in a file, or a folder
+hearthglyph logs --store --since 7d                      # or this computer's own log
+hearthglyph logs --stored --filter "what = sign-in-failed" --since 30d
+hearthglyph logs --limit 90d,2GB                         # keep 90 days, and 2 GB at most
+```
+
+- An event is there once, however often its log is read, so a log can be added again as it grows. A line that a log has three times is there three times.
+- Until you say otherwise it keeps 2 GB, and for ever. What's over a limit is deleted, the oldest first, and can't be brought back. An event that's already
+  too old isn't added, and the command says so: that matters when you add an old log.
+- It's `logs.db` in hearthglyph's data folder, or where `--store-file` says, and only your account can read it. It isn't encrypted. Deleting the file
+  (while nothing uses it) empties the store.
+- Two events count as the same if their time and words are, so an identical line from two computers that don't give their names is kept once.
+
 Every event has `time`, `level`, `what`, `host`, `program`, `user`, `address`, `port` and `message` where the log says so, and whatever else
 it had under the log's own names. `what` is what happened, for the events that matter most: `sign-in`, `sign-in-failed`, `admin`,
 `account-added`, `service-failed`, `program-crashed`, `blocked`, `log-cleared` and others. On the screen, enter shows an event in full with

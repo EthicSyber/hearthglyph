@@ -30,7 +30,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--for {windows,mac,linux}] [--tries] [--changes] [--apply]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
                    [--fetch LIST] [--blocked] [--live] [--answer-in SECONDS]
-                   [--until WHEN] [--zone ZONE] [--everything]
+                   [--until WHEN] [--zone ZONE] [--store] [--stored]
+                   [--limit HOW MUCH] [--store-file FILE] [--everything]
                    [--every SECONDS] [--slow MS] [--rounds N]
                    [--capture IFACE] [--interfaces] [--filter EXPR]
                    [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
@@ -352,6 +353,16 @@ logs:
                         counts whole)
   --zone ZONE           the time zone of times that don't say theirs: utc,
                         +02:00, Europe/London (default: this computer's)
+  --store               add the events to the store, a file on this computer
+                        that keeps them: each is there once, even if it's read
+                        twice
+  --stored              show the store's events, with --filter, --since and
+                        --until, instead of reading a log
+  --limit HOW MUCH      how much the store keeps, and for how long: 90d, 2GB,
+                        or 90d,2GB (it's 2GB, for ever, until you say). What's
+                        over that is deleted, the oldest first
+  --store-file FILE     another file for the store (default: logs.db in
+                        hearthglyph's data folder)
   --everything          this Mac's own log: everything it writes, not only
                         sign-ins, administrator rights and other programs'
                         errors
