@@ -433,7 +433,7 @@ def test_menu(pilot, snapshot):
 
 ## Tools
 
-Fifteen workbenches come with it, built from the same toolkit. Each one has a screen, and a
+Sixteen workbenches come with it, built from the same toolkit. Each one has a screen, and a
 command-line mode that prints, so it works in pipes and scripts.
 
 ```sh
@@ -449,6 +449,7 @@ hearthglyph sockets mail.example.com:25        # talk to a service by hand (TCP,
 hearthglyph ports                    # what's listening on this computer, which program, who can reach it
 hearthglyph scan                     # the devices on your own network: names, what they are, how they answered
 hearthglyph firewall                 # your firewall's rules in one form, on macOS, Linux and Windows
+hearthglyph logs /var/log            # logs of every kind in the same fields: who signed in, what failed, what was blocked
 hearthglyph netwatch github.com 192.168.1.1:80   # live latency, loss and traffic, with alerts
 hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites, DNS, every packet
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
@@ -894,6 +895,29 @@ anywhere, or anything the program sends. If nobody answers in 30 seconds (`--ans
 - It doesn't hold up connections that were open already, what stays on the computer, what passes through for containers, or anything but TCP, UDP and pings.
 - A rule for a program goes by its path, so one for `/usr/bin/python3` counts for every script it runs. The screen shows how it was started.
 - A program that has sent something and gone at once can't always be told.
+
+**Logs:** `hearthglyph logs FILE ...` reads logs of any kind into the same fields, so that one filter works on all of them. Give it
+files, a folder, or `-` for what's piped in; it works out what each one is, and puts everything in order of time. Nothing is changed.
+
+```sh
+hearthglyph logs /var/log/auth.log /var/log/nginx --since 2d
+hearthglyph logs auth.log --filter "what = sign-in-failed and address = 203.0.113.*"
+hearthglyph logs server/ --filter "level >= warn" --format csv > trouble.csv      # or text, or json
+```
+
+| Log | How to get it into a file |
+|---|---|
+| Linux and macOS system logs, a program's own, nginx, Apache, IIS, Windows Firewall | they're files already |
+| the systemd journal | `journalctl -o json --since today > journal.json` |
+| the macOS log | `log show --last 1h --style ndjson > mac.json` (any other style works too) |
+| Windows events | `wevtutil qe Security /f:xml /c:5000 /rd:true > events.xml`, or save as XML from Event Viewer |
+| JSON, one object to a line or a list, and `key=value` | |
+
+Every event has `time`, `level`, `what`, `host`, `program`, `user`, `address`, `port` and `message` where the log says so, and whatever else
+it had under the log's own names. `what` is what happened, for the events that matter most: `sign-in`, `sign-in-failed`, `admin`,
+`account-added`, `service-failed`, `program-crashed`, `blocked`, `log-cleared` and others. On the screen, enter shows an event in full with
+the log's own words, `/` filters, `p` keeps warnings and worse, and `i` sums a column up. A line that fits no kind of log is kept as it was
+written, and counted. Times that don't say their zone are taken to be in this computer's: `--zone utc` changes that.
 
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
@@ -1583,7 +1607,7 @@ hearthglyph/
   testing.py  the pytest plugin (pilot and snapshot fixtures)
     widgets/  basic, controls, data, containers, progress, textarea, viewers, explore, charts
   bench/      the workbenches: decode, url (and its network checks), http, ip, dns (and mail checks), headers,
-              sockets, ports, scan, firewall, netwatch, pcap, colors
+              sockets, ports, scan, firewall, logs, netwatch, pcap, colors
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the fourteen built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI,

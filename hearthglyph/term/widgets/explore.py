@@ -5,7 +5,7 @@ rows, with a filter language, summaries, drill-down, copy and export) and :class
 from __future__ import annotations
 
 import os
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from ...errors import HearthValueError
 from ..buffer import Surface
@@ -51,15 +51,19 @@ class RecordView(Widget):
     :param app: the :class:`App`, needed for copying and exporting
     :param query: a filter to start with
     :param hide_empty: start with columns that have no values hidden (``X`` shows them)
+    :param orders: columns whose words have an order, for filters like ``level >= warn``
+        (see :func:`~hearthglyph.term.logs.compile_query`)
     """
     can_focus = True
     SUMMARY_WIDTH = 34
 
     def __init__(self, columns: Sequence[str], rows: Iterable[dict[str, Any]] = (), *, app: Any = None,
-                 query: str = "", title: str | None = None, hide_empty: bool = True):
+                 query: str = "", title: str | None = None, hide_empty: bool = True,
+                 orders: "Mapping[str, Mapping[str, int]] | None" = None):
         super().__init__()
         rows = list(rows)
         self.names = list(columns)
+        self.orders = orders
         if not self.names:
             raise HearthValueError("a RecordView needs at least one column")
         self.app = app
@@ -137,7 +141,7 @@ class RecordView(Widget):
 
         :raises QueryError: if the filter can't be read (the old one stays)
         """
-        fn = compile_query(text, self.names)
+        fn = compile_query(text, self.names, self.orders)
         self.query = text.strip()
         self.error = None
         self.table.filter(fn=fn if self.query else None)

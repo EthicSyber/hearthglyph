@@ -67,10 +67,13 @@ the last.
 ## The security track
 
 **0.25, SIEM core:**
-- ingest from files, syslog, journald, the macOS log and Windows event logs
-- parsing into common fields
+- logs of every kind read from files into common fields (built: `hearthglyph logs`)
+- this computer's own log, as it happens: journald, the macOS log and Windows event logs
+- saved Windows logs (.evtx), read on any computer
 - storage on sqlite with search
+- a collector that keeps gathering, syslog from other devices included
 - a forwarder
+- an editor for log formats of your own
 
 **0.26, SIEM detection and response:**
 - detection rules, including Sigma

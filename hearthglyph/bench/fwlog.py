@@ -125,7 +125,7 @@ def _kernel(line: str, today: _dt.date) -> LogEntry | None:
     if not m:
         return None
     outer = m[3].split(" [", 1)[0]                                     # an ICMP error has the packet it's about in brackets
-    got = dict(re.findall(r"(\w+)=(\S*)", outer))
+    got = dict(re.findall(r"\b(\w{1,32})=(\S*)", outer))
     if "SRC" not in got or "DST" not in got:
         return None
     before = re.sub(r"^.*?\bkernel: *|^\d{4}-\d\d-\d\dT\S+ ", "", re.sub(r"\[ *\d+\.\d+\] ", "", line[:m.start()], count=1))

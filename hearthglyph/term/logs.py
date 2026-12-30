@@ -23,7 +23,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from ..errors import HearthValueError, StorageError
 
@@ -201,7 +201,7 @@ def _json(line: str) -> dict[str, Any] | None:
     return rec
 
 
-_PAIR = re.compile(r'([A-Za-z_@][\w.\-/@]*)=("(?:[^"\\]|\\.)*"|\'[^\']*\'|[^\s"]*)')
+_PAIR = re.compile(r'(?<![\w.\-/@])([\w.\-/@]+)=("(?:[^"\\]|\\.)*"|\'[^\']*\'|[^\s"]*)')
 
 
 def _logfmt(line: str) -> dict[str, Any] | None:
@@ -212,8 +212,8 @@ def _logfmt(line: str) -> dict[str, Any] | None:
     leftover = []
     last = 0
     for m in pairs:
-        if m.start() > 0 and not line[m.start() - 1].isspace():
-            continue                                   # "a=b=c" or "x?a=b": not a pair of its own
+        if m.start() > 0 and not line[m.start() - 1].isspace() or not re.match(r"[A-Za-z_@]", m.group(1)):
+            continue                                   # "a=b=c", "x?a=b" or "7=b": not a pair of its own
         leftover.append(line[last:m.start()])
         last = m.end()
         k, v = m.group(1), m.group(2)
@@ -484,7 +484,20 @@ def _text(v: Any) -> str:
     return str(v)
 
 
-def compile_query(text: str, columns: "Sequence[str] | None" = None) -> Callable[[dict[str, Any]], bool]:
+def _by_rank(col: str, op: str, want: int, ranks: "Mapping[str, int]") -> Callable[[dict[str, Any]], bool]:
+    """Compare a column whose words have an order. A word that isn't one of them doesn't match, except with ``!=``."""
+    def fits(row: dict[str, Any]) -> bool:
+        cell = _get(row, col)
+        have = None if cell is None else ranks.get(_text(cell).lower())
+        if have is None:
+            return op == "!=" and cell is not None
+        return {"=": have == want, "==": have == want, "!=": have != want,
+                "<": have < want, "<=": have <= want, ">": have > want, ">=": have >= want}[op]
+    return fits
+
+
+def compile_query(text: str, columns: "Sequence[str] | None" = None,
+                  orders: "Mapping[str, Mapping[str, int]] | None" = None) -> Callable[[dict[str, Any]], bool]:
     """Turn a filter into a function that says whether a row matches.
 
     * ``status >= 400`` - compare a column (``=`` ``!=`` ``<`` ``<=`` ``>`` ``>=``); numbers
@@ -498,6 +511,9 @@ def compile_query(text: str, columns: "Sequence[str] | None" = None) -> Callable
     (except ``!=``). An empty filter matches everything.
 
     :param columns: the column names, so a misspelt one is reported instead of matching nothing
+    :param orders: columns whose words have an order, each with its words (in lower case) and their
+        places in it: ``{"level": {"info": 0, "warn": 1, "error": 2}}`` lets ``level >= warn`` work.
+        Two words with the same place are the same
     :raises QueryError: if the filter can't be read (``position`` says where)
     """
     toks = _tokens(text)
@@ -545,6 +561,12 @@ def compile_query(text: str, columns: "Sequence[str] | None" = None) -> Callable
             if vk not in ("word", "str"):
                 raise QueryError(f"{op!r} needs a value after it", position=vat if vk else op_at)
             col = column(val, at)
+            ranks = orders.get(col) if orders else None
+            if ranks and op not in ("~", "!~") and want_text.lower() in ranks:
+                return _by_rank(col, op, ranks[want_text.lower()], ranks)
+            if ranks and op in ("<", "<=", ">", ">="):
+                raise QueryError(f"{want_text!r} isn't one of {col}'s words", position=vat,
+                                 hint=", ".join({n: w for w, n in reversed(ranks.items())}[n] for n in sorted(set(ranks.values()))))
             want = _cmp_value(want_text) if vk == "word" else want_text
             rx = None
             if op in ("~", "!~"):

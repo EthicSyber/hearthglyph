@@ -106,6 +106,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the firewall's log](#workbench-the-firewalls-log)
 - [Workbench: the live filter](#workbench-the-live-filter)
 - [Workbench: the live filter screen](#workbench-the-live-filter-screen)
+- [Workbench: logs](#workbench-logs)
+- [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -8644,6 +8646,137 @@ A question that has just appeared takes no answer for a moment, so that a key me
 
 Open the screen on a filter that has been started. The filter goes on until it's stopped.
 
+## Workbench: logs
+
+`hearthglyph.bench.logs` — What ``hearthglyph logs`` uses: logs of every kind read into the same fields. Nothing is changed.
+
+### `read_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None, most: int = 200000) -> Reading`
+
+*function*
+
+Read logs, whatever kinds they are, into one list in order of time.
+
+- `paths` — files, and folders of them
+- `where` — keep only what fits a filter: `what = sign-in-failed and address = 203.0.113.*`, `level >= warn`. Its fields are
+    :data:`COLUMNS` and whatever else the logs have
+- `since` — keep only what happened then or later (events without a time are left out)
+- `until` — keep only what happened before
+- `zone` — the time zone of times that don't say theirs (this computer's unless you say)
+- `most` — how many events to keep: the latest
+:raises LogError: a file that's named can't be read. In a folder it's a problem, and the rest are read
+:raises QueryError: the filter can't be read, or names a field that no event has
+
+### `Reading(events: list[Event] = <factory>, files: list[LogFile] = <factory>, problems: list[str] = <factory>, read: int = 0, left_out: int = 0, names: list[str] = <factory>)`
+
+*class*
+
+What `read_logs` found: the `events` in order of time, the `files` they're from, and the `problems` that kept something
+from being read. `read` counts every event there was, and `left_out` those that fitted but were too many to keep.
+
+- `.unread` — How many lines fitted no kind of log. They're kept as they were written.
+- `.summary` — In a line.
+
+### `LogFile(source: 'str | os.PathLike[str] | BinaryIO | Iterable[str]', name: str = '', zone: _dt.tzinfo | None = None, newest: _dt.date | None = None)`
+
+*class*
+
+One log, read as it's gone through: `for event in LogFile(path)`. Afterwards `format` says what it was, `count` how many events it
+had and `unread` how many of its lines fitted nothing (they're events with only a message). It can be gone through once.
+
+- `source` — a file, what's open already (in bytes), or lines of text. Files packed with gzip, bzip2 or xz are unpacked
+- `name` — what to call it
+- `zone` — the time zone of times that don't say theirs (this computer's unless you say)
+- `newest` — the day it was last written to, for times without a year
+:raises LogError: it can't be read, or isn't a log in text
+
+### `Event(when: _dt.datetime | None = None, level: str = '', what: str = '', host: str = '', program: str = '', user: str = '', address: str = '', port: int = 0, message: str = '', pid: int = 0, log: str = '', more: dict[str, Any] = <factory>, raw: str = '')`
+
+*class*
+
+One thing that happened. An empty field means the log didn't say.
+
+`when` is in this computer's time zone. `level` is one of `debug info notice warn error crit alert emerg`, and `what` one of
+:data:`WHAT`. `user` is who it's about, and `address` and `port` are the other end's: where somebody came from. `log` is the kind
+of log it was in, `more` has the fields that have no place of their own, and `raw` the original words.
+
+- `.row() -> dict[str, Any]` — It as a row to filter: every field by name, those of `more` too, and None for what the log didn't say.
+- `.to_dict() -> dict[str, Any]` — What's known, ready for JSON.
+
+### `parse_moment(text: str, now: _dt.datetime | None = None, end: bool = False) -> _dt.datetime`
+
+*function*
+
+A moment as people write it: `30m`, `2h`, `7d` or `1w` ago, `today`, `yesterday`, `10:30` today, `2026-12-30`, or
+`2026-12-30 10:30`.
+
+- `end` — give the end of a day that's named, not its beginning
+:raises LogError: it can't be read
+
+### `parse_zone(text: str) -> _dt.tzinfo`
+
+*function*
+
+A time zone: `utc`, `+02:00`, or a name such as `Europe/London`.
+
+:raises LogError: there's no such zone
+
+### `events_csv(events: Iterable[Event]) -> str`
+
+*function*
+
+Events as CSV, a row each, with what has no column of its own as JSON in `more`.
+
+### `one_line(text: str, width: int = 0) -> str`
+
+*function*
+
+Text that's safe to print: a log can hold anything, so whatever would move the cursor or change a colour is shown, not done.
+With `width`, cut to that many letters.
+
+### `LogError`
+
+*exception* · extends `HearthglyphException`
+
+A log can't be read.
+
+## Workbench: the logs screens
+
+`hearthglyph.bench.logs_ui`
+
+### `LogsScene(reading: 'Reading | Callable[[], Reading]', query: str = '')`
+
+*class* · extends `Scene`
+
+Events in one table, in order of time, with the chosen one below. Enter shows it in full, `/` filters (`what = sign-in-failed`), `p` keeps
+only warnings and worse, and `i` sums a column up. `r` reads the logs again.
+
+- `reading` — what's been read, or what reads it (it's run in the background)
+- `query` — a filter to start with
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.refresh() -> None` — Read the logs again.
+- `.current` — The chosen event.
+- `.worries() -> None` — Keep only warnings and worse, or show everything the filter lets through again.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `EventScene(event: Event)`
+
+*class* · extends `Scene`
+
+One event in full: what it says, every field, and the log's own words. `ctrl+y` copies those.
+
+- `.copy() -> None` — Copy the event as the log had it.
+- `.lines(width: int) -> list[tuple[str, Any]]` — What's shown, with a style for each line.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_logs(reading: 'Reading | Callable[[], Reading]', query: str = '', **app_options: Any) -> None`
+
+*function*
+
+Open the logs screen.
+
 ## Workbench: netwatch
 
 `hearthglyph.bench.netwatch` — What ``hearthglyph netwatch`` uses: hosts' latency and loss round after round, and interface traffic.
@@ -10196,7 +10329,7 @@ ISO 8601 (`2024-01-15T10:00:00Z`, with or without `T`, fractions and offsets), t
 server shape (`10/Oct/2024:13:55:36 -0700`), the syslog shape (`Oct 11 22:14:15`, in
 `year` or this year), and Unix times in seconds or milliseconds (as numbers).
 
-### `compile_query(text: str, columns: 'Sequence[str] | None' = None) -> Callable[[dict[str, Any]], bool]`
+### `compile_query(text: str, columns: 'Sequence[str] | None' = None, orders: 'Mapping[str, Mapping[str, int]] | None' = None) -> Callable[[dict[str, Any]], bool]`
 
 *function*
 
@@ -10213,6 +10346,9 @@ Column names ignore case. Rows without a value for a column don't match a compar
 (except `!=`). An empty filter matches everything.
 
 - `columns` — the column names, so a misspelt one is reported instead of matching nothing
+- `orders` — columns whose words have an order, each with its words (in lower case) and their
+    places in it: `{"level": {"info": 0, "warn": 1, "error": 2}}` lets `level >= warn` work.
+    Two words with the same place are the same
 :raises QueryError: if the filter can't be read (`position` says where)
 
 ### `QueryError`
@@ -10355,7 +10491,7 @@ One difference between two JSON values.
 
 `hearthglyph.term.widgets.explore` — A table of records with filters, summaries, drill-down, copy and export; and a diff viewer.
 
-### `RecordView(columns: Sequence[str], rows: Iterable[dict[str, Any]] = (), *, app: Any = None, query: str = '', title: str | None = None, hide_empty: bool = True)`
+### `RecordView(columns: Sequence[str], rows: Iterable[dict[str, Any]] = (), *, app: Any = None, query: str = '', title: str | None = None, hide_empty: bool = True, orders: 'Mapping[str, Mapping[str, int]] | None' = None)`
 
 *class* · extends `Widget`
 
@@ -10378,6 +10514,8 @@ Keys (besides the table's own: arrows, `s` to sort by the current column):
 - `app` — the `App`, needed for copying and exporting
 - `query` — a filter to start with
 - `hide_empty` — start with columns that have no values hidden (`X` shows them)
+- `orders` — columns whose words have an order, for filters like `level >= warn`
+    (see `hearthglyph.term.logs.compile_query`)
 
 - `.from_log(source: 'str | os.PathLike[str] | Iterable[str]', fmt: Any = None, **kw: Any) -> 'RecordView'` — A view of a log file (a path) or of log lines, read with `hearthglyph.term.logs.parse_log` (format worked out unless given).
 - `.rows` — Every row.

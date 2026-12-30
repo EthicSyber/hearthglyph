@@ -25,20 +25,20 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--timeout SECONDS] [--pace N] [--ports PORTS]
                    [--services FILE] [--check WHICH] [--checks FILE]
                    [--weaknesses] [--look-up PRODUCT] [--update] [--save FILE]
-                   [--open FILE] [--since FILE] [--repeat MINUTES]
+                   [--open FILE] [--since WHEN] [--repeat MINUTES]
                    [--networks] [--allowed WORDS] [--audit]
                    [--for {windows,mac,linux}] [--tries] [--changes] [--apply]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
                    [--fetch LIST] [--blocked] [--live] [--answer-in SECONDS]
-                   [--every SECONDS] [--slow MS] [--rounds N]
-                   [--capture IFACE] [--interfaces] [--filter EXPR]
-                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
-                   [--protocols] [--messages] [--extract DIR] [--packets N]
-                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
-                   [--watch-cpu] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--until WHEN] [--zone ZONE] [--every SECONDS] [--slow MS]
+                   [--rounds N] [--capture IFACE] [--interfaces]
+                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
+                   [--protocol FILE] [--protocols] [--messages]
+                   [--extract DIR] [--packets N] [--seconds S] [--level N]
+                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -48,9 +48,9 @@ positional arguments:
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, scan, checkedit,
-                        firewall, netwatch, pcap, headers, ruleedit, colors,
-                        fx, particles, cyber, retro, ui, bigtext, road,
-                        monsteredit, defence, mission, rtsmap, unitedit,
+                        firewall, logs, netwatch, pcap, headers, ruleedit,
+                        colors, fx, particles, cyber, retro, ui, bigtext,
+                        road, monsteredit, defence, mission, rtsmap, unitedit,
                         lootedit, delve, wing, drive, hearth, fall, beat,
                         banners, front, hold, crypt, dungeon, dungeonedit,
                         stageedit, fighteredit, moveedit, duel, trials, talos,
@@ -280,7 +280,9 @@ ports and scan:
   --save FILE           scan: save it: .json to open or compare later, .html
                         for a report to read or print, .csv for a table
   --open FILE           scan: show a scan saved as .json, instead of scanning
-  --since FILE          scan: say what's new since a scan saved as .json
+  --since WHEN          scan: say what's new since a scan saved as .json (its
+                        file). logs: only from then on (30m, 2h, 7d, today,
+                        2026-12-30, "2026-12-30 10:30")
   --repeat MINUTES      scan: do it again every so often, and say what's new
                         each time (--rounds N to stop after N)
   --networks            scan: list the networks this computer is on, and stop
@@ -341,6 +343,14 @@ firewall:
                         file's default counts (default 30 seconds; without a
                         file it's blocked)
 
+logs:
+  Reads files, folders of them, or what's piped in (-). With --format (or when the output isn't a terminal) the events are printed, in order of time. --filter keeps only some, and --since those from a time on.
+
+  --until WHEN          only what happened before then (as --since; a day
+                        counts whole)
+  --zone ZONE           the time zone of times that don't say theirs: utc,
+                        +02:00, Europe/London (default: this computer's)
+
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.
 
@@ -356,7 +366,9 @@ pcap:
   --interfaces          list the network interfaces to capture on
   --filter EXPR         keep only some packets, live or from a file: "tcp port
                         80,443 and net 10.0.0.0/8", "not (arp or port dns)",
-                        "syn and not ack", "len > 1000"
+                        "syn and not ack", "len > 1000". logs: keep only some
+                        events: "what = sign-in-failed", "level >= warn and
+                        host = web*"
   --write FILE          save the live capture to a file too (.pcap, or
                         .pcapng)
   --rotate WHEN         with --write, start a new file every so often: 100MB,
@@ -435,6 +447,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `scan` | find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...] |
 | `checkedit` | the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json] |
 | `firewall` | read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE] |
+| `logs` | read logs of any kind into the same fields, and filter them: system, web server, Windows, macOS, JSON: hearthglyph logs FILE ... |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |

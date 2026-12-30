@@ -34,6 +34,7 @@ TARGETS = {
     "scan": "find the devices on your own network: hearthglyph scan [NETWORK | RANGE | HOST ...]",
     "checkedit": "the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json]",
     "firewall": "read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE]",
+    "logs": "read logs of any kind into the same fields, and filter them: system, web server, Windows, macOS, JSON: hearthglyph logs FILE ...",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
@@ -268,7 +269,8 @@ def build_parser() -> argparse.ArgumentParser:
     pg.add_argument("--save", metavar="FILE", default="",
                     help="scan: save it: .json to open or compare later, .html for a report to read or print, .csv for a table")
     pg.add_argument("--open", metavar="FILE", default="", help="scan: show a scan saved as .json, instead of scanning")
-    pg.add_argument("--since", metavar="FILE", default="", help="scan: say what's new since a scan saved as .json")
+    pg.add_argument("--since", metavar="WHEN", default="", help="scan: say what's new since a scan saved as .json (its file). logs: only from then on "
+                    '(30m, 2h, 7d, today, 2026-12-30, "2026-12-30 10:30")')
     pg.add_argument("--repeat", type=float, metavar="MINUTES", default=0.0,
                     help="scan: do it again every so often, and say what's new each time (--rounds N to stop after N)")
     pg.add_argument("--networks", action="store_true", help="scan: list the networks this computer is on, and stop")
@@ -307,6 +309,10 @@ def build_parser() -> argparse.ArgumentParser:
                          "It lasts until it's closed")
     fw.add_argument("--answer-in", type=float, metavar="SECONDS", default=30.0,
                     help="how long --live waits for your answer before the file's default counts (default 30 seconds; without a file it's blocked)")
+    lg = ap.add_argument_group("logs", "Reads files, folders of them, or what's piped in (-). With --format (or when the output isn't a terminal) the events are "
+                               "printed, in order of time. --filter keeps only some, and --since those from a time on.")
+    lg.add_argument("--until", metavar="WHEN", default="", help="only what happened before then (as --since; a day counts whole)")
+    lg.add_argument("--zone", metavar="ZONE", default="", help="the time zone of times that don't say theirs: utc, +02:00, Europe/London (default: this computer's)")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -319,7 +325,8 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--interfaces", action="store_true", help="list the network interfaces to capture on")
     pc.add_argument("--filter", metavar="EXPR", default="",
                     help='keep only some packets, live or from a file: "tcp port 80,443 and net 10.0.0.0/8", '
-                         '"not (arp or port dns)", "syn and not ack", "len > 1000"')
+                         '"not (arp or port dns)", "syn and not ack", "len > 1000". '
+                         'logs: keep only some events: "what = sign-in-failed", "level >= warn and host = web*"')
     pc.add_argument("--write", metavar="FILE", default=None, help="save the live capture to a file too (.pcap, or .pcapng)")
     pc.add_argument("--rotate", metavar="WHEN", default="", help="with --write, start a new file every so often: 100MB, 1h, or 100MB,1h")
     pc.add_argument("--keep", type=int, metavar="N", default=None, help="with --rotate, keep only the newest N files")
@@ -896,6 +903,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _scan(args, ap)
     if w == "firewall":
         return _firewall(args, ap)
+    if w == "logs":
+        return _logs(args, ap)
     if w == "netwatch":
         return _netwatch(args, ap)
     if w == "pcap":
@@ -1542,6 +1551,47 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             for note in wall.notes:
                 print("· " + note)
     return 1 if all(w.problem for w in walls) else 0
+
+
+def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    from .bench.logs import LogFile, events_csv, one_line, parse_moment, parse_zone, read_logs
+    from .errors import HearthglyphException
+    from .term.logs import QueryError
+    if args.format not in (None, "text", "json", "csv"):
+        ap.error("logs prints --format text, json or csv")
+    if not args.args:
+        ap.error("logs needs a file, a folder of them, or - for what's piped in: hearthglyph logs /var/log/auth.log")
+    try:
+        zone = parse_zone(args.zone) if args.zone else None
+        since = parse_moment(args.since) if args.since else None
+        until = parse_moment(args.until, end=True) if args.until else None
+        paths = [LogFile(sys.stdin.buffer, "what was piped in", zone) if x == "-" else x for x in args.args]
+        if not args.format and sys.stdout.isatty() and "-" not in args.args:
+            from .bench.logs_ui import run_logs
+            run_logs(lambda: read_logs(paths, since=since, until=until, zone=zone), args.filter, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            return 0
+        got = read_logs(paths, args.filter, since, until, zone)
+    except QueryError as e:
+        ap.error(f"--filter: {e.message}" + (f" ({e.hint})" if e.hint else ""))
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "json":
+        print(json.dumps([e.to_dict() for e in got.events], indent=2))
+    elif args.format == "csv":
+        sys.stdout.write(events_csv(got.events))
+    else:
+        for e in got.events:
+            where = " ".join(x for x in (e.host, e.program) if x)
+            print(one_line(f"{e.when:%Y-%m-%d %H:%M:%S}  " if e.when else f"{'':21}") + f"{e.level:<6}  {e.what:<16}  " + one_line((where + ": " if where else "") + e.message).rstrip())
+        print("· " + got.summary, file=sys.stderr)
+    if got.unread:
+        print(f"· lines that fit no kind of log it knows, kept as they were written: {got.unread:,}", file=sys.stderr)
+    if got.left_out:
+        print(f"· too many to keep, so the earliest {got.left_out:,} are left out: --since or --filter narrows it", file=sys.stderr)
+    for problem in got.problems:
+        print("· not read: " + one_line(problem), file=sys.stderr)
+    return 0 if got.events else 1
 
 
 def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:

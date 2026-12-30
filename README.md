@@ -107,7 +107,7 @@ puts a finished game in one file that runs anywhere Python does. [More](docs/ENG
 
 ## Workbenches
 
-Fifteen tools for everyday and security work: files and logs, encoded data, suspicious links
+Sixteen tools for everyday and security work: files and logs, encoded data, suspicious links
 and emails, HTTP, sockets, ports, the devices on your network, your firewall's rules, network health, packet captures, IP addresses, DNS and mail,
 colour, and effects. They're defensive: anything outside your own network asks first.
 `pcap` captures live on macOS, Linux and Windows, follows conversations, points out what's worth a look, and

@@ -6,6 +6,16 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `hearthglyph logs FILE ...` reads logs of any kind into the same fields: when, how serious, what happened, which computer and
+  program, who, and from where. It reads the system logs of Linux and macOS, the systemd journal (`journalctl -o json`), the macOS log
+  (`log show`), Windows events saved as XML, the logs of nginx, Apache and IIS, JSON and `key=value`, a program's own log, and the logs of
+  firewalls. It works out which each one is, takes several files or a folder, packed ones too, and puts everything in order of time.
+  Sign-ins, failed ones, administrator rights, new accounts, services, crashes and blocked connections each have a name to filter by
+  (`--filter "what = sign-in-failed"`), and `--since 2h` keeps to a time. A line it can't read is kept as it was written, and counted. In
+  Python it's `hearthglyph.bench.logs`: `read_logs`, `LogFile`.
+- Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
+
 ## [0.24.0] - 2026-12-30
 
 The firewall, the third release of the security track. `hearthglyph firewall` reads the rules this computer already has into one

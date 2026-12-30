@@ -35,7 +35,7 @@ hearthglyph/term/     the toolkit: rendering, input, widgets, layout, app, motio
 hearthglyph/bench/    workbenches: decode, url (+ netcheck), http, colors, fx, ip, dns, mailauth,
                       headers, sockets, ports, scan (+ portscan, services, weaknesses, checks, checks_library, checktry,
                       checkedit, scanfile), firewall (+ allowed, audit, rulefile, apply, blocklist, fwlog, livefilter,
-                      ruletry, ruleedit),
+                      ruletry, ruleedit), logs,
                       netwatch,
                       pcap, capture (each x.py + x_ui.py)
 hearthglyph/cards/    card-game framework, its games (cards/games/) and online play
