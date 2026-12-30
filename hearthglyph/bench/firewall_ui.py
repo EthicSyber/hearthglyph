@@ -607,6 +607,8 @@ class LogScene(Scene):
             below += [(x, th.text) for x in wrap(f"The rule: {rule}" if rule else "The log doesn't say which rule it was.", W - 2)]
             if self.line:
                 below += [(("To stop it" if t.last.verdict == "allow" else "To let it in" if t.last.direction == "in" else "To let it out") + ", in a rule file:", th.muted), ("  " + self.line, th.good)]
+            elif t.last.part_way:
+                below += [(x, th.muted) for x in wrap("Most often that's one that was open before the rules went in. The program opens a new one by itself, so there's nothing to let in.", W - 2)]
             below = below[:max(0, H - y - 4)]
             tall = max(1, H - y - 2 - len(below))
             first = max(0, min(self.at - tall // 2, len(self.rows) - tall))

@@ -540,6 +540,7 @@ hearthglyph new my-deck --template deck        # a deckbuilder whose cards, arms
 hearthglyph new my-mine --template vania       # a metroidvania whose world is a file
 hearthglyph new my-protocol --template protocol # a network protocol described in a file, decoded in captures
 hearthglyph new my-checks --template check      # checks of your own for scans, with pretend devices to try them on
+hearthglyph new my-rules --template firewall    # firewall rules for every system in one file, connections to try on them, and tests
 hearthglyph pack my-mine                       # the game, its files and hearthglyph as my-mine.pyz:
                                                #   python my-mine.pyz runs it anywhere, nothing to install
 ```
@@ -839,6 +840,9 @@ sudo "$(which hearthglyph)" firewall --blocked --follow          # as it happens
 hearthglyph firewall pfirewall.log --blocked --format json       # a log from somewhere else
 ```
 
+When rules go in, connections that were open already can be cut off, and their packets turn up here too. They're marked "part way through a
+connection" and come last, and `--follow` shows the same thing again only the 10th, 100th and 1,000th time.
+
 A firewall only logs what it's told to, and in a rule file that's the word `log`:
 
 ```text
@@ -851,6 +855,21 @@ refuse in tcp 23 log as "no telnet"
 | Linux | the kernel's log, at most ten lines a second for each rule. It reads ufw's and others' lines too | its name is in the line |
 | macOS | nowhere: pf shows it as it happens, so it's `--follow`, or a file that `tcpdump -w` saved from `pflog0` | pf says |
 | Windows | `pfirewall.log`, for everything that's blocked, not one rule | worked out from the rules here now |
+
+**The workshop:** `hearthglyph ruleedit home.rules` is an editor for rule files. As you type, it says what's wrong and on which line, what the
+rule the cursor is on becomes on Windows, macOS and Linux (or why one of them leaves it out), and how the connections you try come out. `ctrl+t` tries one
+and keeps it in the file, `ctrl+n` adds a rule to start from, and `ctrl+g` goes to a mistake. It changes no firewall.
+
+What's tried is kept in comments, so the file is still a rule file like any other:
+
+```text
+# try on 192.168.1.0/24                    the network that local stands for, here
+# try in tcp 22 from 192.168.1.50: allow
+# try in tcp 22 from 203.0.113.9: block
+```
+
+`hearthglyph firewall home.rules --tries` tries them all, for each system, and exits with 1 if one comes out differently. In a section such as `[mac]` they're only
+for that system. `hearthglyph new my-rules --template firewall` makes a project with rules, tries and tests.
 
 **The live filter (Linux only):** `--live` holds each new connection, says which program it is and what it was looked up as, and asks you. nftables can't tell
 which program a connection is for, so this is also how rules for one program work on Linux. macOS and Windows have rules for programs of their own.

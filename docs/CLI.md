@@ -11,7 +11,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--log FILE] [--host] [--players PLAYERS] [--port PORT]
                    [--name NAME] [--join ADDRESS] [--key KEY] [--lag MS]
                    [--as VIEW] [--follow]
-                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check}]
+                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall}]
                    [--out FILE] [--main FILE] [--recipe STEPS] [--magic]
                    [--describe] [--text TEXT] [--list] [--own DOMAINS]
                    [--format {text,json,csv,markdown}] [--defang] [--refang]
@@ -27,7 +27,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--weaknesses] [--look-up PRODUCT] [--update] [--save FILE]
                    [--open FILE] [--since FILE] [--repeat MINUTES]
                    [--networks] [--allowed WORDS] [--audit]
-                   [--for {windows,mac,linux}] [--changes] [--apply]
+                   [--for {windows,mac,linux}] [--tries] [--changes] [--apply]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
                    [--fetch LIST] [--blocked] [--live] [--answer-in SECONDS]
                    [--every SECONDS] [--slow MS] [--rounds N]
@@ -48,8 +48,8 @@ positional arguments:
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, scan, checkedit,
-                        firewall, netwatch, pcap, headers, colors, fx,
-                        particles, cyber, retro, ui, bigtext, road,
+                        firewall, netwatch, pcap, headers, ruleedit, colors,
+                        fx, particles, cyber, retro, ui, bigtext, road,
                         monsteredit, defence, mission, rtsmap, unitedit,
                         lootedit, delve, wing, drive, hearth, fall, beat,
                         banners, front, hold, crypt, dungeon, dungeonedit,
@@ -100,7 +100,7 @@ view and new:
   --follow              view: follow a log file as it grows; pcap: print each
                         conversation, put back together; firewall --blocked:
                         what's stopped, as it happens
-  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check}
+  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
                         command-line tool: a form from argparse, background
@@ -156,7 +156,9 @@ view and new:
                         station's, a sample capture to try it on, and tests;
                         check = checks of your own for hearthglyph scan: one
                         that's only data, a harder one in Python, pretend
-                        devices to try them on, and tests
+                        devices to try them on, and tests; firewall = firewall
+                        rules in one file for Windows, macOS and Linux,
+                        connections to try on them, and tests
 
 pack:
   --out FILE            pack: where to write the packed file (NAME.pyz).
@@ -298,6 +300,10 @@ firewall:
                         write a rule file out for one system. Nothing is
                         changed: it's printed. Exits with 1 if a rule had to
                         be left out
+  --tries               try the connections a rule file names in its comments
+                        (# try in tcp 22 from 192.168.1.50: allow) on its
+                        rules, for each system. Nothing is sent or changed.
+                        Exits with 1 if one comes out differently
   --changes             hold a rule file up against the rules this computer
                         has now, and say what would be different. Exits with 1
                         if anything would
@@ -432,6 +438,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |
+| `ruleedit` | the firewall rule editor: write a rule file for Windows, macOS and Linux, tried on connections as you type: hearthglyph ruleedit [FILE.rules] |
 | `colors` | pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...] |
 | `fx` | try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python |
 | `particles` | the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python |

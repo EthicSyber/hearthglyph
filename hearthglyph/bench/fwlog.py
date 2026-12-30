@@ -37,7 +37,7 @@ from .firewall import Firewall, FirewallError, Runner, _run
 from .pcap import Packet, PcapError, decode, packets
 from .ports import service_name
 
-__all__ = ["LogEntry", "Together", "read_log", "parse_log", "read_this_log", "follow_log", "together", "suggest", "which_rule"]
+__all__ = ["LogEntry", "Together", "read_log", "parse_log", "read_this_log", "follow_log", "together", "seldom", "suggest", "which_rule"]
 
 _PFLOG = 117
 _MOST = 200_000                                                        # lines kept
@@ -47,7 +47,8 @@ _VERDICTS = ((r"\b(block|blk|drop|dropped|deny|denied|reject|refuse|invalid)", "
 @dataclass
 class LogEntry:
     """One line of a log. ``verdict`` is ``allow``, ``block``, ``refuse``, or empty if the line doesn't say, and ``rule`` is what the log says
-    decided it, if it does. ``when`` is the time as it was written, as ``2026-12-30 10:00:00`` where it can be."""
+    decided it, if it does. ``when`` is the time as it was written, as ``2026-12-30 10:00:00`` where it can be. ``part_way`` is for a TCP packet
+    that doesn't begin a connection: most often one that was open already when the rules went in, which the firewall doesn't know."""
     when: str = ""
     verdict: str = ""
     direction: str = ""                                                # in, out, forward, or empty if it isn't said
@@ -60,6 +61,7 @@ class LogEntry:
     rule: str = ""
     ping: bool = False
     raw: str = ""
+    part_way: bool = False
 
     @property
     def text(self) -> str:
@@ -70,7 +72,7 @@ class LogEntry:
         port = f" to port {self.dport}" + (f" ({name})" if name else "") if self.dport else ""
         ends = f" from {self.source}{port}" if self.direction == "in" else f" to {self.destination}{port.replace(' to port', ' port')}" if self.direction == "out" else (
             f" from {self.source} to {self.destination}{port.replace(' to port', ' port')}")
-        return " ".join(x for x in (way, what) if x) + ends
+        return " ".join(x for x in (way, what) if x) + ends + (", part way through a connection" if self.part_way else "")
 
     def to_dict(self) -> dict[str, Any]:
         return {f.name: v for f in fields(self) if (v := getattr(self, f.name))}
@@ -89,6 +91,11 @@ class Together:
         out.pop("sport", None)
         return {"count": self.count, "first": self.first.when, "last": self.last.when, **{k: v for k, v in out.items() if k != "when"}, "text": self.last.text,
                 "to_allow_it": suggest(self.last)}
+
+
+def _part_way(proto: str, flags: str) -> bool:
+    """Whether a TCP packet's flags (as letters: S, A, F...) say it's not the one that begins a connection. No if they aren't known."""
+    return proto == "tcp" and bool(flags) and ("S" not in flags or "A" in flags)
 
 
 # ----------------------------------------------------------------------- Linux
@@ -131,7 +138,8 @@ def _kernel(line: str, today: _dt.date) -> LogEntry | None:
     except ValueError:
         return None
     return LogEntry(_when(line, today), verdict, "forward" if m[1] and m[2] else "in" if m[1] else "out" if m[2] else "", proto, source, sport, destination, dport,
-                    m[1] or m[2], ours[2] if ours else before.strip(" :-[]"), proto == "icmp" and got.get("TYPE") in ("8", "128"), line)
+                    m[1] or m[2], ours[2] if ours else before.strip(" :-[]"), proto == "icmp" and got.get("TYPE") in ("8", "128"), line,
+                    _part_way(proto, "".join(x[0] for x in ("SYN", "ACK", "FIN", "RST", "PSH") if re.search(rf" {x}\b(?!=)", outer))))
 
 
 # --------------------------------------------------------------------- Windows
@@ -157,7 +165,7 @@ class _WindowsLog:
         try:
             return LogEntry(f"{got['date']} {got['time']}", verdict, way, proto, str(ipaddress.ip_address(got["src-ip"].partition("%")[0])), int(got.get("src-port") or 0),
                             str(ipaddress.ip_address(got["dst-ip"].partition("%")[0])), int(got.get("dst-port") or 0),
-                            ping=proto == "icmp" and got.get("icmptype") in ("8", "128"), raw=line)
+                            ping=proto == "icmp" and got.get("icmptype") in ("8", "128"), raw=line, part_way=_part_way(proto, got.get("tcpflags", "").strip("0")))
         except (KeyError, ValueError):
             return None
 
@@ -185,7 +193,7 @@ def _pflog(p: Packet, names: Sequence[str]) -> LogEntry | None:
     when = _dt.datetime.fromtimestamp(p.t).strftime("%Y-%m-%d %H:%M:%S")
     kind = data[long:]
     ping = d.proto == "icmp" and kind[(kind[0] & 15) * 4:][:1] == b"\x08" or d.proto == "icmpv6" and kind[40:41] == b"\x80"
-    return LogEntry(when, verdict, {1: "in", 2: "out"}.get(way, ""), "icmp" if d.proto == "icmpv6" else d.proto, d.src, d.sport, d.dst, d.dport, interface, rule, ping)
+    return LogEntry(when, verdict, {1: "in", 2: "out"}.get(way, ""), "icmp" if d.proto == "icmpv6" else d.proto, d.src, d.sport, d.dst, d.dport, interface, rule, ping, part_way=_part_way(d.proto, d.flags))
 
 
 _TCPDUMP = re.compile(r"rule (\S+?)/\S*: (block|pass) (in|out) on (\S+?): (?:IP6? )?(\S+) > (\S+?): (.*)")
@@ -209,7 +217,8 @@ def _tcpdump(line: str) -> LogEntry | None:
     rest = m[7]
     proto = "tcp" if rest.startswith("Flags") or " win " in rest else "icmp" if "ICMP" in rest or "icmp" in rest else "udp" if ends[1][1] else ""
     t = re.match(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)", line)
-    return LogEntry(t[1] if t else "", "block" if m[2] == "block" else "allow", m[3], proto, *ends[0], *ends[1], m[4], f"rule {m[1]}", "echo request" in rest, line)
+    return LogEntry(t[1] if t else "", "block" if m[2] == "block" else "allow", m[3], proto, *ends[0], *ends[1], m[4], f"rule {m[1]}", "echo request" in rest, line,
+                    _part_way(proto, flags[1].replace(".", "A") if (flags := re.match(r"Flags \[([^\]]*)\]", rest)) else ""))
 
 
 # --------------------------------------------------------------------- reading
@@ -391,6 +400,21 @@ def _pf_names(run: Runner) -> list[str]:
     return [m[1] if (m := re.search(r'label "([^"]*)"', x)) else x for x in lines]
 
 
+class _Names:
+    """The names of hearthglyph's own rules in pf, read again when something is logged: the rules may have gone in, or changed, since."""
+
+    def __init__(self, run: Runner) -> None:
+        self.run = run
+        self.names: list[str] = []
+        self.read = float("-inf")
+
+    def now(self) -> list[str]:
+        if _time.monotonic() - self.read > 2:
+            self.names = _pf_names(self.run)
+            self.read = _time.monotonic()
+        return self.names
+
+
 def follow_log(stop: Callable[[], bool] = lambda: False, run: Runner = _run, system: str = "") -> Iterator[LogEntry]:
     """What's logged from now on, as it happens, until ``stop()`` says so.
 
@@ -405,10 +429,10 @@ def follow_log(stop: Callable[[], bool] = lambda: False, run: Runner = _run, sys
     elif system == "darwin":
         from .capture import CaptureError, capture
         run(["/sbin/ifconfig", "pflog0", "create"])                    # pf hands what it logs to this. If it's there already, that's fine
-        names = _pf_names(run)
+        names = _Names(run)
         try:
             for p in capture("pflog0", stop=stop):
-                x = _pflog(p, names)
+                x = _pflog(p, names.now())
                 if x is not None:
                     yield x
         except CaptureError as e:
@@ -429,16 +453,36 @@ def follow_log(stop: Callable[[], bool] = lambda: False, run: Runner = _run, sys
 
 # -------------------------------------------------------------------- what to make of it
 def together(entries: Iterable[LogEntry]) -> list[Together]:
-    """The same thing again and again as one, the most often first: only the port it came from may differ."""
+    """The same thing again and again as one, the most often first: only the port it came from may differ. What's part way through a
+    connection comes last, since it's seldom what you're looking for."""
     out: dict[Any, Together] = {}
     for x in entries:
-        key = (x.verdict, x.direction, x.proto, x.ping, x.source, x.destination, x.dport, x.rule)
+        key = _same(x)
         if key in out:
             out[key].last = x
             out[key].count += 1
         else:
             out[key] = Together(x, x)
-    return sorted(out.values(), key=lambda t: -t.count)
+    return sorted(out.values(), key=lambda t: (t.last.part_way, -t.count))
+
+
+def _same(x: LogEntry) -> tuple[Any, ...]:
+    return x.verdict, x.direction, x.proto, x.ping, x.source, x.destination, x.dport, x.rule, x.part_way
+
+
+def seldom(entries: Iterable[LogEntry], clock: Callable[[], float] = _time.monotonic) -> Iterator[tuple[LogEntry, int]]:
+    """Entries as they come, without the same thing over and over: each with how many times it's been seen. It's given the first time, the 10th,
+    the 100th and so on, and as if it were new when there's been none for a minute."""
+    seen: dict[Any, tuple[int, float]] = {}
+    for x in entries:
+        now, key = clock(), _same(x)
+        count, last = seen.get(key, (0, now))
+        count = 1 if now - last > 60 else count + 1
+        if len(seen) > 10_000:
+            seen.clear()
+        seen[key] = (count, now)
+        if str(count).strip("0") == "1":
+            yield x, count
 
 
 def suggest(x: LogEntry, action: str = "allow", near: bool = False) -> str:
@@ -447,6 +491,8 @@ def suggest(x: LogEntry, action: str = "allow", near: bool = False) -> str:
     :param near: for everyone on the networks this computer is on, not only that address
     """
     if x.direction not in ("in", "out") or x.proto not in ("tcp", "udp") and not x.ping or x.proto in ("tcp", "udp") and not x.dport:
+        return ""
+    if x.part_way:                                                     # it's an answer to somewhere, not something to let in
         return ""
     who = "local" if near else x.source if x.direction == "in" else x.destination
     return f"{action} {x.direction} {'ping' if x.ping else f'{x.proto} {x.dport}'} {'from' if x.direction == 'in' else 'to'} {who}"

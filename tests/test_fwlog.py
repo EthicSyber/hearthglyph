@@ -10,7 +10,7 @@ import pytest
 from hearthglyph.bench.allowed import Here, decide, parse_connection
 from hearthglyph.bench.firewall import FirewallError, parse_nft, parse_pf
 from hearthglyph.bench.firewall_ui import FirewallScene, LogScene
-from hearthglyph.bench.fwlog import LogEntry, _printed, _tail, follow_log, parse_log, read_log, read_this_log, suggest, together, which_rule
+from hearthglyph.bench.fwlog import LogEntry, _Names, _printed, _tail, follow_log, parse_log, read_log, read_this_log, seldom, suggest, together, which_rule
 from hearthglyph.bench.pcap import build, write_pcap
 from hearthglyph.bench.rulefile import parse_rules, translate
 from hearthglyph.term import App
@@ -106,6 +106,38 @@ def test_together():
     got = together(entries)
     assert [(t.count, t.last.dport, t.first.when, t.last.when) for t in got] == [(6, 23, "1", "8"), (3, 80, "0", "6")]
     assert got[0].to_dict()["to_allow_it"] == "allow in tcp 23 from 192.0.2.7" and "sport" not in got[0].to_dict()
+
+
+def test_part_way_through_a_connection(tmp_path):
+    line = "2026-12-30T10:00:00+0100 kiln kernel: x: IN=eth0 OUT= " + TAIL
+    late = [parse_log(line.replace(" SYN ", f" {flags} "))[0] for flags in ("ACK PSH", "ACK SYN", "RST")]
+    assert all(x.part_way and suggest(x) == "" for x in late) and not parse_log(line)[0].part_way
+    assert late[0].text == "coming in TCP from 192.0.2.7 to port 23 (telnet), part way through a connection"
+    assert [x.part_way for x in parse_log(WINDOWS.replace("60 S 1 0", "60 AP 1 0"))] == [True, False, False, False]
+    tcpdump = "2026-12-30 10:00:00.1 rule 7/0(match): block in on en0: 192.0.2.7.443 > 192.168.1.5.5000: Flags [{}], length 0\n"
+    assert [parse_log(tcpdump.format(f))[0].part_way for f in ("S", "S.", ".", "P.", "F.")] == [False, True, True, True, True]
+    write_pcap(tmp_path / "p", [(1.0, pflog(build("192.0.2.7", "192.168.1.5", "tcp", 443, 5000, ethernet=False)))], 117)
+    assert read_log(tmp_path / "p")[0].part_way
+    got = together([late[0]] * 5 + [parse_log(line)[0]])
+    assert [(t.count, t.last.part_way) for t in got] == [(1, False), (5, True)]
+
+
+def test_seldom():
+    a, b = LogEntry(source="192.0.2.7"), LogEntry(source="192.0.2.8")
+    times = iter([*range(100), 100, 200])
+    got = list(seldom([a] * 100 + [b, a], clock=lambda: next(times)))
+    assert [(x is a, n) for x, n in got] == [(True, 1), (True, 10), (True, 100), (False, 1), (True, 1)]
+
+
+def test_names_are_read_again_when_rules_go_in(monkeypatch):
+    now, rules = [100.0], [""]
+    monkeypatch.setattr("hearthglyph.bench.fwlog._time.monotonic", lambda: now[0])
+    names = _Names(lambda c: (0, rules[0], ""))
+    assert names.now() == []
+    rules[0] = 'pass in quick all\nblock drop in log quick all label "no rule names it"\n'
+    assert names.now() == []
+    now[0] += 3
+    assert names.now() == ["pass in quick all", "no rule names it"]
 
 
 # ------------------------------------------------------------------ this computer's
@@ -222,6 +254,13 @@ def test_the_command(tmp_path, capsys, monkeypatch):
     assert main(["firewall", "--blocked", "--follow"]) == 0
     said = capsys.readouterr().out
     assert said.count("\n") == 3 and "2026-12-30 10:00:00  coming in TCP" in said
+    late = WINDOWS.replace("60 S 1 0", "60 A 1 0").split("10:00:01")[0]
+    monkeypatch.setattr("hearthglyph.bench.fwlog.follow_log", lambda: iter(parse_log(late) * 12))
+    assert main(["firewall", "--blocked", "--follow"]) == 0
+    said = capsys.readouterr()
+    assert said.out.count("\n") == 2 and "10 times so far" in said.out and said.err.count("Part way through: most often") == 1
+    assert main(["firewall", "--blocked", "--follow", "--format", "json"]) == 0
+    assert capsys.readouterr().out.count("\n") == 12
 
 
 def test_the_screen():

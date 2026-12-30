@@ -1,0 +1,31 @@
+# __TITLE__: one set of rules for Windows, macOS and Linux.
+# A rule that blocks beats one that allows, whatever their order.
+default in block
+default out allow
+
+work = 192.168.1.20, 192.168.1.21            # a name for some addresses
+
+allow in ping from local
+allow in tcp 22 from work as "sign in"
+allow in tcp 8000-8010 from local as "things I'm building"
+refuse out tcp 25 as "no mail from here"
+
+[windows]                                    # from here on, only for that system
+allow in tcp 3389 from work on private as "remote desktop"
+# try in tcp 3389 from 192.168.1.20 on private: allow
+# try in tcp 3389 from 192.168.1.20 on public: block
+
+[mac]
+allow in tcp 5900 from work as "screen sharing"
+# try in tcp 5900 from 192.168.1.20: allow
+
+[all]
+# Connections to try, and what should happen to each. Nothing is sent.
+# try on 192.168.1.0/24
+# try in tcp 22 from 192.168.1.20: allow
+# try in tcp 22 from 192.168.1.99: block
+# try in tcp 8000 from 192.168.1.99: allow
+# try in tcp 8000 from 203.0.113.9: block
+# try in ping from 192.168.1.99: allow
+# try out tcp 443 to 203.0.113.9: allow
+# try out tcp 25 to 203.0.113.9: refuse

@@ -73,6 +73,7 @@ the last.
 - blocklists (built: `hearthglyph firewall --fetch drop`)
 - logs (built: `hearthglyph firewall --blocked`)
 - a live packet filter on Linux, which asks (built: `hearthglyph firewall --live`)
+- a rule editor and a project template (built: `hearthglyph ruleedit`, `hearthglyph new --template firewall`)
 - per-application rules (built: in a rule file for macOS and Windows, and with `--live` on Linux)
 
 **0.25, SIEM core:**

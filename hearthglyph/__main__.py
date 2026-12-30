@@ -37,6 +37,7 @@ TARGETS = {
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
+    "ruleedit": "the firewall rule editor: write a rule file for Windows, macOS and Linux, tried on connections as you type: hearthglyph ruleedit [FILE.rules]",
     "colors": "pick, shade, match and check colours, and keep a palette: hearthglyph colors [COLOUR ...]",
     "fx": "try every particle and effect (lightning, lasers, explosions, entrances…) and copy the Python",
     "particles": "the ready-made particles (sparks, flame, snow, runes…) and ability effects (tab), with their Python",
@@ -280,6 +281,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "there's a high or medium one")
     fw.add_argument("--for", dest="for_system", choices=("windows", "mac", "linux"), default=None,
                     help="write a rule file out for one system. Nothing is changed: it's printed. Exits with 1 if a rule had to be left out")
+    fw.add_argument("--tries", action="store_true",
+                    help="try the connections a rule file names in its comments (# try in tcp 22 from 192.168.1.50: allow) on its rules, for each system. "
+                         "Nothing is sent or changed. Exits with 1 if one comes out differently")
     fw.add_argument("--changes", action="store_true",
                     help="hold a rule file up against the rules this computer has now, and say what would be different. Exits with 1 if anything would")
     fw.add_argument("--apply", action="store_true",
@@ -697,6 +701,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "checkedit":
         from .bench.checkedit import CheckEditor
         return CheckEditor(args.args[0] if args.args else None), "check editor"
+    if w == "ruleedit":
+        from .bench.ruleedit import RuleEditor
+        return RuleEditor(args.args[0] if args.args else None), "firewall rule editor"
     if w == "armouryedit":
         from .bench.armouryedit import ArmouryEditor
         return ArmouryEditor(args.args[0] if args.args else None), "armoury editor"
@@ -855,6 +862,9 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if args.template == "check":
             print(f"\nnext:\n  cd {folder}\n  hearthglyph checkedit checks.json\n"
                   "  hearthglyph scan --checks checks.json --checks harder.py --check try\n  pytest")
+            return 0
+        if args.template == "firewall":
+            print(f"\nnext:\n  cd {folder}\n  hearthglyph ruleedit home.rules\n  hearthglyph firewall home.rules --tries\n  pytest")
             return 0
         if args.template == "protocol":
             print(f"\nnext:\n  cd {folder}\n  python sample.py\n  hearthglyph pcap sample.pcap --protocol protocol.json\n  pytest")
@@ -1479,10 +1489,12 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("firewall reads one file at a time")
     path = args.args[0] if args.args else ""
-    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo, args.fetch, args.blocked, args.live))) > 1:
-        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it, --undo, --fetch, --blocked and --live are separate: use one at a time")
+    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo, args.fetch, args.blocked, args.live, args.tries))) > 1:
+        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it, --undo, --fetch, --blocked, --live and --tries are separate: use one at a time")
     if args.live:
         return _live(args, ap, path)
+    if args.tries:
+        return _tries(args, ap, path)
     if args.blocked:
         return _blocked(args, ap, path)
     if args.fetch:
@@ -1586,7 +1598,7 @@ def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str)
 def _blocked(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
     import json
     from .bench.firewall import read_firewalls
-    from .bench.fwlog import follow_log, parse_log, read_log, read_this_log, suggest, together, which_rule
+    from .bench.fwlog import follow_log, parse_log, read_log, read_this_log, seldom, suggest, together, which_rule
     from .errors import HearthglyphException
     if args.format == "csv":
         ap.error("--blocked prints --format text or json")
@@ -1595,9 +1607,17 @@ def _blocked(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -
     try:
         if args.follow:
             print("What the firewall stops from now on, until ctrl+c:", file=sys.stderr, flush=True)
-            for x in follow_log():
-                if x.verdict != "allow":
-                    print(json.dumps(x.to_dict()) if args.format == "json" else f"{x.when}  {x.text}" + (f"  ({x.rule})" if x.rule else ""), flush=True)
+            stopped_now = (x for x in follow_log() if x.verdict != "allow")
+            if args.format == "json":
+                for x in stopped_now:
+                    print(json.dumps(x.to_dict()), flush=True)
+                return 0
+            told = False
+            for x, count in seldom(stopped_now):
+                print(f"{x.when}  {x.text}" + (f"  ({x.rule})" if x.rule else "") + (f"  {count:,} times so far" if count > 1 else ""), flush=True)
+                if x.part_way and not told:
+                    told = True
+                    print("    Part way through: most often a connection that was open before the rules went in. The program opens a new one by itself.", file=sys.stderr, flush=True)
             return 0
         if not path and not args.format and sys.stdout.isatty():
             from .bench.firewall_ui import run_log
@@ -1630,6 +1650,32 @@ def _blocked(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -
     if line:
         print(f"\nTo let one of them through, a rule file would say, for example:\n  {line}")
     return 0
+
+
+def _tries(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:
+    import json
+    from .bench.firewall import file_text, is_rule_file
+    from .bench.ruletry import in_few, try_rules
+    from .errors import HearthglyphException
+    if args.format == "csv":
+        ap.error("--tries prints --format text or json")
+    if not path or path == "-":
+        ap.error("--tries needs a rule file: hearthglyph firewall home.rules --tries")
+    try:
+        text = file_text(path)
+        if not is_rule_file(text):
+            ap.error(f"{path} isn't a rule file: it has no line such as default in block")
+        got = try_rules(text, os.path.dirname(path))
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "json":
+        print(json.dumps([x.to_dict() for x in got], indent=2, ensure_ascii=False))
+    elif not got:
+        print("It names no connections to try. Add a line such as:  # try in tcp 22 from 192.168.1.50: allow")
+    else:
+        for mark, said in in_few(got):
+            print({True: "✔", False: "✖", None: "·"}[mark] + " " + said)
+    return 1 if any(x.right is False for x in got) else 0
 
 
 def _live(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:

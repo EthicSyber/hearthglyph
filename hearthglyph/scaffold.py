@@ -54,12 +54,13 @@ TEMPLATES = {
                 "a sample capture to try it on, and tests",
     "check": "checks of your own for hearthglyph scan: one that's only data, a harder one in Python, pretend devices "
              "to try them on, and tests",
+    "firewall": "firewall rules in one file for Windows, macOS and Linux, connections to try on them, and tests",
 }
 
 #: Templates kept as real folders in hearthglyph/templates (copied, with placeholders filled in).
 FOLDER_TEMPLATES = ("platformer", "dungeon", "fighter", "roguelike", "shooter", "strategy", "tactics", "rhythm",
-                    "blocks", "match", "racer", "shmup", "novel", "deck", "vania", "protocol", "check")
-_FILLED = (".py", ".md", ".txt", ".toml", ".json", ".story")
+                    "blocks", "match", "racer", "shmup", "novel", "deck", "vania", "protocol", "check", "firewall")
+_FILLED = (".py", ".md", ".txt", ".toml", ".json", ".story", ".rules")
 
 _ADVENTURE_README = """# {title}
 

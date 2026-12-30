@@ -40,12 +40,15 @@ All notable changes are recorded here. The format follows
   out of a list, and it says so. In Python it's `hearthglyph.bench.blocklist`: `read_list`, `fetch_list`.
 - The firewall's log: `hearthglyph firewall --blocked`, or `b` on the screen, shows what was stopped, how often and by which rule, with
   the line for a rule file that would let it in. `--follow` shows it as it happens. It reads the Linux kernel's log (ufw's lines too),
-  Windows' `pfirewall.log`, and what pf logs on macOS. A rule file says what's logged with the word `log`: `default in block log`. In
-  Python it's `hearthglyph.bench.fwlog`: `read_this_log`, `follow_log`, `suggest`.
+  Windows' `pfirewall.log`, and what pf logs on macOS. A rule file says what's logged with the word `log`: `default in block log`. What's
+  left of connections from before the rules is marked, and comes last. In Python it's `hearthglyph.bench.fwlog`: `read_this_log`, `follow_log`, `suggest`.
 - A live filter for Linux: `hearthglyph firewall --live` holds each new connection, says which program it is, and asks. An answer can
   count for now, or become a rule at the end of your rule file. Rules for one program work this way on Linux, which nftables can't do by
   itself. With `--format text` it asks nobody and keeps to the file. It lasts while it runs, and if it's killed nothing gets stuck. In Python
   it's `hearthglyph.bench.livefilter`: `LiveFilter`, `find_program`.
+- The firewall workshop: `hearthglyph ruleedit home.rules` is an editor for rule files. As you type it shows mistakes, what each rule becomes on
+  Windows, macOS and Linux, and how the connections you try come out. Those are kept in the file as comments, and `hearthglyph firewall home.rules
+  --tries` tries them again. `hearthglyph new --template firewall` makes a project with tests. In Python it's `hearthglyph.bench.ruletry`: `try_rules`.
 
 ## [0.23.0] - 2026-12-29
 

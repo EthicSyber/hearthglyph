@@ -99,6 +99,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: would this be allowed?](#workbench-would-this-be-allowed)
 - [Workbench: the firewall audit](#workbench-the-firewall-audit)
 - [Workbench: firewall rule files](#workbench-firewall-rule-files)
+- [Workbench: trying firewall rules](#workbench-trying-firewall-rules)
+- [Workbench: the firewall rule editor](#workbench-the-firewall-rule-editor)
 - [Workbench: applying firewall rules](#workbench-applying-firewall-rules)
 - [Workbench: blocklists](#workbench-blocklists)
 - [Workbench: the firewall's log](#workbench-the-firewalls-log)
@@ -8279,6 +8281,77 @@ Differences in plain words. Those that differ only in their program share a line
 
 Which of :data:`SYSTEMS` this is, or empty if it's none of them.
 
+## Workbench: trying firewall rules
+
+`hearthglyph.bench.ruletry` — What ``hearthglyph firewall --tries`` and ``hearthglyph ruleedit`` use: connections named in a rule file's comments, tried on its rules. Nothing is sent.
+
+### `read_tries(text: str) -> tuple[list[RuleTry], list[Any] | None]`
+
+*function*
+
+The tries in a rule file's text, and the networks it says to pretend this is on (None if it doesn't).
+
+:raises FirewallError: one can't be read. It says which line
+
+### `try_rules(text: str, folder: 'str | Path' = '.', networks: Sequence[Any] | None = None, systems: Sequence[str] = (), rules: RuleFile | None = None) -> list[Tried]`
+
+*function*
+
+Try a rule file's own tries on its rules.
+
+- `folder` — where its lists of addresses are
+- `networks` — what `local` stands for, if the file doesn't say (this computer's networks, unless you give some)
+- `systems` — which systems to try it for (all of them, unless you say)
+- `rules` — the same file, if it's been read already
+:raises FirewallError: the file or a try can't be read
+
+### `in_few(tried: Sequence[Tried]) -> list[tuple[bool | None, str]]`
+
+*function*
+
+How they went, in plain words, with whether each was right. Systems that agree share a line.
+
+### `RuleTry(words: str, connection: Connection, expected: str = '', line: int = 0, systems: tuple[str, ...] = <factory>)`
+
+*class*
+
+One connection to try: its `words`, what's `expected` (empty if it doesn't say), the `line` it's on, counted from 1, and the `systems` it's for.
+
+### `Tried(trying: RuleTry, system: str, answer: Answer, left_out: list[tuple[Rule, str]] = <factory>)`
+
+*class*
+
+How a try went on one system. `left_out` holds the rules that system can't keep to, with why.
+
+- `.verdict` — One of :data:`ANSWERS`.
+- `.right` — Whether it came out as expected. None if the try doesn't say what's expected.
+- `.why` — What decided it: a rule, or what no rule names.
+- `.to_dict() -> dict[str, Any]`
+
+## Workbench: the firewall rule editor
+
+`hearthglyph.bench.ruleedit`
+
+### `RuleEditor(path: 'str | Path | None' = None, networks: 'list[Any] | None' = None)`
+
+*class* · extends `Scene`
+
+The editor (see the module's notes).
+
+- `path` — the file to edit; one that isn't there yet is made when you save
+- `networks` — what `local` stands for, if the file doesn't say (this computer's networks, unless you give some)
+
+- `.changed` — Whether there's something to save.
+- `.folder` — Where its lists of addresses are looked for.
+- `.rule` — The rule on the line the cursor is on.
+- `.save() -> None` — Save the file, asking for a name if it has none.
+- `.leave() -> None` — Close it, asking first if something isn't saved.
+- `.to_problem() -> None` — Go to the line with the mistake, or to a try that comes out wrong.
+- `.add() -> None` — Choose a rule to start from, and add it under the cursor.
+- `.ask_try() -> None` — Ask for a connection, say what the rules would do with it, and keep it in the file as a try.
+- `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
 ## Workbench: applying firewall rules
 
 `hearthglyph.bench.apply` — What ``hearthglyph firewall --apply``, ``--keep-it`` and ``--undo`` use: a rule file put in place, which goes back by itself unless it's kept.
@@ -8416,7 +8489,15 @@ What a log says, in order. Lines that aren't about the firewall are passed over.
 
 *function*
 
-The same thing again and again as one, the most often first: only the port it came from may differ.
+The same thing again and again as one, the most often first: only the port it came from may differ. What's part way through a
+connection comes last, since it's seldom what you're looking for.
+
+### `seldom(entries: Iterable[LogEntry], clock: Callable[[], float] = monotonic) -> Iterator[tuple[LogEntry, int]]`
+
+*function*
+
+Entries as they come, without the same thing over and over: each with how many times it's been seen. It's given the first time, the 10th,
+the 100th and so on, and as if it were new when there's been none for a minute.
 
 ### `suggest(x: LogEntry, action: str = 'allow', near: bool = False) -> str`
 
@@ -8432,12 +8513,13 @@ A line for a rule file about just this: `allow in tcp 8080 from 192.0.2.7`. Empt
 
 What decided it: what the log says, or else what the rules here now would do with it, worked out.
 
-### `LogEntry(when: str = '', verdict: str = '', direction: str = '', proto: str = '', source: str = '', sport: int = 0, destination: str = '', dport: int = 0, interface: str = '', rule: str = '', ping: bool = False, raw: str = '')`
+### `LogEntry(when: str = '', verdict: str = '', direction: str = '', proto: str = '', source: str = '', sport: int = 0, destination: str = '', dport: int = 0, interface: str = '', rule: str = '', ping: bool = False, raw: str = '', part_way: bool = False)`
 
 *class*
 
 One line of a log. `verdict` is `allow`, `block`, `refuse`, or empty if the line doesn't say, and `rule` is what the log says
-decided it, if it does. `when` is the time as it was written, as `2026-12-30 10:00:00` where it can be.
+decided it, if it does. `when` is the time as it was written, as `2026-12-30 10:00:00` where it can be. `part_way` is for a TCP packet
+that doesn't begin a connection: most often one that was open already when the rules went in, which the firewall doesn't know.
 
 - `.text` — What it was, in plain words.
 - `.to_dict() -> dict[str, Any]`

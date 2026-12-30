@@ -467,13 +467,10 @@ def translate(rules: RuleFile, system: str, networks: Sequence[Any] | None = Non
     out = Translation(system)
     ready = []
     for r in rules.on(system):
-        parts = _apart(r)
-        whys = [_cannot(x, system, networks, rules) for x in parts]
-        why = next((w for w in whys if w and w != _NEVER_FITS), _NEVER_FITS if all(whys) else "")
+        parts, why = _ready(r, system, networks, rules)
+        ready += parts
         if why:
             out.left_out.append((r, why))
-        else:
-            ready += [x for x, w in zip(parts, whys) if not w]
     for x in rules.lists.values():
         out.notes.append(x.text + ".")
         age = x.age()
@@ -491,6 +488,14 @@ def translate(rules: RuleFile, system: str, networks: Sequence[Any] | None = Non
 _NEVER_FITS = "its addresses are IPv4 on one side and IPv6 on the other, so it never fits"
 _WINDOWS_MOST = 10_000                                                  # addresses from one list, in all its rules
 _AT_ONCE = 400                                                         # and in each rule
+
+
+def _ready(r: Rule, system: str, networks: Sequence[Any] | None, rules: RuleFile) -> tuple[list[Rule], str]:
+    """A rule as the parts a system can take, or none and why it can't keep to it."""
+    parts = _apart(r)
+    whys = [_cannot(x, system, networks, rules) for x in parts]
+    why = next((w for w in whys if w and w != _NEVER_FITS), _NEVER_FITS if all(whys) else "")
+    return ([], why) if why else ([x for x, w in zip(parts, whys) if not w], "")
 
 
 def _cannot(r: Rule, system: str, networks: Sequence[Any] | None, rules: RuleFile) -> str:
