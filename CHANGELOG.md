@@ -6,6 +6,21 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `hearthglyph detect FILE ... --rules FOLDER` tries detection rules on logs of any kind, and says which found something, in which events, and
+  what in each one the rule was looking for. The rules are Sigma's, the open format most published ones are written in: every condition and
+  modifier for single events but `expand`. It takes files, folders, this computer's own log or the store (`--stored`), and prints text, JSON or CSV, or
+  opens a screen. A rule that can't be used, or had no event of its kind to look at, is counted, and `--unused` says why. In Python it's
+  `hearthglyph.bench.sigma` (`read_rules`, `SigmaRule`) and `hearthglyph.bench.detect` (`detect_logs`, `Detector`).
+- Rules of your own for anything `hearthglyph logs` reads: `product: hearthglyph` gives a rule the usual fields (`what`, `user`, `address`).
+- `parse_yaml` and `parse_yaml_all` read YAML, the part of it that settings and rule files use. What they don't read is refused with its line,
+  never guessed at.
+- `Pattern`, a regular expression that can't take for ever, for patterns somebody else wrote.
+
+### Fixed
+- On Windows, sending what a command prints to a file could stop it with an error at the first letter that Windows' old encodings don't have, such as
+  one in a log. Such letters are now written as `\u2713`.
+
 ## [0.25.0] - 2026-12-31
 
 Logs, the fourth release of the security track. `hearthglyph logs` reads logs of any kind into the same fields, from files or as they're

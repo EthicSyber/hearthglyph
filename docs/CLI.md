@@ -38,8 +38,9 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--stored] [--remove] [--limit HOW MUCH] [--by FIELDS]
                    [--chart] [--step HOW LONG] [--top N] [--search NAME]
                    [--searches] [--save-search NAME] [--forget-search NAME]
-                   [--store-file FILE] [--everything] [--every SECONDS]
-                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
+                   [--store-file FILE] [--everything] [--rules FOLDER]
+                   [--at-least LEVEL] [--unused] [--every SECONDS] [--slow MS]
+                   [--rounds N] [--capture IFACE] [--interfaces]
                    [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
                    [--protocol FILE] [--protocols] [--messages]
                    [--extract DIR] [--packets N] [--seconds S] [--level N]
@@ -56,20 +57,20 @@ positional arguments:
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, scan, checkedit,
-                        firewall, logs, formatedit, netwatch, pcap, headers,
-                        ruleedit, colors, fx, particles, cyber, retro, ui,
-                        bigtext, road, monsteredit, defence, mission, rtsmap,
-                        unitedit, lootedit, delve, wing, drive, hearth, fall,
-                        beat, banners, front, hold, crypt, dungeon,
-                        dungeonedit, stageedit, fighteredit, moveedit, duel,
-                        trials, talos, moor, novel, vania, deep, translate,
-                        pack, storyedit, replay, arcade, fight, training,
-                        versus, frames, paths, tactics, jobedit, tracker,
-                        tacticsmap, rts, atlas, loot, minds, genlab, sectors,
-                        3d, world, shoot, worldedit, armouryedit, modeledit,
-                        models, distort, sprites, iso, steampunk, weather,
-                        sounds, sequencer, voices, fxedit, a card game key, or
-                        a Python file
+                        firewall, logs, detect, formatedit, netwatch, pcap,
+                        headers, ruleedit, colors, fx, particles, cyber,
+                        retro, ui, bigtext, road, monsteredit, defence,
+                        mission, rtsmap, unitedit, lootedit, delve, wing,
+                        drive, hearth, fall, beat, banners, front, hold,
+                        crypt, dungeon, dungeonedit, stageedit, fighteredit,
+                        moveedit, duel, trials, talos, moor, novel, vania,
+                        deep, translate, pack, storyedit, replay, arcade,
+                        fight, training, versus, frames, paths, tactics,
+                        jobedit, tracker, tacticsmap, rts, atlas, loot, minds,
+                        genlab, sectors, 3d, world, shoot, worldedit,
+                        armouryedit, modeledit, models, distort, sprites, iso,
+                        steampunk, weather, sounds, sequencer, voices, fxedit,
+                        a card game key, or a Python file
   ARG                   a file for play, duel, climb, crypt, models, world,
                         shoot, worldedit, armouryedit, modeledit, frames,
                         moveedit, fighteredit, stageedit, mapedit, leveledit,
@@ -427,6 +428,17 @@ logs:
                         sign-ins, administrator rights and other programs'
                         errors
 
+detect:
+  Takes logs as logs does: files, folders, - or, without any, this computer's own log, and the store with --stored. --filter, --since, --until, --zone, --log-format and --store-file work the same. It exits with 1 if no rule found anything.
+
+  --rules FOLDER        the rules to try: Sigma rules, a file (.yml) or a
+                        folder with everything in it. It can be given more
+                        than once
+  --at-least LEVEL      leave out rules that are less serious than this:
+                        informational, low, medium, high or critical
+  --unused              list the rules that can't be used or had nothing to
+                        look at, and why
+
 netwatch:
   With --rounds or --format (or when the output isn't a terminal) it probes that many rounds and prints them.
 
@@ -444,7 +456,8 @@ pcap:
                         80,443 and net 10.0.0.0/8", "not (arp or port dns)",
                         "syn and not ack", "len > 1000". logs: keep only some
                         events: "what = sign-in-failed", "level >= warn and
-                        host = web*"
+                        host = web*". detect: only try the rules on those
+                        events
   --write FILE          save the live capture to a file too (.pcap, or
                         .pcapng)
   --rotate WHEN         with --write, start a new file every so often: 100MB,
@@ -524,6 +537,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `checkedit` | the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json] |
 | `firewall` | read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE] |
 | `logs` | read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...] |
+| `detect` | try detection rules (Sigma's) on logs of any kind, and say which found something, and why: hearthglyph detect [FILE ...] --rules FOLDER |
 | `formatedit` | the log format editor: say how a log of your own is written, tried on its lines as you type: hearthglyph formatedit [FILE.logformat] [LOG] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |

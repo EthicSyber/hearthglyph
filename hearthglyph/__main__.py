@@ -35,6 +35,7 @@ TARGETS = {
     "checkedit": "the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json]",
     "firewall": "read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE]",
     "logs": "read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...]",
+    "detect": "try detection rules (Sigma's) on logs of any kind, and say which found something, and why: hearthglyph detect [FILE ...] --rules FOLDER",
     "formatedit": "the log format editor: say how a log of your own is written, tried on its lines as you type: hearthglyph formatedit [FILE.logformat] [LOG]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
@@ -362,6 +363,12 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--forget-search", metavar="NAME", default="", help="delete a search of yours")
     lg.add_argument("--store-file", metavar="FILE", default="", help="another file for the store (default: logs.db in hearthglyph's data folder)")
     lg.add_argument("--everything", action="store_true", help="this Mac's own log: everything it writes, not only sign-ins, administrator rights and other programs' errors")
+    dt = ap.add_argument_group("detect", "Takes logs as logs does: files, folders, - or, without any, this computer's own log, and the store with --stored. --filter, --since, --until, "
+                               "--zone, --log-format and --store-file work the same. It exits with 1 if no rule found anything.")
+    dt.add_argument("--rules", metavar="FOLDER", action="append", default=[], help="the rules to try: Sigma rules, a file (.yml) or a folder with everything in it. It can be given more than once")
+    dt.add_argument("--at-least", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="",
+                    help="leave out rules that are less serious than this: informational, low, medium, high or critical")
+    dt.add_argument("--unused", action="store_true", help="list the rules that can't be used or had nothing to look at, and why")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
     nw.add_argument("--every", type=float, metavar="SECONDS", default=2.0, help="seconds between rounds (default 2)")
@@ -375,7 +382,7 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--filter", metavar="EXPR", default="",
                     help='keep only some packets, live or from a file: "tcp port 80,443 and net 10.0.0.0/8", '
                          '"not (arp or port dns)", "syn and not ack", "len > 1000". '
-                         'logs: keep only some events: "what = sign-in-failed", "level >= warn and host = web*"')
+                         'logs: keep only some events: "what = sign-in-failed", "level >= warn and host = web*". detect: only try the rules on those events')
     pc.add_argument("--write", metavar="FILE", default=None, help="save the live capture to a file too (.pcap, or .pcapng)")
     pc.add_argument("--rotate", metavar="WHEN", default="", help="with --write, start a new file every so often: 100MB, 1h, or 100MB,1h")
     pc.add_argument("--keep", type=int, metavar="N", default=None, help="with --rotate, keep only the newest N files")
@@ -435,6 +442,9 @@ def main(argv: list[str] | None = None) -> int:
     from .term import set_theme
     if args.theme:
         set_theme(args.theme)
+    for stream in (sys.stdout, sys.stderr):          # what's sent to a file on Windows can't have every letter: those it can't have are written as \\u2713
+        if hasattr(stream, "reconfigure") and "utf" not in (stream.encoding or "").lower():
+            stream.reconfigure(errors="backslashreplace")
     try:
         return _launch(args, ap)
     except HearthglyphException as e:
@@ -966,6 +976,8 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _firewall(args, ap)
     if w == "logs":
         return _logs(args, ap)
+    if w == "detect":
+        return _detect(args, ap)
     if w == "netwatch":
         return _netwatch(args, ap)
     if w == "pcap":
@@ -2182,6 +2194,86 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     for problem in got.problems:
         not_read(problem)
     return 0 if got.events else 1
+
+
+def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    import json
+    from .bench.detect import Detections, detect_logs, detections_csv
+    from .bench.detect_ui import UnusedScene, notes_on, run_detect
+    from .bench.logformat import read_format
+    from .bench.logs import Event, LogFile, Reading, one_line, parse_moment, parse_zone
+    from .bench.logstore import LogStore
+    from .bench.ownlog import read_own_log
+    from .bench.sigma import read_rules
+    from .errors import HearthglyphException
+    from .term.logs import QueryError
+    if args.format not in (None, "text", "json", "csv"):
+        ap.error("detect prints --format text, json or csv")
+    if not args.rules:
+        ap.error("detect needs rules: --rules FOLDER, or a file. Sigma rules are published at https://github.com/SigmaHQ/sigma/releases")
+    if args.stored and args.args:
+        ap.error("--stored tries the rules on the store: it goes without files")
+    if args.store_file and not args.stored:
+        ap.error("--store-file says where the store is: it goes with --stored")
+    try:
+        zone = parse_zone(args.zone) if args.zone else None
+        since = parse_moment(args.since) if args.since else None
+        until = parse_moment(args.until, end=True) if args.until else None
+        formats = [read_format(x) for x in args.log_format] or None
+        paths = [LogFile(sys.stdin.buffer, "what was piped in", zone, formats=formats) if x == "-" else x for x in args.args]
+
+        def find() -> Detections:
+            rules = read_rules(args.rules)
+            if args.stored:
+                with LogStore(args.store_file or None, create=False) as store:
+                    return detect_logs(Reading(events=store.events(since, until)), rules, args.at_least, args.filter)   # type: ignore[arg-type]
+            if paths:
+                return detect_logs(paths, rules, args.at_least, args.filter, since, until, zone, formats)
+            return detect_logs(read_own_log(since, until, everything=args.everything), rules, args.at_least, args.filter)
+
+        def around(event: Event, host: bool) -> "list[Event]":
+            with LogStore(args.store_file or None, create=False) as store:
+                return store.around(event, host=host)
+        if not args.format and not args.unused and sys.stdout.isatty() and "-" not in args.args:
+            run_detect(find, around if args.stored else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            return 0
+        got = find()
+    except KeyboardInterrupt:
+        return 0
+    except QueryError as e:
+        ap.error(f"--filter: {e.message}" + (f" ({e.hint})" if e.hint else ""))
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.unused:
+        for text, _ in UnusedScene(got).lines():
+            print(one_line(text))
+        return 0
+    if args.format == "json":
+        print(json.dumps([{"rule": f.rule.title, "id": f.rule.id, "level": f.rule.level, "author": f.rule.author, "file": f.rule.path, "tags": f.rule.tags, "count": f.count,
+                           "events": [{**h.event.to_dict(), "why": [{"field": r.field, "value": r.value, "test": r.test, "part": r.part} for r in h.why]} for h in f.hits]}
+                          for f in got.found], indent=2, default=str))
+    elif args.format == "csv":
+        sys.stdout.write(detections_csv(got))
+    else:
+        for f in got.found:
+            print(f"{f.rule.level.upper():<14}{one_line(f.rule.title)}: {f.count:,} event{'s' * (f.count != 1)}")
+            print(f"{'':14}rule by {one_line(f.rule.author) or 'nobody named'}" + (f", {one_line(f.rule.path)}" if f.rule.path else ""))
+            for h in list(f.hits)[-3:]:
+                e = h.event
+                who = " ".join(x for x in (e.host, e.program) if x)
+                print(f"  {e.when:%Y-%m-%d %H:%M:%S}  " if e.when else f"{'':23}", end="")
+                print(one_line((who + ": " if who else "") + e.message, 300))
+                for r in h.why[:8]:
+                    print(f"{'':25}· " + one_line(r.shown(), 300))
+            if f.count > 3:
+                print(f"{'':25}and {f.count - 3:,} earlier: --format json has them all" if f.count <= len(f.hits) else f"{'':25}and {f.count - 3:,} earlier")
+            print()
+    print("· " + got.summary, file=sys.stderr)
+    for note in notes_on(got):
+        print("· " + one_line(note), file=sys.stderr)
+    if got.without or got.not_used:
+        print("· --unused lists them, and why", file=sys.stderr)
+    return 0 if got.found else 1
 
 
 def _remove_logs(args: argparse.Namespace, since: Any, until: Any) -> int:

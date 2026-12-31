@@ -117,6 +117,9 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: searching events](#workbench-searching-events)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: the log search screen](#workbench-the-log-search-screen)
+- [Workbench: detection rules](#workbench-detection-rules)
+- [Workbench: trying rules on logs](#workbench-trying-rules-on-logs)
+- [Workbench: the detection screens](#workbench-the-detection-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -141,6 +144,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Drag and drop](#drag-and-drop)
 - [Running programs](#running-programs)
 - [Logs and records](#logs-and-records)
+- [Reading YAML](#reading-yaml)
+- [Patterns that can't take for ever](#patterns-that-cant-take-for-ever)
 - [Comparing text and JSON](#comparing-text-and-json)
 - [Widgets: exploring and comparing](#widgets-exploring-and-comparing)
 - [Widgets: grid editor](#widgets-grid-editor)
@@ -9334,6 +9339,191 @@ counts. `backspace` goes back to the search before. `t` sets the time, `w` keeps
 
 Open the search screen.
 
+## Workbench: detection rules
+
+`hearthglyph.bench.sigma` — What ``hearthglyph detect`` reads: Sigma rules, from files and folders. The notes at the top of the module say what kinds of log they can be for.
+
+### `read_rules(paths: Iterable['str | os.PathLike[str]']) -> RuleFiles`
+
+*function*
+
+Read Sigma rules from files, and from folders with everything in them. A rule that's there twice, with the same `id`, is used once.
+
+:raises SigmaError: a file that's named can't be read, or there's no rule in any of it
+
+### `RuleFiles(rules: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, others: int = 0)`
+
+*class*
+
+What `read_rules` found: the `rules`, and what's `not_used`: the name of each such rule, why, and its file. `others` counts the
+files in the folders that are YAML but no rules.
+
+- `.reasons` — Why rules can't be used, and how many each reason keeps out, the commonest first.
+
+### `parse_rules(text: str, path: str = '') -> tuple[list[SigmaRule], list[tuple[str, str]]]`
+
+*function*
+
+The rules in a YAML text, and what couldn't be used: the name of each such rule, and why.
+
+- `path` — the file it's from
+:raises SigmaError: it isn't YAML that can be read, or there's no rule in it
+
+### `SigmaRule(title: str, level: str = 'medium', id: str = '', status: str = '', description: str = '', author: str = '', date: str = '', references: list[str] = <factory>, tags: list[str] = <factory>, false_positives: list[str] = <factory>, logsource: dict[str, Any] = <factory>, detection: dict[str, Any] = <factory>, path: str = '', for_log: str = '')`
+
+*class*
+
+A detection rule: its `title`, how serious what it finds is (`level`, one of :data:`RULE_LEVELS`), what it's about, who wrote it (`author`, as the
+rule has it), the `tags` its author gave it, what else could set it off (`false_positives`), and the kind of log it's `for_log`, in words.
+`detection` and `logsource` are as they're written in the file, `path`.
+
+- `.key` — What tells it from other rules: its `id`, or its title if it has none.
+- `.seriousness` — Its level as a number, 0 to 4.
+- `.is_for(event: Event) -> bool` — Whether an event is of the kind the rule is for.
+- `.fits(event: 'Event | _Look') -> bool` — Whether an event is what the rule looks for.
+- `.why(event: Event) -> list[Reason]` — What in an event made the rule fit: only what has to be there, not what mustn't.
+- `.condition` — Which of its parts have to fit, as the rule has it.
+- `.parts() -> list[tuple[str, str]]` — What it looks for: the name the rule has for each part, and what that is in words.
+
+### `Reason(field: str, value: str, test: str, part: str = '')`
+
+*class*
+
+One thing that made a rule fit an event: the `field`, the `value` it had there, and the `test` it passed, in words. `part` is
+the name the rule has for it.
+
+- `.shown(width: int = 200) -> str` — It with the value, or the part of a long value that the test is about.
+
+### `SigmaError`
+
+*exception* · extends `HearthglyphException`
+
+A rule can't be read, or needs something that isn't here.
+
+## Workbench: trying rules on logs
+
+`hearthglyph.bench.detect` — What ``hearthglyph detect`` uses: which rules found something, in which events, and why. Nothing is changed.
+
+### `detect_logs(paths: 'Sequence[str | Path | LogFile] | Reading', rules: 'RuleFiles | Sequence[SigmaRule]', at_least: str = '', where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None, formats: 'Sequence[LogFormat] | None' = None) -> Detections`
+
+*function*
+
+Try rules on logs of any kind. However long they are, only what the rules find is kept.
+
+- `paths` — files and folders of them, or what's been read already
+- `rules` — what `hearthglyph.bench.sigma.read_rules` gives, or only its rules
+- `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
+- `where` — only try them on events that fit a filter, as for `hearthglyph.bench.logs.read_logs`
+- `since` — only on what happened then or later (events without a time are left out)
+- `until` — only on what happened before
+- `zone` — the time zone of times that don't say theirs (this computer's unless you say)
+- `formats` — formats of your own to read the files with, as for `hearthglyph.bench.logs.LogFile`
+:raises LogError: a file that's named can't be read. In a folder it's a problem, and the rest are read
+:raises QueryError: the filter can't be read, or names a field that no event has
+
+### `detect_events(events: Iterable[Event], rules: 'RuleFiles | Sequence[SigmaRule]', at_least: str = '') -> Detections`
+
+*function*
+
+Try rules on events, from anywhere.
+
+- `rules` — what `hearthglyph.bench.sigma.read_rules` gives, or only its rules
+- `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
+
+### `Detections(found: list[Found] = <factory>, read: int = 0, tried: int = 0, without: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, problems: list[str] = <factory>, notes: list[str] = <factory>, files: list[LogFile] = <factory>)`
+
+*class*
+
+What came of trying rules on logs: what each rule `found`, the most serious first. `read` is how many events there were, `tried` how many rules,
+and `without` the rules for which there was no event of their kind. `not_used` are the rules that can't be read, as in
+`hearthglyph.bench.sigma.RuleFiles`, and `problems` what else went wrong.
+
+- `.count` — How many times a rule fitted an event.
+- `.reasons` — Why rules can't be used, and how many each reason keeps out, the commonest first.
+- `.summary` — In a line.
+
+### `Found(rule: SigmaRule, count: int = 0, hits: 'deque[Hit]' = <factory>, first: _dt.datetime | None = None, last: _dt.datetime | None = None, hosts: dict[str, int] = <factory>)`
+
+*class*
+
+What one rule found: how many events (`count`), the latest of them (`hits`, in order of time), and when the first and last were.
+
+- `.add(event: Event) -> None` — Count one more event, and keep it.
+
+### `Hit(rule: SigmaRule, event: Event)`
+
+*class*
+
+A rule and an event it fits.
+
+- `.why` — What in the event the rule was looking for.
+
+### `Detector(rules: Iterable[SigmaRule], at_least: str = '')`
+
+*class*
+
+Tries rules on events, one at a time. Each rule is only tried on events of the kind it's for, which is what makes thousands of rules quick.
+
+- `rules` — the rules
+- `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
+
+- `.check(event: Event) -> list[SigmaRule]` — The rules that an event fits.
+- `.without` — The rules that had nothing to look at: there was no event of the kind they're for.
+
+### `detections_csv(got: Detections) -> str`
+
+*function*
+
+What was found as CSV: a row for each event that a rule fitted.
+
+## Workbench: the detection screens
+
+`hearthglyph.bench.detect_ui`
+
+### `DetectScene(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None)`
+
+*class* · extends `Scene`
+
+The rules that found something, the most serious first, with the chosen one below. Enter shows its events, `n` lists the rules that can't be used or had
+nothing to look at, and `r` does it all again.
+
+- `work` — what's been found, or what finds it (it's run in the background)
+- `around` — what gives the events around one, for `hearthglyph.bench.logs_ui.EventScene`
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.refresh() -> None` — Try the rules again.
+- `.current` — What the chosen rule found.
+- `.unused() -> None` — Show the rules that aren't used, and why.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `FoundScene(found: Found, around: 'Callable[[Event, bool], list[Event]] | None' = None)`
+
+*class* · extends `Scene`
+
+One rule: what it looks for, in words, and below it the events it found. Up and down go from one event to the next, with why it was found, and enter shows the
+event in full.
+
+- `.open() -> None` — Show the chosen event in full.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `UnusedScene(got: Detections)`
+
+*class* · extends `Scene`
+
+The rules that can't be used, by the reason, and those that had no event of their kind to look at.
+
+- `.lines() -> list[tuple[str, bool]]` — What's shown, and which lines are headings.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_detect(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, **app_options: Any) -> None`
+
+*function*
+
+Open the detection screen.
+
 ## Workbench: netwatch
 
 `hearthglyph.bench.netwatch` — What ``hearthglyph netwatch`` uses: hosts' latency and loss round after round, and interface traffic.
@@ -10979,6 +11169,56 @@ Write rows to a file: `.json` is a JSON list, `.jsonl`/`.ndjson` JSON Lines,
 anything else CSV. Returns the path.
 
 :raises StorageError: if it can't be written
+
+## Reading YAML
+
+`hearthglyph.term.yamlfile` — The part of YAML that settings and rule files are written in. What isn't read is refused, never guessed at.
+
+### `parse_yaml(text: str) -> Any`
+
+*function*
+
+The one document in a YAML text, as maps, lists, text, numbers, True, False and None.
+
+:raises YamlError: it can't be read, or there are several documents
+
+### `parse_yaml_all(text: str) -> list[Any]`
+
+*function*
+
+Every document in a YAML text, those between lines of `---`. Empty ones are left out.
+
+:raises YamlError: it can't be read
+
+### `YamlError`
+
+*exception* · extends `HearthglyphException`
+
+A YAML file can't be read. `line` is the number of the line that's wrong.
+
+## Patterns that can't take for ever
+
+`hearthglyph.term.patterns` — Regular expressions for patterns that somebody else wrote: the time they take only grows with the text.
+
+### `Pattern(text: str, ignore_case: bool = False, lines: bool = False, dot_all: bool = False)`
+
+*class*
+
+A regular expression to look for in any text, in a time that only grows with the text's length.
+
+- `text` — the pattern
+- `ignore_case` — whether `a` and `A` are the same
+- `lines` — whether `^` and `$` are where any line begins and ends, not only the text
+- `dot_all` — whether `.` is any letter, a line break too
+:raises PatternError: it can't be read, or has something that isn't done here
+
+- `.search(text: str) -> bool` — Whether the pattern is anywhere in a text.
+
+### `PatternError`
+
+*exception* · extends `HearthglyphException`
+
+A pattern can't be read, or has something in it that isn't done here.
 
 ## Comparing text and JSON
 

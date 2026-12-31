@@ -68,7 +68,9 @@ the last.
 ## The security track
 
 **0.26, SIEM detection and response:**
-- detection rules, including Sigma
+- Sigma detection rules tried on logs of any kind (built: `hearthglyph detect`)
+- which rules can work with the logs you collect, and rules to start with
+- rules that watch as events are collected, and a collector that starts with the computer
 - correlation and risk scores
 - threat intelligence
 - alerts and cases

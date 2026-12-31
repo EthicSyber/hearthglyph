@@ -1,0 +1,280 @@
+"""The ``hearthglyph detect`` screens: what the rules found, one rule with its events, and the rules that can't be used."""
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from ..term import App, Keymap, RecordView, Scene, key_hints, panel
+from ..term.buffer import Surface
+from ..term.keys import Key, Mouse
+from ..term.layout import Rect
+from ..term.theme import current as _theme
+from ..term.width import truncate, wrap
+from .detect import Detections, Found
+from .logs import Event, one_line
+from .logs_ui import EventScene, _aside, _short_time, _trouble
+from .sigma import RULE_LEVELS, SigmaRule
+
+__all__ = ["DetectScene", "FoundScene", "UnusedScene", "run_detect"]
+
+_COLUMNS = ("level", "times", "rule", "last", "computers", "for")
+
+
+def _style(level: str) -> Any:
+    th = _theme()
+    return th.bad if level in ("critical", "high") else th.warn if level == "medium" else th.text
+
+
+class DetectScene(Scene):
+    """The rules that found something, the most serious first, with the chosen one below. Enter shows its events, ``n`` lists the rules that can't be used or had
+    nothing to look at, and ``r`` does it all again.
+
+    :param work: what's been found, or what finds it (it's run in the background)
+    :param around: what gives the events around one, for :class:`~hearthglyph.bench.logs_ui.EventScene`
+    """
+
+    def __init__(self, work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None) -> None:
+        self.work = work if callable(work) else None
+        self.got: Detections | None = None if callable(work) else work
+        self.around = around
+        self.busy = False
+        self.error = ""
+        self.view: RecordView | None = None
+        self.keymap = Keymap(name="Detect")
+        self.keymap.add("Rules that aren't used, and why", self.unused, "n", group="Detect")
+        self.keymap.add("Do it again", self.refresh, "r", group="Detect")
+
+    def on_enter(self) -> None:
+        if self.view is None:
+            if self.got is not None:
+                self._fill()
+            else:
+                self.refresh()
+
+    def refresh(self) -> None:
+        """Try the rules again."""
+        if self.busy or self.work is None:
+            return
+        self.busy, self.error = True, ""
+
+        def done(got: Detections) -> None:
+            self.busy, self.got = False, got
+            self._fill()
+
+        def failed(e: BaseException) -> None:
+            self.busy, self.error = False, _trouble(e)
+        _aside(self.app, self.work, done, failed)
+
+    def _fill(self) -> None:
+        assert self.got is not None
+        query = self.view.query if self.view is not None else ""
+        rows = [{"level": f.rule.level, "times": f.count, "rule": one_line(f.rule.title), "last": f.last, "computers": one_line(", ".join(list(f.hosts)[:20])) or None,
+                 "for": f.rule.for_log, "_f": f} for f in self.got.found]
+        self.view = RecordView(_COLUMNS, rows, app=self.app, title="Found", query=query, orders={"level": {x: n for n, x in enumerate(RULE_LEVELS)}})
+        for column in self.view.table.columns:
+            if column.key == "last":
+                column.fmt, column.width = _short_time, 19
+            elif column.key == "rule":
+                column.width = "*"
+            elif column.key in ("computers", "for"):
+                column.width = 22
+        self.view.restore_layout({"columns": ["level", "times", "rule", "last", "computers"]})
+        self.view.table.empty_text = "nothing found"
+        self.view.table.on_select = lambda row: self.app.push(FoundScene(row["_f"], self.around))
+        self.view.focused = True
+
+    @property
+    def current(self) -> Found | None:
+        """What the chosen rule found."""
+        row = self.view.current if self.view is not None else None
+        return row["_f"] if row else None
+
+    def unused(self) -> None:
+        """Show the rules that aren't used, and why."""
+        if self.got is not None:
+            self.app.push(UnusedScene(self.got))
+
+    def handle(self, ev) -> bool:
+        if self.view is not None and self.view.handle(ev):
+            return True
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            if len(self.app.stack) > 1:
+                self.app.pop(self)
+            else:
+                self.app.quit()
+            return True
+        return False
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        y = 0
+        got = self.got
+        if got is not None:
+            s.text(1, 0, truncate(one_line(got.summary), W - 2), th.title)
+            y = 1
+            for note in notes_on(got):
+                s.text(1, y, truncate("· " + one_line(note), W - 2), th.muted)
+                y += 1
+        if self.error:
+            s.text(1, y, truncate("✖ " + one_line(self.error), W - 2), th.bad)
+        elif self.view is None:
+            s.text(1, y, "trying the rules…", th.muted)
+        else:
+            low = 8 if H >= 22 else 0
+            self.view.draw(s.sub(0, y, W, H - 1 - y - low))
+            f = self.current
+            if low and f is not None:
+                box = panel(s, Rect(0, H - 1 - low, W, low), one_line(f.rule.title, W - 6))
+                lines = [(f"{f.rule.level}, by {one_line(f.rule.author) or 'nobody named'}", _style(f.rule.level))]
+                lines += [(x, th.text) for x in wrap(one_line(f.rule.description), box.width)]
+                for n, (text, style) in enumerate(lines[:box.height]):
+                    box.text(0, n, truncate(text, box.width), style)
+        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used")] + ([("r", "again")] if self.work is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
+
+
+def notes_on(got: Detections) -> list[str]:
+    """What's worth knowing beside what was found, a line for each."""
+    def many(n: int) -> str:
+        return f"{n:,} rule{'s' * (n != 1)}"
+    out = []
+    if got.without:
+        out.append(f"{many(len(got.without))} had nothing to look at: no event was of the kind {'it is' if len(got.without) == 1 else 'they are'} for")
+    if got.not_used:
+        out.append(f"{many(len(got.not_used))} can't be used")
+    out += [f"not read, or not all: {got.problems[0]}" + (f" (and {len(got.problems) - 1:,} more)" if len(got.problems) > 1 else "")] if got.problems else []
+    return out + got.notes
+
+
+def rule_lines(rule: SigmaRule) -> list[tuple[str, str]]:
+    """A rule in words, as lines with what each is: ``title``, ``head``, ``text`` or ``muted``."""
+    out = [("title", rule.title), ("level", f"{rule.level}" + (f", by {rule.author}" if rule.author else "") + (f" ({rule.status})" if rule.status else ""))]
+    if rule.description:
+        out += [("text", ""), ("text", rule.description)]
+    out += [("text", ""), ("head", f"It looks at {rule.for_log}, and goes off when: {rule.condition}")]
+    out += [("text", f"{name}: {words}") for name, words in rule.parts()]
+    if rule.false_positives:
+        out += [("text", ""), ("head", "What else can set it off")] + [("text", x) for x in rule.false_positives]
+    rest = [*rule.references, *([", ".join(rule.tags)] if rule.tags else []), *([f"id {rule.id}"] if rule.id else []), *([rule.path] if rule.path else [])]
+    return out + ([("text", ""), ("head", "More about it")] + [("muted", x) for x in rest] if rest else [])
+
+
+class FoundScene(Scene):
+    """One rule: what it looks for, in words, and below it the events it found. Up and down go from one event to the next, with why it was found, and enter shows the
+    event in full."""
+
+    def __init__(self, found: Found, around: "Callable[[Event, bool], list[Event]] | None" = None) -> None:
+        self.found, self.around = found, around
+        self.at = len(found.hits) - 1
+        self.top = 0
+        self.keymap = Keymap(name="Rule")
+        self.keymap.add("The event in full", self.open, "enter", group="Rule")
+
+    def open(self) -> None:
+        """Show the chosen event in full."""
+        self.app.push(EventScene(self.found.hits[self.at].event, self.around))
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Mouse) and ev.action in ("scroll_up", "scroll_down"):
+            self.top = max(0, self.top + (3 if ev.action == "scroll_down" else -3))
+            return True
+        if not isinstance(ev, Key):
+            return False
+        last = len(self.found.hits) - 1
+        if ev in ("up", "down"):
+            self.at = max(0, min(last, self.at + (1 if ev == "down" else -1)))
+        elif ev in ("home", "end"):
+            self.at = 0 if ev == "home" else last
+        elif ev in ("pageup", "pagedown"):
+            self.top = max(0, self.top + (8 if ev == "pagedown" else -8))
+        elif ev in ("escape", "q", "left"):
+            self.app.pop(self)
+        else:
+            return False
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        f = self.found
+        low = max(7, (H - 1) // 2)
+        box = panel(s, Rect(0, 0, W, H - 1 - low), "The rule")
+        looks = {"title": th.title, "level": _style(f.rule.level), "head": th.title, "text": th.text, "muted": th.muted}
+        lines = [(x, looks[kind]) for kind, text in rule_lines(f.rule) for part in text.split("\n") for x in wrap(one_line(part), box.width) or [""]]
+        self.top = min(self.top, max(0, len(lines) - box.height))
+        for y, (text, style) in enumerate(lines[self.top:self.top + box.height]):
+            box.text(0, y, text, style)
+        kept = len(f.hits)
+        box = panel(s, Rect(0, H - 1 - low, W, low), f"{f.count:,} event{'s' * (f.count != 1)}" + (f", the last {kept:,} of them here" if kept < f.count else ""))
+        hit = f.hits[self.at]
+        why = [x for r in hit.why for x in wrap("✓ " + one_line(r.shown(2 * W)), box.width)] or ["✓ nothing in it is one of the exceptions"]
+        why = why[:max(1, box.height // 2)]
+        room = max(1, box.height - len(why) - 1)
+        first = max(0, min(self.at - room // 2, kept - room))
+        for y in range(min(room, kept)):
+            e = f.hits[first + y].event
+            here = first + y == self.at
+            if here:
+                box.fill(" ", th.selection, Rect(0, y, box.width, 1))
+            who = " ".join(x for x in (e.host, e.program) if x)
+            box.text(0, y, truncate(f"{_short_time(e.when):19}  " + one_line((who + ": " if who else "") + e.message, 2 * W), box.width), th.selection if here else th.text)
+        for y, text in enumerate(why, box.height - len(why)):
+            box.text(0, y, text, th.good)
+        key_hints(s, H - 1, [("↑↓", "the events"), ("enter", "in full"), ("pgup/pgdn", "scroll the rule"), ("esc", "back")])
+
+
+class UnusedScene(Scene):
+    """The rules that can't be used, by the reason, and those that had no event of their kind to look at."""
+
+    def __init__(self, got: Detections) -> None:
+        self.got = got
+        self.top = 0
+
+    def lines(self) -> list[tuple[str, bool]]:
+        """What's shown, and which lines are headings."""
+        out: list[tuple[str, bool]] = []
+        if self.got.without:
+            kinds: dict[str, list[str]] = {}
+            for r in self.got.without:
+                kinds.setdefault(r.for_log, []).append(r.title)
+            out.append((f"Nothing to look at: these {len(self.got.without):,} are for kinds of event that weren't there", True))
+            for kind, titles in sorted(kinds.items(), key=lambda x: (-len(x[1]), x[0])):
+                out.append((f"{len(titles):>6,}  {kind}" + (f": {titles[0]}" if len(titles) == 1 else ""), False))
+            out.append(("", False))
+        if self.got.not_used:
+            out.append((f"Can't be used: {len(self.got.not_used):,}", True))
+            names: dict[str, list[str]] = {}
+            for name, why, _ in self.got.not_used:
+                names.setdefault(why, []).append(name)
+            out += [(f"{n:>6,}  {why}" + (f": {names[why][0]}" if n == 1 else ""), False) for why, n in self.got.reasons]
+        return out or [("Every rule was used", True)]
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Mouse) and ev.action in ("scroll_up", "scroll_down"):
+            self.top = max(0, self.top + (3 if ev.action == "scroll_down" else -3))
+            return True
+        if not isinstance(ev, Key):
+            return False
+        step = {"up": -1, "down": 1, "pageup": -10, "pagedown": 10, "home": -10**9, "end": 10**9}.get(str(ev))
+        if step is not None:
+            self.top = max(0, self.top + step)
+        elif ev in ("escape", "q", "left", "n"):
+            self.app.pop(self)
+        else:
+            return False
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        box = panel(s, Rect(0, 0, s.width, s.height - 1), "Rules that weren't used")
+        lines = [(x if n == 0 else " " * 8 + x, head) for text, head in self.lines() for n, x in enumerate(wrap(one_line(text), box.width - 8) or [""])]
+        self.top = min(self.top, max(0, len(lines) - box.height))
+        for y, (text, head) in enumerate(lines[self.top:self.top + box.height]):
+            box.text(0, y, text, th.title if head else th.text)
+        key_hints(s, s.height - 1, [("↑↓", "scroll"), ("esc", "back")])
+
+
+def run_detect(work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None, **app_options: Any) -> None:
+    """Open the detection screen."""
+    app = App(DetectScene(work, around), title="detect", **app_options)
+    app.keymap.standard()
+    app.run()

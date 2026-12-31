@@ -440,7 +440,7 @@ def test_menu(pilot, snapshot):
 
 ## Tools
 
-Sixteen workbenches come with it, built from the same toolkit. Each one has a screen, and a
+Seventeen workbenches come with it, built from the same toolkit. Each one has a screen, and a
 command-line mode that prints, so it works in pipes and scripts.
 
 ```sh
@@ -457,6 +457,7 @@ hearthglyph ports                    # what's listening on this computer, which 
 hearthglyph scan                     # the devices on your own network: names, what they are, how they answered
 hearthglyph firewall                 # your firewall's rules in one form, on macOS, Linux and Windows
 hearthglyph logs                     # logs of every kind in the same fields: who signed in, what failed, what was blocked
+hearthglyph detect --rules rules/    # detection rules tried on those logs: what each one found, and why
 hearthglyph netwatch github.com 192.168.1.1:80   # live latency, loss and traffic, with alerts
 hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites, DNS, every packet
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
@@ -1086,6 +1087,45 @@ it had under the log's own names. `what` is what happened, for the events that m
 `account-added`, `service-failed`, `program-crashed`, `blocked`, `log-cleared` and others. On the screen, enter shows an event in full with
 the log's own words, `/` filters, `p` keeps warnings and worse, and `i` sums a column up. A line that fits no kind of log is kept as it was
 written, and counted. Times that don't say their zone are taken to be in this computer's: `--zone utc` changes that.
+
+**Detection rules:** `hearthglyph detect` tries rules on logs, and shows what each one found. The rules are [Sigma's](https://sigmahq.io), the open format
+most published detection rules are written in. Get them from [its releases](https://github.com/SigmaHQ/sigma/releases), where "core" is the set to
+start with, or write your own. None come with hearthglyph.
+
+```sh
+hearthglyph detect security.evtx sysmon.evtx --rules sigma/rules
+hearthglyph detect --stored --since 7d --rules sigma/rules --at-least high     # everything in the store from the last week
+hearthglyph detect --rules my-rules/                                           # this computer's own log
+hearthglyph detect /var/log/nginx --rules sigma/rules/web --format json        # or text, or csv
+hearthglyph detect security.evtx --rules sigma/rules --unused                  # the rules that weren't used, and why
+```
+
+For each rule there's how serious it is, who wrote it, and the events it found, with what in each event it was looking for. On the screen, enter opens a rule:
+what it looks for in words, what else can set it off, and its events. `n` lists the rules that weren't used.
+
+**What it can't tell you:** a rule only finds what a log has. Most rules for Windows need records of programs starting, which Windows
+doesn't keep until it's told to. So it always says how many rules had no event of their kind to look at, and how many can't be used: those for kinds of
+log that aren't read (cloud services, most network devices), and rules over several events. Finding nothing doesn't mean that nothing happened.
+
+**A rule of your own** is a small file:
+
+```yaml
+title: Somebody tried many names
+author: Ana Baker
+logsource:
+    product: hearthglyph
+detection:
+    tried:
+        what: unknown-user
+    usual:
+        address|cidr: 192.168.1.0/24
+    condition: tried and not usual
+level: medium
+```
+
+`product: hearthglyph` is for any event, with the fields `hearthglyph logs` shows: `what`, `user`, `address`, `program`, `message` and whatever else the
+log has. With `service: oven` it's only for logs of that kind, such as a format of your own. A rule can only read, and one whose pattern would take
+for ever is given up and named.
 
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.
@@ -1775,7 +1815,7 @@ hearthglyph/
   testing.py  the pytest plugin (pilot and snapshot fixtures)
     widgets/  basic, controls, data, containers, progress, textarea, viewers, explore, charts
   bench/      the workbenches: decode, url (and its network checks), http, ip, dns (and mail checks), headers,
-              sockets, ports, scan, firewall, logs, netwatch, pcap, colors
+              sockets, ports, scan, firewall, logs, detect, netwatch, pcap, colors
   cards/      cards, hand evaluation, rules objects, builder, trick engine, table UI
     games/    the fourteen built-in games
   realm/      geometry, tiles, maps, dungeons, world, RPG model, bestiary, battles, UI,

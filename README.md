@@ -107,7 +107,7 @@ puts a finished game in one file that runs anywhere Python does. [More](docs/ENG
 
 ## Workbenches
 
-Sixteen tools for everyday and security work: files and logs, encoded data, suspicious links
+Seventeen tools for everyday and security work: files and logs, encoded data, suspicious links
 and emails, HTTP, sockets, ports, the devices on your network, your firewall's rules, network health, packet captures, IP addresses, DNS and mail,
 colour, and effects. They're defensive: anything outside your own network asks first.
 `pcap` captures live on macOS, Linux and Windows, follows conversations, points out what's worth a look, and
@@ -117,6 +117,7 @@ their versions up in a list of published weaknesses, does safe checks (your own 
 puts one rule file in place on any of the three, going back by itself unless you keep it.
 `logs` reads logs of any kind into the same fields, Windows' own too, keeps them in one place to search and chart, gathers them from
 several computers, encrypted on the way, and reads formats you describe in a file.
+`detect` tries Sigma detection rules on those logs, and says what each one found, and why.
 [More](docs/CAPABILITIES.md#tools)
 
 ![A log filtered, layers decoded, a link taken apart, DNS looked up, a capture read, with a port scan pointed out, a home network scanned and its weaknesses looked up, a connection held up against a firewall's rules, a sign-in found in a week of logs with what happened around it, and hosts watched](docs/images/tour-tools.gif)

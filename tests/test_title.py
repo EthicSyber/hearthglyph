@@ -9,7 +9,7 @@ from hearthglyph.games.title import ASKS, MENU, TitleScene, find, group_of, path
 from hearthglyph.term import App, FilePicker, Paste, TextPrompt, display_width
 
 #: What needs a file, so it's only opened by name.
-BY_NAME = {"title", "play", "view", "new", "novel", "vania", "translate", "pack", "replay", "versus"}
+BY_NAME = {"title", "detect", "play", "view", "new", "novel", "vania", "translate", "pack", "replay", "versus"}
 
 
 def opened(size=(90, 32)):
