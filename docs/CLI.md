@@ -11,7 +11,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--log FILE] [--host] [--players PLAYERS] [--port PORT]
                    [--name NAME] [--join ADDRESS] [--key KEY] [--lag MS]
                    [--as VIEW] [--follow]
-                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall}]
+                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall,logs}]
                    [--out FILE] [--main FILE] [--recipe STEPS] [--magic]
                    [--describe] [--text TEXT] [--list] [--own DOMAINS]
                    [--format {text,json,csv,markdown}] [--defang] [--refang]
@@ -30,13 +30,14 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--for {windows,mac,linux}] [--tries] [--changes] [--apply]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
                    [--fetch LIST] [--blocked] [--live] [--answer-in SECONDS]
-                   [--until WHEN] [--zone ZONE] [--store] [--collect]
-                   [--syslog [PORT]] [--receive [PORT]] [--new-key NAME]
-                   [--list-keys] [--forget-key NAME] [--forward ADDRESS]
-                   [--allow NETWORKS] [--not-own] [--stored] [--remove]
-                   [--limit HOW MUCH] [--by FIELDS] [--chart]
-                   [--step HOW LONG] [--top N] [--search NAME] [--searches]
-                   [--save-search NAME] [--forget-search NAME]
+                   [--until WHEN] [--zone ZONE] [--log-format FILE]
+                   [--keep-format FILE] [--log-formats] [--forget-format NAME]
+                   [--store] [--collect] [--syslog [PORT]] [--receive [PORT]]
+                   [--new-key NAME] [--list-keys] [--forget-key NAME]
+                   [--forward ADDRESS] [--allow NETWORKS] [--not-own]
+                   [--stored] [--remove] [--limit HOW MUCH] [--by FIELDS]
+                   [--chart] [--step HOW LONG] [--top N] [--search NAME]
+                   [--searches] [--save-search NAME] [--forget-search NAME]
                    [--store-file FILE] [--everything] [--every SECONDS]
                    [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
                    [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
@@ -55,19 +56,20 @@ positional arguments:
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, scan, checkedit,
-                        firewall, logs, netwatch, pcap, headers, ruleedit,
-                        colors, fx, particles, cyber, retro, ui, bigtext,
-                        road, monsteredit, defence, mission, rtsmap, unitedit,
-                        lootedit, delve, wing, drive, hearth, fall, beat,
-                        banners, front, hold, crypt, dungeon, dungeonedit,
-                        stageedit, fighteredit, moveedit, duel, trials, talos,
-                        moor, novel, vania, deep, translate, pack, storyedit,
-                        replay, arcade, fight, training, versus, frames,
-                        paths, tactics, jobedit, tracker, tacticsmap, rts,
-                        atlas, loot, minds, genlab, sectors, 3d, world, shoot,
-                        worldedit, armouryedit, modeledit, models, distort,
-                        sprites, iso, steampunk, weather, sounds, sequencer,
-                        voices, fxedit, a card game key, or a Python file
+                        firewall, logs, formatedit, netwatch, pcap, headers,
+                        ruleedit, colors, fx, particles, cyber, retro, ui,
+                        bigtext, road, monsteredit, defence, mission, rtsmap,
+                        unitedit, lootedit, delve, wing, drive, hearth, fall,
+                        beat, banners, front, hold, crypt, dungeon,
+                        dungeonedit, stageedit, fighteredit, moveedit, duel,
+                        trials, talos, moor, novel, vania, deep, translate,
+                        pack, storyedit, replay, arcade, fight, training,
+                        versus, frames, paths, tactics, jobedit, tracker,
+                        tacticsmap, rts, atlas, loot, minds, genlab, sectors,
+                        3d, world, shoot, worldedit, armouryedit, modeledit,
+                        models, distort, sprites, iso, steampunk, weather,
+                        sounds, sequencer, voices, fxedit, a card game key, or
+                        a Python file
   ARG                   a file for play, duel, climb, crypt, models, world,
                         shoot, worldedit, armouryedit, modeledit, frames,
                         moveedit, fighteredit, stageedit, mapedit, leveledit,
@@ -110,7 +112,7 @@ view and new:
                         conversation, put back together; firewall --blocked:
                         what's stopped, as it happens; logs: events as they
                         happen, this computer's own or those added to files
-  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall}
+  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall,logs}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
                         command-line tool: a form from argparse, background
@@ -168,7 +170,10 @@ view and new:
                         that's only data, a harder one in Python, pretend
                         devices to try them on, and tests; firewall = firewall
                         rules in one file for Windows, macOS and Linux,
-                        connections to try on them, and tests
+                        connections to try on them, and tests; logs = a log
+                        format of your own, so hearthglyph logs can read a
+                        program's log: the format with lines to try it on, a
+                        sample log, and tests
 
 pack:
   --out FILE            pack: where to write the packed file (NAME.pyz).
@@ -361,6 +366,14 @@ logs:
                         counts whole)
   --zone ZONE           the time zone of times that don't say theirs: utc,
                         +02:00, Europe/London (default: this computer's)
+  --log-format FILE     read the files with a format of your own, from a file
+                        that hearthglyph formatedit makes. It can be given
+                        more than once. With --tries, try it on the lines it
+                        has for that
+  --keep-format FILE    keep a format of your own, so that the logs it's for
+                        are read with it from now on
+  --log-formats         list the formats of your own that are kept
+  --forget-format NAME  don't keep a format any more
   --store               add the events to the store, a file on this computer
                         that keeps them: each is there once, even if it's read
                         twice
@@ -511,6 +524,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `checkedit` | the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json] |
 | `firewall` | read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE] |
 | `logs` | read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...] |
+| `formatedit` | the log format editor: say how a log of your own is written, tried on its lines as you type: hearthglyph formatedit [FILE.logformat] [LOG] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |

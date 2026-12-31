@@ -45,6 +45,10 @@ All notable changes are recorded here. The format follows
   `--new-key NAME` makes the key that's copied across once, `--list-keys` shows who has one, and `--forget-key NAME` takes it back. What's sent is
   encrypted, and only goes to the collector the key is for. Events wait while it can't be reached, and each arrives once. A filter, `--not-own` and
   files work as with `--collect`. In Python it's `hearthglyph.bench.forward`: `Forwarder`, `new_key`, `keys`, `forget_key`.
+- Log formats of your own: a small text file says how a program writes its log, and `hearthglyph logs` reads it into the same fields, and into fields
+  of your own. `hearthglyph formatedit` is an editor for them that works out a pattern from a line of the log, shows what each line is read as while you
+  type, and says how many fit. `--log-format FILE` reads files with one, `--keep-format FILE` keeps it for the logs it's for, and `--tries` tries it.
+  `hearthglyph new --template logs` makes a project with one. In Python it's `hearthglyph.bench.logformat`, and `formats` in `read_logs`.
 - `f` on the search screen keeps up with what's added to the store.
 - `query_tree` gives a filter as a tree, for something other than rows in memory to work from.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.

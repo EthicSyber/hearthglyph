@@ -412,7 +412,7 @@ class Forwarder:
     :param waiting: the file events wait in (one in the folder for hearthglyph's data, for each key, unless you say). It isn't kept: what's been sent is deleted
         after a day
     :param most: how large that can get, in bytes. If the collector can't be reached for so long that it's full, the oldest events are deleted
-    :param options: ``files``, ``own``, ``syslog``, ``allow``, ``where``, ``everything``, ``zone`` and ``problem``, as for the collector
+    :param options: ``files``, ``own``, ``syslog``, ``allow``, ``where``, ``everything``, ``zone``, ``problem`` and ``formats``, as for the collector
     :raises LogError: it isn't a key, or there's something it can't gather
     """
 

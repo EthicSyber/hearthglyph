@@ -10,6 +10,7 @@ It tells these apart by itself, line by line:
 - JSON, one object to a line or a list of them, and ``key=value``
 - the log of Windows Firewall, and what pf hands to ``pflog0``
 - a program's own log, where each line starts with the time
+- a log in a format of your own (:mod:`hearthglyph.bench.logformat`)
 
 Nothing is dropped quietly: a line that fits none of them is an event with only a message, and it's counted. ``raw`` has the original words.
 
@@ -36,7 +37,7 @@ import zlib
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, BinaryIO, Callable, Iterable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, BinaryIO, Callable, Iterable, Iterator, Sequence
 
 from ..errors import HearthglyphException
 from ..term.logs import FORMATS, compile_query, parse_time, query_tree
@@ -44,6 +45,9 @@ from .evtx import EVTX_START, EvtxError, read_evtx
 from .firewall import FirewallError, _spreadsheet_safe
 from .fwlog import LogEntry, _kernel, _reader
 from .fwlog import parse_log as _parse_firewall
+
+if TYPE_CHECKING:
+    from .logformat import LogFormat
 
 __all__ = ["Event", "LogFile", "Reading", "LogError", "read_logs", "parse_moment", "parse_zone", "events_csv", "one_line", "LEVELS", "WHAT", "COLUMNS"]
 
@@ -103,7 +107,7 @@ class Event:
     """One thing that happened. An empty field means the log didn't say.
 
     ``when`` is in this computer's time zone. ``level`` is one of ``debug info notice warn error crit alert emerg``, and ``what`` one of
-    :data:`WHAT`. ``user`` is who it's about, and ``address`` and ``port`` are the other end's: where somebody came from. ``log`` is the kind
+    :data:`WHAT`, or a word that a format of your own has for it. ``user`` is who it's about, and ``address`` and ``port`` are the other end's: where somebody came from. ``log`` is the kind
     of log it was in, ``more`` has the fields that have no place of their own, and ``raw`` the original words. ``number`` is its number in the
     store it came from, 0 if it isn't from one."""
     when: _dt.datetime | None = None
@@ -904,14 +908,17 @@ class LogFile:
     :param zone: the time zone of times that don't say theirs (this computer's unless you say)
     :param newest: the day it was last written to, for times without a year
     :param like: earlier lines of the same log, to tell what kind it is by
+    :param formats: formats of your own to try first on every line. Without any, the ones that are kept (:func:`~hearthglyph.bench.logformat.keep_format`)
+        are used for the logs they're for
     :raises LogError: it can't be read, or isn't a log in text
     """
 
     optional = False                                                   # whether the rest can be read without it
 
     def __init__(self, source: "str | os.PathLike[str] | BinaryIO | Iterable[str | None]", name: str = "", zone: _dt.tzinfo | None = None, newest: _dt.date | None = None,
-                 like: Iterable[str] = ()):
+                 like: Iterable[str] = (), formats: "Sequence[LogFormat] | None" = None):
         self.like = list(like)
+        self.formats = formats
         self.name = name or (os.fspath(source) if isinstance(source, (str, os.PathLike)) else "the input")
         self.zone, self.newest = zone, newest
         self.source = source
@@ -1053,6 +1060,14 @@ class LogFile:
     def _reader(self) -> _Lines:
         return _Lines(self.zone, self.newest)
 
+    def _ours(self, sample: list[str]) -> "Sequence[LogFormat]":
+        """The formats of your own that this log is read with."""
+        if self.formats is not None:
+            return self.formats
+        from .logformat import _chosen, kept_formats
+        kept = kept_formats()[0]
+        return _chosen(kept, self.name, sample, self.zone, self.newest) if kept else ()
+
     def _lines(self, lines: Iterator["str | None"]) -> Iterator[Event]:
         sample: list[str] = list(self.like)
         first: list[str | None] = []
@@ -1061,11 +1076,15 @@ class LogFile:
             if line is None or len(first) >= _SAMPLE:
                 break
             sample.append(line)
+        ours = self._ours(sample)
+
+        def own(line: str) -> Event | None:
+            return next((x for f in ours if (x := f.read(line, self.zone, self.newest)) is not None), None)
         trial = self._reader()
         fits = dict.fromkeys(trial.kinds, 0)
         for line in sample:
             for kind, read in trial.kinds.items():
-                if line.strip() and read(line.rstrip("\r\n")) is not None:
+                if line.strip() and not ours and read(line.rstrip("\r\n")) is not None:
                     fits[kind] += 1
                     break                                              # the first that fits: they're in order, surest first
         best = max(fits, key=lambda k: fits[k])
@@ -1074,6 +1093,7 @@ class LogFile:
         kinds = trial.kinds
         # key=value is found in any prose, so it's only tried on a log that is that
         order = ([kinds[best]] if best else []) + [read for kind, read in kinds.items() if kind not in (best, "key=value")]
+        joins = any(f.joins for f in ours)
         timed = best in ("program's log", "nginx errors", "Apache errors")                # a line without a time goes on from the one before
 
         def every() -> Iterator["str | None"]:
@@ -1098,11 +1118,15 @@ class LogFile:
             line = line.rstrip("\r\n").replace("\0", "")
             if not line.strip() or _HEADINGS.match(line) or line[:1] == "{" and re.match(r'\{"count":\d+,"finished":\d+\}$', line):
                 continue
-            goes_on = best and before is not None and before.when is not None and len(after) < _JOIN
-            if goes_on and line[0] in " \t" and line.lstrip()[:1] != "{":
+            mine = own(line) if ours else None
+            goes_on = (best or ours) and before is not None and before.when is not None and len(after) < _JOIN
+            if goes_on and mine is None and line[0] in " \t" and line.lstrip()[:1] != "{":
                 after.append(line)
                 continue
-            e = next((x for read in order if (x := read(line)) is not None), None)
+            if goes_on and mine is None and joins:
+                after.append(line)
+                continue
+            e = mine or next((x for read in order if (x := read(line)) is not None), None)
             if e is None:
                 if line[:1] == "#" and best == "Windows Firewall":     # its headings
                     continue
@@ -1176,7 +1200,8 @@ def _named(tree: tuple[Any, ...]) -> set[str]:
     return _named(tree[1]) if tree[0] == "not" else {tree[1]} if tree[0] == "is" else set()
 
 
-def _files_in(paths: Sequence["str | os.PathLike[str] | LogFile"], zone: _dt.tzinfo | None, problems: list[str]) -> Iterator[tuple[LogFile, bool]]:
+def _files_in(paths: Sequence["str | os.PathLike[str] | LogFile"], zone: _dt.tzinfo | None, problems: list[str],
+              formats: "Sequence[LogFormat] | None" = None) -> Iterator[tuple[LogFile, bool]]:
     """The files that are named, and those in a folder that's named (then they may turn out not to be logs)."""
     seen = set()
     for p in paths:
@@ -1193,11 +1218,11 @@ def _files_in(paths: Sequence["str | os.PathLike[str] | LogFile"], zone: _dt.tzi
             real = os.path.realpath(x)
             if real not in seen:
                 seen.add(real)
-                yield LogFile(x, zone=zone), not path.is_dir()
+                yield LogFile(x, zone=zone, formats=formats), not path.is_dir()
 
 
 def read_logs(paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None,
-              zone: _dt.tzinfo | None = None, most: int = 200_000) -> Reading:
+              zone: _dt.tzinfo | None = None, most: int = 200_000, formats: "Sequence[LogFormat] | None" = None) -> Reading:
     """Read logs, whatever kinds they are, into one list in order of time.
 
     :param paths: files, and folders of them
@@ -1207,6 +1232,7 @@ def read_logs(paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = 
     :param until: keep only what happened before
     :param zone: the time zone of times that don't say theirs (this computer's unless you say)
     :param most: how many events to keep: the latest
+    :param formats: formats of your own to read them with, as for :class:`LogFile`
     :raises LogError: a file that's named can't be read. In a folder it's a problem, and the rest are read
     :raises QueryError: the filter can't be read, or names a field that no event has
     """
@@ -1224,7 +1250,7 @@ def read_logs(paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = 
             while len(kept) > most:
                 kept.popleft()
                 out.left_out += 1
-    for log, named in _files_in(paths, zone, out.problems):
+    for log, named in _files_in(paths, zone, out.problems, formats):
         last = long_ago                                                # an event without a time stays by the one before it
         try:
             for e in log:

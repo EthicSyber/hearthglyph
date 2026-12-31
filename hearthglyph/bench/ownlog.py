@@ -27,10 +27,13 @@ import tempfile
 import threading
 import time as _time
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Sequence
 
 from .firewall import Runner, _run
 from .logs import Event, LogError, LogFile, Reading, _fits, read_logs
+
+if TYPE_CHECKING:
+    from .logformat import LogFormat
 
 __all__ = ["read_own_log", "follow_logs", "own_logs", "own_notes", "CommandLog", "WINDOWS_LOGS"]
 
@@ -331,7 +334,8 @@ def _windows_new(log: str, stop: Stop, every: float = 2.0) -> Iterator[Event]:
             at = min(at, latest())
 
 
-def _sources(paths: Sequence["str | os.PathLike[str]"], everything: bool, zone: _dt.tzinfo | None, stop: Stop, run: Runner, system: str) -> list[tuple[Iterable[Event], bool]]:
+def _sources(paths: Sequence["str | os.PathLike[str]"], everything: bool, zone: _dt.tzinfo | None, stop: Stop, run: Runner, system: str,
+             formats: "Sequence[LogFormat] | None" = None) -> list[tuple[Iterable[Event], bool]]:
     """What to listen to, each with whether the others are worth having without it."""
     if paths:
         found: list[tuple[Iterable[Event], bool]] = []
@@ -339,7 +343,7 @@ def _sources(paths: Sequence["str | os.PathLike[str]"], everything: bool, zone: 
             path = Path(p).expanduser()
             if not path.is_file():
                 raise LogError(f"{p} is a folder" if path.is_dir() else f"there's no file called {p}", hint="name the files in it that are to be followed" if path.is_dir() else None)
-            found.append((LogFile(_added(path, stop), str(p), zone, like=_earlier(path)), False))
+            found.append((LogFile(_added(path, stop), str(p), zone, like=_earlier(path), formats=formats), False))
         return found
     system = system or sys.platform
     if system == "darwin":
@@ -356,7 +360,8 @@ def _sources(paths: Sequence["str | os.PathLike[str]"], everything: bool, zone: 
 
 
 def follow_logs(paths: Sequence["str | os.PathLike[str]"] = (), where: str = "", everything: bool = False, zone: _dt.tzinfo | None = None, stop: Stop = lambda: False,
-                problem: Callable[[str], Any] = lambda words: None, run: Runner = _run, system: str = "") -> Iterator[Event]:
+                problem: Callable[[str], Any] = lambda words: None, run: Runner = _run, system: str = "",
+                formats: "Sequence[LogFormat] | None" = None) -> Iterator[Event]:
     """Events as they happen, from now on, until ``stop()`` says so: this computer's own, or those added to files.
 
     :param paths: the files to follow (this computer's own log unless you give some)
@@ -364,6 +369,7 @@ def follow_logs(paths: Sequence["str | os.PathLike[str]"] = (), where: str = "",
     :param everything: on macOS, everything it writes
     :param zone: the time zone of times that don't say theirs
     :param problem: what's told about a log that can't be followed when others can
+    :param formats: formats of your own to read the files with, as for :class:`~hearthglyph.bench.logs.LogFile`
     :raises LogError: none of them can be followed, or one that's named can't
     :raises QueryError: the filter can't be read
     """
@@ -394,7 +400,7 @@ def follow_logs(paths: Sequence["str | os.PathLike[str]"] = (), where: str = "",
             give((e, optional))
         finally:
             getattr(source, "close", lambda: None)()
-    threads = [threading.Thread(target=listen, args=x, daemon=True, name="follow a log") for x in _sources(paths, everything, zone, enough, run, system)]
+    threads = [threading.Thread(target=listen, args=x, daemon=True, name="follow a log") for x in _sources(paths, everything, zone, enough, run, system, formats)]
     for t in threads:
         t.start()
     going = len(threads)

@@ -75,7 +75,7 @@ the last.
 - a search screen: a chart to zoom in on, counts, and what happened around an event (built: `hearthglyph logs --stored`)
 - a collector that keeps gathering, syslog from other devices included (built: `hearthglyph logs --collect --syslog`)
 - a forwarder that sends one computer's events to the collector on another, encrypted (built: `hearthglyph logs --forward`)
-- an editor for log formats of your own
+- an editor for log formats of your own (built: `hearthglyph formatedit`)
 - the opening menu in groups: games by kind, editors and network tools
 
 **0.26, SIEM detection and response:**

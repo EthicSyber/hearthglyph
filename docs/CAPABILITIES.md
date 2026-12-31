@@ -542,6 +542,7 @@ hearthglyph new my-mine --template vania       # a metroidvania whose world is a
 hearthglyph new my-protocol --template protocol # a network protocol described in a file, decoded in captures
 hearthglyph new my-checks --template check      # checks of your own for scans, with pretend devices to try them on
 hearthglyph new my-rules --template firewall    # firewall rules for every system in one file, connections to try on them, and tests
+hearthglyph new my-logs --template logs         # a log format of your own, with lines to try it on, a sample log, and tests
 hearthglyph pack my-mine                       # the game, its files and hearthglyph as my-mine.pyz:
                                                #   python my-mine.pyz runs it anywhere, nothing to install
 ```
@@ -917,6 +918,40 @@ A Windows `.evtx` file can be read on any computer: copy it to a Mac and give it
 event, which stays on the PC. The commonest events have one of ours, and the rest show their number and values. Events in a damaged part are
 marked as such, and the others are read. Saving a log from Event Viewer is better than copying the file Windows has open, whose last events may be
 missing.
+
+**A log format of your own:** a program that writes its log in its own way can have a format, a small text file:
+
+```
+format oven
+for oven*.log
+line {time:%d.%m.%Y %H:%M:%S} [{level}] oven {oven}: {heat:number} degrees
+line {time:%d.%m.%Y %H:%M:%S} [{level}] {message}
+level HOT is error, OK is info
+what oven-hot when heat > 240
+
+try 30.12.2026 10:15:02 [HOT] oven 2: 251 degrees
+sees level = error and oven = 2 and heat = 251
+```
+
+```sh
+hearthglyph formatedit oven.logformat oven.log           # the editor. With a log, it works out a start from its lines
+hearthglyph logs --log-format oven.logformat oven.log    # read a log with it
+hearthglyph logs --log-format oven.logformat --tries     # try the lines it has for that
+hearthglyph logs --keep-format oven.logformat            # from now on, the logs it's for are read with it
+hearthglyph logs --log-formats                           # which are kept. --forget-format oven stops it
+```
+
+- A name in braces stands for what differs from one line to the next. `time level what host program user address port pid message` have a place of
+  their own, and any other name can be filtered on: `--filter "heat > 200"`.
+- The editor shows what each line to try is read as while you type, and how many lines of the log fit. `ctrl+t` adds the next one that doesn't, `ctrl+l`
+  works out a pattern from a line you paste, and `f6` keeps the format.
+- A format that's kept is used for the files its `for` names, or without one, for logs that it fits at least half the lines of. The collector and the
+  forwarder use it too, each on its own computer and for the account it runs as: with sudo, that's the administrator's.
+- A line that fits nothing is still kept, as an event with only a message, and counted.
+- A format can only read, and no line makes it take very long, so one from somebody else is safe to use. If you share yours, look at its lines to try
+  first: they're from your log.
+- `python -m pydoc hearthglyph.bench.logformat` has everything a format can say, and `hearthglyph new my-logs --template logs` makes a project with
+  one, a sample log and tests.
 
 Without a file it reads this computer's own log, and `--follow` shows what happens from now on. On the screen, `f` does.
 

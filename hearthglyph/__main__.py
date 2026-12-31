@@ -35,6 +35,7 @@ TARGETS = {
     "checkedit": "the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json]",
     "firewall": "read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE]",
     "logs": "read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...]",
+    "formatedit": "the log format editor: say how a log of your own is written, tried on its lines as you type: hearthglyph formatedit [FILE.logformat] [LOG]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
@@ -315,6 +316,11 @@ def build_parser() -> argparse.ArgumentParser:
                                "printed, in order of time. --filter keeps only some, and --since those from a time on.")
     lg.add_argument("--until", metavar="WHEN", default="", help="only what happened before then (as --since; a day counts whole)")
     lg.add_argument("--zone", metavar="ZONE", default="", help="the time zone of times that don't say theirs: utc, +02:00, Europe/London (default: this computer's)")
+    lg.add_argument("--log-format", metavar="FILE", action="append", default=[], help="read the files with a format of your own, from a file that hearthglyph formatedit makes. "
+                    "It can be given more than once. With --tries, try it on the lines it has for that")
+    lg.add_argument("--keep-format", metavar="FILE", default="", help="keep a format of your own, so that the logs it's for are read with it from now on")
+    lg.add_argument("--log-formats", action="store_true", help="list the formats of your own that are kept")
+    lg.add_argument("--forget-format", metavar="NAME", default="", help="don't keep a format any more")
     lg.add_argument("--store", action="store_true", help="add the events to the store, a file on this computer that keeps them: each is there once, even if it's read twice")
     lg.add_argument("--collect", action="store_true", help="keep adding events to the store until ctrl+c: this computer's own log, and the files you name as they grow. "
                     "It carries on where it left off the next time")
@@ -747,6 +753,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "ruleedit":
         from .bench.ruleedit import RuleEditor
         return RuleEditor(args.args[0] if args.args else None), "firewall rule editor"
+    if w == "formatedit":
+        from .bench.formatedit import FormatEditor
+        return FormatEditor(args.args[0] if args.args else None, args.args[1] if len(args.args) > 1 else None), "log format editor"
     if w == "armouryedit":
         from .bench.armouryedit import ArmouryEditor
         return ArmouryEditor(args.args[0] if args.args else None), "armoury editor"
@@ -908,6 +917,10 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             return 0
         if args.template == "firewall":
             print(f"\nnext:\n  cd {folder}\n  hearthglyph ruleedit home.rules\n  hearthglyph firewall home.rules --tries\n  pytest")
+            return 0
+        if args.template == "logs":
+            print(f"\nnext:\n  cd {folder}\n  hearthglyph formatedit oven.logformat oven.txt\n  hearthglyph logs --log-format oven.logformat --tries\n"
+                  "  hearthglyph logs --log-format oven.logformat oven.txt\n  pytest")
             return 0
         if args.template == "protocol":
             print(f"\nnext:\n  cd {folder}\n  python sample.py\n  hearthglyph pcap sample.pcap --protocol protocol.json\n  pytest")
@@ -1612,7 +1625,7 @@ def _store_logs(args: argparse.Namespace, paths: list[Any], since: Any, until: A
         since = since or (until or datetime.datetime.now().astimezone()) - datetime.timedelta(hours=1 if sys.platform == "darwin" else 24)
         paths, notes, problems = own_logs(since, until, args.everything)
     with LogStore(args.store_file or None) as store:
-        got = store.add_logs(paths, args.filter, since, until, zone)
+        got = store.add_logs(paths, args.filter, since, until, zone, formats=args.formats)
         print(f"added {got.added:,} event{'s' * (got.added != 1)} to {store.path}")
         if got.already:
             print(f"· there already: {got.already:,}", file=sys.stderr)
@@ -1660,7 +1673,7 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
             ipaddress.ip_network(x, strict=False)
         except ValueError as e:
             raise LogError(f"--allow: {e}") from None
-    options: dict[str, Any] = dict(files=args.args, own=not args.not_own, syslog=ports, allow=allow, where=args.filter, everything=args.everything, zone=zone, problem=say)
+    options: dict[str, Any] = dict(files=args.args, own=not args.not_own, syslog=ports, allow=allow, where=args.filter, everything=args.everything, zone=zone, problem=say, formats=args.formats)
     forwarder = None
     if args.forward:
         forwarder = _forwarder(args, options, say)
@@ -1791,6 +1804,57 @@ def _log_keys(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     return 0
 
 
+def _log_formats(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """The log formats of your own."""
+    import json
+    from .bench.logformat import _in_words, forget_format, keep_format, kept_formats, read_format, try_format
+    from .bench.logs import one_line
+    from .errors import HearthglyphException
+    if args.tries and not args.log_format:
+        ap.error("--tries needs a format: hearthglyph logs --log-format oven.logformat --tries")
+    try:
+        if args.tries:
+            wrong, rows = False, []
+            for path in args.log_format:
+                f = read_format(path)
+                got = try_format(f)
+                wrong = wrong or any(x.right is False for x in got)
+                if args.format == "json":
+                    rows += [{"format": f.name, "line": x.line, "text": x.text, "right": x.right, "event": x.event.to_dict() if x.event else None} for x in got]
+                    continue
+                if not got:
+                    print(f"{f.name} has no lines to try. Add one such as:  try 2026-12-30 10:15:02 hello")
+                for x in got:
+                    print({True: "✔", False: "✖", None: "·"}[x.right] + f" line {x.line}: {one_line(x.text, 120)}")
+                    if x.right is False:
+                        print(f"    it should see: {x.wants}")
+                    if x.right is not True:
+                        said = "it doesn't fit" if x.event is None else ", ".join(f"{k} = {v}" for k, v in x.event.row().items() if v is not None and k != "log")
+                        print("    " + one_line(said, 400))
+            if args.format == "json":
+                print(json.dumps(rows, indent=2, ensure_ascii=False))
+            return 1 if wrong else 0
+        if args.forget_format:
+            forget_format(args.forget_format)
+            print(f"{args.forget_format} isn't kept any more")
+        if args.keep_format:
+            f = read_format(args.keep_format)
+            assert f.path is not None
+            keep_format(f.path.read_text(encoding="utf-8"))
+            print(f"{f.name} is kept: from now on it's used for " + (", ".join(f.files) if f.files else "every log that it fits at least half the lines of"))
+        if args.log_formats:
+            found, problems = kept_formats()
+            for f in found:
+                print(f"{f.name:<24} {', '.join(f.files) or 'any log that it fits'}  ({f.path})")
+            for problem in problems:
+                print("· not read: " + one_line(problem), file=sys.stderr)
+            if not found:
+                print("none are kept yet: hearthglyph formatedit makes one, and --keep-format FILE keeps it", file=sys.stderr)
+    except HearthglyphException as e:
+        ap.error(_in_words(e))
+    return 0
+
+
 def _log_searches(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     """The searches that are kept by name."""
     from .bench.logsearch import SEARCHES, Search, fields_in, forget_search, parse_step, save_search, saved_searches
@@ -1854,7 +1918,7 @@ def _count_logs(args: argparse.Namespace, paths: list[Any], since: Any, until: A
             whole, notes = len(store), [store.summary]
     else:
         most = 2_000_000
-        got = read_logs(paths, args.filter, since, until, zone, most=most) if paths else read_own_log(since, until, args.filter, args.everything, most=most)
+        got = read_logs(paths, args.filter, since, until, zone, most=most, formats=args.formats) if paths else read_own_log(since, until, args.filter, args.everything, most=most)
         fields = fields_in(args.by, [*COLUMNS, *(x for x in got.names if x not in COLUMNS)]) if args.by else []
         if args.by and args.chart:
             for e in got.events:
@@ -1958,6 +2022,10 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--by with --chart prints --format text or json")
     if args.new_key or args.list_keys or args.forget_key:
         return _log_keys(args, ap)
+    if args.keep_format or args.log_formats or args.forget_format or args.tries:
+        return _log_formats(args, ap)
+    if args.log_format and not args.args:
+        ap.error("--log-format is how to read files: hearthglyph logs --log-format FILE oven.log")
     if (args.syslog or args.allow or args.not_own) and not (args.collect or args.forward):
         ap.error("--syslog, --allow and --not-own go with --collect")
     if args.receive and not args.collect:
@@ -1991,6 +2059,10 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     def not_read(problem: str) -> None:
         print("· not read: " + one_line(problem), file=sys.stderr, flush=True)
     try:
+        from .bench.logformat import kept_formats, read_format
+        args.formats = [read_format(x) for x in args.log_format] or None
+        for problem in kept_formats()[1] if args.args and not args.formats else ():
+            not_read(problem)
         zone = parse_zone(args.zone) if args.zone else None
         since = parse_moment(args.since) if args.since else None
         until = parse_moment(args.until, end=True) if args.until else None
@@ -2000,7 +2072,7 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             return _collect_logs(args, zone)
         if args.limit and not (args.store or args.stored):
             return 0
-        paths = [LogFile(sys.stdin.buffer, "what was piped in", zone) if x == "-" else x for x in args.args]
+        paths = [LogFile(sys.stdin.buffer, "what was piped in", zone, formats=args.formats) if x == "-" else x for x in args.args]
         if args.store:
             return _store_logs(args, paths, since, until, zone, not_read)
         if args.stored:
@@ -2020,7 +2092,7 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                     if "column" not in e.message:
                         raise
                     print(f"· {e.message.replace('column', 'field')} that every log has" + (f" ({e.hint})" if e.hint and e.hint.startswith("did") else ""), file=sys.stderr, flush=True)
-            for e in follow_logs(args.args, args.filter, args.everything, zone, problem=not_read):
+            for e in follow_logs(args.args, args.filter, args.everything, zone, problem=not_read, formats=args.formats):
                 print(json.dumps(e.to_dict()) if args.format == "json" else line(e), flush=True)
             return 0
         if not args.format and sys.stdout.isatty() and "-" not in args.args:
@@ -2031,14 +2103,14 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                 run_search(args.store_file or None, Search(args.filter, args.since, args.until), mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
                 return 0
             from .bench.logs_ui import run_logs
-            run_logs((lambda: read_logs(paths, since=since, until=until, zone=zone)) if paths else lambda: read_own_log(since, until, everything=args.everything),
-                     args.filter, (lambda stop: follow_logs(args.args, everything=args.everything, zone=zone, stop=stop)) if not until else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            run_logs((lambda: read_logs(paths, since=since, until=until, zone=zone, formats=args.formats)) if paths else lambda: read_own_log(since, until, everything=args.everything),
+                     args.filter, (lambda stop: follow_logs(args.args, everything=args.everything, zone=zone, stop=stop, formats=args.formats)) if not until else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
             return 0
         if args.stored:
             with LogStore(args.store_file or None, create=False) as store:
                 got = store.read(args.filter, since, until)
         else:
-            got = read_logs(paths, args.filter, since, until, zone) if paths else read_own_log(since, until, args.filter, args.everything)
+            got = read_logs(paths, args.filter, since, until, zone, formats=args.formats) if paths else read_own_log(since, until, args.filter, args.everything)
     except KeyboardInterrupt:
         return 0
     except QueryError as e:

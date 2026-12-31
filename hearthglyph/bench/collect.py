@@ -36,6 +36,7 @@ from .ownlog import _OTHERS, _UNIX, _earlier, _has_journal, follow_logs, own_log
 
 if TYPE_CHECKING:
     from .forward import Receiver
+    from .logformat import LogFormat
 
 __all__ = ["Collector", "Gathering", "syslog_event", "parse_port", "SYSLOG_PORT"]
 
@@ -307,11 +308,13 @@ class Collector:
     :param everything: on macOS, everything its log has
     :param zone: the time zone of times that don't say theirs
     :param problem: what's told when something can't be read, once for each thing
+    :param formats: formats of your own to read the files with, as for :class:`~hearthglyph.bench.logs.LogFile`
     """
 
     def __init__(self, store: "str | os.PathLike[str] | None" = None, files: Sequence["str | os.PathLike[str]"] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (),
                  allow: Sequence[Any] = (), where: str = "", everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = lambda words: None,
-                 run: Runner = _run, system: str = ""):
+                 run: Runner = _run, system: str = "", formats: "Sequence[LogFormat] | None" = None):
+        self.formats = formats
         self.path = Path(store).expanduser() if store is not None else store_path()
         self.own, self.syslog, self.receive, self.allow, self.everything, self.zone = own, list(syslog), list(receive), [ipaddress.ip_network(x, strict=False) for x in allow], everything, zone
         self.fits = _fits(where)
@@ -554,7 +557,7 @@ class Collector:
                     raise LogError(f"{path.name} was put aside just now")
                 if (place is None or place.get("first")) and (size := os.fstat(grown.f.fileno()).st_size):         # the first time, all that's there, some of which may have been added by hand
                     store.note(name, {**grown.where(), "first": True})
-                    self._add(store, g, LogFile(grown.lines(size), path.name, self.zone, like=like), False)
+                    self._add(store, g, LogFile(grown.lines(size), path.name, self.zone, like=like, formats=self.formats), False)
                     if self._over.is_set() and grown.safe < size:
                         return
                     store.note(name, grown.where())
@@ -576,7 +579,7 @@ class Collector:
                 written = now
         grown.settled = settled
         try:
-            for e in LogFile(grown.lines(), grown.path.name, self.zone, like=like):
+            for e in LogFile(grown.lines(), grown.path.name, self.zone, like=like, formats=self.formats):
                 waiting.append(e)
         except OSError as e:
             raise LogError(f"can't read {grown.path}: {e.strerror or e}") from None

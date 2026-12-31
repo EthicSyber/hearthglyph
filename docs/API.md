@@ -109,6 +109,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: logs](#workbench-logs)
 - [Workbench: this computer's own log](#workbench-this-computers-own-log)
 - [Workbench: Windows event log files](#workbench-windows-event-log-files)
+- [Workbench: log formats of your own](#workbench-log-formats-of-your-own)
+- [Workbench: the log format editor](#workbench-the-log-format-editor)
 - [Workbench: the store of events](#workbench-the-store-of-events)
 - [Workbench: gathering events](#workbench-gathering-events)
 - [Workbench: sending events to another computer](#workbench-sending-events-to-another-computer)
@@ -8657,7 +8659,7 @@ Open the screen on a filter that has been started. The filter goes on until it's
 
 `hearthglyph.bench.logs` — What ``hearthglyph logs`` uses: logs of every kind read into the same fields. Nothing is changed.
 
-### `read_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None, most: int = 200000) -> Reading`
+### `read_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None, most: int = 200000, formats: 'Sequence[LogFormat] | None' = None) -> Reading`
 
 *function*
 
@@ -8670,6 +8672,7 @@ Read logs, whatever kinds they are, into one list in order of time.
 - `until` — keep only what happened before
 - `zone` — the time zone of times that don't say theirs (this computer's unless you say)
 - `most` — how many events to keep: the latest
+- `formats` — formats of your own to read them with, as for `LogFile`
 :raises LogError: a file that's named can't be read. In a folder it's a problem, and the rest are read
 :raises QueryError: the filter can't be read, or names a field that no event has
 
@@ -8683,7 +8686,7 @@ from being read. `read` counts every event there was, and `left_out` those that 
 - `.unread` — How many lines fitted no kind of log. They're kept as they were written.
 - `.summary` — In a line.
 
-### `LogFile(source: 'str | os.PathLike[str] | BinaryIO | Iterable[str | None]', name: str = '', zone: _dt.tzinfo | None = None, newest: _dt.date | None = None, like: Iterable[str] = ())`
+### `LogFile(source: 'str | os.PathLike[str] | BinaryIO | Iterable[str | None]', name: str = '', zone: _dt.tzinfo | None = None, newest: _dt.date | None = None, like: Iterable[str] = (), formats: 'Sequence[LogFormat] | None' = None)`
 
 *class*
 
@@ -8697,6 +8700,8 @@ that can't be read. It can be gone through once.
 - `zone` — the time zone of times that don't say theirs (this computer's unless you say)
 - `newest` — the day it was last written to, for times without a year
 - `like` — earlier lines of the same log, to tell what kind it is by
+- `formats` — formats of your own to try first on every line. Without any, the ones that are kept (`hearthglyph.bench.logformat.keep_format`)
+    are used for the logs they're for
 :raises LogError: it can't be read, or isn't a log in text
 
 - `.trouble` — What to say about the places that are `damaged`.
@@ -8708,7 +8713,7 @@ that can't be read. It can be gone through once.
 One thing that happened. An empty field means the log didn't say.
 
 `when` is in this computer's time zone. `level` is one of `debug info notice warn error crit alert emerg`, and `what` one of
-:data:`WHAT`. `user` is who it's about, and `address` and `port` are the other end's: where somebody came from. `log` is the kind
+:data:`WHAT`, or a word that a format of your own has for it. `user` is who it's about, and `address` and `port` are the other end's: where somebody came from. `log` is the kind
 of log it was in, `more` has the fields that have no place of their own, and `raw` the original words. `number` is its number in the
 store it came from, 0 if it isn't from one.
 
@@ -8770,7 +8775,7 @@ Read this computer's own log.
 :raises LogError: there's none that can be read
 :raises QueryError: the filter can't be read, or names a field that no event has
 
-### `follow_logs(paths: Sequence['str | os.PathLike[str]'] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, stop: Stop = <lambda>, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '') -> Iterator[Event]`
+### `follow_logs(paths: Sequence['str | os.PathLike[str]'] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, stop: Stop = <lambda>, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '', formats: 'Sequence[LogFormat] | None' = None) -> Iterator[Event]`
 
 *function*
 
@@ -8781,6 +8786,7 @@ Events as they happen, from now on, until `stop()` says so: this computer's own,
 - `everything` — on macOS, everything it writes
 - `zone` — the time zone of times that don't say theirs
 - `problem` — what's told about a log that can't be followed when others can
+- `formats` — formats of your own to read the files with, as for `hearthglyph.bench.logs.LogFile`
 :raises LogError: none of them can be followed, or one that's named can't
 :raises QueryError: the filter can't be read
 
@@ -8838,6 +8844,117 @@ that's damaged. `number` is 0 where even that is lost.
 
 It isn't an .evtx file, or none of it can be read.
 
+## Workbench: log formats of your own
+
+`hearthglyph.bench.logformat` — What ``hearthglyph logs --log-format`` and ``--keep-format`` use. The notes at the top of the module say what a format's file can have.
+
+### `LogFormat(name: str = '', files: list[str] = <factory>, joins: bool = False, zone: '_dt.tzinfo | None' = None, fixed: dict[str, str] = <factory>, message: str = '', path: 'Path | None' = None)`
+
+*class*
+
+How a log's lines are written (see the module's notes). `parse_format` makes one.
+
+`name` is what the events have in `log`, `files` the names it's for, and `fields` the names its lines have.
+
+- `.fields`
+- `.is_for(name: str) -> bool` — Whether a file is one it says it's for, by its name. One that was put aside, such as `oven.log.1.gz`, is too.
+- `.read(line: str, zone: '_dt.tzinfo | None' = None, newest: '_dt.date | None' = None) -> 'Event | None'` — A line as an event, or None if it doesn't fit.
+
+### `parse_format(text: str) -> LogFormat`
+
+*function*
+
+Read a format (see the module's notes).
+
+:raises FormatError: it can't be read
+
+### `read_format(path: 'str | os.PathLike[str]') -> LogFormat`
+
+*function*
+
+Read a format's file.
+
+:raises FormatError: it can't be read
+
+### `try_format(f: LogFormat, zone: '_dt.tzinfo | None' = None, newest: '_dt.date | None' = None) -> list[Attempt]`
+
+*function*
+
+Try a format on the lines its file has for that.
+
+### `Attempt(text: str, line: int, wants: 'str | None', event: 'Event | None', right: 'bool | None')`
+
+*class*
+
+How a line to try came out: the `event` it became, or None if it doesn't fit, and whether that's `right` (None if nothing says).
+
+### `guess_line(text: str) -> str`
+
+*function*
+
+A pattern to start from, for a line of a log: its time, level, addresses, numbers and `name=value` as fields. The rest is taken as always being there.
+
+### `keep_format(text: str) -> Path`
+
+*function*
+
+Keep a format, so that every log is tried with it from now on. One with the same name is replaced.
+
+:returns: where it's kept
+:raises FormatError: it can't be read
+
+### `kept_formats() -> tuple[list[LogFormat], list[str]]`
+
+*function*
+
+The formats that are kept, in order of name, and what's wrong with those that can't be read.
+
+### `forget_format(name: str) -> None`
+
+*function*
+
+Don't keep a format any more.
+
+:raises FormatError: there's none with that name
+
+### `formats_folder() -> Path`
+
+*function*
+
+Where the formats are that every log is tried with.
+
+### `FormatError`
+
+*exception* · extends `LogError`
+
+A log format can't be read. `line` is the number of the line that's wrong.
+
+## Workbench: the log format editor
+
+`hearthglyph.bench.formatedit`
+
+### `FormatEditor(path: 'str | Path | None' = None, log: 'str | Path | None' = None)`
+
+*class* · extends `Scene`
+
+The editor (see the module's notes).
+
+- `path` — the file to edit; one that isn't there yet is made when you save
+- `log` — a log to try it on: its first 5,000 lines are read
+
+- `.changed` — Whether there's something to save.
+- `.attempt` — The try the cursor is on, or the first that's wrong, or else the first.
+- `.save() -> None` — Save the file, asking for a name if it has none.
+- `.keep() -> None` — Keep it, so that `hearthglyph logs` uses it for the logs it's for.
+- `.leave() -> None` — Close it, asking first if something isn't saved.
+- `.to_problem() -> None` — Go to the line with the mistake, or to a try that comes out wrong.
+- `.add() -> None` — Choose something a format can have, and add it under the cursor.
+- `.ask_line() -> None` — Ask for a line of a log, and add a pattern for it, and the line to try it on.
+- `.take(text: str) -> None` — Add a pattern for a line under the others, and the line at the end to try it on.
+- `.next_misfit() -> None` — Add the first line of the log that doesn't fit, to try.
+- `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
 ## Workbench: the store of events
 
 `hearthglyph.bench.logstore` — What ``hearthglyph logs --store``, ``--stored`` and ``--limit`` use: events of every kind kept in one sqlite file, each once.
@@ -8864,7 +8981,7 @@ The store, opened. It's made if it isn't there. Several programs can have it ope
 - `.add(events: Iterable[Event], new: bool = False, note: tuple[str, Any] | None = None) -> Added` — Add events, each once. What's added is there even if a later one fails.
 - `.note(name: str, value: Any) -> None` — Keep a value in the store, by name: anything JSON has.
 - `.noted(name: str) -> Any` — A value that `note` or `add` kept, or None.
-- `.add_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None) -> Added` — Add what's in files, in folders of them, or in logs that are open.
+- `.add_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None, formats: 'Sequence[LogFormat] | None' = None) -> Added` — Add what's in files, in folders of them, or in logs that are open.
 - `.notes(begins: str) -> dict[str, Any]` — The values kept under every name that begins with something, by the rest of the name.
 - `.after(number: int, most: int) -> Iterator[Event]` — The events that were added after the one with that number, in that order.
 - `.count_after(number: int) -> int` — How many events were added after the one with that number.
@@ -8925,7 +9042,7 @@ The store can't be opened, read or written.
 
 `hearthglyph.bench.collect` — What ``hearthglyph logs --collect`` uses: this computer's own log, files as they grow and syslog from other devices, kept in the store as they come.
 
-### `Collector(store: 'str | os.PathLike[str] | None' = None, files: Sequence['str | os.PathLike[str]'] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (), allow: Sequence[Any] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '')`
+### `Collector(store: 'str | os.PathLike[str] | None' = None, files: Sequence['str | os.PathLike[str]'] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (), allow: Sequence[Any] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '', formats: 'Sequence[LogFormat] | None' = None)`
 
 *class*
 
@@ -8941,6 +9058,7 @@ Gathers events into the store until it's told to stop.
 - `everything` — on macOS, everything its log has
 - `zone` — the time zone of times that don't say theirs
 - `problem` — what's told when something can't be read, once for each thing
+- `formats` — formats of your own to read the files with, as for `hearthglyph.bench.logs.LogFile`
 
 - `.tell(words: str) -> None` — Say what's wrong, unless it's been said in the last hour.
 - `.run(stop: Stop = <lambda>) -> None` — Gather until `stop()` says so.
@@ -8983,7 +9101,7 @@ Gathers events as a `hearthglyph.bench.collect.Collector` does, and sends them t
 - `waiting` — the file events wait in (one in the folder for hearthglyph's data, for each key, unless you say). It isn't kept: what's been sent is deleted
     after a day
 - `most` — how large that can get, in bytes. If the collector can't be reached for so long that it's full, the oldest events are deleted
-- `options` — `files`, `own`, `syslog`, `allow`, `where`, `everything`, `zone` and `problem`, as for the collector
+- `options` — `files`, `own`, `syslog`, `allow`, `where`, `everything`, `zone`, `problem` and `formats`, as for the collector
 :raises LogError: it isn't a key, or there's something it can't gather
 
 - `.check() -> None` — Try the key.

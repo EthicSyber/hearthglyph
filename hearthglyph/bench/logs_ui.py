@@ -106,7 +106,7 @@ def _about(e: Event) -> list[tuple[str, str]]:
     rows = [("time", f"{e.when:%A %Y-%m-%d %H:%M:%S %z}" if e.when else "it doesn't say")]
     rows += [(k, str(v)) for k in COLUMNS[1:] if k != "message" and (v := getattr(e, k))]
     if e.what:
-        rows = [(k, f"{v}: {WHAT[v]}" if k == "what" else v) for k, v in rows]
+        rows = [(k, f"{v}: {WHAT[v]}" if k == "what" and v in WHAT else v) for k, v in rows]
     return rows + [(k, str(v)) for k, v in e.more.items()]
 
 

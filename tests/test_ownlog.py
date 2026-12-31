@@ -170,7 +170,7 @@ def test_what_cant_be_followed(tmp_path):
 
 def test_a_program_as_it_prints(monkeypatch):
     def printing(command):
-        monkeypatch.setattr(ownlog, "_sources", lambda paths, everything, zone, stop, run, system: [(LogFile(ownlog._printed(command, stop)), False)])
+        monkeypatch.setattr(ownlog, "_sources", lambda paths, everything, zone, stop, run, system, formats: [(LogFile(ownlog._printed(command, stop)), False)])
     printing(play(journal("hello") + journal(FAILED), wait=True))
     seen = Listening(where="what = sign-in-failed")
     seen.until(lambda: seen.events)
@@ -202,7 +202,7 @@ sys.stdout.buffer.write("\\r\\n".join(events).encode("utf-16"))
     log = tmp_path / "events"
     log.write_text(windows(7) + "\n", encoding="utf-8")
     monkeypatch.setattr(ownlog, "_windows_command", lambda name, query, most=0: [sys.executable, str(script), name, query, str(most), str(log)])
-    monkeypatch.setattr(ownlog, "_sources", lambda paths, everything, zone, stop, run, system: [(ownlog._windows_new(x, stop, 0.1), True) for x in ("System", "Security")])
+    monkeypatch.setattr(ownlog, "_sources", lambda paths, everything, zone, stop, run, system, formats: [(ownlog._windows_new(x, stop, 0.1), True) for x in ("System", "Security")])
     seen = Listening()
     seen.until(lambda: seen.problems)
     assert "administrator" in seen.problems[0]
@@ -274,7 +274,7 @@ def test_the_screen_as_it_happens():
 
 
 def test_the_command(capsys, monkeypatch):
-    def fake(paths, where, everything, zone, problem):
+    def fake(paths, where, everything, zone, problem, formats=None):
         assert (paths, where, everything) == ([], "odd = 1", True)
         problem("the Security log: no")
         yield Event(START, "error", "sign-in-failed", "box", "sshd", message="a\x1bb", raw="r")

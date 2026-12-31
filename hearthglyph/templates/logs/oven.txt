@@ -1,0 +1,8 @@
+Oven log, page 1
+30.12.2026 10:14:00 [OK] the baker opened up
+30.12.2026 10:14:09 [OK] oven 1: 180.5 degrees
+30.12.2026 10:15:02 [HOT] oven 2: 251 degrees
+30.12.2026 10:16:40 [ODD] door code refused at the back door, from 192.168.1.50
+30.12.2026 10:16:44 [ODD] door code refused at the back door, from 192.168.1.50
+30.12.2026 10:17:30 [ODD] oven 2 was turned down
+  by hand, by the baker

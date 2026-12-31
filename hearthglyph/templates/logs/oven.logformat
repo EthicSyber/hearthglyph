@@ -1,0 +1,24 @@
+# __TITLE__: how a log's lines are written. A name in braces stands for what differs.
+format oven
+for oven*.txt
+
+line {time:%d.%m.%Y %H:%M:%S} [{level}] oven {oven}: {heat:number} degrees
+line {time:%d.%m.%Y %H:%M:%S} [{level}] door code refused at the {door} door, from {address}
+line {time:%d.%m.%Y %H:%M:%S} [{level}] {message}
+
+message oven {oven} is at {heat} degrees
+level HOT is error, ODD is warn, OK is info
+what oven-hot when heat > 240
+what sign-in-failed when door = "*"
+
+# Lines to try, and what should be seen in them.
+try 30.12.2026 10:15:02 [HOT] oven 2: 251 degrees
+sees level = error and oven = 2 and heat = 251 and what = oven-hot
+try 30.12.2026 10:15:09 [OK] oven 1: 180.5 degrees
+sees level = info and heat = 180.5 and not what = oven-hot
+try 30.12.2026 10:16:40 [ODD] door code refused at the back door, from 192.168.1.50
+sees what = sign-in-failed and door = back and address = 192.168.1.50
+try 30.12.2026 10:17:00 [OK] the baker opened up
+sees message = "the baker opened up"
+try Oven log, page 1
+sees nothing

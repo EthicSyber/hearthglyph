@@ -26,12 +26,15 @@ from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 from hashlib import blake2b
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, Iterator, Sequence
 
 from ..term.store import data_dir
 from ..term.logs import compile_query, query_tree
 from .logs import COLUMNS, Event, LogError, LogFile, Reading, _files_in, _fits
 from .logsearch import ORDERS, OverTime, _plain, as_sql, over_time
+
+if TYPE_CHECKING:
+    from .logformat import LogFormat
 
 __all__ = ["LogStore", "StoreError", "Added", "store_path", "parse_limits", "size_words", "age_words", "GIGABYTE"]
 
@@ -531,10 +534,10 @@ class LogStore:
         out.removed += self.tidy()
 
     def add_logs(self, paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None,
-                 zone: _dt.tzinfo | None = None) -> Added:
+                 zone: _dt.tzinfo | None = None, formats: "Sequence[LogFormat] | None" = None) -> Added:
         """Add what's in files, in folders of them, or in logs that are open.
 
-        :param paths: as for :func:`~hearthglyph.bench.logs.read_logs`, and so are the rest
+        :param paths: as for :func:`~hearthglyph.bench.logs.read_logs`, and so are the rest, ``formats`` too
         :raises LogError: a file that's named can't be read. In a folder it's a problem, and the rest are added
         :raises QueryError: the filter can't be read
         """
@@ -547,7 +550,7 @@ class LogStore:
                     continue
                 if fits(e):
                     yield e
-        for log, named in _files_in(paths, zone, out.problems):
+        for log, named in _files_in(paths, zone, out.problems, formats):
             stopped = None
 
             def careful(log: LogFile = log) -> Iterator[Event]:
