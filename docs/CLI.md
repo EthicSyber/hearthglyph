@@ -31,16 +31,18 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
                    [--fetch LIST] [--blocked] [--live] [--answer-in SECONDS]
                    [--until WHEN] [--zone ZONE] [--store] [--stored]
-                   [--limit HOW MUCH] [--store-file FILE] [--everything]
-                   [--every SECONDS] [--slow MS] [--rounds N]
-                   [--capture IFACE] [--interfaces] [--filter EXPR]
-                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
-                   [--protocols] [--messages] [--extract DIR] [--packets N]
-                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
-                   [--watch-cpu] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--limit HOW MUCH] [--by FIELDS] [--chart]
+                   [--step HOW LONG] [--top N] [--search NAME] [--searches]
+                   [--save-search NAME] [--forget-search NAME]
+                   [--store-file FILE] [--everything] [--every SECONDS]
+                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
+                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
+                   [--protocol FILE] [--protocols] [--messages]
+                   [--extract DIR] [--packets N] [--seconds S] [--level N]
+                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -361,6 +363,20 @@ logs:
   --limit HOW MUCH      how much the store keeps, and for how long: 90d, 2GB,
                         or 90d,2GB (it's 2GB, for ever, until you say). What's
                         over that is deleted, the oldest first
+  --by FIELDS           count the events by a field, or by several together,
+                        instead of showing them: user, or address,user
+  --chart               show how many events there were over time, instead of
+                        the events. With --by, a small chart for each
+  --step HOW LONG       how long each bar of --chart is: 5m, 1h, 1d, 1w
+                        (default: what fits)
+  --top N               how many rows --by prints as text (default 20, 0 for
+                        all)
+  --search NAME         a search kept by name, on the store, or on the files
+                        you name. --filter narrows it
+  --searches            list the searches there are
+  --save-search NAME    keep --filter, --since, --until, --by, --chart and
+                        --step as a search with that name
+  --forget-search NAME  delete a search of yours
   --store-file FILE     another file for the store (default: logs.db in
                         hearthglyph's data folder)
   --everything          this Mac's own log: everything it writes, not only

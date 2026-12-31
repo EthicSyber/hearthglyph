@@ -110,6 +110,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: this computer's own log](#workbench-this-computers-own-log)
 - [Workbench: Windows event log files](#workbench-windows-event-log-files)
 - [Workbench: the store of events](#workbench-the-store-of-events)
+- [Workbench: searching events](#workbench-searching-events)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
@@ -8854,10 +8855,15 @@ The store, opened. It's made if it isn't there. Several programs can have it ope
 - `.span` — When its first event was, and its last.
 - `.summary` — What it has and what it keeps, in a line.
 - `.tidy() -> int` — Delete what's too old or too much, the oldest first, and give back the room.
+- `.names` — The fields its events have had, for a filter.
 - `.add(events: Iterable[Event], new: bool = False) -> Added` — Add events, each once. What's added is there even if a later one fails.
 - `.add_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None) -> Added` — Add what's in files, in folders of them, or in logs that are open.
-- `.events(since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> Iterator[Event]` — Its events in order of time, each as it was when it was added.
-- `.read(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, most: int = 200000) -> Reading` — Its events that fit, as `hearthglyph.bench.logs.read_logs` gives them.
+- `.events(since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = '', newest: bool = False) -> Iterator[Event]` — Its events in order of time, each as it was when it was added.
+- `.count(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — How many of its events fit.
+- `.parts(fields: Sequence[str], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> Iterator[tuple[tuple[Any, ...], _dt.datetime | None]]` — Some fields of each event that fits, and when it was.
+- `.count_by(fields: Sequence[str], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> 'Counter[tuple[Any, ...]]'` — How many of its events have each value of a field, or of several together: see `hearthglyph.bench.logsearch.count_by`.
+- `.over_time(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, step: int = 0, most: int = 48) -> OverTime` — How many of its events there were in each stretch of time: see `hearthglyph.bench.logsearch.over_time`.
+- `.read(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, most: int = 200000) -> Reading` — Its events that fit, as `hearthglyph.bench.logs.read_logs` gives them: the last `most`.
 
 ### `Added(read: int = 0, added: int = 0, already: int = 0, too_old: int = 0, removed: int = 0, files: list[LogFile] = <factory>, problems: list[str] = <factory>, notes: list[str] = <factory>)`
 
@@ -8901,6 +8907,97 @@ is 0 seconds.
 *exception* · extends `LogError`
 
 The store can't be opened, read or written.
+
+## Workbench: searching events
+
+`hearthglyph.bench.logsearch` — What ``hearthglyph logs --by``, ``--chart`` and ``--search`` use: how many events there are of each kind, when they were, and searches kept by name.
+
+### `count_by(events: Iterable[Event], fields: Sequence[str]) -> 'Counter[tuple[Any, ...]]'`
+
+*function*
+
+How many events there are with each value of a field, or of several together. A value is None where an event doesn't say.
+
+- `fields` — names from :data:`~hearthglyph.bench.logs.COLUMNS`, or of what the logs had besides
+
+### `over_time(times: 'Iterable[_dt.datetime | None]', step: int = 0, most: int = 48) -> OverTime`
+
+*function*
+
+Count events over time, by this computer's clock: a day is from midnight to midnight, and a week starts on Monday.
+
+- `times` — when each was
+- `step` — seconds in a bar (as many as fit in `most` bars unless you say)
+- `most` — how many bars there are at most, if there's no `step`
+:raises LogError: `step` makes too many bars
+
+### `OverTime(bars: list[tuple[_dt.datetime, int]] = <factory>, step: int = 0, without: int = 0)`
+
+*class*
+
+How many events there were in each stretch of time. `bars` has each one's beginning and count, the empty ones too, `step` how many
+seconds each is, and `without` counts the events that don't say when.
+
+### `parse_step(text: str) -> int`
+
+*function*
+
+How long a bar of a chart is, in seconds: `30s`, `5m`, `1h`, `1d` or `1w`.
+
+:raises LogError: it can't be read
+
+### `Search(filter: str = '', since: str = '', until: str = '', by: str = '', chart: bool = False, step: str = '', about: str = '')`
+
+*class*
+
+A search: a `filter`, and as they're written on the command line, `since` and `until`, fields to count `by`, whether to show a
+`chart`, and its `step`. `about` says what it's for.
+
+### `saved_searches() -> dict[str, Search]`
+
+*function*
+
+Every search there is by name: yours, then those that come with it. One of yours takes the place of one of ours with its name.
+
+### `find_search(name: str) -> Search`
+
+*function*
+
+A search by its name.
+
+:raises LogError: there's none called that
+
+### `save_search(name: str, search: Search) -> None`
+
+*function*
+
+Keep a search by a name, in place of one of yours that has it.
+
+:raises LogError: the name can't be used
+:raises QueryError: its filter can't be read
+
+### `forget_search(name: str) -> None`
+
+*function*
+
+Delete one of your searches.
+
+:raises LogError: there's none of yours called that
+
+### `fields_in(text: str, names: 'Iterable[str] | None' = COLUMNS) -> list[str]`
+
+*function*
+
+Field names with commas between them, checked.
+
+- `names` — those there are (None if that isn't known yet)
+:raises LogError: a name is missing, or there's no such field
+
+### `counts_csv(names: Sequence[str], rows: Iterable[Sequence[Any]]) -> str`
+
+*function*
+
+Counts as CSV, safe to open in a spreadsheet.
 
 ## Workbench: the logs screens
 
@@ -10509,7 +10606,7 @@ Turn a filter into a function that says whether a row matches.
 * `timeout` or `"read timeout"` on its own - that text anywhere in the row
 * `and`, `or`, `not` and brackets; two terms side by side mean `and`
 
-Column names ignore case. Rows without a value for a column don't match a comparison
+Column names ignore case, unless two are the same without it. Rows without a value for a column don't match a comparison
 (except `!=`). An empty filter matches everything.
 
 - `columns` — the column names, so a misspelt one is reported instead of matching nothing
@@ -10517,6 +10614,15 @@ Column names ignore case. Rows without a value for a column don't match a compar
     places in it: `{"level": {"info": 0, "warn": 1, "error": 2}}` lets `level >= warn` work.
     Two words with the same place are the same
 :raises QueryError: if the filter can't be read (`position` says where)
+
+### `query_tree(text: str, columns: 'Sequence[str] | None' = None, orders: 'Mapping[str, Mapping[str, int]] | None' = None) -> tuple[Any, ...]`
+
+*function*
+
+A filter as a tree, for something other than rows in memory to work from, such as a database.
+
+Each part is `("all",)`, `("and", parts)`, `("or", parts)`, `("not", part)`, `("has", text)` for text on its own, or
+`("is", column, op, value, quoted)` for a comparison. The parameters and what's raised are as for `compile_query`.
 
 ### `QueryError`
 

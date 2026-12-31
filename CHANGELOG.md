@@ -27,9 +27,16 @@ All notable changes are recorded here. The format follows
   own log), and `--stored` shows what's in it, with `--filter`, `--since` and `--until`. An event is there once, however often its log is read.
   The store keeps up to 2 GB until `--limit 90d,2GB` says otherwise; the oldest events go first, and what's deleted is overwritten. Only
   your account can read the file. In Python it's `hearthglyph.bench.logstore`: `LogStore`.
+- Search over the whole store, however large: `--filter` finds events without reading the rest, `--by address,user` counts them by any field or
+  several together, and `--chart` shows how many there were over time (`--step 1h` for how long a bar is). Both work on files too, and as
+  JSON or CSV. `--save-search NAME` keeps a search, `--search NAME` does it again, and `--searches` lists them, with eight that come with
+  hearthglyph, such as `failed-sign-ins` and `covered-tracks`. In Python it's `hearthglyph.bench.logsearch`, and `LogStore.count`,
+  `count_by` and `over_time`.
+- `query_tree` gives a filter as a tree, for something other than rows in memory to work from.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
 
 ### Fixed
+- In a filter, a name that two columns have but for their capitals means the one written just so, or the first, not the last.
 - On older Pythons, 3.10 among them, a file after an option (`hearthglyph firewall --live rules.txt`) is taken for what it is, instead of being refused.
 - Quitting from `hearthglyph firewall`'s screen of what was blocked no longer leaves the program waiting for the log.
 

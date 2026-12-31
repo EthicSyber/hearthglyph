@@ -319,6 +319,14 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--stored", action="store_true", help="show the store's events, with --filter, --since and --until, instead of reading a log")
     lg.add_argument("--limit", metavar="HOW MUCH", default="", help="how much the store keeps, and for how long: 90d, 2GB, or 90d,2GB (it's 2GB, for ever, until you say). "
                     "What's over that is deleted, the oldest first")
+    lg.add_argument("--by", metavar="FIELDS", default="", help="count the events by a field, or by several together, instead of showing them: user, or address,user")
+    lg.add_argument("--chart", action="store_true", help="show how many events there were over time, instead of the events. With --by, a small chart for each")
+    lg.add_argument("--step", metavar="HOW LONG", default="", help="how long each bar of --chart is: 5m, 1h, 1d, 1w (default: what fits)")
+    lg.add_argument("--top", type=int, metavar="N", default=20, help="how many rows --by prints as text (default 20, 0 for all)")
+    lg.add_argument("--search", metavar="NAME", default="", help="a search kept by name, on the store, or on the files you name. --filter narrows it")
+    lg.add_argument("--searches", action="store_true", help="list the searches there are")
+    lg.add_argument("--save-search", metavar="NAME", default="", help="keep --filter, --since, --until, --by, --chart and --step as a search with that name")
+    lg.add_argument("--forget-search", metavar="NAME", default="", help="delete a search of yours")
     lg.add_argument("--store-file", metavar="FILE", default="", help="another file for the store (default: logs.db in hearthglyph's data folder)")
     lg.add_argument("--everything", action="store_true", help="this Mac's own log: everything it writes, not only sign-ins, administrator rights and other programs' errors")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
@@ -1607,6 +1615,141 @@ def _store_logs(args: argparse.Namespace, paths: list[Any], since: Any, until: A
     return 0 if got.read else 1
 
 
+def _log_searches(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """The searches that are kept by name."""
+    from .bench.logsearch import SEARCHES, Search, fields_in, forget_search, parse_step, save_search, saved_searches
+    from .bench.logs import one_line, parse_moment
+    from .errors import HearthglyphException
+    try:
+        if args.forget_search:
+            forget_search(args.forget_search)
+            print(f"forgot the search {args.forget_search}")
+        if args.save_search:
+            if not (args.filter or args.since or args.until or args.by or args.chart):
+                ap.error("--save-search keeps what's given with it: --filter, --since, --until, --by, --chart or --step")
+            for when in (args.since, args.until):
+                if when:
+                    parse_moment(when)
+            if args.step:
+                parse_step(args.step)
+            if args.by:
+                fields_in(args.by, None)
+            save_search(args.save_search, Search(args.filter, args.since, args.until, args.by, args.chart, args.step))
+            print(f"kept as {args.save_search}: hearthglyph logs --search {args.save_search}")
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.searches:
+        for name, s in saved_searches().items():
+            said = " ".join(x for x in (s.filter and f"--filter {_as_typed(s.filter)}", s.since and f"--since {_as_typed(s.since)}", s.until and f"--until {_as_typed(s.until)}",
+                                        s.by and f"--by {_as_typed(s.by)}", "--chart" if s.chart else "", s.step and f"--step {_as_typed(s.step)}") if x)
+            print(f"{name:<18} {one_line(s.about) if SEARCHES.get(name) == s else 'yours'}\n{'':<18} {one_line(said)}")
+    return 0
+
+
+def _as_typed(text: str) -> str:
+    """Words as they'd be typed after an option."""
+    return text if text and all(c.isalnum() or c in "_,.:-" for c in text) else "'" + text.replace("'", "'\\''") + "'"
+
+
+def _count_logs(args: argparse.Namespace, paths: list[Any], since: Any, until: Any, zone: Any, not_read: Callable[[str], None]) -> int:
+    """How many events there are, by field or over time."""
+    import json
+    import shutil
+    from collections import Counter, defaultdict
+    from .bench.logs import COLUMNS, one_line, read_logs
+    from .bench.logsearch import count_by, fields_in, over_time, parse_step
+    from .bench.ownlog import read_own_log
+    from .term.widgets import sparkline
+    step = parse_step(args.step) if args.step else 0
+    per: dict[tuple[Any, ...], list[Any]] = defaultdict(list)
+    counts: Counter[tuple[Any, ...]] = Counter()
+    chart, got = None, None
+    if args.stored:
+        from .bench.logstore import LogStore
+        with LogStore(args.store_file or None, create=False) as store:
+            fields = fields_in(args.by, store.names) if args.by else []
+            if args.by and args.chart:
+                for key, when in store.parts(fields, args.filter, since, until):
+                    per[key].append(when)
+            elif args.by:
+                counts = store.count_by(fields, args.filter, since, until)
+            else:
+                chart = store.over_time(args.filter, since, until, step)
+            whole, notes = len(store), [store.summary]
+    else:
+        most = 2_000_000
+        got = read_logs(paths, args.filter, since, until, zone, most=most) if paths else read_own_log(since, until, args.filter, args.everything, most=most)
+        fields = fields_in(args.by, [*COLUMNS, *(x for x in got.names if x not in COLUMNS)]) if args.by else []
+        if args.by and args.chart:
+            for e in got.events:
+                per[next(iter(count_by([e], fields)))].append(e.when)
+        elif args.by:
+            counts = count_by(got.events, fields)
+        else:
+            chart = over_time((e.when for e in got.events), step)
+        whole, notes = got.read, list(got.notes)
+        if got.left_out:
+            notes.append(f"the earliest {got.left_out:,} events aren't counted, as they're too many: --since or --filter narrows it")
+    if per:
+        counts = Counter({k: len(v) for k, v in per.items()})
+        chart = over_time((t for v in per.values() for t in v), step)
+    ranked = sorted(counts.items(), key=lambda x: (-x[1], [str(v) for v in x[0]]))
+    if args.format in (None, "text") and args.top > 0:
+        ranked, more = ranked[:args.top], len(ranked) - args.top
+    else:
+        more = 0
+
+    def shape(key: tuple[Any, ...]) -> list[int]:
+        """An event count for each bar of the whole chart."""
+        assert chart is not None
+        have = dict(over_time(per[key], chart.step).bars)
+        return [have.get(t, 0) for t, _ in chart.bars]
+    total = sum(counts.values()) if args.by else sum(n for _, n in chart.bars) + chart.without if chart is not None else 0
+    if args.format == "json":
+        def plain(v: Any) -> Any:
+            return v.isoformat() if hasattr(v, "isoformat") else v
+        if args.by:
+            print(json.dumps([{**{f: plain(v) for f, v in zip(fields, key)}, "count": n, **({"over_time": shape(key)} if chart else {})} for key, n in ranked], indent=2))
+        else:
+            print(json.dumps([{"time": t.isoformat(), "count": n} for t, n in chart.bars], indent=2))
+    elif args.format == "csv":
+        from .bench.logsearch import counts_csv
+        sys.stdout.write(counts_csv([*fields, "count"], [(*key, n) for key, n in ranked]) if args.by else counts_csv(["time", "count"], [(t.isoformat(), n) for t, n in chart.bars]))
+    else:
+        W = max(60, shutil.get_terminal_size((100, 24)).columns)
+
+        def bar(n: int, top: int, width: int) -> str:
+            eighths = max(1, round(n / top * width * 8)) if n else 0
+            return "█" * (eighths // 8) + " ▏▎▍▌▋▊▉"[eighths % 8].strip()
+        if args.by and ranked:
+            cells = [["it doesn't say" if v is None else one_line(f"{v:%Y-%m-%d %H:%M:%S}" if hasattr(v, "strftime") else str(v), 48) for v in key] for key, _ in ranked]
+            wide = [max(len(f), *(len(r[i]) for r in cells)) for i, f in enumerate(fields)]
+            left = max(8, len(f"{ranked[0][1]:,}"))
+            across = len(chart.bars) if chart else 16
+            print((f"{'count':>{left}}  {'over time' if chart else '':<{across}}  " + "  ".join(f"{f:<{w}}" for f, w in zip(fields, wide))).rstrip())
+            for (key, n), row in zip(ranked, cells):
+                drawn = "".join(" " if not c else x for x, c in zip(sparkline(shape(key), lo=0), shape(key))) if chart else bar(n, ranked[0][1], 16)
+                print((f"{n:>{left},}  {drawn:<{across}}  " + "  ".join(f"{c:<{w}}" for c, w in zip(row, wide))).rstrip())
+        elif chart is not None and chart.bars:
+            top = max(n for _, n in chart.bars)
+            left = max(5, len(f"{top:,}"))
+            how = "%Y-%m-%d" if chart.step % 86_400 == 0 else "%Y-%m-%d %H:%M" if chart.step % 60 == 0 else "%Y-%m-%d %H:%M:%S"
+            for t, n in chart.bars:
+                label = t.strftime(how)
+                print(f"{label}  {n:>{left},}  {bar(n, top, W - len(label) - left - 5)}".rstrip())
+        from .bench.logstore import age_words
+        print(f"· {total:,} event{'s' * (total != 1)}" + (f" that fit, of {whole:,}" if total != whole else "") + (f". A bar is {age_words(chart.step)}" if chart is not None and chart.bars else ""), file=sys.stderr)
+        if more > 0:
+            print(f"· {more:,} more: --top 0 shows them all", file=sys.stderr)
+        if chart is not None and chart.without:
+            print(f"· without a time, so not on the chart: {chart.without:,}", file=sys.stderr)
+    for note in notes:
+        print("· " + note, file=sys.stderr)
+    for problem in got.problems if got is not None else ():
+        not_read(problem)
+    return 0 if total else 1
+
+
 def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import json
     from .bench.logs import COLUMNS, LEVELS, Event, LogFile, Reading, events_csv, one_line, parse_moment, parse_zone, read_logs
@@ -1617,9 +1760,29 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("logs prints --format text, json or csv")
     if args.follow and (args.format == "csv" or args.since or args.until or "-" in args.args):
         ap.error("--follow shows events from now on, as --format text or json: it goes without --since, --until, --format csv and -")
+    if args.searches or args.save_search or args.forget_search:
+        return _log_searches(args, ap)
+    if args.search:
+        from .bench.logsearch import find_search
+        try:
+            found = find_search(args.search)
+        except HearthglyphException as e:
+            ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+        args.filter = f"({found.filter}) and ({args.filter})" if found.filter.strip() and args.filter.strip() else found.filter or args.filter
+        for name in ("since", "until", "by", "chart", "step"):
+            setattr(args, name, getattr(args, name) or getattr(found, name))
+        args.stored = args.stored or not args.args
+    if args.by.strip().lower() == "none":
+        args.by = ""
+    if args.step and not args.chart:
+        ap.error("--step is how long a bar of --chart is")
+    if (args.by or args.chart) and (args.store or args.follow):
+        ap.error("--by and --chart count what's there: they go without --store and --follow")
+    if args.by and args.chart and args.format == "csv":
+        ap.error("--by with --chart prints --format text or json")
     keeping = args.store or args.stored or args.limit
     if args.store_file and not keeping:
-        ap.error("--store-file says where the store is: it goes with --store, --stored or --limit")
+        ap.error("--store-file says where the store is: it goes with --store, --stored, --search or --limit")
     if keeping and args.follow:
         ap.error("--follow shows events, and doesn't use the store")
     if args.stored and (args.store or args.args or args.everything):
@@ -1653,7 +1816,12 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
 
             def stored(where: str = "") -> Reading:
                 with LogStore(args.store_file or None, create=False) as store:
-                    return store.read(where, since, until)
+                    got = store.read(where, since, until)
+                    if where:
+                        got.notes.insert(0, f"only what fits this was taken from the store: {where}")
+                    return got
+        if args.by or args.chart:
+            return _count_logs(args, paths, since, until, zone, not_read)
         if args.follow:
             print("What happens from now on, until ctrl+c:", file=sys.stderr, flush=True)
             for note in own_notes(args.everything) if not args.args else ():
@@ -1671,7 +1839,7 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if not args.format and sys.stdout.isatty() and "-" not in args.args:
             from .bench.logs_ui import run_logs
             if args.stored:
-                run_logs(stored, args.filter, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+                run_logs(lambda: stored(args.filter), "", mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
                 return 0
             run_logs((lambda: read_logs(paths, since=since, until=until, zone=zone)) if paths else lambda: read_own_log(since, until, everything=args.everything),
                      args.filter, (lambda stop: follow_logs(args.args, everything=args.everything, zone=zone, stop=stop)) if not until else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)

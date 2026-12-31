@@ -28,7 +28,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 from ..errors import HearthValueError, StorageError
 
 __all__ = ["LogFormat", "FORMATS", "regex_format", "detect_format", "parse_log", "ParsedLog", "read_log",
-           "compile_query", "QueryError", "top_values", "numeric_summary", "per_interval", "time_column",
+           "compile_query", "query_tree", "QueryError", "top_values", "numeric_summary", "per_interval", "time_column",
            "to_csv", "to_json", "row_text", "export"]
 
 
@@ -507,7 +507,7 @@ def compile_query(text: str, columns: "Sequence[str] | None" = None,
     * ``timeout`` or ``"read timeout"`` on its own - that text anywhere in the row
     * ``and``, ``or``, ``not`` and brackets; two terms side by side mean ``and``
 
-    Column names ignore case. Rows without a value for a column don't match a comparison
+    Column names ignore case, unless two are the same without it. Rows without a value for a column don't match a comparison
     (except ``!=``). An empty filter matches everything.
 
     :param columns: the column names, so a misspelt one is reported instead of matching nothing
@@ -516,8 +516,17 @@ def compile_query(text: str, columns: "Sequence[str] | None" = None,
         Two words with the same place are the same
     :raises QueryError: if the filter can't be read (``position`` says where)
     """
+    return _fitting(query_tree(text, columns, orders), orders)
+
+
+def query_tree(text: str, columns: "Sequence[str] | None" = None, orders: "Mapping[str, Mapping[str, int]] | None" = None) -> tuple[Any, ...]:
+    """A filter as a tree, for something other than rows in memory to work from, such as a database.
+
+    Each part is ``("all",)``, ``("and", parts)``, ``("or", parts)``, ``("not", part)``, ``("has", text)`` for text on its own, or
+    ``("is", column, op, value, quoted)`` for a comparison. The parameters and what's raised are as for :func:`compile_query`.
+    """
     toks = _tokens(text)
-    lookup = {c.lower(): c for c in columns} if columns is not None else None
+    lookup = {c.lower(): c for c in reversed(columns)} | {c: c for c in columns} if columns is not None else None
     i = 0
 
     def peek(k: int = 0):
@@ -532,14 +541,14 @@ def compile_query(text: str, columns: "Sequence[str] | None" = None,
     def column(name: str, at: int) -> str:
         if lookup is None:
             return name
-        if name.lower() in lookup:
-            return lookup[name.lower()]
+        if name in lookup or name.lower() in lookup:                   # just as it's written, or the first whatever its capitals
+            return lookup.get(name) or lookup[name.lower()]
         import difflib
-        near = [lookup[c] for c in difflib.get_close_matches(name.lower(), list(lookup), n=3, cutoff=0.6)]
+        near = list(dict.fromkeys(lookup[c] for c in difflib.get_close_matches(name.lower(), [c.lower() for c in columns or ()], n=3, cutoff=0.6)))
         raise QueryError(f"there's no column called {name!r}", position=at,
-                         hint=f"did you mean {', '.join(near)}?" if near else f"columns: {', '.join(lookup.values())}")
+                         hint=f"did you mean {', '.join(near)}?" if near else f"columns: {', '.join(columns or ())}")
 
-    def atom():
+    def atom() -> tuple[Any, ...]:
         kind, val, at = peek()
         if kind == "lp":
             take()
@@ -552,8 +561,7 @@ def compile_query(text: str, columns: "Sequence[str] | None" = None,
             take()
             if peek()[0] is None:
                 raise QueryError("'not' needs something after it", position=at)
-            inner = atom()
-            return lambda r: not inner(r)
+            return ("not", atom())
         if kind in ("word", "str") and peek(1)[0] == "op":
             take()
             _, op, op_at = take()
@@ -562,23 +570,18 @@ def compile_query(text: str, columns: "Sequence[str] | None" = None,
                 raise QueryError(f"{op!r} needs a value after it", position=vat if vk else op_at)
             col = column(val, at)
             ranks = orders.get(col) if orders else None
-            if ranks and op not in ("~", "!~") and want_text.lower() in ranks:
-                return _by_rank(col, op, ranks[want_text.lower()], ranks)
-            if ranks and op in ("<", "<=", ">", ">="):
+            if ranks and op in ("<", "<=", ">", ">=") and want_text.lower() not in ranks:
                 raise QueryError(f"{want_text!r} isn't one of {col}'s words", position=vat,
                                  hint=", ".join({n: w for w, n in reversed(ranks.items())}[n] for n in sorted(set(ranks.values()))))
-            want = _cmp_value(want_text) if vk == "word" else want_text
-            rx = None
             if op in ("~", "!~"):
                 try:
-                    rx = re.compile(want_text, re.I)
+                    re.compile(want_text, re.I)
                 except re.error as e:
                     raise QueryError(f"that pattern doesn't work: {e}", position=vat, cause=e) from e
-            return lambda r: _compare(_get(r, col), op, want, want_text, rx)
+            return ("is", col, op, want_text, vk == "str")
         if kind in ("word", "str"):
             take()
-            needle = val.lower()
-            return lambda r: any(v is not None and needle in _text(v).lower() for v in r.values())
+            return ("has", val)
         if kind is None:
             raise QueryError("the filter stops too soon", position=at)
         if kind == "op":
@@ -587,7 +590,7 @@ def compile_query(text: str, columns: "Sequence[str] | None" = None,
             raise QueryError("there's a ) without a (", position=at)
         raise QueryError(f"'{val}' needs something on each side", position=at)
 
-    def both():
+    def both() -> tuple[Any, ...]:
         parts = [atom()]
         while True:
             kind = peek()[0]
@@ -598,22 +601,45 @@ def compile_query(text: str, columns: "Sequence[str] | None" = None,
                 parts.append(atom())
             else:
                 break
-        return parts[0] if len(parts) == 1 else (lambda r: all(p(r) for p in parts))
+        return parts[0] if len(parts) == 1 else ("and", parts)
 
-    def either():
+    def either() -> tuple[Any, ...]:
         parts = [both()]
         while peek()[0] == "or":
             take()
             parts.append(both())
-        return parts[0] if len(parts) == 1 else (lambda r: any(p(r) for p in parts))
+        return parts[0] if len(parts) == 1 else ("or", parts)
 
     if not toks:
-        return lambda r: True
-    fn = either()
+        return ("all",)
+    tree = either()
     if i < len(toks):
         kind, val, at = toks[i]
         raise QueryError("there's a ) without a (" if kind == "rp" else f"didn't expect {val!r} here", position=at)
-    return fn
+    return tree
+
+
+def _fitting(tree: tuple[Any, ...], orders: "Mapping[str, Mapping[str, int]] | None") -> Callable[[dict[str, Any]], bool]:
+    """What says whether a row fits a filter's tree."""
+    kind = tree[0]
+    if kind == "all":
+        return lambda r: True
+    if kind in ("and", "or"):
+        parts = [_fitting(x, orders) for x in tree[1]]
+        return (lambda r: all(p(r) for p in parts)) if kind == "and" else (lambda r: any(p(r) for p in parts))
+    if kind == "not":
+        inner = _fitting(tree[1], orders)
+        return lambda r: not inner(r)
+    if kind == "has":
+        needle = tree[1].lower()
+        return lambda r: any(v is not None and needle in _text(v).lower() for v in r.values())
+    _, col, op, want_text, quoted = tree
+    ranks = orders.get(col) if orders else None
+    if ranks and op not in ("~", "!~") and want_text.lower() in ranks:
+        return _by_rank(col, op, ranks[want_text.lower()], ranks)
+    want = want_text if quoted else _cmp_value(want_text)
+    rx = re.compile(want_text, re.I) if op in ("~", "!~") else None
+    return lambda r: _compare(_get(r, col), op, want, want_text, rx)
 
 
 def _get(row: Any, col: str) -> Any:

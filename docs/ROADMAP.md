@@ -71,7 +71,7 @@ the last.
 - this computer's own log, as it happens: journald, the macOS log and Windows event logs (built: `hearthglyph logs --follow`)
 - saved Windows logs (.evtx), read on any computer (built: `hearthglyph logs Security.evtx`)
 - a store that keeps events in one sqlite file (built: `hearthglyph logs --store` and `--stored`)
-- search over the whole store, with counts and a chart over time
+- search over the whole store, with counts, a chart over time and saved searches (built: `hearthglyph logs --search`)
 - a collector that keeps gathering, syslog from other devices included
 - a forwarder
 - an editor for log formats of your own

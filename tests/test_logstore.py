@@ -57,7 +57,7 @@ def test_events_come_back_as_they_were(store, log):
     odd = Event(NOW, "error", "", "h", "p", "u", "192.0.2.1", 80, "half \ud800 a letter\0end", 1 << 70, "JSON", {"a": 1.5, "list": [1, None], "b": True, "\ud800": "x"}, "raw \ud800 " + "z" * 300)
     store.add([odd])
     back = list(store.events())[-1]
-    assert back.raw == odd.raw and back.more == odd.more and back.message == "half ? a letter\0end" and back.pid == 0 and back.when == NOW
+    assert back.raw == odd.raw and back.more == odd.more and back.message == "half ? a letter\u2400end" and back.pid == 0 and back.when == NOW
 
 
 def test_the_same_event_written_in_two_ways(store):
@@ -165,6 +165,19 @@ def test_limits_in_words():
             parse_limits(text)
     assert [size_words(n) for n in (12, 1500, 2 * GIGABYTE)] == ["12 bytes", "1.5 KB", "2 GB"]
     assert [age_words(n) for n in (86400, 7200, 90)] == ["1 day", "2 hours", "90 seconds"]
+
+
+def test_a_store_of_the_first_version_is_brought_up_to_date(tmp_path):
+    path = tmp_path / "logs.db"
+    with LogStore(path) as store:
+        store.add([Event(NOW, message="a", raw="a", more={"colour": "red"})])
+    db = sqlite3.connect(path)
+    db.execute("DROP TABLE names")
+    db.execute("PRAGMA user_version = 1")
+    db.commit()
+    db.close()
+    with LogStore(path) as store:
+        assert "colour" in store.names and store.count("colour = red") == 1
 
 
 # ----------------------------------------------------------------- the file itself

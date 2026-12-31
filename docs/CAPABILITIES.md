@@ -959,6 +959,21 @@ hearthglyph logs --limit 90d,2GB                         # keep 90 days, and 2 G
   (while nothing uses it) empties the store.
 - Two events count as the same if their time and words are, so an identical line from two computers that don't give their names is kept once.
 
+**Searching them:** a filter goes over the whole store. `--by` counts by a field, or several together, and `--chart` shows when it was.
+
+```sh
+hearthglyph logs --stored --filter "what = sign-in-failed" --by address,user
+hearthglyph logs --stored --filter "level >= error" --chart --since 7d --step 1h
+hearthglyph logs --stored --by program --chart                 # a small chart for each program
+hearthglyph logs access.log --by status                        # files too, without the store
+hearthglyph logs --filter "host = web* and level >= warn" --by host --save-search web-trouble
+hearthglyph logs --search web-trouble --since 1d               # that search, for the last day
+```
+
+`hearthglyph logs --searches` lists yours and those that come with it: `failed-sign-ins`, `sign-ins`, `admin`, `accounts`, `trouble`, `crashes`,
+`installed` and `covered-tracks`. What you add to `--search` narrows it, and `--by none` shows the events instead of counting them. A time such as
+`--since 7d` is kept as you wrote it, so it's always the last 7 days.
+
 Every event has `time`, `level`, `what`, `host`, `program`, `user`, `address`, `port` and `message` where the log says so, and whatever else
 it had under the log's own names. `what` is what happened, for the events that matter most: `sign-in`, `sign-in-failed`, `admin`,
 `account-added`, `service-failed`, `program-crashed`, `blocked`, `log-cleared` and others. On the screen, enter shows an event in full with

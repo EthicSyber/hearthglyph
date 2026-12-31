@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable, Iterable, Iterator, Sequence
 
 from ..errors import HearthglyphException
-from ..term.logs import FORMATS, compile_query, parse_time
+from ..term.logs import FORMATS, compile_query, parse_time, query_tree
 from .evtx import EVTX_START, EvtxError, read_evtx
 from .firewall import FirewallError, _spreadsheet_safe
 from .fwlog import LogEntry, _kernel, _reader
@@ -1130,8 +1130,25 @@ class Reading:
 def _fits(where: str) -> Callable[[Event], bool]:
     if not where.strip():
         return lambda e: True
+    tree = query_tree(where, orders={"level": LEVELS})
     keep = compile_query(where, orders={"level": LEVELS})
-    return lambda e: keep(e.row())
+    named = _named(tree)
+
+    def fits(e: Event) -> bool:
+        row = e.row()
+        for name in named:                                             # whatever its capitals, but one that's just the same comes first
+            if name not in row:
+                low = name.lower()
+                row[name] = row[low] if low in row else next((v for k, v in row.items() if k.lower() == low), None)
+        return keep(row)
+    return fits
+
+
+def _named(tree: tuple[Any, ...]) -> set[str]:
+    """The fields a filter names."""
+    if tree[0] in ("and", "or"):
+        return {x for part in tree[1] for x in _named(part)}
+    return _named(tree[1]) if tree[0] == "not" else {tree[1]} if tree[0] == "is" else set()
 
 
 def _files_in(paths: Sequence["str | os.PathLike[str] | LogFile"], zone: _dt.tzinfo | None, problems: list[str]) -> Iterator[tuple[LogFile, bool]]:

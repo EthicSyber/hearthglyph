@@ -22,20 +22,23 @@ import os
 import re
 import time as _time
 import zlib
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 from hashlib import blake2b
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Sequence
 
 from ..term.store import data_dir
-from .logs import Event, LogError, LogFile, Reading, _files_in, _fits, read_logs
+from ..term.logs import compile_query, query_tree
+from .logs import COLUMNS, Event, LogError, LogFile, Reading, _files_in, _fits
+from .logsearch import ORDERS, OverTime, _plain, as_sql, over_time
 
 __all__ = ["LogStore", "StoreError", "Added", "store_path", "parse_limits", "size_words", "age_words", "GIGABYTE"]
 
 GIGABYTE = 10 ** 9
 _KIND = 0x48474C47                                                     # tells our file from anybody else's
-_VERSION = 1
+_VERSION = 2
+_MOST_NAMES = 5000
 _BATCH = 2000
 _WAIT = 30                                                             # seconds to wait for another program that's writing
 _ALIKE = 100_000                                                       # how many events are remembered, to count those that are the same
@@ -48,6 +51,7 @@ CREATE TABLE events (id INTEGER PRIMARY KEY, same BLOB NOT NULL UNIQUE, place IN
 CREATE INDEX events_place ON events (place);
 CREATE INDEX events_time ON events (time);
 CREATE TABLE settings (name TEXT PRIMARY KEY, value);
+CREATE TABLE names (name TEXT PRIMARY KEY);
 INSERT INTO settings VALUES ('most_bytes', {2 * GIGABYTE}), ('most_seconds', NULL);
 """
 _EPOCH = _dt.datetime(1970, 1, 1, tzinfo=_dt.timezone.utc)
@@ -128,7 +132,9 @@ def _moment(ticks: int | None) -> _dt.datetime | None:
 
 
 def _text(s: str) -> str:
-    """Words that a database takes: half a letter, which JSON can have, is shown as a mark."""
+    """Words that a database takes and can look in to the end: half a letter, which JSON can have, is shown as a mark, and so is a nought."""
+    if "\0" in s:
+        s = s.replace("\0", "\u2400")
     try:
         s.encode("utf-8")
         return s
@@ -187,17 +193,6 @@ class Added:
         return sum(f.unread for f in self.files)
 
 
-class _Stored(LogFile):
-    """The store, read as if it were a log."""
-
-    def __init__(self, store: "LogStore", since: _dt.datetime | None, until: _dt.datetime | None):
-        super().__init__([], "the store")
-        self.store, self.since, self.until = store, since, until
-
-    def _events(self) -> Iterator[Event]:
-        return self.store.events(self.since, self.until)
-
-
 class LogStore:
     """The store, opened. It's made if it isn't there. Several programs can have it open at once.
 
@@ -212,6 +207,7 @@ class LogStore:
         except ImportError:                                            # some Pythons are built without it
             raise StoreError("this Python has no sqlite, which the store is kept in") from None
         self._error = sqlite3.Error
+        self._known: set[str] = set()                                  # names of fields that are surely written down
         self.path = Path(path).expanduser() if path is not None else store_path()
         if self.path.is_dir():
             raise StoreError(f"{self.path} is a folder", hint="name a file")
@@ -298,8 +294,27 @@ class LogStore:
             except BaseException:
                 db.execute("ROLLBACK")
                 raise
+        elif version < 2:
+            self._from_the_first()
         db.execute("PRAGMA journal_mode = WAL")
         db.execute("PRAGMA synchronous = NORMAL")
+
+    def _from_the_first(self) -> None:
+        """Bring a store of the first version up to date: it didn't have the fields' names in a list."""
+        db = self._db
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            if self._look() < 2:
+                db.execute("CREATE TABLE names (name TEXT PRIMARY KEY)")
+                names: dict[str, None] = {}
+                for (more,) in db.execute("SELECT more FROM events WHERE more IS NOT NULL"):
+                    names.update(dict.fromkeys(json.loads(more)))
+                db.executemany("INSERT OR IGNORE INTO names VALUES (?)", [(_text(x),) for x in list(names)[:_MOST_NAMES]])
+                db.execute("PRAGMA user_version = 2")
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
 
     def _failed(self, e: BaseException) -> StoreError:
         words = str(e)
@@ -407,6 +422,14 @@ class LogStore:
             raise self._failed(e) from None
         return gone
 
+    @property
+    def names(self) -> list[str]:
+        """The fields its events have had, for a filter."""
+        try:
+            return [*COLUMNS, *(x for (x,) in self._db.execute("SELECT name FROM names ORDER BY rowid") if x not in COLUMNS)]
+        except self._error as e:
+            raise self._failed(e) from None
+
     # ---- adding
     def add(self, events: Iterable[Event], new: bool = False) -> Added:
         """Add events, each once. What's added is there even if a later one fails.
@@ -420,6 +443,7 @@ class LogStore:
         seen: OrderedDict[bytes, int] = OrderedDict()
         last: int | None = None
         rows: list[tuple[Any, ...]] = []
+        names: dict[str, None] = {}
         for e in events:
             out.read += 1
             now = _time.time_ns() // 1000
@@ -434,15 +458,17 @@ class LogStore:
             seen[same] = turn + 1
             if len(seen) > _ALIKE:
                 seen.popitem(last=False)
+            if e.more and len(names) < _MOST_NAMES:
+                names.update(dict.fromkeys(e.more))
             rows.append((same + turn.to_bytes(4, "big"), place, now, when, e.level or None, *(_text(x) or None for x in (e.what, e.host, e.program, e.user, e.address)), _whole(e.port) or None,
                          _text(e.message), _whole(e.pid) or None, _text(e.log) or None, json.dumps(e.more, default=str) if e.more else None, _packed(e.raw)))
             if len(rows) >= _BATCH:
-                self._write(rows, out, new)
+                self._write(rows, names, out, new)
                 rows.clear()
-        self._write(rows, out, new)
+        self._write(rows, names, out, new)
         return out
 
-    def _write(self, rows: list[tuple[Any, ...]], out: Added, new: bool) -> None:
+    def _write(self, rows: list[tuple[Any, ...]], names: Iterable[str], out: Added, new: bool) -> None:
         if not rows:
             return
         put = f"INSERT OR IGNORE INTO events (same, place, added, {_COLUMNS}) VALUES ({', '.join('?' * 16)})"
@@ -458,7 +484,11 @@ class LogStore:
                     n = len(rows)
                 else:
                     n = self._db.executemany(put, rows).rowcount
+                more = [(_text(x),) for x in names if x not in self._known]
+                if more and self._one("SELECT count(*) FROM names") < _MOST_NAMES:
+                    self._db.executemany("INSERT OR IGNORE INTO names VALUES (?)", more)
                 self._db.execute("COMMIT")
+                self._known.update(names)
             except BaseException:
                 self._db.execute("ROLLBACK")
                 raise
@@ -510,30 +540,89 @@ class LogStore:
             out.files.append(log)
         return out
 
-    # ---- reading
-    def events(self, since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> Iterator[Event]:
+    # ---- searching
+    def _narrow(self, where: str, since: _dt.datetime | None, until: _dt.datetime | None) -> tuple[str, list[Any], Any]:
+        """SQL that lets through what fits, its values, and what each event must still be tried with (None if there's no need)."""
+        names = self.names if where.strip() else None
+        if names is not None and len(names) >= _MOST_NAMES:            # there may be more that aren't in the list
+            names = None
+        sql, values, exact = as_sql(query_tree(where, names, ORDERS))
+        if len(values) > 900 or len(sql) > 50_000:                     # more than some databases take
+            sql, values, exact = "1", [], False
+        for t, how in ((since, ">="), (until, "<")):
+            if t is not None:
+                sql += f" AND time {how} ?"
+                values.append(_ticks(t.astimezone()))
+        return sql, values, None if exact else compile_query(where, names, ORDERS)
+
+    def _rows(self, columns: str, sql: str, values: Sequence[Any], after: str = "") -> Iterator[tuple[Any, ...]]:
+        try:
+            yield from self._db.execute(f"SELECT {columns} FROM events WHERE {sql} {after}", values)
+        except self._error as e:
+            raise self._failed(e) from None
+
+    def _event(self, row: tuple[Any, ...]) -> Event:
+        when, level, what, host, program, user, address, port, message, pid, log, more, raw = row
+        try:
+            return Event(_moment(when), level or "", what or "", host or "", program or "", user or "", address or "", port or 0, message or "", pid or 0, log or "",
+                         json.loads(more) if more else {}, _unpacked(raw))
+        except (ValueError, zlib.error) as e:
+            raise StoreError(f"{self.path} is damaged: {e}") from None
+
+    def events(self, since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = "", newest: bool = False) -> Iterator[Event]:
         """Its events in order of time, each as it was when it was added.
 
         :param since: only those from then on (those without a time are left out)
         :param until: only those before then
+        :param where: only those that fit a filter. The whole store is searched, however large it is
+        :param newest: begin with the last
+        :raises QueryError: the filter can't be read, or names a field that no event has
         """
-        tests, values = ["1"], []
-        for t, how in ((since, ">="), (until, "<")):
-            if t is not None:
-                tests.append(f"time {how} ?")
-                values.append(_ticks(t.astimezone()))
-        try:
-            for row in self._db.execute(f"SELECT {_COLUMNS} FROM events WHERE {' AND '.join(tests)} ORDER BY place, id", values):
-                when, level, what, host, program, user, address, port, message, pid, log, more, raw = row
-                yield Event(_moment(when), level or "", what or "", host or "", program or "", user or "", address or "", port or 0, message or "", pid or 0, log or "",
-                            json.loads(more) if more else {}, _unpacked(raw))
-        except self._error as e:
-            raise self._failed(e) from None
-        except (ValueError, zlib.error) as e:
-            raise StoreError(f"{self.path} is damaged: {e}") from None
+        sql, values, fits = self._narrow(where, since, until)
+
+        def go() -> Iterator[Event]:
+            for row in self._rows(_COLUMNS, sql, values, "ORDER BY place DESC, id DESC" if newest else "ORDER BY place, id"):
+                e = self._event(row)
+                if fits is None or fits(e.row()):
+                    yield e
+        return go()
+
+    def count(self, where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int:
+        """How many of its events fit."""
+        sql, values, fits = self._narrow(where, since, until)
+        if fits is None:
+            return next(self._rows("count(*)", sql, values))[0]
+        return sum(1 for _ in self.events(since, until, where))
+
+    def parts(self, fields: Sequence[str], where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> Iterator[tuple[tuple[Any, ...], _dt.datetime | None]]:
+        """Some fields of each event that fits, and when it was."""
+        sql, values, fits = self._narrow(where, since, until)
+        if fits is None and all(f in COLUMNS and f != "time" for f in fields):
+            for when, *row in self._rows(", ".join(("time", *fields)), sql, values):
+                yield tuple(row), _moment(when)
+            return
+        for e in self.events(since, until, where):
+            got = e.row()
+            yield tuple(_plain(got.get(f)) for f in fields), e.when
+
+    def count_by(self, fields: Sequence[str], where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> "Counter[tuple[Any, ...]]":
+        """How many of its events have each value of a field, or of several together: see :func:`~hearthglyph.bench.logsearch.count_by`."""
+        return Counter(x for x, _ in self.parts(fields, where, since, until))
+
+    def over_time(self, where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None, step: int = 0, most: int = 48) -> OverTime:
+        """How many of its events there were in each stretch of time: see :func:`~hearthglyph.bench.logsearch.over_time`."""
+        return over_time((t for _, t in self.parts((), where, since, until)), step, most)
 
     def read(self, where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None, most: int = 200_000) -> Reading:
-        """Its events that fit, as :func:`~hearthglyph.bench.logs.read_logs` gives them."""
-        got = read_logs([_Stored(self, since, until)], where, since, until, most=most)
-        got.notes.append(self.summary)
-        return got
+        """Its events that fit, as :func:`~hearthglyph.bench.logs.read_logs` gives them: the last ``most``."""
+        log = LogFile([], "the store")
+        out = Reading(files=[log], names=self.names)
+        for e in self.events(since, until, where, newest=True):
+            if len(out.events) >= most:
+                out.left_out = self.count(where, since, until) - most
+                break
+            out.events.append(e)
+        out.events.reverse()
+        out.read = log.count = len(self)
+        out.notes.append(self.summary)
+        return out
