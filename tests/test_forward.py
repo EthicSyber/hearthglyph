@@ -111,7 +111,8 @@ def test_events_arrive_once_with_where_they_came_from(two):
         until(lambda: len(two.words()) == 3, two.words)
         two.write("three")
         until(lambda: len(two.words()) == 4, two.words)
-        assert s.what.connected and t.what.receiver.connected == {"omen"} and s.what.sent == 4
+        until(lambda: s.what.sent == 4)                        # they're in the store a moment before the answer has come back
+        assert s.what.connected and t.what.receiver.connected == {"omen"}
     assert two.words() == ["one", "three", "two", "two"]
     e = two.events()[0]
     assert e.more["via"] == "omen" and e.host == "box" and e.program == "app" and e.raw.endswith("one") and e.when.year == 2026
@@ -206,8 +207,17 @@ def test_the_newest_line_of_a_computer_is_the_one_that_counts(two):
         old, at = two.forwarder()._connect()
         assert at == 0
         new, _ = two.forwarder()._connect()
-        with pytest.raises(OSError):
-            old.take(5)
+        ended = []
+
+        def waits():                                           # in a thread of its own: older Pythons take one connection's error for another's in the same thread
+            try:
+                old.take(5)
+            except OSError as e:
+                ended.append(e)
+        thread = threading.Thread(target=waits, daemon=True)
+        thread.start()
+        thread.join(10)
+        assert len(ended) == 1
         new.send({"events": [], "last": 0})
         assert new.take(5) == {"got": 0} and t.what.receiver.connected == {"omen"}
         old.sock.close()
@@ -253,11 +263,11 @@ def test_nothing_is_said_to_another_collector(two, tmp_path):
     heard = []
     with socket.create_server(("127.0.0.1", two.port)) as door:
         def answer():
-            with context.wrap_socket(door.accept()[0], server_side=True) as line:
-                try:
+            try:
+                with context.wrap_socket(door.accept()[0], server_side=True) as line:
                     heard.append(line.recv(100))
-                except OSError:
-                    heard.append(b"")
+            except OSError:                                    # it was hung up on, on Windows perhaps before it was done greeting
+                heard.append(b"")
         t = threading.Thread(target=answer, daemon=True)
         t.start()
         with pytest.raises(Refused, match="isn't the collector this key is for"):

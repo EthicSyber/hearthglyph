@@ -1873,7 +1873,7 @@ def _log_formats(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                 if not got:
                     print(f"{f.name} has no lines to try. Add one such as:  try 2026-12-30 10:15:02 hello")
                 for x in got:
-                    print({True: "✔", False: "✖", None: "·"}[x.right] + f" line {x.line}: {one_line(x.text, 120)}")
+                    print({True: "✔", False: "✖", None: "·"}[x.right] + f" line {x.line}: {'left out: ' if x.right and x.event is None else ''}{one_line(x.text, 120)}")
                     if x.right is False:
                         print(f"    it should see: {x.wants}")
                     if x.right is not True:

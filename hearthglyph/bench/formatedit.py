@@ -332,11 +332,11 @@ class FormatEditor(Scene):
             lines.append(("", th.text))
         here = self.attempt if not self.problems else None
         for x in self.tried if not self.problems else ():
-            say(x.text, {True: th.good, False: th.bad, None: th.text}[x.right], ("▸" if x is here else " ") + {True: "✔ ", False: "✖ ", None: "· "}[x.right], 2 if x is here else 1)
+            say(("left out: " if x.right and x.event is None else "") + x.text, {True: th.good, False: th.bad, None: th.text}[x.right], ("▸" if x is here else " ") + {True: "✔ ", False: "✖ ", None: "· "}[x.right], 2 if x is here else 1)
             if x is not here:
                 continue
             if x.event is None:
-                say("it doesn't fit", th.muted, "     ")
+                say("it doesn't fit" + (", and isn't meant to" if x.right else ""), th.muted, "     ")
             else:
                 rows = self._seen(x.event)
                 wide = min(12, max(len(k) for k, _ in rows))
@@ -354,7 +354,7 @@ class FormatEditor(Scene):
             say(f"{self.log.name}{most}: {self.fitting:,} of {n:,} line{'s' * (n != 1)} fit" + (f", {self.joined:,} {'goes' if self.joined == 1 else 'go'} on from the one before" if self.joined else ""),
                 th.good if not out else th.warn)
             if out:
-                say(f"{out:,} don't, such as:", th.muted)
+                say("1 doesn't:" if out == 1 else f"{out:,} don't, such as:", th.muted)
             for x in self.misfits[:5]:
                 say(x, th.text, "  ", 1)
         for y, (text, style) in enumerate(lines[:s.height]):

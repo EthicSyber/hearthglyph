@@ -239,6 +239,7 @@ def test_from_a_log(tmp_path):
     assert "oven.log: 2 of 5 lines fit" in app.step()
     e.take("30.12.2026 10:16:09 [OK] door opened")
     assert e.fitting == 3 and e.joined == 1 and e.misfits == ["Oven log, page 1"]
+    assert "1 doesn't:" in app.step()
     app.feed("ctrl+t")
     app.step()
     assert e.tried[-1].text == "Oven log, page 1" and e.tried[-1].event is None
@@ -312,3 +313,14 @@ def test_a_project_of_your_own(tmp_path, capsys):
     assert r.returncode == 0 and "6 passed" in r.stdout, r.stdout + r.stderr
     e = FormatEditor(folder / "oven.logformat", folder / "oven.txt")
     assert not e.problems and len(e.misfits) == 1
+
+
+def test_a_line_that_isnt_meant_to_fit_says_so(tmp_path, capsys):
+    path = tmp_path / "a.logformat"
+    path.write_text("format a\nline {time} {message}\n\ntry 2026-12-30 10:15:02 hello\nsees message = hello\ntry page 1\nsees nothing\n", encoding="utf-8")
+    _, app = editor(path)
+    shown = app.step()
+    assert "✔ left out: page 1" in shown and "left out: 2026" not in shown
+    assert main(["logs", "--log-format", str(path), "--tries"]) == 0
+    out = capsys.readouterr().out
+    assert "✔ line 6: left out: page 1" in out and "✔ line 4: 2026" in out
