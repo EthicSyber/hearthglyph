@@ -416,7 +416,7 @@ class LogStore:
                 few = min(n, max(1, int(n * (1 - 0.95 * most / size))))               # a little more than is needed, so that it isn't at it all the time
                 gone += self._db.execute("DELETE FROM events WHERE id IN (SELECT id FROM events ORDER BY place, id LIMIT ?)", (few,)).rowcount
             if gone:
-                self._db.execute("PRAGMA incremental_vacuum").fetchall()
+                self._db.executescript("PRAGMA incremental_vacuum")    # with execute, Python 3.11 gives back one page and stops
                 self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
         except self._error as e:
             raise self._failed(e) from None
