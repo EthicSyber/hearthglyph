@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-31
+
+Logs, the fourth release of the security track. `hearthglyph logs` reads logs of any kind into the same fields, from files or as they're
+written, on macOS, Linux and Windows. It keeps them in one place that can be searched, counted and charted, gathers them from routers and
+your other computers, and reads formats of your own. Everything stays on your computers. The menu that `hearthglyph` opens with is in groups.
+
 ### Added
 - `hearthglyph logs FILE ...` reads logs of any kind into the same fields: when, how serious, what happened, which computer and
   program, who, and from where. It reads the system logs of Linux and macOS, the systemd journal (`journalctl -o json`), the macOS log
@@ -52,6 +58,8 @@ All notable changes are recorded here. The format follows
 - The menu that `hearthglyph` opens with is in groups: games (card games, Lady Talos, Ember games and RPG), editors, net tools and demos. The editors, net
   tools and most demos weren't in it before. Typing finds anything by name, card games too, enter opens it, and escape goes back to where you were.
   Every command keeps its name.
+- Tutorial 32, what happened last night: a library's door, website and server each write a log of their own. They're read into one place, asked
+  the same questions, and a sign-in in the middle of the night is followed from one log into another.
 - `f` on the search screen keeps up with what's added to the store.
 - `query_tree` gives a filter as a tree, for something other than rows in memory to work from.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
@@ -2969,7 +2977,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.21.0...v0.22.0

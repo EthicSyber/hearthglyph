@@ -301,6 +301,7 @@ UDP, so a lost message never holds up the next. `connect` and `listen` are for w
 [tutorial 28](tutorials/28-volley.md). To watch what's on the network and decode it, see
 [tutorial 29](tutorials/29-greenhouse.md). To find what's on it and what needs putting right, see
 [tutorial 30](tutorials/30-pottery.md). To say who may reach it, see [tutorial 31](tutorials/31-bakery.md).
+To read what your computers wrote down, whatever wrote it, see [tutorial 32](tutorials/32-library.md).
 
 ### Run something every few seconds
 

@@ -938,3 +938,45 @@ def test_t31_bakery(tmp_path, capsys):
     with pytest.raises(SystemExit, match="nothing was written"):
         mod.main(["--save", str(tmp_path / "other")])
     assert not (tmp_path / "other").exists()
+
+
+def test_t32_library(tmp_path, capsys):
+    from hearthglyph.bench.logformat import parse_format, try_format
+    from hearthglyph.bench.logs import read_logs
+    mod = load("t32_library")
+    assert all(t.right for t in try_format(parse_format(mod.DOOR)))
+    scene = mod.main([])
+    found = mod.while_empty(scene.store)
+    assert [a.words.split()[:2] for a in found] == [["21:20", "ines"], ["02:31", "returns"], ["03:00", "backup"]]
+    assert ["after failing 194 times" in a.words for a in found] == [False, True, False]
+
+    app = App(scene, headless=(104, 30))
+    assert "192.168.4.12" in app.step()
+    app.feed("right")
+    assert "194×  203.0.113.50" in app.step()
+    app.feed("right")
+    assert "card 3310, which isn't ours" in app.step() and len(scene.did) == 3
+    app.feed("left", "left", "left", "down")
+    screen = app.step()
+    assert "All that address 203.0.113.50 did" in screen and "GET /admin/members.csv 200" in screen and "before these" in screen
+    for size in ((60, 14), (30, 8), (200, 60)):
+        assert "Last night" in App(scene, headless=size).step()
+    scene.close()
+
+    assert mod.main(["--write", str(tmp_path / "library")]) is None and "door.logformat" in capsys.readouterr().out
+    again = mod.main([str(tmp_path / "library")])
+    assert len(again.store) == 291                                   # the format beside the logs isn't taken for one
+    again.close()
+    got = read_logs([tmp_path / "library"], where="what = card-refused", formats=[parse_format(mod.DOOR)])
+    assert len(got.events) == 4 and got.unread == 1
+
+    web = mod.main([str(tmp_path / "library" / "access.log")])       # no door and no sign-ins
+    app = App(web, headless=(104, 30))
+    app.feed("down", "up", "left")
+    assert "Nobody, and nothing." in app.step()
+    web.close()
+    (tmp_path / "empty.log").write_text("", encoding="utf-8")
+    with pytest.raises(SystemExit, match="nothing in those logs"):
+        mod.main([str(tmp_path / "empty.log")])
+    with pytest.raises(SystemExit, match="there's no file"):
+        mod.main([str(tmp_path / "gone.log")])

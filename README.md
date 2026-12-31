@@ -28,7 +28,7 @@ doc, the API, and a [play area](https://ethicsyber.github.io/hearthglyph/play.ht
 real package in your browser.
 
 **New here?** [Getting started](docs/QUICKSTART.md) takes ten minutes, and the
-[tutorials](docs/tutorials/README.md) build thirty-one complete programs. Everything it can do, with
+[tutorials](docs/tutorials/README.md) build thirty-two complete programs. Everything it can do, with
 a GIF of each, is in **[What hearthglyph can do](docs/CAPABILITIES.md)**.
 
 ## A taste
@@ -115,9 +115,11 @@ decodes protocols you describe in a file. `scan` finds the devices on your own n
 their versions up in a list of published weaknesses, does safe checks (your own too), and says what's new since last time.
 `firewall` reads the rules your computer already has, on macOS, Linux and Windows, says what they'd let through and where they're weak, and
 puts one rule file in place on any of the three, going back by itself unless you keep it.
+`logs` reads logs of any kind into the same fields, Windows' own too, keeps them in one place to search and chart, gathers them from
+several computers, encrypted on the way, and reads formats you describe in a file.
 [More](docs/CAPABILITIES.md#tools)
 
-![A log filtered, layers decoded, a link taken apart, DNS looked up, a capture read, with a port scan pointed out, a home network scanned and its weaknesses looked up, a connection held up against a firewall's rules, and hosts watched](docs/images/tour-tools.gif)
+![A log filtered, layers decoded, a link taken apart, DNS looked up, a capture read, with a port scan pointed out, a home network scanned and its weaknesses looked up, a connection held up against a firewall's rules, a sign-in found in a week of logs with what happened around it, and hosts watched](docs/images/tour-tools.gif)
 
 ## Documentation
 
@@ -126,7 +128,7 @@ puts one rule file in place on any of the three, going back by itself unless you
 | [The website](https://ethicsyber.github.io/hearthglyph/) | all of these as themed pages, the API with a filter, and a play area in your browser |
 | [What it can do](docs/CAPABILITIES.md) | everything, with a GIF of each: the long version of this page |
 | [Getting started](docs/QUICKSTART.md) | install, explore, first app, first script |
-| [Tutorials](docs/tutorials/README.md) | thirty-one complete programs, step by step |
+| [Tutorials](docs/tutorials/README.md) | thirty-two complete programs, step by step |
 | [Making an adventure](docs/ADVENTURES.md) | your own game for the realm: maps, sprites, exits and a goal |
 | [Playing on two computers](docs/ONLINE.md) | hosting and joining a fight, at home and across the internet |
 | [The game engine](docs/ENGINE.md) | real-time games: the loop, entities, physics, cameras, animation, scripts, replays, the level editor |

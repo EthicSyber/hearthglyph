@@ -43,8 +43,9 @@ release actually holds.
 | 0.22 | capture 2.0, the first of the security track: a fuller filter language, compiled for the kernel on macOS and Linux; capture on Windows through Npcap, on several interfaces at once and into files that rotate; conversations put back together, with web requests and files read out of them; TLS, QUIC and SSH handshakes with their fingerprints, and the devices on a network; what's worth a look, such as port scans, slow connections and call-home traffic; protocols described in a file and decoded live; tutorial 29 |
 | 0.23 | network scanning: the devices on your own network and what they are, their open ports, what's running there and its version, without administrator rights; published weaknesses in those versions looked up, never tried, from a list made again every week; twenty-three safe checks with how to fix what they see, checks of your own as small files, and an editor that tries them on pretend devices; saved scans, what's new since last time, repeated scans and reports; tutorial 30 |
 | 0.24 | firewall: the rules of Windows Firewall, macOS's application firewall and pf, and nftables read in one form; whether a connection would be let through, and by which rule; an audit for weak spots, with how to fix them; one rule file for every system, put in place so that it goes back by itself unless it's kept; published blocklists; what was stopped, from the firewall's log; a live filter on Linux that asks about each program; an editor for rule files that tries connections as you type, and a project template; tutorial 31 |
+| 0.25 | logs, the core of a SIEM: logs of every kind read into the same fields, this computer's own as it happens, and Windows event logs on any computer; a store in one sqlite file, with searches, counts and charts over all of it, and a screen that shows what happened around an event; a collector that takes syslog from routers and other devices, and events from your other computers, encrypted; log formats of your own, with an editor and a project template; the opening menu in groups, with everything found by name; tutorial 32 |
 
-## After 0.24
+## After 0.25
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
@@ -65,18 +66,6 @@ the last.
 - a play page you can install and use offline, with Python and hearthglyph kept on the device
 
 ## The security track
-
-**0.25, SIEM core:**
-- logs of every kind read from files into common fields (built: `hearthglyph logs`)
-- this computer's own log, as it happens: journald, the macOS log and Windows event logs (built: `hearthglyph logs --follow`)
-- saved Windows logs (.evtx), read on any computer (built: `hearthglyph logs Security.evtx`)
-- a store that keeps events in one sqlite file (built: `hearthglyph logs --store` and `--stored`)
-- search over the whole store, with counts, a chart over time and saved searches (built: `hearthglyph logs --search`)
-- a search screen: a chart to zoom in on, counts, and what happened around an event (built: `hearthglyph logs --stored`)
-- a collector that keeps gathering, syslog from other devices included (built: `hearthglyph logs --collect --syslog`)
-- a forwarder that sends one computer's events to the collector on another, encrypted (built: `hearthglyph logs --forward`)
-- an editor for log formats of your own (built: `hearthglyph formatedit`)
-- the opening menu in groups: games by kind, editors, network tools and demos, and finding by name (built: `hearthglyph`)
 
 **0.26, SIEM detection and response:**
 - detection rules, including Sigma

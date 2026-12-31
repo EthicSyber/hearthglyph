@@ -926,6 +926,8 @@ event, which stays on the PC. The commonest events have one of ours, and the res
 marked as such, and the others are read. Saving a log from Event Viewer is better than copying the file Windows has open, whose last events may be
 missing.
 
+![A week of logs searched: failed sign-ins counted by user, then what one address did after them, and what happened around it](images/logs.gif)
+
 **A log format of your own:** a program that writes its log in its own way can have a format, a small text file:
 
 ```
@@ -957,8 +959,11 @@ hearthglyph logs --log-formats                           # which are kept. --for
 - A line that fits nothing is still kept, as an event with only a message, and counted.
 - A format can only read, and no line makes it take very long, so one from somebody else is safe to use. If you share yours, look at its lines to try
   first: they're from your log.
+- [Tutorial 32](tutorials/32-library.md) writes one for a door that takes cards, and reads its log beside a server's and a website's.
 - `python -m pydoc hearthglyph.bench.logformat` has everything a format can say, and `hearthglyph new my-logs --template logs` makes a project with
   one, a sample log and tests.
+
+![A format worked out from a log's first line, then made to fit the rest, with a line to try](images/formatedit.gif)
 
 Without a file it reads this computer's own log, and `--follow` shows what happens from now on. On the screen, `f` does.
 

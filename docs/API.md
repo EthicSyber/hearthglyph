@@ -8665,7 +8665,7 @@ Open the screen on a filter that has been started. The filter goes on until it's
 
 Read logs, whatever kinds they are, into one list in order of time.
 
-- `paths` — files, and folders of them
+- `paths` — files, and folders of them (the log formats in a folder are left out)
 - `where` — keep only what fits a filter: `what = sign-in-failed and address = 203.0.113.*`, `level >= warn`. Its fields are
     :data:`COLUMNS` and whatever else the logs have
 - `since` — keep only what happened then or later (events without a time are left out)

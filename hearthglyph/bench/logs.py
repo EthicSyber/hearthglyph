@@ -1211,7 +1211,7 @@ def _files_in(paths: Sequence["str | os.PathLike[str] | LogFile"], zone: _dt.tzi
         path = Path(p).expanduser()
         if not path.exists():
             raise LogError(f"there's no file called {p}")
-        found = sorted(x for x in path.rglob("*") if x.is_file()) if path.is_dir() else [path]
+        found = sorted(x for x in path.rglob("*") if x.suffix != ".logformat" and x.is_file()) if path.is_dir() else [path]
         if path.is_dir() and not found:
             problems.append(f"there's nothing in {p}")
         for x in found:
@@ -1225,7 +1225,7 @@ def read_logs(paths: Sequence["str | os.PathLike[str] | LogFile"], where: str = 
               zone: _dt.tzinfo | None = None, most: int = 200_000, formats: "Sequence[LogFormat] | None" = None) -> Reading:
     """Read logs, whatever kinds they are, into one list in order of time.
 
-    :param paths: files, and folders of them
+    :param paths: files, and folders of them (the log formats in a folder are left out)
     :param where: keep only what fits a filter: ``what = sign-in-failed and address = 203.0.113.*``, ``level >= warn``. Its fields are
         :data:`COLUMNS` and whatever else the logs have
     :param since: keep only what happened then or later (events without a time are left out)

@@ -18,6 +18,7 @@ import shutil
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
@@ -99,7 +100,8 @@ def example(name: str):
 
 def clip_title() -> None:
     from hearthglyph.games.title import TitleScene
-    record("title", TitleScene(), (84, 26), [("wait", 4.0)], "hearthglyph", seed=3)
+    script = [("wait", 2.0), "enter", ("wait", 1.4), "enter", ("wait", 1.4), "escape", ("wait", 0.4), "escape", ("wait", 0.6)] + typed("logs", 0.15) + [("wait", 2.0)]
+    record("title", TitleScene(), (84, 26), script, "hearthglyph", fps=10, seed=3)
 
 
 def clip_motion() -> None:
@@ -1053,6 +1055,55 @@ def clip_bakery() -> None:
            "python examples/t31_bakery.py", fps=8)
 
 
+def _a_store() -> Path:
+    """A store with the tutorial's night in it, and a quieter week before."""
+    from datetime import timedelta
+
+    from hearthglyph.bench.logformat import parse_format
+    from hearthglyph.bench.logstore import LogStore
+    library = example("t32_library")
+    folder = Path(tempfile.mkdtemp())
+    library.write(folder)
+    with LogStore(folder / "logs.db") as store:
+        store.add_logs([folder / name for name in library.last_night()], formats=[parse_format(library.DOOR)])
+        night = list(store.events())
+        for day in range(1, 7):
+            store.add([replace(e, when=e.when - timedelta(days=day)) for i, e in enumerate(night) if e.when and e.address != "203.0.113.50" and (i + day) % 7])
+    return folder / "logs.db"
+
+
+def clip_logs() -> None:
+    """The search screen: a week of a small library's logs, failed sign-ins counted, and one address followed."""
+    from hearthglyph.bench.logsearch_ui import SearchScene
+    script: list = [("wait", 2.2), "/", ("wait", 0.4)] + typed("what = sign-in-failed", 0.06) + ["enter", ("wait", 1.8)] + ["right", ("wait", 0.2)] * 2
+    script += ["i", ("wait", 2.6), "escape", ("wait", 0.4), "/", ("wait", 0.3), "ctrl+a", "ctrl+k"] + typed("address = 203.0.113.50 and what != sign-in-failed", 0.05) + ["enter", ("wait", 1.4)]
+    script += ["home", ("wait", 1.0), "enter", ("wait", 3.6)]
+    record("logs", SearchScene(_a_store()), (120, 30), script, "hearthglyph logs --stored", fps=10, setup=lambda app: app.keymap.standard())
+
+
+def clip_formatedit() -> None:
+    """A format for the door's log: worked out from its lines, then given names of its own."""
+    from hearthglyph.bench.formatedit import FormatEditor
+    folder = Path(tempfile.mkdtemp())
+    example("t32_library").write(folder)
+    (folder / "door.logformat").unlink()
+    scene = FormatEditor(folder / "door.logformat", folder / "door.log")
+    script: list = [("wait", 2.4), ("call", lambda app: scene.area.goto(4)), "end"] + ["backspace", ("wait", 0.05)] * 6 + typed("{answer}", 0.08) + [("wait", 2.2), "enter"]
+    script += typed("what card-refused when answer = refused", 0.06) + ["enter"] + typed("level warn when answer = refused", 0.06) + [("wait", 0.8)]
+    script += [("call", lambda app: scene.area.goto(len(scene.area.lines) - 1)), "end"] + typed("try 2026-12-29 22:47:31 | card 3310 | refused", 0.03) + ["enter"]
+    script += typed("sees what = card-refused and level = warn", 0.05) + [("wait", 4.0)]
+    record("formatedit", scene, (124, 30), script, "hearthglyph formatedit door.logformat door.log", fps=10,
+           setup=lambda app: app.keymap.standard())
+
+
+def clip_library() -> None:
+    """Tutorial 32: who couldn't sign in, whose card was refused, and a sign-in in the night followed into another log."""
+    scene = example("t32_library").main([])
+    record("library", scene, (104, 30), [("wait", 2.0), "right", ("wait", 2.4), "right", ("wait", 2.0), "right", ("wait", 1.4), "right", ("wait", 2.2), "down", ("wait", 4.0)],
+           "python examples/t32_library.py", fps=8)
+    scene.close()
+
+
 def _replay_of_chunks(run: str, chunk: int = 9):
     """A Replay from runs written in chunks of steps (as in tests/test_climb.py)."""
     from hearthglyph.engine import Replay
@@ -1664,7 +1715,7 @@ TOURS = {
                        ("sounds", 0.5, 4.0), ("voices", 0.4, 4.0), ("adventure", 0.5, 4.0),
                        ("storyedit", 1.0, 5.5)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
-                   ("pcap", -4.0, 4.0), ("scan", 1.8, 6.5), ("firewall", 9.2, 6.5), ("netwatch", 1.0, 4.0)],
+                   ("pcap", -4.0, 4.0), ("scan", 1.8, 6.5), ("firewall", 9.2, 6.5), ("logs", 23.0, 6.3), ("netwatch", 1.0, 4.0)],
 }
 """Each README section's GIF: a few seconds of several clips, one after another, as (clip, start,
 seconds); a start below 0 counts back from the clip's end."""
@@ -2254,6 +2305,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "ip": clip_ip, "dns": clip_dns, "headers": clip_headers, "sockets": clip_sockets, "ports": clip_ports,
          "netwatch": clip_netwatch, "pcap": clip_pcap, "greenhouse": clip_greenhouse, "scan": clip_scan, "checkedit": clip_checkedit, "pottery": clip_pottery,
          "firewall": clip_firewall, "ruleedit": clip_ruleedit, "bakery": clip_bakery,
+         "logs": clip_logs, "formatedit": clip_formatedit, "library": clip_library,
          "climb": clip_climb, "warden": clip_warden,
          "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,
