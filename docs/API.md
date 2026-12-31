@@ -117,9 +117,11 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: searching events](#workbench-searching-events)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: the log search screen](#workbench-the-log-search-screen)
+- [Workbench: Linux's audit log](#workbench-linuxs-audit-log)
 - [Workbench: detection rules](#workbench-detection-rules)
 - [Workbench: trying rules on logs](#workbench-trying-rules-on-logs)
 - [Workbench: the detection screens](#workbench-the-detection-screens)
+- [Workbench: which rules can work](#workbench-which-rules-can-work)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -9339,6 +9341,43 @@ counts. `backspace` goes back to the search before. `t` sets the time, `w` keeps
 
 Open the search screen.
 
+## Workbench: Linux's audit log
+
+`hearthglyph.bench.auditlog`
+
+### `read_record(line: str) -> AuditRecord | None`
+
+*function*
+
+One line of the log, or None if it isn't one.
+
+### `read_records(raw: str) -> list[AuditRecord]`
+
+*function*
+
+The records in the lines of one event.
+
+### `AuditRecord(type: str, when: float, number: int, node: str = '', fields: dict[str, str] = <factory>, alone: bool = False)`
+
+*class*
+
+One line: its `type`, when it was written in seconds since 1970, the `number` of the event it's a part of, the computer (`node`, if it says) and
+its `fields`. `alone` is whether nothing else belongs to the event.
+
+### `AuditEvent(records: list[AuditRecord] = <factory>, raw: list[str] = <factory>)`
+
+*class*
+
+The records of one thing that happened.
+
+- `.done` — Whether the last of its records is there.
+- `.first(name: str, kind: str = '') -> str` — A field, from the first record that has it.
+- `.call` — What the kernel was asked for, such as `execve`.
+- `.command` — The words a program was started with.
+- `.user(*names: str) -> str` — Who: a name if the log has one, or a number, from the first of the fields that says.
+- `.paths` — The files it was about, and what became of each: `CREATE`, `DELETE`, `NORMAL`... The folders they're in are left out.
+- `.other_end` — The address and port of a connection.
+
 ## Workbench: detection rules
 
 `hearthglyph.bench.sigma` — What ``hearthglyph detect`` reads: Sigma rules, from files and folders. The notes at the top of the module say what kinds of log they can be for.
@@ -9369,12 +9408,13 @@ The rules in a YAML text, and what couldn't be used: the name of each such rule,
 - `path` — the file it's from
 :raises SigmaError: it isn't YAML that can be read, or there's no rule in it
 
-### `SigmaRule(title: str, level: str = 'medium', id: str = '', status: str = '', description: str = '', author: str = '', date: str = '', references: list[str] = <factory>, tags: list[str] = <factory>, false_positives: list[str] = <factory>, logsource: dict[str, Any] = <factory>, detection: dict[str, Any] = <factory>, path: str = '', for_log: str = '')`
+### `SigmaRule(title: str, level: str = 'medium', id: str = '', status: str = '', description: str = '', author: str = '', date: str = '', references: list[str] = <factory>, tags: list[str] = <factory>, false_positives: list[str] = <factory>, logsource: dict[str, Any] = <factory>, detection: dict[str, Any] = <factory>, path: str = '', for_log: str = '', needs: str = '')`
 
 *class*
 
 A detection rule: its `title`, how serious what it finds is (`level`, one of :data:`RULE_LEVELS`), what it's about, who wrote it (`author`, as the
-rule has it), the `tags` its author gave it, what else could set it off (`false_positives`), and the kind of log it's `for_log`, in words.
+rule has it), the `tags` its author gave it, what else could set it off (`false_positives`), the kind of log it's `for_log`, in words, and what
+its author says has to be turned on for that (`needs`).
 `detection` and `logsource` are as they're written in the file, `path`.
 
 - `.key` — What tells it from other rules: its `id`, or its title if it has none.
@@ -9430,7 +9470,7 @@ Try rules on events, from anywhere.
 - `rules` — what `hearthglyph.bench.sigma.read_rules` gives, or only its rules
 - `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
 
-### `Detections(found: list[Found] = <factory>, read: int = 0, tried: int = 0, without: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, problems: list[str] = <factory>, notes: list[str] = <factory>, files: list[LogFile] = <factory>)`
+### `Detections(found: list[Found] = <factory>, read: int = 0, tried: int = 0, without: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, problems: list[str] = <factory>, notes: list[str] = <factory>, files: list[LogFile] = <factory>, here: str = '')`
 
 *class*
 
@@ -9438,6 +9478,7 @@ What came of trying rules on logs: what each rule `found`, the most serious firs
 and `without` the rules for which there was no event of their kind. `not_used` are the rules that can't be read, as in
 `hearthglyph.bench.sigma.RuleFiles`, and `problems` what else went wrong.
 
+- `.coverage` — Which rules can work on each computer there were events from, and what to turn on for the rest.
 - `.count` — How many times a rule fitted an event.
 - `.reasons` — Why rules can't be used, and how many each reason keeps out, the commonest first.
 - `.summary` — In a line.
@@ -9485,7 +9526,7 @@ What was found as CSV: a row for each event that a rule fitted.
 *class* · extends `Scene`
 
 The rules that found something, the most serious first, with the chosen one below. Enter shows its events, `n` lists the rules that can't be used or had
-nothing to look at, and `r` does it all again.
+nothing to look at, `c` says which can work on each computer and what to turn on for the rest, and `r` does it all again.
 
 - `work` — what's been found, or what finds it (it's run in the background)
 - `around` — what gives the events around one, for `hearthglyph.bench.logs_ui.EventScene`
@@ -9494,6 +9535,7 @@ nothing to look at, and `r` does it all again.
 - `.refresh() -> None` — Try the rules again.
 - `.current` — What the chosen rule found.
 - `.unused() -> None` — Show the rules that aren't used, and why.
+- `.coverage() -> None` — Show which rules can work on each computer.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
@@ -9518,11 +9560,63 @@ The rules that can't be used, by the reason, and those that had no event of thei
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
+### `CoverageScene(got: Detections, at: int = 0)`
+
+*class* · extends `Scene`
+
+Which rules can work on a computer, and what to turn on for the rest. Left and right go from one computer to the next.
+
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
 ### `run_detect(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, **app_options: Any) -> None`
 
 *function*
 
 Open the detection screen.
+
+## Workbench: which rules can work
+
+`hearthglyph.bench.coverage`
+
+### `Coverage(computers: list[ComputerCoverage] = <factory>)`
+
+*class*
+
+Every one of the `computers` there were events from, those with the most events first.
+
+- `.to_dict() -> list[dict[str, Any]]` — It all, ready for JSON.
+
+### `ComputerCoverage(name: str, system: str = '', events: int = 0, first: _dt.datetime | None = None, last: _dt.datetime | None = None, kinds: list[KindCoverage] = <factory>, steps: list[Step] = <factory>, note: str = '')`
+
+*class*
+
+One computer: its `name` ("" if its logs don't say), its `system`, how many `events` it had, from `first` to `last`, how the rules for each
+kind of event do (`kinds`), and what to turn on (`steps`), the most useful first.
+
+- `.works` — How many rules can work: there's been an event they could look at.
+- `.waiting` — How many have their log, but what they look at wasn't in it: it may never have happened, or not be written down.
+- `.rules` — How many rules are for this kind of computer.
+- `.summary` — In a line.
+
+### `KindCoverage(name: str, works: int = 0, waiting: int = 0, cannot: int = 0)`
+
+*class*
+
+The rules for one kind of event: how many can work (`works`), how many could but their log hasn't had what they look at yet (`waiting`), and how many can't (`cannot`).
+
+### `Step(title: str, gains: int, about: str, commands: list[str] = <factory>, undo: list[str] = <factory>, explained: str = '')`
+
+*class*
+
+Something to turn on: the `title`, how many rules can work once it is (`gains`), what it does and what to know first (`about`), the
+`commands` that do it, each with the ones that undo it in `undo`, and where it's `explained`.
+
+### `coverage_lines(c: ComputerCoverage) -> list[tuple[str, str]]`
+
+*function*
+
+A computer in words, as lines with what each is: `title`, `head`, `good`, `text`, `muted`, `warn` or `command`.
 
 ## Workbench: netwatch
 

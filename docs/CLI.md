@@ -39,15 +39,16 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--chart] [--step HOW LONG] [--top N] [--search NAME]
                    [--searches] [--save-search NAME] [--forget-search NAME]
                    [--store-file FILE] [--everything] [--rules FOLDER]
-                   [--at-least LEVEL] [--unused] [--every SECONDS] [--slow MS]
-                   [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
-                   [--protocol FILE] [--protocols] [--messages]
-                   [--extract DIR] [--packets N] [--seconds S] [--level N]
-                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--at-least LEVEL] [--coverage] [--unused]
+                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--capture IFACE] [--interfaces] [--filter EXPR]
+                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
+                   [--protocols] [--messages] [--extract DIR] [--packets N]
+                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
+                   [--watch-cpu] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -436,6 +437,9 @@ detect:
                         than once
   --at-least LEVEL      leave out rules that are less serious than this:
                         informational, low, medium, high or critical
+  --coverage            say which rules can work on each computer the logs are
+                        from, and what to turn on for the rest (--format json
+                        too)
   --unused              list the rules that can't be used or had nothing to
                         look at, and why
 

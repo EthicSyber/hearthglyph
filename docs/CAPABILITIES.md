@@ -916,7 +916,7 @@ hearthglyph logs server/ --filter "level >= warn" --format csv > trouble.csv    
 
 | Log | How to get it into a file |
 |---|---|
-| Linux and macOS system logs, a program's own, nginx, Apache, IIS, Windows Firewall | they're files already |
+| Linux and macOS system logs, Linux's audit log, a program's own, nginx, Apache, IIS, Windows Firewall | they're files already |
 | the systemd journal | `journalctl -o json --since today > journal.json` |
 | the macOS log | `log show --last 1h --style ndjson > mac.json` (any other style works too) |
 | Windows events | `wevtutil epl Security security.evtx` in a terminal run as administrator, or "Save All Events As" in Event Viewer, as .evtx or XML |
@@ -978,8 +978,9 @@ hearthglyph logs --follow /var/log/nginx/access.log      # or what's added to a 
 | System | What it reads | Needs |
 |---|---|---|
 | Linux | the systemd journal, or the files in `/var/log` | sudo, or the `adm` or `systemd-journal` group, for more than your own events |
+| Linux, with auditd | the audit log too, `/var/log/audit/audit.log`: programs starting and files being changed, as far as its rules say | sudo |
 | macOS | what's about signing in and administrator rights, and the errors of programs that aren't Apple's; `--everything` for all of it, which is thousands of lines a minute | an administrator's account |
-| Windows | the System, Application, Security and Defender event logs | a terminal run as administrator for Security, which has the sign-ins |
+| Windows | the System, Application, Security and Defender event logs, and where there are such, those of PowerShell, Sysmon, the firewall, AppLocker, scheduled tasks and some others | a terminal run as administrator for Security, which has the sign-ins, and for Sysmon |
 
 Since macOS 15, `sudo` doesn't write down who used it or for which command, only what it refused. All that shows is that it was run
 (`admin-tried`), and that a password was accepted (`password-accepted`). To have each use written down, so that it shows as `admin` with who and
@@ -1098,14 +1099,31 @@ hearthglyph detect --stored --since 7d --rules sigma/rules --at-least high     #
 hearthglyph detect --rules my-rules/                                           # this computer's own log
 hearthglyph detect /var/log/nginx --rules sigma/rules/web --format json        # or text, or csv
 hearthglyph detect security.evtx --rules sigma/rules --unused                  # the rules that weren't used, and why
+hearthglyph detect --stored --rules sigma/rules --coverage                     # which can work on each computer, and what to turn on
 ```
 
 For each rule there's how serious it is, who wrote it, and the events it found, with what in each event it was looking for. On the screen, enter opens a rule:
-what it looks for in words, what else can set it off, and its events. `n` lists the rules that weren't used.
+what it looks for in words, what else can set it off, and its events. `n` lists the rules that weren't used, and `c` says which can work on each computer.
 
 **What it can't tell you:** a rule only finds what a log has. Most rules for Windows need records of programs starting, which Windows
 doesn't keep until it's told to. So it always says how many rules had no event of their kind to look at, and how many can't be used: those for kinds of
 log that aren't read (cloud services, most network devices), and rules over several events. Finding nothing doesn't mean that nothing happened.
+
+**Which rules can work:** `--coverage` goes through the same logs, and says for each computer how many of the rules for it can work, by what they look at: those
+that have had an event to look at, those that have their log but haven't had what they look at in it, and those that can't. Below is what to turn on for the rest,
+with how many rules each would help, the commands, and the ones that undo them.
+
+| On | What isn't recorded unless you turn it on |
+|---|---|
+| Windows | programs starting: Sysmon, which is a part of Windows 11, or the Security log's own record of them |
+| Windows | all that PowerShell is given, and the commands it runs |
+| Linux | programs starting: auditd, with a rule for it |
+| macOS | programs starting: macOS has no log of it, so the rules for Macs can't be used |
+
+Windows' own record of programs would also have each time hearthglyph asks Windows for a log, every few seconds while it collects. Those are left out.
+
+hearthglyph turns nothing on. Think before you do: a record of every command has the passwords that were typed in commands, and whoever can read the log can read
+those, on that computer and on the one you gather its events on.
 
 **A rule of your own** is a small file:
 

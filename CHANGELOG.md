@@ -13,9 +13,20 @@ All notable changes are recorded here. The format follows
   opens a screen. A rule that can't be used, or had no event of its kind to look at, is counted, and `--unused` says why. In Python it's
   `hearthglyph.bench.sigma` (`read_rules`, `SigmaRule`) and `hearthglyph.bench.detect` (`detect_logs`, `Detector`).
 - Rules of your own for anything `hearthglyph logs` reads: `product: hearthglyph` gives a rule the usual fields (`what`, `user`, `address`).
+- `hearthglyph detect --coverage` says how many of the rules can work on each computer the logs are from, by what they look at, and what to turn on for the
+  rest: how many rules each thing would help, its commands, the ones that undo them, and what to know first. Nothing is turned on for you. `c` on the screen
+  shows the same, and in Python it's `Detections.coverage`.
+- Linux's audit log is read as what happened, not line by line: the records of one event are put together, with their time, what was started and by which
+  program, the files, and the other end of a connection. `hearthglyph logs` adds it to this computer's own log where it can read it, and rules for Linux's
+  audit log, programs starting, files being made and connections work on it. They work on Sysmon for Linux too.
+- On Windows, `hearthglyph logs` and the collector also read the logs of PowerShell, Sysmon, the firewall, AppLocker, scheduled tasks and others that this
+  Windows has, and Sysmon's and PowerShell's events say what happened in words.
 - `parse_yaml` and `parse_yaml_all` read YAML, the part of it that settings and rule files use. What they don't read is refused with its line,
   never guessed at.
 - `Pattern`, a regular expression that can't take for ever, for patterns somebody else wrote.
+
+### Changed
+- The message of Windows' event 4688, a program starting, has its command line, where Windows records it.
 
 ### Fixed
 - On Windows, sending what a command prints to a file could stop it with an error at the first letter that Windows' old encodings don't have, such as

@@ -1,4 +1,5 @@
-"""The ``hearthglyph detect`` screens: what the rules found, one rule with its events, and the rules that can't be used."""
+"""The ``hearthglyph detect`` screens: what the rules found, one rule with its events, the rules that can't be used, and which can work on each
+computer."""
 from __future__ import annotations
 
 from typing import Any, Callable
@@ -9,12 +10,13 @@ from ..term.keys import Key, Mouse
 from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate, wrap
+from .coverage import coverage_lines
 from .detect import Detections, Found
 from .logs import Event, one_line
 from .logs_ui import EventScene, _aside, _short_time, _trouble
 from .sigma import RULE_LEVELS, SigmaRule
 
-__all__ = ["DetectScene", "FoundScene", "UnusedScene", "run_detect"]
+__all__ = ["DetectScene", "FoundScene", "UnusedScene", "CoverageScene", "run_detect"]
 
 _COLUMNS = ("level", "times", "rule", "last", "computers", "for")
 
@@ -26,7 +28,7 @@ def _style(level: str) -> Any:
 
 class DetectScene(Scene):
     """The rules that found something, the most serious first, with the chosen one below. Enter shows its events, ``n`` lists the rules that can't be used or had
-    nothing to look at, and ``r`` does it all again.
+    nothing to look at, ``c`` says which can work on each computer and what to turn on for the rest, and ``r`` does it all again.
 
     :param work: what's been found, or what finds it (it's run in the background)
     :param around: what gives the events around one, for :class:`~hearthglyph.bench.logs_ui.EventScene`
@@ -41,6 +43,7 @@ class DetectScene(Scene):
         self.view: RecordView | None = None
         self.keymap = Keymap(name="Detect")
         self.keymap.add("Rules that aren't used, and why", self.unused, "n", group="Detect")
+        self.keymap.add("Which can work, and what to turn on", self.coverage, "c", group="Detect")
         self.keymap.add("Do it again", self.refresh, "r", group="Detect")
 
     def on_enter(self) -> None:
@@ -93,6 +96,11 @@ class DetectScene(Scene):
         if self.got is not None:
             self.app.push(UnusedScene(self.got))
 
+    def coverage(self) -> None:
+        """Show which rules can work on each computer."""
+        if self.got is not None:
+            self.app.push(CoverageScene(self.got))
+
     def handle(self, ev) -> bool:
         if self.view is not None and self.view.handle(ev):
             return True
@@ -129,7 +137,7 @@ class DetectScene(Scene):
                 lines += [(x, th.text) for x in wrap(one_line(f.rule.description), box.width)]
                 for n, (text, style) in enumerate(lines[:box.height]):
                     box.text(0, n, truncate(text, box.width), style)
-        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used")] + ([("r", "again")] if self.work is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
+        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used"), ("c", "what can work")] + ([("r", "again")] if self.work is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
 
 
 def notes_on(got: Detections) -> list[str]:
@@ -152,6 +160,8 @@ def rule_lines(rule: SigmaRule) -> list[tuple[str, str]]:
         out += [("text", ""), ("text", rule.description)]
     out += [("text", ""), ("head", f"It looks at {rule.for_log}, and goes off when: {rule.condition}")]
     out += [("text", f"{name}: {words}") for name, words in rule.parts()]
+    if rule.needs:
+        out += [("text", ""), ("head", "What has to be turned on for it"), ("text", rule.needs)]
     if rule.false_positives:
         out += [("text", ""), ("head", "What else can set it off")] + [("text", x) for x in rule.false_positives]
     rest = [*rule.references, *([", ".join(rule.tags)] if rule.tags else []), *([f"id {rule.id}"] if rule.id else []), *([rule.path] if rule.path else [])]
@@ -271,6 +281,44 @@ class UnusedScene(Scene):
         for y, (text, head) in enumerate(lines[self.top:self.top + box.height]):
             box.text(0, y, text, th.title if head else th.text)
         key_hints(s, s.height - 1, [("↑↓", "scroll"), ("esc", "back")])
+
+
+class CoverageScene(Scene):
+    """Which rules can work on a computer, and what to turn on for the rest. Left and right go from one computer to the next."""
+
+    def __init__(self, got: Detections, at: int = 0) -> None:
+        self.computers = got.coverage.computers
+        self.at = at
+        self.top = 0
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Mouse) and ev.action in ("scroll_up", "scroll_down"):
+            self.top = max(0, self.top + (3 if ev.action == "scroll_down" else -3))
+            return True
+        if not isinstance(ev, Key):
+            return False
+        step = {"up": -1, "down": 1, "pageup": -10, "pagedown": 10, "home": -10**9, "end": 10**9}.get(str(ev))
+        if step is not None:
+            self.top = max(0, self.top + step)
+        elif ev in ("left", "right") and self.computers:
+            self.at, self.top = (self.at + (1 if ev == "right" else -1)) % len(self.computers), 0
+        elif ev in ("escape", "q", "c"):
+            self.app.pop(self)
+        else:
+            return False
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        many = len(self.computers)
+        box = panel(s, Rect(0, 0, s.width, s.height - 1), "What can work" + (f": computer {self.at + 1} of {many}" if many > 1 else ""))
+        looks = {"title": th.title, "head": th.title, "good": th.good, "text": th.text, "muted": th.muted, "warn": th.warn, "command": th.accent}
+        lines = [(x, looks[kind]) for kind, text in (coverage_lines(self.computers[self.at]) if many else [("text", "there were no events to go by")])
+                 for x in ([one_line(text)] if text[:1] == " " else ["  " + y for y in wrap(one_line(text), box.width - 2)] if kind == "command" else wrap(one_line(text), box.width) or [""])]
+        self.top = min(self.top, max(0, len(lines) - box.height))
+        for y, (text, style) in enumerate(lines[self.top:self.top + box.height]):
+            box.text(0, y, truncate(text, box.width), style)
+        key_hints(s, s.height - 1, [("↑↓", "scroll")] + ([("←→", "computers")] if many > 1 else []) + [("esc", "back")])
 
 
 def run_detect(work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None, **app_options: Any) -> None:

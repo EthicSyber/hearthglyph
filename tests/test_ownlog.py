@@ -19,6 +19,12 @@ UTC = dt.timezone.utc
 START = dt.datetime(2026, 12, 30, 9, 0, tzinfo=UTC)
 
 
+@pytest.fixture(autouse=True)
+def _no_audit_log(tmp_path, monkeypatch):
+    """The computer the tests are on may have one."""
+    monkeypatch.setattr(ownlog, "_AUDIT", str(tmp_path / "no" / "audit.log"))
+
+
 def play(text, code=0, said="", wait=False, times=1):
     """A command that prints text."""
     return [sys.executable, "-c", f"import sys,time; sys.stdout.buffer.write({text!r}.encode() * {times}); sys.stdout.flush(); sys.stderr.write({said!r}); sys.stderr.flush()"

@@ -368,6 +368,7 @@ def build_parser() -> argparse.ArgumentParser:
     dt.add_argument("--rules", metavar="FOLDER", action="append", default=[], help="the rules to try: Sigma rules, a file (.yml) or a folder with everything in it. It can be given more than once")
     dt.add_argument("--at-least", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="",
                     help="leave out rules that are less serious than this: informational, low, medium, high or critical")
+    dt.add_argument("--coverage", action="store_true", help="say which rules can work on each computer the logs are from, and what to turn on for the rest (--format json too)")
     dt.add_argument("--unused", action="store_true", help="list the rules that can't be used or had nothing to look at, and why")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -2198,6 +2199,9 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
 
 def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import json
+    import platform
+    import shutil
+    from .bench.coverage import coverage_lines
     from .bench.detect import Detections, detect_logs, detections_csv
     from .bench.detect_ui import UnusedScene, notes_on, run_detect
     from .bench.logformat import read_format
@@ -2207,8 +2211,11 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .bench.sigma import read_rules
     from .errors import HearthglyphException
     from .term.logs import QueryError
+    from .term.width import wrap
     if args.format not in (None, "text", "json", "csv"):
         ap.error("detect prints --format text, json or csv")
+    if args.coverage and args.format == "csv":
+        ap.error("--coverage prints --format text or json")
     if not args.rules:
         ap.error("detect needs rules: --rules FOLDER, or a file. Sigma rules are published at https://github.com/SigmaHQ/sigma/releases")
     if args.stored and args.args:
@@ -2229,12 +2236,14 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                     return detect_logs(Reading(events=store.events(since, until)), rules, args.at_least, args.filter)   # type: ignore[arg-type]
             if paths:
                 return detect_logs(paths, rules, args.at_least, args.filter, since, until, zone, formats)
-            return detect_logs(read_own_log(since, until, everything=args.everything), rules, args.at_least, args.filter)
+            got = detect_logs(read_own_log(since, until, everything=args.everything), rules, args.at_least, args.filter)
+            got.here = platform.node().partition(".")[0]
+            return got
 
         def around(event: Event, host: bool) -> "list[Event]":
             with LogStore(args.store_file or None, create=False) as store:
                 return store.around(event, host=host)
-        if not args.format and not args.unused and sys.stdout.isatty() and "-" not in args.args:
+        if not args.format and not args.unused and not args.coverage and sys.stdout.isatty() and "-" not in args.args:
             run_detect(find, around if args.stored else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
             return 0
         got = find()
@@ -2244,6 +2253,20 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error(f"--filter: {e.message}" + (f" ({e.hint})" if e.hint else ""))
     except HearthglyphException as e:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.coverage:
+        computers, wide = got.coverage.computers, min(110, shutil.get_terminal_size((110, 24)).columns)
+        if args.format == "json":
+            print(json.dumps(got.coverage.to_dict(), indent=2))
+            return 0
+        for n, computer in enumerate(computers):
+            print("\n" * (n > 0), end="")
+            for kind, text in coverage_lines(computer):
+                text = one_line(text)
+                for part in ["    " + text] if kind == "command" else [text] if text[:1] == " " else wrap(text, wide) or [""]:        # a command is whole, to be copied
+                    print(part)
+        for note in ([] if computers else ["there were no events to go by"]) + ([f"not read, or not all: {x}" for x in got.problems]):
+            print("· " + one_line(note), file=sys.stderr)
+        return 0
     if args.unused:
         for text, _ in UnusedScene(got).lines():
             print(one_line(text))

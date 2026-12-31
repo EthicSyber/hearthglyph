@@ -69,7 +69,8 @@ the last.
 
 **0.26, SIEM detection and response:**
 - Sigma detection rules tried on logs of any kind (built: `hearthglyph detect`)
-- which rules can work with the logs you collect, and rules to start with
+- which rules can work on each computer, and what to turn on for the rest (built: `hearthglyph detect --coverage`)
+- rules to start with
 - rules that watch as events are collected, and a collector that starts with the computer
 - correlation and risk scores
 - threat intelligence

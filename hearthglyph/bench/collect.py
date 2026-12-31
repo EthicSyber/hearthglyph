@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Sequence
 from .firewall import Runner, _run
 from .logs import Event, LogError, LogFile, _fits, _Lines, _words
 from .logstore import LogStore, StoreError, _private_file, store_path
-from .ownlog import _OTHERS, _UNIX, _earlier, _has_journal, follow_logs, own_logs, own_notes
+from .ownlog import _AUDIT, _OTHERS, _UNIX, _audited, _earlier, _has_journal, follow_logs, own_logs, own_notes
 
 if TYPE_CHECKING:
     from .forward import Receiver
@@ -335,10 +335,12 @@ class Collector:
             self._journal, kept_back = _has_journal(run)
             if kept_back:
                 self.notes.append(f"not read: {_OTHERS}")
+            if _audited()[1]:
+                self.notes.append(f"not read: {_audited()[1]}")
             if not self._journal:                                      # a computer's own log can be files too
-                there = [Path(x) for x in _UNIX if os.path.isfile(x)]
+                there = [Path(x) for x in (*_UNIX, _AUDIT) if os.path.isfile(x)]
                 self.files += [x for x in there if x not in self.files and os.access(x, os.R_OK)]
-                self.notes += [f"not read: {x}: it may need sudo" for x in there if not os.access(x, os.R_OK)]
+                self.notes += [f"not read: {x}: it may need sudo" for x in there if not os.access(x, os.R_OK) and str(x) != _AUDIT]
                 self.own = False
         self.gathering: list[Gathering] = []
         self._over = threading.Event()

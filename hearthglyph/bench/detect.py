@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, Iterable, Iterator, Sequence
 
 from ..term.logs import compile_query
 from ..term.patterns import PatternError
+from .coverage import Coverage, _coverage, _Seen
 from .firewall import _spreadsheet_safe
 from .logs import COLUMNS, LEVELS, Event, LogError, LogFile, Reading, _files_in, _fits
 from .sigma import RULE_LEVELS, Reason, RuleFiles, SigmaRule, _kinds, _Look
@@ -80,6 +81,7 @@ class Detector:
         self.rules = [r for r in rules if r.seriousness >= lowest]
         self.given_up: dict[str, str] = {}                             # rules that took too long, and what they said
         self.seen: set[tuple[str, Any]] = set()                        # the kinds of event there were that some rule is for
+        self.computers: dict[str, _Seen] = {}                          # and all the kinds each computer had
         # the rules for each kind of event: those to try on all of them, and those that want a file's name in some field, by that name
         self._for: dict[tuple[str, Any], tuple[list[int], dict[tuple[Any, str], dict[str, list[int]]]]] = {}
         for n, rule in enumerate(self.rules):
@@ -96,7 +98,12 @@ class Detector:
         """The rules that an event fits."""
         look: _Look | None = None
         some: set[int] = set()
-        for kind in _kinds(event):
+        kinds = tuple(_kinds(event))
+        computer = self.computers.get(event.host)
+        if computer is None:                                           # a name can be anything that somebody sends
+            computer = self.computers.setdefault(event.host if len(self.computers) < 1000 else "", _Seen())
+        computer.add(event, [k for k in kinds if k[0] != "program" or k in self._for])
+        for kind in kinds:
             there = self._for.get(kind)
             if there is None:
                 continue
@@ -137,6 +144,14 @@ class Detections:
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     files: list[LogFile] = field(default_factory=list)
+    here: str = ""                                                     # the computer that events without a name are from, if it's known
+    _rules: list[SigmaRule] = field(default_factory=list, repr=False)
+    _computers: dict[str, _Seen] = field(default_factory=dict, repr=False)
+
+    @property
+    def coverage(self) -> Coverage:
+        """Which rules can work on each computer there were events from, and what to turn on for the rest."""
+        return _coverage(self._computers, self._rules, self.reasons, self.here)
 
     @property
     def count(self) -> int:
@@ -178,6 +193,7 @@ def detect_events(events: Iterable[Event], rules: "RuleFiles | Sequence[SigmaRul
         f.hits = deque(sorted(f.hits, key=lambda h: h.event.when or long_ago), maxlen=_KEEP)
     out.found = sorted(found.values(), key=lambda f: (-f.rule.seriousness, -f.count, f.rule.title))
     out.without = detector.without
+    out._rules, out._computers = detector.rules, detector.computers
     out.problems += detector.given_up.values()
     return out
 

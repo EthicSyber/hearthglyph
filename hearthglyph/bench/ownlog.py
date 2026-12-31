@@ -2,11 +2,12 @@
 
 Nothing is changed. Each system is asked with its own program, for only the time that's wanted:
 
-- Linux: ``journalctl``, or the files in ``/var/log`` where there's no journal
+- Linux: ``journalctl``, or the files in ``/var/log`` where there's no journal. And the audit log, where there is one
 - macOS: ``log show`` and ``log stream``. It writes many thousands of lines a minute, most of them, and nearly all the errors, from Apple's own
   background programs. So only what's about signing in and administrator rights, and the errors of other programs, are asked for, unless
   ``everything`` is
-- Windows: ``wevtutil``, for the System, Application, Security and Defender logs. Security has the sign-ins, and needs an administrator
+- Windows: ``wevtutil``, for the System, Application, Security and Defender logs, and those of PowerShell, Sysmon and some others that this Windows has. Security,
+  which has the sign-ins, and Sysmon's need an administrator
 
 ::
 
@@ -21,11 +22,13 @@ import datetime as _dt
 import os
 import platform
 import queue
+import re
 import subprocess
 import sys
 import tempfile
 import threading
 import time as _time
+from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Sequence
 
@@ -37,8 +40,16 @@ if TYPE_CHECKING:
 
 __all__ = ["read_own_log", "follow_logs", "own_logs", "own_notes", "CommandLog", "WINDOWS_LOGS"]
 
-#: The Windows event logs that are read.
-WINDOWS_LOGS = ("System", "Application", "Security", "Microsoft-Windows-Windows Defender/Operational")
+_MW = "Microsoft-Windows-"
+_ALWAYS = ("System", "Application", "Security", _MW + "Windows Defender/Operational")                      # every Windows has them
+_BUSY = (*_ALWAYS, _MW + "Sysmon/Operational", _MW + "PowerShell/Operational", "PowerShellCore/Operational", "Windows PowerShell")
+#: The Windows event logs that are read, where there are such: which there are is up to the version of Windows and what's installed.
+WINDOWS_LOGS = (*_BUSY, _MW + "Windows Firewall With Advanced Security/Firewall", _MW + "CodeIntegrity/Operational", _MW + "AppXDeploymentServer/Operational",
+                _MW + "Bits-Client/Operational", _MW + "DNS Client Events/Operational", _MW + "DNS-Client/Operational", _MW + "TaskScheduler/Operational", _MW + "NTLM/Operational",
+                _MW + "WMI-Activity/Operational", _MW + "AppLocker/EXE and DLL", _MW + "AppLocker/MSI and Script", _MW + "AppLocker/Packaged app-Deployment",
+                _MW + "AppLocker/Packaged app-Execution", _MW + "Security-Mitigations/KernelMode", _MW + "Security-Mitigations/UserMode",
+                _MW + "TerminalServices-LocalSessionManager/Operational", "OpenSSH/Operational", "DNS Server", "MSExchange Management", "Microsoft-IIS-Configuration/Operational")
+_AUDIT = "/var/log/audit/audit.log"
 _UNIX = ("/var/log/syslog", "/var/log/messages", "/var/log/auth.log", "/var/log/secure", "/var/log/kern.log")
 _LOG = "/usr/bin/log"
 _MAC_PROGRAMS = ("su", "login", "sshd", "sshd-session", "sshd-auth", "screensharingd", "sysadminctl", "ReportCrash")
@@ -90,6 +101,7 @@ class CommandLog(LogFile):
             except OSError as e:
                 raise LogError(f"{self.name}: {self.command[0]} couldn't be started: {e.strerror or e}") from None
             _children.add(child)
+            _asked.append(child.pid)
             try:
                 yield from self._bytes(child.stdout)
                 code = child.wait()
@@ -123,6 +135,64 @@ class _MacLog(CommandLog):
 
     def _events(self) -> Iterator[Event]:
         return _once(super()._events())
+
+
+# Asking Windows starts a program, and Windows may write down each program that starts: reading its log would fill it with nothing but that
+_asked: "deque[int]" = deque(maxlen=400)
+_AS_WE_ASK = re.compile(r'"?wevtutil(?:\.exe)?"? qe ("[^"]+"|\S+) /f:RenderedXml /uni:true "?/q:\*')
+
+
+def _by_us(e: Event) -> bool:
+    """Whether it's only about this program asking Windows for its log: this one, or another of hearthglyph's, such as a collector that's at work."""
+    names = {"1": ("Image", "ProcessId", "ParentProcessId"), "5": ("Image", "ProcessId", ""), "4688": ("NewProcessName", "NewProcessId", "ProcessId"),
+             "4689": ("ProcessName", "ProcessId", "")}.get(str(e.more.get("event"))) if e.log in ("Windows Security", f"Windows {_MW}Sysmon/Operational") else None
+    if names is None or str(e.more.get(names[0], "")).lower().rpartition("\\")[2] not in ("wevtutil.exe", "conhost.exe"):
+        return False
+
+    def number(name: str) -> int:
+        try:
+            return int(str(e.more.get(name, "")), 0)
+        except ValueError:
+            return -1
+    if number(names[1]) in _asked or number(names[2]) in _asked:
+        return True
+    m = _AS_WE_ASK.match(str(e.more.get("CommandLine", "")))
+    parent = str(e.more.get("ParentImage") or e.more.get("ParentProcessName") or "").lower().rpartition("\\")[2]
+    return m is not None and m[1].strip('"') in WINDOWS_LOGS and re.match(r"(?:python[\w.]*|hearthglyph)\.exe$", parent) is not None
+
+
+class _WindowsLog(CommandLog):
+    """A Windows event log, without what comes of asking for it."""
+
+    def _events(self) -> Iterator[Event]:
+        return (e for e in super()._events() if not _by_us(e))
+
+
+class _AuditLog(LogFile):
+    """Linux's audit log beside the system's, which has the sign-ins and sudo already."""
+
+    def __init__(self, source: Any, since: _dt.datetime | None = None, like: Iterable[str] = ()):
+        super().__init__(source, "the audit log", like=like)
+        self.since, self.optional = since, True
+
+    def _events(self) -> Iterator[Event]:
+        for e in super()._events():
+            if e.what not in ("sign-in", "sign-in-failed", "sign-out", "unknown-user", "admin", "admin-refused") and (self.since is None or e.when is None or e.when >= self.since):
+                yield e
+
+
+def _audited() -> tuple[bool, str]:
+    """Whether there's an audit log that can be read, and what to say if there's one that can't."""
+    if os.access(_AUDIT, os.R_OK):
+        return True, ""
+    return False, "the audit log: it may need sudo" if os.path.isdir(os.path.dirname(_AUDIT)) and not os.access(os.path.dirname(_AUDIT), os.X_OK) or os.path.exists(_AUDIT) else ""
+
+
+def _windows_logs(run: Runner) -> list[str]:
+    """Those of :data:`WINDOWS_LOGS` that this Windows has."""
+    code, out, _ = run(["wevtutil", "el"])
+    there = {x.strip().lower() for x in out.splitlines()} if code == 0 else set()
+    return [x for x in WINDOWS_LOGS if x in _ALWAYS or x.lower() in there]
 
 
 def _utc(t: _dt.datetime) -> str:
@@ -163,18 +233,22 @@ def own_logs(since: _dt.datetime, until: _dt.datetime | None = None, everything:
         return [CommandLog(command, "this Mac") if everything else _MacLog([*command, "--predicate", _MAC_WANTED], "this Mac")], own_notes(everything, system), []
     if system == "win32":
         query = f"*[System[TimeCreated[@SystemTime>='{_utc(since)}'" + (f" and @SystemTime<'{_utc(until)}'" if until else "") + "]]]"
-        return [CommandLog(_windows_command(x, query, most), f"the {x} log", optional=True, refused=_ADMINISTRATOR) for x in WINDOWS_LOGS], [], []
+        return [_WindowsLog(_windows_command(x, query, most), f"the {x} log", optional=True, refused=_ADMINISTRATOR) for x in _windows_logs(run)], [], []
     there, kept_back = _has_journal(run)
+    audited, no_audit = _audited()
+    more: list[LogFile] = [_AuditLog(_AUDIT, since)] if audited else []
+    problems = [_OTHERS] if kept_back else []
+    problems += [no_audit] if no_audit else []
     if there:
         command = ["journalctl", "-o", "json", "--no-pager", "-n", str(most), "--since", f"@{since.timestamp():.0f}"]
         command += ["--until", f"@{until.timestamp():.0f}"] if until else []
-        return [CommandLog(command, "this computer")], [], [_OTHERS] if kept_back else []
+        return [CommandLog(command, "this computer"), *more], [], problems
     logs = [LogFile(x) for x in _UNIX if os.path.exists(x)]
     if not logs:
         raise LogError("there's no log here that it knows", hint="it looks for the systemd journal, and for syslog, messages, auth.log and secure in /var/log")
     for log in logs:
         log.optional = True
-    return logs, [], []
+    return logs + more, [], problems
 
 
 def read_own_log(since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = "", everything: bool = False, most: int = 200_000, run: Runner = _run,
@@ -327,7 +401,7 @@ def _windows_new(log: str, stop: Stop, every: float = 2.0) -> Iterator[Event]:
             _time.sleep(0.1)
         turn += 1
         new = ask(f"*[System[EventRecordID>{at}]]")
-        yield from new
+        yield from (e for e in new if not _by_us(e))
         if new:
             at = max(at, *(e.more.get("record", 0) for e in new))
         elif turn % 10 == 0:                                           # numbers start again once it's been cleared
@@ -350,13 +424,15 @@ def _sources(paths: Sequence["str | os.PathLike[str]"], everything: bool, zone: 
         lines = _printed([_LOG, "stream", "--style", "ndjson", *(() if everything else ("--predicate", _MAC_WANTED))], stop)
         return [(LogFile(lines, "this Mac") if everything else _once(LogFile(lines, "this Mac")), False)]
     if system == "win32":
-        return [(_windows_new(x, stop), True) for x in WINDOWS_LOGS]
+        return [(_windows_new(x, stop, 2.0 if x in _BUSY else 30.0), True) for x in _windows_logs(run)]     # each time is a program started, and little happens in most
+    audit = Path(_AUDIT)
+    more: list[tuple[Iterable[Event], bool]] = [(_AuditLog(_added(audit, stop), like=_earlier(audit)), True)] if _audited()[0] else []
     if _has_journal(run)[0]:
-        return [(LogFile(_printed(["journalctl", "-f", "-n", "0", "-o", "json"], stop), "this computer"), False)]
+        return [(LogFile(_printed(["journalctl", "-f", "-n", "0", "-o", "json"], stop), "this computer"), False), *more]
     files = [Path(x) for x in _UNIX if os.path.exists(x)]
     if not files:
         raise LogError("there's no log here that it knows", hint="name a file to follow")
-    return [(LogFile(_added(x, stop), str(x), zone, like=_earlier(x)), True) for x in files]
+    return [(LogFile(_added(x, stop), str(x), zone, like=_earlier(x)), True) for x in files] + more
 
 
 def follow_logs(paths: Sequence["str | os.PathLike[str]"] = (), where: str = "", everything: bool = False, zone: _dt.tzinfo | None = None, stop: Stop = lambda: False,

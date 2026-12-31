@@ -28,7 +28,7 @@ The format is written down at https://sigmahq.io. All of it that's about one eve
 of``, and every modifier but ``expand``, whose lists of names only you would have. Rules over several events aren't read yet.
 
 A rule says what kind of log it's for (``logsource``), and is only tried on that. It's read for Windows' event logs, those of Sysmon and PowerShell among them,
-web servers, and Linux's system logs. ``product: hearthglyph`` is for rules of your own: it's any event, with the fields ``hearthglyph logs`` shows (``what``,
+web servers, and Linux's system logs and audit log. ``product: hearthglyph`` is for rules of your own: it's any event, with the fields ``hearthglyph logs`` shows (``what``,
 ``user``, ``address``...), and ``service: oven`` with it keeps to the logs of that kind.
 
 What can't be read is refused with a reason, and never guessed at. A rule can't do anything but read, and none can take for ever.
@@ -48,6 +48,7 @@ from ..errors import HearthglyphException
 from ..term.logs import parse_time
 from ..term.patterns import Pattern, PatternError
 from ..term.yamlfile import YamlError, parse_yaml_all
+from .auditlog import AuditEvent, AuditRecord, _values, read_records
 from .logs import COLUMNS, Event
 
 __all__ = ["SigmaRule", "SigmaError", "Reason", "RuleFiles", "read_rules", "parse_rules", "RULE_LEVELS"]
@@ -230,6 +231,42 @@ def _linux(look: _Look, name: str) -> tuple[Any, ...]:
     return look.more(name) or _usual(look, name)
 
 
+def _records(look: _Look) -> "list[AuditRecord]":
+    got = look.found.get("records")
+    if got is None:
+        got = look.found["records"] = tuple(read_records(look.event.raw))
+    return list(got)
+
+
+def _audit(look: _Look, name: str) -> tuple[Any, ...]:
+    """Linux's audit log, by its own names for things."""
+    return _values(_records(look), name) or _usual(look, name)
+
+
+_STARTED = {"Image": "file", "CommandLine": "command", "ParentImage": "parent", "ParentCommandLine": "parent command", "CurrentDirectory": "folder", "ParentProcessId": "ppid"}
+
+
+def _on_linux(look: _Look, name: str) -> tuple[Any, ...]:
+    """What programs do on Linux, by the names that rules have for it: from Sysmon for Linux, or the audit log, which has others for the same."""
+    e = look.event
+    if e.log != "audit log":
+        return _windows(look, name)
+    if name in _STARTED:
+        return look.more(_STARTED[name])
+    if name == "User":
+        who = AuditEvent(_records(look)).user("uid")
+        return (who,) if who else _NOTHING
+    if name == "ProcessId":
+        return (e.pid,) if e.pid else _NOTHING
+    if name == "TargetFilename":
+        return look.more("made")
+    if name in ("DestinationIp", "DestinationPort"):
+        return (e.address if name == "DestinationIp" else e.port,)
+    if name == "Initiated":
+        return ("true",)
+    return _NOTHING
+
+
 _Names = Callable[[_Look, str], "tuple[Any, ...]"]
 
 
@@ -254,7 +291,7 @@ _CHANNELS: dict[str, tuple[str, ...]] = {
     "printservice-admin": (_MW + "PrintService/Admin",), "printservice-operational": (_MW + "PrintService/Operational",),
     "codeintegrity-operational": (_MW + "CodeIntegrity/Operational",), "firewall-as": (_MW + "Windows Firewall With Advanced Security/Firewall",),
     "bits-client": (_MW + "Bits-Client/Operational",), "applocker": tuple(_MW + "AppLocker/" + x for x in ("EXE and DLL", "MSI and Script", "Packaged app-Deployment", "Packaged app-Execution")),
-    "security-mitigations": (_MW + "Security-Mitigations/Kernel Mode", _MW + "Security-Mitigations/User Mode"), "smbclient-security": (_MW + "SmbClient/Security",),
+    "security-mitigations": tuple(_MW + "Security-Mitigations/" + x for x in ("KernelMode", "UserMode", "Kernel Mode", "User Mode")), "smbclient-security": (_MW + "SmbClient/Security",),
     "smbclient-connectivity": (_MW + "SmbClient/Connectivity",), "smbserver-connectivity": (_MW + "SMBServer/Connectivity",), "ldap": (_MW + "LDAP-Client/Debug",),
     "appxdeployment-server": (_MW + "AppXDeploymentServer/Operational",), "appxpackaging-om": (_MW + "AppxPackaging/Operational",), "lsa-server": (_MW + "LSA/Operational",),
     "openssh": ("OpenSSH/Operational",), "terminalservices-localsessionmanager": (_MW + "TerminalServices-LocalSessionManager/Operational",),
@@ -286,6 +323,9 @@ _REGISTRY_ONLY = {"registry_add": (("EventType", "CreateKey"),), "registry_delet
 _DEFENDER_FOUND = (1006, 1007, 1008, 1009, 1010, 1011, 1012, 1015, 1017, 1018, 1019, 1115, 1116, 1117)
 _LINUX_PROGRAMS = {"sshd": ("sshd", "sshd-session"), "sudo": ("sudo",), "cron": ("cron", "crond", "crontab"), "clamav": ("clamd", "clamav", "freshclam", "clamscan"),
                    "vsftpd": ("vsftpd",), "guacamole": ("guacd", "guacamole")}
+# what Sysmon for Linux writes, and which of it the audit log can have too
+_ON_LINUX = ("process_creation", "network_connection", "sysmon_status", "process_termination", "raw_access_thread", "file_event", "file_delete")
+_IN_AUDIT = {"process_creation": "started", "file_event": "made", "network_connection": "connected"}
 _WEB_LOGS = ("web server", "iis", "nginx errors", "apache errors")
 
 
@@ -301,6 +341,12 @@ def _kinds(e: Event) -> Iterable[tuple[str, Any]]:
     elif log in ("system log", "systemd journal"):
         yield "linux", None
         yield "program", e.program.lower()
+    elif log == "audit log":
+        what = "started" if e.what == "program-started" else next((x for x in ("made", "connected") if x in e.more), "")
+        if what:
+            yield "audit", what
+    elif log == "sysmon for linux":
+        yield "linux-sysmon", e.more.get("event")
 
 
 def _source(logsource: Mapping[str, Any]) -> _Source:
@@ -334,6 +380,11 @@ def _source(logsource: Mapping[str, Any]) -> _Source:
         which = service or product
         logs = {"apache": ("web server", "apache errors"), "nginx": ("web server", "nginx errors")}.get(which, _WEB_LOGS)
         return _Source(tuple(("log", x) for x in logs), _web, "web servers' logs")
+    elif product == "linux" and category in _ON_LINUX and service in ("", "sysmon"):
+        in_audit = (("audit", _IN_AUDIT[category]),) if category in _IN_AUDIT and not service else ()
+        return _Source((*in_audit, *(("linux-sysmon", n) for n in _CATEGORIES[category][1])), _on_linux, _CATEGORIES[category][2] + " on Linux")
+    elif product == "linux" and service == "auditd" and not category:
+        return _Source((("log", "audit log"),), _audit, "Linux's audit log")
     elif product == "linux" and not category:
         if service in ("", "syslog", "auth"):
             return _Source((("linux", None),), _linux, "Linux's system logs")
@@ -642,6 +693,14 @@ class _Node:
         """Fields, and what comes after the last backslash in them: an event that has none of these can't fit. None if it can't be said."""
         return None
 
+    def possible(self, has: Callable[[str], bool], nothing: _Look, source: _Source) -> bool:
+        """Whether it could fit an event that only has some fields. ``nothing`` is one with none."""
+        return True
+
+    def numbers(self) -> "frozenset[str] | None":
+        """The numbers of the Windows events that can fit, or None if they could be any."""
+        return None
+
 
 def _fewest(some: "Sequence[set[tuple[str, str]] | None]") -> "set[tuple[str, str]] | None":
     return min((x for x in some if x is not None), key=len, default=None)
@@ -670,6 +729,12 @@ class _Field(_Node):
             return None
         some = [{(t.name, t.tail) for t in x} if all(t.tail is not None for t in x) else None for x in self.tests]
         return _fewest(some) if self.every else _together(some)        # type: ignore[arg-type]
+
+    def possible(self, has: Callable[[str], bool], nothing: _Look, source: _Source) -> bool:
+        return has(self.name) or self.fits(nothing, source)
+
+    def numbers(self) -> "frozenset[str] | None":
+        return self.exact if self.name == "EventID" and not self.turned and not self.every and len(self.exact) == len(self.tests) else None
 
     def _any(self, look: _Look, source: _Source) -> bool:
         if self.every and self.all_words is None:
@@ -766,6 +831,15 @@ class _Many(_Node):
         some = [p.tails() for p in self.parts]
         return _fewest(some) if self.every else _together(some)
 
+    def possible(self, has: Callable[[str], bool], nothing: _Look, source: _Source) -> bool:
+        return (all if self.every else any)(p.possible(has, nothing, source) for p in self.parts)
+
+    def numbers(self) -> "frozenset[str] | None":
+        some = [p.numbers() for p in self.parts]
+        if self.every:
+            return min((x for x in some if x is not None), key=len, default=None)
+        return None if any(x is None for x in some) else frozenset().union(*some)   # type: ignore[arg-type]
+
     def why(self, look: _Look, source: _Source) -> list[Reason]:
         out: list[Reason] = []
         for p in self.parts:
@@ -793,6 +867,8 @@ class _Named(_Node):
         self.fits = part.fits                                          # type: ignore[method-assign]
         self.words = part.words                                        # type: ignore[method-assign]
         self.tails = part.tails                                        # type: ignore[method-assign]
+        self.possible = part.possible                                  # type: ignore[method-assign]
+        self.numbers = part.numbers                                    # type: ignore[method-assign]
 
     def why(self, look: _Look, source: _Source) -> list[Reason]:
         return [Reason(x.field, x.value, x.test, self.name) for x in self.part.why(look, source)]
@@ -941,7 +1017,8 @@ class _Condition:
 @dataclass
 class SigmaRule:
     """A detection rule: its ``title``, how serious what it finds is (``level``, one of :data:`RULE_LEVELS`), what it's about, who wrote it (``author``, as the
-    rule has it), the ``tags`` its author gave it, what else could set it off (``false_positives``), and the kind of log it's ``for_log``, in words.
+    rule has it), the ``tags`` its author gave it, what else could set it off (``false_positives``), the kind of log it's ``for_log``, in words, and what
+    its author says has to be turned on for that (``needs``).
     ``detection`` and ``logsource`` are as they're written in the file, ``path``."""
     title: str
     level: str = "medium"
@@ -957,6 +1034,7 @@ class SigmaRule:
     detection: dict[str, Any] = field(default_factory=dict)
     path: str = ""
     for_log: str = ""
+    needs: str = ""
     _parts: dict[str, _Node] = field(default_factory=dict, repr=False)
     _whole: _Node = field(default_factory=_Node, repr=False)
     _source: "_Source | None" = field(default=None, repr=False)
@@ -1035,6 +1113,7 @@ def _rule(doc: Mapping[str, Any], path: str) -> SigmaRule:
     out._whole = some[0] if len(some) == 1 else _Many(some, False)
     out._source = _source(logsource)                                   # last, so that a rule with a mistake is told of the mistake
     out.for_log = out._source.words
+    out.needs = " ".join(_text(logsource.get("definition")).split()).removeprefix("Requirements: ")
     return out
 
 

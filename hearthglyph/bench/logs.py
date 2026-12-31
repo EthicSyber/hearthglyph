@@ -7,6 +7,7 @@ It tells these apart by itself, line by line:
 - the macOS log, as ``log show`` prints it, in any of its styles
 - Windows event logs, saved as .evtx or as XML, from Event Viewer or ``wevtutil qe Security /f:xml``
 - web servers: access logs, the error logs of nginx and Apache, and IIS
+- Linux's audit log, with the records of one event put together
 - JSON, one object to a line or a list of them, and ``key=value``
 - the log of Windows Firewall, and what pf hands to ``pflog0``
 - a program's own log, where each line starts with the time
@@ -34,13 +35,14 @@ import os
 import re
 import xml.etree.ElementTree as _xml
 import zlib
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, Callable, Iterable, Iterator, Sequence
 
 from ..errors import HearthglyphException
 from ..term.logs import FORMATS, compile_query, parse_time, query_tree
+from .auditlog import AuditEvent, _Joined, _summed, read_record
 from .evtx import EVTX_START, EvtxError, read_evtx
 from .firewall import FirewallError, _spreadsheet_safe
 from .fwlog import LogEntry, _kernel, _reader
@@ -395,8 +397,9 @@ class _Lines:
         self.columns: list[str] = []
         self.hosts: set[str] = set()                                   # computers that system log lines were surely from
         self.windows: Callable[[str], LogEntry | None] | None = None
+        self.programs: "OrderedDict[int, tuple[str, str]]" = OrderedDict()              # those the audit log said were started
         self.kinds: dict[str, Callable[[str], Event | None]] = {
-            "JSON": self.json, "Windows Firewall": self.w3c, "macOS log": self.mac, "system log": self.syslog, "web server": self.combined, "nginx errors": self.nginx,
+            "JSON": self.json, "Windows Firewall": self.w3c, "audit log": self.audit, "macOS log": self.mac, "system log": self.syslog, "web server": self.combined, "nginx errors": self.nginx,
             "Apache errors": self.apache, "pf": self.pf, "program's log": self.program, "key=value": self.logfmt}
 
     @property
@@ -447,7 +450,7 @@ class _Lines:
             e.more["facility"] = int(pri) // 8
         e.log = "system log"
         _words(e)
-        return e
+        return _linux_sysmon(e)
 
     _MAC_LONG = re.compile(r"(\S+ \S+[+-]\d{4})\s+(0x[0-9a-f]+)\s+([A-Z]\w+)\s+(0x[0-9a-f]+)\s+(\d+)\s+\d+\s+(.+?): (.*)$", re.S)
     _MAC_SYSLOG = re.compile(r"(\S+ \S+[+-]\d{4})  (\S+) (.+?)\[(\d+)\]: (.*)$", re.S)
@@ -597,6 +600,18 @@ class _Lines:
         e.message = text
         return e
 
+    def audit(self, line: str) -> Event | None:
+        """A line of Linux's audit log. It's only a part of an event: :meth:`joined` makes one of them."""
+        if "type=" not in line[:300]:
+            return None
+        x = read_record(line)
+        return None if x is None else Event(log="audit log", more={"_": x})
+
+    def joined(self, x: AuditEvent) -> Event:
+        """The parts of one event of the audit log as one."""
+        got = _summed(x, self.programs)
+        return Event(_moment(x.records[0].when), log="audit log", raw="\n".join(x.raw), **got)
+
     def logfmt(self, line: str) -> Event | None:
         got = FORMATS["logfmt"].parse(line)
         return None if got is None else self.fields(got, "key=value")
@@ -636,7 +651,7 @@ class _Lines:
             if v := said(key):
                 e.more[name] = v
         _words(e)
-        return e
+        return _linux_sysmon(e)
 
     def mac_json(self, got: dict[str, Any]) -> Event:
         e = Event(self.at(parse_time(got.get("timestamp"))), self._MAC_LEVELS.get(str(got.get("messageType") or "").lower(), ""),
@@ -742,7 +757,7 @@ _IDS: dict[tuple[str, int], tuple[str, str]] = {
     (_SECURITY, 4624): ("sign-in", "{TargetUserName} signed in"), (_SECURITY, 4625): ("sign-in-failed", "{TargetUserName} couldn't sign in"),
     (_SECURITY, 4634): ("sign-out", "{TargetUserName} signed out"), (_SECURITY, 4647): ("sign-out", "{TargetUserName} signed out"),
     (_SECURITY, 4672): ("admin", "{SubjectUserName} signed in with administrator rights"),
-    (_SECURITY, 4688): ("program-started", "{NewProcessName} was started by {SubjectUserName}"), (_SECURITY, 4697): ("service-added", "the service {ServiceName} was installed: {ServiceFileName}"),
+    (_SECURITY, 4688): ("program-started", "{NewProcessName} was started by {SubjectUserName}: {CommandLine}"), (_SECURITY, 4697): ("service-added", "the service {ServiceName} was installed: {ServiceFileName}"),
     (_SECURITY, 4698): ("task-added", "the scheduled task {TaskName} was made"), (_SECURITY, 4720): ("account-added", "the account {TargetUserName} was made by {SubjectUserName}"),
     (_SECURITY, 4722): ("account-changed", "the account {TargetUserName} was turned on by {SubjectUserName}"),
     (_SECURITY, 4725): ("account-changed", "the account {TargetUserName} was turned off by {SubjectUserName}"),
@@ -783,9 +798,22 @@ _IDS: dict[tuple[str, int], tuple[str, str]] = {
     ("Microsoft-Windows-Kernel-Power", 107): ("", "the computer woke up"), (_UPDATES, 19): ("", "installed the update {updateTitle}"),
     (_UPDATES, 20): ("", "couldn't install the update {updateTitle}: {errorCode}"), (_UPDATES, 43): ("", "started to install the update {updateTitle}"),
     (_UPDATES, 44): ("", "started to download the update {updateTitle}"), ("MsiInstaller", 1033): ("", "installed {data1} {data2}"),
-    ("MsiInstaller", 1034): ("", "removed {data1} {data2}"), ("Microsoft-Windows-PowerShell", 4104): ("", "PowerShell was given: {ScriptBlockText}"),
+    ("MsiInstaller", 1034): ("", "removed {data1} {data2}"),
+    **{(x, n): y for x in ("Microsoft-Windows-PowerShell", "PowerShellCore") for n, y in (
+        (4103, ("", "PowerShell ran: {Payload}")), (4104, ("", "PowerShell was given: {ScriptBlockText}")))},
+    ("PowerShell", 400): ("", "PowerShell started: {HostApplication}"), ("PowerShell", 403): ("", "PowerShell stopped: {HostApplication}"),
+    ("PowerShell", 600): ("", "PowerShell got its {data1} ready: {HostApplication}"),
     (_SYSMON, 1): ("program-started", "{Image} was started by {User}: {CommandLine}"), (_SYSMON, 3): ("", "{Image} connected {SourceIp} to {DestinationIp} port {DestinationPort}"),
     (_SYSMON, 5): ("", "{Image} ended"), (_SYSMON, 11): ("", "{Image} made the file {TargetFilename}"), (_SYSMON, 22): ("", "{Image} looked up {QueryName}"),
+    (_SYSMON, 2): ("", "{Image} changed the time of {TargetFilename}"), (_SYSMON, 4): ("", "Sysmon: {State}"), (_SYSMON, 6): ("", "the driver {ImageLoaded} was loaded"),
+    (_SYSMON, 7): ("", "{Image} loaded {ImageLoaded}"), (_SYSMON, 8): ("", "{SourceImage} started a thread in {TargetImage}"), (_SYSMON, 9): ("", "{Image} read {Device} directly"),
+    (_SYSMON, 10): ("", "{SourceImage} opened {TargetImage}"), (_SYSMON, 12): ("", "{Image}: {EventType} {TargetObject}"), (_SYSMON, 13): ("", "{Image} set {TargetObject} to {Details}"),
+    (_SYSMON, 14): ("", "{Image} renamed {TargetObject} to {NewName}"), (_SYSMON, 15): ("", "{Image} made the hidden part {TargetFilename}"),
+    (_SYSMON, 16): ("", "Sysmon was given the settings {Configuration}"), (_SYSMON, 17): ("", "{Image} made the pipe {PipeName}"), (_SYSMON, 18): ("", "{Image} opened the pipe {PipeName}"),
+    (_SYSMON, 19): ("", "{User} added the WMI filter {Name}: {Query}"), (_SYSMON, 20): ("", "{User} added {Name} for WMI to run: {Destination}"),
+    (_SYSMON, 21): ("", "{User} tied {Consumer} to {Filter}"), (_SYSMON, 23): ("", "{Image} deleted {TargetFilename}"), (_SYSMON, 24): ("", "{Image} changed the clipboard"),
+    (_SYSMON, 25): ("", "{Image} was changed as it ran: {Type}"), (_SYSMON, 26): ("", "{Image} deleted {TargetFilename}"), (_SYSMON, 27): ("blocked", "{Image} was kept from saving {TargetFilename}"),
+    (_SYSMON, 28): ("blocked", "{Image} was kept from wiping {TargetFilename}"), (_SYSMON, 29): ("", "{Image} saved the program {TargetFilename}"), (_SYSMON, 255): ("", "Sysmon went wrong: {Description}"),
 }
 _SIGN_IN_KINDS = {"2": "at the computer", "3": "over the network", "4": "a scheduled task", "5": "a service", "7": "unlocked the screen", "8": "over the network, with a readable password",
                   "9": "with other credentials", "10": "remote desktop", "11": "at the computer, with a remembered password"}
@@ -813,6 +841,7 @@ def _windows_event(text: str) -> Event | None:
         return None
     provider, stamp, process = (find(system, x) for x in ("Provider", "TimeCreated", "Execution"))
     source = (provider.get("Name") or provider.get("EventSourceName") or "") if provider is not None else ""
+    source = _SYSMON if source == "Linux-Sysmon" else source
     number = _whole(words(system, "EventID"))
     data: dict[str, str] = {}
     part = find(root, "EventData")
@@ -823,6 +852,8 @@ def _windows_event(text: str) -> Event | None:
         if not len(x) and x.text and x.text.strip():
             data[x.tag.rpartition("}")[2]] = x.text.strip()
     data = {k: v for k, v in data.items() if v not in ("", "-")}
+    if source == "PowerShell" and "HostApplication" not in data and (m := re.search(r"^\s*HostApplication=(.*)$", "\n".join(data.values()), re.M)) and m[1].strip():
+        data["HostApplication"] = m[1].strip()                         # one of many things in one long text
     if source == "Application Error" and "AppName" not in data and "data1" in data:
         data["AppName"] = data["data1"]
     levels = {"1": "crit", "2": "error", "3": "warn", "4": "info", "5": "debug", "0": "info"}
@@ -869,6 +900,17 @@ def _windows_event(text: str) -> Event | None:
     else:
         e.message = shown or f"event {number}" + (": " + ", ".join(f"{k}={v}" for k, v in list(data.items())[:8]) if data else "")
     return e
+
+
+def _linux_sysmon(e: Event) -> Event:
+    """Sysmon for Linux writes Windows' XML in the system log."""
+    if e.program.lower() != "sysmon" or not e.message.startswith("<Event>"):
+        return e
+    got = _windows_event(e.message)
+    if got is None:
+        return e
+    got.log, got.when, got.host = "Sysmon for Linux", got.when or e.when, got.host or e.host
+    return got
 
 
 # ---------------------------------------------------------------- whole files
@@ -1069,6 +1111,23 @@ class LogFile:
         return _chosen(kept, self.name, sample, self.zone, self.newest) if kept else ()
 
     def _lines(self, lines: Iterator["str | None"]) -> Iterator[Event]:
+        """The events in lines of text. In Linux's audit log one is several of them, which can have others between."""
+        open_ = _Joined()
+        read = self._reader()
+        for e in self._single(lines):
+            if e is not None and e.log == "audit log" and "_" in e.more:
+                for x in open_.add(e.more["_"], e.raw):
+                    yield read.joined(x)
+                continue
+            for x in open_.rest():
+                yield read.joined(x)
+            if e is not None:
+                yield e
+        for x in open_.rest():
+            yield read.joined(x)
+
+    def _single(self, lines: Iterator["str | None"]) -> Iterator["Event | None"]:
+        """An event to a line, or to a few that follow each other, and a None where there's nothing more for now."""
         sample: list[str] = list(self.like)
         first: list[str | None] = []
         for line in lines if not sample else ():
@@ -1114,6 +1173,7 @@ class LogFile:
                 if before is not None:
                     yield finished(before)
                     before = None
+                yield None
                 continue
             line = line.rstrip("\r\n").replace("\0", "")
             if not line.strip() or _HEADINGS.match(line) or line[:1] == "{" and re.match(r'\{"count":\d+,"finished":\d+\}$', line):
