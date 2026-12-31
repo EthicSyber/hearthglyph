@@ -23,6 +23,13 @@ workbenches, with a GIF or screenshot of each. The [README](../README.md) is the
 - **One error family.** Everything raised derives from `HearthglyphException`, through single
   inheritance. Errors carry causes, hints and context, and forms report every problem at once.
 
+## The menu
+
+`hearthglyph` without anything else opens a menu of all of it: **Games** (card games, Lady Talos, Ember games and RPG), **Editors**, **Net tools** and **Demos**.
+Enter opens a group or what's chosen, and escape goes back to where you were. Start typing to find something by name, whichever group it's in: `duel`,
+`firewall`, `klondike`. When you leave an editor or a net tool, the menu is there again. Each also opens by its own name, such as `hearthglyph scan`;
+`hearthglyph --help` and [CLI.md](CLI.md) list them.
+
 ## Widgets
 
 | Group | Widgets |

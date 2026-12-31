@@ -207,7 +207,7 @@ def test_the_games_songs_and_their_music(tmp_path, monkeypatch):
     m = settings.music
     assert m.playing and m.song.title == "Ember" and len(played) == 1
     assert m.volume == settings.volume("music")
-    t.menu.index = [i.value for i in t.menu.items].index("banners")
+    t.choose("banners")
     app.feed(Key("enter"))
     app.step(dt=0)
     app.wait_until(lambda: len(played) == 2, timeout=10)

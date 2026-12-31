@@ -116,7 +116,7 @@ def test_the_command_and_the_launcher():
     t = TitleScene()
     app = App(t, headless=(84, 30))
     app.step(dt=0)
-    t.menu.index = [i.value for i in t.menu.items].index("front")
+    t.choose("front")
     app.feed(Key("enter"))
     app.step(dt=0)
     assert isinstance(app.scene, FrontMenu)

@@ -49,11 +49,15 @@ All notable changes are recorded here. The format follows
   of your own. `hearthglyph formatedit` is an editor for them that works out a pattern from a line of the log, shows what each line is read as while you
   type, and says how many fit. `--log-format FILE` reads files with one, `--keep-format FILE` keeps it for the logs it's for, and `--tries` tries it.
   `hearthglyph new --template logs` makes a project with one. In Python it's `hearthglyph.bench.logformat`, and `formats` in `read_logs`.
+- The menu that `hearthglyph` opens with is in groups: games (card games, Lady Talos, Ember games and RPG), editors, net tools and demos. The editors, net
+  tools and most demos weren't in it before. Typing finds anything by name, card games too, enter opens it, and escape goes back to where you were.
+  Every command keeps its name.
 - `f` on the search screen keeps up with what's added to the store.
 - `query_tree` gives a filter as a tree, for something other than rows in memory to work from.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
 
 ### Fixed
+- A mistake in a command is answered with one line that says what's wrong, not with every option there is before it. `--help` still shows them.
 - In a filter, a name that two columns have but for their capitals means the one written just so, or the first, not the last.
 - On older Pythons, 3.10 among them, a file after an option (`hearthglyph firewall --live rules.txt`) is taken for what it is, instead of being refused.
 - Quitting from `hearthglyph firewall`'s screen of what was blocked no longer leaves the program waiting for the log.

@@ -159,7 +159,7 @@ def test_duel_from_the_title_and_the_command_line():
     title = TitleScene()
     app = App(title, headless=(100, 30))
     app.step(dt=0)
-    title.menu.index = [i.value for i in title.menu.items].index("duel")
+    title.choose("duel")
     app.feed(Key("enter"))
     app.step(dt=0)
     assert isinstance(app.scene, DuelMenu)

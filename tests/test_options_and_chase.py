@@ -136,15 +136,14 @@ def test_options_screen_at_any_size(size, tmp_path):
 
 def test_title_has_options_and_the_chase_menu():
     app = App(TitleScene(), headless=(90, 30))
-    titles = [it.value for it in app.scene.menu.items]
-    app.scene.menu.index = titles.index("options")         # the menu scrolls to it when it's long
+    app.scene.choose("options")
     assert "Options" in app.step()
     app.feed("enter")
     app.step()
     assert isinstance(app.scene, OptionsScene)
     app.feed("escape")
     app.step()
-    app.scene.menu.index = titles.index("chase")
+    app.scene.choose("chase")
     app.feed("enter")
     app.step()
     assert isinstance(app.scene, ChaseMenu)

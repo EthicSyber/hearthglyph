@@ -497,7 +497,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 
 | Target | Opens |
 |---|---|
-| `title` | launcher with everything below (default) |
+| `title` | the menu: games, editors, net tools and demos, in groups. Type to find one by name (default) |
 | `showcase` | widget gallery, live input inspector, colour and Unicode checks |
 | `cards` | the card table: pick any registered game |
 | `realm` | Ashen Deep: overworld, dark dungeon, active-time battles |

@@ -258,8 +258,7 @@ def test_crypt_from_the_command_line_and_the_title_menu(tmp_path):
     assert isinstance(ed, DungeonEditor) and "The Warden's Hall" in ed.starters
     app = App(TitleScene(), headless=(90, 30))
     app.step()
-    values = [it.value for it in app.scene.menu.items]
-    app.scene.menu.index = values.index("crypt")
+    app.scene.choose("crypt")
     app.feed("enter")
     app.step()
     assert isinstance(app.scene, crypt.EmberCrypt)

@@ -17,7 +17,7 @@ and games built on top. Python 3.10 or newer, on macOS, Linux and Windows.
 
 ```sh
 pip install hearthglyph
-hearthglyph              # the launcher
+hearthglyph              # the menu: games, editors, net tools and demos. Type to find one by name
 hearthglyph showcase     # every widget, and a live input inspector: start here on a new terminal
 ```
 

@@ -149,8 +149,8 @@ def test_the_launcher_and_the_command_line_open_it():
     t = TitleScene()
     app = App(t, headless=(100, 30))
     app.step()
-    assert "Adventures" in [it.label for it in t.menu.items]
-    t.menu.index = [it.value for it in t.menu.items].index("adventures")
+    t.choose("adventures")
+    assert t.menu.current.label == "Adventures"
     t.menu.select()
     app.step()
     assert isinstance(app.scene, L.AdventuresScene)

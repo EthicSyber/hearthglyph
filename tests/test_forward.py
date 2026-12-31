@@ -1,5 +1,6 @@
 """The forwarder: one computer's events, sent to the collector on another."""
 import datetime as dt
+import io
 import json
 import os
 import re
@@ -126,6 +127,42 @@ def test_each_is_counted_where_it_came_from(two, tmp_path):
         until(lambda: len(two.words()) == 3, two.words)
         until(lambda: sum(g.added for g in t.what.gathering) == 3)
         assert {g.name: g.added for g in t.what.gathering} == {"mine.log": 1, "other computers": 2}
+
+
+def test_its_own_log_catches_up_while_others_send(two, monkeypatch):
+    """The Mac's collector stops for a while, and picks up both its own events and the other computer's."""
+    now, asked = dt.datetime.now().astimezone(), []
+    mine = [Event(now, message="mine 1", program="p", pid=1, log="macOS log", raw="1")]
+
+    class Log(list):
+        name, optional = "this Mac", False
+
+    def own_logs(since, *a):
+        asked.append(since)
+        return [Log(mine)], [], []
+
+    def follow_logs(stop, **kw):
+        while not stop():
+            time.sleep(0.01)
+            yield from ()
+    monkeypatch.setattr(collect, "own_logs", own_logs)
+    monkeypatch.setattr(collect, "follow_logs", follow_logs)
+
+    def taking():
+        t = Working(Collector(two.store, receive=[("127.0.0.1", two.port)], problem=two.said.append, system="darwin"))
+        until(lambda: two.answers() or t.error, lambda: t.error)
+        return t
+    two.write("one")
+    with two.sending():
+        with taking():
+            until(lambda: two.words() == ["mine 1", "one"], two.words)
+        two.write("two")
+        mine.append(Event(now + dt.timedelta(seconds=1), message="mine 2", program="p", pid=1, log="macOS log", raw="2"))
+        with taking() as t:
+            until(lambda: len(two.words()) == 4, two.words)
+            until(lambda: sum(g.added for g in t.what.gathering) == 2)
+            assert {g.name: (g.added, g.already) for g in t.what.gathering} == {"this Mac": (1, 1), "other computers": (1, 0)}
+    assert len(asked) == 2 and 0 < (asked[1] - asked[0]).total_seconds() < 3700
 
 
 def test_they_wait_while_the_collector_cant_be_reached(two, monkeypatch):
@@ -385,3 +422,25 @@ def test_what_the_command_wont_do(args, says, capsys, monkeypatch):
     with pytest.raises(SystemExit):
         main(["logs", *args])
     assert re.search(says, capsys.readouterr().err)
+
+
+def test_a_console_that_is_told_about_codes(two, monkeypatch, capsys):
+    """Windows shows escape codes as letters until the console is told, and an old one always does: then there's no line that's written over."""
+    from hearthglyph.term import winconsole
+    two.write("one")
+    for understands in (True, False):
+        told = []
+        monkeypatch.setattr(winconsole, "enable_vt_output", lambda fd: told.append(fd) or understands)
+        err = type("Console", (io.StringIO,), {"isatty": lambda self: True, "fileno": lambda self: 2})()
+        with monkeypatch.context() as m:
+            m.setattr(sys, "platform", "win32")
+            m.setattr(sys, "stderr", err)
+            m.setattr(Collector, "run", lambda self, stop: stop())
+            assert main(["logs", "--collect", "--not-own", str(two.log)]) == 0
+        assert told == [2] and ("\x1b[K" in err.getvalue()) == understands
+
+
+def test_an_error_is_one_line(two, capsys):
+    with pytest.raises(SystemExit) as e:
+        main(["logs", "--store-file", str(two.store), "--forget-key", "nobody"])
+    assert e.value.code == 2 and capsys.readouterr().err == "hearthglyph: error: there's no key called nobody\n"

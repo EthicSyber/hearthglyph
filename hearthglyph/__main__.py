@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 TARGETS = {
-    "title": "launcher with everything below (default)",
+    "title": "the menu: games, editors, net tools and demos, in groups. Type to find one by name (default)",
     "showcase": "widget gallery, live input inspector, colour and Unicode checks",
     "cards": "the card table: pick any registered game",
     "realm": "Ashen Deep: overworld, dark dungeon, active-time battles",
@@ -119,11 +119,23 @@ TARGETS = {
 GAMES = {"title", "cards", "realm", "chase", "arena", "climb", "crypt", "hold", "front", "banners", "beat", "fall", "hearth", "drive", "wing", "delve", "versus", "training", "fight", "arcade", "trials", "replay", "novel", "talos", "moor", "vania", "deep", "duel", "dungeon", "adventures", "join", "watch", "play"}
 
 
+class _Parser(argparse.ArgumentParser):
+    """There are so many options that naming them all would hide what's wrong."""
+
+    in_menu = False                                                    # what's opened from the menu goes back to it, also when it can't be opened
+
+    def error(self, message: str) -> Any:
+        if self.in_menu:
+            from .errors import HearthglyphException
+            raise HearthglyphException(message)
+        self.exit(2, f"{self.prog}: error: {message}\n")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The argument parser (also used to generate docs/CLI.md)."""
     from .cards.game import REGISTRY
     games_help = ", ".join(REGISTRY)
-    ap = argparse.ArgumentParser(
+    ap = _Parser(
         prog="hearthglyph",
         description="hearthglyph: a terminal toolkit, with card games and an RPG built on it.",
         epilog="Card games can be opened directly by key: " + games_help,
@@ -1016,6 +1028,39 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     finally:
         stop_music()
     _report(app)
+    if w == "title" and scene.wanted:
+        return _from_menu(scene, args, ap)
+    return 0
+
+
+def _from_menu(menu: Any, args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """Open what was chosen in the menu, as the command with its name does, and then the menu where it was, for as long as something's chosen."""
+    import copy
+    from .errors import HearthglyphException
+    from .games.options import stop_music
+    from .term import App
+    from .games.options import apply
+    while menu.wanted:
+        (what, *more), menu.wanted = menu.wanted, []
+        chosen = copy.copy(args)
+        chosen.what, chosen.args, chosen.record = what, more, None
+        ap.in_menu = True                                              # type: ignore[attr-defined]
+        try:
+            _launch(chosen, ap)
+        except HearthglyphException as e:
+            menu.sorry = str(e)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            ap.in_menu = False                                         # type: ignore[attr-defined]
+        app = App(menu, title="hearthglyph", mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        apply(app, sound=True)
+        _language(args)
+        try:
+            app.run()
+        finally:
+            stop_music()
+        _report(app)
     return 0
 
 
@@ -1654,6 +1699,9 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
     from .bench.logs import LogError, one_line
     from .bench.logstore import LogStore
     live = sys.stderr.isatty()
+    if live and sys.platform == "win32":                               # a console window shows the codes as letters until it's told, and an old one always does
+        from .term.winconsole import enable_vt_output
+        live = enable_vt_output(sys.stderr.fileno())
     told = threading.Lock()
 
     def say(words: str) -> None:

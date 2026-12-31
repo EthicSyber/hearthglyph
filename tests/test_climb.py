@@ -234,8 +234,7 @@ def test_climb_from_the_command_line_and_the_title_menu():
     assert isinstance(scene, climb.LevelSelect) and title == "Ember Climb"
     app = App(TitleScene(), headless=(90, 30))
     app.step()
-    values = [it.value for it in app.scene.menu.items]
-    app.scene.menu.index = values.index("climb")
+    app.scene.choose("climb")
     app.feed("enter")
     app.step()
     assert isinstance(app.scene, climb.LevelSelect)

@@ -134,7 +134,7 @@ def test_the_command_and_the_title_screen():
     t = TitleScene()
     app = App(t, headless=(84, 30))
     app.step(dt=0)
-    t.menu.index = [i.value for i in t.menu.items].index("banners")
+    t.choose("banners")
     app.feed(Key("enter"))
     app.step(dt=0)
     assert isinstance(app.scene, BannersMenu)

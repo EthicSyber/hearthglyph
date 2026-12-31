@@ -191,6 +191,8 @@ def test_lang_on_the_command_line_and_the_games_in_spanish(tmp_path, monkeypatch
     from hearthglyph.games.title import TitleScene
     app = App(TitleScene(), headless=(90, 34))
     app.step(dt=0)
+    app.scene.choose("adventures")
+    app.step(dt=0)
     assert "Aventuras" in app.snapshot() and "elegir" in app.snapshot()
     use_words("", {})
     assert talos.story().title == "Hearth Kingdom: Lady Talos"

@@ -213,6 +213,22 @@ def test_every_demo_and_example_runs_in_the_browsers_bridge():
             assert "App(" in str(e)
         else:
             raise AssertionError("code without an App should say so")
+        bridge.start("title", 100, 30)                              # the menu opens what it can, and comes back
+        bridge.step(0.1)
+        menu = bridge._app.scene
+        for what, opens in (("weather", "WeatherScene"), ("decode", "DecodeScene"), ("scan", "Dialog")):
+            menu.choose(what)
+            bridge.key("enter")
+            for _ in range(4):
+                bridge.step(0.1)
+            assert type(bridge._app.scene).__name__ == opens, what
+            bridge._app.quit() if opens != "Dialog" else bridge.key("enter")
+            bridge.step(0.1)
+            assert bridge.running() and bridge._app.scene is menu and menu.menu.current.value == what
+        bridge.key("q")
+        assert bridge.step(0.1) != "" or not bridge.running()
+        bridge.step(0.1)
+        assert not bridge.running()
         bridge.start("realm", 100, 30)                              # resting the pointer chooses nothing
         bridge.step(0.1)
         bridge.mouse(50, 15, "none", "move")

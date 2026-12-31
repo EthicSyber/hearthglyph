@@ -497,7 +497,7 @@ SECURITY_DONE = {
 
 DEMOS = [
     # id, target, label, glyph, group, blurb, keys
-    ("title", "title", "The launcher", "◆", "Start here", "Every game and tool, with Kindle", [("↑↓", "choose"), ("enter", "start")]),
+    ("title", "title", "The launcher", "◆", "Start here", "Every game and tool, in groups, with Kindle", [("↑↓", "choose"), ("enter", "open"), ("a-z", "find"), ("esc", "back")]),
     ("showcase", "showcase", "The showcase", "▣", "Start here", "Every widget, tab by tab", [("tab", "next tab"), ("alt+1…9", "tabs")]),
     ("ui", "ui", "The notepad", "☰", "Start here", "Menus, toolbars, windows, drag and drop", [("f10", "menus"), ("right-click", "menu")]),
     ("code", "", "Your own code", "λ", "Start here", "Write an app and run it here", []),

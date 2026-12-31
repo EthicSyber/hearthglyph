@@ -23,6 +23,7 @@ from hearthglyph.term.theme import THEMES, set_theme  # noqa: E402
 _app: App | None = None
 _last = ""
 _ended = False
+_menu = None                                 # the opening menu, while it or what was chosen in it is on
 
 
 class NoThreads(RuntimeError):
@@ -63,6 +64,13 @@ def _workbench(target: str):
 
 def start(target: str, cols: int, rows: int, seed: int | None = None) -> str:
     """Start a built-in: the same names as the ``hearthglyph`` command. Returns the title."""
+    global _menu
+    title = _open(target, cols, rows, seed)
+    _menu = _app.stack[0] if target == "title" else None
+    return title
+
+
+def _open(target: str, cols: int, rows: int, seed: int | None = None) -> str:
     from hearthglyph.__main__ import _scene, build_parser
     argv = [target] + ([] if seed is None else ["--seed", str(seed)])
     found = _workbench(target) or _scene(target, build_parser().parse_args(argv))
@@ -75,6 +83,8 @@ def start(target: str, cols: int, rows: int, seed: int | None = None) -> str:
 
 def run_code(source: str, cols: int, rows: int) -> str:
     """Run your own program: its ``App(...).run()`` starts here, in the page's terminal."""
+    global _menu
+    _menu = None
     got: list[App] = []
 
     def run(self, *a, **k):                    # instead of taking over a terminal
@@ -103,8 +113,8 @@ def _begin(scene, cols: int, rows: int) -> None:
 
 
 def stop() -> None:
-    global _app
-    _app = None
+    global _app, _menu
+    _app = _menu = None
 
 
 def running() -> bool:
@@ -123,6 +133,28 @@ def _steady(dt: float) -> float:
     return min(dt, 0.25)
 
 
+def _from_menu() -> bool:
+    """Open what was chosen in the menu, or the menu again after that, as the command does. False if it's over."""
+    if _menu is None:
+        return False
+    cols, rows = size()
+    if _menu.wanted:
+        what = _menu.wanted
+        try:
+            if len(what) > 1:
+                raise ValueError("it needs a network")
+            _open(what[0], cols, rows)
+            _menu.wanted = []
+            return True
+        except Exception:                      # noqa: BLE001 - the network and this computer's own files aren't here
+            _menu.wanted = []
+            _menu.sorry = "It needs more than a web page has. Install hearthglyph to use it: pip install hearthglyph"
+    elif _app.stack and _app.stack[0] is _menu:                     # quit from the menu itself
+        return False
+    _begin(_menu, cols, rows)
+    return True
+
+
 def step(dt: float) -> str | None:
     """Move on ``dt`` seconds and draw. Returns the frame as HTML, or None if nothing changed
     (or "" once the program has ended)."""
@@ -130,6 +162,8 @@ def step(dt: float) -> str | None:
     if _app is None:
         return None
     if not running():
+        if _from_menu():
+            return step(0)
         if _ended:
             return None
         _ended = True

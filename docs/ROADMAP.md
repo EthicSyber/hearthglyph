@@ -76,7 +76,7 @@ the last.
 - a collector that keeps gathering, syslog from other devices included (built: `hearthglyph logs --collect --syslog`)
 - a forwarder that sends one computer's events to the collector on another, encrypted (built: `hearthglyph logs --forward`)
 - an editor for log formats of your own (built: `hearthglyph formatedit`)
-- the opening menu in groups: games by kind, editors and network tools
+- the opening menu in groups: games by kind, editors, network tools and demos, and finding by name (built: `hearthglyph`)
 
 **0.26, SIEM detection and response:**
 - detection rules, including Sigma

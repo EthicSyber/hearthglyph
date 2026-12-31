@@ -149,7 +149,7 @@ def test_the_command_and_the_menu():
     t = TitleScene()
     app = App(t, headless=(84, 26))
     app.step(dt=0)
-    t.menu.index = [i.value for i in t.menu.items].index("hold")
+    t.choose("hold")
     app.feed(Key("enter"))
     app.step(dt=0)
     assert isinstance(app.scene, EmberHold) and app.scene.index == 0

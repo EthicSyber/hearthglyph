@@ -1220,8 +1220,6 @@ shoot-'em-up · red lasers · wardens
 = matamarcianos · láseres rojos · guardianes
 Lady Talos
 =
-a visual novel · Hearth Kingdom
-= una novela visual · el Reino de Hearth
 Into the Moor
 = Hacia el páramo
 a deckbuilder · Lady Talos marches on
@@ -1238,6 +1236,374 @@ theme · speed · sound · captions · language
 = tema · velocidad · sonido · subtítulos · idioma
 terminal toolkit · card table · realm
 = herramientas de terminal · mesa de cartas · reino
+cards · Lady Talos · Ember games · RPG
+= cartas · Lady Talos · juegos Ember · RPG
+Editors
+= Editores
+maps · characters · stories · pictures · sound
+= mapas · personajes · historias · dibujos · sonido
+Net tools
+= Herramientas de red
+the network · firewall · logs · security
+= la red · cortafuegos · registros · seguridad
+Demos
+= Demostraciones
+what the engine can do
+= lo que sabe hacer el motor
+Card games
+= Juegos de cartas
+a story in three games
+= una historia en tres juegos
+Ember games
+= Juegos Ember
+Kindle's fourteen, of every kind
+= los catorce de Kindle, de todo tipo
+RPG
+=
+Ashen Deep · adventures of your own
+= Ashen Deep · tus propias aventuras
+every card game · alone or hosted
+= todos los juegos · a solas o en red
+Join a Table
+= Unirse a una mesa
+play in a game someone hosts
+= juega en la partida de alguien
+Watch a Table
+= Ver una mesa
+see a hosted game, without a seat
+= mira una partida sin sentarte
+Hearth Kingdom
+= El Reino de Hearth
+a visual novel · where it begins
+= una novela visual · donde empieza todo
+Maps and Levels
+= Mapas y niveles
+adventures · platformers · dungeons · 3D
+= aventuras · plataformas · mazmorras · 3D
+Characters and Fights
+= Personajes y combates
+fighters · monsters · units · loot
+= luchadores · monstruos · unidades · botín
+Pictures and Effects
+= Dibujos y efectos
+sprites · models · effects · colours
+= sprites · modelos · efectos · colores
+Sound
+= Sonido
+effects · beats · songs · voices
+= efectos · ritmos · canciones · voces
+Story Editor
+= Editor de historias
+visual novels, scene by scene
+= novelas visuales, escena a escena
+Checks, Rules and Logs
+= Pruebas, reglas y registros
+your own, for the net tools
+= tuyos, para las herramientas de red
+Map Editor
+= Editor de mapas
+Ashen Deep's maps, and your adventures'
+= los mapas de Ashen Deep y de tus aventuras
+Platformer Levels
+= Niveles de plataformas
+played in Ember Climb
+= se juegan en Ember Climb
+Dungeon Editor
+= Editor de mazmorras
+first person, a square at a time
+= en primera persona, casilla a casilla
+3D Level Editor
+= Editor de niveles 3D
+from above, the side and in 3D
+= desde arriba, de lado y en 3D
+Skirmish Maps
+= Mapas de escaramuza
+for real-time strategy
+= para estrategia en tiempo real
+Battle Maps
+= Mapas de batalla
+ground, heights and units, for tactics
+= terreno, alturas y unidades, para táctica
+Stage Editor
+= Editor de escenarios
+where fights happen
+= donde se lucha
+Fighter Editor
+= Editor de luchadores
+a fighter's looks, speed and moves
+= aspecto, velocidad y golpes de un luchador
+Move Editor
+= Editor de golpes
+a move, frame by frame
+= un golpe, fotograma a fotograma
+Monster Editor
+= Editor de monstruos
+a roguelike's, with the odds of a fight
+= los de un roguelike, y si se les puede ganar
+Loot Editor
+= Editor de botín
+what's found, and how often
+= qué se encuentra, y cada cuánto
+Unit Editor
+= Editor de unidades
+Job Editor
+= Editor de oficios
+for tactics, each against the rest
+= para táctica, cada uno contra los demás
+Armoury Editor
+= Editor de la armería
+weapons and enemies for 3D levels
+= armas y enemigos para niveles 3D
+Sprite Editor
+= Editor de sprites
+draw and animate pixels
+= dibuja y anima píxeles
+3D Model Editor
+= Editor de modelos 3D
+boxes, bricks, roofs and more
+= cajas, ladrillos, tejados y más
+FX Editor
+= Editor de efectos
+how an ability looks, phase by phase
+= cómo se ve un poder, fase a fase
+Colours
+= Colores
+pick, shade, match and check them
+= elígelos, matízalos, combínalos y compruébalos
+Sound Maker
+= Creador de sonidos
+coins, lasers and explosions
+= monedas, láseres y explosiones
+Step Sequencer
+= Secuenciador por pasos
+a beat on a grid
+= un ritmo en una cuadrícula
+Tracker
+=
+whole songs, a row at a time
+= canciones enteras, fila a fila
+Voice Lab
+= Laboratorio de voces
+blips, made speech and recordings
+= pitidos, voz sintética y grabaciones
+Check Editor
+= Editor de pruebas
+what a scan looks for
+= lo que busca un escaneo
+Firewall Rule Editor
+= Editor de reglas de cortafuegos
+one file for every system
+= un archivo para todos los sistemas
+Log Format Editor
+= Editor de formatos de registro
+how a log of your own is written
+= cómo se escribe un registro tuyo
+The Network
+= La red
+devices · ports · names · requests · captures
+= equipos · puertos · nombres · peticiones · capturas
+Security
+= Seguridad
+firewall · logs · links · emails · decoding
+= cortafuegos · registros · enlaces · correos
+Scan
+= Escaneo
+the devices on your own network
+= los equipos de tu propia red
+Ports
+= Puertos
+what's listening on this computer
+= qué escucha en este ordenador
+Network Watch
+= Vigilancia de red
+latency, loss and traffic, live
+= latencia, pérdidas y tráfico, en directo
+Packet Captures
+= Capturas de paquetes
+read a .pcap file
+= lee un archivo .pcap
+DNS
+=
+names, and a domain's mail set-up
+= nombres, y el correo de un dominio
+IP Addresses
+= Direcciones IP
+networks and ranges worked out
+= redes y rangos calculados
+HTTP
+=
+write, send and save requests
+= escribe, envía y guarda peticiones
+Sockets
+=
+talk to a service by hand
+= habla con un servicio a mano
+Firewall
+= Cortafuegos
+this computer's rules, in one form
+= las reglas de este ordenador, en un solo formato
+Logs
+= Registros
+this computer's own, read into fields
+= los de este ordenador, separados en campos
+Links
+= Enlaces
+a URL taken apart, offline
+= una URL desmontada, sin conexión
+Email Headers
+= Cabeceras de correo
+where it came from, and its warning signs
+= de dónde vino, y sus señales de alarma
+Decode
+= Descodificar
+decode, unpack and hash, step by step
+= descodifica, descomprime y resume, paso a paso
+Pictures and Motion
+= Imagen y movimiento
+effects · weather · neon · sprites
+= efectos · tiempo · neón · sprites
+Worlds
+= Mundos
+true 3D · first person · islands · made-up maps
+= 3D real · primera persona · islas · mapas inventados
+Game Engines
+= Motores de juego
+strategy · tactics · fighting · loot · minds
+= estrategia · táctica · lucha · botín · mentes
+Effects
+= Efectos
+lightning, lasers and entrances
+= rayos, láseres y entradas
+Particles
+= Partículas
+sparks, flame, snow and runes
+= chispas, llamas, nieve y runas
+Weather
+= El tiempo
+rain, storms and fog, by day and night
+= lluvia, tormentas y niebla, de día y de noche
+Distortion
+= Distorsión
+shockwaves, ripples and heat haze
+= ondas de choque, ondulaciones y calima
+Cyber
+= Ciber
+digital rain, neon and a radar
+= lluvia digital, neón y un radar
+Retro
+=
+synthwave, plasma, fire and a tunnel
+= synthwave, plasma, fuego y un túnel
+Steampunk
+=
+brass gears, steam and airships
+= engranajes de latón, vapor y dirigibles
+Big Text
+= Texto grande
+title screens and announcers
+= pantallas de título y anuncios
+Sprites
+=
+turned, scaled and zoomed
+= girados, escalados y ampliados
+Windows and Menus
+= Ventanas y menús
+a notepad and a task board
+= un bloc de notas y un tablero de tareas
+3D
+=
+solids, lamps and hills to fly over
+= sólidos, lámparas y colinas que sobrevolar
+Walk About
+= Pasear
+a yard, a tower and a keep, in 3D
+= un patio, una torre y un torreón, en 3D
+3D Models
+= Modelos 3D
+look round them
+= míralos por todos lados
+Sectors
+= Sectores
+first person, round a keep
+= en primera persona, por un torreón
+Roads
+= Carreteras
+a race, a kart track and a flight
+= una carrera, una pista de karts y un vuelo
+Isometric
+= Isométrico
+an island with a castle
+= una isla con un castillo
+Atlas
+=
+a made-up country, its towns and people
+= un país inventado, sus pueblos y su gente
+Generator Lab
+= Laboratorio de generadores
+rooms, caves and terrain, seed by seed
+= salas, cuevas y terreno, semilla a semilla
+Fight
+= Combate
+choose fighters and a stage
+= elige luchadores y escenario
+Arcade Ladder
+= Escalera arcade
+one fight after another
+= un combate tras otro
+Fight Training
+= Entrenamiento de lucha
+a dummy, frames and boxes
+= un muñeco, fotogramas y cajas
+Combo Trials
+= Pruebas de combos
+learn them one by one
+= apréndelos uno a uno
+Frame Data
+= Datos de fotogramas
+every frame of every attack
+= cada fotograma de cada ataque
+Shooting in 3D
+= Disparos en 3D
+skeletons, wisps and a golem
+= esqueletos, fuegos fatuos y un gólem
+Dungeon Crawl
+= Exploración de mazmorras
+Real-time Strategy
+= Estrategia en tiempo real
+units, orders and groups
+= unidades, órdenes y grupos
+A Mission
+= Una misión
+a briefing and objectives
+= instrucciones y objetivos
+Tower Defence
+= Defensa de torres
+six waves at the gate
+= seis oleadas ante la puerta
+Tactics
+= Táctica
+heights, jobs and facing
+= alturas, oficios y orientación
+Pathfinding
+= Búsqueda de caminos
+hunters, runaways and a crowd
+= cazadores, fugitivos y una multitud
+Minds
+= Mentes
+guards and goblins that choose
+= guardias y goblins que deciden
+Loot
+= Botín
+chests, rats and the odds
+= cofres, ratas y las probabilidades
+It couldn't be opened
+= No se ha podido abrir
+Find:
+= Buscar:
+nothing has that name
+= nada se llama así
+find
+= buscar
 
 == hearthglyph/games/wing.py
 firing by itself

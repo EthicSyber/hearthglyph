@@ -245,8 +245,7 @@ def test_the_foes_are_the_deeps_and_the_title_screen_opens_it(tmp_path, heard, m
     monkeypatch.setattr(arena, "ArenaScores", lambda: None)
     app = App(TitleScene(), headless=(90, 30))
     app.step()
-    titles = [it.value for it in app.scene.menu.items]
-    app.scene.menu.index = titles.index("arena")
+    app.scene.choose("arena")
     app.feed("enter")
     app.step()
     assert isinstance(app.scene, ArenaScene)
