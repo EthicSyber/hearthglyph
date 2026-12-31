@@ -37,6 +37,11 @@ All notable changes are recorded here. The format follows
   `w` and `o` keep and open searches by name. In Python it's `hearthglyph.bench.logsearch_ui.SearchScene`.
 - Enter on an event, from the store or a file, also shows what happened around it on the same computer, or with `h` on every one, and how
   long before or after. In Python it's `LogStore.around`.
+- A collector: `hearthglyph logs --collect` keeps adding events to the store until ctrl+c. It gathers this computer's own log, files you name as
+  they grow, also when they're put aside and begun again, and with `--syslog`, what routers and other devices send over UDP or TCP. It carries on
+  where it left off, so nothing is missed or added twice when it's stopped. Syslog is only taken from private addresses unless `--allow` says
+  whose, and one device can't send without end. In Python it's `hearthglyph.bench.collect.Collector`.
+- `f` on the search screen keeps up with what's added to the store.
 - `query_tree` gives a filter as a tree, for something other than rows in memory to work from.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
 

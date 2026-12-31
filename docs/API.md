@@ -110,6 +110,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: this computer's own log](#workbench-this-computers-own-log)
 - [Workbench: Windows event log files](#workbench-windows-event-log-files)
 - [Workbench: the store of events](#workbench-the-store-of-events)
+- [Workbench: gathering events](#workbench-gathering-events)
 - [Workbench: searching events](#workbench-searching-events)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: the log search screen](#workbench-the-log-search-screen)
@@ -8857,8 +8858,11 @@ The store, opened. It's made if it isn't there. Several programs can have it ope
 - `.span` — When its first event was, and its last.
 - `.summary` — What it has and what it keeps, in a line.
 - `.tidy() -> int` — Delete what's too old or too much, the oldest first, and give back the room.
+- `.newest` — The number of the event that was added last, 0 for an empty store.
 - `.names` — The fields its events have had, for a filter.
-- `.add(events: Iterable[Event], new: bool = False) -> Added` — Add events, each once. What's added is there even if a later one fails.
+- `.add(events: Iterable[Event], new: bool = False, note: tuple[str, Any] | None = None) -> Added` — Add events, each once. What's added is there even if a later one fails.
+- `.note(name: str, value: Any) -> None` — Keep a value in the store, by name: anything JSON has.
+- `.noted(name: str) -> Any` — A value that `note` or `add` kept, or None.
 - `.add_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None) -> Added` — Add what's in files, in folders of them, or in logs that are open.
 - `.events(since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = '', newest: bool = False) -> Iterator[Event]` — Its events in order of time, each as it was when it was added.
 - `.around(event: Event, most: int = 100, host: bool = True) -> list[Event]` — What happened just before an event of the store's and just after it, in order of time, with the event itself.
@@ -8910,6 +8914,51 @@ is 0 seconds.
 *exception* · extends `LogError`
 
 The store can't be opened, read or written.
+
+## Workbench: gathering events
+
+`hearthglyph.bench.collect` — What ``hearthglyph logs --collect`` uses: this computer's own log, files as they grow and syslog from other devices, kept in the store as they come.
+
+### `Collector(store: 'str | os.PathLike[str] | None' = None, files: Sequence['str | os.PathLike[str]'] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), allow: Sequence[Any] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '')`
+
+*class*
+
+Gathers events into the store until it's told to stop.
+
+- `store` — the store's file (this account's own unless you say)
+- `files` — files to read, and to go on reading as they grow
+- `own` — whether to gather this computer's own log
+- `syslog` — where to take syslog, over UDP and TCP: an address of this computer's ("" for all of them) and a port
+- `allow` — the networks syslog is taken from (private addresses unless you say)
+- `where` — keep only what fits a filter
+- `everything` — on macOS, everything its log has
+- `zone` — the time zone of times that don't say theirs
+- `problem` — what's told when something can't be read, once for each thing
+
+- `.tell(words: str) -> None` — Say what's wrong, unless it's been said in the last hour.
+- `.run(stop: Stop = <lambda>) -> None` — Gather until `stop()` says so.
+
+### `Gathering(name: str, added: int = 0, already: int = 0, last: _dt.datetime | None = None, wrong: str = '')`
+
+*class*
+
+One of the places a `Collector` gathers from: how many events were `added` and were there `already`, when the `last` came, and
+what's `wrong` with it now, if anything is.
+
+### `syslog_event(text: str, sender: str, now: _dt.datetime | None = None, zone: _dt.tzinfo | None = None) -> Event`
+
+*function*
+
+What a device sent, as an event. Devices leave out their name, or the time, or have a clock that was never set, so what's missing is made good: the
+computer is `sender`, and the time is when it came. A time more than a day off is kept as `said_time`.
+
+### `parse_port(text: str) -> tuple[str, int]`
+
+*function*
+
+Where to take syslog: `5514`, `192.168.1.10:5514` or `[fd00::1]:5514`. Without an address it's every one this computer has.
+
+:raises LogError: it can't be read
 
 ## Workbench: searching events
 
@@ -9091,7 +9140,8 @@ counts. `backspace` goes back to the search before. `t` sets the time, `w` keeps
 - `.on_exit() -> None` — Called when the scene is popped or replaced.
 - `.go(search: Search) -> None` — Search for something else. `back` comes back to what there was.
 - `.back() -> None` — Go back to the search before.
-- `.find() -> None` — Search the store, in the background: first the events, then the chart, then the counts.
+- `.keep_up() -> None` — Search again whenever something has been added to the store, as a collector does. The same again stops that.
+- `.find(again: bool = False) -> None` — Search the store, in the background: first the events, then the chart, then the counts.
 - `.around(event: Event, host: bool) -> list[Event]` — What happened around an event, whatever the search.
 - `.current` — The chosen event.
 - `.narrow(exclude: bool = False) -> None` — Keep only what has the chosen value, or leave that out: the chosen column's, or with the counts in focus, theirs.

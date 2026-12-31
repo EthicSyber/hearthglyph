@@ -173,6 +173,37 @@ def _which(e: Event) -> bytes:
     return blake2b("\0".join(map(str, parts)).encode("utf-8", "surrogatepass"), digest_size=16).digest()
 
 
+_NOTE = "INSERT OR REPLACE INTO settings VALUES (?, ?)"
+
+
+def _private_file(path: Path) -> None:
+    """An empty file that only this account can read, before anything's in it."""
+    folders = []
+    above = path.absolute().parent
+    while not above.exists() and above != above.parent:
+        folders.append(above)
+        above = above.parent
+    try:
+        for folder in reversed(folders):
+            folder.mkdir(exist_ok=True)
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+    except FileExistsError:
+        return                                                     # somebody else just did
+    except OSError as e:
+        raise StoreError(f"can't make {path}: {e.strerror or e}") from None
+    try:
+        if hasattr(os, "geteuid") and os.geteuid() == 0:           # with sudo, in somebody's own folder: it's theirs, or they couldn't read it later
+            owner = above.stat()
+            if owner.st_uid:
+                os.fchown(fd, owner.st_uid, owner.st_gid)
+                for folder in folders:
+                    os.chown(folder, owner.st_uid, owner.st_gid, follow_symlinks=False)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 @dataclass
 class Added:
     """What came of adding events: how many were ``read`` and fitted, how many of those were ``added``, were there ``already``, or were ``too_old``
@@ -214,7 +245,7 @@ class LogStore:
         if not self.path.exists():
             if not create:
                 raise StoreError(f"there's no store at {self.path} yet", hint="hearthglyph logs FILE --store makes it")
-            self._make()
+            _private_file(self.path)
         try:
             self._db = sqlite3.connect(self.path, timeout=_WAIT, isolation_level=None)
         except sqlite3.Error as e:
@@ -224,33 +255,6 @@ class LogStore:
         except BaseException:
             self._db.close()
             raise
-
-    def _make(self) -> None:
-        """An empty file that only this account can read, before anything's in it."""
-        folders = []
-        above = self.path.absolute().parent
-        while not above.exists() and above != above.parent:
-            folders.append(above)
-            above = above.parent
-        try:
-            for folder in reversed(folders):
-                folder.mkdir(exist_ok=True)
-            fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
-        except FileExistsError:
-            return                                                     # somebody else just did
-        except OSError as e:
-            raise StoreError(f"can't make {self.path}: {e.strerror or e}") from None
-        try:
-            if hasattr(os, "geteuid") and os.geteuid() == 0:           # with sudo, in somebody's own folder: it's theirs, or they couldn't read it later
-                owner = above.stat()
-                if owner.st_uid:
-                    os.fchown(fd, owner.st_uid, owner.st_gid)
-                    for folder in folders:
-                        os.chown(folder, owner.st_uid, owner.st_gid, follow_symlinks=False)
-        except OSError:
-            pass
-        finally:
-            os.close(fd)
 
     def _prepare(self) -> None:
         until = _time.monotonic() + _WAIT
@@ -423,6 +427,14 @@ class LogStore:
         return gone
 
     @property
+    def newest(self) -> int:
+        """The number of the event that was added last, 0 for an empty store."""
+        try:
+            return self._one("SELECT max(id) FROM events") or 0
+        except self._error as e:
+            raise self._failed(e) from None
+
+    @property
     def names(self) -> list[str]:
         """The fields its events have had, for a filter."""
         try:
@@ -431,11 +443,12 @@ class LogStore:
             raise self._failed(e) from None
 
     # ---- adding
-    def add(self, events: Iterable[Event], new: bool = False) -> Added:
+    def add(self, events: Iterable[Event], new: bool = False, note: tuple[str, Any] | None = None) -> Added:
         """Add events, each once. What's added is there even if a later one fails.
 
         :param events: from one log, in its order: that tells a line that's there twice from one that's been read twice
         :param new: they've only just happened, so none of them can be there already
+        :param note: a name and what to keep under it for :meth:`noted`, written together with the last of the events, or neither is
         """
         out = Added()
         age = self.limits[1]
@@ -465,11 +478,28 @@ class LogStore:
             if len(rows) >= _BATCH:
                 self._write(rows, names, out, new)
                 rows.clear()
-        self._write(rows, names, out, new)
+        self._write(rows, names, out, new, note)
         return out
 
-    def _write(self, rows: list[tuple[Any, ...]], names: Iterable[str], out: Added, new: bool) -> None:
+    def note(self, name: str, value: Any) -> None:
+        """Keep a value in the store, by name: anything JSON has."""
+        try:
+            self._db.execute(_NOTE, ("note: " + name, json.dumps(value)))
+        except self._error as e:
+            raise self._failed(e) from None
+
+    def noted(self, name: str) -> Any:
+        """A value that :meth:`note` or :meth:`add` kept, or None."""
+        try:
+            got = self._one("SELECT value FROM settings WHERE name = ?", ("note: " + name,))
+        except self._error as e:
+            raise self._failed(e) from None
+        return json.loads(got) if isinstance(got, str) else None
+
+    def _write(self, rows: list[tuple[Any, ...]], names: Iterable[str], out: Added, new: bool, note: tuple[str, Any] | None = None) -> None:
         if not rows:
+            if note is not None:
+                self.note(*note)
             return
         put = f"INSERT OR IGNORE INTO events (same, place, added, {_COLUMNS}) VALUES ({', '.join('?' * 16)})"
         try:
@@ -487,6 +517,8 @@ class LogStore:
                 more = [(_text(x),) for x in names if x not in self._known]
                 if more and self._one("SELECT count(*) FROM names") < _MOST_NAMES:
                     self._db.executemany("INSERT OR IGNORE INTO names VALUES (?)", more)
+                if note is not None:
+                    self._db.execute(_NOTE, ("note: " + note[0], json.dumps(note[1])))
                 self._db.execute("COMMIT")
                 self._known.update(names)
             except BaseException:

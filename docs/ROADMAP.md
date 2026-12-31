@@ -73,7 +73,7 @@ the last.
 - a store that keeps events in one sqlite file (built: `hearthglyph logs --store` and `--stored`)
 - search over the whole store, with counts, a chart over time and saved searches (built: `hearthglyph logs --search`)
 - a search screen: a chart to zoom in on, counts, and what happened around an event (built: `hearthglyph logs --stored`)
-- a collector that keeps gathering, syslog from other devices included
+- a collector that keeps gathering, syslog from other devices included (built: `hearthglyph logs --collect --syslog`)
 - a forwarder
 - an editor for log formats of your own
 

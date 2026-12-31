@@ -66,13 +66,15 @@ class SearchScene(Scene):
         self.typing = False
         self.typo = ""
         self.input = TextInput(placeholder='what = sign-in-failed and address ~ "^10\\." or just words', on_change=self._typed)
+        self.live = self.ticking = False                               # whether it searches again whenever something's been added
+        self.newest = -1
         self.wide = 100
         self.chart_at: Surface | None = None
         self.counts_at: tuple[Surface, int] | None = None
         self.keymap = Keymap(name="Search")
         for name, do, *keys in (("Change the filter", self.edit, "/"), ("Go back to the search before", self.back, "backspace"), ("To the chart, the counts or the events", self.turn_to, "tab"),
                                 ("Only warnings and worse", self.worries, "p"), ("Count what's in this column", self.count_column, "i"), ("Set the time", self.ask_time, "t"),
-                                ("Open a search", self.open, "o"), ("Keep this search by name", self.keep, "w"), ("Search again", self.find, "r")):
+                                ("Open a search", self.open, "o"), ("Keep this search by name", self.keep, "w"), ("Search again", self.find, "r"), ("Keep up with what's added", self.keep_up, "f")):
             self.keymap.add(name, do, *keys, group="Search")
 
     def on_enter(self) -> None:
@@ -104,11 +106,47 @@ class SearchScene(Scene):
         else:
             self.go(Search(by=self.search.by))
 
-    def find(self) -> None:
-        """Search the store, in the background: first the events, then the chart, then the counts."""
+    def keep_up(self) -> None:
+        """Search again whenever something has been added to the store, as a collector does. The same again stops that."""
+        self.live = not self.live
+        if self.live:
+            self.newest = -1
+            if self.view is not None:
+                self.view.table.index = max(0, len(self.view.shown) - 1)
+            if not self.ticking:
+                self.ticking = True
+                self.app.every(2.0, self._look)
+            self._look()
+
+    def _look(self) -> None:
+        """See whether there's anything new."""
+        if not self.live or self.finding or self.typing:
+            return
+        turn = self.turn
+
+        def ask() -> int:
+            with LogStore(self.path, create=False) as store:
+                return store.newest
+
+        def done(n: int) -> None:
+            if turn == self.turn and self.live and n != self.newest:
+                first, self.newest = self.newest < 0, n
+                if not first or n != self.seen:
+                    self.find(again=True)
+        _aside(self.app, ask, done, lambda e: None)
+
+    seen = -1                                                          # the last event there was at the time of the last search
+
+    def find(self, again: bool = False) -> None:
+        """Search the store, in the background: first the events, then the chart, then the counts.
+
+        :param again: it's the same search, so what's shown stays until there's something newer
+        """
         self.turn += 1
         self.finding, self.error = True, ""
-        self.counts, self.at = None, 0
+        self.again = again
+        if not again:
+            self.counts, self.at = None, 0
         turn, search, fields, app = self.turn, self.search, list(self.fields), self.app
         most = max(12, min(96, (self.wide - 10) // 2))
 
@@ -116,6 +154,7 @@ class SearchScene(Scene):
             since = parse_moment(search.since) if search.since else None
             until = parse_moment(search.until, end=True) if search.until else None
             with LogStore(self.path, create=False) as store:
+                self.seen = store.newest
                 events: list[Event] = []
                 for e in store.events(since, until, search.filter, newest=True):
                     if turn != self.turn:
@@ -154,6 +193,8 @@ class SearchScene(Scene):
             return
         old = self.view
         chosen = self.current
+        if self.again and old is not None and old.table.index >= len(old.shown) - 1:
+            chosen = None                                              # at the end, so it stays there
         self.names, self.about, self.whole = names, about, whole
         self.view = events_view(self.app, names, events, room=self.wide - (self._side(self.wide)))
         self.view.table.on_select = lambda row: self.app.push(EventScene(row["_e"], self.around))
@@ -169,15 +210,17 @@ class SearchScene(Scene):
         if chosen is not None:
             at = next((n for n, r in enumerate(self.view.shown) if r["_e"].number == chosen.number), at)
         self.view.table.index = max(0, at)
-        self.total = len(events) if len(events) < _MOST_SHOWN else None
-        self.chart = None if self.total is None or events else OverTime()
+        if not self.again or not events:
+            self.total = len(events) if len(events) < _MOST_SHOWN else None
+            self.chart = None if self.total is None or events else OverTime()
 
     columns: list[str] = []
+    again = False
 
     def _counted(self, turn: int, total: int, chart: OverTime, worse: dict[_dt.datetime, int]) -> None:
         if turn == self.turn:
             self.finding, self.total, self.chart, self.worse = False, total, chart, worse
-            self.bar = max(0, len(chart.bars) - 1)
+            self.bar = max(0, len(chart.bars) - 1) if not self.again or self.focus != "chart" else min(self.bar, max(0, len(chart.bars) - 1))
             if not chart.bars and self.focus == "chart":
                 self.focus = "events"
 
@@ -411,7 +454,7 @@ class SearchScene(Scene):
         self.wide = W
         self.chart_at = self.counts_at = None
         n = "…" if self.total is None else f"{self.total:,}"
-        head = "searching the store…" if self.view is None else f"{n} event{'s' * (self.total != 1)}" + (f" of {self.whole:,}" if self.total != self.whole else "") + (" · searching…" if self.finding else "")
+        head = "searching the store…" if self.view is None else f"{n} event{'s' * (self.total != 1)}" + (f" of {self.whole:,}" if self.total != self.whole else "") + (" · ● keeping up" if self.live else " · searching…" if self.finding else "")
         x = s.text(1, 0, truncate(head, W - 2), th.title)
         if x + 6 < W:
             s.text(x, 0, truncate(f" · {self.about}" if self.about else "", W - x - 1), th.muted)
@@ -451,7 +494,7 @@ class SearchScene(Scene):
         elif self.focus == "counts":
             hints = [("↑↓", "a value"), ("enter", "only this"), ("-", "not this"), ("backspace", "back"), ("i", "close"), ("tab", "on")]
         else:
-            hints = [("/", "filter"), ("=", "only this"), ("-", "not this"), ("i", "count"), ("tab", "chart"), ("t", "time"), ("backspace", "back"), ("?", "keys"), ("q", "quit"), ("o", "open"), ("w", "keep")]
+            hints = [("/", "filter"), ("=", "only this"), ("-", "not this"), ("i", "count"), ("tab", "chart"), ("t", "time"), ("backspace", "back"), ("?", "keys"), ("q", "quit"), ("f", "stop keeping up" if self.live else "keep up"), ("o", "open"), ("w", "keep")]
         key_hints(s, H - 1, hints)
 
     def _side(self, W: int) -> int:

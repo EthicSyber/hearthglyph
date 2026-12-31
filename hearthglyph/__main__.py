@@ -316,6 +316,12 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--until", metavar="WHEN", default="", help="only what happened before then (as --since; a day counts whole)")
     lg.add_argument("--zone", metavar="ZONE", default="", help="the time zone of times that don't say theirs: utc, +02:00, Europe/London (default: this computer's)")
     lg.add_argument("--store", action="store_true", help="add the events to the store, a file on this computer that keeps them: each is there once, even if it's read twice")
+    lg.add_argument("--collect", action="store_true", help="keep adding events to the store until ctrl+c: this computer's own log, and the files you name as they grow. "
+                    "It carries on where it left off the next time")
+    lg.add_argument("--syslog", metavar="PORT", nargs="?", const="5514", default="", help="with --collect: take syslog that routers and other devices send, over UDP and TCP "
+                    "(default port 5514). 192.168.1.10:5514 takes it on one address only")
+    lg.add_argument("--allow", metavar="NETWORKS", default="", help="with --syslog: whose to take, with commas between: 192.168.1.1,10.0.0.0/8 (default: private addresses)")
+    lg.add_argument("--not-own", action="store_true", help="with --collect: leave out this computer's own log")
     lg.add_argument("--stored", action="store_true", help="show the store's events, with --filter, --since and --until, instead of reading a log")
     lg.add_argument("--limit", metavar="HOW MUCH", default="", help="how much the store keeps, and for how long: 90d, 2GB, or 90d,2GB (it's 2GB, for ever, until you say). "
                     "What's over that is deleted, the oldest first")
@@ -1582,7 +1588,7 @@ def _store_limits(args: argparse.Namespace) -> None:
         gone = store.set_limits(size, age)
         if gone:
             print(f"deleted {gone:,} event{'s' * (gone != 1)} that {'was' if gone == 1 else 'were'} over that")
-        if not args.store and not args.stored:
+        if not (args.store or args.stored or args.collect):
             print("· " + store.summary, file=sys.stderr)
 
 
@@ -1613,6 +1619,76 @@ def _store_logs(args: argparse.Namespace, paths: list[Any], since: Any, until: A
     for problem in problems + got.problems:
         not_read(problem)
     return 0 if got.read else 1
+
+
+def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
+    """Gather events until it's told to stop."""
+    import shutil
+    import signal
+    import threading
+    import time
+    from .bench.collect import Collector, parse_port
+    from .bench.logs import LogError, one_line
+    from .bench.logstore import LogStore
+    live = sys.stderr.isatty()
+    told = threading.Lock()
+
+    def say(words: str) -> None:
+        with told:
+            print(("\r\x1b[K" if live else "") + "· " + one_line(words), file=sys.stderr, flush=True)
+    try:
+        ports = [parse_port(args.syslog)] if args.syslog else []
+    except LogError as e:
+        if "/" in args.syslog or "." in args.syslog:
+            raise LogError(f"--syslog takes a port, not {args.syslog!r}", hint="with files too: hearthglyph logs --collect FILE --syslog") from None
+        raise e
+    try:
+        collector = Collector(args.store_file or None, args.args, not args.not_own, ports, [x.strip() for x in args.allow.split(",") if x.strip()], args.filter, args.everything, zone, say)
+    except ValueError as e:
+        raise LogError(f"--allow: {e}") from None
+    over = threading.Event()
+    before = {}
+    for name in ("SIGTERM", "SIGHUP"):                                 # closing the terminal, or turning the computer off
+        if hasattr(signal, name) and threading.current_thread() is threading.main_thread():
+            before[name] = signal.signal(getattr(signal, name), lambda *_: over.set())
+    for note in collector.notes:
+        say(note)
+    began, shown = time.monotonic(), 0.0
+
+    def stop() -> bool:
+        nonlocal shown
+        now = time.monotonic()
+        if shown == 0.0:
+            places = ", ".join(one_line(g.name) for g in collector.gathering)
+            print(f"Gathering into {collector.path}, until ctrl+c: {places}" + (f" on port {ports[0][1]}" if ports else ""), file=sys.stderr, flush=True)
+        if live and now - shown > 1:
+            parts = [f"{one_line(g.name, 30)} {'✖' if g.wrong else format(g.added, ',')}" for g in collector.gathering]
+            if ports:
+                parts[-1] += f" from {len(collector.senders):,} device{'s' * (len(collector.senders) != 1)}"
+            last = max((g.last for g in collector.gathering if g.last), default=None)
+            line = f"● added {sum(g.added for g in collector.gathering):,}: " + ", ".join(parts) + (f" · the last at {last:%H:%M:%S}" if last else "")
+            from .term.width import truncate
+            with told:
+                print("\r\x1b[K" + truncate(line, max(20, shutil.get_terminal_size((100, 24)).columns - 1)), end="", file=sys.stderr, flush=True)
+        shown = shown if live and now - shown <= 1 else now
+        return over.is_set()
+    try:
+        collector.run(stop)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if live:
+            print("\r\x1b[K", end="", file=sys.stderr, flush=True)
+        for name, how in before.items():
+            signal.signal(getattr(signal, name), how)
+    added = sum(g.added for g in collector.gathering)
+    minutes = (time.monotonic() - began) / 60
+    print(f"added {added:,} event{'s' * (added != 1)} in " + (f"{minutes:,.0f} minutes" if minutes >= 2 else f"{minutes * 60:.0f} seconds"))
+    for g in collector.gathering:
+        say(f"{g.name}: {g.added:,} added" + (f", {g.already:,} there already" if g.already else "") + (f". {g.wrong}" if g.wrong else ""))
+    with LogStore(args.store_file or None) as store:
+        say(store.summary)
+    return 0
 
 
 def _log_searches(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
@@ -1780,18 +1856,24 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--by and --chart count what's there: they go without --store and --follow")
     if args.by and args.chart and args.format == "csv":
         ap.error("--by with --chart prints --format text or json")
-    keeping = args.store or args.stored or args.limit
+    if (args.syslog or args.allow or args.not_own) and not args.collect:
+        ap.error("--syslog, --allow and --not-own go with --collect")
+    if args.allow and not args.syslog:
+        ap.error("--allow says whose syslog is taken: it goes with --syslog")
+    if args.collect and (args.store or args.stored or args.follow or args.by or args.chart or args.since or args.until or args.format):
+        ap.error("--collect adds events to the store as they happen: it goes with files, --syslog, --filter, --limit, --everything, --zone and --store-file")
+    keeping = args.store or args.stored or args.limit or args.collect
     if args.store_file and not keeping:
-        ap.error("--store-file says where the store is: it goes with --store, --stored, --search or --limit")
+        ap.error("--store-file says where the store is: it goes with --store, --stored, --collect, --search or --limit")
     if keeping and args.follow:
         ap.error("--follow shows events, and doesn't use the store")
     if args.stored and (args.store or args.args or args.everything):
         ap.error("--stored shows what's in the store: it goes without files, --store and --everything")
     if args.store and args.format:
         ap.error("--store adds events and shows none: --stored --format shows them")
-    if args.limit and args.args and not args.store:
+    if args.limit and args.args and not (args.store or args.collect):
         ap.error("--limit is for the store: with files, it goes with --store")
-    if args.everything and args.args:
+    if args.everything and args.args and not args.collect:
         ap.error("--everything is for this computer's own log: a file is always read whole")
 
     def line(e: Event) -> str:
@@ -1806,6 +1888,8 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         until = parse_moment(args.until, end=True) if args.until else None
         if args.limit:
             _store_limits(args)
+        if args.collect:
+            return _collect_logs(args, zone)
         if args.limit and not (args.store or args.stored):
             return 0
         paths = [LogFile(sys.stdin.buffer, "what was piped in", zone) if x == "-" else x for x in args.args]

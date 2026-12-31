@@ -30,7 +30,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--for {windows,mac,linux}] [--tries] [--changes] [--apply]
                    [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
                    [--fetch LIST] [--blocked] [--live] [--answer-in SECONDS]
-                   [--until WHEN] [--zone ZONE] [--store] [--stored]
+                   [--until WHEN] [--zone ZONE] [--store] [--collect]
+                   [--syslog [PORT]] [--allow NETWORKS] [--not-own] [--stored]
                    [--limit HOW MUCH] [--by FIELDS] [--chart]
                    [--step HOW LONG] [--top N] [--search NAME] [--searches]
                    [--save-search NAME] [--forget-search NAME]
@@ -358,6 +359,15 @@ logs:
   --store               add the events to the store, a file on this computer
                         that keeps them: each is there once, even if it's read
                         twice
+  --collect             keep adding events to the store until ctrl+c: this
+                        computer's own log, and the files you name as they
+                        grow. It carries on where it left off the next time
+  --syslog [PORT]       with --collect: take syslog that routers and other
+                        devices send, over UDP and TCP (default port 5514).
+                        192.168.1.10:5514 takes it on one address only
+  --allow NETWORKS      with --syslog: whose to take, with commas between:
+                        192.168.1.1,10.0.0.0/8 (default: private addresses)
+  --not-own             with --collect: leave out this computer's own log
   --stored              show the store's events, with --filter, --since and
                         --until, instead of reading a log
   --limit HOW MUCH      how much the store keeps, and for how long: 90d, 2GB,

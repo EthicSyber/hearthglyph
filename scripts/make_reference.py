@@ -330,6 +330,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Workbench: the store of events", "hearthglyph.bench.logstore",
      ["LogStore", "Added", "store_path", "parse_limits", "size_words", "age_words", "GIGABYTE", "StoreError"],
      "What ``hearthglyph logs --store``, ``--stored`` and ``--limit`` use: events of every kind kept in one sqlite file, each once."),
+    ("Workbench: gathering events", "hearthglyph.bench.collect", ["Collector", "Gathering", "syslog_event", "parse_port", "SYSLOG_PORT"],
+     "What ``hearthglyph logs --collect`` uses: this computer's own log, files as they grow and syslog from other devices, kept in the store as they come."),
     ("Workbench: searching events", "hearthglyph.bench.logsearch",
      ["count_by", "over_time", "OverTime", "parse_step", "Search", "SEARCHES", "saved_searches", "find_search", "save_search", "forget_search", "fields_in", "narrowed", "counts_csv"],
      "What ``hearthglyph logs --by``, ``--chart`` and ``--search`` use: how many events there are of each kind, when they were, and searches kept by name."),

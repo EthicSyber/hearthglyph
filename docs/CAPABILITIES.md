@@ -959,6 +959,27 @@ hearthglyph logs --limit 90d,2GB                         # keep 90 days, and 2 G
   (while nothing uses it) empties the store.
 - Two events count as the same if their time and words are, so an identical line from two computers that don't give their names is kept once.
 
+**Gathering them all the time:** `--collect` keeps adding events to the store until ctrl+c.
+
+```sh
+hearthglyph logs --collect                                     # this computer's own log
+hearthglyph logs --collect /var/log/nginx/access.log           # and a file, as it grows
+hearthglyph logs --collect --syslog                            # and what other devices send to port 5514
+hearthglyph logs --collect --syslog=192.168.1.10:5514 --allow 192.168.1.1 --not-own
+```
+
+- The next time, it carries on where it left off: files from where they'd been read to, and this computer's own log from when it stopped.
+- A file that's put aside (`access.log.1`) is read to its end before the new one. If it was packed (`.gz`) while the collector was stopped, what
+  hadn't been read is missed, and it says so.
+- To send a router's log here, look for "remote log" or "syslog server" in its settings, and give it this computer's address and port 5514. If it can
+  only send to 514, `--syslog=514` needs sudo on macOS and Linux. This computer's firewall may have to let the port in.
+- Syslog has no passwords and isn't encrypted, so anyone on the network can send events in any device's name. That's why it's only taken from private
+  addresses unless you `--allow` others, why each event has the address it came from in `sender`, and why a device that sends more than 500 messages
+  a second for long has the rest left out, with an event that says how many. Over UDP, messages can also be lost on the way without a word.
+- A device that doesn't give its name goes by its address. One whose clock is more than a day off gets the time its message came, and keeps its
+  own in `said_time`.
+- One collector at a time adds to a store. Searching it meanwhile is fine.
+
 **Searching them:** a filter goes over the whole store. `--by` counts by a field, or several together, and `--chart` shows when it was.
 
 ```sh
@@ -985,6 +1006,7 @@ hearthglyph logs --search web-trouble --since 1d               # that search, fo
 | `t` | set the time: `7d`, `today`, `2026-12-01 to 2026-12-24` |
 | `backspace` | back to the search before |
 | `p` | only warnings and worse |
+| `f` | keep up with what's added, while a collector runs |
 | `w` `o` | keep the search by name, open one |
 | enter | the event in full, with what happened around it. `h` there shows every computer, not only the same one |
 
