@@ -47,7 +47,7 @@ _MAC_WANTED = " OR ".join((
     '(process == "sudo" AND (sender == "sudo" OR eventMessage == "Reading config" OR eventMessage CONTAINS "COMMAND="))',
     '(process == "opendirectoryd" AND (eventMessage BEGINSWITH "Authentication succeeded for" OR eventMessage BEGINSWITH "Authentication failed for"))',
     '(process == "sessionlogoutd" AND eventMessage CONTAINS "logout is complete")'))
-_MAC_NOTE = "macOS writes so much that only what's about signing in and administrator rights, and other programs' errors, are shown: --everything shows it all"
+_MAC_NOTE = "macOS writes so much that only what's about signing in and administrator rights, and other programs' errors, is read: --everything reads it all"
 _MAC_SUDO = "since macOS 15, sudo doesn't write down who used it or for which command, only that it was run (admin-tried) and what it refused, unless its settings have the line: Defaults log_allowed"
 _OTHERS = "other people's events and the system's: sudo shows them, or being in the adm or systemd-journal group"
 _ADMINISTRATOR = "it can only be read in a terminal that's run as administrator"

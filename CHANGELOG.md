@@ -32,6 +32,11 @@ All notable changes are recorded here. The format follows
   JSON or CSV. `--save-search NAME` keeps a search, `--search NAME` does it again, and `--searches` lists them, with eight that come with
   hearthglyph, such as `failed-sign-ins` and `covered-tracks`. In Python it's `hearthglyph.bench.logsearch`, and `LogStore.count`,
   `count_by` and `over_time`.
+- A search screen for the store, `hearthglyph logs --stored`: `/` types a search, a chart shows when it was, with errors in red, and enter on a
+  bar zooms in. `=` and `-` keep or leave out a value, `i` counts a column's values beside the events, `backspace` goes back a search, and
+  `w` and `o` keep and open searches by name. In Python it's `hearthglyph.bench.logsearch_ui.SearchScene`.
+- Enter on an event, from the store or a file, also shows what happened around it on the same computer, or with `h` on every one, and how
+  long before or after. In Python it's `LogStore.around`.
 - `query_tree` gives a filter as a tree, for something other than rows in memory to work from.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
 

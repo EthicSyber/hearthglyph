@@ -8,13 +8,13 @@ from typing import Any, Callable, Iterable
 from ..errors import HearthglyphException
 from ..term import App, Keymap, RecordView, Scene, key_hints, panel
 from ..term.buffer import Surface
-from ..term.keys import Key
+from ..term.keys import Key, Mouse
 from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate, wrap
 from .logs import COLUMNS, LEVELS, WHAT, Event, Reading, one_line
 
-__all__ = ["LogsScene", "EventScene", "run_logs"]
+__all__ = ["LogsScene", "EventScene", "events_view", "run_logs"]
 
 _FIRST = ("time", "level", "what", "host", "program", "user", "address", "message")
 _MOST_COLUMNS = 200
@@ -26,6 +26,75 @@ def _style(e: Event) -> Any:
     th = _theme()
     n = LEVELS.get(e.level, 1)
     return th.bad if n >= 4 else th.warn if n == 3 else th.text
+
+
+def _aside(app: App, work: Callable[[], Any], done: Callable[[Any], None], failed: Callable[[BaseException], None]) -> None:
+    """Do it in the background. A log can take a long time, so unlike ``app.run_in_thread``'s, this never holds up quitting."""
+    def go() -> None:
+        try:
+            got = work()
+        except Exception as e:                                         # noqa: BLE001 - shown on the screen
+            app.call_soon(failed, e)
+        else:
+            app.call_soon(done, got)
+    threading.Thread(target=go, daemon=True, name="logs").start()
+
+
+def _trouble(e: BaseException) -> str:
+    """What went wrong, in a line."""
+    hint = getattr(e, "hint", "")
+    return one_line((getattr(e, "message", "") or str(e)) + (f" ({hint})" if hint else ""), 500)
+
+
+def events_view(app: App, names: Iterable[str], events: Iterable[Event], always: Iterable[str] = (), room: int = 0) -> RecordView:
+    """A table of events, with the columns that say something. A row's ``_e`` is its event.
+
+    :param always: columns to show even if nothing is in them
+    :param room: how wide the screen is. Columns that say the least are hidden until there's a fair part of it for the message
+    """
+    names = list(dict.fromkeys((*_FIRST[:-1], *(x for x in names if x not in _FIRST), "message")))
+    if len(names) > _MOST_COLUMNS:
+        names = names[:_MOST_COLUMNS - 1] + ["message"]
+    rows = [{**e.row(), "_e": e} for e in events]
+    used = [c for c in _FIRST if c in ("time", "message", *always) or any(r[c] is not None for r in rows)]
+    view = RecordView(names, rows, app=app, title="Events", orders={"level": LEVELS})
+    for column in view.table.columns:
+        if column.key == "time":                                       # in full in the event itself, and when it's exported
+            column.fmt, column.width = _short_time, 19
+        elif isinstance(column.width, int):
+            column.width = min(column.width, 22)                       # a name can be anything somebody types
+    if room and rows:
+        some = rows[-1000:]
+        says = {c: (len({r[c] for r in some}) > 1, sum(r[c] is not None for r in some)) for c in used if c not in ("time", "what", "message", *always)}
+        wide = {c.key: c.width if isinstance(c.width, int) else 0 for c in view.table.columns}
+        for c in sorted(says, key=lambda c: says[c]):
+            if room - sum(wide[u] + 1 for u in used if u != "message") >= min(48, room // 2):
+                break
+            used.remove(c)
+    view.restore_layout({"columns": used})
+    view.table.empty_text = "no events fit"
+    view.focused = True
+    return view
+
+
+def only_worries(query: str) -> str:
+    """The filter with "warnings and worse" added, or without it if that's there already."""
+    if query == _WORRY:
+        return ""
+    if query.startswith(_WORRY + " and (") and query.endswith(")"):
+        return query[len(_WORRY) + 6:-1]
+    return f"{_WORRY} and ({query})" if query else _WORRY
+
+
+def chosen_event(s: Surface, e: Event) -> None:
+    """Draw an event in short, in a box."""
+    box = panel(s, Rect(0, 0, s.width, s.height), WHAT.get(e.what, "").capitalize() or "The chosen event")
+    lines = wrap(one_line(e.message, 4 * s.width), box.width)[:max(1, box.height // 2)]
+    for n, line in enumerate(lines):
+        box.text(0, n, line, _style(e))
+    rest = " · ".join(f"{k}: {one_line(v, 60)}" for k, v in _about(e) if k not in ("what", "raw"))
+    for n, line in enumerate(wrap(rest, box.width)[:box.height - len(lines)], len(lines)):
+        box.text(0, n, line, _theme().muted)
 
 
 def _short_time(v: Any) -> str:
@@ -90,22 +159,8 @@ class LogsScene(Scene):
 
         def failed(e: BaseException) -> None:
             self.busy = False
-            hint = getattr(e, "hint", "")
-            self.error = (getattr(e, "message", "") or str(e)) + (f" ({hint})" if hint else "")
-        self._aside(self.reader, done, failed)
-
-    def _aside(self, work: Callable[[], Any], done: Callable[[Any], None], failed: Callable[[BaseException], None]) -> None:
-        """Do it in the background. A log can take a long time, so unlike ``app.run_in_thread``'s, this never holds up quitting."""
-        app = self.app
-
-        def go() -> None:
-            try:
-                got = work()
-            except Exception as e:                                     # noqa: BLE001 - shown on the screen
-                app.call_soon(failed, e)
-            else:
-                app.call_soon(done, got)
-        threading.Thread(target=go, daemon=True, name="logs").start()
+            self.error = _trouble(e)
+        _aside(self.app, self.reader, done, failed)
 
     def on_exit(self) -> None:
         self._stop()
@@ -133,9 +188,8 @@ class LogsScene(Scene):
         def broken(e: BaseException) -> None:
             if self.turn == turn:
                 self._stop()
-                hint = getattr(e, "hint", "")
-                self.live = (getattr(e, "message", "") or str(e)) + (f" ({hint})" if hint else "")
-        self._aside(listen, lambda _: None, broken)
+                self.live = _trouble(e)
+        _aside(self.app, listen, lambda _: None, broken)
         if not self.ticking:
             self.ticking = True
             self.app.every(0.3, self.take)
@@ -164,25 +218,19 @@ class LogsScene(Scene):
         assert self.reading is not None
         old = self.view
         query = old.query if old is not None else self.query
-        names = list(dict.fromkeys((*_FIRST[:-1], *(x for x in self.reading.names if x not in _FIRST), "message")))
-        if len(names) > _MOST_COLUMNS:
-            names = names[:_MOST_COLUMNS - 1] + ["message"]
-        rows = [{**e.row(), "_e": e} for e in self.reading.events]
-        used = [c for c in _FIRST if c in ("time", "message") or self.follow is not None and c in ("level", "what", "program") or any(r[c] is not None for r in rows)]
-        self.view = RecordView(names, rows, app=self.app, title="Events", orders={"level": LEVELS})
-        for column in self.view.table.columns:
-            if column.key == "time":                                   # in full in the event itself, and when it's exported
-                column.fmt, column.width = _short_time, 19
-            elif isinstance(column.width, int):
-                column.width = min(column.width, 22)                   # a name can be anything somebody types
-        self.view.restore_layout({"columns": used})
+        self.view = events_view(self.app, self.reading.names, self.reading.events, ("level", "what", "program") if self.follow is not None else ())
         try:
             self.view.set_query(query)
         except HearthglyphException as e:
             self.app.toast(f"the filter isn't used: {e.message}", "bad")
-        self.view.table.empty_text = "no events fit"
-        self.view.table.on_select = lambda row: self.app.push(EventScene(row["_e"]))
-        self.view.focused = True
+        self.view.table.on_select = lambda row: self.app.push(EventScene(row["_e"], self.around))
+
+    def around(self, event: Event, host: bool = True) -> list[Event]:
+        """The events just before one and just after it, whatever the filter."""
+        rows = list(self.view.rows) if self.view is not None else []
+        some = [r["_e"] for r in rows if r["_e"] is event or not host or r["_e"].host == event.host]
+        at = next((n for n, e in enumerate(some) if e is event), None)
+        return some[max(0, at - 100):at + 101] if at is not None else [event]
 
     @property
     def current(self) -> Event | None:
@@ -194,14 +242,7 @@ class LogsScene(Scene):
         """Keep only warnings and worse, or show everything the filter lets through again."""
         if self.view is None:
             return
-        q = self.view.query
-        if q == _WORRY:
-            q = ""
-        elif q.startswith(_WORRY + " and (") and q.endswith(")"):
-            q = q[len(_WORRY) + 6:-1]
-        else:
-            q = f"{_WORRY} and ({q})" if q else _WORRY
-        self.view.set_query(q)
+        self.view.set_query(only_worries(self.view.query))
 
     def handle(self, ev) -> bool:
         if self.view is not None and self.view.handle(ev):
@@ -242,25 +283,64 @@ class LogsScene(Scene):
             self.view.draw(s.sub(0, y, W, H - 1 - y - low))
             e = self.current
             if low and e is not None:
-                box = panel(s, Rect(0, H - 1 - low, W, low), WHAT.get(e.what, "").capitalize() or "The chosen event")
-                lines = wrap(one_line(e.message, 4 * W), box.width)[:3]
-                for n, line in enumerate(lines):
-                    box.text(0, n, line, _style(e))
-                rest = " · ".join(f"{k}: {one_line(v, 60)}" for k, v in _about(e) if k not in ("what", "raw"))
-                for n, line in enumerate(wrap(rest, box.width)[:box.height - len(lines)], len(lines)):
-                    box.text(0, n, line, th.muted)
+                chosen_event(s.sub(0, H - 1 - low, W, low), e)
         key_hints(s, H - 1, [("enter", "in full"), ("p", "warnings and worse")] + ([("f", "stop following" if self.following else "as it happens")] if self.follow is not None else [])
                   + ([("r", "read again")] if self.reader is not None else []) + [("?", "keys"), ("q", "quit")])
 
 
 class EventScene(Scene):
-    """One event in full: what it says, every field, and the log's own words. ``ctrl+y`` copies those."""
+    """One event in full: what it says, every field, and the log's own words, which ``ctrl+y`` copies. Below it is what happened around it: up and
+    down go from one event to the next, enter counts the time from the chosen one, and ``h`` shows those of every computer, not only the same one.
 
-    def __init__(self, event: Event):
+    :param around: what gives the events just before one and just after it, itself among them, of the same computer or of all of them. It's run
+        in the background
+    """
+
+    def __init__(self, event: Event, around: "Callable[[Event, bool], list[Event]] | None" = None):
         self.event = event
+        self.origin = event                                            # what the times are counted from
+        self.around = around
+        self.near: list[Event] | None = None
+        self.at = 0
+        self.one_host = bool(event.host)
+        self.asked = 0
+        self.error = ""
         self.top = 0
         self.keymap = Keymap(name="Event")
         self.keymap.add("Copy the log's own words", self.copy, "ctrl+y", group="Event")
+        if around is not None:
+            self.keymap.add("What happened on every computer, or only on this one", self.hosts, "h", group="Event")
+            self.keymap.add("Count the time from this event", self.from_here, "enter", group="Event")
+
+    def on_enter(self) -> None:
+        if self.around is not None:
+            self.look()
+
+    def look(self) -> None:
+        """Find what happened around the event."""
+        self.asked += 1
+        around, event, host, asked = self.around, self.origin, self.one_host, self.asked
+        assert around is not None
+
+        def done(got: list[Event]) -> None:
+            if asked == self.asked:
+                self.near, self.error = got, ""
+                self.at = next((n for n, e in enumerate(got) if e is event), 0)
+
+        def failed(e: BaseException) -> None:
+            if asked == self.asked:
+                self.near, self.error = [event], _trouble(e)
+        _aside(self.app, lambda: around(event, host), done, failed)
+
+    def hosts(self) -> None:
+        """Show what happened on every computer, or only on the one the event is from."""
+        self.one_host = not self.one_host and bool(self.event.host)
+        self.from_here()
+
+    def from_here(self) -> None:
+        """Show what happened around the chosen event, with times counted from it."""
+        self.origin = self.event
+        self.look()
 
     def copy(self) -> None:
         """Copy the event as the log had it."""
@@ -288,12 +368,20 @@ class EventScene(Scene):
         return out
 
     def handle(self, ev) -> bool:
+        if isinstance(ev, Mouse) and ev.action in ("scroll_up", "scroll_down"):
+            self.top = max(0, self.top + (3 if ev.action == "scroll_down" else -3))
+            return True
         if not isinstance(ev, Key):
             return False
-        step = {"up": -1, "down": 1, "pageup": -10, "pagedown": 10, "home": -10**9, "end": 10**9}.get(ev if isinstance(ev, str) else str(ev))
-        if step is not None:
+        way = {"up": -1, "down": 1}.get(str(ev))
+        step = {"up": -1, "down": 1, "pageup": -10, "pagedown": 10, "home": -10**9, "end": 10**9}.get(str(ev))
+        if way and self.near and len(self.near) > 1:
+            at = max(0, min(len(self.near) - 1, self.at + way))
+            if at != self.at:
+                self.at, self.event, self.top = at, self.near[at], 0
+        elif step is not None:
             self.top = max(0, self.top + step)
-        elif ev in ("escape", "q", "enter", "left"):
+        elif ev in ("escape", "q", "left") or ev == "enter" and self.around is None:
             self.app.pop(self)
         else:
             return False
@@ -301,12 +389,53 @@ class EventScene(Scene):
 
     def draw(self, s: Surface) -> None:
         W, H = s.width, s.height
-        box = panel(s, Rect(0, 0, W, H - 1), "Event")
+        low = max(5, (H - 1) // 3) if self.around is not None and H >= 16 else 0
+        box = panel(s, Rect(0, 0, W, H - 1 - low), "Event")
         lines = self.lines(box.width)
         self.top = min(self.top, max(0, len(lines) - box.height))
         for y, (text, style) in enumerate(lines[self.top:self.top + box.height]):
             box.text(0, y, text, style)
-        key_hints(s, H - 1, [("↑↓", "scroll"), ("ctrl+y", "copy the log's own words"), ("esc", "back")])
+        if low:
+            self._draw_near(s, Rect(0, H - 1 - low, W, low))
+        hints = [("↑↓", "the one before, or after"), ("pgup/pgdn", "scroll"), ("enter", "count from here")] if self.around is not None else [("↑↓", "scroll")]
+        if self.around is not None and self.event.host:
+            hints.append(("h", "every computer" if self.one_host else "only this computer"))
+        key_hints(s, H - 1, [*hints, ("ctrl+y", "copy the log's own words"), ("esc", "back")])
+
+    def _draw_near(self, s: Surface, r: Rect) -> None:
+        th = _theme()
+        box = panel(s, r, "What happened around it" + (f" on {one_line(self.origin.host, 40)}" if self.one_host else ""))
+        if self.near is None:
+            box.text(0, 0, "looking…", th.muted)
+            return
+        room = box.height - (1 if self.error else 0)
+        first = max(0, min(self.at - room // 2, len(self.near) - room))
+        for y, e in enumerate(self.near[first:first + room]):
+            here = first + y == self.at
+            if here:
+                box.fill(" ", th.selection, Rect(0, y, box.width, 1))
+            who = " ".join(x for x in ("" if self.one_host else one_line(e.host, 20), one_line(e.program, 24)) if x)
+            style = th.selection if here else _style(e)
+            box.text(0, y, f"{apart(self.origin, e):>10}", th.selection if here else th.muted)
+            box.text(12, y, truncate(f"{who}: {one_line(e.message, 2 * r.w)}" if who else one_line(e.message, 2 * r.w), box.width - 12), style)
+        if self.error:
+            box.text(0, room, truncate("✖ " + self.error, box.width), th.bad)
+
+
+def apart(origin: Event, e: Event) -> str:
+    """How long before or after an event another was: ``-3.2 s``, ``+5 min``."""
+    if e is origin:
+        return "this"
+    if origin.when is None or e.when is None:
+        return ""
+    gap = (e.when - origin.when).total_seconds()
+    n, sign = abs(gap), "-" if gap < 0 else "+"
+    if n < 0.0005:
+        return "+0 s"
+    for size, unit in ((86_400, "days"), (3600, "h"), (60, "min")):
+        if n >= 2 * size:
+            return f"{sign}{n / size:,.0f} {unit}"
+    return f"{sign}{n:.0f} s" if n >= 10 else f"{sign}{n:.1f} s" if n >= 1 else f"{sign}{n * 1000:.0f} ms"
 
 
 def run_logs(reading: "Reading | Callable[[], Reading]", query: str = "", follow: "Callable[[Callable[[], bool]], Iterable[Event]] | None" = None,

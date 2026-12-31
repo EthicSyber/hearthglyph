@@ -432,7 +432,9 @@ def test_the_screens(tmp_path):
     app.step()
     assert isinstance(app.scene, EventScene)
     shot = app.step()
-    assert "blocked: something was stopped" in shot and "destination_port" in shot and "As the log had it" in shot
+    assert "blocked: something was stopped" in shot and "destination_port" in shot and "What happened around it on" in shot
+    app.feed("end")
+    assert "As the log had it" in app.step()
     app.feed("ctrl+y", "end", "home", "escape")
     app.step()
     assert isinstance(app.scene, LogsScene) and len(app.scene.view.shown) == 1

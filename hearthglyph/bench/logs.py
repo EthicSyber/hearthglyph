@@ -104,7 +104,8 @@ class Event:
 
     ``when`` is in this computer's time zone. ``level`` is one of ``debug info notice warn error crit alert emerg``, and ``what`` one of
     :data:`WHAT`. ``user`` is who it's about, and ``address`` and ``port`` are the other end's: where somebody came from. ``log`` is the kind
-    of log it was in, ``more`` has the fields that have no place of their own, and ``raw`` the original words."""
+    of log it was in, ``more`` has the fields that have no place of their own, and ``raw`` the original words. ``number`` is its number in the
+    store it came from, 0 if it isn't from one."""
     when: _dt.datetime | None = None
     level: str = ""
     what: str = ""
@@ -118,6 +119,7 @@ class Event:
     log: str = ""
     more: dict[str, Any] = field(default_factory=dict)
     raw: str = ""
+    number: int = field(default=0, compare=False, repr=False)
 
     def __str__(self) -> str:
         return self.raw or self.message

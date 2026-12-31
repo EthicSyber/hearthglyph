@@ -113,7 +113,7 @@ def age_words(seconds: int) -> str:
     for unit, one in ((86400, "day"), (3600, "hour"), (60, "minute")):
         if seconds >= unit and seconds % unit == 0:
             return f"{seconds // unit:,} {one}{'s' * (seconds != unit)}"
-    return f"{seconds:,} seconds"
+    return f"{seconds:,} second{'s' * (seconds != 1)}"
 
 
 # --------------------------------------------------------------- one event as a row
@@ -562,10 +562,10 @@ class LogStore:
             raise self._failed(e) from None
 
     def _event(self, row: tuple[Any, ...]) -> Event:
-        when, level, what, host, program, user, address, port, message, pid, log, more, raw = row
+        when, level, what, host, program, user, address, port, message, pid, log, more, raw, number = row
         try:
             return Event(_moment(when), level or "", what or "", host or "", program or "", user or "", address or "", port or 0, message or "", pid or 0, log or "",
-                         json.loads(more) if more else {}, _unpacked(raw))
+                         json.loads(more) if more else {}, _unpacked(raw), number)
         except (ValueError, zlib.error) as e:
             raise StoreError(f"{self.path} is damaged: {e}") from None
 
@@ -581,11 +581,26 @@ class LogStore:
         sql, values, fits = self._narrow(where, since, until)
 
         def go() -> Iterator[Event]:
-            for row in self._rows(_COLUMNS, sql, values, "ORDER BY place DESC, id DESC" if newest else "ORDER BY place, id"):
+            for row in self._rows(_COLUMNS + ", id", sql, values, "ORDER BY place DESC, id DESC" if newest else "ORDER BY place, id"):
                 e = self._event(row)
                 if fits is None or fits(e.row()):
                     yield e
         return go()
+
+    def around(self, event: Event, most: int = 100, host: bool = True) -> list[Event]:
+        """What happened just before an event of the store's and just after it, in order of time, with the event itself.
+
+        :param event: one that came from this store
+        :param most: how many to give before it, and after it
+        :param host: only those of the same computer
+        """
+        place = next(self._rows("place", "id = ?", (event.number,)), (None,))[0]
+        if place is None:                                              # it's been deleted since
+            return [event]
+        same, values = ("AND host IS ?", [_text(event.host) or None]) if host else ("", [])
+        before, after = (list(self._rows(_COLUMNS + ", id", f"place {how}= ? AND (place {how} ? OR id {how} ?) {same}", (place, place, event.number, *values),
+                                         f"ORDER BY place {order}, id {order} LIMIT {int(most)}")) for how, order in (("<", "DESC"), (">", "ASC")))
+        return [*map(self._event, reversed(before)), event, *map(self._event, after)]
 
     def count(self, where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int:
         """How many of its events fit."""

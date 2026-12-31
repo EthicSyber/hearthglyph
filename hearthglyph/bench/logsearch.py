@@ -24,7 +24,7 @@ from ..term.store import Store, data_dir
 from .firewall import _spreadsheet_safe
 from .logs import COLUMNS, LEVELS, Event, LogError
 
-__all__ = ["count_by", "over_time", "OverTime", "parse_step", "Search", "SEARCHES", "saved_searches", "find_search", "save_search", "forget_search", "fields_in", "counts_csv", "as_sql"]
+__all__ = ["count_by", "over_time", "OverTime", "parse_step", "Search", "SEARCHES", "saved_searches", "find_search", "save_search", "forget_search", "fields_in", "narrowed", "counts_csv", "as_sql"]
 
 ORDERS = {"level": LEVELS}
 _EPOCH = _dt.datetime(1970, 1, 1)
@@ -333,6 +333,27 @@ def fields_in(text: str, names: "Iterable[str] | None" = COLUMNS) -> list[str]:
         if tree[1] not in out:
             out.append(tree[1])
     return out
+
+
+def narrowed(query: str, values: Iterable[tuple[str, Any]], exclude: bool = False) -> str:
+    """A filter that also asks for some values, or with ``exclude``, for anything but them.
+
+    :param values: a field's name and its value, None for what an event doesn't say
+    """
+    def word(text: str, plain: str) -> str:
+        ok = text and all(c.isalnum() or c in plain for c in text) and text.lower() not in ("and", "or", "not")
+        return text if ok else '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    parts = []
+    for name, v in values:
+        said = "-" if v is None else word(v.isoformat(sep=" ") if isinstance(v, _dt.datetime) else str(_plain(v)), "._-/:@")
+        parts.append(f"{word(name, '_.@')} {'!=' if exclude else '='} {said}")
+    new = f" {'or' if exclude else 'and'} ".join(parts)
+    if exclude and len(parts) > 1 and query:
+        new = f"({new})"
+    query = query.strip()
+    if not query or query == new or query.endswith(f" and {new}"):      # it's asked for already
+        return new if not query else query
+    return f"{query} and {new}" if query_tree(query)[0] != "or" else f"({query}) and {new}"
 
 
 def counts_csv(names: Sequence[str], rows: Iterable[Sequence[Any]]) -> str:

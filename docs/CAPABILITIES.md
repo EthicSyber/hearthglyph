@@ -974,6 +974,22 @@ hearthglyph logs --search web-trouble --since 1d               # that search, fo
 `installed` and `covered-tracks`. What you add to `--search` narrows it, and `--by none` shows the events instead of counting them. A time such as
 `--since 7d` is kept as you wrote it, so it's always the last 7 days.
 
+**The search screen:** `hearthglyph logs --stored` without `--by`, `--chart` or `--format`, or `--search` with a search that counts nothing.
+
+| Key | What it does |
+|---|---|
+| `/` | type a filter, enter searches |
+| `=` `-` | keep only the value in the chosen column, or leave it out |
+| `i` | count the chosen column's values, over all that fits |
+| `tab` | to the chart, where `←→` choose a bar and enter zooms in, then to the counts, where enter keeps only the chosen value |
+| `t` | set the time: `7d`, `today`, `2026-12-01 to 2026-12-24` |
+| `backspace` | back to the search before |
+| `p` | only warnings and worse |
+| `w` `o` | keep the search by name, open one |
+| enter | the event in full, with what happened around it. `h` there shows every computer, not only the same one |
+
+The list shows the last 5,000 events that fit; the chart and the counts are of all of them.
+
 Every event has `time`, `level`, `what`, `host`, `program`, `user`, `address`, `port` and `message` where the log says so, and whatever else
 it had under the log's own names. `what` is what happened, for the events that matter most: `sign-in`, `sign-in-failed`, `admin`,
 `account-added`, `service-failed`, `program-crashed`, `blocked`, `log-cleared` and others. On the screen, enter shows an event in full with

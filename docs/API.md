@@ -112,6 +112,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the store of events](#workbench-the-store-of-events)
 - [Workbench: searching events](#workbench-searching-events)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
+- [Workbench: the log search screen](#workbench-the-log-search-screen)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
 - [Workbench: packet captures](#workbench-packet-captures)
@@ -8698,7 +8699,7 @@ that can't be read. It can be gone through once.
 
 - `.trouble` — What to say about the places that are `damaged`.
 
-### `Event(when: _dt.datetime | None = None, level: str = '', what: str = '', host: str = '', program: str = '', user: str = '', address: str = '', port: int = 0, message: str = '', pid: int = 0, log: str = '', more: dict[str, Any] = <factory>, raw: str = '')`
+### `Event(when: _dt.datetime | None = None, level: str = '', what: str = '', host: str = '', program: str = '', user: str = '', address: str = '', port: int = 0, message: str = '', pid: int = 0, log: str = '', more: dict[str, Any] = <factory>, raw: str = '', number: int = 0)`
 
 *class*
 
@@ -8706,7 +8707,8 @@ One thing that happened. An empty field means the log didn't say.
 
 `when` is in this computer's time zone. `level` is one of `debug info notice warn error crit alert emerg`, and `what` one of
 :data:`WHAT`. `user` is who it's about, and `address` and `port` are the other end's: where somebody came from. `log` is the kind
-of log it was in, `more` has the fields that have no place of their own, and `raw` the original words.
+of log it was in, `more` has the fields that have no place of their own, and `raw` the original words. `number` is its number in the
+store it came from, 0 if it isn't from one.
 
 - `.row() -> dict[str, Any]` — It as a row to filter: every field by name, those of `more` too, and None for what the log didn't say.
 - `.to_dict() -> dict[str, Any]` — What's known, ready for JSON.
@@ -8859,6 +8861,7 @@ The store, opened. It's made if it isn't there. Several programs can have it ope
 - `.add(events: Iterable[Event], new: bool = False) -> Added` — Add events, each once. What's added is there even if a later one fails.
 - `.add_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None) -> Added` — Add what's in files, in folders of them, or in logs that are open.
 - `.events(since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = '', newest: bool = False) -> Iterator[Event]` — Its events in order of time, each as it was when it was added.
+- `.around(event: Event, most: int = 100, host: bool = True) -> list[Event]` — What happened just before an event of the store's and just after it, in order of time, with the event itself.
 - `.count(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — How many of its events fit.
 - `.parts(fields: Sequence[str], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> Iterator[tuple[tuple[Any, ...], _dt.datetime | None]]` — Some fields of each event that fits, and when it was.
 - `.count_by(fields: Sequence[str], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> 'Counter[tuple[Any, ...]]'` — How many of its events have each value of a field, or of several together: see `hearthglyph.bench.logsearch.count_by`.
@@ -8993,6 +8996,14 @@ Field names with commas between them, checked.
 - `names` — those there are (None if that isn't known yet)
 :raises LogError: a name is missing, or there's no such field
 
+### `narrowed(query: str, values: Iterable[tuple[str, Any]], exclude: bool = False) -> str`
+
+*function*
+
+A filter that also asks for some values, or with `exclude`, for anything but them.
+
+- `values` — a field's name and its value, None for what an event doesn't say
+
 ### `counts_csv(names: Sequence[str], rows: Iterable[Sequence[Any]]) -> str`
 
 *function*
@@ -9019,27 +9030,88 @@ only warnings and worse, and `i` sums a column up. `f` adds new events as they h
 - `.on_exit() -> None` — Called when the scene is popped or replaced.
 - `.toggle() -> None` — Add new events as they happen, or stop.
 - `.take() -> None` — Bring in what's new. If the last event is the chosen one, the new last one is chosen.
+- `.around(event: Event, host: bool = True) -> list[Event]` — The events just before one and just after it, whatever the filter.
 - `.current` — The chosen event.
 - `.worries() -> None` — Keep only warnings and worse, or show everything the filter lets through again.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `EventScene(event: Event)`
+### `EventScene(event: Event, around: 'Callable[[Event, bool], list[Event]] | None' = None)`
 
 *class* · extends `Scene`
 
-One event in full: what it says, every field, and the log's own words. `ctrl+y` copies those.
+One event in full: what it says, every field, and the log's own words, which `ctrl+y` copies. Below it is what happened around it: up and
+down go from one event to the next, enter counts the time from the chosen one, and `h` shows those of every computer, not only the same one.
 
+- `around` — what gives the events just before one and just after it, itself among them, of the same computer or of all of them. It's run
+    in the background
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.look() -> None` — Find what happened around the event.
+- `.hosts() -> None` — Show what happened on every computer, or only on the one the event is from.
+- `.from_here() -> None` — Show what happened around the chosen event, with times counted from it.
 - `.copy() -> None` — Copy the event as the log had it.
 - `.lines(width: int) -> list[tuple[str, Any]]` — What's shown, with a style for each line.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `events_view(app: App, names: Iterable[str], events: Iterable[Event], always: Iterable[str] = (), room: int = 0) -> RecordView`
+
+*function*
+
+A table of events, with the columns that say something. A row's `_e` is its event.
+
+- `always` — columns to show even if nothing is in them
+- `room` — how wide the screen is. Columns that say the least are hidden until there's a fair part of it for the message
 
 ### `run_logs(reading: 'Reading | Callable[[], Reading]', query: str = '', follow: 'Callable[[Callable[[], bool]], Iterable[Event]] | None' = None, **app_options: Any) -> None`
 
 *function*
 
 Open the logs screen.
+
+## Workbench: the log search screen
+
+`hearthglyph.bench.logsearch_ui`
+
+### `SearchScene(path: 'str | os.PathLike[str] | None' = None, search: Search = Search(filter='', since='', until='', by='', chart=False, step='', about=''))`
+
+*class* · extends `Scene`
+
+A search over a whole `hearthglyph.bench.logstore.LogStore`: the filter, a chart of when it was, and the last events that fit.
+
+`/` changes the filter. On an event, `=` keeps only what has the same value in the chosen column and `-` leaves that out, `i` counts the
+column's values, and enter opens it with what happened around it. `tab` goes to the chart, where enter zooms in on the chosen bar, and to the
+counts. `backspace` goes back to the search before. `t` sets the time, `w` keeps the search by name and `o` opens one.
+
+- `path` — the store's file (this account's own unless you say)
+- `search` — what to start with
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.on_exit() -> None` — Called when the scene is popped or replaced.
+- `.go(search: Search) -> None` — Search for something else. `back` comes back to what there was.
+- `.back() -> None` — Go back to the search before.
+- `.find() -> None` — Search the store, in the background: first the events, then the chart, then the counts.
+- `.around(event: Event, host: bool) -> list[Event]` — What happened around an event, whatever the search.
+- `.current` — The chosen event.
+- `.narrow(exclude: bool = False) -> None` — Keep only what has the chosen value, or leave that out: the chosen column's, or with the counts in focus, theirs.
+- `.worries() -> None` — Keep only warnings and worse, or take that off again.
+- `.zoom() -> None` — Keep only the time of the chosen bar.
+- `.count_column() -> None` — Count the values of the chosen column, over all that fits. The same again puts the counts away.
+- `.turn_to() -> None` — Go to the chart, the counts or the events.
+- `.edit() -> None` — Change the filter. Enter searches.
+- `.ask_time() -> None` — Ask for the time to search.
+- `.keep() -> None` — Keep this search by name.
+- `.open() -> None` — Choose a search that's kept, or one that comes with hearthglyph.
+- `.take(search: Search) -> None` — Search for one that's been kept.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_search(path: 'str | os.PathLike[str] | None' = None, search: Search = Search(filter='', since='', until='', by='', chart=False, step='', about=''), **app_options: Any) -> None`
+
+*function*
+
+Open the search screen.
 
 ## Workbench: netwatch
 

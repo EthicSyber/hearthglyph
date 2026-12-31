@@ -1752,7 +1752,7 @@ def _count_logs(args: argparse.Namespace, paths: list[Any], since: Any, until: A
 
 def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import json
-    from .bench.logs import COLUMNS, LEVELS, Event, LogFile, Reading, events_csv, one_line, parse_moment, parse_zone, read_logs
+    from .bench.logs import COLUMNS, LEVELS, Event, LogFile, events_csv, one_line, parse_moment, parse_zone, read_logs
     from .bench.ownlog import follow_logs, own_notes, read_own_log
     from .errors import HearthglyphException
     from .term.logs import QueryError, compile_query
@@ -1813,13 +1813,6 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             return _store_logs(args, paths, since, until, zone, not_read)
         if args.stored:
             from .bench.logstore import LogStore
-
-            def stored(where: str = "") -> Reading:
-                with LogStore(args.store_file or None, create=False) as store:
-                    got = store.read(where, since, until)
-                    if where:
-                        got.notes.insert(0, f"only what fits this was taken from the store: {where}")
-                    return got
         if args.by or args.chart:
             return _count_logs(args, paths, since, until, zone, not_read)
         if args.follow:
@@ -1837,14 +1830,21 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                 print(json.dumps(e.to_dict()) if args.format == "json" else line(e), flush=True)
             return 0
         if not args.format and sys.stdout.isatty() and "-" not in args.args:
-            from .bench.logs_ui import run_logs
             if args.stored:
-                run_logs(lambda: stored(args.filter), "", mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+                from .bench.logsearch import Search
+                from .bench.logsearch_ui import run_search
+                LogStore(args.store_file or None, create=False).close()
+                run_search(args.store_file or None, Search(args.filter, args.since, args.until), mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
                 return 0
+            from .bench.logs_ui import run_logs
             run_logs((lambda: read_logs(paths, since=since, until=until, zone=zone)) if paths else lambda: read_own_log(since, until, everything=args.everything),
                      args.filter, (lambda stop: follow_logs(args.args, everything=args.everything, zone=zone, stop=stop)) if not until else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
             return 0
-        got = stored(args.filter) if args.stored else read_logs(paths, args.filter, since, until, zone) if paths else read_own_log(since, until, args.filter, args.everything)
+        if args.stored:
+            with LogStore(args.store_file or None, create=False) as store:
+                got = store.read(args.filter, since, until)
+        else:
+            got = read_logs(paths, args.filter, since, until, zone) if paths else read_own_log(since, until, args.filter, args.everything)
     except KeyboardInterrupt:
         return 0
     except QueryError as e:
