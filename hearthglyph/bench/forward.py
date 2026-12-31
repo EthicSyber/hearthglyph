@@ -184,7 +184,7 @@ def _read_key(text: str) -> tuple[bytes, bytes]:
     except (binascii.Error, ValueError):
         data = b""
     if len(data) != 51 or data[50]:
-        raise LogError(f"that isn't a key, or not all of it: it has {len(got)} letters, and a key has {_KEY_LONG}", hint="hearthglyph logs --new-key NAME makes one, on the computer with the collector")
+        raise LogError(f"that isn't a key, or not all of it: it has {len(got)} of the {_KEY_LONG} letters a key has", hint="hearthglyph logs --new-key NAME makes one, on the computer with the collector")
     return data[:32], data[32:50]
 
 
@@ -248,6 +248,7 @@ class _Line:
 
     def __init__(self, sock: Any, stop: Stop):
         self.sock, self.stop, self.rest = sock, stop, b""
+        self.ended = False                                             # set by another thread, when a newer line takes its place
 
     def send(self, thing: Any) -> None:
         data = zlib.compress(json.dumps(thing, default=str).encode("utf-8", "surrogatepass"), 3)
@@ -270,7 +271,7 @@ class _Line:
                     raise ValueError("too long")
             if len(self.rest) >= need:
                 break
-            if self.stop():
+            if self.ended or self.stop():
                 raise ConnectionAbortedError("it's stopping")
             try:
                 got = self.sock.recv(65_536)
@@ -313,7 +314,7 @@ class Receiver:
         except (OSError, ssl.SSLError) as e:
             raise LogError(f"{path} is damaged: {e}", hint="delete it, and make new keys") from None
         self._lock = threading.Lock()
-        self._here: dict[str, tuple[Any, threading.Lock]] = {}         # the line each computer has now
+        self._here: dict[str, tuple[_Line, threading.Lock]] = {}         # the line each computer has now
         self.connected: set[str] = set()
 
     def serve(self, plain: socket.socket, address: str) -> None:
@@ -355,10 +356,11 @@ class Receiver:
         with self._lock:
             before = self._here.get(name)
             turn = before[1] if before else threading.Lock()
-            self._here[name] = line.sock, turn
+            self._here[name] = line, turn
         if before:                                                     # the line broke, and this end hadn't noticed
+            before[0].ended = True                                     # Windows doesn't wake what's reading a line that's shut down, so it looks for itself
             try:
-                before[0].shutdown(socket.SHUT_RDWR)
+                socket.socket.shutdown(before[0].sock, socket.SHUT_RDWR)                     # not ssl's own, which leaves the line open without its encryption
             except OSError:
                 pass
         if not turn.acquire(timeout=10):
@@ -391,7 +393,7 @@ class Receiver:
                 line.send({"got": at})
         finally:
             with self._lock:
-                if self._here.get(name, (None,))[0] is line.sock:
+                if self._here.get(name, (None,))[0] is line:
                     self.connected.discard(name)
             turn.release()
 
@@ -614,8 +616,15 @@ def keep_key(host: str, port: int, key: str) -> None:
         raise LogError(f"can't write {path}: {e.strerror or e}") from None
 
 
+def _said() -> str:
+    line = sys.stdin.readline()
+    if not line:
+        raise EOFError
+    return line
+
+
 def ask_key(prompt: str = "Key: ") -> str:
-    """Ask for a key without showing it.
+    """Ask for a key without showing it. EOFError if there's nobody to ask.
 
     ``getpass`` reads the console a letter at a time on Windows, where ctrl+v can then be a letter like any other and nothing is pasted. So there the
     console reads the line itself, as it does for any program, and only what's typed isn't shown."""
@@ -627,11 +636,11 @@ def ask_key(prompt: str = "Key: ") -> str:
     try:
         console = WindowsConsole(sys.stdin.fileno())
     except (HearthglyphException, OSError, ValueError):                # it isn't a console, but something like one
-        return sys.stdin.readline()
+        return _said()
     before = console.input_mode
     console.k.SetConsoleMode(console.hin, (before | ENABLE_LINE_INPUT | ENABLE_PROCESSED_INPUT) & ~ENABLE_ECHO_INPUT)
     try:
-        return sys.stdin.readline()
+        return _said()
     finally:
         console.k.SetConsoleMode(console.hin, before)
         print(file=sys.stderr)

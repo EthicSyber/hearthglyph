@@ -177,6 +177,20 @@ def test_the_newest_line_of_a_computer_is_the_one_that_counts(two):
         new.sock.close()
 
 
+def test_the_newest_line_where_shutting_one_down_wakes_nobody(two, monkeypatch):
+    """As on Windows: what reads the older line has to look for itself."""
+    monkeypatch.setattr(socket.socket, "shutdown", lambda self, how: None)
+    with two.taking() as t:
+        old, _ = two.forwarder()._connect()
+        start = time.monotonic()
+        new, _ = two.forwarder()._connect()
+        assert time.monotonic() - start < 8 and t.what.receiver.connected == {"omen"}
+        with pytest.raises(OSError):
+            old.take(5)
+        old.sock.close()
+        new.sock.close()
+
+
 def test_a_wrong_key_adds_nothing(two, tmp_path):
     with two.taking():
         fingerprint, _ = forward._read_key(two.key)
@@ -299,7 +313,7 @@ def test_the_waiting_file_stays_small(two, monkeypatch):
     monkeypatch.setattr(forward, "_KEEP_SENT", 0)
     with two.taking(), two.sending() as s:
         until(lambda: len(two.words()) == 50)
-        until(lambda: s.what.waiting == 0)
+        until(lambda: s.what.sent == 50)                       # and it has heard that they arrived
         s.what._tidy()
         with LogStore(s.what.path) as db:
             assert db.count() == 1                             # the newest stays, so that no number is used twice
@@ -328,6 +342,11 @@ def test_asking_for_a_key(two, monkeypatch, capsys):
         raise winconsole.TerminalError("input is not a Windows console")
     monkeypatch.setattr(winconsole, "WindowsConsole", no_console)
     assert forward.ask_key().strip() == two.key
+    for text, says in (("", "no key for mac yet"), ("x\n", "it has 1 of the 75 letters")):           # nul says it's a terminal, and ends at once
+        monkeypatch.setattr(sys, "stdin", SimpleNamespace(fileno=lambda: 0, readline=lambda text=text: text, isatty=lambda: True))
+        with pytest.raises(SystemExit):
+            main(["logs", "--forward", "mac"])
+        assert says in capsys.readouterr().err
 
 
 def test_addresses():

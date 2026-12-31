@@ -1738,14 +1738,17 @@ def _forwarder(args: argparse.Namespace, options: dict[str, Any], say: Callable[
         most = size
     key = args.key or kept_key(host, port)
     if not key:
+        nobody = LogError(f"there's no key for {host} yet", hint="--key gives it")
         if not sys.stdin.isatty():
-            raise LogError(f"there's no key for {host} yet", hint="--key gives it")
+            raise nobody
         print("On the computer with the collector, hearthglyph logs --new-key NAME makes a key for this one. It isn't shown while you paste it.", file=sys.stderr)
         for n in range(3):
-            key = ask_key()
             try:
+                key = ask_key()
                 _read_key(key)
                 break
+            except EOFError:                                           # Windows' nul says it's a terminal, and has nothing to say
+                raise nobody from None
             except LogError as e:
                 if n == 2:
                     raise
