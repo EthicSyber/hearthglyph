@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime as _dt
 import ipaddress
 import os
+import platform
 import re
 import socket
 import stat
@@ -26,12 +27,15 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass
 from hashlib import blake2b
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Sequence
 
 from .firewall import Runner, _run
 from .logs import Event, LogError, LogFile, _fits, _Lines, _words
 from .logstore import LogStore, StoreError, _private_file, store_path
 from .ownlog import _OTHERS, _UNIX, _earlier, _has_journal, follow_logs, own_logs, own_notes
+
+if TYPE_CHECKING:
+    from .forward import Receiver
 
 __all__ = ["Collector", "Gathering", "syslog_event", "parse_port", "SYSLOG_PORT"]
 
@@ -62,7 +66,7 @@ class Gathering:
 
 
 def parse_port(text: str) -> tuple[str, int]:
-    """Where to take syslog: ``5514``, ``192.168.1.10:5514`` or ``[fd00::1]:5514``. Without an address it's every one this computer has.
+    """Where to take what others send: ``5514``, ``192.168.1.10:5514`` or ``[fd00::1]:5514``. Without an address it's every one this computer has.
 
     :raises LogError: it can't be read
     """
@@ -221,8 +225,12 @@ class _Grown:
             if this.st_size > self.at + rest:                          # something more was written to the old one
                 return False
             near = _put_aside(self.path)
-            at = next((n for n, (_, st) in enumerate(near) if os.path.samestat(st, this)), len(near))
-            path, then = near[at + 1] if at + 1 < len(near) else (self.path, now)
+            at = next((n for n, (_, st) in enumerate(near) if os.path.samestat(st, this)), None)
+            if at is not None:
+                near = near[at + 1:]
+            else:                                                      # it's been deleted already, or another has its name: what was written to later came after it
+                near = [x for x in near if x[1].st_mtime_ns > this.st_mtime_ns]
+            path, then = near[0] if near else (self.path, now)
             if path == self.path:
                 self.noticed = self.noticed or _time.monotonic()
                 if _time.monotonic() - self.noticed < _LINGER:         # a program can go on writing to the old one until it's told
@@ -253,11 +261,14 @@ def _ident(f: Any) -> dict[str, Any]:
 
 
 def _begins(f: Any, place: dict[str, Any]) -> bool:
-    if os.fstat(f.fileno()).st_size < place["at"]:
+    st = os.fstat(f.fileno())
+    if st.st_size < place["at"]:
         return False
+    if not place["long"]:                                              # it was empty, so there's only its number to know it by
+        return place["file"] == [st.st_dev, st.st_ino]
     f.seek(0)
     head = f.read(place["long"])
-    return bool(place["long"]) and blake2b(head, digest_size=8).hexdigest() == place["start"]
+    return blake2b(head, digest_size=8).hexdigest() == place["start"]
 
 
 def _same_file(path: Path, place: dict[str, Any]) -> bool:
@@ -290,18 +301,19 @@ class Collector:
     :param files: files to read, and to go on reading as they grow
     :param own: whether to gather this computer's own log
     :param syslog: where to take syslog, over UDP and TCP: an address of this computer's ("" for all of them) and a port
-    :param allow: the networks syslog is taken from (private addresses unless you say)
+    :param receive: where to take events that a :class:`~hearthglyph.bench.forward.Forwarder` on another computer sends, likewise
+    :param allow: the networks those two are taken from (private addresses unless you say)
     :param where: keep only what fits a filter
     :param everything: on macOS, everything its log has
     :param zone: the time zone of times that don't say theirs
     :param problem: what's told when something can't be read, once for each thing
     """
 
-    def __init__(self, store: "str | os.PathLike[str] | None" = None, files: Sequence["str | os.PathLike[str]"] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (),
+    def __init__(self, store: "str | os.PathLike[str] | None" = None, files: Sequence["str | os.PathLike[str]"] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (),
                  allow: Sequence[Any] = (), where: str = "", everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = lambda words: None,
                  run: Runner = _run, system: str = ""):
         self.path = Path(store).expanduser() if store is not None else store_path()
-        self.own, self.syslog, self.allow, self.everything, self.zone = own, list(syslog), [ipaddress.ip_network(x, strict=False) for x in allow], everything, zone
+        self.own, self.syslog, self.receive, self.allow, self.everything, self.zone = own, list(syslog), list(receive), [ipaddress.ip_network(x, strict=False) for x in allow], everything, zone
         self.fits = _fits(where)
         self.where = where
         self._problem, self._told = problem, OrderedDict()             # type: ignore[var-annotated]
@@ -331,6 +343,7 @@ class Collector:
         self._dropped: dict[str, int] = {}
         self._senders: "OrderedDict[str, tuple[float, float]]" = OrderedDict()
         self._lock = threading.Lock()
+        self.receiver: "Receiver | None" = None
         self.senders: set[str] = set()                                 # the devices that have sent something
         self.refused: set[str] = set()                                 # and those it wasn't taken from
         self.failed: BaseException | None = None
@@ -370,9 +383,16 @@ class Collector:
                 work.append((self._keep_syslog, Gathering("syslog")))
                 self._doors = [threading.Thread(target=self._post if door.type == socket.SOCK_DGRAM else self._calls, args=(door,), daemon=True, name="syslog") for door in doors]
                 threads += self._doors
-            if not work:
+            if self.receive:
+                from .forward import Receiver
+                g = Gathering("other computers")
+                self.receiver = Receiver(self.path, lambda store, events, new, note=None: self._add(store, g, events, new, note), self._over.is_set, self.tell)
+                threads += [threading.Thread(target=self._calls, args=(door, self._taking), daemon=True, name="receive")
+                            for where in self.receive for door in self._open(*where, "events", (socket.SOCK_STREAM,))]
+                self.gathering = [g]
+            if not work and not self.receive:
                 raise LogError("there's nothing here to gather", hint="name a file, or take syslog from other devices")
-            self.gathering = [g for _, g in work]
+            self.gathering = [g for _, g in work] + self.gathering
             for do, g in work:
                 threads.append(threading.Thread(target=self._kept_up, args=(do, g), daemon=True, name=f"gather {g.name}"))
             for t in threads:
@@ -433,10 +453,11 @@ class Collector:
 
     def _add(self, store: LogStore, g: Gathering, events: Iterable[Event], new: bool, note: tuple[str, Any] | None = None) -> None:
         got = store.add((e for e in events if self.fits(e)), new=new, note=note)
-        g.added += got.added
-        g.already += got.already
-        if got.added:
-            g.last = _dt.datetime.now().astimezone()
+        with self._lock:
+            g.added += got.added
+            g.already += got.already
+            if got.added:
+                g.last = _dt.datetime.now().astimezone()
 
     # ---- this computer
     def _own(self, g: Gathering) -> None:
@@ -448,6 +469,7 @@ class Collector:
             since = _dt.datetime.fromtimestamp(before, _dt.timezone.utc) if isinstance(before, (int, float)) else began - _dt.timedelta(hours=1 if self._system == "darwin" else 24)
             new: "deque[Event]" = deque()
             ended: list[BaseException | None] = []
+            here = platform.node().partition(".")[0]                   # macOS leaves it out, and the store can have several computers' events
             over = threading.Event()
 
             def listen() -> None:
@@ -455,6 +477,7 @@ class Collector:
                     for e in follow_logs(everything=self.everything, zone=self.zone, stop=lambda: self._over.is_set() or over.is_set(), problem=self.tell, run=self._run, system=self._system):
                         while len(new) >= _MOST_WAITING and not over.is_set() and not self._over.is_set():
                             _time.sleep(0.05)
+                        e.host = e.host or here
                         new.append(e)
                     ended.append(None)
                 except Exception as e:                                 # noqa: BLE001 - raised below
@@ -468,6 +491,7 @@ class Collector:
                         for e in log:
                             if self._over.is_set():
                                 return
+                            e.host = e.host or here
                             yield e
                     try:
                         self._add(store, g, careful(), False)
@@ -558,10 +582,10 @@ class Collector:
             raise LogError(f"can't read {grown.path}: {e.strerror or e}") from None
 
     # ---- syslog
-    def _open(self, host: str, port: int) -> list[socket.socket]:
+    def _open(self, host: str, port: int, what: str = "syslog", kinds: Sequence[int] = (socket.SOCK_DGRAM, socket.SOCK_STREAM)) -> list[socket.socket]:
         family = socket.AF_INET6 if ":" in host else socket.AF_INET
         out = []
-        for kind in (socket.SOCK_DGRAM, socket.SOCK_STREAM):
+        for kind in kinds:
             s = socket.socket(family, kind)
             self._sockets.append(s)
             try:
@@ -577,7 +601,7 @@ class Collector:
                     s.listen(20)
             except OSError as e:
                 hint = "ports under 1024 need administrator rights" if isinstance(e, PermissionError) else "another program may be using it" if "in use" in str(e).lower() else None
-                raise LogError(f"can't take syslog on port {port}: {e.strerror or e}", hint=hint) from None
+                raise LogError(f"can't take {what} on port {port}: {e.strerror or e}", hint=hint) from None
             s.settimeout(_WAIT)
             out.append(s)
         return out
@@ -596,7 +620,7 @@ class Collector:
                 if first:
                     self.refused.add(address)
             if first:
-                self.tell(f"syslog from {address} isn't taken: --allow {address} would take it")
+                self.tell(f"what {address} sends isn't taken: --allow {address} would take it")
         return ok
 
     def _came(self, data: bytes, sender: str) -> None:
@@ -634,7 +658,7 @@ class Collector:
             if self._taken(who[0]):
                 self._came(data, who[0])
 
-    def _calls(self, door: socket.socket) -> None:
+    def _calls(self, door: socket.socket, serve: "Callable[[socket.socket, str], None] | None" = None) -> None:
         """Take connections over TCP."""
         lines: list[threading.Thread] = []
         while not self._over.is_set():
@@ -650,11 +674,22 @@ class Collector:
             if not self._taken(who[0]) or len(lines) >= _MOST_CONNECTIONS:
                 line.close()
                 continue
-            t = threading.Thread(target=self._call, args=(line, who[0]), daemon=True, name="syslog connection")
+            t = threading.Thread(target=serve or self._call, args=(line, who[0]), daemon=True, name="connection")
             lines.append(t)
             t.start()
         for t in lines:
             t.join(2)
+
+    def _taking(self, line: socket.socket, address: str) -> None:
+        """One connection from another computer's forwarder."""
+        assert self.receiver is not None
+        try:
+            self.receiver.serve(line, address)
+        except StoreError as e:
+            if "busy" not in (e.hint or ""):
+                self.failed = e
+            else:
+                self.tell(e.message)
 
     def _call(self, line: socket.socket, sender: str) -> None:
         """One connection: messages each on a line, or each with its length before it."""

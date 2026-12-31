@@ -151,7 +151,7 @@ def build_parser() -> argparse.ArgumentParser:
     net.add_argument("--name", default=None, help="your name in the game")
     net.add_argument("--join", metavar="ADDRESS", default=None,
                      help="duel: join the fight hosted at ADDRESS (for a card game: hearthglyph join ADDRESS)")
-    net.add_argument("--key", default=None, help="duel: with --join, the key the host was given")
+    net.add_argument("--key", default=None, help="duel: with --join, the key the host was given. logs: with --forward, the key from the collector (it asks if you leave this out)")
     net.add_argument("--lag", type=float, default=0, metavar="MS",
                      help="duel: hold up what you send by MS milliseconds, to try a slower line")
     tools = ap.add_argument_group("view and new")
@@ -320,8 +320,15 @@ def build_parser() -> argparse.ArgumentParser:
                     "It carries on where it left off the next time")
     lg.add_argument("--syslog", metavar="PORT", nargs="?", const="5514", default="", help="with --collect: take syslog that routers and other devices send, over UDP and TCP "
                     "(default port 5514). 192.168.1.10:5514 takes it on one address only")
-    lg.add_argument("--allow", metavar="NETWORKS", default="", help="with --syslog: whose to take, with commas between: 192.168.1.1,10.0.0.0/8 (default: private addresses)")
-    lg.add_argument("--not-own", action="store_true", help="with --collect: leave out this computer's own log")
+    lg.add_argument("--receive", metavar="PORT", nargs="?", const="5515", default="", help="with --collect: take the events that --forward on another computer sends, "
+                    "encrypted (default port 5515)")
+    lg.add_argument("--new-key", metavar="NAME", default="", help="make the key another computer needs to send its events here, and call that computer NAME")
+    lg.add_argument("--list-keys", action="store_true", help="list the computers that have a key, and when they last sent something")
+    lg.add_argument("--forget-key", metavar="NAME", default="", help="take a computer's key back: it can't send any more")
+    lg.add_argument("--forward", metavar="ADDRESS", default="", help="send this computer's own log, and files you name as they grow, to the collector at ADDRESS until ctrl+c, "
+                    "encrypted. It asks for the key the first time. While the collector can't be reached, events wait")
+    lg.add_argument("--allow", metavar="NETWORKS", default="", help="with --syslog and --receive: whose to take, with commas between: 192.168.1.1,10.0.0.0/8 (default: private addresses)")
+    lg.add_argument("--not-own", action="store_true", help="with --collect or --forward: leave out this computer's own log")
     lg.add_argument("--stored", action="store_true", help="show the store's events, with --filter, --since and --until, instead of reading a log")
     lg.add_argument("--limit", metavar="HOW MUCH", default="", help="how much the store keeps, and for how long: 90d, 2GB, or 90d,2GB (it's 2GB, for ever, until you say). "
                     "What's over that is deleted, the oldest first")
@@ -1623,6 +1630,7 @@ def _store_logs(args: argparse.Namespace, paths: list[Any], since: Any, until: A
 
 def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
     """Gather events until it's told to stop."""
+    import ipaddress
     import shutil
     import signal
     import threading
@@ -1636,16 +1644,27 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
     def say(words: str) -> None:
         with told:
             print(("\r\x1b[K" if live else "") + "· " + one_line(words), file=sys.stderr, flush=True)
-    try:
-        ports = [parse_port(args.syslog)] if args.syslog else []
-    except LogError as e:
-        if "/" in args.syslog or "." in args.syslog:
-            raise LogError(f"--syslog takes a port, not {args.syslog!r}", hint="with files too: hearthglyph logs --collect FILE --syslog") from None
-        raise e
-    try:
-        collector = Collector(args.store_file or None, args.args, not args.not_own, ports, [x.strip() for x in args.allow.split(",") if x.strip()], args.filter, args.everything, zone, say)
-    except ValueError as e:
-        raise LogError(f"--allow: {e}") from None
+    def where(option: str, text: str) -> list[tuple[str, int]]:
+        try:
+            return [parse_port(text)] if text else []
+        except LogError:
+            if "/" in text or "." in text:
+                raise LogError(f"{option} takes a port, not {text!r}", hint=f"with files too: hearthglyph logs --collect FILE {option}") from None
+            raise
+    ports, doors = where("--syslog", args.syslog), where("--receive", args.receive)
+    allow = [x.strip() for x in args.allow.split(",") if x.strip()]
+    for x in allow:
+        try:
+            ipaddress.ip_network(x, strict=False)
+        except ValueError as e:
+            raise LogError(f"--allow: {e}") from None
+    options: dict[str, Any] = dict(files=args.args, own=not args.not_own, syslog=ports, allow=allow, where=args.filter, everything=args.everything, zone=zone, problem=say)
+    forwarder = None
+    if args.forward:
+        forwarder = _forwarder(args, options, say)
+        collector = forwarder.collector
+    else:
+        collector = Collector(args.store_file or None, receive=doors, **options)
     over = threading.Event()
     before = {}
     for name in ("SIGTERM", "SIGHUP"):                                 # closing the terminal, or turning the computer off
@@ -1659,21 +1678,26 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
         nonlocal shown
         now = time.monotonic()
         if shown == 0.0:
-            places = ", ".join(one_line(g.name) for g in collector.gathering)
-            print(f"Gathering into {collector.path}, until ctrl+c: {places}" + (f" on port {ports[0][1]}" if ports else ""), file=sys.stderr, flush=True)
+            to = f"Sending to {args.forward}" if forwarder else f"Gathering into {collector.path}"
+            on = [f"syslog on port {n}" for _, n in ports] + [f"other computers on port {n}" for _, n in doors]
+            print(f"{to}, until ctrl+c: " + ", ".join([one_line(g.name) for g in collector.gathering if g.name not in ("syslog", "other computers")] + on), file=sys.stderr, flush=True)
         if live and now - shown > 1:
-            parts = [f"{one_line(g.name, 30)} {'✖' if g.wrong else format(g.added, ',')}" for g in collector.gathering]
-            if ports:
-                parts[-1] += f" from {len(collector.senders):,} device{'s' * (len(collector.senders) != 1)}"
+            parts = [f"{one_line(g.name, 30)} {'✖' if g.wrong else format(g.added, ',')}"
+                     + (f" from {len(collector.senders):,} device{'s' * (len(collector.senders) != 1)}" if g.name == "syslog" else "")
+                     + (f" ({len(collector.receiver.connected):,} connected)" if g.name == "other computers" and collector.receiver else "") for g in collector.gathering]
             last = max((g.last for g in collector.gathering if g.last), default=None)
-            line = f"● added {sum(g.added for g in collector.gathering):,}: " + ", ".join(parts) + (f" · the last at {last:%H:%M:%S}" if last else "")
+            if forwarder:
+                line = f"{'●' if forwarder.connected else '○'} sent {forwarder.sent:,}" + (f", {forwarder.waiting:,} waiting" if forwarder.waiting else "") + (
+                    "" if forwarder.connected else " until the collector can be reached") + ": " + ", ".join(parts)
+            else:
+                line = f"● added {sum(g.added for g in collector.gathering):,}: " + ", ".join(parts) + (f" · the last at {last:%H:%M:%S}" if last else "")
             from .term.width import truncate
             with told:
                 print("\r\x1b[K" + truncate(line, max(20, shutil.get_terminal_size((100, 24)).columns - 1)), end="", file=sys.stderr, flush=True)
         shown = shown if live and now - shown <= 1 else now
         return over.is_set()
     try:
-        collector.run(stop)
+        (forwarder or collector).run(stop)
     except KeyboardInterrupt:
         pass
     finally:
@@ -1683,11 +1707,75 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
             signal.signal(getattr(signal, name), how)
     added = sum(g.added for g in collector.gathering)
     minutes = (time.monotonic() - began) / 60
-    print(f"added {added:,} event{'s' * (added != 1)} in " + (f"{minutes:,.0f} minutes" if minutes >= 2 else f"{minutes * 60:.0f} seconds"))
+    done, n = ("sent", forwarder.sent) if forwarder else ("added", added)
+    print(f"{done} {n:,} event{'s' * (n != 1)} in " + (f"{minutes:,.0f} minutes" if minutes >= 2 else f"{minutes * 60:.0f} seconds"))
     for g in collector.gathering:
-        say(f"{g.name}: {g.added:,} added" + (f", {g.already:,} there already" if g.already else "") + (f". {g.wrong}" if g.wrong else ""))
+        say(f"{g.name}: {g.added:,} {'gathered' if forwarder else 'added'}" + (f", {g.already:,} there already" if g.already else "") + (f". {g.wrong}" if g.wrong else ""))
+    if forwarder:
+        with LogStore(forwarder.path) as store:
+            left = store.count_after(store.noted("sent") or 0)
+        if left:
+            say(f"{left:,} event{'s' * (left != 1)} couldn't be sent yet: {'they wait' if left != 1 else 'it waits'} here for the next time")
+        return 0
     with LogStore(args.store_file or None) as store:
         say(store.summary)
+    return 0
+
+
+def _forwarder(args: argparse.Namespace, options: dict[str, Any], say: Callable[[str], None]) -> Any:
+    """What sends events to a collector, with a key that works, or that may once the collector can be reached."""
+    from .bench.forward import Forwarder, keep_key, kept_key, parse_collector
+    from .bench.logs import LogError
+    from .bench.logstore import GIGABYTE, parse_limits
+    host, port = parse_collector(args.forward)
+    most = GIGABYTE // 2
+    if args.limit:
+        size, age = parse_limits(args.limit)
+        if age is not None or size is None:
+            raise LogError("with --forward, --limit is how large the file of waiting events can get: 500MB")
+        most = size
+    key = args.key or kept_key(host, port)
+    if not key:
+        if not sys.stdin.isatty():
+            raise LogError(f"there's no key for {host} yet", hint="--key gives it")
+        import getpass
+        print("On the computer with the collector, hearthglyph logs --new-key NAME makes a key for this one. It isn't shown while you paste it.", file=sys.stderr)
+        key = getpass.getpass("Key: ")
+    out = Forwarder(host, key, port, most=most, **options)
+    try:
+        out.check()
+    except OSError as e:
+        say(f"can't reach the collector at {host}, port {port}, yet: {e.strerror or e or 'no answer'}")
+    keep_key(host, port, key)
+    return out
+
+
+def _log_keys(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """The keys of the computers that send their events here."""
+    from .bench.forward import FORWARD_PORT, forget_key, keys, new_key
+    from .bench.logstore import store_path
+    from .errors import HearthglyphException
+    from .term.net import local_addresses
+    path = args.store_file or store_path()
+    try:
+        if args.forget_key:
+            forget_key(path, args.forget_key)
+            print(f"{args.forget_key} can't send any more. What it has sent stays")
+        if args.new_key:
+            key = new_key(path, args.new_key)
+            here = next(iter(local_addresses()), "ADDRESS")
+            print(key)
+            print(f"· this is {args.new_key}'s key. It isn't shown again, and whoever has it can add events here, so don't send it where others can read it\n"
+                  f"· here:  hearthglyph logs --collect --receive\n· on {args.new_key}:  hearthglyph logs --forward {here}\n"
+                  f"· it asks for the key the first time. If this computer has a firewall, it has to let port {FORWARD_PORT} in", file=sys.stderr)
+        if args.list_keys:
+            found = keys(path)
+            for name, k in found.items():
+                print(f"{name:<24} made {k['made'][:10]}, " + (f"last sent something {k['last'][:16].replace('T', ' ')}" if k["last"] else "has sent nothing yet"))
+            if not found:
+                print("no computer has a key yet: --new-key NAME makes one", file=sys.stderr)
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     return 0
 
 
@@ -1856,12 +1944,18 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--by and --chart count what's there: they go without --store and --follow")
     if args.by and args.chart and args.format == "csv":
         ap.error("--by with --chart prints --format text or json")
-    if (args.syslog or args.allow or args.not_own) and not args.collect:
+    if args.new_key or args.list_keys or args.forget_key:
+        return _log_keys(args, ap)
+    if (args.syslog or args.allow or args.not_own) and not (args.collect or args.forward):
         ap.error("--syslog, --allow and --not-own go with --collect")
-    if args.allow and not args.syslog:
-        ap.error("--allow says whose syslog is taken: it goes with --syslog")
-    if args.collect and (args.store or args.stored or args.follow or args.by or args.chart or args.since or args.until or args.format):
-        ap.error("--collect adds events to the store as they happen: it goes with files, --syslog, --filter, --limit, --everything, --zone and --store-file")
+    if args.receive and not args.collect:
+        ap.error("--receive goes with --collect")
+    if args.allow and not (args.syslog or args.receive):
+        ap.error("--allow says whose syslog and events are taken: it goes with --syslog or --receive")
+    if args.forward and (args.collect or args.store_file):
+        ap.error("--forward sends events to a collector on another computer, and keeps none here: it goes without --collect and --store-file")
+    if (args.collect or args.forward) and (args.store or args.stored or args.follow or args.by or args.chart or args.since or args.until or args.format):
+        ap.error(("--forward sends" if args.forward else "--collect adds events to the store") + " as they happen: it goes with files, --syslog, --filter, --limit, --everything and --zone")
     keeping = args.store or args.stored or args.limit or args.collect
     if args.store_file and not keeping:
         ap.error("--store-file says where the store is: it goes with --store, --stored, --collect, --search or --limit")
@@ -1871,9 +1965,9 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--stored shows what's in the store: it goes without files, --store and --everything")
     if args.store and args.format:
         ap.error("--store adds events and shows none: --stored --format shows them")
-    if args.limit and args.args and not (args.store or args.collect):
+    if args.limit and args.args and not (args.store or args.collect or args.forward):
         ap.error("--limit is for the store: with files, it goes with --store")
-    if args.everything and args.args and not args.collect:
+    if args.everything and args.args and not (args.collect or args.forward):
         ap.error("--everything is for this computer's own log: a file is always read whole")
 
     def line(e: Event) -> str:
@@ -1886,9 +1980,9 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         zone = parse_zone(args.zone) if args.zone else None
         since = parse_moment(args.since) if args.since else None
         until = parse_moment(args.until, end=True) if args.until else None
-        if args.limit:
+        if args.limit and not args.forward:
             _store_limits(args)
-        if args.collect:
+        if args.collect or args.forward:
             return _collect_logs(args, zone)
         if args.limit and not (args.store or args.stored):
             return 0

@@ -980,6 +980,27 @@ hearthglyph logs --collect --syslog=192.168.1.10:5514 --allow 192.168.1.1 --not-
   own in `said_time`.
 - One collector at a time adds to a store. Searching it meanwhile is fine.
 
+**From several computers:** the collector runs on one, and the others send it what they gather.
+
+```sh
+hearthglyph logs --new-key omen                                # on the collector's computer: a key for the one you'll call omen
+hearthglyph logs --collect --receive                           # there too: this computer's own log, and what others send to port 5515
+hearthglyph logs --forward 192.168.1.10                        # on the omen: its own log. It asks for the key the first time
+hearthglyph logs --stored --filter 'via == "omen"'             # what came from it
+```
+
+- `--forward` takes files, `--filter`, `--not-own` and `--syslog` as `--collect` does, so a computer can send only what matters: `--filter 'level >= warn'`.
+- What's sent is encrypted with the TLS that comes with Python. The key holds a secret and the fingerprint of the collector's certificate, so nothing,
+  not even the key, is sent to anything else that answers at that address.
+- Copy the key by a way you trust, such as a password manager or a USB stick. Whoever has it can add events, though not read or delete any.
+  `--forget-key omen` takes it back at once. `--list-keys` shows who has one, and when they last sent something.
+- While the collector can't be reached, events wait in a file only your account can read, and are sent when it's back, also after a restart. It
+  keeps up to 500 MB, or what `--limit` says; if it fills up, the oldest go. What's been sent is deleted from it after a day.
+- The name you gave the computer is in `via`, whatever the events say about themselves.
+- Events are only taken from private addresses unless `--allow` says others. The collector's firewall has to let port 5515 in.
+- The key that's kept on the sending computer, and the collector's certificate (`logs.db.pem`, beside the store), are files only your account can
+  read. If the certificate is lost, every computer needs a new key.
+
 **Searching them:** a filter goes over the whole store. `--by` counts by a field, or several together, and `--chart` shows when it was.
 
 ```sh

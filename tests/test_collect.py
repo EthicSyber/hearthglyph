@@ -255,6 +255,23 @@ def free_port():
         return s.getsockname()[1]
 
 
+def test_a_file_that_was_empty_is_known_again(tmp_path):
+    """Nothing in it yet when it was last seen, then written to and put aside while nothing was gathering."""
+    log = tmp_path / "app.log"
+    log.write_text("", encoding="utf-8")
+    with Running(tmp_path, files=[log]) as c:
+        def seen():
+            with LogStore(c.path) as store:
+                return store.noted(f"gathered: {log}")
+        c.until(seen)
+    log.write_text(line("one"), encoding="utf-8")
+    log.rename(tmp_path / "app.log.1")
+    log.write_text(line("two"), encoding="utf-8")
+    with Running(tmp_path, files=[log]) as c:
+        c.until(lambda: len(c.words()) == 2)
+    assert c.words() == ["one", "two"]
+
+
 def test_syslog_over_the_network(tmp_path):
     port = free_port()
     with Running(tmp_path, syslog=[("127.0.0.1", port)]) as r:
@@ -359,3 +376,22 @@ def test_the_screen_keeps_up(tmp_path):
         app.feed("f")
         app.step()
         assert app.wait_until(lambda: scene.total == 4 and not scene.finding)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows won't let an open file's name be taken")
+def test_put_aside_twice_before_it_was_noticed(tmp_path, monkeypatch):
+    """Only one old file is kept, so the second takes the first one's name while the first is still being read."""
+    monkeypatch.setattr(collect, "_LINGER", 1.0)
+    log, old = tmp_path / "app.log", tmp_path / "app.log.1"
+    old.write_text(line("long ago"), encoding="utf-8")
+    os.utime(old, (1e9, 1e9))
+    log.write_text(line("one"), encoding="utf-8")
+    with Running(tmp_path, files=[log]) as c:
+        c.until(lambda: c.words() == ["one"])
+        time.sleep(0.05)
+        for words in ("two", "three"):
+            os.replace(log, old)
+            log.write_text(line(words), encoding="utf-8")
+            time.sleep(0.05)
+        c.until(lambda: len(c.words()) == 3)
+    assert c.words() == ["one", "two", "three"]

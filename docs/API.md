@@ -111,6 +111,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: Windows event log files](#workbench-windows-event-log-files)
 - [Workbench: the store of events](#workbench-the-store-of-events)
 - [Workbench: gathering events](#workbench-gathering-events)
+- [Workbench: sending events to another computer](#workbench-sending-events-to-another-computer)
 - [Workbench: searching events](#workbench-searching-events)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: the log search screen](#workbench-the-log-search-screen)
@@ -8864,6 +8865,10 @@ The store, opened. It's made if it isn't there. Several programs can have it ope
 - `.note(name: str, value: Any) -> None` — Keep a value in the store, by name: anything JSON has.
 - `.noted(name: str) -> Any` — A value that `note` or `add` kept, or None.
 - `.add_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None) -> Added` — Add what's in files, in folders of them, or in logs that are open.
+- `.notes(begins: str) -> dict[str, Any]` — The values kept under every name that begins with something, by the rest of the name.
+- `.after(number: int, most: int) -> Iterator[Event]` — The events that were added after the one with that number, in that order.
+- `.count_after(number: int) -> int` — How many events were added after the one with that number.
+- `.remove_sent(number: int, age: int) -> int` — Delete events up to a number that were added more than `age` seconds ago. The newest stays, so that no number is used twice.
 - `.events(since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = '', newest: bool = False) -> Iterator[Event]` — Its events in order of time, each as it was when it was added.
 - `.around(event: Event, most: int = 100, host: bool = True) -> list[Event]` — What happened just before an event of the store's and just after it, in order of time, with the event itself.
 - `.count(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — How many of its events fit.
@@ -8919,7 +8924,7 @@ The store can't be opened, read or written.
 
 `hearthglyph.bench.collect` — What ``hearthglyph logs --collect`` uses: this computer's own log, files as they grow and syslog from other devices, kept in the store as they come.
 
-### `Collector(store: 'str | os.PathLike[str] | None' = None, files: Sequence['str | os.PathLike[str]'] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), allow: Sequence[Any] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '')`
+### `Collector(store: 'str | os.PathLike[str] | None' = None, files: Sequence['str | os.PathLike[str]'] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (), allow: Sequence[Any] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '')`
 
 *class*
 
@@ -8929,7 +8934,8 @@ Gathers events into the store until it's told to stop.
 - `files` — files to read, and to go on reading as they grow
 - `own` — whether to gather this computer's own log
 - `syslog` — where to take syslog, over UDP and TCP: an address of this computer's ("" for all of them) and a port
-- `allow` — the networks syslog is taken from (private addresses unless you say)
+- `receive` — where to take events that a `hearthglyph.bench.forward.Forwarder` on another computer sends, likewise
+- `allow` — the networks those two are taken from (private addresses unless you say)
 - `where` — keep only what fits a filter
 - `everything` — on macOS, everything its log has
 - `zone` — the time zone of times that don't say theirs
@@ -8956,9 +8962,55 @@ computer is `sender`, and the time is when it came. A time more than a day off i
 
 *function*
 
-Where to take syslog: `5514`, `192.168.1.10:5514` or `[fd00::1]:5514`. Without an address it's every one this computer has.
+Where to take what others send: `5514`, `192.168.1.10:5514` or `[fd00::1]:5514`. Without an address it's every one this computer has.
 
 :raises LogError: it can't be read
+
+## Workbench: sending events to another computer
+
+`hearthglyph.bench.forward` — What ``hearthglyph logs --forward`` and ``--new-key`` use. The other end is a ``Collector`` with ``receive``.
+
+### `Forwarder(host: str, key: str, port: int = 5515, waiting: 'str | os.PathLike[str] | None' = None, most: int = 500000000, **options: Any)`
+
+*class*
+
+Gathers events as a `hearthglyph.bench.collect.Collector` does, and sends them to the one on another computer.
+
+- `host` — that computer's address
+- `key` — the key it made for this one
+- `port` — its port
+- `waiting` — the file events wait in (one in the folder for hearthglyph's data, for each key, unless you say). It isn't kept: what's been sent is deleted
+    after a day
+- `most` — how large that can get, in bytes. If the collector can't be reached for so long that it's full, the oldest events are deleted
+- `options` — `files`, `own`, `syslog`, `allow`, `where`, `everything`, `zone` and `problem`, as for the collector
+:raises LogError: it isn't a key, or there's something it can't gather
+
+- `.check() -> None` — Try the key.
+- `.run(stop: Stop = <lambda>) -> None` — Gather and send until `stop()` says so. What hasn't been sent then waits for the next time.
+
+### `new_key(store: 'str | os.PathLike[str]', name: str) -> str`
+
+*function*
+
+Make a key that lets a computer send its events to the collector of a store. It can't be shown again: the store only keeps what tells it's right.
+
+- `store` — the collector's store
+- `name` — what to call the computer
+:raises LogError: there's a key with that name, or it can't be a name
+
+### `keys(store: 'str | os.PathLike[str]') -> dict[str, dict[str, Any]]`
+
+*function*
+
+The computers that have a key to a store's collector: when it was `made`, and when they `last` sent something.
+
+### `forget_key(store: 'str | os.PathLike[str]', name: str) -> None`
+
+*function*
+
+Take a key back: that computer can't send any more. What it has sent stays.
+
+:raises LogError: there's no key with that name
 
 ## Workbench: searching events
 

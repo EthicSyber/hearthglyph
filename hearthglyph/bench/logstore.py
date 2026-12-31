@@ -415,10 +415,10 @@ class LogStore:
                 gone += self._db.execute("DELETE FROM events WHERE place < ?", (int((_time.time() - age) * 1e6),)).rowcount
             while (size := self.size) > most:
                 n = self._one("SELECT count(*) FROM events")
-                if not n:
+                if n < 2:                                              # the newest stays, so that no number is used twice
                     break
-                few = min(n, max(1, int(n * (1 - 0.95 * most / size))))               # a little more than is needed, so that it isn't at it all the time
-                gone += self._db.execute("DELETE FROM events WHERE id IN (SELECT id FROM events ORDER BY place, id LIMIT ?)", (few,)).rowcount
+                few = min(n - 1, max(1, int(n * (1 - 0.95 * most / size))))               # a little more than is needed, so that it isn't at it all the time
+                gone += self._db.execute("DELETE FROM events WHERE id IN (SELECT id FROM events WHERE id < (SELECT max(id) FROM events) ORDER BY place, id LIMIT ?)", (few,)).rowcount
             if gone:
                 self._db.executescript("PRAGMA incremental_vacuum")    # with execute, Python 3.11 gives back one page and stops
                 self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
@@ -571,6 +571,38 @@ class LogStore:
                 out.problems.append(log.trouble)
             out.files.append(log)
         return out
+
+    def notes(self, begins: str) -> dict[str, Any]:
+        """The values kept under every name that begins with something, by the rest of the name."""
+        begins = "note: " + begins
+        try:
+            got = self._db.execute("SELECT name, value FROM settings WHERE substr(name, 1, ?) = ? ORDER BY name", (len(begins), begins)).fetchall()
+        except self._error as e:
+            raise self._failed(e) from None
+        return {name[len(begins):]: json.loads(value) for name, value in got if isinstance(value, str)}
+
+    # ---- in the order they were added
+    def after(self, number: int, most: int) -> Iterator[Event]:
+        """The events that were added after the one with that number, in that order."""
+        return map(self._event, self._rows(_COLUMNS + ", id", "id > ?", (number,), f"ORDER BY id LIMIT {int(most)}"))
+
+    def count_after(self, number: int) -> int:
+        """How many events were added after the one with that number."""
+        return next(self._rows("count(*)", "id > ?", (number,)))[0]
+
+    def remove_sent(self, number: int, age: int) -> int:
+        """Delete events up to a number that were added more than ``age`` seconds ago. The newest stays, so that no number is used twice.
+
+        :returns: how many were deleted
+        """
+        try:
+            gone = self._db.execute("DELETE FROM events WHERE id <= ? AND added <= ? AND id < (SELECT max(id) FROM events)", (number, int((_time.time() - age) * 1e6))).rowcount
+            if gone:
+                self._db.executescript("PRAGMA incremental_vacuum")
+                self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+        except self._error as e:
+            raise self._failed(e) from None
+        return gone
 
     # ---- searching
     def _narrow(self, where: str, since: _dt.datetime | None, until: _dt.datetime | None) -> tuple[str, list[Any], Any]:

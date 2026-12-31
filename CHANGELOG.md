@@ -41,6 +41,10 @@ All notable changes are recorded here. The format follows
   they grow, also when they're put aside and begun again, and with `--syslog`, what routers and other devices send over UDP or TCP. It carries on
   where it left off, so nothing is missed or added twice when it's stopped. Syslog is only taken from private addresses unless `--allow` says
   whose, and one device can't send without end. In Python it's `hearthglyph.bench.collect.Collector`.
+- A forwarder: `hearthglyph logs --forward ADDRESS` sends one computer's events to the collector on another, which takes them with `--receive`.
+  `--new-key NAME` makes the key that's copied across once, `--list-keys` shows who has one, and `--forget-key NAME` takes it back. What's sent is
+  encrypted, and only goes to the collector the key is for. Events wait while it can't be reached, and each arrives once. A filter, `--not-own` and
+  files work as with `--collect`. In Python it's `hearthglyph.bench.forward`: `Forwarder`, `new_key`, `keys`, `forget_key`.
 - `f` on the search screen keeps up with what's added to the store.
 - `query_tree` gives a filter as a tree, for something other than rows in memory to work from.
 - Filters can compare words that have an order, such as `level >= warn`: `compile_query` and `RecordView` take `orders`.
