@@ -8869,6 +8869,7 @@ The store, opened. It's made if it isn't there. Several programs can have it ope
 - `.after(number: int, most: int) -> Iterator[Event]` — The events that were added after the one with that number, in that order.
 - `.count_after(number: int) -> int` — How many events were added after the one with that number.
 - `.remove_sent(number: int, age: int) -> int` — Delete events up to a number that were added more than `age` seconds ago. The newest stays, so that no number is used twice.
+- `.remove(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — Delete the events that `events` would give, for good.
 - `.events(since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = '', newest: bool = False) -> Iterator[Event]` — Its events in order of time, each as it was when it was added.
 - `.around(event: Event, most: int = 100, host: bool = True) -> list[Event]` — What happened just before an event of the store's and just after it, in order of time, with the event itself.
 - `.count(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — How many of its events fit.

@@ -215,6 +215,25 @@ sys.stdout.buffer.write("\\r\\n".join(events).encode("utf-16"))
     assert seen.error is None
 
 
+@pytest.mark.parametrize("first", [1, 2, 3, 5, 40, 4095, 4097])
+def test_windows_events_that_come_in_pieces(tmp_path, first):
+    """wevtutil prints the two bytes that say UTF-16 by themselves, puts nothing between its events, and an event has ends of lines within it."""
+    script = tmp_path / "wevtutil.py"
+    script.write_text('''
+import sys, time
+data, first, out = open(sys.argv[1], "rb").read(), int(sys.argv[2]), sys.stdout.buffer
+out.write(data[:first])
+out.flush()
+time.sleep(0.2)
+out.write(data[first:])
+''', encoding="utf-8")
+    events = [windows(n).replace("</Event>", "<RenderingInfo Culture='en-GB'><Message>An event.\r\n\r\nSubject:\r\n\tann</Message></RenderingInfo></Event>") for n in range(1, 41)]
+    for coding in ("utf-16", "utf-16-le", "utf-8"):
+        (tmp_path / "said").write_bytes("".join(events).encode(coding))
+        got = list(ownlog.CommandLog([sys.executable, str(script), str(tmp_path / "said"), str(first)], "the Security log"))
+        assert [e.more["record"] for e in got] == list(range(1, 41)) and all(e.when and e.user == "zoé" for e in got)
+
+
 # ---------------------------------------------------------------- the screen and the command
 def test_the_screen_as_it_happens():
     waiting = [Event(START, "error", program="web", message=f"new {n}", more={"odd": n}) for n in range(3)]

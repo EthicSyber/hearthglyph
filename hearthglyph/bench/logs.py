@@ -875,6 +875,24 @@ _PCAP = (b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4", b"\x4d\x3c\xb2\xa1", b"\xa1\x
 _HEADINGS = re.compile(r"Timestamp +(?:Thread|\(process\)|Ty +Process)|Filtering the log data using|Skipping (?:info|debug)|-- (?:Logs begin|Journal begins|No entries|Boot |Reboot)")
 
 
+class _Again(io.RawIOBase):
+    """What's been read from a file, and then the rest of it."""
+
+    def __init__(self, head: bytes, rest: Any) -> None:
+        self.head, self.rest = head, rest
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, room: Any) -> int:
+        if self.head:
+            got, self.head = self.head[:len(room)], self.head[len(room):]
+        else:
+            got = self.rest.read1(len(room)) if hasattr(self.rest, "read1") else self.rest.read(len(room))
+        room[:len(got)] = got
+        return len(got)
+
+
 class LogFile:
     """One log, read as it's gone through: ``for event in LogFile(path)``. Afterwards ``format`` says what it was, ``count`` how many events it
     had and ``unread`` how many of its lines fitted nothing (they're events with only a message). ``damaged`` counts the places in an .evtx file
@@ -929,6 +947,11 @@ class LogFile:
             for _ in range(3):                                         # packed, even twice
                 f = f if hasattr(f, "peek") else io.BufferedReader(f)
                 head = f.peek(4096)[:4096]
+                if len(head) < 4096:                                   # a program may print its first letters by themselves, and what it is can't be told from those
+                    head = b""
+                    while len(head) < 4096 and (got := f.read(4096 - len(head))):
+                        head += got
+                    f = io.BufferedReader(_Again(head, f))
                 opener = gzip.open if head[:2] == b"\x1f\x8b" else bz2.open if head[:3] == b"BZh" else lzma.open if head[:6] == b"\xfd7zXZ\0" else None
                 if opener is None:
                     break

@@ -33,7 +33,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--until WHEN] [--zone ZONE] [--store] [--collect]
                    [--syslog [PORT]] [--receive [PORT]] [--new-key NAME]
                    [--list-keys] [--forget-key NAME] [--forward ADDRESS]
-                   [--allow NETWORKS] [--not-own] [--stored]
+                   [--allow NETWORKS] [--not-own] [--stored] [--remove]
                    [--limit HOW MUCH] [--by FIELDS] [--chart]
                    [--step HOW LONG] [--top N] [--search NAME] [--searches]
                    [--save-search NAME] [--forget-search NAME]
@@ -327,7 +327,8 @@ firewall:
   --undo-after SECONDS  how long --apply waits before it puts things back
                         (default 60 seconds)
   --yes                 --apply without being asked first. It still goes back
-                        by itself unless it's kept
+                        by itself unless it's kept. With logs, --remove
+                        without being asked
   --keep-it             keep the rules that --apply is trying, from another
                         window
   --undo                put back what was there before the rules --apply is
@@ -387,6 +388,9 @@ logs:
                         own log
   --stored              show the store's events, with --filter, --since and
                         --until, instead of reading a log
+  --remove              with --stored and a --filter, --since or --until:
+                        delete those events from the store for good. It says
+                        how many, and asks first (not with --yes)
   --limit HOW MUCH      how much the store keeps, and for how long: 90d, 2GB,
                         or 90d,2GB (it's 2GB, for ever, until you say). What's
                         over that is deleted, the oldest first

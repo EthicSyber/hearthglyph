@@ -117,6 +117,17 @@ def test_events_arrive_once_with_where_they_came_from(two):
     assert keys(two.store)["omen"]["last"] and not s.what.connected
 
 
+def test_each_is_counted_where_it_came_from(two, tmp_path):
+    """The collector gathers for itself as well, and what another computer sends isn't counted with that."""
+    mine = tmp_path / "mine.log"
+    mine.write_text("2026-12-30T10:00:00+00:00 mac app[7]: mine\n", encoding="utf-8")
+    two.write("one", "two")
+    with two.taking(files=[mine]) as t, two.sending():
+        until(lambda: len(two.words()) == 3, two.words)
+        until(lambda: sum(g.added for g in t.what.gathering) == 3)
+        assert {g.name: g.added for g in t.what.gathering} == {"mine.log": 1, "other computers": 2}
+
+
 def test_they_wait_while_the_collector_cant_be_reached(two, monkeypatch):
     monkeypatch.setattr(forward.secrets, "randbelow", lambda n, real=forward.secrets.randbelow: 0 if n == 500 else real(n))
     two.write("one")
@@ -244,7 +255,8 @@ def test_what_comes_over_the_line_is_checked(two):
 
 def test_keys(two):
     assert forward._read_key("\n" + two.key[:30] + "\n  " + two.key[30:])       # a terminal may have broken it
-    for bad in ("", "hearth-", two.key[:-1], two.key[:-4], two.key[7:], "hearth-é" + two.key[8:]):
+    assert forward._read_key("\x16\x1b[200~" + two.key + "\x1b[201~\r") == forward._read_key(two.key) == forward._read_key(f"'{two.key}'") == forward._read_key(two.key * 2)
+    for bad in ("", "\x16", "hearth-", two.key[:-1], two.key[:-4], two.key[7:], "hearth-é" + two.key[8:]):
         with pytest.raises(LogError, match="isn't a key, or not all of it"):
             forward._read_key(bad)
     secret = forward._read_key(two.key)[1]
@@ -293,6 +305,29 @@ def test_the_waiting_file_stays_small(two, monkeypatch):
             assert db.count() == 1                             # the newest stays, so that no number is used twice
         two.write("after")
         until(lambda: len(two.words()) == 51)
+
+
+def test_asking_for_a_key(two, monkeypatch, capsys):
+    """On Windows the console reads the line, so that pasting works, and it's told not to show it for as long."""
+    from types import SimpleNamespace
+
+    from hearthglyph.term import winconsole
+    modes, there = [], [0x1F7]
+
+    class Kernel:
+        def SetConsoleMode(self, handle, mode):
+            modes.append(mode)
+            return 1
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(winconsole, "WindowsConsole", lambda fd: SimpleNamespace(k=Kernel(), hin=1, input_mode=there[0]))
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(fileno=lambda: 0, readline=lambda: two.key + "\n", isatty=lambda: True))
+    assert forward._read_key(forward.ask_key()) == forward._read_key(two.key) and "Key: " in capsys.readouterr().err
+    assert modes == [0x1F3, 0x1F7]                             # all as it was but for showing it, and then that too
+
+    def no_console(fd):
+        raise winconsole.TerminalError("input is not a Windows console")
+    monkeypatch.setattr(winconsole, "WindowsConsole", no_console)
+    assert forward.ask_key().strip() == two.key
 
 
 def test_addresses():

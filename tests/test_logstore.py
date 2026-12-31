@@ -1,5 +1,6 @@
 """The store that keeps events: each once, only for this account, and no more than it's told to."""
 import datetime as dt
+import io
 import json
 import os
 import sqlite3
@@ -303,3 +304,25 @@ def test_adding_a_lot_is_quick(store):
     store.add(many(10_000))
     store.add([Event(None, message="same", raw="same")] * 5000, new=True)
     assert time.monotonic() - start < 20 and len(store) == 15_000 and logstore.store_path().name == "logs.db"
+
+
+def test_deleting_what_fits(store, tmp_path, monkeypatch, capsys):
+    store.add([Event(NOW + dt.timedelta(seconds=n), message=f"m{n}", raw=f"{n}", more={"via": "pc" if n % 2 else "mac"}) for n in range(1000)])
+    assert store.remove('via == "none of them"') == 0 and store.remove('via == "pc"') == 500 == len(store) and not store.count('via == "pc"')
+    assert store.remove("message ~ '^m1?0$'") == 2 and store.remove(since=NOW + dt.timedelta(seconds=900)) == 50 and len(store) == 448
+    with pytest.raises(QueryError):
+        store.remove("nothing_like_it = 1")
+    where = ["logs", "--stored", "--store-file", str(store.path), "--filter", "m2", "--remove"]
+    n = store.count("m2")
+    with pytest.raises(SystemExit):
+        main(where)
+    assert "--yes" in capsys.readouterr().err and len(store) == 448
+    for answer, left in (("\n", 448), ("y\n", 448 - n)):
+        monkeypatch.setattr("sys.stdin", type("Someone", (io.StringIO,), {"isatty": lambda self: True})(answer))
+        assert main(where) == (left == 448) and f"{n} of the store's 448" in capsys.readouterr().err and len(store) == left
+    assert main([*where[:-2], "m3", "--remove", "--yes"]) == 0 and "deleted" in capsys.readouterr().out
+    assert main([*where, "--yes"]) == 1 and "nothing was deleted" in capsys.readouterr().err
+    for wrong in (["--stored", "--remove"], ["--remove", "--filter", "x"], ["--stored", "--remove", "--filter", "x", "--by", "host"]):
+        with pytest.raises(SystemExit):
+            main(["logs", *wrong])
+        assert "--remove deletes some" in capsys.readouterr().err

@@ -24,6 +24,7 @@ import re
 import secrets
 import socket
 import struct
+import sys
 import threading
 import time as _time
 import zlib
@@ -31,6 +32,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from ..errors import HearthglyphException
 from ..term.store import data_dir
 from .logs import COLUMNS, LEVELS, Event, LogError
 from .logstore import GIGABYTE, LogStore, StoreError, _moment, _private_file, _ticks
@@ -40,6 +42,7 @@ __all__ = ["Forwarder", "new_key", "keys", "forget_key", "FORWARD_PORT"]
 #: The port the collector takes other computers' events on unless you say.
 FORWARD_PORT = 5515
 _PREFIX = "hearth-"
+_KEY_LONG = len(_PREFIX) + 68
 _NAME = re.compile(r"[\w][\w.-]{0,63}")
 _BIGGEST, _UNPACKED = 16 << 20, 64 << 20
 _WAIT = 0.3
@@ -166,15 +169,22 @@ def new_key(store: "str | os.PathLike[str]", name: str) -> str:
     return _PREFIX + base64.urlsafe_b64encode(sha256(certificate).digest() + secret + b"\0").decode("ascii")
 
 
+def _plain_key(text: str) -> str:
+    """A key as it was made, without what a terminal can put in when it's pasted: ends of lines, control characters, or the whole of it twice."""
+    got = "".join(c for c in re.sub(r"\x1b\[20[01]~", "", text) if "!" <= c <= "~" and c not in "\"'")
+    half = got[:len(got) // 2]
+    return half if half.startswith(_PREFIX) and half * 2 == got else got
+
+
 def _read_key(text: str) -> tuple[bytes, bytes]:
     """The certificate's fingerprint, and the secret."""
-    got = "".join(text.split())
+    got = _plain_key(text)
     try:
         data = base64.b64decode(got.removeprefix(_PREFIX), altchars=b"-_", validate=True) if got.startswith(_PREFIX) else b""
     except (binascii.Error, ValueError):
         data = b""
     if len(data) != 51 or data[50]:
-        raise LogError("that isn't a key, or not all of it", hint="hearthglyph logs --new-key NAME makes one, on the computer with the collector")
+        raise LogError(f"that isn't a key, or not all of it: it has {len(got)} letters, and a key has {_KEY_LONG}", hint="hearthglyph logs --new-key NAME makes one, on the computer with the collector")
     return data[:32], data[32:50]
 
 
@@ -594,7 +604,7 @@ def keep_key(host: str, port: int, key: str) -> None:
         got = got if isinstance(got, dict) else {}
     except (OSError, ValueError):
         got = {}
-    got[f"{host} {port}"] = "".join(key.split())
+    got[f"{host} {port}"] = _plain_key(key)
     new = path.with_name(f"{path.name}.{os.getpid()}.new")
     try:
         _private_file(new)
@@ -602,6 +612,29 @@ def keep_key(host: str, port: int, key: str) -> None:
         os.replace(new, path)
     except OSError as e:
         raise LogError(f"can't write {path}: {e.strerror or e}") from None
+
+
+def ask_key(prompt: str = "Key: ") -> str:
+    """Ask for a key without showing it.
+
+    ``getpass`` reads the console a letter at a time on Windows, where ctrl+v can then be a letter like any other and nothing is pasted. So there the
+    console reads the line itself, as it does for any program, and only what's typed isn't shown."""
+    if sys.platform != "win32":
+        import getpass
+        return getpass.getpass(prompt)
+    from ..term.winconsole import ENABLE_ECHO_INPUT, ENABLE_LINE_INPUT, ENABLE_PROCESSED_INPUT, WindowsConsole
+    print(prompt, end="", file=sys.stderr, flush=True)
+    try:
+        console = WindowsConsole(sys.stdin.fileno())
+    except (HearthglyphException, OSError, ValueError):                # it isn't a console, but something like one
+        return sys.stdin.readline()
+    before = console.input_mode
+    console.k.SetConsoleMode(console.hin, (before | ENABLE_LINE_INPUT | ENABLE_PROCESSED_INPUT) & ~ENABLE_ECHO_INPUT)
+    try:
+        return sys.stdin.readline()
+    finally:
+        console.k.SetConsoleMode(console.hin, before)
+        print(file=sys.stderr)
 
 
 def parse_collector(text: str) -> tuple[str, int]:

@@ -294,7 +294,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "you type keep. Only hearthglyph's own rules are changed. It needs an administrator. With --format json it only shows the plan")
     fw.add_argument("--undo-after", type=float, metavar="SECONDS", default=60.0,
                     help="how long --apply waits before it puts things back (default 60 seconds)")
-    fw.add_argument("--yes", action="store_true", help="--apply without being asked first. It still goes back by itself unless it's kept")
+    fw.add_argument("--yes", action="store_true", help="--apply without being asked first. It still goes back by itself unless it's kept. With logs, --remove without being asked")
     fw.add_argument("--keep-it", action="store_true", help="keep the rules that --apply is trying, from another window")
     fw.add_argument("--undo", action="store_true",
                     help="put back what was there before the rules --apply is trying, or take away the ones that were kept")
@@ -330,6 +330,8 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--allow", metavar="NETWORKS", default="", help="with --syslog and --receive: whose to take, with commas between: 192.168.1.1,10.0.0.0/8 (default: private addresses)")
     lg.add_argument("--not-own", action="store_true", help="with --collect or --forward: leave out this computer's own log")
     lg.add_argument("--stored", action="store_true", help="show the store's events, with --filter, --since and --until, instead of reading a log")
+    lg.add_argument("--remove", action="store_true", help="with --stored and a --filter, --since or --until: delete those events from the store for good. It says how many, and asks first "
+                    "(not with --yes)")
     lg.add_argument("--limit", metavar="HOW MUCH", default="", help="how much the store keeps, and for how long: 90d, 2GB, or 90d,2GB (it's 2GB, for ever, until you say). "
                     "What's over that is deleted, the oldest first")
     lg.add_argument("--by", metavar="FIELDS", default="", help="count the events by a field, or by several together, instead of showing them: user, or address,user")
@@ -1724,7 +1726,7 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
 
 def _forwarder(args: argparse.Namespace, options: dict[str, Any], say: Callable[[str], None]) -> Any:
     """What sends events to a collector, with a key that works, or that may once the collector can be reached."""
-    from .bench.forward import Forwarder, keep_key, kept_key, parse_collector
+    from .bench.forward import Forwarder, _read_key, ask_key, keep_key, kept_key, parse_collector
     from .bench.logs import LogError
     from .bench.logstore import GIGABYTE, parse_limits
     host, port = parse_collector(args.forward)
@@ -1738,9 +1740,16 @@ def _forwarder(args: argparse.Namespace, options: dict[str, Any], say: Callable[
     if not key:
         if not sys.stdin.isatty():
             raise LogError(f"there's no key for {host} yet", hint="--key gives it")
-        import getpass
         print("On the computer with the collector, hearthglyph logs --new-key NAME makes a key for this one. It isn't shown while you paste it.", file=sys.stderr)
-        key = getpass.getpass("Key: ")
+        for n in range(3):
+            key = ask_key()
+            try:
+                _read_key(key)
+                break
+            except LogError as e:
+                if n == 2:
+                    raise
+                print(f"{e.message}. Try again, or give it with --key", file=sys.stderr)
     out = Forwarder(host, key, port, most=most, **options)
     try:
         out.check()
@@ -1961,6 +1970,8 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--store-file says where the store is: it goes with --store, --stored, --collect, --search or --limit")
     if keeping and args.follow:
         ap.error("--follow shows events, and doesn't use the store")
+    if args.remove and (not args.stored or args.by or args.chart or args.format or not (args.filter.strip() or args.since or args.until)):
+        ap.error("--remove deletes some of the store's events: it goes with --stored and a --filter, --since or --until, and without --by, --chart and --format")
     if args.stored and (args.store or args.args or args.everything):
         ap.error("--stored shows what's in the store: it goes without files, --store and --everything")
     if args.store and args.format:
@@ -1991,6 +2002,8 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             return _store_logs(args, paths, since, until, zone, not_read)
         if args.stored:
             from .bench.logstore import LogStore
+        if args.remove:
+            return _remove_logs(args, since, until)
         if args.by or args.chart:
             return _count_logs(args, paths, since, until, zone, not_read)
         if args.follow:
@@ -2046,6 +2059,27 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     for problem in got.problems:
         not_read(problem)
     return 0 if got.events else 1
+
+
+def _remove_logs(args: argparse.Namespace, since: Any, until: Any) -> int:
+    from .bench.logs import LogError
+    from .bench.logstore import LogStore
+    with LogStore(args.store_file or None, create=False) as store:
+        n = store.count(args.filter, since, until)
+        if not n:
+            print("no events fit, so nothing was deleted", file=sys.stderr)
+            return 1
+        if not args.yes:
+            if not sys.stdin.isatty():
+                raise LogError("--remove asks first, and there's nobody to ask here", hint="--yes deletes them without asking")
+            print(f"{n:,} of the store's {len(store):,} events fit. Delete them for good? y/N ", end="", file=sys.stderr, flush=True)
+            if sys.stdin.readline().strip().lower() not in ("y", "yes"):
+                print("nothing was deleted", file=sys.stderr)
+                return 1
+        gone = store.remove(args.filter, since, until)
+        print(f"deleted {gone:,} event{'' if gone == 1 else 's'}")
+        print("· " + store.summary, file=sys.stderr)
+    return 0
 
 
 def _rule_file(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> int:

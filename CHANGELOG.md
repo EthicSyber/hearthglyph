@@ -26,7 +26,7 @@ All notable changes are recorded here. The format follows
 - A store for events: `hearthglyph logs FILE ... --store` adds what's read to one sqlite file on this computer (without a file, this computer's
   own log), and `--stored` shows what's in it, with `--filter`, `--since` and `--until`. An event is there once, however often its log is read.
   The store keeps up to 2 GB until `--limit 90d,2GB` says otherwise; the oldest events go first, and what's deleted is overwritten. Only
-  your account can read the file. In Python it's `hearthglyph.bench.logstore`: `LogStore`.
+  your account can read the file. `--stored --filter ... --remove` deletes the events that fit, and asks first. In Python it's `hearthglyph.bench.logstore`: `LogStore`.
 - Search over the whole store, however large: `--filter` finds events without reading the rest, `--by address,user` counts them by any field or
   several together, and `--chart` shows how many there were over time (`--step 1h` for how long a bar is). Both work on files too, and as
   JSON or CSV. `--save-search NAME` keeps a search, `--search NAME` does it again, and `--searches` lists them, with eight that come with

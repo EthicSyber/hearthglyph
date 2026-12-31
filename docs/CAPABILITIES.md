@@ -949,6 +949,7 @@ computer, and nothing leaves it.
 hearthglyph logs /var/log/auth.log --store               # add what's in a file, or a folder
 hearthglyph logs --store --since 7d                      # or this computer's own log
 hearthglyph logs --stored --filter "what = sign-in-failed" --since 30d
+hearthglyph logs --stored --filter 'host == "old-pc"' --remove  # delete those for good, once you've said yes
 hearthglyph logs --limit 90d,2GB                         # keep 90 days, and 2 GB at most
 ```
 

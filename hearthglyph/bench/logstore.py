@@ -604,6 +604,30 @@ class LogStore:
             raise self._failed(e) from None
         return gone
 
+    def remove(self, where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int:
+        """Delete the events that :meth:`events` would give, for good.
+
+        :returns: how many were deleted
+        :raises QueryError: the filter can't be read, or names a field that no event has
+        """
+        sql, values, fits = self._narrow(where, since, until)
+        numbers = [(x[0],) for x in self._rows("id", sql, values)] if fits is None else [(e.number,) for e in self.events(since, until, where)]
+        if not numbers:
+            return 0
+        try:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                gone = self._db.executemany("DELETE FROM events WHERE id = ?", numbers).rowcount
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            self._db.executescript("PRAGMA incremental_vacuum")
+            self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+        except self._error as e:
+            raise self._failed(e) from None
+        return gone
+
     # ---- searching
     def _narrow(self, where: str, since: _dt.datetime | None, until: _dt.datetime | None) -> tuple[str, list[Any], Any]:
         """SQL that lets through what fits, its values, and what each event must still be tried with (None if there's no need)."""

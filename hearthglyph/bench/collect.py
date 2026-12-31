@@ -385,11 +385,11 @@ class Collector:
                 threads += self._doors
             if self.receive:
                 from .forward import Receiver
-                g = Gathering("other computers")
-                self.receiver = Receiver(self.path, lambda store, events, new, note=None: self._add(store, g, events, new, note), self._over.is_set, self.tell)
+                others = Gathering("other computers")
+                self.receiver = Receiver(self.path, lambda store, events, new, note=None: self._add(store, others, events, new, note), self._over.is_set, self.tell)
                 threads += [threading.Thread(target=self._calls, args=(door, self._taking), daemon=True, name="receive")
                             for where in self.receive for door in self._open(*where, "events", (socket.SOCK_STREAM,))]
-                self.gathering = [g]
+                self.gathering = [others]
             if not work and not self.receive:
                 raise LogError("there's nothing here to gather", hint="name a file, or take syslog from other devices")
             self.gathering = [g for _, g in work] + self.gathering
