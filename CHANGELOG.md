@@ -9,16 +9,20 @@ All notable changes are recorded here. The format follows
 ### Added
 - `hearthglyph detect FILE ...` tries detection rules on logs of any kind, and says which found something, in which events, and
   what in each one the rule was looking for. The rules are Sigma's, the open format most published ones are written in: every condition and
-  modifier for single events but `expand`. It takes files, folders, this computer's own log or the store (`--stored`), and prints text, JSON or CSV, or
+  modifier but `expand`. It takes files, folders, this computer's own log or the store (`--stored`), and prints text, JSON or CSV, or
   opens a screen. A rule that can't be used, or had no event of its kind to look at, is counted, and `--unused` says why. In Python it's
   `hearthglyph.bench.sigma` (`read_rules`, `SigmaRule`) and `hearthglyph.bench.detect` (`detect_logs`, `Detector`).
 - Rules of your own for anything `hearthglyph logs` reads: `product: hearthglyph` gives a rule the usual fields (`what`, `user`, `address`).
 - `hearthglyph detect --coverage` says how many of the rules can work on each computer the logs are from, by what they look at, and what to turn on for the
   rest: how many rules each thing would help, its commands, the ones that undo them, and what to know first. Nothing is turned on for you. `c` on the screen
   shows the same, and in Python it's `Detections.coverage`.
-- Rules to start with: `hearthglyph detect` without `--rules` uses 18 of hearthglyph's own, about what matters on any computer and needs nothing turned on.
+- Rules to start with: `hearthglyph detect` without `--rules` uses 23 of hearthglyph's own, about what matters on any computer and needs nothing turned on.
   `--update` fetches Sigma's published rules, over a thousand, and they're used too from then on (`--rule-set` for the larger sets, and `u` on the screen).
   `--rules` takes a .zip as well. In Python it's `hearthglyph.bench.rulesets`: `load_rules`, `fetch_rules`.
+- Rules over several events, which Sigma calls correlations: so many within a time, many different values, values that come to so much, several things in any order, or one
+  thing and then another. They can go by each other, so "ten failed sign-ins, then one that worked" is two of them. What's found is shown with what was counted and the events
+  behind it, and something that goes on is one find, not one for each event. Five of hearthglyph's own rules are such: many failures from an address or for an
+  account, many names tried, and a sign-in that works after all that. In Python: `SigmaCorrelation`, `hearthglyph.bench.correlate`.
 - Detection is in the opening menu, under Net tools and Security.
 - Linux's audit log is read as what happened, not line by line: the records of one event are put together, with their time, what was started and by which
   program, the files, and the other end of a connection. `hearthglyph logs` adds it to this computer's own log where it can read it, and rules for Linux's

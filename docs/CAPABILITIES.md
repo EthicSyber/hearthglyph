@@ -1104,7 +1104,7 @@ hearthglyph detect --stored --coverage                   # which can work on eac
 
 | Rules | What they are |
 |---|---|
-| hearthglyph's own | 18, about what matters on any computer and needs nothing turned on: a cleared log, a new administrator, a sign-in from the internet, Defender turned off, a service installed from an odd place, and so on |
+| hearthglyph's own | 23, about what matters on any computer and needs nothing turned on: a cleared log, a new administrator, a sign-in from the internet, one that works after ten that failed, Defender turned off, a service installed from an odd place, and so on |
 | Sigma's published ones | over a thousand, by hundreds of authors. `--update` fetches [their latest release](https://github.com/SigmaHQ/sigma/releases) from GitHub, only when you ask: `u` on the screen does too |
 | yours | `--rules` takes a file, a folder or a .zip, and then only those are used. `--rules own --rules fetched --rules mine/` has them all |
 
@@ -1116,7 +1116,7 @@ what it looks for in words, what else can set it off, and its events. `n` lists 
 
 **What it can't tell you:** a rule only finds what a log has. Most rules for Windows need records of programs starting, which Windows
 doesn't keep until it's told to. So it always says how many rules had no event of their kind to look at, and how many can't be used: those for kinds of
-log that aren't read (cloud services, most network devices), and rules over several events. Finding nothing doesn't mean that nothing happened.
+log that aren't read (cloud services, most network devices), and exceptions to other rules. Finding nothing doesn't mean that nothing happened.
 
 **Which rules can work:** `--coverage` goes through the same logs, and says for each computer how many of the rules for it can work, by what they look at: those
 that have had an event to look at, those that have their log but haven't had what they look at in it, and those that can't. Below is what to turn on for the rest,
@@ -1153,6 +1153,44 @@ level: medium
 `product: hearthglyph` is for any event, with the fields `hearthglyph logs` shows: `what`, `user`, `address`, `program`, `message` and whatever else the
 log has. With `service: oven` it's only for logs of that kind, such as a format of your own. A rule can only read, and one whose pattern would take
 for ever is given up and named.
+
+**Rules over several events** go by other rules, which say what the events are. Sigma calls them correlations. This one finds somebody who tried five names:
+
+```yaml
+title: Five names from one address
+correlation:
+    type: value_count
+    rules: [name_tried]
+    group-by: [address]
+    timespan: 10m
+    condition:
+        field: user
+        gte: 5
+level: high
+---
+title: A name was tried
+name: name_tried
+logsource:
+    product: hearthglyph
+detection:
+    tried:
+        what: [sign-in-failed, unknown-user]
+    condition: tried
+```
+
+| `type` | What it looks for, within the `timespan` |
+|---|---|
+| `event_count` | so many events |
+| `value_count` | so many different values of a `field` |
+| `value_sum`, `value_avg` | numbers in a `field` that come to so much, or are so much on average |
+| `temporal` | something that each of its `rules` finds, in any order, or so many of them with a `condition` |
+| `temporal_ordered` | the same, in the order they're listed |
+
+The events have to have the same values in the `group-by` fields: one that doesn't have the field isn't counted, and you're told if none of them do. `aliases` are for
+fields that have different names in different rules. The rules in `rules` can be over several events too, and count from when they were complete. They find nothing
+by themselves, as Sigma has it, unless the rule says `generate: true`. The time slides, so ten in ten minutes are found whenever the ten minutes began. Only a condition that more events could spoil, such as
+`lt: 5`, waits: its time begins with the first event, and it's told once that's over. What's found is one find for as long as it goes on, with the latest 200 events
+behind it. `value_percentile` isn't read, as Sigma doesn't say how it's worked out.
 
 `netwatch` times a TCP connection to each host (no admin rights needed, unlike ping):
 `hearthglyph netwatch github.com --rounds 5` prints five rounds and a summary.

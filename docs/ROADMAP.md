@@ -71,8 +71,9 @@ the last.
 - Sigma detection rules tried on logs of any kind (built: `hearthglyph detect`)
 - which rules can work on each computer, and what to turn on for the rest (built: `hearthglyph detect --coverage`)
 - rules to start with, and the published ones fetched when you ask (built: `hearthglyph detect --update`)
+- rules over several events: so many in so long, many different values, one thing and then another (built: part of `hearthglyph detect`)
 - rules that watch as events are collected, and a collector that starts with the computer
-- correlation and risk scores
+- risk scores
 - threat intelligence
 - alerts and cases
 - notifications and response playbooks that propose, never apply, without you

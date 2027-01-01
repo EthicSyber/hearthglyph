@@ -203,7 +203,7 @@ def test_reading_a_folder(place):
     got = read_rules([place / "rules"])
     assert [r.title for r in got.rules] == ["Names tried", "Administrator rights", "For Windows"] and got.others == 1
     why = dict((name, why) for name, why, _ in got.not_used)
-    assert "aws" in why["From the cloud"] and "several events" in why["Many of them"] and "same id" in why["Names tried"] and "never closed" in why["broken.yml"] and "UTF-8" in why["bytes.yml"]
+    assert "aws" in why["From the cloud"] and "rules: the names" in why["Many of them"] and "same id" in why["Names tried"] and "never closed" in why["broken.yml"] and "UTF-8" in why["bytes.yml"]
     assert sum(n for _, n in got.reasons) == 5
     for name, says in (("nothing", "No such file|cannot find"), ("auth.log", "auth.log: ")):
         with pytest.raises(SigmaError, match=says):
@@ -258,7 +258,7 @@ def test_looking_up_by_a_programs_name_loses_nothing():
     whole = Detector(rules)
     some = [Event(log=SYSMON, more={"event": 1, **{k: r.choice(["C:\\", "", "C:\\a\\", "D:\\"]) + r.choice(names + ["CMD.EXE", ""]) for k in ("Image", "P", "Q") if r.random() < .8}}) for _ in range(200)]
     for e in some:
-        assert whole.check(e) == [x for x in rules if x.fits(e)]
+        assert [h.rule for h in whole.check(e)] == [x for x in rules if x.fits(e)]
 
 
 def test_the_command(place, capsys):

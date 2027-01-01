@@ -120,6 +120,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: Linux's audit log](#workbench-linuxs-audit-log)
 - [Workbench: detection rules](#workbench-detection-rules)
 - [Workbench: trying rules on logs](#workbench-trying-rules-on-logs)
+- [Workbench: rules over several events](#workbench-rules-over-several-events)
 - [Workbench: the detection screens](#workbench-the-detection-screens)
 - [Workbench: where rules come from](#workbench-where-rules-come-from)
 - [Workbench: which rules can work](#workbench-which-rules-can-work)
@@ -9410,13 +9411,13 @@ The rules in a YAML text, and what couldn't be used: the name of each such rule,
 - `path` — the file it's from
 :raises SigmaError: it isn't YAML that can be read, or there's no rule in it
 
-### `SigmaRule(title: str, level: str = 'medium', id: str = '', status: str = '', description: str = '', author: str = '', date: str = '', references: list[str] = <factory>, tags: list[str] = <factory>, false_positives: list[str] = <factory>, logsource: dict[str, Any] = <factory>, detection: dict[str, Any] = <factory>, path: str = '', for_log: str = '', needs: str = '')`
+### `SigmaRule(title: str, level: str = 'medium', id: str = '', status: str = '', description: str = '', author: str = '', date: str = '', references: list[str] = <factory>, tags: list[str] = <factory>, false_positives: list[str] = <factory>, logsource: dict[str, Any] = <factory>, detection: dict[str, Any] = <factory>, path: str = '', for_log: str = '', needs: str = '', name: str = '')`
 
 *class*
 
 A detection rule: its `title`, how serious what it finds is (`level`, one of :data:`RULE_LEVELS`), what it's about, who wrote it (`author`, as the
 rule has it), the `tags` its author gave it, what else could set it off (`false_positives`), the kind of log it's `for_log`, in words, and what
-its author says has to be turned on for that (`needs`).
+its author says has to be turned on for that (`needs`). `name` is what other rules call it, if its author gave it one.
 `detection` and `logsource` are as they're written in the file, `path`.
 
 - `.key` — What tells it from other rules: its `id`, or its title if it has none.
@@ -9426,6 +9427,25 @@ its author says has to be turned on for that (`needs`).
 - `.why(event: Event) -> list[Reason]` — What in an event made the rule fit: only what has to be there, not what mustn't.
 - `.condition` — Which of its parts have to fit, as the rule has it.
 - `.parts() -> list[tuple[str, str]]` — What it looks for: the name the rule has for each part, and what that is in words.
+
+### `SigmaCorrelation(title: str, level: str = 'medium', id: str = '', status: str = '', description: str = '', author: str = '', date: str = '', references: list[str] = <factory>, tags: list[str] = <factory>, false_positives: list[str] = <factory>, logsource: dict[str, Any] = <factory>, detection: dict[str, Any] = <factory>, path: str = '', for_log: str = '', needs: str = '', name: str = '', kind: str = 'event_count', of: list[SigmaRule] = <factory>, group_by: list[str] = <factory>, seconds: int = 0, how_many: list[tuple[str, float]] = <factory>, counted: list[str] = <factory>, aliases: dict[str, dict[str, str]] = <factory>, generate: bool = False)`
+
+*class* · extends `SigmaRule`
+
+A rule over several events: so many in so long, many different values, or one thing and then another. `kind` is one of :data:`CORRELATIONS`, and `of` the
+rules that say which events it goes by, which can be rules over several events themselves. The events count together if the fields in
+`group_by` are the same in them, and if they're within `seconds` of each other. `how_many` is what the count has to be, as pairs such as
+`("gte", 10)`, and `counted` the fields whose values are counted or added up. `generate` says that the rules in `of` are for use by themselves too.
+
+- `.is_for(event: Event) -> bool` — Whether an event is of a kind that one of its rules is for.
+- `.fits(event: 'Event | _Look') -> bool` — Whether an event is one that it counts: one event is never all it looks for.
+- `.why(event: Event) -> list[Reason]` — What in an event made it count.
+- `.bases` — The rules about one event that it comes down to.
+- `.enough(count: float) -> bool` — Whether a count is what it looks for.
+- `.at_the_end` — Whether it can only be told once the time is over: `fewer than 5` is true of every beginning.
+- `.least` — The smallest count that's enough, when more always is too.
+- `.condition` — What has to happen, in words.
+- `.parts() -> list[tuple[str, str]]` — The rules it goes by, and what each looks for, in words.
 
 ### `Reason(field: str, value: str, test: str, part: str = '')`
 
@@ -9472,16 +9492,16 @@ Try rules on events, from anywhere.
 - `rules` — what `hearthglyph.bench.sigma.read_rules` gives, or only its rules
 - `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
 
-### `Detections(found: list[Found] = <factory>, read: int = 0, tried: int = 0, without: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, problems: list[str] = <factory>, notes: list[str] = <factory>, files: list[LogFile] = <factory>, here: str = '')`
+### `Detections(found: list[Found] = <factory>, read: int = 0, tried: int = 0, without: list[SigmaRule] = <factory>, only_for_others: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, problems: list[str] = <factory>, notes: list[str] = <factory>, files: list[LogFile] = <factory>, here: str = '')`
 
 *class*
 
 What came of trying rules on logs: what each rule `found`, the most serious first. `read` is how many events there were, `tried` how many rules,
-and `without` the rules for which there was no event of their kind. `not_used` are the rules that can't be read, as in
+`without` the rules for which there was no event of their kind, and `only_for_others` those that only count for rules over several events. `not_used` are the rules that can't be read, as in
 `hearthglyph.bench.sigma.RuleFiles`, and `problems` what else went wrong.
 
 - `.coverage` — Which rules can work on each computer there were events from, and what to turn on for the rest.
-- `.count` — How many times a rule fitted an event.
+- `.count` — How many times a rule found something.
 - `.reasons` — Why rules can't be used, and how many each reason keeps out, the commonest first.
 - `.summary` — In a line.
 
@@ -9489,19 +9509,12 @@ and `without` the rules for which there was no event of their kind. `not_used` a
 
 *class*
 
-What one rule found: how many events (`count`), the latest of them (`hits`, in order of time), and when the first and last were.
+What one rule found: how many events (`count`), or how many times if it's about several events together, the latest of them (`hits`, in order of
+time), and when the first and last were.
 
-- `.add(event: Event) -> None` — Count one more event, and keep it.
+- `.add(hit: Hit) -> None` — Count one more, and keep it. One that's come back with more events is there already.
 
-### `Hit(rule: SigmaRule, event: Event)`
-
-*class*
-
-A rule and an event it fits.
-
-- `.why` — What in the event the rule was looking for.
-
-### `Detector(rules: Iterable[SigmaRule], at_least: str = '')`
+### `Detector(rules: Iterable[SigmaRule], at_least: str = '', hold: int = 0)`
 
 *class*
 
@@ -9509,15 +9522,55 @@ Tries rules on events, one at a time. Each rule is only tried on events of the k
 
 - `rules` — the rules
 - `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
+- `hold` — for rules over several events, how many of their events to keep back, so that they can be put in order of time. 0 if they come in order, or nearly
 
-- `.check(event: Event) -> list[SigmaRule]` — The rules that an event fits.
+- `.check(event: Event) -> list[Hit]` — What an event is found by: a `hearthglyph.bench.correlate.Hit` for each rule it fits, and a `hearthglyph.bench.correlate.Burst` for each rule over several events that it was the last one needed for, or adds to. With `hold`, those come later, and the last of them from `finish`.
+- `.finish() -> 'list[Burst]'` — What was still kept back, and what can only be told at the end: call it when there are no more events.
+- `.notes` — What kept rules over several events from doing all they could.
 - `.without` — The rules that had nothing to look at: there was no event of the kind they're for.
 
 ### `detections_csv(got: Detections) -> str`
 
 *function*
 
-What was found as CSV: a row for each event that a rule fitted.
+What was found as CSV: a row for each event that a rule fitted, or for each time that several did together.
+
+## Workbench: rules over several events
+
+`hearthglyph.bench.correlate` — What :class:`Detector` finds: an event that a rule fits, or several that a rule is looking for together.
+
+### `Hit(rule: SigmaRule, event: Event, *, again: bool = False)`
+
+*class*
+
+A rule and an event it fits.
+
+- `.why` — What in the event the rule was looking for.
+
+### `Burst(rule: SigmaRule, event: Event, first: _dt.datetime = <factory>, count: int = 1, group: dict[str, str] = <factory>, amount: float | None = None, *, again: bool = False)`
+
+*class* · extends `Hit`
+
+Events that are what a rule over several is looking for, together: `event` is the latest of them. `count` is how many there were, and `group` what was the same in all
+of them, by the field. `amount` is what the rule counted, if that's not the events: different values, or what they come to.
+
+- `.events` — The events, in order of time: the latest 200 if there were more.
+- `.why_of(event: Event) -> list[Reason]` — What in one of the events made it count.
+- `.why` — What in the latest event made it count.
+- `.text` — In a line: what was counted, in how long, and what was the same.
+
+### `Correlator(rules: Iterable[SigmaCorrelation])`
+
+*class*
+
+Tries rules over several events. `hearthglyph.bench.detect.Detector` has one, and tells it which rules about one event each event fitted.
+
+- `rules` — the rules whose finds are wanted. Those that they go by are looked after too
+
+- `.waiting` — Whether something is only waiting for its time to be over.
+- `.add(when: float, event: Event, rules: Iterable[SigmaRule]) -> list[Burst]` — What an event completes, or adds to. They have to come in order of time, or nearly.
+- `.finish() -> list[Burst]` — What can only be told now that there are no more events.
+- `.notes` — What kept the rules from doing all they could.
 
 ## Workbench: the detection screens
 
@@ -9548,7 +9601,18 @@ nothing to look at, `c` says which can work on each computer and what to turn on
 *class* · extends `Scene`
 
 One rule: what it looks for, in words, and below it the events it found. Up and down go from one event to the next, with why it was found, and enter shows the
-event in full.
+event in full, or the events behind it if the rule is about several together.
+
+- `.open() -> None` — Show the chosen event in full, or the events behind it.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `BurstScene(burst: Burst, around: 'Callable[[Event, bool], list[Event]] | None' = None)`
+
+*class* · extends `Scene`
+
+The events that a rule over several found together, in order of time, with what was counted above them and why the chosen one counts below. Enter shows it in
+full.
 
 - `.open() -> None` — Show the chosen event in full.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
@@ -9558,7 +9622,7 @@ event in full.
 
 *class* · extends `Scene`
 
-The rules that can't be used, by the reason, and those that had no event of their kind to look at.
+The rules that can't be used, by the reason, those that had no event of their kind to look at, and those that only count for others.
 
 - `.lines() -> list[tuple[str, bool]]` — What's shown, and which lines are headings.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.

@@ -2205,6 +2205,7 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     import json
     import platform
     import shutil
+    from .bench.correlate import Burst
     from .bench.coverage import coverage_lines
     from .bench.detect import Detections, detect_logs, detections_csv
     from .bench.detect_ui import UnusedScene, notes_on, run_detect
@@ -2213,6 +2214,7 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .bench.logstore import LogStore
     from .bench.ownlog import read_own_log
     from .bench.rulesets import fetch_rules, load_rules
+    from .bench.sigma import Reason
     from .errors import HearthglyphException
     from .term.logs import QueryError
     from .term.width import wrap
@@ -2283,17 +2285,26 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             print(one_line(text))
         return 0
     if args.format == "json":
+        def why_in(event: Event, why: "list[Reason]") -> dict[str, Any]:
+            return {**event.to_dict(), "why": [{"field": r.field, "value": r.value, "test": r.test, "part": r.part} for r in why]}
         print(json.dumps([{"rule": f.rule.title, "id": f.rule.id, "level": f.rule.level, "author": f.rule.author, "file": f.rule.path, "tags": f.rule.tags, "count": f.count,
-                           "events": [{**h.event.to_dict(), "why": [{"field": r.field, "value": r.value, "test": r.test, "part": r.part} for r in h.why]} for h in f.hits]}
+                           **({"finds": [{"text": h.text, "first": h.first.isoformat(), "last": (h.event.when or h.first).isoformat(), "same": h.group, "count": h.count, "amount": h.amount,
+                                          "events": [why_in(e, h.why_of(e)) for e in h.events]} for h in f.hits if isinstance(h, Burst)]} if isinstance(f.hits[0], Burst) else
+                              {"events": [why_in(h.event, h.why) for h in f.hits]})}
                           for f in got.found], indent=2, default=str))
     elif args.format == "csv":
         sys.stdout.write(detections_csv(got))
     else:
         for f in got.found:
-            print(f"{f.rule.level.upper():<14}{one_line(f.rule.title)}: {f.count:,} event{'s' * (f.count != 1)}")
+            several = isinstance(f.hits[0], Burst)
+            print(f"{f.rule.level.upper():<14}{one_line(f.rule.title)}: {f.count:,} {'time' if several else 'event'}{'s' * (f.count != 1)}")
             print(f"{'':14}rule by {one_line(f.rule.author) or 'nobody named'}" + (f", {one_line(f.rule.path)}" if f.rule.path else ""))
             for h in list(f.hits)[-3:]:
                 e = h.event
+                if isinstance(h, Burst):
+                    print(f"  {h.first:%Y-%m-%d %H:%M:%S}  " + one_line(h.text, 300))
+                    print(f"{'':25}· the last: " + one_line(e.message, 300))
+                    continue
                 who = " ".join(x for x in (e.host, e.program) if x)
                 print(f"  {e.when:%Y-%m-%d %H:%M:%S}  " if e.when else f"{'':23}", end="")
                 print(one_line((who + ": " if who else "") + e.message, 300))

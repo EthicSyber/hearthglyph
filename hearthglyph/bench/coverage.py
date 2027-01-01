@@ -19,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
 
-from .sigma import _CHANNELS, _WEB_LOGS, SigmaRule, _Look, _Source
+from .sigma import _CHANNELS, _WEB_LOGS, SigmaCorrelation, SigmaRule, _Look, _Source
 from .logs import Event
 
 __all__ = ["Coverage", "ComputerCoverage", "KindCoverage", "Step", "coverage_lines"]
@@ -151,6 +151,9 @@ def _could(rule: SigmaRule, words: bool) -> bool:
 
 
 def _state(rule: SigmaRule, seen: "Mapping[tuple[str, Any], int]") -> str:
+    if isinstance(rule, SigmaCorrelation):                             # it needs as many of its rules to work as have to fit
+        states = sorted((_state(r, seen) for r in rule.of), key=("works", "waiting", "cannot").index)
+        return states[rule.least - 1 if rule.kind.startswith("temporal") else 0]
     source = rule._source
     assert source is not None
     if source.kinds[-1] == (_SECURITY, 4688) and not any(k in seen for k in source.kinds[:-1]):

@@ -11,13 +11,14 @@ from ..term.layout import Rect
 from ..term.theme import current as _theme
 from ..term.width import truncate, wrap
 from .coverage import coverage_lines
+from .correlate import Burst, Hit
 from .detect import Detections, Found
 from .logs import Event, one_line
 from .logs_ui import EventScene, _aside, _short_time, _trouble
 from .rulesets import RuleSet
 from .sigma import RULE_LEVELS, SigmaRule
 
-__all__ = ["DetectScene", "FoundScene", "UnusedScene", "CoverageScene", "run_detect"]
+__all__ = ["DetectScene", "FoundScene", "BurstScene", "UnusedScene", "CoverageScene", "run_detect"]
 
 _COLUMNS = ("level", "times", "rule", "last", "computers", "for")
 
@@ -102,7 +103,7 @@ class DetectScene(Scene):
             elif column.key in ("computers", "for"):
                 column.width = 22
         self.view.restore_layout({"columns": ["level", "times", "rule", "last", "computers"]})
-        self.view.table.empty_text = "nothing found"
+        self.view.table.empty_text = nothing_found(self.got)
         self.view.table.on_select = lambda row: self.app.push(FoundScene(row["_f"], self.around))
         self.view.focused = True
 
@@ -166,6 +167,14 @@ class DetectScene(Scene):
         key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used"), ("c", "what can work")] + ([("r", "again")] if self.work is not None else []) + ([("u", "fetch rules")] if self.fetch is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
 
 
+def nothing_found(got: Detections) -> str:
+    """What it means that nothing was found."""
+    if not got.read:
+        return "there were no events to try them on"
+    looked = got.tried - len(got.without)
+    return f"nothing found, by {looked:,} rule{'s' * (looked != 1)} that had something to look at" if looked else "nothing found: no rule had anything to look at"
+
+
 def notes_on(got: Detections) -> list[str]:
     """What's worth knowing beside what was found, a line for each."""
     def many(n: int) -> str:
@@ -194,9 +203,21 @@ def rule_lines(rule: SigmaRule) -> list[tuple[str, str]]:
     return out + ([("text", ""), ("head", "More about it")] + [("muted", x) for x in rest] if rest else [])
 
 
+def _event_line(e: Event, wide: int) -> str:
+    who = " ".join(x for x in (e.host, e.program) if x)
+    return f"{_short_time(e.when):19}  " + one_line((who + ": " if who else "") + e.message, 2 * wide)
+
+
+def _why(hit: Hit, width: int) -> list[str]:
+    """Why a rule found something, as lines."""
+    if isinstance(hit, Burst):
+        return wrap("✓ " + one_line(hit.text, 1000), width)
+    return [x for r in hit.why for x in wrap("✓ " + one_line(r.shown(4 * width)), width)] or ["✓ nothing in it is one of the exceptions"]
+
+
 class FoundScene(Scene):
     """One rule: what it looks for, in words, and below it the events it found. Up and down go from one event to the next, with why it was found, and enter shows the
-    event in full."""
+    event in full, or the events behind it if the rule is about several together."""
 
     def __init__(self, found: Found, around: "Callable[[Event, bool], list[Event]] | None" = None) -> None:
         self.found, self.around = found, around
@@ -206,8 +227,9 @@ class FoundScene(Scene):
         self.keymap.add("The event in full", self.open, "enter", group="Rule")
 
     def open(self) -> None:
-        """Show the chosen event in full."""
-        self.app.push(EventScene(self.found.hits[self.at].event, self.around))
+        """Show the chosen event in full, or the events behind it."""
+        hit = self.found.hits[self.at]
+        self.app.push(BurstScene(hit, self.around) if isinstance(hit, Burst) else EventScene(hit.event, self.around))
 
     def handle(self, ev) -> bool:
         if isinstance(ev, Mouse) and ev.action in ("scroll_up", "scroll_down"):
@@ -240,26 +262,79 @@ class FoundScene(Scene):
         for y, (text, style) in enumerate(lines[self.top:self.top + box.height]):
             box.text(0, y, text, style)
         kept = len(f.hits)
-        box = panel(s, Rect(0, H - 1 - low, W, low), f"{f.count:,} event{'s' * (f.count != 1)}" + (f", the last {kept:,} of them here" if kept < f.count else ""))
+        together = isinstance(f.hits[0], Burst)
+        box = panel(s, Rect(0, H - 1 - low, W, low), f"{f.count:,} {'time' if together else 'event'}{'s' * (f.count != 1)}" + (f", the last {kept:,} of them here" if kept < f.count else ""))
         hit = f.hits[self.at]
-        why = [x for r in hit.why for x in wrap("✓ " + one_line(r.shown(2 * W)), box.width)] or ["✓ nothing in it is one of the exceptions"]
+        why = _why(hit, box.width)
         why = why[:max(1, box.height // 2)]
         room = max(1, box.height - len(why) - 1)
         first = max(0, min(self.at - room // 2, kept - room))
         for y in range(min(room, kept)):
-            e = f.hits[first + y].event
             here = first + y == self.at
             if here:
                 box.fill(" ", th.selection, Rect(0, y, box.width, 1))
-            who = " ".join(x for x in (e.host, e.program) if x)
-            box.text(0, y, truncate(f"{_short_time(e.when):19}  " + one_line((who + ": " if who else "") + e.message, 2 * W), box.width), th.selection if here else th.text)
+            one = f.hits[first + y]
+            box.text(0, y, truncate(f"{_short_time(one.event.when):19}  " + one_line(one.text, 2 * W) if isinstance(one, Burst) else _event_line(one.event, W), box.width), th.selection if here else th.text)
         for y, text in enumerate(why, box.height - len(why)):
             box.text(0, y, text, th.good)
-        key_hints(s, H - 1, [("↑↓", "the events"), ("enter", "in full"), ("pgup/pgdn", "scroll the rule"), ("esc", "back")])
+        key_hints(s, H - 1, [("↑↓", "each time" if together else "the events"), ("enter", "the events" if together else "in full"), ("pgup/pgdn", "scroll the rule"), ("esc", "back")])
+
+
+class BurstScene(Scene):
+    """The events that a rule over several found together, in order of time, with what was counted above them and why the chosen one counts below. Enter shows it in
+    full."""
+
+    def __init__(self, burst: Burst, around: "Callable[[Event, bool], list[Event]] | None" = None) -> None:
+        self.burst, self.around = burst, around
+        self.events = burst.events
+        self.at = len(self.events) - 1
+        self.keymap = Keymap(name="Events")
+        self.keymap.add("The event in full", self.open, "enter", group="Events")
+
+    def open(self) -> None:
+        """Show the chosen event in full."""
+        self.app.push(EventScene(self.events[self.at], self.around))
+
+    def handle(self, ev) -> bool:
+        if isinstance(ev, Mouse) and ev.action in ("scroll_up", "scroll_down"):
+            step = 3 if ev.action == "scroll_down" else -3
+        elif not isinstance(ev, Key):
+            return False
+        elif ev in ("escape", "q", "left"):
+            self.app.pop(self)
+            return True
+        else:
+            step = {"up": -1, "down": 1, "pageup": -10, "pagedown": 10, "home": -10**9, "end": 10**9}.get(str(ev), 0)
+            if not step:
+                return False
+        self.at = max(0, min(len(self.events) - 1, self.at + step))
+        return True
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        b, kept = self.burst, len(self.events)
+        said = wrap(one_line(b.text, 1000), W - 2)[:4]
+        s.text(1, 0, truncate(one_line(b.rule.title), W - 2), _style(b.rule.level))
+        for y, text in enumerate(said, 1):
+            s.text(1, y, text, th.text)
+        top = len(said) + 1
+        box = panel(s, Rect(0, top, W, H - 1 - top), f"{b.count:,} event{'s' * (b.count != 1)}" + (f", the last {kept:,} of them here" if kept < b.count else ""))
+        why = [x for r in b.why_of(self.events[self.at]) for x in wrap("✓ " + one_line(r.shown(2 * W)), box.width)][:max(1, box.height // 3)]
+        room = max(1, box.height - len(why) - 1)
+        first = max(0, min(self.at - room // 2, kept - room))
+        for y in range(min(room, kept)):
+            here = first + y == self.at
+            if here:
+                box.fill(" ", th.selection, Rect(0, y, box.width, 1))
+            box.text(0, y, truncate(_event_line(self.events[first + y], W), box.width), th.selection if here else th.text)
+        for y, text in enumerate(why, box.height - len(why)):
+            box.text(0, y, text, th.good)
+        key_hints(s, H - 1, [("↑↓", "the events"), ("enter", "in full"), ("esc", "back")])
 
 
 class UnusedScene(Scene):
-    """The rules that can't be used, by the reason, and those that had no event of their kind to look at."""
+    """The rules that can't be used, by the reason, those that had no event of their kind to look at, and those that only count for others."""
 
     def __init__(self, got: Detections) -> None:
         self.got = got
@@ -275,6 +350,10 @@ class UnusedScene(Scene):
             out.append((f"Nothing to look at: these {len(self.got.without):,} are for kinds of event that weren't there", True))
             for kind, titles in sorted(kinds.items(), key=lambda x: (-len(x[1]), x[0])):
                 out.append((f"{len(titles):>6,}  {kind}" + (f": {titles[0]}" if len(titles) == 1 else ""), False))
+            out.append(("", False))
+        if self.got.only_for_others:
+            out.append((f"Only counted by rules over several events: {len(self.got.only_for_others):,}", True))
+            out += [(f"{'':8}{r.title}", False) for r in self.got.only_for_others]
             out.append(("", False))
         if self.got.not_used:
             out.append((f"Can't be used: {len(self.got.not_used):,}", True))

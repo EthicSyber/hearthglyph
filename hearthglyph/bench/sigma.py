@@ -25,7 +25,48 @@
             print(rule.level, rule.title, [str(x) for x in rule.why(event)])
 
 The format is written down at https://sigmahq.io. All of it that's about one event is read: selections, keywords, wildcards, conditions with ``1 of`` and ``all
-of``, and every modifier but ``expand``, whose lists of names only you would have. Rules over several events aren't read yet.
+of``, and every modifier but ``expand``, whose lists of names only you would have.
+
+Rules over several events (Sigma calls them correlations) are read too: so many in so long, many different values, or one thing and then another. Each goes by
+other rules, which say what the events are. This one finds somebody who got in after trying for a while::
+
+    title: Somebody who got in after trying
+    correlation:
+        type: temporal_ordered
+        rules: [many_tries, got_in]
+        group-by: [address]
+        timespan: 1h
+    level: high
+    ---
+    title: Many tries
+    name: many_tries
+    correlation:
+        type: event_count
+        rules: [one_try]
+        group-by: [address]
+        timespan: 10m
+        condition:
+            gte: 10
+    ---
+    title: One try
+    name: one_try
+    logsource:
+        product: hearthglyph
+    detection:
+        tried:
+            what: sign-in-failed
+        condition: tried
+    ---
+    title: Got in
+    name: got_in
+    logsource:
+        product: hearthglyph
+    detection:
+        in:
+            what: sign-in
+        condition: in
+
+The rules that such a rule goes by find nothing by themselves, as Sigma has it, unless it says ``generate: true``.
 
 A rule says what kind of log it's for (``logsource``), and is only tried on that. It's read for Windows' event logs, those of Sysmon and PowerShell among them,
 web servers, and Linux's system logs and audit log. ``product: hearthglyph`` is for rules of your own: it's any event, with the fields ``hearthglyph logs`` shows (``what``,
@@ -38,6 +79,7 @@ from __future__ import annotations
 import base64
 import ipaddress
 import json
+import math
 import os
 import re
 import zipfile
@@ -53,7 +95,7 @@ from ..term.yamlfile import YamlError, parse_yaml_all
 from .auditlog import AuditEvent, AuditRecord, _values, read_records
 from .logs import COLUMNS, Event
 
-__all__ = ["SigmaRule", "SigmaError", "Reason", "RuleFiles", "read_rules", "parse_rules", "RULE_LEVELS"]
+__all__ = ["SigmaRule", "SigmaError", "Reason", "RuleFiles", "read_rules", "parse_rules", "RULE_LEVELS", "SigmaCorrelation", "CORRELATIONS"]
 
 
 class SigmaError(HearthglyphException):
@@ -1022,7 +1064,7 @@ class _Condition:
 class SigmaRule:
     """A detection rule: its ``title``, how serious what it finds is (``level``, one of :data:`RULE_LEVELS`), what it's about, who wrote it (``author``, as the
     rule has it), the ``tags`` its author gave it, what else could set it off (``false_positives``), the kind of log it's ``for_log``, in words, and what
-    its author says has to be turned on for that (``needs``).
+    its author says has to be turned on for that (``needs``). ``name`` is what other rules call it, if its author gave it one.
     ``detection`` and ``logsource`` are as they're written in the file, ``path``."""
     title: str
     level: str = "medium"
@@ -1039,6 +1081,7 @@ class SigmaRule:
     path: str = ""
     for_log: str = ""
     needs: str = ""
+    name: str = ""
     _parts: dict[str, _Node] = field(default_factory=dict, repr=False)
     _whole: _Node = field(default_factory=_Node, repr=False)
     _source: "_Source | None" = field(default=None, repr=False)
@@ -1093,18 +1136,28 @@ def _many(v: Any) -> list[str]:
     return [_text(x) for x in v if x is not None] if isinstance(v, list) else [_text(v)] if v not in (None, "") else []
 
 
+def _level(doc: Mapping[str, Any]) -> str:
+    level = _text(doc.get("level") or "medium").strip().lower()
+    if level not in RULE_LEVELS:
+        raise SigmaError(f"its level is {level[:40]}: there are {', '.join(RULE_LEVELS)}")
+    return level
+
+
+def _about(doc: Mapping[str, Any]) -> dict[str, Any]:
+    """What a rule says about itself, which is the same for both kinds."""
+    return {"id": _text(doc.get("id")), "status": _text(doc.get("status")), "description": _text(doc.get("description")).strip(), "author": ", ".join(_many(doc.get("author"))),
+            "date": _text(doc.get("date")), "references": _many(doc.get("references")), "tags": _many(doc.get("tags")), "false_positives": _many(doc.get("falsepositives")),
+            "name": _text(doc.get("name")).strip()}
+
+
 def _rule(doc: Mapping[str, Any], path: str) -> SigmaRule:
-    title = _text(doc.get("title")).strip()
+    title = _text(doc.get("title") or doc.get("name")).strip()
     if not title:
         raise SigmaError("it has no title")
     detection, logsource = doc.get("detection"), doc.get("logsource")
     if not isinstance(detection, dict) or not isinstance(logsource, dict):
         raise SigmaError("it needs a logsource and a detection, with something under each")
-    level = _text(doc.get("level") or "medium").strip().lower()
-    if level not in RULE_LEVELS:
-        raise SigmaError(f"its level is {level[:40]}: there are {', '.join(RULE_LEVELS)}")
-    out = SigmaRule(title, level, _text(doc.get("id")), _text(doc.get("status")), _text(doc.get("description")).strip(), ", ".join(_many(doc.get("author"))), _text(doc.get("date")),
-                    _many(doc.get("references")), _many(doc.get("tags")), _many(doc.get("falsepositives")), dict(logsource), dict(detection), path)
+    out = SigmaRule(title, _level(doc), **_about(doc), logsource=dict(logsource), detection=dict(detection), path=path)
     said = {k: v for k, v in detection.items() if k not in ("condition", "timeframe")}
     if "timeframe" in detection:
         raise SigmaError("it's about several events in some time, in an old way that Sigma has given up")
@@ -1121,12 +1174,238 @@ def _rule(doc: Mapping[str, Any], path: str) -> SigmaRule:
     return out
 
 
-def parse_rules(text: str, path: str = "") -> tuple[list[SigmaRule], list[tuple[str, str]]]:
-    """The rules in a YAML text, and what couldn't be used: the name of each such rule, and why.
+# --------------------------------------------------- rules over several events
+#: The kinds of rule over several events: how each is written, and what it is in words.
+CORRELATIONS = {"event_count": "so many events", "value_count": "so many different values", "value_sum": "values that come to so much", "value_avg": "values that are so much on average",
+                "temporal": "several things, in any order", "temporal_ordered": "one thing, and then another"}
+_HOW_MANY: dict[str, tuple[str, Callable[[Any, Any], bool]]] = {
+    "gte": ("{} or more", lambda a, b: a >= b), "gt": ("more than {}", lambda a, b: a > b), "lte": ("at most {}", lambda a, b: a <= b), "lt": ("fewer than {}", lambda a, b: a < b),
+    "eq": ("exactly {}", lambda a, b: a == b), "neq": ("any number but {}", lambda a, b: a != b)}
+_SPANS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
+_LONGEST_CHAIN = 20
 
-    :param path: the file it's from
-    :raises SigmaError: it isn't YAML that can be read, or there's no rule in it
-    """
+
+def _span(seconds: float) -> str:
+    """A length of time in words: ``3 min 5 s``."""
+    left = int(seconds)
+    out = []
+    for one, name in ((86400, "d"), (3600, "h"), (60, "min"), (1, "s")):
+        if left >= one:
+            out.append(f"{left // one} {name}")
+            left %= one
+    return " ".join(out[:2]) or "a second"
+
+
+@dataclass
+class SigmaCorrelation(SigmaRule):
+    """A rule over several events: so many in so long, many different values, or one thing and then another. ``kind`` is one of :data:`CORRELATIONS`, and ``of`` the
+    rules that say which events it goes by, which can be rules over several events themselves. The events count together if the fields in
+    ``group_by`` are the same in them, and if they're within ``seconds`` of each other. ``how_many`` is what the count has to be, as pairs such as
+    ``("gte", 10)``, and ``counted`` the fields whose values are counted or added up. ``generate`` says that the rules in ``of`` are for use by themselves too."""
+    kind: str = "event_count"
+    of: list[SigmaRule] = field(default_factory=list)
+    group_by: list[str] = field(default_factory=list)
+    seconds: int = 0
+    how_many: list[tuple[str, float]] = field(default_factory=list)
+    counted: list[str] = field(default_factory=list)
+    aliases: dict[str, dict[str, str]] = field(default_factory=dict)
+    generate: bool = False
+    _refs: list[str] = field(default_factory=list, repr=False)
+    _said: set[str] = field(default_factory=set, repr=False)           # what its author wrote in it
+    _named: list[list[str]] = field(default_factory=list, repr=False)  # for each rule, what the fields of group_by are called there
+
+    def is_for(self, event: Event) -> bool:
+        """Whether an event is of a kind that one of its rules is for."""
+        return any(r.is_for(event) for r in self.of)
+
+    def fits(self, event: "Event | _Look") -> bool:
+        """Whether an event is one that it counts: one event is never all it looks for."""
+        if isinstance(event, _Look):
+            event = event.event
+        return any(r.fits(event) for r in self.of)
+
+    def why(self, event: Event) -> list[Reason]:
+        """What in an event made it count."""
+        return next((r.why(event) for r in self.of if r.fits(event)), [])
+
+    @property
+    def bases(self) -> list[SigmaRule]:
+        """The rules about one event that it comes down to."""
+        return [x for r in self.of for x in (r.bases if isinstance(r, SigmaCorrelation) else [r])]
+
+    def enough(self, count: float) -> bool:
+        """Whether a count is what it looks for."""
+        return all(_HOW_MANY[how][1](count, n) for how, n in self.how_many)
+
+    @property
+    def at_the_end(self) -> bool:
+        """Whether it can only be told once the time is over: ``fewer than 5`` is true of every beginning."""
+        return self.kind == "value_avg" or any(how not in ("gt", "gte") for how, _ in self.how_many)
+
+    @property
+    def least(self) -> int:
+        """The smallest count that's enough, when more always is too."""
+        return max(1, max(math.floor(n) + 1 if how == "gt" else math.ceil(n) for how, n in self.how_many))
+
+    @property
+    def condition(self) -> str:
+        """What has to happen, in words."""
+        many = " and ".join(_HOW_MANY[how][0].format(f"{n:,}") for how, n in self.how_many)
+        names = [r.title for r in self.of]
+        if self.kind in ("temporal", "temporal_ordered"):
+            joined = ", then ".join(names) if self.kind == "temporal_ordered" else " and ".join(names)
+            what = joined if self.least == len(names) else f"{many} of these{', in this order' if self.kind == 'temporal_ordered' else ''}: {'; '.join(names)}"
+        elif self.kind == "event_count":
+            what = f"there are {many} events"
+        elif self.kind == "value_count":
+            what = f"there are {many} different values of {' and '.join(self.counted)}"
+        else:
+            what = f"the values of {self.counted[0]} {'come to' if self.kind == 'value_sum' else 'are on average'} {many}"
+        return f"{what}, within {_span(self.seconds)}" + (f", with the same {' and '.join(self.group_by)}" if self.group_by else "")
+
+    def parts(self) -> list[tuple[str, str]]:
+        """The rules it goes by, and what each looks for, in words."""
+        return [(r.title, r.condition if isinstance(r, SigmaCorrelation) else f"{'; '.join(f'{name}: {words}' for name, words in r.parts())} (goes off when: {r.condition})") for r in self.of]
+
+    def _find(self, rules: list[SigmaRule]) -> None:
+        """Take the rules it goes by, now that they're known."""
+        self.of = rules
+        self._named = []
+        for ref, r in zip(self._refs, rules):
+            names = []
+            for x in self.group_by:
+                there = self.aliases.get(x)
+                got = x if there is None else there.get(ref) or there.get(r.name) or there.get(r.id)
+                if not got:
+                    raise SigmaError(f"{x} stands for other fields, but it doesn't say which in {ref}")
+                names.append(got)
+            self._named.append(names)
+            if isinstance(r, SigmaCorrelation) and r.at_the_end:
+                raise SigmaError(f"it goes by {ref}, which can only be told once its time is over")
+        if "level" not in self._said:
+            self.level = max((r.level for r in rules), key=RULE_LEVELS.index)
+        self._source, self._whole = rules[0]._source, rules[0]._whole
+        self.for_log = " and ".join(dict.fromkeys(r.for_log for r in self.bases))
+        self.needs = " ".join(dict.fromkeys(r.needs for r in rules if r.needs))
+
+def _correlation(doc: Mapping[str, Any], path: str) -> SigmaCorrelation:
+    """A rule over several events, which doesn't know yet which rules it goes by."""
+    title = _text(doc.get("title") or doc.get("name")).strip()
+    if not title:
+        raise SigmaError("it has no title")
+    got = doc.get("correlation")
+    if not isinstance(got, dict):
+        raise SigmaError("there's nothing under its correlation")
+    if "detection" in doc:
+        raise SigmaError("it has a detection and a correlation, which have to be two rules")
+    unknown = set(got) - {"type", "rules", "group-by", "timespan", "condition", "aliases", "generate"}
+    if unknown:
+        raise SigmaError(f"its correlation has {sorted(map(_text, unknown))[0][:40]}, which isn't known")
+    out = SigmaCorrelation(title, _level(doc), **_about(doc), detection=dict(got), path=path)
+    out._said = set(map(_text, doc))
+    out.kind = kind = _text(got.get("type")).strip().lower()
+    if kind == "value_percentile":
+        raise SigmaError("it's a value_percentile, and Sigma doesn't say enough about how that's worked out")
+    if kind not in CORRELATIONS:
+        raise SigmaError(f"its correlation is of the type {kind[:40] or 'nothing'}: there are {', '.join(CORRELATIONS)}")
+    out._refs = [x.strip() for x in _many(got.get("rules"))]
+    if not out._refs or len(set(out._refs)) != len(out._refs) or len(out._refs) > 100:
+        raise SigmaError("its correlation needs rules: the names or ids of the rules it goes by, each of them once")
+    out.group_by = list(dict.fromkeys(x.strip() for x in _many(got.get("group-by"))))
+    m = re.fullmatch(r"(\d{1,8})([smhdw])", _text(got.get("timespan")).strip())
+    if not m or not 0 < int(m[1]) * _SPANS[m[2]] <= 400 * 86400:
+        raise SigmaError(f"its timespan is {_text(got.get('timespan'))[:40] or 'missing'}: it's a number with s, m, h or d, such as 10m")
+    out.seconds = int(m[1]) * _SPANS[m[2]]
+    aliases = got.get("aliases") or {}
+    if not isinstance(aliases, dict) or any(not isinstance(v, dict) or not v for v in aliases.values()):
+        raise SigmaError("its aliases need, under each name, the rules and the field that it is in each")
+    out.aliases = {_text(k): {_text(r): _text(f) for r, f in v.items()} for k, v in aliases.items()}
+    how = got.get("condition")
+    in_time = kind in ("temporal", "temporal_ordered")
+    if how is None and in_time:
+        how = {"gte": len(out._refs)}
+    if not isinstance(how, dict):
+        raise SigmaError("its correlation needs a condition, such as gte: 10")
+    out.counted = _many(how.get("field"))
+    for k, n in how.items():
+        if k == "field":
+            continue
+        if k not in _HOW_MANY:
+            raise SigmaError(f"its condition has {_text(k)[:40]}: there are {', '.join(_HOW_MANY)}")
+        if isinstance(n, bool) or not isinstance(n, (int, float)) or not math.isfinite(n):
+            raise SigmaError(f"its condition has {k}: {_text(n)[:40]}, which isn't a number")
+        out.how_many.append((k, n))
+    if not out.how_many:
+        raise SigmaError("its correlation needs a condition, such as gte: 10")
+    if kind.startswith("value_") and not out.counted:
+        raise SigmaError("its condition doesn't say which field's values it's about")
+    if kind in ("value_sum", "value_avg") and len(out.counted) > 1:
+        raise SigmaError("it adds up the values of several fields, and there can only be one")
+    if in_time and out.at_the_end:
+        raise SigmaError("it wants something not to happen, and its condition can only be gte or gt")
+    if in_time and out.least > len(out._refs):
+        raise SigmaError(f"it wants {out.least:,} rules, and goes by {len(out._refs)}")
+    if not out.at_the_end and kind != "value_sum" and out.least > 1_000_000:
+        raise SigmaError("it counts further than a million")
+    out.generate = got.get("generate") is True or doc.get("generate") is True
+    return out
+
+
+_Book = dict[str, "list[tuple[str, SigmaRule | str]]"]                 # by name and by id: the file each is in, and the rule or why it can't be used
+
+
+def _write_down(book: _Book, names: Iterable[str], path: str, rule: "SigmaRule | str") -> None:
+    for x in dict.fromkeys(names):
+        if x:
+            book.setdefault(x, []).append((path, rule))
+
+
+def _put_together(rules: list[SigmaRule], book: _Book) -> tuple[list[SigmaRule], list[tuple[SigmaRule, str]]]:
+    """Find the rules that those over several events go by: what can be used then, and what can't, with why."""
+    done: dict[int, str] = {}                                          # by the id() of each: "" if it can be used, or why not
+
+    def find(rule: SigmaCorrelation, above: tuple[int, ...]) -> str:
+        if id(rule) in above:
+            return "it goes by itself, in a circle"
+        if id(rule) in done:
+            return done[id(rule)]
+        if len(above) > _LONGEST_CHAIN:
+            return "it goes by rules that go by rules, too deep"
+        some: list[SigmaRule] = []
+        why = ""
+        for ref in rule._refs:
+            there = book.get(ref, [])
+            near = [x for path, x in there if path == rule.path] or [x for _, x in there]
+            good = list({id(x): x for x in near if isinstance(x, SigmaRule)}.values())
+            if len(good) > 1:
+                why = f"it goes by {ref}, and there are {len(good)} rules called that"
+            elif not good:
+                why = f"it goes by {ref}, which can't be used: {near[0]}" if near else f"it goes by {ref}, and there's no rule with that name or id"
+            elif isinstance(good[0], SigmaCorrelation) and (inner := find(good[0], (*above, id(rule)))):
+                why = inner if inner.startswith("it goes by itself") else f"it goes by {ref}, which can't be used: {inner}"
+            else:
+                some.append(good[0])
+                continue
+            break
+        if not why:
+            try:
+                rule._find(some)
+            except SigmaError as e:
+                why = e.message
+        done[id(rule)] = why
+        return why
+    good, bad = [], []
+    for rule in rules:
+        why = find(rule, ()) if isinstance(rule, SigmaCorrelation) else ""
+        if why:
+            bad.append((rule, why))
+        else:
+            good.append(rule)
+    return good, bad
+
+
+def _parse(text: str, path: str, book: _Book) -> tuple[list[SigmaRule], list[tuple[str, str]]]:
+    """The rules in a text, before those over several events know which they go by, and what can't be used."""
     try:
         docs = parse_yaml_all(text)
     except YamlError as e:
@@ -1138,20 +1417,33 @@ def parse_rules(text: str, path: str = "") -> tuple[list[SigmaRule], list[tuple[
         if not isinstance(doc, dict) or not ({"detection", "correlation", "filter"} & set(doc) or "action" in doc):
             continue
         seen = True
-        name = _text(doc.get("title")).strip() or os.path.basename(path) or "a rule without a title"
+        name = _text(doc.get("title") or doc.get("name")).strip() or os.path.basename(path) or "a rule without a title"
         try:
             if "action" in doc:
                 raise SigmaError("it's in several parts (action), in an old way that Sigma has given up")
-            if "correlation" in doc:
-                raise SigmaError("it's about several events together, which isn't read yet")
             if "filter" in doc:
                 raise SigmaError("it's an exception to other rules, which isn't read yet")
-            rules.append(_rule(doc, path))
+            rules.append(_correlation(doc, path) if "correlation" in doc else _rule(doc, path))
         except SigmaError as e:
             not_used.append((name, e.message))
+            _write_down(book, (_text(doc.get("name")).strip(), _text(doc.get("id"))), path, e.message)
     if not seen:
         raise SigmaError("there's no rule in it")
     return rules, not_used
+
+
+def parse_rules(text: str, path: str = "") -> tuple[list[SigmaRule], list[tuple[str, str]]]:
+    """The rules in a YAML text, and what couldn't be used: the name of each such rule, and why.
+
+    :param path: the file it's from
+    :raises SigmaError: it isn't YAML that can be read, or there's no rule in it
+    """
+    book: _Book = {}
+    rules, not_used = _parse(text, path, book)
+    for rule in rules:
+        _write_down(book, (rule.name, rule.id), path, rule)
+    rules, bad = _put_together(rules, book)
+    return rules, not_used + [(rule.title, why) for rule, why in bad]
 
 
 @dataclass
@@ -1217,11 +1509,12 @@ def read_rules(paths: Iterable["str | os.PathLike[str]"]) -> RuleFiles:
     """
     out = RuleFiles()
     ids: dict[str, SigmaRule] = {}
+    book: _Book = {}
     for given in paths:
         given = Path(given).expanduser()
         for path, read in _rule_files(given):
             try:
-                rules, not_used = parse_rules(read().decode("utf-8-sig"), str(path))
+                rules, not_used = _parse(read().decode("utf-8-sig"), str(path), book)
             except (OSError, UnicodeDecodeError, SigmaError) as e:
                 why = e.message if isinstance(e, SigmaError) else "it isn't text in UTF-8" if isinstance(e, UnicodeDecodeError) else e.strerror or str(e)
                 if path == given:
@@ -1236,9 +1529,14 @@ def read_rules(paths: Iterable["str | os.PathLike[str]"]) -> RuleFiles:
                 if rule.id and rule.id in ids:
                     if ids[rule.id].detection != rule.detection:
                         out.not_used.append((rule.title, f"another rule has the same id: {ids[rule.id].path}", str(path)))
+                    else:
+                        _write_down(book, (rule.name, rule.id), str(path), ids[rule.id])
                     continue
+                _write_down(book, (rule.name, rule.id), str(path), rule)
                 ids[rule.id or f"{path}:{rule.title}"] = rule
                 out.rules.append(rule)
+    out.rules, bad = _put_together(out.rules, book)
+    out.not_used += [(rule.title, why, rule.path) for rule, why in bad]
     if not out.rules and not out.not_used:
         raise SigmaError("there are no rules there", hint="Sigma rules are files that end in .yml, or a .zip of them")
     return out
