@@ -338,6 +338,8 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
      "What ``hearthglyph logs --collect`` uses: this computer's own log, files as they grow and syslog from other devices, kept in the store as they come."),
     ("Workbench: sending events to another computer", "hearthglyph.bench.forward", ["Forwarder", "new_key", "keys", "forget_key", "FORWARD_PORT"],
      "What ``hearthglyph logs --forward`` and ``--new-key`` use. The other end is a ``Collector`` with ``receive``."),
+    ("Workbench: gathering from when you sign in", "hearthglyph.bench.atstart", ["AtStart", "Plan", "Standing", "at_work"],
+     "What ``hearthglyph logs --at-start`` uses: launchd, systemd or the Task Scheduler. A plan can be looked at before anything is set up."),
     ("Workbench: searching events", "hearthglyph.bench.logsearch",
      ["count_by", "over_time", "OverTime", "parse_step", "Search", "SEARCHES", "saved_searches", "find_search", "save_search", "forget_search", "fields_in", "narrowed", "counts_csv"],
      "What ``hearthglyph logs --by``, ``--chart`` and ``--search`` use: how many events there are of each kind, when they were, and searches kept by name."),

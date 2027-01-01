@@ -73,7 +73,7 @@ the last.
 - rules to start with, and the published ones fetched when you ask (built: `hearthglyph detect --update`)
 - rules over several events: so many in so long, many different values, one thing and then another (built: part of `hearthglyph detect`)
 - rules that watch as events are collected, with alerts kept beside the events (built: `hearthglyph logs --collect`, `hearthglyph detect --alerts`)
-- a collector that starts with the computer
+- a collector or forwarder that starts by itself when you sign in (built: `hearthglyph logs --collect --at-start`)
 - risk scores
 - threat intelligence
 - alerts and cases

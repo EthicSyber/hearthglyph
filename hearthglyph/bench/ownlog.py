@@ -32,7 +32,7 @@ from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Sequence
 
-from .firewall import Runner, _run
+from .firewall import Runner, _no_window, _run
 from .logs import Event, LogError, LogFile, Reading, _fits, read_logs
 
 if TYPE_CHECKING:
@@ -97,7 +97,7 @@ class CommandLog(LogFile):
     def _events(self) -> Iterator[Event]:
         with tempfile.TemporaryFile() as said:
             try:
-                child = subprocess.Popen(self.command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said)
+                child = subprocess.Popen(self.command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said, **_no_window())
             except OSError as e:
                 raise LogError(f"{self.name}: {self.command[0]} couldn't be started: {e.strerror or e}") from None
             _children.add(child)
@@ -281,7 +281,7 @@ def _printed(command: Sequence[str], stop: Stop) -> Iterator["str | None"]:
     """The lines a program prints, as it prints them, with a None when there's nothing more for now."""
     said = tempfile.TemporaryFile()
     try:
-        child = subprocess.Popen(list(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said, text=True, encoding="utf-8", errors="replace")
+        child = subprocess.Popen(list(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said, text=True, encoding="utf-8", errors="replace", **_no_window())
     except OSError as e:
         said.close()
         raise LogError(f"{command[0]} couldn't be started: {e.strerror or e}") from None

@@ -114,6 +114,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the store of events](#workbench-the-store-of-events)
 - [Workbench: gathering events](#workbench-gathering-events)
 - [Workbench: sending events to another computer](#workbench-sending-events-to-another-computer)
+- [Workbench: gathering from when you sign in](#workbench-gathering-from-when-you-sign-in)
 - [Workbench: searching events](#workbench-searching-events)
 - [Workbench: the logs screens](#workbench-the-logs-screens)
 - [Workbench: the log search screen](#workbench-the-log-search-screen)
@@ -9157,6 +9158,60 @@ The computers that have a key to a store's collector: when it was `made`, and wh
 Take a key back: that computer can't send any more. What it has sent stays.
 
 :raises LogError: there's no key with that name
+
+## Workbench: gathering from when you sign in
+
+`hearthglyph.bench.atstart` — What ``hearthglyph logs --at-start`` uses: launchd, systemd or the Task Scheduler. A plan can be looked at before anything is set up.
+
+### `AtStart(run: Runner = _run, system: str = '', home: 'str | os.PathLike[str] | None' = None, administrator: 'bool | None' = None)`
+
+*class*
+
+What starts `hearthglyph logs` by itself, on this computer and for this account. There's one at most.
+
+- `run` — runs a command, as for `hearthglyph.bench.firewall.read_firewalls`
+- `system` — `darwin`, `linux` or `win32` (this computer's unless you say)
+- `home` — the home folder (this account's unless you say)
+- `administrator` — whether this is run as an administrator (looked up unless you say)
+
+- `.plan(arguments: Sequence[str], store: 'str | os.PathLike[str]', files: 'Sequence[str | os.PathLike[str]]' = ()) -> Plan` — What would be set up. Nothing is changed.
+- `.check() -> None` — Whether hearthglyph can be started from any folder, as it will be.
+- `.standing() -> 'Standing | None'` — What's set up now, or None.
+- `.said(most: int = 5) -> list[str]` — The last lines of its own log.
+- `.set_up(plan: Plan) -> None` — Set it up as planned, instead of what there was, and start it.
+- `.take_away() -> bool` — Stop it, and don't start it any more. What's been gathered stays. It says whether there was one.
+
+### `Plan(command: list[str], arguments: list[str], store: Path, text: str, file: 'Path | None', commands: list[list[str]], when: str, notes: list[str] = <factory>)`
+
+*class*
+
+What would be set up.
+
+- `command` — the program that's started, and what it's given
+- `arguments` — what `hearthglyph` is given, as you'd type it
+- `store` — the file that it adds events to
+- `text` — what the system is told: a launchd .plist, a systemd unit, or a task
+- `file` — where that's written (None on Windows, which keeps it itself)
+- `commands` — what's run to set it up and start it
+- `when` — when it starts, in words
+- `notes` — what's worth knowing first
+
+### `Standing(arguments: list[str], store: 'Path | None', running: bool, made: '_dt.datetime | None')`
+
+*class*
+
+What's set up now.
+
+- `arguments` — what `hearthglyph` is given (empty if it isn't known)
+- `store` — the file it adds events to
+- `running` — whether a collector is adding to that now
+- `made` — when it was set up
+
+### `at_work(store: 'str | os.PathLike[str]') -> bool`
+
+*function*
+
+Whether a collector is adding to a store now.
 
 ## Workbench: searching events
 

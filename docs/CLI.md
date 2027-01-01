@@ -35,20 +35,21 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--store] [--collect] [--syslog [PORT]] [--receive [PORT]]
                    [--new-key NAME] [--list-keys] [--forget-key NAME]
                    [--forward ADDRESS] [--allow NETWORKS] [--no-detect]
-                   [--not-own] [--stored] [--remove] [--limit HOW MUCH]
-                   [--by FIELDS] [--chart] [--step HOW LONG] [--top N]
-                   [--search NAME] [--searches] [--save-search NAME]
-                   [--forget-search NAME] [--store-file FILE] [--everything]
-                   [--rules FOLDER] [--rule-set SET] [--at-least LEVEL]
-                   [--coverage] [--alerts] [--unused] [--every SECONDS]
-                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
-                   [--protocol FILE] [--protocols] [--messages]
-                   [--extract DIR] [--packets N] [--seconds S] [--level N]
-                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--at-start] [--not-at-start] [--not-own] [--stored]
+                   [--remove] [--limit HOW MUCH] [--by FIELDS] [--chart]
+                   [--step HOW LONG] [--top N] [--search NAME] [--searches]
+                   [--save-search NAME] [--forget-search NAME]
+                   [--store-file FILE] [--everything] [--rules FOLDER]
+                   [--rule-set SET] [--at-least LEVEL] [--coverage] [--alerts]
+                   [--unused] [--every SECONDS] [--slow MS] [--rounds N]
+                   [--capture IFACE] [--interfaces] [--filter EXPR]
+                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
+                   [--protocols] [--messages] [--extract DIR] [--packets N]
+                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
+                   [--watch-cpu] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -336,8 +337,8 @@ firewall:
   --undo-after SECONDS  how long --apply waits before it puts things back
                         (default 60 seconds)
   --yes                 --apply without being asked first. It still goes back
-                        by itself unless it's kept. With logs, --remove
-                        without being asked
+                        by itself unless it's kept. With logs, --remove and
+                        --at-start without being asked
   --keep-it             keep the rules that --apply is trying, from another
                         window
   --undo                put back what was there before the rules --apply is
@@ -406,6 +407,13 @@ logs:
                         that detect --update fetched watch it, or those that
                         --rules names, and detect --alerts shows what they
                         found
+  --at-start            with --collect or --forward: have that start by itself
+                        from now on, whenever you sign in, without a window.
+                        It shows what it would set up, and asks first (not
+                        with --yes). By itself, it says what's set up, and how
+                        it's doing
+  --not-at-start        stop that, and don't start it by itself any more.
+                        What's been gathered stays
   --not-own             with --collect or --forward: leave out this computer's
                         own log
   --stored              show the store's events, with --filter, --since and

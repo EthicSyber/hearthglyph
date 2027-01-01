@@ -27,6 +27,10 @@ All notable changes are recorded here. The format follows
   What they find is said at once and kept in the store as alerts, and `hearthglyph detect --alerts` shows them. The same thing again is one alert with a count. After a
   restart the rules go on where they were, with no alert missed or there twice. `--rules` and `--at-least` say which rules, `--no-detect` none. In Python:
   `Collector(rules=())`, `hearthglyph.bench.alerts.Watcher`, `LogStore.alerts`.
+- `hearthglyph logs --collect --at-start` has the collector start by itself whenever you sign in, without a window, and again if it stops; with `--forward ADDRESS --at-start`, the
+  forwarder. It uses launchd on macOS, systemd on Linux and the Task Scheduler on Windows, shows exactly what it would set up, and asks first. `--at-start` by itself says
+  how it's doing, and `--not-at-start` takes it away. It has a log of its own, tries again after trouble, and goes on with the new hearthglyph after an update. In Python:
+  `hearthglyph.bench.atstart`.
 - Detection is in the opening menu, under Net tools and Security.
 - Linux's audit log is read as what happened, not line by line: the records of one event are put together, with their time, what was started and by which
   program, the files, and the other end of a connection. `hearthglyph logs` adds it to this computer's own log where it can read it, and rules for Linux's

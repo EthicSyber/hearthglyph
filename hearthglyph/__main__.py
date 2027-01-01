@@ -309,7 +309,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "you type keep. Only hearthglyph's own rules are changed. It needs an administrator. With --format json it only shows the plan")
     fw.add_argument("--undo-after", type=float, metavar="SECONDS", default=60.0,
                     help="how long --apply waits before it puts things back (default 60 seconds)")
-    fw.add_argument("--yes", action="store_true", help="--apply without being asked first. It still goes back by itself unless it's kept. With logs, --remove without being asked")
+    fw.add_argument("--yes", action="store_true", help="--apply without being asked first. It still goes back by itself unless it's kept. With logs, --remove and --at-start without being asked")
     fw.add_argument("--keep-it", action="store_true", help="keep the rules that --apply is trying, from another window")
     fw.add_argument("--undo", action="store_true",
                     help="put back what was there before the rules --apply is trying, or take away the ones that were kept")
@@ -350,6 +350,11 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--allow", metavar="NETWORKS", default="", help="with --syslog and --receive: whose to take, with commas between: 192.168.1.1,10.0.0.0/8 (default: private addresses)")
     lg.add_argument("--no-detect", action="store_true", help="with --collect: don't try detection rules on what's gathered. Without this, hearthglyph's own and those that detect --update "
                     "fetched watch it, or those that --rules names, and detect --alerts shows what they found")
+    lg.add_argument("--at-start", action="store_true", help="with --collect or --forward: have that start by itself from now on, whenever you sign in, without a window. It shows what it would "
+                    "set up, and asks first (not with --yes). By itself, it says what's set up, and how it's doing")
+    lg.add_argument("--not-at-start", action="store_true", help="stop that, and don't start it by itself any more. What's been gathered stays")
+    lg.add_argument("--in-background", action="store_true", help=argparse.SUPPRESS)
+    lg.add_argument("--with-setting", action="append", default=[], help=argparse.SUPPRESS)
     lg.add_argument("--not-own", action="store_true", help="with --collect or --forward: leave out this computer's own log")
     lg.add_argument("--stored", action="store_true", help="show the store's events, with --filter, --since and --until, instead of reading a log")
     lg.add_argument("--remove", action="store_true", help="with --stored and a --filter, --since or --until: delete those events from the store for good. It says how many, and asks first "
@@ -441,6 +446,10 @@ def _version() -> str:
 def main(argv: list[str] | None = None) -> int:
     """Entry point for the ``hearthglyph`` command."""
     ap = build_parser()
+    given = sys.argv[1:] if argv is None else argv
+    if "--in-background" in given:                         # started by the computer, so there's nowhere to print
+        from .bench.atstart import go_unseen
+        go_unseen([x.partition("=")[2] for x in given if x.startswith("--with-setting=")])
     args, others = ap.parse_known_args(argv)
     if any(x[:1] == "-" and x != "-" for x in others):
         ap.error(f"unrecognized arguments: {' '.join(others)}")
@@ -1709,8 +1718,8 @@ def _store_logs(args: argparse.Namespace, paths: list[Any], since: Any, until: A
     return 0 if got.read else 1
 
 
-def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
-    """Gather events until it's told to stop."""
+def _collect_logs(args: argparse.Namespace, zone: Any, enough: Callable[[], bool] = lambda: False, only_check: bool = False) -> Any:
+    """Gather events until it's told to stop, or ``enough()`` says so. With ``only_check``, give what would be gathering, if it can."""
     import ipaddress
     import shutil
     import signal
@@ -1752,6 +1761,8 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
             with told:
                 print(("\r\x1b[K" if live else "") + f"▲ {a.level}: " + one_line(f"{a.rule}: " + (a.text or ": ".join(x for x in (a.host, a.message) if x)), 300), file=sys.stderr, flush=True)
         collector = Collector(args.store_file or None, receive=doors, rules=None if args.no_detect else args.rules, at_least=args.at_least, alert=alerted, **options)
+    if only_check:
+        return collector
     over = threading.Event()
     before = {}
     for name in ("SIGTERM", "SIGHUP"):                                 # closing the terminal, or turning the computer off
@@ -1769,7 +1780,7 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
             on = [f"syslog on port {n}" for _, n in ports] + [f"other computers on port {n}" for _, n in doors]
             if not forwarder and collector.rules is not None:
                 on.append("with detection rules watching")
-            print(f"{to}, until ctrl+c: " + ", ".join([one_line(g.name) for g in collector.gathering if g.name not in ("syslog", "other computers")] + on), file=sys.stderr, flush=True)
+            print(f"{to}{'' if args.in_background else ', until ctrl+c'}: " + ", ".join([one_line(g.name) for g in collector.gathering if g.name not in ("syslog", "other computers")] + on), file=sys.stderr, flush=True)
         if live and now - shown > 1:
             parts = [f"{one_line(g.name, 30)} {'✖' if g.wrong else format(g.added, ',')}"
                      + (f" from {len(collector.senders):,} device{'s' * (len(collector.senders) != 1)}" if g.name == "syslog" else "")
@@ -1785,7 +1796,7 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
             with told:
                 print("\r\x1b[K" + truncate(line, max(20, shutil.get_terminal_size((100, 24)).columns - 1)), end="", file=sys.stderr, flush=True)
         shown = shown if live and now - shown <= 1 else now
-        return over.is_set()
+        return over.is_set() or enough()
     try:
         (forwarder or collector).run(stop)
     except KeyboardInterrupt:
@@ -1812,6 +1823,71 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
                                                                    f"{'it' if collector.alerts == 1 else 'them'}" if collector.alerts else "are no new alerts"))
     with LogStore(args.store_file or None) as store:
         say(store.summary)
+    return 0
+
+
+def _at_start(args: argparse.Namespace, zone: Any) -> int:
+    """Have the collector or the forwarder start by itself, say how it's doing, or stop that."""
+    import time
+    from .bench.atstart import AtStart, at_work, settings_of, shown
+    from .bench.logs import LogError, one_line
+    it = AtStart()
+    now = it.standing()
+    if args.not_at_start:
+        if now is None:
+            print("nothing of hearthglyph's starts by itself here", file=sys.stderr)
+            return 1
+        it.take_away()
+        print("it has stopped, and doesn't start by itself any more. What's been gathered stays")
+        return 0
+    if not (args.collect or args.forward):
+        if now is None:
+            print("nothing of hearthglyph's starts by itself here. To have that: hearthglyph logs --collect --at-start", file=sys.stderr)
+            return 1
+        print(f"this starts by itself: {shown(['hearthglyph', *now.arguments]) if now.arguments else 'hearthglyph logs, set up by something else'}")
+        if now.made:
+            print(f"· set up {now.made:%Y-%m-%d %H:%M} with {it.name}" + (f", in {it.plan([], '').file}" if it.system != "win32" else f", where it's called {it.task}"))
+        print(f"· a collector is at work on {now.store}" if now.running else "· it isn't running now")
+        if not now.running:
+            try:
+                it.check()
+            except LogError as e:
+                print(f"· {e.message} ({e.hint})")
+        said = it.said()
+        if said:
+            print(f"· the last it said, in {it.log}:")
+            for words in said:
+                print("    " + one_line(words, 300))
+        return 0 if now.running else 1
+    it.check()
+    collector = _collect_logs(args, zone, only_check=True)
+    plan = it.plan(settings_of(vars(args)), collector.path, [*collector.files, *(args.rules or ())])
+    say = lambda words: print(words, file=sys.stderr, flush=True)     # noqa: E731
+    say(f"This would start by itself {plan.when}, and again if it stops:\n\n  {shown(plan.command)}\n")
+    say(f"· {it.name} does that" + (f", told by {plan.file}" if plan.file else f", where it's called {it.task}") + ". These set it up:")
+    for command in plan.commands:
+        say("    " + shown(command))
+    say(f"· it adds to {plan.store}, and what it has to say goes into {it.log}")
+    for note in [*collector.notes, *plan.notes]:
+        say("· " + one_line(note, 600))
+    if now is not None:
+        say(f"· it takes the place of what starts by itself now: {shown(['hearthglyph', *now.arguments]) if now.arguments else 'hearthglyph logs'}")
+    elif at_work(plan.store):
+        say("· a collector is at work on that already, in another window. This one waits until that's closed")
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise LogError("--at-start asks first, and there's nobody to ask here", hint="--yes sets it up without asking")
+        print("Set it up, and start it now? y/N ", end="", file=sys.stderr, flush=True)
+        if sys.stdin.readline().strip().lower() not in ("y", "yes"):
+            say("nothing was set up")
+            return 1
+    busy = now is None and at_work(plan.store)
+    it.set_up(plan)
+    until = time.monotonic() + 20
+    while not busy and not at_work(plan.store) and time.monotonic() < until:
+        time.sleep(0.2)
+    print("it's set up, and waits for the other collector to be closed" if busy else "it's set up, and at work" if at_work(plan.store) else "it's set up, but it hasn't begun yet")
+    say("· how it's doing: hearthglyph logs --at-start\n· to stop it, and not have it start any more: hearthglyph logs --not-at-start")
     return 0
 
 
@@ -2118,6 +2194,11 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--forward sends events to a collector on another computer, and keeps none here: it goes without --collect and --store-file")
     if (args.collect or args.forward) and (args.store or args.stored or args.follow or args.by or args.chart or args.since or args.until or args.format):
         ap.error(("--forward sends" if args.forward else "--collect adds events to the store") + " as they happen: it goes with files, --syslog, --filter, --limit, --everything and --zone")
+    if args.at_start and args.not_at_start:
+        ap.error("--at-start sets it up, and --not-at-start takes it away")
+    if (args.not_at_start and (args.collect or args.forward)) or ((args.at_start or args.not_at_start) and not (args.collect or args.forward) and (
+            args.args or args.store or args.stored or args.follow or args.limit or args.store_file or args.filter or args.by or args.chart or args.since or args.until or args.format)):
+        ap.error("--not-at-start goes by itself" if args.not_at_start else "--at-start goes with --collect or --forward, or by itself to say how it's doing")
     keeping = args.store or args.stored or args.limit or args.collect
     if args.store_file and not keeping:
         ap.error("--store-file says where the store is: it goes with --store, --stored, --collect, --search or --limit")
@@ -2148,10 +2229,15 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         zone = parse_zone(args.zone) if args.zone else None
         since = parse_moment(args.since) if args.since else None
         until = parse_moment(args.until, end=True) if args.until else None
+        if args.at_start or args.not_at_start:
+            return _at_start(args, zone)
         if args.limit and not args.forward:
             _store_limits(args)
+        if args.in_background and (args.collect or args.forward):
+            from .bench.atstart import keep_at_it
+            return keep_at_it(lambda enough: int(_collect_logs(args, zone, enough)))
         if args.collect or args.forward:
-            return _collect_logs(args, zone)
+            return int(_collect_logs(args, zone))
         if args.limit and not (args.store or args.stored):
             return 0
         paths = [LogFile(sys.stdin.buffer, "what was piped in", zone, formats=args.formats) if x == "-" else x for x in args.args]

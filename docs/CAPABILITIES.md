@@ -1051,6 +1051,26 @@ hearthglyph logs --stored --filter 'via == "omen"'             # what came from 
 - The key that's kept on the sending computer, and the collector's certificate (`logs.db.pem`, beside the store), are files only your account can
   read. If the certificate is lost, every computer needs a new key.
 
+**Starting by itself:** with `--at-start`, the collector or the forwarder starts whenever you sign in, without a window, and again if it stops.
+
+```sh
+hearthglyph logs --collect --receive --at-start                # shows what it would set up, and asks first
+hearthglyph logs --forward 192.168.1.10 --at-start             # the same on a computer that sends
+hearthglyph logs --at-start                                    # what's set up, whether it's at work, and the last it said
+hearthglyph logs --not-at-start                                # stop it, and don't start it any more. What's been gathered stays
+```
+
+- It's for your account: launchd does it on macOS, systemd on Linux, and the Task Scheduler on Windows. There's one at a time, and setting up another takes
+  its place. On Linux it runs while you're signed in, unless you `loginctl enable-linger`; set up as root, it starts with the computer. Without systemd it can't.
+- It gathers with the options you give, files with their whole path. A forwarder's key isn't among them: it's asked for first, and kept as it always is.
+- On Windows, set it up from a terminal that's run as an administrator to have the Security log, with the sign-ins. It then runs as an administrator too,
+  so any program of yours that can change Python's or hearthglyph's files could become one. From an ordinary terminal it goes without that log.
+- macOS tells you that something was added that runs in the background, and has it in System Settings, under Login Items, as python. It may keep it from files in Desktop,
+  Documents and Downloads.
+- What it has to say goes to `collector.log` in hearthglyph's data folder, which only your account can read and which doesn't grow past about 2 MB. What can't be done,
+  such as when a file isn't there yet or another collector is at work, it tries again until it can.
+- When hearthglyph is updated it ends by itself after a minute or two, and the new one is started within a few more. If you take hearthglyph out for good, `--not-at-start` first.
+
 **Searching them:** a filter goes over the whole store. `--by` counts by a field, or several together, and `--chart` shows when it was.
 
 ```sh

@@ -193,6 +193,7 @@ hearthglyph logs --stored                             # search it: a chart, coun
 ```
 
 To gather from several computers, run `hearthglyph logs --collect --receive` on one, and `hearthglyph logs --forward` on the others.
+With `--at-start`, either starts by itself from then on, whenever you sign in.
 [What it can do](../CAPABILITIES.md#tools) has the steps.
 
 ## Testing it

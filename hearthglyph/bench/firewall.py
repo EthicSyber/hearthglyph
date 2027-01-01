@@ -1075,9 +1075,18 @@ def _windows_words() -> Callable[[str], str]:
 Runner = Callable[[Sequence[str]], "tuple[int | None, str, str]"]
 
 
+def _no_window() -> dict[str, Any]:
+    """What keeps Windows from opening a window for each program that's run, when this one has none itself."""
+    if sys.platform == "win32":
+        import ctypes
+        if not ctypes.windll.kernel32.GetConsoleWindow():
+            return {"creationflags": 0x08000000}
+    return {}
+
+
 def _run(command: Sequence[str]) -> tuple[int | None, str, str]:
     try:
-        done = subprocess.run(list(command), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+        done = subprocess.run(list(command), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, **_no_window())
     except (OSError, subprocess.SubprocessError) as e:
         return None, "", str(e)
     return done.returncode, done.stdout, done.stderr

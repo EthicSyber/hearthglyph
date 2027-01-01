@@ -450,7 +450,7 @@ class Collector:
         except sqlite3.Error as e:
             db.close()
             if "locked" in str(e):
-                raise LogError(f"another collector is already adding to {self.path}", hint="one is enough: name every file to it") from None
+                raise LogError(f"another collector is already adding to {self.path}", hint="one is enough: name every file to it. If it starts by itself, logs --at-start says so, and --not-at-start stops it") from None
             raise StoreError(f"can't use {path}: {e}") from None
         return db
 
