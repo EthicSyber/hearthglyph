@@ -112,13 +112,14 @@ def test_our_own_over_several_events(title):
 
 def packed(count=60, date="2026-07-09", **files):
     out = io.BytesIO()
+    # a ZipInfo has the same date each time: with a plain name it's now, and two packed a moment apart would differ
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         if date:
-            z.writestr("version.txt", f"Release Date: {date}\nLabel: x\n")
+            z.writestr(zipfile.ZipInfo("version.txt"), f"Release Date: {date}\nLabel: x\n")
         for n in range(count):
-            z.writestr(f"rules/a/r{n:03}.yml", f"title: Rule {n}\nid: r{n}\nauthor: Ana Baker\nlogsource: {{product: hearthglyph}}\ndetection: {{s: {{a: {n}}}, condition: s}}\n")
+            z.writestr(zipfile.ZipInfo(f"rules/a/r{n:03}.yml"), f"title: Rule {n}\nid: r{n}\nauthor: Ana Baker\nlogsource: {{product: hearthglyph}}\ndetection: {{s: {{a: {n}}}, condition: s}}\n")
         for name, text in files.items():
-            z.writestr(name, text)
+            z.writestr(zipfile.ZipInfo(name), text)
     return out.getvalue()
 
 

@@ -41,15 +41,16 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--save-search NAME] [--forget-search NAME]
                    [--store-file FILE] [--everything] [--rules FOLDER]
                    [--rule-set SET] [--at-least LEVEL] [--coverage] [--alerts]
-                   [--unused] [--every SECONDS] [--slow MS] [--rounds N]
-                   [--capture IFACE] [--interfaces] [--filter EXPR]
-                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
-                   [--protocols] [--messages] [--extract DIR] [--packets N]
-                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
-                   [--watch-cpu] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--normal] [--normal-here ALERT] [--because WHY]
+                   [--not-normal NUMBER] [--unused] [--every SECONDS]
+                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
+                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
+                   [--protocol FILE] [--protocols] [--messages]
+                   [--extract DIR] [--packets N] [--seconds S] [--level N]
+                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -462,9 +463,15 @@ detect:
                         from, and what to turn on for the rest (--format json
                         too)
   --alerts              show what the rules found while logs --collect
-                        gathered: the alerts that are kept in the store, the
-                        latest last. --since, --until, --at-least and --format
-                        narrow it or print it otherwise
+                        gathered: the alerts that are kept in the store.
+                        --since, --until and --at-least narrow it, and
+                        --format prints it, the latest last
+  --normal              list what's normal here, and so raises no alert
+  --normal-here ALERT   say that what the alert with that number found is
+                        normal here: the same raises no alert any more. It's
+                        what's just like it, or what --filter says
+  --because WHY         with --normal-here: why, for when you read it later
+  --not-normal NUMBER   take back one that --normal lists
   --unused              list the rules that can't be used or had nothing to
                         look at, and why
 

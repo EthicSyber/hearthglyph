@@ -2,6 +2,7 @@
 computer."""
 from __future__ import annotations
 
+import os
 from typing import Any, Callable
 
 from ..term import App, Keymap, RecordView, Scene, key_hints, panel
@@ -35,11 +36,12 @@ class DetectScene(Scene):
     :param work: what's been found, or what finds it (it's run in the background)
     :param around: what gives the events around one, for :class:`~hearthglyph.bench.logs_ui.EventScene`
     :param fetch: what fetches the published rules, for ``u``: :func:`~hearthglyph.bench.rulesets.fetch_rules`
+    :param store: the store whose alerts ``a`` shows (this account's own unless you say)
     """
 
     def __init__(self, work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None,
-                 fetch: "Callable[[], RuleSet] | None" = None) -> None:
-        self.fetch = fetch
+                 fetch: "Callable[[], RuleSet] | None" = None, store: "str | os.PathLike[str] | None" = None) -> None:
+        self.fetch, self.store = fetch, store
         self.said = ""                                                 # what came of fetching them
         self.work = work if callable(work) else None
         self.got: Detections | None = None if callable(work) else work
@@ -50,6 +52,7 @@ class DetectScene(Scene):
         self.keymap = Keymap(name="Detect")
         self.keymap.add("Rules that aren't used, and why", self.unused, "n", group="Detect")
         self.keymap.add("Which can work, and what to turn on", self.coverage, "c", group="Detect")
+        self.keymap.add("The alerts that were kept while logs were gathered", self.alerts, "a", group="Detect")
         self.keymap.add("Do it again", self.refresh, "r", group="Detect")
         if fetch is not None:
             self.keymap.add("Fetch Sigma's published rules", self.update_rules, "u", group="Detect")
@@ -126,6 +129,11 @@ class DetectScene(Scene):
         if self.got is not None:
             self.app.push(CoverageScene(self.got))
 
+    def alerts(self) -> None:
+        """Show the alerts that were kept while logs were gathered."""
+        from .alerts_ui import AlertsScene
+        self.app.push(AlertsScene(self.store))
+
     def handle(self, ev) -> bool:
         if self.view is not None and self.view.handle(ev):
             return True
@@ -167,7 +175,7 @@ class DetectScene(Scene):
                 lines += [(x, th.text) for x in wrap(one_line(f.rule.description), box.width)]
                 for n, (text, style) in enumerate(lines[:box.height]):
                     box.text(0, n, truncate(text, box.width), style)
-        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used"), ("c", "what can work")] + ([("r", "again")] if self.work is not None else []) + ([("u", "fetch rules")] if self.fetch is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
+        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used"), ("c", "what can work"), ("a", "alerts kept")] + ([("r", "again")] if self.work is not None else []) + ([("u", "fetch rules")] if self.fetch is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
 
 
 def nothing_found(got: Detections) -> str:
@@ -430,8 +438,8 @@ class CoverageScene(Scene):
 
 
 def run_detect(work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None,
-               fetch: "Callable[[], RuleSet] | None" = None, **app_options: Any) -> None:
+               fetch: "Callable[[], RuleSet] | None" = None, store: "str | os.PathLike[str] | None" = None, **app_options: Any) -> None:
     """Open the detection screen."""
-    app = App(DetectScene(work, around, fetch), title="detect", **app_options)
+    app = App(DetectScene(work, around, fetch, store), title="detect", **app_options)
     app.keymap.standard()
     app.run()

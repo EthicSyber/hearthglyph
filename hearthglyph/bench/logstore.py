@@ -37,7 +37,7 @@ from .logsearch import ORDERS, OverTime, _plain, as_sql, over_time
 if TYPE_CHECKING:
     from .logformat import LogFormat
 
-__all__ = ["LogStore", "StoreError", "Added", "Alert", "store_path", "parse_limits", "size_words", "age_words", "GIGABYTE"]
+__all__ = ["LogStore", "StoreError", "Added", "Alert", "Normal", "store_path", "parse_limits", "size_words", "age_words", "GIGABYTE"]
 
 GIGABYTE = 10 ** 9
 _KIND = 0x48474C47                                                     # tells our file from anybody else's
@@ -65,6 +65,12 @@ CREATE INDEX alerts_same ON alerts (same, last);
 CREATE INDEX alerts_last ON alerts (last);
 CREATE TABLE alert_events (alert INTEGER NOT NULL, event INTEGER NOT NULL, PRIMARY KEY (alert, event)) WITHOUT ROWID;
 CREATE INDEX alert_events_event ON alert_events (event)
+"""
+_NORMAL = """
+ALTER TABLE alerts ADD COLUMN done INTEGER;
+ALTER TABLE alerts ADD COLUMN normal INTEGER;
+CREATE TABLE normal_here (id INTEGER PRIMARY KEY AUTOINCREMENT, rule TEXT NOT NULL, title TEXT NOT NULL, filter TEXT NOT NULL, because TEXT NOT NULL, made INTEGER NOT NULL,
+    times INTEGER NOT NULL DEFAULT 0, last INTEGER)
 """
 _MOST_ALERTS = 50_000
 _LEVELS = ("informational", "low", "medium", "high", "critical")
@@ -243,7 +249,10 @@ class Added:
 class Alert:
     """Something a rule found as events were gathered. ``rule`` is the rule's name, and ``about`` what it says of itself: its ``id``, ``author``, ``description``... The same thing found again is
     the same alert, with a higher ``count`` of events, and a later ``last``. ``host``, ``user`` and ``address`` are what its events have in common, as far as that goes. ``text`` is what was
-    counted, for a rule over several events, and ``message`` what the latest event says, if it's still kept. ``number`` is its number in the store."""
+    counted, for a rule over several events, and ``message`` what the latest event says, if it's still kept. ``number`` is its number in the store.
+
+    ``done`` says that you've looked at it, and nothing has been added to it since. ``normal`` is the number of the :class:`Normal` that covers it, or 0. ``key`` is what tells its rule from
+    others, and ``changed`` when something was last added."""
     number: int
     rule: str
     level: str
@@ -257,12 +266,40 @@ class Alert:
     text: str = ""
     message: str = ""
     about: dict[str, Any] = field(default_factory=dict)
+    done: bool = False
+    normal: int = 0
+    key: str = ""
+    changed: _dt.datetime = _EPOCH
 
     def to_dict(self) -> dict[str, Any]:
         """It, ready for JSON."""
-        out = {k: v for k, v in self.__dict__.items() if v or k == "count"}
-        out.update({k: getattr(self, k).isoformat() for k in ("first", "last", "made")})
+        out = {k: v for k, v in self.__dict__.items() if v or k in ("count", "done")}
+        out.update({k: getattr(self, k).isoformat() for k in ("first", "last", "made", "changed")})
         return out
+
+
+@dataclass
+class Normal:
+    """Something a rule finds that's normal here, so that it raises no alert: what the rule called ``rule`` finds, if every event in it fits ``filter`` (an empty one is anything at all).
+    ``because`` is your reason. ``times`` is how often that has kept an alert back, and ``last`` when it last did. ``number`` is its number in the store, and ``key`` tells the
+    rule from others."""
+    number: int
+    rule: str
+    filter: str
+    because: str
+    made: _dt.datetime
+    times: int = 0
+    last: "_dt.datetime | None" = None
+    key: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        """It, ready for JSON."""
+        return {**self.__dict__, "made": self.made.isoformat(), "last": self.last.isoformat() if self.last else None}
+
+    @property
+    def text(self) -> str:
+        """In a line: the rule, and what has to fit."""
+        return f"{self.rule}, when {self.filter}" if self.filter else f"{self.rule}, always"
 
 
 class LogStore:
@@ -341,7 +378,10 @@ class LogStore:
                 raise
         elif version < 2:
             self._from_the_first()
-        if not self._one("SELECT count(*) FROM sqlite_master WHERE name = 'alert_events_event'"):       # an older hearthglyph can go on using a store that has them
+        there = "SELECT count(*) FROM sqlite_master WHERE name = ?"
+        for name, statements in (("alert_events_event", _ALERTS), ("normal_here", _NORMAL)):            # an older hearthglyph can go on using a store that has them
+            if self._one(there, (name,)):
+                continue
             try:
                 db.execute("BEGIN IMMEDIATE")
             except self._error as e:
@@ -349,8 +389,8 @@ class LogStore:
                     return
                 raise
             try:
-                if not self._one("SELECT count(*) FROM sqlite_master WHERE name = 'alert_events_event'"):
-                    for statement in _ALERTS.split(";\n"):
+                if not self._one(there, (name,)):
+                    for statement in statements.split(";\n"):
                         db.execute(statement)
                 db.execute("COMMIT")
             except BaseException:
@@ -672,14 +712,15 @@ class LogStore:
         return {name[len(begins):]: json.loads(value) for name, value in got if isinstance(value, str)}
 
     # ---- alerts
-    def alerts(self, since: _dt.datetime | None = None, until: _dt.datetime | None = None, at_least: str = "") -> list[Alert]:
+    def alerts(self, since: _dt.datetime | None = None, until: _dt.datetime | None = None, at_least: str = "", normal: bool = False) -> list[Alert]:
         """What rules found as events were gathered, the latest first.
 
         :param since: only those that something was added to from then on
         :param until: only those that began before then
         :param at_least: leave out those that are less serious than this: one of ``informational low medium high critical``
+        :param normal: give those that are normal here too
         """
-        sql, values = "1", []                                          # type: ignore[var-annotated]
+        sql, values = "1" if normal else "normal IS NULL", []          # type: ignore[var-annotated]
         for t, test in ((since, "last >= ?"), (until, "first < ?")):
             if t is not None:
                 sql += f" AND {test}"
@@ -690,12 +731,74 @@ class LogStore:
 
     def _alerts(self, sql: str, values: Sequence[Any]) -> list[Alert]:
         try:
-            got = self._db.execute("SELECT id, title, level, count, first, last, made, host, user, address, text, about, (SELECT message FROM events WHERE id = "
+            got = self._db.execute("SELECT id, title, level, count, first, last, made, host, user, address, text, about, done >= changed, normal, rule, changed, (SELECT message FROM events WHERE id = "
                                    f"(SELECT max(event) FROM alert_events WHERE alert = alerts.id)) FROM alerts WHERE {sql} ORDER BY last DESC, id DESC", values).fetchall()
         except self._error as e:
             raise self._failed(e) from None
-        return [Alert(n, title, level, count, *(_moment(t) or _EPOCH for t in (first, last, made)), host or "", user or "", address or "", text or "", message or "", json.loads(about) if about else {})
-                for n, title, level, count, first, last, made, host, user, address, text, about, message in got]
+        return [Alert(n, title, level, count, *(_moment(t) or _EPOCH for t in (first, last, made)), host or "", user or "", address or "", text or "", message or "", json.loads(about) if about else {},
+                      bool(done), normal or 0, rule, _moment(changed) or _EPOCH)
+                for n, title, level, count, first, last, made, host, user, address, text, about, done, normal, rule, changed, message in got]
+
+    def alert(self, number: int) -> Alert:
+        """One alert, by its number.
+
+        :raises StoreError: there's none with that number
+        """
+        got = self._alerts("id = ?", (number,))
+        if not got:
+            raise StoreError(f"there's no alert {number}", hint="hearthglyph detect --alerts lists them")
+        return got[0]
+
+    @property
+    def alerts_stamp(self) -> object:
+        """Something that's different once an alert has been added, changed or deleted, or something has become normal here or no longer is."""
+        try:
+            return self._db.execute("SELECT count(*), max(id), max(changed), count(normal), count(done), sum(done) / 1e6, (SELECT count(*) || ' ' || max(id) FROM normal_here) FROM alerts").fetchone()
+        except self._error as e:
+            raise self._failed(e) from None
+
+    def set_done(self, alerts: Iterable[Alert], done: bool = True) -> None:
+        """Write down that you've looked at alerts, or that you haven't. One that something is added to later isn't done any more, and neither is one that something has been added to
+        since it was read."""
+        with self._writing():
+            self._db.executemany("UPDATE alerts SET done = ? WHERE id = ?", [(_ticks(a.changed) if done else None, a.number) for a in alerts])
+
+    def normals(self) -> list[Normal]:
+        """What's normal here, in the order it was said."""
+        try:
+            got = self._db.execute("SELECT id, title, filter, because, made, times, last, rule FROM normal_here ORDER BY id").fetchall()
+        except self._error as e:
+            raise self._failed(e) from None
+        return [Normal(n, title, where, because, _moment(made) or _EPOCH, times, _moment(last), rule) for n, title, where, because, made, times, last, rule in got]
+
+    def add_normal(self, alert: Alert, where: str = "", because: str = "") -> tuple[Normal, int]:
+        """Say that something is normal here: what an alert's rule finds raises no alert from now on, if every event in it fits a filter. The alerts there are that fit are put away with it.
+
+        :param where: the filter, as for :meth:`events`. An empty one fits everything that the rule finds
+        :returns: what was written down, and how many alerts were put away
+        :raises QueryError: the filter can't be read
+        """
+        fits = _fits(where)
+        now = _ticks(_dt.datetime.now(_dt.timezone.utc))
+        with self._writing():
+            number = self._db.execute("INSERT INTO normal_here (rule, title, filter, because, made) VALUES (?, ?, ?, ?, ?)", (alert.key, alert.rule, where.strip(), _text(because.strip()), now)).lastrowid
+            fit = [a.number for a in self._alerts("rule = ? AND normal IS NULL", (alert.key,))
+                   if all(map(fits, self.alert_events(a.number) or [Event(a.last, host=a.host, user=a.user, address=a.address)]))]
+            self._db.executemany("UPDATE alerts SET normal = ? WHERE id = ?", [(number, n) for n in fit])
+        return next(x for x in self.normals() if x.number == number), len(fit)
+
+    def remove_normal(self, number: int) -> int:
+        """Take back that something is normal here. The alerts that were put away with it are there again, but what raised none since isn't.
+
+        :returns: how many alerts are there again
+        :raises StoreError: there's none with that number
+        """
+        with self._writing():
+            gone = self._db.execute("DELETE FROM normal_here WHERE id = ?", (number,)).rowcount
+            back = self._db.execute("UPDATE alerts SET normal = NULL WHERE normal = ?", (number,)).rowcount
+        if not gone:
+            raise StoreError(f"nothing that's normal here has the number {number}", hint="hearthglyph detect --normal lists it")
+        return back
 
     def alert_events(self, number: int) -> list[Event]:
         """The events behind an alert that are still kept, in order of time: the latest 200 if there were more.

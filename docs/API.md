@@ -124,6 +124,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: rules over several events](#workbench-rules-over-several-events)
 - [Workbench: the detection screens](#workbench-the-detection-screens)
 - [Workbench: rules that watch](#workbench-rules-that-watch)
+- [Workbench: the alerts screens](#workbench-the-alerts-screens)
 - [Workbench: where rules come from](#workbench-where-rules-come-from)
 - [Workbench: which rules can work](#workbench-which-rules-can-work)
 - [Workbench: netwatch](#workbench-netwatch)
@@ -8994,7 +8995,13 @@ The store, opened. It's made if it isn't there. Several programs can have it ope
 - `.noted(name: str) -> Any` — A value that `note` or `add` kept, or None.
 - `.add_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None, formats: 'Sequence[LogFormat] | None' = None) -> Added` — Add what's in files, in folders of them, or in logs that are open.
 - `.notes(begins: str) -> dict[str, Any]` — The values kept under every name that begins with something, by the rest of the name.
-- `.alerts(since: _dt.datetime | None = None, until: _dt.datetime | None = None, at_least: str = '') -> list[Alert]` — What rules found as events were gathered, the latest first.
+- `.alerts(since: _dt.datetime | None = None, until: _dt.datetime | None = None, at_least: str = '', normal: bool = False) -> list[Alert]` — What rules found as events were gathered, the latest first.
+- `.alert(number: int) -> Alert` — One alert, by its number.
+- `.alerts_stamp` — Something that's different once an alert has been added, changed or deleted, or something has become normal here or no longer is.
+- `.set_done(alerts: Iterable[Alert], done: bool = True) -> None` — Write down that you've looked at alerts, or that you haven't. One that something is added to later isn't done any more, and neither is one that something has been added to since it was read.
+- `.normals() -> list[Normal]` — What's normal here, in the order it was said.
+- `.add_normal(alert: Alert, where: str = '', because: str = '') -> tuple[Normal, int]` — Say that something is normal here: what an alert's rule finds raises no alert from now on, if every event in it fits a filter. The alerts there are that fit are put away with it.
+- `.remove_normal(number: int) -> int` — Take back that something is normal here. The alerts that were put away with it are there again, but what raised none since isn't.
 - `.alert_events(number: int) -> list[Event]` — The events behind an alert that are still kept, in order of time: the latest 200 if there were more.
 - `.after(number: int, most: int) -> Iterator[Event]` — The events that were added after the one with that number, in that order.
 - `.count_after(number: int) -> int` — How many events were added after the one with that number.
@@ -9018,7 +9025,7 @@ to keep, and how many were `removed` because the store was full or they had beco
 
 - `.unread` — How many lines fitted no kind of log. They're kept as they were written.
 
-### `Alert(number: int, rule: str, level: str, count: int, first: _dt.datetime, last: _dt.datetime, made: _dt.datetime, host: str = '', user: str = '', address: str = '', text: str = '', message: str = '', about: dict[str, Any] = <factory>)`
+### `Alert(number: int, rule: str, level: str, count: int, first: _dt.datetime, last: _dt.datetime, made: _dt.datetime, host: str = '', user: str = '', address: str = '', text: str = '', message: str = '', about: dict[str, Any] = <factory>, done: bool = False, normal: int = 0, key: str = '', changed: _dt.datetime = datetime.datetime(1970, 1, 1, 0, 0, tzinfo=datetime.timezone.utc))`
 
 *class*
 
@@ -9026,7 +9033,21 @@ Something a rule found as events were gathered. `rule` is the rule's name, and `
 the same alert, with a higher `count` of events, and a later `last`. `host`, `user` and `address` are what its events have in common, as far as that goes. `text` is what was
 counted, for a rule over several events, and `message` what the latest event says, if it's still kept. `number` is its number in the store.
 
+`done` says that you've looked at it, and nothing has been added to it since. `normal` is the number of the `Normal` that covers it, or 0. `key` is what tells its rule from
+others, and `changed` when something was last added.
+
 - `.to_dict() -> dict[str, Any]` — It, ready for JSON.
+
+### `Normal(number: int, rule: str, filter: str, because: str, made: _dt.datetime, times: int = 0, last: '_dt.datetime | None' = None, key: str = '')`
+
+*class*
+
+Something a rule finds that's normal here, so that it raises no alert: what the rule called `rule` finds, if every event in it fits `filter` (an empty one is anything at all).
+`because` is your reason. `times` is how often that has kept an alert back, and `last` when it last did. `number` is its number in the store, and `key` tells the
+rule from others.
+
+- `.to_dict() -> dict[str, Any]` — It, ready for JSON.
+- `.text` — In a line: the rule, and what has to fit.
 
 ### `store_path() -> Path`
 
@@ -9651,7 +9672,7 @@ Tries rules over several events. `hearthglyph.bench.detect.Detector` has one, an
 
 `hearthglyph.bench.detect_ui`
 
-### `DetectScene(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None)`
+### `DetectScene(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None, store: 'str | os.PathLike[str] | None' = None)`
 
 *class* · extends `Scene`
 
@@ -9661,6 +9682,7 @@ nothing to look at, `c` says which can work on each computer and what to turn on
 - `work` — what's been found, or what finds it (it's run in the background)
 - `around` — what gives the events around one, for `hearthglyph.bench.logs_ui.EventScene`
 - `fetch` — what fetches the published rules, for `u`: `hearthglyph.bench.rulesets.fetch_rules`
+- `store` — the store whose alerts `a` shows (this account's own unless you say)
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.refresh() -> None` — Try the rules again.
@@ -9668,6 +9690,7 @@ nothing to look at, `c` says which can work on each computer and what to turn on
 - `.current` — What the chosen rule found.
 - `.unused() -> None` — Show the rules that aren't used, and why.
 - `.coverage() -> None` — Show which rules can work on each computer.
+- `.alerts() -> None` — Show the alerts that were kept while logs were gathered.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
@@ -9712,7 +9735,7 @@ Which rules can work on a computer, and what to turn on for the rest. Left and r
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_detect(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None, **app_options: Any) -> None`
+### `run_detect(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None, store: 'str | os.PathLike[str] | None' = None, **app_options: Any) -> None`
 
 *function*
 
@@ -9734,6 +9757,73 @@ off.
 - `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
 
 - `.step(most: int = 2000) -> tuple[list[Alert], int]` — Try the rules on the next events.
+
+### `normal_choices(alert: Alert, events: Sequence[Event]) -> list[tuple[str, str]]`
+
+*function*
+
+What could be normal here, going by an alert: each in words, and as the filter for `hearthglyph.bench.logstore.LogStore.add_normal`. The first is as
+much like the alert as can be, and the last is everything its rule finds.
+
+- `events` — the events behind the alert
+
+## Workbench: the alerts screens
+
+`hearthglyph.bench.alerts_ui`
+
+### `AlertsScene(path: 'str | os.PathLike[str] | None' = None, read: Callable[[LogStore], list[Alert]] = <lambda>)`
+
+*class* · extends `_Alerts`
+
+The alerts that are kept in a store, the most serious first, with the chosen one below. Enter shows it with the events behind it. `d` says that you've looked at it, so that it's
+put out of sight until something's added to it. `n` says that it's normal here: you choose what about it is, and it raises no alert any more. `N` shows all that is normal here, and
+takes it back. `a` goes from those to look at, to all of them, to those put away. New ones appear by themselves while a collector runs.
+
+- `path` — the store's file (this account's own unless you say)
+- `read` — gives the alerts to show, from the store: all of them unless you say
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.refresh() -> None` — Read the alerts again.
+- `.current` — The chosen alert.
+- `.done() -> None` — Say that you've looked at the chosen alert, or that you haven't.
+- `.normal() -> None` — Say that what the chosen alert found is normal here.
+- `.normals() -> None` — Show what's normal here.
+- `.turn() -> None` — Show those to look at, all of them, or those put away.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `AlertScene(path: 'str | os.PathLike[str] | None', alert: Alert, changed: Callable[[], None] = <lambda>)`
+
+*class* · extends `_Alerts`
+
+One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. `d` and `n` do what they
+do in the list.
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.open() -> None` — Show the chosen event in full.
+- `.done() -> None` — Say that you've looked at it, which goes back to the list, or that you haven't.
+- `.normal() -> None` — Say that it's normal here.
+- `.normals() -> None` — Show what's normal here.
+- `.lines() -> list[tuple[str, str]]` — What's shown above the events, and what each line is: `title`, `level`, `head`, `text` or `muted`.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `NormalScene(path: 'str | os.PathLike[str] | None', changed: Callable[[], None] = <lambda>)`
+
+*class* · extends `_Alerts`
+
+What's normal here, and so raises no alert: each with why, since when and how often that kept an alert back. `t` takes the chosen one back.
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.take_back() -> None` — Say that the chosen one isn't normal after all.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_alerts(path: 'str | os.PathLike[str] | None' = None, read: Callable[[LogStore], list[Alert]] = <lambda>, **app_options: Any) -> None`
+
+*function*
+
+Open the alerts screen.
 
 ## Workbench: where rules come from
 

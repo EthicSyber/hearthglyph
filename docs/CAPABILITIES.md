@@ -1144,7 +1144,7 @@ said at once, and kept in the store beside the events.
 ```sh
 hearthglyph logs --collect --receive                     # gather, with hearthglyph's own rules and those you've fetched watching
 hearthglyph logs --collect --at-least high               # only the serious ones. --rules names others, and --no-detect has none
-hearthglyph detect --alerts                              # what they've found, the latest last
+hearthglyph detect --alerts                              # what they've found, on a screen
 hearthglyph detect --alerts --since 7d --at-least high --format json          # with the events behind each
 ```
 
@@ -1156,6 +1156,29 @@ hearthglyph detect --alerts --since 7d --at-least high --format json          # 
 - Rules that change, or that `--update` fetches, are read again within a minute or so.
 - An alert has the latest 200 of its events. It outlives them if the store gets too big, but not the time that `--limit` gives, and deleting all its events with
   `--remove` deletes it too.
+
+**Going through alerts:** in a terminal, `--alerts` opens a screen with the most serious first. New ones appear by themselves while a collector runs.
+
+| Key | |
+|---|---|
+| `enter` | the alert, with the events behind it. `enter` on one of those has all of it, and what happened around it |
+| `d` | you've looked at it: it's out of sight until something is added to it |
+| `n` | it's normal here: choose what about it is, and why |
+| `N` | all that's normal here, with why, since when and how often it kept an alert back. `t` takes one back |
+| `a` | those to look at, all of them, or those put away as normal |
+| `/` | filter: `address = 203.0.113.9`, `level >= high` |
+
+What's normal here is a rule and a filter: if every event that the rule found fits it, there's no alert. The choices go from just like this alert (this computer, this user, this address, this
+program) to everything that the rule finds, and you can write a filter of your own. The first is the safest: what somebody else does is still found. So is an alert for several
+events as soon as one of them doesn't fit. Nothing is deleted: the events are in the store, and `hearthglyph detect` still finds them. Taking it back brings back the alerts that were put away, but
+not those that were never made.
+
+```sh
+hearthglyph detect --normal-here 12 --because "the backup signs in every night"          # what's just like alert 12 (--alerts --format text has the numbers)
+hearthglyph detect --normal-here 12 --filter 'user = backup and host = attic'
+hearthglyph detect --normal                              # what's normal here
+hearthglyph detect --not-normal 3                        # take one back
+```
 
 **Which rules can work:** `--coverage` goes through the same logs, and says for each computer how many of the rules for it can work, by what they look at: those
 that have had an event to look at, those that have their log but haven't had what they look at in it, and those that can't. Below is what to turn on for the rest,

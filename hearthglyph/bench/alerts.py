@@ -16,21 +16,24 @@ after a restart no alert is missed or there twice.
 
 The same thing again and again is one alert with a count: the same rule, about the same computer, user and address, until it's been quiet for a day. Rules that aren't
 serious, ``low`` and ``informational``, have one alert for each computer.
+
+What's normal here raises no alert: :meth:`~hearthglyph.bench.logstore.LogStore.add_normal` writes that down, and :func:`normal_choices` has the filters to choose from.
 """
 from __future__ import annotations
 
 import datetime as _dt
 import json
 import time as _time
-from typing import Any, Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from .correlate import Burst, Hit
 from .detect import Detector
-from .logs import Event
+from .logs import Event, _fits
+from .logsearch import narrowed
 from .logstore import _MOST_BEHIND, Alert, LogStore, _text, _ticks
 from .sigma import RuleFiles, SigmaCorrelation, SigmaRule
 
-__all__ = ["Watcher"]
+__all__ = ["Watcher", "normal_choices"]
 
 _PLACE = "rules have seen"
 _A_DAY = 86_400 * 10 ** 6
@@ -65,6 +68,8 @@ class Watcher:
         self.store = store
         self.detector = Detector(rules.rules if isinstance(rules, RuleFiles) else rules, at_least)
         self._bursts: dict[int, tuple[Burst, int, int]] = {}           # by id(): the alert that each is in, and how many of its events aren't from it
+        self._quiet: dict[int, Burst] = {}                             # by id(): those that are normal here, and have been counted
+        self._tests: dict[str, Callable[[Event], bool]] = {}           # a filter that says what's normal, ready to use
         self.at = _begin(store)
         self._look_back()
 
@@ -115,7 +120,12 @@ class Watcher:
     def _keep(self, hits: Iterable[Hit], now: _dt.datetime) -> list[int]:
         new = []
         bursts: dict[int, tuple[Burst, list[Event]]] = {}
+        normal: dict[str, list[tuple[int, str]]] = {}
+        for number, rule, where in self.store._db.execute("SELECT id, rule, filter FROM normal_here ORDER BY id"):
+            normal.setdefault(rule, []).append((number, where))
         for hit in hits:
+            if self._is_normal(hit, normal.get(hit.rule.key, ()), now):
+                continue
             if isinstance(hit, Burst):                                 # it can come back many times: once is enough
                 bursts.setdefault(id(hit), (hit, []))[1].append(hit.event)
                 continue
@@ -127,20 +137,38 @@ class Watcher:
             if key in self._bursts:
                 _, number, others = self._bursts[key]
                 if self._add(number, others + b.count, events, b.first, last, now, b.text, _common(b.events)):
-                    continue                                           # unless it's been deleted
+                    continue                                           # unless it's been deleted, or put away
             there = self._there(_same(b), last)
             number, first = self._put(b, b.count, b.events, b.first, last, now)
             self._bursts[key] = (b, number, there[1] if there else 0)
             if first:
                 new.append(number)
-        if len(self._bursts) > 1000:                                   # those that are over can't come back
-            self._bursts = {k: v for k, v in self._bursts.items() if (v[0]._last or 0) >= now.timestamp() - 2 * _long(v[0].rule)}
+        for some in (self._bursts, self._quiet):
+            if len(some) > 1000:                                       # those that are over can't come back
+                for k, v in list(some.items()):                        # type: ignore[attr-defined]
+                    b = v[0] if isinstance(v, tuple) else v
+                    if (b._last or 0) < now.timestamp() - 2 * _long(b.rule):
+                        del some[k]                                    # type: ignore[attr-defined]
         return new
+
+    def _is_normal(self, hit: Hit, said: Iterable[tuple[int, str]], now: _dt.datetime) -> bool:
+        """Whether what was found is normal here. It's counted there, once for something that goes on."""
+        events = hit.events if isinstance(hit, Burst) else [hit.event]
+        for number, where in said:
+            if where not in self._tests:
+                self._tests[where] = _fits(where)
+            if all(map(self._tests[where], events)):
+                self.store._db.execute("UPDATE normal_here SET times = times + ?, last = max(coalesce(last, 0), ?) WHERE id = ?", (id(hit) not in self._quiet, _ticks(hit.event.when or now), number))
+                if isinstance(hit, Burst):
+                    self._quiet[id(hit)] = hit
+                return True
+        self._quiet.pop(id(hit), None)
+        return False
 
     def _there(self, same: str, when: _dt.datetime) -> "tuple[int, int] | None":
         """The alert that something belongs in, and how many events it has."""
         t = _ticks(when)
-        return self.store._db.execute("SELECT id, count FROM alerts WHERE same = ? AND last >= ? AND first <= ? ORDER BY last DESC LIMIT 1", (same, t - _A_DAY, t + _A_DAY)).fetchone()
+        return self.store._db.execute("SELECT id, count FROM alerts WHERE same = ? AND normal IS NULL AND last >= ? AND first <= ? ORDER BY last DESC LIMIT 1", (same, t - _A_DAY, t + _A_DAY)).fetchone()
 
     def _put(self, hit: Hit, count: int, events: Sequence[Event], first: _dt.datetime, last: _dt.datetime, now: _dt.datetime) -> tuple[int, bool]:
         """Put something found in the alert it belongs in, or in a new one. Says which, and whether it's new."""
@@ -160,10 +188,10 @@ class Watcher:
         return number, True
 
     def _add(self, number: int, count: int, events: Sequence[Event], first: _dt.datetime, last: _dt.datetime, now: _dt.datetime, text: str, about: tuple[str, str, str]) -> bool:
-        """Add to an alert, unless it isn't there any more."""
+        """Add to an alert, unless it isn't there any more, or has become normal."""
         host, user, address = map(_text, about)
         done = self.store._db.execute("UPDATE alerts SET count = ?, first = min(first, ?), last = max(last, ?), changed = ?, text = ?, host = CASE WHEN host = ? THEN host ELSE '' END, "
-                                      "user = CASE WHEN user = ? THEN user ELSE '' END, address = CASE WHEN address = ? THEN address ELSE '' END WHERE id = ?",
+                                      "user = CASE WHEN user = ? THEN user ELSE '' END, address = CASE WHEN address = ? THEN address ELSE '' END WHERE id = ? AND normal IS NULL",
                                       (count, _ticks(first), _ticks(last), _ticks(now), _text(text), host, user, address, number)).rowcount
         if done:
             self._link(number, events)
@@ -189,3 +217,38 @@ def _same(hit: Hit) -> str:
     if isinstance(hit, Burst):
         which = [v for _, v in sorted(hit.group.items())]
     return _text(json.dumps([r.key, *(str(x).lower() for x in which)]))
+
+
+#: What a program, a service or a task is called, by the fields that different logs have for it: the most exact first.
+_PROGRAMS = (("Image", "NewProcessName", "exe", "SourceImage", "ProcessName"), ("ServiceName", "TaskName", "unit"))
+
+
+def normal_choices(alert: Alert, events: Sequence[Event]) -> list[tuple[str, str]]:
+    """What could be normal here, going by an alert: each in words, and as the filter for :meth:`~hearthglyph.bench.logstore.LogStore.add_normal`. The first is as
+    much like the alert as can be, and the last is everything its rule finds.
+
+    :param events: the events behind the alert
+    """
+    have: dict[str, tuple[str, str]] = {}                              # what the events have in common: in words, and the field
+    for name, words in (("host", "on {}"), ("user", "by {}"), ("address", "from {}")):
+        if value := getattr(alert, name):
+            have[name] = (words.format(value), name)
+    values = {name: getattr(alert, name) for name in have}
+    for names in _PROGRAMS:
+        for name in names:
+            some = {str(e.more.get(name) or "") for e in events}
+            if len(some) == 1 and (value := some.pop()):
+                have["program"], values[name] = (f"with {value}", name), value
+                break
+        if "program" in have:
+            break
+    out: list[tuple[str, str]] = []
+    for which in (("host", "user", "address", "program"), ("host", "user", "address"), ("host", "program"), ("program",), ("host", "user"), ("host", "address"), ("user", "address"), ("host",), ("user",), ("address",)):
+        if "program" in which and "program" not in have:
+            continue
+        mine = [have[x] for x in which if x in have]
+        # a * in a filter stands for anything, and whoever chose the name may have put one there
+        where = narrowed("", [(name, "".join(f"[{c}]" if c in "*?[" else c for c in values[name])) for _, name in mine])
+        if mine and where not in [x for _, x in out] and all(map(_fits(where), events)):
+            out.append((", ".join(words for words, _ in mine), where))
+    return [*out, ("always: this rule raises no alerts any more", "")]

@@ -380,8 +380,13 @@ def build_parser() -> argparse.ArgumentParser:
     dt.add_argument("--at-least", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="",
                     help="leave out rules that are less serious than this: informational, low, medium, high or critical")
     dt.add_argument("--coverage", action="store_true", help="say which rules can work on each computer the logs are from, and what to turn on for the rest (--format json too)")
-    dt.add_argument("--alerts", action="store_true", help="show what the rules found while logs --collect gathered: the alerts that are kept in the store, the latest last. --since, --until, "
-                    "--at-least and --format narrow it or print it otherwise")
+    dt.add_argument("--alerts", action="store_true", help="show what the rules found while logs --collect gathered: the alerts that are kept in the store. --since, --until and "
+                    "--at-least narrow it, and --format prints it, the latest last")
+    dt.add_argument("--normal", action="store_true", help="list what's normal here, and so raises no alert")
+    dt.add_argument("--normal-here", metavar="ALERT", type=int, default=0, help="say that what the alert with that number found is normal here: the same raises no alert any more. It's what's just like "
+                    "it, or what --filter says")
+    dt.add_argument("--because", metavar="WHY", default="", help="with --normal-here: why, for when you read it later")
+    dt.add_argument("--not-normal", metavar="NUMBER", type=int, default=0, help="take back one that --normal lists")
     dt.add_argument("--unused", action="store_true", help="list the rules that can't be used or had nothing to look at, and why")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -1832,6 +1837,8 @@ def _at_start(args: argparse.Namespace, zone: Any) -> int:
     from .bench.atstart import AtStart, at_work, settings_of, shown
     from .bench.logs import LogError, one_line
     it = AtStart()
+    me = ["hearthglyph"] if os.path.basename(sys.argv[0]) != "__main__.py" else ["py" if sys.platform == "win32" else "python", "-m", "hearthglyph"]      # as it was run just now
+    typed = " ".join(me)
     now = it.standing()
     if args.not_at_start:
         if now is None:
@@ -1842,12 +1849,12 @@ def _at_start(args: argparse.Namespace, zone: Any) -> int:
         return 0
     if not (args.collect or args.forward):
         if now is None:
-            print("nothing of hearthglyph's starts by itself here. To have that: hearthglyph logs --collect --at-start", file=sys.stderr)
+            print("nothing of hearthglyph's starts by itself here. To have that: " + f"{typed} logs --collect --at-start", file=sys.stderr)
             return 1
-        print(f"this starts by itself: {shown(['hearthglyph', *now.arguments]) if now.arguments else 'hearthglyph logs, set up by something else'}")
+        print(f"this starts by itself: {shown([*me, *now.arguments]) if now.arguments else 'hearthglyph logs, set up by something else'}")
         if now.made:
             print(f"· set up {now.made:%Y-%m-%d %H:%M} with {it.name}" + (f", in {it.plan([], '').file}" if it.system != "win32" else f", where it's called {it.task}"))
-        print(f"· a collector is at work on {now.store}" if now.running else "· it isn't running now")
+        print(f"· the {'forwarder' if any(x.startswith('--forward') for x in now.arguments) else 'collector'} is at work on {now.store}" if now.running else "· it isn't running now")
         if not now.running:
             try:
                 it.check()
@@ -1871,9 +1878,9 @@ def _at_start(args: argparse.Namespace, zone: Any) -> int:
     for note in [*collector.notes, *plan.notes]:
         say("· " + one_line(note, 600))
     if now is not None:
-        say(f"· it takes the place of what starts by itself now: {shown(['hearthglyph', *now.arguments]) if now.arguments else 'hearthglyph logs'}")
+        say(f"· it takes the place of what starts by itself now: {shown([*me, *now.arguments]) if now.arguments else 'hearthglyph logs'}")
     elif at_work(plan.store):
-        say("· a collector is at work on that already, in another window. This one waits until that's closed")
+        say(f"· a {'forwarder' if args.forward else 'collector'} is at work on that already, in another window. This one waits until that's closed")
     if not args.yes:
         if not sys.stdin.isatty():
             raise LogError("--at-start asks first, and there's nobody to ask here", hint="--yes sets it up without asking")
@@ -1886,8 +1893,8 @@ def _at_start(args: argparse.Namespace, zone: Any) -> int:
     until = time.monotonic() + 20
     while not busy and not at_work(plan.store) and time.monotonic() < until:
         time.sleep(0.2)
-    print("it's set up, and waits for the other collector to be closed" if busy else "it's set up, and at work" if at_work(plan.store) else "it's set up, but it hasn't begun yet")
-    say("· how it's doing: hearthglyph logs --at-start\n· to stop it, and not have it start any more: hearthglyph logs --not-at-start")
+    print("it's set up, and waits for the other one to be closed" if busy else "it's set up, and at work" if at_work(plan.store) else "it's set up, but it hasn't begun yet")
+    say(f"· how it's doing: {typed} logs --at-start\n· to stop it, and not have it start any more: {typed} logs --not-at-start")
     return 0
 
 
@@ -2329,12 +2336,19 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--rule-set says which rules --update fetches: they go together")
     if args.stored and args.args:
         ap.error("--stored tries the rules on the store: it goes without files")
+    if args.because and not args.normal_here:
+        ap.error("--because says why something is normal here: it goes with --normal-here")
+    if args.normal or args.normal_here or args.not_normal:
+        if args.alerts or args.args or args.stored or args.rules or args.update or args.unused or args.coverage or args.since or args.until or args.at_least or args.filter and not args.normal_here or (
+                bool(args.normal) + bool(args.normal_here) + bool(args.not_normal) > 1) or args.format and not args.normal:
+            ap.error("--normal, --normal-here and --not-normal go by themselves, with --store-file, and with --filter and --because for --normal-here")
+        return _normal_here(args, ap)
     if args.alerts:
         if args.args or args.stored or args.rules or args.update or args.unused or args.coverage or args.filter:
             ap.error("--alerts shows what was found already: it goes with --since, --until, --at-least, --format and --store-file")
         return _show_alerts(args, ap)
     if args.store_file and not args.stored:
-        ap.error("--store-file says where the store is: it goes with --stored or --alerts")
+        ap.error("--store-file says where the store is: it goes with --stored, --alerts or --normal")
     try:
         zone = parse_zone(args.zone) if args.zone else None
         since = parse_moment(args.since) if args.since else None
@@ -2364,7 +2378,7 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
                 return 0
         usual = not args.rules or "fetched" in args.rules
         if not args.format and not args.unused and not args.coverage and sys.stdout.isatty() and "-" not in args.args:
-            run_detect(find, around if args.stored else None, fetch_rules if usual else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            run_detect(find, around if args.stored else None, fetch_rules if usual else None, args.store_file or None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
             return 0
         got = find()
     except KeyboardInterrupt:
@@ -2428,8 +2442,43 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     return 0 if got.found else 1
 
 
+def _normal_here(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """List what's normal here, add to it, or take something back."""
+    import json
+    from .bench.alerts import normal_choices
+    from .bench.logs import one_line
+    from .bench.logstore import LogStore
+    from .errors import HearthglyphException
+    try:
+        with LogStore(args.store_file or None, create=False) as store:
+            if args.normal_here:
+                alert = store.alert(args.normal_here)
+                new, n = store.add_normal(alert, args.filter or normal_choices(alert, store.alert_events(alert.number))[0][1], args.because)
+                print(f"normal here from now on: {one_line(new.text, 1000)}")
+                print(f"· {n:,} alert{'s' * (n != 1)} put away with it\n· to take it back: hearthglyph detect --not-normal {new.number}", file=sys.stderr)
+                return 0
+            if args.not_normal:
+                n = store.remove_normal(args.not_normal)
+                print("taken back" + (f", and {n:,} alert{'s are' if n != 1 else ' is'} there again" if n else ""))
+                return 0
+            got = store.normals()
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "csv":
+        ap.error("--normal prints --format text or json")
+    if args.format == "json":
+        print(json.dumps([x.to_dict() for x in got], indent=2))
+    else:
+        for x in got:
+            print(f"{x.number:<5} {one_line(x.text, 1000)}")
+            print(f"{'':5} " + (f"{one_line(x.because)} · " if x.because else "") + f"since {x.made.astimezone():%Y-%m-%d} · " + (
+                f"kept back {x.times:,} time{'s' * (x.times != 1)}, the last {x.last.astimezone():%Y-%m-%d %H:%M}" if x.last else "has kept nothing back yet"))
+        print(f"· {len(got):,} thing{'s are' if len(got) != 1 else ' is'} normal here" + ("" if got else ": hearthglyph detect --normal-here ALERT says so of an alert"), file=sys.stderr)
+    return 0 if got else 1
+
+
 def _show_alerts(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
-    """Print the alerts that are kept in the store."""
+    """Show the alerts that are kept in the store, or print them."""
     import csv
     import json
     from .bench.firewall import _spreadsheet_safe
@@ -2437,8 +2486,15 @@ def _show_alerts(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .bench.logstore import LogStore
     from .errors import HearthglyphException
     try:
+        since, until = parse_moment(args.since) if args.since else None, parse_moment(args.until, end=True) if args.until else None
+        if not args.format and sys.stdout.isatty():
+            from .bench.alerts_ui import run_alerts
+            LogStore(args.store_file or None, create=False).close()
+            run_alerts(args.store_file or None, lambda store: store.alerts(since, until, args.at_least, normal=True), mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            return 0
         with LogStore(args.store_file or None, create=False) as store:
-            got = store.alerts(parse_moment(args.since) if args.since else None, parse_moment(args.until, end=True) if args.until else None, args.at_least)[::-1]
+            got = store.alerts(since, until, args.at_least)[::-1]
+            away = len(store.alerts(since, until, args.at_least, normal=True)) - len(got)
             if args.format == "json":
                 print(json.dumps([{**a.to_dict(), "events": [e.to_dict() for e in store.alert_events(a.number)]} for a in got], indent=2))
             watched = store.noted("rules have seen") is not None
@@ -2446,18 +2502,20 @@ def _show_alerts(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
     if args.format == "csv":
         w = csv.writer(sys.stdout, lineterminator="\n")
-        w.writerow(["first", "last", "level", "rule", "rule_id", "rule_author", "host", "user", "address", "events", "message"])
+        w.writerow(["first", "last", "level", "rule", "rule_id", "rule_author", "host", "user", "address", "events", "message", "alert"])
         for a in got:
             w.writerow([a.first.isoformat(), a.last.isoformat(), *map(_spreadsheet_safe, (a.level, a.rule, a.about.get("id", ""), a.about.get("author", ""), a.host, a.user, a.address)), a.count,
-                        _spreadsheet_safe(a.text or a.message)])
+                        _spreadsheet_safe(a.text or a.message), a.number])
     elif args.format != "json":
         for a in got:
-            print(f"{a.level.upper():<14}{one_line(a.rule)}: {a.count:,} event{'s' * (a.count != 1)}")
+            print(f"{a.level.upper():<14}{one_line(a.rule)}: {a.count:,} event{'s' * (a.count != 1)}" + (", looked at" if a.done else ""))
             print(f"{'':14}{a.first:%Y-%m-%d %H:%M:%S}" + (f" to {a.last:%Y-%m-%d %H:%M:%S}" if a.last != a.first else "") + "".join(f" · {one_line(x)}" for x in (a.host, a.user, a.address) if x))
             for x in (a.text, a.message):
                 if x:
                     print(f"{'':14}" + one_line(x, 300))
-            print(f"{'':14}rule by {one_line(a.about.get('author', '')) or 'nobody named'}\n")
+            print(f"{'':14}rule by {one_line(a.about.get('author', '')) or 'nobody named'} · alert {a.number}\n")
+    if away:
+        print(f"· {away:,} more put away as normal here: hearthglyph detect --normal says why", file=sys.stderr)
     print(f"· {len(got):,} alert{'s' * (len(got) != 1)}" + ("" if watched else ": no rules have watched this store yet. hearthglyph logs --collect gathers events, with rules watching"), file=sys.stderr)
     return 0 if got else 1
 

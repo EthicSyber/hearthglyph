@@ -313,7 +313,10 @@ def test_from_beginning_to_end(tmp_path, monkeypatch, capsys):
         assert "at work" in capsys.readouterr().out
         assert main(["logs", "--at-start"]) == 0
         said = capsys.readouterr().out
-        assert "is at work on" in said and "Gathering into" in said and "ctrl+c" not in said
+        assert "the collector is at work on" in said and "Gathering into" in said and "ctrl+c" not in said
+        monkeypatch.setattr(sys, "argv", [str(Path("somewhere") / "__main__.py")])
+        main(["logs", "--at-start"])
+        assert "-m hearthglyph logs --collect" in capsys.readouterr().out        # as it was run
         first = run.child
         assert main([*asks, "--yes", "--no-detect"]) == 0              # another in its place
         said = capsys.readouterr()
