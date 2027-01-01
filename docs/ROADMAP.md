@@ -72,7 +72,8 @@ the last.
 - which rules can work on each computer, and what to turn on for the rest (built: `hearthglyph detect --coverage`)
 - rules to start with, and the published ones fetched when you ask (built: `hearthglyph detect --update`)
 - rules over several events: so many in so long, many different values, one thing and then another (built: part of `hearthglyph detect`)
-- rules that watch as events are collected, and a collector that starts with the computer
+- rules that watch as events are collected, with alerts kept beside the events (built: `hearthglyph logs --collect`, `hearthglyph detect --alerts`)
+- a collector that starts with the computer
 - risk scores
 - threat intelligence
 - alerts and cases

@@ -271,7 +271,7 @@ def test_logs_in_several_files(tmp_path):
     (tmp_path / "c.log").write_text("".join(log.format(n, "Failed") for n in range(1, 10, 2)), encoding="utf-8")
     (tmp_path / "a.log").write_text(log.format(30, "Accepted"), encoding="utf-8")
     got = detect_logs([tmp_path], read_rules([_own()]))
-    assert {f.rule.title: f.count for f in got.found if "after many" in f.rule.title} == {"A sign-in worked after many that failed, from one address": 1, "A sign-in worked after many that failed, for one account": 1}
+    assert {f.rule.title: f.count for f in got.found if "after many" in f.rule.title} == {"An address got in after many failures": 1, "An account got in after many failures": 1}
 
 
 def _own():
@@ -328,16 +328,16 @@ def test_the_command(place, capsys):
     args = ["detect", str(place / "auth.log"), "--rules", "own"]
     assert main([*args, "--format", "text"]) == 0
     out = capsys.readouterr().out
-    assert "CRITICAL      A sign-in worked after many that failed, from one address: 1 time\n" in out and "one after the other, 31 events in 20 min, with the same address: 192.168.1.4" in out
+    assert "CRITICAL      An address got in after many failures: 1 time\n" in out and "one after the other, 31 events in 20 min, with the same address: 192.168.1.4" in out
     assert "· the last: Accepted password for ana" in out and "30 events in 4 min 50 s, with the same user: ana, host: box" in out
     assert main([*args, "--format", "json"]) == 0
-    got = {x["rule"]: x for x in json.loads(capsys.readouterr().out)}["Many sign-ins failed from one address"]
+    got = {x["rule"]: x for x in json.loads(capsys.readouterr().out)}["Many failures from one address"]
     one, = got["finds"]
     assert got["count"] == 1 and one["count"] == 30 and one["same"] == {"address": "192.168.1.4"} and len(one["events"]) == 30 and one["events"][0]["why"][0]["value"] == "sign-in-failed"
     assert one["first"][10:19] == "T09:00:00" and one["last"][10:19] == "T09:04:50"
     assert main([*args, "--format", "csv"]) == 0
     rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
-    assert rows[0]["rule"].startswith("A sign-in worked") and rows[0]["address"] == "192.168.1.4" and rows[0]["user"] == "ana" and "31 events" in rows[0]["message"]
+    assert rows[0]["rule"].startswith("An address got in") and rows[0]["address"] == "192.168.1.4" and rows[0]["user"] == "ana" and "31 events" in rows[0]["message"]
     assert main([*args, "--unused"]) == 0
     assert "Only counted by rules over several events: 5" in capsys.readouterr().out
 
@@ -351,7 +351,7 @@ def test_a_row_for_events_that_differ():
 def test_the_screens(place):
     app = App(DetectScene(detect_logs([place / "auth.log"], read_rules([_own()]))), headless=(110, 32))
     shown = app.step()
-    assert "critical" in shown and "A sign-in worked after many" in shown
+    assert "critical" in shown and "An address got in after many failures" in shown and "An account got in after many failures" in shown
     app.feed("enter")
     shown = app.step()
     assert isinstance(app.scene, FoundScene) and "1 time" in shown and "Ten failures from an address, then A sign-in that worked" in shown and "✓ one after the other, 31 events" in shown

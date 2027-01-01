@@ -76,13 +76,13 @@ def signs(what, count, user="ana", address="203.0.113.9", begin=0, every=20, hos
 FAILED, WORKED = "sign-in-failed", "sign-in"
 #: And those over several events, in the same way: some events that it has to find together, and others that it mustn't.
 TOGETHER = {
-    "Many sign-ins failed from one address": ([signs(FAILED, 10), signs(FAILED, 10, user="u{}")], [signs(FAILED, 9), signs(FAILED, 30, every=70), signs(FAILED, 30, address="203.0.113.{}"), signs(FAILED, 30, address=""), signs(WORKED, 30)]),
-    "Many sign-ins failed for one account": ([signs(FAILED, 10, address="203.0.113.{}"), signs(FAILED, 10, address="", host="")], [signs(FAILED, 9), signs(FAILED, 30, user="u{}"), signs(FAILED, 30, user=""), signs(FAILED, 9) + signs(FAILED, 9, host="oven")]),
-    "Many names were tried from one address": ([signs(FAILED, 5, user="u{}"), signs("unknown-user", 5, user="u{}")], [signs(FAILED, 30), signs(FAILED, 4, user="u{}"), signs(FAILED, 5, user="u{}", address="203.0.113.{}")]),
-    "A sign-in worked after many that failed, from one address": (
+    "Many failures from one address": ([signs(FAILED, 10), signs(FAILED, 10, user="u{}")], [signs(FAILED, 9), signs(FAILED, 30, every=70), signs(FAILED, 30, address="203.0.113.{}"), signs(FAILED, 30, address=""), signs(WORKED, 30)]),
+    "Many failures for one account": ([signs(FAILED, 10, address="203.0.113.{}"), signs(FAILED, 10, address="", host="")], [signs(FAILED, 9), signs(FAILED, 30, user="u{}"), signs(FAILED, 30, user=""), signs(FAILED, 9) + signs(FAILED, 9, host="oven")]),
+    "Many names tried from one address": ([signs(FAILED, 5, user="u{}"), signs("unknown-user", 5, user="u{}")], [signs(FAILED, 30), signs(FAILED, 4, user="u{}"), signs(FAILED, 5, user="u{}", address="203.0.113.{}")]),
+    "An address got in after many failures": (
         [signs(FAILED, 10) + signs(WORKED, 1, begin=300), signs(FAILED, 10, user="u{}") + signs(WORKED, 1, begin=3000, user="bo")],
         [signs(FAILED, 9) + signs(WORKED, 1, begin=300), signs(WORKED, 1) + signs(FAILED, 10, begin=10), signs(FAILED, 10) + signs(WORKED, 1, begin=9000), signs(FAILED, 10) + signs(WORKED, 1, begin=300, address="192.0.2.1")]),
-    "A sign-in worked after many that failed, for one account": (
+    "An account got in after many failures": (
         [signs(FAILED, 10, address="203.0.113.{}") + signs(WORKED, 1, begin=300, address=""), signs(FAILED, 10, address="", host="") + signs(WORKED, 1, begin=300, address="", host="")],
         [signs(FAILED, 10) + signs(WORKED, 1, begin=300, user="bo"), signs(FAILED, 10) + signs(WORKED, 1, begin=300, host="oven"), signs(FAILED, 9) + signs(WORKED, 1, begin=300)]),
 }

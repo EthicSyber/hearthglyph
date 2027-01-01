@@ -435,7 +435,7 @@ correlation:
     gte: 10
 level: informational
 ---
-title: Many sign-ins failed from one address
+title: Many failures from one address
 id: d3f6081a-b2c4-5e5d-9f70-91a2b3c4d516
 status: test
 description: >-
@@ -454,7 +454,7 @@ falsepositives:
   - A phone or a program that still has the old password
 level: medium
 ---
-title: Many sign-ins failed for one account
+title: Many failures for one account
 id: e407192b-c3d5-5f6e-a081-a2b3c4d5e617
 status: test
 description: >-
@@ -473,7 +473,7 @@ falsepositives:
   - A phone or a program that still has the old password
 level: medium
 ---
-title: Many names were tried from one address
+title: Many names tried from one address
 id: f5182a3c-d4e6-507f-b192-b3c4d5e6f718
 status: test
 description: >-
@@ -493,7 +493,7 @@ falsepositives:
   - An office or a school whose people all come from one address
 level: medium
 ---
-title: A sign-in worked after many that failed, from one address
+title: An address got in after many failures
 id: 06293b4d-e5f7-5180-82a3-c4d5e6f70819
 status: test
 description: >-
@@ -510,7 +510,7 @@ falsepositives:
   - Somebody who remembered in the end
 level: critical
 ---
-title: A sign-in worked after many that failed, for one account
+title: An account got in after many failures
 id: 173a4c5e-f608-5291-93b4-d5e6f708192a
 status: test
 description: >-

@@ -23,7 +23,7 @@ from typing import Callable, Iterable
 
 from .sigma import RuleFiles, SigmaError, read_rules
 
-__all__ = ["load_rules", "fetch_rules", "fetched_rules", "RuleSet", "RULE_SETS", "RULES_URL", "OWN_RULES"]
+__all__ = ["load_rules", "rules_stamp", "fetch_rules", "fetched_rules", "RuleSet", "RULE_SETS", "RULES_URL", "OWN_RULES"]
 
 #: Where :func:`fetch_rules` gets them, with the name of the file after it.
 RULES_URL = "https://github.com/SigmaHQ/sigma/releases/latest/download/"
@@ -159,3 +159,26 @@ def load_rules(paths: "Iterable[str | Path]" = ()) -> RuleFiles:
         notes = ["the rules that were fetched can't be read, so only hearthglyph's own are used: --update fetches them again"]
     got.notes = notes
     return got
+
+
+def rules_stamp(paths: "Iterable[str | Path]" = ()) -> object:
+    """Something that's different once the rules :func:`load_rules` would read have changed: it only looks at the files' names, sizes and times.
+
+    :param paths: as for :func:`load_rules`
+    """
+    fetched = fetched_rules()
+    out = []
+    for x in [str(x) for x in paths] or ["fetched"]:
+        path = Path(x).expanduser()
+        if x in ("own", "fetched") and not path.exists():
+            if x == "own" or fetched is None:
+                continue
+            path = fetched.path
+        for p in sorted(path.rglob("*")) if path.is_dir() else [path]:
+            if p == path or p.suffix.lower() in (".yml", ".yaml"):
+                try:
+                    st = p.stat()
+                except OSError:
+                    continue
+                out.append((str(p), st.st_size, st.st_mtime_ns))
+    return tuple(out)

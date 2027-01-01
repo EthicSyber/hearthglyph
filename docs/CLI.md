@@ -34,21 +34,21 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--keep-format FILE] [--log-formats] [--forget-format NAME]
                    [--store] [--collect] [--syslog [PORT]] [--receive [PORT]]
                    [--new-key NAME] [--list-keys] [--forget-key NAME]
-                   [--forward ADDRESS] [--allow NETWORKS] [--not-own]
-                   [--stored] [--remove] [--limit HOW MUCH] [--by FIELDS]
-                   [--chart] [--step HOW LONG] [--top N] [--search NAME]
-                   [--searches] [--save-search NAME] [--forget-search NAME]
-                   [--store-file FILE] [--everything] [--rules FOLDER]
-                   [--rule-set SET] [--at-least LEVEL] [--coverage] [--unused]
-                   [--every SECONDS] [--slow MS] [--rounds N]
-                   [--capture IFACE] [--interfaces] [--filter EXPR]
-                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
-                   [--protocols] [--messages] [--extract DIR] [--packets N]
-                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
-                   [--watch-cpu] [--send] [--pick NAME] [--include]
-                   [--insecure] [--record FILE] [--record-fps N]
-                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
-                   [--version]
+                   [--forward ADDRESS] [--allow NETWORKS] [--no-detect]
+                   [--not-own] [--stored] [--remove] [--limit HOW MUCH]
+                   [--by FIELDS] [--chart] [--step HOW LONG] [--top N]
+                   [--search NAME] [--searches] [--save-search NAME]
+                   [--forget-search NAME] [--store-file FILE] [--everything]
+                   [--rules FOLDER] [--rule-set SET] [--at-least LEVEL]
+                   [--coverage] [--alerts] [--unused] [--every SECONDS]
+                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
+                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
+                   [--protocol FILE] [--protocols] [--messages]
+                   [--extract DIR] [--packets N] [--seconds S] [--level N]
+                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
+                   [--pick NAME] [--include] [--insecure] [--record FILE]
+                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
+                   [--speed SPEED] [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -401,6 +401,11 @@ logs:
   --allow NETWORKS      with --syslog and --receive: whose to take, with
                         commas between: 192.168.1.1,10.0.0.0/8 (default:
                         private addresses)
+  --no-detect           with --collect: don't try detection rules on what's
+                        gathered. Without this, hearthglyph's own and those
+                        that detect --update fetched watch it, or those that
+                        --rules names, and detect --alerts shows what they
+                        found
   --not-own             with --collect or --forward: leave out this computer's
                         own log
   --stored              show the store's events, with --filter, --since and
@@ -434,11 +439,11 @@ logs:
 detect:
   Takes logs as logs does: files, folders, - or, without any, this computer's own log, and the store with --stored. --filter, --since, --until, --zone, --log-format and --store-file work the same. It exits with 1 if no rule found anything.
 
-  --rules FOLDER        the rules to try, instead of hearthglyph's own and
-                        those that --update fetched: Sigma rules, a file
-                        (.yml), a folder with everything in it, or a .zip. own
-                        and fetched stand for those two. It can be given more
-                        than once
+  --rules FOLDER        the rules to try (with logs --collect, those that
+                        watch), instead of hearthglyph's own and those that
+                        --update fetched: Sigma rules, a file (.yml), a folder
+                        with everything in it, or a .zip. own and fetched
+                        stand for those two. It can be given more than once
   --rule-set SET        with --update: which of Sigma's published rules to
                         fetch, core (the usual), core+, core++ or all. Each
                         has more rules than the one before, and more false
@@ -448,6 +453,10 @@ detect:
   --coverage            say which rules can work on each computer the logs are
                         from, and what to turn on for the rest (--format json
                         too)
+  --alerts              show what the rules found while logs --collect
+                        gathered: the alerts that are kept in the store, the
+                        latest last. --since, --until, --at-least and --format
+                        narrow it or print it otherwise
   --unused              list the rules that can't be used or had nothing to
                         look at, and why
 

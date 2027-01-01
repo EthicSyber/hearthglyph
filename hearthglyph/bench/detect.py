@@ -103,10 +103,23 @@ class Detector:
                 for name, tail in tails or ():
                     named.setdefault((source.names, name), {}).setdefault(tail, []).append(n)
 
-    def check(self, event: Event) -> list[Hit]:
+    def check(self, event: Event, now: float | None = None) -> list[Hit]:
         """What an event is found by: a :class:`~hearthglyph.bench.correlate.Hit` for each rule it fits, and a :class:`~hearthglyph.bench.correlate.Burst` for each rule
-        over several events that it was the last one needed for, or adds to. With ``hold``, those come later, and the last of them from :meth:`finish`."""
-        fitting = self._fitting(event)
+        over several events that it was the last one needed for, or adds to. With ``hold``, those come later, and the last of them from :meth:`finish`.
+
+        :param now: the time it is, in seconds since 1970, if events come as they happen: one computer's clock that's ahead doesn't make the others' events too old then
+        """
+        return self._check(event, self._fitting(event), now)
+
+    def remind(self, event: Event, now: float | None = None) -> "list[Burst]":
+        """Count an event that was checked before, for rules over several events only: after a restart, that's how they know again what there was."""
+        return [h for h in self._check(event, self._fitting(event, self._together.goes_by), now) if isinstance(h, Burst)] if self._together.goes_by else []
+
+    def tick(self, now: float) -> "list[Burst]":
+        """Say what time it is, in seconds since 1970, when nothing happens: some rules over several events wait for their time to be over."""
+        return self._together.add(now, Event(), ()) if self._together.waiting else []
+
+    def _check(self, event: Event, fitting: list[SigmaRule], now: float | None) -> list[Hit]:
         out: list[Hit] = [Hit(r, event) for r in fitting if id(r) in self._aloud]
         counted = [r for r in fitting if id(r) in self._together.goes_by]
         if not counted and not self._together.waiting:
@@ -115,6 +128,8 @@ class Detector:
             self._together.without_time += bool(counted)
             return out
         when = event.when.timestamp()
+        if now is not None:
+            when = min(when, now)
         if not self.hold:
             return out + self._together.add(when, event, counted)
         if counted:
@@ -157,7 +172,7 @@ class Detector:
             out.append("there were too many events to put them all in order of time, so a rule over several events may have missed some that are in different files")
         return out
 
-    def _fitting(self, event: Event) -> list[SigmaRule]:
+    def _fitting(self, event: Event, only: "set[int] | None" = None) -> list[SigmaRule]:
         look: _Look | None = None
         some: set[int] = set()
         kinds = tuple(_kinds(event))
@@ -178,7 +193,7 @@ class Detector:
         out: list[SigmaRule] = []
         for n in sorted(some):
             rule = self._all[n]
-            if self.given_up and rule.key in self.given_up:
+            if only is not None and id(rule) not in only or self.given_up and rule.key in self.given_up:
                 continue
             try:
                 if rule.fits(look):                                    # type: ignore[arg-type]

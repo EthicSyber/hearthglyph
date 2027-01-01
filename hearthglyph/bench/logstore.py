@@ -23,6 +23,7 @@ import re
 import time as _time
 import zlib
 from collections import Counter, OrderedDict
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from hashlib import blake2b
 from pathlib import Path
@@ -36,7 +37,7 @@ from .logsearch import ORDERS, OverTime, _plain, as_sql, over_time
 if TYPE_CHECKING:
     from .logformat import LogFormat
 
-__all__ = ["LogStore", "StoreError", "Added", "store_path", "parse_limits", "size_words", "age_words", "GIGABYTE"]
+__all__ = ["LogStore", "StoreError", "Added", "Alert", "store_path", "parse_limits", "size_words", "age_words", "GIGABYTE"]
 
 GIGABYTE = 10 ** 9
 _KIND = 0x48474C47                                                     # tells our file from anybody else's
@@ -57,6 +58,17 @@ CREATE TABLE settings (name TEXT PRIMARY KEY, value);
 CREATE TABLE names (name TEXT PRIMARY KEY);
 INSERT INTO settings VALUES ('most_bytes', {2 * GIGABYTE}), ('most_seconds', NULL);
 """
+_ALERTS = """
+CREATE TABLE alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, same TEXT NOT NULL, rule TEXT NOT NULL, title TEXT NOT NULL, level TEXT NOT NULL, text TEXT, host TEXT, user TEXT, address TEXT,
+    count INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, made INTEGER NOT NULL, changed INTEGER NOT NULL, about TEXT);
+CREATE INDEX alerts_same ON alerts (same, last);
+CREATE INDEX alerts_last ON alerts (last);
+CREATE TABLE alert_events (alert INTEGER NOT NULL, event INTEGER NOT NULL, PRIMARY KEY (alert, event)) WITHOUT ROWID;
+CREATE INDEX alert_events_event ON alert_events (event)
+"""
+_MOST_ALERTS = 50_000
+_LEVELS = ("informational", "low", "medium", "high", "critical")
+_MOST_BEHIND = 200                                                     # events that an alert keeps hold of: the latest
 _EPOCH = _dt.datetime(1970, 1, 1, tzinfo=_dt.timezone.utc)
 _MICROSECOND = _dt.timedelta(microseconds=1)
 
@@ -227,6 +239,32 @@ class Added:
         return sum(f.unread for f in self.files)
 
 
+@dataclass
+class Alert:
+    """Something a rule found as events were gathered. ``rule`` is the rule's name, and ``about`` what it says of itself: its ``id``, ``author``, ``description``... The same thing found again is
+    the same alert, with a higher ``count`` of events, and a later ``last``. ``host``, ``user`` and ``address`` are what its events have in common, as far as that goes. ``text`` is what was
+    counted, for a rule over several events, and ``message`` what the latest event says, if it's still kept. ``number`` is its number in the store."""
+    number: int
+    rule: str
+    level: str
+    count: int
+    first: _dt.datetime
+    last: _dt.datetime
+    made: _dt.datetime
+    host: str = ""
+    user: str = ""
+    address: str = ""
+    text: str = ""
+    message: str = ""
+    about: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        """It, ready for JSON."""
+        out = {k: v for k, v in self.__dict__.items() if v or k == "count"}
+        out.update({k: getattr(self, k).isoformat() for k in ("first", "last", "made")})
+        return out
+
+
 class LogStore:
     """The store, opened. It's made if it isn't there. Several programs can have it open at once.
 
@@ -303,6 +341,21 @@ class LogStore:
                 raise
         elif version < 2:
             self._from_the_first()
+        if not self._one("SELECT count(*) FROM sqlite_master WHERE name = 'alert_events_event'"):       # an older hearthglyph can go on using a store that has them
+            try:
+                db.execute("BEGIN IMMEDIATE")
+            except self._error as e:
+                if "readonly" in str(e):                               # another account's: its events can still be read
+                    return
+                raise
+            try:
+                if not self._one("SELECT count(*) FROM sqlite_master WHERE name = 'alert_events_event'"):
+                    for statement in _ALERTS.split(";\n"):
+                        db.execute(statement)
+                db.execute("COMMIT")
+            except BaseException:
+                db.execute("ROLLBACK")
+                raise
         db.execute("PRAGMA journal_mode = WAL")
         db.execute("PRAGMA synchronous = NORMAL")
 
@@ -332,6 +385,20 @@ class LogStore:
         if "malformed" in words:
             return StoreError(f"{self.path} is damaged", hint="delete it, or put it out of the way, to start again")
         return StoreError(f"{self.path}: {words}", hint="another program has kept it busy" if "locked" in words else None)
+
+    @contextmanager
+    def _writing(self) -> Iterator[None]:
+        """Everything that's written inside is, or nothing is."""
+        try:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                yield
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+        except self._error as e:
+            raise self._failed(e) from None
 
     def _one(self, sql: str, values: Sequence[Any] = ()) -> Any:
         row = self._db.execute(sql, values).fetchone()
@@ -415,7 +482,13 @@ class LogStore:
         gone = 0
         try:
             if age:
-                gone += self._db.execute("DELETE FROM events WHERE place < ?", (int((_time.time() - age) * 1e6),)).rowcount
+                oldest = int((_time.time() - age) * 1e6)
+                if self._one("SELECT min(place) FROM events") is not None and self._one("SELECT min(place) FROM events") < oldest:
+                    self._keep_count()
+                    gone += self._db.execute("DELETE FROM events WHERE place < ?", (oldest,)).rowcount
+                self._drop_alerts("last < ?", oldest)
+            if (many := self._one("SELECT count(*) FROM alerts")) > _MOST_ALERTS:
+                self._drop_alerts("id IN (SELECT id FROM alerts ORDER BY last LIMIT ?)", many - _MOST_ALERTS * 9 // 10)
             while (size := self.size) > most:
                 n = self._one("SELECT count(*) FROM events")
                 if n < 2:                                              # the newest stays, so that no number is used twice
@@ -429,11 +502,19 @@ class LogStore:
             raise self._failed(e) from None
         return gone
 
+    def _drop_alerts(self, where: str, value: int) -> None:
+        self._db.execute(f"DELETE FROM alert_events WHERE alert IN (SELECT id FROM alerts WHERE {where})", (value,))
+        self._db.execute(f"DELETE FROM alerts WHERE {where}", (value,))
+
+    def _keep_count(self) -> None:
+        """Write down the highest number there has been, before the event that has it may be deleted: no number is used twice."""
+        self._db.execute("INSERT OR REPLACE INTO settings SELECT 'highest', max(coalesce((SELECT max(id) FROM events), 0), coalesce((SELECT value FROM settings WHERE name = 'highest'), 0))")
+
     @property
     def newest(self) -> int:
-        """The number of the event that was added last, 0 for an empty store."""
+        """The number of the event that was added last, 0 if there never was one."""
         try:
-            return self._one("SELECT max(id) FROM events") or 0
+            return self._one("SELECT max(coalesce((SELECT max(id) FROM events), 0), coalesce((SELECT value FROM settings WHERE name = 'highest'), 0))")
         except self._error as e:
             raise self._failed(e) from None
 
@@ -508,6 +589,10 @@ class LogStore:
         try:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                highest = self._one("SELECT value FROM settings WHERE name = 'highest'") or 0
+                spare = highest > (self._one("SELECT max(id) FROM events") or 0)
+                if spare:                                              # the last ones were deleted, and their numbers would be used again: one that stands in for them prevents it
+                    self._db.execute("INSERT INTO events (id, same, place, added) VALUES (?, ?, 0, 0)", (highest, b"spare"))
                 if new:
                     for row in rows:
                         same = row[0][:16]
@@ -517,6 +602,8 @@ class LogStore:
                     n = len(rows)
                 else:
                     n = self._db.executemany(put, rows).rowcount
+                if spare:
+                    self._db.execute("DELETE FROM events WHERE id = ?", (highest,))
                 more = [(_text(x),) for x in names if x not in self._known]
                 if more and self._one("SELECT count(*) FROM names") < _MOST_NAMES:
                     self._db.executemany("INSERT OR IGNORE INTO names VALUES (?)", more)
@@ -584,10 +671,49 @@ class LogStore:
             raise self._failed(e) from None
         return {name[len(begins):]: json.loads(value) for name, value in got if isinstance(value, str)}
 
+    # ---- alerts
+    def alerts(self, since: _dt.datetime | None = None, until: _dt.datetime | None = None, at_least: str = "") -> list[Alert]:
+        """What rules found as events were gathered, the latest first.
+
+        :param since: only those that something was added to from then on
+        :param until: only those that began before then
+        :param at_least: leave out those that are less serious than this: one of ``informational low medium high critical``
+        """
+        sql, values = "1", []                                          # type: ignore[var-annotated]
+        for t, test in ((since, "last >= ?"), (until, "first < ?")):
+            if t is not None:
+                sql += f" AND {test}"
+                values.append(_ticks(t.astimezone()))
+        if at_least:
+            sql += " AND level IN (" + ", ".join(f"'{x}'" for x in _LEVELS[_LEVELS.index(at_least):]) + ")"
+        return self._alerts(sql, values)
+
+    def _alerts(self, sql: str, values: Sequence[Any]) -> list[Alert]:
+        try:
+            got = self._db.execute("SELECT id, title, level, count, first, last, made, host, user, address, text, about, (SELECT message FROM events WHERE id = "
+                                   f"(SELECT max(event) FROM alert_events WHERE alert = alerts.id)) FROM alerts WHERE {sql} ORDER BY last DESC, id DESC", values).fetchall()
+        except self._error as e:
+            raise self._failed(e) from None
+        return [Alert(n, title, level, count, *(_moment(t) or _EPOCH for t in (first, last, made)), host or "", user or "", address or "", text or "", message or "", json.loads(about) if about else {})
+                for n, title, level, count, first, last, made, host, user, address, text, about, message in got]
+
+    def alert_events(self, number: int) -> list[Event]:
+        """The events behind an alert that are still kept, in order of time: the latest 200 if there were more.
+
+        :param number: the alert's
+        """
+        return [*map(self._event, self._rows(_COLUMNS + ", id", "id IN (SELECT event FROM alert_events WHERE alert = ?)", (number,), "ORDER BY place, id"))]
+
     # ---- in the order they were added
     def after(self, number: int, most: int) -> Iterator[Event]:
         """The events that were added after the one with that number, in that order."""
         return map(self._event, self._rows(_COLUMNS + ", id", "id > ?", (number,), f"ORDER BY id LIMIT {int(most)}"))
+
+    def _in_order(self, sql: str, values: Sequence[Any], most: int) -> Iterator[Event]:
+        """The last events that fit, in order of time."""
+        numbers = [n for (n,) in self._rows("id", sql, values, f"ORDER BY place DESC, id DESC LIMIT {int(most)}")]
+        for n in reversed(numbers):
+            yield from map(self._event, self._rows(_COLUMNS + ", id", "id = ?", (n,)))
 
     def count_after(self, number: int) -> int:
         """How many events were added after the one with that number."""
@@ -608,7 +734,7 @@ class LogStore:
         return gone
 
     def remove(self, where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int:
-        """Delete the events that :meth:`events` would give, for good.
+        """Delete the events that :meth:`events` would give, for good, and the alerts that were about nothing else.
 
         :returns: how many were deleted
         :raises QueryError: the filter can't be read, or names a field that no event has
@@ -617,14 +743,14 @@ class LogStore:
         numbers = [(x[0],) for x in self._rows("id", sql, values)] if fits is None else [(e.number,) for e in self.events(since, until, where)]
         if not numbers:
             return 0
+        with self._writing():
+            self._keep_count()
+            some = {x for (n,) in numbers for (x,) in self._db.execute("SELECT alert FROM alert_events WHERE event = ?", (n,))}
+            gone = self._db.executemany("DELETE FROM events WHERE id = ?", numbers).rowcount
+            for x in some:                                             # an alert about nothing but what's deleted goes with it
+                if not self._one("SELECT count(*) FROM alert_events WHERE alert = ? AND event IN (SELECT id FROM events)", (x,)):
+                    self._drop_alerts("id = ?", x)
         try:
-            self._db.execute("BEGIN IMMEDIATE")
-            try:
-                gone = self._db.executemany("DELETE FROM events WHERE id = ?", numbers).rowcount
-                self._db.execute("COMMIT")
-            except BaseException:
-                self._db.execute("ROLLBACK")
-                raise
             self._db.executescript("PRAGMA incremental_vacuum")
             self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
         except self._error as e:

@@ -1118,6 +1118,25 @@ what it looks for in words, what else can set it off, and its events. `n` lists 
 doesn't keep until it's told to. So it always says how many rules had no event of their kind to look at, and how many can't be used: those for kinds of
 log that aren't read (cloud services, most network devices), and exceptions to other rules. Finding nothing doesn't mean that nothing happened.
 
+**Rules that watch:** while `hearthglyph logs --collect` gathers, the rules are tried on each event as it comes, from every computer that sends here. What they find is
+said at once, and kept in the store beside the events.
+
+```sh
+hearthglyph logs --collect --receive                     # gather, with hearthglyph's own rules and those you've fetched watching
+hearthglyph logs --collect --at-least high               # only the serious ones. --rules names others, and --no-detect has none
+hearthglyph detect --alerts                              # what they've found, the latest last
+hearthglyph detect --alerts --since 7d --at-least high --format json          # with the events behind each
+```
+
+- The same thing again is one alert with a count: the same rule, computer, user and address, until it's been quiet for a day. Rules that are `low` or `informational`
+  have one for each computer. For a rule over several events, it's the same values of what it puts them together by.
+- Where the rules have got to is written together with the alerts, or neither is. So after a restart, or a power cut, none is missed or there twice. What was
+  gathered while no rules watched is tried on when they next do.
+- The first time, they begin with what's added from then on. `hearthglyph detect --stored` tries the rules on what was there before.
+- Rules that change, or that `--update` fetches, are read again within a minute or so.
+- An alert has the latest 200 of its events. It outlives them if the store gets too big, but not the time that `--limit` gives, and deleting all its events with
+  `--remove` deletes it too.
+
 **Which rules can work:** `--coverage` goes through the same logs, and says for each computer how many of the rules for it can work, by what they look at: those
 that have had an event to look at, those that have their log but haven't had what they look at in it, and those that can't. Below is what to turn on for the rest,
 with how many rules each would help, the commands, and the ones that undo them.

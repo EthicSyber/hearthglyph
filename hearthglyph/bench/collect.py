@@ -1,7 +1,8 @@
 """Keep gathering events into the store: this computer's own log, files as they grow, and syslog that routers and other devices send.
 
 It carries on where it left off. How far each file has been read is kept in the store, together with the events that came from it, so that nothing is
-missed or added twice when it's stopped, even in the middle. This computer's own log is asked for what there was since the last time.
+missed or added twice when it's stopped, even in the middle. This computer's own log is asked for what there was since the last time. With ``rules``, detection rules
+watch what's gathered, and what they find is kept beside it (:meth:`~hearthglyph.bench.logstore.LogStore.alerts`).
 
 ::
 
@@ -37,6 +38,8 @@ from .ownlog import _AUDIT, _OTHERS, _UNIX, _audited, _earlier, _has_journal, fo
 if TYPE_CHECKING:
     from .forward import Receiver
     from .logformat import LogFormat
+    from .logstore import Alert
+    from .sigma import RuleFiles
 
 __all__ = ["Collector", "Gathering", "syslog_event", "parse_port", "SYSLOG_PORT"]
 
@@ -50,6 +53,7 @@ _MOST_WAITING = 20_000
 _MOST_CONNECTIONS = 100
 _MOST_A_SECOND, _AT_ONCE = 500, 10_000                                 # for each sender
 _LINGER = 1.5
+_LOOK_AGAIN = 60                                                       # seconds between looking whether the rules have changed
 _IDLE = 600                                                            # seconds a connection can say nothing
 
 Stop = Callable[[], bool]
@@ -309,12 +313,26 @@ class Collector:
     :param zone: the time zone of times that don't say theirs
     :param problem: what's told when something can't be read, once for each thing
     :param formats: formats of your own to read the files with, as for :class:`~hearthglyph.bench.logs.LogFile`
+    :param rules: the detection rules that watch what's gathered, as for :func:`~hearthglyph.bench.rulesets.load_rules`: ``()`` for hearthglyph's own and the published
+        ones that were fetched, None for none. They're read again when they change
+    :param at_least: leave out rules that are less serious than this
+    :param alert: what's told of each new :class:`~hearthglyph.bench.logstore.Alert`. All of them are kept in the store
+    :raises SigmaError: the rules can't be read
     """
 
     def __init__(self, store: "str | os.PathLike[str] | None" = None, files: Sequence["str | os.PathLike[str]"] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (),
                  allow: Sequence[Any] = (), where: str = "", everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = lambda words: None,
-                 run: Runner = _run, system: str = "", formats: "Sequence[LogFormat] | None" = None):
+                 run: Runner = _run, system: str = "", formats: "Sequence[LogFormat] | None" = None,
+                 rules: "Sequence[str | Path] | None" = None, at_least: str = "", alert: "Callable[[Alert], Any]" = lambda alert: None):
         self.formats = formats
+        self.rules = None if rules is None else [*rules]
+        self.at_least, self._alert = at_least, alert
+        self.alerts = 0                                                # new ones
+        self.watching = 0                                              # how many rules there are
+        self._read: "RuleFiles | None" = None
+        if self.rules is not None:
+            from .rulesets import load_rules
+            self._read = load_rules(self.rules)
         self.path = Path(store).expanduser() if store is not None else store_path()
         self.own, self.syslog, self.receive, self.allow, self.everything, self.zone = own, list(syslog), list(receive), [ipaddress.ip_network(x, strict=False) for x in allow], everything, zone
         self.fits = _fits(where)
@@ -372,8 +390,10 @@ class Collector:
         :raises LogError: there's nothing to gather, a port can't be used, or another collector is at work on the same store
         :raises StoreError: the store can't be written
         """
-        with LogStore(self.path):
-            pass                                                       # it's there, and can be opened
+        with LogStore(self.path) as store:                             # it's there, and can be opened
+            if self.rules is not None:
+                from .alerts import _begin
+                _begin(store)                                          # before anything is gathered, so that the rules see all of it
         alone = self._alone()
         threads: list[threading.Thread] = []
         try:
@@ -400,6 +420,9 @@ class Collector:
             self.gathering = [g for _, g in work] + self.gathering
             for do, g in work:
                 threads.append(threading.Thread(target=self._kept_up, args=(do, g), daemon=True, name=f"gather {g.name}"))
+            if self.rules is not None:
+                threads.append(threading.Thread(target=self._kept_up, args=(self._watch, Gathering("the rules")), daemon=True, name="rules"))
+                self._others = threads[:-1]
             for t in threads:
                 t.start()
             while not stop() and self.failed is None:
@@ -463,6 +486,38 @@ class Collector:
             g.already += got.already
             if got.added:
                 g.last = _dt.datetime.now().astimezone()
+
+    # ---- the rules
+    def _watch(self, g: Gathering) -> None:
+        """Try the rules on what's been added to the store, whoever added it. Where they've got to is kept in the store too, with the alerts."""
+        from .alerts import Watcher
+        from .rulesets import load_rules, rules_stamp
+        assert self.rules is not None
+        with LogStore(self.path) as store:
+            while True:
+                stamp = rules_stamp(self.rules)
+                rules, self._read = self._read or load_rules(self.rules), None
+                watcher = Watcher(store, rules, self.at_least)
+                self.watching = len(watcher.detector.rules)
+                looked = _time.monotonic()
+                until = None
+                while True:
+                    new, many = watcher.step()
+                    self.alerts += len(new)
+                    for alert in new:
+                        self._alert(alert)
+                    for words in watcher.detector.given_up.values():
+                        self.tell(words)
+                    if self._over.is_set():
+                        until = until or _time.monotonic() + 4         # what's gathered last is looked at too, if it doesn't take long. The rest waits for the next time
+                        if _time.monotonic() > until or not many and not any(t.is_alive() for t in self._others):
+                            return
+                    if not many:
+                        self._over.wait(_WAIT) if until is None else _time.sleep(0.02)
+                        if until is None and _time.monotonic() - looked > _LOOK_AGAIN:
+                            looked = _time.monotonic()
+                            if rules_stamp(self.rules) != stamp:
+                                break
 
     # ---- this computer
     def _own(self, g: Gathering) -> None:

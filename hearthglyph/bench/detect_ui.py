@@ -100,9 +100,12 @@ class DetectScene(Scene):
                 column.fmt, column.width = _short_time, 19
             elif column.key == "rule":
                 column.width = "*"
-            elif column.key in ("computers", "for"):
+            elif column.key == "for":
                 column.width = 22
         self.view.restore_layout({"columns": ["level", "times", "rule", "last", "computers"]})
+        for column in self.view.table.columns:
+            if column.key == "computers":                              # the rules' names are what has to be read whole, so they have the rest of the room
+                column.width = max(9, min(22, max((len(r["computers"] or "") for r in rows), default=0)))
         self.view.table.empty_text = nothing_found(self.got)
         self.view.table.on_select = lambda row: self.app.push(FoundScene(row["_f"], self.around))
         self.view.focused = True

@@ -122,6 +122,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: trying rules on logs](#workbench-trying-rules-on-logs)
 - [Workbench: rules over several events](#workbench-rules-over-several-events)
 - [Workbench: the detection screens](#workbench-the-detection-screens)
+- [Workbench: rules that watch](#workbench-rules-that-watch)
 - [Workbench: where rules come from](#workbench-where-rules-come-from)
 - [Workbench: which rules can work](#workbench-which-rules-can-work)
 - [Workbench: netwatch](#workbench-netwatch)
@@ -8985,17 +8986,19 @@ The store, opened. It's made if it isn't there. Several programs can have it ope
 - `.span` — When its first event was, and its last.
 - `.summary` — What it has and what it keeps, in a line.
 - `.tidy() -> int` — Delete what's too old or too much, the oldest first, and give back the room.
-- `.newest` — The number of the event that was added last, 0 for an empty store.
+- `.newest` — The number of the event that was added last, 0 if there never was one.
 - `.names` — The fields its events have had, for a filter.
 - `.add(events: Iterable[Event], new: bool = False, note: tuple[str, Any] | None = None) -> Added` — Add events, each once. What's added is there even if a later one fails.
 - `.note(name: str, value: Any) -> None` — Keep a value in the store, by name: anything JSON has.
 - `.noted(name: str) -> Any` — A value that `note` or `add` kept, or None.
 - `.add_logs(paths: Sequence['str | os.PathLike[str] | LogFile'], where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None, zone: _dt.tzinfo | None = None, formats: 'Sequence[LogFormat] | None' = None) -> Added` — Add what's in files, in folders of them, or in logs that are open.
 - `.notes(begins: str) -> dict[str, Any]` — The values kept under every name that begins with something, by the rest of the name.
+- `.alerts(since: _dt.datetime | None = None, until: _dt.datetime | None = None, at_least: str = '') -> list[Alert]` — What rules found as events were gathered, the latest first.
+- `.alert_events(number: int) -> list[Event]` — The events behind an alert that are still kept, in order of time: the latest 200 if there were more.
 - `.after(number: int, most: int) -> Iterator[Event]` — The events that were added after the one with that number, in that order.
 - `.count_after(number: int) -> int` — How many events were added after the one with that number.
 - `.remove_sent(number: int, age: int) -> int` — Delete events up to a number that were added more than `age` seconds ago. The newest stays, so that no number is used twice.
-- `.remove(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — Delete the events that `events` would give, for good.
+- `.remove(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — Delete the events that `events` would give, for good, and the alerts that were about nothing else.
 - `.events(since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = '', newest: bool = False) -> Iterator[Event]` — Its events in order of time, each as it was when it was added.
 - `.around(event: Event, most: int = 100, host: bool = True) -> list[Event]` — What happened just before an event of the store's and just after it, in order of time, with the event itself.
 - `.count(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — How many of its events fit.
@@ -9013,6 +9016,16 @@ to keep, and how many were `removed` because the store was full or they had beco
 `hearthglyph.bench.logs.Reading`.
 
 - `.unread` — How many lines fitted no kind of log. They're kept as they were written.
+
+### `Alert(number: int, rule: str, level: str, count: int, first: _dt.datetime, last: _dt.datetime, made: _dt.datetime, host: str = '', user: str = '', address: str = '', text: str = '', message: str = '', about: dict[str, Any] = <factory>)`
+
+*class*
+
+Something a rule found as events were gathered. `rule` is the rule's name, and `about` what it says of itself: its `id`, `author`, `description`... The same thing found again is
+the same alert, with a higher `count` of events, and a later `last`. `host`, `user` and `address` are what its events have in common, as far as that goes. `text` is what was
+counted, for a rule over several events, and `message` what the latest event says, if it's still kept. `number` is its number in the store.
+
+- `.to_dict() -> dict[str, Any]` — It, ready for JSON.
 
 ### `store_path() -> Path`
 
@@ -9051,7 +9064,7 @@ The store can't be opened, read or written.
 
 `hearthglyph.bench.collect` — What ``hearthglyph logs --collect`` uses: this computer's own log, files as they grow and syslog from other devices, kept in the store as they come.
 
-### `Collector(store: 'str | os.PathLike[str] | None' = None, files: Sequence['str | os.PathLike[str]'] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (), allow: Sequence[Any] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '', formats: 'Sequence[LogFormat] | None' = None)`
+### `Collector(store: 'str | os.PathLike[str] | None' = None, files: Sequence['str | os.PathLike[str]'] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (), allow: Sequence[Any] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '', formats: 'Sequence[LogFormat] | None' = None, rules: 'Sequence[str | Path] | None' = None, at_least: str = '', alert: 'Callable[[Alert], Any]' = <lambda>)`
 
 *class*
 
@@ -9068,6 +9081,11 @@ Gathers events into the store until it's told to stop.
 - `zone` — the time zone of times that don't say theirs
 - `problem` — what's told when something can't be read, once for each thing
 - `formats` — formats of your own to read the files with, as for `hearthglyph.bench.logs.LogFile`
+- `rules` — the detection rules that watch what's gathered, as for `hearthglyph.bench.rulesets.load_rules`: `()` for hearthglyph's own and the published
+    ones that were fetched, None for none. They're read again when they change
+- `at_least` — leave out rules that are less serious than this
+- `alert` — what's told of each new `hearthglyph.bench.logstore.Alert`. All of them are kept in the store
+:raises SigmaError: the rules can't be read
 
 - `.tell(words: str) -> None` — Say what's wrong, unless it's been said in the last hour.
 - `.run(stop: Stop = <lambda>) -> None` — Gather until `stop()` says so.
@@ -9524,7 +9542,9 @@ Tries rules on events, one at a time. Each rule is only tried on events of the k
 - `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
 - `hold` — for rules over several events, how many of their events to keep back, so that they can be put in order of time. 0 if they come in order, or nearly
 
-- `.check(event: Event) -> list[Hit]` — What an event is found by: a `hearthglyph.bench.correlate.Hit` for each rule it fits, and a `hearthglyph.bench.correlate.Burst` for each rule over several events that it was the last one needed for, or adds to. With `hold`, those come later, and the last of them from `finish`.
+- `.check(event: Event, now: float | None = None) -> list[Hit]` — What an event is found by: a `hearthglyph.bench.correlate.Hit` for each rule it fits, and a `hearthglyph.bench.correlate.Burst` for each rule over several events that it was the last one needed for, or adds to. With `hold`, those come later, and the last of them from `finish`.
+- `.remind(event: Event, now: float | None = None) -> 'list[Burst]'` — Count an event that was checked before, for rules over several events only: after a restart, that's how they know again what there was.
+- `.tick(now: float) -> 'list[Burst]'` — Say what time it is, in seconds since 1970, when nothing happens: some rules over several events wait for their time to be over.
 - `.finish() -> 'list[Burst]'` — What was still kept back, and what can only be told at the end: call it when there are no more events.
 - `.notes` — What kept rules over several events from doing all they could.
 - `.without` — The rules that had nothing to look at: there was no event of the kind they're for.
@@ -9643,6 +9663,23 @@ Which rules can work on a computer, and what to turn on for the rest. Left and r
 
 Open the detection screen.
 
+## Workbench: rules that watch
+
+`hearthglyph.bench.alerts` — What ``hearthglyph logs --collect`` uses to try rules on what it gathers.
+
+### `Watcher(store: LogStore, rules: 'RuleFiles | Sequence[SigmaRule]', at_least: str = '')`
+
+*class*
+
+Tries rules on what's added to a store, and keeps what they find there. The first time it begins with what's added from then on, and after that where it left
+off.
+
+- `store` — the store. Only one watcher should be at work on it
+- `rules` — the rules
+- `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
+
+- `.step(most: int = 2000) -> tuple[list[Alert], int]` — Try the rules on the next events.
+
 ## Workbench: where rules come from
 
 `hearthglyph.bench.rulesets`
@@ -9671,6 +9708,14 @@ Get the latest published rules, and keep them for the next time. What was fetche
 *function*
 
 The published rules that have been fetched, or None if none were.
+
+### `rules_stamp(paths: 'Iterable[str | Path]' = ()) -> object`
+
+*function*
+
+Something that's different once the rules `load_rules` would read have changed: it only looks at the files' names, sizes and times.
+
+- `paths` — as for `load_rules`
 
 ### `RuleSet(name: str, path: Path, date: str = '', count: int = 0, new: bool = False, age: int = 0)`
 

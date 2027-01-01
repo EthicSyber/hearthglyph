@@ -23,6 +23,10 @@ All notable changes are recorded here. The format follows
   thing and then another. They can go by each other, so "ten failed sign-ins, then one that worked" is two of them. What's found is shown with what was counted and the events
   behind it, and something that goes on is one find, not one for each event. Five of hearthglyph's own rules are such: many failures from an address or for an
   account, many names tried, and a sign-in that works after all that. In Python: `SigmaCorrelation`, `hearthglyph.bench.correlate`.
+- Rules that watch: while `hearthglyph logs --collect` gathers, hearthglyph's own rules and the published ones you've fetched are tried on every event, from every computer that sends here.
+  What they find is said at once and kept in the store as alerts, and `hearthglyph detect --alerts` shows them. The same thing again is one alert with a count. After a
+  restart the rules go on where they were, with no alert missed or there twice. `--rules` and `--at-least` say which rules, `--no-detect` none. In Python:
+  `Collector(rules=())`, `hearthglyph.bench.alerts.Watcher`, `LogStore.alerts`.
 - Detection is in the opening menu, under Net tools and Security.
 - Linux's audit log is read as what happened, not line by line: the records of one event are put together, with their time, what was started and by which
   program, the files, and the other end of a connection. `hearthglyph logs` adds it to this computer's own log where it can read it, and rules for Linux's

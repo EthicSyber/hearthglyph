@@ -348,6 +348,8 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--forward", metavar="ADDRESS", default="", help="send this computer's own log, and files you name as they grow, to the collector at ADDRESS until ctrl+c, "
                     "encrypted. It asks for the key the first time. While the collector can't be reached, events wait")
     lg.add_argument("--allow", metavar="NETWORKS", default="", help="with --syslog and --receive: whose to take, with commas between: 192.168.1.1,10.0.0.0/8 (default: private addresses)")
+    lg.add_argument("--no-detect", action="store_true", help="with --collect: don't try detection rules on what's gathered. Without this, hearthglyph's own and those that detect --update "
+                    "fetched watch it, or those that --rules names, and detect --alerts shows what they found")
     lg.add_argument("--not-own", action="store_true", help="with --collect or --forward: leave out this computer's own log")
     lg.add_argument("--stored", action="store_true", help="show the store's events, with --filter, --since and --until, instead of reading a log")
     lg.add_argument("--remove", action="store_true", help="with --stored and a --filter, --since or --until: delete those events from the store for good. It says how many, and asks first "
@@ -366,13 +368,15 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--everything", action="store_true", help="this Mac's own log: everything it writes, not only sign-ins, administrator rights and other programs' errors")
     dt = ap.add_argument_group("detect", "Takes logs as logs does: files, folders, - or, without any, this computer's own log, and the store with --stored. --filter, --since, --until, "
                                "--zone, --log-format and --store-file work the same. It exits with 1 if no rule found anything.")
-    dt.add_argument("--rules", metavar="FOLDER", action="append", default=[], help="the rules to try, instead of hearthglyph's own and those that --update fetched: Sigma rules, "
+    dt.add_argument("--rules", metavar="FOLDER", action="append", default=[], help="the rules to try (with logs --collect, those that watch), instead of hearthglyph's own and those that --update fetched: Sigma rules, "
                     "a file (.yml), a folder with everything in it, or a .zip. own and fetched stand for those two. It can be given more than once")
     dt.add_argument("--rule-set", metavar="SET", choices=["core", "core+", "core++", "all"], default="", help="with --update: which of Sigma's published rules to fetch, core "
                     "(the usual), core+, core++ or all. Each has more rules than the one before, and more false alarms")
     dt.add_argument("--at-least", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="",
                     help="leave out rules that are less serious than this: informational, low, medium, high or critical")
     dt.add_argument("--coverage", action="store_true", help="say which rules can work on each computer the logs are from, and what to turn on for the rest (--format json too)")
+    dt.add_argument("--alerts", action="store_true", help="show what the rules found while logs --collect gathered: the alerts that are kept in the store, the latest last. --since, --until, "
+                    "--at-least and --format narrow it or print it otherwise")
     dt.add_argument("--unused", action="store_true", help="list the rules that can't be used or had nothing to look at, and why")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -1714,7 +1718,7 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
     import time
     from .bench.collect import Collector, parse_port
     from .bench.logs import LogError, one_line
-    from .bench.logstore import LogStore
+    from .bench.logstore import Alert, LogStore
     live = sys.stderr.isatty()
     if live and sys.platform == "win32":                               # a console window shows the codes as letters until it's told, and an old one always does
         from .term.winconsole import enable_vt_output
@@ -1744,7 +1748,10 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
         forwarder = _forwarder(args, options, say)
         collector = forwarder.collector
     else:
-        collector = Collector(args.store_file or None, receive=doors, **options)
+        def alerted(a: Alert) -> None:
+            with told:
+                print(("\r\x1b[K" if live else "") + f"▲ {a.level}: " + one_line(f"{a.rule}: " + (a.text or ": ".join(x for x in (a.host, a.message) if x)), 300), file=sys.stderr, flush=True)
+        collector = Collector(args.store_file or None, receive=doors, rules=None if args.no_detect else args.rules, at_least=args.at_least, alert=alerted, **options)
     over = threading.Event()
     before = {}
     for name in ("SIGTERM", "SIGHUP"):                                 # closing the terminal, or turning the computer off
@@ -1760,6 +1767,8 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
         if shown == 0.0:
             to = f"Sending to {args.forward}" if forwarder else f"Gathering into {collector.path}"
             on = [f"syslog on port {n}" for _, n in ports] + [f"other computers on port {n}" for _, n in doors]
+            if not forwarder and collector.rules is not None:
+                on.append("with detection rules watching")
             print(f"{to}, until ctrl+c: " + ", ".join([one_line(g.name) for g in collector.gathering if g.name not in ("syslog", "other computers")] + on), file=sys.stderr, flush=True)
         if live and now - shown > 1:
             parts = [f"{one_line(g.name, 30)} {'✖' if g.wrong else format(g.added, ',')}"
@@ -1770,7 +1779,8 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
                 line = f"{'●' if forwarder.connected else '○'} sent {forwarder.sent:,}" + (f", {forwarder.waiting:,} waiting" if forwarder.waiting else "") + (
                     "" if forwarder.connected else " until the collector can be reached") + ": " + ", ".join(parts)
             else:
-                line = f"● added {sum(g.added for g in collector.gathering):,}: " + ", ".join(parts) + (f" · the last at {last:%H:%M:%S}" if last else "")
+                line = f"● added {sum(g.added for g in collector.gathering):,}: " + ", ".join(parts) + (f" · the last at {last:%H:%M:%S}" if last else "") + (
+                    f" · {collector.alerts:,} new alert{'s' * (collector.alerts != 1)}" if collector.alerts else "")
             from .term.width import truncate
             with told:
                 print("\r\x1b[K" + truncate(line, max(20, shutil.get_terminal_size((100, 24)).columns - 1)), end="", file=sys.stderr, flush=True)
@@ -1797,6 +1807,9 @@ def _collect_logs(args: argparse.Namespace, zone: Any) -> int:
         if left:
             say(f"{left:,} event{'s' * (left != 1)} couldn't be sent yet: {'they wait' if left != 1 else 'it waits'} here for the next time")
         return 0
+    if collector.rules is not None:
+        say(f"{collector.watching:,} rules watched, and there " + (f"{'is' if collector.alerts == 1 else 'are'} {collector.alerts:,} new alert{'s' * (collector.alerts != 1)}: hearthglyph detect --alerts shows "
+                                                                   f"{'it' if collector.alerts == 1 else 'them'}" if collector.alerts else "are no new alerts"))
     with LogStore(args.store_file or None) as store:
         say(store.summary)
     return 0
@@ -2093,6 +2106,10 @@ def _logs(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--log-format is how to read files: hearthglyph logs --log-format FILE oven.log")
     if (args.syslog or args.allow or args.not_own) and not (args.collect or args.forward):
         ap.error("--syslog, --allow and --not-own go with --collect")
+    if (args.no_detect or args.rules or args.at_least) and not args.collect:
+        ap.error("--rules, --at-least and --no-detect go with --collect, or with hearthglyph detect")
+    if args.no_detect and (args.rules or args.at_least):
+        ap.error("--no-detect is for no rules at all: it goes without --rules and --at-least")
     if args.receive and not args.collect:
         ap.error("--receive goes with --collect")
     if args.allow and not (args.syslog or args.receive):
@@ -2226,8 +2243,12 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--rule-set says which rules --update fetches: they go together")
     if args.stored and args.args:
         ap.error("--stored tries the rules on the store: it goes without files")
+    if args.alerts:
+        if args.args or args.stored or args.rules or args.update or args.unused or args.coverage or args.filter:
+            ap.error("--alerts shows what was found already: it goes with --since, --until, --at-least, --format and --store-file")
+        return _show_alerts(args, ap)
     if args.store_file and not args.stored:
-        ap.error("--store-file says where the store is: it goes with --stored")
+        ap.error("--store-file says where the store is: it goes with --stored or --alerts")
     try:
         zone = parse_zone(args.zone) if args.zone else None
         since = parse_moment(args.since) if args.since else None
@@ -2319,6 +2340,40 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if got.without or got.not_used:
         print("· --unused lists them, and why", file=sys.stderr)
     return 0 if got.found else 1
+
+
+def _show_alerts(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """Print the alerts that are kept in the store."""
+    import csv
+    import json
+    from .bench.firewall import _spreadsheet_safe
+    from .bench.logs import one_line, parse_moment
+    from .bench.logstore import LogStore
+    from .errors import HearthglyphException
+    try:
+        with LogStore(args.store_file or None, create=False) as store:
+            got = store.alerts(parse_moment(args.since) if args.since else None, parse_moment(args.until, end=True) if args.until else None, args.at_least)[::-1]
+            if args.format == "json":
+                print(json.dumps([{**a.to_dict(), "events": [e.to_dict() for e in store.alert_events(a.number)]} for a in got], indent=2))
+            watched = store.noted("rules have seen") is not None
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "csv":
+        w = csv.writer(sys.stdout, lineterminator="\n")
+        w.writerow(["first", "last", "level", "rule", "rule_id", "rule_author", "host", "user", "address", "events", "message"])
+        for a in got:
+            w.writerow([a.first.isoformat(), a.last.isoformat(), *map(_spreadsheet_safe, (a.level, a.rule, a.about.get("id", ""), a.about.get("author", ""), a.host, a.user, a.address)), a.count,
+                        _spreadsheet_safe(a.text or a.message)])
+    elif args.format != "json":
+        for a in got:
+            print(f"{a.level.upper():<14}{one_line(a.rule)}: {a.count:,} event{'s' * (a.count != 1)}")
+            print(f"{'':14}{a.first:%Y-%m-%d %H:%M:%S}" + (f" to {a.last:%Y-%m-%d %H:%M:%S}" if a.last != a.first else "") + "".join(f" · {one_line(x)}" for x in (a.host, a.user, a.address) if x))
+            for x in (a.text, a.message):
+                if x:
+                    print(f"{'':14}" + one_line(x, 300))
+            print(f"{'':14}rule by {one_line(a.about.get('author', '')) or 'nobody named'}\n")
+    print(f"· {len(got):,} alert{'s' * (len(got) != 1)}" + ("" if watched else ": no rules have watched this store yet. hearthglyph logs --collect gathers events, with rules watching"), file=sys.stderr)
+    return 0 if got else 1
 
 
 def _remove_logs(args: argparse.Namespace, since: Any, until: Any) -> int:
