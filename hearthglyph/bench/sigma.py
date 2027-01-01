@@ -40,9 +40,11 @@ import ipaddress
 import json
 import os
 import re
+import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 from ..errors import HearthglyphException
 from ..term.logs import parse_time
@@ -361,7 +363,9 @@ def _source(logsource: Mapping[str, Any]) -> _Source:
     if product == "hearthglyph":
         if category:
             raise SigmaError("with product: hearthglyph there's only service, for one kind of log: say what happened in the detection, as what: sign-in-failed")
-        return _Source((("log", service),) if service else (("any", None),), _usual, f"{service} logs" if service else "events of any kind")
+        short = service.removeprefix("windows ").removeprefix(_MW.lower()).partition("/")[0]
+        words = f"the {short} log on Windows" if service.startswith("windows ") and service != "windows firewall" else f"{service} logs" if service else "events of any kind"
+        return _Source((("log", service),) if service else (("any", None),), _usual, words)
     if product == "windows" or not product and category == "antivirus":
         if category == "antivirus":
             return _Source(tuple((_CHANNELS["windefend"][0].lower(), n) for n in _DEFENDER_FOUND), _antivirus, "Defender finding harmful software")
@@ -1153,10 +1157,11 @@ def parse_rules(text: str, path: str = "") -> tuple[list[SigmaRule], list[tuple[
 @dataclass
 class RuleFiles:
     """What :func:`read_rules` found: the ``rules``, and what's ``not_used``: the name of each such rule, why, and its file. ``others`` counts the
-    files in the folders that are YAML but no rules."""
+    files in the folders that are YAML but no rules, and ``notes`` are what's worth knowing about where they're from."""
     rules: list[SigmaRule] = field(default_factory=list)
     not_used: list[tuple[str, str, str]] = field(default_factory=list)
     others: int = 0
+    notes: list[str] = field(default_factory=list)
 
     @property
     def reasons(self) -> list[tuple[str, int]]:
@@ -1167,8 +1172,46 @@ class RuleFiles:
         return sorted(out.items(), key=lambda x: (-x[1], x[0]))
 
 
+def _packed_rules(path: Path) -> "Iterator[tuple[Path, Callable[[], bytes]]]":
+    """The rule files in a .zip file, each with what reads it. Nothing is unpacked to the disk."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            files = sorted((x for x in z.infolist() if x.filename.lower().endswith((".yml", ".yaml")) and not x.is_dir()), key=lambda x: x.filename)
+            if len(files) > 50_000:
+                raise SigmaError(f"{path}: there are too many files in it")
+
+            def read(x: zipfile.ZipInfo) -> bytes:
+                with z.open(x) as f:
+                    got = f.read(_BIGGEST + 1)                         # whatever size it says it has
+                if len(got) > _BIGGEST:
+                    raise SigmaError("it's too big to be a rule")
+                return got
+            for x in files:
+                yield path / x.filename, lambda x=x: read(x)           # type: ignore[misc]
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError, EOFError) as e:
+        raise SigmaError(f"{path}: it's damaged, or isn't a .zip file: {e}") from None
+
+
+def _rule_files(given: Path) -> "Iterator[tuple[Path, Callable[[], bytes]]]":
+    if given.suffix.lower() == ".zip" and given.is_file():
+        yield from _packed_rules(given)
+        return
+    if given.is_dir():
+        files = sorted(Path(top) / name for top, folders, names in os.walk(given) for name in names if name.lower().endswith((".yml", ".yaml")) and not name.startswith("."))
+    else:
+        files = [given]
+
+    def read(path: Path) -> bytes:
+        if path.stat().st_size > _BIGGEST:
+            raise SigmaError("it's too big to be a rule")
+        return path.read_bytes()
+    for path in files:
+        yield path, lambda path=path: read(path)                       # type: ignore[misc]
+
+
 def read_rules(paths: Iterable["str | os.PathLike[str]"]) -> RuleFiles:
-    """Read Sigma rules from files, and from folders with everything in them. A rule that's there twice, with the same ``id``, is used once.
+    """Read Sigma rules from files, from folders with everything in them, and from .zip files of them. A rule that's there twice, with the same ``id``, is used
+    once.
 
     :raises SigmaError: a file that's named can't be read, or there's no rule in any of it
     """
@@ -1176,15 +1219,9 @@ def read_rules(paths: Iterable["str | os.PathLike[str]"]) -> RuleFiles:
     ids: dict[str, SigmaRule] = {}
     for given in paths:
         given = Path(given).expanduser()
-        if given.is_dir():
-            files = sorted(Path(top) / name for top, folders, names in os.walk(given) for name in names if name.lower().endswith((".yml", ".yaml")) and not name.startswith("."))
-        else:
-            files = [given]
-        for path in files:
+        for path, read in _rule_files(given):
             try:
-                if path.stat().st_size > _BIGGEST:
-                    raise SigmaError("it's too big to be a rule")
-                rules, not_used = parse_rules(path.read_bytes().decode("utf-8-sig"), str(path))
+                rules, not_used = parse_rules(read().decode("utf-8-sig"), str(path))
             except (OSError, UnicodeDecodeError, SigmaError) as e:
                 why = e.message if isinstance(e, SigmaError) else "it isn't text in UTF-8" if isinstance(e, UnicodeDecodeError) else e.strerror or str(e)
                 if path == given:
@@ -1203,5 +1240,5 @@ def read_rules(paths: Iterable["str | os.PathLike[str]"]) -> RuleFiles:
                 ids[rule.id or f"{path}:{rule.title}"] = rule
                 out.rules.append(rule)
     if not out.rules and not out.not_used:
-        raise SigmaError("there are no rules there", hint="Sigma rules are files that end in .yml")
+        raise SigmaError("there are no rules there", hint="Sigma rules are files that end in .yml, or a .zip of them")
     return out

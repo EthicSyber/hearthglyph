@@ -14,6 +14,7 @@ from .coverage import coverage_lines
 from .detect import Detections, Found
 from .logs import Event, one_line
 from .logs_ui import EventScene, _aside, _short_time, _trouble
+from .rulesets import RuleSet
 from .sigma import RULE_LEVELS, SigmaRule
 
 __all__ = ["DetectScene", "FoundScene", "UnusedScene", "CoverageScene", "run_detect"]
@@ -32,9 +33,13 @@ class DetectScene(Scene):
 
     :param work: what's been found, or what finds it (it's run in the background)
     :param around: what gives the events around one, for :class:`~hearthglyph.bench.logs_ui.EventScene`
+    :param fetch: what fetches the published rules, for ``u``: :func:`~hearthglyph.bench.rulesets.fetch_rules`
     """
 
-    def __init__(self, work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None) -> None:
+    def __init__(self, work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None,
+                 fetch: "Callable[[], RuleSet] | None" = None) -> None:
+        self.fetch = fetch
+        self.said = ""                                                 # what came of fetching them
         self.work = work if callable(work) else None
         self.got: Detections | None = None if callable(work) else work
         self.around = around
@@ -45,6 +50,8 @@ class DetectScene(Scene):
         self.keymap.add("Rules that aren't used, and why", self.unused, "n", group="Detect")
         self.keymap.add("Which can work, and what to turn on", self.coverage, "c", group="Detect")
         self.keymap.add("Do it again", self.refresh, "r", group="Detect")
+        if fetch is not None:
+            self.keymap.add("Fetch Sigma's published rules", self.update_rules, "u", group="Detect")
 
     def on_enter(self) -> None:
         if self.view is None:
@@ -66,6 +73,20 @@ class DetectScene(Scene):
         def failed(e: BaseException) -> None:
             self.busy, self.error = False, _trouble(e)
         _aside(self.app, self.work, done, failed)
+
+    def update_rules(self) -> None:
+        """Fetch the published rules, and try them."""
+        if self.busy or self.fetch is None:
+            return
+        self.busy, self.error, self.said = True, "", "fetching Sigma's published rules from github.com/SigmaHQ/sigma…"
+
+        def done(got: RuleSet) -> None:
+            self.busy, self.said = False, got.text + ("" if got.new else " (you had the latest)")
+            self.refresh()
+
+        def failed(e: BaseException) -> None:
+            self.busy, self.said, self.error = False, "", _trouble(e)
+        _aside(self.app, self.fetch, done, failed)
 
     def _fill(self) -> None:
         assert self.got is not None
@@ -123,10 +144,15 @@ class DetectScene(Scene):
             for note in notes_on(got):
                 s.text(1, y, truncate("· " + one_line(note), W - 2), th.muted)
                 y += 1
+        if self.said:
+            s.text(1, y, truncate("· " + one_line(self.said), W - 2), th.accent)
+            y += 1
         if self.error:
             s.text(1, y, truncate("✖ " + one_line(self.error), W - 2), th.bad)
-        elif self.view is None:
-            s.text(1, y, "trying the rules…", th.muted)
+            y += 1
+        if self.view is None:
+            if not self.error:
+                s.text(1, y, "trying the rules…", th.muted)
         else:
             low = 8 if H >= 22 else 0
             self.view.draw(s.sub(0, y, W, H - 1 - y - low))
@@ -137,7 +163,7 @@ class DetectScene(Scene):
                 lines += [(x, th.text) for x in wrap(one_line(f.rule.description), box.width)]
                 for n, (text, style) in enumerate(lines[:box.height]):
                     box.text(0, n, truncate(text, box.width), style)
-        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used"), ("c", "what can work")] + ([("r", "again")] if self.work is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
+        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used"), ("c", "what can work")] + ([("r", "again")] if self.work is not None else []) + ([("u", "fetch rules")] if self.fetch is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
 
 
 def notes_on(got: Detections) -> list[str]:
@@ -312,7 +338,7 @@ class CoverageScene(Scene):
         th = _theme()
         many = len(self.computers)
         box = panel(s, Rect(0, 0, s.width, s.height - 1), "What can work" + (f": computer {self.at + 1} of {many}" if many > 1 else ""))
-        looks = {"title": th.title, "head": th.title, "good": th.good, "text": th.text, "muted": th.muted, "warn": th.warn, "command": th.accent}
+        looks = {"title": th.title, "head": th.title, "good": th.good, "text": th.text, "muted": th.muted, "link": th.muted, "command": th.accent}
         lines = [(x, looks[kind]) for kind, text in (coverage_lines(self.computers[self.at]) if many else [("text", "there were no events to go by")])
                  for x in ([one_line(text)] if text[:1] == " " else ["  " + y for y in wrap(one_line(text), box.width - 2)] if kind == "command" else wrap(one_line(text), box.width) or [""])]
         self.top = min(self.top, max(0, len(lines) - box.height))
@@ -321,8 +347,9 @@ class CoverageScene(Scene):
         key_hints(s, s.height - 1, [("↑↓", "scroll")] + ([("←→", "computers")] if many > 1 else []) + [("esc", "back")])
 
 
-def run_detect(work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None, **app_options: Any) -> None:
+def run_detect(work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None,
+               fetch: "Callable[[], RuleSet] | None" = None, **app_options: Any) -> None:
     """Open the detection screen."""
-    app = App(DetectScene(work, around), title="detect", **app_options)
+    app = App(DetectScene(work, around, fetch), title="detect", **app_options)
     app.keymap.standard()
     app.run()

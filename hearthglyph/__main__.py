@@ -35,7 +35,7 @@ TARGETS = {
     "checkedit": "the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json]",
     "firewall": "read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE]",
     "logs": "read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...]",
-    "detect": "try detection rules (Sigma's) on logs of any kind, and say which found something, and why: hearthglyph detect [FILE ...] --rules FOLDER",
+    "detect": "try detection rules (Sigma's) on logs of any kind, and say which found something, and why: hearthglyph detect [FILE ...]",
     "formatedit": "the log format editor: say how a log of your own is written, tried on its lines as you type: hearthglyph formatedit [FILE.logformat] [LOG]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
@@ -280,7 +280,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="scan: list every published weakness of what's found, not only how many")
     pg.add_argument("--look-up", metavar="PRODUCT", default="",
                     help="scan: what's published about a program, like \"openssh 9.6p1\", without scanning anything")
-    pg.add_argument("--update", action="store_true", help="scan: fetch the latest list of published weaknesses first, then scan if you say what")
+    pg.add_argument("--update", action="store_true", help="scan: fetch the latest list of published weaknesses first, then scan if you say what. "
+                    "detect: fetch Sigma's published rules, and keep them for whenever you name no rules")
     pg.add_argument("--save", metavar="FILE", default="",
                     help="scan: save it: .json to open or compare later, .html for a report to read or print, .csv for a table")
     pg.add_argument("--open", metavar="FILE", default="", help="scan: show a scan saved as .json, instead of scanning")
@@ -365,7 +366,10 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--everything", action="store_true", help="this Mac's own log: everything it writes, not only sign-ins, administrator rights and other programs' errors")
     dt = ap.add_argument_group("detect", "Takes logs as logs does: files, folders, - or, without any, this computer's own log, and the store with --stored. --filter, --since, --until, "
                                "--zone, --log-format and --store-file work the same. It exits with 1 if no rule found anything.")
-    dt.add_argument("--rules", metavar="FOLDER", action="append", default=[], help="the rules to try: Sigma rules, a file (.yml) or a folder with everything in it. It can be given more than once")
+    dt.add_argument("--rules", metavar="FOLDER", action="append", default=[], help="the rules to try, instead of hearthglyph's own and those that --update fetched: Sigma rules, "
+                    "a file (.yml), a folder with everything in it, or a .zip. own and fetched stand for those two. It can be given more than once")
+    dt.add_argument("--rule-set", metavar="SET", choices=["core", "core+", "core++", "all"], default="", help="with --update: which of Sigma's published rules to fetch, core "
+                    "(the usual), core+, core++ or all. Each has more rules than the one before, and more false alarms")
     dt.add_argument("--at-least", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="",
                     help="leave out rules that are less serious than this: informational, low, medium, high or critical")
     dt.add_argument("--coverage", action="store_true", help="say which rules can work on each computer the logs are from, and what to turn on for the rest (--format json too)")
@@ -2208,7 +2212,7 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .bench.logs import Event, LogFile, Reading, one_line, parse_moment, parse_zone
     from .bench.logstore import LogStore
     from .bench.ownlog import read_own_log
-    from .bench.sigma import read_rules
+    from .bench.rulesets import fetch_rules, load_rules
     from .errors import HearthglyphException
     from .term.logs import QueryError
     from .term.width import wrap
@@ -2216,8 +2220,8 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("detect prints --format text, json or csv")
     if args.coverage and args.format == "csv":
         ap.error("--coverage prints --format text or json")
-    if not args.rules:
-        ap.error("detect needs rules: --rules FOLDER, or a file. Sigma rules are published at https://github.com/SigmaHQ/sigma/releases")
+    if args.rule_set and not args.update:
+        ap.error("--rule-set says which rules --update fetches: they go together")
     if args.stored and args.args:
         ap.error("--stored tries the rules on the store: it goes without files")
     if args.store_file and not args.stored:
@@ -2230,7 +2234,7 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         paths = [LogFile(sys.stdin.buffer, "what was piped in", zone, formats=formats) if x == "-" else x for x in args.args]
 
         def find() -> Detections:
-            rules = read_rules(args.rules)
+            rules = load_rules(args.rules)
             if args.stored:
                 with LogStore(args.store_file or None, create=False) as store:
                     return detect_logs(Reading(events=store.events(since, until)), rules, args.at_least, args.filter)   # type: ignore[arg-type]
@@ -2243,8 +2247,15 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         def around(event: Event, host: bool) -> "list[Event]":
             with LogStore(args.store_file or None, create=False) as store:
                 return store.around(event, host=host)
+        if args.update:
+            on = bool(args.args or args.stored or args.coverage or args.unused or args.rules or args.format)       # there's something to go on with
+            print("fetching Sigma's published rules from github.com/SigmaHQ/sigma", file=sys.stderr)
+            print("· " + (fetched := fetch_rules(args.rule_set or "core")).text + ("" if fetched.new else " (you had the latest)"), file=sys.stderr if on else sys.stdout)
+            if not on:
+                return 0
+        usual = not args.rules or "fetched" in args.rules
         if not args.format and not args.unused and not args.coverage and sys.stdout.isatty() and "-" not in args.args:
-            run_detect(find, around if args.stored else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            run_detect(find, around if args.stored else None, fetch_rules if usual else None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
             return 0
         got = find()
     except KeyboardInterrupt:
@@ -2262,7 +2273,7 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             print("\n" * (n > 0), end="")
             for kind, text in coverage_lines(computer):
                 text = one_line(text)
-                for part in ["    " + text] if kind == "command" else [text] if text[:1] == " " else wrap(text, wide) or [""]:        # a command is whole, to be copied
+                for part in ["    " + text] if kind == "command" else [text] if text[:1] == " " or kind == "link" else wrap(text, wide) or [""]:        # a command or a link is whole, to be copied
                     print(part)
         for note in ([] if computers else ["there were no events to go by"]) + ([f"not read, or not all: {x}" for x in got.problems]):
             print("· " + one_line(note), file=sys.stderr)

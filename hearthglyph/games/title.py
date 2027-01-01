@@ -121,6 +121,7 @@ MENU: dict[str, list[MenuItem]] = {
     "/security": [
         MenuItem("Firewall", "firewall", hint="this computer's rules, in one form"),
         MenuItem("Logs", "logs", hint="this computer's own, read into fields"),
+        MenuItem("Detection", "detect", hint="rules tried on this computer's own logs"),
         MenuItem("Links", "url", hint="a URL taken apart, offline"),
         MenuItem("Email Headers", "headers", hint="where it came from, and its warning signs"),
         MenuItem("Decode", "decode", hint="decode, unpack and hash, step by step"),

@@ -1446,6 +1446,10 @@ Logs
 = Registros
 this computer's own, read into fields
 = los de este ordenador, separados en campos
+Detection
+= Detección
+rules tried on this computer's own logs
+= reglas probadas en los registros de este ordenador
 Links
 = Enlaces
 a URL taken apart, offline

@@ -121,6 +121,7 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: detection rules](#workbench-detection-rules)
 - [Workbench: trying rules on logs](#workbench-trying-rules-on-logs)
 - [Workbench: the detection screens](#workbench-the-detection-screens)
+- [Workbench: where rules come from](#workbench-where-rules-come-from)
 - [Workbench: which rules can work](#workbench-which-rules-can-work)
 - [Workbench: netwatch](#workbench-netwatch)
 - [Workbench: the netwatch screen](#workbench-the-netwatch-screen)
@@ -9386,16 +9387,17 @@ The records of one thing that happened.
 
 *function*
 
-Read Sigma rules from files, and from folders with everything in them. A rule that's there twice, with the same `id`, is used once.
+Read Sigma rules from files, from folders with everything in them, and from .zip files of them. A rule that's there twice, with the same `id`, is used
+once.
 
 :raises SigmaError: a file that's named can't be read, or there's no rule in any of it
 
-### `RuleFiles(rules: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, others: int = 0)`
+### `RuleFiles(rules: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, others: int = 0, notes: list[str] = <factory>)`
 
 *class*
 
 What `read_rules` found: the `rules`, and what's `not_used`: the name of each such rule, why, and its file. `others` counts the
-files in the folders that are YAML but no rules.
+files in the folders that are YAML but no rules, and `notes` are what's worth knowing about where they're from.
 
 - `.reasons` — Why rules can't be used, and how many each reason keeps out, the commonest first.
 
@@ -9521,7 +9523,7 @@ What was found as CSV: a row for each event that a rule fitted.
 
 `hearthglyph.bench.detect_ui`
 
-### `DetectScene(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None)`
+### `DetectScene(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None)`
 
 *class* · extends `Scene`
 
@@ -9530,9 +9532,11 @@ nothing to look at, `c` says which can work on each computer and what to turn on
 
 - `work` — what's been found, or what finds it (it's run in the background)
 - `around` — what gives the events around one, for `hearthglyph.bench.logs_ui.EventScene`
+- `fetch` — what fetches the published rules, for `u`: `hearthglyph.bench.rulesets.fetch_rules`
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.refresh() -> None` — Try the rules again.
+- `.update_rules() -> None` — Fetch the published rules, and try them.
 - `.current` — What the chosen rule found.
 - `.unused() -> None` — Show the rules that aren't used, and why.
 - `.coverage() -> None` — Show which rules can work on each computer.
@@ -9569,11 +9573,49 @@ Which rules can work on a computer, and what to turn on for the rest. Left and r
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_detect(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, **app_options: Any) -> None`
+### `run_detect(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None, **app_options: Any) -> None`
 
 *function*
 
 Open the detection screen.
+
+## Workbench: where rules come from
+
+`hearthglyph.bench.rulesets`
+
+### `load_rules(paths: 'Iterable[str | Path]' = ()) -> RuleFiles`
+
+*function*
+
+The rules to use: those in files, folders and .zip files, or without any, hearthglyph's own and those that were fetched.
+
+- `paths` — as for `hearthglyph.bench.sigma.read_rules`. `own` and `fetched` stand for those two, if nothing there has that name
+:raises SigmaError: something that's named can't be read, or nothing has been fetched
+
+### `fetch_rules(name: str = 'core', get: 'Callable[[str], bytes] | None' = None) -> RuleSet`
+
+*function*
+
+Get the latest published rules, and keep them for the next time. What was fetched before is only let go of once they're there and can be read.
+
+- `name` — one of :data:`RULE_SETS`
+- `get` — what downloads them (tests pass their own)
+:raises SigmaError: they couldn't be fetched, or aren't rules
+
+### `fetched_rules() -> RuleSet | None`
+
+*function*
+
+The published rules that have been fetched, or None if none were.
+
+### `RuleSet(name: str, path: Path, date: str = '', count: int = 0, new: bool = False, age: int = 0)`
+
+*class*
+
+Published rules that were fetched: which set (`name`), the `date` they were published, how many there are that can be read (`count`), the file
+they're in (`path`), and whether they're `new`: other than what was there.
+
+- `.text` — In a line.
 
 ## Workbench: which rules can work
 
@@ -9616,7 +9658,7 @@ Something to turn on: the `title`, how many rules can work once it is (`gains`),
 
 *function*
 
-A computer in words, as lines with what each is: `title`, `head`, `good`, `text`, `muted`, `warn` or `command`.
+A computer in words, as lines with what each is: `title`, `head`, `good`, `text`, `muted`, `link` or `command`.
 
 ## Workbench: netwatch
 

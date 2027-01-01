@@ -14,6 +14,7 @@ computer write down much more about whoever uses it, passwords that are typed in
 from __future__ import annotations
 
 import datetime as _dt
+import ipaddress
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
@@ -139,7 +140,7 @@ def _system_of(source: _Source) -> str:
     """What system a rule is for, or "" if it could be any."""
     log, which = source.kinds[0]
     if log in ("any", "log"):
-        return "linux" if which == "audit log" else "web" if which in _WEB_LOGS else ""
+        return "linux" if which == "audit log" else "windows" if str(which).startswith("windows ") and which != "windows firewall" else "web" if which in _WEB_LOGS else ""
     return "linux" if log in ("linux", "audit", "linux-sysmon", "program") else "windows"
 
 
@@ -238,6 +239,20 @@ def _steps_on_linux(states: Sequence[tuple[SigmaRule, str]], seen: "Mapping[tupl
                                                                  "sudo augenrules --load"], [f"sudo rm {rules}", "sudo augenrules --load"], "https://man7.org/linux/man-pages/man7/audit.rules.7.html")]
 
 
+def _logs_of(seen: _Seen) -> tuple[set[Any], str]:
+    """The logs a computer has, and what system it must be."""
+    logs = {k[0] for k in seen.kinds} | {k[1] for k in seen.kinds if k[0] == "log"}
+    return logs, "windows" if "windows" in logs else "mac" if "macos log" in logs else "linux" if logs & {"linux", "audit log", "linux-sysmon"} else ""
+
+
+def _an_address(name: str) -> bool:
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
+
+
 def _coverage(computers: Mapping[str, _Seen], rules: Sequence[SigmaRule], reasons: Sequence[tuple[str, int]] = (), here: str = "") -> Coverage:
     """What came of :class:`_Seen`.
 
@@ -251,16 +266,21 @@ def _coverage(computers: Mapping[str, _Seen], rules: Sequence[SigmaRule], reason
         if same not in known:
             known[same] = _Seen()
         known[same].join(seen)
+    macs = [name for name, seen in known.items() if name and _logs_of(seen)[1] == "mac"]
+    if len(macs) == 1 and "" in known and _logs_of(known[""])[1] == "mac":        # macOS's log doesn't name the computer it's from
+        known[macs[0]].join(known.pop(""))
     out = []
     for name, seen in known.items():
-        logs = {k[0] for k in seen.kinds} | {k[1] for k in seen.kinds if k[0] == "log"}
-        system = "windows" if "windows" in logs else "mac" if "macos log" in logs else "linux" if logs & {"linux", "audit log", "linux-sysmon"} else ""
+        logs, system = _logs_of(seen)
+        device = system == "linux" and _an_address(name) and not logs & {"systemd journal", "audit log", "linux-sysmon"}
+        if device:
+            system = ""
         web = bool(logs & set(_WEB_LOGS))
         kinds = seen.kinds
         for log in ("audit", "linux-sysmon"):
             if log == "audit" and ("log", "audit log") in kinds or any(k[0] == log for k in kinds):
                 kinds[log, None] += 1
-        states = [(r, _state(r, kinds)) for r in rules if (of := _system_of(r._source)) in ("", system) or of == "web" and web]   # type: ignore[arg-type]
+        states = [(r, _state(r, kinds)) for r in rules if device and r._source.kinds[0][0] in ("linux", "program") or (of := _system_of(r._source)) in ("", system) or of == "web" and web]   # type: ignore[arg-type, union-attr]
         by: dict[str, KindCoverage] = {}
         for rule, state in states:
             one = by.setdefault(rule.for_log, KindCoverage(rule.for_log))
@@ -269,13 +289,15 @@ def _coverage(computers: Mapping[str, _Seen], rules: Sequence[SigmaRule], reason
         got = ComputerCoverage(name, system, seen.events, seen.first, seen.last, sorted(by.values(), key=lambda k: (-k.works, -k.waiting, -k.cannot, k.name)),
                                sorted(steps, key=lambda s: -s.gains))
         if system == "mac" and (n := sum(n for why, n in reasons if "here: macos" in why)):
-            got.note = f"{n:,} of the rules are for Macs, and can't be used: they want each program that starts, which macOS doesn't write in any log"
+            got.note = f"{n:,} {'more ' if got.rules else 'of the '}rules are for Macs, and can't be used: they want each program that starts, which macOS doesn't write in any log"
+        if device:
+            got.note = "It's only known by its address, so it's something that sends syslog, such as a router. What it records is up to its own settings."
         out.append(got)
     return Coverage(sorted(out, key=lambda c: (-c.events, c.name)))
 
 
 def coverage_lines(c: ComputerCoverage) -> list[tuple[str, str]]:
-    """A computer in words, as lines with what each is: ``title``, ``head``, ``good``, ``text``, ``muted``, ``warn`` or ``command``."""
+    """A computer in words, as lines with what each is: ``title``, ``head``, ``good``, ``text``, ``muted``, ``link`` or ``command``."""
     out = [("title", c.summary)]
     if c.first and c.last:
         out.append(("muted", f"from {c.events:,} event{'s' * (c.events != 1)}, {c.first:%Y-%m-%d %H:%M} to {c.last:%Y-%m-%d %H:%M}"))
@@ -299,7 +321,7 @@ def coverage_lines(c: ComputerCoverage) -> list[tuple[str, str]]:
                 out.append(("muted", "To undo it"))
                 out += [("command", x) for x in s.undo]
             if s.explained:
-                out.append(("muted", "Explained at " + s.explained))
+                out.append(("link", "Explained at " + s.explained))
         if len(c.steps) > 1:
             out += [("text", ""), ("muted", "Some rules are counted under more than one of these.")]
     return out

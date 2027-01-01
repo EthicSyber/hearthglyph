@@ -457,7 +457,7 @@ hearthglyph ports                    # what's listening on this computer, which 
 hearthglyph scan                     # the devices on your own network: names, what they are, how they answered
 hearthglyph firewall                 # your firewall's rules in one form, on macOS, Linux and Windows
 hearthglyph logs                     # logs of every kind in the same fields: who signed in, what failed, what was blocked
-hearthglyph detect --rules rules/    # detection rules tried on those logs: what each one found, and why
+hearthglyph detect                   # detection rules tried on those logs: what each one found, and why
 hearthglyph netwatch github.com 192.168.1.1:80   # live latency, loss and traffic, with alerts
 hearthglyph pcap capture.pcapng      # a packet capture: flows, protocols, sites, DNS, every packet
 hearthglyph colors "#e04a1a"         # shade, match and check colours; keep and export a palette
@@ -1090,17 +1090,26 @@ the log's own words, `/` filters, `p` keeps warnings and worse, and `i` sums a c
 written, and counted. Times that don't say their zone are taken to be in this computer's: `--zone utc` changes that.
 
 **Detection rules:** `hearthglyph detect` tries rules on logs, and shows what each one found. The rules are [Sigma's](https://sigmahq.io), the open format
-most published detection rules are written in. Get them from [its releases](https://github.com/SigmaHQ/sigma/releases), where "core" is the set to
-start with, or write your own. None come with hearthglyph.
+most published detection rules are written in.
 
 ```sh
-hearthglyph detect security.evtx sysmon.evtx --rules sigma/rules
-hearthglyph detect --stored --since 7d --rules sigma/rules --at-least high     # everything in the store from the last week
-hearthglyph detect --rules my-rules/                                           # this computer's own log
-hearthglyph detect /var/log/nginx --rules sigma/rules/web --format json        # or text, or csv
-hearthglyph detect security.evtx --rules sigma/rules --unused                  # the rules that weren't used, and why
-hearthglyph detect --stored --rules sigma/rules --coverage                     # which can work on each computer, and what to turn on
+hearthglyph detect                                       # this computer's own log
+hearthglyph detect --update                              # fetch Sigma's published rules, and keep them for whenever you name none
+hearthglyph detect security.evtx sysmon.evtx
+hearthglyph detect --stored --since 7d --at-least high   # everything in the store from the last week
+hearthglyph detect /var/log/nginx --rules my-rules/ --format json              # rules of your own instead, and text, json or csv
+hearthglyph detect security.evtx --unused                # the rules that weren't used, and why
+hearthglyph detect --stored --coverage                   # which can work on each computer, and what to turn on
 ```
+
+| Rules | What they are |
+|---|---|
+| hearthglyph's own | 18, about what matters on any computer and needs nothing turned on: a cleared log, a new administrator, a sign-in from the internet, Defender turned off, a service installed from an odd place, and so on |
+| Sigma's published ones | over a thousand, by hundreds of authors. `--update` fetches [their latest release](https://github.com/SigmaHQ/sigma/releases) from GitHub, only when you ask: `u` on the screen does too |
+| yours | `--rules` takes a file, a folder or a .zip, and then only those are used. `--rules own --rules fetched --rules mine/` has them all |
+
+`--update --rule-set core+` fetches a larger set, and `core++` and `all` larger ones still, each with more false alarms. The published rules are under the
+[Detection Rule License](https://github.com/SigmaHQ/Detection-Rule-License), which asks that whoever wrote a rule is named with what it finds, so they always are.
 
 For each rule there's how serious it is, who wrote it, and the events it found, with what in each event it was looking for. On the screen, enter opens a rule:
 what it looks for in words, what else can set it off, and its events. `n` lists the rules that weren't used, and `c` says which can work on each computer.

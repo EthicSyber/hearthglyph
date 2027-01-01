@@ -291,7 +291,7 @@ def test_what_is_printed_to_a_file_on_windows(place):
     assert done.returncode == 0 and b"Invalid user \\u732b" in done.stdout and b"Names tried" in done.stdout
 
 
-@pytest.mark.parametrize("args, says", [(["x.log"], "needs rules"), (["x.log", "--rules", "nowhere"], "nowhere"), (["x.log", "--stored", "--rules", "x"], "without files"), (["--store-file", "x", "--rules", "x"], "--stored"),
+@pytest.mark.parametrize("args, says", [(["x.log", "--rule-set", "core"], "go together"), (["x.log", "--rules", "nowhere"], "nowhere"), (["x.log", "--stored", "--rules", "x"], "without files"), (["--store-file", "x", "--rules", "x"], "--stored"),
                                         (["x.log", "--rules", "x", "--format", "markdown"], "text, json or csv")])
 def test_what_the_command_refuses(args, says, capsys, place):
     with pytest.raises(SystemExit):

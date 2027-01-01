@@ -39,7 +39,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--chart] [--step HOW LONG] [--top N] [--search NAME]
                    [--searches] [--save-search NAME] [--forget-search NAME]
                    [--store-file FILE] [--everything] [--rules FOLDER]
-                   [--at-least LEVEL] [--coverage] [--unused]
+                   [--rule-set SET] [--at-least LEVEL] [--coverage] [--unused]
                    [--every SECONDS] [--slow MS] [--rounds N]
                    [--capture IFACE] [--interfaces] [--filter EXPR]
                    [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
@@ -293,7 +293,9 @@ ports and scan:
   --look-up PRODUCT     scan: what's published about a program, like "openssh
                         9.6p1", without scanning anything
   --update              scan: fetch the latest list of published weaknesses
-                        first, then scan if you say what
+                        first, then scan if you say what. detect: fetch
+                        Sigma's published rules, and keep them for whenever
+                        you name no rules
   --save FILE           scan: save it: .json to open or compare later, .html
                         for a report to read or print, .csv for a table
   --open FILE           scan: show a scan saved as .json, instead of scanning
@@ -432,9 +434,15 @@ logs:
 detect:
   Takes logs as logs does: files, folders, - or, without any, this computer's own log, and the store with --stored. --filter, --since, --until, --zone, --log-format and --store-file work the same. It exits with 1 if no rule found anything.
 
-  --rules FOLDER        the rules to try: Sigma rules, a file (.yml) or a
-                        folder with everything in it. It can be given more
+  --rules FOLDER        the rules to try, instead of hearthglyph's own and
+                        those that --update fetched: Sigma rules, a file
+                        (.yml), a folder with everything in it, or a .zip. own
+                        and fetched stand for those two. It can be given more
                         than once
+  --rule-set SET        with --update: which of Sigma's published rules to
+                        fetch, core (the usual), core+, core++ or all. Each
+                        has more rules than the one before, and more false
+                        alarms
   --at-least LEVEL      leave out rules that are less serious than this:
                         informational, low, medium, high or critical
   --coverage            say which rules can work on each computer the logs are
@@ -541,7 +549,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `checkedit` | the check editor: write checks of your own for scan, tried on pretend devices as you type: hearthglyph checkedit [FILE.json] |
 | `firewall` | read this computer's firewall rules in one form, changing nothing, or write yours once for every system: hearthglyph firewall [FILE] |
 | `logs` | read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...] |
-| `detect` | try detection rules (Sigma's) on logs of any kind, and say which found something, and why: hearthglyph detect [FILE ...] --rules FOLDER |
+| `detect` | try detection rules (Sigma's) on logs of any kind, and say which found something, and why: hearthglyph detect [FILE ...] |
 | `formatedit` | the log format editor: say how a log of your own is written, tried on its lines as you type: hearthglyph formatedit [FILE.logformat] [LOG] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |

@@ -7,7 +7,7 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- `hearthglyph detect FILE ... --rules FOLDER` tries detection rules on logs of any kind, and says which found something, in which events, and
+- `hearthglyph detect FILE ...` tries detection rules on logs of any kind, and says which found something, in which events, and
   what in each one the rule was looking for. The rules are Sigma's, the open format most published ones are written in: every condition and
   modifier for single events but `expand`. It takes files, folders, this computer's own log or the store (`--stored`), and prints text, JSON or CSV, or
   opens a screen. A rule that can't be used, or had no event of its kind to look at, is counted, and `--unused` says why. In Python it's
@@ -16,6 +16,10 @@ All notable changes are recorded here. The format follows
 - `hearthglyph detect --coverage` says how many of the rules can work on each computer the logs are from, by what they look at, and what to turn on for the
   rest: how many rules each thing would help, its commands, the ones that undo them, and what to know first. Nothing is turned on for you. `c` on the screen
   shows the same, and in Python it's `Detections.coverage`.
+- Rules to start with: `hearthglyph detect` without `--rules` uses 18 of hearthglyph's own, about what matters on any computer and needs nothing turned on.
+  `--update` fetches Sigma's published rules, over a thousand, and they're used too from then on (`--rule-set` for the larger sets, and `u` on the screen).
+  `--rules` takes a .zip as well. In Python it's `hearthglyph.bench.rulesets`: `load_rules`, `fetch_rules`.
+- Detection is in the opening menu, under Net tools and Security.
 - Linux's audit log is read as what happened, not line by line: the records of one event are put together, with their time, what was started and by which
   program, the files, and the other end of a connection. `hearthglyph logs` adds it to this computer's own log where it can read it, and rules for Linux's
   audit log, programs starting, files being made and connections work on it. They work on Sysmon for Linux too.

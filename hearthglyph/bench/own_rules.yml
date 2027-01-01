@@ -1,0 +1,354 @@
+# hearthglyph's own detection rules: what matters on any computer, without turning anything on.
+# They're Sigma rules (https://sigmahq.io), by hearthglyph, under the same licence as the rest of it (MIT).
+title: A log was cleared
+id: 1d211cff-f0d0-5eeb-b69e-302c40b02a98
+status: test
+description: >-
+  Somebody emptied a log. It's done to hide what was in it, and seldom needed for anything else.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1070.001]
+logsource:
+  product: hearthglyph
+detection:
+  cleared:
+    what: log-cleared
+  condition: cleared
+falsepositives:
+  - You cleared it yourself, or a program that cleans the computer did
+level: high
+---
+title: Harmful software was found
+id: 75dd1e57-de78-5181-a275-2f55ab7850b4
+status: test
+description: >-
+  The computer's own scanner found something harmful. Look at what it did about it, and at how the file came to be there.
+author: hearthglyph
+date: 2026-12-31
+logsource:
+  product: hearthglyph
+detection:
+  found:
+    what: malware-found
+  condition: found
+falsepositives:
+  - A tool for testing security that you put there
+level: high
+---
+title: Somebody was made an administrator
+id: f3c1382e-36fe-5bf8-8f4b-78dbb4e7f0c5
+status: test
+description: >-
+  An account was put in a group that can do anything on the computer.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1098]
+logsource:
+  product: hearthglyph
+detection:
+  windows:
+    event: [4728, 4732, 4756]
+    TargetSid|endswith: ['-544', '-512', '-519']
+  linux:
+    what: account-changed
+    group: [sudo, wheel, admin, root]
+    message|contains: "add '"
+  condition: 1 of them
+falsepositives:
+  - You did it, or setting the computer up did
+level: high
+---
+title: An account was made
+id: d8a7d7cf-796c-52b9-ba0d-492bf63854c7
+status: test
+description: >-
+  Whoever gets into a computer may make an account to come back with.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1136.001]
+logsource:
+  product: hearthglyph
+detection:
+  made:
+    what: account-added
+  condition: made
+falsepositives:
+  - You made it, or a program made one to run as when it was installed
+level: medium
+---
+title: An account was removed
+id: 57167975-c837-591c-ba95-aeb6c1ee266e
+status: test
+description: >-
+  An account is gone. Whoever used it can't sign in any more.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1531]
+logsource:
+  product: hearthglyph
+detection:
+  removed:
+    what: account-removed
+  condition: removed
+falsepositives:
+  - You removed it, or a program was taken off
+level: low
+---
+title: An account was locked
+id: 67ed06cd-ba71-5b7c-82db-8699dc418c89
+status: test
+description: >-
+  There were so many wrong passwords that the account was locked: somebody is guessing, or something still uses an old password.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1110]
+logsource:
+  product: hearthglyph
+detection:
+  locked:
+    what: account-locked
+  condition: locked
+falsepositives:
+  - A phone or a program that still has the old password
+level: medium
+---
+title: Signed in from the internet
+id: f7ea3ae1-d385-546a-ae6a-7dea17c764ae
+status: test
+description: >-
+  Somebody signed in from an address that isn't on your own network. If it wasn't you, change that password and look at what they did.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1078]
+logsource:
+  product: hearthglyph
+detection:
+  signed:
+    what: sign-in
+    address|exists: true
+  inside:
+    address|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 169.254.0.0/16, 100.64.0.0/10, '::1/128', 'fe80::/10', 'fc00::/7']
+  condition: signed and not inside
+falsepositives:
+  - You, from somewhere else
+level: high
+---
+title: Tried to sign in from the internet
+id: 38fd7102-6f7e-5cb4-bd29-f1e8a320af53
+status: test
+description: >-
+  Somebody with an address that isn't on your own network couldn't sign in. Any computer that can be reached from the internet is tried all day: it shows that this one can be.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1110]
+logsource:
+  product: hearthglyph
+detection:
+  tried:
+    what: [sign-in-failed, unknown-user]
+    address|exists: true
+  inside:
+    address|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 169.254.0.0/16, 100.64.0.0/10, '::1/128', 'fe80::/10', 'fc00::/7']
+  condition: tried and not inside
+falsepositives:
+  - You, with the wrong password
+level: low
+---
+title: Root signed in over the network
+id: f98427e0-f47a-517e-a16c-69f6a1d7bb0f
+status: test
+description: >-
+  Somebody signed in as root itself. An account of one's own, with sudo, leaves a trace of who it was, and root's name is the first that's guessed.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1078.003]
+logsource:
+  product: hearthglyph
+detection:
+  root:
+    what: sign-in
+    user: root
+    program|startswith: sshd
+  condition: root
+falsepositives:
+  - A backup or a script that signs in as root
+level: medium
+---
+title: Refused administrator rights
+id: 6614c369-e596-5c63-a128-0372eaea61bf
+status: test
+description: >-
+  Somebody who may not use administrator rights tried to, or gave the wrong password too often.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1548.003]
+logsource:
+  product: hearthglyph
+detection:
+  refused:
+    what: admin-refused
+  condition: refused
+falsepositives:
+  - A wrong password, or a new account that hasn't been given them yet
+level: medium
+---
+title: A service was installed from an odd place
+id: 16b8be96-961f-5dba-a1d2-ac72d80fac8f
+status: test
+description: >-
+  A service starts with the computer and can do anything. This one runs a script, or a file in a folder that programs aren't installed in.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1543.003]
+logsource:
+  product: hearthglyph
+detection:
+  service:
+    what: service-added
+  place:
+    message|contains: ['\Users\', '\Temp\', '\Downloads\', '\Public\', '\PerfLogs\', '\ADMIN$', '/tmp/']
+  runs:
+    message|contains: [powershell, 'cmd.exe', 'cmd /c', '%COMSPEC%', mshta, rundll32]
+  condition: service and (place or runs)
+falsepositives:
+  - Some programs put a driver in a temporary folder while they're used
+level: high
+---
+title: A service was installed
+id: 3711ef86-8ab2-5d30-a8ab-9bb97cd8e26f
+status: test
+description: >-
+  A service or a driver starts with the computer. Most come with a program or an update.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1543.003]
+logsource:
+  product: hearthglyph
+detection:
+  service:
+    what: service-added
+  condition: service
+falsepositives:
+  - Installing or updating a program
+level: low
+---
+title: A scheduled task was made
+id: 2fc2a3ea-04c8-5001-ae82-37110cd564c7
+status: test
+description: >-
+  Something will run by itself from now on. Most come with a program or an update.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1053.005]
+logsource:
+  product: hearthglyph
+detection:
+  task:
+    what: task-added
+  condition: task
+falsepositives:
+  - Installing or updating a program
+level: low
+---
+title: Defender was turned off
+id: cd7a84c1-94ce-5fa2-9680-4923e5d4a558
+status: test
+description: >-
+  Windows' own scanner, or its watch on what's opened, was turned off.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1562.001]
+logsource:
+  product: hearthglyph
+  service: windows microsoft-windows-windows defender/operational
+detection:
+  off:
+    event: [5001, 5010, 5012]
+  condition: off
+falsepositives:
+  - Another scanner was installed: Windows turns Defender off then
+level: high
+---
+title: Defender was told to leave something alone
+id: d071475d-6313-567c-a49f-7dd7504042c3
+status: test
+description: >-
+  A file, a folder or a program was added to what Defender doesn't look at. That's where something harmful would like to be.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1562.001]
+logsource:
+  product: hearthglyph
+  service: windows microsoft-windows-windows defender/operational
+detection:
+  told:
+    event: 5007
+    New Value|contains: '\Exclusions\'
+  condition: told
+falsepositives:
+  - You did it, or a program that you installed did
+level: medium
+---
+title: PowerShell was given something hidden
+id: 8b3ec12f-c9f6-5654-9f5f-cd7e0c39bcd7
+status: test
+description: >-
+  PowerShell was started with its command written so that it can't be read, or so that it isn't seen, or with one that fetches another. Programs do it too, so look at which one.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1059.001, attack.t1027]
+logsource:
+  product: hearthglyph
+detection:
+  classic:
+    event: 400
+    HostApplication|contains: [' -enc ', ' -encodedc', ' -ec ', ' -w hidden', ' -w h ', ' -windowstyle h', ' -win hidden', 'frombase64string', 'downloadstring(', 'invoke-expression', '| iex']
+  started:
+    event: [1, 4688]
+    CommandLine|contains: powershell
+  hidden:
+    CommandLine|contains: [' -enc ', ' -encodedc', ' -ec ', ' -w hidden', ' -w h ', ' -windowstyle h', ' -win hidden', 'frombase64string', 'downloadstring(', 'invoke-expression', '| iex']
+  condition: classic or (started and hidden)
+falsepositives:
+  - Programs that manage computers, and some installers
+level: medium
+---
+title: PowerShell ran a script that Windows finds odd
+id: 005edfbe-11ca-58dc-afe2-d13035f066a2
+status: test
+description: >-
+  Windows writes down by itself the scripts that have words in them that are often misused. Many are harmless.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1059.001]
+logsource:
+  product: hearthglyph
+  service: windows microsoft-windows-powershell/operational
+detection:
+  odd:
+    event: 4104
+    level: warn
+  condition: odd
+falsepositives:
+  - Scripts that manage Windows, and those of some programs
+level: low
+---
+title: The clock was changed
+id: facab2b7-9afe-579e-a7cd-f4f4e70d3451
+status: test
+description: >-
+  Somebody changed the time. That makes a mess of what happened when, in every log.
+author: hearthglyph
+date: 2026-12-31
+tags: [attack.t1070.006]
+logsource:
+  product: hearthglyph
+detection:
+  changed:
+    what: time-changed
+  itself:
+    SubjectUserSid: [S-1-5-18, S-1-5-19]
+  condition: changed and not itself
+falsepositives:
+  - Changing it by hand, or a virtual machine that's kept right by its host
+level: low

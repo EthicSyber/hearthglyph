@@ -349,6 +349,7 @@ API_SECTIONS: list[tuple[str, str, list[str] | None, str]] = [
     ("Workbench: trying rules on logs", "hearthglyph.bench.detect", ["detect_logs", "detect_events", "Detections", "Found", "Hit", "Detector", "detections_csv"],
      "What ``hearthglyph detect`` uses: which rules found something, in which events, and why. Nothing is changed."),
     ("Workbench: the detection screens", "hearthglyph.bench.detect_ui", ["DetectScene", "FoundScene", "UnusedScene", "CoverageScene", "run_detect"], ""),
+    ("Workbench: where rules come from", "hearthglyph.bench.rulesets", ["load_rules", "fetch_rules", "fetched_rules", "RuleSet", "RULE_SETS", "RULES_URL", "OWN_RULES"], ""),
     ("Workbench: which rules can work", "hearthglyph.bench.coverage", ["Coverage", "ComputerCoverage", "KindCoverage", "Step", "coverage_lines"], ""),
     ("Workbench: netwatch", "hearthglyph.bench.netwatch",
      ["Watch", "Target", "Alert", "probe", "parse_target", "Counters", "read_counters", "parse_proc_dev",

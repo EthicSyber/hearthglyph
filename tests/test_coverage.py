@@ -94,6 +94,16 @@ def test_computers_of_each_kind():
     assert linux.works == 3 and not linux.steps and "its log doesn't name" in linux.summary
 
 
+def test_a_mac_and_something_that_sends_syslog():
+    """macOS's log doesn't name the Mac, and an address alone may be a router: neither is a computer of its own that needs suggestions."""
+    c = computers(Event(NOW, host="ax", log="macOS log"), Event(NOW, log="macOS log"), Event(NOW, host="192.168.1.1", log="system log"))
+    assert sorted(c) == ["192.168.1.1", "ax"] and c["ax"].events == 2
+    router = c["192.168.1.1"]
+    assert router.system == "" and not router.steps and "sends syslog" in router.note and router.rules == 1
+    two = computers(Event(NOW, host="ax", log="macOS log"), Event(NOW, host="by", log="macOS log"), Event(NOW, log="macOS log"))
+    assert sorted(two) == ["", "ax", "by"]                             # it could be either's
+
+
 def test_names_that_somebody_makes_up():
     got = detect_events((Event(NOW, host=f"h{n}", log="system log") for n in range(1500)), RULES)
     assert len(got.coverage.computers) == 1001
@@ -130,6 +140,7 @@ def test_the_screen_and_the_command(tmp_path, capsys):
     assert main(ask) == 0
     out = capsys.readouterr().out
     assert "box (Linux): 0 of 1 rules can work" in out and "    sudo augenrules --load" in out
+    assert any(x.startswith("Explained at https://") for x in out.splitlines())                        # links are whole
     assert main([*ask, "--format", "json"]) == 0
     assert json.loads(capsys.readouterr().out)[0]["steps"][0]["gains"] == 1
     with pytest.raises(SystemExit):

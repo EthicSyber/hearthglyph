@@ -179,7 +179,7 @@ def detect_events(events: Iterable[Event], rules: "RuleFiles | Sequence[SigmaRul
     """
     files = rules if isinstance(rules, RuleFiles) else RuleFiles(rules=list(rules))
     detector = Detector(files.rules, at_least)
-    out = Detections(tried=len(detector.rules), not_used=list(files.not_used))
+    out = Detections(tried=len(detector.rules), not_used=list(files.not_used), notes=list(files.notes))
     found: dict[int, Found] = {}
     for e in events:
         out.read += 1
@@ -251,7 +251,7 @@ def detect_logs(paths: "Sequence[str | Path | LogFile] | Reading", rules: "RuleF
         compile_query(where, list(names), {"level": LEVELS})           # now that they're known: a misspelt field is worth saying
     out.files = files
     out.problems = problems + out.problems + (list(paths.problems) if isinstance(paths, Reading) else [])
-    out.notes = list(paths.notes) if isinstance(paths, Reading) else []
+    out.notes += paths.notes if isinstance(paths, Reading) else []
     return out
 
 
