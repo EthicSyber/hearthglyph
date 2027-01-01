@@ -125,6 +125,9 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the detection screens](#workbench-the-detection-screens)
 - [Workbench: rules that watch](#workbench-rules-that-watch)
 - [Workbench: the alerts screens](#workbench-the-alerts-screens)
+- [Workbench: who stands out](#workbench-who-stands-out)
+- [Workbench: cases](#workbench-cases)
+- [Workbench: the cases screens](#workbench-the-cases-screens)
 - [Workbench: where rules come from](#workbench-where-rules-come-from)
 - [Workbench: which rules can work](#workbench-which-rules-can-work)
 - [Workbench: netwatch](#workbench-netwatch)
@@ -9006,7 +9009,7 @@ The store, opened. It's made if it isn't there. Several programs can have it ope
 - `.after(number: int, most: int) -> Iterator[Event]` — The events that were added after the one with that number, in that order.
 - `.count_after(number: int) -> int` — How many events were added after the one with that number.
 - `.remove_sent(number: int, age: int) -> int` — Delete events up to a number that were added more than `age` seconds ago. The newest stays, so that no number is used twice.
-- `.remove(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — Delete the events that `events` would give, for good, and the alerts that were about nothing else.
+- `.remove(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — Delete the events that `events` would give, for good, and the alerts that were about nothing else. The copies of them in cases go too.
 - `.events(since: _dt.datetime | None = None, until: _dt.datetime | None = None, where: str = '', newest: bool = False) -> Iterator[Event]` — Its events in order of time, each as it was when it was added.
 - `.around(event: Event, most: int = 100, host: bool = True) -> list[Event]` — What happened just before an event of the store's and just after it, in order of time, with the event itself.
 - `.count(where: str = '', since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int` — How many of its events fit.
@@ -9359,7 +9362,7 @@ only warnings and worse, and `i` sums a column up. `f` adds new events as they h
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `EventScene(event: Event, around: 'Callable[[Event, bool], list[Event]] | None' = None)`
+### `EventScene(event: Event, around: 'Callable[[Event, bool], list[Event]] | None' = None, keep: 'Callable[[Event], None] | None' = None)`
 
 *class* · extends `Scene`
 
@@ -9368,6 +9371,7 @@ down go from one event to the next, enter counts the time from the chosen one, a
 
 - `around` — what gives the events just before one and just after it, itself among them, of the same computer or of all of them. It's run
     in the background
+- `keep` — what puts an event in a case, for `c`
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.look() -> None` — Find what happened around the event.
@@ -9417,6 +9421,7 @@ counts. `backspace` goes back to the search before. `t` sets the time, `w` keeps
 - `.keep_up() -> None` — Search again whenever something has been added to the store, as a collector does. The same again stops that.
 - `.find(again: bool = False) -> None` — Search the store, in the background: first the events, then the chart, then the counts.
 - `.around(event: Event, host: bool) -> list[Event]` — What happened around an event, whatever the search.
+- `.to_case(event: Event) -> None` — Put an event in a case.
 - `.current` — The chosen event.
 - `.narrow(exclude: bool = False) -> None` — Keep only what has the chosen value, or leave that out: the chosen column's, or with the counts in focus, theirs.
 - `.worries() -> None` — Keep only warnings and worse, or take that off again.
@@ -9771,16 +9776,19 @@ much like the alert as can be, and the last is everything its rule finds.
 
 `hearthglyph.bench.alerts_ui`
 
-### `AlertsScene(path: 'str | os.PathLike[str] | None' = None, read: Callable[[LogStore], list[Alert]] = <lambda>)`
+### `AlertsScene(path: 'str | os.PathLike[str] | None' = None, read: Callable[[LogStore], list[Alert]] = <lambda>, about: str = '', which: str = 'new')`
 
 *class* · extends `_Alerts`
 
 The alerts that are kept in a store, the most serious first, with the chosen one below. Enter shows it with the events behind it. `d` says that you've looked at it, so that it's
 put out of sight until something's added to it. `n` says that it's normal here: you choose what about it is, and it raises no alert any more. `N` shows all that is normal here, and
-takes it back. `a` goes from those to look at, to all of them, to those put away. New ones appear by themselves while a collector runs.
+takes it back. `a` goes from those to look at, to all of them, to those put away. `r` shows which computer, account or address stands out, `c` puts the alert in a case and `C` shows
+the cases. New alerts appear by themselves while a collector runs.
 
 - `path` — the store's file (this account's own unless you say)
 - `read` — gives the alerts to show, from the store: all of them unless you say
+- `about` — what they're about, if they aren't all of them
+- `which` — those to begin with: `new`, `all` or `normal`
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.refresh() -> None` — Read the alerts again.
@@ -9788,22 +9796,28 @@ takes it back. `a` goes from those to look at, to all of them, to those put away
 - `.done() -> None` — Say that you've looked at the chosen alert, or that you haven't.
 - `.normal() -> None` — Say that what the chosen alert found is normal here.
 - `.normals() -> None` — Show what's normal here.
+- `.risks() -> None` — Show which computer, account or address stands out.
+- `.case() -> None` — Put the chosen alert in a case.
+- `.cases() -> None` — Show the cases.
 - `.turn() -> None` — Show those to look at, all of them, or those put away.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `AlertScene(path: 'str | os.PathLike[str] | None', alert: Alert, changed: Callable[[], None] = <lambda>)`
+### `AlertScene(path: 'str | os.PathLike[str] | None', alert: Alert, changed: Callable[[], None] = <lambda>, events: 'list[Event] | None' = None)`
 
 *class* · extends `_Alerts`
 
-One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. `d` and `n` do what they
-do in the list.
+One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. `d`, `n` and `c` do what
+they do in the list.
+
+- `events` — the events behind it, if the store may not have them any more
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.open() -> None` — Show the chosen event in full.
 - `.done() -> None` — Say that you've looked at it, which goes back to the list, or that you haven't.
 - `.normal() -> None` — Say that it's normal here.
 - `.normals() -> None` — Show what's normal here.
+- `.case() -> None` — Put it in a case.
 - `.lines() -> list[tuple[str, str]]` — What's shown above the events, and what each line is: `title`, `level`, `head`, `text` or `muted`.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
@@ -9819,11 +9833,172 @@ What's normal here, and so raises no alert: each with why, since when and how of
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
+### `RisksScene(path: 'str | os.PathLike[str] | None' = None)`
+
+*class* · extends `_Alerts`
+
+Which computer, account or address stands out, the highest score first, with what each rule adds to the chosen one's below. Enter shows the alerts about it, and `c` puts them all in a
+case.
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.refresh() -> None` — Work the scores out again.
+- `.current` — The chosen one.
+- `.case() -> None` — Put the alerts about the chosen one in a case.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
 ### `run_alerts(path: 'str | os.PathLike[str] | None' = None, read: Callable[[LogStore], list[Alert]] = <lambda>, **app_options: Any) -> None`
 
 *function*
 
 Open the alerts screen.
+
+### `run_risks(path: 'str | os.PathLike[str] | None' = None, **app_options: Any) -> None`
+
+*function*
+
+Open the screen of who stands out.
+
+## Workbench: who stands out
+
+`hearthglyph.bench.risk` — What ``hearthglyph detect --risks`` uses: alerts added up for each computer, account and address.
+
+### `risk_scores(alerts: Iterable[Alert], now: _dt.datetime | None = None, half_in: float = 86400) -> list[Risk]`
+
+*function*
+
+What stands out, the highest score first. What has less than half a point left is left out.
+
+- `alerts` — the alerts to go by: `hearthglyph.bench.logstore.LogStore.alerts`
+- `now` — when to work it out for (now, unless you say)
+- `half_in` — in how many seconds half of an alert's points are gone
+
+### `Risk(kind: str, name: str, score: float, alerts: list[Alert] = <factory>, parts: list[RiskPart] = <factory>)`
+
+*class*
+
+A `computer`, an `account` or an `address` (its `kind`), with its `score`, the alerts about it, and what each rule adds.
+
+- `.level` — How serious that is: as an alert of this level that's new, or more.
+- `.last` — When the last of it happened.
+- `.to_dict() -> dict[str, Any]` — It, ready for JSON.
+
+### `RiskPart(rule: str, level: str, points: float, times: int, last: _dt.datetime)`
+
+*class*
+
+What one rule adds to a score: its `points`, from `times` alerts, the `last` of them then.
+
+## Workbench: cases
+
+`hearthglyph.bench.cases` — What ``hearthglyph detect --cases`` uses.
+
+### `Cases(store: LogStore)`
+
+*class*
+
+The cases in a store.
+
+- `store` — the store, opened
+
+- `.all() -> list[Case]` — Every case, without what's in it: those that are open first, and the last that something was done with before the others.
+- `.get(number: int) -> Case` — A case with what's in it. An alert that something was added to since it was put there is brought up to date.
+- `.of(alert: Alert) -> list[int]` — The numbers of the cases an alert is in.
+- `.new(title: str, alerts: Iterable[Alert] = (), events: Iterable[Event] = ()) -> Case` — Begin a case.
+- `.add(number: int, alerts: Iterable[Alert] = (), events: Iterable[Event] = ()) -> int` — Put alerts and events in a case. What's in it already isn't put there again.
+- `.note(number: int, text: str) -> None` — Write a note in a case.
+- `.take_out(number: int, thing: int) -> None` — Take something out of a case, by its `CaseThing`'s number.
+- `.rename(number: int, title: str) -> None` — Give a case another title.
+- `.close(number: int, outcome: str = '') -> None` — Close a case, with what came of it. Its alerts are marked as looked at, and aren't brought up to date in it any more.
+- `.reopen(number: int) -> None` — Open a case that was closed again.
+- `.delete(number: int) -> None` — Delete a case, and the copies in it. The alerts and events in the store stay.
+
+### `Case(number: int, title: str, made: _dt.datetime, changed: _dt.datetime, closed: '_dt.datetime | None' = None, outcome: str = '', things: list[CaseThing] = <factory>, counts: dict[str, int] = <factory>)`
+
+*class*
+
+A case. `closed` is when it was closed, or None, and `outcome` what came of it then. `things` is what's in it, in the order it happened (empty in a list of cases, which only has
+how many there are of each `kind`, in `counts`).
+
+- `.events` — All its events, those behind its alerts too, each once, in order of time.
+- `.about(name: str) -> list[str]` — What its events and alerts have for `host`, `user` or `address`, each once, the most frequent first.
+- `.to_dict() -> dict[str, Any]` — It, ready for JSON.
+
+### `CaseThing(number: int, kind: str, added: _dt.datetime, alert: 'Alert | None' = None, events: list[Event] = <factory>, text: str = '')`
+
+*class*
+
+Something in a case. `kind` is `alert`, `event` or `note`: an `alert` comes with the `events` behind it, an event is the only one in `events`, and a note is `text`.
+`added` is when it was put there, and `number` its number in the case.
+
+- `.when` — When it happened. For a note, that's when it was written.
+- `.to_dict() -> dict[str, Any]` — It, ready for JSON.
+
+### `save_case(case: Case, path: 'str | Path') -> Path`
+
+*function*
+
+Save a case as a report, by the name's ending: `.html` to read or print, `.md` for Markdown, or `.json` with everything in it. Only your account can read the file.
+
+:raises StoreError: it ends in something else
+:raises StorageError: it can't be written
+
+### `case_html(case: Case) -> str`
+
+*function*
+
+A case as a web page of its own, to read, keep or print. It has no scripts and fetches nothing.
+
+### `case_markdown(case: Case) -> str`
+
+*function*
+
+A case as Markdown, to paste where that's read.
+
+## Workbench: the cases screens
+
+`hearthglyph.bench.cases_ui`
+
+### `CasesScene(path: 'str | os.PathLike[str] | None' = None)`
+
+*class* · extends `_Alerts`
+
+The cases there are, those that are open first. Enter opens one, `m` makes a new one and `D` deletes one.
+
+- `path` — the store's file (this account's own unless you say)
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.refresh() -> None` — Read the cases again.
+- `.current` — The chosen case.
+- `.make() -> None` — Begin a new case.
+- `.delete() -> None` — Delete the chosen case, if you're sure.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `CaseScene(path: 'str | os.PathLike[str] | None', number: int, changed: Callable[[], None] = <lambda>)`
+
+*class* · extends `_Alerts`
+
+A case: what's known about it, and below that the alerts, events and notes in it, in the order they happened, with the chosen one in full. Enter shows an alert with its events, or an
+event with what happened around it. `w` writes a note, `x` takes the chosen thing out, `o` closes the case or opens it again, `t` gives it another title and `p` saves it as a
+report.
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.current` — The chosen thing.
+- `.open() -> None` — Show the chosen alert or event.
+- `.write() -> None` — Write a note.
+- `.take_out() -> None` — Take the chosen thing out of the case.
+- `.close() -> None` — Close the case, with what came of it, or open it again.
+- `.rename() -> None` — Give the case another title.
+- `.save() -> None` — Save the case as a report.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_cases(path: 'str | os.PathLike[str] | None' = None, **app_options: Any) -> None`
+
+*function*
+
+Open the cases screen.
 
 ## Workbench: where rules come from
 

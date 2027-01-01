@@ -72,6 +72,11 @@ ALTER TABLE alerts ADD COLUMN normal INTEGER;
 CREATE TABLE normal_here (id INTEGER PRIMARY KEY AUTOINCREMENT, rule TEXT NOT NULL, title TEXT NOT NULL, filter TEXT NOT NULL, because TEXT NOT NULL, made INTEGER NOT NULL,
     times INTEGER NOT NULL DEFAULT 0, last INTEGER)
 """
+_CASES = """
+CREATE TABLE cases (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, made INTEGER NOT NULL, changed INTEGER NOT NULL, closed INTEGER, outcome TEXT NOT NULL);
+CREATE TABLE case_things (id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL, kind TEXT NOT NULL, number INTEGER NOT NULL, added INTEGER NOT NULL, said TEXT NOT NULL);
+CREATE INDEX case_things_case ON case_things (case_id, kind, number)
+"""
 _MOST_ALERTS = 50_000
 _LEVELS = ("informational", "low", "medium", "high", "critical")
 _MOST_BEHIND = 200                                                     # events that an alert keeps hold of: the latest
@@ -379,7 +384,7 @@ class LogStore:
         elif version < 2:
             self._from_the_first()
         there = "SELECT count(*) FROM sqlite_master WHERE name = ?"
-        for name, statements in (("alert_events_event", _ALERTS), ("normal_here", _NORMAL)):            # an older hearthglyph can go on using a store that has them
+        for name, statements in (("alert_events_event", _ALERTS), ("normal_here", _NORMAL), ("case_things_case", _CASES)):            # an older hearthglyph can go on using a store that has them
             if self._one(there, (name,)):
                 continue
             try:
@@ -541,6 +546,18 @@ class LogStore:
         except self._error as e:
             raise self._failed(e) from None
         return gone
+
+    def _drop_from_cases(self, numbers: set[int]) -> None:
+        """Take events out of every case, and alerts that were about nothing else."""
+        for n, kind, number, said in self._db.execute("SELECT id, kind, number, said FROM case_things WHERE kind IN ('alert', 'event')").fetchall():
+            if kind == "event":
+                left = said if number not in numbers else ""
+            else:
+                got = json.loads(said)
+                events = [x for x in got["events"] if x[-1] not in numbers]
+                left = said if len(events) == len(got["events"]) else json.dumps({**got, "events": events}) if events else ""
+            if left != said:
+                self._db.execute("UPDATE case_things SET said = ? WHERE id = ?" if left else "DELETE FROM case_things WHERE ? = '' AND id = ?", (left, n))
 
     def _drop_alerts(self, where: str, value: int) -> None:
         self._db.execute(f"DELETE FROM alert_events WHERE alert IN (SELECT id FROM alerts WHERE {where})", (value,))
@@ -837,7 +854,7 @@ class LogStore:
         return gone
 
     def remove(self, where: str = "", since: _dt.datetime | None = None, until: _dt.datetime | None = None) -> int:
-        """Delete the events that :meth:`events` would give, for good, and the alerts that were about nothing else.
+        """Delete the events that :meth:`events` would give, for good, and the alerts that were about nothing else. The copies of them in cases go too.
 
         :returns: how many were deleted
         :raises QueryError: the filter can't be read, or names a field that no event has
@@ -853,6 +870,7 @@ class LogStore:
             for x in some:                                             # an alert about nothing but what's deleted goes with it
                 if not self._one("SELECT count(*) FROM alert_events WHERE alert = ? AND event IN (SELECT id FROM events)", (x,)):
                     self._drop_alerts("id = ?", x)
+            self._drop_from_cases({n for (n,) in numbers})
         try:
             self._db.executescript("PRAGMA incremental_vacuum")
             self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()

@@ -1,4 +1,5 @@
-"""The ``hearthglyph detect --alerts`` screens: what the rules found while logs were gathered, one alert with the events behind it, and what's normal here."""
+"""The ``hearthglyph detect --alerts`` screens: what the rules found while logs were gathered, one alert with the events behind it, what's normal here, and which computer, account or
+address stands out."""
 from __future__ import annotations
 
 import os
@@ -17,9 +18,10 @@ from .detect_ui import _event_line, _style
 from .logs import Event, _fits, one_line
 from .logs_ui import EventScene, _aside, _short_time, _trouble
 from .logstore import Alert, LogStore, Normal
+from .risk import Risk, risk_scores
 from .sigma import RULE_LEVELS
 
-__all__ = ["AlertsScene", "AlertScene", "NormalScene", "run_alerts"]
+__all__ = ["AlertsScene", "AlertScene", "NormalScene", "RisksScene", "run_alerts", "run_risks"]
 
 _COLUMNS = ("level", "events", "rule", "last", "about", "computer", "user", "address", "state")
 _WHICH = {"new": "To look at", "all": "All, those you've looked at too", "normal": "Put away as normal here"}
@@ -78,20 +80,28 @@ class _Alerts(Scene):
             self.app.push(_Choose(a, normal_choices(a, events), chosen))
         self._do(lambda store: store.alert_events(a.number), show)
 
+    def _case(self, alerts: "list[Alert]" = [], events: "list[Event]" = [], title: str = "", after: Callable[[], None] = lambda: None) -> None:      # noqa: B006 - they're only read
+        from .cases_ui import put_in_case
+        put_in_case(self, alerts, events, title, after)
+
 
 class AlertsScene(_Alerts):
     """The alerts that are kept in a store, the most serious first, with the chosen one below. Enter shows it with the events behind it. ``d`` says that you've looked at it, so that it's
     put out of sight until something's added to it. ``n`` says that it's normal here: you choose what about it is, and it raises no alert any more. ``N`` shows all that is normal here, and
-    takes it back. ``a`` goes from those to look at, to all of them, to those put away. New ones appear by themselves while a collector runs.
+    takes it back. ``a`` goes from those to look at, to all of them, to those put away. ``r`` shows which computer, account or address stands out, ``c`` puts the alert in a case and ``C`` shows
+    the cases. New alerts appear by themselves while a collector runs.
 
     :param path: the store's file (this account's own unless you say)
     :param read: gives the alerts to show, from the store: all of them unless you say
+    :param about: what they're about, if they aren't all of them
+    :param which: those to begin with: ``new``, ``all`` or ``normal``
     """
 
-    def __init__(self, path: "str | os.PathLike[str] | None" = None, read: Callable[[LogStore], list[Alert]] = lambda store: store.alerts(normal=True)) -> None:
+    def __init__(self, path: "str | os.PathLike[str] | None" = None, read: Callable[[LogStore], list[Alert]] = lambda store: store.alerts(normal=True), about: str = "",
+                 which: str = "new") -> None:
         super().__init__(path)
-        self.read = read
-        self.which = "new"
+        self.read, self.about = read, about
+        self.which = which
         self.alerts: list[Alert] | None = None
         self.watched = True                                            # whether rules have ever watched the store
         self.error = ""
@@ -100,7 +110,8 @@ class AlertsScene(_Alerts):
         self.busy = self.ticking = False
         self.keymap = Keymap(name="Alerts")
         for name, do, key in (("You've looked at it, or you haven't", self.done, "d"), ("It's normal here", self.normal, "n"), ("What's normal here", self.normals, "N"),
-                              ("Those to look at, all, or those put away", self.turn, "a"), ("Read them again", self.refresh, "r")):
+                              ("Those to look at, all, or those put away", self.turn, "a"), ("Which computer, account or address stands out", self.risks, "r"),
+                              ("Put it in a case", self.case, "c"), ("The cases", self.cases, "C")):
             self.keymap.add(name, do, key, group="Alerts")
 
     def on_enter(self) -> None:
@@ -145,7 +156,7 @@ class AlertsScene(_Alerts):
         mine = sorted((a for a in self.alerts if fits(a)), key=lambda a: (-RULE_LEVELS.index(a.level), -a.last.timestamp()))
         rows = [{"level": a.level, "events": a.count, "rule": one_line(a.rule), "last": a.last.astimezone(), "about": one_line(_who(a)) or None, "computer": one_line(a.host) or None,
                  "user": one_line(a.user) or None, "address": one_line(a.address) or None, "state": _state(a), "_a": a} for a in mine]
-        self.view = view = RecordView(_COLUMNS, rows, app=self.app, title=_WHICH[self.which], orders={"level": {x: n for n, x in enumerate(RULE_LEVELS)}})
+        self.view = view = RecordView(_COLUMNS, rows, app=self.app, title=(f"{one_line(self.about, 80)} · " if self.about else "") + _WHICH[self.which], orders={"level": {x: n for n, x in enumerate(RULE_LEVELS)}})
         for column in view.table.columns:
             if column.key == "last":
                 column.fmt, column.width = _short_time, 19
@@ -194,6 +205,20 @@ class AlertsScene(_Alerts):
         """Show what's normal here."""
         self.app.push(NormalScene(self.path, self.refresh))
 
+    def risks(self) -> None:
+        """Show which computer, account or address stands out."""
+        self.app.push(RisksScene(self.path))
+
+    def case(self) -> None:
+        """Put the chosen alert in a case."""
+        if self.current is not None:
+            self._case([self.current], title=self.current.rule)
+
+    def cases(self) -> None:
+        """Show the cases."""
+        from .cases_ui import CasesScene
+        self.app.push(CasesScene(self.path))
+
     def turn(self) -> None:
         """Show those to look at, all of them, or those put away."""
         names = list(_WHICH)
@@ -237,35 +262,44 @@ class AlertsScene(_Alerts):
                                                         (a.text, th.text), (a.message, th.text), (a.about.get("description", ""), th.muted)) if text for x in wrap(one_line(text, 600), box.width)]
                 for n, (text, style) in enumerate(lines[:box.height]):
                     box.text(0, n, text, style)
-        key_hints(s, H - 1, [("enter", "its events"), ("d", "looked at"), ("n", "normal here"), ("N", "what's normal"), ("a", "which"), ("/", "filter"), ("?", "keys"), ("q", "back" if len(self.app.stack) > 1 else "quit")])
+        key_hints(s, H - 1, [("enter", "its events"), ("d", "looked at"), ("n", "normal here"), ("c", "to a case"), ("r", "who stands out"), ("C", "cases"), ("a", "which"), ("?", "keys"), ("q", "back" if len(self.app.stack) > 1 else "quit")])
 
 
 class AlertScene(_Alerts):
-    """One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. ``d`` and ``n`` do what they
-    do in the list."""
+    """One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. ``d``, ``n`` and ``c`` do what
+    they do in the list.
 
-    def __init__(self, path: "str | os.PathLike[str] | None", alert: Alert, changed: Callable[[], None] = lambda: None) -> None:
+    :param events: the events behind it, if the store may not have them any more
+    """
+
+    def __init__(self, path: "str | os.PathLike[str] | None", alert: Alert, changed: Callable[[], None] = lambda: None, events: "list[Event] | None" = None) -> None:
         super().__init__(path)
         self.alert, self.changed = alert, changed
-        self.events: list[Event] | None = None
-        self.at = self.top = 0
+        self.events = events
+        self.cases: list[int] = []
+        self.at = max(0, len(events or ()) - 1)
+        self.top = 0
         self.keymap = Keymap(name="Alert")
         for name, do, key in (("The event in full, and what happened around it", self.open, "enter"), ("You've looked at it, or you haven't", self.done, "d"),
-                              ("It's normal here", self.normal, "n"), ("What's normal here", self.normals, "N")):
+                              ("It's normal here", self.normal, "n"), ("What's normal here", self.normals, "N"), ("Put it in a case", self.case, "c")):
             self.keymap.add(name, do, key, group="Alert")
 
     def on_enter(self) -> None:
         if self.events is None:
             self._read()
+        elif not self.cases:
+            from .cases import Cases
+            self._do(lambda store: Cases(store).of(self.alert), lambda got: setattr(self, "cases", got))
 
     def _read(self) -> None:
+        from .cases import Cases
         number = self.alert.number
 
-        def done(got: tuple[Alert, list[Event]]) -> None:
+        def done(got: tuple[Alert, list[Event], list[int]]) -> None:
             first = self.events is None
-            self.alert, self.events = got
+            self.alert, self.events, self.cases = got
             self.at = max(0, len(self.events) - 1) if first else min(self.at, max(0, len(self.events) - 1))
-        self._do(lambda store: (store.alert(number), store.alert_events(number)), done)
+        self._do(lambda store: (store.alert(number), store.alert_events(number), Cases(store).of(self.alert)), done)
 
     def _after(self) -> None:
         self._read()
@@ -274,7 +308,7 @@ class AlertScene(_Alerts):
     def open(self) -> None:
         """Show the chosen event in full."""
         if self.events:
-            self.app.push(EventScene(self.events[self.at], self.around))
+            self.app.push(EventScene(self.events[self.at], self.around, lambda e: self._case(events=[e], title=e.message)))
 
     def done(self) -> None:
         """Say that you've looked at it, which goes back to the list, or that you haven't."""
@@ -296,12 +330,17 @@ class AlertScene(_Alerts):
         """Show what's normal here."""
         self.app.push(NormalScene(self.path, self._after))
 
+    def case(self) -> None:
+        """Put it in a case."""
+        self._case([self.alert], title=self.alert.rule, after=self._read)
+
     def lines(self) -> list[tuple[str, str]]:
         """What's shown above the events, and what each line is: ``title``, ``level``, ``head``, ``text`` or ``muted``."""
         a, about = self.alert, self.alert.about
         out = [("title", a.rule), ("level", a.level + (f", by {about['author']}" if about.get("author") else "") + (f" ({about['status']})" if about.get("status") else "")
                                    + {"new": "", "done": ", and you've looked at it", "normal": ", and it's put away as normal here"}[_state(a)])]
         out += [("text", _when(a) + "".join(f" · {x}" for x in (a.host, a.user, a.address) if x))]
+        out += [("text", f"in case {' and '.join(map(str, self.cases))}")] if self.cases else []
         out += [("text", a.text)] if a.text else []
         out += [("text", ""), ("text", about["description"])] if about.get("description") else []
         out += [("text", ""), ("head", "What else can set it off")] + [("text", x) for x in about["false_positives"]] if about.get("false_positives") else []
@@ -350,7 +389,7 @@ class AlertScene(_Alerts):
             if here:
                 box.fill(" ", th.selection, Rect(0, y, box.width, 1))
             box.text(0, y, truncate(_event_line(events[first + y], W), box.width), th.selection if here else th.text)
-        key_hints(s, H - 1, [("↑↓", "the events"), ("enter", "in full, and around it"), ("d", "looked at" if not a.done else "not looked at"), ("n", "normal here"), ("pgup/pgdn", "scroll"), ("esc", "back")])
+        key_hints(s, H - 1, [("↑↓", "the events"), ("enter", "in full, and around it"), ("d", "looked at" if not a.done else "not looked at"), ("n", "normal here"), ("c", "to a case"), ("pgup/pgdn", "scroll"), ("esc", "back")])
 
 
 class _Choose(Scene):
@@ -464,6 +503,92 @@ class NormalScene(_Alerts):
         for y, (text, style, _) in enumerate(lines[top:top + box.height]):
             box.text(0, y, text, style)
         key_hints(s, s.height - 1, [("↑↓", "choose"), ("t", "take it back"), ("esc", "back")])
+
+
+class RisksScene(_Alerts):
+    """Which computer, account or address stands out, the highest score first, with what each rule adds to the chosen one's below. Enter shows the alerts about it, and ``c`` puts them all in a
+    case."""
+
+    def __init__(self, path: "str | os.PathLike[str] | None" = None) -> None:
+        super().__init__(path)
+        self.risks: list[Risk] | None = None
+        self.view: RecordView | None = None
+        self.keymap = Keymap(name="Who stands out")
+        self.keymap.add("Put its alerts in a case", self.case, "c", group="Who stands out")
+        self.keymap.add("Work it out again", self.refresh, "r", group="Who stands out")
+
+    def on_enter(self) -> None:
+        if self.risks is None:
+            self.refresh()
+
+    def refresh(self) -> None:
+        """Work the scores out again."""
+        self._do(lambda store: risk_scores(store.alerts()), self._fill)
+
+    def _fill(self, risks: list[Risk]) -> None:
+        self.risks = risks
+        rows = [{"score": round(r.score), "level": r.level, "what": r.kind, "name": one_line(r.name), "rules": len(r.parts), "alerts": len(r.alerts), "last": r.last.astimezone(), "_r": r} for r in risks]
+        self.view = view = RecordView(("score", "level", "what", "name", "rules", "alerts", "last"), rows, app=self.app, title="Who stands out", orders={"level": {x: n for n, x in enumerate(RULE_LEVELS)}})
+        for column in view.table.columns:
+            if column.key == "last":
+                column.fmt, column.width = _short_time, 19
+            elif column.key == "name":
+                column.width = "*"
+        view.table.empty_text = "nothing stands out: there are no alerts from the last days"
+        view.table.on_select = self._open
+        view.focused = True
+
+    def _open(self, row: dict[str, Any]) -> None:
+        r = row["_r"]
+        where = {"computer": "host", "account": "user", "address": "address"}[r.kind]
+        self.app.push(AlertsScene(self.path, lambda store: [a for a in store.alerts(normal=True) if getattr(a, where).lower() == r.name.lower()], f"{r.kind} {r.name}", "all"))
+
+    @property
+    def current(self) -> Risk | None:
+        """The chosen one."""
+        row = self.view.current if self.view is not None else None
+        return row["_r"] if row else None
+
+    def case(self) -> None:
+        """Put the alerts about the chosen one in a case."""
+        if self.current is not None:
+            self._case(self.current.alerts, title=f"What's going on with {self.current.name}?")
+
+    def handle(self, ev) -> bool:
+        if self.view is not None and self.view.handle(ev):
+            return True
+        if isinstance(ev, Key) and ev in ("escape", "q"):
+            if len(self.app.stack) > 1:
+                self.app.pop(self)
+            else:
+                self.app.quit()
+            return True
+        return False
+
+    def draw(self, s: Surface) -> None:
+        th = _theme()
+        W, H = s.width, s.height
+        if self.view is None:
+            s.text(1, 0, "adding it up…", th.muted)
+        else:
+            r = self.current
+            low = 0 if r is None or H < 18 else min(12, H // 2, len(r.parts) + 4)
+            self.view.draw(s.sub(0, 0, W, H - 1 - low))
+            if r is not None and low:
+                box = panel(s, Rect(0, H - 1 - low, W, low), one_line(f"{r.kind} {r.name}: {r.score:.0f}", W - 6))
+                room = max(1, box.height - 1)
+                for y, p in enumerate(r.parts[:room]):
+                    box.text(0, y, truncate(f"{p.points:>5.0f}  {p.level:<13}  {one_line(p.rule)}" + (f", {p.times:,} times" if p.times > 1 else "") + f", last {_short_time(p.last.astimezone())}", box.width), _style(p.level))
+                more = len(r.parts) - room
+                box.text(0, box.height - 1, truncate((f"and {more:,} more. " if more > 0 else "") + "Half of an alert's points are gone after a day. 20 is as one medium alert, 50 high, 100 critical", box.width), th.muted)
+        key_hints(s, H - 1, [("enter", "its alerts"), ("c", "put them in a case"), ("r", "again"), ("/", "filter"), ("?", "keys"), ("q", "back" if len(self.app.stack) > 1 else "quit")])
+
+
+def run_risks(path: "str | os.PathLike[str] | None" = None, **app_options: Any) -> None:
+    """Open the screen of who stands out."""
+    app = App(RisksScene(path), title="who stands out", **app_options)
+    app.keymap.standard()
+    app.run()
 
 
 def run_alerts(path: "str | os.PathLike[str] | None" = None, read: Callable[[LogStore], list[Alert]] = lambda store: store.alerts(normal=True), **app_options: Any) -> None:

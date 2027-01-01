@@ -294,10 +294,11 @@ class EventScene(Scene):
 
     :param around: what gives the events just before one and just after it, itself among them, of the same computer or of all of them. It's run
         in the background
+    :param keep: what puts an event in a case, for ``c``
     """
 
-    def __init__(self, event: Event, around: "Callable[[Event, bool], list[Event]] | None" = None):
-        self.event = event
+    def __init__(self, event: Event, around: "Callable[[Event, bool], list[Event]] | None" = None, keep: "Callable[[Event], None] | None" = None):
+        self.event, self.keep = event, keep
         self.origin = event                                            # what the times are counted from
         self.around = around
         self.near: list[Event] | None = None
@@ -308,6 +309,8 @@ class EventScene(Scene):
         self.top = 0
         self.keymap = Keymap(name="Event")
         self.keymap.add("Copy the log's own words", self.copy, "ctrl+y", group="Event")
+        if keep is not None:
+            self.keymap.add("Put it in a case", lambda: keep(self.event), "c", group="Event")
         if around is not None:
             self.keymap.add("What happened on every computer, or only on this one", self.hosts, "h", group="Event")
             self.keymap.add("Count the time from this event", self.from_here, "enter", group="Event")
@@ -400,6 +403,8 @@ class EventScene(Scene):
         hints = [("↑↓", "the one before, or after"), ("pgup/pgdn", "scroll"), ("enter", "count from here")] if self.around is not None else [("↑↓", "scroll")]
         if self.around is not None and self.event.host:
             hints.append(("h", "every computer" if self.one_host else "only this computer"))
+        if self.keep is not None:
+            hints.append(("c", "to a case"))
         key_hints(s, H - 1, [*hints, ("ctrl+y", "copy the log's own words"), ("esc", "back")])
 
     def _draw_near(self, s: Surface, r: Rect) -> None:

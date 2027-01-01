@@ -119,7 +119,7 @@ class Watcher:
 
     def _keep(self, hits: Iterable[Hit], now: _dt.datetime) -> list[int]:
         new = []
-        bursts: dict[int, tuple[Burst, list[Event]]] = {}
+        bursts: dict[int, Burst] = {}
         normal: dict[str, list[tuple[int, str]]] = {}
         for number, rule, where in self.store._db.execute("SELECT id, rule, filter FROM normal_here ORDER BY id"):
             normal.setdefault(rule, []).append((number, where))
@@ -127,16 +127,16 @@ class Watcher:
             if self._is_normal(hit, normal.get(hit.rule.key, ()), now):
                 continue
             if isinstance(hit, Burst):                                 # it can come back many times: once is enough
-                bursts.setdefault(id(hit), (hit, []))[1].append(hit.event)
+                bursts[id(hit)] = hit
                 continue
             number, first = self._put(hit, 1, [hit.event], hit.event.when or now, hit.event.when or now, now)
             if first:
                 new.append(number)
-        for key, (b, events) in bursts.items():
+        for key, b in bursts.items():
             last = b.event.when or now
             if key in self._bursts:
                 _, number, others = self._bursts[key]
-                if self._add(number, others + b.count, events, b.first, last, now, b.text, _common(b.events)):
+                if self._add(number, others + b.count, b.events, b.first, last, now, b.text, _common(b.events)):
                     continue                                           # unless it's been deleted, or put away
             there = self._there(_same(b), last)
             number, first = self._put(b, b.count, b.events, b.first, last, now)

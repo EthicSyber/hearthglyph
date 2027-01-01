@@ -242,6 +242,18 @@ def test_rules_that_change_while_it_runs(tmp_path, monkeypatch):
         Collector(tmp_path / "x.db", own=False, rules=[tmp_path / "nowhere"])
 
 
+def test_it_has_every_event_that_came_at_once(tmp_path):
+    """Several more events for something that goes on, all in one go."""
+    with LogStore(tmp_path / "logs.db") as store:
+        w = Watcher(store, OWN)
+        store.add([at(n) for n in range(12)])
+        w.step()
+        store.add([at(20 + n) for n in range(5)])
+        w.step()
+        for a in store.alerts():
+            assert a.count == len(store.alert_events(a.number)) == 17, a.rule
+
+
 def test_the_commands(tmp_path, capsys, monkeypatch):
     path = tmp_path / "logs.db"
     args = ["detect", "--alerts", "--store-file", str(path)]

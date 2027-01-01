@@ -27,6 +27,10 @@ All notable changes are recorded here. The format follows
   What they find is said at once and kept in the store as alerts, and `hearthglyph detect --alerts` shows them. The same thing again is one alert with a count. After a
   restart the rules go on where they were, with no alert missed or there twice. `--rules` and `--at-least` say which rules, `--no-detect` none. In Python:
   `Collector(rules=())`, `hearthglyph.bench.alerts.Watcher`, `LogStore.alerts`.
+- `hearthglyph detect --risks`, or `r` on the alerts screen, says which computer, account or address stands out. Alerts add up, by how serious they are, and fade with time, so several small things
+  about one of them show. In Python: `hearthglyph.bench.risk.risk_scores`.
+- Cases: `c` on an alert, on an event or on whoever stands out puts it in a case, with notes of yours, until you know what it was. What's in one is kept even when the store drops its oldest events. It
+  saves as a report: a web page, Markdown or JSON. `hearthglyph detect --cases`, `--new-case` and `--case` do the same from the command line. In Python: `hearthglyph.bench.cases`.
 - `hearthglyph detect --alerts` opens a screen: the alerts by seriousness, the events behind each, and what happened around them. `d` puts one you've looked at out of sight until
   something's added to it. `n` says that it's normal here: what's like it raises no alert any more, and `N` lists what's normal, with why, and takes it back. `--normal-here`,
   `--normal` and `--not-normal` do that from the command line, and `a` on the detection screen goes to the alerts. In Python: `hearthglyph.bench.alerts_ui`, `LogStore.add_normal`, `set_done`.

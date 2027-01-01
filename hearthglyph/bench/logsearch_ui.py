@@ -197,7 +197,7 @@ class SearchScene(Scene):
             chosen = None                                              # at the end, so it stays there
         self.names, self.about, self.whole = names, about, whole
         self.view = events_view(self.app, names, events, room=self.wide - (self._side(self.wide)))
-        self.view.table.on_select = lambda row: self.app.push(EventScene(row["_e"], self.around))
+        self.view.table.on_select = lambda row: self.app.push(EventScene(row["_e"], self.around, self.to_case))
         at = len(events) - 1
         if old is not None:
             if old.table.sort_col is not None or [c.key for c in old.table.columns] != self.columns:       # it's been arranged, so it stays that way
@@ -233,6 +233,13 @@ class SearchScene(Scene):
         """What happened around an event, whatever the search."""
         with LogStore(self.path, create=False) as store:
             return store.around(event, host=host)
+
+    def to_case(self, event: Event) -> None:
+        """Put an event in a case."""
+        from .alerts_ui import _Alerts
+        of = _Alerts(self.path)
+        of.app = self.app
+        of._case(events=[event], title=event.message)
 
     # ---- narrowing
     @property

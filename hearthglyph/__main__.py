@@ -283,7 +283,8 @@ def build_parser() -> argparse.ArgumentParser:
     pg.add_argument("--update", action="store_true", help="scan: fetch the latest list of published weaknesses first, then scan if you say what. "
                     "detect: fetch Sigma's published rules, and keep them for whenever you name no rules")
     pg.add_argument("--save", metavar="FILE", default="",
-                    help="scan: save it: .json to open or compare later, .html for a report to read or print, .csv for a table")
+                    help="scan: save it: .json to open or compare later, .html for a report to read or print, .csv for a table. "
+                    "detect --case: save it as a report, .html, .md or .json")
     pg.add_argument("--open", metavar="FILE", default="", help="scan: show a scan saved as .json, instead of scanning")
     pg.add_argument("--since", metavar="WHEN", default="", help="scan: say what's new since a scan saved as .json (its file). logs: only from then on "
                     '(30m, 2h, 7d, today, 2026-12-30, "2026-12-30 10:30")')
@@ -387,6 +388,13 @@ def build_parser() -> argparse.ArgumentParser:
                     "it, or what --filter says")
     dt.add_argument("--because", metavar="WHY", default="", help="with --normal-here: why, for when you read it later")
     dt.add_argument("--not-normal", metavar="NUMBER", type=int, default=0, help="take back one that --normal lists")
+    dt.add_argument("--risks", action="store_true", help="say which computer, account or address stands out: its alerts add up, and fade with time")
+    dt.add_argument("--cases", action="store_true", help="show the cases: alerts, events and notes of yours that belong together")
+    dt.add_argument("--new-case", metavar="TITLE", default="", help="begin a case, with the alerts that --put names")
+    dt.add_argument("--case", metavar="NUMBER", type=int, default=0, help="print a case, or do something with it: --put, --note, --close, --save FILE")
+    dt.add_argument("--put", metavar="ALERT", type=int, action="append", default=[], help="with --case or --new-case: put the alert with that number in it. It can be given more than once")
+    dt.add_argument("--note", metavar="TEXT", default="", help="with --case or --new-case: write a note in it")
+    dt.add_argument("--close", metavar="OUTCOME", default="", help="with --case: close it, with what came of it")
     dt.add_argument("--unused", action="store_true", help="list the rules that can't be used or had nothing to look at, and why")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -2336,6 +2344,17 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--rule-set says which rules --update fetches: they go together")
     if args.stored and args.args:
         ap.error("--stored tries the rules on the store: it goes without files")
+    if (args.put or args.note) and not (args.case or args.new_case) or args.close and not args.case:
+        ap.error("--put and --note go with --case or --new-case, and --close with --case")
+    if args.risks or args.cases or args.case or args.new_case:
+        if args.alerts or args.args or args.stored or args.rules or args.update or args.unused or args.coverage or args.since or args.until or args.at_least or args.filter or (
+                args.normal or args.normal_here or args.not_normal) or args.because or bool(args.risks) + bool(args.cases) + bool(args.case) + bool(args.new_case) > 1:
+            ap.error("--risks, --cases, --case and --new-case go by themselves, with --store-file and --format")
+        if args.format == "csv" and not args.risks:
+            ap.error("cases are printed as --format text or json")
+        if args.save and not args.case:
+            ap.error("--save goes with --case: it saves that case as a report")
+        return _risks(args, ap) if args.risks else _cases(args, ap)
     if args.because and not args.normal_here:
         ap.error("--because says why something is normal here: it goes with --normal-here")
     if args.normal or args.normal_here or args.not_normal:
@@ -2348,7 +2367,7 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             ap.error("--alerts shows what was found already: it goes with --since, --until, --at-least, --format and --store-file")
         return _show_alerts(args, ap)
     if args.store_file and not args.stored:
-        ap.error("--store-file says where the store is: it goes with --stored, --alerts or --normal")
+        ap.error("--store-file says where the store is: it goes with --stored, --alerts, --normal, --risks or --cases")
     try:
         zone = parse_zone(args.zone) if args.zone else None
         since = parse_moment(args.since) if args.since else None
@@ -2440,6 +2459,101 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if got.without or got.not_used:
         print("· --unused lists them, and why", file=sys.stderr)
     return 0 if got.found else 1
+
+
+def _risks(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """Say which computer, account or address stands out."""
+    import csv
+    import json
+    from .bench.firewall import _spreadsheet_safe
+    from .bench.logs import one_line
+    from .bench.logstore import LogStore
+    from .bench.risk import risk_scores
+    from .errors import HearthglyphException
+    try:
+        with LogStore(args.store_file or None, create=False) as store:
+            got = risk_scores(store.alerts())
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if not args.format and sys.stdout.isatty():
+        from .bench.alerts_ui import run_risks
+        run_risks(args.store_file or None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+        return 0
+    if args.format == "json":
+        print(json.dumps([r.to_dict() for r in got], indent=2))
+    elif args.format == "csv":
+        w = csv.writer(sys.stdout, lineterminator="\n")
+        w.writerow(["score", "level", "kind", "name", "rules", "alerts", "last"])
+        for r in got:
+            w.writerow([round(r.score, 1), r.level, r.kind, _spreadsheet_safe(r.name), len(r.parts), len(r.alerts), r.last.isoformat()])
+    else:
+        for r in got:
+            print(f"{r.score:>5.0f}  {r.level:<13}  {r.kind} {one_line(r.name)}")
+            for p in r.parts:
+                print(f"{'':7}{p.points:>5.0f}  {one_line(p.rule)}" + (f", {p.times:,} times" if p.times > 1 else "") + f", last {p.last.astimezone():%Y-%m-%d %H:%M}")
+    print(f"· {len(got):,} stand{'s' * (len(got) == 1)} out. Half of an alert's points are gone after a day" if got else "· nothing stands out: there are no alerts from the last days", file=sys.stderr)
+    return 0 if got else 1
+
+
+def _cases(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """List the cases, begin one, or do something with one."""
+    import json
+    from .bench.cases import Cases, _facts, save_case
+    from .bench.logs import one_line
+    from .bench.logstore import LogStore
+    from .errors import HearthglyphException
+    try:
+        with LogStore(args.store_file or None, create=False) as store:
+            cases = Cases(store)
+            if args.cases:
+                if not args.format and sys.stdout.isatty():
+                    from .bench.cases_ui import run_cases
+                    store.close()
+                    run_cases(args.store_file or None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+                    return 0
+                got = cases.all()
+                if args.format == "json":
+                    print(json.dumps([c.to_dict() for c in got], indent=2))
+                for c in got if args.format != "json" else ():
+                    print(f"{c.number:<5} {'closed' if c.closed else 'open':<7} {one_line(c.title)}  (" + ", ".join(f"{n:,} {kind}{'s' * (n != 1)}" for kind, n in sorted(c.counts.items())) + ("" if c.counts else "empty") + ")")
+                    if c.outcome:
+                        print(f"{'':14}{one_line(c.outcome)}")
+                print(f"· {len(got):,} case{'s' * (len(got) != 1)}" + ("" if got else ": hearthglyph detect --new-case TITLE --put ALERT begins one"), file=sys.stderr)
+                return 0 if got else 1
+            alerts = [store.alert(n) for n in args.put]
+            if args.new_case:
+                number = cases.new(args.new_case, alerts).number
+                print(f"case {number} begun")
+            else:
+                number = args.case
+                case = cases.get(number)
+                if alerts:
+                    n = cases.add(number, alerts)
+                    print(f"{n:,} alert{'s' * (n != 1)} put in case {number}" + (", and the rest was there already" if n < len(alerts) else ""))
+            if args.note:
+                cases.note(number, args.note)
+                print(f"written in case {number}")
+            if args.close:
+                cases.close(number, args.close)
+                print(f"case {number} closed")
+            if args.save:
+                print(f"saved as {save_case(cases.get(number), args.save)}")
+            if args.new_case or alerts or args.note or args.close or args.save:
+                return 0
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "json":
+        print(json.dumps(case.to_dict(), indent=2, default=str))
+        return 0
+    print(f"Case {case.number}: {one_line(case.title)}\n")
+    for k, v in _facts(case):
+        print(f"{k}: {one_line(v, 2000)}")
+    print()
+    for t in case.things:
+        text = t.text.split("\n") if t.kind == "note" else [f"{t.alert.level}: {t.alert.rule}", *([t.alert.text] if t.alert.text else [])] if t.alert is not None else [f"{t.events[0].host}: {t.events[0].message}"]
+        for n, x in enumerate(text):
+            print((f"{t.when.astimezone():%Y-%m-%d %H:%M:%S}  {t.kind:<5}  " if n == 0 else " " * 28) + one_line(x, 1000))
+    return 0
 
 
 def _normal_here(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

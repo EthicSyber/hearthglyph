@@ -42,15 +42,18 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--store-file FILE] [--everything] [--rules FOLDER]
                    [--rule-set SET] [--at-least LEVEL] [--coverage] [--alerts]
                    [--normal] [--normal-here ALERT] [--because WHY]
-                   [--not-normal NUMBER] [--unused] [--every SECONDS]
-                   [--slow MS] [--rounds N] [--capture IFACE] [--interfaces]
-                   [--filter EXPR] [--write FILE] [--rotate WHEN] [--keep N]
-                   [--protocol FILE] [--protocols] [--messages]
-                   [--extract DIR] [--packets N] [--seconds S] [--level N]
-                   [--two] [--stage STAGE] [--lanes] [--watch-cpu] [--send]
-                   [--pick NAME] [--include] [--insecure] [--record FILE]
-                   [--record-fps N] [--headless WxH] [--keys SCRIPT]
-                   [--speed SPEED] [--version]
+                   [--not-normal NUMBER] [--risks] [--cases]
+                   [--new-case TITLE] [--case NUMBER] [--put ALERT]
+                   [--note TEXT] [--close OUTCOME] [--unused]
+                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--capture IFACE] [--interfaces] [--filter EXPR]
+                   [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
+                   [--protocols] [--messages] [--extract DIR] [--packets N]
+                   [--seconds S] [--level N] [--two] [--stage STAGE] [--lanes]
+                   [--watch-cpu] [--send] [--pick NAME] [--include]
+                   [--insecure] [--record FILE] [--record-fps N]
+                   [--headless WxH] [--keys SCRIPT] [--speed SPEED]
+                   [--version]
                    [TARGET] [ARG ...]
 
 hearthglyph: a terminal toolkit, with card games and an RPG built on it.
@@ -299,7 +302,9 @@ ports and scan:
                         Sigma's published rules, and keep them for whenever
                         you name no rules
   --save FILE           scan: save it: .json to open or compare later, .html
-                        for a report to read or print, .csv for a table
+                        for a report to read or print, .csv for a table.
+                        detect --case: save it as a report, .html, .md or
+                        .json
   --open FILE           scan: show a scan saved as .json, instead of scanning
   --since WHEN          scan: say what's new since a scan saved as .json (its
                         file). logs: only from then on (30m, 2h, 7d, today,
@@ -472,6 +477,17 @@ detect:
                         what's just like it, or what --filter says
   --because WHY         with --normal-here: why, for when you read it later
   --not-normal NUMBER   take back one that --normal lists
+  --risks               say which computer, account or address stands out: its
+                        alerts add up, and fade with time
+  --cases               show the cases: alerts, events and notes of yours that
+                        belong together
+  --new-case TITLE      begin a case, with the alerts that --put names
+  --case NUMBER         print a case, or do something with it: --put, --note,
+                        --close, --save FILE
+  --put ALERT           with --case or --new-case: put the alert with that
+                        number in it. It can be given more than once
+  --note TEXT           with --case or --new-case: write a note in it
+  --close OUTCOME       with --case: close it, with what came of it
   --unused              list the rules that can't be used or had nothing to
                         look at, and why
 

@@ -1180,6 +1180,38 @@ hearthglyph detect --normal                              # what's normal here
 hearthglyph detect --not-normal 3                        # take one back
 ```
 
+**Who stands out:** `--risks` adds the alerts up for each computer, account and address, so that several small things about one of them show, where each by itself didn't look like much.
+
+```sh
+hearthglyph detect --risks                               # or r on the alerts screen
+```
+
+| An alert that's | informational | low | medium | high | critical |
+|---|---|---|---|---|---|
+| gives | 1 | 5 | 20 | 50 | 100 |
+
+- Half of that is gone after a day, half of the rest after another, and so on. More alerts from the same rule count half as much each time, so one noisy rule doesn't add up to much.
+- A score has a level by the same numbers: four different `low` ones come to a `medium`. Below the list is what each rule adds to it.
+- Alerts that you've looked at count too, and what's normal here doesn't. Nor does a computer's own address for itself, such as 127.0.0.1.
+- It only knows what alerts say. A high score is a reason to look, not proof of anything.
+
+**Cases:** a case gathers what belongs together until you know what it was: alerts, events of any kind and your own notes.
+
+```sh
+hearthglyph detect --cases                               # the list, on a screen
+hearthglyph detect --new-case "Who is trying ana's password?" --put 12 --put 14
+hearthglyph detect --case 1 --note "Asked Ana. She wasn't at work that day"
+hearthglyph detect --case 1 --save ana.html              # a report to read or print: .html, .md, or .json with everything
+hearthglyph detect --case 1 --close "An old password in her phone"
+```
+
+- `c` puts something in a case: an alert, an event with what happened around it, one that a search found, or everything about whoever stands out. `C` on the alerts screen shows the cases.
+- In a case, `w` writes a note, `x` takes something out, `o` closes it with what came of it, and `p` saves a report. Closing it marks its alerts as looked at.
+- What's in a case is a copy, so it's still there when the store has dropped its oldest events. If you delete events yourself (`logs --stored --remove`), they're deleted from cases too;
+  those that the store had dropped before go when you delete the case.
+- While a case is open, an alert in it is brought up to date. A closed one stays as it was.
+- A report has names, addresses and what people did. Only your account can read the file, so think about who you give it to.
+
 **Which rules can work:** `--coverage` goes through the same logs, and says for each computer how many of the rules for it can work, by what they look at: those
 that have had an event to look at, those that have their log but haven't had what they look at in it, and those that can't. Below is what to turn on for the rest,
 with how many rules each would help, the commands, and the ones that undo them.
