@@ -74,7 +74,13 @@ def _date(f: "str | Path | io.BytesIO") -> str:
 
 def fetched_rules() -> RuleSet | None:
     """The published rules that have been fetched, or None if none were."""
-    there = [(p.stat().st_mtime, name, p) for name in RULE_SETS if (p := _folder() / f"sigma-{name}.zip").is_file()]
+    there = []
+    for name in RULE_SETS:
+        path = _folder() / f"sigma-{name}.zip"
+        try:
+            there.append((path.stat().st_mtime, name, path))
+        except OSError:                                                # there's none, or it was just replaced by another set
+            continue
     if not there:
         return None
     when, name, path = max(there)
@@ -103,6 +109,7 @@ def fetch_rules(name: str = "core", get: "Callable[[str], bytes] | None" = None)
         raise SigmaError(f"couldn't fetch the rules: {getattr(e, 'reason', None) or e}") from e
     if len(data) > _MOST:
         raise SigmaError("couldn't fetch the rules: the file is far too big")
+    from ..term.store import _replace
     folder = _folder(create=True)
     path, part = folder / f"sigma-{name}.zip", folder / f"sigma-{name}.part.zip"
     try:
@@ -114,7 +121,7 @@ def fetch_rules(name: str = "core", get: "Callable[[str], bytes] | None" = None)
             raise SigmaError(f"what came back isn't a set of rules: {e.message.partition(': ')[2] or e.message}") from None
         if count < _FEWEST:
             raise SigmaError(f"what came back has only {count} rules in it, so the ones from before are kept")
-        part.replace(path)
+        _replace(part, path)
         for other in RULE_SETS:
             if other != name:
                 (folder / f"sigma-{other}.zip").unlink(missing_ok=True)

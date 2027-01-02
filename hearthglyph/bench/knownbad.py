@@ -461,7 +461,28 @@ def _folder() -> Path:
 _META = ("title", "about", "by", "source", "published", "level", "good_for", "fetched", "counts", "left_out", "newest", "notes")
 
 
+class _Gone(BadListError):
+    """A list was taken away between being named and being read: another window did, or the screen while a collector reads."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"there's no list called {name}", hint="hearthglyph detect --known-bad shows those there are")
+
+
+def _patiently(do: Callable[[], Any]) -> Any:
+    """Open or delete a list. Windows refuses that while another program is replacing it or reading it, so there it's tried again for a second or so."""
+    from ..term import store
+    for n in range(7):
+        try:
+            return do()
+        except PermissionError:
+            if not store.RETRY_REPLACE:
+                raise
+            _time.sleep(0.01 * 2 ** n)
+    return do()
+
+
 def _write(path: Path, lines: Iterable[str]) -> None:
+    from ..term.store import _replace
     from .logstore import _private_file
     new = path.with_name(f"{path.name}.{os.getpid()}.new")
     try:
@@ -469,7 +490,7 @@ def _write(path: Path, lines: Iterable[str]) -> None:
         _private_file(new)
         with new.open("w", encoding="utf-8", newline="\n") as f:
             f.writelines(lines)
-        os.replace(new, path)
+        _replace(new, path)
     except OSError as e:
         raise BadListError(f"can't write {path}: {e.strerror or e}") from None
     finally:
@@ -480,23 +501,28 @@ def _kept(x: BadList) -> Iterator[tuple[str, str, str, str, int]]:
     """The entries in a list's file."""
     assert x.path is not None
     try:
-        with x.path.open(encoding="utf-8", newline="\n") as f:
+        path = x.path
+        with _patiently(lambda: path.open(encoding="utf-8", newline="\n")) as f:
             next(f, None)
             for line in f:
                 kind, value, says, since, added = line.rstrip("\n").split("\t")
                 yield kind, value, says, since, int(added)
+    except FileNotFoundError:
+        raise _Gone(x.name) from None
     except (OSError, ValueError) as e:
         raise BadListError(f"the list {x.name} is damaged: {getattr(e, 'strerror', None) or 'it was cut short, or changed'}", hint=f"hearthglyph detect --forget-list {x.name} takes it away") from None
 
 
 def _open(path: Path) -> BadList:
     try:
-        with path.open(encoding="utf-8") as f:
+        with _patiently(lambda: path.open(encoding="utf-8")) as f:
             got = json.loads(f.readline(100_000))
         out = BadList(path.stem, path=path, **{k: got[k] for k in _META})
         if out.level not in RULE_LEVELS or not isinstance(out.counts, dict) or not isinstance(out.fetched, int):
             raise ValueError
         return out
+    except FileNotFoundError:
+        raise _Gone(path.stem) from None
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise BadListError(f"the list {path.stem} is damaged" + (f": {e.strerror}" if isinstance(e, OSError) else ""), hint=f"hearthglyph detect --forget-list {path.stem} takes it away") from None
 
@@ -511,6 +537,8 @@ def bad_lists(problems: "list[str] | None" = None) -> list[BadList]:
     for path in sorted(_folder().glob("*.list")):
         try:
             out.append(_open(path))
+        except _Gone:
+            continue
         except BadListError as e:
             if problems is None:
                 raise
@@ -521,7 +549,7 @@ def bad_lists(problems: "list[str] | None" = None) -> list[BadList]:
 def _the(name: str) -> BadList:
     path = _folder() / f"{name}.list"
     if not re.fullmatch(r"[\w.-]{1,60}", name) or not path.is_file():
-        raise BadListError(f"there's no list called {name}", hint="hearthglyph detect --known-bad shows those there are")
+        raise _Gone(name)
     return _open(path)
 
 
@@ -636,9 +664,11 @@ def remove_bad_list(name: str) -> None:
     """
     path = _folder() / f"{name}.list"
     if not re.fullmatch(r"[\w.-]{1,60}", name) or not path.is_file():
-        raise BadListError(f"there's no list called {name}", hint="hearthglyph detect --known-bad shows those there are")
+        raise _Gone(name)
     try:
-        path.unlink()
+        _patiently(path.unlink)
+    except FileNotFoundError:
+        raise _Gone(name) from None
     except OSError as e:
         raise BadListError(f"can't delete {path}: {e.strerror or e}") from None
 
@@ -699,6 +729,8 @@ class _Index:
                         there, key = self.by[kind], _link(value) if kind == "link" else value
                     there[key] = (*there[key], row) if key in there else (row,)
                     kinds.add(kind)
+            except _Gone:
+                pass
             except (ValueError, KeyError, BadListError) as e:
                 if problems is None:
                     raise e if isinstance(e, BadListError) else BadListError(f"the list {x.name} is damaged") from None

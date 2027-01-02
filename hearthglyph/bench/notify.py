@@ -176,6 +176,7 @@ def save_notify(settings: NotifySettings) -> None:
 
     :raises NotifyError: something in it can't be, or it can't be written
     """
+    from ..term.store import _replace
     from .logstore import StoreError, _private_file
     settings.check()
     try:
@@ -191,7 +192,7 @@ def save_notify(settings: NotifySettings) -> None:
         new.unlink(missing_ok=True)
         _private_file(new)
         new.write_text(json.dumps({f.name: getattr(settings, f.name) for f in fields(settings)}, indent=2) + "\n", encoding="utf-8")
-        os.replace(new, path)
+        _replace(new, path)
     except (OSError, StoreError) as e:
         raise NotifyError(f"can't write {path}: {getattr(e, 'strerror', None) or e}") from None
     finally:

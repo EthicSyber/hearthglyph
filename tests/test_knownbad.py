@@ -378,6 +378,55 @@ def test_what_the_command_refuses(args, why, capsys):
     assert why in capsys.readouterr().err
 
 
+def test_a_list_that_goes_while_others_are_read(listed, monkeypatch):
+    """Another window takes a list away just after this one saw that it's there, or opened it."""
+    listed("worse.example", name="aa")
+    listed("bad.example", name="bb")
+    whole = bad_lists()
+    real = knownbad._open
+
+    def late(path):
+        if path.stem == "aa":
+            path.unlink(missing_ok=True)
+        return real(path)
+    monkeypatch.setattr(knownbad, "_open", late)
+    problems = []
+    assert [x.name for x in bad_lists()] == ["bb"] == [x.name for x in bad_lists(problems)] and not problems
+    assert [x.name for x in {r.bad.name: r.bad for r in bad_rules(whole, problems=problems)}.values()] == ["bb"] and not problems
+    assert look_up("worse.example", whole) == [] and len(look_up("bad.example", whole)) == 1
+    listed("worse.example", name="aa")
+    with pytest.raises(BadListError, match="no list called aa"):
+        knownbad._the("aa")
+
+
+def test_a_list_that_is_being_read_can_be_replaced(listed, monkeypatch):
+    """Windows refuses that for the moment that another program has it open."""
+    listed("worse.example", name="aa")
+    from hearthglyph.term import store
+    real, tries = store.os.replace, []
+
+    def busy(src, dst):
+        tries.append(dst)
+        if len(tries) < 3:
+            raise PermissionError(13, "Access is denied")
+        real(src, dst)
+    monkeypatch.setattr(store, "RETRY_REPLACE", True)
+    monkeypatch.setattr(store.os, "replace", busy)
+    listed("bad.example", name="aa")
+    assert len(tries) == 3 and len(look_up("bad.example")) == 1
+    gone, tries[:] = type(knownbad._folder()).unlink, []
+
+    def held(path, missing_ok=False):
+        if path.suffix == ".list":
+            tries.append(path)
+            if len(tries) < 3:
+                raise PermissionError(13, "Access is denied")
+        gone(path, missing_ok)
+    monkeypatch.setattr(type(knownbad._folder()), "unlink", held)
+    remove_bad_list("aa")
+    assert len(tries) == 3 and bad_lists() == []
+
+
 def settled(app, ready):
     assert app.wait_until(ready)
     return app.step()
