@@ -33,7 +33,7 @@ __all__ = ["DetectEditor", "new_rule", "DETECT_STARTS"]
 def new_rule() -> str:
     """What a new file starts as."""
     return _header("Somebody failed to sign in", "What it means, and what to do about it.") + """logsource:
-  product: hearthglyph      # any log, by the fields that hearthglyph logs shows
+  product: hearthglyph    # any kind of log
 detection:
   failed:
     what: sign-in-failed

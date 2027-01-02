@@ -980,3 +980,57 @@ def test_t32_library(tmp_path, capsys):
         mod.main([str(tmp_path / "empty.log")])
     with pytest.raises(SystemExit, match="there's no file"):
         mod.main([str(tmp_path / "gone.log")])
+
+
+def test_t33_museum(tmp_path, capsys, monkeypatch):
+    from hearthglyph.bench.detect import detect_logs
+    from hearthglyph.bench.respond import read_responses
+    from hearthglyph.bench.sigma import read_rules
+    monkeypatch.chdir(tmp_path)
+    mod = load("t33_museum")
+    assert mod.main(["--try"]) is None
+    said = capsys.readouterr().out
+    assert "the draft: A cabinet opened with the alarm on\n    It goes off 7 times" in said and said.count("Nothing found") == 2
+
+    assert mod.main(["--write", str(tmp_path / "museum")]) is None and "museum.yml" in capsys.readouterr().out
+    rules = read_rules([tmp_path / "museum" / "museum.yml"])
+    week = detect_logs([tmp_path / "museum" / "week.jsonl"], rules)
+    assert week.read == 28 and week.found == []
+    night = detect_logs([tmp_path / "museum" / "tonight.jsonl"], rules)
+    assert [f.rule.level for f in night.found] == ["critical", "high"]
+    titles = {r.title for r in rules.rules}
+    assert set(read_responses(tmp_path / "museum" / "what-to-do.yml")[0].fits) <= titles
+
+    scene = mod.main([])
+    app = App(scene, headless=(110, 34))
+
+    def on() -> str:
+        for _ in range(2000):
+            app.step(dt=0.1)
+            if scene.waiting or not scene.coming:
+                break
+        return app.step(dt=0)
+    screen = on()
+    assert "22:04, stopped" in screen and "cabinet 5 opened by olek" in screen and "? Ring the guard" in screen and "olek 50" in screen
+    app.feed("s", "n")
+    assert "normal from now on: user = olek and cabinet = 5" in app.step(dt=0) and "All quiet." in app.step(dt=0)
+    app.feed("space")
+    assert "00:40, stopped" in on()
+    app.feed("space")
+    assert "00:41, stopped" in on() and "(10 events)" in app.step(dt=0)
+    app.feed("space")
+    assert "00:47, stopped" in on() and "An address got in after many failures" in app.step(dt=0)
+    app.feed("up", "c", "space")
+    screen = on()
+    assert "01:21, stopped" in screen and "Alarm turned off over the web, then a cabinet opened" in screen and "Don't go in alone" in screen
+    app.feed("c", "s")
+    app.step(dt=0)
+    app.feed(*"nobody", "enter")
+    assert "saved museum-case.html" in app.step(dt=0)
+    page = (tmp_path / "museum-case.html").read_text(encoding="utf-8")
+    assert "cabinet 7 opened" in page and "nobody" in page and "203.0.113.50" in page
+    app.feed("space")
+    assert "the night is over" in on()
+    for size in ((60, 14), (30, 8), (200, 60)):
+        App(scene, headless=size).step(dt=0)
+    scene.close()

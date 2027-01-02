@@ -44,8 +44,9 @@ release actually holds.
 | 0.23 | network scanning: the devices on your own network and what they are, their open ports, what's running there and its version, without administrator rights; published weaknesses in those versions looked up, never tried, from a list made again every week; twenty-three safe checks with how to fix what they see, checks of your own as small files, and an editor that tries them on pretend devices; saved scans, what's new since last time, repeated scans and reports; tutorial 30 |
 | 0.24 | firewall: the rules of Windows Firewall, macOS's application firewall and pf, and nftables read in one form; whether a connection would be let through, and by which rule; an audit for weak spots, with how to fix them; one rule file for every system, put in place so that it goes back by itself unless it's kept; published blocklists; what was stopped, from the firewall's log; a live filter on Linux that asks about each program; an editor for rule files that tries connections as you type, and a project template; tutorial 31 |
 | 0.25 | logs, the core of a SIEM: logs of every kind read into the same fields, this computer's own as it happens, and Windows event logs on any computer; a store in one sqlite file, with searches, counts and charts over all of it, and a screen that shows what happened around an event; a collector that takes syslog from routers and other devices, and events from your other computers, encrypted; log formats of your own, with an editor and a project template; the opening menu in groups, with everything found by name; tutorial 32 |
+| 0.26 | detection and response, the rest of a SIEM: Sigma's detection rules tried on logs of any kind, over single events and over several together, with rules of hearthglyph's own and the published ones fetched when you ask; which can work on each computer, and what to turn on; rules that watch as logs are gathered, by a collector that can start by itself, with alerts, what's normal here, who stands out, and cases that save as reports; lists of known bad addresses, names and files; notifications; what to check and what could be done, never done for you, and an address blocked with an undo; an editor that tries a rule on your own logs as you type, and a project template; tutorial 33 |
 
-## After 0.25
+## After 0.26
 
 **Strategy, later:** a 3D view of the same game on the true-3D renderer: units as real models with
 moving parts, or as pictures drawn from several sides standing in the 3D scene, chosen for each kind.
@@ -67,17 +68,4 @@ the last.
 
 ## The security track
 
-**0.26, SIEM detection and response:**
-- Sigma detection rules tried on logs of any kind (built: `hearthglyph detect`)
-- which rules can work on each computer, and what to turn on for the rest (built: `hearthglyph detect --coverage`)
-- rules to start with, and the published ones fetched when you ask (built: `hearthglyph detect --update`)
-- rules over several events: so many in so long, many different values, one thing and then another (built: part of `hearthglyph detect`)
-- rules that watch as events are collected, with alerts kept beside the events (built: `hearthglyph logs --collect`, `hearthglyph detect --alerts`)
-- a collector or forwarder that starts by itself when you sign in (built: `hearthglyph logs --collect --at-start`)
-- a screen for alerts, with the events behind each, and exceptions for what's normal (built: `hearthglyph detect --alerts`)
-- risk scores for each computer, account and address (built: `hearthglyph detect --risks`)
-- threat intelligence: lists of known bad addresses, names, links and files (built: `hearthglyph detect --known-bad`)
-- cases that gather alerts, events and notes, and save as a report (built: `hearthglyph detect --cases`)
-- notifications of new alerts, on this computer or to a web address you choose (built: `hearthglyph detect --notify`)
-- response playbooks that propose, never apply, without you (built: `hearthglyph detect --respond`, `hearthglyph firewall --block`)
-- a workshop for rules of your own, tried on your own logs as you type (built: `hearthglyph detectedit`, `hearthglyph new --template detect`)
+Capture (0.22), scanning (0.23), the firewall (0.24), logs (0.25) and detection (0.26) are all out. What comes after them isn't decided yet.

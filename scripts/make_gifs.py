@@ -1104,6 +1104,65 @@ def clip_library() -> None:
     scene.close()
 
 
+def _a_night() -> Path:
+    """The museum's night of tutorial 33 in a folder, and a store in which rules have watched it, after the library's."""
+    from hearthglyph.bench.alerts import Watcher
+    from hearthglyph.bench.logstore import LogStore
+    from hearthglyph.bench.rulesets import load_rules
+    museum, library = example("t33_museum"), example("t32_library")
+    folder = Path(tempfile.mkdtemp())
+    museum.write(folder)
+    library.write(folder / "library")
+    with LogStore(folder / "logs.db") as store:
+        watcher = Watcher(store, load_rules(["own", folder / "museum.yml"]).rules)
+        store.add_logs([folder / "library" / "auth.log", folder / "week.jsonl", folder / "tonight.jsonl"])
+        while watcher.step()[1]:
+            pass
+    return folder
+
+
+def clip_detect() -> None:
+    """Rules tried on the museum's night: what they found, then one of them with its events."""
+    from hearthglyph.bench.detect import detect_logs
+    from hearthglyph.bench.detect_ui import DetectScene
+    from hearthglyph.bench.rulesets import load_rules
+    folder = _a_night()
+    got = detect_logs([folder / "tonight.jsonl"], load_rules(["own", folder / "museum.yml"]))
+    script: list = [("wait", 2.6), "down", ("wait", 0.9), "down", ("wait", 1.6), "enter", ("wait", 3.0), "escape", ("wait", 0.6), "up", ("wait", 0.3), "up", ("wait", 1.0), "enter", ("wait", 2.0),
+                    "enter", ("wait", 3.4)]
+    record("detect", DetectScene(got), (120, 30), script, "hearthglyph detect --rules own --rules museum.yml tonight.jsonl", fps=8, setup=lambda app: app.keymap.standard())
+
+
+def clip_alerts() -> None:
+    """The alerts of two nights: one with the events behind it, and what to check and do about it."""
+    from hearthglyph.bench.alerts_ui import AlertsScene
+    script: list = [("wait", 3.2), "enter", ("wait", 2.8), "w", ("wait", 3.0)] + ["down", ("wait", 0.5)] * 4 + [("wait", 3.0)]
+    record("alerts", AlertsScene(_a_night() / "logs.db"), (120, 32), script, "hearthglyph detect --alerts", fps=8, setup=lambda app: app.keymap.standard())
+
+
+def clip_detectedit() -> None:
+    """A rule for the museum, tried on an ordinary week as it's written, and an exception for the guard's round."""
+    from hearthglyph.bench.detectedit import DetectEditor
+    folder = _a_night()
+    draft = example("t33_museum").DRAFT.replace("    alarm: 'on'\n", "")
+    (folder / "cabinets.yml").write_text(draft, encoding="utf-8")
+    scene = DetectEditor(folder / "cabinets.yml", [folder / "week.jsonl"])
+
+    def ready(app: App) -> None:
+        app.wait_until(lambda: scene.trial is not None, 10)
+    script: list = [("call", ready), ("wait", 2.6), ("call", lambda app: scene.area.goto(6)), "end", "enter"] + typed("alarm: 'on'", 0.12) + [("wait", 3.2), "ctrl+t", ("wait", 2.0)]
+    script += typed("cabinet", 0.15) + [("wait", 0.8), "enter", ("wait", 3.6)]
+    record("detectedit", scene, (124, 28), script, "hearthglyph detectedit cabinets.yml week.jsonl", fps=10, setup=lambda app: app.keymap.standard())
+
+
+def clip_museum() -> None:
+    """Tutorial 33: the guard, which was all right, a password guessed, and a cabinet opened after the alarm was turned off over the web."""
+    scene = example("t33_museum").main([])
+    script: list = [("wait", 9.0), "n", ("wait", 1.8), "space", ("wait", 2.4), "space", ("wait", 1.6), "space", ("wait", 2.8), "up", ("wait", 0.6), "c", ("wait", 1.2), "space", ("wait", 5.0), "c", ("wait", 2.5)]
+    record("museum", scene, (110, 34), script, "python examples/t33_museum.py", fps=8)
+    scene.close()
+
+
 def _replay_of_chunks(run: str, chunk: int = 9):
     """A Replay from runs written in chunks of steps (as in tests/test_climb.py)."""
     from hearthglyph.engine import Replay
@@ -1715,7 +1774,7 @@ TOURS = {
                        ("sounds", 0.5, 4.0), ("voices", 0.4, 4.0), ("adventure", 0.5, 4.0),
                        ("storyedit", 1.0, 5.5)],
     "tour-tools": [("view", 0.2, 3.5), ("decode", -3.5, 3.5), ("url", -4.5, 4.5), ("dns", -4.0, 4.0),
-                   ("pcap", -4.0, 4.0), ("scan", 1.8, 6.5), ("firewall", 9.2, 6.5), ("logs", 23.0, 6.3), ("netwatch", 1.0, 4.0)],
+                   ("pcap", -4.0, 4.0), ("scan", 1.8, 6.5), ("firewall", 9.2, 6.5), ("logs", 23.0, 6.3), ("alerts", 2.6, 7.6), ("netwatch", 1.0, 4.0)],
 }
 """Each README section's GIF: a few seconds of several clips, one after another, as (clip, start,
 seconds); a start below 0 counts back from the clip's end."""
@@ -2306,6 +2365,7 @@ CLIPS = {"title": clip_title, "motion": clip_motion, "showcase": clip_showcase, 
          "netwatch": clip_netwatch, "pcap": clip_pcap, "greenhouse": clip_greenhouse, "scan": clip_scan, "checkedit": clip_checkedit, "pottery": clip_pottery,
          "firewall": clip_firewall, "ruleedit": clip_ruleedit, "bakery": clip_bakery,
          "logs": clip_logs, "formatedit": clip_formatedit, "library": clip_library,
+         "detect": clip_detect, "alerts": clip_alerts, "detectedit": clip_detectedit, "museum": clip_museum,
          "climb": clip_climb, "warden": clip_warden,
          "leveledit": clip_leveledit, "particles": clip_particles, "fxedit": clip_fxedit, "arena": clip_arena,
          "ui": clip_ui, "sectors": clip_sectors, "retro": clip_retro, "cyber": clip_cyber, "steampunk": clip_steampunk,

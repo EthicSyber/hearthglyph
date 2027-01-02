@@ -1139,6 +1139,8 @@ hearthglyph detect --stored --coverage                   # which can work on eac
 For each rule there's how serious it is, who wrote it, and the events it found, with what in each event it was looking for. On the screen, enter opens a rule:
 what it looks for in words, what else can set it off, and its events. `n` lists the rules that weren't used, and `c` says which can work on each computer.
 
+![Rules tried on a museum's night: what they found, then one rule with its events and why](images/detect.gif)
+
 **What it can't tell you:** a rule only finds what a log has. Most rules for Windows need records of programs starting, which Windows
 doesn't keep until it's told to. So it always says how many rules had no event of their kind to look at, and how many can't be used: those for kinds of
 log that aren't read (cloud services, most network devices), and exceptions to other rules. Finding nothing doesn't mean that nothing happened.
@@ -1169,6 +1171,10 @@ hearthglyph new my-rules --template detect               # two rules, a log they
 - You don't have to start from nothing. `w` on an event, in `hearthglyph logs` and everywhere else, writes a rule that finds it. `e` on a rule that found something, or on an alert, opens that rule:
   hearthglyph's own and the published ones as a copy, which takes their place once you keep it.
 - A collector that's running takes up a rule you keep within a minute, unless it was started with `--rules`.
+
+![A rule for cabinets opened with the alarm on, tried as it's written, and an exception for the guard's round](images/detectedit.gif)
+
+[Tutorial 33](tutorials/33-museum.md) writes rules for a museum's alarm, and watches it through one night.
 
 **Rules that watch:** while `hearthglyph logs --collect` gathers, the rules are tried on each event as it comes, from every computer that sends here. What they find is
 said at once, and kept in the store beside the events.
@@ -1275,6 +1281,8 @@ hearthglyph detect --notify-test                         # send a test
 - It's about new alerts that are `medium` or more. The same thing again only adds to its alert, and isn't said again. What you've looked at by then, or what's normal here, is left out.
 - A message that didn't go is tried again, less and less often, and the collector says so.
 - On macOS, notifications come from Script Editor, and some versions show none for a program in a terminal without saying so. Choose `window` if the test doesn't show. Linux needs `notify-send`.
+
+![Alerts from a night of logs: one with the events behind it, then what to check about it and what could be done](images/alerts.gif)
 
 **What to do:** `w` on an alert says what to check about it, and what could be done. hearthglyph proposes, and you decide: none of it is ever run for you.
 

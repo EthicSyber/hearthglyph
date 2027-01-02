@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2027-01-02
+
+Detection and response, the fifth release of the security track and the last of its first plan. `hearthglyph detect` tries rules on your logs, its own, Sigma's published ones and
+yours, and watches with them as logs are gathered. What they find becomes alerts to look at, with what to check, what could be done and who stands out, and cases to keep what
+belongs together. It proposes, and you decide: nothing is done about an alert by itself.
+
 ### Added
 - `hearthglyph detect FILE ...` tries detection rules on logs of any kind, and says which found something, in which events, and
   what in each one the rule was looking for. The rules are Sigma's, the open format most published ones are written in: every condition and
@@ -31,6 +37,7 @@ All notable changes are recorded here. The format follows
   warns you if that's too often to be of use. `ctrl+t` writes an exception for what's usual, and `f6` keeps the rule, so that it's used from then on, by a collector that's running too. `w` on any
   event writes a rule that finds it, and `e` on an alert or on what a rule found opens that rule. `hearthglyph detect --keep-rule`, `--kept-rules` and `--forget-rule` do the keeping from the
   command line, and `hearthglyph new --template detect` starts a project with rules, logs and tests. In Python: `hearthglyph.bench.tryrule`, `keep_rules`.
+- Tutorial 33, somebody is up: a museum's alarm panel watched through one night, with rules tried on an ordinary week first, advice written beforehand and a case for the morning.
 - Notifications: `hearthglyph detect --notify`, or `o` on the alerts screen, sets up how you're told of new alerts while logs are collected: on this computer, or with a message to an ntfy topic, a
   Slack or Discord webhook or a web address of your own. It's off until you do. There are quiet hours and a limit for each hour, and what waits comes together in one message. What's sent
   away is only the rules' names and how many alerts there are, unless you ask for more. In Python: `hearthglyph.bench.notify`.
@@ -3042,7 +3049,8 @@ The first release.
 - **Docs:** getting started, ten tutorials with runnable examples, a cookbook, a reference, and
   generated API, CLI and game-rules pages.
 
-[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/EthicSyber/hearthglyph/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/EthicSyber/hearthglyph/compare/v0.22.0...v0.23.0
