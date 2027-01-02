@@ -37,6 +37,7 @@ TARGETS = {
     "logs": "read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...]",
     "detect": "try detection rules (Sigma's) on logs of any kind, and say which found something, and why: hearthglyph detect [FILE ...]",
     "formatedit": "the log format editor: say how a log of your own is written, tried on its lines as you type: hearthglyph formatedit [FILE.logformat] [LOG]",
+    "detectedit": "the detection rule editor: say what to look for in logs, tried on yours as you type, with a warning if it would go off all the time: hearthglyph detectedit [FILE.yml] [LOG ...]",
     "netwatch": "watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...]",
     "pcap": "read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE",
     "headers": "read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml]",
@@ -379,8 +380,11 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--everything", action="store_true", help="this Mac's own log: everything it writes, not only sign-ins, administrator rights and other programs' errors")
     dt = ap.add_argument_group("detect", "Takes logs as logs does: files, folders, - or, without any, this computer's own log, and the store with --stored. --filter, --since, --until, "
                                "--zone, --log-format and --store-file work the same. It exits with 1 if no rule found anything.")
-    dt.add_argument("--rules", metavar="FOLDER", action="append", default=[], help="the rules to try (with logs --collect, those that watch), instead of hearthglyph's own and those that --update fetched: Sigma rules, "
-                    "a file (.yml), a folder with everything in it, or a .zip. own and fetched stand for those two, and known for the lists that --known-bad shows. It can be given more than once")
+    dt.add_argument("--rules", metavar="FOLDER", action="append", default=[], help="the rules to try (with logs --collect, those that watch), instead of hearthglyph's own, those that --update fetched and those of yours that are kept: Sigma rules, "
+                    "a file (.yml), a folder with everything in it, or a .zip. own, fetched and kept stand for those three, and known for the lists that --known-bad shows. It can be given more than once")
+    dt.add_argument("--keep-rule", metavar="FILE", default="", help="keep a file of rules of your own, so that they're used from now on, by a collector that's running too. hearthglyph detectedit writes one")
+    dt.add_argument("--kept-rules", action="store_true", help="list the rules of your own that are kept (--format json too)")
+    dt.add_argument("--forget-rule", metavar="NAME", default="", help="don't keep a rule any more, with the others in its file, by its title or the file's name. The alerts it gave stay")
     dt.add_argument("--rule-set", metavar="SET", choices=["core", "core+", "core++", "all"], default="", help="with --update: which of Sigma's published rules to fetch, core "
                     "(the usual), core+, core++ or all. Each has more rules than the one before, and more false alarms")
     dt.add_argument("--at-least", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="",
@@ -837,6 +841,9 @@ def _scene(w: str, args: argparse.Namespace):
     if w == "formatedit":
         from .bench.formatedit import FormatEditor
         return FormatEditor(args.args[0] if args.args else None, args.args[1] if len(args.args) > 1 else None), "log format editor"
+    if w == "detectedit":
+        from .bench.detectedit import DetectEditor
+        return DetectEditor(args.args[0] if args.args else None, args.args[1:] if args.args else ()), "detection rule editor"
     if w == "armouryedit":
         from .bench.armouryedit import ArmouryEditor
         return ArmouryEditor(args.args[0] if args.args else None), "armoury editor"
@@ -1002,6 +1009,9 @@ def _launch(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if args.template == "logs":
             print(f"\nnext:\n  cd {folder}\n  hearthglyph formatedit oven.logformat oven.txt\n  hearthglyph logs --log-format oven.logformat --tries\n"
                   "  hearthglyph logs --log-format oven.logformat oven.txt\n  pytest")
+            return 0
+        if args.template == "detect":
+            print(f"\nnext:\n  cd {folder}\n  hearthglyph detectedit oven.yml oven.jsonl\n  hearthglyph detect --rules oven.yml oven.jsonl\n  pytest")
             return 0
         if args.template == "protocol":
             print(f"\nnext:\n  cd {folder}\n  python sample.py\n  hearthglyph pcap sample.pcap --protocol protocol.json\n  pytest")
@@ -2368,6 +2378,7 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from .bench.ownlog import read_own_log
     from .bench.rulesets import fetch_rules, load_rules
     from .bench.sigma import Reason
+    from .bench.tryrule import log_sample
     from .errors import HearthglyphException
     from .term.logs import QueryError
     from .term.width import wrap
@@ -2396,6 +2407,13 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if args.format == "csv":
             ap.error("responses are printed as --format text or json")
         return _respond(args, ap)
+    if args.keep_rule or args.kept_rules or args.forget_rule:
+        if bool(args.keep_rule) + args.kept_rules + bool(args.forget_rule) > 1 or args.alerts or args.args or args.stored or args.rules or args.update or args.unused or args.coverage or args.filter or args.since or (
+                args.until or args.at_least or args.normal or args.normal_here or args.not_normal or args.risks or args.cases or args.case or args.new_case or args.known_bad or args.store_file) or args.format and not args.kept_rules:
+            ap.error("--keep-rule, --kept-rules and --forget-rule go by themselves, with --format for --kept-rules")
+        if args.format == "csv":
+            ap.error("--kept-rules prints --format text or json")
+        return _kept_rules(args, ap)
     if args.list_level and not args.add_list or args.new_list_key and not args.fetch_list:
         ap.error("--list-level goes with --add-list, and --new-list-key with --fetch-list")
     lists = [bool(x) for x in (args.known_bad, args.fetch_list, args.update_lists, args.add_list, args.forget_list, args.look_up)]
@@ -2456,8 +2474,11 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
             if not on:
                 return 0
         usual = not args.rules or "fetched" in args.rules
+
+        def sample() -> Reading:
+            return log_sample(args.args, args.store_file or None, formats=formats) if paths or args.stored else read_own_log(since, until, everything=args.everything, most=20_000)
         if not args.format and not args.unused and not args.coverage and sys.stdout.isatty() and "-" not in args.args:
-            run_detect(find, around if args.stored else None, fetch_rules if usual else None, args.store_file or None, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            run_detect(find, around if args.stored else None, fetch_rules if usual else None, args.store_file or None, sample, mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
             return 0
         got = find()
     except KeyboardInterrupt:
@@ -2519,6 +2540,40 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if got.without or got.not_used:
         print("· --unused lists them, and why", file=sys.stderr)
     return 0 if got.found else 1
+
+
+def _kept_rules(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """Keep a rule of your own, list those that are kept, or take one away."""
+    import json
+    from pathlib import Path
+    from .bench.logs import one_line
+    from .bench.rulesets import forget_rules, keep_rules, kept_folder, kept_rules
+    from .errors import HearthglyphException
+    try:
+        if args.keep_rule:
+            try:
+                text = Path(args.keep_rule).expanduser().read_text(encoding="utf-8-sig")
+            except (OSError, UnicodeDecodeError) as e:
+                ap.error(f"can't read {args.keep_rule}: {getattr(e, 'strerror', '') or 'it is not text in UTF-8'}")
+            print(f"kept in {keep_rules(text)}")
+            print("· a collector that watches with the usual rules takes it up within a minute. hearthglyph detect --stored tries it now", file=sys.stderr)
+            return 0
+        if args.forget_rule:
+            print(f"{forget_rules(args.forget_rule).name} isn't kept any more. The alerts it gave stay")
+            return 0
+    except HearthglyphException as e:
+        ap.error(one_line(e.message, 1000) + (f" ({e.hint})" if e.hint else ""))
+    rules, problems = kept_rules()
+    if args.format == "json":
+        print(json.dumps([{"rule": r.title, "id": r.id, "level": r.level, "for": r.for_log, "file": r.path} for r in rules], indent=2))
+    else:
+        for r in rules:
+            print(f"{r.level.upper():<14}{one_line(r.title, 200)}\n{'':14}for {r.for_log} · {one_line(r.path, 600)}")
+    for p in problems:
+        print("✖ " + one_line(p, 1000), file=sys.stderr)
+    if not rules and not problems:
+        print(f"· none yet: hearthglyph detectedit writes one. They're kept in {kept_folder()}", file=sys.stderr)
+    return 1 if problems else 0
 
 
 def _notify(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

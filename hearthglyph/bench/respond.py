@@ -239,6 +239,8 @@ def load_responses() -> tuple[list[Response], list[str]]:
         try:
             mine += read_responses(path)
         except ResponseError as e:
+            if not path.exists():                                      # it was taken away just now
+                continue
             problems.append(e.message + (f" ({e.hint})" if e.hint else ""))
     have = {x.title.lower() for x in mine}
     own = parse_responses(OWN.read_text(encoding="utf-8"))

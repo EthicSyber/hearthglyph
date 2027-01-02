@@ -11,7 +11,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--log FILE] [--host] [--players PLAYERS] [--port PORT]
                    [--name NAME] [--join ADDRESS] [--key KEY] [--lag MS]
                    [--as VIEW] [--follow]
-                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall,logs}]
+                   [--template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall,logs,detect}]
                    [--out FILE] [--main FILE] [--recipe STEPS] [--magic]
                    [--describe] [--text TEXT] [--list] [--own DOMAINS]
                    [--format {text,json,csv,markdown}] [--defang] [--refang]
@@ -41,6 +41,7 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--step HOW LONG] [--top N] [--search NAME] [--searches]
                    [--save-search NAME] [--forget-search NAME]
                    [--store-file FILE] [--everything] [--rules FOLDER]
+                   [--keep-rule FILE] [--kept-rules] [--forget-rule NAME]
                    [--rule-set SET] [--at-least LEVEL] [--coverage] [--alerts]
                    [--normal] [--normal-here ALERT] [--because WHY]
                    [--not-normal NUMBER] [--risks] [--cases]
@@ -71,20 +72,20 @@ positional arguments:
                         arena, climb, leveledit, adventures, mapedit,
                         spriteedit, join, watch, play, view, new, decode, url,
                         http, ip, dns, sockets, ports, scan, checkedit,
-                        firewall, logs, detect, formatedit, netwatch, pcap,
-                        headers, ruleedit, colors, fx, particles, cyber,
-                        retro, ui, bigtext, road, monsteredit, defence,
-                        mission, rtsmap, unitedit, lootedit, delve, wing,
-                        drive, hearth, fall, beat, banners, front, hold,
-                        crypt, dungeon, dungeonedit, stageedit, fighteredit,
-                        moveedit, duel, trials, talos, moor, novel, vania,
-                        deep, translate, pack, storyedit, replay, arcade,
-                        fight, training, versus, frames, paths, tactics,
-                        jobedit, tracker, tacticsmap, rts, atlas, loot, minds,
-                        genlab, sectors, 3d, world, shoot, worldedit,
-                        armouryedit, modeledit, models, distort, sprites, iso,
-                        steampunk, weather, sounds, sequencer, voices, fxedit,
-                        a card game key, or a Python file
+                        firewall, logs, detect, formatedit, detectedit,
+                        netwatch, pcap, headers, ruleedit, colors, fx,
+                        particles, cyber, retro, ui, bigtext, road,
+                        monsteredit, defence, mission, rtsmap, unitedit,
+                        lootedit, delve, wing, drive, hearth, fall, beat,
+                        banners, front, hold, crypt, dungeon, dungeonedit,
+                        stageedit, fighteredit, moveedit, duel, trials, talos,
+                        moor, novel, vania, deep, translate, pack, storyedit,
+                        replay, arcade, fight, training, versus, frames,
+                        paths, tactics, jobedit, tracker, tacticsmap, rts,
+                        atlas, loot, minds, genlab, sectors, 3d, world, shoot,
+                        worldedit, armouryedit, modeledit, models, distort,
+                        sprites, iso, steampunk, weather, sounds, sequencer,
+                        voices, fxedit, a card game key, or a Python file
   ARG                   a file for play, duel, climb, crypt, models, world,
                         shoot, worldedit, armouryedit, modeledit, frames,
                         moveedit, fighteredit, stageedit, mapedit, leveledit,
@@ -127,7 +128,7 @@ view and new:
                         conversation, put back together; firewall --blocked:
                         what's stopped, as it happens; logs: events as they
                         happen, this computer's own or those added to files
-  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall,logs}
+  --template {app,tool,adventure,platformer,dungeon,fighter,roguelike,shooter,strategy,tactics,rhythm,blocks,match,racer,shmup,novel,deck,vania,protocol,check,firewall,logs,detect}
                         new: app = a task list: table, changeable keys,
                         palette, saving and a remembered layout; tool = a
                         command-line tool: a form from argparse, background
@@ -188,7 +189,10 @@ view and new:
                         connections to try on them, and tests; logs = a log
                         format of your own, so hearthglyph logs can read a
                         program's log: the format with lines to try it on, a
-                        sample log, and tests
+                        sample log, and tests; detect = detection rules of
+                        your own for hearthglyph detect: one about a single
+                        event and one about several, a log they find something
+                        in, one they shouldn't, and tests
 
 pack:
   --out FILE            pack: where to write the packed file (NAME.pyz).
@@ -472,11 +476,20 @@ detect:
   Takes logs as logs does: files, folders, - or, without any, this computer's own log, and the store with --stored. --filter, --since, --until, --zone, --log-format and --store-file work the same. It exits with 1 if no rule found anything.
 
   --rules FOLDER        the rules to try (with logs --collect, those that
-                        watch), instead of hearthglyph's own and those that
-                        --update fetched: Sigma rules, a file (.yml), a folder
-                        with everything in it, or a .zip. own and fetched
-                        stand for those two, and known for the lists that
-                        --known-bad shows. It can be given more than once
+                        watch), instead of hearthglyph's own, those that
+                        --update fetched and those of yours that are kept:
+                        Sigma rules, a file (.yml), a folder with everything
+                        in it, or a .zip. own, fetched and kept stand for
+                        those three, and known for the lists that --known-bad
+                        shows. It can be given more than once
+  --keep-rule FILE      keep a file of rules of your own, so that they're used
+                        from now on, by a collector that's running too.
+                        hearthglyph detectedit writes one
+  --kept-rules          list the rules of your own that are kept (--format
+                        json too)
+  --forget-rule NAME    don't keep a rule any more, with the others in its
+                        file, by its title or the file's name. The alerts it
+                        gave stay
   --rule-set SET        with --update: which of Sigma's published rules to
                         fetch, core (the usual), core+, core++ or all. Each
                         has more rules than the one before, and more false
@@ -659,6 +672,7 @@ Card games can be opened directly by key: holdem, blackjack, video_poker, hearts
 | `logs` | read logs of any kind into the same fields, and filter them: system, web server, Windows (.evtx too), macOS, JSON. Without a file, this computer's own: hearthglyph logs [FILE ...] |
 | `detect` | try detection rules (Sigma's) on logs of any kind, and say which found something, and why: hearthglyph detect [FILE ...] |
 | `formatedit` | the log format editor: say how a log of your own is written, tried on its lines as you type: hearthglyph formatedit [FILE.logformat] [LOG] |
+| `detectedit` | the detection rule editor: say what to look for in logs, tried on yours as you type, with a warning if it would go off all the time: hearthglyph detectedit [FILE.yml] [LOG ...] |
 | `netwatch` | watch hosts' latency and loss and your network's traffic, live: hearthglyph netwatch [HOST ...] |
 | `pcap` | read a packet capture (.pcap, .pcapng), or capture live with --capture: hearthglyph pcap FILE |
 | `headers` | read an email's headers: its route, SPF/DKIM/DMARC, who sent it, warning signs: hearthglyph headers [FILE.eml] |

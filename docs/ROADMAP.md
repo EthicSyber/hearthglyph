@@ -80,3 +80,4 @@ the last.
 - cases that gather alerts, events and notes, and save as a report (built: `hearthglyph detect --cases`)
 - notifications of new alerts, on this computer or to a web address you choose (built: `hearthglyph detect --notify`)
 - response playbooks that propose, never apply, without you (built: `hearthglyph detect --respond`, `hearthglyph firewall --block`)
+- a workshop for rules of your own, tried on your own logs as you type (built: `hearthglyph detectedit`, `hearthglyph new --template detect`)

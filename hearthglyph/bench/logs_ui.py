@@ -295,6 +295,8 @@ class EventScene(Scene):
     :param around: what gives the events just before one and just after it, itself among them, of the same computer or of all of them. It's run
         in the background
     :param keep: what puts an event in a case, for ``c``
+
+    ``w`` writes a detection rule that finds events like it.
     """
 
     def __init__(self, event: Event, around: "Callable[[Event, bool], list[Event]] | None" = None, keep: "Callable[[Event], None] | None" = None):
@@ -309,6 +311,7 @@ class EventScene(Scene):
         self.top = 0
         self.keymap = Keymap(name="Event")
         self.keymap.add("Copy the log's own words", self.copy, "ctrl+y", group="Event")
+        self.keymap.add("Write a detection rule that finds it", self.write, "w", group="Event")
         if keep is not None:
             self.keymap.add("Put it in a case", lambda: keep(self.event), "c", group="Event")
         if around is not None:
@@ -344,6 +347,12 @@ class EventScene(Scene):
         """Show what happened around the chosen event, with times counted from it."""
         self.origin = self.event
         self.look()
+
+    def write(self) -> None:
+        """Write a detection rule that finds the event, in the editor."""
+        from .detectedit import DetectEditor
+        from .tryrule import rule_from_event
+        self.app.push(DetectEditor(text=rule_from_event(self.event), wanted=self.event))
 
     def copy(self) -> None:
         """Copy the event as the log had it."""
@@ -405,6 +414,7 @@ class EventScene(Scene):
             hints.append(("h", "every computer" if self.one_host else "only this computer"))
         if self.keep is not None:
             hints.append(("c", "to a case"))
+        hints.append(("w", "write a rule"))
         key_hints(s, H - 1, [*hints, ("ctrl+y", "copy the log's own words"), ("esc", "back")])
 
     def _draw_near(self, s: Surface, r: Rect) -> None:

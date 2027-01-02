@@ -1398,6 +1398,10 @@ Log Format Editor
 = Editor de formatos de registro
 how a log of your own is written
 = cómo se escribe un registro tuyo
+Detection Rule Editor
+= Editor de reglas de detección
+what to look for in your logs
+= qué buscar en tus registros
 The Network
 = La red
 devices · ports · names · requests · captures

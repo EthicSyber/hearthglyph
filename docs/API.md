@@ -123,6 +123,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: trying rules on logs](#workbench-trying-rules-on-logs)
 - [Workbench: rules over several events](#workbench-rules-over-several-events)
 - [Workbench: the detection screens](#workbench-the-detection-screens)
+- [Workbench: trying a detection rule](#workbench-trying-a-detection-rule)
+- [Workbench: the detection rule editor](#workbench-the-detection-rule-editor)
 - [Workbench: rules that watch](#workbench-rules-that-watch)
 - [Workbench: the alerts screens](#workbench-the-alerts-screens)
 - [Workbench: who stands out](#workbench-who-stands-out)
@@ -9407,10 +9409,13 @@ down go from one event to the next, enter counts the time from the chosen one, a
     in the background
 - `keep` — what puts an event in a case, for `c`
 
+`w` writes a detection rule that finds events like it.
+
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.look() -> None` — Find what happened around the event.
 - `.hosts() -> None` — Show what happened on every computer, or only on the one the event is from.
 - `.from_here() -> None` — Show what happened around the chosen event, with times counted from it.
+- `.write() -> None` — Write a detection rule that finds the event, in the editor.
 - `.copy() -> None` — Copy the event as the log had it.
 - `.lines(width: int) -> list[tuple[str, Any]]` — What's shown, with a style for each line.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
@@ -9713,17 +9718,18 @@ Tries rules over several events. `hearthglyph.bench.detect.Detector` has one, an
 
 `hearthglyph.bench.detect_ui`
 
-### `DetectScene(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None, store: 'str | os.PathLike[str] | None' = None)`
+### `DetectScene(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None, store: 'str | os.PathLike[str] | None' = None, sample: 'Callable[[], Reading] | None' = None)`
 
 *class* · extends `Scene`
 
 The rules that found something, the most serious first, with the chosen one below. Enter shows its events, `n` lists the rules that can't be used or had
-nothing to look at, `c` says which can work on each computer and what to turn on for the rest, `L` shows the lists of known bad things, and `r` does it all again.
+nothing to look at, `c` says which can work on each computer and what to turn on for the rest, `L` shows the lists of known bad things, `w` writes a rule of your own, and `r` does it all again.
 
 - `work` — what's been found, or what finds it (it's run in the background)
 - `around` — what gives the events around one, for `hearthglyph.bench.logs_ui.EventScene`
 - `fetch` — what fetches the published rules, for `u`: `hearthglyph.bench.rulesets.fetch_rules`
 - `store` — the store whose alerts `a` shows (this account's own unless you say)
+- `sample` — what gives the events that a rule is tried on in the editor, for `w`
 
 - `.on_enter() -> None` — Called when the scene is pushed onto the stack.
 - `.refresh() -> None` — Try the rules again.
@@ -9731,18 +9737,23 @@ nothing to look at, `c` says which can work on each computer and what to turn on
 - `.current` — What the chosen rule found.
 - `.unused() -> None` — Show the rules that aren't used, and why.
 - `.coverage() -> None` — Show which rules can work on each computer.
+- `.write() -> None` — Write a rule of your own, tried on the same events.
 - `.alerts() -> None` — Show the alerts that were kept while logs were gathered.
 - `.lists() -> None` — Show the lists of known bad things.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `FoundScene(found: Found, around: 'Callable[[Event, bool], list[Event]] | None' = None)`
+### `FoundScene(found: Found, around: 'Callable[[Event, bool], list[Event]] | None' = None, sample: 'Callable[[], Reading] | None' = None, edit: bool = True)`
 
 *class* · extends `Scene`
 
 One rule: what it looks for, in words, and below it the events it found. Up and down go from one event to the next, with why it was found, and enter shows the
-event in full, or the events behind it if the rule is about several together.
+event in full, or the events behind it if the rule is about several together. `e` opens a copy of the rule in the editor.
 
+- `sample` — what gives the events that it's tried on there
+- `edit` — False if it's the editor that shows this
+
+- `.edit() -> None` — Open the rule in the editor.
 - `.open() -> None` — Show the chosen event in full, or the events behind it.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
@@ -9777,11 +9788,129 @@ Which rules can work on a computer, and what to turn on for the rest. Left and r
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
-### `run_detect(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None, store: 'str | os.PathLike[str] | None' = None, **app_options: Any) -> None`
+### `edit_rule(app: App, rule: SigmaRule, sample: 'Callable[[], Reading] | None' = None) -> None`
+
+*function*
+
+Open a rule in the editor: its file if it's one of yours that's kept, or else a copy, which takes its place once it's kept.
+
+### `run_detect(work: 'Detections | Callable[[], Detections]', around: 'Callable[[Event, bool], list[Event]] | None' = None, fetch: 'Callable[[], RuleSet] | None' = None, store: 'str | os.PathLike[str] | None' = None, sample: 'Callable[[], Reading] | None' = None, **app_options: Any) -> None`
 
 *function*
 
 Open the detection screen.
+
+## Workbench: trying a detection rule
+
+`hearthglyph.bench.tryrule` — What ``hearthglyph detectedit`` uses: what a rule finds in a sample of your logs, and whether that's too often.
+
+### `log_sample(logs: 'Sequence[str | os.PathLike[str]]' = (), store: 'str | os.PathLike[str] | None' = None, most: int = 20000, formats: 'Sequence[LogFormat] | None' = None) -> Reading`
+
+*function*
+
+Events to try rules on, the latest `most`: those of files, or else those in the store, or if nothing is there, those of this computer's own log. Its first note says where they're from.
+
+- `logs` — files and folders
+- `store` — the store's file (this account's own unless you say)
+:raises LogError: they can't be read
+
+### `try_rules(rules: Iterable[SigmaRule], events: Sequence[Event]) -> RuleTrial`
+
+*function*
+
+Try rules on events, all at once.
+
+### `RuleTrial(rules: Iterable[SigmaRule], events: Sequence[Event])`
+
+*class*
+
+Rules being tried on events, a few at a time, so that a screen can go on meanwhile: call `go` until it's `done`. `tried` has a `TriedRule` for each rule that can
+find something by itself.
+
+- `rules` — what `hearthglyph.bench.sigma.parse_rules` gave
+- `events` — the events, in order of time
+
+- `.go(most: int = 500) -> None` — Try them on the next events.
+
+### `TriedRule(rule: SigmaRule, looked: int = 0, found: Found = <factory>, alerts: int = 0, seconds: float = 0.0, gave_up: str = '')`
+
+*class*
+
+What came of trying one rule: how many of the events are of the kind it's for (`looked`), what it `found`, and how many `alerts` that would have been, as the same thing again
+within a day is one alert. `seconds` is how long the sample is, from its first event to its last.
+
+- `.a_day(n: int) -> 'float | None'` — How many that is in a day. None if the sample is shorter than an hour, which is too short to say.
+- `.said` — What came of it, in a line.
+- `.warnings` — Why it would go off too often to be of use.
+
+### `exceptions(found: Found, hit: 'Hit | None' = None) -> list[LeftOut]`
+
+*function*
+
+What could be left out, going by one of the things a rule found (the latest unless you say): what's the same in most of them first. What's the same in all of them is last, as nothing
+would be left.
+
+### `LeftOut(field: str, value: str, count: int, of: int)`
+
+*class*
+
+Something that could be left out of what a rule finds: a `field` with a `value`, which `count` of the events it found have, out of `of`.
+
+- `.text` — It in words.
+
+### `leave_out(text: str, rule: SigmaRule, one: LeftOut) -> str`
+
+*function*
+
+A rule's text with an exception added: what has that value in that field isn't found any more.
+
+- `text` — the file, which can have other rules in it
+- `rule` — the rule, as it was read from that text
+:raises SigmaError: it's written in a way that this can't add to
+
+### `rule_from_event(event: Event) -> str`
+
+*function*
+
+A rule to start from that finds an event, and others like it: of the same log, in which the same happened, or by the same program with the same number, or that begin with the same
+words. What it's about, such as the user and the address, is there as comments.
+
+## Workbench: the detection rule editor
+
+`hearthglyph.bench.detectedit`
+
+### `DetectEditor(path: 'str | Path | None' = None, logs: 'Sequence[str | os.PathLike[str]]' = (), text: str = '', sample: 'Callable[[], Reading] | None' = None, wanted: 'Event | None' = None)`
+
+*class* · extends `Scene`
+
+The editor (see the module's notes).
+
+- `path` — the file to edit; one that isn't there yet is made when you save
+- `logs` — logs to try it on
+- `text` — a rule to start from, instead of a file
+- `sample` — what gives the events to try it on, instead of `logs` (it's run in the background): `hearthglyph.bench.tryrule.log_sample`
+- `wanted` — an event that the rule should find. Whether it does is shown first
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.load() -> None` — Read the logs it's tried on, in the background.
+- `.changed` — Whether there's something to save.
+- `.update(dt: float) -> None` — Go on trying the rule, a little at a time.
+- `.tried` — What came of the rule the cursor is in, or else of the first that found something.
+- `.save() -> None` — Save the file, asking for a name if it has none.
+- `.keep() -> None` — Keep it, so that it's used from now on.
+- `.leave() -> None` — Close it, asking first if something isn't saved.
+- `.to_problem() -> None` — Go to the line with the mistake.
+- `.show() -> None` — Show everything it found.
+- `.add() -> None` — Choose something a rule can have, and add it.
+- `.leave_out() -> None` — Choose something that what it found has in common, and add it as an exception.
+- `.handle(ev: Any) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `new_rule() -> str`
+
+*function*
+
+What a new file starts as.
 
 ## Workbench: rules that watch
 
@@ -9848,7 +9977,7 @@ the cases. `L` shows the lists of known bad addresses, names and files, and `o` 
 *class* · extends `_Alerts`
 
 One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. `w`, `d`, `n` and `c` do what
-they do in the list.
+they do in the list, and `e` opens its rule in the editor.
 
 - `events` — the events behind it, if the store may not have them any more
 
@@ -9858,6 +9987,7 @@ they do in the list.
 - `.normal() -> None` — Say that it's normal here.
 - `.normals() -> None` — Show what's normal here.
 - `.respond() -> None` — Show what to check about it, and what could be done.
+- `.edit() -> None` — Open its rule in the editor.
 - `.case() -> None` — Put it in a case.
 - `.lines() -> list[tuple[str, str]]` — What's shown above the events, and what each line is: `title`, `level`, `head`, `text` or `muted`.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
@@ -10424,9 +10554,9 @@ Open the cases screen.
 
 *function*
 
-The rules to use: those in files, folders and .zip files, or without any, hearthglyph's own and those that were fetched.
+The rules to use: those in files, folders and .zip files, or without any, hearthglyph's own, those that were fetched and those of yours that are kept.
 
-- `paths` — as for `hearthglyph.bench.sigma.read_rules`. `own` and `fetched` stand for those two, and `known` for the lists of
+- `paths` — as for `hearthglyph.bench.sigma.read_rules`. `own`, `fetched` and `kept` stand for those three, and `known` for the lists of
     known bad things that are kept here (:mod:`hearthglyph.bench.knownbad`), if nothing there has that name. Without any, those are used too
 :raises SigmaError: something that's named can't be read, or nothing has been fetched
 
@@ -10445,6 +10575,44 @@ Get the latest published rules, and keep them for the next time. What was fetche
 *function*
 
 The published rules that have been fetched, or None if none were.
+
+### `keep_rules(text: str) -> Path`
+
+*function*
+
+Keep a file of rules, so that they're used from now on, by a collector that's running too. One whose first rule has the same title is replaced.
+
+:returns: where it's kept
+:raises SigmaError: a rule in it can't be used
+
+### `kept_rules() -> tuple[list[SigmaRule], list[str]]`
+
+*function*
+
+The rules of your own that are kept, and what's wrong with those that can't be used.
+
+### `forget_rules(name: str) -> Path`
+
+*function*
+
+Don't keep a file of rules any more. The alerts they gave stay.
+
+- `name` — the title of a rule in it, or the file's name
+:raises SigmaError: there's none with that name
+
+### `kept_folder() -> Path`
+
+*function*
+
+Where the rules of your own are that are used from now on, in files called something.yml. It may not be there yet.
+
+### `rule_text(rule: SigmaRule) -> str`
+
+*function*
+
+A rule as it's written in its file, with the rules in there that it goes by, if it's about several events. Comments are there too.
+
+:raises SigmaError: it isn't from a file, or it's not there any more
 
 ### `rules_stamp(paths: 'Iterable[str | Path]' = ()) -> object`
 

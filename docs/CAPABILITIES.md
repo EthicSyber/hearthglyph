@@ -551,6 +551,7 @@ hearthglyph new my-protocol --template protocol # a network protocol described i
 hearthglyph new my-checks --template check      # checks of your own for scans, with pretend devices to try them on
 hearthglyph new my-rules --template firewall    # firewall rules for every system in one file, connections to try on them, and tests
 hearthglyph new my-logs --template logs         # a log format of your own, with lines to try it on, a sample log, and tests
+hearthglyph new my-rules --template detect      # detection rules of your own, logs they should and shouldn't find something in, and tests
 hearthglyph pack my-mine                       # the game, its files and hearthglyph as my-mine.pyz:
                                                #   python my-mine.pyz runs it anywhere, nothing to install
 ```
@@ -1129,7 +1130,8 @@ hearthglyph detect --stored --coverage                   # which can work on eac
 |---|---|
 | hearthglyph's own | 23, about what matters on any computer and needs nothing turned on: a cleared log, a new administrator, a sign-in from the internet, one that works after ten that failed, Defender turned off, a service installed from an odd place, and so on |
 | Sigma's published ones | over a thousand, by hundreds of authors. `--update` fetches [their latest release](https://github.com/SigmaHQ/sigma/releases) from GitHub, only when you ask: `u` on the screen does too |
-| yours | `--rules` takes a file, a folder or a .zip, and then only those are used. `--rules own --rules fetched --rules mine/` has them all |
+| yours, kept | those you keep with `--keep-rule`, or `f6` in the editor. They're used whenever you name none, and one with the same id takes the other's place |
+| others | `--rules` takes a file, a folder or a .zip, and then only those are used. `--rules own --rules fetched --rules kept --rules mine/` has them all |
 
 `--update --rule-set core+` fetches a larger set, and `core++` and `all` larger ones still, each with more false alarms. The published rules are under the
 [Detection Rule License](https://github.com/SigmaHQ/Detection-Rule-License), which asks that whoever wrote a rule is named with what it finds, so they always are.
@@ -1140,6 +1142,33 @@ what it looks for in words, what else can set it off, and its events. `n` lists 
 **What it can't tell you:** a rule only finds what a log has. Most rules for Windows need records of programs starting, which Windows
 doesn't keep until it's told to. So it always says how many rules had no event of their kind to look at, and how many can't be used: those for kinds of
 log that aren't read (cloud services, most network devices), and exceptions to other rules. Finding nothing doesn't mean that nothing happened.
+
+**Rules of your own:** `hearthglyph detectedit` is an editor for them. Beside the rule it shows what it finds in your logs while you type.
+
+```sh
+hearthglyph detectedit                                   # a new rule, tried on the store, or on this computer's own log if there's none
+hearthglyph detectedit oven.yml oven.jsonl               # a file, tried on logs that you name
+hearthglyph detect --keep-rule oven.yml                  # use it from now on. f6 in the editor does too
+hearthglyph detect --kept-rules
+hearthglyph detect --forget-rule oven.yml
+hearthglyph new my-rules --template detect               # two rules, a log they find something in, one they shouldn't, and tests
+```
+
+| Key | What it does |
+|---|---|
+| `f2` | everything the rule finds, with why |
+| `ctrl+t` | leave out something that's usual: choose what the events have in common, and the exception is written for you |
+| `ctrl+n` | add something a rule can have: values, networks, patterns, words, exceptions, or only if there are many of them |
+| `ctrl+g` | go to the mistake |
+| `f5` | read the logs again |
+| `ctrl+s` `f6` | save the file, and keep the rule so that it's used from now on |
+
+- It says how often the rule would have gone off, for how many of the events of its kind, and how many alerts that is. It warns you if that's too often to be of use: more than ten alerts a day,
+  or a quarter of all the events of its kind.
+- It's tried on the latest 20,000 events, so a rule that finds nothing may only be about something that hasn't happened. If there's no event of its kind at all, it says so.
+- You don't have to start from nothing. `w` on an event, in `hearthglyph logs` and everywhere else, writes a rule that finds it. `e` on a rule that found something, or on an alert, opens that rule:
+  hearthglyph's own and the published ones as a copy, which takes their place once you keep it.
+- A collector that's running takes up a rule you keep within a minute, unless it was started with `--rules`.
 
 **Rules that watch:** while `hearthglyph logs --collect` gathers, the rules are tried on each event as it comes, from every computer that sends here. What they find is
 said at once, and kept in the store beside the events.

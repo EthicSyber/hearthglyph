@@ -1,0 +1,6 @@
+{"time": "2026-12-30T05:00:00+00:00", "level": "info", "program": "oven", "message": "oven 2 is at 180 degrees", "oven": 2, "heat": 180, "mode": "baking"}
+{"time": "2026-12-30T05:02:10+00:00", "level": "warn", "program": "door", "message": "wrong code", "door": "back"}
+{"time": "2026-12-30T05:02:31+00:00", "level": "info", "program": "door", "message": "opened by the baker", "door": "back"}
+{"time": "2026-12-30T06:00:00+00:00", "level": "info", "program": "oven", "message": "oven 2 is at 251 degrees", "oven": 2, "heat": 251, "mode": "baking"}
+{"time": "2026-12-30T14:00:00+00:00", "level": "info", "program": "oven", "message": "oven 2 is at 310 degrees", "oven": 2, "heat": 310, "mode": "cleaning"}
+{"time": "2026-12-30T15:00:00+00:00", "level": "info", "program": "oven", "message": "oven 2 is at 240 degrees", "oven": 2, "heat": 240, "mode": "baking"}

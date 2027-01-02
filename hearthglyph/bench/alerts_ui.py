@@ -20,6 +20,7 @@ from .logs_ui import EventScene, _aside, _short_time, _trouble
 from .logstore import Alert, LogStore, Normal
 from .risk import Risk, risk_scores
 from .sigma import RULE_LEVELS
+from .tryrule import log_sample
 
 __all__ = ["AlertsScene", "AlertScene", "NormalScene", "RisksScene", "run_alerts", "run_risks"]
 
@@ -287,7 +288,7 @@ class AlertsScene(_Alerts):
 
 class AlertScene(_Alerts):
     """One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. ``w``, ``d``, ``n`` and ``c`` do what
-    they do in the list.
+    they do in the list, and ``e`` opens its rule in the editor.
 
     :param events: the events behind it, if the store may not have them any more
     """
@@ -301,7 +302,8 @@ class AlertScene(_Alerts):
         self.top = 0
         self.keymap = Keymap(name="Alert")
         for name, do, key in (("The event in full, and what happened around it", self.open, "enter"), ("You've looked at it, or you haven't", self.done, "d"),
-                              ("It's normal here", self.normal, "n"), ("What's normal here", self.normals, "N"), ("Put it in a case", self.case, "c"), ("What to check, and what could be done", self.respond, "w")):
+                              ("It's normal here", self.normal, "n"), ("What's normal here", self.normals, "N"), ("Put it in a case", self.case, "c"), ("What to check, and what could be done", self.respond, "w"),
+                              ("Change its rule, in the editor", self.edit, "e")):
             self.keymap.add(name, do, key, group="Alert")
 
     def on_enter(self) -> None:
@@ -353,6 +355,12 @@ class AlertScene(_Alerts):
     def respond(self) -> None:
         """Show what to check about it, and what could be done."""
         self._respond(self.alert)
+
+    def edit(self) -> None:
+        """Open its rule in the editor."""
+        from .detect_ui import edit_rule
+        from .sigma import SigmaRule
+        edit_rule(self.app, SigmaRule(self.alert.rule, id=self.alert.about.get("id", ""), path=self.alert.about.get("path", "")), lambda: log_sample(store=self.path))
 
     def case(self) -> None:
         """Put it in a case."""
@@ -413,7 +421,7 @@ class AlertScene(_Alerts):
             if here:
                 box.fill(" ", th.selection, Rect(0, y, box.width, 1))
             box.text(0, y, truncate(_event_line(events[first + y], W), box.width), th.selection if here else th.text)
-        key_hints(s, H - 1, [("↑↓", "the events"), ("enter", "in full, and around it"), ("w", "what to do"), ("d", "looked at" if not a.done else "not looked at"), ("n", "normal here"), ("c", "to a case"), ("pgup/pgdn", "scroll"), ("esc", "back")])
+        key_hints(s, H - 1, [("↑↓", "the events"), ("enter", "in full, and around it"), ("w", "what to do"), ("d", "looked at" if not a.done else "not looked at"), ("n", "normal here"), ("c", "to a case"), ("e", "change the rule"), ("pgup/pgdn", "scroll"), ("esc", "back")])
 
 
 class _Choose(Scene):

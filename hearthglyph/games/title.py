@@ -103,6 +103,7 @@ MENU: dict[str, list[MenuItem]] = {
         MenuItem("Check Editor", "checkedit", hint="what a scan looks for"),
         MenuItem("Firewall Rule Editor", "ruleedit", hint="one file for every system"),
         MenuItem("Log Format Editor", "formatedit", hint="how a log of your own is written"),
+        MenuItem("Detection Rule Editor", "detectedit", hint="what to look for in your logs"),
     ],
     "/tools": [
         MenuItem("The Network", "/network", hint="devices · ports · names · requests · captures"),

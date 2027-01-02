@@ -3,6 +3,7 @@ computer."""
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any, Callable
 
 from ..term import App, Keymap, RecordView, Scene, key_hints, panel
@@ -14,12 +15,12 @@ from ..term.width import truncate, wrap
 from .coverage import coverage_lines
 from .correlate import Burst, Hit
 from .detect import Detections, Found
-from .logs import Event, one_line
+from .logs import Event, Reading, one_line
 from .logs_ui import EventScene, _aside, _short_time, _trouble
 from .rulesets import RuleSet
 from .sigma import RULE_LEVELS, SigmaRule
 
-__all__ = ["DetectScene", "FoundScene", "BurstScene", "UnusedScene", "CoverageScene", "run_detect"]
+__all__ = ["DetectScene", "FoundScene", "BurstScene", "UnusedScene", "CoverageScene", "edit_rule", "run_detect"]
 
 _COLUMNS = ("level", "times", "rule", "last", "computers", "for")
 
@@ -31,16 +32,18 @@ def _style(level: str) -> Any:
 
 class DetectScene(Scene):
     """The rules that found something, the most serious first, with the chosen one below. Enter shows its events, ``n`` lists the rules that can't be used or had
-    nothing to look at, ``c`` says which can work on each computer and what to turn on for the rest, ``L`` shows the lists of known bad things, and ``r`` does it all again.
+    nothing to look at, ``c`` says which can work on each computer and what to turn on for the rest, ``L`` shows the lists of known bad things, ``w`` writes a rule of your own, and ``r`` does it all again.
 
     :param work: what's been found, or what finds it (it's run in the background)
     :param around: what gives the events around one, for :class:`~hearthglyph.bench.logs_ui.EventScene`
     :param fetch: what fetches the published rules, for ``u``: :func:`~hearthglyph.bench.rulesets.fetch_rules`
     :param store: the store whose alerts ``a`` shows (this account's own unless you say)
+    :param sample: what gives the events that a rule is tried on in the editor, for ``w``
     """
 
     def __init__(self, work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None,
-                 fetch: "Callable[[], RuleSet] | None" = None, store: "str | os.PathLike[str] | None" = None) -> None:
+                 fetch: "Callable[[], RuleSet] | None" = None, store: "str | os.PathLike[str] | None" = None, sample: "Callable[[], Reading] | None" = None) -> None:
+        self.sample = sample
         self.fetch, self.store = fetch, store
         self.said = ""                                                 # what came of fetching them
         self.work = work if callable(work) else None
@@ -54,6 +57,7 @@ class DetectScene(Scene):
         self.keymap.add("Which can work, and what to turn on", self.coverage, "c", group="Detect")
         self.keymap.add("The alerts that were kept while logs were gathered", self.alerts, "a", group="Detect")
         self.keymap.add("The lists of known bad addresses, names and files", self.lists, "L", group="Detect")
+        self.keymap.add("Write a rule of your own", self.write, "w", group="Detect")
         self.keymap.add("Do it again", self.refresh, "r", group="Detect")
         if fetch is not None:
             self.keymap.add("Fetch Sigma's published rules", self.update_rules, "u", group="Detect")
@@ -111,7 +115,7 @@ class DetectScene(Scene):
             if column.key == "computers":                              # the rules' names are what has to be read whole, so they have the rest of the room
                 column.width = max(9, min(22, max((len(r["computers"] or "") for r in rows), default=0)))
         self.view.table.empty_text = nothing_found(self.got)
-        self.view.table.on_select = lambda row: self.app.push(FoundScene(row["_f"], self.around))
+        self.view.table.on_select = lambda row: self.app.push(FoundScene(row["_f"], self.around, sample=self.sample))
         self.view.focused = True
 
     @property
@@ -129,6 +133,11 @@ class DetectScene(Scene):
         """Show which rules can work on each computer."""
         if self.got is not None:
             self.app.push(CoverageScene(self.got))
+
+    def write(self) -> None:
+        """Write a rule of your own, tried on the same events."""
+        from .detectedit import DetectEditor
+        self.app.push(DetectEditor(sample=self.sample))
 
     def alerts(self) -> None:
         """Show the alerts that were kept while logs were gathered."""
@@ -181,7 +190,7 @@ class DetectScene(Scene):
                 lines += [(x, th.text) for x in wrap(one_line(f.rule.description), box.width)]
                 for n, (text, style) in enumerate(lines[:box.height]):
                     box.text(0, n, truncate(text, box.width), style)
-        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used"), ("c", "what can work"), ("a", "alerts kept"), ("L", "lists")] + ([("r", "again")] if self.work is not None else []) + ([("u", "fetch rules")] if self.fetch is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
+        key_hints(s, H - 1, [("enter", "its events"), ("n", "not used"), ("c", "what can work"), ("a", "alerts"), ("L", "lists"), ("w", "write one")] + ([("r", "again")] if self.work is not None else []) + ([("u", "fetch rules")] if self.fetch is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
 
 
 def nothing_found(got: Detections) -> str:
@@ -232,16 +241,41 @@ def _why(hit: Hit, width: int) -> list[str]:
     return [x for r in hit.why for x in wrap("✓ " + one_line(r.shown(4 * width)), width)] or ["✓ nothing in it is one of the exceptions"]
 
 
+def edit_rule(app: App, rule: SigmaRule, sample: "Callable[[], Reading] | None" = None) -> None:
+    """Open a rule in the editor: its file if it's one of yours that's kept, or else a copy, which takes its place once it's kept."""
+    from ..errors import HearthglyphException
+    from .detectedit import DetectEditor
+    from .rulesets import kept_folder, rule_text
+    try:
+        mine = kept_folder() in Path(rule.path).parents
+        text = rule_text(rule)
+        app.push(DetectEditor(rule.path if mine else None, text=text, sample=sample))
+    except HearthglyphException as e:
+        app.toast(_trouble(e), "warn")
+
+
 class FoundScene(Scene):
     """One rule: what it looks for, in words, and below it the events it found. Up and down go from one event to the next, with why it was found, and enter shows the
-    event in full, or the events behind it if the rule is about several together."""
+    event in full, or the events behind it if the rule is about several together. ``e`` opens a copy of the rule in the editor.
 
-    def __init__(self, found: Found, around: "Callable[[Event, bool], list[Event]] | None" = None) -> None:
+    :param sample: what gives the events that it's tried on there
+    :param edit: False if it's the editor that shows this
+    """
+
+    def __init__(self, found: Found, around: "Callable[[Event, bool], list[Event]] | None" = None, sample: "Callable[[], Reading] | None" = None, edit: bool = True) -> None:
+        self.sample = sample
         self.found, self.around = found, around
         self.at = len(found.hits) - 1
         self.top = 0
         self.keymap = Keymap(name="Rule")
         self.keymap.add("The event in full", self.open, "enter", group="Rule")
+        self.can_edit = edit and bool(found.rule.path)
+        if self.can_edit:
+            self.keymap.add("Change the rule, in the editor", self.edit, "e", group="Rule")
+
+    def edit(self) -> None:
+        """Open the rule in the editor."""
+        edit_rule(self.app, self.found.rule, self.sample)
 
     def open(self) -> None:
         """Show the chosen event in full, or the events behind it."""
@@ -294,7 +328,7 @@ class FoundScene(Scene):
             box.text(0, y, truncate(f"{_short_time(one.event.when):19}  " + one_line(one.text, 2 * W) if isinstance(one, Burst) else _event_line(one.event, W), box.width), th.selection if here else th.text)
         for y, text in enumerate(why, box.height - len(why)):
             box.text(0, y, text, th.good)
-        key_hints(s, H - 1, [("↑↓", "each time" if together else "the events"), ("enter", "the events" if together else "in full"), ("pgup/pgdn", "scroll the rule"), ("esc", "back")])
+        key_hints(s, H - 1, [("↑↓", "each time" if together else "the events"), ("enter", "the events" if together else "in full"), ("pgup/pgdn", "scroll the rule")] + ([("e", "change the rule")] if self.can_edit else []) + [("esc", "back")])
 
 
 class BurstScene(Scene):
@@ -444,8 +478,9 @@ class CoverageScene(Scene):
 
 
 def run_detect(work: "Detections | Callable[[], Detections]", around: "Callable[[Event, bool], list[Event]] | None" = None,
-               fetch: "Callable[[], RuleSet] | None" = None, store: "str | os.PathLike[str] | None" = None, **app_options: Any) -> None:
+               fetch: "Callable[[], RuleSet] | None" = None, store: "str | os.PathLike[str] | None" = None, sample: "Callable[[], Reading] | None" = None,
+               **app_options: Any) -> None:
     """Open the detection screen."""
-    app = App(DetectScene(work, around, fetch, store), title="detect", **app_options)
+    app = App(DetectScene(work, around, fetch, store, sample), title="detect", **app_options)
     app.keymap.standard()
     app.run()

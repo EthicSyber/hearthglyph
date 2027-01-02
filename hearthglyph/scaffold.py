@@ -56,12 +56,14 @@ TEMPLATES = {
              "to try them on, and tests",
     "firewall": "firewall rules in one file for Windows, macOS and Linux, connections to try on them, and tests",
     "logs": "a log format of your own, so hearthglyph logs can read a program's log: the format with lines to try it on, a sample log, and tests",
+    "detect": "detection rules of your own for hearthglyph detect: one about a single event and one about several, a log they find something in, one they shouldn't, and tests",
 }
 
 #: Templates kept as real folders in hearthglyph/templates (copied, with placeholders filled in).
 FOLDER_TEMPLATES = ("platformer", "dungeon", "fighter", "roguelike", "shooter", "strategy", "tactics", "rhythm",
-                    "blocks", "match", "racer", "shmup", "novel", "deck", "vania", "protocol", "check", "firewall", "logs")
-_FILLED = (".py", ".md", ".txt", ".toml", ".json", ".story", ".rules", ".logformat")
+                    "blocks", "match", "racer", "shmup", "novel", "deck", "vania", "protocol", "check", "firewall", "logs",
+                    "detect")
+_FILLED = (".py", ".md", ".txt", ".toml", ".json", ".story", ".rules", ".logformat", ".yml")
 
 _ADVENTURE_README = """# {title}
 

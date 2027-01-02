@@ -1,4 +1,4 @@
-"""Where detection rules come from when you name none: hearthglyph's own, and the published ones once you've fetched them.
+"""Where detection rules come from when you name none: hearthglyph's own, the published ones once you've fetched them, and those of yours that you keep.
 
 ::
 
@@ -21,9 +21,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
-from .sigma import RuleFiles, SigmaError, read_rules
+from .sigma import RuleFiles, SigmaError, SigmaRule, parse_rules, read_rules
 
-__all__ = ["load_rules", "rules_stamp", "fetch_rules", "fetched_rules", "RuleSet", "RULE_SETS", "RULES_URL", "OWN_RULES"]
+__all__ = ["load_rules", "keep_rules", "kept_rules", "forget_rules", "kept_folder", "rule_text", "rules_stamp", "fetch_rules", "fetched_rules", "RuleSet", "RULE_SETS", "RULES_URL", "OWN_RULES"]
 
 #: Where :func:`fetch_rules` gets them, with the name of the file after it.
 RULES_URL = "https://github.com/SigmaHQ/sigma/releases/latest/download/"
@@ -132,10 +132,104 @@ def fetch_rules(name: str = "core", get: "Callable[[str], bytes] | None" = None)
     return RuleSet(name, path, _date(path), count, not same)
 
 
-def load_rules(paths: "Iterable[str | Path]" = ()) -> RuleFiles:
-    """The rules to use: those in files, folders and .zip files, or without any, hearthglyph's own and those that were fetched.
+# ------------------------------------------------------------------- your own, kept
+def kept_folder() -> Path:
+    """Where the rules of your own are that are used from now on, in files called something.yml. It may not be there yet."""
+    return _folder() / "rules"
 
-    :param paths: as for :func:`~hearthglyph.bench.sigma.read_rules`. ``own`` and ``fetched`` stand for those two, and ``known`` for the lists of
+
+def _kept_files() -> list[Path]:
+    try:
+        return sorted(p for p in kept_folder().iterdir() if p.suffix.lower() in (".yml", ".yaml") and not p.name.startswith("."))
+    except OSError:
+        return []
+
+
+def _file_name(title: str) -> str:
+    return re.sub(r"[^\w-]+", "-", title.lower()).strip("-")[:80] or "rule"
+
+
+def keep_rules(text: str) -> Path:
+    """Keep a file of rules, so that they're used from now on, by a collector that's running too. One whose first rule has the same title is replaced.
+
+    :returns: where it's kept
+    :raises SigmaError: a rule in it can't be used
+    """
+    from ..term.store import atomic_write
+    rules, bad = parse_rules(text)
+    if bad:
+        raise SigmaError(f"{bad[0][0]} can't be used: {bad[0][1]}")
+    path = kept_folder() / f"{_file_name(rules[0].title)}.yml"
+    atomic_write(path, text)
+    return path
+
+
+def kept_rules() -> tuple[list[SigmaRule], list[str]]:
+    """The rules of your own that are kept, and what's wrong with those that can't be used."""
+    files = _kept_files()
+    if not files:
+        return [], []
+    got = read_rules([kept_folder()])
+    return got.rules, [*got.problems, *(f"{title}: {why}" for title, why, _ in got.not_used)]
+
+
+def forget_rules(name: str) -> Path:
+    """Don't keep a file of rules any more. The alerts they gave stay.
+
+    :param name: the title of a rule in it, or the file's name
+    :raises SigmaError: there's none with that name
+    """
+    path = next((Path(r.path) for r in kept_rules()[0] if r.title.lower() == name.lower()), None) or next((p for p in _kept_files() if name.lower() in (p.name.lower(), p.stem.lower())), None)
+    if path is None:
+        raise SigmaError(f"there's no rule called {name} that's kept", hint="hearthglyph detect --kept-rules lists them")
+    try:
+        path.unlink()
+    except OSError as e:
+        raise SigmaError(f"can't delete {path}: {e.strerror or e}") from None
+    return path
+
+
+def rule_text(rule: SigmaRule) -> str:
+    """A rule as it's written in its file, with the rules in there that it goes by, if it's about several events. Comments are there too.
+
+    :raises SigmaError: it isn't from a file, or it's not there any more
+    """
+    from .sigma import _rule_files
+    from .tryrule import _documents, _says
+    path = Path(rule.path)
+    pack = next((p for p in path.parents if p.suffix.lower() == ".zip" and p.is_file()), None)
+    try:
+        text = None
+        for p, read in _rule_files(pack or path) if rule.path else ():
+            if p == path:
+                text = read().decode("utf-8-sig")
+                break
+        if text is None:
+            raise SigmaError("this rule isn't in a file", hint="those for lists of known bad things are made from the list")
+        lines = text.replace("\r\n", "\n").split("\n")
+    except (OSError, UnicodeDecodeError) as e:
+        raise SigmaError(f"can't read {path}: {getattr(e, 'strerror', '') or e}") from None
+    there = [(where, _says(lines, where)) for where in _documents(lines)]
+    at = next((n for n, (_, doc) in enumerate(there) if str(doc.get("title") or doc.get("name") or "").strip() == rule.title and str(doc.get("id") or "") == rule.id), None)
+    if at is None:
+        raise SigmaError(f"{rule.title} isn't in {path} any more")
+    wanted, todo = {at}, [at]
+    while todo:
+        more = there[todo.pop()][1].get("correlation")
+        names = more.get("rules") if isinstance(more, dict) else None
+        for name in [names] if isinstance(names, str) else names or []:
+            for n, (_, doc) in enumerate(there):
+                if n not in wanted and name in (doc.get("name"), doc.get("id")):
+                    wanted.add(n)
+                    todo.append(n)
+    parts = ["\n".join(lines[a:b]).strip("\n").removeprefix("---").lstrip("\n") for n, ((a, b), _) in enumerate(there) if n in wanted]
+    return "\n---\n".join(parts) + "\n"
+
+
+def load_rules(paths: "Iterable[str | Path]" = ()) -> RuleFiles:
+    """The rules to use: those in files, folders and .zip files, or without any, hearthglyph's own, those that were fetched and those of yours that are kept.
+
+    :param paths: as for :func:`~hearthglyph.bench.sigma.read_rules`. ``own``, ``fetched`` and ``kept`` stand for those three, and ``known`` for the lists of
         known bad things that are kept here (:mod:`hearthglyph.bench.knownbad`), if nothing there has that name. Without any, those are used too
     :raises SigmaError: something that's named can't be read, or nothing has been fetched
     """
@@ -144,7 +238,7 @@ def load_rules(paths: "Iterable[str | Path]" = ()) -> RuleFiles:
     fetched = fetched_rules()
     usual = not names
     if usual:
-        names = ["own", "fetched"] if fetched is not None else ["own"]
+        names = [*(["kept"] if _kept_files() else []), "own", *(["fetched"] if fetched is not None else [])]       # yours first: one with the same id takes the other's place
     listed = usual or "known" in names and not Path("known").exists()
     some: list[Path] = []
     notes: list[str] = []
@@ -156,6 +250,10 @@ def load_rules(paths: "Iterable[str | Path]" = ()) -> RuleFiles:
                 raise SigmaError("no rules have been fetched", hint="hearthglyph detect --update fetches them")
             some.append(fetched.path)
             notes.append("with " + fetched.text)
+        elif x == "kept" and (usual or not Path(x).exists()):
+            if not _kept_files():
+                raise SigmaError("no rules of yours are kept", hint="hearthglyph detectedit writes one, and detect --keep-rule FILE keeps it")
+            some.append(kept_folder())
         elif x == "known" and listed:
             continue
         else:
@@ -167,7 +265,7 @@ def load_rules(paths: "Iterable[str | Path]" = ()) -> RuleFiles:
     except SigmaError as e:
         if not usual or fetched is None or str(fetched.path) not in e.message:
             raise
-        got = read_rules([OWN_RULES])                                  # a damaged file isn't a reason to have none
+        got = read_rules([*([kept_folder()] if _kept_files() else []), OWN_RULES])        # a damaged file isn't a reason to have none
         notes = ["the rules that were fetched can't be read, so only hearthglyph's own are used: --update fetches them again"]
     if listed:
         got.rules = [*got.rules, *bad_rules(problems=got.problems)]
@@ -185,12 +283,14 @@ def rules_stamp(paths: "Iterable[str | Path]" = ()) -> object:
     fetched = fetched_rules()
     from .knownbad import _stamp
     out: list[object] = []
-    names = [str(x) for x in paths] or ["fetched", "known"]
+    names = [str(x) for x in paths] or ["fetched", "known", "kept"]
     for x in names:
         path = Path(x).expanduser()
         if x == "known" and not path.exists():
             out += _stamp()
             continue
+        if x == "kept" and not path.exists():
+            path = kept_folder()
         if x in ("own", "fetched") and not path.exists():
             if x == "own" or fetched is None:
                 continue

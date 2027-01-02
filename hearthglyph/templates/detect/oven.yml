@@ -1,0 +1,47 @@
+# What to look for in the oven's log. Each rule is a document between lines of ---.
+title: The oven is far too hot
+id: 6a0c1c8e-7a55-4c0f-9a53-0d0a3b0c7f11
+status: experimental
+description: It's over 280 degrees, which burns the bread and may burn the bakery.
+date: 2027-01-02
+logsource:
+  product: hearthglyph        # any log, by the fields that hearthglyph logs shows
+detection:
+  hot:
+    program: oven
+    heat|gt: 280
+  cleaning:                   # it's meant to be that hot then
+    mode: cleaning
+  condition: hot and not cleaning
+falsepositives:
+  - Somebody cleaned it without saying so
+level: high
+---
+title: A wrong code at the door
+name: wrong_code              # what the rule below calls it
+id: 0f6f1d5b-52a5-4a39-8d5e-6a3c0f8f2b22
+status: experimental
+description: Somebody typed a code that isn't right. Once is a mistake.
+date: 2027-01-02
+logsource:
+  product: hearthglyph
+detection:
+  wrong:
+    program: door
+    message|contains: wrong code
+  condition: wrong
+level: informational
+---
+title: Somebody is guessing the code of the door
+id: c1f9a0a4-3f0e-4b56-8a0b-9a7c1f6d3c33
+status: experimental
+description: Four wrong codes at the same door in five minutes.
+date: 2027-01-02
+correlation:
+  type: event_count
+  rules: wrong_code
+  group-by: [door]
+  timespan: 5m
+  condition:
+    gte: 4
+level: high

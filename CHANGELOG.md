@@ -27,6 +27,10 @@ All notable changes are recorded here. The format follows
   What they find is said at once and kept in the store as alerts, and `hearthglyph detect --alerts` shows them. The same thing again is one alert with a count. After a
   restart the rules go on where they were, with no alert missed or there twice. `--rules` and `--at-least` say which rules, `--no-detect` none. In Python:
   `Collector(rules=())`, `hearthglyph.bench.alerts.Watcher`, `LogStore.alerts`.
+- A detection rule editor, `hearthglyph detectedit`: the rule on the left, and on the right what it finds in your own logs while you type, with why. It says how often the rule would go off, and
+  warns you if that's too often to be of use. `ctrl+t` writes an exception for what's usual, and `f6` keeps the rule, so that it's used from then on, by a collector that's running too. `w` on any
+  event writes a rule that finds it, and `e` on an alert or on what a rule found opens that rule. `hearthglyph detect --keep-rule`, `--kept-rules` and `--forget-rule` do the keeping from the
+  command line, and `hearthglyph new --template detect` starts a project with rules, logs and tests. In Python: `hearthglyph.bench.tryrule`, `keep_rules`.
 - Notifications: `hearthglyph detect --notify`, or `o` on the alerts screen, sets up how you're told of new alerts while logs are collected: on this computer, or with a message to an ntfy topic, a
   Slack or Discord webhook or a web address of your own. It's off until you do. There are quiet hours and a limit for each hour, and what waits comes together in one message. What's sent
   away is only the rules' names and how many alerts there are, unless you ask for more. In Python: `hearthglyph.bench.notify`.

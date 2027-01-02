@@ -1,0 +1,12 @@
+{"time": "2026-12-30T05:00:00+00:00", "level": "info", "program": "oven", "message": "oven 2 is at 180 degrees", "oven": 2, "heat": 180, "mode": "baking"}
+{"time": "2026-12-30T05:02:10+00:00", "level": "info", "program": "door", "message": "opened by the baker", "door": "back"}
+{"time": "2026-12-30T05:30:00+00:00", "level": "info", "program": "oven", "message": "oven 2 is at 231 degrees", "oven": 2, "heat": 231, "mode": "baking"}
+{"time": "2026-12-30T06:00:00+00:00", "level": "info", "program": "oven", "message": "oven 2 is at 251 degrees", "oven": 2, "heat": 251, "mode": "baking"}
+{"time": "2026-12-30T06:30:00+00:00", "level": "error", "program": "oven", "message": "oven 2 is at 296 degrees", "oven": 2, "heat": 296, "mode": "baking"}
+{"time": "2026-12-30T07:00:00+00:00", "level": "info", "program": "oven", "message": "oven 2 is at 238 degrees", "oven": 2, "heat": 238, "mode": "baking"}
+{"time": "2026-12-30T22:40:00+00:00", "level": "warn", "program": "door", "message": "wrong code", "door": "back"}
+{"time": "2026-12-30T22:40:21+00:00", "level": "warn", "program": "door", "message": "wrong code", "door": "back"}
+{"time": "2026-12-30T22:41:02+00:00", "level": "warn", "program": "door", "message": "wrong code", "door": "back"}
+{"time": "2026-12-30T22:41:40+00:00", "level": "warn", "program": "door", "message": "wrong code", "door": "front"}
+{"time": "2026-12-30T22:42:15+00:00", "level": "warn", "program": "door", "message": "wrong code", "door": "back"}
+{"time": "2026-12-30T22:43:09+00:00", "level": "info", "program": "door", "message": "opened by the baker", "door": "back"}
