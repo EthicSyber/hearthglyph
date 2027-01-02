@@ -46,6 +46,11 @@ class Hit:
         """What in the event the rule was looking for."""
         return self.rule.why(self.event)
 
+    @property
+    def text(self) -> str:
+        """In a line, if its rule has anything to say beyond its name."""
+        return self.rule.tells(self.event)[0]
+
 
 @dataclass
 class Burst(Hit):

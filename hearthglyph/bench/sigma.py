@@ -1121,6 +1121,10 @@ class SigmaRule:
         assert self._source is not None
         return list(dict.fromkeys(self._whole.why(_Look(event), self._source)))
 
+    def tells(self, event: Event) -> tuple[str, str, str]:
+        """What a rule that isn't from a file has to say about an event it found: in a line, and the field and the value it's about. Others say nothing."""
+        return "", "", ""
+
     @property
     def condition(self) -> str:
         """Which of its parts have to fit, as the rule has it."""
@@ -1449,11 +1453,12 @@ def parse_rules(text: str, path: str = "") -> tuple[list[SigmaRule], list[tuple[
 @dataclass
 class RuleFiles:
     """What :func:`read_rules` found: the ``rules``, and what's ``not_used``: the name of each such rule, why, and its file. ``others`` counts the
-    files in the folders that are YAML but no rules, and ``notes`` are what's worth knowing about where they're from."""
+    files in the folders that are YAML but no rules, ``notes`` are what's worth knowing about where they're from, and ``problems`` what else couldn't be read."""
     rules: list[SigmaRule] = field(default_factory=list)
     not_used: list[tuple[str, str, str]] = field(default_factory=list)
     others: int = 0
     notes: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
 
     @property
     def reasons(self) -> list[tuple[str, int]]:

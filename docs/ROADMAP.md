@@ -76,6 +76,6 @@ the last.
 - a collector or forwarder that starts by itself when you sign in (built: `hearthglyph logs --collect --at-start`)
 - a screen for alerts, with the events behind each, and exceptions for what's normal (built: `hearthglyph detect --alerts`)
 - risk scores for each computer, account and address (built: `hearthglyph detect --risks`)
-- threat intelligence
+- threat intelligence: lists of known bad addresses, names, links and files (built: `hearthglyph detect --known-bad`)
 - cases that gather alerts, events and notes, and save as a report (built: `hearthglyph detect --cases`)
 - notifications and response playbooks that propose, never apply, without you

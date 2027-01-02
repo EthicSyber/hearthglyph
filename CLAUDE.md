@@ -36,7 +36,7 @@ hearthglyph/bench/    workbenches: decode, url (+ netcheck), http, colors, fx, i
                       headers, sockets, ports, scan (+ portscan, services, weaknesses, checks, checks_library, checktry,
                       checkedit, scanfile), firewall (+ allowed, audit, rulefile, apply, blocklist, fwlog, livefilter,
                       ruletry, ruleedit), logs (+ ownlog, evtx, logstore, logsearch + logsearch_ui, collect, forward, atstart, logformat,
-                      formatedit), detect (+ sigma: the rules, correlate: those over several events, alerts + alerts_ui: rules that watch the store, and what's normal here, risk: who stands out, cases + cases_ui, rulesets: where they come from, coverage),
+                      formatedit), detect (+ sigma: the rules, correlate: those over several events, alerts + alerts_ui: rules that watch the store, and what's normal here, risk: who stands out, cases + cases_ui, knownbad + knownbad_ui: lists of known bad addresses, names and files, rulesets: where they come from, coverage),
                       netwatch,
                       pcap, capture (each x.py + x_ui.py)
 hearthglyph/cards/    card-game framework, its games (cards/games/) and online play

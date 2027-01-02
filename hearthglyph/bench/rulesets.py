@@ -128,14 +128,17 @@ def fetch_rules(name: str = "core", get: "Callable[[str], bytes] | None" = None)
 def load_rules(paths: "Iterable[str | Path]" = ()) -> RuleFiles:
     """The rules to use: those in files, folders and .zip files, or without any, hearthglyph's own and those that were fetched.
 
-    :param paths: as for :func:`~hearthglyph.bench.sigma.read_rules`. ``own`` and ``fetched`` stand for those two, if nothing there has that name
+    :param paths: as for :func:`~hearthglyph.bench.sigma.read_rules`. ``own`` and ``fetched`` stand for those two, and ``known`` for the lists of
+        known bad things that are kept here (:mod:`hearthglyph.bench.knownbad`), if nothing there has that name. Without any, those are used too
     :raises SigmaError: something that's named can't be read, or nothing has been fetched
     """
+    from .knownbad import bad_rules
     names = [str(x) for x in paths]
     fetched = fetched_rules()
     usual = not names
     if usual:
         names = ["own", "fetched"] if fetched is not None else ["own"]
+    listed = usual or "known" in names and not Path("known").exists()
     some: list[Path] = []
     notes: list[str] = []
     for x in names:
@@ -146,17 +149,23 @@ def load_rules(paths: "Iterable[str | Path]" = ()) -> RuleFiles:
                 raise SigmaError("no rules have been fetched", hint="hearthglyph detect --update fetches them")
             some.append(fetched.path)
             notes.append("with " + fetched.text)
+        elif x == "known" and listed:
+            continue
         else:
             some.append(Path(x))
     if usual and fetched is None:
         notes.append("only hearthglyph's own few rules: hearthglyph detect --update fetches Sigma's published ones, over a thousand")
     try:
-        got = read_rules(some)
+        got = read_rules(some) if some else RuleFiles()
     except SigmaError as e:
         if not usual or fetched is None or str(fetched.path) not in e.message:
             raise
         got = read_rules([OWN_RULES])                                  # a damaged file isn't a reason to have none
         notes = ["the rules that were fetched can't be read, so only hearthglyph's own are used: --update fetches them again"]
+    if listed:
+        got.rules = [*got.rules, *bad_rules(problems=got.problems)]
+        if not usual and not some and not got.rules:
+            raise SigmaError("there are no lists of known bad addresses, names or files", hint="hearthglyph detect --fetch-list drop fetches one")
     got.notes = notes
     return got
 
@@ -167,9 +176,14 @@ def rules_stamp(paths: "Iterable[str | Path]" = ()) -> object:
     :param paths: as for :func:`load_rules`
     """
     fetched = fetched_rules()
-    out = []
-    for x in [str(x) for x in paths] or ["fetched"]:
+    from .knownbad import _stamp
+    out: list[object] = []
+    names = [str(x) for x in paths] or ["fetched", "known"]
+    for x in names:
         path = Path(x).expanduser()
+        if x == "known" and not path.exists():
+            out += _stamp()
+            continue
         if x in ("own", "fetched") and not path.exists():
             if x == "own" or fetched is None:
                 continue

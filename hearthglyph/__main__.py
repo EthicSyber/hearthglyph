@@ -279,7 +279,8 @@ def build_parser() -> argparse.ArgumentParser:
     pg.add_argument("--weaknesses", action="store_true",
                     help="scan: list every published weakness of what's found, not only how many")
     pg.add_argument("--look-up", metavar="PRODUCT", default="",
-                    help="scan: what's published about a program, like \"openssh 9.6p1\", without scanning anything")
+                    help="scan: what's published about a program, like \"openssh 9.6p1\", without scanning anything. "
+                    "detect: which lists of known bad things an address, a name, a link or a file's hash is on")
     pg.add_argument("--update", action="store_true", help="scan: fetch the latest list of published weaknesses first, then scan if you say what. "
                     "detect: fetch Sigma's published rules, and keep them for whenever you name no rules")
     pg.add_argument("--save", metavar="FILE", default="",
@@ -375,7 +376,7 @@ def build_parser() -> argparse.ArgumentParser:
     dt = ap.add_argument_group("detect", "Takes logs as logs does: files, folders, - or, without any, this computer's own log, and the store with --stored. --filter, --since, --until, "
                                "--zone, --log-format and --store-file work the same. It exits with 1 if no rule found anything.")
     dt.add_argument("--rules", metavar="FOLDER", action="append", default=[], help="the rules to try (with logs --collect, those that watch), instead of hearthglyph's own and those that --update fetched: Sigma rules, "
-                    "a file (.yml), a folder with everything in it, or a .zip. own and fetched stand for those two. It can be given more than once")
+                    "a file (.yml), a folder with everything in it, or a .zip. own and fetched stand for those two, and known for the lists that --known-bad shows. It can be given more than once")
     dt.add_argument("--rule-set", metavar="SET", choices=["core", "core+", "core++", "all"], default="", help="with --update: which of Sigma's published rules to fetch, core "
                     "(the usual), core+, core++ or all. Each has more rules than the one before, and more false alarms")
     dt.add_argument("--at-least", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="",
@@ -395,6 +396,15 @@ def build_parser() -> argparse.ArgumentParser:
     dt.add_argument("--put", metavar="ALERT", type=int, action="append", default=[], help="with --case or --new-case: put the alert with that number in it. It can be given more than once")
     dt.add_argument("--note", metavar="TEXT", default="", help="with --case or --new-case: write a note in it")
     dt.add_argument("--close", metavar="OUTCOME", default="", help="with --case: close it, with what came of it")
+    dt.add_argument("--known-bad", action="store_true", help="show the lists of known bad addresses, names, links and files that are kept here, and the published ones that can be fetched")
+    dt.add_argument("--fetch-list", metavar="NAME", action="append", default=[], help="fetch a published list, and look for what's on it from now on: drop (networks run by criminals), attackers, "
+                    "phishing, malware or links. It can be given more than once. malware and links need a free key, which it asks for")
+    dt.add_argument("--update-lists", action="store_true", help="fetch every published list that's kept here again, and read those of yours from their files again")
+    dt.add_argument("--add-list", metavar="FILE", default="", help="keep a list of your own, and look for what's on it: one address, network, name, link or file's hash on each line, a table (CSV) whose "
+                    "columns have names, JSON, STIX 2 or MISP")
+    dt.add_argument("--list-level", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="", help="with --add-list: how serious it is to find something that's on it (default medium)")
+    dt.add_argument("--forget-list", metavar="NAME", default="", help="take a list away. The alerts it gave stay")
+    dt.add_argument("--new-list-key", action="store_true", help="with --fetch-list: ask for the key again, and keep the new one")
     dt.add_argument("--unused", action="store_true", help="list the rules that can't be used or had nothing to look at, and why")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -2346,6 +2356,16 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--stored tries the rules on the store: it goes without files")
     if (args.put or args.note) and not (args.case or args.new_case) or args.close and not args.case:
         ap.error("--put and --note go with --case or --new-case, and --close with --case")
+    if args.list_level and not args.add_list or args.new_list_key and not args.fetch_list:
+        ap.error("--list-level goes with --add-list, and --new-list-key with --fetch-list")
+    lists = [bool(x) for x in (args.known_bad, args.fetch_list, args.update_lists, args.add_list, args.forget_list, args.look_up)]
+    if any(lists):
+        if sum(lists) > 1 or args.alerts or args.args or args.stored or args.rules or args.update or args.unused or args.coverage or args.since or args.until or args.at_least or args.filter or (
+                args.normal or args.normal_here or args.not_normal or args.because or args.risks or args.cases or args.case or args.new_case or args.store_file) or args.format and not (args.known_bad or args.look_up):
+            ap.error("--known-bad, --fetch-list, --update-lists, --add-list, --forget-list and --look-up go by themselves, with --format for --known-bad and --look-up")
+        if args.format == "csv":
+            ap.error("lists are printed as --format text or json")
+        return _bad_lists(args, ap)
     if args.risks or args.cases or args.case or args.new_case:
         if args.alerts or args.args or args.stored or args.rules or args.update or args.unused or args.coverage or args.since or args.until or args.at_least or args.filter or (
                 args.normal or args.normal_here or args.not_normal) or args.because or bool(args.risks) + bool(args.cases) + bool(args.case) + bool(args.new_case) > 1:
@@ -2459,6 +2479,96 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if got.without or got.not_used:
         print("· --unused lists them, and why", file=sys.stderr)
     return 0 if got.found else 1
+
+
+def _bad_lists(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """The lists of known bad things: show them, fetch or add one, take one away, or look something up."""
+    import json
+    from .bench.forward import ask_key
+    from .bench.knownbad import KEY_PAGES, PUBLISHED_LISTS, BadListError, add_bad_list, bad_lists, fetch_bad_list, keep_service_key, look_up, remove_bad_list, service_key, too_soon
+    from .bench.logs import one_line
+    from .errors import HearthglyphException
+    after = "· a collector looks for what's on it within a minute, and through the events it has already. hearthglyph detect --stored does it now"
+    try:
+        if args.add_list:
+            print(one_line(add_bad_list(args.add_list, level=args.list_level).text, 1000))
+            print(after, file=sys.stderr)
+            return 0
+        if args.forget_list:
+            remove_bad_list(args.forget_list)
+            print(f"{args.forget_list} is gone. The alerts it gave stay")
+            return 0
+        if args.look_up:
+            lists = bad_lists()
+            got = look_up(args.look_up, lists)
+            if args.format == "json":
+                print(json.dumps([{"kind": x.kind, "value": x.value, "says": x.says, "since": x.since, "list": x.list.to_dict() if x.list else None} for x in got], indent=2))
+            else:
+                for x in got:
+                    print(one_line(x.text, 1000))
+            if not got:
+                print(f"· it's on none of the {len(lists):,} list{'s' * (len(lists) != 1)} here. That doesn't mean it's harmless" if lists else "· there are no lists here yet: --fetch-list drop fetches one", file=sys.stderr)
+            return 0 if got else 1
+        if args.fetch_list or args.update_lists:
+            there = bad_lists([])
+            names = list(dict.fromkeys(args.fetch_list)) or [x.name for x in there]
+            if not names:
+                raise BadListError("there are no lists to update", hint=f"--fetch-list fetches one: {', '.join(PUBLISHED_LISTS)}")
+            failed = 0
+            for name in names:
+                it = PUBLISHED_LISTS.get(name)
+                if why := too_soon(name):
+                    print("· " + why, file=sys.stderr)
+                    continue
+                key = ""
+                if it is not None and it.key and (args.new_list_key or not service_key(it.key)):
+                    if not sys.stdin.isatty():
+                        raise BadListError(f"{it.title} needs a key from {it.key}, and there's nobody to ask here", hint=f"{KEY_PAGES[it.key]} gives one")
+                    print(f"{it.title} needs a key from {it.key}. {KEY_PAGES[it.key]} gives you one for nothing. It isn't shown while you paste it.", file=sys.stderr)
+                    try:
+                        key = ask_key().strip()
+                    except EOFError:
+                        return 1
+                try:
+                    if it is not None:
+                        print(f"fetching {it.title} from {it.urls[0].split('/')[2]}", file=sys.stderr)
+                    new = fetch_bad_list(name, key=key)
+                    if key and it is not None:
+                        keep_service_key(it.key, key)
+                    print(one_line(new.text, 1000) + (f"\n{'':4}by {it.by}" if it else ""))
+                    for note in new.notes:
+                        print("· " + note, file=sys.stderr)
+                except BadListError as e:                              # the others can still be fetched
+                    if len(names) == 1:
+                        raise
+                    failed += 1
+                    print(f"✖ {one_line(e.message, 1000)}" + (f" ({e.hint})" if e.hint else ""), file=sys.stderr)
+            if failed < len(names):
+                print(after, file=sys.stderr)
+            return 1 if failed else 0
+        if not args.format and sys.stdout.isatty():
+            from .bench.knownbad_ui import run_bad_lists
+            run_bad_lists(mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            return 0
+        problems: list[str] = []
+        there = bad_lists(problems)
+    except KeyboardInterrupt:
+        return 1
+    except HearthglyphException as e:
+        ap.error(one_line(e.message, 1000) + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "json":
+        print(json.dumps([x.to_dict() for x in there], indent=2))
+    else:
+        for x in there:
+            print(f"{x.name:<12} {x.level:<13} {one_line(x.text, 300)}")
+            print(f"{'':26} " + one_line(f"{x.about}, by {x.by}" if x.published else f"{x.about + ', ' if x.about else ''}from {x.source}", 300))
+        for name, it in PUBLISHED_LISTS.items():
+            if not any(x.name == name for x in there):
+                print(f"{name:<12} {'not fetched':<13} {it.title}: {it.about}" + (f". It needs a key from {it.key}" if it.key else ""))
+    for words in problems:
+        print("✖ " + words, file=sys.stderr)
+    print(f"· {len(there):,} list{'s' * (len(there) != 1)} here. --fetch-list NAME fetches one, and --add-list FILE adds one of yours", file=sys.stderr)
+    return 0
 
 
 def _risks(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

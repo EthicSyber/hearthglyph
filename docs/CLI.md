@@ -44,8 +44,10 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--normal] [--normal-here ALERT] [--because WHY]
                    [--not-normal NUMBER] [--risks] [--cases]
                    [--new-case TITLE] [--case NUMBER] [--put ALERT]
-                   [--note TEXT] [--close OUTCOME] [--unused]
-                   [--every SECONDS] [--slow MS] [--rounds N]
+                   [--note TEXT] [--close OUTCOME] [--known-bad]
+                   [--fetch-list NAME] [--update-lists] [--add-list FILE]
+                   [--list-level LEVEL] [--forget-list NAME] [--new-list-key]
+                   [--unused] [--every SECONDS] [--slow MS] [--rounds N]
                    [--capture IFACE] [--interfaces] [--filter EXPR]
                    [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
                    [--protocols] [--messages] [--extract DIR] [--packets N]
@@ -296,7 +298,9 @@ ports and scan:
   --weaknesses          scan: list every published weakness of what's found,
                         not only how many
   --look-up PRODUCT     scan: what's published about a program, like "openssh
-                        9.6p1", without scanning anything
+                        9.6p1", without scanning anything. detect: which lists
+                        of known bad things an address, a name, a link or a
+                        file's hash is on
   --update              scan: fetch the latest list of published weaknesses
                         first, then scan if you say what. detect: fetch
                         Sigma's published rules, and keep them for whenever
@@ -457,7 +461,8 @@ detect:
                         watch), instead of hearthglyph's own and those that
                         --update fetched: Sigma rules, a file (.yml), a folder
                         with everything in it, or a .zip. own and fetched
-                        stand for those two. It can be given more than once
+                        stand for those two, and known for the lists that
+                        --known-bad shows. It can be given more than once
   --rule-set SET        with --update: which of Sigma's published rules to
                         fetch, core (the usual), core+, core++ or all. Each
                         has more rules than the one before, and more false
@@ -488,6 +493,25 @@ detect:
                         number in it. It can be given more than once
   --note TEXT           with --case or --new-case: write a note in it
   --close OUTCOME       with --case: close it, with what came of it
+  --known-bad           show the lists of known bad addresses, names, links
+                        and files that are kept here, and the published ones
+                        that can be fetched
+  --fetch-list NAME     fetch a published list, and look for what's on it from
+                        now on: drop (networks run by criminals), attackers,
+                        phishing, malware or links. It can be given more than
+                        once. malware and links need a free key, which it asks
+                        for
+  --update-lists        fetch every published list that's kept here again, and
+                        read those of yours from their files again
+  --add-list FILE       keep a list of your own, and look for what's on it:
+                        one address, network, name, link or file's hash on
+                        each line, a table (CSV) whose columns have names,
+                        JSON, STIX 2 or MISP
+  --list-level LEVEL    with --add-list: how serious it is to find something
+                        that's on it (default medium)
+  --forget-list NAME    take a list away. The alerts it gave stay
+  --new-list-key        with --fetch-list: ask for the key again, and keep the
+                        new one
   --unused              list the rules that can't be used or had nothing to
                         look at, and why
 

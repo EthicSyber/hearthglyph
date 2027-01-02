@@ -31,7 +31,7 @@ def _style(level: str) -> Any:
 
 class DetectScene(Scene):
     """The rules that found something, the most serious first, with the chosen one below. Enter shows its events, ``n`` lists the rules that can't be used or had
-    nothing to look at, ``c`` says which can work on each computer and what to turn on for the rest, and ``r`` does it all again.
+    nothing to look at, ``c`` says which can work on each computer and what to turn on for the rest, ``L`` shows the lists of known bad things, and ``r`` does it all again.
 
     :param work: what's been found, or what finds it (it's run in the background)
     :param around: what gives the events around one, for :class:`~hearthglyph.bench.logs_ui.EventScene`
@@ -53,6 +53,7 @@ class DetectScene(Scene):
         self.keymap.add("Rules that aren't used, and why", self.unused, "n", group="Detect")
         self.keymap.add("Which can work, and what to turn on", self.coverage, "c", group="Detect")
         self.keymap.add("The alerts that were kept while logs were gathered", self.alerts, "a", group="Detect")
+        self.keymap.add("The lists of known bad addresses, names and files", self.lists, "L", group="Detect")
         self.keymap.add("Do it again", self.refresh, "r", group="Detect")
         if fetch is not None:
             self.keymap.add("Fetch Sigma's published rules", self.update_rules, "u", group="Detect")
@@ -134,6 +135,11 @@ class DetectScene(Scene):
         from .alerts_ui import AlertsScene
         self.app.push(AlertsScene(self.store))
 
+    def lists(self) -> None:
+        """Show the lists of known bad things."""
+        from .knownbad_ui import BadListsScene
+        self.app.push(BadListsScene())
+
     def handle(self, ev) -> bool:
         if self.view is not None and self.view.handle(ev):
             return True
@@ -175,7 +181,7 @@ class DetectScene(Scene):
                 lines += [(x, th.text) for x in wrap(one_line(f.rule.description), box.width)]
                 for n, (text, style) in enumerate(lines[:box.height]):
                     box.text(0, n, truncate(text, box.width), style)
-        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used"), ("c", "what can work"), ("a", "alerts kept")] + ([("r", "again")] if self.work is not None else []) + ([("u", "fetch rules")] if self.fetch is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
+        key_hints(s, H - 1, [("enter", "its events"), ("n", "rules not used"), ("c", "what can work"), ("a", "alerts kept"), ("L", "lists")] + ([("r", "again")] if self.work is not None else []) + ([("u", "fetch rules")] if self.fetch is not None else []) + [("/", "filter"), ("?", "keys"), ("q", "quit")])
 
 
 def nothing_found(got: Detections) -> str:

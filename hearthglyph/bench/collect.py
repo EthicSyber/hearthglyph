@@ -498,11 +498,13 @@ class Collector:
                 stamp = rules_stamp(self.rules)
                 rules, self._read = self._read or load_rules(self.rules), None
                 watcher = Watcher(store, rules, self.at_least)
+                for words in rules.problems:
+                    self.tell(words)
                 self.watching = len(watcher.detector.rules)
                 looked = _time.monotonic()
                 until = None
                 while True:
-                    new, many = watcher.step()
+                    new, many = watcher.step(back=until is None)
                     self.alerts += len(new)
                     for alert in new:
                         self._alert(alert)

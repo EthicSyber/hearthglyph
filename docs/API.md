@@ -126,6 +126,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: rules that watch](#workbench-rules-that-watch)
 - [Workbench: the alerts screens](#workbench-the-alerts-screens)
 - [Workbench: who stands out](#workbench-who-stands-out)
+- [Workbench: known bad things](#workbench-known-bad-things)
+- [Workbench: the known bad screen](#workbench-the-known-bad-screen)
 - [Workbench: cases](#workbench-cases)
 - [Workbench: the cases screens](#workbench-the-cases-screens)
 - [Workbench: where rules come from](#workbench-where-rules-come-from)
@@ -9492,12 +9494,12 @@ once.
 
 :raises SigmaError: a file that's named can't be read, or there's no rule in any of it
 
-### `RuleFiles(rules: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, others: int = 0, notes: list[str] = <factory>)`
+### `RuleFiles(rules: list[SigmaRule] = <factory>, not_used: list[tuple[str, str, str]] = <factory>, others: int = 0, notes: list[str] = <factory>, problems: list[str] = <factory>)`
 
 *class*
 
 What `read_rules` found: the `rules`, and what's `not_used`: the name of each such rule, why, and its file. `others` counts the
-files in the folders that are YAML but no rules, and `notes` are what's worth knowing about where they're from.
+files in the folders that are YAML but no rules, `notes` are what's worth knowing about where they're from, and `problems` what else couldn't be read.
 
 - `.reasons` — Why rules can't be used, and how many each reason keeps out, the commonest first.
 
@@ -9524,6 +9526,7 @@ its author says has to be turned on for that (`needs`). `name` is what other rul
 - `.is_for(event: Event) -> bool` — Whether an event is of the kind the rule is for.
 - `.fits(event: 'Event | _Look') -> bool` — Whether an event is what the rule looks for.
 - `.why(event: Event) -> list[Reason]` — What in an event made the rule fit: only what has to be there, not what mustn't.
+- `.tells(event: Event) -> tuple[str, str, str]` — What a rule that isn't from a file has to say about an event it found: in a line, and the field and the value it's about. Others say nothing.
 - `.condition` — Which of its parts have to fit, as the rule has it.
 - `.parts() -> list[tuple[str, str]]` — What it looks for: the name the rule has for each part, and what that is in words.
 
@@ -9647,6 +9650,7 @@ What was found as CSV: a row for each event that a rule fitted, or for each time
 A rule and an event it fits.
 
 - `.why` — What in the event the rule was looking for.
+- `.text` — In a line, if its rule has anything to say beyond its name.
 
 ### `Burst(rule: SigmaRule, event: Event, first: _dt.datetime = <factory>, count: int = 1, group: dict[str, str] = <factory>, amount: float | None = None, *, again: bool = False)`
 
@@ -9682,7 +9686,7 @@ Tries rules over several events. `hearthglyph.bench.detect.Detector` has one, an
 *class* · extends `Scene`
 
 The rules that found something, the most serious first, with the chosen one below. Enter shows its events, `n` lists the rules that can't be used or had
-nothing to look at, `c` says which can work on each computer and what to turn on for the rest, and `r` does it all again.
+nothing to look at, `c` says which can work on each computer and what to turn on for the rest, `L` shows the lists of known bad things, and `r` does it all again.
 
 - `work` — what's been found, or what finds it (it's run in the background)
 - `around` — what gives the events around one, for `hearthglyph.bench.logs_ui.EventScene`
@@ -9696,6 +9700,7 @@ nothing to look at, `c` says which can work on each computer and what to turn on
 - `.unused() -> None` — Show the rules that aren't used, and why.
 - `.coverage() -> None` — Show which rules can work on each computer.
 - `.alerts() -> None` — Show the alerts that were kept while logs were gathered.
+- `.lists() -> None` — Show the lists of known bad things.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
@@ -9761,7 +9766,7 @@ off.
 - `rules` — the rules
 - `at_least` — leave out rules that are less serious than this: one of `informational low medium high critical`
 
-- `.step(most: int = 2000) -> tuple[list[Alert], int]` — Try the rules on the next events.
+- `.step(most: int = 2000, back: bool = True) -> tuple[list[Alert], int]` — Try the rules on the next events.
 
 ### `normal_choices(alert: Alert, events: Sequence[Event]) -> list[tuple[str, str]]`
 
@@ -9783,7 +9788,7 @@ much like the alert as can be, and the last is everything its rule finds.
 The alerts that are kept in a store, the most serious first, with the chosen one below. Enter shows it with the events behind it. `d` says that you've looked at it, so that it's
 put out of sight until something's added to it. `n` says that it's normal here: you choose what about it is, and it raises no alert any more. `N` shows all that is normal here, and
 takes it back. `a` goes from those to look at, to all of them, to those put away. `r` shows which computer, account or address stands out, `c` puts the alert in a case and `C` shows
-the cases. New alerts appear by themselves while a collector runs.
+the cases. `L` shows the lists of known bad addresses, names and files. New alerts appear by themselves while a collector runs.
 
 - `path` — the store's file (this account's own unless you say)
 - `read` — gives the alerts to show, from the store: all of them unless you say
@@ -9799,6 +9804,7 @@ the cases. New alerts appear by themselves while a collector runs.
 - `.risks() -> None` — Show which computer, account or address stands out.
 - `.case() -> None` — Put the chosen alert in a case.
 - `.cases() -> None` — Show the cases.
+- `.lists() -> None` — Show the lists of known bad things.
 - `.turn() -> None` — Show those to look at, all of them, or those put away.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
@@ -9888,6 +9894,172 @@ A `computer`, an `account` or an `address` (its `kind`), with its `score`, the a
 *class*
 
 What one rule adds to a score: its `points`, from `times` alerts, the `last` of them then.
+
+## Workbench: known bad things
+
+`hearthglyph.bench.knownbad` — What ``hearthglyph detect --known-bad`` uses: lists of addresses, names, links and files.
+
+### `bad_lists(problems: 'list[str] | None' = None) -> list[BadList]`
+
+*function*
+
+The lists that are kept here, by name.
+
+- `problems` — what's wrong with those that can't be read is added to it. Without it, they're an error
+:raises BadListError: one of them is damaged
+
+### `fetch_bad_list(name: str, get: 'Callable[[str], bytes] | None' = None, key: str = '') -> BadList`
+
+*function*
+
+Get a published list, or read one of yours from its file again. What there was is only let go of once the new one is there and can be read.
+
+- `name` — one of :data:`PUBLISHED_LISTS`, or a list that's here
+- `get` — what downloads it (tests pass their own)
+- `key` — the key for its service, if it needs one (the one that `keep_service_key` kept, unless you say)
+:raises BadListError: it couldn't be fetched, or isn't a list
+
+### `add_bad_list(source: 'str | Path', name: str = '', level: str = '', about: str = '') -> BadList`
+
+*function*
+
+Read a list from a file, as for `read_bad_list`, and keep it. If there's one with that name it's replaced.
+
+- `name` — what to call it (the file's name, unless you say)
+- `level` — how serious what it finds is: one of `informational low medium high critical` (`medium`, or as it was)
+- `about` — what's on it, in a few words
+:raises BadListError: it can't be read, or has nothing in it
+
+### `read_bad_list(source: 'str | Path') -> list[BadEntry]`
+
+*function*
+
+Read a list without keeping it: a file with an address, a network, a name, a link or a file's hash (MD5, SHA-1 or SHA-256) on each line, a hosts file, a table (CSV) whose columns have
+names, JSON, STIX 2, or what MISP saves. In a .zip too.
+
+:raises BadListError: it isn't one
+
+### `remove_bad_list(name: str) -> None`
+
+*function*
+
+Take a list away. The alerts it gave stay.
+
+:raises BadListError: there's none with that name
+
+### `look_up(value: str, lists: 'Sequence[BadList] | None' = None) -> list[BadEntry]`
+
+*function*
+
+What lists say about an address, a name, a link or a file's hash. A name is looked up with those above it, and a link with its host.
+
+- `lists` — the lists (those that are kept here, unless you say)
+:raises BadListError: it's none of these
+
+### `bad_rules(lists: 'Sequence[BadList] | None' = None, after: int = 0, until: 'int | None' = None, problems: 'list[str] | None' = None) -> list[BadRule]`
+
+*function*
+
+Detection rules that find what's on lists: `hearthglyph.bench.rulesets.load_rules` has them too.
+
+- `lists` — the lists (those that are kept here, unless you say)
+- `after` — only look for what came on the lists after then, in seconds since 1970
+- `until` — and not after then
+- `problems` — as for `bad_lists`
+
+### `BadList(name: str, title: str = '', about: str = '', by: str = '', source: str = '', published: bool = False, level: str = 'medium', good_for: int = 0, fetched: int = 0, counts: dict[str, int] = <factory>, left_out: int = 0, newest: int = 0, notes: list[str] = <factory>, path: Path | None = None)`
+
+*class*
+
+A list that's kept here. `name` is what to call it, `title` who it's by, or its file's name, `about` what's on it, and `source` where it's from: a file, or one of
+:data:`PUBLISHED_LISTS` if it's `published`. `level` is how serious what it finds is, and it's `good_for` so many days after it was `fetched` (0 is for ever). `counts` says how many
+entries of each kind it has, and `left_out` how many it had that can't be meant, such as private networks.
+
+- `.count` — How many entries it has.
+- `.age` — How many days ago it was fetched, or read from its file.
+- `.age_words` — How old it is: `3 days old`.
+- `.old` — Whether it's older than it's good for.
+- `.what` — How many of what it has: `1,486 addresses`.
+- `.text` — In a line.
+- `.entries() -> Iterator[BadEntry]` — What's on it.
+- `.to_dict() -> dict[str, Any]` — It, ready for JSON, without its entries.
+
+### `BadEntry(kind: str, value: str, says: str = '', since: str = '', added: int = 0, list: 'BadList | None' = None)`
+
+*class*
+
+Something on a list: its `kind` (`address`, `name`, `link` or `file`), its `value`, what the list `says` about it, and `since` when, if it does. `added` is when it was
+first on the list here, in seconds since 1970, and `list` the list it's on.
+
+- `.text` — In a line: what it is, which list it's on and since when, and how old the list is.
+
+### `BadRule(title: str, level: str = 'medium', id: str = '', status: str = '', description: str = '', author: str = '', date: str = '', references: list[str] = <factory>, tags: list[str] = <factory>, false_positives: list[str] = <factory>, logsource: dict[str, Any] = <factory>, detection: dict[str, Any] = <factory>, path: str = '', for_log: str = '', needs: str = '', name: str = '', bad: BadList = <factory>, how: str = 'address')`
+
+*class* · extends `SigmaRule`
+
+A detection rule that finds what's on one list: there's one for each kind of thing on it, and for addresses, one for who signed in and one for who was kept out.
+
+- `.fits(event: 'Event | _Look') -> bool` — Whether something in an event is on the list.
+- `.why(event: Event) -> list[Reason]` — What in the event is on the list, and what the list says about it.
+- `.tells(event: Event) -> tuple[str, str, str]` — What to say about an event it found: in a line, and the field and the value that are on the list.
+- `.parts() -> list[tuple[str, str]]` — What it looks for, in words.
+
+### `PublishedList(title: str, about: str, by: str, urls: tuple[str, ...], level: str = 'medium', good_for: int = 30, key: str = '', every: int = 3600)`
+
+*class*
+
+A published list that can be fetched by name: its `title`, what's on it (`about`), whose it is (`by`), the `urls` it's in, the `level` of what it finds, for how many
+days it's `good_for`, the service whose `key` it needs, if it does, and how often its makers want it fetched at most (`every`, in seconds).
+
+### `service_key(service: str) -> str`
+
+*function*
+
+The key that's kept for a service, or nothing.
+
+### `keep_service_key(service: str, key: str) -> None`
+
+*function*
+
+Keep the key for a service, in a file that only this account can read. An empty one takes it away.
+
+### `BadListError`
+
+*exception* · extends `HearthglyphException`
+
+A list can't be read, fetched or kept.
+
+## Workbench: the known bad screen
+
+`hearthglyph.bench.knownbad_ui`
+
+### `BadListsScene(fetch: 'Callable[[str, str], BadList]' = <lambda>)`
+
+*class* · extends `Scene`
+
+The lists that are kept here, and the published ones that could be, with the chosen one below. Enter or `f` fetches it, `a` adds one from a file, `l` looks something up, `u` fetches
+all there are again and `D` takes one away.
+
+- `fetch` — what fetches one, by its name and a key: `hearthglyph.bench.knownbad.fetch_bad_list`
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.refresh() -> None` — See which lists there are.
+- `.names` — All there are: those that are here, and then the published ones that aren't.
+- `.current` — The chosen list, if it's here.
+- `.fetch() -> None` — Fetch the chosen list, or read it from its file again.
+- `.update_all() -> None` — Fetch every list that's here again.
+- `.add() -> None` — Add a list from a file.
+- `.look() -> None` — Look an address, a name, a link or a hash up.
+- `.forget() -> None` — Take the chosen list away, if you're sure.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.about() -> list[tuple[str, Any]]` — What's said about the chosen list, with how it looks.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_bad_lists(**app_options: Any) -> None`
+
+*function*
+
+Open the screen with the lists of known bad things.
 
 ## Workbench: cases
 
@@ -10010,7 +10182,8 @@ Open the cases screen.
 
 The rules to use: those in files, folders and .zip files, or without any, hearthglyph's own and those that were fetched.
 
-- `paths` — as for `hearthglyph.bench.sigma.read_rules`. `own` and `fetched` stand for those two, if nothing there has that name
+- `paths` — as for `hearthglyph.bench.sigma.read_rules`. `own` and `fetched` stand for those two, and `known` for the lists of
+    known bad things that are kept here (:mod:`hearthglyph.bench.knownbad`), if nothing there has that name. Without any, those are used too
 :raises SigmaError: something that's named can't be read, or nothing has been fetched
 
 ### `fetch_rules(name: str = 'core', get: 'Callable[[str], bytes] | None' = None) -> RuleSet`

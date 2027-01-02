@@ -1195,6 +1195,34 @@ hearthglyph detect --risks                               # or r on the alerts sc
 - Alerts that you've looked at count too, and what's normal here doesn't. Nor does a computer's own address for itself, such as 127.0.0.1.
 - It only knows what alerts say. A high score is a reason to look, not proof of anything.
 
+**Known bad things:** other people keep lists of addresses, names, links and files that are up to no good. hearthglyph comes with none of them, and fetches one only when you ask.
+
+```sh
+hearthglyph detect --fetch-list drop                     # a published list
+hearthglyph detect --add-list from-a-friend.csv --list-level high
+hearthglyph detect --known-bad                           # those you have, on a screen: L on the alerts screen too
+hearthglyph detect --look-up 203.0.113.9                 # an address, a name, a link or a file's hash
+hearthglyph detect --update-lists                        # fetch them all again
+hearthglyph detect --stored --rules known                # look for nothing else, in all that's stored
+```
+
+| List | What's on it | By | Level |
+|---|---|---|---|
+| `drop` | networks taken over or run by criminals | [Spamhaus](https://www.spamhaus.org/drop/) | medium |
+| `attackers` | addresses that attacked somebody's server in the last two days | [blocklist.de](https://www.blocklist.de/en/export.html) | low |
+| `phishing` | names of sites that trick people out of passwords and money | [CERT Polska](https://cert.pl/en/warning-list/) | medium |
+| `malware` | addresses, names, links and files of harmful software | [abuse.ch ThreatFox](https://threatfox.abuse.ch/), with a free key from [auth.abuse.ch](https://auth.abuse.ch/) | high |
+| `links` | links that harmful software was downloaded from | [abuse.ch URLhaus](https://urlhaus.abuse.ch/), with the same key | high |
+
+- A list of your own can have one thing on each line, be a hosts file, a table (CSV) whose columns have names, JSON, STIX 2 or what MISP saves, in a .zip too. Private networks and ones too wide to be meant are left out.
+- It's all looked up on this computer, so nobody learns what's in your logs. A key is kept in a file only your account can read.
+- Each list is a few rules like any others. Somebody who signed in from an address on it is `high`, somebody who was kept out is `low`, and the rest has the list's level.
+- A collector notices a new list within a minute. It looks for what's new on it in the events there are already too, so an address that turns out to be bad next week is still found.
+- Addresses come from an event's fields, and names, links and hashes from its message too. A name also finds the names under it: `bad.example` finds `www.bad.example`. Names only show if a log
+  has them, such as a name server's, a proxy's or Sysmon's, and hashes need Sysmon or something like it.
+- Lists are sometimes wrong, and addresses change hands. Each find says how old its list is, and one that's older than it's good for (a week for `attackers`, a month for the others that are
+  published) gives lower levels until it's fetched again. They aren't fetched by themselves.
+
 **Cases:** a case gathers what belongs together until you know what it was: alerts, events of any kind and your own notes.
 
 ```sh

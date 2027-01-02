@@ -27,6 +27,10 @@ All notable changes are recorded here. The format follows
   What they find is said at once and kept in the store as alerts, and `hearthglyph detect --alerts` shows them. The same thing again is one alert with a count. After a
   restart the rules go on where they were, with no alert missed or there twice. `--rules` and `--at-least` say which rules, `--no-detect` none. In Python:
   `Collector(rules=())`, `hearthglyph.bench.alerts.Watcher`, `LogStore.alerts`.
+- Lists of known bad addresses, names, links and files. `hearthglyph detect --fetch-list drop` fetches a published one (also `attackers`, `phishing`, and with a free key `malware` and `links`), and
+  `--add-list FILE` keeps one of yours: a line each, CSV, JSON, STIX 2 or MISP. What's on them is looked for like any rule, in logs, in the store and as events come, and when something new is on a
+  list, the events that were there before are looked through for it. Each find says which list and how old it is. `--known-bad`, or `L` on the alerts screen, shows them, and `--look-up` says which
+  lists something is on. In Python: `hearthglyph.bench.knownbad`.
 - `hearthglyph detect --risks`, or `r` on the alerts screen, says which computer, account or address stands out. Alerts add up, by how serious they are, and fade with time, so several small things
   about one of them show. In Python: `hearthglyph.bench.risk.risk_scores`.
 - Cases: `c` on an alert, on an event or on whoever stands out puts it in a case, with notes of yours, until you know what it was. What's in one is kept even when the store drops its oldest events. It

@@ -261,7 +261,7 @@ def detect_events(events: Iterable[Event], rules: "RuleFiles | Sequence[SigmaRul
     """
     files = rules if isinstance(rules, RuleFiles) else RuleFiles(rules=list(rules))
     detector = Detector(files.rules, at_least, _HOLD)
-    out = Detections(tried=len(detector.rules), not_used=list(files.not_used), notes=list(files.notes))
+    out = Detections(tried=len(detector.rules), not_used=list(files.not_used), notes=list(files.notes), problems=list(files.problems))
     found: dict[int, Found] = {}
 
     def add(hits: "Iterable[Hit]") -> None:
