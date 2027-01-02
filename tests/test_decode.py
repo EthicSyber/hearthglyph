@@ -7,6 +7,7 @@ import gzip
 import json
 import lzma
 import os
+import random
 import uuid
 import zlib
 
@@ -144,13 +145,13 @@ def test_analysis():
     assert file_type(gzip.compress(b"x")) == "gzip" and file_type(b"\x89PNG\r\n\x1a\nxx") == "PNG image"
     assert file_type(b"....ftypisom") == "MP4 / QuickTime media" and file_type(MSG) is None
     assert strings(b"\x00\x01hello\x00ab\x00world!!\x02", 4) == ["hello", "world!!"]
-    assert readability(MSG) > 1 > readability(os.urandom(200)) and readability(b"") == 0
+    assert readability(MSG) > 1 > readability(random.Random(4).randbytes(200)) and readability(b"") == 0
     assert readability(base64.b64encode(MSG)) < readability(MSG)
     d = describe(gzip.compress(MSG))
     assert d["file type"] == "gzip" and d["text"] is None and "Gunzip" in d["could be"]
     d = describe(base64.b64encode(MSG))
     assert d["text"] == "ASCII" and "From Base64" in d["could be"] and d["lines"] == 1
-    assert describe(os.urandom(2000))["note"].startswith("looks random")
+    assert describe(random.Random(4).randbytes(2000))["note"].startswith("looks random")
     assert as_text(b"ok\xff") == "ok\\xff"
 
 

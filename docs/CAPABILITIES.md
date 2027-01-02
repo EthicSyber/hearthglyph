@@ -1223,6 +1223,27 @@ hearthglyph detect --stored --rules known                # look for nothing else
 - Lists are sometimes wrong, and addresses change hands. Each find says how old its list is, and one that's older than it's good for (a week for `attackers`, a month for the others that are
   published) gives lower levels until it's fetched again. They aren't fetched by themselves.
 
+**Being told:** hearthglyph can tell you of new alerts while `hearthglyph logs --collect` runs, with `--at-start` too. It's off until you set it up.
+
+```sh
+hearthglyph detect --notify                              # how you're told, on a screen: o on the alerts screen too
+hearthglyph detect --notify-here notification            # on this computer. window is a small window instead, which closes by itself
+hearthglyph detect --notify-to https://ntfy.sh/a-long-name-nobody-guesses
+hearthglyph detect --notify-to                           # asks for the address, without showing it
+hearthglyph detect --notify-quiet 22:00-07:00 --notify-level high --notify-most 3
+hearthglyph detect --notify-test                         # send a test
+```
+
+- A web address can be an [ntfy](https://docs.ntfy.sh/) topic, for your phone, a [Slack](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/) or
+  [Discord](https://docs.discord.com/developers/resources/webhook) webhook, or one of your own, which gets JSON. `--notify-kind` says which, for an ntfy server of your own.
+- Only the rules' names and how many alerts there are go to a web address, because whoever runs it can read them. `--notify-more yes` sends the computer, the account, the address and what
+  happened too. What this computer shows always has them.
+- Anybody who knows an ntfy topic's name can read it, and anybody who has a webhook can write to it. So the address is kept in a file only your account can read, and only its first part is shown.
+- Alerts that come within a few seconds are one message. There are at most six in an hour, and none in the quiet hours. What waits isn't lost: it's in the next one.
+- It's about new alerts that are `medium` or more. The same thing again only adds to its alert, and isn't said again. What you've looked at by then, or what's normal here, is left out.
+- A message that didn't go is tried again, less and less often, and the collector says so.
+- On macOS, notifications come from Script Editor, and some versions show none for a program in a terminal without saying so. Choose `window` if the test doesn't show. Linux needs `notify-send`.
+
 **Cases:** a case gathers what belongs together until you know what it was: alerts, events of any kind and your own notes.
 
 ```sh

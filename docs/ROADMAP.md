@@ -78,4 +78,5 @@ the last.
 - risk scores for each computer, account and address (built: `hearthglyph detect --risks`)
 - threat intelligence: lists of known bad addresses, names, links and files (built: `hearthglyph detect --known-bad`)
 - cases that gather alerts, events and notes, and save as a report (built: `hearthglyph detect --cases`)
-- notifications and response playbooks that propose, never apply, without you
+- notifications of new alerts, on this computer or to a web address you choose (built: `hearthglyph detect --notify`)
+- response playbooks that propose, never apply, without you

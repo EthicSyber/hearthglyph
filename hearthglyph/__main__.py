@@ -405,6 +405,17 @@ def build_parser() -> argparse.ArgumentParser:
     dt.add_argument("--list-level", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="", help="with --add-list: how serious it is to find something that's on it (default medium)")
     dt.add_argument("--forget-list", metavar="NAME", default="", help="take a list away. The alerts it gave stay")
     dt.add_argument("--new-list-key", action="store_true", help="with --fetch-list: ask for the key again, and keep the new one")
+    dt.add_argument("--notify", action="store_true", help="show how you're told of new alerts while logs --collect runs, and set it up. It's off until you do")
+    dt.add_argument("--notify-here", metavar="HOW", choices=["notification", "window", "no"], default="", help="be told on this computer, with a notification or with a small window that closes by itself, "
+                    "or no: not here. It sends a test at once")
+    dt.add_argument("--notify-to", metavar="ADDRESS", nargs="?", const="?", default="", help="be told with a message to a web address: an ntfy topic, a Slack or Discord webhook, or one of your own that takes "
+                    "JSON, or no: to none. Without an address it asks for it, without showing it. Only the rules' names and how many alerts are sent. It sends a test at once")
+    dt.add_argument("--notify-kind", metavar="KIND", choices=["auto", "ntfy", "slack", "discord", "json"], default="", help="what that address takes: auto (going by its name, the usual), ntfy, slack, discord or json")
+    dt.add_argument("--notify-more", metavar="YES", choices=["yes", "no"], default="", help="yes: send the computer, the account, the address and what happened there too. no: only the names (the usual)")
+    dt.add_argument("--notify-level", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="", help="only be told of alerts that are this serious or more (default medium)")
+    dt.add_argument("--notify-quiet", metavar="HOURS", default="", help="no messages in these hours, such as 22:00-07:00, or no. What was found then is in one message after them")
+    dt.add_argument("--notify-most", metavar="N", type=int, default=0, help="the most messages in an hour (default 6). What's over that waits, and comes together")
+    dt.add_argument("--notify-test", action="store_true", help="send a test to everywhere that's set up")
     dt.add_argument("--unused", action="store_true", help="list the rules that can't be used or had nothing to look at, and why")
     nw = ap.add_argument_group("netwatch", "With --rounds or --format (or when the output isn't a terminal) it "
                                            "probes that many rounds and prints them.")
@@ -1751,6 +1762,8 @@ def _collect_logs(args: argparse.Namespace, zone: Any, enough: Callable[[], bool
     from .bench.collect import Collector, parse_port
     from .bench.logs import LogError, one_line
     from .bench.logstore import Alert, LogStore
+    from .bench.notify import Notifier, load_notify
+    from .errors import HearthglyphException
     live = sys.stderr.isatty()
     if live and sys.platform == "win32":                               # a console window shows the codes as letters until it's told, and an old one always does
         from .term.winconsole import enable_vt_output
@@ -1783,7 +1796,7 @@ def _collect_logs(args: argparse.Namespace, zone: Any, enough: Callable[[], bool
         def alerted(a: Alert) -> None:
             with told:
                 print(("\r\x1b[K" if live else "") + f"▲ {a.level}: " + one_line(f"{a.rule}: " + (a.text or ": ".join(x for x in (a.host, a.message) if x)), 300), file=sys.stderr, flush=True)
-        collector = Collector(args.store_file or None, receive=doors, rules=None if args.no_detect else args.rules, at_least=args.at_least, alert=alerted, **options)
+        collector = Collector(args.store_file or None, receive=doors, rules=None if args.no_detect else args.rules, at_least=args.at_least, alert=alerted, notifier=Notifier(), **options)
     if only_check:
         return collector
     over = threading.Event()
@@ -1803,6 +1816,11 @@ def _collect_logs(args: argparse.Namespace, zone: Any, enough: Callable[[], bool
             on = [f"syslog on port {n}" for _, n in ports] + [f"other computers on port {n}" for _, n in doors]
             if not forwarder and collector.rules is not None:
                 on.append("with detection rules watching")
+                try:
+                    how = load_notify()
+                    on += [f"telling you of new alerts {' and '.join((['on this computer'] if how.here else []) + ([f'at {how.place}'] if how.to else []))}"] if how.on else []
+                except HearthglyphException:
+                    pass                                               # the collector says so itself
             print(f"{to}{'' if args.in_background else ', until ctrl+c'}: " + ", ".join([one_line(g.name) for g in collector.gathering if g.name not in ("syslog", "other computers")] + on), file=sys.stderr, flush=True)
         if live and now - shown > 1:
             parts = [f"{one_line(g.name, 30)} {'✖' if g.wrong else format(g.added, ',')}"
@@ -2356,6 +2374,14 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error("--stored tries the rules on the store: it goes without files")
     if (args.put or args.note) and not (args.case or args.new_case) or args.close and not args.case:
         ap.error("--put and --note go with --case or --new-case, and --close with --case")
+    notify = [args.notify, args.notify_here, args.notify_to, args.notify_kind, args.notify_more, args.notify_level, args.notify_quiet, args.notify_most, args.notify_test]
+    if any(notify):
+        if args.alerts or args.args or args.stored or args.rules or args.update or args.unused or args.coverage or args.known_bad or args.fetch_list or args.add_list or args.look_up or (
+                args.normal or args.normal_here or args.risks or args.cases or args.case or args.new_case or args.store_file or args.filter or args.at_least) or args.format and any(notify[1:]):
+            ap.error("the --notify options go by themselves, and --format only with --notify")
+        if args.format == "csv":
+            ap.error("--notify prints --format text or json")
+        return _notify(args, ap)
     if args.list_level and not args.add_list or args.new_list_key and not args.fetch_list:
         ap.error("--list-level goes with --add-list, and --new-list-key with --fetch-list")
     lists = [bool(x) for x in (args.known_bad, args.fetch_list, args.update_lists, args.add_list, args.forget_list, args.look_up)]
@@ -2479,6 +2505,58 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if got.without or got.not_used:
         print("· --unused lists them, and why", file=sys.stderr)
     return 0 if got.found else 1
+
+
+def _notify(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """Show how you're told of new alerts, or set it up."""
+    import json
+    from dataclasses import asdict
+    from .bench.forward import ask_key
+    from .bench.notify import NotifyError, NotifySettings, load_notify, save_notify, try_notify
+    from .bench.notify_ui import settings_lines
+    from .errors import HearthglyphException
+    try:
+        changes = args.notify_here or args.notify_to or args.notify_kind or args.notify_more or args.notify_level or args.notify_quiet or args.notify_most
+        if not changes and not args.notify_test and not args.format and sys.stdout.isatty():
+            from .bench.notify_ui import run_notify
+            run_notify(mouse=not args.no_mouse, fps=args.fps, debug=args.debug, log_file=args.log)
+            return 0
+        s = load_notify()
+        if changes:
+            if args.notify_here:
+                s.here = "" if args.notify_here == "no" else args.notify_here
+            if args.notify_to == "?":
+                print("The web address isn't shown while you paste it: whoever has it may be able to write to you there.", file=sys.stderr)
+                args.notify_to = ask_key("Address: ").strip()
+            if args.notify_to:
+                s.to = "" if args.notify_to == "no" else args.notify_to
+            s.kind, s.at_least = args.notify_kind or s.kind, args.notify_level or s.at_least
+            s.more = args.notify_more == "yes" if args.notify_more else s.more
+            s.quiet = "" if args.notify_quiet == "no" else args.notify_quiet or s.quiet
+            s.most = args.notify_most or s.most
+            save_notify(s)
+        if args.format == "json":
+            print(json.dumps({**asdict(s), "to": s.place, "service": s.service if s.to else ""}, indent=2))
+            return 0
+        for text in settings_lines(s):
+            print(text)
+        new = NotifySettings(s.here if args.notify_here or args.notify_test else "", s.to if args.notify_to or args.notify_kind or args.notify_test else "", s.kind)
+        if args.notify_test and not s.on:
+            raise NotifyError("there's nowhere to send a test to", hint="--notify-here notification, or --notify-to ADDRESS")
+        failed = False
+        for place, wrong in try_notify(new):
+            failed |= bool(wrong)
+            print(f"✖ {wrong}" if wrong else f"· a test was sent to {place}" + (": if you don't see it, " + _if_unseen() if place == "this computer" else ""), file=sys.stderr)
+        return 1 if failed else 0
+    except (KeyboardInterrupt, EOFError):
+        return 1
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+
+
+def _if_unseen() -> str:
+    from .bench.notify_ui import if_unseen
+    return if_unseen()
 
 
 def _bad_lists(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:

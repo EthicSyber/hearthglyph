@@ -47,7 +47,11 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--note TEXT] [--close OUTCOME] [--known-bad]
                    [--fetch-list NAME] [--update-lists] [--add-list FILE]
                    [--list-level LEVEL] [--forget-list NAME] [--new-list-key]
-                   [--unused] [--every SECONDS] [--slow MS] [--rounds N]
+                   [--notify] [--notify-here HOW] [--notify-to [ADDRESS]]
+                   [--notify-kind KIND] [--notify-more YES]
+                   [--notify-level LEVEL] [--notify-quiet HOURS]
+                   [--notify-most N] [--notify-test] [--unused]
+                   [--every SECONDS] [--slow MS] [--rounds N]
                    [--capture IFACE] [--interfaces] [--filter EXPR]
                    [--write FILE] [--rotate WHEN] [--keep N] [--protocol FILE]
                    [--protocols] [--messages] [--extract DIR] [--packets N]
@@ -512,6 +516,29 @@ detect:
   --forget-list NAME    take a list away. The alerts it gave stay
   --new-list-key        with --fetch-list: ask for the key again, and keep the
                         new one
+  --notify              show how you're told of new alerts while logs
+                        --collect runs, and set it up. It's off until you do
+  --notify-here HOW     be told on this computer, with a notification or with
+                        a small window that closes by itself, or no: not here.
+                        It sends a test at once
+  --notify-to [ADDRESS]
+                        be told with a message to a web address: an ntfy
+                        topic, a Slack or Discord webhook, or one of your own
+                        that takes JSON, or no: to none. Without an address it
+                        asks for it, without showing it. Only the rules' names
+                        and how many alerts are sent. It sends a test at once
+  --notify-kind KIND    what that address takes: auto (going by its name, the
+                        usual), ntfy, slack, discord or json
+  --notify-more YES     yes: send the computer, the account, the address and
+                        what happened there too. no: only the names (the
+                        usual)
+  --notify-level LEVEL  only be told of alerts that are this serious or more
+                        (default medium)
+  --notify-quiet HOURS  no messages in these hours, such as 22:00-07:00, or
+                        no. What was found then is in one message after them
+  --notify-most N       the most messages in an hour (default 6). What's over
+                        that waits, and comes together
+  --notify-test         send a test to everywhere that's set up
   --unused              list the rules that can't be used or had nothing to
                         look at, and why
 

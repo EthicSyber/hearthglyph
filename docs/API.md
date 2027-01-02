@@ -128,6 +128,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: who stands out](#workbench-who-stands-out)
 - [Workbench: known bad things](#workbench-known-bad-things)
 - [Workbench: the known bad screen](#workbench-the-known-bad-screen)
+- [Workbench: being told of alerts](#workbench-being-told-of-alerts)
+- [Workbench: the notifications screen](#workbench-the-notifications-screen)
 - [Workbench: cases](#workbench-cases)
 - [Workbench: the cases screens](#workbench-the-cases-screens)
 - [Workbench: where rules come from](#workbench-where-rules-come-from)
@@ -9091,7 +9093,7 @@ The store can't be opened, read or written.
 
 `hearthglyph.bench.collect` — What ``hearthglyph logs --collect`` uses: this computer's own log, files as they grow and syslog from other devices, kept in the store as they come.
 
-### `Collector(store: 'str | os.PathLike[str] | None' = None, files: Sequence['str | os.PathLike[str]'] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (), allow: Sequence[Any] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '', formats: 'Sequence[LogFormat] | None' = None, rules: 'Sequence[str | Path] | None' = None, at_least: str = '', alert: 'Callable[[Alert], Any]' = <lambda>)`
+### `Collector(store: 'str | os.PathLike[str] | None' = None, files: Sequence['str | os.PathLike[str]'] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (), allow: Sequence[Any] = (), where: str = '', everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = <lambda>, run: Runner = _run, system: str = '', formats: 'Sequence[LogFormat] | None' = None, rules: 'Sequence[str | Path] | None' = None, at_least: str = '', alert: 'Callable[[Alert], Any]' = <lambda>, notifier: 'Notifier | None' = None)`
 
 *class*
 
@@ -9112,6 +9114,7 @@ Gathers events into the store until it's told to stop.
     ones that were fetched, None for none. They're read again when they change
 - `at_least` — leave out rules that are less serious than this
 - `alert` — what's told of each new `hearthglyph.bench.logstore.Alert`. All of them are kept in the store
+- `notifier` — what tells you of them: a `hearthglyph.bench.notify.Notifier`, which goes by how you've set that up. None for nothing
 :raises SigmaError: the rules can't be read
 
 - `.tell(words: str) -> None` — Say what's wrong, unless it's been said in the last hour.
@@ -9788,7 +9791,7 @@ much like the alert as can be, and the last is everything its rule finds.
 The alerts that are kept in a store, the most serious first, with the chosen one below. Enter shows it with the events behind it. `d` says that you've looked at it, so that it's
 put out of sight until something's added to it. `n` says that it's normal here: you choose what about it is, and it raises no alert any more. `N` shows all that is normal here, and
 takes it back. `a` goes from those to look at, to all of them, to those put away. `r` shows which computer, account or address stands out, `c` puts the alert in a case and `C` shows
-the cases. `L` shows the lists of known bad addresses, names and files. New alerts appear by themselves while a collector runs.
+the cases. `L` shows the lists of known bad addresses, names and files, and `o` sets up how you're told of new alerts. New alerts appear by themselves while a collector runs.
 
 - `path` — the store's file (this account's own unless you say)
 - `read` — gives the alerts to show, from the store: all of them unless you say
@@ -9805,6 +9808,7 @@ the cases. `L` shows the lists of known bad addresses, names and files. New aler
 - `.case() -> None` — Put the chosen alert in a case.
 - `.cases() -> None` — Show the cases.
 - `.lists() -> None` — Show the lists of known bad things.
+- `.notify() -> None` — Show how you're told of new alerts.
 - `.turn() -> None` — Show those to look at, all of them, or those put away.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
 - `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
@@ -10060,6 +10064,112 @@ all there are again and `D` takes one away.
 *function*
 
 Open the screen with the lists of known bad things.
+
+## Workbench: being told of alerts
+
+`hearthglyph.bench.notify` — What ``hearthglyph detect --notify`` sets up, and a collector goes by.
+
+### `load_notify() -> NotifySettings`
+
+*function*
+
+How you want to be told, as it was saved. It's off if nothing was.
+
+:raises NotifyError: the file with it is damaged
+
+### `save_notify(settings: NotifySettings) -> None`
+
+*function*
+
+Keep how you want to be told, in a file that only this account can read. A collector that's running goes by it within a few seconds.
+
+:raises NotifyError: something in it can't be, or it can't be written
+
+### `try_notify(settings: NotifySettings, post: Get = _post, run: Run = _start, system: str = '') -> list[tuple[str, str]]`
+
+*function*
+
+Send a test to everywhere that's set up, at once, whatever the hour: what each place is, and what went wrong there, or nothing.
+
+### `notify_message(alerts: 'Sequence[Alert]', more: bool = False) -> Message`
+
+*function*
+
+What to say about alerts: the rules' names and how many each found, the most serious first.
+
+- `more` — say about each which computer, account and address it was, and what happened
+
+### `NotifySettings(here: str = '', to: str = '', kind: str = 'auto', at_least: str = 'medium', quiet: str = '', most: int = 6, more: bool = False, here_since: float = 0.0, to_since: float = 0.0)`
+
+*class*
+
+How to be told of alerts. `here` is one of :data:`NOTIFY_HERE`, or empty for not on this computer. `to` is a web address, or empty, and `kind` what it takes, one of
+:data:`NOTIFY_KINDS`. Only alerts that are `at_least` so serious count. `quiet` are the hours without messages, as `22:00-07:00`, or empty, and `most` is how many there can be in an
+hour. `more` sends the computer, the account, the address and what happened to the web address too.
+`here_since` and `to_since` are when each was turned on, in seconds since 1970: nothing from before is told.
+
+- `.on` — Whether there's any way to be told.
+- `.service` — What the web address takes, once it's known from its name.
+- `.place` — The web address, without what only you should know.
+- `.is_quiet(now: _dt.datetime) -> bool` — Whether that's in the quiet hours.
+- `.check() -> None` — See whether it all can be.
+
+### `Notifier(settings: Callable[[], NotifySettings] = load_notify, post: Get = _post, run: Run = _start, system: str = '', clock: Callable[[], float] = time)`
+
+*class*
+
+Tells of the alerts in a store that haven't been told of. How far it's got is kept in the store, so nothing is said twice or left out after a restart.
+
+- `settings` — what gives the settings each time: `load_notify`, unless you say
+- `post` — what sends a request away
+- `run` — what runs a command on this computer
+- `clock` — what time it is, in seconds since 1970
+
+- `.step(store: 'LogStore') -> list[str]` — Say what there is to say, if it's time to. What went wrong is what it gives back.
+
+### `Message(title: str, lines: tuple[str, ...], count: int = 0, rules: tuple[tuple[str, int], ...] = ())`
+
+*class*
+
+What's said: a `title`, the `lines` below it, how many alerts it's about (`count`), and how often each rule found something (`rules`).
+
+- `.text` — The lines, one below the other.
+
+### `NotifyError`
+
+*exception* · extends `HearthglyphException`
+
+A setting can't be read, or a message couldn't be sent.
+
+## Workbench: the notifications screen
+
+`hearthglyph.bench.notify_ui`
+
+### `NotifyScene(test: 'Callable[[NotifySettings], list[tuple[str, str]]]' = try_notify)`
+
+*class* · extends `Scene`
+
+How you're told of new alerts. Enter changes the chosen setting, and it's saved at once. `t` sends a test.
+
+- `test` — what sends one: `hearthglyph.bench.notify.try_notify`
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.test() -> None` — Send a test to everywhere that's set up.
+- `.change() -> None` — Change the chosen setting: to the next, or to what you write.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
+
+### `run_notify(**app_options: Any) -> None`
+
+*function*
+
+Open the screen that says how you're told of new alerts.
+
+### `settings_lines(s: NotifySettings) -> list[str]`
+
+*function*
+
+How you're told, in words.
 
 ## Workbench: cases
 

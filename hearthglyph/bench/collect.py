@@ -33,12 +33,14 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Sequence
 from .firewall import Runner, _run
 from .logs import Event, LogError, LogFile, _fits, _Lines, _words
 from .logstore import LogStore, StoreError, _private_file, store_path
+from .notify import NotifyError
 from .ownlog import _AUDIT, _OTHERS, _UNIX, _audited, _earlier, _has_journal, follow_logs, own_logs, own_notes
 
 if TYPE_CHECKING:
     from .forward import Receiver
     from .logformat import LogFormat
     from .logstore import Alert
+    from .notify import Notifier
     from .sigma import RuleFiles
 
 __all__ = ["Collector", "Gathering", "syslog_event", "parse_port", "SYSLOG_PORT"]
@@ -317,16 +319,18 @@ class Collector:
         ones that were fetched, None for none. They're read again when they change
     :param at_least: leave out rules that are less serious than this
     :param alert: what's told of each new :class:`~hearthglyph.bench.logstore.Alert`. All of them are kept in the store
+    :param notifier: what tells you of them: a :class:`~hearthglyph.bench.notify.Notifier`, which goes by how you've set that up. None for nothing
     :raises SigmaError: the rules can't be read
     """
 
     def __init__(self, store: "str | os.PathLike[str] | None" = None, files: Sequence["str | os.PathLike[str]"] = (), own: bool = True, syslog: Sequence[tuple[str, int]] = (), receive: Sequence[tuple[str, int]] = (),
                  allow: Sequence[Any] = (), where: str = "", everything: bool = False, zone: _dt.tzinfo | None = None, problem: Callable[[str], Any] = lambda words: None,
                  run: Runner = _run, system: str = "", formats: "Sequence[LogFormat] | None" = None,
-                 rules: "Sequence[str | Path] | None" = None, at_least: str = "", alert: "Callable[[Alert], Any]" = lambda alert: None):
+                 rules: "Sequence[str | Path] | None" = None, at_least: str = "", alert: "Callable[[Alert], Any]" = lambda alert: None,
+                 notifier: "Notifier | None" = None):
         self.formats = formats
         self.rules = None if rules is None else [*rules]
-        self.at_least, self._alert = at_least, alert
+        self.at_least, self._alert, self.notifier = at_least, alert, notifier
         self.alerts = 0                                                # new ones
         self.watching = 0                                              # how many rules there are
         self._read: "RuleFiles | None" = None
@@ -423,6 +427,8 @@ class Collector:
             if self.rules is not None:
                 threads.append(threading.Thread(target=self._kept_up, args=(self._watch, Gathering("the rules")), daemon=True, name="rules"))
                 self._others = threads[:-1]
+                if self.notifier is not None:
+                    threads.append(threading.Thread(target=self._kept_up, args=(self._notify, Gathering("notifications")), daemon=True, name="notifications"))
             for t in threads:
                 t.start()
             while not stop() and self.failed is None:
@@ -520,6 +526,18 @@ class Collector:
                             looked = _time.monotonic()
                             if rules_stamp(self.rules) != stamp:
                                 break
+
+    def _notify(self, g: Gathering) -> None:
+        """Tell of new alerts. It has a thread of its own, as a message can take a while to go."""
+        assert self.notifier is not None
+        with LogStore(self.path) as store:
+            while not self._over.wait(1.0):
+                try:
+                    for words in self.notifier.step(store):
+                        self.tell(words)
+                except NotifyError as e:                               # the settings can't be read
+                    self.tell(e.message)
+                    self._over.wait(30)
 
     # ---- this computer
     def _own(self, g: Gathering) -> None:

@@ -89,7 +89,7 @@ class AlertsScene(_Alerts):
     """The alerts that are kept in a store, the most serious first, with the chosen one below. Enter shows it with the events behind it. ``d`` says that you've looked at it, so that it's
     put out of sight until something's added to it. ``n`` says that it's normal here: you choose what about it is, and it raises no alert any more. ``N`` shows all that is normal here, and
     takes it back. ``a`` goes from those to look at, to all of them, to those put away. ``r`` shows which computer, account or address stands out, ``c`` puts the alert in a case and ``C`` shows
-    the cases. ``L`` shows the lists of known bad addresses, names and files. New alerts appear by themselves while a collector runs.
+    the cases. ``L`` shows the lists of known bad addresses, names and files, and ``o`` sets up how you're told of new alerts. New alerts appear by themselves while a collector runs.
 
     :param path: the store's file (this account's own unless you say)
     :param read: gives the alerts to show, from the store: all of them unless you say
@@ -111,7 +111,8 @@ class AlertsScene(_Alerts):
         self.keymap = Keymap(name="Alerts")
         for name, do, key in (("You've looked at it, or you haven't", self.done, "d"), ("It's normal here", self.normal, "n"), ("What's normal here", self.normals, "N"),
                               ("Those to look at, all, or those put away", self.turn, "a"), ("Which computer, account or address stands out", self.risks, "r"),
-                              ("Put it in a case", self.case, "c"), ("The cases", self.cases, "C"), ("The lists of known bad addresses, names and files", self.lists, "L")):
+                              ("Put it in a case", self.case, "c"), ("The cases", self.cases, "C"), ("The lists of known bad addresses, names and files", self.lists, "L"),
+                              ("How to be told of new ones", self.notify, "o")):
             self.keymap.add(name, do, key, group="Alerts")
 
     def on_enter(self) -> None:
@@ -224,6 +225,11 @@ class AlertsScene(_Alerts):
         from .knownbad_ui import BadListsScene
         self.app.push(BadListsScene())
 
+    def notify(self) -> None:
+        """Show how you're told of new alerts."""
+        from .notify_ui import NotifyScene
+        self.app.push(NotifyScene())
+
     def turn(self) -> None:
         """Show those to look at, all of them, or those put away."""
         names = list(_WHICH)
@@ -267,7 +273,7 @@ class AlertsScene(_Alerts):
                                                         (a.text, th.text), (a.message, th.text), (a.about.get("description", ""), th.muted)) if text for x in wrap(one_line(text, 600), box.width)]
                 for n, (text, style) in enumerate(lines[:box.height]):
                     box.text(0, n, text, style)
-        key_hints(s, H - 1, [("enter", "its events"), ("d", "looked at"), ("n", "normal here"), ("c", "to a case"), ("r", "who stands out"), ("C", "cases"), ("L", "lists"), ("a", "which"), ("?", "keys"), ("q", "back" if len(self.app.stack) > 1 else "quit")])
+        key_hints(s, H - 1, [("enter", "its events"), ("d", "looked at"), ("n", "normal here"), ("c", "to a case"), ("r", "who stands out"), ("C", "cases"), ("L", "lists"), ("o", "notifications"), ("a", "which"), ("?", "keys"), ("q", "back" if len(self.app.stack) > 1 else "quit")])
 
 
 class AlertScene(_Alerts):

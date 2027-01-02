@@ -171,10 +171,10 @@ def test_settings_go_along(tmp_path, monkeypatch):
 def test_words_for_hearthglyph(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     here = os.getcwd()
-    got = settings_of({"args": ["a.log"], "syslog": "5514", "receive": "", "allow": "10.0.0.0/8", "filter": "-x", "rules": ["own", "mine"], "log_format": ["f.json"], "store_file": "s.db",
+    got = settings_of({"args": ["a.log"], "syslog": "5514", "receive": "", "allow": "10.0.0.0/8", "filter": "-x", "rules": ["own", "known", "mine"], "log_format": ["f.json"], "store_file": "s.db",
                        "not_own": True, "no_detect": False, "limit": "90d", "key": "secret"})
     assert got == ["logs", "--collect", "--syslog=5514", "--allow=10.0.0.0/8", "--filter=-x", "--limit=90d", f"--store-file={os.path.join(here, 's.db')}",
-                   f"--log-format={os.path.join(here, 'f.json')}", "--rules=own", f"--rules={os.path.join(here, 'mine')}", "--not-own", os.path.join(here, "a.log")]
+                   f"--log-format={os.path.join(here, 'f.json')}", "--rules=own", "--rules=known", f"--rules={os.path.join(here, 'mine')}", "--not-own", os.path.join(here, "a.log")]
     got = settings_of({"forward": "192.168.1.10", "key": "secret"})
     assert got == ["logs", "--forward=192.168.1.10"]                   # the key is never written down where others may read it
 

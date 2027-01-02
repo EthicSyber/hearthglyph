@@ -523,7 +523,7 @@ def settings_of(words: Mapping[str, Any]) -> list[str]:
     for x in words.get("log_format") or ():
         out.append(f"--log-format={whole(x)}")
     for x in words.get("rules") or ():
-        out.append("--rules=" + (x if x in ("own", "fetched") and not Path(x).exists() else whole(x)))
+        out.append("--rules=" + (x if x in ("own", "fetched", "known") and not Path(x).exists() else whole(x)))
     for name in ("not_own", "everything", "no_detect"):
         if words.get(name):
             out.append(f"--{name.replace('_', '-')}")

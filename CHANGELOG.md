@@ -27,6 +27,9 @@ All notable changes are recorded here. The format follows
   What they find is said at once and kept in the store as alerts, and `hearthglyph detect --alerts` shows them. The same thing again is one alert with a count. After a
   restart the rules go on where they were, with no alert missed or there twice. `--rules` and `--at-least` say which rules, `--no-detect` none. In Python:
   `Collector(rules=())`, `hearthglyph.bench.alerts.Watcher`, `LogStore.alerts`.
+- Notifications: `hearthglyph detect --notify`, or `o` on the alerts screen, sets up how you're told of new alerts while logs are collected: on this computer, or with a message to an ntfy topic, a
+  Slack or Discord webhook or a web address of your own. It's off until you do. There are quiet hours and a limit for each hour, and what waits comes together in one message. What's sent
+  away is only the rules' names and how many alerts there are, unless you ask for more. In Python: `hearthglyph.bench.notify`.
 - Lists of known bad addresses, names, links and files. `hearthglyph detect --fetch-list drop` fetches a published one (also `attackers`, `phishing`, and with a free key `malware` and `links`), and
   `--add-list FILE` keeps one of yours: a line each, CSV, JSON, STIX 2 or MISP. What's on them is looked for like any rule, in logs, in the store and as events come, and when something new is on a
   list, the events that were there before are looked through for it. Each find says which list and how old it is. `--known-bad`, or `L` on the alerts screen, shows them, and `--look-up` says which
