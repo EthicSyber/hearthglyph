@@ -130,6 +130,8 @@ Every public class and function, grouped by topic. Signatures and descriptions c
 - [Workbench: the known bad screen](#workbench-the-known-bad-screen)
 - [Workbench: being told of alerts](#workbench-being-told-of-alerts)
 - [Workbench: the notifications screen](#workbench-the-notifications-screen)
+- [Workbench: suggested responses](#workbench-suggested-responses)
+- [Workbench: the responses screen](#workbench-the-responses-screen)
 - [Workbench: cases](#workbench-cases)
 - [Workbench: the cases screens](#workbench-the-cases-screens)
 - [Workbench: where rules come from](#workbench-where-rules-come-from)
@@ -8399,12 +8401,13 @@ Work out what putting a rule file in place would do. Nothing is changed.
 
 :raises FirewallError: it isn't built for this system
 
-### `Plan(system: str, text: str, tool: str, defaults: dict[str, str] = <factory>, warnings: list[str] = <factory>, notes: list[str] = <factory>, left_out: list[tuple[Rule, str]] = <factory>)`
+### `Plan(system: str, text: str, tool: str, defaults: dict[str, str] = <factory>, warnings: list[str] = <factory>, notes: list[str] = <factory>, left_out: list[tuple[Rule, str]] = <factory>, file: str = '', write: str = '')`
 
 *class*
 
 What `Applier.apply` would do: the `text` that's handed to `tool`, the rules `left_out` with why, `warnings` on what
-could go wrong, and `notes`. `defaults` is what happens to what no rule names.
+could go wrong, and `notes`. `defaults` is what happens to what no rule names. `file` is the rule file it's from, and `write` what that
+file will say once the rules are kept, if it's to be changed.
 
 - `.to_dict() -> dict[str, Any]`
 
@@ -8421,8 +8424,34 @@ Puts a `Plan` in place, and takes it back. It needs an administrator.
 
 - `.trial() -> dict[str, Any] | None` — What's waiting to be kept, if anything.
 - `.apply(plan: Plan, seconds: float = 60) -> str` — Put the rules in place, to go back by itself after some `seconds` unless `keep` is called. If something goes wrong on the way, it goes back at once. Gives the trial's name.
-- `.keep() -> bool` — Keep the rules that are being tried. False if there are none: they may have gone back already.
+- `.keep() -> bool` — Keep the rules that are being tried, and change their file if it's to be. False if there are none: they may have gone back already.
+- `.kept_from() -> 'str | None'` — The file that the rules which were kept are from, empty if that isn't known, or None if none are kept.
 - `.undo() -> str` — If rules are being tried, put back what was there before. Otherwise, take away the rules that were kept. It says what it did.
+
+### `block_address(text: str, address: str, why: str = '', networks: Sequence[Any] = ()) -> tuple[str, str]`
+
+*function*
+
+A rule file with an address, or a network, blocked both ways, and what to look out for. Nothing is changed.
+
+- `text` — the rule file, or empty for a new one
+- `why` — the rules' name
+- `networks` — this computer's own networks and name servers (`hearthglyph.bench.blocklist.own_networks`)
+:raises FirewallError: it isn't an address, or is one that shouldn't be blocked
+
+### `unblock_address(text: str, address: str) -> str`
+
+*function*
+
+A rule file without the lines that block an address, or a network, both ways.
+
+:raises FirewallError: it isn't an address, or the file has no such line
+
+### `blocked_file() -> Path`
+
+*function*
+
+Where `block_address` keeps what's blocked, unless a file is named.
 
 ### `is_administrator() -> bool`
 
@@ -9791,7 +9820,7 @@ much like the alert as can be, and the last is everything its rule finds.
 The alerts that are kept in a store, the most serious first, with the chosen one below. Enter shows it with the events behind it. `d` says that you've looked at it, so that it's
 put out of sight until something's added to it. `n` says that it's normal here: you choose what about it is, and it raises no alert any more. `N` shows all that is normal here, and
 takes it back. `a` goes from those to look at, to all of them, to those put away. `r` shows which computer, account or address stands out, `c` puts the alert in a case and `C` shows
-the cases. `L` shows the lists of known bad addresses, names and files, and `o` sets up how you're told of new alerts. New alerts appear by themselves while a collector runs.
+the cases. `L` shows the lists of known bad addresses, names and files, and `o` sets up how you're told of new alerts. `w` says what to check about the alert, and what could be done. New alerts appear by themselves while a collector runs.
 
 - `path` — the store's file (this account's own unless you say)
 - `read` — gives the alerts to show, from the store: all of them unless you say
@@ -9804,6 +9833,7 @@ the cases. `L` shows the lists of known bad addresses, names and files, and `o` 
 - `.done() -> None` — Say that you've looked at the chosen alert, or that you haven't.
 - `.normal() -> None` — Say that what the chosen alert found is normal here.
 - `.normals() -> None` — Show what's normal here.
+- `.respond() -> None` — Show what to check about the chosen alert, and what could be done.
 - `.risks() -> None` — Show which computer, account or address stands out.
 - `.case() -> None` — Put the chosen alert in a case.
 - `.cases() -> None` — Show the cases.
@@ -9817,7 +9847,7 @@ the cases. `L` shows the lists of known bad addresses, names and files, and `o` 
 
 *class* · extends `_Alerts`
 
-One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. `d`, `n` and `c` do what
+One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. `w`, `d`, `n` and `c` do what
 they do in the list.
 
 - `events` — the events behind it, if the store may not have them any more
@@ -9827,6 +9857,7 @@ they do in the list.
 - `.done() -> None` — Say that you've looked at it, which goes back to the list, or that you haven't.
 - `.normal() -> None` — Say that it's normal here.
 - `.normals() -> None` — Show what's normal here.
+- `.respond() -> None` — Show what to check about it, and what could be done.
 - `.case() -> None` — Put it in a case.
 - `.lines() -> list[tuple[str, str]]` — What's shown above the events, and what each line is: `title`, `level`, `head`, `text` or `muted`.
 - `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
@@ -10170,6 +10201,109 @@ Open the screen that says how you're told of new alerts.
 *function*
 
 How you're told, in words.
+
+## Workbench: suggested responses
+
+`hearthglyph.bench.respond` — What ``hearthglyph detect --respond`` uses: what to check about an alert, and what could be done. Nothing is done for you.
+
+### `respond(alert: Alert, events: Sequence[Event], responses: 'Sequence[Response] | None' = None, system: str = '') -> Responding`
+
+*function*
+
+What to check about an alert and what could be done, with its names filled in. Nothing is done.
+
+Those of your own that fit are all used, and of hearthglyph's, those that fit best: what's for its rule by name, then for its tags, and then for any alert.
+
+- `events` — the events behind it (`hearthglyph.bench.logstore.LogStore.alert_events`)
+- `responses` — what to choose from: `load_responses` unless you say
+- `system` — the alert's computer's system, if you know better than its events: `windows`, `mac` or `linux`
+
+### `Responding(titles: list[str] = <factory>, about: list[str] = <factory>, check: list[Step] = <factory>, do: list[Step] = <factory>, system: str = '', host: str = '', here: bool = False, rule: str = '', problems: list[str] = <factory>)`
+
+*class*
+
+What `respond` found for an alert: the `titles` of what fits, what to know (`about`), the steps to `check` and to `do`, filled in. `system` is the one the alert's computer
+has, `windows`, `mac` or `linux`, or empty if that isn't known, `host` its name, and `here` whether it's this computer. `problems` are files that couldn't be read.
+
+- `.to_dict() -> dict[str, Any]` — It, ready for JSON.
+
+### `Step(text: str, commands: dict[str, str] = <factory>, look: str = '', since: str = '', until: str = '', block: str = '', why_not: str = '')`
+
+*class*
+
+Something to check or to do: what to do in words (`text`), the `commands` for it by system (`here` is for the computer you're reading this on), what to `look` for in the store, as a filter, from `since` to `until` if those are given, and an address to `block`. `why_not` says why
+a command was left out.
+
+### `load_responses() -> tuple[list[Response], list[str]]`
+
+*function*
+
+Your own responses, then hearthglyph's, but for those of which you have one with the same title. And what couldn't be read.
+
+### `read_responses(path: 'str | os.PathLike[str]') -> list[Response]`
+
+*function*
+
+The responses in a file.
+
+:raises ResponseError: it can't be read, or something in it is wrong
+
+### `parse_responses(text: str, path: str = '') -> list[Response]`
+
+*function*
+
+The responses in a file's text.
+
+- `path` — where it's from, to say so
+:raises ResponseError: it isn't such a file, or something in it is wrong
+
+### `Response(title: str, fits: list[str], about: str = '', check: list[dict[str, Any]] = <factory>, do: list[dict[str, Any]] = <factory>, path: str = '')`
+
+*class*
+
+One entry of a file: its `title`, which alerts it's for (`fits`), what to know (`about`), what to `check` and what to `do`, both as they're written in the file, and its `path`.
+
+- `.to_dict() -> dict[str, Any]` — It, ready for JSON.
+- `.rank(alert: Alert) -> int` — How well it fits an alert: 5 if it names its rule, 4 for a list of known bad things, 3 if it has one of its tags, 2 if it has a wider one, 1 if it's for any alert, else 0.
+
+### `responses_folder() -> Path`
+
+*function*
+
+Where files of your own go, each called something.yml. It may not be there yet.
+
+### `response_lines(r: Responding) -> list[tuple[str, str]]`
+
+*function*
+
+It in lines, and what each is: `title`, `head`, `text`, `muted`, `warn` or `command`.
+
+### `ResponseError`
+
+*exception* · extends `HearthglyphException`
+
+A file of responses can't be read.
+
+## Workbench: the responses screen
+
+`hearthglyph.bench.respond_ui`
+
+### `RespondScene(path: 'str | os.PathLike[str] | None', alert: Alert)`
+
+*class* · extends `_Alerts`
+
+What to check about an alert, and what could be done, with the chosen step's commands below. Enter on a step that looks for something opens that search in the store, and otherwise copies the
+step's command, as `y` always does. Nothing is ever run from here.
+
+- `path` — the store's file (this account's own unless you say)
+
+- `.on_enter() -> None` — Called when the scene is pushed onto the stack.
+- `.step` — The chosen step.
+- `.open() -> None` — Look for what the chosen step says in the store, or copy its command.
+- `.copy() -> None` — Copy the chosen step's command.
+- `.case() -> None` — Put the alert in a case.
+- `.handle(ev) -> bool` — Handle an input event. Return True if it was used.
+- `.draw(s: Surface) -> None` — Draw the scene onto the full-screen surface `s`.
 
 ## Workbench: cases
 

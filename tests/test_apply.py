@@ -407,3 +407,75 @@ def test_programs_that_differ_alike_share_a_line():
     lines = in_few_lines([d for d in found if d.kind == "closes"])
     assert "for 12 programs: let through now, blocked by the file" in lines[0] and lines[1].endswith("Kiln10.app and 2 more")
     assert len(lines) == 2
+
+
+# --------------------------------------------------------------- blocking an address
+def test_blocking_an_address():
+    text, beware = ap.block_address("", "203.0.113.9", "x\"y", NETS)
+    assert text.endswith('default in leave\ndefault out leave\nblock in from 203.0.113.9 as "xy"\nblock out to 203.0.113.9 as "xy"\n') and not beware
+    assert ap.block_address(text, "::ffff:203.0.113.9")[0] == text and ap.block_address(text, "203.0.113.9")[0] == text        # once is enough
+    more, _ = ap.block_address(text, "2001:db8::/48")
+    assert ap.unblock_address(more, "2001:db8::/48") == text
+    got, beware = ap.block_address(FILE + "[mac]\nallow in tcp 5900 from local\n", "192.168.1.9", networks=NETS)
+    assert got.index("block out to 192.168.1.9") < got.index("[mac]") and "your router" in beware
+    assert len(parse_rules(got).on("linux")) == 4
+    for wrong, why in (("box", "isn't an address"), ("127.0.0.1", "another computer's"), ("224.0.0.1", "another computer's"), ("0.0.0.0/0", "internet|another"), ("203.0.0.0/7", "internet"), ("::/8", "internet|another"),
+                       ("192.168.1.0/24", "one of your own"), ("192.168.0.0/16", "one of your own"), ("9.9.9.9", "one of your own")):
+        with pytest.raises(FirewallError, match=why):
+            ap.block_address("", wrong, networks=(*NETS, ipaddress.ip_network("9.9.9.9")))
+    with pytest.raises(FirewallError, match="no line"):
+        ap.unblock_address(text, "203.0.113.8")
+
+
+def test_what_is_left_to_others_is_left():
+    text, _ = ap.block_address("", "203.0.113.9")
+    mac, windows, linux = (plan(text, system) for system in ("mac", "windows", "linux"))
+    assert mac.text.splitlines()[-1].startswith("block drop out quick") and "pass in quick all" not in mac.text and "pass out" not in mac.text
+    assert "Set-NetFirewallProfile" not in windows.text and windows.text.count("New-NetFirewallRule") == 2
+    assert linux.text.count("policy accept") == 2
+    assert not any("whatever no rule names" in w for p in (mac, windows, linux) for w in p.warnings)
+    with pytest.raises(FirewallError, match="can't be logged"):
+        parse_rules("default in leave log\ndefault out leave")
+    found, _ = compare(parse_rules(text), [parse_nft("table inet x {\n chain i {\n type filter hook input priority 0; policy drop;\n }\n}")], HERE, "linux")
+    assert not [d for d in found if d.rule is None]                    # what isn't named stays as it was
+    one = plan("default in leave\ndefault out block\n", "windows")
+    assert "-DefaultOutboundAction Block" in one.text and "Inbound" not in one.text
+
+
+def test_the_block_command(tmp_path, capsys, monkeypatch):
+    from hearthglyph.__main__ import main
+    tool, notes = Nft(), Notes()
+    monkeypatch.setattr("hearthglyph.bench.apply.this_system", lambda: "linux")
+    monkeypatch.setattr("hearthglyph.bench.firewall.read_firewalls", lambda: [parse_nft("")])
+    monkeypatch.setattr("hearthglyph.bench.allowed.this_computer", lambda: HERE)
+    monkeypatch.setattr("hearthglyph.bench.blocklist.own_networks", lambda: list(NETS))
+    monkeypatch.setattr("hearthglyph.bench.apply._signed_in", lambda: None)
+    monkeypatch.setattr("hearthglyph.bench.apply.Applier", lambda: make("linux", tool, notes))
+    monkeypatch.setattr("hearthglyph.bench.apply.is_administrator", lambda: False)
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    mine = ap.blocked_file()
+    assert main(["firewall", "--block", "203.0.113.9"]) == 3 and "firewall --block 203.0.113.9" in capsys.readouterr().out.replace(" \n", " ") or sys.platform == "win32"
+    capsys.readouterr()
+    monkeypatch.setattr("hearthglyph.bench.apply.is_administrator", lambda: True)
+    go = ["--yes", "--undo-after", "20"]
+    assert main(["firewall", "--block", "203.0.113.9", *go]) == 0 and "203.0.113.9" in tool.table and not mine.exists()
+    assert main(["firewall", "--undo"]) == 0 and not tool.table and not mine.exists()          # not kept, so it isn't in the file either
+    assert main(["firewall", "--block", "203.0.113.9", *go]) == 0 == main(["firewall", "--keep-it"])
+    assert "block in from 203.0.113.9" in mine.read_text(encoding="utf-8")
+    assert main(["firewall", "--block", "203.0.113.10", *go]) == 0 == main(["firewall", "--keep-it"])
+    assert tool.table.count("203.0.113.9 ") == 2 and tool.table.count("203.0.113.10 ") == 2
+    assert main(["firewall", "--unblock", "203.0.113.9", *go]) == 0 == main(["firewall", "--keep-it"])
+    assert "203.0.113.9 " not in tool.table and "203.0.113.10 " in tool.table and "203.0.113.9 " not in mine.read_text(encoding="utf-8")
+    main(["firewall", "--undo"])
+    home = tmp_path / "home.rules"                                     # rules from another file aren't thrown away
+    home.write_text(FILE, encoding="utf-8")
+    assert main(["firewall", str(home), "--apply", *go]) == 0 == main(["firewall", "--keep-it"])
+    before = tool.table
+    with pytest.raises(SystemExit):
+        main(["firewall", "--block", "203.0.113.9", *go])
+    assert str(home) in capsys.readouterr().err and tool.table == before
+    assert main(["firewall", str(home), "--block", "203.0.113.9", *go]) == 0 == main(["firewall", "--keep-it"])
+    assert "dport 22" in tool.table and "203.0.113.9" in tool.table and home.read_text(encoding="utf-8").startswith(FILE)
+    for wrong in (["--block", "127.0.0.1"], ["--block", "203.0.113.9", "--undo"], [str(tmp_path / "none.rules"), "--block", "203.0.113.9"], [str(home), "--unblock", "203.0.113.77"]):
+        with pytest.raises(SystemExit):
+            main(["firewall", *wrong])

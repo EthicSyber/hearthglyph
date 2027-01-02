@@ -1,0 +1,343 @@
+# What to check about hearthglyph's own alerts, and what could be done. hearthglyph.bench.respond says how such a file is written.
+# Nothing here is ever run: it's shown, for you to run or not.
+title: Somebody got in who was guessing
+for:
+  - An address got in after many failures
+  - An account got in after many failures
+about: >-
+  Either somebody who forgot a password remembered it, or a password was guessed. Ask whoever the account belongs to, but not by mail from that account.
+check:
+  - text: See every sign-in from {address}
+    look: {address: "{address}"}
+  - text: See what {user} has done, from there on
+    look: {user: "{user}"}
+  - text: See which lists {address} is on
+    here: hearthglyph detect --look-up {address}
+  - text: See who owns {address}. This asks a public register about it
+    mac: whois {address}
+    linux: whois {address}
+  - text: See who's signed in now
+    mac: who
+    linux: who
+  - text: See whether {user} has keys to sign in with that nobody knows of
+    mac: sudo cat /Users/{user}/.ssh/authorized_keys
+    linux: sudo cat /home/{user}/.ssh/authorized_keys
+  - Were new accounts, services or scheduled tasks made since? hearthglyph detect --alerts has them too
+do:
+  - text: Keep {user} out until you know. It can be taken back
+    windows: Disable-LocalUser -Name {user}
+    mac: sudo pwpolicy -u {user} -disableuser
+    linux: sudo usermod --lock --expiredate 1 {user}
+  - text: Block {address}
+    block: "{address}"
+  - text: Cut the connections {address} has open, which a new rule may leave alone
+    mac: sudo pfctl -k {address}
+    linux: sudo ss -K dst {address}
+  - text: Give {user} a new password, and change it wherever else it was used
+    windows: net user {user} *
+    mac: sudo passwd {user}
+    linux: sudo passwd {user}
+  - text: Let {user} in again, once all's well
+    windows: Enable-LocalUser -Name {user}
+    mac: sudo pwpolicy -u {user} -enableuser
+    linux: sudo usermod --unlock --expiredate '' {user}
+  - Put what you find in a case, so that it isn't lost when old events are dropped
+---
+title: Somebody is guessing passwords
+for:
+  - Many failures from one address
+  - Many failures for one account
+  - Many names tried from one address
+  - Tried to sign in from the internet
+  - attack.t1110
+about: >-
+  On the internet this goes on all the time, and does nothing by itself. What matters is whether one of the tries worked, and whether they should be able to try at all.
+check:
+  - text: See whether somebody signed in from {address}
+    look: {what: sign-in, address: "{address}"}
+  - text: See whether {user} signed in
+    look: {what: sign-in, user: "{user}"}
+  - text: See which lists {address} is on
+    here: hearthglyph detect --look-up {address}
+  - Is it a phone, a mail program or a backup that still has an old password? Then it's always the same account, at even intervals
+  - Does this computer have to be reachable from there? Look at the router for ports that are let through
+do:
+  - text: Block {address}. Whoever guesses may come back from another
+    block: "{address}"
+  - text: See what can be reached from other computers, and by which rule
+    windows: py -m hearthglyph firewall --audit
+    mac: sudo "$(which hearthglyph)" firewall --audit
+    linux: sudo "$(which hearthglyph)" firewall --audit
+  - Let only addresses you know sign in, with a rule file, such as allow in tcp 22 from 192.168.1.0/24
+  - Use keys rather than passwords for SSH, and turn passwords off there once the keys work
+---
+title: An account was locked
+for: [An account was locked]
+about: There were too many tries with a wrong password, so nobody can sign in to it for a while.
+check:
+  - text: See where the tries for {user} came from
+    look: {user: "{user}"}
+  - Is it a phone, a mail program or a mapped drive that still has an old password?
+do:
+  - text: Unlock {user}, once you know why
+    windows: net user {user} /active:yes
+    linux: sudo faillock --user {user} --reset
+---
+title: Somebody signed in from the internet
+for: [Signed in from the internet, attack.t1078]
+about: It's as it should be if it was you, or somebody you gave an account. If nobody knows of it, somebody else has the password.
+check:
+  - text: See every sign-in of {user}
+    look: {what: sign-in, user: "{user}"}
+  - text: See what else came from {address}
+    look: {address: "{address}"}
+  - text: See which lists {address} is on
+    here: hearthglyph detect --look-up {address}
+  - text: See who owns {address}. This asks a public register about it
+    mac: whois {address}
+    linux: whois {address}
+  - text: See who's signed in now
+    mac: who
+    linux: who
+do:
+  - If it was you, n on the alert says that it's normal here
+  - text: Keep {user} out until you know. It can be taken back
+    windows: Disable-LocalUser -Name {user}
+    mac: sudo pwpolicy -u {user} -disableuser
+    linux: sudo usermod --lock --expiredate 1 {user}
+  - text: Block {address}
+    block: "{address}"
+  - text: Cut the connections {address} has open, which a new rule may leave alone
+    mac: sudo pfctl -k {address}
+    linux: sudo ss -K dst {address}
+  - text: Give {user} a new password, and change it wherever else it was used
+    windows: net user {user} *
+    mac: sudo passwd {user}
+    linux: sudo passwd {user}
+---
+title: Root signed in over the network
+for: [Root signed in over the network]
+about: Root can do anything, and its name is known to everybody, so it's the first that's tried. Signing in as yourself and using sudo says who did what.
+check:
+  - text: See what else came from {address}
+    look: {address: "{address}"}
+  - text: See which keys may sign in as root
+    linux: sudo cat /root/.ssh/authorized_keys
+    mac: sudo cat /var/root/.ssh/authorized_keys
+  - text: See whether the SSH server lets root in
+    linux: sudo sshd -T | grep -i permitrootlogin
+    mac: sudo sshd -T | grep -i permitrootlogin
+do:
+  - Put PermitRootLogin no in the SSH server's settings, once another account can use sudo. Keep this window open until you've tried it
+  - text: Block {address}
+    block: "{address}"
+  - text: Give root a new password
+    linux: sudo passwd root
+---
+title: A log was cleared
+for: [A log was cleared, attack.t1070, attack.t1070.001]
+about: What was in it is gone on that computer, but not from the store, if it was sent here before.
+check:
+  - text: See what {host} did before and after
+    look: {host: "{host}"}
+    around: 30
+  - text: See what {user} has done
+    look: {user: "{user}"}
+  - Was it you, or a program that cleans the computer?
+  - Was somebody signed in who shouldn't have been?
+do:
+  - Have that computer send its events away as they happen, so that clearing them there is no use. hearthglyph logs --forward does
+  - If nobody did it on purpose, treat the computer as somebody else's until you know better. Change passwords from another one
+---
+title: Harmful software was found
+for: [Harmful software was found, attack.t1204]
+about: The scanner says what it did about it. What matters as much is how the file came to be there, and whether it ran.
+check:
+  - text: See what the scanner did about it
+    windows: Get-MpThreatDetection | Format-List InitialDetectionTime,Resources,ActionSuccess,ProcessName
+  - text: See what happened on {host} around then
+    look: {host: "{host}"}
+    around: 15
+  - Where did the file come from? A download, a mail, a memory stick, somebody else's computer?
+  - Did it run before it was found? Then passwords that were typed or saved there may be known to somebody
+do:
+  - If it may have run, take the computer off the network first. Pull the cable, or turn Wi-Fi off
+  - text: Get the newest definitions, and look through everything
+    windows: Update-MpSignature; Start-MpScan -ScanType FullScan
+  - Change passwords that were used there, from another computer, mail first
+  - If it keeps coming back, save your own files and install the system anew
+---
+title: Somebody was made an administrator
+for: [Somebody was made an administrator, attack.t1098]
+about: An administrator can do anything, and can hide it.
+check:
+  - text: See who is an administrator now
+    windows: Get-LocalGroupMember -SID S-1-5-32-544
+    mac: dscl . -read /Groups/admin GroupMembership
+    linux: getent group sudo wheel admin
+  - text: See what {user} has done
+    look: {user: "{user}"}
+  - Did you do it, or setting up a program?
+do:
+  - text: Take it away from whoever shouldn't be one, with their name for NAME. Make sure that you still are one
+    windows: Remove-LocalGroupMember -SID S-1-5-32-544 -Member NAME
+    mac: sudo dseditgroup -o edit -d NAME -t user admin
+    linux: sudo gpasswd --delete NAME sudo
+---
+title: An account was made, or removed
+for: [An account was made, An account was removed, attack.t1136, attack.t1531]
+check:
+  - text: See which accounts there are
+    windows: Get-LocalUser | Format-Table Name,Enabled,LastLogon,Description
+    mac: dscl . -list /Users UniqueID
+    linux: getent passwd
+  - text: See what else is known about {user}
+    look: {user: "{user}"}
+  - Did you do it, or setting up a program? Some make an account of their own
+do:
+  - text: Keep {user} out until you know, if it was made without you. It can be taken back
+    windows: Disable-LocalUser -Name {user}
+    mac: sudo pwpolicy -u {user} -disableuser
+    linux: sudo usermod --lock --expiredate 1 {user}
+---
+title: Somebody was refused administrator rights
+for: [Refused administrator rights, attack.t1548]
+about: A mistyped password is the usual reason.
+check:
+  - text: See what {user} has done
+    look: {user: "{user}"}
+  - text: See who may use sudo
+    linux: getent group sudo wheel admin
+    mac: dscl . -read /Groups/admin GroupMembership
+do:
+  - text: Give {user} a new password, if it wasn't them
+    mac: sudo passwd {user}
+    linux: sudo passwd {user}
+---
+title: A service was installed
+for: [A service was installed, A service was installed from an odd place, attack.t1543]
+about: A service runs without anybody signing in, and comes back after a restart. Drivers and programs install them all the time.
+check:
+  - text: See what it runs, and as whom
+    windows: Get-CimInstance Win32_Service | Where-Object {{ $_.Name -eq {service} -or $_.DisplayName -eq {service} }} | Format-List Name,DisplayName,PathName,StartName,State
+    linux: systemctl cat {service}
+  - text: See who signed the file, with its path for PATH. What's from a known maker mostly says so
+    windows: Get-AuthenticodeSignature 'PATH' | Format-List Status,SignerCertificate
+  - text: See what happened on {host} around then
+    look: {host: "{host}"}
+    around: 15
+do:
+  - text: Stop it, and keep it from starting, without removing anything
+    windows: Get-Service | Where-Object {{ $_.Name -eq {service} -or $_.DisplayName -eq {service} }} | Stop-Service -PassThru | Set-Service -StartupType Disabled
+    linux: sudo systemctl disable --now {service}
+---
+title: A scheduled task was made
+for: [A scheduled task was made, attack.t1053]
+about: A task runs again and again, or at each start. Programs use them for updates.
+check:
+  - text: See what it runs, when and as whom
+    windows: schtasks /query /tn {task} /v /fo list
+  - text: See everything that's started by the clock
+    linux: systemctl list-timers --all; sudo ls /etc/cron.d /var/spool/cron
+    mac: ls ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons
+  - text: See what {user} has done
+    look: {user: "{user}"}
+do:
+  - text: Turn it off, without removing it
+    windows: schtasks /change /tn {task} /disable
+---
+title: Defender was told to look away
+for: [Defender was turned off, Defender was told to leave something alone, attack.t1562]
+about: Harmful software does this first. So do some games' tools, and people in a hurry.
+check:
+  - text: See whether it's on
+    windows: Get-MpComputerStatus | Format-List RealTimeProtectionEnabled,AntivirusEnabled,IsTamperProtected
+  - text: See what it's been told to leave alone
+    windows: Get-MpPreference | Format-List ExclusionPath,ExclusionProcess,ExclusionExtension
+  - text: See what happened on {host} around then
+    look: {host: "{host}"}
+    around: 15
+  - Did you do it, or install another scanner? Then Defender steps back by itself
+do:
+  - text: Turn it on again
+    windows: Set-MpPreference -DisableRealtimeMonitoring $false
+  - text: Take away what it shouldn't leave alone, with the path for PATH
+    windows: Remove-MpPreference -ExclusionPath 'PATH'
+  - Turn on tamper protection, in Windows Security under Virus & threat protection, so that programs can't do it
+  - text: Look through everything
+    windows: Update-MpSignature; Start-MpScan -ScanType FullScan
+---
+title: PowerShell was given something odd
+for: [PowerShell was given something hidden, PowerShell ran a script that Windows finds odd, attack.t1059, attack.t1027]
+about: Hiding what a command does is common in harmful ones, and in some tools for looking after many computers.
+check:
+  - Read the event in full, and what started it. Somebody at the keyboard, a document, or a program?
+  - What's in it after -EncodedCommand is only packed. hearthglyph decode unpacks it without running it
+  - text: See what happened on {host} around then
+    look: {host: "{host}"}
+    around: 15
+do:
+  - If you can't tell what it was for, take the computer off the network until you can
+  - text: Look through everything
+    windows: Update-MpSignature; Start-MpScan -ScanType FullScan
+---
+title: The clock was changed
+for: [The clock was changed, attack.t1070.006]
+about: A changed clock makes events look as if they were from another time. Mostly it's the system setting itself right.
+check:
+  - text: See whether the clock is set by itself
+    windows: w32tm /query /status
+    mac: sudo systemsetup -getusingnetworktime
+    linux: timedatectl
+  - text: See what happened on {host} around then
+    look: {host: "{host}"}
+    around: 15
+do:
+  - text: Set it right, from the network
+    windows: w32tm /resync
+    mac: sudo sntp -sS time.apple.com
+    linux: sudo timedatectl set-ntp true
+---
+title: Something known bad turned up
+for: [known bad]
+about: Lists are sometimes wrong, and addresses change hands. It matters which side began. Somebody knocking from outside is common, and a computer of yours calling out isn't.
+check:
+  - text: See what the lists say about {value}
+    here: hearthglyph detect --look-up {value}
+  - text: See what else came from {address}, or went there
+    look: {address: "{address}"}
+  - text: See who owns {address}. This asks a public register about it
+    mac: whois {address}
+    linux: whois {address}
+  - text: See whether there are connections to {address} now, and by which program
+    windows: Get-NetTCPConnection -RemoteAddress {address} | Format-Table State,LocalPort,RemotePort,OwningProcess
+    linux: sudo ss -tnp dst {address}
+  - Which program was it, and who started it?
+do:
+  - text: Block {address}
+    block: "{address}"
+  - text: Cut the connections {address} has open, which a new rule may leave alone
+    mac: sudo pfctl -k {address}
+    linux: sudo ss -K dst {address}
+  - If one of your computers called out to it, take that one off the network, and look at what it was running
+---
+title: Any alert
+for: [any]
+check:
+  - Was it you, or somebody you can ask?
+  - text: See what {user} did around then
+    look: {user: "{user}"}
+    around: 60
+  - text: See what else came from {address}
+    look: {address: "{address}"}
+  - text: See what else happened on {host} around then
+    look: {host: "{host}"}
+    around: 15
+  - text: See which lists {address} is on
+    here: hearthglyph detect --look-up {address}
+  - What its rule says can set it off too is on the alert
+do:
+  - If it's as it should be, n on the alert says that it's normal here, and it won't come again
+  - text: Block {address}, if it has no business here
+    block: "{address}"
+  - Put it in a case if you need longer

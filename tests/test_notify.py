@@ -303,7 +303,8 @@ def test_from_the_command_line(capsys, monkeypatch, places):
     out = capsys.readouterr()
     assert "ntfy.sh/…" in out.out and "k3y" not in out.out + out.err and "a test was sent to ntfy.sh/…" in out.err and len(places.sent) == 1
     assert main(["detect", "--notify-here", "window", "--notify-more", "yes"]) == 0 and len(places.sent) == 1 and len(places.shown) == 1        # only what's new is tried
-    capsys.readouterr()
+    said = capsys.readouterr().err
+    assert "closes by itself" in said and "choose window" not in said
     assert main(["detect", "--notify", "--format", "json"]) == 0
     got = json.loads(capsys.readouterr().out)
     assert (got["here"], got["to"], got["service"], got["quiet"], got["most"], got["at_least"], got["more"]) == ("window", "ntfy.sh/…", "ntfy", "22:00-07:00", 3, "high", True)

@@ -30,7 +30,7 @@ import sys
 import threading
 import time
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Protocol, Sequence
 
@@ -461,6 +461,8 @@ class LiveFilter:
         if not 5 <= seconds <= 120:
             raise FirewallError("the time to answer in is from 5 seconds to two minutes", hint="programs give up by themselves after about two minutes")
         self.rules = rules or parse_rules(NO_RULES)
+        if "leave" in self.rules.defaults.values():                    # what's let go on here is still up to the other rules
+            self.rules = replace(self.rules, defaults={way: "allow" if does == "leave" else does for way, does in self.rules.defaults.items()})
         self.asks, self.seconds = asks, seconds
         self.on_change = on_change
         self.run, self.held, self.find, self.networks = run, held if held is not None else _Queue(), find, networks

@@ -28,7 +28,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--open FILE] [--since WHEN] [--repeat MINUTES]
                    [--networks] [--allowed WORDS] [--audit]
                    [--for {windows,mac,linux}] [--tries] [--changes] [--apply]
-                   [--undo-after SECONDS] [--yes] [--keep-it] [--undo]
+                   [--undo-after SECONDS] [--block ADDRESS]
+                   [--unblock ADDRESS] [--yes] [--keep-it] [--undo]
                    [--fetch LIST] [--blocked] [--live] [--answer-in SECONDS]
                    [--until WHEN] [--zone ZONE] [--log-format FILE]
                    [--keep-format FILE] [--log-formats] [--forget-format NAME]
@@ -47,7 +48,8 @@ usage: hearthglyph [-h] [--theme {ember,frost,mono,cyber,brass}] [--lang CODE]
                    [--note TEXT] [--close OUTCOME] [--known-bad]
                    [--fetch-list NAME] [--update-lists] [--add-list FILE]
                    [--list-level LEVEL] [--forget-list NAME] [--new-list-key]
-                   [--notify] [--notify-here HOW] [--notify-to [ADDRESS]]
+                   [--respond ALERT] [--responses [FILE]] [--notify]
+                   [--notify-here HOW] [--notify-to [ADDRESS]]
                    [--notify-kind KIND] [--notify-more YES]
                    [--notify-level LEVEL] [--notify-quiet HOURS]
                    [--notify-most N] [--notify-test] [--unused]
@@ -350,6 +352,14 @@ firewall:
                         --format json it only shows the plan
   --undo-after SECONDS  how long --apply waits before it puts things back
                         (default 60 seconds)
+  --block ADDRESS       block an address, or a network such as 203.0.113.0/24,
+                        both ways on this computer, and leave all else as it
+                        is. It's --apply with that added to a rule FILE, or
+                        without one to hearthglyph's own list of what's
+                        blocked. So it asks first, goes back by itself unless
+                        you keep it, and the file only changes once you do
+  --unblock ADDRESS     let an address through again that --block blocked, in
+                        the same way
   --yes                 --apply without being asked first. It still goes back
                         by itself unless it's kept. With logs, --remove and
                         --at-start without being asked
@@ -516,6 +526,13 @@ detect:
   --forget-list NAME    take a list away. The alerts it gave stay
   --new-list-key        with --fetch-list: ask for the key again, and keep the
                         new one
+  --respond ALERT       what to check about an alert, and what could be done,
+                        by its number (--alerts shows it). Commands are only
+                        shown, for the computer it's about: you run them, or
+                        not. --for says which system, if that isn't known
+  --responses [FILE]    list what there is to do about which alerts, and where
+                        to put files of your own, or read a FILE to see
+                        whether it's right
   --notify              show how you're told of new alerts while logs
                         --collect runs, and set it up. It's off until you do
   --notify-here HOW     be told on this computer, with a notification or with

@@ -29,6 +29,8 @@ of these, in any order:
 - ``as "a name"``
 - ``log``: write it in the firewall's log (:mod:`hearthglyph.bench.fwlog`). A default can say so too: ``default in block log``
 
+A default can also be ``leave``: the file only adds its rules, and what none of them names is up to whatever else decides there, as before.
+
 A long list of addresses can have a file of its own (:mod:`hearthglyph.bench.blocklist`): ``bad = list "drop.txt"``, and then
 ``block in from bad``.
 
@@ -87,7 +89,7 @@ class RuleFile:
         system = system or this_system() or "linux"
         rules = self.on(system)
         wall = Firewall("rules", f"The rule file, for {SYSTEMS[system]}", True, "block")
-        wall.profiles = [Profile(n, True, self.defaults["in"], self.defaults["out"]) for n in _NETWORKS]
+        wall.profiles = [Profile(n, True, *("allow" if self.defaults[way] == "leave" else self.defaults[way] for way in ("in", "out"))) for n in _NETWORKS]
         wall.chains = [Chain("the file", "any", rules=rules)]
         wall.sets = {name: x.addresses for name, x in self.lists.items()}
         wall.notes += [f"{name}: {x.text}" for name, x in self.lists.items()]
@@ -123,7 +125,7 @@ class _Reader:
                 rest.append((n, line))
                 continue
             name, got = m[1].lower(), [x.strip() for x in m[2].split(",")]
-            if not re.fullmatch(r"[a-z][\w-]*", name) or name in (*_WORDS, *_ACTIONS, *_NETWORKS, "in", "out", "default", "local", "any") or name in _PORTS:
+            if not re.fullmatch(r"[a-z][\w-]*", name) or name in (*_WORDS, *_ACTIONS, *_NETWORKS, "in", "out", "default", "leave", "local", "any") or name in _PORTS:
                 self.fault(n, f"{m[1]!r} can't be used as a name")
             elif name in self.names or name in self.out.lists:
                 self.fault(n, f"{m[1]!r} has been given already")
@@ -190,8 +192,10 @@ class _Reader:
         words = [x.lower() if not quoted else x for x, quoted in tokens]
         if words[0] == "default":
             log = len(words) == 4 and words[3] == "log"
-            if len(words) != 3 + log or words[1] not in ("in", "out") or words[2] not in _ACTIONS:
+            if len(words) != 3 + log or words[1] not in ("in", "out") or words[2] not in (*_ACTIONS, "leave"):
                 raise ValueError("a default is like “default in block” or “default out allow”")
+            if log and words[2] == "leave":
+                raise ValueError("what's left to others can't be logged")
             if self.systems != tuple(SYSTEMS):
                 raise ValueError("a default is for every system: put it above the sections")
             if words[1] in self.out.defaults:
@@ -531,7 +535,7 @@ def _cannot(r: Rule, system: str, networks: Sequence[Any] | None, rules: RuleFil
         return "macOS needs the program's whole path, like /Applications/Kiln.app"
     if any((r.proto, r.source, r.destination, r.came)):
         return "macOS's application firewall only has a yes or no for each program, without ports or addresses"
-    if r.action == "allow" and default != "allow":
+    if r.action == "allow" and default not in ("allow", "leave"):
         return "pf can't tell which program a connection is for, and with “default in block” it would stop it. Say which ports, without the program"
     return ""
 
@@ -647,6 +651,8 @@ def _mac(out: Translation, rules: RuleFile, ready: Sequence[Rule], networks: Seq
     text += [line for r in _in_order(ready) if not r.program for line in _pf_lines(r, networks, rules.lists)]
     for way in ("in", "out"):
         log = "log " if way in rules.logs else ""
+        if rules.defaults[way] == "leave":                             # whatever comes after hearthglyph's rules decides
+            continue
         text.append({"allow": f"pass {way} {log}quick all keep state", "block": f"block drop {way} {log}quick all", "refuse": f"block return {way} {log}quick all"}[rules.defaults[way]]
                     + (' label "no rule names it"' if log else ""))
     out.parts.append(("pf: a set of rules of its own", "\n".join(text) + "\n"))
@@ -702,10 +708,11 @@ def _windows(out: Translation, rules: RuleFile, ready: Sequence[Rule]) -> None:
                 if r.dport:
                     more.append(f"-{'Local' if r.direction == 'in' else 'Remote'}Port {','.join(_ps(p) for p in r.dport)}")
             text.append(" ".join((*words, *more)))
-    ends = " ".join(f"-Default{word}Action {'Allow' if rules.defaults[way] == 'allow' else 'Block'}" for way, word in (("in", "Inbound"), ("out", "Outbound")))
+    ends = " ".join(f"-Default{word}Action {'Allow' if rules.defaults[way] == 'allow' else 'Block'}" for way, word in (("in", "Inbound"), ("out", "Outbound")) if rules.defaults[way] != "leave")
     logged = {r.action == "allow" for r in ready if r.log} | {rules.defaults[way] == "allow" for way in rules.logs}
     ends += "".join(f" -Log{word} True" for word, allow in (("Blocked", False), ("Allowed", True)) if allow in logged)
-    text.append(f"Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True {ends}")
+    if ends:
+        text.append(f"Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True {ends.strip()}")
     if logged:
         out.notes.append("Windows can't log for one rule: it logs everything that's " + " and ".join(w for w, allow in (("blocked", False), ("let through", True)) if allow in logged) + ".")
     out.parts.append(("PowerShell, as an administrator: a group of rules of its own", "\n".join(text) + "\n"))
@@ -834,7 +841,10 @@ def compare(rules: RuleFile, walls: Sequence[Firewall], here: Here | None = None
         if c.text + repr(c.services) in seen:
             continue
         seen.add(c.text + repr(c.services))
-        now, then = overall([decide(w, c, here) for w in walls]), decide(file, c, here).verdict
+        would = decide(file, c, here)
+        now, then = overall([decide(w, c, here) for w in walls]), would.verdict
+        if then and would.ways[-1].rule is None and rules.defaults.get(c.direction) == "leave":
+            then = now
         stops = ("block", "refuse")
         if now == then or now in stops and then in stops:
             same += 1

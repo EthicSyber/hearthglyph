@@ -40,7 +40,7 @@ from .allowed import Connection, Here, decide, overall
 from .firewall import Firewall, FirewallError, Rule, _find
 from .rulefile import _NETWORKS, RuleFile, this_system, translate
 
-__all__ = ["plan_rules", "Plan", "Applier", "is_administrator"]
+__all__ = ["plan_rules", "Plan", "Applier", "is_administrator", "block_address", "unblock_address", "blocked_file"]
 
 ANCHOR = "com.apple/hearthglyph"
 _CLEAR = "table inet hearthglyph\ndelete table inet hearthglyph\n"      # the first line makes it, so that there's always one to delete
@@ -62,7 +62,8 @@ def _run(command: Sequence[str], text: str = "") -> tuple[int | None, str, str]:
 @dataclass
 class Plan:
     """What :meth:`Applier.apply` would do: the ``text`` that's handed to ``tool``, the rules ``left_out`` with why, ``warnings`` on what
-    could go wrong, and ``notes``. ``defaults`` is what happens to what no rule names."""
+    could go wrong, and ``notes``. ``defaults`` is what happens to what no rule names. ``file`` is the rule file it's from, and ``write`` what that
+    file will say once the rules are kept, if it's to be changed."""
     system: str
     text: str
     tool: str
@@ -70,6 +71,8 @@ class Plan:
     warnings: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     left_out: list[tuple[Rule, str]] = field(default_factory=list)
+    file: str = ""
+    write: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {"system": self.system, "tool": self.tool, "text": self.text, "defaults": self.defaults, "warnings": self.warnings, "notes": self.notes,
@@ -106,10 +109,13 @@ def plan_rules(rules: RuleFile, system: str = "", walls: Sequence[Firewall] = ()
     return plan
 
 
-def _after(walls: Sequence[Firewall], file: Firewall, system: str, c: Connection, here: Here) -> str:
-    """What would happen to a connection with the file in place too."""
+def _after(walls: Sequence[Firewall], file: Firewall, system: str, c: Connection, here: Here, leaves: Sequence[str] = ()) -> str:
+    """What would happen to a connection with the file in place too.
+
+    :param leaves: the ways whose default leaves it to the other rules
+    """
     a = decide(file, c, here)
-    if system != "windows" or not a.verdict or a.ways[-1].rule is not None:
+    if system != "windows" and c.direction not in leaves or not a.verdict or a.ways[-1].rule is not None:
         return a.verdict                                               # there, what no rule in the file names is still up to the other rules
     for w in walls:
         now = decide(w, c, here)
@@ -121,15 +127,18 @@ def _after(walls: Sequence[Firewall], file: Firewall, system: str, c: Connection
 def _warnings(rules: RuleFile, system: str, walls: Sequence[Firewall], here: Here, signed_in: tuple[str, int] | None) -> list[str]:
     out = []
     file = rules.firewall(system)
+    leaves = [way for way, does in rules.defaults.items() if does == "leave"]
     active = [p.name for w in walls for p in w.profiles if p.active]
     for p in file.profiles:
         p.active = p.name in active if active else None
     if signed_in is not None:
         source, port = signed_in
-        would = _after(walls, file, system, Connection("in", "tcp", port, source), here)
+        would = _after(walls, file, system, Connection("in", "tcp", port, source), here, leaves)
         if would != "allow":
             out.append(f"You're signed in from {source or 'another computer'}, and the file {'would' if would else 'might'} not let you in on port {port} again. "
                        "You'd be cut off until it goes back.")
+    if not rules.defaults.keys() - set(leaves) and (off := [p.name for w in walls for p in w.profiles if not p.on and p.active is not False]):
+        out.append(f"Windows Firewall is turned off for {' and '.join(off)} networks, so the rules do nothing there until it's turned on.")
     near = next((str(n[-2]) for n in here.networks or () if n.version == 4 and n.num_addresses > 2 and not n.is_loopback), "192.168.1.254")
     stopped: dict[str, list[str]] = {}
     looked: dict[int, tuple[str, tuple[str, ...] | None]] = {}
@@ -142,15 +151,15 @@ def _warnings(rules: RuleFile, system: str, walls: Sequence[Firewall], here: Her
         c = Connection("in", x.proto[:3], x.port, near, program=path or x.process, services=services)
         if walls and overall([decide(w, c, here) for w in walls]) in _STOPS:
             continue
-        if _after(walls, file, system, c, here) in _STOPS:
+        if _after(walls, file, system, c, here, leaves) in _STOPS:
             name = re.split(r"[\\/]", path or x.process or "a program that isn't known")[-1]
             stopped.setdefault(name, []).append(f"{x.proto} {x.port}")
     if stopped:
         said = [f"{name} ({_KNOWN[name] + ': ' if name in _KNOWN else ''}{', '.join(ports[:4])}{f' and {len(ports) - 4} more' if len(ports) > 4 else ''})"
                 for name, ports in stopped.items()]
         out.append("Other computers could no longer reach what's listening here now: " + ", ".join(said[:12]) + (f" and {len(said) - 12} more" if len(said) > 12 else "") + ".")
-    if _after(walls, file, system, Connection("out", "udp", 53, "", "1.1.1.1"), here) in _STOPS and _after(
-            walls, file, system, Connection("out", "udp", 53, "", near), here) in _STOPS:
+    if _after(walls, file, system, Connection("out", "udp", 53, "", "1.1.1.1"), here, leaves) in _STOPS and _after(
+            walls, file, system, Connection("out", "udp", 53, "", near), here, leaves) in _STOPS:
         out.append("Nothing here could look up names (udp port 53 out), so most of the internet would seem to be gone.")
     if rules.defaults["in"] == "allow":
         out.append("It lets in whatever no rule names. “default in block” is safer.")
@@ -415,6 +424,101 @@ def _first(text: str) -> str:
     return got[0][:300] if got else "it didn't say why"
 
 
+# ------------------------------------------------------------------- blocking an address
+_NEW_FILE = """# What hearthglyph firewall --block has blocked. It only blocks: everything else is as the other rules have it.
+default in leave
+default out leave
+"""
+
+
+def blocked_file() -> Path:
+    """Where :func:`block_address` keeps what's blocked, unless a file is named."""
+    from ..term.store import data_dir
+    return data_dir("hearthglyph", create=False) / "blocked.rules"
+
+
+def block_address(text: str, address: str, why: str = "", networks: Sequence[Any] = ()) -> tuple[str, str]:
+    """A rule file with an address, or a network, blocked both ways, and what to look out for. Nothing is changed.
+
+    :param text: the rule file, or empty for a new one
+    :param why: the rules' name
+    :param networks: this computer's own networks and name servers (:func:`~hearthglyph.bench.blocklist.own_networks`)
+    :raises FirewallError: it isn't an address, or is one that shouldn't be blocked
+    """
+    net = _blockable(address)
+    beware = ""
+    if any(net.version == n.version and net.overlaps(n) for n in networks):
+        if net.num_addresses > 1 or any(n.num_addresses == 1 and n == net for n in networks):
+            raise FirewallError(f"{net.with_prefixlen if net.num_addresses > 1 else net[0]} is one of your own networks, or the server this computer asks for names", hint="blocking it would cut this computer off")
+        beware = f"{net[0]} is on your own network. If it's your router, this computer would be cut off. Somebody else can have that address tomorrow, too."
+    name = re.sub(r'["\x00-\x1f\x7f]', "", why)[:60].strip() or "blocked"
+    shown = str(net[0]) if net.num_addresses == 1 else str(net)
+    have = {_rule_address(line) for line in text.splitlines()}
+    lines = [line for line in (f'block in from {shown} as "{name}"', f'block out to {shown} as "{name}"') if _rule_address(line) not in have]
+    return _with_lines(text or _NEW_FILE, lines), beware
+
+
+def unblock_address(text: str, address: str) -> str:
+    """A rule file without the lines that block an address, or a network, both ways.
+
+    :raises FirewallError: it isn't an address, or the file has no such line
+    """
+    net = _blockable(address)
+    left = [line for line in text.splitlines() if (_rule_address(line) or ("", None))[1] != net]
+    if len(left) == len(text.splitlines()):
+        raise FirewallError(f"the file has no line that blocks {address} and nothing else")
+    return "\n".join(left) + "\n"
+
+
+def _with_lines(text: str, lines: Sequence[str]) -> str:
+    """Rules for every system, put before the first section if there is one."""
+    old = text.splitlines()
+    at = next((n for n, x in enumerate(old) if re.match(r"\s*\[", x)), len(old))
+    return "\n".join([*old[:at], *lines, *([""] if lines and at < len(old) else []), *old[at:]]) + "\n"
+
+
+def _rule_address(line: str) -> "tuple[str, Any] | None":
+    """Which way a line blocks an address, and the address, if that's all it does."""
+    m = re.fullmatch(r'\s*(block in from|block out to) ([^\s,]+)(?: as "[^"]*")?\s*(?:#.*)?', line, re.I)
+    try:
+        return (m[1].lower(), ipaddress.ip_network(m[2], strict=False)) if m else None
+    except ValueError:
+        return None
+
+
+def _blockable(address: str) -> Any:
+    try:
+        net = ipaddress.ip_network(address.strip().strip("[]"), strict=False)
+    except ValueError:
+        raise FirewallError(f"{address!r} isn't an address, such as 203.0.113.9, or a network, such as 203.0.113.0/24") from None
+    if net.version == 6 and (mapped := net[0].ipv4_mapped) is not None and net.prefixlen >= 96:
+        net = ipaddress.ip_network(f"{mapped}/{net.prefixlen - 96}", strict=False)
+    if net.is_loopback or net.is_multicast or net.is_unspecified or net[0].is_link_local and net.version == 6 or net.broadcast_address == ipaddress.ip_address("255.255.255.255") and net.version == 4:
+        raise FirewallError(f"{address} isn't another computer's address, so blocking it does no good")
+    if net.prefixlen < (8 if net.version == 4 else 19):
+        raise FirewallError(f"{address} is too much of the internet to block")
+    return net
+
+
+def _write_file(path: Path, text: str) -> None:
+    """Change a rule file all at once. It stays its owner's, also when an administrator does this for them."""
+    part = path.with_name(f"{path.name}.{secrets.token_hex(4)}")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        like = path.stat() if path.exists() else path.parent.stat()
+        with open(part, "x", encoding="utf-8") as f:
+            f.write(text)
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            os.chown(part, like.st_uid, like.st_gid)
+        if path.exists():
+            os.chmod(part, like.st_mode & 0o777)
+        os.replace(part, path)
+    except OSError as e:
+        raise FirewallError(f"the rules are kept, but {path} couldn't be written: {e.strerror or e}") from None
+    finally:
+        part.unlink(missing_ok=True)
+
+
 # ----------------------------------------------------------------- applying, and going back
 class Applier:
     """Puts a :class:`Plan` in place, and takes it back. It needs an administrator.
@@ -456,7 +560,7 @@ class Applier:
         before = self.at.before(kept)
         self.at.check(plan)
         name = secrets.token_hex(8)
-        trial: dict[str, Any] = {"name": name, "until": time.time() + seconds + 600, "before": before, "text": plan.text}
+        trial: dict[str, Any] = {"name": name, "until": time.time() + seconds + 600, "before": before, "text": plan.text, "file": plan.file, "write": plan.write}
 
         def note(key: str, value: Any) -> None:
             trial[key] = value
@@ -480,15 +584,25 @@ class Applier:
         return name
 
     def keep(self) -> bool:
-        """Keep the rules that are being tried. False if there are none: they may have gone back already."""
+        """Keep the rules that are being tried, and change their file if it's to be. False if there are none: they may have gone back already.
+
+        :raises FirewallError: they're kept, but their file couldn't be written
+        """
         trial = self.notes.take("trial")
         if trial is None:
             return False
         old = self.notes.read("kept")
-        self.notes.write("kept", {"text": trial["text"], "token": trial.get("token", ""), "set": trial.get("set"),
+        self.notes.write("kept", {"text": trial["text"], "token": trial.get("token", ""), "set": trial.get("set"), "file": trial.get("file", ""),
                                   "first": (old or {}).get("first") or trial["before"].get("profiles")})
         self.at.kept(trial, old)
+        if trial.get("write"):
+            _write_file(Path(trial["file"]), trial["write"])
         return True
+
+    def kept_from(self) -> "str | None":
+        """The file that the rules which were kept are from, empty if that isn't known, or None if none are kept."""
+        kept = self.notes.read("kept")
+        return None if kept is None else str(kept.get("file") or "")
 
     def _undo_trial(self, name: str = "") -> bool:
         """Put back what was there before a trial. False if it's been kept or put back already."""

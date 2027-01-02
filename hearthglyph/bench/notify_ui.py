@@ -31,9 +31,11 @@ _ROWS = (
 )
 
 
-def if_unseen(system: str = "") -> str:
-    """Where to look if a notification doesn't show."""
+def if_unseen(how: str = "notification", system: str = "") -> str:
+    """Where to look if a notification doesn't show, or a window."""
     system = system or sys.platform
+    if how == "window":
+        return "look behind the other windows, and on other desktops. It closes by itself after 45 seconds"
     if system == "darwin":
         return "look in System Settings > Notifications, under Script Editor, and whether a Focus is on. Some versions of macOS show none for programs in a terminal: choose window then"
     if system == "win32":
@@ -100,7 +102,7 @@ class NotifyScene(Scene):
 
         def done(got: list[tuple[str, str]]) -> None:
             self.busy = False
-            self.said = [(not wrong, wrong or f"a test was sent to {place}" + (f". If you don't see it, {if_unseen()}" if place == "this computer" else "")) for place, wrong in got]
+            self.said = [(not wrong, wrong or f"a test was sent to {place}" + (f". If you don't see it, {if_unseen(settings.here)}" if place == "this computer" else "")) for place, wrong in got]
 
         def failed(e: BaseException) -> None:
             self.busy, self.said = False, [(False, _trouble(e))]

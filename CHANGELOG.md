@@ -30,6 +30,11 @@ All notable changes are recorded here. The format follows
 - Notifications: `hearthglyph detect --notify`, or `o` on the alerts screen, sets up how you're told of new alerts while logs are collected: on this computer, or with a message to an ntfy topic, a
   Slack or Discord webhook or a web address of your own. It's off until you do. There are quiet hours and a limit for each hour, and what waits comes together in one message. What's sent
   away is only the rules' names and how many alerts there are, unless you ask for more. In Python: `hearthglyph.bench.notify`.
+- Suggested responses: `w` on an alert, or `hearthglyph detect --respond ALERT`, says what to check about it and what could be done, with the names filled in and the commands for the system that the
+  alert's computer has. Searches open in the store. Commands are only shown or copied, never run, and a name that could mean something to a shell isn't put in one. There's something for each of
+  hearthglyph's own rules, the lists of known bad things and any other alert, and small files of your own add to them or take their place. In Python: `hearthglyph.bench.respond`.
+- `hearthglyph firewall --block ADDRESS` blocks an address both ways and leaves everything else as it is, with the same care as `--apply`: it shows the rules, asks, and goes back by itself unless
+  you keep it. `--unblock` takes it away. With a rule file's name it's added to that file. A rule file can say `default in leave` for that: what it doesn't name is up to the other rules.
 - Lists of known bad addresses, names, links and files. `hearthglyph detect --fetch-list drop` fetches a published one (also `attackers`, `phishing`, and with a free key `malware` and `links`), and
   `--add-list FILE` keeps one of yours: a line each, CSV, JSON, STIX 2 or MISP. What's on them is looked for like any rule, in logs, in the store and as events come, and when something new is on a
   list, the events that were there before are looked through for it. Each find says which list and how old it is. `--known-bad`, or `L` on the alerts screen, shows them, and `--look-up` says which

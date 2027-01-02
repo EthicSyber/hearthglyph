@@ -311,8 +311,12 @@ def test_from_beginning_to_end(tmp_path, monkeypatch, capsys):
         assert "systemctl --user enable" in said and "in-background" in said and "nothing was set up" in said and run.child is None
         assert main([*asks, "--yes"]) == 0
         assert "at work" in capsys.readouterr().out
-        assert main(["logs", "--at-start"]) == 0
-        said = capsys.readouterr().out
+        for _ in range(100):                                           # it's at work a moment before it says so
+            assert main(["logs", "--at-start"]) == 0
+            said = capsys.readouterr().out
+            if "Gathering into" in said:
+                break
+            time.sleep(0.1)
         assert "the collector is at work on" in said and "Gathering into" in said and "ctrl+c" not in said
         monkeypatch.setattr(sys, "argv", [str(Path("somewhere") / "__main__.py")])
         main(["logs", "--at-start"])

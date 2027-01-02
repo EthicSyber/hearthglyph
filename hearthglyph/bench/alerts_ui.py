@@ -80,6 +80,10 @@ class _Alerts(Scene):
             self.app.push(_Choose(a, normal_choices(a, events), chosen))
         self._do(lambda store: store.alert_events(a.number), show)
 
+    def _respond(self, a: Alert) -> None:
+        from .respond_ui import RespondScene
+        self.app.push(RespondScene(self.path, a))
+
     def _case(self, alerts: "list[Alert]" = [], events: "list[Event]" = [], title: str = "", after: Callable[[], None] = lambda: None) -> None:      # noqa: B006 - they're only read
         from .cases_ui import put_in_case
         put_in_case(self, alerts, events, title, after)
@@ -89,7 +93,7 @@ class AlertsScene(_Alerts):
     """The alerts that are kept in a store, the most serious first, with the chosen one below. Enter shows it with the events behind it. ``d`` says that you've looked at it, so that it's
     put out of sight until something's added to it. ``n`` says that it's normal here: you choose what about it is, and it raises no alert any more. ``N`` shows all that is normal here, and
     takes it back. ``a`` goes from those to look at, to all of them, to those put away. ``r`` shows which computer, account or address stands out, ``c`` puts the alert in a case and ``C`` shows
-    the cases. ``L`` shows the lists of known bad addresses, names and files, and ``o`` sets up how you're told of new alerts. New alerts appear by themselves while a collector runs.
+    the cases. ``L`` shows the lists of known bad addresses, names and files, and ``o`` sets up how you're told of new alerts. ``w`` says what to check about the alert, and what could be done. New alerts appear by themselves while a collector runs.
 
     :param path: the store's file (this account's own unless you say)
     :param read: gives the alerts to show, from the store: all of them unless you say
@@ -112,7 +116,7 @@ class AlertsScene(_Alerts):
         for name, do, key in (("You've looked at it, or you haven't", self.done, "d"), ("It's normal here", self.normal, "n"), ("What's normal here", self.normals, "N"),
                               ("Those to look at, all, or those put away", self.turn, "a"), ("Which computer, account or address stands out", self.risks, "r"),
                               ("Put it in a case", self.case, "c"), ("The cases", self.cases, "C"), ("The lists of known bad addresses, names and files", self.lists, "L"),
-                              ("How to be told of new ones", self.notify, "o")):
+                              ("How to be told of new ones", self.notify, "o"), ("What to check, and what could be done", self.respond, "w")):
             self.keymap.add(name, do, key, group="Alerts")
 
     def on_enter(self) -> None:
@@ -206,6 +210,11 @@ class AlertsScene(_Alerts):
         """Show what's normal here."""
         self.app.push(NormalScene(self.path, self.refresh))
 
+    def respond(self) -> None:
+        """Show what to check about the chosen alert, and what could be done."""
+        if self.current is not None:
+            self._respond(self.current)
+
     def risks(self) -> None:
         """Show which computer, account or address stands out."""
         self.app.push(RisksScene(self.path))
@@ -273,11 +282,11 @@ class AlertsScene(_Alerts):
                                                         (a.text, th.text), (a.message, th.text), (a.about.get("description", ""), th.muted)) if text for x in wrap(one_line(text, 600), box.width)]
                 for n, (text, style) in enumerate(lines[:box.height]):
                     box.text(0, n, text, style)
-        key_hints(s, H - 1, [("enter", "its events"), ("d", "looked at"), ("n", "normal here"), ("c", "to a case"), ("r", "who stands out"), ("C", "cases"), ("L", "lists"), ("o", "notifications"), ("a", "which"), ("?", "keys"), ("q", "back" if len(self.app.stack) > 1 else "quit")])
+        key_hints(s, H - 1, [("enter", "its events"), ("w", "what to do"), ("d", "looked at"), ("n", "normal here"), ("c", "to a case"), ("r", "who stands out"), ("C", "cases"), ("L", "lists"), ("o", "notifications"), ("a", "which"), ("?", "keys"), ("q", "back" if len(self.app.stack) > 1 else "quit")])
 
 
 class AlertScene(_Alerts):
-    """One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. ``d``, ``n`` and ``c`` do what
+    """One alert: what it's about and what its rule says, and below it the events behind it. Enter shows the chosen event in full, with what happened around it. ``w``, ``d``, ``n`` and ``c`` do what
     they do in the list.
 
     :param events: the events behind it, if the store may not have them any more
@@ -292,7 +301,7 @@ class AlertScene(_Alerts):
         self.top = 0
         self.keymap = Keymap(name="Alert")
         for name, do, key in (("The event in full, and what happened around it", self.open, "enter"), ("You've looked at it, or you haven't", self.done, "d"),
-                              ("It's normal here", self.normal, "n"), ("What's normal here", self.normals, "N"), ("Put it in a case", self.case, "c")):
+                              ("It's normal here", self.normal, "n"), ("What's normal here", self.normals, "N"), ("Put it in a case", self.case, "c"), ("What to check, and what could be done", self.respond, "w")):
             self.keymap.add(name, do, key, group="Alert")
 
     def on_enter(self) -> None:
@@ -340,6 +349,10 @@ class AlertScene(_Alerts):
     def normals(self) -> None:
         """Show what's normal here."""
         self.app.push(NormalScene(self.path, self._after))
+
+    def respond(self) -> None:
+        """Show what to check about it, and what could be done."""
+        self._respond(self.alert)
 
     def case(self) -> None:
         """Put it in a case."""
@@ -400,7 +413,7 @@ class AlertScene(_Alerts):
             if here:
                 box.fill(" ", th.selection, Rect(0, y, box.width, 1))
             box.text(0, y, truncate(_event_line(events[first + y], W), box.width), th.selection if here else th.text)
-        key_hints(s, H - 1, [("↑↓", "the events"), ("enter", "in full, and around it"), ("d", "looked at" if not a.done else "not looked at"), ("n", "normal here"), ("c", "to a case"), ("pgup/pgdn", "scroll"), ("esc", "back")])
+        key_hints(s, H - 1, [("↑↓", "the events"), ("enter", "in full, and around it"), ("w", "what to do"), ("d", "looked at" if not a.done else "not looked at"), ("n", "normal here"), ("c", "to a case"), ("pgup/pgdn", "scroll"), ("esc", "back")])
 
 
 class _Choose(Scene):

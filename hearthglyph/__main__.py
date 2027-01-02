@@ -311,6 +311,10 @@ def build_parser() -> argparse.ArgumentParser:
                          "you type keep. Only hearthglyph's own rules are changed. It needs an administrator. With --format json it only shows the plan")
     fw.add_argument("--undo-after", type=float, metavar="SECONDS", default=60.0,
                     help="how long --apply waits before it puts things back (default 60 seconds)")
+    fw.add_argument("--block", metavar="ADDRESS", default="",
+                    help="block an address, or a network such as 203.0.113.0/24, both ways on this computer, and leave all else as it is. It's --apply with that added to a rule FILE, or "
+                         "without one to hearthglyph's own list of what's blocked. So it asks first, goes back by itself unless you keep it, and the file only changes once you do")
+    fw.add_argument("--unblock", metavar="ADDRESS", default="", help="let an address through again that --block blocked, in the same way")
     fw.add_argument("--yes", action="store_true", help="--apply without being asked first. It still goes back by itself unless it's kept. With logs, --remove and --at-start without being asked")
     fw.add_argument("--keep-it", action="store_true", help="keep the rules that --apply is trying, from another window")
     fw.add_argument("--undo", action="store_true",
@@ -405,6 +409,9 @@ def build_parser() -> argparse.ArgumentParser:
     dt.add_argument("--list-level", metavar="LEVEL", choices=["informational", "low", "medium", "high", "critical"], default="", help="with --add-list: how serious it is to find something that's on it (default medium)")
     dt.add_argument("--forget-list", metavar="NAME", default="", help="take a list away. The alerts it gave stay")
     dt.add_argument("--new-list-key", action="store_true", help="with --fetch-list: ask for the key again, and keep the new one")
+    dt.add_argument("--respond", metavar="ALERT", type=int, default=0, help="what to check about an alert, and what could be done, by its number (--alerts shows it). Commands are only shown, for the computer "
+                    "it's about: you run them, or not. --for says which system, if that isn't known")
+    dt.add_argument("--responses", metavar="FILE", nargs="?", const="*", default="", help="list what there is to do about which alerts, and where to put files of your own, or read a FILE to see whether it's right")
     dt.add_argument("--notify", action="store_true", help="show how you're told of new alerts while logs --collect runs, and set it up. It's off until you do")
     dt.add_argument("--notify-here", metavar="HOW", choices=["notification", "window", "no"], default="", help="be told on this computer, with a notification or with a small window that closes by itself, "
                     "or no: not here. It sends a test at once")
@@ -1656,8 +1663,8 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     if len(args.args) > 1:
         ap.error("firewall reads one file at a time")
     path = args.args[0] if args.args else ""
-    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo, args.fetch, args.blocked, args.live, args.tries))) > 1:
-        ap.error("--allowed, --audit, --for, --changes, --apply, --keep-it, --undo, --fetch, --blocked, --live and --tries are separate: use one at a time")
+    if sum(map(bool, (args.allowed, args.audit, args.for_system, args.changes, args.apply, args.keep_it, args.undo, args.fetch, args.blocked, args.live, args.tries, args.block, args.unblock))) > 1:
+        ap.error("--allowed, --audit, --for, --changes, --apply, --block, --unblock, --keep-it, --undo, --fetch, --blocked, --live and --tries are separate: use one at a time")
     if args.live:
         return _live(args, ap, path)
     if args.tries:
@@ -1666,7 +1673,7 @@ def _firewall(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         return _blocked(args, ap, path)
     if args.fetch:
         return _fetch_list(args, ap, path)
-    if args.apply or args.keep_it or args.undo:
+    if args.apply or args.keep_it or args.undo or args.block or args.unblock:
         return _apply(args, ap, path)
     if args.for_system or args.changes:
         return _rule_file(args, ap, path)
@@ -2382,6 +2389,13 @@ def _detect(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         if args.format == "csv":
             ap.error("--notify prints --format text or json")
         return _notify(args, ap)
+    if args.respond or args.responses:
+        if args.respond and args.responses or args.alerts or args.args or args.stored or args.rules or args.update or args.unused or args.coverage or args.filter or args.since or args.until or args.at_least or (
+                args.normal or args.normal_here or args.not_normal or args.risks or args.cases or args.case or args.new_case or args.known_bad):
+            ap.error("--respond and --responses go by themselves, with --format, and --respond with --store-file and --for too")
+        if args.format == "csv":
+            ap.error("responses are printed as --format text or json")
+        return _respond(args, ap)
     if args.list_level and not args.add_list or args.new_list_key and not args.fetch_list:
         ap.error("--list-level goes with --add-list, and --new-list-key with --fetch-list")
     lists = [bool(x) for x in (args.known_bad, args.fetch_list, args.update_lists, args.add_list, args.forget_list, args.look_up)]
@@ -2513,7 +2527,7 @@ def _notify(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
     from dataclasses import asdict
     from .bench.forward import ask_key
     from .bench.notify import NotifyError, NotifySettings, load_notify, save_notify, try_notify
-    from .bench.notify_ui import settings_lines
+    from .bench.notify_ui import if_unseen, settings_lines
     from .errors import HearthglyphException
     try:
         changes = args.notify_here or args.notify_to or args.notify_kind or args.notify_more or args.notify_level or args.notify_quiet or args.notify_most
@@ -2546,7 +2560,7 @@ def _notify(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         failed = False
         for place, wrong in try_notify(new):
             failed |= bool(wrong)
-            print(f"✖ {wrong}" if wrong else f"· a test was sent to {place}" + (": if you don't see it, " + _if_unseen() if place == "this computer" else ""), file=sys.stderr)
+            print(f"✖ {wrong}" if wrong else f"· a test was sent to {place}" + (": if you didn't see it, " + if_unseen(s.here) if place == "this computer" else ""), file=sys.stderr)
         return 1 if failed else 0
     except (KeyboardInterrupt, EOFError):
         return 1
@@ -2554,9 +2568,47 @@ def _notify(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
         ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
 
 
-def _if_unseen() -> str:
-    from .bench.notify_ui import if_unseen
-    return if_unseen()
+def _respond(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
+    """Say what to check about an alert and what could be done, or list what's known."""
+    import json
+    from .bench.logs import one_line
+    from .bench.logstore import LogStore
+    from .bench.respond import load_responses, read_responses, respond, response_lines, responses_folder
+    from .errors import HearthglyphException
+    from .term.width import wrap
+    import shutil
+    try:
+        if args.responses:
+            if args.responses == "*":
+                there, problems = load_responses()
+            else:
+                there, problems = read_responses(args.responses), []
+            if args.format == "json":
+                print(json.dumps([x.to_dict() for x in there], indent=2))
+            else:
+                for x in there:
+                    print(f"{one_line(x.title, 200)}\n  for {one_line(', '.join(x.fits), 600)}\n  {len(x.check)} to check, {len(x.do)} to do" + (f" · {x.path}" if x.path else "") + "\n")
+                print("· " + (f"files of your own go in {responses_folder()}" if args.responses == "*" else "it can be read"), file=sys.stderr)
+            for p in problems:
+                print("✖ " + p, file=sys.stderr)
+            return 1 if problems else 0
+        with LogStore(args.store_file or None, create=False) as store:
+            a = store.alert(args.respond)
+            got = respond(a, store.alert_events(a.number), system=args.for_system or "")
+    except HearthglyphException as e:
+        ap.error(e.message + (f" ({e.hint})" if e.hint else ""))
+    if args.format == "json":
+        print(json.dumps(got.to_dict(), indent=2))
+        return 0
+    width = max(40, min(140, shutil.get_terminal_size().columns)) if sys.stdout.isatty() else 140
+    for kind, text in response_lines(got):
+        if kind == "command":                                          # whole, so that it can be copied
+            print("    " + text)
+        else:
+            print("\n".join("  " * (kind in ("text", "warn")) + x for x in wrap(text, width - 2)) if text else "")
+    for p in got.problems:
+        print("✖ " + p, file=sys.stderr)
+    return 0
 
 
 def _bad_lists(args: argparse.Namespace, ap: argparse.ArgumentParser) -> int:
@@ -3063,19 +3115,20 @@ def _apply(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> 
     import threading
     import time
     from .bench.allowed import this_computer
-    from .bench.apply import Applier, _signed_in, is_administrator, plan_rules
-    from .bench.blocklist import _shorter
-    from .bench.firewall import file_text, is_rule_file, read_firewalls
+    from .bench.apply import Applier, _signed_in, block_address, blocked_file, is_administrator, plan_rules, unblock_address
+    from .bench.blocklist import _shorter, own_networks
+    from .bench.firewall import FirewallError, file_text, is_rule_file, read_firewalls
     from .bench.rulefile import parse_rules
     from .errors import HearthglyphException
-    flag = "--apply" if args.apply else "--keep-it" if args.keep_it else "--undo"
-    if args.format not in (None, "text") and not (args.apply and args.format == "json"):
+    block = args.block or args.unblock
+    flag = "--apply" if args.apply else f"--block {args.block}" if args.block else f"--unblock {args.unblock}" if args.unblock else "--keep-it" if args.keep_it else "--undo"
+    if args.format not in (None, "text") and not ((args.apply or block) and args.format == "json"):
         ap.error(f"{flag} prints text")
-    if bool(path) != args.apply or path == "-":
+    if bool(path) != args.apply and not block or path == "-":
         ap.error("--apply needs a rule file: hearthglyph firewall home.rules --apply" if args.apply else f"{flag} goes without a file")
     how = "open the terminal with “Run as administrator”" if sys.platform == "win32" else 'use sudo "$(which hearthglyph)" firewall ' + (f"{path} " if path else "") + flag
     try:
-        if not args.apply:
+        if not args.apply and not block:
             if not is_administrator():
                 ap.error(f"{flag} needs an administrator: {how}")
             applier = Applier()
@@ -3085,15 +3138,35 @@ def _apply(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> 
             kept = applier.keep()
             print("Kept. hearthglyph firewall --undo takes them away again." if kept else "There's nothing being tried. If there was, it has gone back already.")
             return 0 if kept else 1
-        text = file_text(path)
+        beware = ""
+        if block:
+            there = Applier().kept_from() if is_administrator() else None
+            if there is not None and os.path.abspath(path or blocked_file()) != there:
+                raise FirewallError("there are rules in use already, and --block would take their place" + (f": they're from {there}" if there else ""),
+                                    hint=f"name their file, and it's added there: hearthglyph firewall {there or 'home.rules'} {flag}")
+            named, path = path, os.path.abspath(path or blocked_file())
+            text = file_text(path) if named or os.path.exists(path) else ""
+            if text and not is_rule_file(text):
+                ap.error(f"{path} isn't a rule file: it has no line such as default in block")
+            if args.block:
+                text, beware = block_address(text, args.block, f"blocked {time.strftime('%Y-%m-%d')}", own_networks())
+            else:
+                text = unblock_address(text, args.unblock)
+        else:
+            text = file_text(path)
         if not is_rule_file(text):
             ap.error(f"{path} isn't a rule file: it has no line such as default in block")
         plan = plan_rules(parse_rules(text, os.path.dirname(path)), "", read_firewalls(), this_computer(), _signed_in())
+        plan.file, plan.write = os.path.abspath(path), text if block else ""
+        if beware:
+            plan.warnings.insert(0, beware)
+        if args.block:
+            plan.notes.append(f"Once it's kept, it's in {path} too. After a restart, apply that again." if plan.system != "windows" else f"Once it's kept, it's in {path} too.")
         if args.format == "json":                                      # only the plan: nothing is changed
             print(json.dumps(plan.to_dict(), indent=2))
             return 0
         print(f"This goes to {plan.tool}, and changes only hearthglyph's own rules"
-              + (" and what happens to what no rule names" if plan.system == "windows" else "") + ":\n")
+              + (" and what happens to what no rule names" if plan.system == "windows" and set(plan.defaults.values()) != {"leave"} else "") + ":\n")
         print("\n".join("  " + line for line in _shorter(plan.text).splitlines()))
         if plan.left_out:
             print("\nLeft out:")
@@ -3144,7 +3217,10 @@ def _apply(args: argparse.Namespace, ap: argparse.ArgumentParser, path: str) -> 
         while time.monotonic() < end + 90:
             word = said.pop(0) if said else ""
             if word == "keep":
-                kept = applier.keep()
+                try:
+                    kept = applier.keep()
+                except HearthglyphException as e:
+                    ap.error(e.message)
                 print("Kept. hearthglyph firewall --undo takes them away again." if kept else "It was too late: it has gone back already.")
                 return 0 if kept else 1
             if word == "undo":

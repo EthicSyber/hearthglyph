@@ -824,6 +824,9 @@ Other rules still count: what another firewall stops stays stopped, and on Windo
 Mac, rules about programs are left out, since they'd go in a list that macOS keeps itself, and connections that are open may be cut
 off. If Windows restarts during the trial, nothing puts it back until you use `--undo`.
 
+**Only blocking something:** `default in leave` and `default out leave` leave what the file doesn't name to the other rules. `firewall --block 203.0.113.9` makes such a file for
+one address, or adds it to the one you name, and puts it in place in the same careful way.
+
 **Blocklists:** others publish lists of addresses that only do harm, and a rule file can block a whole list by name.
 
 ```sh
@@ -1243,6 +1246,37 @@ hearthglyph detect --notify-test                         # send a test
 - It's about new alerts that are `medium` or more. The same thing again only adds to its alert, and isn't said again. What you've looked at by then, or what's normal here, is left out.
 - A message that didn't go is tried again, less and less often, and the collector says so.
 - On macOS, notifications come from Script Editor, and some versions show none for a program in a terminal without saying so. Choose `window` if the test doesn't show. Linux needs `notify-send`.
+
+**What to do:** `w` on an alert says what to check about it, and what could be done. hearthglyph proposes, and you decide: none of it is ever run for you.
+
+```sh
+hearthglyph detect --respond 12                          # the same for alert 12, printed
+hearthglyph detect --responses                           # everything that's known, and where your own files go
+hearthglyph detect --responses house.yml                 # is this file right?
+sudo "$(which hearthglyph)" firewall --block 203.0.113.9       # block an address. On Windows: a terminal run as administrator, without sudo
+sudo "$(which hearthglyph)" firewall --unblock 203.0.113.9
+```
+
+- The names and addresses are filled in, and the commands are for the system that the alert's computer has: PowerShell for Windows, even if you're reading it on a Mac. Most come with how to take
+  them back. On the screen, enter opens a search in the store, and copies anything else.
+- Names in an alert were often chosen by whoever set it off. In a command they're in quotes, and one with anything in it that could mean more to a shell leaves the command out, and says so.
+- `--block` is `--apply` with one address: it shows the rules and asks, and they go back by themselves unless you keep them. What's blocked is in a small rule file of its own. If you
+  use a rule file already, name it, and the address is added there. It won't block your own network or this computer's name server.
+- Blocking stops new connections. What's open already may go on, so there's a command that cuts it.
+
+A file of your own is a few lines of YAML, and comes before hearthglyph's. One with the same title takes its place:
+
+```yaml
+title: The backup signs in from outside
+for: [Signed in from the internet]        # a rule's name or id, a tag such as attack.t1110, known bad, or any
+check:
+  - text: See when {user} signed in before
+    look: {what: sign-in, user: "{user}"}
+do:
+  - Ring whoever looks after the backup
+  - text: Stop {user} until then
+    linux: sudo usermod --lock {user}
+```
 
 **Cases:** a case gathers what belongs together until you know what it was: alerts, events of any kind and your own notes.
 
